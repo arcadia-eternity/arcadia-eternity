@@ -202,7 +202,17 @@ test(
 test(
   'a compatible npm base updates the official environment while existing leases keep their revision',
   { timeout: 120000 },
-  async t => {
+  officialUpdateScenario('live'),
+)
+
+test(
+  'restarts select a compatible base and roll back a failed same-version replacement without changing pins',
+  { timeout: 120000 },
+  officialUpdateScenario('restart'),
+)
+
+function officialUpdateScenario(scenario) {
+  return async t => {
     const { withOfficialUpdateArchive } = await import('@arcadia-eternity/content-sdk/managed-projects')
     const { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironment } =
       await import('../builtin-environment.ts')
@@ -249,8 +259,8 @@ test(
       integrity: 'sha512-' + createHash('sha512').update(bytes).digest('base64'),
     }
     const fetchFromHost = globalThis.fetch
-    let damaged = true
-    let offline = true
+    let damaged = scenario === 'live'
+    let offline = scenario === 'live'
     let archiveRequests = 0
     t.mock.method(globalThis, 'fetch', async url => {
       if (String(url) !== candidate.url) {
@@ -350,6 +360,65 @@ test(
     }
     try {
       const legacy = (await library.list()).packages.find(item => item.bundled)
+      if (scenario === 'restart') {
+        const update = createContentUpdater(library, () => activateOfficialEnvironments(library, synchronize, true))
+        const updatedId = await update(legacy.id, candidate.version)
+        const envId = (await library.officialEnvironmentCatalog()).defaultEnvironment
+        const current = await workspace.getInstallation(envId)
+        assert.equal(current.document.packages[name], candidate.version)
+        const restart = async (version, host, range) => {
+          await stageRecipes(version, version === candidate.version)
+          manifest.version = version
+          manifest.engines = { arcadia: range }
+          await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
+          await library.close()
+          options.packageUpdates.clientVersion = host
+          library = new ContentLibrary(options)
+          await library.resume()
+          return (await library.list()).packages.find(item => item.bundled)
+        }
+        assert.equal((await restart('6.2.0', futureClientVersion, '*')).id, legacy.id)
+        await activateOfficialEnvironments(library, synchronize)
+        assert.equal((await restart(previousVersion, clientVersion, '*')).id, updatedId)
+        await activateOfficialEnvironments(library, synchronize)
+        await writeFile(effectFile, JSON.stringify(effect))
+        manifest.description = 'packaging metadata only'
+        assert.equal((await restart(candidate.version, clientVersion, compatibleRange)).id, updatedId)
+        const pinnedSame = { ...current.document, id: 'same-version-pin' }
+        await workspace.prepareEnvironment(
+          {
+            environmentId: pinnedSame.id,
+            expectedRevision: null,
+            document: pinnedSame,
+            projectDirectory: current.directory,
+          },
+          validateWorkspaceProject,
+        )
+        const file = manifest.arcadia.catalog
+        const original = await readFile(join(bundled, file), 'utf8')
+        await writeFile(join(bundled, file), original + '\n')
+        const selected = await restart(candidate.version, clientVersion, compatibleRange)
+        assert.notEqual(selected.id, updatedId)
+        let failOnce = true
+        await activateOfficialEnvironments(library, async () => {
+          if (failOnce) {
+            failOnce = false
+            throw new Error('failed to activate shipped replacement')
+          }
+          await synchronize()
+        })
+        assert.equal((await library.list()).packages.find(item => item.bundled).id, updatedId)
+        await restart(candidate.version, clientVersion, compatibleRange)
+        await activateOfficialEnvironments(library, synchronize)
+        for (const [id, expected] of [
+          [envId, original + '\n'],
+          [pinnedSame.id, original],
+        ]) {
+          const installation = await workspace.getInstallation(id)
+          assert.equal(await readFile(join(installation.directory, 'node_modules', name, file), 'utf8'), expected)
+        }
+        return
+      }
       await rm(join(library.officialPackageRoot, '../../../environment-packages'), { recursive: true })
       await library.close()
       library = new ContentLibrary(options)
@@ -451,57 +520,6 @@ test(
             JSON.parse(await readFile(join(item.directory, 'node_modules', name, 'package.json'))).version,
             version,
           )
-        const restart = async (version, host, range) => {
-          await stageRecipes(version, version === candidate.version)
-          manifest.version = version
-          manifest.engines = { arcadia: range }
-          await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
-          await library.close()
-          options.packageUpdates.clientVersion = host
-          library = new ContentLibrary(options)
-          await library.resume()
-          return (await library.list()).packages.find(item => item.bundled)
-        }
-        assert.equal((await restart('6.2.0', futureClientVersion, '*')).id, previous.id)
-        await activateOfficialEnvironments(library, synchronize)
-        assert.equal((await restart(previousVersion, clientVersion, '*')).id, updatedId)
-        await activateOfficialEnvironments(library, synchronize)
-        await writeFile(effectFile, JSON.stringify(effect))
-        manifest.description = 'packaging metadata only'
-        assert.equal((await restart(candidate.version, clientVersion, compatibleRange)).id, updatedId)
-        const pinnedSame = { ...current.document, id: 'same-version-pin' }
-        await workspace.prepareEnvironment(
-          {
-            environmentId: pinnedSame.id,
-            expectedRevision: null,
-            document: pinnedSame,
-            projectDirectory: current.directory,
-          },
-          validateWorkspaceProject,
-        )
-        const file = manifest.arcadia.catalog
-        const original = await readFile(join(bundled, file), 'utf8')
-        await writeFile(join(bundled, file), original + '\n')
-        const selected = await restart(candidate.version, clientVersion, compatibleRange)
-        assert.notEqual(selected.id, updatedId)
-        let failOnce = true
-        await activateOfficialEnvironments(library, async () => {
-          if (failOnce) {
-            failOnce = false
-            throw new Error('failed to activate shipped replacement')
-          }
-          await synchronize()
-        })
-        assert.equal((await library.list()).packages.find(item => item.bundled).id, updatedId)
-        await restart(candidate.version, clientVersion, compatibleRange)
-        await activateOfficialEnvironments(library, synchronize)
-        for (const [id, expected] of [
-          [envId, original + '\n'],
-          [pinnedSame.id, original],
-        ]) {
-          const installation = await workspace.getInstallation(id)
-          assert.equal(await readFile(join(installation.directory, 'node_modules', name, file), 'utf8'), expected)
-        }
       } finally {
         await locked.release()
       }
@@ -510,5 +528,5 @@ test(
       await library.close()
       await owner.close()
     }
-  },
-)
+  }
+}
