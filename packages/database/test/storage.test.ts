@@ -225,6 +225,29 @@ describe('SQLite persistence and portable snapshots', () => {
     }
   })
 
+  it('migrates an existing installation with no expedition table and imports a pre-expedition backup', async () => {
+    const { store, filename } = await database()
+    const inspect = new Sqlite(filename)
+    try {
+      inspect.exec(
+        "DROP TABLE arcadia_expedition_saves; DELETE FROM kysely_migration WHERE name = '002_expedition_saves'",
+      )
+      expect(await store.schemaStatus()).toBe('migration-required')
+      await expect(store.checkSchema()).rejects.toThrow('STORAGE_MIGRATION_REQUIRED')
+      await store.migrate()
+      const legacy = await store.exportSnapshot()
+      legacy.schemaVersion = 1
+      Reflect.deleteProperty(legacy.records, 'expeditionSaves')
+      legacy.records.servers.push({ id: 'stable', scope: 'server', revision: 4, value: {} })
+      await store.importSnapshot(legacy)
+      expect((await store.get('servers', 'stable'))?.revision).toBe(4)
+      expect(await store.list('expeditionSaves')).toEqual([])
+      expect((await store.exportSnapshot()).schemaVersion).toBe(2)
+    } finally {
+      inspect.close()
+    }
+  })
+
   it('rejects a database migrated by a newer application without modifying it', async () => {
     const { store, filename } = await database()
     const inspect = new Sqlite(filename)

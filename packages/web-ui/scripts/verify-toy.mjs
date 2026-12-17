@@ -59,6 +59,9 @@ try {
       }),
   ])
   assert.equal(await page.getByText('返回大厅').count(), 0)
+  await button('云存档').click()
+  await page.getByText('云存档暂不可用，请在 Toy 中打开').waitFor()
+  await button('关闭').click()
   await button('组建队伍').click()
   await button('出发').click()
   await page.locator('.path-choice').first().click()
@@ -68,14 +71,38 @@ try {
   const name = await opponent.innerText()
   assert.ok(name.trim())
   await page.reload()
-  await page.getByRole('button', { name: /继续远征/ }).click()
+  const resume = page.getByRole('button', { name: /继续远征/ })
+  await resume.waitFor()
+  // Verify the SDK contract with in-memory storage. This never writes to a real Toy account.
+  await page.evaluate(() => {
+    const records = {}
+    globalThis.toy = {
+      isSupport: async name => ['getCloudStorage', 'setCloudStorage'].includes(name),
+      getUserProfile: async () => ({ toyOpenId: 'zip-check' }),
+      getCloudStorage: async keys => Object.fromEntries(keys.filter(k => k in records).map(k => [k, records[k]])),
+      setCloudStorage: async values => Object.assign(records, values),
+    }
+  })
+  await button('云存档').click()
+  await button('存入云端').click()
+  await button('确认上传').click()
+  await page.getByText('已存入云端').waitFor()
+  await button('关闭').click()
+  await button('云存档').click()
+  await button('恢复到本机').click()
+  await button('确认恢复').click()
+  await page.getByText('已恢复云端进度').waitFor()
+  await button('关闭').click()
+  await resume.click()
   await move.waitFor()
   assert.equal(await opponent.innerText(), name)
   const databases = await page.evaluate(async () => (await globalThis.indexedDB.databases()).map(row => row.name))
   assert.ok(databases.includes('arcadia.expedition.toy'))
   assert.ok(!databases.includes('arcadia.expedition.lamp'))
   assert.deepEqual([...new Set(errors)], [])
-  console.log('Toy ZIP verified in a subdirectory with offline SDK/media, team selection, battle and restore')
+  console.log(
+    'Toy ZIP verified in a subdirectory with offline SDK/media, team selection, battle, restore and simulated SDK round-trip',
+  )
 } finally {
   await browser?.close()
   server.close()
