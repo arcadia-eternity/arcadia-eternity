@@ -4,7 +4,8 @@ import { roadWindow, standardLength, type ExpeditionContent, type Journey } from
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Guide, Flag, WarningFilled } from '@element-plus/icons-vue'
-import { skillName, emblemName } from './labels'
+import { skillName, emblemName, stats } from './labels'
+import ArchiveButton from './ArchiveButton.vue'
 import JourneyTeam from './JourneyTeam.vue'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
@@ -31,6 +32,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? road.offers[0].region }}</strong>
+      <ArchiveButton :content="content" :profile="current.profile" compact />
       <button @click="managing = !managing">{{ managing ? '返回行程' : '整备队伍' }}</button>
     </header>
     <JourneyTeam v-if="managing" :content="content" :current="current" :road="road" @act="act" />
@@ -94,6 +96,11 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
             >
             <small v-if="road.offers.length > 1 && o.preview && road.offers.every(option => !option.stop.invitation)"
               >首领 · {{ world.name(o.preview.roster[0]) }}</small
+            >
+            <small v-if="o.scan"
+              ><span v-for="row in o.scan" :key="row.stat"
+                >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
+              ></small
             >
             <small v-if="o.clue"
               >第 {{ o.clue.battle }} 战 · {{ o.clue.location }}有{{ world.name(o.clue.species) }}的踪迹</small
@@ -231,6 +238,14 @@ svg {
   }
   .event button {
     flex: 1;
+  }
+}
+@container (width < 480px) {
+  .itinerary header {
+    gap: 6px;
+  }
+  .itinerary header strong {
+    display: none;
   }
 }
 </style>
