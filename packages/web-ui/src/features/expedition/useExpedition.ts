@@ -10,13 +10,16 @@ import {
   type Checkpoint,
   type SaveStore,
 } from '@arcadia-eternity/expedition'
-import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
+import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/browser'
 import { usePlayerStore } from '@/stores/player'
 import { profileReady, profileStatus } from '@/services/profile'
 import { openExpeditionEnvironment, type ExpeditionEnvironment } from './environment'
 
 export function useExpedition() {
-  const player = usePlayerStore()
+  const toy = import.meta.env.MODE === 'expedition-toy'
+  const player = toy ? undefined : usePlayerStore()
+  const accountKey = computed(() => (toy ? 'local' : player?.isInitialized && profileReady() ? player.id : undefined))
+  const blocked = computed(() => !toy && profileStatus.value === 'blocked')
   const environment = shallowRef<ExpeditionEnvironment>()
   const saves = shallowRef<SaveStore>()
   const saved = shallowRef<Checkpoint>()
@@ -49,8 +52,8 @@ export function useExpedition() {
     }
   }
   async function open() {
-    const account = player.id
-    if (!account || !player.isInitialized || !profileReady()) return
+    const account = accountKey.value
+    if (!account) return
     const controller = new AbortController()
     lease = controller
     const { signal } = controller
@@ -58,7 +61,7 @@ export function useExpedition() {
       const env = await openExpeditionEnvironment('standard', signal)
       if (signal.aborted) return await env.close()
       environment.value = env
-      const storage = lampLocalStore(account)
+      const storage = toy ? toyLocalStore(account) : lampLocalStore(account)
       const record = await storage.read()
       signal.throwIfAborted()
       const cp =
@@ -80,14 +83,10 @@ export function useExpedition() {
     error.value = ''
     await reset()
     if (generation !== ticket) return
-    if (profileStatus.value === 'blocked') return fail(Error('请先恢复本机档案'))
+    if (blocked.value) return fail(Error('请先恢复本机档案'))
     await open()
   }
-  watch(
-    [() => player.isInitialized, () => player.id, profileReady, () => profileStatus.value === 'blocked'],
-    () => void reload(),
-    { immediate: true },
-  )
+  watch([accountKey, blocked], () => void reload(), { immediate: true })
   onUnmounted(() => {
     generation++
     void reset()

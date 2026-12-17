@@ -1,0 +1,28 @@
+import { readdir, readFile, writeFile, rename } from 'node:fs/promises'
+import { relative, join, sep } from 'node:path'
+import { zipSync } from 'fflate'
+await rename('dist-toy/toy.html', 'dist-toy/index.html')
+const files = {}
+for (const entry of await readdir('dist-toy', { recursive: true, withFileTypes: true })) {
+  if (entry.isDirectory()) continue
+  const file = join(entry.parentPath, entry.name)
+  const key = relative('dist-toy', file).split(sep).join('/')
+  if (
+    !entry.isFile() ||
+    /(^|\/)(?:\.|node_modules\/|src\/)/.test(key) ||
+    !/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|tgz|md|txt)$/.test(key)
+  )
+    throw Error('Unsupported Toy file: ' + key)
+  files[key] = await readFile(file)
+}
+for (const key of ['index.html', 'official-content/release.json', 'official-content/media.json', 'ruffle/ruffle.js'])
+  if (!files[key]) throw Error('Missing Toy file: ' + key)
+if (/(?:href|src)=["']\//.test(files['index.html'].toString())) throw Error('Root-relative Toy asset')
+if (files['index.html'].length > 1024 * 1024) throw Error('Toy entry exceeds 1 MiB')
+const count = Object.keys(files).length
+if (count > 2000) throw Error('Too many files for Toy')
+const bytes = zipSync(files)
+const output = 'expedition-toy.zip'
+await writeFile(output + '.tmp', bytes)
+await rename(output + '.tmp', output)
+console.log(output, count + ' files', bytes.length + ' bytes')
