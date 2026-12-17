@@ -1,6 +1,9 @@
 <template>
   <div class="max-w-4xl w-full mx-auto p-6 min-h-[calc(100vh-60px)] flex flex-col justify-start gap-6">
-    <h1 class="text-3xl font-bold text-center text-gray-800">本地对战</h1>
+    <div class="flex items-center justify-between gap-3">
+      <h1 class="text-3xl font-bold text-gray-800">本地对战</h1>
+      <router-link to="/expedition" class="text-blue-600 py-2">阿卡迪亚远征</router-link>
+    </div>
 
     <div class="bg-gray-50 rounded-lg p-6 shadow-lg border border-gray-200">
       <div class="mb-6 p-4 bg-white rounded-md border border-gray-200 flex flex-col gap-3">

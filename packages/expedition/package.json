@@ -1,0 +1,12 @@
+{
+  "name": "@arcadia-eternity/expedition",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@arcadia-eternity/battle": "workspace:*",
+    "@arcadia-eternity/const": "workspace:*"
+  }
+}

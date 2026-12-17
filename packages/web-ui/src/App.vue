@@ -469,7 +469,9 @@
       <div
         v-if="
           !isMobile &&
-          !['Battle', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(String($route.name))
+          !['Battle', 'Expedition', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(
+            String($route.name),
+          )
         "
         class="fixed bottom-4 left-4 z-30 pointer-events-none"
       >

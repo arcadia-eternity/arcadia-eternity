@@ -1,0 +1,13 @@
+{
+  "name": "@arcadia-eternity/expedition-ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/ExpeditionApp.vue",
+    "./host": "./src/host.ts"
+  },
+  "dependencies": {
+    "@arcadia-eternity/expedition": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

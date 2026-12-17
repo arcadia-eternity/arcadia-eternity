@@ -22,6 +22,8 @@
     "clear:cli": "rm -rf dist",
     "generate": "pnpm --filter @arcadia-eternity/schema run generate",
     "cli": "tsx ./bin/cli.ts",
+    "build:expedition:toy": "pnpm --filter @arcadia-eternity/data-pack-base... --filter @arcadia-eternity/content-sdk... --if-present run build && pnpm --filter ./packages/expedition-toy bundle",
+    "verify:expedition:toy": "pnpm --filter ./packages/expedition-toy verify",
     "web:dev": "pnpm --filter @arcadia-eternity/web-ui run dev",
     "desktop:dev": "pnpm --filter @arcadia-eternity/web-ui run dev:desktop",
     "lint": "run-s lint:workspace lint:web lint:unused",

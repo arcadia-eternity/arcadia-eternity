@@ -1,0 +1,20 @@
+{
+  "name": "@arcadia-eternity/expedition-toy",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "bundle": "vite build && node package-zip.mjs",
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.1",
+    "fflate": "0.8.3",
+    "playwright": "catalog:",
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@arcadia-eternity/expedition-ui": "workspace:*",
+    "vue": "^3.5.45"
+  }
+}

@@ -10,10 +10,12 @@ const files = [
   '172de42e6619eac8f371.wasm',
 ]
 
+export const ruffleDirectory = new URL('../node_modules/@ruffle-rs/ruffle/', import.meta.url)
+
 export function ruffleRuntimeHashes() {
   return Object.fromEntries(
     files.map(name => {
-      const bytes = readFileSync(new URL(`../node_modules/@ruffle-rs/ruffle/${name}`, import.meta.url))
+      const bytes = readFileSync(new URL(name, ruffleDirectory))
       return [name, createHash('sha256').update(bytes).digest('hex')]
     }),
   )

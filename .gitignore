@@ -35,3 +35,4 @@ packages/web-ui/.eslintrc-auto-import.json
 # Agent work records and verification artifacts
 .omo/
 .sisyphus/
+/packages/expedition-toy/expedition-toy.zip

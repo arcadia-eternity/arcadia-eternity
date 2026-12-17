@@ -7,6 +7,7 @@
 | 工作                                  | 文档                                                                                                                                         |
 | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | 选择测试与跨宿主检查                  | [测试指南](testing-guide.md)                                                                                                                 |
+| 阿卡迪亚远征                          | [双端架构与首段玩法](design/expedition-product.md)                                                                                           |
 | 官方内容文件、系列归属与批量整理      | [内容结构](guides/content-structure.md)                                                                                                      |
 | 创建 npm 内容包、桌面工作台与外部助手 | [作者入门](guides/ugc-authoring-start.md)、[工具链职责](guides/ugc-toolchain-design.md)                                                      |
 | TypeScript 效果、参数与持续取值       | [Effect SDK](guides/effect-sdk.md)、[效果编写](guides/effect-authoring.md)                                                                   |

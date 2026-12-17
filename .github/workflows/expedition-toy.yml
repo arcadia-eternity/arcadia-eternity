@@ -1,0 +1,32 @@
+name: Verify Expedition Toy
+
+on:
+  workflow_dispatch:
+  # Run on this branch before the workflow is available for dispatch on main.
+  push:
+    branches: [codex/expedition-product]
+    paths: [.github/workflows/expedition-toy.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-ci-dependencies
+      - name: Build the standalone ZIP
+        run: pnpm build:expedition:toy
+      - name: Check ZIP with the official Toy doctor
+        run: |
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/bilibili/toy/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py -o "$RUNNER_TEMP/toy_doctor.py"
+          echo "72f14367f55e99639fbf9641a7b35325e223504f3909cc09e3e79ead7c5f3d06  $RUNNER_TEMP/toy_doctor.py" | sha256sum -c -
+          python3 "$RUNNER_TEMP/toy_doctor.py" packages/expedition-toy/expedition-toy.zip
+      - name: Play a battle from the packaged files
+        run: |
+          pnpm --filter ./packages/expedition-toy exec playwright install --with-deps chromium
+          pnpm verify:expedition:toy

@@ -57,6 +57,8 @@
     "@arcadia-eternity/const": "workspace:^",
     "@arcadia-eternity/content-sdk": "workspace:^",
     "@arcadia-eternity/data-pack-base": "workspace:^",
+    "@arcadia-eternity/expedition": "workspace:*",
+    "@arcadia-eternity/expedition-ui": "workspace:*",
     "@arcadia-eternity/interface": "workspace:^",
     "@arcadia-eternity/p2p-transport": "workspace:^",
     "@arcadia-eternity/pack-loader": "workspace:^",

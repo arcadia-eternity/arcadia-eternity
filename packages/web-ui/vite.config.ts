@@ -12,6 +12,7 @@ import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { expeditionContent } from './scripts/expedition-content.mjs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
 import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
 import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
@@ -42,6 +43,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     mediaTargets,
     dispose,
   } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
+  for (const [name, data] of await expeditionContent()) webContent.set(name, data)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
   if (!['true', 'false'].includes(autoConnect)) throw new Error('VITE_AUTO_CONNECT must be true or false')

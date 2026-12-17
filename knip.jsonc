@@ -13,6 +13,11 @@
       // The host resolves the two official recipe manifests through the SDK.
       "ignoreDependencies": ["@arcadia-eternity/local-profile"],
     },
+    "packages/expedition-toy": {
+      "entry": ["src/main.ts", "vite.config.mjs"],
+      "project": ["src/**/*.{ts,vue}", "*.mjs"],
+      "vite": { "config": [] },
+    },
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
@@ -21,6 +26,7 @@
         "playwright*.config.ts",
         "src/styles.css",
         "scripts/build-web-content.d.mts",
+        "scripts/expedition-content.d.mts",
         "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
         "vite.config.ts",
@@ -29,7 +35,7 @@
       "vitest": {
         "config": [],
       },
-      "ignoreDependencies": ["@ruffle-rs/ruffle", "@electron/rebuild"],
+      "ignoreDependencies": ["@electron/rebuild"],
       "vite": {
         "config": [],
       },

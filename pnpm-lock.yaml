@@ -482,6 +482,46 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(jsdom@31.0.0(@noble/hashes@2.4.0))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
+  packages/expedition:
+    dependencies:
+      '@arcadia-eternity/battle':
+        specifier: workspace:*
+        version: link:../battle
+      '@arcadia-eternity/const':
+        specifier: workspace:*
+        version: link:../const
+
+  packages/expedition-toy:
+    dependencies:
+      '@arcadia-eternity/expedition-ui':
+        specifier: workspace:*
+        version: link:../expedition-ui
+      vue:
+        specifier: ^3.5.42
+        version: 3.5.45(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+    devDependencies:
+      '@vitejs/plugin-vue':
+        specifier: ^6.1.1
+        version: 6.1.1(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      playwright:
+        specifier: 'catalog:'
+        version: 1.66.0
+      vite:
+        specifier: ^8.4.2
+        version: 8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
+
+  packages/expedition-ui:
+    dependencies:
+      '@arcadia-eternity/expedition':
+        specifier: workspace:*
+        version: link:../expedition
+      vue:
+        specifier: ^3.5.42
+        version: 3.5.45(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)
+
   packages/interface:
     dependencies:
       '@arcadia-eternity/const':
@@ -696,6 +736,12 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:^
         version: link:../../packs/base
+      '@arcadia-eternity/expedition':
+        specifier: workspace:*
+        version: link:../expedition
+      '@arcadia-eternity/expedition-ui':
+        specifier: workspace:*
+        version: link:../expedition-ui
       '@arcadia-eternity/interface':
         specifier: workspace:^
         version: link:../interface
