@@ -69,7 +69,10 @@ const battleMethods = [
 ] as const
 export type BattleMethod = (typeof battleMethods)[number]
 
-type WorkerContentOptions = Pick<SandboxContentOptions, 'catalogMs' | 'policy' | 'loadNativeModule' | 'bundle'>
+type WorkerContentOptions = Pick<
+  SandboxContentOptions,
+  'catalogMs' | 'policy' | 'loadNativeModule' | 'bundle' | 'extension'
+>
 
 class SandboxEnvironmentContentCache {
   private key?: string
