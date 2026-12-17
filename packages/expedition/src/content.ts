@@ -1,3 +1,5 @@
+import type { RewardCatalog } from './rewards/catalog'
+import { standardRewards } from './rewards/standard'
 import type { Profile } from './profile/profile'
 import { sha256Hex } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
@@ -18,7 +20,12 @@ const definition = z.strictObject({
 })
 export type Family = z.infer<typeof definition>
 const groupsSchema = z.array(z.object({ id, species: ids }))
-export function registerExpedition(index: ContentIndex, groups: unknown, input: unknown) {
+export function registerExpedition(
+  index: ContentIndex,
+  groups: unknown,
+  input: unknown,
+  rewards: RewardCatalog = standardRewards,
+) {
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')
   for (const n of config.natures) index.getNature(n)
@@ -82,9 +89,10 @@ export function registerExpedition(index: ContentIndex, groups: unknown, input: 
   }
   return {
     canCapture,
+    rewards,
     index,
     revision: sha256Hex(
-      JSON.stringify([index.revision, config, [...bySpecies].map(([species, f]) => [species, f.id])]),
+      JSON.stringify([index.revision, rewards.revision, config, [...bySpecies].map(([species, f]) => [species, f.id])]),
     ),
     natures: Object.freeze(config.natures),
     families: Object.freeze(config.families),

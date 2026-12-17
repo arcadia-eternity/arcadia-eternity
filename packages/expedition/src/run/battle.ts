@@ -106,8 +106,8 @@ export function observeBattle(
       if (winner !== identity(key, 'player'))
         return { campaign: { ...c, run: { ...carried, phase: { kind: 'failed' as const } } }, hatched: [] }
       const e = c.run.phase.encounter
-      const next = { ...carried, wins: carried.wins + 1 }
-      const rewards = hatchery.victory(c.profile)
+      const { run: next, bonuses } = content.rewards.victory({ ...carried, wins: carried.wins + 1 }, e.kind)
+      const rewards = hatchery.victory(c.profile, 1 + bonuses.incubation)
       let profile = rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
@@ -116,7 +116,15 @@ export function observeBattle(
       const capture =
         e.capture && family && content.canCapture(family, profile, e.kind) && Object.values(next.capsules).some(Boolean)
       const phase: Run['phase'] =
-        capture && e.capture ? { kind: 'capture', target, attempt: 0, ...e.capture } : afterCapture(next)
+        capture && e.capture
+          ? {
+              kind: 'capture',
+              target,
+              attempt: 0,
+              ...e.capture,
+              baseChance: Math.min(1, e.capture.baseChance + bonuses.capturePoints / 100),
+            }
+          : afterCapture(next)
       return { campaign: { ...c, profile, run: { ...next, phase } }, hatched: rewards.hatched }
     },
   }

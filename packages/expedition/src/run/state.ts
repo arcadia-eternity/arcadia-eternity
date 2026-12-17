@@ -55,7 +55,12 @@ const phase = z.discriminatedUnion('kind', [
     attempt: count,
   }),
   z.strictObject({ kind: z.literal('recruit'), target: member, attempt: count }),
-  z.strictObject({ kind: z.literal('reward') }),
+  z.strictObject({
+    kind: z.literal('reward'),
+    round: count,
+    sequence: count,
+    offers: z.strictObject({ free: z.array(id), shelf: z.array(id), sold: z.array(id) }).optional(),
+  }),
   z.strictObject({ kind: z.literal('failed') }),
   z.strictObject({ kind: z.literal('cleared') }),
 ])
@@ -69,6 +74,7 @@ export const runSchema = z
     team,
     lead: z.nanoid(),
     coins: count,
+    relics: z.record(id, z.int().positive()),
     capsules: stock,
     phase,
   })
@@ -93,5 +99,5 @@ export function journey(c: Campaign): Journey {
   return { ...c, run: c.run }
 }
 export function afterCapture(r: Run): Run['phase'] {
-  return r.wins === standardLength ? { kind: 'cleared' } : { kind: 'reward' }
+  return r.wins === standardLength ? { kind: 'cleared' } : { kind: 'reward', round: 0, sequence: 0 }
 }

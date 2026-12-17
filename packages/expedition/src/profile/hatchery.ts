@@ -123,12 +123,13 @@ export function createHatchery(content: ExpeditionContent) {
     return { pet, profile: collect(content, { ...p, duplicates }, pet, 'hatch') }
   }
 
-  function victory(p: Profile) {
+  function victory(p: Profile, steps = 1) {
+    if (!Number.isSafeInteger(steps) || steps < 1) throw Error('Invalid incubation')
     const eggs: Egg[] = []
     const hatched: Acquisition[] = []
     let profile = { ...p, wins: p.wins + 1, eggs }
     for (const e of p.eggs) {
-      if (e.remaining > 1) eggs.push({ ...e, remaining: e.remaining - 1 })
+      if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
       else {
         const result = hatch(profile, e)
         profile = result.profile
