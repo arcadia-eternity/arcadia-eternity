@@ -3,9 +3,11 @@ import { individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { capacity, count, egg, id, pity, voucher, zeroPity } from './eggs'
 
-export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
+import { ivs, team, standardLength } from '../run/member'
+export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
 const entry = z.strictObject({
+  origin: id.optional(),
   best: ivs,
   natures: z.array(id).min(1).refine(unique),
   hidden: z.array(id).refine(unique),
@@ -14,9 +16,27 @@ const entry = z.strictObject({
   hatched: count,
   captured: count,
 })
+export const historyRecord = z
+  .strictObject({
+    serial: count,
+    seed: id,
+    story: id,
+    path: z.array(id).max(6).refine(unique),
+    wins: count.max(standardLength),
+    cleared: z.boolean(),
+    team,
+    starters: z.array(id).min(1).max(6).refine(unique),
+    relics: z.record(id, z.int().positive()),
+  })
+  .refine(record => record.cleared === (record.wins === standardLength))
+
 export const profileSchema = z
   .strictObject({
     seed: id,
+    history: z
+      .array(historyRecord)
+      .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))
+      .default([]),
     collection: z.record(id, entry),
     tickets: z.record(voucher, count),
     eggs: z.array(egg).max(capacity),
@@ -58,6 +78,7 @@ export function collect(
   p: Profile,
   pet: Acquisition,
   source: 'starter' | 'capture' | 'hatch',
+  origin?: string,
 ): Profile {
   const f = content.family(pet.family)
   if (f.finale && (source !== 'capture' || !content.canCapture(f, p, 'final'))) throw Error('Finale partner locked')
@@ -72,6 +93,9 @@ export function collect(
   const best = { ...(previous?.best ?? individualValueSpread(0)) }
   for (const stat of Object.values(StatType)) best[stat] = Math.max(best[stat], pet.ivs[stat])
   const current = entry.parse({
+    origin: previous
+      ? previous.origin
+      : (origin ?? { starter: '初始伙伴', capture: '捕捉', hatch: '精元孵化' }[source]),
     best,
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],
     hidden: [...new Set([...(previous?.hidden ?? []), ...(pet.hidden ? [pet.hidden] : [])])],

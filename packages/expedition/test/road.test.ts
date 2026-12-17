@@ -2,6 +2,8 @@ import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
   checkpointFor,
+  archiveJourney,
+  collectionGuide,
   collect,
   journey,
   journeyBattleInput,
@@ -73,6 +75,55 @@ function start() {
   const profile = collect(game, newProfile('collection'), { ...choice, ivs: individualValueSpread(24) }, 'starter')
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
+
+it('derives locked and unlocked guides from acquisition lines and actual gates', () => {
+  const c = start()
+  const guide = collectionGuide(game, c.profile)
+  const dilan = guide.find(e => e.family === 'dilan')!
+  expect(dilan.forms).toEqual(['pet_dilan', 'pet_didilan', 'pet_dilante'])
+  expect(dilan.moves.find(m => m.id === 'skill_dixiulazhinu')).toMatchObject({
+    unlocked: false,
+    hint: '以该形态在场赢得邀战',
+  })
+  expect(guide.find(e => e.family === 'sadan')?.gate).toEqual({ owned: 1, total: 2, missing: ['xiuxiu'], ready: false })
+  const p = collect(
+    game,
+    c.profile,
+    { family: 'xiuxiu', nature: 'Hardy', ivs: individualValueSpread(10) },
+    'capture',
+    '邀战',
+  )
+  expect(collectionGuide(game, p).find(e => e.family === 'sadan')?.gate?.ready).toBe(true)
+  const duplicate = collect(game, p, { family: 'xiuxiu', nature: 'Hardy', ivs: individualValueSpread(31) }, 'hatch')
+  expect(duplicate.collection.xiuxiu.origin).toBe('邀战')
+})
+
+it('archives the final build exactly once and recovers older pending summaries without replaying progress', () => {
+  const c = start()
+  for (let wins = 0; wins < 60; wins++) {
+    c.run.wins = wins
+    const window = roadWindow(game, c)
+    c.run.path = window.offers[0].path
+  }
+  c.run.phase = { kind: 'cleared' }
+  c.run.wins = 60
+  c.run.relics = { 'treasure-bowl': 2 }
+  const archived = archiveJourney(c)
+  expect(archiveJourney(archived)).toBe(archived)
+  const save = checkpointFor(game, owner, 1, archived)
+  const old = JSON.parse(JSON.stringify(save))
+  delete old.campaign.profile.history
+  expect(restore(game, owner, old)).toEqual(save)
+  expect(restore(game, owner, save).campaign.profile.history).toHaveLength(1)
+  const newer = launch(game, archived, 'again', [starterOptions(game, c.profile, 'dilan').choice])
+  expect(newer.run.team[0].level).toBe(spec.startLevel)
+  expect(newer.run.relics).toEqual({})
+  c.run.relics['treasure-bowl'] = 5
+  expect(newer.profile.history[0].relics).toEqual({ 'treasure-bowl': 2 })
+  const corrupt = structuredClone(save)
+  corrupt.campaign.profile.history.push(corrupt.campaign.profile.history[0])
+  expect(() => restore(game, owner, corrupt)).toThrow()
+})
 
 it('binds route offers to the seed and checks the actual encounter before resume or dispatch', () => {
   const c = start()

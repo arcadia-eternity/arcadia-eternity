@@ -1,50 +1,13 @@
-import { Gender, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
+import { maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { capacity, count, id, voucher } from '../profile/eggs'
-import { ivs, profileSchema } from '../profile/profile'
+import { team, member, standardLength } from './member'
+export { member, standardLength, type Member } from './member'
+import { profileSchema } from '../profile/profile'
 
 export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
 export type Capsule = z.infer<typeof capsule>
 export const stock = z.record(capsule, count.max(99))
-export const standardLength = 60
-export const member = z.strictObject({
-  id: z.nanoid(),
-  name: id,
-  species: id,
-  level: z.int().positive().max(trainingLimits.level),
-  nature: id,
-  gender: z.enum(Gender),
-  height: z.number().positive(),
-  weight: z.number().positive(),
-  ivs,
-  evs: z
-    .record(z.enum(StatType), count.max(trainingLimits.effort))
-    .refine(v => Object.values(v).reduce((n, x) => n + x, 0) <= trainingLimits.effortTotal),
-  skills: z
-    .array(id)
-    .min(1)
-    .max(maxEquippedSkills)
-    .refine(s => new Set(s).size === s.length),
-  ability: id.optional(),
-  emblem: id.optional(),
-  partnerGems: z.record(id, z.int().positive()).optional(),
-  gems: z
-    .record(
-      id,
-      z
-        .array(id)
-        .min(1)
-        .refine(s => new Set(s).size === s.length),
-    )
-    .default({}),
-  hp: z.number().min(0).max(1),
-})
-export type Member = z.infer<typeof member>
-const team = z
-  .array(member)
-  .min(1)
-  .max(6)
-  .refine(s => new Set(s.map(m => m.id)).size === s.length)
 export const encounter = z
   .strictObject({
     id,

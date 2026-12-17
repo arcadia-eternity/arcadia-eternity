@@ -115,7 +115,7 @@ export function registerRewards(config: Economy) {
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
       })
   }
-  function benefits(r: Run) {
+  function benefits(r: Pick<Run, 'relics'>) {
     const values: Benefits = {
       incomePercent: 0,
       discountPercent: 0,

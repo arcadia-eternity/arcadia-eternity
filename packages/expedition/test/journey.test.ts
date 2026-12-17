@@ -205,7 +205,23 @@ it('applies opening health ratios while omitting fainted members, and leaves egg
     await system.submitAction({ type: 'surrender', player: player.id })
     const result = await watch.settle(sent)
     expect(result.campaign.run.phase.kind).toBe('failed')
-    expect(result.campaign.profile).toEqual(sent.profile)
+    expect(result.campaign.profile).toEqual({
+      ...sent.profile,
+      history: [
+        {
+          serial: 0,
+          seed: 'carry',
+          story: sent.run.story,
+          path: [],
+          cleared: false,
+          wins: 0,
+          team: result.campaign.run.team,
+          starters: ['dilan', 'xiuxiu'],
+          relics: {},
+        },
+      ],
+    })
+    expect(result.campaign.profile.history[0].team).not.toBe(result.campaign.run.team)
     expect(result.campaign.run.team[0].hp).toBe(0)
     const again = depart(content, result.campaign, 'new', [start], rules)
     expect(again.run.team[0].hp).toBe(1)

@@ -1,6 +1,7 @@
 import { finalBoss } from '../standard/bosses'
 import { schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
+import { archiveJourney } from './history'
 import { victoryReport } from './report'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
@@ -165,7 +166,7 @@ export function observeBattle(
       if (winner === undefined) throw Error('Missing battle end')
       const { run: carried, captured } = carry(c.run, key, state, winner)
       if (winner !== identity(key, 'player'))
-        return { campaign: { ...c, run: { ...carried, phase: { kind: 'failed' as const } } }, hatched: [] }
+        return { campaign: archiveJourney({ ...c, run: { ...carried, phase: { kind: 'failed' } } }), hatched: [] }
       const e = c.run.phase.encounter
       const { run: rewarded, bonuses } = content.rewards.victory(
         { ...carried, wins: carried.wins + 1 },
@@ -217,7 +218,7 @@ export function observeBattle(
               baseChance: Math.min(1, e.capture.baseChance + bonuses.capturePoints / 100),
             }
           : afterCapture(next)
-      return { campaign: { ...c, profile, run: { ...next, phase } }, hatched: rewards.hatched }
+      return { campaign: archiveJourney({ ...c, profile, run: { ...next, phase } }), hatched: rewards.hatched }
     },
   }
 }

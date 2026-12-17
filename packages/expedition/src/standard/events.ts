@@ -36,6 +36,7 @@ function share(
         c.profile,
         { family: family.id, ivs: guest.ivs, nature: guest.nature },
         'capture',
+        world.region(region).name + ' · ' + label,
       )
       return { ...c, profile, run: { ...c.run, team: c.run.team.length < 6 ? [...c.run.team, guest] : c.run.team } }
     },
@@ -53,6 +54,7 @@ function heal(ctx: EventContext, label: string): EventOption[] {
 }
 const kitchen: RoadEvent = {
   id: 'kitchen',
+  recruits: ['pet_binghutun', 'pet_nuoji'].map(species => ({ species, source: '草目 · 七味小厨' })),
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'grass') return
     return {
@@ -69,6 +71,7 @@ const kitchen: RoadEvent = {
 }
 const bottle: RoadEvent = {
   id: 'bottle',
+  recruits: [{ species: 'pet_ruike', source: '水脉 · 漩涡谷地的许愿瓶' }],
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'water') return
     return {
@@ -81,6 +84,7 @@ const bottle: RoadEvent = {
 }
 const contest: RoadEvent = {
   id: 'garden',
+  recruits: [{ species: 'pet_bifu', source: '虫群 · 凤凰杯种植赛' }],
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'bug') return
     return {
