@@ -1,0 +1,70 @@
+import { sha256Hex } from '@arcadia-eternity/const'
+import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import { z } from 'zod'
+import { id, tier } from './profile/eggs'
+
+const ids = z.array(id).refine(values => new Set(values).size === values.length)
+const definition = z.strictObject({
+  id: id.regex(/^[a-z][a-z0-9_.:-]*$/).refine(s => !Object.hasOwn(Object.prototype, s)),
+  starter: id,
+  cost: z.number().positive(),
+  discounts: z.array(z.strictObject({ price: z.int().positive(), cost: z.number().positive() })),
+  common: ids,
+  rare: ids,
+  trial: ids,
+  egg: z.strictObject({ tier, weight: z.int().positive(), candy: z.int().positive() }).optional(),
+})
+export type Family = z.infer<typeof definition>
+const groupsSchema = z.array(z.object({ id, species: ids }))
+export function registerExpedition(index: ContentIndex, groups: unknown, input: unknown) {
+  const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
+  if (!config.natures.length) throw Error('Missing natures')
+  for (const n of config.natures) index.getNature(n)
+  const source = new Map<string, string[]>()
+  for (const group of groupsSchema.parse(groups)) {
+    if (source.has(group.id)) throw Error('Duplicate family: ' + group.id)
+    source.set(group.id, group.species)
+  }
+  const byId = new Map<string, Family>(),
+    bySpecies = new Map<string, Family>()
+  for (const family of config.families) {
+    const species = source.get(family.id)
+    if (!species?.includes(family.starter) || byId.has(family.id) || index.getSpecies(family.starter).battleOnly)
+      throw Error('Invalid starter family: ' + family.id)
+    const hidden = new Set<string>()
+    for (const member of species) {
+      const record = index.getSpecies(member)
+      if (record.battleOnly) continue
+      if (bySpecies.has(member)) throw Error('Ambiguous family: ' + member)
+      bySpecies.set(member, family)
+      for (const skill of record.learnable_skills) if (skill.hidden) hidden.add(skill.skill_id)
+    }
+    for (const skill of [...family.common, ...family.rare, ...family.trial]) {
+      if (!hidden.delete(skill)) throw Error('Invalid or duplicated hidden move: ' + skill)
+    }
+    if (family.rare.length && !family.common.length) throw Error('Missing regular hidden moves')
+    for (const [i, discount] of family.discounts.entries())
+      if (discount.cost >= (i ? family.discounts[i - 1].cost : family.cost)) throw Error('Invalid discount')
+    for (const list of [family.common, family.rare, family.trial, family.discounts]) Object.freeze(list)
+    for (const discount of family.discounts) Object.freeze(discount)
+    if (family.egg) Object.freeze(family.egg)
+    byId.set(family.id, Object.freeze(family))
+  }
+  function family(key: string) {
+    const value = byId.get(key)
+    if (!value) throw Error('Unknown family: ' + key)
+    return value
+  }
+  return {
+    index,
+    revision: sha256Hex(
+      JSON.stringify([index.revision, config, [...bySpecies].map(([species, f]) => [species, f.id])]),
+    ),
+    natures: Object.freeze(config.natures),
+    families: Object.freeze(config.families),
+    family,
+    find: (key: string) => byId.get(key),
+    forSpecies: (species: string) => bySpecies.get(species),
+  }
+}
+export type ExpeditionContent = ReturnType<typeof registerExpedition>

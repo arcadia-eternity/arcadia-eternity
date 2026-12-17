@@ -1,0 +1,120 @@
+import { expect, it } from 'vitest'
+import { openActionWindow } from '@arcadia-eternity/battle/systems'
+import { individualValueSpread } from '@arcadia-eternity/const'
+import {
+  award,
+  collect,
+  createDiscount,
+  createHatchery,
+  departureCost,
+  newProfile,
+  profileSchema,
+  registerExpedition,
+} from '../src'
+import { slot, resolveRoll, zeroPity } from '../src/profile/eggs'
+import { config, content, groups, index } from './base'
+
+const h = createHatchery(content)
+const dilan = { family: 'dilan', ivs: individualValueSpread(10), nature: 'Hardy' }
+const fresh = () => collect(content, newProfile('arcadia'), dilan, 'starter')
+it('counts every slot, including the two separate legendary rolls', () => {
+  for (const m of ['moves', 'legendary'] as const) {
+    const counts = Array.from({ length: 256 }, (_, n) => slot(n, m)).reduce<Record<string, number>>(
+      (a, t) => ({ ...a, [t]: (a[t] ?? 0) + 1 }),
+      {},
+    )
+    expect(counts).toEqual({
+      common: m === 'moves' ? 203 : 202,
+      rare: 44,
+      epic: 7,
+      legendary: 1,
+      special: 1,
+      ...(m === 'legendary' ? { featured: 1 } : {}),
+    })
+  }
+  expect(h.banner(0)).not.toBe(h.banner(1))
+  expect(h.banner(0)).toBe(createHatchery(content).banner(0))
+})
+it('prioritizes unmet tiers only on a common roll and counts featured misses twice', () => {
+  const p = { rare: 9, epic: 59, legendary: 412 }
+  expect(resolveRoll(0, 'legendary', p)).toMatchObject({ tier: 'special', misses: { legendary: 414 } })
+  const a = resolveRoll(55, 'moves', p)
+  expect(a.tier).toBe('legendary')
+  const b = resolveRoll(55, 'moves', a.misses)
+  expect(b.tier).toBe('epic')
+  expect(resolveRoll(55, 'moves', b.misses).tier).toBe('rare')
+  expect(resolveRoll(53, 'legendary', zeroPity())).toMatchObject({
+    tier: 'legendary',
+    featured: true,
+    misses: { legendary: 0 },
+  })
+})
+it('replays a paid draw exactly once and never accepts a partial batch', () => {
+  const p = award(fresh(), { kind: 'clear', starters: ['dilan'] })
+  const cp = { window: 'account', sequence: 0, state: p }
+  const open = () => openActionWindow(cp, [h.draw, h.exchange], () => false)
+  const w = open()
+  w.execute(h.draw('legendary', 'gold', 12))
+  const after = w.checkpoint.state
+  expect(after.eggs).toHaveLength(25)
+  expect(after.eggs.some(e => e.tier === 'epic')).toBe(true)
+  expect(after.tickets.gold).toBe(0)
+  expect(p.tickets.gold).toBe(1)
+  expect(p.eggs).toEqual([])
+  const restored = open()
+  restored.replay(JSON.parse(JSON.stringify(w.records[0])))
+  expect(restored.checkpoint).toEqual(w.checkpoint)
+  expect(() => restored.replay(w.records[0])).toThrow(/sequence/)
+  expect(() => w.execute(h.draw('moves', 'gold', 12))).toThrow()
+  let full = { ...p, tickets: { ...p.tickets, gold: 5 } }
+  for (let i = 0; i < 3; i++) full = h.draw.execute(full, ['moves', 'gold', 12])
+  expect(() => h.draw.execute(full, ['moves', 'gold', 12])).toThrow()
+  expect(full.eggs.length).toBe(75)
+  expect(full.tickets.gold).toBe(2)
+})
+it('hatches in serial order across saves, respecting species pity and excluding candy and banner eggs', () => {
+  const p = fresh()
+  const ready = profileSchema.parse({
+    ...p,
+    serial: 4,
+    duplicates: { rare: 9, legendary: 9, epic: 0 },
+    eggs: [
+      { tier: 'rare', serial: 0, remaining: 1, source: 'moves' },
+      { tier: 'legendary', serial: 1, remaining: 1, source: 'legendary', target: h.banner(0) },
+      { tier: 'rare', serial: 2, remaining: 1, source: 'candy', target: 'dilan' },
+      { tier: 'common', serial: 3, remaining: 10, source: 'legendary' },
+    ],
+  })
+  const { profile, hatched } = h.victory(ready)
+  expect(hatched.map(a => a.family)).toEqual(['xiuxiu', h.banner(0), 'dilan'])
+  expect(profile.duplicates).toEqual({ rare: 0, epic: 0, legendary: 9 })
+  expect(profile.eggs).toEqual([{ ...ready.eggs[3], remaining: 9 }])
+  expect(profile.collection.dilan.hidden).toHaveLength(1)
+  expect(profile.collection.dilan.hidden).not.toContain('skill_dixiulazhinu')
+  expect(profile.collection.dilan.hatched).toBe(1)
+  expect(profile.collection.dilan.candy).toBe(2)
+  expect(h.victory(profileSchema.parse(JSON.parse(JSON.stringify(ready))))).toEqual({ profile, hatched })
+  expect(() => h.victory({ ...ready, eggs: [{ ...ready.eggs[1], target: 'sadan' }] })).toThrow()
+})
+it('applies per-stat maxima, ribbon rewards and exclusive candy spending without changing past records', () => {
+  const p = collect(content, fresh(), { ...dilan, ivs: { ...individualValueSpread(4), spe: 31 } }, 'hatch')
+  expect(p.collection.dilan.best).toEqual({ ...individualValueSpread(10), spe: 31 })
+  expect(departureCost(content, p, 'dilan')).toBe(3)
+  const reduced = createDiscount(content).execute(p, ['dilan'])
+  expect(departureCost(content, reduced, 'dilan')).toBe(2)
+  expect(() => h.exchange.execute(reduced, ['dilan'])).toThrow()
+  const paid = h.exchange.execute(p, ['dilan'])
+  expect(paid.eggs[0]).toMatchObject({ target: 'dilan', remaining: 25 })
+  expect(paid.collection.dilan.candy).toBe(0)
+  const win = { kind: 'clear', starters: ['dilan'] } as const
+  expect(award(award(p, win), win).tickets).toEqual({ regular: 0, plus: 1, premium: 1, gold: 1 })
+})
+it('validates base family ownership, trial exclusivity and loaded references before play', () => {
+  for (const common of [['skill_dixiulazhinu'], ['skill_paida'], ['skill_unknown']]) {
+    expect(() =>
+      registerExpedition(index, groups, { ...config, families: [{ ...config.families[0], common }] }),
+    ).toThrow()
+  }
+  expect(content.forSpecies('pet_didilan')?.id).toBe('dilan')
+  expect(content.forSpecies('pet_baozousadan')).toBeUndefined()
+})
