@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, type ServerInfo } from '@arcadia-eternity/protocol'
+import { PROTOCOL_VERSION, type ManagementCapabilities, type ServerInfo } from '@arcadia-eternity/protocol'
 import { defineConfig, type UserConfig } from 'vite'
 import base from './vite.config.ts'
 
@@ -7,6 +7,15 @@ const serverInfo: ServerInfo = {
   bootId: 'offline-boot',
   authModes: ['guest'],
   protocolVersion: PROTOCOL_VERSION,
+}
+
+// Capabilities are public even when the caller has no management session.
+const capabilities: ManagementCapabilities = {
+  serverId: serverInfo.serverId,
+  workspaceId: 'offline-workspace',
+  supportedFeatures: [],
+  isAdministrator: false,
+  resourceRestrictions: [],
 }
 
 // Only the offline Playwright server runs without a backend. Serve discovery here
@@ -31,6 +40,8 @@ export default defineConfig(async (env): Promise<UserConfig> => {
                 return send(200, serverInfo)
               case 'GET /api/v1/environments':
                 return send(200, { protocolVersion: PROTOCOL_VERSION, environments: [] })
+              case 'GET /api/management/v1/capabilities':
+                return send(200, capabilities)
               case 'GET /api/management/v1/session':
               case 'POST /api/management/v1/session/refresh':
               case 'POST /api/management/v1/session/account':
