@@ -5,9 +5,10 @@ import { parseBattleWorkerPolicy } from '@/config/battleWorkers'
 const policy = parseBattleWorkerPolicy(import.meta.env)
 let manager: BattleWorkerManager | undefined
 
-export function getBattleWorkers(): BattleWorkerManager {
-  manager ??= new BattleWorkerManager(() => {
-    const worker = new BattleWorker()
+// A bundled worker needs its own pool. The caller owns and disposes that pool.
+export function createBrowserBattleWorkers(create: () => Worker): BattleWorkerManager {
+  return new BattleWorkerManager(() => {
+    const worker = create()
     return {
       endpoint: worker,
       terminate: () => worker.terminate(),
@@ -23,7 +24,9 @@ export function getBattleWorkers(): BattleWorkerManager {
       },
     }
   }, policy)
-  return manager
+}
+export function getBattleWorkers(): BattleWorkerManager {
+  return (manager ??= createBrowserBattleWorkers(() => new BattleWorker()))
 }
 if (typeof window !== 'undefined')
   window.addEventListener('pagehide', () => {

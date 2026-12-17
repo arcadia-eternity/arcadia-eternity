@@ -11,11 +11,14 @@ import {
 } from './contracts'
 import type { SandboxEnvironment } from './runtime'
 
-// Set by the Node Worker entry only. Never taken from the environment or session input.
+import { bundledLoader, type BundledEffects } from './native-factories'
+
+// Set by the host only. Never taken from the environment or session input.
 type EffectFactories = Pick<ArenaEffectModule, 'createCatalog' | 'createEffects'>
 export type NativeEffectLoader = (artifact: EffectModuleArtifact) => Promise<EffectFactories>
 export interface SandboxContentOptions {
   readonly loadNativeModule?: NativeEffectLoader
+  readonly bundle?: BundledEffects
   readonly grouping?: 'package' | 'environment'
   readonly skillParameters?: SkillParameterPolicy
   readonly catalogMs?: number
@@ -60,12 +63,15 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
     }
     const grouped = options.grouping === 'environment'
     const nativeModules: EffectFactories[] = []
-    if (options.loadNativeModule && environment.modules.length) {
+    if (options.bundle && options.loadNativeModule)
+      throw new SandboxFault('permission', 'battle', 'Ambiguous native effect authority')
+    const loadNativeModule = options.bundle ? bundledLoader(environment, options.bundle) : options.loadNativeModule
+    if (loadNativeModule && environment.modules.length) {
       validateEffectArtifacts(
         environment.modules.map(entry => entry.artifact),
         sandboxPolicy,
       )
-      for (const entry of environment.modules) nativeModules.push(await options.loadNativeModule(entry.artifact))
+      for (const entry of environment.modules) nativeModules.push(await loadNativeModule(entry.artifact))
     } else if (grouped && environment.modules.length)
       modules.push(
         await ArenaEffectModule.prepareGroup(
@@ -76,8 +82,7 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
     else
       for (const entry of environment.modules)
         modules.push(await ArenaEffectModule.prepare(entry.artifact, options.policy))
-    const moduleFor = (index: number) =>
-      options.loadNativeModule ? nativeModules[index] : modules[grouped ? 0 : index]
+    const moduleFor = (index: number) => (loadNativeModule ? nativeModules[index] : modules[grouped ? 0 : index])
     const usedExports = new Set(
       (environment.data.behaviors ?? []).map(
         raw => (raw as { implementation: { exportId: string } }).implementation.exportId,

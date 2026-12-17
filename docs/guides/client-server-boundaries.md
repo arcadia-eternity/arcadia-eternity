@@ -52,3 +52,9 @@ SWF 是可执行媒体。保留原作素材和必要的动画脚本，但将整�
 - [#251](https://github.com/arcadia-eternity/arcadia-eternity/issues/251)：桌面远程游玩与本地管理权限。
 - [#252](https://github.com/arcadia-eternity/arcadia-eternity/issues/252)：浏览器 SWF 隔离与原作兼容。
 - [#253](https://github.com/arcadia-eternity/arcadia-eternity/issues/253)：桌面 SWF 隔离与故障恢复。
+
+## 客户端内置战斗效果
+
+普通网页、本地对战、房间、P2P 和创作预览继续使用原隔离策略。客户端维护者可以为随版本发布的特定本地环境单独构建入口。构建时从锁定的环境生成 `environmentDigest`，将摘要和经授权的静态工厂导入绑定为 `BundledEffects`。摘要覆盖完整环境 JSON 的字节表示，包括数据、修订、模块顺序、角色、命名空间和效果产物。构建后保持键顺序，禁止从运行时输入重新产生受信任摘要。
+
+独立 Worker 入口使用 `exposeBundledBattleWorker`，浏览器宿主用 `createBrowserBattleWorkers` 单独管理和释放该池。进程内宿主可通过 `prepareSandboxContent(environment, { bundle })` 准备同一目录，每场配对调用 `beginSession` 和 `endSession`，通过 `createHostBattle` 和 `LocalBattleSystem` 建立新对局。释放最后一个会话后销毁目录。拒绝不匹配的环境，不求值安装目录、存档或网络中的源码。第三方内容和普通 Worker 无权切换执行方式。

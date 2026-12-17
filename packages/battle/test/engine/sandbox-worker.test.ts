@@ -13,7 +13,8 @@ import officialEffectArtifact from '@arcadia-eternity/data-pack-base/effects?eff
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import input from '../fixtures/official-switch.input.json'
 import { BattleMessageType, BattleStatus, createContentCatalog } from '../../engine'
-import { LocalBattleSystem, type BattleHost } from '../../host'
+import { environmentDigest, prepareSandboxContent } from '../../sandbox-effects'
+import { LocalBattleSystem, createHostBattle, type BattleHost } from '../../host'
 import type { SandboxBattleInput } from '../../src/sandbox/runtime'
 
 const managers: Pick<BattleWorkerManager, 'dispose'>[] = []
@@ -168,6 +169,76 @@ it('runs the complete official catalog inside a dedicated Worker with Arena and 
   expect(host.status().at(-1)?.cleanup, host.status().at(-1)?.cleanupFault).toBe('graceful')
   await expect(battle.getState()).rejects.toThrow(/disposed/)
 }, 30_000)
+
+it('reuses the built-in catalog across fresh battles and matches the isolated official trace', async () => {
+  const spec = fixture()
+  const { environment } = spec
+  const bundle = {
+    environmentSha256: environmentDigest(environment),
+    factories: new Map([[officialEffectArtifact.packageId, { createCatalog, createEffects }]]),
+  }
+  const prepared = await prepareSandboxContent(environment, { bundle })
+  try {
+    expect(prepared.vmCount).toBe(0)
+    const isolated = await manager({ cleanupMs: 5000 }).create(spec)
+    await isolated.ready()
+    const expected = await drive(isolated)
+    await isolated.cleanup()
+    for (let i = 0; i < 2; i++) {
+      prepared.beginSession()
+      const system = new LocalBattleSystem(createHostBattle(prepared.content, spec), prepared.content)
+      try {
+        await system.ready()
+        expect(await drive(system)).toEqual(expected)
+      } finally {
+        await system.cleanup()
+        prepared.endSession()
+      }
+    }
+  } finally {
+    prepared.dispose()
+  }
+  expect(() => prepared.beginSession()).toThrow(/disposed/)
+}, 30_000)
+
+it('checks all pinned material before calling any built-in factory and never evaluates supplied code', async () => {
+  const { environment } = small("throw Error('dynamic evaluation')")
+  const first = environment.modules[0]
+  const second = { ...first, namespace: 'next', artifact: { ...first.artifact, packageId: 'next' } }
+  const pinned = { ...environment, modules: [first, second] }
+  let calls = 0
+  const factory = {
+    createEffects() {
+      calls++
+      return []
+    },
+  }
+  const bundle = {
+    environmentSha256: environmentDigest(pinned),
+    factories: new Map([
+      ['test', factory],
+      ['next', factory],
+    ]),
+  }
+  for (const altered of [
+    { revision: 'forged' },
+    { data: { ...environment.data, species: [] } },
+    { modules: [first] },
+    { modules: [second, first] },
+    { modules: [first, { ...second, namespace: 'other' }] },
+    { modules: [first, { ...second, role: 'catalog' as const }] },
+    { modules: [first, { ...second, artifact: { ...second.artifact, source: 'export {}' } }] },
+  ]) {
+    await expect(prepareSandboxContent({ ...pinned, ...altered }, { bundle })).rejects.toMatchObject({
+      code: 'permission',
+    })
+  }
+  expect(calls).toBe(0)
+  const prepared = await prepareSandboxContent(pinned, { bundle })
+  expect(prepared.vmCount).toBe(0)
+  prepared.dispose()
+  await expect(prepareSandboxContent(pinned)).rejects.toThrow()
+})
 
 it('matches the official Arena turn trace in a native Node worker', async () => {
   const host = createNodeBattleWorkerManager({ reuseWorkers: true, vmGrouping: 'environment' }, 'native')
