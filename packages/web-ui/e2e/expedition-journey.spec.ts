@@ -108,3 +108,70 @@ test('a full collection keeps the team visible while finding starters on desktop
   await expect(page.locator('.formation')).toHaveJSProperty('clientWidth', 390)
   expect(errors).toEqual([])
 })
+
+for (const [seed, signal] of [
+  ['voyage-0', '幻空圣斩'],
+  ['voyage-1', '狂暴之翼'],
+] as const) {
+  test('keeps the final telegraph after resuming ' + seed, async ({ page }, info) => {
+    test.setTimeout(150000)
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+    await page.evaluate(async seed => {
+      const path = '/e2e/helpers/expedition-roster.ts'
+      await (await import(path)).stageJourney(59, seed)
+    }, seed)
+    await page.goto('/expedition')
+    const resume = page.getByRole('button', { name: /继续远征.*59 \/ 60/ })
+    await resume.click({ timeout: 45000 })
+    await page.getByText('终章机制').click()
+    await expect(page.locator('.warning li').first()).toBeVisible()
+    await page.locator('.path-choice').click()
+    const mark = page.locator('.boss-signal')
+    await expect(mark).toContainText(signal, { timeout: 45000 })
+    const skill = page.locator('[data-skill-base-id="skill_paida"]')
+    await expect(skill).toBeEnabled({ timeout: 45000 })
+    await expect(mark).toBeInViewport()
+    await page.mouse.move(0, 0)
+    await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
+    await page.screenshot({ path: info.outputPath('final.png') })
+    await skill.click()
+    await expect(skill).toBeDisabled()
+    await expect(skill).toBeEnabled({ timeout: 30000 })
+    const text = await mark.innerText()
+    if (seed === 'voyage-1') expect(text).toContain('欲望之翼')
+    await page.reload()
+    await resume.click({ timeout: 45000 })
+    await expect(skill).toBeEnabled({ timeout: 45000 })
+    await expect(mark).toHaveText(text, { useInnerText: true })
+    expect(errors).toEqual([])
+  })
+}
+
+test('camp emblem survives a reload without consuming a battle or reopening the camp', async ({ page }) => {
+  test.setTimeout(125000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageJourney(10, 'voyage-0')
+  })
+  await page.goto('/expedition')
+  const resume = page.getByRole('button', { name: /继续远征.*10 \/ 60/ })
+  await resume.click({ timeout: 45000 })
+  const option = page.locator('.event button').filter({ hasText: '装备纹章' }).first()
+  const emblem = await option.locator('small').first().innerText()
+  expect(emblem).not.toContain('mark_')
+  await option.click()
+  await expect(page.locator('.event')).toHaveCount(0)
+  await page.reload()
+  await resume.click({ timeout: 45000 })
+  await expect(page.getByRole('heading', { name: /第 11 战/ })).toBeVisible()
+  await expect(page.locator('.event')).toHaveCount(0)
+  await page.getByRole('button', { name: '整备队伍' }).click()
+  await expect(page.locator('.traits')).toContainText(emblem)
+})

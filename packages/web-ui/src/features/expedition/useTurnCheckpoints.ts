@@ -1,4 +1,4 @@
-import { toRaw, watch, type ShallowRef } from 'vue'
+import { ref, toRaw, watch, type ShallowRef } from 'vue'
 import { selectionWindow } from '@arcadia-eternity/const'
 import { commitCheckpoint, type Checkpoint, type ExpeditionContent, type SaveStore } from '@arcadia-eternity/expedition'
 import { useBattleStore } from '@/stores/battle'
@@ -13,6 +13,7 @@ export function useTurnCheckpoints(
   fail: (error: unknown) => void,
 ) {
   const store = useBattleStore()
+  const pending = ref(false)
   let previous: string | undefined
   let writes = Promise.resolve()
   let failed = false
@@ -25,6 +26,7 @@ export function useTurnCheckpoints(
       previous = window
       // The encounter or restored snapshot already covers the initial offer.
       if (first) return
+      pending.value = true
       writes = Promise.all([writes, host.createRuntimeSnapshot()])
         .then(async ([, snapshot]) => {
           if (failed) return
@@ -32,6 +34,7 @@ export function useTurnCheckpoints(
           const next = await commitCheckpoint(saves, content, current, current.campaign, snapshot)
           save.value = next
           saved(next)
+          if (previous === window) pending.value = false
         })
         .catch(error => {
           failed = true
@@ -41,9 +44,10 @@ export function useTurnCheckpoints(
     },
     { flush: 'sync' },
   )
-  return async () => {
+  const finishTurns = async () => {
     stop()
     await writes
     return !failed
   }
+  return { pending, finishTurns }
 }

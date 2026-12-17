@@ -133,6 +133,10 @@ test('retains a missed throw across reload and catches during combat exactly onc
   expect(tip.y + tip.height).toBeLessThan(toolbar.y)
   await page.screenshot({ path: test.info().outputPath('throw.png') })
   await ball.click()
+  await expect.poll(() => read.evaluate(fn => fn('saving'))).toBe(true)
+  await expect(skill).toBeDisabled()
+  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, snapshot: false })
+  await read.evaluate(fn => fn('persist'))
   await expect(skill).toBeEnabled()
   await expect
     .poll(() => read.evaluate(fn => fn('turn')))

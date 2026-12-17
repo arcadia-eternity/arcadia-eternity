@@ -26,3 +26,27 @@ export async function fullCollection() {
     await env.close()
   }
 }
+
+// Test-only fast forward. Keep the shipped itinerary, party growth, checkpoints and actual next battle.
+export async function stageJourney(wins: number, seed: string) {
+  const { launch, starterOptions, roadWindow, initialFamilies } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    while (c.run.wins < wins) {
+      const road = roadWindow(content, c)
+      c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}

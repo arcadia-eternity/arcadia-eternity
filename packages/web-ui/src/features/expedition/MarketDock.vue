@@ -1,7 +1,28 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { marketWindow, type Journey, type ExpeditionContent } from '@arcadia-eternity/expedition'
-import { rewardName, targetName, skillChanges } from './labels'
+import { computed, ref, type Component } from 'vue'
+import {
+  FirstAidKit,
+  Medal,
+  TrendCharts,
+  MagicStick,
+  Coin,
+  Stamp,
+  Present,
+  ShoppingBag,
+  Refresh,
+} from '@element-plus/icons-vue'
+import { useGameDataStore } from '@/stores/gameData'
+import PetIcon from '@/components/PetIcon.vue'
+import { statList } from '@/utils/teamBuildComparison'
+import CapsuleArt from './CapsuleArt.vue'
+import {
+  marketWindow,
+  capsuleChoices,
+  type Capsule,
+  type Journey,
+  type ExpeditionContent,
+} from '@arcadia-eternity/expedition'
+import { skillName, emblemName, rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => marketWindow(props.content, props.current))
@@ -52,54 +73,242 @@ function toggleShop() {
   shop.value = !shop.value
   selected.value = ''
 }
+
+const data = useGameDataStore()
+const rarity = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
+const symbols: Record<string, Component> = {
+  medicine: FirstAidKit,
+  relic: Medal,
+  training: TrendCharts,
+  gem: MagicStick,
+  money: Coin,
+  emblem: Stamp,
+}
+const capsules = new Map<string, Capsule>(capsuleChoices.map(c => ['capsule.' + c.key, c.key] as const))
+const marks = new Set(props.content.index.marks.map(m => m.id))
+function displayTarget(target: string) {
+  const [id, ...keys] = target.split('/')
+  const key = keys.join('/')
+  if (!marks.has(key)) return targetName(state.value.run, target)
+  return targetName(state.value.run, id) + ' · ' + emblemName(key)
+}
+function recipient(target: string) {
+  return state.value.run.team.find(m => m.id === target.split('/')[0])
+}
+const rewards = computed(() =>
+  items.value.map(key => {
+    const d = item(key)
+    const options = targets(key)
+    const single = options.length === 1 ? options[0] : undefined
+    const owner = board.value.choices?.[key] && options.length ? recipient(options[0]) : undefined
+    return {
+      key,
+      rarity: d.rarity,
+      symbol: symbols[d.category] ?? Present,
+      capsule: capsules.get(key),
+      name: name(key),
+      disabled: !options.some(t => available(key, t)),
+      target:
+        single && single !== 'party'
+          ? displayTarget(single)
+          : owner
+            ? owner.name + ' · ' + options.length + ' 招可选'
+            : '',
+      detail: single ? detail(key, single) : d.detail,
+      price: shop.value
+        ? board.value.sold.includes(key)
+          ? '售罄'
+          : market.value.price(state.value, key, source(key) === 'supply') + ' 赛尔豆'
+        : '',
+    }
+  }),
+)
+const targetOptions = computed(() =>
+  selected.value
+    ? targets(selected.value).map(target => {
+        const m = recipient(target)
+        const field = target.split('/')[1]
+        const value = m && statList.find(k => field === k)
+        return {
+          target,
+          species: m ? data.getSpecies(m.species) : undefined,
+          title: displayTarget(target),
+          disabled: !available(selected.value, target),
+          detail: item(selected.value).gem
+            ? detail(selected.value, target)
+            : value && m
+              ? '学习力 ' + m.evs[value]
+              : m
+                ? '体力 ' + Math.ceil(m.hp * 100) + '%'
+                : '',
+        }
+      })
+    : [],
+)
 </script>
 <template>
-  <div class="exp-dock">
+  <div class="exp-dock market">
     <header>
-      <h2>{{ shop ? '补给商店' : '战后奖励' }}</h2>
-      <strong>{{ state.run.coins }} 赛尔豆</strong>
-      <button @click="toggleShop">
-        {{ shop ? '返回奖励' : '商店' }}
-      </button>
+      <h2>
+        {{ shop ? '补给商店' : '战后奖励'
+        }}<small v-if="!shop && state.run.unlock"> · 领悟{{ skillName(state.run.unlock.skill) }}</small>
+      </h2>
+      <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
+      <button @click="toggleShop"><ShoppingBag v-if="!shop" />{{ shop ? '返回奖励' : '商店' }}</button>
     </header>
-    <div v-if="selected" class="exp-options">
-      <button @click="selected = ''">取消</button>{{ name(selected) }}
-      <button
-        v-for="target in targets(selected)"
-        :key="target"
-        :disabled="!available(selected, target)"
-        @click="execute(action(selected, target))"
-      >
-        {{ targetName(state.run, target) }}<small v-if="item(selected).gem">{{ detail(selected, target) }}</small>
-      </button>
+    <div v-if="selected" class="exp-options recipients">
+      <div class="selection">
+        <button @click="selected = ''">取消</button><b>{{ name(selected) }}</b
+        ><small>{{ item(selected).detail }}</small>
+      </div>
+      <div class="grid-targets">
+        <button
+          v-for="row in targetOptions"
+          :key="row.target"
+          :disabled="row.disabled"
+          @click="execute(action(selected, row.target))"
+        >
+          <PetIcon v-if="row.species" aria-hidden="true" :species="row.species" :id="row.species.num" />
+          <span
+            >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small></span
+          >
+        </button>
+      </div>
     </div>
     <div v-else class="exp-options spoils">
-      <button
-        v-for="key in items"
-        :key="key"
-        :class="content.rewards.item(key).rarity"
-        :disabled="!targets(key).some(t => available(key, t))"
-        @click="choose(key)"
-      >
-        <span>{{ name(key) }}</span>
-        <template v-if="targets(key).length === 1">
-          <small>{{ targetName(state.run, targets(key)[0]) }}</small>
-          <small v-if="item(key).gem">{{ detail(key, targets(key)[0]) }}</small>
-        </template>
-        <template v-else-if="board.choices?.[key]">
-          <small>{{ targetName(state.run, targets(key)[0].split('/')[0]) }} · {{ targets(key).length }} 招可选</small>
-          <small>{{ item(key).detail }}</small>
-        </template>
-        <strong v-if="shop">{{
-          board.sold.includes(key) ? '售罄' : market.price(state, key, source(key) === 'supply') + ' 赛尔豆'
-        }}</strong>
+      <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">
+        <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
+        <component v-else :is="r.symbol" class="art" aria-hidden="true" />
+        <span>
+          <em>{{ rarity[r.rarity] }}</em>
+          <b>{{ r.name }}</b>
+          <small v-if="r.target">{{ r.target }}</small>
+          <span v-if="r.detail" class="effect">{{ r.detail }}</span>
+          <strong v-if="r.price">{{ r.price }}</strong>
+        </span>
       </button>
     </div>
     <footer v-if="!shop && !selected">
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
-        重抽 · {{ market.rerollPrice(state) }} 赛尔豆
+        <Refresh />重抽 · {{ market.rerollPrice(state) }} 赛尔豆
       </button>
       <button @click="execute(market.pass())">跳过奖励</button>
     </footer>
   </div>
 </template>
+<style scoped>
+.market {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+.market header strong,
+.market header button,
+.market footer button,
+.selection,
+.spoils button,
+.grid-targets button {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.market svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+.recipients {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+.selection {
+  flex-wrap: wrap;
+  padding: 3px;
+}
+.market .spoils,
+.grid-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.spoils button,
+.grid-targets button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  justify-content: flex-start;
+}
+.spoils button {
+  --tint: #c2d8e6;
+  gap: 1em;
+  padding: 14px 16px;
+}
+.spoils .rare {
+  --tint: #72dbff;
+}
+.spoils .epic {
+  --tint: #e1b3ff;
+}
+.spoils .legendary,
+.spoils .mythic {
+  --tint: #ffe175;
+}
+.spoils button em {
+  color: var(--tint);
+  font-style: normal;
+  font-size: 0.78em;
+}
+.spoils button b {
+  display: block;
+  font-size: 1.04em;
+}
+.spoils button .art {
+  width: 2.4em;
+  height: 2.4em;
+  color: var(--tint);
+}
+.spoils .effect {
+  display: block;
+  color: #d9edff;
+  font-size: 0.9em;
+  font-weight: 500;
+}
+.grid-targets button .pet-icon {
+  width: 2.5em;
+  height: 2.5em;
+  flex: none;
+}
+@container (width < 800px) {
+  .market .spoils,
+  .grid-targets {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 7px;
+  }
+  .spoils button,
+  .grid-targets button {
+    padding: 8px;
+    gap: 10px;
+  }
+  .spoils button .art {
+    width: 2em;
+    height: 2em;
+  }
+  .spoils button em {
+    float: right;
+    padding: 3px 0 0 9px;
+  }
+  .spoils button span {
+    flex: 1;
+  }
+  .market footer button {
+    padding-inline: 9px;
+  }
+}
+@container (width > 1100px) {
+  .market .spoils {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+  }
+}
+</style>

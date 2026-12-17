@@ -60,6 +60,18 @@ export async function start(pack: { groups: unknown; config: unknown; missFirst:
           encounter(pack.missFirst ? addCapsules(initial, 'master') : initial),
         ),
   )
+  // Hold the first real checkpoint write to expose the command/save race even on fast storage.
+  let unblock: (() => void) | undefined
+  if (pack.missFirst && !existing) {
+    const persist = saves.compareAndSet.bind(saves)
+    saves.compareAndSet = async (sequence, next) => {
+      if (next.battle && sequence === 0)
+        await new Promise<void>(resolve => {
+          unblock = resolve
+        })
+      return persist(sequence, next)
+    }
+  }
   const first = shallowRef<ReturnType<typeof useBattleStore>['battleInterface']>()
   const store = useBattleStore()
   async function next(cp: Checkpoint) {
@@ -98,6 +110,13 @@ export async function start(pack: { groups: unknown; config: unknown; missFirst:
   })
   await router.push('/test-expedition')
   return async (inspect?: string) => {
+    if (inspect === 'saving') return !!unblock && !store.hasPendingBattleMessages && store.availableActions.length > 0
+    if (inspect === 'persist') {
+      if (!unblock) throw Error('Expected pending checkpoint')
+      unblock()
+      unblock = undefined
+      return true
+    }
     if (inspect === 'turn') {
       const cp = restore(content, saves.owner, await saves.read())
       const player = store.currentPlayer

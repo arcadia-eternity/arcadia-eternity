@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
-import { computed, ref, watch } from 'vue'
+import { hiddenBattleMarks } from './markVisibility'
+import { computed, inject, ref, watch } from 'vue'
 import statusChrome from '@/assets/battle/status-chrome.svg'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
@@ -34,13 +35,18 @@ watch(
   },
 )
 
+const hidden = inject(hiddenBattleMarks, undefined)
+const statusMarks = computed(() => {
+  const marks = activePet.value?.marks ?? []
+  return hidden ? marks.filter(mark => !hidden.has(mark.baseId)) : marks
+})
 const markCapacity = 12
 const visibleMarkCount = computed(() => {
-  const count = activePet.value?.marks?.length ?? 0
+  const count = statusMarks.value.length
   return count > markCapacity ? markCapacity - 1 : count
 })
-const visibleMarks = computed(() => activePet.value?.marks?.slice(0, visibleMarkCount.value) ?? [])
-const overflowMarks = computed(() => activePet.value?.marks?.slice(visibleMarkCount.value) ?? [])
+const visibleMarks = computed(() => statusMarks.value.slice(0, visibleMarkCount.value))
+const overflowMarks = computed(() => statusMarks.value.slice(visibleMarkCount.value))
 
 // 获取等级的 modifier 信息
 const levelModifierInfo = computed(() => {

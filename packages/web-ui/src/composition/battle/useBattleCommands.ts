@@ -30,12 +30,14 @@ export function useBattleCommands({
   isReplayMode,
   isSpectatorMode,
   selfDisconnected,
+  commandsPending,
 }: {
   animating: Flag
   battleEntered: Flag
   isReplayMode: Flag
   isSpectatorMode: Flag
   selfDisconnected: Flag
+  commandsPending?: Flag
 }) {
   const store = useBattleStore()
   const gameDataStore = useGameDataStore()
@@ -75,6 +77,7 @@ export function useBattleCommands({
     !store.battleEndReceived &&
     !store.hasPendingBattleMessages &&
     !animating.value &&
+    !commandsPending?.value &&
     !isWaitingForOpponent.value &&
     !isReplayMode.value &&
     !isSpectatorMode.value
