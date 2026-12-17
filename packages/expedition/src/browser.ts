@@ -2,11 +2,19 @@ import type { Checkpoint, SaveStore } from './save'
 
 /** Lamp web and desktop only. Never use a player label or email as the account key. */
 export function lampLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
+  return localStore('lamp', account, factory)
+}
+
+export function toyLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
+  return localStore('toy', account, factory)
+}
+
+function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFactory): SaveStore {
   if (!account.trim() || account !== account.trim()) throw Error('Missing local account key')
-  const owner = Object.freeze({ platform: 'lamp' as const, account })
+  const owner = Object.freeze({ platform, account })
   function open(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-      const request = factory.open('arcadia.expedition.lamp', 1)
+      const request = factory.open('arcadia.expedition.' + platform, 1)
       let blocked = false
       request.onupgradeneeded = () => request.result.createObjectStore('checkpoints')
       request.onerror = () => reject(request.error)

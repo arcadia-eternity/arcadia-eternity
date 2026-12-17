@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
-import { lampLocalStore } from '../src/browser'
+import { lampLocalStore, toyLocalStore } from '../src/browser'
 import { commitCheckpoint, newProfile, restore } from '../src'
 import { content } from './base'
 
@@ -21,5 +21,11 @@ it('persists a single atomic account checkpoint across reloads and competing tab
   await expect(
     first.compareAndSet(1, { ...current, sequence: 2, owner: { platform: 'toy', account: 'server/1' } }),
   ).rejects.toThrow()
+  const toy = toyLocalStore('server/1', db)
+  expect(await toy.read()).toBeNull()
+  const toySave = await commitCheckpoint(toy, content, null, c)
+  expect(restore(content, toy.owner, await toy.read())).toEqual(toySave)
+  expect(() => restore(content, first.owner, toySave)).toThrow('Wrong save owner')
+  expect(() => restore(content, toy.owner, current)).toThrow('Wrong save owner')
   expect(await first.read()).toEqual(current)
 })

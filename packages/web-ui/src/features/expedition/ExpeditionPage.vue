@@ -29,6 +29,7 @@ const {
   change,
   depart,
 } = useExpedition()
+const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
 const { url } = useMediaImage(() =>
   content.value ? battleScene(mediaEnvironment(), 'background', 'bg:grass') : undefined,
@@ -55,7 +56,7 @@ const companions = computed(() => {
       正在准备远征…
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
-      <router-link to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
+      <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <h1>阿卡迪亚<em>远征</em></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />

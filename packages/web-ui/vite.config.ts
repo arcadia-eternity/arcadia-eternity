@@ -35,8 +35,9 @@ function buildCommitHash(): string {
 
 // https://vite.dev/config/
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+  const toy = mode === 'expedition-toy'
   const env = loadEnv(mode, process.cwd())
-  const environmentProject = process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
+  const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
     files: webContent,
     mediaTargets,
@@ -57,14 +58,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     allowServerSelection: true,
   })
   return {
-    base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
+    publicDir: toy ? false : 'public',
+    base: toy || process.env.VITE_STATIC_MODE === '1' ? './' : '/',
     define: {
+      ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
-      'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),
+      'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(toy || environmentProject ? '0' : '1'),
       // 注入构建时间和commit hash
       'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
       'import.meta.env.VITE_COMMIT_HASH': JSON.stringify(buildCommitHash()),
@@ -107,17 +110,22 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       exclude: ['seer2-pet-animator/core', 'wasm-webp'],
     },
     build: {
+      ...(toy && { outDir: 'dist-toy', rolldownOptions: { input: 'toy.html' } }),
       assetsInlineLimit: (filePath, content) => {
-        // 对于SWF文件，永远不内联
-        if (filePath.endsWith('.swf')) {
-          return false
-        }
+        if (filePath.endsWith('.swf')) return toy
         // 其他文件使用默认的4KB阈值
         return content.length < 4096
       },
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      toy && {
+        name: 'toy-svg-references',
+        enforce: 'pre',
+        transform(code, id) {
+          if (id.endsWith('.css')) return code.replaceAll('.svg?inline', '.svg?no-inline')
+        },
+      },
       {
         name: 'arcadia-web-content',
         configureServer(server) {
@@ -139,7 +147,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           await dispose()
         },
       },
-      {
+      !toy && {
         name: 'arcadia-deployment-config',
         configureServer(server) {
           server.middlewares.use('/arcadia-client.json', (_req, res) => {
@@ -161,10 +169,11 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       vueDevTools(),
       tailwindcss(),
       AutoImport({
-        dts: true,
+        dts: !toy,
         resolvers: [ElementPlusResolver()],
       }),
       Components({
+        dts: !toy,
         resolvers: [ElementPlusResolver()],
       }),
       viteStaticCopy({
@@ -184,14 +193,21 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             src: normalizePath(target.src),
             rename: { stripBase: true as const },
           })),
-          // 复制脚本文件（优先复制JavaScript文件）
-          {
-            src: '../../scripts/**/*.{js,mjs}',
-            dest: '.',
-          },
+          ...(toy
+            ? ['LICENSE_MIT', 'LICENSE_APACHE'].map(name => ({
+                src: 'node_modules/@ruffle-rs/ruffle/' + name,
+                dest: 'licenses',
+                rename: { stripBase: true as const, name: 'ruffle-' + name + '.txt' },
+              }))
+            : [
+                {
+                  src: '../../scripts/**/*.{js,mjs}',
+                  dest: '.',
+                },
+              ]),
           // 复制 @ruffle-rs/ruffle 包的所有文件到 ruffle 文件夹
           {
-            src: 'node_modules/@ruffle-rs/ruffle/*',
+            src: toy ? 'node_modules/@ruffle-rs/ruffle/*.{js,wasm}' : 'node_modules/@ruffle-rs/ruffle/*',
             dest: 'ruffle',
             rename: { stripBase: true },
           },
