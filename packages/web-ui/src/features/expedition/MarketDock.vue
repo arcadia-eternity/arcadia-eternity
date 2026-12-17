@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
+import { useSessionStorage } from '@vueuse/core'
 import {
   FirstAidKit,
   Medal,
@@ -17,6 +18,7 @@ import { statList } from '@/utils/teamBuildComparison'
 import VictoryNews from './VictoryNews.vue'
 import CapsuleArt from './CapsuleArt.vue'
 import {
+  continueOrdinaryEncounter,
   marketWindow,
   capsuleChoices,
   type Capsule,
@@ -33,6 +35,7 @@ const board = computed(() => {
   if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing reward board')
   return phase.offers
 })
+const chaining = useSessionStorage('expedition.continue-wild', false)
 const shop = ref(false)
 const selected = ref('')
 const preserving = ref(false)
@@ -74,7 +77,8 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   if (!actions.canExecute(input)) return
   actions.execute(input)
   selected.value = ''
-  emit('change', actions.checkpoint.state)
+  const next = actions.checkpoint.state
+  emit('change', chaining.value ? continueOrdinaryEncounter(props.content, next) : next)
 }
 function choose(key: string) {
   if (preserving.value) {
@@ -218,6 +222,9 @@ const targetOptions = computed(() =>
       >
         <Refresh />锁品质 · {{ market.qualityPrice(state) }} 赛尔豆
       </button>
+      <button :aria-pressed="chaining" class="chain" @click="chaining = !chaining">
+        普通野战连战 · {{ chaining ? '开' : '关' }}
+      </button>
       <button @click="execute(market.pass())">跳过奖励</button>
     </footer>
   </div>
@@ -236,6 +243,10 @@ const targetOptions = computed(() =>
   display: flex;
   align-items: center;
   gap: 0.45em;
+}
+.chain[aria-pressed='true'] {
+  color: var(--battle-gold);
+  border-color: currentColor;
 }
 .market svg {
   width: 1.15em;

@@ -34,6 +34,26 @@ function routes(world: World, r: Run, all: boolean) {
   return exits(world, r.seed, path, all).map(id => [...path, id])
 }
 
+// A quick departure is still the same road action. Never choose a new chapter,
+// an event, a scout report or a special encounter for the player.
+export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
+  const r = c.run
+  if (r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  const road = roadWindow(content, c)
+  const [o] = road.offers
+  if (
+    road.event ||
+    road.offers.length !== 1 ||
+    o.scan ||
+    !o.stop.ordinary ||
+    o.stop.kind !== 'wild' ||
+    o.stop.invitation
+  )
+    return c
+  road.actions.execute(road.proceed(o.key))
+  return road.actions.checkpoint.state
+}
+
 export function roadWindow(content: ExpeditionContent, c: Journey) {
   const world = requiredWorld(content)
   if (c.run.phase.kind !== 'road') throw Error('Not on the road')
