@@ -13,7 +13,7 @@ import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
-import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
+import { ruffleRuntimeHashes, swfContainerHashes } from './scripts/ruffle-runtime.ts'
 import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
 
 // Auto-imported styles are injected after Vite's initial dependency scan.
@@ -61,6 +61,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     define: {
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
+      __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
       'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),

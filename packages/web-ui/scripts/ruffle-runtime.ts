@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { petContainerUrl } from 'seer2-pet-animator/core'
 
 // These are the entry and both core/WASM pairs used by swf-player.html.
 const files = [
@@ -17,4 +18,12 @@ export function ruffleRuntimeHashes() {
       return [name, createHash('sha256').update(bytes).digest('hex')]
     }),
   )
+}
+
+export function swfContainerHashes() {
+  const hash = (url: URL) => createHash('sha256').update(readFileSync(url)).digest('hex')
+  return {
+    movie: hash(new URL(petContainerUrl)),
+    timeline: hash(new URL('../src/services/swf/Timeline.swf', import.meta.url)),
+  }
 }
