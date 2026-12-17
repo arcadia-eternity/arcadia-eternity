@@ -158,3 +158,58 @@ test('retains a missed throw across reload and catches during combat exactly onc
   })
   expect(errors).toEqual([])
 })
+
+test.describe('touch commands', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('keeps the capsule tray across rotation and returns to skills without spending', async ({ page }) => {
+    const { read, errors } = await setup(page)
+    const button = (name: string) => page.getByRole('button', { name, exact: true })
+    await button('继续游戏').tap()
+    const skill = page.locator('[data-skill-base-id="skill_shuipao"]')
+    await expect(skill).toBeEnabled()
+    await button('捕捉').tap()
+    const ball = button('普通精灵胶囊 × 5')
+    // IntersectionObserver rounds fractional coordinates after battle-shell scaling.
+    // Check all four edges against every clipping ancestor, plus the actual hit target.
+    async function expectFullyTappable() {
+      await expect(ball).toBeEnabled()
+      await expect
+        .poll(() =>
+          ball.evaluate(el => {
+            const r = el.getBoundingClientRect()
+            if (
+              r.width <= 0 ||
+              r.height <= 0 ||
+              r.left < 0 ||
+              r.top < 0 ||
+              r.right > innerWidth ||
+              r.bottom > innerHeight
+            )
+              return false
+            for (let p = el.parentElement; p; p = p.parentElement) {
+              const css = getComputedStyle(p),
+                box = p.getBoundingClientRect()
+              if (css.overflowX !== 'visible' && (r.left < box.left || r.right > box.right)) return false
+              if (css.overflowY !== 'visible' && (r.top < box.top || r.bottom > box.bottom)) return false
+            }
+            return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+          }),
+        )
+        .toBe(true)
+    }
+    await expectFullyTappable()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await expect(button('捕捉')).toHaveAttribute('aria-pressed', 'true')
+    await expectFullyTappable()
+    await button('战斗').tap()
+    await expect(skill).toBeVisible()
+    await expect(ball).toHaveCount(0)
+    expect(await read.evaluate(fn => fn())).toMatchObject({ stock: 5, phase: 'battle', sequence: 0 })
+    await button('捕捉').tap()
+    await ball.tap()
+    await expect(button('加入队伍')).toBeEnabled()
+    expect(await read.evaluate(fn => fn())).toMatchObject({ stock: 4, phase: 'recruit', sequence: 1, caught: 1 })
+    expect(errors).toEqual([])
+  })
+})
