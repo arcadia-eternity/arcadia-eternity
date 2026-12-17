@@ -1,4 +1,4 @@
-name: Deploy to Hong Kong
+name: Deploy Production Server
 
 on:
   repository_dispatch:
@@ -15,7 +15,7 @@ on:
         type: string
 
 permissions: {}
-concurrency: production-lighthouse
+concurrency: production-server
 
 jobs:
   deploy:
@@ -28,9 +28,9 @@ jobs:
         env:
           DIGEST: ${{ github.event.client_payload.image_digest || inputs.image_digest }}
           REVISION: ${{ github.event.client_payload.source_commit || inputs.source_commit }}
-          HOST: ${{ secrets.LIGHTHOUSE_HOST }}
-          DEPLOY_KEY: ${{ secrets.LIGHTHOUSE_DEPLOY_KEY }}
-          KNOWN_HOSTS: ${{ secrets.LIGHTHOUSE_KNOWN_HOSTS }}
+          HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
+          DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]]

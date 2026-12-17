@@ -1,4 +1,4 @@
-# 香港官服
+# 官服
 
 GitHub Actions 自动部署，[Grafana](../../docs/guides/observability.md) 每 30 秒接收指标。
 

@@ -33,7 +33,7 @@ coverage/
 **/playwright-report
 
 # Host deployment files
-ops/lighthouse/
+ops/production/
 
 # Development configuration
 .env
