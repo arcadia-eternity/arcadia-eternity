@@ -27,6 +27,7 @@ permissions:
 
 jobs:
   deploy:
+    if: vars.PRODUCTION_HOST != 'lighthouse'
     name: Deploy to Fly.io (Production)
     runs-on: ubuntu-latest
     environment: production
