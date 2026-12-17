@@ -10,6 +10,7 @@ import {
   RemoveMarkContext,
   StackContext,
   StatTypeWithoutHp,
+  StatLevelMarkInstanceImpl,
   SwitchPetContext,
   SwitchPetPhase,
   TurnContext,
@@ -116,6 +117,24 @@ it.each([
     expect(source.skills[1]!.rage).toBe(0)
     expect(target.skills[0]!.rage).toBe(20)
   }
+})
+
+it.each([
+  { holder: 'self', willHit: true, level: -1 },
+  { holder: 'opponent', willHit: true, level: 0 },
+  { holder: 'self', willHit: false, level: 0 },
+] as const)('审判 checks the caster’s heart before a hit ($holder, hit=$willHit)', ({ holder, willHit, level }) => {
+  const { battle, owner, opponent, use } = petBattle('pet_kaluote', ['skill_shenpan'])
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 3000)
+  target.currentHp = target.stat.maxHp
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+  addMark(new AddMarkContext(event, holder === 'self' ? owner.activePet : target, officialMark('mark_renzhezhixin')))
+  use('skill_shenpan', owner, willHit)
+  const stage = target.marks.find(
+    (mark): mark is StatLevelMarkInstanceImpl => mark instanceof StatLevelMarkInstanceImpl && mark.statType === 'spd',
+  )
+  expect(stage?.level ?? 0).toBe(level)
 })
 
 for (const markId of ['mark_wuzhezhixin', 'mark_renzhezhixin']) {
