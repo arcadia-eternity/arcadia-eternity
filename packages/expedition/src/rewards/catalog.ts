@@ -8,6 +8,7 @@ export interface Benefits {
   incubation: number
   freeSlots: number
   refundPercent: number
+  lockQuality: boolean
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export interface Reward {
@@ -44,6 +45,7 @@ export interface Relic {
   readonly priority?: number
   readonly milestones?: readonly number[]
   readonly fixedOnly?: boolean
+  readonly overflowIncome?: number
   readonly contribute: (value: Benefits, stacks: number) => void
 }
 export interface Economy {
@@ -123,6 +125,7 @@ export function registerRewards(config: Economy) {
       incubation: 0,
       freeSlots: 0,
       refundPercent: 0,
+      lockQuality: false,
     }
     const active = Object.entries(r.relics).map(([id, n]) => {
       const def = relics.get(id)
@@ -138,7 +141,10 @@ export function registerRewards(config: Economy) {
     const multiplier = { wild: 1, leader: 3, trainer: 2, champion: 2, final: 0 }[kind]
     const coins = r.coins + Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent + extraIncome)) / 100)
     let next = { ...r, coins }
-    for (const def of milestones.get(r.wins) ?? []) if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
+    for (const def of milestones.get(r.wins) ?? []) {
+      if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
+      else if (def.overflowIncome) next.coins += base(r.wins) * def.overflowIncome
+    }
     return { run: next, bonuses }
   }
   function item(key: string) {

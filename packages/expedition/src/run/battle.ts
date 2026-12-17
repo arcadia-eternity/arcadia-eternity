@@ -53,7 +53,7 @@ export function battleInput(run: Run): HostBattleInput {
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       timerConfig: { enabled: false },
       opening: {
-        players: { [player]: { activePet: run.lead } },
+        players: { [player]: { activePet: run.lead, ...(run.nextRage && { rage: 20 + run.nextRage }) } },
         pets: Object.fromEntries([...team, ...enemies].map(m => [m.id, { hp: { ratio: m.hp }, marks: gemOpening(m) }])),
       },
     },
@@ -106,7 +106,10 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
     actions: { [player]: [captureActionId] },
     options: {
       ...input.options,
-      opening: { ...input.options?.opening, players: { [player]: { activePet: run.lead, marks } } },
+      opening: {
+        ...input.options?.opening,
+        players: { [player]: { ...input.options?.opening?.players?.[player], marks } },
+      },
     },
   }
 }
@@ -141,7 +144,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   })
   const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
   if (winner === player && !lead) throw Error('No survivors')
-  return reconcileCapsules({ ...run, team: members, lead: lead?.id ?? run.lead }, side)
+  return reconcileCapsules({ ...run, nextRage: undefined, team: members, lead: lead?.id ?? run.lead }, side)
 }
 
 // Subscribe before ready(). Only the actual host can supply an end event and a settled state.

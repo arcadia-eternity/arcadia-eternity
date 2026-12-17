@@ -198,6 +198,13 @@ const targetOptions = computed(() =>
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
         <Refresh />重抽 · {{ market.rerollPrice(state) }} 赛尔豆
       </button>
+      <button
+        v-if="market.qualityPrice(state) !== undefined"
+        :disabled="!market.actions.canExecute(market.lockQuality())"
+        @click="execute(market.lockQuality())"
+      >
+        <Refresh />锁品质 · {{ market.qualityPrice(state) }} 赛尔豆
+      </button>
       <button @click="execute(market.pass())">跳过奖励</button>
     </footer>
   </div>

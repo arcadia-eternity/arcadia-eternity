@@ -372,3 +372,75 @@ it('combines registered relics in priority order and applies milestone rewards a
   ).toThrow()
   expect(() => content.rewards.benefits(run)).toThrow()
 })
+
+it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards untouched and uncharged', async () => {
+  const c = await won()
+  c.run.coins = 50000
+  expect(marketWindow(content, c).qualityPrice(c)).toBeUndefined()
+  c.run.wins = 40
+  const milestone = content.rewards.victory(c.run, 'leader')
+  c.run = milestone.run
+  expect(c.run.relics.hourglass).toBe(1)
+  expect(content.rewards.victory(c.run, 'leader').run.coins).toBe(c.run.coins + 6 * 490)
+  c.run.phase = {
+    kind: 'reward',
+    sequence: 0,
+    round: 0,
+    offers: {
+      free: ['training.10', 'training.15', 'training.40', 'capsule.master'],
+      shelf: ['revive', 'potion.full'],
+      sold: ['revive'],
+      bound: {},
+    },
+  }
+  const original = reward(c)
+  const market = marketWindow(content, c)
+  expect(market.qualityPrice(c)).toBe(490 * 3.5)
+  const roll = () => {
+    const m = marketWindow(content, c)
+    m.actions.execute(m.lockQuality())
+    return m.actions.checkpoint.state
+  }
+  const next = roll()
+  expect(next).toEqual(roll())
+  expect(next.run.coins).toBe(c.run.coins - 490 * 3.5)
+  expect(market.rerollPrice(next)).toBe(490 * 4)
+  const board = reward(next)
+  expect(board.free.map(key => content.rewards.item(key).rarity)).toEqual(['common', 'rare', 'epic', 'mythic'])
+  expect(board.free[3]).toBe('capsule.master')
+  expect(board.free.slice(0, 3).every(key => !original.free.includes(key))).toBe(true)
+  expect(board.shelf).toEqual(original.shelf)
+  expect(board.sold).toEqual(original.sold)
+  expect(
+    journey(restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 1, next)))).campaign),
+  ).toEqual(next)
+  original.free = ['capsule.master']
+  const stuck = marketWindow(content, c)
+  expect(stuck.qualityPrice(c)).toBeUndefined()
+  expect(stuck.actions.canExecute(stuck.lockQuality())).toBe(false)
+  expect(stuck.actions.checkpoint.state.run.coins).toBe(c.run.coins)
+})
+
+it('consumes an opening rage supply once across a native battle and snapshot restore', async () => {
+  const c = await won()
+  c.run.coins = 2000
+  c.run.team[0].hp = 0.1
+  const market = marketWindow(content, c)
+  market.actions.execute(market.buy('potion.full', c.run.lead, 'supply'))
+  expect(market.actions.checkpoint.state.run.team[0].hp).toBe(1)
+  market.actions.execute(market.buy('potion.rage', 'party', 'supply'))
+  expect(market.actions.canExecute(market.buy('potion.rage', 'party', 'supply'))).toBe(false)
+  market.actions.execute(market.pass())
+  const battle = wild(market.actions.checkpoint.state)
+  const system = host(battle)
+  try {
+    await system.ready()
+    await system.waitForPendingDecision()
+    const state = await system.getState(undefined, true)
+    expect(state.players.find(p => p.activePet === battle.run.lead)?.rage).toBe(50)
+  } finally {
+    await system.cleanup()
+  }
+  const { campaign } = await finish(battle, true)
+  expect(campaign.run.nextRage).toBeUndefined()
+})
