@@ -24,6 +24,7 @@
         "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
         "vite.config.ts",
+        "vite.offline.config.ts",
       ],
       "project": ["src/**/*.{ts,tsx,vue,css}", "electron/**/*.{ts,mjs,cjs}", "scripts/**/*.{ts,mjs,mts}", "*.{ts,mjs}"],
       "vitest": {
