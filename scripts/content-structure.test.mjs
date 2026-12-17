@@ -6,6 +6,16 @@ import { join } from 'node:path'
 import YAML from 'yaml'
 import { inventoryContent, planContentStructure, applyContentStructure } from './content-structure.mjs'
 
+test('奥黛丽和赫本是两条独立的获取线', async () => {
+  const source = new URL('../packs/base/content-groups.yaml', import.meta.url)
+  const { groups, relations } = YAML.parse(await readFile(source, 'utf8'))
+  const pair = ['pet_aodaili', 'pet_heben']
+  for (const species of pair) {
+    assert.deepEqual(groups.find(group => group.species.includes(species))?.species, [species])
+    assert.ok(!relations.some(r => r.kind === 'evolution' && (r.from === species || r.to === species)))
+  }
+})
+
 async function fixture(t, config = {}) {
   const root = await mkdtemp(join(tmpdir(), 'content-structure-'))
   t.after(() => rm(root, { recursive: true, force: true }))
