@@ -9,6 +9,7 @@ import { usePrivateRoomStore } from '@/stores/privateRoom'
 import { useLocalServerStore } from '@/stores/localServer'
 import { createIpcManagementClient } from '@/services/managementClient'
 import { enterLocalServer, enterServer, serverOrigin } from '@/services/serverNavigation'
+import { isRetiredSelection } from '@/config/officialServer'
 import { isOfficialServer } from '@/services/connectionPresentation'
 import ServerConnection from './ServerConnection.vue'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
@@ -70,7 +71,7 @@ try {
     recent.value = stored
       .filter((value): value is string => {
         try {
-          return typeof value === 'string' && serverOrigin(value) === value
+          return typeof value === 'string' && serverOrigin(value) === value && !isRetiredSelection(value, defaultServer)
         } catch {
           return false
         }
@@ -290,8 +291,7 @@ async function copy(value: string) {
         <div v-if="running.network?.inviteUrls.length" class="server-gap">
           <h3>邀请朋友</h3>
           <div v-for="url in running.network.inviteUrls" :key="url" class="server-row">
-            <code class="server-address">{{ url }}</code
-            ><ElButton @click="copy(url)">复制连接地址</ElButton
+            <code class="server-address">{{ url }}</code><ElButton @click="copy(url)">复制连接地址</ElButton
             ><ElButton @click="website(url)">在浏览器中打开</ElButton>
           </div>
         </div>

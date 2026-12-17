@@ -35,6 +35,7 @@ import { activateOfficialEnvironments, createContentUpdater, openBuiltinEnvironm
 import { LocalEnvironments } from './local-environments.ts'
 import { DesktopWorkshop, parsePackageSources, type WorkshopRequest } from './workshop.ts'
 import { DesktopWorkspaceOwner } from './desktop-workspace-owner.ts'
+import { officialBackendOrigin } from '../src/config/officialServer.ts'
 import { protectStandardStreams } from './stdio.ts'
 import type { ArcadiaDesktopApi, ContentProjectAction } from '../src/types/desktop.d.ts'
 import type { ContentPackageAction } from '../src/types/contentPackages.ts'
@@ -1153,7 +1154,7 @@ function setupIpcHandlers() {
   )
   handle('desktop:get-backend-config', () => ({
     schemaVersion: 1,
-    backendOrigin: 'https://test-battle.fly.dev',
+    backendOrigin: officialBackendOrigin,
     ...(offlineMedia?.enabled && { autoConnect: false }),
   }))
   function requireLocalBattleCaller(event: IpcMainInvokeEvent) {

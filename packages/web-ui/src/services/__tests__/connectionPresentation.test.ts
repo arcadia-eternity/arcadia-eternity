@@ -4,6 +4,9 @@ import { connectionPresentation, isOfficialServer } from '../connectionPresentat
 describe('connection identity', () => {
   it('recognizes official servers by exact origin only', () => {
     expect(isOfficialServer('https://battle.yuuinih.com')).toBe(true)
+    expect(isOfficialServer('https://api.battle.yuuinih.com')).toBe(true)
+    expect(isOfficialServer('https://api.battle.yuuinih.com.example.com')).toBe(false)
+    expect(isOfficialServer('http://api.battle.yuuinih.com')).toBe(false)
     expect(isOfficialServer('https://test-battle.fly.dev')).toBe(true)
     expect(isOfficialServer('https://test-battle.fly.dev.example.com')).toBe(false)
     expect(isOfficialServer('http://battle.yuuinih.com')).toBe(false)
