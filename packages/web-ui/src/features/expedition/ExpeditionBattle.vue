@@ -42,6 +42,8 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const region = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter.region : undefined
+const sceneBackground = region ? 'bg:' + region : undefined
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
 const tabs = computed(() =>
   stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
@@ -188,7 +190,7 @@ onBeforeUnmount(() => {
     />
     <slot v-else-if="save.campaign.run?.phase.kind !== 'battle'" name="settled" :checkpoint="save" />
   </DefineOutcome>
-  <BattlePage v-if="ready && !failed" v-bind="$attrs" :command-tabs="tabs">
+  <BattlePage v-if="ready && !failed" v-bind="$attrs" :command-tabs="tabs" :scene-background="sceneBackground">
     <template #commands="{ tab, actions, submit, close }">
       <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
     </template>

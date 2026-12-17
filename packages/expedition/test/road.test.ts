@@ -7,6 +7,9 @@ import {
   journeyBattleInput,
   launch,
   newProfile,
+  initialFamilies,
+  standardCampaign,
+  starterOptions,
   registerExpedition,
   restore,
   roadWindow,
@@ -156,4 +159,20 @@ it('rejects impossible routes, duplicate acquisitions, and cross-family evolutio
   expect(() =>
     register({ ...spec, stories: [{ ...spec.stories[0], rare: ['pet_dilan', 'pet_didilan'].map(site) }] }),
   ).toThrow(/pool/)
+})
+
+it('builds a fresh departure from collected moves without unlocking hidden skills', () => {
+  const c = standardCampaign(game, 'fresh')
+  expect(Object.keys(c.profile.collection)).toEqual(['dilan', 'xiuxiu', 'laao'])
+  const options = initialFamilies.map(id => starterOptions(game, c.profile, id))
+  expect(options[0].moves).toContain('skill_paida')
+  expect(options[0].moves).not.toContain('skill_shuihuajianshe')
+  expect(options[0].natures).toEqual(['Hardy'])
+  const team = options.map(o => o.choice)
+  const next = launch(game, c, 'first', team)
+  expect(next.run.team.map(m => m.species)).toEqual(options.map(o => o.species))
+  expect(c.run).toBeNull()
+  expect(c.profile.collection.dilan.best).toEqual(individualValueSpread(24))
+  expect(() => launch(game, c, 'first', [{ ...team[0], skills: ['skill_shuihuajianshe'] }])).toThrow()
+  expect(restore(game, owner, checkpointFor(game, owner, 1, next)).campaign).toEqual(next)
 })

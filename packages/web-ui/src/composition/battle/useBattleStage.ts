@@ -43,8 +43,8 @@ type AnimationEvents = {
   'attack-hit': SpriteAnimationEvent
   'animation-complete': SpriteAnimationEvent
 }
-export function useBattleStage(props: { readonly replayMode: boolean }) {
-  const media = useBattleMedia()
+export function useBattleStage(props: { readonly replayMode: boolean; readonly sceneBackground?: string }) {
+  const media = useBattleMedia(() => props.sceneBackground)
   const {
     leftSkin,
     rightSkin,

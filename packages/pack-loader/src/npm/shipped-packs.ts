@@ -9,6 +9,9 @@ import lock from './shipped/lock.json' with { type: 'json' }
 const pins = lock.packages
 const base = '@arcadia-eternity/data-pack-base'
 const archives: Record<string, () => Promise<{ default: string }>> = {
+  'joseph-community': () => import('./shipped/joseph.tgz'),
+  'northern-spirit-beasts-community': () => import('./shipped/northern-spirit-beasts.tgz'),
+  'southern-soul-beasts-community': () => import('./shipped/southern-soul-beasts.tgz'),
   'golden-zodiac-community': () => import('./shipped/golden-zodiac.tgz'),
   'seven-purgatories-community': () => import('./shipped/seven-purgatories.tgz'),
   'celestial-guardians-community': () => import('./shipped/celestial-guardians.tgz'),
@@ -45,8 +48,17 @@ export async function matchesShippedRecipe(document: { packages: Record<string, 
 
 export async function readShippedPacks(dependencies: Record<string, string>) {
   if (!matchesShippedPacks(dependencies)) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
+  return readBundledPacks(pins)
+}
+
+// Only build-bound archives are addressable. This does not admit an additional
+// official environment recipe or change execution policy for installed packages.
+export async function readBundledPacks<
+  T extends { name: string; version: string; integrity: string; namespace: string; resolved: string },
+>(packs: readonly T[]) {
   return Promise.all(
-    pins.map(async pin => {
+    packs.map(async pin => {
+      if (!Object.hasOwn(archives, pin.namespace)) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
       const encoded = (await archives[pin.namespace]()).default
       const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0))
       if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)

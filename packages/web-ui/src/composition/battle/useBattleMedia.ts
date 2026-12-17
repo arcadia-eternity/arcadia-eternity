@@ -10,7 +10,7 @@ import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { activeMediaCatalog, mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
-export function useBattleMedia() {
+export function useBattleMedia(sceneBackground?: () => string | undefined) {
   const store = useBattleStore()
   const gameDataStore = useGameDataStore()
   const gameSettingStore = useGameSettingStore()
@@ -22,16 +22,23 @@ export function useBattleMedia() {
   const spriteTransition = ref<{ side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
 
   const backgroundChoice = Math.random()
+  const backgroundId = computed(() => {
+    const requested = sceneBackground?.()
+    return requested &&
+      mediaEnvironment().resources.some(row => row.id === requested && row.tags?.includes('background'))
+      ? requested
+      : gameSettingStore.background
+  })
   const backgroundSource = computed(() => {
-    const selected = battleScene(mediaEnvironment(), 'background', gameSettingStore.background)
+    const selected = battleScene(mediaEnvironment(), 'background', backgroundId.value)
     if (selected) return selected
-    if (gameSettingStore.background === 'random') {
+    if (backgroundId.value === 'random') {
       return Object.values(resourceStore.background.byId)[
         Math.floor(backgroundChoice * resourceStore.background.allIds.length)
       ]
     }
     return (
-      resourceStore.getBackGround(gameSettingStore.background) ??
+      resourceStore.getBackGround(backgroundId.value) ??
       officialAssetUrl('https://seer2-resource.yuuinih.com/png/battleBackground/grass.png')
     )
   })
@@ -96,7 +103,11 @@ export function useBattleMedia() {
     battleMedia.update(
       activeMediaCatalog(),
       pets,
-      gameSettingStore,
+      {
+        background: backgroundId.value,
+        battleMusic: gameSettingStore.battleMusic,
+        battleRenderer: gameSettingStore.battleRenderer,
+      },
       globalMarks.value.map(mark => mark.baseId),
     )
   })
