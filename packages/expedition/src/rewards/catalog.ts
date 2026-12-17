@@ -1,0 +1,139 @@
+import type { Journey, Run } from '../run/state'
+
+export interface Benefits {
+  incomePercent: number
+  discountPercent: number
+  capturePoints: number
+  incubation: number
+  freeSlots: number
+  refundPercent: number
+}
+export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
+export interface Reward {
+  readonly id: string
+  readonly category: string
+  readonly rarity: Rarity
+  readonly freeOnly?: boolean
+  readonly supplyPrice?: number
+  readonly targets: (run: Run) => readonly string[]
+  readonly apply: (c: Journey, target: string, benefits: Benefits) => Journey
+}
+export interface Relic {
+  readonly id: string
+  readonly rarity: Rarity
+  readonly limit: number
+  readonly priority?: number
+  readonly milestones?: readonly number[]
+  readonly fixedOnly?: boolean
+  readonly contribute: (value: Benefits, stacks: number) => void
+}
+export interface Economy {
+  revision: string
+  initial: number
+  base: (wins: number) => number
+  weights: Record<string, number>
+  tiers: Record<Rarity, { weight: number; price: number }>
+  items: readonly Reward[]
+  relics: readonly Relic[]
+}
+
+export function registerRewards(config: Economy) {
+  const { revision, base, initial } = config
+  if (!revision.trim() || !Number.isSafeInteger(initial) || initial < 0) throw Error('Invalid economy')
+  const items = new Map<string, Reward>()
+  const relics = new Map<string, Relic>()
+  const milestones = new Map<number, Relic[]>()
+  const weights = structuredClone(config.weights)
+  const tiers = structuredClone(config.tiers)
+  function register(def: Reward) {
+    const tier = tiers[def.rarity]
+    if (
+      !def.id.trim() ||
+      items.has(def.id) ||
+      !Number.isSafeInteger(weights[def.category]) ||
+      weights[def.category] <= 0 ||
+      !tier ||
+      !Number.isSafeInteger(tier.weight) ||
+      tier.weight <= 0 ||
+      !Number.isSafeInteger(tier.price) ||
+      tier.price <= 0 ||
+      (def.supplyPrice !== undefined && (!Number.isSafeInteger(def.supplyPrice) || def.supplyPrice <= 0))
+    )
+      throw Error('Invalid reward: ' + def.id)
+    items.set(def.id, Object.freeze({ ...def }))
+  }
+  function obtain(r: Run, def: Relic) {
+    const n = (r.relics[def.id] ?? 0) + 1
+    if (n > def.limit) throw Error('Relic at maximum')
+    return { ...r, relics: { ...r.relics, [def.id]: n } }
+  }
+  for (const item of config.items) register(item)
+  for (const def of config.relics) {
+    if (
+      !def.id.trim() ||
+      Object.hasOwn(Object.prototype, def.id) ||
+      items.has(def.id) ||
+      relics.has(def.id) ||
+      !Number.isSafeInteger(def.limit) ||
+      def.limit <= 0
+    )
+      throw Error('Invalid relic: ' + def.id)
+    const relic = Object.freeze({ ...def })
+    relics.set(def.id, relic)
+    for (const n of def.milestones ?? []) milestones.set(n, [...(milestones.get(n) ?? []), relic])
+    if (!def.fixedOnly)
+      register({
+        id: def.id,
+        category: 'relic',
+        rarity: def.rarity,
+        targets: r => ((r.relics[relic.id] ?? 0) < relic.limit ? ['party'] : []),
+        apply: c => ({ ...c, run: obtain(c.run, relic) }),
+      })
+  }
+  function benefits(r: Run) {
+    const values: Benefits = {
+      incomePercent: 0,
+      discountPercent: 0,
+      capturePoints: 0,
+      incubation: 0,
+      freeSlots: 0,
+      refundPercent: 0,
+    }
+    const active = Object.entries(r.relics).map(([id, n]) => {
+      const def = relics.get(id)
+      if (!def || n < 1 || n > def.limit) throw Error('Invalid relic stack: ' + id)
+      return { def, n }
+    })
+    active.sort((a, b) => (b.def.priority ?? 0) - (a.def.priority ?? 0) || (a.def.id < b.def.id ? -1 : 1))
+    for (const { def, n } of active) def.contribute(values, n)
+    return values
+  }
+  function victory(r: Run, kind: Extract<Run['phase'], { kind: 'battle' }>['encounter']['kind']) {
+    const bonuses = benefits(r)
+    const multiplier = { wild: 1, leader: 3, trainer: 2, champion: 2, final: 0 }[kind]
+    const coins = r.coins + Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent)) / 100)
+    let next = { ...r, coins }
+    for (const def of milestones.get(r.wins) ?? []) if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
+    return { run: next, bonuses }
+  }
+  function item(key: string) {
+    const value = items.get(key)
+    if (!value) throw Error('Unknown reward: ' + key)
+    return value
+  }
+  return Object.freeze({
+    revision,
+    initial,
+    base,
+    benefits,
+    victory,
+    item,
+    items: Object.freeze([...items.values()]),
+    weight: (d: Reward) => weights[d.category] * tiers[d.rarity].weight,
+    price: (r: Run, d: Reward, supply: boolean) =>
+      Math.ceil(
+        (base(r.wins) * (supply ? d.supplyPrice! : tiers[d.rarity].price) * (100 - benefits(r).discountPercent)) / 100,
+      ),
+  })
+}
+export type RewardCatalog = ReturnType<typeof registerRewards>

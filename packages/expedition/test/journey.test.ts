@@ -1,3 +1,4 @@
+import { marketWindow, registerRewards, standardEconomy } from '../src'
 import { expect, it } from 'vitest'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { BattleStatus, individualValueSpread } from '@arcadia-eternity/const'
@@ -195,4 +196,98 @@ it('continues the original sequence after a failed throw without replaying a spe
   restored.actions.execute(restored.pass())
   expect(restored.actions.checkpoint.state.run.phase.kind).toBe('reward')
   expect(restored.actions.checkpoint.state.profile).toEqual(campaign.profile)
+})
+
+function reward(c: Journey) {
+  const p = c.run.phase
+  if (p.kind !== 'reward' || !p.offers) throw Error('Missing offers')
+  return p.offers
+}
+async function won() {
+  const { campaign } = await finish(wild(fresh()))
+  const capture = captureWindow(content, campaign)
+  capture.actions.execute(capture.pass())
+  return capture.actions.checkpoint.state
+}
+it('settles consecutive native battles with a durable reward window and independent ability state', async () => {
+  const c = await won()
+  expect(c.run.coins).toBe(400)
+  const market = marketWindow(content, c)
+  const first = market.actions.checkpoint.state
+  const board = reward(first)
+  expect(board.free).toHaveLength(3)
+  expect(board.shelf).toHaveLength(2)
+  expect(new Set([...board.free, ...board.shelf]).size).toBe(5)
+  market.actions.execute(market.reroll())
+  const paid = market.actions.checkpoint.state
+  expect(paid.run.coins).toBe(200)
+  expect(market.rerollPrice(paid)).toBe(400)
+  expect(reward(paid).shelf).toEqual(board.shelf)
+  expect(() => market.actions.execute(market.reroll())).toThrow()
+  const cp = checkpointFor(content, scope, 2, paid)
+  const resume = marketWindow(content, journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign))
+  expect(resume.actions.checkpoint).toEqual(market.actions.checkpoint)
+  expect(() => resume.actions.replay(market.actions.records[0])).toThrow(/sequence/)
+  const key = reward(paid).free[0]
+  const target = content.rewards.item(key).targets(paid.run)[0]
+  resume.actions.execute(resume.take(key, target))
+  expect(() => resume.actions.execute(resume.take(key, target))).toThrow()
+  const next = resume.actions.checkpoint.state
+  const { campaign } = await finish(wild(next))
+  expect(campaign.profile.wins).toBe(2)
+  expect(campaign.run.wins).toBe(2)
+  expect(campaign.run.coins - next.run.coins).toBe(
+    Math.floor((110 * (100 + content.rewards.benefits(next.run).incomePercent)) / 100),
+  )
+  expect(campaign.run.team[0].id).toBe(c.run.team[0].id)
+  expect(campaign.profile.collection.dilan).toEqual(c.profile.collection.dilan)
+})
+it('does not charge for invalid targets, renew stock by rerolling or use discounts for rerolls', async () => {
+  const c = await won()
+  c.run.team[0].hp = 0.8
+  c.run.relics = { 'guild-card': 2 }
+  const market = marketWindow(content, c)
+  const key = c.run.team[0].id
+  const before = market.actions.checkpoint
+  expect(market.price(c, 'potion', true)).toBe(140)
+  expect(() => market.actions.execute(market.buy('potion', 'missing', 'supply'))).toThrow()
+  expect(market.actions.checkpoint).toEqual(before)
+  market.actions.execute(market.buy('potion', key, 'supply'))
+  const paid = market.actions.checkpoint.state
+  expect(paid.run.team[0].hp).toBe(1)
+  expect(paid.run.coins).toBe(260)
+  expect(() => market.actions.execute(market.buy('potion', key, 'supply'))).toThrow()
+  expect(market.rerollPrice(paid)).toBe(200)
+  market.actions.execute(market.reroll())
+  expect(reward(market.actions.checkpoint.state).shelf).toEqual(reward(before.state).shelf)
+  expect(market.actions.checkpoint.state.run.coins).toBe(60)
+})
+it('combines registered relics in priority order and applies milestone rewards after income', () => {
+  const extra = registerRewards({
+    ...standardEconomy,
+    revision: 'test',
+    relics: [
+      ...standardEconomy.relics,
+      {
+        id: 'double',
+        limit: 1,
+        priority: -1,
+        rarity: 'rare',
+        contribute: v => {
+          v.incomePercent *= 2
+        },
+      },
+    ],
+  })
+  const run = fresh().run
+  run.wins = 20
+  run.relics = { double: 1, 'treasure-bowl': 1 }
+  const next = extra.victory(run, 'leader')
+  expect(next.run.coins).toBe(300 + 290 * 3 * 1.4)
+  expect(next.run.relics['treasure-bowl']).toBe(2)
+  expect(extra.benefits(next.run).incomePercent).toBe(80)
+  expect(() =>
+    registerRewards({ ...standardEconomy, relics: [...standardEconomy.relics, ...standardEconomy.relics] }),
+  ).toThrow()
+  expect(() => content.rewards.benefits(run)).toThrow()
 })

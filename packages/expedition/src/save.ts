@@ -39,7 +39,20 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       new Set(run.starters).size !== run.starters.length
     )
       throw Error('Invalid run')
+    content.rewards.benefits(run)
     const phase = run.phase
+    if (phase.kind === 'reward' && phase.offers) {
+      const { free, shelf, sold } = phase.offers
+      const keys = [...free, ...shelf]
+      if (
+        new Set(keys).size !== keys.length ||
+        new Set(sold).size !== sold.length ||
+        sold.some(k => !shelf.includes(k)) ||
+        shelf.some(k => content.rewards.item(k).freeOnly)
+      )
+        throw Error('Invalid reward board')
+      for (const key of keys) content.rewards.item(key)
+    }
     const others =
       phase.kind === 'battle'
         ? phase.encounter.enemies
