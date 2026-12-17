@@ -6,6 +6,7 @@ import { createCatalog, createEffects, createOfficialContent } from '@arcadia-et
 import { individualValueSpread, type RegisteredActionSelection } from '@arcadia-eternity/const'
 import {
   inventory,
+  prepareExpedition,
   collect,
   newProfile,
   depart,
@@ -17,7 +18,8 @@ import {
   addCapsules,
   captureActionId,
 } from '../src'
-import { content, data } from './base'
+import { data, config, groups, index } from './base'
+const content = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
 
 const catalog = createContentCatalog(ext.extend(data), ext.revision, ext.effects(createCatalog), ({ marks }) => ({
   nativeExports: createEffects({ sdk, marks, id: k => k }),
@@ -149,3 +151,28 @@ it.each(['trainer', 'leader', 'final'] as const)(
     }
   },
 )
+
+it('closes both capture windows after spending the last capsule and carries zero forward', async () => {
+  const c = start(0.00001)
+  const last = { ...c, run: { ...c.run, capsules: { ...c.run.capsules, regular: 1, master: 0 } } }
+  const host = new LocalBattleSystem(createHostBattle(catalog, journeyBattleInput(content, last)), catalog)
+  const result = observeBattle(content, last.run, host)
+  try {
+    await host.ready()
+    const first = (await host.waitForPendingDecision()).selections[0]
+    const regular = first.find(s => s.type === 'action' && s.option === 'regular')
+    if (!regular) throw Error('Expected a capsule')
+    await host.submitAction(regular)
+    const second = (await host.waitForPendingDecision()).selections[0]
+    expect(second.some(s => s.type === 'action')).toBe(false)
+    expect(inventory((await host.getState(undefined, true)).players[0]).count('regular')).toBe(0)
+    await host.submitAction(second.find(s => s.type === 'use-skill')!)
+    const { campaign } = await result.settle(last)
+    expect(campaign.run.capsules.regular).toBe(0)
+    expect(campaign.run.phase.kind).toBe('reward')
+    expect(campaign.profile.collection.xiuxiu).toBeUndefined()
+  } finally {
+    result.dispose()
+    await host.cleanup()
+  }
+})

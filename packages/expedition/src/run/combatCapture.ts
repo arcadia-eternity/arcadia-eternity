@@ -14,7 +14,6 @@ import { BattleMessageType, type effectId, type PlayerMessage } from '@arcadia-e
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { capsule, type Capsule, type Run } from './state'
 import { capsuleSupply } from './capture'
-import { defineSkillGems, standardGems } from '../gems'
 
 export const captureActionId = 'expedition/throw-capsule'
 const bag = 'expedition/capture-permit'
@@ -78,12 +77,10 @@ const captureAction = defineBattleAction({
   options: p => capsuleChoices.filter(i => eligible(p, i.key)).map(i => i.key),
   prepare: (turn, player, choice) => new ThrowCapsulePhase(new RegisteredActionContext(turn, player, choice, 10)),
 })
-export const battleGems = defineSkillGems(standardGems)
-export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.capture.1',
+export const captureExtension: Omit<HostCatalogExtension, 'revision'> & { effectIds: readonly string[] } = {
+  effectIds: [setup],
   actions: [captureAction],
-  extend(base) {
-    const data = battleGems.extend(base)
+  extend(data) {
     const config = { persistent: true, destroyable: false, keepOnSwitchOut: true }
     return {
       ...data,
@@ -96,11 +93,11 @@ export const expeditionExtension: HostCatalogExtension = {
   },
   effects(parent) {
     return marks => {
-      const original = battleGems.effects(parent)(marks)
+      const original = parent(marks)
       const effects = new Map(original.effects),
         parameters = new Map(original.parameters)
       const base = marks.get(bag)
-      if (!base || effects.has(setup)) throw Error('Invalid inventory binding')
+      if (!base || effects.has(setup) || parameters.has(setup)) throw Error('Invalid inventory binding')
       const contract = defineMarkInstanceParams(base, spec, {
         target: { effectiveSchema: target, operations: [] },
         chance: { effectiveSchema: chance, operations: [] },
