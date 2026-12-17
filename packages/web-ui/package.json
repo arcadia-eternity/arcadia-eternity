@@ -55,6 +55,7 @@
     "@arcadia-eternity/battle": "workspace:^",
     "@arcadia-eternity/client": "workspace:^",
     "@arcadia-eternity/const": "workspace:^",
+    "@arcadia-eternity/expedition": "workspace:*",
     "@arcadia-eternity/content-sdk": "workspace:^",
     "@arcadia-eternity/data-pack-base": "workspace:^",
     "@arcadia-eternity/interface": "workspace:^",

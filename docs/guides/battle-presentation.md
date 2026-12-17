@@ -10,6 +10,12 @@
 4. 有自定义战后操作时传入 `#result`。KO 动画完成后，插槽接替技能栏，场景仍挂载。省略插槽会使用 `BattleResult.vue` 的战报与路由操作。回放由 `BattleReplayDock.vue` 控制。
 5. 战斗界面按玩家视角播放消息，宿主在战斗完成后提供最终状态。两个时机可能不同。不要从动画、剩余血条或台词推断胜负。保留宿主订阅直到结算完成，并在放弃本场时释放。
 
+## 模式指令
+
+`commandTabs` 为每个额外面板提供 id、标题和 `BattleGlyph` 图标。指令栏统一处理按钮样式和面板切换。通过 `#commands="{ tab, actions, submit, close }"` 提供面板。等待对方、播放动画、观战或回放时没有可提交的注册动作。只能把本次 actions 中的原始对象交给 submit，使宿主能校验同一输入窗口。提交后调用 close 返回技能或换宠栏。
+
+宿主创建 Worker 时可通过 `exposeHostWorker` 注册编译时的 `HostCatalogExtension`。环境包和开战参数都不能注册可执行代码。开战参数中的 actions 仅按席位授权已有的动作 ID。自定义 Worker 独立持有池，租约结束后释放。普通本地对战和网络对战继续使用原入口。
+
 ## 职责边界
 
 以下文件都在 `packages/web-ui/src/composition/battle/`。
@@ -35,7 +41,8 @@
 ```sh
 pnpm --filter @arcadia-eternity/web-ui exec playwright test \
   e2e/battle-replay-layout.spec.ts e2e/battle-resource-readiness.spec.ts \
-  e2e/mobile-battle.spec.ts e2e/native-local-battle.spec.ts e2e/swf-isolation.spec.ts
+  e2e/mobile-battle.spec.ts e2e/native-local-battle.spec.ts e2e/swf-isolation.spec.ts \
+  e2e/expedition-battle.spec.ts
 ```
 
 资源故障用例使用受控的媒体响应，主要验证降级和恢复。真实资源的视觉验收需要独立运行。

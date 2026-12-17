@@ -9,6 +9,7 @@ import {
   Category,
   resolveTeamSelectionConfig,
   staySkillAction,
+  type RegisteredActionSelection,
   type BattleTeamSelection,
   type TeamSelectionAction,
   type PetMessage,
@@ -81,6 +82,12 @@ export function useBattleCommands({
       : [],
   )
   const battleActionsReady = computed(() => turnActions.value.length > 0)
+  const registeredActions = computed(() => turnActions.value.filter(a => a.type === 'action'))
+  function submitRegistered(action: RegisteredActionSelection) {
+    // Preserve the exact offer, including its non-serializable prompt association.
+    if (!registeredActions.value.includes(action)) return
+    void store.sendplayerSelection(action)
+  }
   const switchSkills = computed(() => turnActions.value.filter(action => action.type === 'switch-skill'))
   const draftPet = ref<petId>()
   const plan = computed(() => switchSkills.value.find(action => action.pet === draftPet.value))
@@ -465,6 +472,8 @@ export function useBattleCommands({
   onUnmounted(() => handleCustomConfirm(false))
   return {
     availableSkills,
+    registeredActions,
+    submitRegistered,
     battleActionsReady,
     canSurrender,
     currentPlayerTeam,

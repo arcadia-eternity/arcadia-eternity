@@ -1,0 +1,94 @@
+import type { HostBattleInput } from '@arcadia-eternity/battle/host'
+import ExpeditionWorker from './worker?worker'
+import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
+import { prepareExpedition, type ExpeditionPack } from '@arcadia-eternity/expedition'
+import { acquireLocalContent } from '@/services/localContent'
+import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
+import { useGameDataStore } from '@/stores/gameData'
+
+// The run owns the installed content lease and display. Each battle owns only its host.
+// Only the app composition root can supply a build-bound worker pool.
+export async function openExpeditionEnvironment(pack: ExpeditionPack, signal: AbortSignal, environmentId?: string) {
+  signal.throwIfAborted()
+  const data = useGameDataStore()
+  const local = await acquireLocalContent(environmentId)
+  if (!local) throw new Error('远征需要已安装的对战环境')
+  const pool = createBrowserBattleWorkers(() => new ExpeditionWorker())
+  let detach: (() => void) | undefined
+  let closed = false
+  let previous: Awaited<ReturnType<typeof pool.create>> | undefined
+  let creating = false
+  async function close() {
+    if (closed) return
+    closed = true
+    try {
+      await pool.dispose()
+    } finally {
+      try {
+        detach?.()
+      } finally {
+        await local?.release()
+      }
+    }
+  }
+  try {
+    signal.throwIfAborted()
+    const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    const environment = await local.readRuntime(signal)
+    signal.throwIfAborted()
+    const content = prepareExpedition(pack, environment.data, gameplayRevision ?? environment.revision, effectIds)
+    const mechanics = resolveEnvironmentMechanics(rules)
+    detach = data.useLocalBattleContent(local.content, {
+      environmentId: local.environmentId,
+      environmentVersion,
+      pinned: true,
+      rules,
+      effectMarkRelations,
+    })
+    return {
+      content,
+      close,
+      status: () => pool.status(),
+      async create(input: HostBattleInput, battleSignal: AbortSignal) {
+        if (closed) throw Error('远征环境已释放')
+        if (creating || previous?.status().state === 'active') throw Error('上一场对战尚未结束')
+        creating = true
+        try {
+          // Wait for endSession before asking for another Worker from the same pool.
+          await previous?.cleanup()
+          if (closed) throw Error('远征环境已释放')
+          const abort = AbortSignal.any([signal, battleSignal])
+          abort.throwIfAborted()
+          const host = await pool.create(
+            {
+              ...input,
+              environment,
+              options: {
+                ...input.options,
+                ...resolveEnvironmentBattleOptions(rules),
+                skillParameters: rules?.skillParameters,
+                matchups: rules?.matchups,
+                individualValueMax: mechanics.individualValues.max,
+                enhancementActive: mechanics.enhancement.mode === 'active',
+                allowFaintSwitch: mechanics.allowFaintSwitch,
+              },
+            },
+            abort,
+          )
+          if (closed || abort.aborted) {
+            await host.cleanup()
+            throw new DOMException('远征已结束', 'AbortError')
+          }
+          previous = host
+          return host
+        } finally {
+          creating = false
+        }
+      },
+    }
+  } catch (error) {
+    await close()
+    throw error
+  }
+}
+export type ExpeditionEnvironment = Awaited<ReturnType<typeof openExpeditionEnvironment>>
