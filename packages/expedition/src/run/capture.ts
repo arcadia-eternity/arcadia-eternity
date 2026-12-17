@@ -3,6 +3,7 @@ import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { collect } from '../profile/profile'
+import { archiveJourney } from './history'
 import { identity } from './party'
 import { afterCapture, standardLength, capsule, type Capsule, type Journey } from './state'
 
@@ -41,6 +42,7 @@ export function recordCapture(
     c.profile,
     { family: family.id, ivs: target.ivs, nature: target.nature, hidden },
     'capture',
+    [attempt === 0 ? '邀战' : family.finale ? '终章捕捉' : '捕捉', target.name, '第 ' + c.run.wins + ' 战'].join(' · '),
   )
   return {
     ...c,
@@ -67,13 +69,13 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
       const m = capsuleSupply[key].multiplier
       const rng = new GameRng(identity(run.seed, run.wins, phase.target.id, phase.attempt, 'capture'))
       if (m !== null && rng.next() >= phase.baseChance * m) {
-        return {
+        return archiveJourney({
           ...c,
           run: {
             ...run,
             phase: Object.values(stock).some(Boolean) ? { ...phase, attempt: phase.attempt + 1 } : afterCapture(run),
           },
-        }
+        })
       }
       return recordCapture(content, { ...c, run }, phase.target, phase.attempt + 1, phase.hidden)
     },
@@ -82,7 +84,7 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
   const pass = defineAction(
     'capture.pass',
     z.tuple([]),
-    (c: Journey): Journey => ({ ...c, run: { ...c.run, phase: afterCapture(c.run) } }),
+    (c: Journey): Journey => archiveJourney({ ...c, run: { ...c.run, phase: afterCapture(c.run) } }),
     { canExecute: c => c.run.phase.kind === 'capture' },
   )
   const recruit = defineAction(
@@ -97,7 +99,7 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
           : choice === 'append'
             ? [...team, phase.target]
             : team.map(m => (m.id === choice ? phase.target : m))
-      return {
+      return archiveJourney({
         ...c,
         run: {
           ...c.run,
@@ -105,7 +107,7 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
           lead: choice === c.run.lead ? phase.target.id : c.run.lead,
           phase: afterCapture(c.run),
         },
-      }
+      })
     },
     {
       canExecute: (c, key) =>

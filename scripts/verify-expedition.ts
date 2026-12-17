@@ -21,6 +21,7 @@ import {
   bossStatus,
   captureWindow,
   checkpointFor,
+  collectionGuide,
   standardCampaign,
   drawStory,
   expeditionExtension,
@@ -267,6 +268,19 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
   const end = roundTrip(content, c)
   assert.equal(end.run.phase.kind, 'cleared')
   assert.equal(end.profile.clears, 1)
+  assert.deepEqual(end.profile.history, [
+    {
+      serial: 0,
+      seed,
+      story,
+      cleared: true,
+      wins: 60,
+      path: end.run.path,
+      starters: end.run.starters,
+      team: end.run.team,
+      relics: end.run.relics,
+    },
+  ])
   assert.equal(end.profile.wins, 60)
   assert.equal(end.run.path?.length, 6)
   assert.equal(trace.filter(k => k === 'trainer').length, 9)
@@ -309,6 +323,13 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
   }
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
+  const guide = collectionGuide(content, standardCampaign(content, 'guide').profile)
+  assert.equal(guide.length, content.families.length)
+  for (const g of guide) {
+    assert(g.sources.length, 'No collection source: ' + g.family)
+    assert.equal(g.forms[0], content.family(g.family).starter)
+    for (const form of g.forms) assert(world.name(form), 'Missing species name: ' + form)
+  }
   const unavailable = content.families.filter(f => !f.egg && !encounters.has(f.id))
   const noOpener = content.families.filter(
     f => !content.index.getSpecies(f.starter).learnable_skills.some(s => !s.hidden && s.level <= world.spec.startLevel),

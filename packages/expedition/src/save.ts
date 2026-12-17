@@ -1,9 +1,10 @@
+import { archiveJourney } from './run/history'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
-import { standardLength, campaignSchema, type Campaign } from './run/state'
+import { standardLength, campaignSchema, type Campaign, type Member } from './run/state'
 import { departureCost } from './profile/progression'
 
 const owner = z.strictObject({ platform: z.enum(['lamp', 'toy']), account: id })
@@ -19,6 +20,24 @@ const checkpoint = z.strictObject({
   battle: snapshot.optional(),
 })
 export type Checkpoint = z.infer<typeof checkpoint>
+function validateMember(content: ExpeditionContent, m: Member) {
+  content.index.getSpecies(m.species)
+  content.index.getNature(m.nature)
+  for (const move of m.skills) content.index.getSkill(move)
+  for (const [key, skills] of Object.entries(m.gems)) {
+    const gem = content.rewards.item('gem.' + key).gem
+    if (!gem || gem.id !== key) throw Error('Invalid gem binding')
+    for (const skill of skills) gem.validate(m, skill)
+  }
+  for (const key of Object.keys(m.partnerGems ?? {}))
+    if (content.rewards.item('partner.' + key).partnerGem?.id !== key) throw Error('Invalid partner gem')
+  if (m.ability) content.index.getMark(m.ability)
+  if (m.emblem) {
+    content.index.getMark(m.emblem)
+    if (!content.index.getSpecies(m.species).emblem.includes(m.emblem)) throw Error('Incompatible emblem')
+  }
+}
+
 export function restore(content: ExpeditionContent, scope: Owner, input: unknown): Checkpoint {
   const save = checkpoint.parse(input)
   if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
@@ -37,7 +56,24 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
   }
   for (const egg of profile.eggs)
     if (egg.target && content.family(egg.target).egg?.tier !== egg.tier) throw Error('Invalid egg target')
+  for (const record of profile.history) {
+    if (record.serial >= attempts || record.starters.some(key => !profile.collection[key]))
+      throw Error('Invalid expedition history')
+    const world = content.world
+    if (world) {
+      world.story(record.story)
+      for (const key of record.path) world.region(key)
+    }
+    for (const m of record.team) {
+      const family = content.forSpecies(m.species)
+      if (!family || !profile.collection[family.id]) throw Error('Unknown archived member')
+      validateMember(content, m)
+    }
+    content.rewards.benefits(record)
+  }
   if (run) {
+    if (profile.history[0]?.serial === run.serial && !['cleared', 'failed'].includes(run.phase.kind))
+      throw Error('Already archived expedition')
     if (
       run.serial + 1 !== attempts ||
       run.starters.some(s => !profile.collection[s]) ||
@@ -99,23 +135,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
           : []
     const participants = [...run.team, ...others]
     if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
-    for (const m of participants) {
-      content.index.getSpecies(m.species)
-      content.index.getNature(m.nature)
-      for (const move of m.skills) content.index.getSkill(move)
-      for (const [key, skills] of Object.entries(m.gems)) {
-        const gem = content.rewards.item('gem.' + key).gem
-        if (!gem || gem.id !== key) throw Error('Invalid gem binding')
-        for (const skill of skills) gem.validate(m, skill)
-      }
-      for (const key of Object.keys(m.partnerGems ?? {}))
-        if (content.rewards.item('partner.' + key).partnerGem?.id !== key) throw Error('Invalid partner gem')
-      if (m.ability) content.index.getMark(m.ability)
-      if (m.emblem) {
-        content.index.getMark(m.emblem)
-        if (!content.index.getSpecies(m.species).emblem.includes(m.emblem)) throw Error('Incompatible emblem')
-      }
-    }
+    for (const m of participants) validateMember(content, m)
     for (const m of run.team) {
       const f = content.forSpecies(m.species)
       if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
@@ -132,6 +152,10 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       }
     }
   }
+  // Older saves may still have the summary screen open. Recover that one
+  // result, without inventing entries for runs already dismissed.
+  if (run && (run.phase.kind === 'cleared' || run.phase.kind === 'failed'))
+    save.campaign = archiveJourney({ ...save.campaign, run })
   return save
 }
 

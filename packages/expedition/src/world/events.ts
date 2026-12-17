@@ -27,6 +27,7 @@ export interface EventContext {
 }
 export interface RoadEvent {
   id: string
+  recruits?: readonly { species: string; source: string }[]
   offer: (context: EventContext) =>
     | {
         title: string

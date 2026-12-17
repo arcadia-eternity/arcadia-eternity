@@ -1,0 +1,65 @@
+import type { ExpeditionContent } from '../content'
+import type { Profile } from './profile'
+import { trialDefinition } from './trials'
+import { initialFamilies } from '../standard/departure'
+
+const tiers = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
+
+export function collectionGuide(content: ExpeditionContent, profile: Profile) {
+  const world = content.world
+  if (!world) throw Error('Missing expedition schedule')
+  const entries = new Map(content.families.map(f => [f.id, { forms: [f.starter], sources: new Set<string>() }]))
+  for (const s of content.index.species) {
+    const f = content.forSpecies(s.id)
+    if (f && s.id !== f.starter) entries.get(f.id)!.forms.push(s.id)
+  }
+  function add(species: string, source: string) {
+    const family = content.forSpecies(species)
+    if (!family) throw Error('Unknown recruitment source: ' + species)
+    entries.get(family.id)!.sources.add(source)
+  }
+  for (const region of world.spec.regions) {
+    for (const site of [...region.common, ...region.uncommon]) add(site.species, region.name + ' · ' + site.location)
+    for (const site of region.leaders) add(site.species, region.name + '首领 · ' + site.location)
+    if (region.trial) add(region.trial.species, region.name + '试炼 · ' + region.trial.location)
+  }
+  for (const site of world.spec.invitations) add(site.species, '邀战 · ' + site.location)
+  for (const event of content.events) for (const r of event.recruits ?? []) add(r.species, r.source)
+  for (const s of world.spec.stories) {
+    for (const site of s.rare) add(site.species, s.title + ' · ' + site.location)
+    add(s.final.species, s.title + ' · ' + s.final.location)
+  }
+  return content.families.map(f => {
+    const { forms, sources } = entries.get(f.id)!
+    if (initialFamilies.some(k => k === f.id)) sources.add('初始伙伴')
+    if (f.egg) sources.add(tiers[f.egg.tier] + '精元蛋')
+    const hidden = profile.collection[f.id]?.hidden ?? []
+    const moves = [...f.common, ...f.rare, ...f.trial].map(id => {
+      const hint = f.trial.includes(id)
+        ? trialDefinition(id).hint
+        : !f.egg
+          ? '捕捉或招募'
+          : f.rare.includes(id)
+            ? '精元孵化 · 稀有隐技'
+            : '精元孵化或捕捉携带此招的伙伴'
+      return { id, hint, unlocked: hidden.includes(id) }
+    })
+    const gate = f.finale
+    const keys = gate ? [...new Set([...gate.required, ...gate.roster])] : []
+    const missing = keys.filter(k => !profile.collection[k])
+    return {
+      family: f.id,
+      forms,
+      sources: [...sources],
+      moves,
+      gate: gate
+        ? {
+            owned: keys.length - missing.length,
+            total: keys.length,
+            missing,
+            ready: content.canCapture(f, profile, 'final'),
+          }
+        : undefined,
+    }
+  })
+}

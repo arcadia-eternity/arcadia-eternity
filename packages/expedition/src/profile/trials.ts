@@ -16,6 +16,9 @@ const specialTrials = new Map<string, SkillTrial>([
   ['skill_lingdangshouhu', { hint: '体力过半时在场赢得首领战', accepts: (m, e) => e.kind === 'leader' && m.hp > 0.5 }],
   ['skill_yitedaluandou', { hint: '以战伊特在场通过终章守关战', accepts: (_, e) => e.kind === 'champion' }],
 ])
+export function trialDefinition(skill: string) {
+  return specialTrials.get(skill) ?? challenge
+}
 export function skillTrials(content: ExpeditionContent, profile: Profile, m: Member) {
   const family = content.forSpecies(m.species)
   if (!family) return []
@@ -23,7 +26,7 @@ export function skillTrials(content: ExpeditionContent, profile: Profile, m: Mem
   const learned = content.index.getSpecies(m.species).learnable_skills
   return family.trial.flatMap(skill => {
     if (!record || record.hidden.includes(skill) || !learned.some(s => s.hidden && s.skill_id === skill)) return []
-    return [{ family: family.id, skill, ...(specialTrials.get(skill) ?? challenge) }]
+    return [{ family: family.id, skill, ...trialDefinition(skill) }]
   })
 }
 export function achieveTrial(content: ExpeditionContent, p: Profile, r: Run, active: string, e: Encounter) {
