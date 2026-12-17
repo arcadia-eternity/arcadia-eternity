@@ -1,8 +1,5 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { expect, test, type Page } from 'playwright/test'
-import { offlineDiscovery } from './helpers/offline-discovery'
-
-test.beforeEach(offlineDiscovery)
 
 function deployedApiBase(baseURL: string | undefined): string {
   if (!baseURL) throw new Error('Account tests require a deployed site baseURL')

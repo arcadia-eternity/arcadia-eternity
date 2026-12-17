@@ -1,7 +1,4 @@
 import { expect, test } from 'playwright/test'
-import { offlineDiscovery } from './helpers/offline-discovery'
-
-test.beforeEach(offlineDiscovery)
 
 for (const viewport of [
   { width: 1280, height: 800 },

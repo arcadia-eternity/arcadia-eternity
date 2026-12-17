@@ -68,7 +68,7 @@ export default defineConfig({
     : {
         command: withDependencies(
           'pnpm --filter "@arcadia-eternity/web-ui^..." --filter "@arcadia-eternity/server..." run build',
-          `pnpm --filter @arcadia-eternity/web-ui exec vite --host ${loopbackHost} --port ${webPort} --strictPort`,
+          `pnpm --filter @arcadia-eternity/web-ui exec vite --config vite.offline.config.ts --host ${loopbackHost} --port ${webPort} --strictPort`,
         ),
         url: webOrigin,
         reuseExistingServer: !process.env.CI,
