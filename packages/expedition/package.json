@@ -1,0 +1,23 @@
+{
+  "name": "@arcadia-eternity/expedition",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@arcadia-eternity/battle": "workspace:*",
+    "@arcadia-eternity/const": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@arcadia-eternity/data-pack-base": "workspace:*",
+    "@types/node": "catalog:",
+    "yaml": "catalog:",
+    "vitest": "catalog:"
+  },
+  "scripts": {
+    "typecheck": "node ../../scripts/tsgo.mjs --noEmit",
+    "test:run": "vitest run"
+  }
+}
