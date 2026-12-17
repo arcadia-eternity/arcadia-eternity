@@ -1,6 +1,7 @@
 import { finalBoss } from '../standard/bosses'
 import { schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
+import { victoryReport } from './report'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
@@ -21,7 +22,8 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
   const ids = new Set(c.run.team.map(m => m.id))
   if (e.enemies.some(m => ids.has(m.id))) throw Error('Duplicate participant')
-  return { ...c, run: { ...c.run, phase: { kind: 'battle', encounter: e } } }
+  const { report: _report, unlock: _unlock, ...run } = c.run
+  return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
 }
 function ticket(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No battle to settle')
@@ -187,6 +189,7 @@ export function observeBattle(
       let profile = trial?.profile ?? rewards.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
+      next.report = victoryReport(content, c, next, profile, rewards.hatched)
       const target = e.enemies[0]
       if (e.invitation)
         return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }

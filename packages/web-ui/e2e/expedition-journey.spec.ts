@@ -44,6 +44,7 @@ test('standard departure, battle, market, second encounter and reload stay on th
     await expect(page.locator('[data-skill-base-id="skill_paida"]:enabled')).toHaveCount(0)
   }
   await pass.click()
+  await expect(page.getByRole('list', { name: '战后收获' })).toContainText('迪兰 Lv.10')
   await button('商店').click()
   await expect(page.getByRole('heading', { name: '补给商店' })).toBeVisible()
   await button('返回奖励').click()
@@ -178,7 +179,7 @@ test('camp emblem survives a reload without consuming a battle or reopening the 
 
 test('a partner gem stays on the offered recipient after selection and reload', async ({ page }, info) => {
   test.setTimeout(120000)
-  await prepareLocalBattle(page)
+  if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
   await page.goto('/local-battle')
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
   const offer = await page.evaluate(async () => {

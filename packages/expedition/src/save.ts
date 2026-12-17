@@ -51,6 +51,31 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         !profile.collection[run.unlock.family]?.hidden.includes(run.unlock.skill))
     )
       throw Error('Invalid trial unlock')
+    if (run.report) {
+      if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
+        throw Error('Unexpected victory report')
+      for (const hatch of run.report.hatched) {
+        const f = content.family(hatch.family)
+        const record = profile.collection[f.id]
+        if (
+          !f.egg ||
+          !record?.hatched ||
+          (hatch.hidden && (!record.hidden.includes(hatch.hidden) || f.trial.includes(hatch.hidden)))
+        )
+          throw Error('Invalid hatch report')
+      }
+      for (const event of run.report.growth) {
+        const f = content.forSpecies(event.species)
+        if (
+          !f ||
+          !profile.collection[f.id] ||
+          (event.from && content.forSpecies(event.from) !== f) ||
+          event.equipped.some(k => !event.moves.includes(k))
+        )
+          throw Error('Invalid growth report')
+        for (const key of event.moves) content.index.getSkill(key)
+      }
+    }
     validateRoute(content, run)
     content.rewards.benefits(run)
     const phase = run.phase

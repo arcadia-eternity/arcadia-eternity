@@ -130,6 +130,30 @@ it('restores a native decision and resolves identical wins before offering a cap
   expect(direct.campaign.profile.wins).toBe(1)
   expect(await finish(c, true)).toEqual(direct)
 })
+it('reports hatches once through capture, reload and the market, and clears the report on departure', async () => {
+  const c = wild(fresh())
+  c.profile.serial = 1
+  c.profile.eggs = [{ tier: 'rare', source: 'candy', serial: 0, remaining: 1, target: 'dilan' }]
+  const { campaign, hatched } = await finish(c, true)
+  expect(hatched).toHaveLength(1)
+  expect(campaign.run.report).toEqual({
+    income: 100,
+    tickets: {},
+    growth: [],
+    hatched: [{ family: 'dilan', hidden: hatched[0].hidden }],
+  })
+  const window = captureWindow(content, campaign)
+  window.actions.execute(window.pass())
+  const saved = checkpointFor(content, scope, 1, window.actions.checkpoint.state)
+  const loaded = journey(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign)
+  expect(loaded.run.report).toEqual(campaign.run.report)
+  expect(loaded.profile.collection.dilan.hatched).toBe(1)
+  const market = marketWindow(content, loaded)
+  market.actions.execute(market.pass())
+  const next = wild(market.actions.checkpoint.state)
+  expect(next.run.report).toBeUndefined()
+  expect(next.profile).toEqual(loaded.profile)
+})
 it('keeps the battlefield result separate from catching, recruitment and the next battle', async () => {
   const c = wild(addCapsules(fresh(), 'master'))
   const { campaign } = await finish(c)
