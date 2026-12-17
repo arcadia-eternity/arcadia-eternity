@@ -1,3 +1,5 @@
+import { itemActionId, itemOpening, reconcileItems } from './items'
+import { recordCapture } from './capture'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
@@ -49,6 +51,32 @@ export function battleInput(run: Run): HostBattleInput {
     },
   }
 }
+export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
+  if (c.run.phase.kind !== 'battle') return false
+  const e = c.run.phase.encounter
+  const family = content.forSpecies(e.enemies[0].species)
+  // Story and SPT victories must be earned before their recruitment window opens.
+  return !!(e.kind === 'wild' && family && e.capture && content.canCapture(family, c.profile, e.kind))
+}
+export function journeyBattleInput(content: ExpeditionContent, c: Journey): HostBattleInput {
+  const { run } = c
+  const input = battleInput(run)
+  if (run.phase.kind !== 'battle') throw Error('No encounter')
+  const e = run.phase.encounter
+  const eligible = canThrowCapsule(content, c)
+  const chance =
+    eligible && e.capture ? Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100) : 0
+  const player = identity(ticket(run), 'player')
+  const marks = itemOpening(run, eligible ? e.enemies[0].id : '', chance)
+  return {
+    ...input,
+    actions: { [player]: [itemActionId] },
+    options: {
+      ...input.options,
+      opening: { ...input.options?.opening, players: { [player]: { activePet: run.lead, marks } } },
+    },
+  }
+}
 function carry(run: Run, key: string, state: BattleState, winner: string | null) {
   const player = identity(key, 'player'),
     rival = identity(key, 'rival')
@@ -80,7 +108,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   })
   const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
   if (winner === player && !lead) throw Error('No survivors')
-  return { ...run, team: members, lead: lead?.id ?? run.lead }
+  return reconcileItems({ ...run, team: members, lead: lead?.id ?? run.lead }, side)
 }
 
 // Subscribe before ready(). Only the actual host can supply an end event and a settled state.
@@ -103,7 +131,7 @@ export function observeBattle(
       await host.waitForCompletion()
       const state = await host.getState(undefined, true)
       if (winner === undefined) throw Error('Missing battle end')
-      const carried = carry(c.run, key, state, winner)
+      const { run: carried, captured } = carry(c.run, key, state, winner)
       if (winner !== identity(key, 'player'))
         return { campaign: { ...c, run: { ...carried, phase: { kind: 'failed' as const } } }, hatched: [] }
       const e = c.run.phase.encounter
@@ -116,6 +144,17 @@ export function observeBattle(
       const family = content.forSpecies(target.species)
       const capture =
         e.capture && family && content.canCapture(family, profile, e.kind) && Object.values(next.capsules).some(Boolean)
+      if (captured) {
+        if (!e.capture || !canThrowCapsule(content, c)) throw Error('Capture unavailable')
+        const spent =
+          Object.values(c.run.capsules).reduce((a, b) => a + b, 0) -
+          Object.values(next.capsules).reduce((a, b) => a + b, 0)
+        if (spent < 1) throw Error('Capture without a capsule')
+        return {
+          campaign: recordCapture(content, { ...c, profile, run: next }, target, spent, e.capture.hidden),
+          hatched: rewards.hatched,
+        }
+      }
       const phase: Run['phase'] =
         capture && e.capture
           ? {
