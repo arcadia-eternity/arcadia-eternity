@@ -514,3 +514,58 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
   }
   expect(outcomes).toEqual(new Set(['road', 'battle']))
 })
+
+it('chooses between awakening and keeping sand, then preserves one free ordinary reroll per region', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const { marketWindow } = await import('../src')
+  const events = standardEvents(new Map()).filter(e => e.id === 'sand-bottle')
+  const families = [...game.families, { ...config.families[1], id: 'lulu', starter: 'pet_lulu' }]
+  const route = registerExpedition(index, groups, { ...config, families }, undefined, spec, undefined, events)
+  const c = start()
+  for (let i = 0; i < 128; i++) {
+    const seed = 'bottle-' + i
+    const path = exits(route.world!, seed, [])
+    if (path[0] !== 'sand') continue
+    for (let wins = 2; wins <= 5; wins++) {
+      const state = { ...c, run: { ...c.run, seed, path, wins } }
+      const choice = roadWindow(route, state)
+      if (!choice.event) continue
+      const guest = roadWindow(route, state)
+      guest.actions.execute(guest.choose('guest'))
+      const invited = guest.actions.checkpoint.state
+      expect(invited.run.team.at(-1)?.species).toBe('pet_luboli')
+      expect(invited.run.relics.hourglass).toBeUndefined()
+      expect(invited.profile.collection.lulu).toBeDefined()
+      choice.actions.execute(choice.choose('keep'))
+      const kept = choice.actions.checkpoint.state
+      expect(route.rewards.benefits(kept.run).lockQuality).toBe(true)
+      const reward = {
+        ...kept,
+        run: { ...kept.run, wins: wins + 1, phase: { kind: 'reward' as const, round: 0, sequence: 0 } },
+      }
+      const first = marketWindow(route, reward)
+      const before = first.actions.checkpoint.state
+      expect(first.rerollPrice(before)).toBe(0)
+      first.actions.execute(first.reroll())
+      const used = first.actions.checkpoint.state
+      expect(used.run.coins).toBe(kept.run.coins)
+      expect(used.run.phase).toMatchObject({
+        kind: 'reward',
+        round: 0,
+        offers: { shelf: before.run.phase.kind === 'reward' && before.run.phase.offers!.shelf },
+      })
+      const reloaded = journey(restore(route, owner, checkpointFor(route, owner, 1, used)).campaign)
+      expect(marketWindow(route, reloaded).rerollPrice(reloaded)).toBe(route.rewards.base(wins + 1) * 2)
+      expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 10 } })).toBeGreaterThan(0)
+      expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 11 } })).toBe(0)
+      expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 57 } })).toBeGreaterThan(0)
+      const at40 = { ...kept.run, wins: 40 }
+      expect(
+        route.rewards.victory(at40, 'leader').run.coins -
+          route.rewards.victory({ ...at40, relics: {} }, 'leader').run.coins,
+      ).toBe(3 * route.rewards.base(40))
+      return
+    }
+  }
+  throw Error('Missing sand event')
+})

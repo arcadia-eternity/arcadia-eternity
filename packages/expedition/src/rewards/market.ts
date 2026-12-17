@@ -3,6 +3,7 @@ import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
+import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
 import type { Journey, Run } from '../run/state'
 import type { Reward, RewardCatalog } from './catalog'
@@ -166,13 +167,13 @@ function qualityDeal(catalog: RewardCatalog, c: Journey) {
 function update(c: Journey, p: Market): Journey {
   return { ...c, run: { ...c.run, phase: p } }
 }
-function deal(rewards: RewardCatalog, c: Journey, reroll = false) {
+function deal(rewards: RewardCatalog, c: Journey, reroll?: 'paid' | 'regional') {
   const p = phase(c.run)
   if (!reroll && p.offers) return c
-  const round = p.round + Number(reroll)
+  const round = p.round + Number(reroll === 'paid')
   const board: Board = { free: [], shelf: p.offers?.shelf ?? [], sold: p.offers?.sold ?? [], bound: {} }
   for (const key of board.shelf) copyOffer(board, p.offers!, key)
-  roll(rewards, c.run, board, 3 + rewards.benefits(c.run).freeSlots, false, round)
+  roll(rewards, c.run, board, 3 + rewards.benefits(c.run).freeSlots, false, reroll === 'regional' ? -2 : round)
   if (!p.offers) roll(rewards, c.run, board, 2 + rewards.benefits(c.run).shelfSlots, true, 0)
   validateBindings(rewards, c.run, board)
   return update(c, { ...p, round, offers: board })
@@ -223,7 +224,13 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     },
     { canExecute: valid },
   )
+  function regional(c: Journey) {
+    const roll = c.run.regionalReroll
+    if (!roll || c.run.wins <= roll.since || c.run.wins > 56) return false
+    return !roll.usedAt || chapterFor(roll.usedAt - 1) !== chapterFor(c.run.wins - 1)
+  }
   function rerollPrice(c: Journey) {
+    if (regional(c)) return 0
     const p = phase(c.run)
     return catalog.base(c.run.wins) * 2 ** (p.round + 1)
   }
@@ -279,7 +286,11 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     z.tuple([]),
     (c: Journey): Journey => {
       const p = phase(c.run)
-      return deal(catalog, update(charge(c, rerollPrice(c)), { ...p, sequence: p.sequence + 1 }), true)
+      const free = regional(c)
+      const next = free
+        ? { ...c, run: { ...c.run, regionalReroll: { ...c.run.regionalReroll!, usedAt: c.run.wins } } }
+        : charge(c, rerollPrice(c))
+      return deal(catalog, update(next, { ...p, sequence: p.sequence + 1 }), free ? 'regional' : 'paid')
     },
     { canExecute: c => c.run.coins >= rerollPrice(c) && offers(c.run).free.length > 0 },
   )

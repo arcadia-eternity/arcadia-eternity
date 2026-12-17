@@ -213,7 +213,9 @@ const targetOptions = computed(() =>
     <footer v-else-if="!shop && !selected">
       <button v-if="canPreserve" @click="preserving = true">生财 · 保留一项重抽</button>
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
-        <Refresh />重抽 · {{ market.rerollPrice(state) }} 赛尔豆
+        <Refresh />{{
+          market.rerollPrice(state) ? '重抽 · ' + market.rerollPrice(state) + ' 赛尔豆' : '时沙 · 免费重抽'
+        }}
       </button>
       <button
         v-if="market.qualityPrice(state) !== undefined"
