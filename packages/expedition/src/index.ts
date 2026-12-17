@@ -1,3 +1,4 @@
+export { standardBattleBundle } from './standard/adaptation'
 export { bossStatus } from './standard/bosses'
 export type { RoadEvent, EventContext, EventOption } from './world/events'
 export * from './content'

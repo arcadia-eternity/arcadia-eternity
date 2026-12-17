@@ -25,6 +25,7 @@ import {
   standardCampaign,
   drawStory,
   expeditionExtension,
+  standardBattleBundle,
   expeditionBackground,
   journey,
   journeyBattleInput,
@@ -423,7 +424,10 @@ async function main(root: string) {
       await rm(build, { recursive: true, force: true })
     }
     const bundle: BundledEffects = { environmentSha256: release.digest, factories }
-    const host = await prepareSandboxContent(env.sandbox, { extension: expeditionExtension, bundle })
+    const host = await prepareSandboxContent(env.sandbox, {
+      extension: expeditionExtension,
+      bundle: standardBattleBundle(bundle),
+    })
     console.log(
       'Trusted expedition',
       bundle.environmentSha256,
