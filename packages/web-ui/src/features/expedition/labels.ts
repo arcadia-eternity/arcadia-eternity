@@ -23,6 +23,9 @@ export const stats: Record<string, string> = {
 }
 const labels: Record<string, string> = {
   potion: '体力药剂 · 30%',
+  'potion.full': '超级体力药剂 · 回满',
+  'potion.rage': '高级怒气药剂 · 下一战开场怒气 +30',
+  hourglass: '时沙之瓶 · 可锁品质重抽',
   'potion.large': '高级体力药剂 · 75%',
   revive: '复活药剂 · 50%',
   'revive.full': '完全复活药剂',

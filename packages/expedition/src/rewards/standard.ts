@@ -65,6 +65,15 @@ export const standardEconomy: Economy = {
   items: [
     medicine('potion', 'common', 2, 0.3),
     medicine('potion.large', 'rare', 4, 0.75),
+    medicine('potion.full', 'epic', 5, 1),
+    {
+      id: 'potion.rage',
+      category: 'medicine',
+      rarity: 'rare',
+      supplyPrice: 2,
+      targets: r => (r.nextRage ? [] : ['party']),
+      apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+    },
     medicine('revive', 'rare', 5, 0.5, true),
     medicine('revive.full', 'epic', 8, 1, true),
     effort(10, 'common'),
@@ -106,8 +115,20 @@ export const standardEconomy: Economy = {
       rarity: 'rare',
       limit: 5,
       milestones: [20],
+      overflowIncome: 3,
       contribute: (b, n) => {
         b.incomePercent += 20 * n
+      },
+    },
+    {
+      id: 'hourglass',
+      rarity: 'legendary',
+      limit: 1,
+      fixedOnly: true,
+      milestones: [40],
+      overflowIncome: 3,
+      contribute: b => {
+        b.lockQuality = true
       },
     },
     {

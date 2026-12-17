@@ -87,6 +87,7 @@ export const runSchema = z
     team,
     lead: z.nanoid(),
     coins: count,
+    nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
     capsules: stock,
     phase,

@@ -71,15 +71,23 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
 }
 
 // Preserve category/rarity weights, then draw a recipient, then a single move if required.
-function roll(rewards: RewardCatalog, r: Run, board: Board, size: number, shelf: boolean, round: number) {
+function roll(
+  rewards: RewardCatalog,
+  r: Run,
+  board: Board,
+  size: number,
+  shelf: boolean,
+  round: number,
+  accept: (d: Reward) => boolean = () => true,
+) {
   const rng = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round))
   const recipients = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'partners'))
   const groups = new Map<string, Candidate[]>()
   const result = shelf ? board.shelf : board.free
-  const exclude = shelf ? board.free : board.shelf
+  const exclude = [...board.free, ...board.shelf]
   const used = new Set(exclude.map(key => rewards.item(key).bind?.group(locked(board, key)![0])))
   for (const d of rewards.items) {
-    if (exclude.includes(d.id) || (shelf && d.freeOnly)) continue
+    if (exclude.includes(d.id) || (shelf && (d.freeOnly || d.supplyPrice !== undefined)) || !accept(d)) continue
     const pool = candidates(d, r).filter(c => !c.group || !used.has(c.group))
     if (!pool.length) continue
     const key = JSON.stringify([d.category, d.rarity])
@@ -119,6 +127,41 @@ function roll(rewards: RewardCatalog, r: Run, board: Board, size: number, shelf:
     }
   }
 }
+const lockedRates = { common: 0.5, rare: 1, epic: 2, legendary: 4, mythic: 8 }
+
+function copyOffer(board: Board, previous: Board, key: string) {
+  if (Object.hasOwn(previous.bound, key)) board.bound[key] = previous.bound[key]
+  if (previous.choices?.[key]) (board.choices ??= {})[key] = previous.choices[key]
+}
+
+// Reserve the shelf and every slot not yet dealt. If a tier has no legal
+// replacement the original offer, including its chosen recipient, survives.
+function qualityDeal(catalog: RewardCatalog, c: Journey) {
+  if (!catalog.benefits(c.run).lockQuality) return
+  const p = phase(c.run)
+  const old = offers(c.run)
+  const board = structuredClone(old)
+  let units = 0
+  for (const [i, key] of old.free.entries()) {
+    const tier = catalog.item(key).rarity
+    board.free.splice(i, 1)
+    delete board.bound[key]
+    if (board.choices) delete board.choices[key]
+    roll(catalog, c.run, board, old.free.length, false, p.round + 1, d => d.rarity === tier && !old.free.includes(d.id))
+    if (board.free.length === old.free.length) {
+      const replacement = board.free.pop()!
+      board.free.splice(i, 0, replacement)
+      units += lockedRates[tier]
+    } else {
+      board.free.splice(i, 0, key)
+      copyOffer(board, old, key)
+    }
+  }
+  if (!units) return
+  validateBindings(catalog, c.run, board)
+  const cost = Math.ceil(catalog.base(c.run.wins) * Math.max(2, units) * 2 ** p.round)
+  return { board, cost }
+}
 function update(c: Journey, p: Market): Journey {
   return { ...c, run: { ...c.run, phase: p } }
 }
@@ -127,11 +170,7 @@ function deal(rewards: RewardCatalog, c: Journey, reroll = false) {
   if (!reroll && p.offers) return c
   const round = p.round + Number(reroll)
   const board: Board = { free: [], shelf: p.offers?.shelf ?? [], sold: p.offers?.sold ?? [], bound: {} }
-  for (const key of board.shelf) {
-    const old = p.offers!
-    if (Object.hasOwn(old.bound, key)) board.bound[key] = old.bound[key]
-    if (old.choices?.[key]) (board.choices ??= {})[key] = old.choices[key]
-  }
+  for (const key of board.shelf) copyOffer(board, p.offers!, key)
   roll(rewards, c.run, board, 3 + rewards.benefits(c.run).freeSlots, false, round)
   if (!p.offers) roll(rewards, c.run, board, 2, true, 0)
   validateBindings(rewards, c.run, board)
@@ -187,15 +226,36 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const p = phase(c.run)
     return catalog.base(c.run.wins) * 2 ** (p.round + 1)
   }
+  function charge(c: Journey, cost: number) {
+    const p = phase(c.run)
+    const rng = new GameRng(identity(c.run.seed, c.run.wins, p.round, 'refund'))
+    const refund = rng.nextInt(1, 100) <= catalog.benefits(c.run).refundPercent
+    return { ...c, run: { ...c.run, coins: c.run.coins - (refund ? 0 : cost) } }
+  }
+  function qualityPrice(c: Journey) {
+    return qualityDeal(catalog, c)?.cost
+  }
+  const lockQuality = defineAction(
+    'market.lockQuality',
+    z.tuple([]),
+    (c: Journey) => {
+      const p = phase(c.run)
+      const proposal = qualityDeal(catalog, c)!
+      return update(charge(c, proposal.cost), {
+        ...p,
+        round: p.round + 1,
+        sequence: p.sequence + 1,
+        offers: proposal.board,
+      })
+    },
+    { canExecute: c => c.run.coins >= (qualityPrice(c) ?? Infinity) },
+  )
   const reroll = defineAction(
     'market.reroll',
     z.tuple([]),
     (c: Journey): Journey => {
       const p = phase(c.run)
-      const rng = new GameRng(identity(c.run.seed, c.run.wins, p.round, 'refund'))
-      const refund = rng.nextInt(1, 100) <= catalog.benefits(c.run).refundPercent
-      const coins = c.run.coins - (refund ? 0 : rerollPrice(c))
-      return deal(catalog, update({ ...c, run: { ...c.run, coins } }, { ...p, sequence: p.sequence + 1 }), true)
+      return deal(catalog, update(charge(c, rerollPrice(c)), { ...p, sequence: p.sequence + 1 }), true)
     },
     { canExecute: c => c.run.coins >= rerollPrice(c) && offers(c.run).free.length > 0 },
   )
@@ -205,8 +265,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       sequence: phase(initial.run).sequence,
       state: initial,
     },
-    [take, pass, buy, reroll],
+    [take, pass, buy, reroll, lockQuality],
     s => s.run.phase.kind !== 'reward',
   )
-  return { actions, take, pass, buy, reroll, price, rerollPrice, targets }
+  return { actions, take, pass, buy, reroll, lockQuality, qualityPrice, price, rerollPrice, targets }
 }
