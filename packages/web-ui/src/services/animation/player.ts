@@ -21,6 +21,7 @@ export type AnimationModel = {
   materials?: MediaSource
 }
 export type AnimationSource = {
+  swfPlayer?: typeof createSwfPlayer
   model: AnimationModel
   preview?: 'team' | 'asset'
   actions?: SpeciesPresentation['actions']
@@ -46,7 +47,7 @@ export async function createAnimationPlayer(input: AnimationSource): Promise<Ani
   if (battleTimeline) layoutSwfBattleLayer(layer)
   let logical = '',
     actual = ''
-  const player = createSwfPlayer(layer, event => {
+  const player = (input.swfPlayer ?? createSwfPlayer)(layer, event => {
     if (event.type === 'ready') return
     if (event.type === 'error') return emit({ type: 'error' })
     emit({ ...event, state: event.state === actual ? logical : event.state })

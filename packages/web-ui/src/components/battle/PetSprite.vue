@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import unknownPet from '@/assets/images/unknown-pet.svg'
 import { ActionState } from 'seer2-pet-animator/core'
-import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, inject, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
+import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createAnimationPlayer, type AnimationPlayer } from '@/services/animation/player'
 import { mergeAppearance, portraitStyle } from '@/utils/resourceResolver'
 import type { SpeciesPresentation } from '@arcadia-eternity/schema'
@@ -30,6 +31,7 @@ const emit = defineEmits<{
   hit: [detail: { state: string; instanceId: string }]
   animateComplete: [detail: { state: string; duration?: number; instanceId: string }]
 }>()
+const swfPlayer = inject(swfPlayerKey, undefined)
 const petRenderRef = useTemplateRef<HTMLDivElement>('pet-render')
 type Movie = {
   key: string
@@ -204,6 +206,7 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
     await waitForMediaPriority('deferred', signal)
     signal.throwIfAborted()
     const renderer = await createAnimationPlayer({
+      swfPlayer,
       model: presentation.battle!,
       preview: props.preview ? 'team' : undefined,
       actions: presentation.actions,

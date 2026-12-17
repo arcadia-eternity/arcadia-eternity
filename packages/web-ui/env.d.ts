@@ -9,3 +9,5 @@ interface ImportMetaEnv {
   readonly VITE_MAX_QUEUED_BATTLES?: string
   readonly VITE_BATTLE_QUEUE_TIMEOUT_MS?: string
 }
+
+declare const __SWF_CONTAINER_SHA256__: Readonly<{ movie: string; timeline: string }>
