@@ -41,6 +41,7 @@ interface Props {
   localReportId?: string
   enableDeveloperMode?: boolean
   commandTabs?: readonly CommandTab[]
+  sceneBackground?: string
   spectatorMode?: boolean
 }
 

@@ -1,0 +1,415 @@
+.voyage {
+  position: relative;
+  height: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  background: #102338 center/cover;
+  color: var(--battle-text);
+  font-variant-numeric: tabular-nums;
+  container-type: size;
+}
+.voyage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(#04132785, transparent 48%, #071728bb);
+}
+.voyage-home,
+.voyage-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3cqh;
+  height: 100%;
+  text-align: center;
+}
+.voyage-home h1 {
+  font-weight: 1000;
+  font-size: clamp(36px, min(7cqw, 12cqh), 96px);
+  line-height: 1.15;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.093em #143459;
+  color: #fff;
+  text-shadow:
+    0 0.095em 0.04em #09264c,
+    0 0.15em 0.38em #09123099;
+}
+.voyage-home h1 em {
+  color: #ffdd62;
+}
+.voyage-cast {
+  display: flex;
+  width: min(88%, 115cqh);
+  height: min(48cqh, 50cqw);
+  justify-content: center;
+  align-items: end;
+}
+.partner-art {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  min-width: 0;
+  pointer-events: none;
+}
+.partner-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  min-height: 0;
+  filter: drop-shadow(0 14px 9px #06132e66);
+}
+.voyage-cast .partner-art {
+  width: 36%;
+  height: 83%;
+}
+.voyage-cast .partner-art:nth-child(2) {
+  width: 43%;
+  height: 100%;
+  margin: 0 -6%;
+  z-index: 1;
+}
+.depart-actions,
+.exp-options,
+.exp-screen footer,
+.exp-candy,
+.exp-screen header,
+.exp-dock header,
+.exp-dock footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.depart-actions {
+  justify-content: center;
+}
+:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) :is(button, select) {
+  cursor: pointer;
+  border: 1px solid #8ea7be;
+  border-radius: 9px;
+  background: linear-gradient(#25445d, #0d1b2c);
+  color: #f1f9ff;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 9px 18px;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
+}
+.voyage
+  :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude)
+  button:is(:hover:not(:disabled), [aria-pressed='true']) {
+  background: linear-gradient(#15637c, #0b3e55);
+  border-color: var(--battle-cyan);
+  color: var(--battle-cyan);
+}
+:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.voyage :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button.go {
+  background: linear-gradient(#ffeb83, #ffa530);
+  border: 2px solid #fff2a8;
+  color: #38200c;
+  box-shadow: 0 6px 12px #0a142955;
+  padding: 10px 38px;
+  font-size: 1.22em;
+  border-radius: 28px;
+}
+.voyage .go:hover {
+  filter: brightness(1.1);
+}
+.voyage .go small {
+  margin-left: 12px;
+}
+.depart-actions {
+  font-size: clamp(16px, 1.65cqw, 24px);
+}
+.voyage-center {
+  padding: 24px;
+  background: #061527ce;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.voyage-center h2,
+.exp-screen h2,
+.exp-dock h2 {
+  font-size: 1.5em;
+  font-weight: 800;
+}
+.voyage :is(.exp-screen, .exp-dock) strong {
+  color: var(--battle-gold);
+}
+.voyage :is(.exp-screen, .exp-dock) small {
+  color: var(--battle-cyan);
+  display: block;
+}
+.voyage :is(button, select):focus-visible {
+  outline: 3px solid var(--battle-gold);
+  outline-offset: 2px;
+}
+.exp-screen {
+  background: linear-gradient(90deg, #061629de, transparent 45%, #061629bc);
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: clamp(12px, 4cqh, 42px) 5%;
+  gap: 18px;
+  font-size: clamp(15px, 1.4cqw, 21px);
+}
+.exp-screen :is(header, footer),
+.exp-dock :is(header, footer) {
+  justify-content: space-between;
+}
+.exp-screen header h2,
+.exp-screen header strong {
+  text-shadow: 0 2px 6px #02091e;
+  background: #10223dd9;
+  border-radius: 8px;
+  padding: 5px 16px;
+}
+.exp-formation {
+  display: grid;
+  grid-template-columns: minmax(160px, 20%) 1fr minmax(300px, 31%);
+  gap: 2%;
+  min-height: 0;
+}
+.exp-roster,
+.exp-info,
+.incubator,
+.egg-machine {
+  overflow: auto;
+  scrollbar-color: #568097 #0c1a30;
+}
+.exp-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px;
+}
+.exp-roster button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.exp-roster button > :first-child {
+  width: 48px;
+  height: 48px;
+}
+.exp-roster button small {
+  margin-left: auto;
+}
+.exp-info,
+.incubator {
+  align-self: center;
+  max-height: 100%;
+  background: #081727ed;
+  border: 2px solid #758ea2;
+  border-radius: 16px;
+  padding: 20px;
+  display: grid;
+  gap: 16px;
+}
+.trait-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.exp-screen footer {
+  background: #081727de;
+  border-radius: 16px;
+  padding: 10px;
+}
+.exp-screen footer .go {
+  margin-left: auto;
+}
+.egg-hall {
+  display: grid;
+  grid-template-columns: 1fr 40%;
+  gap: 5%;
+  min-height: 0;
+}
+.egg-machine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-around;
+  gap: 12px;
+}
+.egg-machine .partner-art {
+  height: 50%;
+}
+.egg-machine .exp-options {
+  justify-content: center;
+}
+.exp-egg {
+  height: 45%;
+  aspect-ratio: 4/5;
+  border-radius: 50% 50% 48% 48% / 65% 65% 38% 38%;
+  background:
+    radial-gradient(ellipse at 30% 20%, #fff, transparent 23%),
+    radial-gradient(circle at 60% 60%, #f8df64 10%, #224873 11% 15%, transparent 16%),
+    linear-gradient(155deg, #9dfbff, #4aa9db 47%, #174478 48% 53%, #e6fff8 54%, #7093ae);
+  border: 4px solid #173a59;
+}
+.incubator progress {
+  display: block;
+  accent-color: #5fe7ea;
+}
+.exp-interlude {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  background: linear-gradient(transparent 40%, #09122280);
+  font-size: clamp(16px, 1.35cqw, 22px);
+}
+.road-lead {
+  height: 48%;
+  width: 42%;
+}
+.battle-shell .road-lead {
+  display: none;
+}
+.exp-dock {
+  width: 100%;
+  max-height: 100%;
+  padding: 22px 5%;
+  background: linear-gradient(#21384eee, #061321fa);
+  border-top: 3px solid #85b6ce;
+  display: grid;
+  gap: 14px;
+  overflow: auto;
+}
+.exp-dock header h2 small {
+  display: inline !important;
+}
+.exp-options.paths,
+.exp-options.spoils {
+  align-items: stretch;
+}
+.voyage .exp-options.paths button {
+  flex: 1 1 290px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+}
+.paths button > :first-child {
+  width: 72px;
+  height: 72px;
+}
+.paths span {
+  flex: 1;
+}
+.paths b {
+  display: block;
+  font-size: 1.1em;
+}
+.spoils button {
+  flex: 1 1 175px;
+  min-height: 76px;
+}
+.voyage .spoils .rare {
+  border-color: #55d2ff;
+}
+.voyage .spoils .epic {
+  border-color: #c995ff;
+}
+.voyage .spoils :is(.legendary, .mythic) {
+  border-color: #ffda60;
+}
+.battle-shell .exp-interlude {
+  font-size: 23px;
+}
+.exp-ivs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  font-size: 0.84em;
+  text-align: center;
+}
+.exp-ivs dd {
+  color: var(--battle-cyan);
+  font-weight: bold;
+  margin: 0;
+}
+.spoils button strong {
+  display: block;
+}
+@container (width < 950px) {
+  .battle-shell .exp-interlude {
+    font-size: 32px;
+  }
+  .battle-shell .exp-dock button {
+    min-height: 82px;
+    padding: 12px 18px;
+  }
+  .battle-shell .exp-options.spoils button {
+    flex-basis: 345px;
+  }
+}
+@container (width < 750px) {
+  .exp-screen {
+    padding: 12px;
+    gap: 8px;
+    overflow: auto;
+    grid-template-rows: auto minmax(310px, 1fr) auto;
+  }
+  .exp-formation {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: minmax(90px, 1fr) minmax(190px, 1.6fr);
+  }
+  .exp-info {
+    grid-column: 1/-1;
+    padding: 10px;
+    gap: 6px;
+  }
+  .exp-info h2 {
+    font-size: 18px;
+  }
+  .exp-screen button {
+    padding: 6px 10px;
+  }
+  .exp-roster button > :first-child {
+    width: 34px;
+    height: 34px;
+  }
+  .exp-screen :is(header, footer) {
+    gap: 6px;
+  }
+  .exp-screen header h2 {
+    font-size: 18px;
+  }
+  .exp-screen header strong {
+    font-size: 14px;
+  }
+  .egg-hall {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .egg-machine {
+    min-height: 280px;
+  }
+  .incubator {
+    align-self: stretch;
+    flex: none;
+  }
+  .depart-actions {
+    flex-direction: column;
+  }
+  .voyage .exp-options.paths button {
+    padding: 8px;
+    gap: 8px;
+  }
+  .exp-dock {
+    padding: 12px;
+  }
+}

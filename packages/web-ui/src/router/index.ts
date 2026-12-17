@@ -160,6 +160,12 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/expedition',
+    name: 'Expedition',
+    component: () => import('@/features/expedition/ExpeditionPage.vue'),
+    meta: { title: '阿卡迪亚远征' },
+  },
+  {
     path: '/local-battle',
     name: 'LocalBattle',
     component: LocalBattlePage,

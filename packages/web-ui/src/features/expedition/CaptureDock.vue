@@ -34,7 +34,17 @@ function supplies() {
         {{ run.phase.target.name }}<small>Lv.{{ run.phase.target.level }}</small>
       </div>
     </div>
-    <h2>{{ run.phase.kind === 'recruit' ? '捕捉成功' : run.phase.attempt ? '捕捉失败' : '捕捉' }}</h2>
+    <h2>
+      {{
+        run.phase.kind === 'recruit'
+          ? run.phase.attempt === 0
+            ? '邀战胜利'
+            : '捕捉成功'
+          : run.phase.attempt
+            ? '捕捉失败'
+            : '捕捉'
+      }}
+    </h2>
     <template v-if="run.phase.kind === 'capture'">
       <div class="battle-dock__commands"><ItemTray :items="supplies()" @use="emit('throw', $event)" /></div>
       <button class="battle-control self-center" :disabled="busy" @click="emit('pass')">放弃捕捉</button>

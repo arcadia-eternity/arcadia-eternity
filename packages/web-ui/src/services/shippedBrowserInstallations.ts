@@ -4,6 +4,7 @@ import {
   canUpgradeShippedPacks,
   matchesShippedRecipe,
   readShippedPacks,
+  type readBundledPacks,
 } from '@arcadia-eternity/pack-loader/browser-install'
 import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { nanoid } from 'nanoid'
@@ -81,10 +82,19 @@ async function assembleShippedPacks(
   base: Awaited<ReturnType<typeof readWebBase>>,
   dependencies: Record<string, string>,
 ) {
+  return assembleBundledInstallation(base, await readShippedPacks(dependencies), { id: baseName, name: baseName })
+}
+
+export async function assembleBundledInstallation(
+  base: Awaited<ReturnType<typeof readWebBase>>,
+  packs: Awaited<ReturnType<typeof readBundledPacks>>,
+  identity: { id: string; name: string },
+) {
+  const dependencies = Object.fromEntries(packs.map(pin => [pin.name, pin.version]))
+  dependencies[baseName] = base.release.version
   const { assembleBrowserInstallation } = await import('@/features/workshop/browserInstall')
   const { hostArchive, replayNpmLock } = await import('@/features/workshop/upm-browser/npmLock')
   const { archiveIntegrity } = await import('@/features/workshop/packageArchive')
-  const packs = await readShippedPacks(dependencies)
   const root = { dependencies: { ...dependencies, [baseName]: hostArchive } }
   const pins = Object.fromEntries(
     packs.map(({ name, version, resolved, integrity, dependencies }) => [
@@ -116,7 +126,7 @@ async function assembleShippedPacks(
         ...(name !== baseName && { resolved }),
       })),
     },
-    { id: baseName, name: baseName, direct: [], shipped: true },
+    { ...identity, direct: [], shipped: true },
   )
 }
 

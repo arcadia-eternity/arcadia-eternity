@@ -76,6 +76,9 @@
             :disabled="$route.path === '/local-battle'"
             >人机对战</el-button
           >
+          <el-button :icon="Compass" :disabled="$route.name === 'Expedition'" @click="router.push('/expedition')"
+            >远征</el-button
+          >
           <el-button type="info" :icon="Document" @click="router.push('/local-battle-reports')">本地战报</el-button>
           <el-button
             @click="router.push('/servers')"
@@ -184,6 +187,14 @@
           >
             <el-icon><MagicStick /></el-icon>
             <span>人机对战</span>
+          </router-link>
+          <router-link
+            to="/expedition"
+            @click="showMobileMenu = false"
+            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium border-l-4 border-transparent hover:bg-gray-100"
+            active-class="bg-blue-50 text-blue-600 border-l-blue-600"
+          >
+            <el-icon><Compass /></el-icon><span>阿卡迪亚远征</span>
           </router-link>
           <router-link
             to="/storage"
@@ -469,7 +480,9 @@
       <div
         v-if="
           !isMobile &&
-          !['Battle', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(String($route.name))
+          !['Battle', 'Expedition', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(
+            String($route.name),
+          )
         "
         class="fixed bottom-4 left-4 z-30 pointer-events-none"
       >
@@ -501,6 +514,7 @@ import {
   House,
   Edit,
   MagicStick,
+  Compass,
   Document,
   Box,
   User,

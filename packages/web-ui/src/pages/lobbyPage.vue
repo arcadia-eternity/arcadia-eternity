@@ -181,6 +181,7 @@ import {
   EditPen,
   FolderOpened,
   Monitor,
+  Compass,
   Reading,
   Setting,
   Shop,
@@ -196,6 +197,7 @@ const router = useRouter()
 const tools = [
   { path: '/team-builder', label: '队伍编辑', icon: User },
   { path: '/local-battle', label: '人机对战', icon: Monitor },
+  { path: '/expedition', label: '阿卡迪亚远征', icon: Compass },
   { path: '/dex', label: '图鉴', icon: Collection },
   { path: '/local-battle-reports', label: '本地战报', icon: FolderOpened },
   { path: '/account', label: '档案与账号', icon: Setting },

@@ -8,10 +8,17 @@ import { useGameDataStore } from '@/stores/gameData'
 
 // The run owns the installed content lease and display. Each battle owns only its host.
 // Only the app composition root can supply a build-bound worker pool.
-export async function openExpeditionEnvironment(pack: ExpeditionSource, signal: AbortSignal, environmentId?: string) {
+export async function openExpeditionEnvironment(
+  pack: ExpeditionSource | 'standard',
+  signal: AbortSignal,
+  environmentId?: string,
+) {
   signal.throwIfAborted()
   const data = useGameDataStore()
-  const local = await acquireLocalContent(environmentId)
+  const local =
+    pack === 'standard'
+      ? await (await import('./standardEnvironment')).acquireStandardContent(signal)
+      : await acquireLocalContent(environmentId)
   if (!local) throw new Error('远征需要已安装的对战环境')
   const pool = createBrowserBattleWorkers(() => new ExpeditionWorker())
   let detach: (() => void) | undefined
@@ -36,7 +43,12 @@ export async function openExpeditionEnvironment(pack: ExpeditionSource, signal: 
     const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
-    const content = prepareExpedition(pack, environment.data, gameplayRevision ?? environment.revision, effectIds)
+    const source =
+      pack === 'standard'
+        ? (await import('./standardEnvironment')).standardSource(local.content, environment.data)
+        : pack
+    signal.throwIfAborted()
+    const content = prepareExpedition(source, environment.data, gameplayRevision ?? environment.revision, effectIds)
     const mechanics = resolveEnvironmentMechanics(rules)
     detach = data.useLocalBattleContent(local.content, {
       environmentId: local.environmentId,

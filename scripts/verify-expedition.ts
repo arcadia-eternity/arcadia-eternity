@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import pins from '../packages/expedition/standard-packages.json' with { type: 'json' }
+import recipe from '../packages/expedition/standard-packages.json' with { type: 'json' }
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
@@ -13,20 +13,14 @@ import {
   npmProcessEnvironment,
 } from '@arcadia-eternity/pack-loader/node'
 import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
-import {
-  BattleStatus,
-  readNatureCatalog,
-  individualValueSpread,
-  elementMultiplier,
-  ELEMENT_CHART,
-} from '@arcadia-eternity/const'
+import { BattleStatus, readNatureCatalog, elementMultiplier, ELEMENT_CHART } from '@arcadia-eternity/const'
 import { chooseAction, battlePolicies, setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import { prepareSandboxContent, type SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
   captureWindow,
   checkpointFor,
-  collect,
+  standardCampaign,
   drawStory,
   expeditionExtension,
   journey,
@@ -34,9 +28,9 @@ import {
   launch,
   learnable,
   marketWindow,
-  newProfile,
+  starterOptions,
   observeBattle,
-  ordinaryMoves,
+  initialFamilies,
   prepareExpedition,
   restore,
   roadWindow,
@@ -158,20 +152,9 @@ function outfit(content: ExpeditionContent, c: Journey) {
 }
 
 async function verify(host: SandboxContent, content: ExpeditionContent, seed: string, story: string, boss: number) {
-  const world = content.world!
-  let profile = newProfile(seed)
-  const starters = ['dilan', 'xiuxiu', 'laao'].map(family => {
-    const species = content.family(family).starter
-    const choice = {
-      family,
-      name: world.name(species),
-      nature: 'Hardy',
-      skills: ordinaryMoves(content.index, species, world.spec.startLevel),
-    }
-    profile = collect(content, profile, { ...choice, ivs: individualValueSpread(24) }, 'starter')
-    return choice
-  })
-  let c = launch(content, { attempts: 0, profile, run: null }, seed, starters)
+  const initial = standardCampaign(content, seed)
+  const starters = initialFamilies.map(key => starterOptions(content, initial.profile, key).choice)
+  let c = launch(content, initial, seed, starters)
   assert.equal(c.run.story, story)
   const trace: string[] = []
   for (let n = 1; n <= 60; n++) {
@@ -251,11 +234,12 @@ function checkSchedules(content: ExpeditionContent) {
 
 async function main(root: string) {
   const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'))
+  const pins = [recipe.base, ...recipe.extensions]
   assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...pins.map(p => 'node_modules/' + p.name)].sort())
   for (const pin of pins) {
     const installed = lock.packages['node_modules/' + pin.name]
     assert.equal(installed.version, pin.version, pin.name)
-    if (pin.integrity) assert.equal(installed.integrity, pin.integrity, pin.name)
+    if ('integrity' in pin) assert.equal(installed.integrity, pin.integrity, pin.name)
   }
   const env = await prepareNpmProject(
     resolve(root),
@@ -293,7 +277,7 @@ async function main(root: string) {
 if (process.argv[2]) await main(process.argv[2])
 else
   await withShippedEnvironmentProject(resolve('packs/base'), async root => {
-    const additions = pins.filter(p => p.integrity).map(p => p.name + '@' + p.version)
+    const additions = recipe.extensions.map(p => p.name + '@' + p.version)
     const npm = await resolveNpmInvocation([
       'install',
       '--ignore-scripts',
