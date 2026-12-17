@@ -1,21 +1,21 @@
 import assert from 'node:assert/strict'
-import { parseArgs, promisify } from 'node:util'
-import { execFile } from 'node:child_process'
+import { parseArgs } from 'node:util'
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+import { expeditionRelease, withExpeditionProject } from './expedition-release.ts'
 import recipe from '../packages/expedition/standard-packages.json' with { type: 'json' }
-import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
-import {
-  prepareNpmProject,
-  emptyNpmContentHost,
-  withShippedEnvironmentProject,
-  resolveNpmInvocation,
-  npmProcessEnvironment,
-} from '@arcadia-eternity/pack-loader/node'
+import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
 import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
 import { BattleStatus, readNatureCatalog, elementMultiplier, ELEMENT_CHART } from '@arcadia-eternity/const'
 import { chooseAction, battlePolicies, setGlobalLogger } from '@arcadia-eternity/battle/engine'
-import { prepareSandboxContent, type SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
+import {
+  environmentDigest,
+  prepareSandboxContent,
+  type BundledEffects,
+  type SandboxContent,
+} from '@arcadia-eternity/battle/sandbox/effects'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
   bossStatus,
@@ -409,7 +409,29 @@ async function main(root: string) {
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
     checkSchedules(content, backgrounds)
-    const host = await prepareSandboxContent(env.sandbox, { extension: expeditionExtension })
+    const release = await expeditionRelease()
+    assert.equal(environmentDigest(env.sandbox), release.digest, 'Installed expedition differs from the trusted build')
+    const build = await mkdtemp(resolve('node_modules/.expedition-'))
+    const factories = new Map<string, BundledEffects['factories'] extends ReadonlyMap<string, infer F> ? F : never>()
+    try {
+      for (const [i, { id, source }] of release.modules.entries()) {
+        const file = resolve(build, i + '.mjs')
+        await writeFile(file, source)
+        factories.set(id, await import(pathToFileURL(file).href))
+      }
+    } finally {
+      await rm(build, { recursive: true, force: true })
+    }
+    const bundle: BundledEffects = { environmentSha256: release.digest, factories }
+    const host = await prepareSandboxContent(env.sandbox, { extension: expeditionExtension, bundle })
+    console.log(
+      'Trusted expedition',
+      bundle.environmentSha256,
+      bundle.factories.size,
+      'native modules',
+      release.swfs.length,
+      'movies',
+    )
     try {
       const failures: unknown[] = []
       for (const [seed, story, boss] of [
@@ -433,18 +455,4 @@ async function main(root: string) {
 }
 
 if (positionals[0]) await main(positionals[0])
-else
-  await withShippedEnvironmentProject(resolve('packs/base'), async root => {
-    const additions = recipe.extensions.map(p => p.name + '@' + p.version)
-    const npm = await resolveNpmInvocation([
-      'install',
-      '--ignore-scripts',
-      '--no-audit',
-      '--no-fund',
-      '--save-exact',
-      '--prefer-offline',
-      ...additions,
-    ])
-    await promisify(execFile)(npm.file, npm.args, { cwd: root, env: npmProcessEnvironment(process.env) })
-    await main(root)
-  })
+else await withExpeditionProject(main)

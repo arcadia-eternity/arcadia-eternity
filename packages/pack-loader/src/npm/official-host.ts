@@ -17,7 +17,7 @@ import { parseWithErrors, PresentationManifestSchema } from '@arcadia-eternity/s
 import type { InstalledNpmPackage } from './inspect'
 import { npmInvocation, npmProcessEnvironment } from './runner'
 import { parseNpmPackOutput } from './pack-output'
-import { matchesShippedPacks, readShippedPacks } from './shipped-packs'
+import { matchesShippedPacks, readShippedPacks, readBundledPacks } from './shipped-packs'
 
 async function readPackageJson(root: string, path: string) {
   const file = packageFile(root, path)
@@ -177,6 +177,31 @@ export async function verifiedShippedBase(root: string, installation: NpmProject
 
 /** Stage the already acquired package as an explicit, relocatable npm project. */
 export async function stageCatalogProject(directory: string, root: string, dependencies?: Record<string, string>) {
+  const packs = dependencies && Object.keys(dependencies).length > 1 ? await readShippedPacks(dependencies) : []
+  return stagePacks(directory, root, packs, dependencies)
+}
+
+/** Build-only entry for a declared subset of the host's integrity-checked archives. */
+export async function withBundledEnvironmentProject<T>(
+  root: string,
+  pins: Parameters<typeof readBundledPacks>[0],
+  use: (directory: string) => Promise<T>,
+) {
+  const packs = await readBundledPacks(pins)
+  const directory = await mkdtemp(resolve(tmpdir(), 'arcadia-bundled-environment-'))
+  try {
+    return await use(await stagePacks(directory, root, packs))
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+}
+
+async function stagePacks(
+  directory: string,
+  root: string,
+  packs: Awaited<ReturnType<typeof readBundledPacks>>,
+  dependencies?: Record<string, string>,
+) {
   const { manifest, paths } = await catalogMaterials(root)
   const { name, version } = manifest
   const location = `node_modules/${name}`
@@ -196,9 +221,10 @@ export async function stageCatalogProject(directory: string, root: string, depen
     dependencies: { [name]: version } as Record<string, string>,
   }
   const packages: Record<string, unknown> = { '': project, [location]: { name, version } }
-  if (dependencies && Object.keys(dependencies).length > 1) {
-    if (dependencies[name] !== version) throw Error('SHIPPED_BASE_MISMATCH')
-    for (const pack of await readShippedPacks(dependencies)) {
+  if (packs.length) {
+    if (dependencies && dependencies[name] !== version) throw Error('SHIPPED_BASE_MISMATCH')
+    for (const pack of packs) {
+      if (Object.hasOwn(project.dependencies, pack.name)) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
       const { name, version, resolved, integrity } = pack
       project.dependencies[name] = version
       const location = `node_modules/${name}`
