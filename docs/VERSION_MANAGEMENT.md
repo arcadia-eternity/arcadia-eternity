@@ -13,7 +13,7 @@
 | [包发布](../.github/workflows/publish-packages.yaml)                        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包             |
 | [开发镜像](../.github/workflows/build-docker.yaml)                          | 在 Actions 中手动运行 Build and Push Docker Image 构建开发镜像                 |
 | [开发通知](../.github/workflows/deploy-development.yml)                     | 镜像就绪通知与手动部署提示                                                     |
-| [Fly.io 部署](../.github/workflows/deploy-flyio.yaml)                       | Fly.io 镜像部署配置；运行方式见[单进程部署](guides/server-runtime.md)          |
+| [香港官服部署](../.github/workflows/deploy-lighthouse.yml)                  | 按镜像摘要更新[香港官服](../ops/lighthouse/README.md)，检查公网 API            |
 
 ## 客户端和官方内容发版
 
@@ -42,7 +42,7 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 客户端和生产镜像打包时，官方包的数据、效果和依赖来自清单指定的内容标签。基础包的 Rolldown 配置、TypeScript 配置和编译器命令跟随客户端提交，避免旧内容引用已经迁移的工作区工具。
 
-如果已发布客户端标签后才修复打包流程，在包含修复的 `main` 运行 “Release Desktop App”，填写原版本和原客户端标签。生产镜像在同一分支运行 “Build Production Docker Image”，填写不带 `v` 的原版本并勾选 `rebuild_release`。两者都从原标签读取客户端源码，用工作流所在提交的脚本准备内容。镜像构建成功后会自动触发生产部署。
+如果已发布客户端标签后才修复打包流程，在包含修复的 `main` 运行 “Release Desktop App”，填写原版本和原客户端标签。生产镜像在同一分支运行 “Build Production Docker Image”，填写不带 `v` 的原版本并勾选 `rebuild_release`。两者都从原标签读取客户端源码，用工作流所在提交的脚本准备内容。镜像构建成功后会自动触发香港官服部署。勾选 `stage_only` 时只构建候选镜像。
 
 ### Cloudflare R2 桌面发行
 

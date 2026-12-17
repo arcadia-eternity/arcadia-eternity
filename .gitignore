@@ -16,6 +16,9 @@ dist-ssr
 .env
 .env.local
 .env.*.local
+/ops/lighthouse/runtime.env
+/ops/lighthouse/state/
+/ops/lighthouse/backup/
 
 # Editor directories and files
 .vscode/*

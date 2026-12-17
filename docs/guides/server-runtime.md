@@ -29,7 +29,7 @@ pnpm web:dev
 
 ## 官服效果执行
 
-官服在 `fly.toml` 中设置 `ARCADIA_SERVER_EFFECT_RUNTIME=native`。新主机可沿用该环境变量或传入 `server --effect-runtime native`。普通部署默认使用 `sandbox`，Node 宿主可通过 `createSingleProcessApp({ effectRuntime: 'native' })` 选择原生执行。
+香港官服在 `/opt/battle/runtime.env` 中设置 `ARCADIA_SERVER_EFFECT_RUNTIME=native`。新主机可沿用该环境变量或传入 `server --effect-runtime native`。普通部署默认使用 `sandbox`，Node 宿主可通过 `createSingleProcessApp({ effectRuntime: 'native' })` 选择原生执行。
 
 官服对通过官方准入、由服务端结算的环境统一使用 Node 原生执行，包含基础目录和所有附加包的 Effect。准备和发布只捕获静态材料。开局时，Worker 从已捕获的 ESM 加载工厂，沿用技能参数、对局队列、快照和超时处理。客户端无法指定执行器。P2P 对局仍由玩家端沙盒执行。
 
@@ -142,7 +142,7 @@ GitHub App 最多登记 10 条回调；服务端同样拒绝超过 10 条或重�
 
 ## 平台边界
 
-本入口面向常驻 Node 容器，可部署在 Fly.io、Railway、Render、Zeabur 或 CloudBase 容器型云托管。部署时必须保持一个运行实例，关闭空闲休眠。平台可提供进程、TLS、WebSocket 入口、日志和健康检查；房间归属、会话权限、战斗裁决、计时、断线宽限和内存清理仍由本服务负责。静态网站托管只承载网页资源。
+本入口面向常驻 Node 容器，香港官服使用 Docker Compose 和 Nginx。部署时必须保持一个运行实例，关闭空闲休眠。平台可提供进程、TLS、WebSocket 入口、日志和健康检查；房间归属、会话权限、战斗裁决、计时、断线宽限和内存清理仍由本服务负责。静态网站托管只承载网页资源。
 
 Sites 的 Workers 支持 HTTP 和 WebSocket，但不能直接运行此常驻 Node 入口。其 D1/R2 能保存结构化记录和文件，并不能恢复这里约定为停机即解散的内存房间；若以后以 Sites 运行权威对战，需要另做运行时适配和验收。参见 [Sites 能力](https://learn.chatgpt.com/docs/sites)与 [CloudBase 云托管能力](https://docs.cloudbase.net/run/introduction)。
 
@@ -162,22 +162,13 @@ pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/se
 
 ## 生产配置
 
-`fly.toml` 和生产部署工作流按单实例运行时调整。**生产中若仍有多个 Machine，必须先安排维护窗口调整规模**。本地实现完成不代表生产部署完成。
+[香港官服](../../ops/lighthouse/README.md)使用单个 `battle` 容器。Nginx 将 `api.battle.yuuinih.com` 的 HTTPS 和 WebSocket 请求转发到 `127.0.0.1:8102`。保留 `/opt/battle/state` 及 `SERVER_ID=arcadia-official`，登录和[监控](observability.md)凭据放在 `runtime.env`。
 
-仓库配置不证明 Fly 实际运行状态。生产上线需核对持久卷或 PG、稳定身份、TLS、SMTP 和 GitHub App 配置，并单独完成 G3/G4 对应验收；本地测试与文档更新不构成生产部署证据。Fly 是否作为长期官方宿主留待 [#219](https://github.com/arcadia-eternity/arcadia-eternity/issues/219) 实测决定，下一次部署前还要核对现有 Machine 地域及 `primary_region='hkg'` 的可用性。
+[部署工作流](../../.github/workflows/deploy-lighthouse.yml)传入镜像摘要和源码提交。[部署脚本](../../ops/lighthouse/deploy)核对镜像后停服备份，启动新容器并检查 `/health` 和 `/api/v1/server-info`。更新失败时尝试恢复原镜像，数据库不会自动回滚。重启会结束所有房间。
 
-以下为仓库中的部署配置，实际 Machine 状态仍需部署时核对：
-
-1. `fly.toml` 删除 Redis、邮件、gRPC 和集群环境变量；配置稳定 `SERVER_ID=arcadia-official`。
-2. `/health` 用于平台健康检查；应用指标可选通过 Grafana Cloud OTLP/HTTP 上报。Fly secrets 中配置 `GRAFANA_CLOUD_OTLP_ENDPOINT`、`GRAFANA_CLOUD_INSTANCE_ID` 和 `GRAFANA_CLOUD_API_TOKEN` 后生效。设置 `auto_stop_machines='off'`、`min_machines_running=1`、`kill_signal='SIGTERM'`。
-3. 使用 `rolling` 替换单个 Machine，允许该实例在更新时不可用。每次部署按约定丢弃房间。
-4. 部署工作流在发现多个存量 Machine 时失败，由管理员安排维护窗口调整规模；加 `--ha=false` 避免创建备用实例。不会通过修改配置自动删除已有机器。
-
-Fly 给 `SIGTERM` 关停预留 15 秒。CLI 收到信号时取消后台内容更新，清理期间重复收到 `SIGTERM` 或 `SIGINT` 也会继续执行同一次关停。服务器结束管理操作、房间和环境后，并行关闭网络连接和上报最后一批指标。HTTP 和 WebSocket 连接有 3 秒收尾时间，之后服务器会断开剩余连接。指标上报的单次网络超时为 2 秒，关停时最多等待 5 秒，慢速上报可能丢失采样。工作区和数据库随后关闭。
+Compose 为 `SIGTERM` 关停预留 30 秒。CLI 收到信号时取消后台内容更新，清理期间重复收到 `SIGTERM` 或 `SIGINT` 也会继续执行同一次关停。服务器结束管理操作、房间和环境后，并行关闭网络连接和上报最后一批指标。HTTP 和 WebSocket 连接有 3 秒收尾时间，之后服务器会断开剩余连接。指标上报的单次网络超时为 2 秒，关停时最多等待 5 秒，慢速上报可能丢失采样。工作区和数据库随后关闭。
 
 排查超时可在日志中搜索 `Server shutdown waiting for`，定位等待超过 2 秒的阶段。上述时限只约束连接和指标，工作区仍需等待写入完成才能释放。某个清理步骤报错时，服务器会继续尝试后续清理，最后记录错误并以非零状态退出。
-
-依据：[Fly 配置说明](https://fly.io/docs/reference/configuration/)与[部署参数](https://fly.io/docs/flyctl/deploy/)。仓库配置本身不证明已经部署或验证生产环境。
 
 ## 配套网页发行
 
