@@ -276,6 +276,8 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
   const world = content.world!
   const visited = new Set<string>()
   const rare = new Set<string>()
+  const encounters = new Set<string>()
+  const wild = new Set<string>()
   const stories = world.spec.stories.map(s => s.id)
   for (let i = 0; i < 128; i++) {
     const seed = 'schedule-' + i
@@ -293,12 +295,51 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
         const e = encounterFor(content, position, stop)
         const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
         assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
+        if (e.capture || e.invitation) {
+          encounters.add(content.forSpecies(e.enemies[0].species)!.id)
+          if (e.kind === 'wild') wild.add(e.enemies[0].species)
+        }
         if (wins === 56 || wins === 57) rare.add(e.enemies[0].species)
       }
     }
   }
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
+  const unavailable = content.families.filter(f => !f.egg && !encounters.has(f.id))
+  const noOpener = content.families.filter(
+    f => !content.index.getSpecies(f.starter).learnable_skills.some(s => !s.hidden && s.level <= world.spec.startLevel),
+  )
+  console.log(
+    'Collection',
+    content.families.length,
+    'encounters',
+    encounters.size,
+    'wild forms',
+    wild.size,
+    'egg pools',
+    content.families.filter(f => f.egg).length,
+  )
+  assert.deepEqual(
+    unavailable.map(f => f.id),
+    [],
+    'No egg, invitation or capture route',
+  )
+  assert.deepEqual(
+    noOpener.map(f => f.id),
+    [],
+    'Starter cannot leave without unlocking moves',
+  )
+  for (const f of content.families) {
+    if (!f.finale) continue
+    const required = new Set([...f.finale.required, ...f.finale.roster])
+    for (const key of required) assert(encounters.has(key), 'Unseen finale prerequisite: ' + key)
+    console.log(f.id, 'reachable prerequisite families', required.size)
+  }
+  for (const key of ['skill_lingdangshouhu', 'skill_yitedaluandou'])
+    assert(
+      content.families.some(f => f.trial.includes(key)),
+      'Missing special trial: ' + key,
+    )
   console.log('Validated 128 schedules in', visited.size, 'regions.')
 }
 

@@ -7,6 +7,8 @@ import {
   addCapsules,
   battleInput,
   captureWindow,
+  recordCapture,
+  registerExpedition,
   checkpointFor,
   collect,
   commitCheckpoint,
@@ -21,7 +23,7 @@ import {
   type Checkpoint,
   type SaveStore,
 } from '../src'
-import { content, data } from './base'
+import { content, data, index, groups, config } from './base'
 
 const catalog = createOfficialContent(data, 'base-integration')
 const scope = { platform: 'lamp', account: 'test-user' } as const
@@ -31,6 +33,45 @@ function fresh(seed = 'first') {
   const initial = collect(content, newProfile('collection'), { ...start, ivs: individualValueSpread(24) }, 'starter')
   return depart(content, { attempts: 0, profile: initial, run: null }, seed, [start], rules)
 }
+it('learns one remaining family move per non-egg recruitment, never a trial or an opponent-only move', () => {
+  const game = registerExpedition(index, groups, {
+    ...config,
+    families: config.families.map(f => (f.id === 'dilan' ? { ...f, egg: undefined } : f)),
+  })
+  const f = game.family('dilan')
+  const allowed = [...f.common, ...f.rare]
+  let c = fresh()
+  for (let i = 0; i <= allowed.length; i++) {
+    c.run.wins++
+    const target = createMember(game, 'invited-' + i, {
+      skills: start.skills,
+      name: start.name,
+      nature: start.nature,
+      species: f.starter,
+      level: 20,
+      ivs: individualValueSpread(15),
+    })
+    const next = recordCapture(game, c, target, 0)
+    expect(recordCapture(game, c, target, 0)).toEqual(next)
+    expect(next.run.phase).toMatchObject({ kind: 'recruit', target })
+    const entry = next.profile.collection.dilan
+    expect(entry.hidden).toHaveLength(Math.min(i + 1, allowed.length))
+    expect(entry.hidden.every(s => allowed.includes(s))).toBe(true)
+    const save = checkpointFor(game, scope, i, next)
+    if (i < allowed.length) {
+      expect(next.run.phase).toMatchObject({ hidden: entry.hidden.at(-1) })
+      const bad = structuredClone(save)
+      Object.assign(bad.campaign.run!.phase, { hidden: f.trial[0] })
+      expect(() => restore(game, scope, bad)).toThrow('Invalid recruitment move')
+    } else expect(next.run.phase).not.toHaveProperty('hidden')
+    const window = captureWindow(game, journey(restore(game, scope, save).campaign))
+    window.actions.execute(window.recruit('keep'))
+    c = window.actions.checkpoint.state
+  }
+  expect(c.run.team).toEqual(fresh().run.team)
+  expect(c.profile.collection.dilan.hidden.sort()).toEqual(allowed.sort())
+})
+
 function wild(c: Journey) {
   const enemy = createMember(content, 'wild-' + c.run.wins, {
     name: '休休',

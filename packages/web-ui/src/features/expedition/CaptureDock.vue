@@ -33,7 +33,9 @@ function supplies() {
       />
       <div>
         {{ run.phase.target.name }}<small>Lv.{{ run.phase.target.level }}</small>
-        <small v-if="run.phase.kind === 'capture' && run.phase.hidden">隐技 · {{ skillName(run.phase.hidden) }}</small>
+        <small v-if="run.phase.hidden"
+          >{{ run.phase.kind === 'recruit' ? '解锁隐技' : '隐技' }} · {{ skillName(run.phase.hidden) }}</small
+        >
       </div>
     </div>
     <h2>
