@@ -1,3 +1,4 @@
+import type { Profile } from './profile/profile'
 import { sha256Hex } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { z } from 'zod'
@@ -12,6 +13,7 @@ const definition = z.strictObject({
   common: ids,
   rare: ids,
   trial: ids,
+  finale: z.strictObject({ required: ids, roster: ids, minimum: z.int().positive() }).optional(),
   egg: z.strictObject({ tier, weight: z.int().positive(), candy: z.int().positive() }).optional(),
 })
 export type Family = z.infer<typeof definition>
@@ -47,6 +49,13 @@ export function registerExpedition(index: ContentIndex, groups: unknown, input: 
       if (discount.cost >= (i ? family.discounts[i - 1].cost : family.cost)) throw Error('Invalid discount')
     for (const list of [family.common, family.rare, family.trial, family.discounts]) Object.freeze(list)
     for (const discount of family.discounts) Object.freeze(discount)
+    if (family.finale) {
+      const gate = family.finale
+      if (family.egg || !gate.required.length || gate.minimum > gate.roster.length) throw Error('Invalid finale gate')
+      Object.freeze(gate.required)
+      Object.freeze(gate.roster)
+      Object.freeze(gate)
+    }
     if (family.egg) Object.freeze(family.egg)
     byId.set(family.id, Object.freeze(family))
   }
@@ -55,7 +64,24 @@ export function registerExpedition(index: ContentIndex, groups: unknown, input: 
     if (!value) throw Error('Unknown family: ' + key)
     return value
   }
+  for (const f of byId.values())
+    if (f.finale) {
+      for (const key of [...f.finale.roster, ...f.finale.required]) {
+        if (family(key).finale) throw Error('Circular finale gate')
+      }
+    }
+  function canCapture(f: Family, p: Profile, kind: string) {
+    const gate = f.finale
+    if (!gate) return true
+    return (
+      kind === 'final' &&
+      (!!p.collection[f.id] ||
+        (gate.required.every(key => !!p.collection[key]) &&
+          gate.roster.filter(key => !!p.collection[key]).length >= gate.minimum))
+    )
+  }
   return {
+    canCapture,
     index,
     revision: sha256Hex(
       JSON.stringify([index.revision, config, [...bySpecies].map(([species, f]) => [species, f.id])]),

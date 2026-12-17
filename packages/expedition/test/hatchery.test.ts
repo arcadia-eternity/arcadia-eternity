@@ -118,3 +118,22 @@ it('validates base family ownership, trial exclusivity and loaded references bef
   expect(content.forSpecies('pet_didilan')?.id).toBe('dilan')
   expect(content.forSpecies('pet_baozousadan')).toBeUndefined()
 })
+it('checks both collection coverage and mandatory families before unlocking a finale, with no egg bypass', () => {
+  const gate = { minimum: 2, roster: ['dilan', 'xiuxiu', 'laao'], required: ['buer'] }
+  const families = config.families.map(f => (f.id === 'sadan' ? { ...f, finale: gate } : f))
+  const game = registerExpedition(index, groups, { ...config, families })
+  const boss = game.family('sadan')
+  const before = collect(game, fresh(), { ...dilan, family: 'xiuxiu' }, 'capture')
+  expect(game.canCapture(boss, before, 'final')).toBe(false)
+  expect(() => collect(game, before, { ...dilan, family: 'sadan' }, 'capture')).toThrow()
+  const ready = collect(game, before, { ...dilan, family: 'buer' }, 'capture')
+  expect(game.canCapture(boss, ready, 'final')).toBe(true)
+  expect(game.canCapture(boss, ready, 'wild')).toBe(false)
+  expect(() => collect(game, ready, { ...dilan, family: 'sadan' }, 'hatch')).toThrow()
+  expect(() =>
+    registerExpedition(index, groups, {
+      ...config,
+      families: families.map(f => (f.id === 'sadan' ? { ...f, egg: { tier: 'legendary', weight: 1, candy: 5 } } : f)),
+    }),
+  ).toThrow()
+})

@@ -1,0 +1,97 @@
+import { Gender, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
+import { z } from 'zod'
+import { count, id } from '../profile/eggs'
+import { ivs, profileSchema } from '../profile/profile'
+
+export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
+export type Capsule = z.infer<typeof capsule>
+export const stock = z.record(capsule, count.max(99))
+export const standardLength = 60
+export const member = z.strictObject({
+  id: z.nanoid(),
+  name: id,
+  species: id,
+  level: z.int().positive().max(trainingLimits.level),
+  nature: id,
+  gender: z.enum(Gender),
+  height: z.number().positive(),
+  weight: z.number().positive(),
+  ivs,
+  evs: z
+    .record(z.enum(StatType), count.max(trainingLimits.effort))
+    .refine(v => Object.values(v).reduce((n, x) => n + x, 0) <= trainingLimits.effortTotal),
+  skills: z
+    .array(id)
+    .min(1)
+    .max(maxEquippedSkills)
+    .refine(s => new Set(s).size === s.length),
+  ability: id.optional(),
+  emblem: id.optional(),
+  hp: z.number().min(0).max(1),
+})
+export type Member = z.infer<typeof member>
+const team = z
+  .array(member)
+  .min(1)
+  .max(6)
+  .refine(s => new Set(s.map(m => m.id)).size === s.length)
+export const encounter = z
+  .strictObject({
+    id,
+    kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
+    enemies: team.refine(s => s.every(m => m.hp > 0)),
+    capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
+  })
+  .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
+export type Encounter = z.infer<typeof encounter>
+const phase = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('road') }),
+  z.strictObject({ kind: z.literal('battle'), encounter }),
+  z.strictObject({
+    kind: z.literal('capture'),
+    target: member,
+    baseChance: z.number().positive().max(1),
+    hidden: id.optional(),
+    attempt: count,
+  }),
+  z.strictObject({ kind: z.literal('recruit'), target: member, attempt: count }),
+  z.strictObject({ kind: z.literal('reward') }),
+  z.strictObject({ kind: z.literal('failed') }),
+  z.strictObject({ kind: z.literal('cleared') }),
+])
+export const runSchema = z
+  .strictObject({
+    seed: id,
+    serial: count,
+    story: id,
+    starters: z.array(id).min(1).max(6),
+    wins: count.max(standardLength),
+    team,
+    lead: z.nanoid(),
+    coins: count,
+    capsules: stock,
+    phase,
+  })
+  .refine(r => {
+    const k = r.phase.kind
+    if (!r.team.some(m => m.id === r.lead && (m.hp > 0 || k === 'failed'))) return false
+    if (r.wins === standardLength && !['capture', 'recruit', 'cleared'].includes(k)) return false
+    if (!r.wins && ['capture', 'recruit', 'reward'].includes(k)) return false
+    if (r.phase.kind === 'capture' && (!Object.values(r.capsules).some(Boolean) || r.phase.target.hp === 0))
+      return false
+    if (k === 'cleared' && r.wins !== standardLength) return false
+    if (r.phase.kind === 'battle' && (r.phase.encounter.kind === 'final') !== (r.wins === standardLength - 1))
+      return false
+    return true
+  })
+export type Run = z.infer<typeof runSchema>
+export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
+export type Campaign = z.infer<typeof campaignSchema>
+export type Journey = Campaign & { run: Run }
+export function journey(c: Campaign): Journey {
+  if (!c.run) throw Error('No current expedition')
+  return { ...c, run: c.run }
+}
+export function afterCapture(r: Run): Run['phase'] {
+  return r.wins === standardLength ? { kind: 'cleared' } : { kind: 'reward' }
+}
