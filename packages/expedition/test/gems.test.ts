@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { officialEffectIds } from '@arcadia-eternity/data-pack-base/metadata'
 import {
@@ -10,6 +10,8 @@ import {
   collect,
   createMember,
   defineSkillGems,
+  prepareExpedition,
+  gemOpening,
   depart,
   enterBattle,
   marketWindow,
@@ -135,4 +137,242 @@ it('applies two native gem modifiers to exactly one skill on one owner, even aft
     await host.cleanup()
     await control.cleanup()
   }
+})
+
+const scope = { platform: 'lamp', account: 'gem-board' } as const
+function dealFor(seed: string) {
+  const c = party()
+  c.run.seed = seed
+  c.run.wins = 1
+  c.run.coins = 2000
+  c.run.team[0].skills = ['skill_paida', 'skill_shuipao', 'skill_ruodiangongji']
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  return marketWindow(content, c).actions.checkpoint.state
+}
+function boardOf(c: Journey) {
+  const phase = c.run.phase
+  if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing offer board')
+  return phase.offers
+}
+it('locks recipient and move choices across rerolls and restore, disallowing another member or duplicate', () => {
+  let freeChoices = 0
+  let shelfChoices = 0
+  for (let i = 0; i < 48; i++) {
+    const seed = 'pick-' + i
+    const c = dealFor(seed)
+    const board = boardOf(c)
+    expect(boardOf(dealFor(seed))).toEqual(board)
+    const all = [...board.free, ...board.shelf]
+    const effects = all.map(key => rest.item(key).gem!.id)
+    expect(new Set(effects).size).toBe(effects.length)
+    const save = checkpointFor(content, scope, 1, c)
+    const m = marketWindow(content, journey(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign))
+    const member = c.run.team[0]
+    for (const [key, list] of Object.entries(board.choices ?? {})) {
+      expect(m.targets(c, key)).toEqual(list)
+      expect(list.length).toBeGreaterThanOrEqual(2)
+      expect(list.every(t => t.startsWith(member.id + '/'))).toBe(true)
+      if (board.shelf.includes(key)) {
+        shelfChoices++
+        const again = marketWindow(content, c)
+        again.actions.execute(again.reroll())
+        const rerolled = again.actions.checkpoint.state
+        expect(again.targets(rerolled, key)).toEqual(list)
+        expect(boardOf(rerolled).shelf).toEqual(board.shelf)
+        expect(again.actions.canExecute(again.buy(key, list[1], 'shop'))).toBe(true)
+        again.actions.execute(again.buy(key, list[1], 'shop'))
+        expect(again.actions.canExecute(again.buy(key, list[0], 'shop'))).toBe(false)
+        expect(checkpointFor(content, scope, 2, again.actions.checkpoint.state).campaign.run?.coins).toBeLessThan(
+          c.run.coins,
+        )
+      } else {
+        freeChoices++
+        const pick = marketWindow(content, c)
+        const fake = '000000000000000000000/skill_shuipao'
+        expect(pick.actions.canExecute(pick.take(key, fake))).toBe(false)
+        const copy = structuredClone(c)
+        boardOf(copy).choices![key][0] = fake
+        expect(() => checkpointFor(content, scope, 1, copy)).toThrow(/Invalid reward targets/)
+        pick.actions.execute(pick.take(key, list[1]))
+        expect(pick.actions.checkpoint.state.run.team[0].gems).toEqual({
+          [rest.item(key).gem!.id]: [list[1].split('/')[1]],
+        })
+        expect(member.gems).toEqual({})
+      }
+    }
+  }
+  expect(freeChoices).toBeGreaterThan(0)
+  expect(shelfChoices).toBeGreaterThan(0)
+})
+
+it('keeps mutually exclusive initiative effects per move and preserves inactive upgrades', () => {
+  const c = party()
+  const m = c.run.team[0]
+  m.skills = ['skill_shuipao', 'skill_paida']
+  m.gems = { heavy: ['skill_shuipao'] }
+  expect(rest.item('gem.haste').targets(c.run)).toEqual([m.id + '/skill_paida'])
+  expect(rest.item('gem.calibrate').targets(c.run)).toEqual([])
+  expect(rest.item('gem.efficient').targets(c.run)).toEqual([])
+  expect(rest.item('aim.haste').rarity).toBe('legendary')
+  expect(rest.item('gem.force').gem!.preview(m, 'skill_shuipao', true)).toMatchObject({ power: 99, priority: -1 })
+  m.gems.haste = ['skill_shuipao']
+  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem/)
+  m.gems.haste = ['skill_paida']
+  m.skills = ['skill_paida']
+  const loaded = checkpointFor(content, scope, 1, c).campaign.run!.team[0]
+  expect(loaded.gems.heavy).toEqual(['skill_shuipao'])
+  expect(JSON.stringify(gemOpening(loaded))).not.toContain('heavy')
+  loaded.skills.push('skill_shuipao')
+  expect(JSON.stringify(gemOpening(loaded))).toContain('heavy')
+})
+
+it('applies accuracy, cost, ordered hit-count hooks and one refund per cast after native restore', async () => {
+  const c = party()
+  const skill = 'skill_feiyesushe'
+  const member = createMember(content, 'volley', {
+    name: '拉奥叶',
+    species: 'pet_laaoye',
+    level: 25,
+    nature: base.nature,
+    ivs: base.ivs,
+    skills: [skill, 'skill_paida'],
+  })
+  member.gems = Object.fromEntries(['calibrate', 'steady', 'salvo', 'reflux', 'efficient'].map(key => [key, [skill]]))
+  c.run.team = [member]
+  c.run.lead = member.id
+  const foe = createMember(content, 'defender', {
+    species: 'pet_xiuxiu',
+    name: '休咻',
+    level: 90,
+    skills: ['skill_qili'],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  const input = battleInput(enterBattle(c, { id: 'six-hits', kind: 'trainer', enemies: [foe] }).run)
+  const start = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const original = start()
+  const resume = start()
+  async function play(host: LocalBattleSystem) {
+    const pending = await host.waitForPendingDecision()
+    const action = pending.selections[0].find(a => a.type === 'use-skill')
+    if (!action) throw Error('No attack')
+    const player = (await host.getState(undefined, true)).players[0]
+    const move = player.team![0].skills![0]
+    expect(move).toMatchObject({ baseId: skill, accuracy: 100, rage: 10 })
+    expect(move).toMatchObject(rest.item('gem.calibrate').gem!.preview(member, skill))
+    const hits: number[] = []
+    const effects: number[] = []
+    const off = host.BattleEvent(event => {
+      if (event.type === BattleMessageType.SkillUseEnd && event.data.user === member.id)
+        hits.push(event.data.landedHitCount!)
+      if (
+        event.type === BattleMessageType.RageChange &&
+        event.data.player === player.id &&
+        event.data.reason === 'effect'
+      )
+        effects.push(event.data.after - event.data.before)
+    })
+    try {
+      await host.submitAction(action)
+      await host.waitForPendingDecision()
+      expect(hits).toEqual([6])
+      expect(effects).toEqual([20])
+    } finally {
+      off()
+    }
+  }
+  try {
+    await original.ready()
+    await original.waitForPendingDecision()
+    const snapshot = await original.createRuntimeSnapshot()
+    await play(original)
+    await original.cleanup()
+    await resume.restoreRuntimeSnapshot(snapshot)
+    await resume.ready()
+    await play(resume)
+  } finally {
+    await original.cleanup()
+    await resume.cleanup()
+  }
+})
+
+it('upgrades only the previous standard reward revision without redealing or replacing the profile', () => {
+  const previous = registerRewards({
+    ...standardEconomy,
+    revision: 'standard-1-gems',
+    items: gems.rewards(index).filter(item => ['gem.force', 'gem.heavy'].includes(item.id)),
+    relics: [],
+  })
+  const old = prepareExpedition({ config, groups, rewards: previous }, data, 'same-base', officialEffectIds)
+  const current = prepareExpedition({ config, groups }, data, 'same-base', officialEffectIds)
+  const other = prepareExpedition({ config, groups }, data, 'changed-base', officialEffectIds)
+  const c = party()
+  c.run.wins = 1
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const prior = marketWindow(old, c).actions.checkpoint.state
+  const saved = checkpointFor(old, scope, 4, prior)
+  const migrated = restore(current, scope, saved)
+  expect(migrated.revision).toEqual(current.revision)
+  expect(migrated.revision).not.toEqual(saved.revision)
+  expect(migrated.sequence).toBe(4)
+  expect(migrated.campaign).toEqual(saved.campaign)
+  const resumed = marketWindow(current, journey(migrated.campaign))
+  expect(resumed.actions.checkpoint.state).toEqual(prior)
+  const target = boardOf(prior).bound['gem.force']
+  resumed.actions.execute(resumed.take('gem.force', target))
+  expect(resumed.actions.checkpoint.state.run.team[0].gems).toEqual({ force: ['skill_shuipao'] })
+  expect(() => restore(other, scope, saved)).toThrow('Content revision mismatch')
+})
+
+it('restricts new offers to supported hit counts and direct damage while retaining old bindings', () => {
+  const c = party()
+  c.run.wins = 1
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const member = c.run.team[0]
+  member.skills = ['skill_xiangyuqie']
+  const board = boardOf(marketWindow(content, c).actions.checkpoint.state)
+  const keys = [...board.free, ...board.shelf]
+  expect(keys).not.toContain('gem.force')
+  expect(keys).not.toContain('gem.heavy')
+  expect(keys.every(key => key.startsWith('gem.'))).toBe(true)
+  member.gems.force = ['skill_xiangyuqie']
+  expect(checkpointFor(content, scope, 1, c).campaign.run!.team[0].gems).toEqual(member.gems)
+})
+
+it('keeps a directed reward on its chosen partner even when the other partner has eligible attacks', () => {
+  const pool = registerRewards({
+    ...standardEconomy,
+    revision: 'force-pair',
+    items: rest.items.filter(d => d.gem?.id === 'force'),
+    relics: [],
+  })
+  const game = registerExpedition(index, groups, config, pool)
+  const water = { ...base, skills: ['skill_shuipao', 'skill_paida'] }
+  const fire = { ...base, name: '休咻', family: 'xiuxiu', skills: ['skill_lizhua', 'skill_huoyan'] }
+  const profile = collect(game, party().profile, fire, 'starter')
+  const c = depart(game, { profile, attempts: 0, run: null }, 'partners', [water, fire], {
+    budget: 10,
+    level: 15,
+    stories: ['joseph', 'satan'],
+  })
+  c.run.wins = 1
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const m = marketWindow(game, c)
+  const dealt = m.actions.checkpoint.state
+  const board = boardOf(dealt)
+  expect([...board.free].sort()).toEqual(['aim.force', 'gem.force'])
+  const locked = m.targets(dealt, 'aim.force')
+  const [direct] = m.targets(dealt, 'gem.force')
+  const other = c.run.team.find(p => direct.startsWith(p.id + '/'))!
+  const chosen = c.run.team.find(p => p.id !== other.id)!
+  expect(locked).toEqual(chosen.skills.map(s => chosen.id + '/' + s))
+  expect(pool.item('aim.force').targets(c.run)).toContain(direct)
+  expect(m.actions.canExecute(m.take('aim.force', direct))).toBe(false)
+  const mixed = structuredClone(dealt)
+  boardOf(mixed).choices!['aim.force'][0] = direct
+  expect(() => checkpointFor(game, scope, 1, mixed)).toThrow(/Invalid reward targets/)
+  m.actions.execute(m.take('aim.force', locked[1]))
+  const team = m.actions.checkpoint.state.run.team
+  expect(team.find(p => p.id === other.id)?.gems).toEqual({})
+  expect(team.find(p => p.id === chosen.id)?.gems).toEqual({ force: [chosen.skills[1]] })
 })

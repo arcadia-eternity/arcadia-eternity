@@ -77,7 +77,8 @@ const phase = z.discriminatedUnion('kind', [
         free: z.array(id),
         shelf: z.array(id),
         sold: z.array(id),
-        bound: z.record(id, z.string().max(512)),
+        bound: z.record(id, z.string().min(1).max(512)),
+        choices: z.record(id, z.array(z.string().min(1).max(512)).min(2)).optional(),
       })
       .optional(),
   }),

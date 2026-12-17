@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { promisify } from 'node:util'
+import { parseArgs, promisify } from 'node:util'
 import { execFile } from 'node:child_process'
 import recipe from '../packages/expedition/standard-packages.json' with { type: 'json' }
 import { readFile } from 'node:fs/promises'
@@ -44,6 +44,13 @@ import { exits, schedule, chapterFor } from '../packages/expedition/src/world/sc
 import { encounterFor } from '../packages/expedition/src/world/roster'
 
 setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { 'level-bonus': { type: 'string', default: '0' } },
+})
+const bonus = Number(values['level-bonus'])
+assert(Number.isInteger(bonus) && bonus >= 0 && bonus <= 10, 'Expected --level-bonus=0..10')
+assert(positionals.length <= 1)
 const owner = { platform: 'lamp', account: 'verification' } as const
 function roundTrip(content: ExpeditionContent, c: Journey) {
   const save = checkpointFor(content, owner, c.run.wins, c)
@@ -89,7 +96,10 @@ function shop(content: ExpeditionContent, c: Journey) {
           ? ['potion']
           : []) {
       const buy = market.buy(key, member.id, 'supply')
-      if (actions.canExecute(buy)) actions.execute(buy)
+      if (actions.canExecute(buy)) {
+        actions.execute(buy)
+        break
+      }
     }
   }
   const phase = state().run.phase
@@ -98,7 +108,7 @@ function shop(content: ExpeditionContent, c: Journey) {
   const options = board.free
     .flatMap(key => {
       const d = content.rewards.item(key)
-      return d.targets(state().run).map(target => ({
+      return market.targets(state(), key).map(target => ({
         action: market.take(key, target),
         priority:
           d.category === 'money'
@@ -113,7 +123,8 @@ function shop(content: ExpeditionContent, c: Journey) {
       }))
     })
     .sort((a, b) => b.priority - a.priority)
-  actions.execute(options.find(x => actions.canExecute(x.action))?.action ?? market.pass())
+  const decision = options.find(x => actions.canExecute(x.action))?.action ?? market.pass()
+  actions.execute(decision)
   return state()
 }
 
@@ -122,30 +133,40 @@ function outfit(content: ExpeditionContent, c: Journey) {
   const { actions } = road
   const offer = road.offers.find(o => o.stop.invitation) ?? road.offers[0]
   const opponent = content.index.getSpecies(offer.stop.roster[0])
-  const strength = (move: string) => {
+  // Estimate moves from the same projection as the player's loadout, including inactive gems on recalled moves.
+  function evaluate(m: Member, move: string) {
     const s = content.index.getSkill(move)
-    return (
-      (((s.power * s.accuracy) / 100) * elementMultiplier(ELEMENT_CHART, s.element, opponent.element)) /
-      (1 + s.rage / 50)
-    )
+    const owner = content.index.getSpecies(m.species)
+    const key = Object.keys(m.gems).find(key => m.gems[key].includes(move))
+    const stats = key ? content.rewards.item('gem.' + key).gem!.preview(m, move) : s
+    const hits = Array.isArray(s.multihit) ? (s.multihit[0] + s.multihit[1]) / 2 : (s.multihit ?? 1)
+    const strength =
+      (stats.power *
+        hits *
+        (s.sureHit ? 1 : stats.accuracy / 100) *
+        elementMultiplier(ELEMENT_CHART, s.element, opponent.element) *
+        (owner.element === s.element ? 1.5 : 1)) /
+      (1 + stats.rage / 50)
+    return { strength, rage: stats.rage }
   }
-  const best = (m: Member) => Math.max(...m.skills.map(strength))
+  function best(m: Member) {
+    const moves = m.skills.map(id => evaluate(m, id)).filter(s => s.rage <= 20)
+    const incoming = elementMultiplier(ELEMENT_CHART, opponent.element, content.index.getSpecies(m.species).element)
+    return (Math.max(0, ...moves.map(s => s.strength)) * m.level * m.hp) / Math.max(0.5, incoming)
+  }
   for (const m of c.run.team) {
+    const strength = (id: string) => evaluate(m, id).strength
     for (const move of learnable(content, c, m)) {
       const current = actions.checkpoint.state.run.team.find(p => p.id === m.id)!
       const weakest = [...current.skills].sort((a, b) => strength(a) - strength(b))[0]
       if (
         strength(move) > strength(weakest) &&
-        [...current.skills.filter(s => s !== weakest), move].some(
-          id => content.index.getSkill(id).rage <= 10 && strength(id) > 0,
-        )
+        [...current.skills.filter(s => s !== weakest), move].some(id => evaluate(m, id).rage <= 10 && strength(id) > 0)
       )
         actions.execute(road.replace(m.id, weakest, move))
     }
   }
-  const lead = actions.checkpoint.state.run.team
-    .filter(m => m.hp > 0)
-    .sort((a, b) => best(b) * b.hp - best(a) * a.hp)[0]
+  const lead = actions.checkpoint.state.run.team.filter(m => m.hp > 0).sort((a, b) => best(b) - best(a))[0]
   if (lead.id !== c.run.lead) actions.execute(road.lead(lead.id))
   actions.execute(road.proceed(offer.key))
   return actions.checkpoint.state
@@ -155,6 +176,10 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
   const initial = standardCampaign(content, seed)
   const starters = initialFamilies.map(key => starterOptions(content, initial.profile, key).choice)
   let c = launch(content, initial, seed, starters)
+  if (bonus) {
+    console.log('Mechanics test only: initial party level bonus', bonus)
+    for (const member of c.run.team) member.level += bonus
+  }
   assert.equal(c.run.story, story)
   const trace: string[] = []
   for (let n = 1; n <= 60; n++) {
@@ -185,7 +210,9 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       else {
         const ball = (['regular', 'great', 'ultra', 'rogue', 'master'] as const).find(key => c.run.capsules[key])
         capture.actions.execute(
-          ball && choice !== 'keep' && target.level >= weak.level - 5 ? capture.throwBall(ball) : capture.pass(),
+          ball && choice !== 'keep' && (choice === 'append' || target.level >= weak.level - 5)
+            ? capture.throwBall(ball)
+            : capture.pass(),
         )
       }
       c = capture.actions.checkpoint.state
@@ -274,7 +301,7 @@ async function main(root: string) {
   }
 }
 
-if (process.argv[2]) await main(process.argv[2])
+if (positionals[0]) await main(positionals[0])
 else
   await withShippedEnvironmentProject(resolve('packs/base'), async root => {
     const additions = recipe.extensions.map(p => p.name + '@' + p.version)

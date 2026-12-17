@@ -2,7 +2,8 @@ import type { WorldDefinition } from './world/registry'
 import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { registerExpedition } from './content'
-import { defineSkillGems, standardGems } from './gems'
+import { defineSkillGems } from './gems'
+import { standardGems } from './standard/gems'
 import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { standardEconomy } from './rewards/standard'
 import { captureExtension } from './run/combatCapture'
@@ -44,7 +45,8 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-gems',
+      revision: standardEconomy.revision + '-gems-2',
+      compatibleRevisions: ['standard-1-gems'],
       items: [...standardEconomy.items, ...gems.rewards(index)],
     })
   return registerExpedition(index, pack.groups, pack.config, rewards, pack.world, pack.nameOf)

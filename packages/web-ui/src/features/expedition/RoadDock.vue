@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { learnable, roadWindow, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { skillName, rewardName } from './labels'
+import { skillName, rewardName, skillUpgrades } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const data = useGameDataStore()
@@ -15,6 +15,10 @@ const picked = ref('')
 const member = computed(() => run.value.team[index.value])
 const moves = computed(() => learnable(props.content, props.current, member.value))
 const managing = ref(false)
+const item = props.content.rewards.item
+const inactive = computed(() =>
+  [...new Set(Object.values(member.value.gems).flat())].filter(s => !member.value.skills.includes(s)),
+)
 const kinds = { wild: '野生', trainer: '训练师', leader: '首领', champion: '守关', final: '终局' }
 function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   const { actions } = road.value
@@ -88,16 +92,25 @@ function replaceMove(skill: string) {
           @click="picked = s"
         >
           {{ skillName(s) }}
+          <small v-for="key in skillUpgrades(member, s)" :key="key"
+            >{{ item(key).title }} · {{ item(key).detail }}</small
+          >
         </button>
       </div>
       <div v-if="picked" class="exp-options">
         替换{{ skillName(picked) }}
         <button v-for="s in moves" :key="s" @click="replaceMove(s)">
           {{ skillName(s) }}
+          <small v-for="key in skillUpgrades(member, s)" :key="key">{{ item(key).title }}</small>
         </button>
       </div>
-      <p v-for="(skills, key) in member.gems" :key="key">
-        {{ rewardName('gem.' + key) }} · {{ skills.map(skillName).join('、') }}
+      <p v-for="s in inactive" :key="s">
+        未装备 · {{ skillName(s) }} ·
+        {{
+          skillUpgrades(member, s)
+            .map(key => item(key).title)
+            .join('、')
+        }}
       </p>
       <p v-for="(count, key) in run.relics" :key="key">{{ rewardName(key) }} × {{ count }}</p>
     </template>

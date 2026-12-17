@@ -1,3 +1,4 @@
+import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
@@ -21,7 +22,10 @@ export type Checkpoint = z.infer<typeof checkpoint>
 export function restore(content: ExpeditionContent, scope: Owner, input: unknown): Checkpoint {
   const save = checkpoint.parse(input)
   if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
-  if (save.revision !== content.revision) throw Error('Content revision mismatch')
+  if (save.revision !== content.revision) {
+    if (!content.compatibleRevisions.includes(save.revision)) throw Error('Content revision mismatch')
+    save.revision = content.revision
+  }
   const { run, profile, attempts } = save.campaign
   if (save.battle && run?.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
   for (const [key, entry] of Object.entries(profile.collection)) {
@@ -53,9 +57,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         shelf.some(k => content.rewards.item(k).freeOnly)
       )
         throw Error('Invalid reward board')
-      for (const key of keys)
-        if (!!content.rewards.item(key).bind !== Object.hasOwn(phase.offers.bound, key))
-          throw Error('Invalid reward binding')
+      validateBindings(content.rewards, run, phase.offers)
     }
     const others =
       phase.kind === 'battle'
@@ -70,8 +72,9 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       content.index.getNature(m.nature)
       for (const move of m.skills) content.index.getSkill(move)
       for (const [key, skills] of Object.entries(m.gems)) {
-        content.rewards.item('gem.' + key)
-        for (const skill of skills) content.index.getSkill(skill)
+        const gem = content.rewards.item('gem.' + key).gem
+        if (!gem || gem.id !== key) throw Error('Invalid gem binding')
+        for (const skill of skills) gem.validate(m, skill)
       }
       if (m.ability) content.index.getMark(m.ability)
       if (m.emblem) content.index.getMark(m.emblem)

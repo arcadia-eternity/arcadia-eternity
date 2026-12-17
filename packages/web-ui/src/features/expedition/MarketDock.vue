@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { marketWindow, type Journey, type ExpeditionContent } from '@arcadia-eternity/expedition'
-import { rewardName, targetName } from './labels'
+import { rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => marketWindow(props.content, props.current))
@@ -19,8 +19,14 @@ function source(key: string) {
 }
 const items = computed(() => (shop.value ? [...new Set([...board.value.shelf, ...supplies])] : board.value.free))
 function targets(key: string) {
-  const bound = board.value.bound[key]
-  return bound ? [bound] : props.content.rewards.item(key).targets(state.value.run)
+  return market.value.targets(state.value, key)
+}
+const item = props.content.rewards.item
+function name(key: string) {
+  return item(key).title ?? rewardName(key)
+}
+function detail(key: string, target: string) {
+  return skillChanges(state.value.run, item(key), target) || item(key).detail
 }
 function action(key: string, target: string) {
   const m = market.value
@@ -57,14 +63,14 @@ function toggleShop() {
       </button>
     </header>
     <div v-if="selected" class="exp-options">
-      <button @click="selected = ''">取消</button>{{ rewardName(selected) }}
+      <button @click="selected = ''">取消</button>{{ name(selected) }}
       <button
         v-for="target in targets(selected)"
         :key="target"
         :disabled="!available(selected, target)"
         @click="execute(action(selected, target))"
       >
-        {{ targetName(state.run, target) }}
+        {{ targetName(state.run, target) }}<small v-if="item(selected).gem">{{ detail(selected, target) }}</small>
       </button>
     </div>
     <div v-else class="exp-options spoils">
@@ -75,8 +81,15 @@ function toggleShop() {
         :disabled="!targets(key).some(t => available(key, t))"
         @click="choose(key)"
       >
-        <span>{{ rewardName(key) }}</span>
-        <small v-if="targets(key).length === 1">{{ targetName(state.run, targets(key)[0]) }}</small>
+        <span>{{ name(key) }}</span>
+        <template v-if="targets(key).length === 1">
+          <small>{{ targetName(state.run, targets(key)[0]) }}</small>
+          <small v-if="item(key).gem">{{ detail(key, targets(key)[0]) }}</small>
+        </template>
+        <template v-else-if="board.choices?.[key]">
+          <small>{{ targetName(state.run, targets(key)[0].split('/')[0]) }} · {{ targets(key).length }} 招可选</small>
+          <small>{{ item(key).detail }}</small>
+        </template>
         <strong v-if="shop">{{
           board.sold.includes(key) ? '售罄' : market.price(state, key, source(key) === 'supply') + ' 赛尔豆'
         }}</strong>

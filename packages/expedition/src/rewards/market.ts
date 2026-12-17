@@ -18,30 +18,95 @@ function offers(r: Run) {
   return value
 }
 
-// A category and rarity pair receives one weight, regardless of how many definitions or targets it contains.
-function roll(rewards: RewardCatalog, r: Run, size: number, exclude: string[], shelf: boolean, round: number) {
+type Board = NonNullable<Market['offers']>
+interface Candidate {
+  item: Reward
+  group?: string
+  targets: string[]
+}
+
+function candidates(item: Reward, run: Run): Candidate[] {
+  const targets = item.offerWhen ? item.targets(run).filter(item.offerWhen) : item.targets(run)
+  if (!item.bind) return targets.length ? [{ item, targets: [] }] : []
+  const groups = new Map<string, string[]>()
+  for (const target of targets) {
+    const group = item.bind.group(target)
+    const list = groups.get(group) ?? []
+    list.push(target)
+    groups.set(group, list)
+  }
+  return [...groups].flatMap(([group, targets]) =>
+    item.bind?.mode === 'choice' && targets.length < 2 ? [] : [{ item, group, targets }],
+  )
+}
+
+function locked(board: Board, key: string) {
+  return board.choices?.[key] ?? (Object.hasOwn(board.bound, key) ? [board.bound[key]] : undefined)
+}
+
+// A price or a purchase can change eligibility, never the targets shown on a dealt card.
+export function validateBindings(catalog: RewardCatalog, run: Run, board: Board) {
+  const used = new Set<string>()
+  const keys = [...board.free, ...board.shelf]
+  if ([...Object.keys(board.bound), ...Object.keys(board.choices ?? {})].some(key => !keys.includes(key)))
+    throw Error('Orphan reward binding')
+  for (const key of keys) {
+    const binding = catalog.item(key).bind
+    if (
+      (binding?.mode === 'single') !== Object.hasOwn(board.bound, key) ||
+      (binding?.mode === 'choice') !== Object.hasOwn(board.choices ?? {}, key)
+    )
+      throw Error('Invalid reward binding')
+    if (!binding) continue
+    const targets = locked(board, key)!
+    const group = binding.group(targets[0])
+    if (
+      used.has(group) ||
+      new Set(targets).size !== targets.length ||
+      targets.some(t => binding.group(t) !== group || !binding.accepts(run, t))
+    )
+      throw Error('Invalid reward targets')
+    used.add(group)
+  }
+}
+
+// Preserve category/rarity weights, then draw a recipient, then a single move if required.
+function roll(rewards: RewardCatalog, r: Run, board: Board, size: number, shelf: boolean, round: number) {
   const rng = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round))
-  const groups = new Map<string, Reward[]>()
+  const groups = new Map<string, Candidate[]>()
+  const result = shelf ? board.shelf : board.free
+  const exclude = shelf ? board.free : board.shelf
+  const used = new Set(exclude.map(key => rewards.item(key).bind?.group(locked(board, key)![0])))
   for (const d of rewards.items) {
-    if (exclude.includes(d.id) || (shelf && d.freeOnly) || !d.targets(r).length) continue
+    if (exclude.includes(d.id) || (shelf && d.freeOnly)) continue
+    const pool = candidates(d, r).filter(c => !c.group || !used.has(c.group))
+    if (!pool.length) continue
     const key = JSON.stringify([d.category, d.rarity])
     const group = groups.get(key) ?? []
-    group.push(d)
+    group.push(...pool)
     groups.set(key, group)
   }
-  const result: string[] = []
   while (groups.size && result.length < size) {
-    const total = [...groups.values()].reduce((s, g) => s + rewards.weight(g[0]), 0)
+    const total = [...groups.values()].reduce((s, g) => s + rewards.weight(g[0].item), 0)
     let draw: number = rng.nextInt(1, total)
-    for (const [key, g] of groups) {
-      draw -= rewards.weight(g[0])
+    for (const g of groups.values()) {
+      draw -= rewards.weight(g[0].item)
       if (draw > 0) continue
-      result.push(g.splice(rng.nextInt(0, g.length - 1), 1)[0].id)
-      if (!g.length) groups.delete(key)
+      const { item, group, targets } = g[rng.nextInt(0, g.length - 1)]
+      result.push(item.id)
+      if (item.bind?.mode === 'choice') (board.choices ??= {})[item.id] = targets
+      else if (item.bind) {
+        const pick = new GameRng(identity(r.seed, r.wins, item.id, round))
+        board.bound[item.id] = targets[pick.nextInt(0, targets.length - 1)]
+      }
+      for (const [key, list] of groups) {
+        const left = list.filter(c => c.item.id !== item.id && (!group || c.group !== group))
+        if (left.length) groups.set(key, left)
+        else groups.delete(key)
+      }
       break
     }
   }
-  return result
 }
 function update(c: Journey, p: Market): Journey {
   return { ...c, run: { ...c.run, phase: p } }
@@ -50,18 +115,16 @@ function deal(rewards: RewardCatalog, c: Journey, reroll = false) {
   const p = phase(c.run)
   if (!reroll && p.offers) return c
   const round = p.round + Number(reroll)
-  const free = roll(rewards, c.run, 3 + rewards.benefits(c.run).freeSlots, p.offers?.shelf ?? [], false, round)
-  const shelf = p.offers?.shelf ?? roll(rewards, c.run, 2, free, true, 0)
-  const bound: Record<string, string> = {}
-  for (const key of [...free, ...shelf]) {
-    const d = rewards.item(key)
-    if (!d.bind) continue
-    const kept = shelf.includes(key) && p.offers?.bound[key]
-    const target = kept || d.bind(c.run, identity(c.run.seed, c.run.wins, key, round))
-    if (!kept && !d.targets(c.run).includes(target)) throw Error('Invalid bound reward')
-    bound[key] = target
+  const board: Board = { free: [], shelf: p.offers?.shelf ?? [], sold: p.offers?.sold ?? [], bound: {} }
+  for (const key of board.shelf) {
+    const old = p.offers!
+    if (Object.hasOwn(old.bound, key)) board.bound[key] = old.bound[key]
+    if (old.choices?.[key]) (board.choices ??= {})[key] = old.choices[key]
   }
-  return update(c, { ...p, round, offers: { free, shelf, bound, sold: p.offers?.sold ?? [] } })
+  roll(rewards, c.run, board, 3 + rewards.benefits(c.run).freeSlots, false, round)
+  if (!p.offers) roll(rewards, c.run, board, 2, true, 0)
+  validateBindings(rewards, c.run, board)
+  return update(c, { ...p, round, offers: board })
 }
 export function marketWindow(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
@@ -71,10 +134,13 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     if (supply && d.supplyPrice === undefined) throw Error('Not a supply')
     return catalog.price(c.run, d, supply)
   }
+  function targets(c: Journey, key: string) {
+    return locked(offers(c.run), key) ?? catalog.item(key).targets(c.run)
+  }
   function valid(c: Journey, key: string, target: string, source: 'free' | 'shop' | 'supply') {
     const board = offers(c.run)
     const d = catalog.items.find(x => x.id === key)
-    if (!d || (d.bind && board.bound[key] !== target) || !d.targets(c.run).includes(target)) return false
+    if (!d || (d.bind && !locked(board, key)?.includes(target)) || !d.targets(c.run).includes(target)) return false
     if (source === 'free') return board.free.includes(key)
     if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
     if (source === 'supply' && d.supplyPrice === undefined) return false
@@ -131,5 +197,5 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     [take, pass, buy, reroll],
     s => s.run.phase.kind !== 'reward',
   )
-  return { actions, take, pass, buy, reroll, price, rerollPrice }
+  return { actions, take, pass, buy, reroll, price, rerollPrice, targets }
 }
