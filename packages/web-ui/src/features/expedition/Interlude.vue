@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Trophy } from '@element-plus/icons-vue'
 import { journey, type ExpeditionContent, type Campaign } from '@arcadia-eternity/expedition'
+import VictoryNews from './VictoryNews.vue'
 import MarketDock from './MarketDock.vue'
 import RoadDock from './RoadDock.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -42,6 +43,7 @@ const run = computed(() => current.value.run)
           <b>{{ m.name }}</b><small>Lv.{{ m.level }}</small>
         </li>
       </ul>
+      <VictoryNews :run="run" :content="content" />
       <button class="go" @click="emit('change', { ...campaign, run: null })">返回营地</button>
     </div>
   </section>
@@ -83,6 +85,11 @@ const run = computed(() => current.value.run)
   justify-content: safe center;
   gap: 3cqh;
   background: linear-gradient(#08162b95, #071933ed);
+}
+.summary :deep(.news) {
+  max-width: 90%;
+  flex: none;
+  justify-content: safe center;
 }
 .summary h2 {
   display: flex;

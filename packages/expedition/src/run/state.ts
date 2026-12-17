@@ -1,6 +1,6 @@
 import { Gender, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
-import { count, id } from '../profile/eggs'
+import { capacity, count, id, voucher } from '../profile/eggs'
 import { ivs, profileSchema } from '../profile/profile'
 
 export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
@@ -86,6 +86,23 @@ const phase = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('failed') }),
   z.strictObject({ kind: z.literal('cleared') }),
 ])
+// Display-only facts from the most recent victory. They never grant progress on load.
+const victoryReport = z.strictObject({
+  income: count,
+  tickets: z.partialRecord(voucher, z.int().positive()),
+  hatched: z.array(z.strictObject({ family: id, hidden: id.optional() })).max(capacity),
+  growth: z
+    .array(
+      z.strictObject({
+        species: id,
+        from: id.optional(),
+        level: z.int().positive().max(trainingLimits.level),
+        moves: z.array(id),
+        equipped: z.array(id).max(maxEquippedSkills),
+      }),
+    )
+    .max(6),
+})
 export const runSchema = z
   .strictObject({
     seed: id,
@@ -99,6 +116,7 @@ export const runSchema = z
     starters: z.array(id).min(1).max(6),
     wins: count.max(standardLength),
     wildMoves: z.literal(1).optional(),
+    report: victoryReport.optional(),
     unlock: z.strictObject({ wins: count.max(standardLength), family: id, skill: id }).optional(),
     visit: z.strictObject({ wins: count.max(56), id, choice: id }).optional(),
     missed: z.strictObject({ wins: count.max(56), species: id }).optional(),

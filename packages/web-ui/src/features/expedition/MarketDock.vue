@@ -14,6 +14,7 @@ import {
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
 import { statList } from '@/utils/teamBuildComparison'
+import VictoryNews from './VictoryNews.vue'
 import CapsuleArt from './CapsuleArt.vue'
 import {
   marketWindow,
@@ -22,7 +23,7 @@ import {
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
-import { skillName, emblemName, rewardName, targetName, skillChanges } from './labels'
+import { emblemName, rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => marketWindow(props.content, props.current))
@@ -156,12 +157,10 @@ const targetOptions = computed(() =>
 <template>
   <div class="exp-dock market">
     <header>
-      <h2>
-        {{ shop ? '补给商店' : '战后奖励'
-        }}<small v-if="!shop && state.run.unlock"> · 领悟{{ skillName(state.run.unlock.skill) }}</small>
-      </h2>
+      <h2>{{ shop ? '补给商店' : '战后奖励' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
       <button @click="toggleShop"><ShoppingBag v-if="!shop" />{{ shop ? '返回奖励' : '商店' }}</button>
+      <VictoryNews v-if="!shop && !selected" :run="state.run" :content="content" />
     </header>
     <div v-if="selected" class="exp-options recipients">
       <div class="selection">
