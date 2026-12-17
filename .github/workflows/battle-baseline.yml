@@ -223,9 +223,12 @@ jobs:
           pnpm lint:web
       - name: Verify shared native factory and actual P2P messages
         run: pnpm test:web-native
+      - name: Verify expedition rules and native battle integration
+        run: pnpm --filter @arcadia-eternity/expedition test:run
       - name: Verify browser account, management, environment and authoring units
         run: >-
           pnpm --filter @arcadia-eternity/web-ui run test:run
+          src/features/expedition/__tests__
           src/services/__tests__/serverSession.test.ts
           src/services/__tests__/managementClient.test.ts src/features/management/__tests__
           src/services/__tests__/serverEnvironment.test.ts src/stores/__tests__/privateRoomEnvironment.test.ts
@@ -269,7 +272,7 @@ jobs:
           case "$PROFILE" in
             release) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{browser-workshop,content-presentation}.spec.ts "$shard" ;;
             media) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{content-presentation,skins,team-builder,native-local-battle,mobile-battle,battle-replay-layout,local-battle}.spec.ts "$shard" ;;
-            *) pnpm test:web-native:e2e e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
+            *) pnpm test:web-native:e2e e2e/expedition-journey.spec.ts e2e/expedition-archive.spec.ts e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
           esac
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
