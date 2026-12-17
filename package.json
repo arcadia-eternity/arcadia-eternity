@@ -57,6 +57,7 @@
     "test:web-native:e2e": "pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/browser-workshop.spec.ts e2e/native-local-battle.spec.ts e2e/expedition-battle.spec.ts e2e/mobile-battle.spec.ts e2e/battle-replay-layout.spec.ts e2e/local-battle.spec.ts e2e/account-g3.spec.ts e2e/profile-recovery.spec.ts e2e/team-builder.spec.ts e2e/skins.spec.ts",
     "build:expedition:toy": "pnpm --filter @arcadia-eternity/web-ui build:toy",
     "verify:expedition:toy": "pnpm --filter @arcadia-eternity/web-ui verify:toy",
+    "verify:expedition:browser": "pnpm --filter @arcadia-eternity/web-ui exec playwright test --config playwright.expedition.config.ts",
     "verify:expedition": "tsx scripts/verify-expedition.ts",
     "verify:battle-native": "node scripts/verify-native-content.mjs",
     "verify:battle-native-pack": "node scripts/verify-native-pack.mjs --browser",
