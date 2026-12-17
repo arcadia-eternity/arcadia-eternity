@@ -56,6 +56,17 @@ export function buildFear(resolved: ReadonlyMap<string, BaseMark>) {
           triggers: [EffectTrigger.BeforeHit] as const,
           priority: 0,
           parameters,
+          operations: [
+            { operation: 'addMark', target: 'opponent', parameters: { probability: parameters.condition_2_1_percent } },
+          ] as const,
+          markRelations: [
+            {
+              operation: 'add',
+              target: 'opponent',
+              markId: 'mark_haipa',
+              parameters: { probability: parameters.condition_2_1_percent },
+            },
+          ] as const,
           when: conditions.all(
             conditions.selfUsesSkill,
             opponentAsleep,
@@ -72,6 +83,17 @@ export function buildFear(resolved: ReadonlyMap<string, BaseMark>) {
           triggers: [EffectTrigger.BeforeHit] as const,
           priority: 0,
           parameters,
+          operations: [
+            { operation: 'addMark', target: 'opponent', parameters: { probability: parameters.condition_2_percent } },
+          ] as const,
+          markRelations: [
+            {
+              operation: 'add',
+              target: 'opponent',
+              markId: 'mark_haipa',
+              parameters: { probability: parameters.condition_2_percent },
+            },
+          ] as const,
           when: conditions.all(
             conditions.selfUsesSkill,
             opponentAsleep,
