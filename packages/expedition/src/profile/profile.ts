@@ -60,6 +60,7 @@ export function collect(
   source: 'starter' | 'capture' | 'hatch',
 ): Profile {
   const f = content.family(pet.family)
+  if (f.finale && (source !== 'capture' || !content.canCapture(f, p, 'final'))) throw Error('Finale partner locked')
   ivs.parse(pet.ivs)
   if (
     !content.natures.includes(pet.nature) ||

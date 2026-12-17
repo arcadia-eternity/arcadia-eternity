@@ -1,0 +1,108 @@
+import { z } from 'zod'
+import type { ExpeditionContent } from './content'
+import { count, id } from './profile/eggs'
+import { standardLength, campaignSchema, type Campaign } from './run/state'
+import { departureCost } from './profile/progression'
+
+const owner = z.strictObject({ platform: z.enum(['lamp', 'toy']), account: id })
+export type Owner = z.infer<typeof owner>
+const snapshot = z.strictObject({ format: id, version: count, payload: z.string().min(1) })
+const checkpoint = z.strictObject({
+  format: z.literal('arcadia.expedition'),
+  version: z.literal(1),
+  owner,
+  revision: id,
+  sequence: count,
+  campaign: campaignSchema,
+  battle: snapshot.optional(),
+})
+export type Checkpoint = z.infer<typeof checkpoint>
+export function restore(content: ExpeditionContent, scope: Owner, input: unknown): Checkpoint {
+  const save = checkpoint.parse(input)
+  if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
+  if (save.revision !== content.revision) throw Error('Content revision mismatch')
+  const { run, profile, attempts } = save.campaign
+  if (save.battle && run?.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
+  for (const [key, entry] of Object.entries(profile.collection)) {
+    const family = content.family(key)
+    departureCost(content, profile, key)
+    const allowed = new Set([...family.common, ...family.rare, ...family.trial])
+    if (entry.natures.some(n => !content.natures.includes(n)) || entry.hidden.some(m => !allowed.has(m)))
+      throw Error('Invalid collection')
+  }
+  for (const egg of profile.eggs)
+    if (egg.target && content.family(egg.target).egg?.tier !== egg.tier) throw Error('Invalid egg target')
+  if (run) {
+    if (
+      run.serial + 1 !== attempts ||
+      run.starters.some(s => !profile.collection[s]) ||
+      new Set(run.starters).size !== run.starters.length
+    )
+      throw Error('Invalid run')
+    const phase = run.phase
+    const others =
+      phase.kind === 'battle'
+        ? phase.encounter.enemies
+        : phase.kind === 'capture' || phase.kind === 'recruit'
+          ? [phase.target]
+          : []
+    const participants = [...run.team, ...others]
+    if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
+    for (const m of participants) {
+      content.index.getSpecies(m.species)
+      content.index.getNature(m.nature)
+      for (const move of m.skills) content.index.getSkill(move)
+      if (m.ability) content.index.getMark(m.ability)
+      if (m.emblem) content.index.getMark(m.emblem)
+    }
+    for (const m of run.team) {
+      const f = content.forSpecies(m.species)
+      if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
+    }
+    if (phase.kind === 'capture' || phase.kind === 'recruit') {
+      const f = content.forSpecies(phase.target.species)
+      if (!f || !content.canCapture(f, profile, run.wins === standardLength ? 'final' : 'wild'))
+        throw Error('Unavailable capture')
+      if (phase.kind === 'recruit' && !profile.collection[f.id]) throw Error('Missing recruit')
+    }
+  }
+  return save
+}
+
+export function checkpointFor(
+  content: ExpeditionContent,
+  owner: Owner,
+  sequence: number,
+  campaign: Campaign,
+  battle?: Checkpoint['battle'],
+): Checkpoint {
+  return restore(content, owner, {
+    format: 'arcadia.expedition',
+    version: 1,
+    owner,
+    sequence,
+    revision: content.revision,
+    campaign,
+    ...(battle ? { battle } : {}),
+  })
+}
+
+// One conditional write covers the run, any pending decision and collection grants.
+// Each platform provides its own storage and account namespace.
+export interface SaveStore {
+  readonly owner: Owner
+  read(): Promise<unknown | null>
+  compareAndSet(previousSequence: number | null, next: Checkpoint): Promise<boolean>
+}
+export async function commitCheckpoint(
+  store: SaveStore,
+  content: ExpeditionContent,
+  previous: Checkpoint | null,
+  campaign: Campaign,
+  battle?: Checkpoint['battle'],
+) {
+  const expected = previous ? restore(content, store.owner, previous).sequence : null
+  const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, battle)
+  if (!(await store.compareAndSet(expected, next))) throw Error('Stale expedition save')
+  return next
+}

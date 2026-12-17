@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./browser": "./src/browser.ts"
   },
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
@@ -14,7 +15,8 @@
     "@arcadia-eternity/data-pack-base": "workspace:*",
     "@types/node": "catalog:",
     "yaml": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "fake-indexeddb": "^6.2.4"
   },
   "scripts": {
     "typecheck": "node ../../scripts/tsgo.mjs --noEmit",
