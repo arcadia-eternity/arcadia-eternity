@@ -69,6 +69,46 @@ const kitchen: RoadEvent = {
     }
   },
 }
+const sandBottle: RoadEvent = {
+  id: 'sand-bottle',
+  recruits: [{ species: 'pet_luboli', source: '沙爪 · 时沙之瓶的思念' }],
+  offer(ctx) {
+    const { world, content, current, region, camp } = ctx
+    if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
+    const options: EventOption[] = [
+      {
+        key: 'keep',
+        label: '留下时沙之瓶',
+        detail: '提前锁品质 · 每区一次免费普通重抽',
+        apply: c => ({
+          ...c,
+          run: { ...content.rewards.grantRelic(c.run, 'hourglass'), regionalReroll: { since: c.run.wins } },
+        }),
+      },
+    ]
+    const species = 'pet_luboli'
+    const form = content.index.getSpecies(species)
+    const name = world.name(species)
+    for (const member of current.run.team) {
+      if (member.species !== 'pet_lulu') continue
+      options.push({
+        key: member.id,
+        label: '唤醒' + member.name,
+        detail: '进化为' + name + ' · 消耗瓶中沙',
+        apply: c =>
+          change(c, member.id, m => ({
+            ...m,
+            species,
+            name,
+            ability: form.ability[0],
+            emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
+          })),
+      })
+    }
+    if (options.length === 1) options.push(share(ctx, 'guest', '唤醒路边的鲁鲁', species))
+    return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', weight: 8, options }
+  },
+}
 const guardian: RoadEvent = {
   id: 'false-guardian',
   offer({ world, region }) {
@@ -223,5 +263,5 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
   }
 }
 export function standardEvents(branches: ReadonlyMap<string, string>): RoadEvent[] {
-  return [kitchen, guardian, bottle, contest, forge, shelter, campEvent(branches)]
+  return [kitchen, guardian, sandBottle, bottle, contest, forge, shelter, campEvent(branches)]
 }

@@ -8,6 +8,8 @@ export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
 const entry = z.strictObject({
   origin: id.optional(),
+  // Reserve the collection flag without accepting a shiny acquisition or rolling odds.
+  shiny: z.literal(false).optional(),
   best: ivs,
   natures: z.array(id).min(1).refine(unique),
   hidden: z.array(id).refine(unique),

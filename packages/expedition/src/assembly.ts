@@ -55,7 +55,7 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-7',
+      revision: standardEconomy.revision + '-journey-8',
       // 6% overall target among gems; only rare, epic and legendary support partner effects.
       partnerShare: 6 / (27 + 10 + 2.5),
       preview: (member, skill) => gems.preview(index, member, skill),
@@ -67,6 +67,7 @@ export function prepareExpedition(
         'standard-1-journey-4',
         'standard-1-journey-5',
         'standard-1-journey-6',
+        'standard-1-journey-7',
       ],
       items: [...standardEconomy.items, ...gems.rewards(index, relations), emblemReward(index)],
     })

@@ -89,6 +89,7 @@ export const runSchema = z
     lead: z.nanoid(),
     coins: count,
     previousLead: z.nanoid().optional(),
+    regionalReroll: z.strictObject({ since: count.max(55), usedAt: count.positive().max(59).optional() }).optional(),
     savedPick: z.strictObject({ wins: count.max(59), used: z.boolean() }).optional(),
     nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
@@ -97,6 +98,12 @@ export const runSchema = z
   })
   .refine(r => {
     const k = r.phase.kind
+    const roll = r.regionalReroll
+    if (
+      roll &&
+      (roll.since > r.wins || (roll.usedAt !== undefined && (roll.usedAt <= roll.since || roll.usedAt > r.wins)))
+    )
+      return false
     if (r.savedPick && r.savedPick.wins > r.wins) return false
     if (r.phase.kind === 'battle' && r.phase.evidence?.some(row => !r.team.some(m => m.id === row.member))) return false
     if (!r.team.some(m => m.id === r.lead && (m.hp > 0 || k === 'failed'))) return false

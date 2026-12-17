@@ -197,6 +197,11 @@ export function registerRewards(config: Economy) {
     initial,
     base,
     benefits,
+    grantRelic(run: Run, id: string) {
+      const def = relics.get(id)
+      if (!def) throw Error('Unknown relic: ' + id)
+      return obtain(run, def)
+    },
     victory,
     item,
     items: Object.freeze([...items.values()]),
