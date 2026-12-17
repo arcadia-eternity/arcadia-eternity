@@ -11,6 +11,7 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/browser'
+import { useToyOwner } from './cloudOwner'
 import { usePlayerStore } from '@/stores/player'
 import { profileReady, profileStatus } from '@/services/profile'
 import { openExpeditionEnvironment, type ExpeditionEnvironment } from './environment'
@@ -18,7 +19,10 @@ import { openExpeditionEnvironment, type ExpeditionEnvironment } from './environ
 export function useExpedition() {
   const toy = import.meta.env.MODE === 'expedition-toy'
   const player = toy ? undefined : usePlayerStore()
-  const accountKey = computed(() => (toy ? 'local' : player?.isInitialized && profileReady() ? player.id : undefined))
+  const toyOwner = toy ? useToyOwner() : undefined
+  const accountKey = computed(() =>
+    toyOwner ? toyOwner.value : player?.isInitialized && profileReady() ? player.id : undefined,
+  )
   const blocked = computed(() => !toy && profileStatus.value === 'blocked')
   const environment = shallowRef<ExpeditionEnvironment>()
   const saves = shallowRef<SaveStore>()

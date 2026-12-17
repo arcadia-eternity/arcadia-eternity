@@ -10,9 +10,21 @@ import {
 export type CloudRecord = { revision: number; updatedAt: number; payload: string }
 export interface CloudSlot {
   owner: Owner
-  check(): void
+  check(): void | Promise<void>
   read(): Promise<CloudRecord | null>
-  write(previous: CloudRecord | null, payload: string): Promise<void>
+  write(previous: CloudRecord | null, payload: string, checkLocal?: () => Promise<void>): Promise<void>
+}
+export function checkRecord(previous: CloudRecord | null, current: CloudRecord | null) {
+  if (
+    current?.revision !== previous?.revision ||
+    current?.payload !== previous?.payload ||
+    current?.updatedAt !== previous?.updatedAt
+  )
+    throw Error('云端存档已变化，请重新读取')
+}
+const maxPayload = 2 * 1024 * 1024
+export function assertUploadSize(payload: string) {
+  if (payload.length > maxPayload) throw Error('远征存档过大')
 }
 export function parseCloudRecord(value: unknown): CloudRecord | null {
   if (value === null) return null
@@ -28,7 +40,7 @@ export function parseCloudRecord(value: unknown): CloudRecord | null {
     !Number.isSafeInteger(value.updatedAt) ||
     !('payload' in value) ||
     typeof value.payload !== 'string' ||
-    value.payload.length > 2 * 1024 * 1024
+    value.payload.length > maxPayload
   )
     throw Error('无法读取云端存档')
   return { revision: value.revision, updatedAt: value.updatedAt, payload: value.payload }
@@ -70,23 +82,28 @@ async function decode(content: ExpeditionContent, owner: Owner, payload: string)
 export async function inspectSlot(content: ExpeditionContent, store: SaveStore, local: Checkpoint, slot: CloudSlot) {
   if (slot.owner.platform !== store.owner.platform) throw Error('存档平台不匹配')
   const source = restore(content, store.owner, local)
-  slot.check()
+  if (store.owner.platform === 'toy' && slot.owner.account !== store.owner.account) throw Error('Wrong save owner')
   const record = await slot.read()
   const remote = record && (await decode(content, slot.owner, record.payload))
-  slot.check()
+  await slot.check()
   return {
     remote,
     updatedAt: record?.updatedAt,
     async upload() {
       const payload = await encode({ ...source, owner: slot.owner })
-      const latest = restore(content, store.owner, await store.read())
-      if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
-      slot.check()
-      await slot.write(record, payload)
+      const checkLocal = async () => {
+        const latest = restore(content, store.owner, await store.read())
+        if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
+      }
+      await checkLocal()
+      await slot.write(record, payload, checkLocal)
     },
     async download() {
       if (!remote) throw Error('云端暂无存档')
-      slot.check()
+      checkRecord(record, await slot.read())
+      await slot.check()
+      // After the local CAS succeeds, a network failure cannot roll it back.
+      // The mounted view owns this exact account and ignores aborted sessions.
       return commitCheckpoint(store, content, source, remote.campaign, remote.battle)
     },
   }

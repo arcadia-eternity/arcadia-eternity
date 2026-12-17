@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { nanoid } from 'nanoid'
+import { restore } from '@arcadia-eternity/expedition'
+import { toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
 import { inspectSlot } from './cloud'
-import { lampCloud, toyCloud, type ToyStorage } from './cloudAdapters'
+import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
 
 const props = defineProps<{ content: ExpeditionContent; local: Checkpoint; store: SaveStore }>()
 const emit = defineEmits<{ restored: [save: Checkpoint] }>()
@@ -13,17 +16,34 @@ const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const busy = ref(false)
 const message = ref('')
-const action = ref<'upload' | 'download'>()
+const refresh = inject(recheckToyAccount, undefined)
+const guest = shallowRef<Checkpoint>()
+const action = ref<'upload' | 'download' | 'migrate'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSlot>>>()
 let controller: AbortController | undefined
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
   controller?.abort()
+  guest.value = undefined
   dialog.value?.close()
   action.value = undefined
   slot.value = undefined
 }
 onBeforeUnmount(close)
+if (auth)
+  watch(
+    [
+      () => auth.serverGeneration,
+      () => auth.session?.serverId,
+      () => (auth.session?.principal.kind === 'account' ? auth.session.principal.accountId : undefined),
+    ],
+    close,
+  )
+
+function rejectChangedUser() {
+  close()
+  void refresh?.()
+}
 
 async function open() {
   dialog.value?.showModal()
@@ -32,8 +52,25 @@ async function open() {
   busy.value = true
   message.value = ''
   try {
-    const sdk = (window as Window & { toy?: ToyStorage }).toy
+    const sdk = toySDK()
     if (!auth && !sdk) throw Error('云存档暂不可用，请在 Toy 中打开')
+    if (!auth && sdk) {
+      if ((await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
+      if (props.local.sequence === 0) {
+        const store = toyLocalStore(toyGuest)
+        const record = await store.read()
+        signal.throwIfAborted()
+        if (record) {
+          try {
+            const save = restore(props.content, store.owner, record)
+            if (save.campaign.attempts || save.campaign.profile.serial) guest.value = save
+          } catch {
+            // A corrupt or incompatible guest record must not disable the account slot.
+            guest.value = undefined
+          }
+        }
+      }
+    }
     const remote = auth ? lampCloud(auth, signal) : await toyCloud(sdk!, signal)
     const next = await inspectSlot(props.content, props.store, props.local, remote)
     if (!signal.aborted) slot.value = next
@@ -45,6 +82,13 @@ async function open() {
 }
 function feedback(error: unknown) {
   if (error instanceof Error) {
+    if (
+      toy &&
+      (error.message === '登录账号已变化' ||
+        (error.message === '无法确认 Toy 账号' && props.store.owner.account !== toyGuest))
+    )
+      rejectChangedUser()
+    if (error.message === 'Wrong save owner') return '云存档与账号不匹配'
     if (error.message === 'Stale expedition save') return '本机进度已变化，请重新读取'
     if (error.message === 'Content revision mismatch') return '云存档与当前版本不匹配'
     if (/^[\u4e00-\u9fff]/.test(error.message)) return error.message
@@ -53,23 +97,37 @@ function feedback(error: unknown) {
 }
 async function confirm() {
   const current = slot.value
-  if (!current || busy.value) return
+  const signal = controller?.signal
+  if (!signal || busy.value) return
   busy.value = true
   try {
-    if (action.value === 'upload') {
+    if (action.value === 'migrate' && guest.value) {
+      const sdk = toySDK()
+      if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
+      const saved = await migrateToyGuest(props.content, props.local, guest.value, nanoid(), signal)
+      signal.throwIfAborted()
+      emit('restored', saved)
+      guest.value = undefined
+      message.value = '已迁移访客进度'
+    } else if (!current) return
+    else if (action.value === 'upload') {
       await current.upload()
       message.value = '已存入云端'
     } else if (action.value === 'download') {
       const saved = await current.download()
+      signal.throwIfAborted()
       emit('restored', saved)
       message.value = '已恢复云端进度'
     }
   } catch (error) {
-    message.value = feedback(error)
+    if (!signal.aborted) message.value = feedback(error)
   } finally {
-    busy.value = false
-    action.value = undefined
-    slot.value = undefined
+    if (!signal.aborted) {
+      busy.value = false
+      action.value = undefined
+      slot.value = undefined
+      guest.value = undefined
+    }
   }
 }
 </script>
@@ -87,6 +145,13 @@ async function confirm() {
   <dialog ref="dialog" aria-label="云存档" @cancel.prevent="!busy && close()">
     <h2>云存档</h2>
     <p v-if="busy" role="status">同步中…</p>
+    <template v-else-if="guest && action === 'migrate'">
+      <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。</p>
+      <footer>
+        <button @click="action = undefined">取消</button>
+        <button @click="confirm">确认迁移</button>
+      </footer>
+    </template>
     <p v-else-if="message" role="status">{{ message }}</p>
     <template v-else-if="slot">
       <section v-for="(row, i) in rows" :key="i">
@@ -112,6 +177,7 @@ async function confirm() {
         <button :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
       </footer>
     </template>
+    <button v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
     <button v-if="!action && (!busy || !slot)" class="close" @click="close">关闭</button>
   </dialog>
 </template>
