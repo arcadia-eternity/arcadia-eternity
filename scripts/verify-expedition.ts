@@ -18,6 +18,7 @@ import { chooseAction, battlePolicies, setGlobalLogger } from '@arcadia-eternity
 import { prepareSandboxContent, type SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
+  bossStatus,
   captureWindow,
   checkpointFor,
   standardCampaign,
@@ -71,6 +72,13 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
         await system.waitForPendingDecision()
         if (battle.status === BattleStatus.Ended) break
         assert(++inputs < 250, 'Input loop stalled')
+        if (c.run.wins === 59) {
+          const rival = battle.playerB
+          const pet = rival.activePet.toMessage(rival.id, true)
+          const status = bossStatus(c.run, pet, battle.currentTurn, rival.currentRage)
+          assert(status, 'Missing final boss')
+          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
+        }
         await system.submitAction(chooseAction(battle.playerA, battlePolicies.offensive))
       }
       return (await result.settle(c)).campaign
@@ -92,7 +100,7 @@ function shop(content: ExpeditionContent, c: Journey) {
       ? ['revive']
       : member.hp < 0.3
         ? ['potion.large', 'potion']
-        : member.hp < 0.75
+        : member.hp < (c.run.wins < 55 ? 0.48 : 0.75)
           ? ['potion']
           : []) {
       const buy = market.buy(key, member.id, 'supply')
@@ -105,6 +113,27 @@ function shop(content: ExpeditionContent, c: Journey) {
   const phase = state().run.phase
   assert(phase.kind === 'reward' && phase.offers)
   const board = phase.offers
+  if (c.run.wins >= 55) {
+    for (const m of state().run.team) {
+      const buy = market.buy('potion', m.id, 'supply')
+      if (m.hp > 0 && m.hp < 0.9 && actions.canExecute(buy)) actions.execute(buy)
+    }
+  }
+  for (const key of board.shelf) {
+    const reward = content.rewards.item(key)
+    if (c.run.wins > 35) continue
+    if (!reward.gem && reward.category !== 'emblem') continue
+    for (const target of market.targets(state(), key)) {
+      const buy = market.buy(key, target, 'shop')
+      if (
+        actions.canExecute(buy) &&
+        state().run.coins - market.price(state(), key, false) > content.rewards.base(c.run.wins) * 30
+      ) {
+        actions.execute(buy)
+        break
+      }
+    }
+  }
   const options = board.free
     .flatMap(key => {
       const d = content.rewards.item(key)
@@ -128,8 +157,19 @@ function shop(content: ExpeditionContent, c: Journey) {
   return state()
 }
 
-function outfit(content: ExpeditionContent, c: Journey) {
+function outfit(content: ExpeditionContent, c: Journey): Journey {
   const road = roadWindow(content, c)
+  if (road.event) {
+    const choice =
+      road.event.options.find(o => o.skill) ??
+      road.event.options.find(o => o.emblem && !c.run.team.find(m => o.key.startsWith(m.id + '/'))?.emblem) ??
+      road.event.options[0]
+    road.actions.execute(road.choose(choice.key))
+    const next = roundTrip(content, road.actions.checkpoint.state)
+    assert.equal(next.run.wins, c.run.wins)
+    assert.equal(roadWindow(content, next).event, undefined)
+    return outfit(content, next)
+  }
   const { actions } = road
   const offer = road.offers.find(o => o.stop.invitation) ?? road.offers[0]
   const opponent = content.index.getSpecies(offer.stop.roster[0])
@@ -291,8 +331,19 @@ async function main(root: string) {
     checkSchedules(content)
     const host = await prepareSandboxContent(env.sandbox, { extension: expeditionExtension })
     try {
-      await verify(host, content, 'voyage-0', 'joseph', 1000)
-      await verify(host, content, 'voyage-1', 'satan', 496)
+      const failures: unknown[] = []
+      for (const [seed, story, boss] of [
+        ['voyage-0', 'joseph', 1000],
+        ['voyage-1', 'satan', 496],
+      ] as const) {
+        try {
+          await verify(host, content, seed, story, boss)
+        } catch (error) {
+          failures.push(error)
+          console.error(error)
+        }
+      }
+      if (failures.length) throw new AggregateError(failures, 'Expedition verification failed')
     } finally {
       host.dispose()
     }

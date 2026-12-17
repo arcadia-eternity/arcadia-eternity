@@ -50,7 +50,7 @@ export interface SkillGem {
 }
 
 const aimed = { common: 'rare', rare: 'epic', epic: 'legendary', legendary: 'mythic' } as const
-const mark = 'expedition/skill-gems'
+export const gemMark = 'expedition/skill-gems'
 const effectKey = 'expedition/modify-skills' as effectId
 const loadout = z.string().max(16384).prefault('[]')
 const schema = z.strictObject({ loadout })
@@ -73,7 +73,7 @@ export function gemOpening(m: Member): InitialMark[] {
       keys: keysFor(m, skill),
     }))
     .filter(s => s.keys.length)
-  return active.length ? [{ baseId: mark, params: { loadout: JSON.stringify(active) } }] : []
+  return active.length ? [{ baseId: gemMark, params: { loadout: JSON.stringify(active) } }] : []
 }
 
 export function defineSkillGems(input: readonly SkillGem[]) {
@@ -137,7 +137,7 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       marks: [
         ...data.marks,
         {
-          id: mark,
+          id: gemMark,
           scope: 'pet',
           config: { persistent: true, destroyable: false, keepOnSwitchOut: true },
           effect: [effectKey],
@@ -150,7 +150,7 @@ export function defineSkillGems(input: readonly SkillGem[]) {
       const inherited = parent(marks)
       const effects = new Map(inherited.effects),
         parameters = new Map(inherited.parameters)
-      const base = marks.get(mark)
+      const base = marks.get(gemMark)
       if (!base || effects.has(effectKey) || parameters.has(effectKey)) throw Error('Invalid gem binding')
       const contract = defineMarkInstanceParams(base, schema, { loadout: { effectiveSchema: loadout, operations: [] } })
       // Parameters are immutable. Restored marks have a new identity and rebuild on first use.
@@ -204,7 +204,7 @@ export function defineSkillGems(input: readonly SkillGem[]) {
     }
   }
   function rewards(index: ContentIndex): Reward[] {
-    index.getMark(mark)
+    index.getMark(gemMark)
     return gems.flatMap(g => {
       function compatible(skill: string) {
         return g.accepts(index.getSkill(skill))

@@ -1,3 +1,5 @@
+import { registerCompanions, type Companion } from './run/companions'
+import { registerEvents, type RoadEvent } from './world/events'
 import { compileWorld, type WorldDefinition } from './world/registry'
 import type { RewardCatalog } from './rewards/catalog'
 import { standardRewards } from './rewards/standard'
@@ -28,6 +30,8 @@ export function registerExpedition(
   rewards: RewardCatalog = standardRewards,
   definitionInput?: WorldDefinition,
   nameOf: (key: string) => string = key => key,
+  events: readonly RoadEvent[] = [],
+  companions: readonly Companion[] = [],
 ) {
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')
@@ -104,6 +108,8 @@ export function registerExpedition(
     )
   return {
     world,
+    events: registerEvents(events),
+    companions: registerCompanions(companions),
     canCapture,
     rewards,
     index,

@@ -1,24 +1,31 @@
+import { emblemReward } from './standard/emblem'
+import { bossPolicies, king, underworld } from './standard/bosses'
+import { extendBosses, bossEffects, bossEffectId } from './standard/bossEffects'
 import type { WorldDefinition } from './world/registry'
 import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { registerExpedition } from './content'
-import { defineSkillGems } from './gems'
+import { defineSkillGems, gemMark } from './gems'
 import { standardGems } from './standard/gems'
 import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { standardEconomy } from './rewards/standard'
 import { captureExtension } from './run/combatCapture'
 
+export const internalPetMarks = Object.freeze([king, underworld, gemMark])
 const gems = defineSkillGems(standardGems)
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
   revision: 'expedition.capture.1',
   actions: captureExtension.actions,
-  extend: base => captureExtension.extend(gems.extend(base)),
-  effects: parent => captureExtension.effects(gems.effects(parent)),
+  policies: bossPolicies,
+  extend: base => extendBosses(captureExtension.extend(gems.extend(base))),
+  effects: parent => bossEffects(captureExtension.effects(gems.effects(parent))),
 }
 
 export interface ExpeditionPack {
+  companions?: readonly import('./run/companions').Companion[]
+  events?: readonly import('./world/events').RoadEvent[]
   world?: WorldDefinition
   nameOf?: (species: string) => string
   groups: unknown
@@ -37,7 +44,7 @@ export function prepareExpedition(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
-      effectIds: [...(effectIds ?? []), ...gems.effectIds, ...captureExtension.effectIds],
+      effectIds: [...(effectIds ?? []), ...gems.effectIds, ...captureExtension.effectIds, bossEffectId],
     },
   )
   const pack = typeof source === 'function' ? source(index) : source
@@ -45,9 +52,19 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-gems-2',
-      compatibleRevisions: ['standard-1-gems'],
-      items: [...standardEconomy.items, ...gems.rewards(index)],
+      revision: standardEconomy.revision + '-journey-3',
+      weights: { ...standardEconomy.weights, emblem: 8 },
+      compatibleRevisions: ['standard-1-gems', 'standard-1-gems-2'],
+      items: [...standardEconomy.items, ...gems.rewards(index), emblemReward(index)],
     })
-  return registerExpedition(index, pack.groups, pack.config, rewards, pack.world, pack.nameOf)
+  return registerExpedition(
+    index,
+    pack.groups,
+    pack.config,
+    rewards,
+    pack.world,
+    pack.nameOf,
+    pack.events,
+    pack.companions,
+  )
 }

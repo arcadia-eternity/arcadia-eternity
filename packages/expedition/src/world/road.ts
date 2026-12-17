@@ -1,10 +1,12 @@
+import { eventActions } from './events'
+import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
-import type { Run, Journey, Campaign } from '../run/state'
+import { runSchema, type Run, type Journey, type Campaign } from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, exits, schedule, forecast, clue } from './schedule'
 import { validateRoute } from './validate'
@@ -14,13 +16,15 @@ function requiredWorld(content: ExpeditionContent) {
   if (!content.world) throw Error('No itinerary installed')
   return content.world
 }
-export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]) {
+export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]): Journey {
   const { spec } = requiredWorld(content)
-  return depart(content, c, seed, choices, {
+  const journey = depart(content, c, seed, choices, {
     stories: spec.stories.map(s => s.id),
     budget: spec.budget,
     level: spec.startLevel,
   })
+  // Already launched saves retain their original deterministic wild loadouts.
+  return { ...journey, run: { ...journey.run, wildMoves: 1 as const } }
 }
 
 function routes(world: World, r: Run) {
@@ -76,11 +80,21 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
         state.run.team.some(m => m.id === key && m.skills.includes(old) && learnable(content, state, m).includes(move)),
     },
   )
-  const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(c.run))
+  const { choose, event } = eventActions(content, world, c)
+  const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(runSchema.parse(c.run)))
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, proceed],
-    state => state.run.phase.kind === 'battle',
+    [lead, replace, proceed, choose],
+    state => state.run.phase.kind === 'battle' || state.run.visit?.wins !== c.run.visit?.wins,
   )
-  return { actions, offers, lead, replace, proceed, forecast: forecast(world, c.run) }
+  return {
+    actions,
+    offers,
+    lead,
+    replace,
+    proceed,
+    choose,
+    event,
+    forecast: { ...forecast(world, c.run), mechanics: bossForecast(c.run) },
+  }
 }

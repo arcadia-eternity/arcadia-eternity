@@ -3,7 +3,7 @@ import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
 import { breaks, type Site, type World } from './registry'
 
-type Position = Pick<Run, 'seed' | 'wins' | 'story'>
+type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream'>
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -12,6 +12,7 @@ export interface Stop {
   roster: string[]
   level: number
   moves?: string[]
+  ordinary?: boolean
   capture?: number
   invitation?: true
 }
@@ -135,8 +136,19 @@ export function schedule(world: World, position: Position, path: string[]): Stop
     id: site.location,
     kind: 'wild',
     roster: [world.form(site.species, wildLevel)],
+    ordinary: common.includes(site),
     capture: site === target ? 0.25 : 0.45,
   }
+  if (local === 1 && position.dream?.wins === wins)
+    return [
+      {
+        ...wild,
+        ordinary: false,
+        location: '精灵梦境',
+        id: world.name(position.dream.species),
+        roster: [position.dream.species],
+      },
+    ]
   const options = [wild]
   if (local === length - 1) {
     const candidates = area.trial ? [area.trial] : []

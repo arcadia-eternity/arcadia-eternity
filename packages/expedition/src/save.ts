@@ -44,6 +44,13 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       new Set(run.starters).size !== run.starters.length
     )
       throw Error('Invalid run')
+    if (
+      run.unlock &&
+      (run.unlock.wins !== run.wins ||
+        !content.family(run.unlock.family).trial.includes(run.unlock.skill) ||
+        !profile.collection[run.unlock.family]?.hidden.includes(run.unlock.skill))
+    )
+      throw Error('Invalid trial unlock')
     validateRoute(content, run)
     content.rewards.benefits(run)
     const phase = run.phase
@@ -77,7 +84,10 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         for (const skill of skills) gem.validate(m, skill)
       }
       if (m.ability) content.index.getMark(m.ability)
-      if (m.emblem) content.index.getMark(m.emblem)
+      if (m.emblem) {
+        content.index.getMark(m.emblem)
+        if (!content.index.getSpecies(m.species).emblem.includes(m.emblem)) throw Error('Incompatible emblem')
+      }
     }
     for (const m of run.team) {
       const f = content.forSpecies(m.species)
