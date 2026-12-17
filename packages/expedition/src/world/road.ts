@@ -1,0 +1,86 @@
+import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
+import { z } from 'zod'
+import type { ExpeditionContent } from '../content'
+import { id } from '../profile/eggs'
+import { depart, identity, type Starter } from '../run/party'
+import { enterBattle } from '../run/battle'
+import type { Run, Journey, Campaign } from '../run/state'
+import { breaks, type World } from './registry'
+import { chapterFor, exits, schedule, forecast, clue } from './schedule'
+import { validateRoute } from './validate'
+import { encounterFor, learnable } from './roster'
+
+function requiredWorld(content: ExpeditionContent) {
+  if (!content.world) throw Error('No itinerary installed')
+  return content.world
+}
+export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]) {
+  const { spec } = requiredWorld(content)
+  return depart(content, c, seed, choices, {
+    stories: spec.stories.map(s => s.id),
+    budget: spec.budget,
+    level: spec.startLevel,
+  })
+}
+
+function routes(world: World, r: Run) {
+  const path = r.path!
+  const chapter = chapterFor(r.wins)
+  if (chapter === 6 || path.length > chapter) return [path]
+  return exits(world, r.seed, path).map(id => [...path, id])
+}
+
+export function roadWindow(content: ExpeditionContent, c: Journey) {
+  const world = requiredWorld(content)
+  if (c.run.phase.kind !== 'road') throw Error('Not on the road')
+  validateRoute(content, c.run)
+  const offers = routes(world, c.run).flatMap(path =>
+    schedule(world, c.run, path).map(stop => {
+      const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
+      const chapter = chapterFor(c.run.wins)
+      const area = chapter < 6 ? world.region(path[chapter]) : undefined
+      const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
+      return { key, path, stop, preview, clue: clue(world, c.run, path), region: area?.name ?? stop.region }
+    }),
+  )
+  const bindings = new Map(
+    offers.map(o => [o.key, { path: [...o.path], encounter: encounterFor(content, c.run, o.stop) }]),
+  )
+  const proceed = defineAction(
+    'road.proceed',
+    z.tuple([id]),
+    (state: Journey, key) => {
+      const choice = bindings.get(key)!
+      return enterBattle({ ...state, run: { ...state.run, path: choice.path } }, choice.encounter)
+    },
+    { canExecute: (_, key) => bindings.has(key) },
+  )
+  const lead = defineAction(
+    'road.lead',
+    z.tuple([z.nanoid()]),
+    (state: Journey, key) => ({ ...state, run: { ...state.run, lead: key } }),
+    { canExecute: (state, key) => state.run.lead !== key && state.run.team.some(m => m.id === key && m.hp > 0) },
+  )
+  const replace = defineAction(
+    'road.replace',
+    z.tuple([z.nanoid(), id, id]),
+    (state: Journey, key, old, move) => ({
+      ...state,
+      run: {
+        ...state.run,
+        team: state.run.team.map(m => (m.id !== key ? m : { ...m, skills: m.skills.map(s => (s === old ? move : s)) })),
+      },
+    }),
+    {
+      canExecute: (state, key, old, move) =>
+        state.run.team.some(m => m.id === key && m.skills.includes(old) && learnable(content, state, m).includes(move)),
+    },
+  )
+  const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(c.run))
+  const actions = openActionWindow(
+    { window, sequence: 0, state: c },
+    [lead, replace, proceed],
+    state => state.run.phase.kind === 'battle',
+  )
+  return { actions, offers, lead, replace, proceed, forecast: forecast(world, c.run) }
+}

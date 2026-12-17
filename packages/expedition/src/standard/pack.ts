@@ -1,0 +1,215 @@
+import { z } from 'zod'
+import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import type { ExpeditionPack } from '../assembly'
+import type { Family } from '../content'
+import { id } from '../profile/eggs'
+import type { WorldDefinition } from '../world/registry'
+import { habitats, type Site } from './habitats'
+import { guardians, sins, stories } from './stories'
+
+const baseMetadata = z.object({
+  groups: z.array(z.object({ id, species: z.array(id).min(1) })),
+  relations: z.array(z.object({ from: id, to: id, kind: id })),
+})
+export interface StandardSources {
+  baseGroups: unknown
+  speciesName: (id: string) => string
+  natures: readonly string[]
+}
+
+const chapters = [
+  { first: 4, last: 19, challenge: 23, trainers: [4] },
+  { first: 20, last: 36, challenge: 41, trainers: [3, 7] },
+  { first: 38, last: 53, challenge: 60, trainers: [4, 8] },
+  { first: 55, last: 72, challenge: 78, trainers: [3, 7] },
+  { first: 74, last: 81, challenge: 85, trainers: [4] },
+  { first: 82, last: 90, challenge: 94, trainers: [4] },
+]
+const extensions = [
+  { namespace: 'joseph-community', lines: [[1000]] },
+  { namespace: 'northern-spirit-beasts-community', lines: [[301], [302], [303], [304], [305], [306], [307]] },
+  { namespace: 'southern-soul-beasts-community', lines: [[739], [740], [741]] },
+  { namespace: 'seven-purgatories-community', lines: sins.map(([last]) => [last - 2, last - 1, last]) },
+]
+
+// Resolve dex numbers only within the declaring package. Never bind an unrelated pack with a matching number.
+export function standardPack(source: StandardSources) {
+  return (index: ContentIndex): ExpeditionPack => {
+    const metadata = baseMetadata.parse(source.baseGroups)
+    const byNumber = new Map<number, string>()
+    const extensionNumbers = new Map<number, string>()
+    for (const e of extensions) for (const n of e.lines.flat()) extensionNumbers.set(n, e.namespace)
+    for (const s of index.species) {
+      const ns = s.id.includes(':') ? s.id.split(':')[0] : undefined
+      if (s.num === undefined || extensionNumbers.get(s.num) !== ns) continue
+      if (byNumber.has(s.num)) throw Error('Ambiguous species: ' + s.num)
+      byNumber.set(s.num, s.id)
+    }
+    function species(n: number) {
+      const key = byNumber.get(n)
+      if (!key) throw Error('Missing expedition species ' + n + ' in ' + (extensionNumbers.get(n) ?? 'base'))
+      return key
+    }
+
+    // A content group can be a separate authoring unit within one acquisition line (e.g. 伊特).
+    const evolution = metadata.relations.filter(r => r.kind === 'evolution')
+    const branches = new Map(metadata.relations.filter(r => r.kind === 'branch').map(r => [r.from, r.to]))
+    const incoming = new Map<string, string>()
+    for (const { from, to } of evolution) {
+      if (incoming.has(to)) throw Error('Ambiguous predecessor: ' + to)
+      incoming.set(to, from)
+    }
+    const baseFamilies = new Map(metadata.groups.flatMap(g => g.species.map(k => [k, g.id] as const)))
+    const lines = new Map<string, string[]>()
+    const familyBySpecies = new Map<string, string>()
+    function append(family: string, key: string) {
+      if (familyBySpecies.has(key)) throw Error('Duplicate acquisition line: ' + key)
+      const forms = lines.get(family) ?? []
+      forms.push(key)
+      lines.set(family, forms)
+      familyBySpecies.set(key, family)
+    }
+    for (const g of metadata.groups)
+      for (const key of g.species) {
+        if (index.getSpecies(key).battleOnly) continue
+        // Only an explicit branch pairs separate authoring groups. A stray
+        // one-way edge must never silently merge collection or candy records.
+        const parent = incoming.get(key)
+        const root = branches.get(key)
+        if (root && root !== parent) throw Error('Inconsistent branch: ' + key)
+        if (parent && !root && baseFamilies.get(parent) !== g.id)
+          throw Error('Evolution crosses collection groups: ' + key)
+        const family = root ? baseFamilies.get(root) : g.id
+        if (!family) throw Error('Missing family root: ' + key)
+        append(family, key)
+      }
+    for (const ext of extensions)
+      for (const line of ext.lines) {
+        const family = species(line[0]).replace(':pet_', ':')
+        for (const [i, n] of line.entries()) {
+          append(family, species(n))
+          if (i > 0) {
+            const from = species(line[i - 1]),
+              to = species(n)
+            incoming.set(to, from)
+            evolution.push({ from, to, kind: 'evolution' })
+          }
+        }
+      }
+    const groups = Array.from(lines, ([id, species]) => ({ id, species }))
+    function family(n: number) {
+      const group = familyBySpecies.get(species(n))
+      if (!group) throw Error('Unregistered species: ' + n)
+      return group
+    }
+    const site = ([n, location]: Site) => ({ location, species: species(n) })
+    const regions = habitats.map(h => ({
+      id: h.id,
+      name: h.name,
+      exits: h.exits ? [...h.exits] : undefined,
+      common: h.common.map(site),
+      uncommon: h.uncommon.map(site),
+      leaders: h.leaders.map(site),
+      trial: h.trial ? site(h.trial) : undefined,
+    }))
+    // Ordinary level evolutions only. Branch choices require a separate unlock.
+    const forks = new Set(branches.values())
+    const growth = evolution
+      .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
+      .map(({ from, to }) => ({
+        from,
+        to,
+        level: incoming.has(from) ? 32 : 16,
+      }))
+    const northern = habitats.filter(r => r.exits)
+    const roster = [
+      ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
+    ]
+    const requirements = new Map<string, NonNullable<Family['finale']>>([
+      [family(1000), { required: northern.map(h => family(h.trial![0])), roster, minimum: roster.length }],
+      [
+        family(496),
+        { required: sins.map(([n]) => family(n)), roster: sins.map(([n]) => family(n)), minimum: sins.length },
+      ],
+    ])
+    const leaders = new Set(habitats.flatMap(r => r.leaders.map(([n]) => family(n))))
+    const rare = new Set(habitats.flatMap(r => r.uncommon.map(([n]) => family(n))))
+    const trials = new Set(habitats.flatMap(h => (h.trial ? [family(h.trial[0])] : [])))
+    const invited = new Set([...guardians, ...sins].map(([n]) => family(n)))
+    const legendary = new Set([90, 234, 349].map(family))
+    const special = new Set([1, 4, 7].map(family))
+    const families: Family[] = groups.map(({ id, species }) => {
+      const starter = species.find(s => !incoming.has(s))
+      if (!starter) throw Error('Missing starter: ' + id)
+      const hidden = [
+        ...new Set(
+          species.flatMap(s =>
+            index
+              .getSpecies(s)
+              .learnable_skills.filter(m => m.hidden)
+              .map(m => m.skill_id),
+          ),
+        ),
+      ]
+      const finale = requirements.get(id)
+      const cost = finale
+        ? 10
+        : trials.has(id) || legendary.has(id)
+          ? 7
+          : invited.has(id)
+            ? 5
+            : leaders.has(id)
+              ? 4
+              : special.has(id)
+                ? 3
+                : 2
+      const tier = special.has(id)
+        ? 'special'
+        : legendary.has(id)
+          ? 'legendary'
+          : leaders.has(id)
+            ? 'epic'
+            : rare.has(id)
+              ? 'rare'
+              : 'common'
+      return {
+        id,
+        starter,
+        cost,
+        discounts: [
+          { price: 5, cost: cost - 1 },
+          { price: 10, cost: Math.max(0.5, cost - 2) },
+        ],
+        common: hidden.slice(0, 3),
+        rare: hidden.slice(3, 4),
+        trial: hidden.slice(4),
+        egg: finale || trials.has(id) || invited.has(id) ? undefined : { tier, weight: 1, candy: 5 },
+        finale,
+      }
+    })
+    const world: WorldDefinition = {
+      revision: 'standard-route-1',
+      origins: ['grass', 'water', 'fire'],
+      regions,
+      chapters,
+      ending: [92, 94, 97, 100],
+      growth,
+      budget: 10,
+      startLevel: 8,
+      training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
+      invitations: [...guardians, ...sins].map(site),
+      stories: stories.map(s => ({
+        ...s,
+        rare: s.rare.map(site),
+        guards: s.guards.map(([n]) => species(n)),
+        final: site(s.final),
+      })),
+    }
+    return {
+      groups,
+      config: { revision: 'standard-families-1', natures: source.natures, families },
+      world,
+      nameOf: source.speciesName,
+    }
+  }
+}

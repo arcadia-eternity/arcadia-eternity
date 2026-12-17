@@ -24,6 +24,7 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
   return member.parse({
     ...spec,
+    ...(content.world && prototype.ability.length ? { ability: prototype.ability[0] } : {}),
     id: identity('member', seed),
     hp: 1,
     gender,
@@ -44,6 +45,10 @@ export interface DepartureRules {
   budget: number
   level: number
 }
+export function drawStory(seed: string, stories: readonly string[]) {
+  if (!stories.length || new Set(stories).size !== stories.length) throw Error('Invalid story pool')
+  return id.parse(stories[new GameRng(JSON.stringify([seed, 'story'])).nextInt(0, stories.length - 1)])
+}
 export function depart(
   content: ExpeditionContent,
   c: Campaign,
@@ -59,6 +64,14 @@ export function depart(
     id.parse(seed) !== seed
   )
     throw Error('Invalid expedition configuration')
+  const world = content.world
+  if (
+    world &&
+    (rules.level !== world.spec.startLevel ||
+      rules.budget !== world.spec.budget ||
+      JSON.stringify(rules.stories) !== JSON.stringify(world.spec.stories.map(s => s.id)))
+  )
+    throw Error('Departure rules differ from the active world')
   const starters = choices.map(s => s.family)
   if (
     !choices.length ||
@@ -67,9 +80,7 @@ export function depart(
     starters.reduce((sum, key) => sum + departureCost(content, c.profile, key), 0) > rules.budget
   )
     throw Error('Invalid departure team')
-  const story = id.parse(
-    rules.stories[new GameRng(JSON.stringify([seed, 'story'])).nextInt(0, rules.stories.length - 1)],
-  )
+  const story = drawStory(seed, rules.stories)
   const team = choices.map(({ family, name, skills, nature }, i) => {
     const starter = content.family(family).starter
     const record = c.profile.collection[family]
@@ -97,6 +108,7 @@ export function depart(
       seed,
       serial: c.attempts,
       story,
+      ...(world ? { path: [] } : {}),
       starters,
       wins: 0,
       team,
