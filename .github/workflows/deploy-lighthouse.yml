@@ -19,7 +19,7 @@ concurrency: production-lighthouse
 
 jobs:
   deploy:
-    if: vars.PRODUCTION_HOST == 'lighthouse' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
