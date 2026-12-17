@@ -24,6 +24,7 @@ export type NativeEffectLoader = (artifact: EffectModuleArtifact) => Promise<Eff
 /** Compile-time host registrations. Never transported with a package or battle request. */
 export interface HostCatalogExtension {
   readonly revision: string
+  readonly policies?: BehaviorCatalogRegistrations['policies']
   readonly actions: NonNullable<BehaviorCatalogRegistrations['actions']>
   extend(data: ContentPrototypeData): ContentPrototypeData
   effects(parent: TrustedEffectFactory): TrustedEffectFactory
@@ -125,6 +126,7 @@ export async function prepareSandboxContent(environment: SandboxEnvironment, opt
       extension ? extension.effects(createEffects) : createEffects,
       ({ marks }) => ({
         actions: extension?.actions,
+        policies: extension?.policies,
         nativeExports: environment.modules.flatMap((entry, index) => {
           if (entry.role === 'behaviors' && ![...usedExports].some(id => id.startsWith(`${entry.namespace}:`)))
             return []
