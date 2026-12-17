@@ -10,6 +10,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import { ServerSessionClient, clearServerCredentials, normalizeSelectedServer } from '@/services/serverSession'
 
+import { isRetiredSelection } from '@/config/officialServer'
 import { getBackendOrigin, canSelectBackend, checkBackendSelection } from '@/bootstrap/deployment'
 
 const apiBaseUrl = () => `${getBackendOrigin()}/api/v1`
@@ -23,6 +24,10 @@ function initialSelection(): string | null {
     if (!value) return null
     const selected = normalizeSelectedServer(value)
     checkBackendSelection(selected)
+    if (isRetiredSelection(selected, getBackendOrigin())) {
+      sessionStorage.removeItem(SERVER_SELECTION_KEY)
+      return null
+    }
     return selected
   } catch {
     return null

@@ -1,4 +1,6 @@
 import {
+  bindSelectionWindow,
+  selectionWindow,
   skinIdPattern,
   BattleMessageType,
   BattlePhase,
@@ -64,10 +66,10 @@ export interface NativeBattleContent {
 export class LocalBattleSystem implements IBattleSystem {
   private readonly subscriptions = new Set<Subscription>()
   private readonly inputListeners = new Set<
-    (input: { selection: PlayerSelection; turn: number; phase: BattlePhase }) => void
+    (input: { selection: PlayerSelection; turn: number; phase: BattlePhase; window: string }) => void
   >()
   onInputAccepted(
-    callback: (input: { selection: PlayerSelection; turn: number; phase: BattlePhase }) => void,
+    callback: (input: { selection: PlayerSelection; turn: number; phase: BattlePhase; window: string }) => void,
   ): () => void {
     this.assertOpen()
     this.inputListeners.add(callback)
@@ -75,8 +77,8 @@ export class LocalBattleSystem implements IBattleSystem {
       this.inputListeners.delete(callback)
     }
   }
-  private acceptInput(selection: PlayerSelection, turn: number, phase: BattlePhase): void {
-    for (const listener of this.inputListeners) listener({ selection: structuredClone(selection), turn, phase })
+  private acceptInput(selection: PlayerSelection, turn: number, phase: BattlePhase, window: string): void {
+    for (const listener of this.inputListeners) listener({ selection: structuredClone(selection), turn, phase, window })
   }
   private readonly expectedStops = new WeakSet<Battle>()
   private running?: Promise<void>
@@ -181,52 +183,64 @@ export class LocalBattleSystem implements IBattleSystem {
     if (!this.options.training) throw new Error('Training is disabled for this battle')
     return runTrainingCommand(this.battle, command)
   }
-  async getAvailableSelection(playerId: playerId) {
-    this.assertOpen()
-    if (this.preparation?.active) return this.preparation.available(playerId)
-    return this.battle.getAvailableSelection(playerId)
+  private get currentWindow(): string | undefined {
+    return this.preparation?.active ? 'team' : this.battle.decisionWindow
   }
+
+  private choicesFor(player: playerId, window?: string) {
+    if (!window) return []
+    if (this.preparation?.active) return bindSelectionWindow(this.preparation.available(player), window)
+    return this.battle.getAvailableSelection(player)
+  }
+
+  /** Read metadata and choices together, without waiting for a future prompt. */
+  async getDecision(player: playerId) {
+    this.assertOpen()
+    const window = this.currentWindow
+    return { turn: this.battle.currentTurn, window, selections: this.choicesFor(player, window) }
+  }
+
+  async getAvailableSelection(playerId: playerId) {
+    return (await this.getDecision(playerId)).selections
+  }
+
   /** Current settled input boundary, including restored waits without re-emitting prompts. */
   async waitForPendingDecision() {
     this.assertOpen()
     if (!this.preparation?.active) await this.waitForInputReady()
     this.assertOpen()
-    const selections: PlayerSelection[][] = []
-    for (const player of [this.battle.playerA, this.battle.playerB])
-      selections.push(
-        this.battle.status === BattleStatus.Ended
-          ? []
-          : this.preparation?.active
-            ? this.preparation.available(player.id)
-            : player.selection
-              ? []
-              : this.battle.getAvailableSelection(player.id),
-      )
-    return { turn: this.battle.currentTurn, phase: this.battle.currentPhase, selections }
+    const { currentTurn: turn, currentPhase: phase, playerA, playerB } = this.battle
+    const window = this.currentWindow
+    const selections = [playerA, playerB].map(player => this.choicesFor(player.id, window))
+    return { turn, phase, window, selections }
   }
-  async submitAction(selection: PlayerSelection): Promise<void> {
+
+  async canExecute(selection: PlayerSelection, expectedWindow?: string): Promise<boolean> {
     this.assertOpen()
-    // Copy the protocol's only collection explicitly; callers may supply reactive array views.
-    selection =
-      selection.type === 'team-selection'
-        ? { ...selection, selectedPets: [...selection.selectedPets] }
-        : { ...selection }
-    if (this.preparation?.active) {
-      const turn = this.battle.currentTurn,
-        phase = this.battle.currentPhase
-      this.preparation.submit(selection)
-      this.acceptInput(selection, turn, phase)
-      return
-    }
-    if (this.started) {
-      await this.waitForInputReady()
-      this.assertOpen()
-    }
+    expectedWindow ??= selectionWindow(selection)
+    if (expectedWindow !== undefined && expectedWindow !== this.currentWindow) return false
+    return this.preparation?.active
+      ? this.preparation.canExecute(selection)
+      : this.battle.canExecute(selection, expectedWindow)
+  }
+
+  async submitAction(selection: PlayerSelection, expectedWindow?: string): Promise<void> {
+    this.assertOpen()
+    expectedWindow ??= selectionWindow(selection)
+    // Never queue input while the previous decision is settling.
+    const window = this.currentWindow
     if (this.battle.status === BattleStatus.Ended) throw new Error('Native battle has ended')
-    const turn = this.battle.currentTurn,
-      phase = this.battle.currentPhase
-    if (!this.battle.setSelection(selection)) throw new Error('Invalid native battle selection')
-    this.acceptInput(selection, turn, phase)
+    if (!window || (expectedWindow !== undefined && expectedWindow !== window)) throw new Error('Stale battle decision')
+    const { currentTurn: turn, currentPhase: phase } = this.battle
+    if (selection.type === 'action') {
+      const { type, player, action, option } = selection
+      selection = { type, player, action, option }
+    } else if (selection.type === 'team-selection')
+      selection = { ...selection, selectedPets: [...selection.selectedPets] }
+    else selection = { ...selection }
+    if (this.preparation?.active) this.preparation.submit(selection)
+    else if (!this.battle.setSelection(selection, window)) throw new Error('Invalid native battle selection')
+    this.acceptInput(selection, turn, phase, window)
   }
   BattleEvent(callback: (message: BattleMessage) => void, options?: NativeMessageView, readOnly = false): () => void {
     // Each registration gets a distinct identity, even when the callback is reused across views.

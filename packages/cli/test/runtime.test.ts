@@ -184,3 +184,39 @@ it('replays combined knockout choices by roster and skill slot', async () => {
   expect(paidReplay.result.players[seat].active).toBe(1)
   expect(paidReplay.result.turns).toBe(turn + 1)
 }, 60_000)
+
+it('replays a non-default starter and a surrender from an already confirmed seat', async () => {
+  const { loaded, spec } = await fixture()
+  const content = createOfficialContent(loaded.data, loaded.revision)
+  const signal = new AbortController().signal
+  const saved = await runBattle(content, spec, {
+    signal,
+    captureReplay: true,
+    humans: [0, 1],
+    present: async (system, ids) => {
+      await system.ready()
+      const first = (await system.getAvailableSelection(ids[0])).find(c => c.type === 'team-selection')!
+      expect(first.selectedPets.length).toBeGreaterThan(1)
+      const reserve = { ...first, starterPetId: first.selectedPets[1] }
+      expect(await system.canExecute(reserve)).toBe(true)
+      await system.submitAction(reserve)
+      expect(await system.canExecute(first)).toBe(false)
+      await expect(system.submitAction(first)).rejects.toThrow()
+      await system.submitAction({ type: 'surrender', player: ids[0] })
+      return { cleanup() {} }
+    },
+  })
+  expect(saved.result.status).toBe('completed')
+  expect(saved.inputs).toMatchObject([
+    { seat: 0, type: 'team-selection', starterPet: 1, window: 'team' },
+    { seat: 0, type: 'surrender', window: 'team' },
+  ])
+  const play = (inputs: typeof saved.inputs) =>
+    runBattle(content, spec, { signal, replay: { initial: saved.initial!, inputs } })
+  expect((await play(saved.inputs)).result).toEqual(saved.result)
+  const legacy = saved.inputs.map(({ window: _window, ...input }) => input)
+  expect((await play(legacy)).inputs).toEqual(legacy)
+  const [pick, end] = saved.inputs
+  await expect(play([{ ...pick, window: 'expired' }, end])).rejects.toMatchObject({ code: 'REPLAY_BOUNDARY' })
+  await expect(play([pick, pick])).rejects.toMatchObject({ code: 'REPLAY_ACTION' })
+}, 60_000)

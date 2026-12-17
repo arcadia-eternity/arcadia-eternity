@@ -3,6 +3,7 @@ import { type TeamSelectionAction } from './teamSelection'
 
 export type PlayerSelection =
   | UseSkillSelection
+  | RegisteredActionSelection
   | SwitchSkillSelection
   | SwitchPetSelection
   | DoNothingSelection
@@ -32,3 +33,24 @@ export function staySkillAction(
 export type SwitchPetSelection = { player: playerId; type: 'switch-pet'; pet: petId }
 export type DoNothingSelection = { player: playerId; type: 'do-nothing' }
 export type SurrenderSelection = { player: playerId; type: 'surrender' }
+
+/** Local host action. The option key is stable across replays within the same catalog revision. */
+export type RegisteredActionSelection = {
+  type: 'action'
+  player: playerId
+  action: string
+  option: string
+}
+
+// Associate live offers with their prompt without changing the serializable PlayerSelection union.
+// Copies and transports must carry the window explicitly.
+const windows = new WeakMap<object, string>()
+
+export function bindSelectionWindow<T extends readonly object[]>(selections: T, window?: string): T {
+  if (window !== undefined) for (const selection of selections) windows.set(selection, window)
+  return selections
+}
+
+export function selectionWindow(selection?: object): string | undefined {
+  return selection && windows.get(selection)
+}

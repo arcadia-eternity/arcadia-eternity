@@ -67,6 +67,12 @@ const mockedSocketIo = vi.hoisted(() => {
       return this
     }
 
+    timeout() {
+      return {
+        emitWithAck: (event: string) => new Promise(resolve => this.emit(event, resolve)),
+      }
+    }
+
     connect(): this {
       let auth: Record<string, unknown> = {}
       if (typeof this.auth === 'function')
@@ -529,12 +535,21 @@ describe('BattleClient command ordering', () => {
       if (requests.length === 2) ack({ status: 'SUCCESS', data: { status: 'ACTION_ACCEPTED' } })
     })
     const action = { player: 'seat-a', type: 'do-nothing' } as const
-    const submitted = client.sendplayerSelection(action)
+    socket.setResponder('getAvailableSelection', ack =>
+      ack({ status: 'SUCCESS', data: [action], window: '4/switch/8' }),
+    )
+    const [offered] = await client.getAvailableSelection()
+    const submitted = client.sendplayerSelection(offered)
     await vi.advanceTimersByTimeAsync(30000)
     await submitted
     expect(requests).toHaveLength(2)
     expect(requests[0]).toEqual(requests[1])
-    expect(requests[0]).toMatchObject({ ...action, expectedTurn: 4, requestId: expect.any(String) })
+    expect(requests[0]).toMatchObject({
+      ...action,
+      expectedTurn: 4,
+      expectedWindow: '4/switch/8',
+      requestId: expect.any(String),
+    })
   })
 
   it('tracks turn deltas and full reconnect state before sending a new command', async () => {
@@ -550,11 +565,16 @@ describe('BattleClient command ordering', () => {
       battleState: 'active',
       fullBattleState: { currentTurn: 7 },
     })
-    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
+    socket.setResponder('getAvailableSelection', ack =>
+      ack({ status: 'SUCCESS', data: [{ player: 'seat-a', type: 'do-nothing' }] }),
+    )
+    const [legacy] = await client.getAvailableSelection()
+    await client.sendplayerSelection(legacy)
     socket.trigger('battleEventBatch', [{ type: 'TURN_START', data: { turn: 8 }, stateDelta: { currentTurn: [7, 8] } }])
     await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
     expect(requests.map(request => request.expectedTurn)).toEqual([7, 8])
     expect(requests[0].requestId).not.toBe(requests[1].requestId)
+    expect(requests[0]).not.toHaveProperty('expectedWindow')
   })
 
   it('loads the current turn when restoring a battle without a full state', async () => {

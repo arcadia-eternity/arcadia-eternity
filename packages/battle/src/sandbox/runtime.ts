@@ -53,6 +53,8 @@ const battleMethods = [
   'getState',
   'getHistory',
   'getAvailableSelection',
+  'getDecision',
+  'canExecute',
   'runTrainingCommand',
   'submitAction',
   'isTimerEnabled',

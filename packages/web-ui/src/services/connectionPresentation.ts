@@ -1,5 +1,7 @@
+import { legacyBackendOrigin, officialBackendOrigin } from '@/config/officialServer'
+
 export function isOfficialServer(origin: string) {
-  return origin === 'https://battle.yuuinih.com' || origin === 'https://test-battle.fly.dev'
+  return origin === 'https://battle.yuuinih.com' || origin === officialBackendOrigin || origin === legacyBackendOrigin
 }
 
 export function connectionPresentation(input: {

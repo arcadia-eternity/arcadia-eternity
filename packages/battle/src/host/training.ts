@@ -7,7 +7,7 @@ import {
   type PlayerSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from '../engine/battle'
-import { chooseAction } from '../engine/controller'
+import { chooseTrainingAction } from '../engine/controller'
 
 export type TrainingCommand =
   | { type: 'inspect' }
@@ -16,6 +16,7 @@ export type TrainingCommand =
   | { type: 'choose-ai'; key?: string }
 
 function actionKey(action: PlayerSelection) {
+  if (action.type === 'action') return JSON.stringify([action.type, action.action, action.option])
   if (action.type === 'switch-skill') return JSON.stringify([action.pet, action.skill])
   if (action.type === 'use-skill') return action.skill
   if (action.type === 'switch-pet') return action.pet
@@ -58,7 +59,7 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
         const queued = actionKey(ai.selection)
         const available = ai.getAvailableSelection()
         if (available.length && !available.some(action => actionKey(action) === queued)) {
-          battle.setSelection(chooseAction(ai))
+          battle.replaceControllerSelection(ai, chooseTrainingAction(ai))
         }
       }
       battle.emitMessage(BattleMessageType.RageChange, {
@@ -74,9 +75,13 @@ export function runTrainingCommand(battle: Battle, command: TrainingCommand) {
       if (!ai || !ai.getAvailableSelection().length) throw new Error('当前没有可选的 AI 操作')
       const selection =
         command.key === undefined
-          ? chooseAction(ai)
+          ? chooseTrainingAction(ai)
           : ai.getAvailableSelection().find(action => actionKey(action) === command.key)
-      if (!selection || !battle.setSelection(selection)) throw new Error('该 AI 操作当前不可用')
+      if (
+        !selection ||
+        !(ai.selection ? battle.replaceControllerSelection(ai, selection) : battle.setSelection(selection))
+      )
+        throw new Error('该 AI 操作当前不可用')
       break
     }
   }

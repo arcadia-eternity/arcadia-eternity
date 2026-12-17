@@ -20,6 +20,7 @@ import {
   type BattleMessageData,
   type BattleMessageType,
   type PlayerSelection,
+  type RegisteredActionSelection,
 } from '@arcadia-eternity/const'
 import type { Battle } from './battle'
 import type { MarkOwner } from './markOwner'
@@ -43,6 +44,7 @@ export abstract class Context {
 export type AllContext =
   | Battle
   | TurnContext
+  | RegisteredActionContext
   | DetermineSelectionsContext
   | UseSkillContext
   | DamageContext
@@ -93,6 +95,24 @@ export class TurnContext extends Context {
   constructor(public readonly parent: Battle) {
     super(parent)
     this.battle = parent.battle
+  }
+}
+
+/** The committed choice stays bound to its actor while faster actions resolve. */
+export class RegisteredActionContext extends Context {
+  readonly type = 'action'
+  readonly battle: Battle
+  readonly pet: Pet
+  constructor(
+    readonly parent: TurnContext,
+    readonly player: Player,
+    readonly choice: Readonly<RegisteredActionSelection>,
+    readonly priority = 0,
+  ) {
+    super(parent)
+    this.battle = parent.battle
+    this.pet = player.activePet
+    requireBattleInteger(priority, 'Action priority')
   }
 }
 
@@ -456,7 +476,12 @@ export class RageContext extends Context {
   gainLimit = Infinity
   constructor(
     public readonly parent:
-      UseSkillContext | DamageContext | EffectContext<EffectTrigger> | TurnContext | SwitchPetContext,
+      | UseSkillContext
+      | DamageContext
+      | EffectContext<EffectTrigger>
+      | TurnContext
+      | SwitchPetContext
+      | RegisteredActionContext,
     public target: Player,
     public reason: 'turn' | 'damage' | 'skill' | 'skillHit' | 'switch' | 'effect',
     public modifiedType: 'setting' | 'add' | 'reduce',

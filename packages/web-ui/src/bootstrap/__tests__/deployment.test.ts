@@ -148,3 +148,19 @@ it.each(['false', 0, null])('rejects an invalid automatic connection default: %s
     parseDeploymentConfig({ schemaVersion: 1, backendOrigin: '/', autoConnect }, 'https://site.test'),
   ).toThrow('布尔值')
 })
+
+it.each([
+  ['https://api.battle.yuuinih.com', 'https://test-battle.fly.dev', null],
+  ['https://api.battle.yuuinih.com', 'https://community.test', 'https://community.test'],
+  ['https://community.test', 'https://test-battle.fly.dev', 'https://test-battle.fly.dev'],
+])('restores a saved server for %s with previous selection %s', async (backendOrigin, saved, expected) => {
+  vi.stubGlobal('fetch', async () => Response.json({ schemaVersion: 1, backendOrigin, allowServerSelection: true }))
+  const key = 'arcadia-selected-server'
+  sessionStorage.setItem(key, saved)
+  const deployment = await import('../deployment')
+  await deployment.loadDeploymentConfig()
+  setActivePinia(createPinia())
+  const { useAuthStore } = await import('@/stores/auth')
+  expect(useAuthStore().serverUrl).toBe(expected ?? backendOrigin)
+  expect(sessionStorage.getItem(key)).toBe(expected)
+})

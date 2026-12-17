@@ -1533,6 +1533,8 @@ it('变速在重复变速突击和等待时保留，下一个不同技能实际�
   use('skill_biansutuji', owner, false)
   for (let i = 0; i < 3; i++) waitTurn(battle)
   expect(hasMark(owner, 'mark_biansu')).toBe(true)
+  // waitTurn runs the turn operation directly, without the next SelectionPhase.
+  battle.clearSelections()
   const skill = owner.activePet.skills[1]!
   owner.currentRage = 100
   owner.selection = battle

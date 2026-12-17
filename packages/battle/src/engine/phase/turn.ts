@@ -1,7 +1,7 @@
 import { changeRage } from './rage'
-import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
-import { InteractivePhase } from './base'
-import { TurnContext, RageContext, UseSkillContext, SwitchPetContext } from '../context'
+import { EffectTrigger, BattleMessageType, type PlayerSelection } from '@arcadia-eternity/const'
+import { ContextPhase, InteractivePhase, PhaseState } from './base'
+import { TurnContext, RageContext, SwitchPetContext, UseSkillContext, RegisteredActionContext } from '../context'
 import { SkillPhase } from './skill'
 import { SwitchPetPhase } from './switch'
 import { MarkCleanupPhase } from './MarkCleanupPhase'
@@ -13,7 +13,7 @@ import type { Player } from '../player'
 
 interface ScheduledWindow {
   player: Player
-  action?: UseSkillContext | SwitchPetContext
+  phase: ReturnType<typeof prepareAction>
 }
 
 /**
@@ -64,41 +64,20 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     if (battle.victor) break
     const player = battle.getPlayerByID(selection.player)
 
-    switch (selection.type) {
-      case 'use-skill': {
-        const skill = battle.getSkillByID(selection.skill)
-        // Create UseSkillContext for BeforeSort effects
-        const useSkillContext = new UseSkillContext(context, player, player.activePet, skill.target, skill)
-        battle.applyEffects(useSkillContext, EffectTrigger.BeforeSort)
-
-        scheduled.push({ player, action: useSkillContext })
-        break
-      }
-      case 'switch-pet': {
-        const pet = battle.getPetByID(selection.pet)
-        // Create SwitchPetContext
-        const switchPetContext = new SwitchPetContext(context, player, pet)
-
-        scheduled.push({ player, action: switchPetContext })
-        break
-      }
-      case 'do-nothing':
-        scheduled.push({ player })
-        break
-      case 'surrender': {
-        battle.abandonPlayer(selection.player)
-        return
-      }
-      default:
-        throw new Error('未知的selection type')
+    if (selection.type === 'surrender') {
+      battle.abandonPlayer(selection.player)
+      return
     }
+    const phase = prepareAction(context, player, selection)
+    if (phase?.event instanceof UseSkillContext) battle.applyEffects(phase.event, EffectTrigger.BeforeSort)
+    scheduled.push({ player, phase })
   }
 
   scheduled.sort(compareActions)
 
   // Keep the legacy context views aligned with the actual phase schedule.
   // Planned contexts use pop order; applied contexts use dispatch order, including the current attempt.
-  context.contexts.push(...scheduled.flatMap(({ action }) => (action ? [action] : [])).reverse())
+  context.contexts.push(...scheduled.flatMap(({ phase }) => (phase ? [phase.event] : [])).reverse())
   context.contextQueue = [...context.contexts]
 
   try {
@@ -106,14 +85,13 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     battle.applyEffects(context, EffectTrigger.TurnStart)
 
     // Execute all phases in sorted order
-    for (const { player, action } of scheduled) {
+    for (const { player, phase } of scheduled) {
       if (battle.victor) return
       withMarkAction(battle, { pet: player.activePet, playerId: player.id }, boundary => {
-        if (action) {
+        if (phase) {
           context.contextQueue.pop()
-          battle.phaseManager.run(
-            action instanceof UseSkillContext ? new SkillPhase(action) : new SwitchPetPhase(action),
-          )
+          if (phase.event instanceof RegisteredActionContext) context.appledContexts.push(phase.event)
+          battle.phaseManager.run(phase)
         }
         if (!battle.victor) updateActionMarks(context, boundary)
       })
@@ -170,13 +148,50 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
   }
 }
 
+/** Build the turn schedule only after both choices have been committed or restored. */
+function prepareAction(turn: TurnContext, player: Player, choice: PlayerSelection) {
+  switch (choice.type) {
+    case 'use-skill': {
+      const skill = turn.battle.getSkillByID(choice.skill)
+      return new SkillPhase(new UseSkillContext(turn, player, player.activePet, skill.target, skill))
+    }
+    case 'switch-pet':
+      return new SwitchPetPhase(new SwitchPetContext(turn, player, turn.battle.getPetByID(choice.pet)))
+    case 'action': {
+      const definition = player.turnActions?.get(choice.action)
+      if (!definition) throw new Error('Unknown turn action')
+      const selection = Object.freeze({ ...choice })
+      const phase = definition.prepare(turn, player, selection)
+      if (
+        !(phase instanceof ContextPhase) ||
+        phase.interactive ||
+        phase.battle !== turn.battle ||
+        phase.state !== PhaseState.Pending ||
+        phase.context !== undefined ||
+        !(phase.event instanceof RegisteredActionContext) ||
+        phase.event.parent !== turn ||
+        phase.event.player !== player ||
+        phase.event.choice !== selection
+      )
+        throw new Error('Invalid turn action phase')
+      return phase
+    }
+    case 'do-nothing':
+      return undefined
+    default:
+      throw new Error('Expected a turn choice')
+  }
+}
+
 function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {
-  if (a.action instanceof SwitchPetContext) return b.action instanceof SwitchPetContext ? 0 : -1
-  if (b.action instanceof SwitchPetContext) return 1
-  const priorityA = a.action?.priority ?? 0
-  const priorityB = b.action?.priority ?? 0
+  const first = a.phase?.event
+  const second = b.phase?.event
+  if (first instanceof SwitchPetContext) return second instanceof SwitchPetContext ? 0 : -1
+  if (second instanceof SwitchPetContext) return 1
+  const priorityA = first?.priority ?? 0
+  const priorityB = second?.priority ?? 0
   if (priorityA !== priorityB) return priorityA > priorityB ? -1 : 1
-  return (b.action?.pet ?? b.player.activePet).actualStat.spe - (a.action?.pet ?? a.player.activePet).actualStat.spe
+  return (second?.pet ?? b.player.activePet).actualStat.spe - (first?.pet ?? a.player.activePet).actualStat.spe
 }
 
 function nextTurn(battle: Battle): number {

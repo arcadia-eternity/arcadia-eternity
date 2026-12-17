@@ -28,6 +28,7 @@ export type P2PBattleMessage =
         winner?: playerId | null
         battleState: BattleState
         availableSelections: PlayerSelection[]
+        window?: string
         timer: P2PTimerSyncPayload
       }
     }
@@ -44,12 +45,14 @@ export type P2PBattleMessage =
         timer?: P2PTimerSyncPayload
         viewerId: playerId
         availableSelections: PlayerSelection[]
+        window?: string
       }
     }
   | {
       type: 'p2p-battle-submit-action'
       payload: {
         selection: PlayerSelection
+        expectedWindow?: string
       }
     }
   | {

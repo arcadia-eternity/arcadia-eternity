@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -25,6 +26,7 @@ vi.mock('i18next', () => ({
   },
 }))
 import SkillButton from '../SkillButton.vue'
+import BattleCommandDock from '../BattleCommandDock.vue'
 import RelatedMarks from '../../dex/RelatedMarks.vue'
 const skill = {
   id: 'test',
@@ -111,3 +113,51 @@ for (const category of [Category.Physical, Category.Climax]) {
     })
   })
 }
+
+it('gates combined switch and cast buttons by the projected rage of the selected pet', async () => {
+  const climax = { ...skill, category: Category.Climax, rage: 100 }
+  const cheap = { ...skill, id: 'cheap' as SkillMessage['id'], rage: 20 }
+  const dock = mount(BattleCommandDock, {
+    props: {
+      panel: 'skills',
+      switchPreview: { name: '替补', rage: 80 },
+      skills: [climax, cheap],
+      pets: [],
+      waiting: false,
+      spectator: false,
+      training: false,
+      canWait: false,
+      canSurrender: true,
+      skillAvailable: () => true,
+      petSelectable: () => false,
+      modifier: () => undefined,
+      effectiveness: () => 1,
+    },
+    global: {
+      plugins: [createPinia()],
+      stubs: {
+        BattleLogPanel: true,
+        ContentDescription: true,
+        Tooltip: { template: '<div><slot name="trigger" /></div>' },
+        ModifiedValue: true,
+      },
+    },
+  })
+  const ultimate = dock.get('[data-skill-id="test"]')
+  const ordinary = dock.get('[data-skill-id="cheap"]')
+  expect(ultimate.attributes('disabled')).toBeDefined()
+  expect(ultimate.find('.battle-skill__particles').exists()).toBe(false)
+  await ultimate.trigger('click')
+  expect(dock.emitted('skill')).toBeUndefined()
+  await ordinary.trigger('click')
+  expect(dock.emitted('skill')).toEqual([['cheap']])
+
+  await dock.setProps({ skills: [{ ...climax, rage: 80 }, cheap] })
+  expect(ultimate.attributes('disabled')).toBeUndefined()
+  expect(ultimate.find('.battle-skill__particles').exists()).toBe(true)
+  await dock.setProps({ switchPreview: { name: '替补', rage: 0 } })
+  expect(ordinary.attributes('disabled')).toBeDefined()
+  await dock.setProps({ switchPreview: undefined })
+  expect(ordinary.attributes('disabled')).toBeUndefined()
+  dock.unmount()
+})
