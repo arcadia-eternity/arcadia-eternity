@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict'
+import {
+  captureWindow,
+  initialFamilies,
+  journeyBattleInput,
+  launch,
+  learnable,
+  marketWindow,
+  recallWindow,
+  roadWindow,
+  standardCampaign,
+  starterOptions,
+  type ExpeditionContent,
+  type Journey,
+} from '../packages/expedition/src'
+import { openSlots } from '../packages/expedition/src/world/contracts'
+import { exits, schedule } from '../packages/expedition/src/world/schedule'
+import { eventCursor } from '../packages/expedition/src/world/events'
+import { grow } from '../packages/expedition/src/world/roster'
+import { breaks } from '../packages/expedition/src/world/registry'
+import { tailwindMark } from '../packages/expedition/src/world/objectives'
+import { guardian } from '../packages/expedition/src/standard/guardians'
+
+export async function verifyGuardianJourney(
+  content: ExpeditionContent,
+  {
+    fight,
+    save,
+    shop,
+    outfit,
+  }: {
+    fight: (c: Journey) => Promise<Journey>
+    save: (c: Journey) => Journey
+    shop: (c: Journey) => Journey
+    outfit: (c: Journey) => Journey
+  },
+  coverage: 'all' | 'later' = 'all',
+  selected?: readonly string[],
+) {
+  const world = content.world!
+  const party = standardCampaign(content, 'guardian-road')
+  const starters = initialFamilies.map(f => starterOptions(content, party.profile, f).choice)
+  function choose(c: Journey, key: string) {
+    const road = roadWindow(content, c)
+    const action = road.choose(key)
+    assert(road.actions.canExecute(action), `Unavailable event choice ${key}`)
+    road.actions.execute(action)
+    return save(road.actions.checkpoint.state)
+  }
+  function proceed(c: Journey) {
+    const road = roadWindow(content, c)
+    const ordinary = road.offers.find(o => !o.stop.invitation)
+    assert(ordinary)
+    road.actions.execute(road.proceed(ordinary.key))
+    return save(road.actions.checkpoint.state)
+  }
+  async function win(c: Journey) {
+    const next = save(await fight(c))
+    assert.equal(next.run.wins, c.run.wins + 1, `Defeat on ${c.run.seed}, battle ${c.run.wins + 1}`)
+    return next
+  }
+  function passCapture(c: Journey) {
+    if (c.run.phase.kind !== 'capture') return c
+    const capture = captureWindow(content, c)
+    capture.actions.execute(capture.pass())
+    return save(capture.actions.checkpoint.state)
+  }
+  // Only the entry checkpoint is staged for the seven later regions.
+  // The real event pool, action windows and native host own every step after it.
+  function laterCheckpoint(region: string) {
+    for (let i = 0; i < 2048; i++) {
+      const seed = 'guardian-later-' + i
+      const path: string[] = []
+      for (let chapter = 0; chapter < 6; chapter++) {
+        const choices = exits(world, seed, path)
+        const exit = choices.includes(region) ? region : choices[i % choices.length]
+        path.push(exit)
+        if (exit !== region) continue
+        const wins = eventCursor(seed, chapter, region)
+        const base = launch(content, party, seed, starters)
+        const position = { ...base.run, wins, path }
+        const wait = region === 'bug' ? 2 : 1
+        const at = openSlots(world, position).find(n => n >= wins + wait)
+        if (at === undefined || (region === 'bug' && at !== wins + 2)) break
+        const cursor = { ...base, run: position }
+        if (roadWindow(content, cursor).event?.id !== 'trace-' + region) break
+        let grown = base.run
+        for (let n = 1; n <= wins; n++) grown = grow(content, { ...grown, wins: n })
+        // The offensive test policy lost the fly challenge with the natural
+        // growth fixture. Give the late-route fixtures a level margin so this
+        // verifies settlement independently of the strength of that policy.
+        const margin = ['fly', 'wind', 'bug', 'psychic'].includes(region) ? 10 : 0
+        const team = grown.team.map((m, index) => ({
+          ...m,
+          level: Math.min(100, m.level + margin),
+          hp: index === 0 ? 0.7 : 1,
+        }))
+        const c = { ...cursor, run: { ...position, team, coins: 1000 } }
+        if (region === 'psychic') {
+          const road = roadWindow(content, c)
+          const member = c.run.team[0]
+          const swap = member.skills
+            .flatMap(old => learnable(content, c, member).map(move => road.replace(member.id, old, move)))
+            .find(action => road.actions.canExecute(action))
+          assert(swap, 'Missing legal move replacement for recall')
+          road.actions.execute(swap)
+          return { c: save(road.actions.checkpoint.state), at, chapter }
+        }
+        return { c: save(c), at, chapter }
+      }
+    }
+    throw Error('No seeded checkpoint for ' + region)
+  }
+
+  // The water seed leaves a wounded survivor after ordinary battles.
+  const openings = [
+    ['grass', 'guardian-road-10'],
+    ['water', 'guardian-road-36'],
+    ['fire', 'guardian-road-87'],
+  ] as const
+  const regions = [
+    ...(coverage === 'all' ? openings.map(([region]) => region) : []),
+    'sand',
+    'ground',
+    'ice',
+    'fly',
+    'wind',
+    'bug',
+    'psychic',
+  ]
+  if (selected?.length)
+    assert(
+      selected.every(region => regions.includes(region)),
+      'Unknown guardian region',
+    )
+  for (const region of regions.filter(region => !selected?.length || selected.includes(region))) {
+    const id = 'trace-' + region
+    const opening = openings.find(([key]) => key === region)
+    let c: Journey
+    let at: number
+    let chapter = 0
+    if (opening) {
+      const seed = opening[1]
+      c = launch(content, party, seed, starters)
+      const wins = eventCursor(seed, 0, region)
+      while (c.run.wins < wins) {
+        c = passCapture(await win(outfit(c)))
+        if (c.run.wins !== wins) c = save(shop(c))
+      }
+      assert.deepEqual(c.run.path, [region])
+      const slot = openSlots(world, c.run).find(n => n > wins)
+      assert(slot !== undefined)
+      at = slot
+    } else {
+      const checkpoint = laterCheckpoint(region)
+      c = checkpoint.c
+      at = checkpoint.at
+      chapter = checkpoint.chapter
+    }
+    const wins = c.run.wins
+    console.log('Guardian route', region, c.run.seed, 'clue after', wins, 'challenge at', at + 1)
+    if (region === 'grass') {
+      const market = marketWindow(content, c)
+      assert(market.clue?.title.includes('半册日志'))
+      assert(!shop(c).run.contract, 'Free reward should not track the clue')
+      const before = market.actions.checkpoint.state.run.phase
+      assert(before.kind === 'reward' && before.offers)
+      const shelf = before.offers.shelf
+      market.actions.execute(market.track())
+      c = save(market.actions.checkpoint.state)
+      assert(c.run.phase.kind === 'reward' && c.run.phase.offers)
+      assert.deepEqual(c.run.phase.offers.free, [])
+      assert.deepEqual(c.run.phase.offers.shelf, shelf)
+      const resumed = marketWindow(content, c)
+      assert(!resumed.actions.canExecute(resumed.track()))
+      c = save(shop(c))
+    } else {
+      if (opening) c = save(shop(c))
+      assert.equal(roadWindow(content, c).event?.id, id)
+      const declined = choose(c, 'decline')
+      assert(!declined.run.contract && !declined.run.nextRageCost)
+      assert(declined.run.spentInvites?.includes(id))
+      assert.equal(roadWindow(content, declined).event, undefined)
+      assert.equal(proceed(declined).run.phase.kind, 'battle')
+      if (region !== 'fire') {
+        const option = roadWindow(content, c).event!.options.find(o => o.key !== 'track' && o.key !== 'decline')
+        assert(option, 'Missing immediate alternative for ' + region)
+        let immediate = choose(c, option.key)
+        assert(immediate.run.spentInvites?.includes(id) && !immediate.run.contract)
+        if (['water', 'ground', 'ice', 'bug'].includes(region)) {
+          const before = c.run.team.find(m => m.id === option.key)!
+          const after = immediate.run.team.find(m => m.id === option.key)!
+          assert.equal(after.hp, Math.min(1, before.hp + 0.5))
+        } else if (region === 'sand') {
+          assert.equal(option.key, 'upgrade')
+          assert(option.skill)
+          assert(
+            immediate.run.team.some(
+              (m, i) =>
+                Object.values(m.gems).flat().includes(option.skill!) &&
+                JSON.stringify(m.gems) !== JSON.stringify(c.run.team[i].gems),
+            ),
+          )
+        } else if (region === 'fly') {
+          assert.equal(option.key, 'tailwind')
+          const entered = save(outfit(immediate))
+          assert(
+            journeyBattleInput(content, entered).options?.opening?.pets?.[entered.run.lead]?.marks?.some(
+              m => m.baseId === tailwindMark,
+            ),
+          )
+          assert.equal((await win(entered)).run.tailwind, undefined)
+        } else if (region === 'wind') {
+          assert.equal(option.key, 'radar')
+          assert.equal(immediate.run.scoutedUntil, breaks[chapter + 1])
+          assert(roadWindow(content, immediate).offers.some(o => o.scouted?.length))
+        } else if (region === 'psychic') {
+          assert.equal(immediate.run.recall?.member, option.key)
+          const recall = recallWindow(content, immediate)
+          const choice = recall.choices.find(o => recall.member.forgotten?.includes(o.move))
+          assert(choice)
+          recall.actions.execute(recall.learn(choice.move, choice.replace[0] ?? null))
+          immediate = save(recall.actions.checkpoint.state)
+          assert(!immediate.run.recall)
+          assert(immediate.run.team.find(m => m.id === option.key)?.skills.includes(choice.move))
+        }
+      }
+      const tracked = choose(c, 'track')
+      if (region === 'sand') {
+        assert.equal(tracked.run.coins, c.run.coins)
+        assert.deepEqual(tracked.run.team, c.run.team)
+        assert(tracked.run.spentInvites?.includes(id))
+      }
+      c = tracked
+    }
+    const species = world.region(region).trial!.species
+    assert.equal(c.run.contract?.id, id)
+    assert.equal(c.run.contract.stages[0].at, at)
+    assert.equal(roadWindow(content, c).contract?.remaining, at - wins)
+    if (region === 'fire') assert.equal(c.run.nextRageCost, 15)
+    if (region === 'bug') assert.equal(at - wins, 2)
+    while (c.run.wins < at) {
+      const entered = outfit(c)
+      if (region === 'fire' && c.run.wins === wins) {
+        const input = journeyBattleInput(content, entered)
+        const withoutCost = journeyBattleInput(content, {
+          ...entered,
+          run: { ...entered.run, nextRageCost: undefined },
+        })
+        const opening = Object.values(input.options?.opening?.players ?? {})[0]
+        const baseline = Object.values(withoutCost.options?.opening?.players ?? {})[0]
+        assert.equal(opening.rage, (baseline?.rage ?? 20) - 15)
+      }
+      c = passCapture(await win(save(entered)))
+      assert.equal(c.run.nextRageCost, undefined)
+      c = save(shop(c))
+      assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
+    }
+    const road = roadWindow(content, c)
+    assert(road.contract?.arrived)
+    assert.equal(road.event?.speaker, species)
+    const cancelled = choose(c, 'decline')
+    assert(!cancelled.run.contract && !roadWindow(content, cancelled).event)
+    assert.deepEqual(
+      roadWindow(content, cancelled).offers[0].stop,
+      schedule(world, cancelled.run, cancelled.run.path!)[0],
+    )
+    const original = proceed(cancelled)
+    assert(original.run.phase.kind === 'battle' && !original.run.phase.encounter.invitation)
+    const trial = choose(c, 'accept')
+    assert(trial.run.phase.kind === 'battle')
+    assert.deepEqual(
+      trial.run.phase.encounter.enemies.map(m => m.species),
+      [species],
+    )
+    assert(Object.values(journeyBattleInput(content, trial).controllers ?? {}).includes(guardian))
+    c = await win(trial)
+    assert(c.run.phase.kind === 'recruit')
+    assert.equal(c.run.phase.target.species, species)
+    const recruitment = captureWindow(content, c)
+    recruitment.actions.execute(recruitment.recruit('append'))
+    c = save(recruitment.actions.checkpoint.state)
+    const member = c.run.team.find(m => m.species === species)
+    assert(member)
+    assert(c.profile.collection[content.forSpecies(species)!.id])
+    const resumed = save(shop(c))
+    assert(!roadWindow(content, resumed).contract)
+    const next = proceed(resumed)
+    const input = journeyBattleInput(content, next)
+    assert(!input.options?.opening?.pets?.[member.id]?.marks?.some(m => m.baseId === guardian))
+    console.log('Guardian recruited and route resumed', region, c.run.wins, species)
+  }
+}

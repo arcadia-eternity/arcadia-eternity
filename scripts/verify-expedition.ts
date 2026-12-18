@@ -3,6 +3,7 @@ import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
 import { verifyPhantom } from './verify-expedition-phantom.ts'
 import { verifyTrialRoutes } from './verify-expedition-trials.ts'
 import { verifyInvitations } from './verify-expedition-invitations.ts'
+import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
 import { verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
@@ -58,6 +59,9 @@ setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.erro
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    'guardian-region': { type: 'string', multiple: true },
+    'guardian-later-only': { type: 'boolean' },
+    'guardian-journey-only': { type: 'boolean' },
     'phantom-only': { type: 'boolean' },
     'schedules-only': { type: 'boolean', default: false },
     'targeted-only': { type: 'boolean' },
@@ -500,10 +504,31 @@ async function main(root: string) {
       'movies',
     )
     try {
+      const verifyJourney = (coverage?: 'later') =>
+        verifyGuardianJourney(
+          content,
+          {
+            fight: c => fight(host, content, c),
+            save: c => roundTrip(content, c),
+            shop: c => shop(content, c),
+            outfit: c => outfit(content, c),
+          },
+          coverage,
+          values['guardian-region'],
+        )
+      if (values['guardian-later-only']) {
+        await verifyJourney('later')
+        return
+      }
+      if (values['guardian-journey-only']) {
+        await verifyJourney()
+        return
+      }
       await verifyInvasion(content, host)
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)
+      await verifyJourney()
       await verifyGrowth(host, content)
       if (values['targeted-only']) return
       const failures: unknown[] = []

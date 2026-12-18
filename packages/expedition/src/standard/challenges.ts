@@ -29,10 +29,11 @@ function upgrade(force: boolean) {
       if (!options.length) continue
       const target = options[rng.nextInt(0, options.length - 1)]
       const [id, ...rest] = target.split('/')
+      const name = run.team.find(m => m.id === id)!.name
       return [
         {
           key: 'upgrade',
-          label: run.team.find(m => m.id === id)!.name + ' · ' + item.title,
+          label: force ? name + ' · ' + item.title : '领取' + item.title + ' · ' + name,
           skill: rest.join('/'),
           detail: item.detail,
           apply: c => item.apply(c, target, content.rewards.benefits(c.run)),
@@ -55,7 +56,7 @@ const clues: Record<
   grass: { title: '草目幻境 · 半册日志', track: '换回预言残页', alternative: () => [] },
   water: { title: '洛水的净化果实', track: '将净化果实投入泉眼', alternative: healing('分食果实') },
   fire: { title: '占卜婆婆 · 麦铁的神壶', track: '循火追踪 · 下一战初怒 −15', alternative: upgrade(true), price: 15 },
-  sand: { title: '商队 · 汪总管的日记', track: '用宝石赎回日记', alternative: upgrade(false) },
+  sand: { title: '商队 · 汪总管的日记', track: '取走日记', alternative: upgrade(false) },
   ground: { title: '两张残图', track: '循月纹开启迷穴', alternative: healing('沿车辙去补给站') },
   ice: { title: '冰封的神殿', track: '融化冰雕', alternative: healing('用热源疗伤') },
   fly: {
