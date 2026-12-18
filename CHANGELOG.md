@@ -1,5 +1,12 @@
 # Changelog
 
+## [6.30.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.3...arcadia-eternity-v6.30.4) (2026-12-18)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** release a skill wait when its cast is replaced ([90ca454](https://github.com/arcadia-eternity/arcadia-eternity/commit/90ca454d4c7e162a62617d95eca40390906f38bd))
+
 ## [6.30.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.2...arcadia-eternity-v6.30.3) (2026-12-17)
 
 
