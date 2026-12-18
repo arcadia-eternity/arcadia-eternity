@@ -24,16 +24,6 @@ export const stats: Record<string, string> = {
 import { expeditionRelics } from '@arcadia-eternity/expedition'
 const labels: Record<string, string> = {
   ...Object.fromEntries(expeditionRelics.map(r => [r.id, r.label])),
-  potion: '体力药剂 · 30%',
-  'potion.full': '超级体力药剂 · 回满',
-  'potion.rage': '高级怒气药剂 · 下一战开场怒气 +30',
-  'potion.large': '高级体力药剂 · 75%',
-  revive: '复活药剂 · 50%',
-  'revive.full': '完全复活药剂',
-  'training.level': '升级糖果 · 等级 +1',
-  'training.10': '学习力 +10',
-  'training.15': '学习力 +15',
-  'training.40': '学习力 +40',
   'purse.3': '小袋赛尔豆',
   'purse.8': '大袋赛尔豆',
   ...Object.fromEntries(capsuleChoices.map(c => ['capsule.' + c.key, c.name + ' × ' + capsuleSupply[c.key].amount])),

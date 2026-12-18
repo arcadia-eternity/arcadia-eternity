@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
-import { BattleMessageType as Event, individualValueSpread } from '@arcadia-eternity/const'
+import { BattleMessageType as Event, individualValueSpread, trainingStat } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { expeditionThresholds } from '../src/standard/adaptation'
 import { combatRelics, relicOpening, relicMark } from '../src/standard/combatRelics'
@@ -248,8 +248,11 @@ it('amplifies medicine but never the recovery from revival', () => {
   c.run.relics = { 'medical-amp': 3 }
   const benefits = content.rewards.benefits(c.run)
   c.run.team[0].hp = 0.1
-  const use = (key: string) => content.rewards.item(key).apply(c, c.run.lead, benefits).run.team[0].hp
-  expect(use('potion')).toBeCloseTo(0.58)
+  const lead = c.run.team[0]
+  const species = content.index.getSpecies(lead.species)
+  const maxHp = trainingStat('hp', species.baseStats.hp, lead.level, lead.ivs.hp, lead.evs.hp, 1)
+  const use = (key: string) => content.rewards.item(key).apply(c, c.run.lead, benefits, content).run.team[0].hp
+  expect(use('potion')).toBeCloseTo(0.1 + 32 / maxHp)
   expect(use('potion.large')).toBe(1)
   const fallen = createMember(content, 'fallen', {
     species: 'pet_xiuxiu',

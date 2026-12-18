@@ -14,6 +14,7 @@ import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
 import { useVoyageMedia } from './useVoyageMedia'
+import { journeyBackdrop } from './roadScene'
 import './expedition.css'
 
 const {
@@ -41,6 +42,9 @@ useVoyageMedia(
 const { url } = useMediaImage(() =>
   content.value ? battleScene(mediaEnvironment(), 'background', 'bg:grass') : undefined,
 )
+const backdrop = computed(() =>
+  view.value === 'journey' && !encounter.value ? journeyBackdrop(campaign.value?.run?.path?.at(-1)) : url.value,
+)
 const companions = computed(() => {
   const run = campaign.value?.run
   if (!run) return initialFamilies.slice(0, 3).map(f => content.value!.family(f).starter)
@@ -53,7 +57,7 @@ const companions = computed(() => {
   <main
     class="voyage battle-theme"
     :data-camp="!error && !!campaign && view !== 'journey' ? '' : undefined"
-    :style="{ backgroundImage: url ? 'url(' + url + ')' : undefined }"
+    :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
@@ -103,6 +107,7 @@ const companions = computed(() => {
       :key="encounter.sequence"
       :environment="environment"
       :saves="saves"
+      settled-target=".voyage"
       :initial="encounter"
       @saved="saved = $event"
       @error="fail"
@@ -114,8 +119,9 @@ const companions = computed(() => {
 </template>
 
 <style scoped>
-/* Match only a mounted camp. The regular site header remains available during a run, loading or an error. */
-:global(.site-navigation:has(~ main > .voyage[data-camp])) {
+/* Keep navigation available during battle, loading and errors. */
+:global(.site-navigation:has(~ main > .voyage[data-camp])),
+:global(.site-navigation:has(~ main > .voyage > .exp-interlude)) {
   display: none;
 }
 .camp-exit,
