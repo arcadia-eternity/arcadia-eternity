@@ -4,7 +4,7 @@ import nodeEndpoint from 'comlink/dist/esm/node-adapter.mjs'
 import * as sdk from '../../authoring'
 import type { AuthorModule } from './effect-module'
 import type { NativeEffectLoader } from './content'
-import { SandboxFault } from './contracts'
+import { nativeFactories } from './native-factories'
 import { SandboxBattleWorkerRuntime } from './runtime'
 import { setGlobalLogger } from '../engine/logger'
 if (!parentPort) throw Error('Battle runtime requires a dedicated Worker')
@@ -16,28 +16,7 @@ const loadNativeModule: NativeEffectLoader = async artifact => {
   const url =
     'data:text/javascript;base64,' + Buffer.from(source).toString('base64') + '#' + encodeURIComponent(packageId)
   const author: AuthorModule = await import(url)
-  if (typeof author.createEffects !== 'function' && typeof author.createCatalog !== 'function')
-    throw new SandboxFault('artifact', packageId, 'Missing effect factories')
-  return {
-    createCatalog(marks) {
-      if (!author.createCatalog) throw new SandboxFault('artifact', packageId, 'Missing createCatalog')
-      const catalog = author.createCatalog(marks)
-      if (
-        !(catalog?.effects instanceof Map) ||
-        !(catalog.parameters instanceof Map) ||
-        catalog.effects.size > 5000 ||
-        catalog.parameters.size > 5000
-      )
-        throw new SandboxFault('artifact', packageId, 'Invalid effect catalog')
-      return catalog
-    },
-    createEffects(context) {
-      const exports = author.createEffects ? author.createEffects(context) : []
-      if (!Array.isArray(exports) || exports.length > 5000)
-        throw new SandboxFault('artifact', packageId, 'Invalid effect exports')
-      return exports
-    },
-  }
+  return nativeFactories(packageId, author)
 }
 
 const native = workerData?.effectRuntime === 'native'

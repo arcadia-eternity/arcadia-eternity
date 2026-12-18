@@ -25,6 +25,10 @@ interface DesktopBridge {
 }
 let preferCanvas: boolean | undefined
 
+export function prefersCanvas() {
+  return (preferCanvas ??= usesSwiftShader())
+}
+
 function usesSwiftShader() {
   try {
     const context = document.createElement('canvas').getContext('webgl2')
@@ -292,8 +296,9 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
             port = channel.port1
             port.onmessage = e => receive(e.data)
             port.start()
-            preferCanvas ??= usesSwiftShader()
-            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas }, '*', [channel.port2])
+            child.contentWindow?.postMessage({ type: 'arcadia-swf-connect', preferCanvas: prefersCanvas() }, '*', [
+              channel.port2,
+            ])
             port.postMessage(load)
           }
           element.append(child)

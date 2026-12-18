@@ -1,13 +1,14 @@
 import { defineConfig } from 'vitest/config'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
-import { ruffleRuntimeHashes } from './scripts/ruffle-runtime.ts'
+import { ruffleRuntimeHashes, swfContainerHashes } from './scripts/ruffle-runtime.ts'
 import { builtinEffectsPlugin } from '../../scripts/effect-module-plugin.ts'
 
 const configDir = import.meta.dirname
 
 export default defineConfig({
   define: {
+    __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
     __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
   },
   plugins: [builtinEffectsPlugin(), vue()],

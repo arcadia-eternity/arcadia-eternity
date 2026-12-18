@@ -10,3 +10,4 @@ export type BattleHost = Pick<
   import('./src/host/local-battle').LocalBattleSystem,
   keyof import('./src/host/local-battle').LocalBattleSystem
 >
+export { createHostBattle, type HostBattleInput } from './src/host/create-battle'

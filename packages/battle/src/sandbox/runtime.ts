@@ -1,6 +1,6 @@
 import { releaseProxy } from 'comlink'
 import type { ContentPrototypeData } from '../engine/content/definition-catalog'
-import type { BattleOptions } from '../engine/api'
+import { createHostBattle, type HostBattleInput } from '../host/create-battle'
 import type { Battle } from '../engine/battle'
 import { LocalBattleSystem, type NativeBattleHostOptions, type NativeMessageView } from '../host/local-battle'
 import { prepareSandboxContent, type SandboxContent, type SandboxContentOptions } from './content'
@@ -16,12 +16,8 @@ export interface SandboxEnvironment {
     readonly role: 'catalog' | 'behaviors'
   }[]
 }
-export interface SandboxBattleInput {
+export interface SandboxBattleInput extends HostBattleInput {
   readonly environment: SandboxEnvironment
-  readonly players: readonly unknown[]
-  readonly aiPlayerIds?: readonly string[]
-  readonly controllers?: Readonly<Record<string, string>>
-  readonly options?: BattleOptions
   readonly hostOptions?: NativeBattleHostOptions
 }
 export interface SandboxRuntimeOptions {
@@ -73,7 +69,7 @@ const battleMethods = [
 ] as const
 export type BattleMethod = (typeof battleMethods)[number]
 
-type WorkerContentOptions = Pick<SandboxContentOptions, 'catalogMs' | 'policy' | 'loadNativeModule'>
+type WorkerContentOptions = Pick<SandboxContentOptions, 'catalogMs' | 'policy' | 'loadNativeModule' | 'bundle'>
 
 class SandboxEnvironmentContentCache {
   private key?: string
@@ -171,6 +167,11 @@ export class SandboxBattleRuntime {
     if (this.initialized || this.preparing || this.closed || this.ending || this.failure)
       throw new SandboxFault('worker', 'battle', 'Worker is unavailable')
     const lifecycle = this.lifecycle
+    // The owner can leave during preparation or before initialize(). In both
+    // cases endSession must recognize its lease without affecting other leases.
+    this.sessionId = options.sessionId
+    this.reuseContent = options.reuseContent
+    this.endingTask = undefined
     this.preparing = true
     try {
       await this.loadEnvironment(input, options.grouping, options.reuseContent)
@@ -225,13 +226,7 @@ export class SandboxBattleRuntime {
       this.effectsSessionActive = true
       const { content } = effects
       this.health()
-      const [first, second] = content.parsePlayers(input.players, {
-        aiPlayerIds: input.aiPlayerIds,
-        controllers: input.controllers,
-        individualValueMax: input.options?.individualValueMax,
-        enhancementActive: input.options?.enhancementActive === true,
-      })
-      this.battle = content.createBattle(first, second, input.options)
+      this.battle = createHostBattle(content, input)
       this.observe(this.battle)
       this.system = new LocalBattleSystem(
         this.battle,
@@ -374,7 +369,9 @@ export class SandboxBattleRuntime {
     if (sessionId !== undefined && sessionId !== this.sessionId)
       return Promise.reject(new SandboxFault('disposed', 'battle', 'Battle session expired'))
     if (this.endingTask) return this.endingTask
-    if (!this.initialized && !this.preparing && !this.effectsSessionActive) return Promise.resolve()
+    if (!this.initialized && !this.preparing && this.preparedSession === undefined && !this.effectsSessionActive)
+      return Promise.resolve()
+    this.preparedSession = undefined
     this.lifecycle++
     this.ending = true
     return (this.endingTask = (async () => {

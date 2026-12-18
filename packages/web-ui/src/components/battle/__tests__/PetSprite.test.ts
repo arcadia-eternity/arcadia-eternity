@@ -150,6 +150,17 @@ describe('isolated PetSprite readiness', () => {
     await sprite.vm.ready
     sprite.unmount()
   })
+  it('announces each playback start so a replaced cast can release its wait', async () => {
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
+    await flushPromises()
+    pending.resolve?.(['待机', '物理攻击', '被打'])
+    await sprite.vm.ready
+    const state = '物理攻击' as Parameters<typeof sprite.vm.setState>[0]
+    await sprite.vm.setState(state)
+    await sprite.vm.setState('被打' as typeof state)
+    expect(sprite.emitted('animateStart')).toEqual([[{ state }], [{ state: '被打' }]])
+    sprite.unmount()
+  })
   it('waits for bounded bytes and player readiness', async () => {
     const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/pet.swf') } })
     await flushPromises()
