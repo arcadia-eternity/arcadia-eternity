@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { counters, visitingMerchant, type Counter } from './counters'
+import { reservation } from '../world/contracts'
 import { grassReward } from '../world/events'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
@@ -380,7 +381,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     return copy.item.apply(earned, destination, benefits, content)
   }
   function leave(c: Journey): Journey {
-    return { ...c, run: { ...c.run, phase: { kind: 'road' } } }
+    // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
+    const finished = c.run.contract && !reservation(c.run)
+    return { ...c, run: { ...c.run, ...(finished && { contract: undefined }), phase: { kind: 'road' } } }
   }
   const take = defineAction(
     'market.take',

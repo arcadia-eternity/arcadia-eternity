@@ -179,6 +179,7 @@ function met({ current: { run }, content }: EventContext, species: string) {
 export const phantom = 'expedition-phantom:pet_yinglingdehuanshi'
 export const invasion: RoadEvent = {
   id: 'invasion',
+  invitationLabel: '追踪影灵兽',
   contracts: true,
   rare: true,
   once: 'invasion',

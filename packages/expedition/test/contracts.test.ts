@@ -23,7 +23,7 @@ import {
   type WorldDefinition,
   type Journey,
 } from '../src'
-import { openSlots } from '../src/world/contracts'
+import { due, openSlots } from '../src/world/contracts'
 import { schedule } from '../src/world/schedule'
 import type { RoadEvent, Stage } from '../src/world/events'
 import { config, groups, data, index } from './base'
@@ -69,7 +69,7 @@ const catalog = createContentCatalog(ext.extend(data), ext.revision, ext.effects
   nativeExports: createEffects({ sdk, marks, id: k => k }),
   actions: ext.actions,
 }))
-function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild') {
+function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) {
   const event: RoadEvent = {
     id: 'rescue',
     once: 'outpost',
@@ -93,12 +93,14 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild') {
       }
       if (condition === 'wild')
         Object.assign(first, { wild: true, recruit: 'pet_xiuxiu', recruitMoves: ['skill_lizhua', 'skill_zhuangji'] })
+      const pursuit = slots.find(at => at > slots[0] + delay)
+      if (pursuit === undefined) return
       const next: Stage = {
         title: '追击',
         detail: '可选',
         location: '港口',
         roster: ['pet_xiuxiu'],
-        at: slots[1],
+        at: pursuit,
         optional: true,
         recruit: 'pet_maoguai',
       }
@@ -146,8 +148,9 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild') {
         journey(restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 1, s)))).campaign)
       const fight = async (state: Journey, wait: boolean | 'throw') => {
         const input = journeyBattleInput(content, state)
-        if (condition === 'wild') expect(Object.values(input.actions!).flat()).toContain(captureActionId)
-        else expect(input.actions).toBeUndefined()
+        const stage = due(state.run)
+        if (stage?.wild) expect(Object.values(input.actions!).flat()).toContain(captureActionId)
+        else if (stage) expect(input.actions).toBeUndefined()
         const battle = createHostBattle(catalog, input)
         const host = new LocalBattleSystem(battle, catalog)
         const observation = observeBattle(content, state.run, host)
@@ -223,7 +226,56 @@ it('reserves only ordinary wild stops, releases declined pursuit and restores se
   const joined = reload(recruit.actions.checkpoint.state)
   expect(joined.run.team.at(-1)?.species).toBe('pet_maoguai')
   expect(joined.run.coins).toBe(won.run.coins)
+  const after = marketWindow(content, joined)
+  after.actions.execute(after.pass())
+  const finished = reload(after.actions.checkpoint.state)
+  expect(finished.run.contract).toBeUndefined()
+  expect(finished.profile).toEqual(won.profile)
+  expect(finished.run.spentInvites).toEqual(['outpost'])
 })
+it('can cancel a saved optional pursuit before arrival without spending a battle or undoing its rescue', async () => {
+  const { c, content, road, reload, fight } = sample('retreat', 1)
+  expect(road.actions.canExecute(road.cancelContract())).toBe(false)
+  road.actions.execute(road.choose('start'))
+  const first = await fight(reload(road.actions.checkpoint.state), true)
+  const shop = marketWindow(content, first)
+  shop.actions.execute(shop.pass())
+  const saved = reload(shop.actions.checkpoint.state)
+  const wait = roadWindow(content, saved)
+  expect(wait.contract).toMatchObject({ arrived: false, stage: { optional: true } })
+  expect(wait.actions.canExecute(wait.cancelContract())).toBe(true)
+  wait.actions.execute(wait.cancelContract())
+  const canceled = reload(wait.actions.checkpoint.state)
+  expect(canceled.run.contract).toBeUndefined()
+  expect(canceled.run.wins).toBe(c.run.wins + 1)
+  expect(canceled.run.coins).toBe(first.run.coins)
+  expect(canceled.profile).toEqual(first.profile)
+  expect(canceled.run.spentInvites).toEqual(['outpost'])
+  expect(roadWindow(content, canceled).offers.map(o => o.stop)).toEqual(
+    schedule(content.world!, canceled.run, canceled.run.path!),
+  )
+  expect(() => wait.actions.execute(wait.cancelContract())).toThrow()
+
+  let onward = saved
+  const destination = saved.run.contract!.stages[1]
+  while (onward.run.wins < destination.at) {
+    const travel = roadWindow(content, onward)
+    expect(travel.event).toBeUndefined()
+    travel.actions.execute(travel.proceed(travel.offers[0].key))
+    let result = await fight(reload(travel.actions.checkpoint.state), false)
+    if (result.run.phase.kind === 'capture') {
+      const capture = captureWindow(content, result)
+      capture.actions.execute(capture.pass())
+      result = reload(capture.actions.checkpoint.state)
+    }
+    const reward = marketWindow(content, result)
+    reward.actions.execute(reward.pass())
+    onward = reload(reward.actions.checkpoint.state)
+    expect(onward.run.contract).toEqual(saved.run.contract)
+  }
+  expect(roadWindow(content, onward).event?.title).toBe(destination.title)
+})
+
 it.each(['limit', 'protect'] as const)(
   'declares defeat in native battle on failed %s objective even with reserves',
   async condition => {

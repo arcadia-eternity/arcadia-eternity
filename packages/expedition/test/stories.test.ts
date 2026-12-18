@@ -450,3 +450,82 @@ it.each([
   expect(after.run.team.at(-1)?.species).toBe(guest)
   expect(after.run.wins).toBe(c.run.wins)
 })
+
+it('delivers the airfield letter directly or receives the forwarded postcard once after restore', () => {
+  const regions = [...world.regions, { ...world.regions[0], id: 'fly' }]
+  const game = prepareExpedition(
+    {
+      world: { ...world, origins: ['fly'], regions },
+      config: { ...config, families },
+      groups,
+      events: [event('post'), event('postcard')],
+    },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const campaign = standardCampaign(game, 'letter')
+  const s = launch(game, campaign, 'airfield', [starterOptions(game, campaign.profile, 'dilan').choice])
+  s.run.path = ['fly']
+  const checkpoint = (c: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, c)))).campaign)
+  function choose(c: Journey, key: string) {
+    const road = roadWindow(game, c)
+    road.actions.execute(road.choose(key))
+    return checkpoint(road.actions.checkpoint.state)
+  }
+  for (const wins of [2, 3, 4]) {
+    s.run.wins = wins
+    if (roadWindow(game, s).event?.id === 'post') break
+  }
+  expect(roadWindow(game, s).event?.id).toBe('post')
+  expect(choose(s, 'clock').run.scoutedUntil).toBe(20)
+  const sent = choose(s, 'post')
+  expect(sent.run.wins).toBe(s.run.wins)
+  expect(sent.profile).toEqual(s.profile)
+  const camp = checkpoint({ ...sent, run: { ...sent.run, wins: 10 } })
+  expect(roadWindow(game, camp).event?.id).toBe('postcard')
+  const read = choose(camp, 'read')
+  expect(read.run.spentInvites).toContain('postcard')
+  expect(roadWindow(game, read).event).toBeUndefined()
+})
+
+it('keeps the marked teammate across a save and grants the reply once without consuming a battle', () => {
+  const { c, choose } = sample('friendship', 'grass')
+  const marked = choose(c, c.run.lead)
+  expect(marked.run.friendship).toEqual({ at: c.run.wins + 2, member: c.run.lead })
+  const game = { ...content, events: [event('friendship'), event('friendship-response')] }
+  const checkpoint = (s: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, s)))).campaign)
+  const arrive = (wins: number) => roadWindow(game, checkpoint({ ...marked, run: { ...marked.run, wins } }))
+  expect(arrive(c.run.wins + 1).event).toBeUndefined()
+  const road = arrive(c.run.wins + 2)
+  expect(road.event?.id).toBe('friendship-response')
+  road.actions.execute(road.choose('read'))
+  const complete = checkpoint(road.actions.checkpoint.state)
+  expect(complete.run.wins).toBe(c.run.wins + 2)
+  expect(complete.run.friendship).toBeUndefined()
+  expect(complete.run.team[0].evs.hp).toBe(c.run.team[0].evs.hp + 10)
+  expect(roadWindow(game, complete).event).toBeUndefined()
+})
+
+it('records the garden sighting or gives the flower nectar at the chapter exit after reload', () => {
+  const { c, choose } = sample('starlight', 'bug')
+  c.run.team[0].hp = 0.25
+  const scene = choose(c, 'escort')
+  expect(scene.profile.discoveries).toMatchObject([{ species: 'pet_xingxiaopiao' }])
+  expect(scene.run.wins).toBe(c.run.wins)
+  const pollinated = choose(c, 'pollen')
+  const game = { ...content, events: [event('starlight'), event('starlight-bloom')] }
+  const checkpoint = (s: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, s)))).campaign)
+  expect(pollinated.profile).toEqual(c.profile)
+  const camp = checkpoint({ ...pollinated, run: { ...pollinated.run, wins: 48 } })
+  const road = roadWindow(game, camp)
+  expect(road.event?.id).toBe('starlight-bloom')
+  road.actions.execute(road.choose(c.run.lead))
+  const healed = checkpoint(road.actions.checkpoint.state)
+  expect(healed.run.team[0].hp).toBe(0.75)
+  expect(healed.run.wins).toBe(48)
+  expect(roadWindow(game, healed).event).toBeUndefined()
+})

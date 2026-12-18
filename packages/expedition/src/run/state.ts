@@ -108,6 +108,7 @@ export const runSchema = z
     nextRageCost: z.literal(15).optional(),
     tailwind: z.literal(true).optional(),
     scoutedUntil: count.max(56).optional(),
+    friendship: z.strictObject({ at: count.min(2).max(54), member: z.nanoid() }).optional(),
     report: victoryReport.optional(),
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
@@ -128,6 +129,7 @@ export const runSchema = z
   })
   .refine(r => {
     const k = r.phase.kind
+    if (r.friendship && r.friendship.at > r.wins + 2) return false
     const roll = r.regionalReroll
     if (
       roll &&
