@@ -4,8 +4,12 @@ import { useBattleStore } from '@/stores/battle'
 import { emblemName, skillName } from './labels'
 import { battleFeedback, combineFeedback, type Feedback } from './battleFeedback'
 
+const props = defineProps<{ marks: readonly unknown[] }>()
 const store = useBattleStore()
-const feedback = battleFeedback({ skill: skillName, mark: emblemName, instance: id => store.getMarkInfo(id)?.baseId })
+const feedback = battleFeedback(
+  { skill: skillName, mark: emblemName, instance: id => store.getMarkInfo(id)?.baseId },
+  props.marks,
+)
 const rows = shallowRef<Feedback[]>([])
 let timer: ReturnType<typeof setTimeout>
 watch(

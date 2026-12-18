@@ -1,11 +1,6 @@
 import { BattleMessageType as Event, type BattleMessage } from '@arcadia-eternity/const'
 import { internalPetMarks, standardGems, standardPartnerGems } from '@arcadia-eternity/expedition'
 
-const names = new Map(
-  [...standardGems, ...standardPartnerGems].flatMap(gem =>
-    Object.keys(gem.effects ?? {}).map(key => [key, gem.name] as const),
-  ),
-)
 const hidden = new Set(internalPetMarks)
 interface Source {
   skill?: string
@@ -23,7 +18,12 @@ interface Labels {
 }
 // The shared timeline commits events in presentation order. EffectApply is an
 // anchor, not evidence. A child with a resolved delta is required for a cue.
-export function battleFeedback(labels: Labels) {
+export function battleFeedback(labels: Labels, marks: readonly unknown[] = []) {
+  const names = new Map(
+    [...standardGems(marks, labels.mark), ...standardPartnerGems].flatMap(gem =>
+      Object.keys(gem.effects ?? {}).map(key => [key, gem.name] as const),
+    ),
+  )
   const anchors = new Map<number, Source>()
   function mark(id: string) {
     if (hidden.has(id) || id.startsWith('expedition/')) return

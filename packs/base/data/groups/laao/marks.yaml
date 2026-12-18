@@ -13,6 +13,7 @@
   effect:
     - effect_mark_self_damage_on_expire
 - id: mark_zhongzinengliang
+  tags: [resource:self]
   config:
     duration: -1
     persistent: true

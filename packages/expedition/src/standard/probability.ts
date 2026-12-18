@@ -17,9 +17,12 @@ import { gemEffect } from '../gemEffects'
 import type { SkillGem } from '../gems'
 import type { PartnerGem } from '../partnerGems'
 import type { Member, Run } from '../run/state'
-import { conditions, gates } from './operations.generated'
+import { officialEffectSemantics } from '@arcadia-eternity/data-pack-base/metadata'
 import { operationsFor } from './semantics'
 import { attack } from './skillEffects'
+import { gemMarkKey } from './resourceMarks'
+
+const { conditions, gates } = officialEffectSemantics
 
 type Entry = Parameters<typeof operationsFor>[0]
 const targeted = (skill: Entry) => operationsFor(skill).filter(op => Object.hasOwn(gates, op.effectId))
@@ -30,15 +33,15 @@ const chanceName: Record<string, string> = {
   def: '物防',
   spd: '特防',
   spe: '速度',
-  mark_shaoshang: '烧伤',
-  mark_dongshang: '冻伤',
-  mark_liuxie: '流血',
-  mark_nishui: '溺水',
-  mark_zhongdu: '中毒',
-  mark_manxingduyao: '慢性毒药',
-  mark_shiming: '失明',
 }
-function threshold(member: Member, skillId: string, index: ContentIndex, run: Run, all = false) {
+function threshold(
+  member: Member,
+  skillId: string,
+  index: ContentIndex,
+  run: Run,
+  all = false,
+  nameOf: (id: string) => string = id => id,
+) {
   const skill = index.getSkill(skillId)
   const same = skill.element === index.getSpecies(member.species).element
   const selected = targeted(skill)
@@ -47,15 +50,15 @@ function threshold(member: Member, skillId: string, index: ContentIndex, run: Ru
   return selected.slice(0, all ? undefined : 1).map(({ effectId, direction }, i) => {
     const [, base, label] = gates[effectId]
     return {
-      label: (direction === 'up' ? '提升' : direction === 'down' ? '降低' : '') + chanceName[label],
+      label: (direction === 'up' ? '提升' : direction === 'down' ? '降低' : '') + (chanceName[label] ?? nameOf(label)),
       chance: Math.min(100, base + bonus + (i === 0 && glow ? 20 : 0)),
     }
   })
 }
 
-function chanceDetail(retry: boolean) {
+function chanceDetail(retry: boolean, nameOf: (id: string) => string) {
   return (member: Member, skillId: string, index: ContentIndex, run: Run) => {
-    const gate = threshold(member, skillId, index, run)[0]
+    const gate = threshold(member, skillId, index, run, false, nameOf)[0]
     if (!gate) return
     const rate = (p: number) => (retry || member.gems.retry?.includes(skillId) ? (10000 - (100 - p) ** 2) / 100 : p)
     return (
@@ -110,7 +113,6 @@ const starlight: SkillGem = {
   detail: '指定原生效果的触发率 +20 个百分点',
   accepts: () => true,
   available: chanceEligible,
-  detailFor: chanceDetail(false),
   effects: gemEffect<At.OnMarkCreated>('starlight', binding => ({
     triggers: [At.OnMarkCreated],
     apply(ctx) {
@@ -235,24 +237,13 @@ const retry: SkillGem = {
   detail: '原生效果概率判定失败后再判一次',
   accepts: () => true,
   available: chanceEligible,
-  detailFor: chanceDetail(true),
   effects: secondChance('retry'),
-}
-const statuses: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(chanceName).filter(([id]) => id.startsWith('mark_'))),
-  mark_zhixi: '窒息',
-  mark_mabi: '麻痹',
-  mark_hunluan: '混乱',
-  mark_bingdong: '冰冻',
-  mark_shuimian: '睡眠',
-  mark_hunmi: '昏迷',
-  mark_haipa: '害怕',
 }
 function alternative(skill: Entry, status: string) {
   return operationsFor(skill).find(o => Object.hasOwn(conditions, o.effectId) && conditions[o.effectId] !== status)
 }
 function substitution(status: string, name: string): SkillGem {
-  const id = 'substitute-' + status.slice(5)
+  const id = 'substitute-' + gemMarkKey(status)
   return {
     id,
     family: 'substitute',
@@ -277,8 +268,19 @@ function substitution(status: string, name: string): SkillGem {
   }
 }
 
-export const probabilityGems: readonly SkillGem[] = [
-  starlight,
-  retry,
-  ...Object.entries(statuses).map(([id, name]) => substitution(id, name)),
-]
+export function probabilityGems(
+  marks: readonly unknown[],
+  nameOf: (id: string) => string = id => id,
+): readonly SkillGem[] {
+  return [
+    { ...starlight, detailFor: chanceDetail(false, nameOf) },
+    { ...retry, detailFor: chanceDetail(true, nameOf) },
+    ...marks.flatMap(raw => {
+      if (!raw || typeof raw !== 'object' || !('id' in raw) || typeof raw.id !== 'string') return []
+      const mark = raw as { id: string; tags?: readonly string[]; scope?: string }
+      if ((mark.scope && mark.scope !== 'pet') || !mark.tags?.some(t => t === 'status' || t === 'exceptional'))
+        return []
+      return [substitution(mark.id, nameOf(mark.id))]
+    }),
+  ]
+}

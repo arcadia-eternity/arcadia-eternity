@@ -13,6 +13,7 @@
   effect:
     - effect_mark_amplify_non_yanggong
 - id: mark_weilifanbei
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true
@@ -24,6 +25,7 @@
   effect:
     - effect_mark_amplify_next_damage_skill_power
 - id: mark_busi
+  tags: [beneficial]
   config:
     duration: 3
     persistent: true

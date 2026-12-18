@@ -13,8 +13,8 @@ import { StackStrategy } from '@arcadia-eternity/const'
 import type { GemOfferContext, SkillGem } from '../gems'
 import { gemEffect, type GemBinding, type GemFrame } from '../gemEffects'
 import { attack, bound } from './skillEffects'
-import { operationsFor } from './semantics'
-import { isBeneficialMark, resources } from './resourceMarks'
+import { hasEffectTrait, operationsFor } from './semantics'
+import { isBeneficialMark, hasResourceGem } from './resourceMarks'
 
 const { conditions, contexts, targets, ops } = sdk
 const barriers = ['ward', 'storage', 'cover', 'overflow', 'blood-armor'] as const
@@ -22,7 +22,6 @@ type Barrier = (typeof barriers)[number]
 const barrierId = (id: Barrier) => 'expedition/shield/' + id
 const wound = 'expedition/wound'
 const casterShields = barriers.filter(id => id !== 'cover')
-const supplyIds = resources.filter(r => r.self).map(r => r.id)
 const timed = { persistent: false, duration: 2, keepOnSwitchOut: true, stackable: true }
 export function shieldMarks(ids: ReadonlySet<string>): ContentPrototypeData['marks'] {
   return [
@@ -54,7 +53,6 @@ const healing = (move: string, ctx: GemOfferContext) =>
   operationsFor(ctx.skill(move)).some(
     op => op.target === 'self' && ['heal', 'healByMaxHp', 'healByLostHp', 'lifesteal'].includes(op.operation),
   )
-const healthCosts = new Set(['effect_skill_spend_30_hp_for_50_power', 'effect_skill_reduce_self_hp_1_6'])
 function stages(pet: Pet) {
   const levels = { atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
   for (const mark of pet.marks)
@@ -70,7 +68,7 @@ function observe<T>(
   key: string,
   before: (cast: UseSkillContext) => T,
   after: (ctx: GemFrame, b: GemBinding, cast: UseSkillContext, previous: T) => boolean,
-  gemSources: readonly string[] = [],
+  gemSources: readonly string[] | ((effect: EffectContext<At>) => boolean) = [],
 ) {
   return gemEffect<At.BeforeEffect | At.AfterEffect>(key, b => {
     const pending = new WeakMap<object, T>()
@@ -87,7 +85,9 @@ function observe<T>(
           !used.has(cast) &&
           cast.pet === ctx.read(targets.ownerPet.first()) &&
           (outer.source === cast.skill ||
-            gemSources.some(id => outer.effect?.id === id || outer.effect?.id.startsWith(id + '-'))) &&
+            (typeof gemSources === 'function'
+              ? gemSources(outer)
+              : gemSources.some(id => outer.effect?.id === id || outer.effect?.id.startsWith(id + '-')))) &&
           b.matches(ctx, cast.skill.baseId)
         )
       },
@@ -176,9 +176,9 @@ export const shieldGems: readonly SkillGem[] = [
             row.target === 'self' &&
             !row.isShield &&
             !!row.markId &&
-            isBeneficialMark(row.markId),
+            isBeneficialMark(ctx.mark(row.markId)),
         ) ||
-      supplyIds.some(id => ctx.member.gems[id]?.includes(move)),
+      hasResourceGem(ctx, move, true),
     effects: observe(
       'ward',
       ({ pet }) => ({ levels: stages(pet), marks: new Set(pet.marks.map(m => m.id)) }),
@@ -187,18 +187,18 @@ export const shieldGems: readonly SkillGem[] = [
           !stages(pet).some((level, i) => level > start.levels[i]) &&
           !pet.marks.some(
             m =>
-              m.isActive &&
-              !m.isSuppressed &&
-              !start.marks.has(m.id) &&
-              !m.config.isShield &&
-              isBeneficialMark(m.baseId),
+              m.isActive && !m.isSuppressed && !start.marks.has(m.id) && !m.config.isShield && isBeneficialMark(m.base),
           )
         )
           return false
         grantShield(ctx, b, pet, 'ward', pet.stat.maxHp * 0.08)
         return true
       },
-      supplyIds.map(id => 'expedition/gem/' + id),
+      outer => {
+        // The generated resource effect already verifies its native owner.
+        const effect = outer.effect?.id
+        return !!effect?.startsWith('expedition/gem/resource-')
+      },
     ),
   },
   {
@@ -294,14 +294,14 @@ export const shieldGems: readonly SkillGem[] = [
     exclusive: 'shield',
     detail: '实际支付的体力转为护盾，最多为最大体力的 20%',
     accepts: () => true,
-    available: (move, ctx) => !!ctx.skill(move).effect?.some(id => healthCosts.has(id)),
+    available: (move, ctx) => hasEffectTrait(ctx.skill(move).effect, 'hp-cost'),
     effects: observe(
       'blood-armor',
       ({ pet }) => pet.currentHp,
       (ctx, b, { pet }, hp) => {
         if (
           !(ctx.parent instanceof EffectContext) ||
-          !healthCosts.has(ctx.parent.effect?.id ?? '') ||
+          !ctx.parent.effect?.tags.includes('hp-cost') ||
           hp <= pet.currentHp
         )
           return false

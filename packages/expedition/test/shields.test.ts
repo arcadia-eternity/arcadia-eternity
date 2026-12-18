@@ -162,7 +162,7 @@ it('offers by declared effects and actual resource sources, not status/attack ca
   expect(matches('blood-armor')).toEqual([blood])
   expect(matches('cautery')).toEqual([splash, slap])
   expect(matches('rebound')).toEqual([])
-  member.gems = { cover: [splash], water: [slap] }
+  member.gems = { cover: [splash], 'resource-shuiliangchongzu': [slap] }
   expect(matches('rebound')).toEqual([])
   expect(matches('ward')).toEqual([guard, slap])
   member.gems = { ward: [guard] }

@@ -22,7 +22,7 @@ import { content, data } from './base'
 import { collect, newProfile } from '../src/profile/profile'
 import { depart } from '../src/run/party'
 
-const gems = defineSkillGems(probabilityGems, [resonanceGem])
+const gems = defineSkillGems(probabilityGems(data.marks), [resonanceGem])
 const index = createContentIndex(gems.extend(data), 'chance-index', {
   effectIds: [...officialEffectIds, ...gems.effectIds],
 })

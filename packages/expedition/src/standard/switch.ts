@@ -29,7 +29,7 @@ import { gemEffect, type GemBinding } from '../gemEffects'
 import { boundSkillIds, gemMark, type GemOfferContext, type SkillGem } from '../gems'
 import { attack, bound } from './skillEffects'
 import { grantShield } from './shields'
-import { resources } from './resourceMarks'
+import { resourceEffect, hasResourceGem } from './resourceMarks'
 import { operationsFor } from './semantics'
 
 const { conditions, contexts, ops, targets } = sdk
@@ -145,10 +145,7 @@ function afterChange(key: string, kind: 'up' | 'down' | 'tactical', run: (ctx: E
           const effect = e.parent.effect?.id
           if (
             e.parent.source !== ctx.read(targets.sourceMark.first()) ||
-            !(
-              effect === 'expedition/gem/breakthrough' ||
-              resources.some(r => !r.self && effect === 'expedition/gem/' + r.id)
-            )
+            !(effect === 'expedition/gem/breakthrough' || resourceEffect(e.baseMark, effect, false))
           )
             return false
         }
@@ -437,7 +434,7 @@ export const switchGems: readonly SkillGem[] = [
     available: (m, c) =>
       ally(m, c) &&
       (weakens(m, c) ||
-        resources.some(r => !r.self && c.member.gems[r.id]?.includes(m)) ||
+        hasResourceGem(c, m, false) ||
         c
           .relations(m)
           .some(r => r.relationType === 'adds' && ['opponent', 'skillTarget', 'hitTarget'].includes(r.target ?? ''))),

@@ -199,6 +199,7 @@ export type MarkRelationDeclaration = (
 export interface SkillMarkRelation extends MarkRelation {
   readonly markId: string
   readonly effectId: string
+  readonly stackAmounts?: readonly (number | 'default')[]
   readonly parameters: Readonly<Partial<Record<MarkParameterRole, readonly SkillEffectParameter[]>>>
 }
 export type AuthoredParameterOptions<T extends Scalar> = {

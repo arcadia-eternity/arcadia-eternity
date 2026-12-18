@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
+import { prepareSandboxContent, type SandboxEnvironment } from '@arcadia-eternity/battle/sandbox/effects'
 import { BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { officialEffectIds, officialEffectMarkRelations } from '@arcadia-eternity/data-pack-base/metadata'
@@ -14,6 +15,9 @@ import {
   gemOpening,
   depart,
   enterBattle,
+  expeditionExtension,
+  gemMark,
+  pivotActionId,
   marketWindow,
   newProfile,
   observeBattle,
@@ -29,7 +33,7 @@ import {
 } from '../src'
 import { config, groups, data } from './base'
 
-const gems = defineSkillGems(standardGems)
+const gems = defineSkillGems(standardGems(data.marks))
 const expanded = gems.extend(data)
 const index = createContentIndex(expanded, 'gems.test', { effectIds: [...officialEffectIds, ...gems.effectIds] })
 const catalog = createContentCatalog(expanded, index.revision, gems.effects(createCatalog), ({ marks }) => ({
@@ -319,7 +323,7 @@ it('applies accuracy, cost, ordered hit-count hooks and one refund per cast afte
   }
 })
 
-const stacked = defineSkillGems(standardGems, standardPartnerGems)
+const stacked = defineSkillGems(standardGems(data.marks), standardPartnerGems)
 const combinedCatalog = createContentCatalog(
   stacked.extend(data),
   index.revision,
@@ -517,7 +521,7 @@ it('restores an existing reward board without redealing and refuses a different 
   expect(() => restore(other, scope, saved)).toThrow('Content revision mismatch')
 })
 
-it('restricts new offers to supported hit counts and direct damage while retaining old bindings', () => {
+it('rejects power gem offers and saved bindings for fixed-damage moves', () => {
   const c = party()
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
@@ -529,7 +533,7 @@ it('restricts new offers to supported hit counts and direct damage while retaini
   expect(keys).not.toContain('gem.heavy')
   expect(keys.every(key => key.startsWith('gem.'))).toBe(true)
   member.gems.force = ['skill_xiangyuqie']
-  expect(checkpointFor(content, scope, 1, c).campaign.run!.team[0].gems).toEqual(member.gems)
+  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem: force/)
 })
 
 it('keeps a directed reward on its chosen partner even when the other partner has eligible attacks', () => {
@@ -672,17 +676,17 @@ it('reads native mark relations for team setup, personal resources and burn syne
       .find(e => e.id === 'gem.' + id)!
       .targets(c.run)
       .includes(m.id + '/skill_shuipao')
-  expect(offered('weakness')).toBe(false)
+  expect(offered('resource-ruodianjihao')).toBe(false)
   other.skills = ['skill_jiliuchuanji', 'skill_hailangzhenji']
-  expect(offered('weakness')).toBe(true)
-  expect(offered('ripple')).toBe(false)
+  expect(offered('resource-ruodianjihao')).toBe(true)
+  expect(offered('resource-shuiwenzhenji')).toBe(false)
   expect(offered('scorch')).toBe(false)
   m.skills.push('skill_hailangzhenji')
-  expect(offered('ripple')).toBe(true)
+  expect(offered('resource-shuiwenzhenji')).toBe(true)
   other.skills = ['skill_feiyesushe']
   other.gems.spark = ['skill_feiyesushe']
   expect(offered('scorch')).toBe(true)
-  expect(offered('weakness')).toBe(false)
+  expect(offered('resource-ruodianjihao')).toBe(false)
 })
 
 it('promotes a dealt move without changing its price, then copies once to a different legal member on purchase', () => {
@@ -745,3 +749,125 @@ it('promotes a dealt move without changing its price, then copies once to a diff
   }
   throw Error('Missing resonant copy')
 })
+
+it('rejects a restored echo offer forged for a move that leaves the target at one HP', () => {
+  const c = party()
+  c.run.wins = 1
+  const m = c.run.team[0]
+  const echo = 'gem.echo'
+  m.skills = ['skill_shuipao', 'skill_shouxialiuqing']
+  const game = registerExpedition(
+    index,
+    groups,
+    config,
+    registerRewards({ ...standardEconomy, items: [rest.item(echo)], relics: [] }),
+  )
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const scope = { platform: 'lamp', account: 'echo-offer' } as const
+  const board = marketWindow(game, c).actions.checkpoint.state
+  expect(boardOf(board).bound[echo]).toBe(m.id + '/skill_shuipao')
+  const checkpoint = checkpointFor(game, scope, 1, board)
+  const tampered = structuredClone(checkpoint)
+  boardOf(journey(tampered.campaign)).bound[echo] = m.id + '/skill_shouxialiuqing'
+  expect(() => restore(game, scope, tampered)).toThrow(/Invalid reward targets/)
+})
+
+it.each([
+  ['dilante', 'ruodiangongji', 'shuipao', 'wujindaxuanwo'],
+  ['xiuluosi', 'lieyanjuexiji', 'huohai', 'liehuofentianshao'],
+] as const)('updates partner offers and power on loadout changes for %s', (species, physical, special, climax) => {
+  const c = party()
+  const m = createMember(combined, species, {
+    name: species,
+    species: 'pet_' + species,
+    level: 55,
+    skills: ['skill_paida', 'skill_' + physical],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  c.run.team = [m]
+  const targets = (id: string) => combinedRewards.item('partner.' + id).targets(c.run)
+  expect(targets('focus')).toEqual([m.id])
+  expect(targets('variety')).toEqual([m.id])
+  expect(targets('mastery')).toEqual([])
+  m.partnerGems = { focus: 1, variety: 1, lightweight: 1 }
+  const basePower = index.getSkill('skill_paida').power
+  expect(stacked.preview(index, m, 'skill_paida').power).toBe(Math.floor(basePower * 1.9))
+  m.skills.push('skill_' + special, 'skill_' + climax)
+  expect(targets('focus')).toEqual([])
+  expect(targets('variety')).toEqual([m.id])
+  expect(targets('mastery')).toEqual([m.id])
+  expect(stacked.preview(index, m, 'skill_paida').power).toBe(Math.floor(basePower * 1.4))
+})
+
+it('installs gem effects only when the Node sandbox host explicitly enables the expedition extension', async () => {
+  const environment: SandboxEnvironment = {
+    revision: 'gem-isolation',
+    data: {
+      marks: [{ id: 'community:mark', tags: ['resource:self'], effect: ['community/passive'] }],
+      skills: data.skills
+        .filter((skill: { id: string }) => base.skills.includes(skill.id))
+        .map((skill: object) => ({ ...skill, behaviors: [], effect: [] })),
+      species: data.species
+        .filter((species: { id: string }) => species.id === 'pet_dilan')
+        .map((species: object) => ({
+          ...species,
+          ability: [],
+          emblem: [],
+          learnable_skills: base.skills.map(skill_id => ({ skill_id, level: 1, hidden: false })),
+        })),
+    },
+    modules: [
+      {
+        role: 'catalog',
+        namespace: 'community',
+        artifact: {
+          format: 'arcadia.effect-module',
+          version: 1,
+          sdkApi: sdk.effectSdkApiVersion,
+          packageId: 'community',
+          source: `export function createCatalog() {
+          const effect = sdk.compileEffect({
+            id: 'community/passive',
+            triggers: [sdk.EffectTrigger.TurnEnd],
+            apply: sdk.targets.ownerPet.apply(sdk.ops.heal(1)),
+          });
+          return { effects: new Map([[effect.id, effect]]), parameters: new Map() };
+        }`,
+        },
+      },
+    ],
+  }
+  const ordinary = await prepareSandboxContent(environment)
+  try {
+    const expedition = await prepareSandboxContent(environment, { extension: expeditionExtension })
+    try {
+      expect(ordinary.content.effects.some(e => e.id === 'community/passive')).toBe(true)
+      expect(expedition.content.effects.some(e => e.id === 'community/passive')).toBe(true)
+      expect(ordinary.content.effects.some(e => e.id.startsWith('expedition/gem/'))).toBe(false)
+      expect(expedition.content.effects.some(e => e.id.startsWith('expedition/gem/'))).toBe(true)
+      expect(ordinary.content.marks.some(mark => mark.id === gemMark)).toBe(false)
+      expect(expedition.content.marks.some(mark => mark.id === gemMark)).toBe(true)
+      expect(expedition.content.effects.some(e => e.id.startsWith('expedition/gem/resource-'))).toBe(true)
+      const c = party()
+      const foe = createMember(combined, 'isolation-foe', {
+        name: base.name,
+        skills: base.skills,
+        nature: base.nature,
+        ivs: base.ivs,
+        species: 'pet_dilan',
+        level: 20,
+      })
+      const input = battleInput(enterBattle(c, { kind: 'trainer', id: 'gem-isolation', enemies: [foe] }).run)
+      const player = Object.keys(input.options!.opening!.players!)[0]
+      const selections = { actions: { [player]: [pivotActionId] } }
+      expect(() => ordinary.content.parsePlayers(input.players, selections)).toThrow(/Unknown or duplicate turn action/)
+      const [owner] = expedition.content.parsePlayers(input.players, selections)
+      expect(owner.turnActions?.has(pivotActionId)).toBe(true)
+    } finally {
+      expedition.dispose()
+    }
+  } finally {
+    ordinary.dispose()
+  }
+}, 30_000)

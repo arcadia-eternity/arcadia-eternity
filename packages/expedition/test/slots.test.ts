@@ -2,6 +2,11 @@ import { it, expect } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
   checkpointFor,
+  gemOpening,
+  defineSkillGems,
+  standardGems,
+  standardPartnerGems,
+  prepareExpedition,
   collect,
   createMember,
   launch,
@@ -24,7 +29,7 @@ import { emblemReward } from '../src/standard/emblem'
 import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
 import { grow, encounterFor } from '../src/world/roster'
-import { groups, index, config } from './base'
+import { groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
 const areas = [...north, 'wind', 'bug']
@@ -65,11 +70,16 @@ const world: WorldDefinition = {
     { from: 'pet_didilan', to: 'pet_dilante', level: 32 },
   ],
 }
+const gemIndex = prepareExpedition({ config, groups }, data, index.revision, index.effectIds).index
+const bindings = defineSkillGems(standardGems(data.marks), standardPartnerGems)
+  .rewards(gemIndex)
+  .filter(item => item.id === 'gem.force' || item.id === 'partner.lightweight')
+  .map(item => ({ ...item, targets: () => [] }))
 const catalog = registerRewards({
   ...standardEconomy,
   relics: standardEconomy.relics.filter(d => d.id === 'memory-spores'),
   weights: { ...standardEconomy.weights, memory: 10 },
-  items: [...memoryRewards(index)],
+  items: [...memoryRewards(index), ...bindings],
 })
 const content = registerExpedition(
   index,
@@ -123,6 +133,7 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
 it('keeps a chosen empty slot after natural evolution and lets a player undo the removal with its gems intact', () => {
   const c = start()
   c.run.team[0].partnerGems = { lightweight: 1 }
+  c.run.team[0].gems = { force: [old] }
   // The selected attack can be parked even in a full loadout.
   const road = roadWindow(content, c)
   road.actions.execute(road.remove(c.run.lead, old))
@@ -130,10 +141,14 @@ it('keeps a chosen empty slot after natural evolution and lets a player undo the
   const grown = grow(content, changed.run)
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
-  const back = roadWindow(content, { ...c, run: grown })
+  const afterSave = restored({ ...c, run: grown })
+  expect(afterSave.run.team[0].gems.force).toEqual([old])
+  expect(gemOpening(afterSave.run.team[0])[0].params?.loadout).not.toContain(old)
+  const back = roadWindow(content, afterSave)
   back.actions.execute(back.equip(grown.lead, old))
   expect(back.actions.checkpoint.state.run.team[0].skills).toEqual([...normals.slice(1), old])
   expect(back.actions.checkpoint.state.run.team[0].partnerGems).toEqual({ lightweight: 1 })
+  expect(gemOpening(back.actions.checkpoint.state.run.team[0])[0].params?.loadout).toContain(old)
   expect(c.run.team[0].skills).toEqual(normals)
 })
 it('limits a mushroom to one owner, persists spore uses and restores the road on stop without learning an unearned move', () => {
@@ -142,6 +157,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the road on
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
   c.run.relics = { 'memory-spores': 2 }
+  c.run.team[0].gems = { force: [old] }
   const target = c.run.lead
   expect(getRecallChoices(content, c, target)).toEqual([])
   c.profile.collection.dilan.hidden.push(hidden, 'skill_yanmo')
@@ -161,6 +177,8 @@ it('limits a mushroom to one owner, persists spore uses and restores the road on
   expect(second.remaining).toBe(2)
   expect(second.member.id).toBe(target)
   expect(second.member.skills).toContain(hidden)
+  expect(second.member.gems.force).toEqual([old])
+  expect(gemOpening(second.member)).toEqual([])
   expect(second.choices.map(k => k.move)).toContain(old)
   second.actions.execute(second.learn(old, hidden))
   const last = recallWindow(content, restored(second.actions.checkpoint.state))
@@ -170,6 +188,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the road on
   expect(complete.run.recall).toBeUndefined()
   expect(complete.run.team[0].skills).toEqual(normals)
   expect(complete.profile).toEqual(c.profile)
+  expect(gemOpening(complete.run.team[0])[0].params?.loadout).toContain(old)
   expect(roadWindow(content, complete).offers.length).toBeGreaterThan(0)
 })
 it('rolls only native wild emblems deterministically, carries them on capture and never grants them to a starter', () => {

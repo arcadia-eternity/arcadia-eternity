@@ -54,13 +54,16 @@ export class ConditionalStrikesEffects {
         30,
         { start: 'nextRound' },
       ),
-      effect_skill_spend_30_hp_for_50_power: beforeSkillHit(
-        actions.sequence(
-          targets.ownerPet.property('currentHp').apply(ops.add(-30)),
-          contexts.skillUse.apply(ops.addPower(50)),
+      effect_skill_spend_30_hp_for_50_power: {
+        tags: ['hp-cost'],
+        ...beforeSkillHit(
+          actions.sequence(
+            targets.ownerPet.property('currentHp').apply(ops.add(-30)),
+            contexts.skillUse.apply(ops.addPower(50)),
+          ),
+          ctx => ctx.parent.landedHitCount === 1 && ctx.parent.pet.currentHp > 30,
         ),
-        ctx => ctx.parent.landedHitCount === 1 && ctx.parent.pet.currentHp > 30,
-      ),
+      },
       effect_skill_add_power_50_if_target_has_more_positive_stages: addSkillPower(
         50,
         ctx => (ctx.read(stageAdvantage) ?? 0) < 0,

@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
   /></CaptureBackdrop>
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
-    <BattleFeedback />
+    <BattleFeedback :marks="content.index.marks" />
     <StageObjective :run="departure.run" />
   </Teleport>
   <Teleport v-if="flight && camera" :to="camera">

@@ -5,3 +5,5 @@ export { createCatalog, createEffects } from './src/effect-factories'
 export { createOfficialContent, type OfficialContent, type OfficialPrototypeData } from './src/content'
 export type { EffectMarkRelation } from '@arcadia-eternity/const'
 export { collectEffectMarkRelations } from '@arcadia-eternity/battle/engine'
+
+export { operationsOf, skillParameters, skillMarkRelations, EffectTrigger } from '@arcadia-eternity/battle/authoring'

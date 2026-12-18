@@ -1,7 +1,15 @@
 import { EffectTrigger as At, Pet, UseSkillContext, effectAuthoring as sdk } from '@arcadia-eternity/battle/engine'
 import { gemEffect, type GemBinding } from '../gemEffects'
 import type { GemOfferContext, SkillGem } from '../gems'
-import { timed, resources, relates, spentResource, type Resource } from './resourceMarks'
+import {
+  timedMarks,
+  resourcesIn,
+  resourceGemId,
+  stackingMarks,
+  relates,
+  spentResource,
+  type Resource,
+} from './resourceMarks'
 import { grantShield } from './shields'
 import { attack } from './skillEffects'
 
@@ -12,13 +20,14 @@ const hasSource = (ctx: GemOfferContext, res: Resource, allyOnly = false) =>
   sources(res, ctx).some(
     m =>
       (!allyOnly || m.id !== ctx.member.id) &&
-      m.skills.some(move => relates(ctx, move, res, 'adds') || m.gems[res.id]?.includes(move)),
+      m.skills.some(move => relates(ctx, move, res, 'adds') || m.gems[resourceGemId(res)]?.includes(move)),
   )
 function enabled(ctx: sdk.EffectFrame, cast: UseSkillContext, binding: GemBinding) {
   return ctx.read(targets.ownerPet.first()) === cast.pet && binding.matches(ctx, cast.skill.baseId)
 }
 function generate(res: Resource): SkillGem {
-  const { id, key, name, self } = res
+  const { key, name, self } = res
+  const id = resourceGemId(res)
   const percent = self ? 30 : 40
   return {
     id,
@@ -51,7 +60,7 @@ function generate(res: Resource): SkillGem {
   }
 }
 
-type Payment = At.OnConsumeStack | At.OnRemoveMark | At.AfterSkillHits
+type Payment = At.OnConsumeStack | At.AfterSkillHits
 function spending(res: Resource, refund: boolean): SkillGem {
   const family = refund ? 'retain' : 'recycle'
   const id = family + '-' + res.id
@@ -70,7 +79,7 @@ function spending(res: Resource, refund: boolean): SkillGem {
       // gets a new identity and cannot inherit the first cast's ledger.
       const ledger = new WeakMap<object, { target: Pet; amount: number }>()
       return {
-        triggers: [At.OnConsumeStack, At.OnRemoveMark, At.AfterSkillHits],
+        triggers: [At.OnConsumeStack, At.AfterSkillHits],
         priority: 20,
         when(ctx) {
           if (ctx.trigger === At.AfterSkillHits) return ledger.has(ctx.parent) && conditions.selfUsesSkill(ctx)
@@ -143,26 +152,8 @@ function assist(res: Resource): SkillGem {
   }
 }
 
-// Full-stack applications cannot roll extra stacks. The metadata gives the
-// target and operation but not necessarily a numeric parameter for a constant.
-const fills = new Set([
-  'effect_skill_add_mark_opponent_ruodian_2',
-  'effect_skill_raise_existing_opponent_fengwen_to_3',
-  'effect_skill_add_mark_zhongzinengliang',
-  'effect_skill_add_mark_zengzhong_2',
-  'effect_skill_gain_10_straw',
-  'effect_skill_gain_10_straw_on_critical_hit',
-])
-const charges = new Set([
-  'effect_skill_add_mark_zhongzinengliang',
-  'effect_skill_add_mark_huohuanzhixin_3',
-  'effect_skill_gain_10_straw',
-  'effect_skill_gain_6_straw_if_empty',
-  'effect_skill_gain_10_straw_on_critical_hit',
-  'effect_skill_gain_3_straw_and_next_round_guard_if_straw_at_most_7',
-])
 type Applied = At.OnAnyMarkAdded | At.OnStack | At.AfterSkillHits
-function gain(res: Resource, shield: boolean): SkillGem {
+function gain(res: ReturnType<typeof stackingMarks>[number], shield: boolean): SkillGem {
   const family = shield ? 'storage' : 'imprint'
   const id = family + '-' + res.id
   return {
@@ -176,10 +167,28 @@ function gain(res: Resource, shield: boolean): SkillGem {
     exclusive: shield ? 'shield' : undefined,
     accepts: () => true,
     available(move, ctx) {
-      if (!shield && ctx.member.gems[res.id]?.includes(move)) return true
-      if (!relates(ctx, move, res, 'adds')) return false
-      const effects = ctx.skill(move).effect ?? []
-      return shield ? effects.some(k => charges.has(k)) : !effects.some(k => fills.has(k))
+      if (!shield && ctx.member.gems[resourceGemId(res)]?.includes(move)) return true
+      const config = ctx.mark(res.key).config
+      const max = config?.maxStacks ?? 1
+      if (!config?.stackable || max < (shield ? 3 : 2)) return false
+      const adds = ctx
+        .relations(move)
+        .filter(
+          relation =>
+            relation.markId === res.key &&
+            relation.relationType === 'adds' &&
+            (relation.target === 'self'
+              ? res.self !== false
+              : !shield &&
+                res.self !== true &&
+                ['skillTarget', 'opponent', 'hitTarget'].includes(relation.target ?? '')),
+        )
+      return adds.some(relation =>
+        relation.stackAmounts?.some(value => {
+          const stacks = value === 'default' ? (config.defaultStacks ?? max) : value
+          return shield ? stacks >= 3 : stacks > 0 && stacks < max
+        }),
+      )
     },
     effects: gemEffect<Applied>(id, binding => {
       const gains = new WeakMap<object, { target: Pet; amount: number }>()
@@ -196,8 +205,10 @@ function gain(res: Resource, shield: boolean): SkillGem {
           const cast = contexts.nearestSkillUse(ctx)
           if (!(cast instanceof UseSkillContext) || !enabled(ctx, cast, binding)) return false
           return (
-            event.target === (res.self ? cast.pet : cast.actualTarget) &&
-            (event.parent.source === cast.skill || event.parent.effect?.id === 'expedition/gem/' + res.id)
+            (event.target === cast.pet
+              ? res.self !== false
+              : !shield && res.self !== true && event.target === cast.actualTarget) &&
+            (event.parent.source === cast.skill || event.parent.effect?.id === 'expedition/gem/' + resourceGemId(res))
           )
         },
         apply(ctx) {
@@ -227,9 +238,7 @@ function gain(res: Resource, shield: boolean): SkillGem {
   }
 }
 
-function prolong([suffix, name, self]: (typeof timed)[number]): SkillGem {
-  const key = 'mark_' + suffix
-  const id = 'extend-' + suffix.replaceAll('_', '-')
+function prolong({ key, id, name, self }: ReturnType<typeof timedMarks>[number]): SkillGem {
   return {
     id,
     family: 'extend',
@@ -238,7 +247,7 @@ function prolong([suffix, name, self]: (typeof timed)[number]): SkillGem {
     detail: '施加' + name + '的持续时间 +1 回合',
     accepts: () => true,
     available: (move, ctx) =>
-      relates(ctx, move, { id, key, name, self }, 'adds') ||
+      relates(ctx, move, { key, self }, 'adds') ||
       (key === 'mark_shaoshang' && !!ctx.member.gems.spark?.includes(move)),
     effects: gemEffect<At.OnBeforeAddMark>(id, binding => ({
       triggers: [At.OnBeforeAddMark],
@@ -265,11 +274,15 @@ function prolong([suffix, name, self]: (typeof timed)[number]): SkillGem {
     })),
   }
 }
-export const resourceGems: readonly SkillGem[] = [
-  ...resources.map(generate),
-  ...resources.flatMap(r => [spending(r, false), spending(r, true)]),
-  ...resources.filter(r => r.stackable).map(r => gain(r, false)),
-  ...resources.filter(r => ['seed', 'ring', 'straw'].includes(r.id)).map(r => gain(r, true)),
-  ...resources.filter(r => !r.self).map(assist),
-  ...timed.map(prolong),
-]
+export function resourceGems(...args: Parameters<typeof resourcesIn>): readonly SkillGem[] {
+  const resources = resourcesIn(...args)
+  const stackable = stackingMarks(...args)
+  return [
+    ...resources.map(generate),
+    ...resources.flatMap(r => [spending(r, false), spending(r, true)]),
+    ...stackable.map(r => gain(r, false)),
+    ...stackable.filter(r => r.self !== false).map(r => gain(r, true)),
+    ...resources.filter(r => !r.self).map(assist),
+    ...timedMarks(...args).map(prolong),
+  ]
+}

@@ -19,7 +19,7 @@ const resources = new Set(
 const markId = (resource: string) => 'expedition/trial/' + resource
 const counter = 'expedition/trial-debit' as effectId
 const markIds = [...resources].map(markId)
-type Spend = At.OnConsumeStack | At.OnRemoveMark
+type Spend = At.OnConsumeStack
 
 // The first stack is a non-spendable anchor. The normal host snapshot owns
 // these totals until settlement, so a reconnect never replays an old debit.
@@ -55,7 +55,7 @@ export const trialCounters = {
         counter,
         sdk.compileEffect<Spend>({
           id: counter,
-          triggers: [At.OnConsumeStack, At.OnRemoveMark],
+          triggers: [At.OnConsumeStack],
           apply(ctx) {
             const debit = spentResource(ctx)
             if (!debit) return

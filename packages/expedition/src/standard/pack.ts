@@ -40,6 +40,7 @@ const baseMetadata = z.object({
 export interface StandardSources {
   baseGroups: unknown
   speciesName: (id: string) => string
+  markName?: (id: string) => string
   natures: readonly string[]
 }
 
@@ -241,6 +242,7 @@ export function standardPack(source: StandardSources) {
       config: { revision: 'standard-families-1', natures: source.natures, families },
       world,
       nameOf: source.speciesName,
+      markNameOf: source.markName,
       events: standardEvents(branches, familyBySpecies),
       companions: standardCompanions,
       trials: installedTrials(index),
