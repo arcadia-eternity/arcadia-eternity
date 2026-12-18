@@ -17,6 +17,7 @@ import {
   expeditionExtension as ext,
   addCapsules,
   captureActionId,
+  captureWindow,
 } from '../src'
 import { data, config, groups, index } from './base'
 const content = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
@@ -173,6 +174,40 @@ it('closes both capture windows after spending the last capsule and carries zero
     expect(campaign.profile.collection.xiuxiu).toBeUndefined()
   } finally {
     result.dispose()
+    await host.cleanup()
+  }
+})
+
+it.each([
+  [0.2, 1, 0.3],
+  [0.85, 3, 1],
+])('applies the catcher to both capture windows and caps the base rate', async (baseChance, stacks, expected) => {
+  const c = start(baseChance)
+  c.run.relics = { 'advanced-catcher': stacks }
+  const input = journeyBattleInput(content, c)
+  const permit = Object.values(input.options!.opening!.players!)
+    .flatMap(p => p.marks ?? [])
+    .find(m => m.baseId === 'expedition/capture-permit')
+  expect(permit?.params?.chance).toBeCloseTo(expected)
+  const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const observer = observeBattle(content, c.run, host)
+  try {
+    await host.ready()
+    const turn = (await host.waitForPendingDecision()).selections[0]
+    await host.submitAction(turn.find(s => s.type === 'use-skill')!)
+    const { campaign } = await observer.settle(c)
+    const phase = campaign.run.phase
+    expect(phase.kind).toBe('capture')
+    if (phase.kind !== 'capture') throw Error('Missing capture')
+    expect(phase.baseChance).toBeCloseTo(expected)
+    if (expected === 1) {
+      const window = captureWindow(content, campaign)
+      window.actions.execute(window.throwBall('regular'))
+      expect(window.actions.checkpoint.state.run.phase.kind).toBe('recruit')
+      expect(window.actions.checkpoint.state.run.capsules.regular).toBe(4)
+    }
+  } finally {
+    observer.dispose()
     await host.cleanup()
   }
 })

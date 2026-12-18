@@ -17,8 +17,11 @@ import {
   restore,
   roadWindow,
   type WorldDefinition,
+  type RoadEvent,
 } from '../src'
-import { grow } from '../src/world/roster'
+import { GameRng } from '@arcadia-eternity/battle/engine'
+import { identity } from '../src/run/party'
+import { encounterFor, grow } from '../src/world/roster'
 import { exits, schedule, forecast } from '../src/world/schedule'
 import { groups, index, config } from './base'
 
@@ -62,11 +65,11 @@ const spec: WorldDefinition = {
   chapters: areas.map(() => ({ first: 8, last: 18, challenge: 21, trainers: [4] })),
   ending: [92, 94, 97, 100],
 }
-function register(world: WorldDefinition) {
+function register(world: WorldDefinition, events: RoadEvent[] = []) {
   const families = config.families.map(f =>
     f.id === 'sadan' ? { ...f, finale: { required: ['dilan'], roster: ['xiuxiu'], minimum: 1 } } : f,
   )
-  return registerExpedition(index, groups, { ...config, families }, undefined, world)
+  return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events)
 }
 it('continues only common wild fights and uses exactly the manual road transition', () => {
   const c = start()
@@ -452,6 +455,20 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   const enemy = next.run.phase.encounter.enemies[0]
   expect(Object.fromEntries(o.scan!.map(row => [row.stat, row.value]))).toEqual(enemy.ivs)
   const battle = journeyBattleInput(game, next)
+  const opening = (relics: Record<string, number>, previousLead?: string) =>
+    Object.values(
+      journeyBattleInput(game, { ...next, run: { ...next.run, relics, previousLead } }).options!.opening!.players!,
+    )[0].rage
+  expect(opening({ battery: 1 })).toBe(35)
+  expect(opening({ baton: 1 }, c.run.lead)).toBeUndefined()
+  expect(opening({ baton: 1 }, '123456789012345678901')).toBe(45)
+  const scanned = structuredClone(c)
+  const family = game.forSpecies(enemy.species)!.id
+  if (family !== 'dilan')
+    scanned.profile = collect(game, scanned.profile, { family, ivs: enemy.ivs, nature: enemy.nature }, 'capture')
+  scanned.profile.collection[family].best = { ...enemy.ivs, hp: 0 }
+  const rows = roadWindow(game, scanned).offers[0].scan!
+  expect(rows.filter(row => row.improves).map(row => row.stat)).toEqual(enemy.ivs.hp > 0 ? ['hp'] : [])
   expect(Object.values(battle.options!.opening!.players!).some(p => p.rage === 100)).toBe(true)
   const again = journey(restore(game, owner, checkpointFor(game, owner, 4, next)).campaign)
   expect(journeyBattleInput(game, again)).toEqual(battle)
@@ -586,4 +603,83 @@ it('chooses between awakening and keeping sand, then preserves one free ordinary
     }
   }
   throw Error('Missing sand event')
+})
+
+it('reveals the third reachable route with the atlas and restores a battle entered from it', () => {
+  const c = start()
+  c.run.path = roadWindow(game, c).offers[0].path
+  c.run.wins = 10
+  const standard = roadWindow(game, c)
+  expect(standard.offers).toHaveLength(2)
+  c.run.relics = { atlas: 1 }
+  const mapped = roadWindow(game, c)
+  expect(mapped.offers).toHaveLength(3)
+  const extra = mapped.offers.find(offer => !standard.offers.some(old => old.key === offer.key))!
+  mapped.actions.execute(mapped.proceed(extra.key))
+  const next = mapped.actions.checkpoint.state
+  expect(next.run.path).toEqual(extra.path)
+  expect(restore(game, owner, checkpointFor(game, owner, 1, next)).campaign).toEqual(next)
+})
+
+it('increases the availability of native common hidden moves without leaking trial or rare moves', () => {
+  const c = start()
+  const stop = {
+    kind: 'wild' as const,
+    id: 'potential',
+    location: 'water',
+    region: 'water',
+    roster: ['pet_dilante'],
+    level: 60,
+    capture: 0.5,
+  }
+  const counts = [0, 1, 4].map(stacks => {
+    const relics: Record<string, number> = stacks ? { potential: stacks } : {}
+    return Array.from({ length: 96 }, (_, i) =>
+      encounterFor(game, { ...c.run, seed: 'potential-' + i, relics }, stop),
+    ).filter(e => {
+      const hidden = e.capture?.hidden
+      if (hidden) {
+        expect(game.family('dilan').common).toContain(hidden)
+        expect(e.enemies[0].skills).toContain(hidden)
+      }
+      return !!hidden
+    }).length
+  })
+  expect(counts[0]).toBeGreaterThan(0)
+  expect(counts[1]).toBeGreaterThan(counts[0])
+  expect(counts[2]).toBe(96)
+})
+
+it('boosts eligible rare events without raising the independent clue threshold', () => {
+  const option = { key: 'leave', label: '离开', apply: (state: ReturnType<typeof start>) => state }
+  const offer = (title: string) => ({ title, text: title, options: [option] })
+  const events: RoadEvent[] = [
+    { id: 'trace-test', rare: true, chance: 10, offer: ctx => (ctx.camp ? undefined : offer('线索')) },
+    { id: 'rare-test', rare: true, offer: () => offer('稀有') },
+    { id: 'common-test', offer: () => offer('普通') },
+  ]
+  const route = register(spec, events)
+  const c = start()
+  const origin = (seed: string) => roadWindow(route, { ...c, run: { ...c.run, seed } }).offers[0].path
+  const road = (seed: string, wins: number, stacks: number) =>
+    roadWindow(route, {
+      ...c,
+      run: { ...c.run, seed, wins, path: origin(seed), relics: stacks ? { radar: stacks } : {} },
+    })
+  const counts = [0, 3].map(
+    stacks =>
+      Array.from({ length: 120 }, (_, i) => road('radar-' + i, 10, stacks)).filter(
+        window => window.event?.id === 'rare-test',
+      ).length,
+  )
+  expect(counts[1]).toBeGreaterThan(counts[0])
+  const boundary = Array.from({ length: 96 }, (_, i) => 'trace-' + i).find(seed => {
+    const event = identity(seed, 'event', 0, origin(seed)[0])
+    const draw = new GameRng(identity(event, 'trace-test', 'trace')).nextInt(1, 10000)
+    return draw > 1000 && draw <= 1750
+  })!
+  expect(boundary).toBeDefined()
+  const scheduled = new GameRng(identity(boundary, 'event', 0, origin(boundary)[0])).nextInt(2, 5)
+  expect(road(boundary, scheduled, 0).event?.id).not.toBe('trace-test')
+  expect(road(boundary, scheduled, 3).event?.id).not.toBe('trace-test')
 })

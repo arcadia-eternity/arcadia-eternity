@@ -166,6 +166,7 @@ it('locks only the selected water route and resumes all five passengers through 
   let current = choose(grass, 'escort')
   expect(current.profile).toEqual(grass.profile)
   expect(current.run.team).toEqual(grass.run.team)
+  current = reload({ ...current, run: { ...current.run, relics: { ...current.run.relics, atlas: 1 } } })
   const accepted = roadWindow(game, current)
   expect(accepted.event).toBeUndefined()
   expect(accepted.offers.map(o => o.stop.region)).toEqual(['water'])

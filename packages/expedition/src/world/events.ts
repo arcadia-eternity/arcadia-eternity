@@ -132,12 +132,14 @@ function draw(content: ExpeditionContent, world: World, current: Journey) {
       : [],
   )
   if (!scheduled && !milestones.size) return
-  const discovery = content.rewards.benefits(run).discovery + (content.companions.benefits(run).lucky ? 25 : 0)
+  const luck = content.companions.benefits(run).lucky ? 25 : 0
+  // Radar improves the weighted pool of eligible events. Trace rolls have their own gate.
+  const discovery = content.rewards.benefits(run).discovery + luck
   const slots = camp ? [] : openSlots(world, run)
   const pool = content.events.flatMap(def => {
     if (!scheduled && !milestones.has(def.id)) return []
     if (follow && def.followUp !== follow) return []
-    if (def.chance && new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + discovery))
+    if (def.chance && new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + luck))
       return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
     if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
