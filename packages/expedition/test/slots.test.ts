@@ -1,0 +1,266 @@
+import { it, expect } from 'vitest'
+import { individualValueSpread } from '@arcadia-eternity/const'
+import {
+  checkpointFor,
+  collect,
+  createMember,
+  launch,
+  newProfile,
+  recallWindow,
+  roadWindow,
+  marketWindow,
+  registerRewards,
+  standardEconomy,
+  registerExpedition,
+  restore,
+  journey,
+  recordCapture,
+  captureWindow,
+  starterOptions,
+  type WorldDefinition,
+  type Journey,
+} from '../src'
+import { emblemReward } from '../src/standard/emblem'
+import { memoryRewards, getRecallChoices } from '../src/standard/memory'
+import { fits, selectLoadout } from '../src/world/slots'
+import { grow, encounterFor } from '../src/world/roster'
+import { groups, index, config } from './base'
+
+const north = ['grass', 'water', 'fire', 'ice']
+const areas = [...north, 'wind', 'bug']
+const site = (species: string) => ({ species, location: species })
+const world: WorldDefinition = {
+  revision: 'slot-contract',
+  origins: north,
+  regions: areas.map(id => ({
+    id,
+    name: id,
+    common: [site('pet_qilu')],
+    uncommon: [],
+    leaders: [site('pet_buer')],
+    exits: north.includes(id) ? north.filter(k => k !== id) : undefined,
+  })),
+  chapters: areas.map(() => ({ first: 8, last: 18, challenge: 21, trainers: [] })),
+  invitations: [],
+  stories: [
+    {
+      id: 'satan',
+      title: '七宗炼狱',
+      hint: '裂隙',
+      warning: '变身',
+      rare: [site('pet_buer'), site('pet_lanmiao')],
+      guards: ['pet_qilu'],
+      guardCount: 1,
+      guardSite: '七宗回廊',
+      final: site('pet_sadan'),
+      moves: ['skill_mingwangmieshi'],
+    },
+  ],
+  ending: [92, 94, 97, 100],
+  budget: 10,
+  startLevel: 15,
+  training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
+  growth: [
+    { from: 'pet_dilan', to: 'pet_didilan', level: 16 },
+    { from: 'pet_didilan', to: 'pet_dilante', level: 32 },
+  ],
+}
+const catalog = registerRewards({
+  ...standardEconomy,
+  relics: standardEconomy.relics.filter(d => d.id === 'memory-spores'),
+  weights: { ...standardEconomy.weights, memory: 10 },
+  items: [...memoryRewards(index)],
+})
+const content = registerExpedition(
+  index,
+  groups,
+  {
+    ...config,
+    families: config.families.map(f =>
+      f.id === 'sadan' ? { ...f, finale: { required: ['dilan'], roster: ['xiuxiu'], minimum: 1 } } : f,
+    ),
+  },
+  catalog,
+  world,
+)
+const account = { account: 'slots', platform: 'lamp' } as const
+const normals = ['skill_paida', 'skill_shuipao', 'skill_tuoli', 'skill_ruodiangongji']
+const old = 'skill_paida'
+const hidden = 'skill_shuihuajianshe'
+function start() {
+  const profile = collect(
+    content,
+    newProfile('slots'),
+    { family: 'dilan', ivs: individualValueSpread(20), nature: 'Hardy' },
+    'starter',
+  )
+  const c = launch(content, { profile, run: null, attempts: 0 }, 'seed', [
+    starterOptions(content, profile, 'dilan').choice,
+  ])
+  return c
+}
+function restored(c: Journey) {
+  const saved = checkpointFor(content, account, 1, c)
+  return journey(restore(content, account, JSON.parse(JSON.stringify(saved))).campaign)
+}
+it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
+  const c = start()
+  const fifth = [...normals, hidden]
+  expect(fits(index, fifth)).toBe(false)
+  expect(fits(index, ['skill_wujindaxuanwo', 'skill_mingwangmieshi'])).toBe(false)
+  expect(selectLoadout(index, [...fifth, 'skill_wujindaxuanwo'])).toEqual([...normals, 'skill_wujindaxuanwo'])
+  c.profile.collection.dilan.hidden.push(hidden)
+  expect(() =>
+    launch(content, { profile: c.profile, run: null, attempts: 0 }, 'invalid', [
+      { ...starterOptions(content, c.profile, 'dilan').choice, skills: fifth },
+    ]),
+  ).toThrow(/普通/)
+  c.run.team[0].skills = fifth
+  expect(() => restored(c)).toThrow(/普通/)
+  delete c.run.slotRules
+  expect(restored(c).run.team[0].skills).toEqual(fifth)
+})
+it('keeps a chosen empty slot after natural evolution and lets a player undo the removal with its gems intact', () => {
+  const c = start()
+  c.run.team[0].partnerGems = { lightweight: 1 }
+  // The selected attack can be parked even in a full loadout.
+  const road = roadWindow(content, c)
+  road.actions.execute(road.remove(c.run.lead, old))
+  const changed = road.actions.checkpoint.state
+  const grown = grow(content, changed.run)
+  expect(grown.team[0].species).toBe('pet_didilan')
+  expect(grown.team[0].skills).toEqual(normals.slice(1))
+  const back = roadWindow(content, { ...c, run: grown })
+  back.actions.execute(back.equip(grown.lead, old))
+  expect(back.actions.checkpoint.state.run.team[0].skills).toEqual([...normals.slice(1), old])
+  expect(back.actions.checkpoint.state.run.team[0].partnerGems).toEqual({ lightweight: 1 })
+  expect(c.run.team[0].skills).toEqual(normals)
+})
+it('limits a mushroom to one owner, persists spore uses and restores the road on stop without learning an unearned move', () => {
+  const c = start()
+  c.run.path = roadWindow(content, c).offers[0].path
+  c.run.wins = 1
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  c.run.relics = { 'memory-spores': 2 }
+  const target = c.run.lead
+  expect(getRecallChoices(content, c, target)).toEqual([])
+  c.profile.collection.dilan.hidden.push(hidden, 'skill_yanmo')
+  const shop = marketWindow(content, c)
+  shop.actions.execute(shop.take('memory-mushroom', target))
+  const granted = restored(shop.actions.checkpoint.state)
+  expect(() =>
+    restored({ ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
+  ).toThrow(/Invalid recall/)
+  const first = recallWindow(content, granted)
+  expect(first.remaining).toBe(3)
+  expect(() => roadWindow(content, granted)).toThrow()
+  expect(first.actions.canExecute(first.learn(hidden, null))).toBe(false)
+  expect(first.actions.canExecute(first.learn('skill_dixiulazhinu', old))).toBe(false)
+  first.actions.execute(first.learn(hidden, old))
+  const second = recallWindow(content, restored(first.actions.checkpoint.state))
+  expect(second.remaining).toBe(2)
+  expect(second.member.id).toBe(target)
+  expect(second.member.skills).toContain(hidden)
+  expect(second.choices.map(k => k.move)).toContain(old)
+  second.actions.execute(second.learn(old, hidden))
+  const last = recallWindow(content, restored(second.actions.checkpoint.state))
+  expect(last.remaining).toBe(1)
+  last.actions.execute(last.stop())
+  const complete = restored(last.actions.checkpoint.state)
+  expect(complete.run.recall).toBeUndefined()
+  expect(complete.run.team[0].skills).toEqual(normals)
+  expect(complete.profile).toEqual(c.profile)
+  expect(roadWindow(content, complete).offers.length).toBeGreaterThan(0)
+})
+it('rolls only native wild emblems deterministically, carries them on capture and never grants them to a starter', () => {
+  const c = start()
+  const stop = {
+    id: 'wild',
+    kind: 'wild' as const,
+    location: 'water',
+    region: 'water',
+    level: 15,
+    roster: ['pet_dilan'],
+    capture: 0.5,
+  }
+  const rolls = Array.from(
+    { length: 48 },
+    (_, i) => encounterFor(content, { ...c.run, seed: String(i) }, stop).enemies[0],
+  )
+  const i = rolls.findIndex(m => m.emblem)
+  expect(i).toBeGreaterThanOrEqual(0)
+  const target = rolls[i]
+  expect(target.emblem).toBe('mark_emblem_zhuiji')
+  expect(encounterFor(content, { ...c.run, seed: String(i) }, stop).enemies[0]).toEqual(target)
+  expect(encounterFor(content, { seed: String(i), wins: 0 }, stop).enemies[0].emblem).toBeUndefined()
+  const taken = recordCapture(content, c, target, 1)
+  const phase = captureWindow(content, taken)
+  phase.actions.execute(phase.recruit('append'))
+  const result = phase.actions.checkpoint.state
+  expect(result.run.team[1].emblem).toBe(target.emblem)
+  const again = launch(content, { profile: result.profile, run: null, attempts: 1 }, 'again', [
+    starterOptions(content, result.profile, 'dilan').choice,
+  ])
+  expect(again.run.team[0].emblem).toBeUndefined()
+})
+it('requires a living partner before a paired emblem can be offered or applied', () => {
+  const c = start()
+  const pair = ['pet_dayanzai', 'pet_maoguai'].map(species =>
+    createMember(content, species, {
+      species,
+      name: species,
+      skills: [old],
+      nature: 'Hardy',
+      ivs: individualValueSpread(20),
+      level: 30,
+    }),
+  )
+  const d = emblemReward(index)
+  c.run.team = [pair[0]]
+  const target = pair[0].id + '/mark_emblem_pengyou'
+  expect(d.targets(c.run)).not.toContain(target)
+  expect(() => d.apply(c, target, catalog.benefits(c.run))).toThrow()
+  c.run.team = pair
+  expect(d.targets(c.run)).toContain(target)
+  expect(d.targets(c.run)).toContain(pair[1].id + '/mark_emblem_huoban')
+  pair[1].hp = 0
+  expect(d.targets(c.run)).not.toContain(target)
+})
+
+it('returns to the same sold shelf after a paid recall and rejects a second purchase', () => {
+  const c = start()
+  c.run.path = roadWindow(content, c).offers[0].path
+  c.run.wins = 1
+  c.run.coins = 1000
+  const key = 'memory-mushroom'
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0, offers: { free: [], shelf: [key], bound: {}, sold: [] } }
+  c.profile.collection.dilan.hidden.push(hidden)
+  const market = marketWindow(content, c)
+  market.actions.execute(market.buy(key, c.run.lead, 'shop'))
+  const paid = restored(market.actions.checkpoint.state)
+  expect(paid.run.coins).toBe(600)
+  expect(market.actions.canExecute(market.pass())).toBe(false)
+  const panel = recallWindow(content, paid)
+  panel.actions.execute(panel.learn(hidden, old))
+  const done = restored(panel.actions.checkpoint.state)
+  expect(done.run.recall).toBeUndefined()
+  expect(done.run.phase).toMatchObject({ kind: 'reward', offers: { shelf: [key], sold: [key] } })
+  const resumed = marketWindow(content, done)
+  expect(resumed.actions.canExecute(resumed.buy(key, c.run.lead, 'shop'))).toBe(false)
+})
+
+it('preserves the last attack and learns a natural climax beside four occupied normal slots', () => {
+  const c = start()
+  const m = c.run.team[0]
+  m.skills = [old, 'skill_tuoli']
+  const support = roadWindow(content, c)
+  expect(support.actions.canExecute(support.remove(m.id, old))).toBe(true)
+  m.partnerGems = { selfless: 1 }
+  const road = roadWindow(content, c)
+  expect(road.actions.canExecute(road.remove(m.id, old))).toBe(false)
+  m.level = 70
+  m.skills = [...normals]
+  const evolved = grow(content, c.run).team[0]
+  expect(evolved.species).toBe('pet_dilante')
+  expect(evolved.skills).toEqual([...normals, 'skill_wujindaxuanwo'])
+})

@@ -1,5 +1,6 @@
 import { maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { contract } from '../world/contractSchema'
 import { evidence } from './evidence'
 import { capacity, count, id, voucher } from '../profile/eggs'
 import { team, member, standardLength } from './member'
@@ -9,16 +10,19 @@ import { profileSchema } from '../profile/profile'
 export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
 export type Capsule = z.infer<typeof capsule>
 export const stock = z.record(capsule, count.max(99))
+export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 export const encounter = z
   .strictObject({
     id,
     location: id.optional(),
     region: id.optional(),
     invitation: z.boolean().optional(),
+    trainer: z.enum(trainerRoles).optional(),
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
   })
+  .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
 export type Encounter = z.infer<typeof encounter>
@@ -36,10 +40,13 @@ const phase = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('reward'),
     round: count,
+    redrawUsed: z.literal(true).optional(),
+    counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
     sequence: count,
     offers: z
       .strictObject({
         free: z.array(id),
+        treasure: id.optional(),
         shelf: z.array(id),
         sold: z.array(id),
         bound: z.record(id, z.string().min(1).max(512)),
@@ -53,6 +60,7 @@ const phase = z.discriminatedUnion('kind', [
 // Display-only facts from the most recent victory. They never grant progress on load.
 const victoryReport = z.strictObject({
   income: count,
+  relics: z.array(id).optional(),
   tickets: z.partialRecord(voucher, z.int().positive()),
   hatched: z.array(z.strictObject({ family: id, hidden: id.optional() })).max(capacity),
   growth: z
@@ -67,6 +75,7 @@ const victoryReport = z.strictObject({
     )
     .max(6),
 })
+const trialUnlock = z.strictObject({ wins: count.max(standardLength), family: id, skill: id })
 export const runSchema = z
   .strictObject({
     seed: id,
@@ -77,11 +86,32 @@ export const runSchema = z
       .max(6)
       .refine(s => new Set(s).size === s.length)
       .optional(),
+    recruited: z
+      .array(id)
+      .refine(ids => new Set(ids).size === ids.length)
+      .optional(),
     starters: z.array(id).min(1).max(6),
     wins: count.max(standardLength),
     wildMoves: z.literal(1).optional(),
+    themedTrainers: z.literal(1).optional(),
+    slotRules: z.literal(1).optional(),
+    recall: z.strictObject({ member: z.nanoid(), remaining: z.int().min(1).max(3) }).optional(),
+    contracts: z.literal(1).optional(),
+    contract: contract.optional(),
+    spentInvites: z
+      .array(id)
+      .max(56)
+      .refine(keys => keys.length === new Set(keys).size)
+      .optional(),
+    treasureWin: count.positive().max(56).optional(),
+    forfeitPick: count.max(55).optional(),
+    nextRageCost: z.literal(15).optional(),
+    tailwind: z.literal(true).optional(),
+    scoutedUntil: count.max(56).optional(),
     report: victoryReport.optional(),
-    unlock: z.strictObject({ wins: count.max(standardLength), family: id, skill: id }).optional(),
+    unlock: trialUnlock.optional(),
+    otherUnlocks: z.array(trialUnlock).min(1).optional(),
+    trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
     visit: z.strictObject({ wins: count.max(56), id, choice: id }).optional(),
     missed: z.strictObject({ wins: count.max(56), species: id }).optional(),
     dream: z.strictObject({ wins: count.max(48), species: id, source: count.max(48) }).optional(),

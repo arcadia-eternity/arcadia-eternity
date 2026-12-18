@@ -11,6 +11,7 @@ export function gemEffect<T extends sdk.Trigger>(
 }
 export type GemFrame = sdk.EffectFrame
 export type GemBinding = {
+  matches: (ctx: GemFrame, skillId: string) => boolean
   skills: (ctx: GemFrame) => readonly string[]
   stacks: (ctx: GemFrame) => number
   mark: (id: string) => BaseMark
@@ -45,6 +46,7 @@ export function authoredGems(
       }
       for (const { gem, key, build } of entries) {
         const effect = build({
+          matches: (ctx, skillId) => load(ctx).moves.some(m => m.skill === skillId && m.keys.includes(gem)),
           skills: ctx =>
             load(ctx)
               .moves.filter(m => m.keys.includes(gem))

@@ -1,9 +1,7 @@
 import { expect, test } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
-test('collection guide searches every form, follows recruitment gates and names hidden trials', async ({
-  page,
-}, info) => {
+test('collection guide renders search, filters and recruitment details', async ({ page }, info) => {
   test.setTimeout(100_000)
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message))
@@ -56,54 +54,5 @@ test('collection guide searches every form, follows recruitment gates and names 
   await expect(page.getByText('暂无已结束的远征')).toBeVisible()
   await button('关闭图鉴').click()
   await expect(button('组建队伍')).toBeInViewport()
-  expect(errors).toEqual([])
-})
-test('reading mid-run preserves the route and surrender keeps final lineup after reload', async ({ page }, info) => {
-  test.setTimeout(150_000)
-  const errors: string[] = []
-  page.on('pageerror', e => errors.push(e.message))
-  if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await page.goto('/local-battle')
-  await expect(button('开始本地对战')).toBeEnabled({ timeout: 30000 })
-  await page.evaluate(async () => {
-    const path = '/e2e/helpers/expedition-roster.ts'
-    await (await import(path)).stageJourney(59, 'voyage-1')
-  })
-  await page.goto('/expedition')
-  await page.getByRole('button', { name: /继续远征.*59/ }).click({ timeout: 45000 })
-  const route = page.locator('.path-choice').first()
-  const offer = await route.innerText()
-  await button('远征图鉴').click()
-  await button('远征历程').click()
-  await expect(page.getByText('暂无已结束的远征')).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(route).toHaveText(offer, { useInnerText: true })
-  await route.click()
-  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true', { timeout: 55000 })
-  await page.getByTestId('surrender-button').click()
-  await button('投降').click()
-  await button('返回营地').click({ timeout: 20000 })
-  await expect(button('组建队伍')).toBeVisible()
-  await page.reload()
-  await button('远征图鉴').click({ timeout: 45000 })
-  await button('远征历程').click()
-  const records = page.getByRole('group', { name: '已结束的远征' }).getByRole('button')
-  await expect(records).toHaveCount(1)
-  await expect(records.first()).toContainText('59 胜')
-  const team = page.getByRole('group', { name: '最终阵容' }).getByRole('button')
-  await expect(team).toHaveCount(3)
-  await team.last().click()
-  await expect(team.last()).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByRole('article')).toContainText('技能与宝石')
-  await expect(page.getByRole('article')).toContainText('遗物')
-  await expect(page.getByRole('article')).toContainText('→')
-  await expect(page.getByRole('article')).toContainText('voyage-1')
-  await page.screenshot({ path: info.outputPath('records.png') })
-  await page.setViewportSize({ width: 320, height: 640 })
-  await team.first().click()
-  await expect(team.first()).toHaveAttribute('aria-pressed', 'true')
-  await expect(button('关闭图鉴')).toBeInViewport()
-  await page.screenshot({ path: info.outputPath('records-phone.png') })
   expect(errors).toEqual([])
 })

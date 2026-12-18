@@ -22,8 +22,18 @@ export const member = z.strictObject({
     .min(1)
     .max(maxEquippedSkills)
     .refine(s => new Set(s).size === s.length),
+  autoLearn: z.literal(false).optional(),
+  forgotten: z
+    .array(id)
+    .refine(m => new Set(m).size === m.length)
+    .optional(),
+  unequipped: z
+    .array(id)
+    .refine(m => new Set(m).size === m.length)
+    .optional(),
   ability: id.optional(),
   emblem: id.optional(),
+  blessing: z.literal('revival').optional(),
   partnerGems: z.record(id, z.int().positive()).optional(),
   gems: z
     .record(

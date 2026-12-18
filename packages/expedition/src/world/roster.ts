@@ -3,6 +3,9 @@ import { individualValueSpread, maxEquippedSkills, StatType, trainingLimits } fr
 import type { ExpeditionContent } from '../content'
 import { createMember, identity } from '../run/party'
 import { encounter, type Journey, type Member, type Run } from '../run/state'
+import { selectLoadout, fits } from './slots'
+import { canRecommend } from '../standard/emblem'
+import { trainerLoadout } from '../standard/trainers'
 import type { Stop } from './schedule'
 import { breaks } from './registry'
 
@@ -17,16 +20,30 @@ export function ordinaryMoves(index: ContentIndex, species: string, level: numbe
     ),
   ]
 }
-function loadout(index: ContentIndex, species: string, level: number) {
+export function learnOrdinary(
+  index: ContentIndex,
+  m: Member,
+  species: string,
+  level: number,
+  retained: readonly string[] = m.skills,
+) {
+  if (m.autoLearn === false && retained.length) return [...retained]
+  const pool = ordinaryMoves(index, species, level).filter(k => !m.forgotten?.includes(k) && !m.unequipped?.includes(k))
+  return selectLoadout(index, pool, retained)
+}
+function loadout(index: ContentIndex, species: string, level: number, strict: boolean) {
   const pool = ordinaryMoves(index, species, level)
-  const latest = pool.slice(-maxEquippedSkills)
+  const latest = strict ? selectLoadout(index, [...pool].reverse()).reverse() : pool.slice(-maxEquippedSkills)
   const attack = (move: string) => {
     const s = index.getSkill(move)
     return s.power > 0 && s.rage <= 20
   }
   if (!latest.some(attack)) {
     const opener = pool.reverse().find(attack)
-    if (opener) latest[0] = opener
+    if (opener) {
+      if (strict) return selectLoadout(index, latest.slice().reverse(), [opener])
+      latest[0] = opener
+    }
   }
   if (!latest.length) throw Error('No usable moves: ' + species)
   return latest
@@ -34,7 +51,7 @@ function loadout(index: ContentIndex, species: string, level: number) {
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildMoves'> & Partial<Pick<Run, 'relics'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'slotRules'> & Partial<Pick<Run, 'relics'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -45,7 +62,9 @@ export function encounterFor(
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
-    const skills = stop.moves ?? loadout(content.index, species, level)
+    const skills =
+      stop.moves ??
+      trainerLoadout(content.index, stop, species, i, loadout(content.index, species, level, !!run.slotRules))
     if (run.wildMoves && stop.kind === 'wild' && stop.capture && !stop.moves) {
       const family = content.forSpecies(species)!
       const natural = content.index
@@ -59,12 +78,18 @@ export function encounterFor(
       const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         const slot =
-          skills.length < maxEquippedSkills
+          skills.length < maxEquippedSkills && (!run.slotRules || fits(content.index, [...skills, choice]))
             ? skills.length
-            : skills.findIndex((_, i) =>
-                skills.some(
-                  (id, j) => j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
-                ),
+            : skills.findIndex(
+                (_, i) =>
+                  (!run.slotRules ||
+                    fits(
+                      content.index,
+                      skills.map((v, j) => (i === j ? choice : v)),
+                    )) &&
+                  skills.some(
+                    (id, j) => j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
+                  ),
               )
         if (slot >= 0) {
           skills[slot] = choice
@@ -72,7 +97,7 @@ export function encounterFor(
         }
       }
     }
-    return createMember(content, seed, {
+    const enemy = createMember(content, seed, {
       name: world.name(species),
       species,
       level,
@@ -80,9 +105,16 @@ export function encounterFor(
       nature: content.natures[rng.nextInt(0, content.natures.length - 1)],
       skills,
     })
+    if (run.slotRules && stop.kind === 'wild' && stop.capture && !stop.moves) {
+      const eligible = content.index.getSpecies(species).emblem.filter(k => canRecommend(k))
+      const draw = new GameRng(identity(seed, 'wild-emblem'))
+      if (eligible.length && draw.nextInt(1, 4) === 1) enemy.emblem = eligible[draw.nextInt(0, eligible.length - 1)]
+    }
+    return enemy
   })
   return encounter.parse({
     kind: stop.kind,
+    ...(stop.trainer ? { trainer: stop.trainer } : {}),
     id: stop.id,
     region: stop.region,
     location: stop.location,
@@ -95,9 +127,10 @@ export function encounterFor(
 export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
   const family = content.forSpecies(m.species)
   if (!family) throw Error('Unknown team member')
-  return [
-    ...new Set([...ordinaryMoves(content.index, m.species, m.level), ...c.profile.collection[family.id].hidden]),
-  ].filter(move => !m.skills.includes(move))
+  const extras = c.run.slotRules ? (m.unequipped ?? []) : c.profile.collection[family.id].hidden
+  return [...new Set([...ordinaryMoves(content.index, m.species, m.level), ...extras])].filter(
+    move => !m.skills.includes(move) && !m.forgotten?.includes(move),
+  )
 }
 
 // Automatic changes preserve member id, HP fraction, fainted state and gem bindings.
@@ -123,17 +156,14 @@ export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/
       species = next.to
       next = world.evolution(species)
     }
-    const skills = [...m.skills]
-    for (const move of ordinaryMoves(content.index, species, level)) {
-      if (skills.length >= maxEquippedSkills) break
-      if (!skills.includes(move)) skills.push(move)
-    }
+    const skills = learnOrdinary(content.index, m, species, level)
     const form = content.index.getSpecies(species)
     const changes =
       species === m.species
         ? {}
         : {
             name: world.name(species),
+            blessing: undefined,
             ability: form.ability[0],
             emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
           }

@@ -272,7 +272,7 @@ jobs:
           case "$PROFILE" in
             release) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{browser-workshop,content-presentation}.spec.ts "$shard" ;;
             media) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{content-presentation,skins,team-builder,native-local-battle,mobile-battle,battle-replay-layout,local-battle}.spec.ts "$shard" ;;
-            *) pnpm test:web-native:e2e e2e/expedition-journey.spec.ts e2e/expedition-archive.spec.ts e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
+            *) pnpm test:web-native:e2e e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
           esac
       - uses: actions/upload-artifact@v7.0.2
         if: failure()

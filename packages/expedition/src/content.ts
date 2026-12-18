@@ -19,6 +19,7 @@ const definition = z.strictObject({
   common: ids,
   rare: ids,
   trial: ids,
+  recruitFirst: z.literal(true).optional(),
   finale: z.strictObject({ required: ids, roster: ids, minimum: z.int().positive() }).optional(),
   egg: z.strictObject({ tier, weight: z.int().positive(), candy: z.int().positive() }).optional(),
 })
@@ -70,6 +71,7 @@ export function registerExpedition(
       if (discount.cost >= (i ? family.discounts[i - 1].cost : family.cost)) throw Error('Invalid discount')
     for (const list of [family.common, family.rare, family.trial, family.discounts]) Object.freeze(list)
     for (const discount of family.discounts) Object.freeze(discount)
+    if (family.recruitFirst && (family.egg || family.finale)) throw Error('Conflicting first recruitment sources')
     if (family.finale) {
       const gate = family.finale
       if (family.egg || !gate.required.length || gate.minimum > gate.roster.length) throw Error('Invalid finale gate')
@@ -92,6 +94,7 @@ export function registerExpedition(
       }
     }
   function canCapture(f: Family, p: Profile, kind: string) {
+    if (f.recruitFirst) return kind === 'recruit' || (kind === 'wild' && Object.hasOwn(p.collection, f.id))
     const gate = f.finale
     if (!gate) return true
     return (
@@ -102,17 +105,15 @@ export function registerExpedition(
     )
   }
   const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined
-  // A compatible economy version must match the exact same host, families and world.
-  const digest = (economy: string) =>
-    sha256Hex(
-      JSON.stringify([
-        index.revision,
-        economy,
-        config,
-        [...bySpecies].map(([species, f]) => [species, f.id]),
-        ...(world ? [world.spec] : []),
-      ]),
-    )
+  const revision = sha256Hex(
+    JSON.stringify([
+      index.revision,
+      rewards.revision,
+      config,
+      [...bySpecies].map(([species, f]) => [species, f.id]),
+      ...(world ? [world.spec] : []),
+    ]),
+  )
   return {
     world,
     trial: (key: string) => rules.get(key),
@@ -121,8 +122,8 @@ export function registerExpedition(
     canCapture,
     rewards,
     index,
-    revision: digest(rewards.revision),
-    compatibleRevisions: Object.freeze(rewards.compatibleRevisions.map(digest)),
+    revision,
+    formsOf: (family: string): readonly string[] => [...(source.get(family) ?? [])],
     natures: Object.freeze(config.natures),
     families: Object.freeze(config.families),
     family,

@@ -14,7 +14,8 @@ function medicine(id: string, rarity: Rarity, supplyPrice: number, amount: numbe
     rarity,
     supplyPrice,
     targets: r => r.team.filter(m => (revive ? m.hp === 0 : m.hp > 0 && m.hp < 1)).map(m => m.id),
-    apply: (c, target) => modify(c, target, m => ({ ...m, hp: Math.min(1, m.hp + amount) })),
+    apply: (c, target, b) =>
+      modify(c, target, m => ({ ...m, hp: Math.min(1, m.hp + amount * (revive ? 1 : 1 + b.healPercent / 100)) })),
   }
 }
 function effort(amount: number, rarity: Rarity): Reward {
@@ -115,71 +116,6 @@ export const standardEconomy: Economy = {
       }),
     })),
   ],
-  relics: [
-    ...expeditionRelics,
-    {
-      id: 'treasure-bowl',
-      rarity: 'rare',
-      limit: 5,
-      milestones: [20],
-      overflowIncome: 3,
-      contribute: (b, n) => {
-        b.incomePercent += 20 * n
-      },
-    },
-    {
-      id: 'hourglass',
-      rarity: 'legendary',
-      limit: 1,
-      fixedOnly: true,
-      milestones: [40],
-      overflowIncome: 3,
-      contribute: b => {
-        b.lockQuality = true
-      },
-    },
-    {
-      id: 'gold-capsule',
-      rarity: 'rare',
-      limit: 2,
-      fixedOnly: true,
-      milestones: [10, 30],
-      contribute: (b, n) => {
-        b.freeSlots += n
-      },
-    },
-    {
-      id: 'guild-card',
-      rarity: 'epic',
-      limit: 3,
-      contribute: (b, n) => {
-        b.discountPercent += 15 * n
-      },
-    },
-    {
-      id: 'lucky-coin',
-      rarity: 'rare',
-      limit: 3,
-      contribute: (b, n) => {
-        b.refundPercent += 20 * n
-      },
-    },
-    {
-      id: 'incubator',
-      rarity: 'epic',
-      limit: 2,
-      contribute: (b, n) => {
-        b.incubation += n
-      },
-    },
-    {
-      id: 'advanced-catcher',
-      rarity: 'rare',
-      limit: 3,
-      contribute: (b, n) => {
-        b.capturePoints += 10 * n
-      },
-    },
-  ],
+  relics: expeditionRelics,
 }
 export const standardRewards = registerRewards(standardEconomy)

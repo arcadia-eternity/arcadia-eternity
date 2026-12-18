@@ -1,9 +1,15 @@
+import { verifyGrowth } from './verify-expedition-growth.ts'
+import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
+import { verifyPhantom } from './verify-expedition-phantom.ts'
+import { verifyTrialRoutes } from './verify-expedition-trials.ts'
+import { verifyInvitations } from './verify-expedition-invitations.ts'
+import { verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 import { expeditionRelease, withExpeditionProject } from './expedition-release.ts'
-import recipe from '../packages/expedition/standard-packages.json' with { type: 'json' }
+import recipe from '../packages/expedition/standard-packages.ts'
 import { resolve } from 'node:path'
 import { parse } from 'yaml'
 import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
@@ -31,6 +37,7 @@ import {
   journeyBattleInput,
   launch,
   learnable,
+  recallWindow,
   marketWindow,
   starterOptions,
   observeBattle,
@@ -50,7 +57,12 @@ import { encounterFor } from '../packages/expedition/src/world/roster'
 setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { 'level-bonus': { type: 'string', default: '0' } },
+  options: {
+    'phantom-only': { type: 'boolean' },
+    'schedules-only': { type: 'boolean', default: false },
+    'targeted-only': { type: 'boolean' },
+    'level-bonus': { type: 'string', default: '0' },
+  },
 })
 const bonus = Number(values['level-bonus'])
 assert(Number.isInteger(bonus) && bonus >= 0 && bonus <= 10, 'Expected --level-bonus=0..10')
@@ -161,7 +173,15 @@ function shop(content: ExpeditionContent, c: Journey) {
     .sort((a, b) => b.priority - a.priority)
   const decision = options.find(x => actions.canExecute(x.action))?.action ?? market.pass()
   actions.execute(decision)
-  return state()
+  return resolveRecall(content, state())
+}
+
+function resolveRecall(content: ExpeditionContent, state: Journey): Journey {
+  if (!state.run.recall) return state
+  const choice = recallWindow(content, state)
+  const add = choice.choices.find(v => !v.replace.length)
+  choice.actions.execute(add ? choice.learn(add.move, null) : choice.stop())
+  return resolveRecall(content, choice.actions.checkpoint.state)
 }
 
 function outfit(content: ExpeditionContent, c: Journey): Journey {
@@ -172,9 +192,12 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
       road.event.options.find(o => o.emblem && !c.run.team.find(m => o.key.startsWith(m.id + '/'))?.emblem) ??
       road.event.options[0]
     road.actions.execute(road.choose(choice.key))
-    const next = roundTrip(content, road.actions.checkpoint.state)
+    const next = roundTrip(content, resolveRecall(content, road.actions.checkpoint.state))
     assert.equal(next.run.wins, c.run.wins)
-    assert.equal(roadWindow(content, next).event, undefined)
+    if (next.run.phase.kind === 'battle') return next
+    const continuation = roadWindow(content, next)
+    if (continuation.event) assert(continuation.contract?.arrived && continuation.contract.stage.optional)
+    else assert.equal(continuation.event, undefined)
     return outfit(content, next)
   }
   const { actions } = road
@@ -207,6 +230,7 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
       const weakest = [...current.skills].sort((a, b) => strength(a) - strength(b))[0]
       if (
         strength(move) > strength(weakest) &&
+        actions.canExecute(road.replace(m.id, weakest, move)) &&
         [...current.skills.filter(s => s !== weakest), move].some(id => evaluate(m, id).rage <= 10 && strength(id) > 0)
       )
         actions.execute(road.replace(m.id, weakest, move))
@@ -235,7 +259,9 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
-    trace.push(e.kind)
+    const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
+    if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
+    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
     if (n >= 57) console.log('Reserve', c.run.coins, 'coins', c.run.team.map(m => m.name).join('/'))
     if (n === 60) assert.equal(content.index.getSpecies(e.enemies[0].species).num, boss)
     console.log(
@@ -289,6 +315,29 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
   console.log('Cleared', story, end.run.path)
 }
 
+function checkDeclinedRoutes(content: ExpeditionContent) {
+  for (const [seed, story] of [
+    ['voyage-0', 'joseph'],
+    ['voyage-1', 'satan'],
+  ] as const) {
+    const campaign = standardCampaign(content, 'declined-' + story)
+    const choices = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
+    let c = launch(content, campaign, seed, choices)
+    assert.equal(c.run.story, story)
+    for (let wins = 0; wins < 60; wins++) {
+      const road = roadWindow(content, c)
+      const offer = road.offers.find(o => !o.stop.invitation)
+      assert(offer, 'No ordinary path after declining optional content: ' + story + ' / ' + wins)
+      road.actions.execute(road.proceed(offer.key))
+      const entered = roundTrip(content, road.actions.checkpoint.state)
+      assert(entered.run.phase.kind === 'battle' && !entered.run.contract)
+      assert.equal(entered.run.phase.encounter.kind === 'final', wins === 59)
+      c = { ...entered, run: { ...entered.run, wins: wins + 1, phase: { kind: 'road' } } }
+    }
+  }
+  console.log('Validated both finales through the road action and checkpoint without accepting optional encounters.')
+}
+
 // Check route generation separately from playable full runs. A valid deck must
 // be able to materialize every offered encounter, including declined challenges.
 function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<string>) {
@@ -297,6 +346,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
   const rare = new Set<string>()
   const encounters = new Set<string>()
   const wild = new Set<string>()
+  const opponents = new Map<string, ReturnType<typeof encounterFor>>()
   const stories = world.spec.stories.map(s => s.id)
   for (let i = 0; i < 128; i++) {
     const seed = 'schedule-' + i
@@ -309,9 +359,18 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
         visited.add(key)
         path.push(key)
       }
-      const position = { seed, wins, story, wildMoves: 1 as const }
+      const position = {
+        seed,
+        wins,
+        story,
+        wildMoves: 1 as const,
+        contracts: 1 as const,
+        themedTrainers: 1 as const,
+        slotRules: 1 as const,
+      }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
+        for (const enemy of e.enemies) opponents.set(content.index.getSpecies(enemy.species).element, e)
         const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
         assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
         if (e.capture || e.invitation) {
@@ -322,6 +381,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
       }
     }
   }
+  verifyTrialRoutes(content, opponents)
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
   const guide = collectionGuide(content, standardCampaign(content, 'guide').profile)
@@ -331,6 +391,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
     assert.equal(g.forms[0], content.family(g.family).starter)
     for (const form of g.forms) assert(world.name(form), 'Missing species name: ' + form)
   }
+  for (const family of verifyInvitations(content)) encounters.add(family)
   const unavailable = content.families.filter(f => !f.egg && !encounters.has(f.id))
   const noOpener = content.families.filter(
     f => !content.index.getSpecies(f.starter).learnable_skills.some(s => !s.hidden && s.level <= world.spec.startLevel),
@@ -410,6 +471,8 @@ async function main(root: string) {
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
     checkSchedules(content, backgrounds)
+    checkDeclinedRoutes(content)
+    if (values['schedules-only']) return
     const release = await expeditionRelease()
     assert.equal(environmentDigest(env.sandbox), release.digest, 'Installed expedition differs from the trusted build')
     const build = await mkdtemp(resolve('node_modules/.expedition-'))
@@ -437,6 +500,12 @@ async function main(root: string) {
       'movies',
     )
     try {
+      await verifyInvasion(content, host)
+      await verifyPhantom(host, content)
+      if (values['phantom-only']) return
+      await verifyGuardians(host, content)
+      await verifyGrowth(host, content)
+      if (values['targeted-only']) return
       const failures: unknown[] = []
       for (const [seed, story, boss] of [
         ['voyage-0', 'joseph', 1000],

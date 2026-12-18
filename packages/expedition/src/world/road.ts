@@ -1,3 +1,4 @@
+import { reservation, reservedStop } from './contracts'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
@@ -8,8 +9,9 @@ import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
 import { runSchema, type Run, type Journey, type Campaign } from '../run/state'
 import { breaks, type World } from './registry'
-import { chapterFor, exits, schedule, forecast, clue } from './schedule'
+import { chapterFor, exits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
+import { adjustMoves } from './slots'
 import { encounterFor, learnable } from './roster'
 
 function requiredWorld(content: ExpeditionContent) {
@@ -24,21 +26,31 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     level: spec.startLevel,
   })
   // Already launched saves retain their original deterministic wild loadouts.
-  return { ...journey, run: { ...journey.run, wildMoves: 1 as const } }
+  return {
+    ...journey,
+    run: {
+      ...journey.run,
+      wildMoves: 1 as const,
+      slotRules: 1 as const,
+      ...(spec.revision === 'standard-route-1' && { themedTrainers: 1 as const }),
+      ...(content.events.some(e => e.contracts) && { contracts: 1 as const }),
+    },
+  }
 }
 
 function routes(world: World, r: Run, all: boolean) {
   const path = r.path!
   const chapter = chapterFor(r.wins)
   if (chapter === 6 || path.length > chapter) return [path]
-  return exits(world, r.seed, path, all).map(id => [...path, id])
+  const choices = exits(world, r.seed, path, all)
+  return (seahorseJourney(r)?.waterbound ? choices.filter(id => id === 'water') : choices).map(id => [...path, id])
 }
 
 // A quick departure is still the same road action. Never choose a new chapter,
 // an event, a scout report or a special encounter for the player.
 export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
   const r = c.run
-  if (r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  if (r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
   const road = roadWindow(content, c)
   const [o] = road.offers
   if (
@@ -56,11 +68,14 @@ export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey
 
 export function roadWindow(content: ExpeditionContent, c: Journey) {
   const world = requiredWorld(content)
-  if (c.run.phase.kind !== 'road') throw Error('Not on the road')
+  if (c.run.recall || c.run.phase.kind !== 'road') throw Error('Not on the road')
   validateRoute(content, c.run)
   const bonuses = content.rewards.benefits(c.run)
+  const escort = seahorseJourney(c.run)
+  const contract = reservation(c.run)
+  const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
   const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
-    schedule(world, c.run, path).map(stop => {
+    (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const area = chapter < 6 ? world.region(path[chapter]) : undefined
@@ -74,7 +89,32 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
           value,
           improves: !best || value > best[stat as keyof typeof best],
         }))
-      return { key, path, stop, preview, scan, clue: clue(world, c.run, path), region: area?.name ?? stop.region }
+      // A scout report covers the chapter ending at the saved boundary.
+      const until = c.run.scoutedUntil
+      const scouted =
+        until !== undefined && until === breaks[chapter + 1] && c.run.wins < until
+          ? Array.from({ length: until - c.run.wins }, (_, i) => c.run.wins + i).flatMap(wins => {
+              const next = schedule(world, { ...c.run, wins }, path)[0]
+              return next.kind === 'wild'
+                ? [{ battle: wins + 1, location: next.location, species: next.roster[0] }]
+                : []
+            })
+          : undefined
+      const scout =
+        area && path.length > c.run.path!.length && content.companions.benefits(c.run).scout
+          ? '诺基博探路 · ' + area.common.map(site => world.name(site.species)).join('、')
+          : undefined
+      return {
+        key,
+        path,
+        stop,
+        scouted,
+        preview,
+        scan,
+        scout,
+        clue: clue(world, c.run, path),
+        region: area?.name ?? stop.region,
+      }
     }),
   )
   const bindings = new Map(
@@ -85,7 +125,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
     z.tuple([id]),
     (state: Journey, key) => {
       const choice = bindings.get(key)!
-      return enterBattle({ ...state, run: { ...state.run, path: choice.path } }, choice.encounter)
+      return enterBattle({ ...state, run: { ...skip(state.run), path: choice.path } }, choice.encounter)
     },
     { canExecute: (_, key) => bindings.has(key) },
   )
@@ -95,35 +135,63 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
     (state: Journey, key) => ({ ...state, run: { ...state.run, lead: key } }),
     { canExecute: (state, key) => state.run.lead !== key && state.run.team.some(m => m.id === key && m.hp > 0) },
   )
+  function change(state: Journey, key: string, old?: string, move?: string) {
+    const target = state.run.team.find(m => m.id === key)
+    if (!target || (move && !learnable(content, state, target).includes(move))) return
+    const next = adjustMoves(content.index, target, old, move)
+    if (!next) return
+    return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
+  }
   const replace = defineAction(
     'road.replace',
     z.tuple([z.nanoid(), id, id]),
-    (state: Journey, key, old, move) => ({
+    (state: Journey, key, old, move) => change(state, key, old, move)!,
+    { canExecute: (state, key, old, move) => !!change(state, key, old, move) },
+  )
+  const remove = defineAction(
+    'road.remove',
+    z.tuple([z.nanoid(), id]),
+    (state: Journey, key, old) => change(state, key, old)!,
+    { canExecute: (state, key, old) => !!change(state, key, old) },
+  )
+  const equip = defineAction(
+    'road.equip',
+    z.tuple([z.nanoid(), id]),
+    (state: Journey, key, move) => change(state, key, undefined, move)!,
+    { canExecute: (state, key, move) => !!change(state, key, undefined, move) },
+  )
+  const autoLearn = defineAction(
+    'road.autoLearn',
+    z.tuple([z.nanoid(), z.boolean()]),
+    (state: Journey, key, on): Journey => ({
       ...state,
       run: {
         ...state.run,
-        team: state.run.team.map(m => (m.id !== key ? m : { ...m, skills: m.skills.map(s => (s === old ? move : s)) })),
+        team: state.run.team.map(m => (m.id === key ? { ...m, autoLearn: on ? undefined : false } : m)),
       },
     }),
-    {
-      canExecute: (state, key, old, move) =>
-        state.run.team.some(m => m.id === key && m.skills.includes(old) && learnable(content, state, m).includes(move)),
-    },
+    { canExecute: (state, key, on) => state.run.team.some(m => m.id === key && (m.autoLearn !== false) !== on) },
   )
-  const { choose, event } = eventActions(content, world, c, (next, stop) =>
+  const { choose, event, skip } = eventActions(content, world, c, (next, stop) =>
     enterBattle(next, encounterFor(content, next.run, stop)),
   )
   const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(runSchema.parse(c.run)))
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, proceed, choose],
-    state => state.run.phase.kind === 'battle' || state.run.visit?.wins !== c.run.visit?.wins,
+    [lead, replace, remove, equip, autoLearn, proceed, choose],
+    state => state.run.phase.kind === 'battle' || state.run.visit !== c.run.visit,
   )
   return {
     actions,
     offers,
+    contract,
+    passengers: escort?.passengers,
+    reunionPhoto: escort?.photo ?? false,
     lead,
     replace,
+    remove,
+    equip,
+    autoLearn,
     proceed,
     choose,
     event,

@@ -1,7 +1,10 @@
+import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
 import { archiveJourney } from './run/history'
+import { assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
+import { getRecallChoices } from './standard/memory'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
-import { trialSkills } from './profile/trials'
+import { validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
@@ -21,7 +24,7 @@ const checkpoint = z.strictObject({
   battle: snapshot.optional(),
 })
 export type Checkpoint = z.infer<typeof checkpoint>
-function validateMember(content: ExpeditionContent, m: Member) {
+function validateMember(content: ExpeditionContent, m: Member, profile: Campaign['profile']) {
   content.index.getSpecies(m.species)
   content.index.getNature(m.nature)
   for (const move of m.skills) content.index.getSkill(move)
@@ -30,22 +33,34 @@ function validateMember(content: ExpeditionContent, m: Member) {
     if (!gem || gem.id !== key) throw Error('Invalid gem binding')
     for (const skill of skills) gem.validate(m, skill)
   }
-  for (const key of Object.keys(m.partnerGems ?? {}))
-    if (content.rewards.item('partner.' + key).partnerGem?.id !== key) throw Error('Invalid partner gem')
+  for (const key of Object.keys(m.partnerGems ?? {})) {
+    const gem = content.rewards.item('partner.' + key).partnerGem
+    if (gem?.id !== key) throw Error('Invalid partner gem')
+    gem.validate?.(m)
+  }
   if (m.ability) content.index.getMark(m.ability)
+  if (m.blessing) {
+    const guardian = content.forSpecies(guardianSpecies)
+    if (
+      m.emblem !== revivalEmblem ||
+      m.species === guardianSpecies ||
+      !guardian ||
+      !profile.collection[guardian.id] ||
+      !profile.discoveries?.some(e => e.species === m.species)
+    )
+      throw Error('Invalid revival gift')
+  }
   if (m.emblem) {
     content.index.getMark(m.emblem)
-    if (!content.index.getSpecies(m.species).emblem.includes(m.emblem)) throw Error('Incompatible emblem')
+    if (!m.blessing && !content.index.getSpecies(m.species).emblem.includes(m.emblem))
+      throw Error('Incompatible emblem')
   }
 }
 
 export function restore(content: ExpeditionContent, scope: Owner, input: unknown): Checkpoint {
   const save = checkpoint.parse(input)
   if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
-  if (save.revision !== content.revision) {
-    if (!content.compatibleRevisions.includes(save.revision)) throw Error('Content revision mismatch')
-    save.revision = content.revision
-  }
+  if (save.revision !== content.revision) throw Error('Content revision mismatch')
   const { run, profile, attempts } = save.campaign
   if (save.battle && run?.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
   for (const [key, entry] of Object.entries(profile.collection)) {
@@ -55,6 +70,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     if (entry.natures.some(n => !content.natures.includes(n)) || entry.hidden.some(m => !allowed.has(m)))
       throw Error('Invalid collection')
   }
+  for (const note of profile.discoveries ?? []) if (!content.forSpecies(note.species)) throw Error('Unknown discovery')
   for (const egg of profile.eggs)
     if (egg.target && content.family(egg.target).egg?.tier !== egg.tier) throw Error('Invalid egg target')
   for (const record of profile.history) {
@@ -68,7 +84,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     for (const m of record.team) {
       const family = content.forSpecies(m.species)
       if (!family || !profile.collection[family.id]) throw Error('Unknown archived member')
-      validateMember(content, m)
+      validateMember(content, m, profile)
     }
     content.rewards.benefits(record)
   }
@@ -81,13 +97,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       new Set(run.starters).size !== run.starters.length
     )
       throw Error('Invalid run')
-    if (
-      run.unlock &&
-      (run.unlock.wins !== run.wins ||
-        !trialSkills(content, content.family(run.unlock.family)).includes(run.unlock.skill) ||
-        !profile.collection[run.unlock.family]?.hidden.includes(run.unlock.skill))
-    )
-      throw Error('Invalid trial unlock')
+    validateTrials(content, run, profile)
     if (run.report) {
       if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
@@ -113,6 +123,13 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         for (const key of event.moves) content.index.getSkill(key)
       }
     }
+    if (
+      run.recall &&
+      (!['road', 'reward'].includes(run.phase.kind) ||
+        run.recall.remaining > 1 + content.rewards.benefits(run).extraRecall ||
+        !getRecallChoices(content, { ...save.campaign, run }, run.recall.member).length)
+    )
+      throw Error('Invalid recall')
     validateRoute(content, run)
     content.rewards.benefits(run)
     const phase = run.phase
@@ -134,10 +151,21 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
         : phase.kind === 'capture' || phase.kind === 'recruit'
           ? [phase.target]
           : []
+    const blessed = run.team.filter(m => m.blessing)
+    if (
+      others.some(m => m.blessing) ||
+      blessed.length > 1 ||
+      (blessed.length && !run.spentInvites?.includes('revival-gift'))
+    )
+      throw Error('Invalid revival provenance')
     const participants = [...run.team, ...others]
     if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
-    for (const m of participants) validateMember(content, m)
+    for (const m of participants) validateMember(content, m, profile)
     for (const m of run.team) {
+      if (run.slotRules) assertSkillSlots(defaultEditorSkillSlots, m.skills, k => content.index.getSkill(k))
+      const pool = [...m.skills, ...(m.forgotten ?? []), ...(m.unequipped ?? [])]
+      if (new Set(pool).size !== pool.length) throw Error('Invalid move history')
+      for (const k of pool) content.index.getSkill(k)
       const f = content.forSpecies(m.species)
       if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
     }

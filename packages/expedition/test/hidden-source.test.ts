@@ -1,0 +1,442 @@
+import { it, expect } from 'vitest'
+import * as sdk from '@arcadia-eternity/battle/authoring'
+import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
+import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
+import { BattleStatus, Category, individualValueSpread, type PlayerSelection } from '@arcadia-eternity/const'
+import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
+import { officialEffectIds } from '@arcadia-eternity/data-pack-base/metadata'
+import {
+  addCapsules,
+  battleInput,
+  captureActionId,
+  captureWindow,
+  checkpointFor,
+  collect,
+  createMember,
+  depart,
+  enterBattle,
+  journey,
+  journeyBattleInput,
+  marketWindow,
+  observeBattle,
+  registerExpedition,
+  restore,
+  skillTrials,
+  standardCampaign,
+  type Journey,
+} from '../src'
+import { captureExtension } from '../src/run/combatCapture'
+import { settleTrials } from '../src/profile/trials'
+import { hiddenTiers, trialRules } from '../src/standard/trials'
+import { trialCounters } from '../src/standard/trialCounters'
+import { groups, config, data } from './base'
+
+const source = captureExtension.extend(trialCounters.extend(data))
+const index = createContentIndex(source, 'trials', {
+  effectIds: [...officialEffectIds, ...trialCounters.effectIds, ...captureExtension.effectIds],
+})
+const catalog = createContentCatalog(
+  source,
+  index.revision,
+  trialCounters.effects(captureExtension.effects(createCatalog)),
+  ({ marks }) => ({
+    nativeExports: createEffects({ sdk, marks, id: k => k }),
+    actions: captureExtension.actions,
+  }),
+)
+const branches = index.species.filter(s => s.id.endsWith('yite')).map(s => s.id)
+const additions = [
+  ['yite', branches],
+  ['aka', ['pet_aka', 'pet_akanasi']],
+  ['abao', ['pet_abao', 'pet_acai']],
+  ['duoli', ['pet_duoli', 'pet_duopuli']],
+  ['duomo', ['pet_duomo', 'pet_duomosang']],
+  ['dayanzai', ['pet_dayanzai']],
+  ['ailu', ['pet_ailu', 'pet_ailudake']],
+  ['kate', ['pet_kate', 'pet_kateluo']],
+  ['kaluo', ['pet_kaluo', 'pet_kaluote']],
+] as const
+function allHidden(species: readonly string[]) {
+  return species.flatMap(s =>
+    index
+      .getSpecies(s)
+      .learnable_skills.filter(m => m.hidden)
+      .map(m => m.skill_id),
+  )
+}
+const families = [
+  ...config.families.map(f =>
+    ['maoguai', 'sadan'].includes(f.id)
+      ? {
+          ...f,
+          ...hiddenTiers(index, allHidden([f.starter])),
+        }
+      : f,
+  ),
+  ...additions.map(([id, forms]) => ({
+    ...config.families[1],
+    id,
+    starter: 'pet_' + id,
+    ...hiddenTiers(index, allHidden(forms)),
+  })),
+]
+const content = registerExpedition(
+  index,
+  groups.map((g: { id: string }) => (g.id === 'yite' ? { ...g, species: branches } : g)),
+  { ...config, families },
+  undefined,
+  undefined,
+  undefined,
+  [],
+  [],
+  trialRules,
+)
+const ivs = individualValueSpread(31)
+const scope = { platform: 'lamp', account: 'trials' } as const
+function start() {
+  const c = standardCampaign(content, 'trial')
+  for (const [family] of additions) c.profile = collect(content, c.profile, { family, ivs, nature: 'Hardy' }, 'capture')
+  for (const family of ['maoguai', 'sadan'])
+    c.profile = collect(content, c.profile, { family, ivs, nature: 'Hardy' }, 'capture')
+  return depart(content, c, 'debits', [{ family: 'dilan', name: '迪兰', nature: 'Hardy', skills: ['skill_paida'] }], {
+    stories: ['satan'],
+    budget: 10,
+    level: 60,
+  })
+}
+function fighter(species: string, skills: string[], id = species) {
+  return createMember(content, id, { name: species, species, level: 60, ivs, nature: 'Hardy', skills })
+}
+const enemy = fighter('pet_fengyite', ['skill_tisu'], 'rival')
+const trainer = { kind: 'trainer', id: 'trial', enemies: [enemy] } as const
+function evidence(member: string, moves: string[], finisher?: string) {
+  return {
+    member,
+    moves,
+    defeats: Number(!!finisher),
+    direct: finisher ? [finisher] : [],
+    finisher,
+    indirect: 0,
+    shieldDamage: 0,
+  }
+}
+
+it('classifies every released base hidden move without positional tiers or capture and hatch bypasses', () => {
+  const all = new Set(allHidden(index.species.map(s => s.id)))
+  const tiers = hiddenTiers(index, [...all])
+  for (const id of trialRules.keys()) expect(all.has(id), id).toBe(true)
+  expect(hiddenTiers(index, [...all].reverse())).toEqual(tiers)
+  expect([...tiers.common, ...tiers.rare, ...tiers.trial].sort()).toEqual([...all].sort())
+  expect(tiers.common).toEqual(expect.arrayContaining(['skill_yanmo', 'skill_shuihuajianshe']))
+  expect(tiers.rare).toContain('skill_ruodianbiaoji')
+  const { profile } = start()
+  for (const f of content.families)
+    for (const hidden of f.trial) {
+      expect(content.trial(hidden)?.exclusive).toBe(true)
+      for (const method of ['capture', 'hatch'] as const) {
+        expect(() => collect(content, profile, { family: f.id, ivs, nature: 'Hardy', hidden }, method)).toThrow(
+          /Invalid acquisition/,
+        )
+      }
+    }
+  expect(content.family('yite').trial).toHaveLength(8)
+  expect(content.family('yite').common).toContain('skill_shuizhilingyu')
+})
+
+it.each([
+  ['yitesanlianxing', ['feng', 'dian', 'bing']],
+  ['guangyinghuanxiang', ['guang', 'an']],
+  ['miewangsanjiaozhen', ['chong', 'fei', 'sha']],
+  ['podibaolongzhan', ['di', 'long']],
+  ['chaoshenjunengbo', ['chao', 'shen']],
+  ['techaoshenzhanbo', ['te', 'chao', 'shen']],
+  ['yuansusanmangzhen', ['cao', 'shui', 'huo']],
+] as const)('credits only a complete %s formation with a confirmed finishing climax', (move, names) => {
+  const c = start()
+  const team = names.map(name => {
+    const id = 'pet_' + name + 'yite'
+    const ultimate = index
+      .getSpecies(id)
+      .learnable_skills.find(s => !s.hidden && index.getSkill(s.skill_id).category === Category.Climax)
+    return fighter(id, [ultimate?.skill_id ?? 'skill_zhuangji'])
+  })
+  const run = { ...c.run, wins: 20, team, lead: team[0].id }
+  const finish = (rows: ReturnType<typeof evidence>[]) =>
+    settleTrials(content, c.profile, run, run.lead, { ...trainer, enemies: [enemy] }, rows)
+  const rows = team.map((m, i) => evidence(m.id, m.skills, i ? undefined : m.skills[0]))
+  expect(finish(rows.slice(0, -1)).unlocked).toHaveLength(0)
+  expect(finish(rows.map(row => ({ ...row, finisher: undefined }))).unlocked).toHaveLength(0)
+  expect(finish(rows).profile.collection.yite.hidden).toEqual(['skill_' + move])
+})
+
+it('requires both real climax casts for the twins and records both unlocks', () => {
+  const c = start()
+  const team = [fighter('pet_kateluo', ['skill_heiyalianbozhan']), fighter('pet_kaluote', ['skill_baiyalianbozhan'])]
+  const run = { ...c.run, wins: 5, team, lead: team[1].id }
+  const finish = (rows: ReturnType<typeof evidence>[]) =>
+    settleTrials(content, c.profile, run, run.lead, { ...trainer, enemies: [enemy] }, rows)
+  const rows = team.map(m => evidence(m.id, m.skills))
+  expect(finish(rows.slice(1)).unlocked).toHaveLength(0)
+  const { profile, unlocked } = finish(rows)
+  expect(unlocked.map(u => u.family)).toEqual(['kate', 'kaluo'])
+  expect(unlocked.map(u => u.skill)).toEqual(['skill_shengmoshizizhan', 'skill_shengmoshizizhan'])
+  const saved = checkpointFor(content, scope, 1, {
+    ...c,
+    profile,
+    run: { ...run, unlock: unlocked[0], otherUnlocks: unlocked.slice(1) },
+  })
+  expect(restore(content, scope, saved).campaign.run?.otherUnlocks).toEqual(unlocked.slice(1))
+})
+
+it('records first-turn defeats only when the partner is available', () => {
+  const c = start()
+  const actor = fighter('pet_maoguai', ['skill_chongzhuang'])
+  const partner = fighter('pet_dayanzai', ['skill_chongzhuang'])
+  const finish = (hp: number, openingDefeat?: true) =>
+    settleTrials(
+      content,
+      c.profile,
+      { ...c.run, wins: 10, lead: actor.id, team: [actor, { ...partner, hp }] },
+      actor.id,
+      { ...trainer, enemies: [enemy] },
+      [{ ...evidence(actor.id, actor.skills, actor.skills[0]), openingDefeat }],
+    )
+  expect(finish(1).unlocked).toHaveLength(0)
+  expect(finish(0, true).unlocked).toHaveLength(0)
+  expect(finish(1, true).profile.collection.maoguai.hidden).toEqual(['skill_xuanfengduyandan'])
+})
+
+it('checks the opening order and attributes a paired defeat to the correct partner', () => {
+  const c = start()
+  const first = fighter('pet_duopuli', ['skill_chongzhuang'])
+  const second = fighter('pet_duomosang', ['skill_chongfeng'])
+  const team = [first, second]
+  const finish = (previousLead: string, lead: string) =>
+    settleTrials(
+      content,
+      c.profile,
+      { ...c.run, previousLead, wins: 10, lead, team },
+      lead,
+      { ...trainer, enemies: [enemy] },
+      team.map(m => evidence(m.id, m.skills, m.id === lead ? m.skills[0] : undefined)),
+    )
+  expect(finish(first.id, first.id).unlocked).toHaveLength(0)
+  expect(finish(first.id, second.id).profile.collection.duoli.hidden).toEqual(['skill_tongganyindiao'])
+  expect(finish(second.id, first.id).profile.collection.duoli.hidden).toEqual(['skill_binghuzhiwu'])
+})
+
+it('tracks real participation and distinguishes single-battle switch totals from journey victories', () => {
+  const c = start()
+  const relay = fighter('pet_ailudake', ['skill_zhuangji'])
+  const lord = fighter('pet_sadan', ['skill_shenpan_jiangtefang'])
+  const run = {
+    ...c.run,
+    wins: 30,
+    team: [relay, lord],
+    lead: relay.id,
+    trialProgress: { [lord.id]: { skill_mingwangmieshi: 29 } },
+  }
+  const finish = (switchedIn: number, joined: boolean) =>
+    settleTrials(content, c.profile, run, relay.id, { ...trainer, enemies: [enemy] }, [
+      { ...evidence(relay.id, relay.skills), switchedIn },
+      ...(joined ? [evidence(lord.id, lord.skills)] : []),
+    ])
+  expect(finish(2, false).unlocked).toHaveLength(0)
+  expect(finish(2, false).progress).toEqual(run.trialProgress)
+  expect(finish(3, true).unlocked.map(u => u.skill)).toEqual(['skill_xiezuojieli', 'skill_mingwangmieshi'])
+})
+
+it('keeps repeated casts separate by member and rejects orphan or over-complete saved counters', () => {
+  const c = start()
+  const skill = 'skill_changmingbuzhi'
+  const first = fighter('pet_acai', [skill], 'alpha')
+  const second = fighter('pet_acai', [skill], 'beta')
+  const team = [first, second],
+    lead = first.id
+  const run = { ...c.run, team, lead, wins: 15 }
+  const finish = (times: number) =>
+    settleTrials(
+      content,
+      c.profile,
+      run,
+      lead,
+      { ...trainer, enemies: [enemy] },
+      team.map(m => ({ ...evidence(m.id, m.skills), casts: { [skill]: m === first ? times : 1 } })),
+    )
+  const counters = (id: string, value: number) => ({ [id]: { skill_lingdangshouhu: value } })
+  expect(finish(9).progress).toEqual({ ...counters(first.id, 9), ...counters(second.id, 1) })
+  expect(finish(9).unlocked).toHaveLength(0)
+  expect(finish(10).profile.collection.abao.hidden).toEqual(['skill_lingdangshouhu'])
+  expect(finish(10).progress).toBeUndefined()
+  const save = (id: string, value: number) =>
+    checkpointFor(content, scope, 1, { ...c, run: { ...run, trialProgress: counters(id, value) } })
+  expect(() => save(enemy.id, 1)).toThrow('Missing trial member')
+  expect(() => save(first.id, 10)).toThrow('Invalid trial progress')
+})
+
+async function waterRound(c: Journey, restoreAtDebit: boolean, spend: boolean) {
+  let sent = enterBattle(c, { ...trainer, enemies: [enemy] })
+  const input = battleInput(sent.run, content)
+  const make = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  let system = make(),
+    watch = observeBattle(content, sent.run, system)
+  try {
+    await system.ready()
+    for (let i = 0; i < 50; i++) {
+      const decision = await system.waitForPendingDecision()
+      const state = await system.getState(undefined, true)
+      if (state.status === BattleStatus.Ended) break
+      if (i === 2 && restoreAtDebit) {
+        const snapshot = await system.createRuntimeSnapshot()
+        if (sent.run.phase.kind !== 'battle') throw Error('Missing encounter')
+        const cp = checkpointFor(
+          content,
+          scope,
+          1,
+          { ...sent, run: { ...sent.run, phase: { ...sent.run.phase, evidence: watch.checkpoint() } } },
+          snapshot,
+        )
+        const saved = restore(content, scope, JSON.parse(JSON.stringify(cp)))
+        watch.dispose()
+        await system.cleanup()
+        sent = journey(saved.campaign)
+        system = make()
+        watch = observeBattle(content, sent.run, system)
+        await system.restoreRuntimeSnapshot(saved.battle!)
+        await system.ready()
+        await system.waitForPendingDecision()
+      }
+      const key = i === 0 ? 'skill_shuiwenzhenji' : i === 1 && spend ? 'skill_hailangzhenji' : 'skill_paida'
+      const skill = state.players[0].team![0].skills!.find(s => s.baseId === key)!
+      const action = decision.selections[0].find(a => a.type === 'use-skill' && a.skill === skill.id)
+      if (!action) throw Error('Unavailable skill: ' + key)
+      await system.submitAction(action)
+    }
+    const { campaign } = await watch.settle(sent)
+    const market = marketWindow(content, campaign)
+    market.actions.execute(market.pass())
+    return market.actions.checkpoint.state
+  } finally {
+    watch.dispose()
+    await system.cleanup()
+  }
+}
+
+it('counts actual resource debits once across battle and journey restore and ignores unused stacks', async () => {
+  const c = start()
+  const m = fighter('pet_akanasi', ['skill_shuiwenzhenji', 'skill_hailangzhenji', 'skill_paida'])
+  c.run.team = [m]
+  c.run.lead = m.id
+  expect((await waterRound(c, false, false)).run.trialProgress).toBeUndefined()
+  let next = await waterRound(c, true, true)
+  expect(next).toEqual(await waterRound(c, false, true))
+  for (let n = 1; n < 4; n++) {
+    expect(next.run.trialProgress?.[m.id]?.skill_jishuichuanliu).toBe(n)
+    expect(skillTrials(content, next.profile, m, next.run).some(t => t.hint.endsWith(n + '/4'))).toBe(true)
+    const cp = checkpointFor(content, scope, n, next)
+    next = await waterRound(journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign), false, true)
+  }
+  expect(next.run.trialProgress).toBeUndefined()
+  expect(next.profile.collection.aka.hidden).toEqual(['skill_jishuichuanliu'])
+  expect(c.profile.collection.aka.hidden).toHaveLength(0)
+})
+
+it('restores a captured resource spend and credits its victory once without unlocking a knockout trial', async () => {
+  const c = start()
+  const charge = fighter('pet_akanasi', ['skill_shuiwenzhenji', 'skill_hailangzhenji', 'skill_paida'], 'charge')
+  const king = fighter('pet_sadan', ['skill_shenpan_jiangtefang'], 'king')
+  const lead = fighter('pet_duopuli', ['skill_chongzhuang'], 'lead')
+  const finisher = fighter('pet_duomosang', ['skill_chongfeng'], 'finisher')
+  const run = {
+    ...c.run,
+    team: [lead, charge, king, finisher],
+    lead: lead.id,
+    trialProgress: { [king.id]: { skill_mingwangmieshi: 28 } },
+  }
+  const initial = addCapsules({ ...c, run }, 'master')
+  const sent = enterBattle(initial, {
+    kind: 'wild',
+    id: 'capture trial',
+    enemies: [enemy],
+    capture: { baseChance: 1 },
+  })
+  const make = (state: Journey) =>
+    new LocalBattleSystem(createHostBattle(catalog, journeyBattleInput(content, state)), catalog)
+  let host = make(sent)
+  let watch = observeBattle(content, sent.run, host)
+  try {
+    await host.ready()
+    const act = async (matches: (selection: PlayerSelection) => boolean) => {
+      const action = (await host.waitForPendingDecision()).selections[0].find(matches)
+      if (!action) throw Error('Expected native battle action')
+      await host.submitAction(action)
+    }
+    const switchTo = (id: string) => act(s => s.type === 'switch-pet' && s.pet === id)
+    const cast = async (id: string) => {
+      await host.waitForPendingDecision()
+      const state = await host.getState(undefined, true)
+      const skill = state.players[0].team?.find(m => m.id === charge.id)?.skills?.find(s => s.baseId === id)
+      if (!skill) throw Error('Missing skill ' + id)
+      await act(s => s.type === 'use-skill' && s.skill === skill.id)
+    }
+
+    await switchTo(charge.id)
+    await cast('skill_shuiwenzhenji')
+    await cast('skill_hailangzhenji')
+    await switchTo(king.id)
+    await switchTo(finisher.id)
+
+    await host.waitForPendingDecision()
+    const beforeCapture = await host.getState(undefined, true)
+    expect(beforeCapture.players[1].team?.[0].currentHp).toBeGreaterThan(0)
+    expect(
+      beforeCapture.players[0].team
+        ?.find(m => m.id === charge.id)
+        ?.marks.find(m => m.baseId === 'expedition/trial/mark_shuiwenzhenji')?.stack,
+    ).toBe(2)
+    const battleSnapshot = await host.createRuntimeSnapshot()
+    if (sent.run.phase.kind !== 'battle') throw Error('Missing encounter')
+    const savedRun = {
+      ...sent,
+      run: {
+        ...sent.run,
+        phase: { ...sent.run.phase, evidence: watch.checkpoint() },
+      },
+    }
+    const checkpoint = checkpointFor(content, scope, 1, savedRun, battleSnapshot)
+    const restored = restore(content, scope, JSON.parse(JSON.stringify(checkpoint)))
+    watch.dispose()
+    await host.cleanup()
+
+    const resumed = journey(restored.campaign)
+    expect(resumed.run.trialProgress).toEqual(run.trialProgress)
+    host = make(resumed)
+    watch = observeBattle(content, resumed.run, host)
+    await host.restoreRuntimeSnapshot(restored.battle!)
+    await host.ready()
+    await act(s => s.type === 'action' && s.action === captureActionId && s.option === 'master')
+
+    const { campaign } = await watch.settle(resumed)
+    expect(campaign.run).toMatchObject({ wins: 1, phase: { kind: 'recruit' } })
+    expect(campaign.profile.wins).toBe(1)
+    expect(campaign.run.trialProgress?.[charge.id]?.skill_jishuichuanliu).toBe(1)
+    expect(campaign.run.trialProgress?.[king.id]?.skill_mingwangmieshi).toBe(29)
+    expect(campaign.run.unlock).toBeUndefined()
+    expect(campaign.profile.collection.aka.hidden).not.toContain('skill_jishuichuanliu')
+    expect(campaign.profile.collection.sadan.hidden).not.toContain('skill_mingwangmieshi')
+    expect(campaign.profile.collection.duoli.hidden).not.toContain('skill_tongganyindiao')
+    expect(watch.checkpoint().find(row => row.member === finisher.id)).toMatchObject({ defeats: 0 })
+    expect(watch.checkpoint().find(row => row.member === finisher.id)?.finisher).toBeUndefined()
+    const savedCatch = checkpointFor(content, scope, 2, campaign)
+    const caught = journey(restore(content, scope, JSON.parse(JSON.stringify(savedCatch))).campaign)
+    const recruit = captureWindow(content, caught)
+    recruit.actions.execute(recruit.recruit('keep'))
+    const rewarded = recruit.actions.checkpoint.state
+    expect(rewarded.run.trialProgress).toEqual(campaign.run.trialProgress)
+    expect(rewarded.run.wins).toBe(1)
+    expect(rewarded.profile.collection.yite.captured).toBe(c.profile.collection.yite.captured + 1)
+  } finally {
+    watch.dispose()
+    await host.cleanup()
+  }
+}, 15000)

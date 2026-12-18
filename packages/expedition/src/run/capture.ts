@@ -6,6 +6,7 @@ import { collect } from '../profile/profile'
 import { archiveJourney } from './history'
 import { identity } from './party'
 import { afterCapture, standardLength, capsule, type Capsule, type Journey } from './state'
+import { due } from '../world/contracts'
 
 export const capsuleSupply = {
   regular: { amount: 5, weight: 6, multiplier: 1 },
@@ -26,8 +27,12 @@ export function recordCapture(
   hidden?: string,
 ): Journey {
   const family = content.forSpecies(target.species)
-  if (!family || !content.canCapture(family, c.profile, c.run.wins === standardLength ? 'final' : 'wild'))
-    throw Error('Unknown partner')
+  const source = c.run.wins === standardLength ? 'final' : attempt === 0 ? 'recruit' : 'wild'
+  if (!family || !content.canCapture(family, c.profile, source)) throw Error('Unknown partner')
+  if (family.recruitFirst && source === 'recruit') {
+    const stage = due({ ...c.run, wins: c.run.wins - 1 })
+    if (stage?.recruit !== target.species || stage.wild) throw Error('Missing event recruitment')
+  }
   // Partners outside the egg pools have no hatch to roll their family moves.
   // Keep the actual wild move when present. An invitation or finale grants
   // a remaining family move without changing the encounter or its loadout.
@@ -49,6 +54,7 @@ export function recordCapture(
     profile,
     run: {
       ...c.run,
+      recruited: [...new Set([...(c.run.recruited ?? []), family.id])],
       missed: c.run.missed?.wins === c.run.wins ? undefined : c.run.missed,
       phase: { kind: 'recruit', target, attempt, ...(hidden && !learned.includes(hidden) ? { hidden } : {}) },
     },
@@ -104,6 +110,11 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
         run: {
           ...c.run,
           team: next,
+          trialProgress:
+            c.run.trialProgress &&
+            Object.fromEntries(
+              Object.entries(c.run.trialProgress).filter(([member]) => next.some(m => m.id === member)),
+            ),
           lead: choice === c.run.lead ? phase.target.id : c.run.lead,
           phase: afterCapture(c.run),
         },

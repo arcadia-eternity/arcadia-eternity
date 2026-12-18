@@ -25,8 +25,9 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { z } from 'zod'
 import type { Rarity, Reward } from './rewards/catalog'
-import type { Member } from './run/state'
+import type { Run, Member } from './run/state'
 
+import { shieldMarks } from './standard/shields'
 import { authoredGems, type GemEffects } from './gemEffects'
 import { definePartnerGems, type PartnerGem } from './partnerGems'
 
@@ -47,12 +48,18 @@ interface Adjustment {
   ceiling?: number
 }
 export interface GemOfferContext {
+  index: ContentIndex
+  run: Run
+  skill: ContentIndex['getSkill']
+  mark: ContentIndex['getMark']
   member: Member
   moves: readonly string[]
   team: readonly Member[]
   relations: (move: string) => readonly EffectMarkRelation[]
 }
 export interface SkillGem {
+  family?: string
+  detailFor?: (member: Member, skillId: string, index: ContentIndex, run: Run) => string | undefined
   id: string
   name: string
   detail: string
@@ -61,6 +68,7 @@ export interface SkillGem {
   offerWhen?: (skill: ReturnType<ContentIndex['getSkill']>) => boolean
   available?: (move: string, ctx: GemOfferContext) => boolean
   exclusive?: string
+  conflicts?: readonly string[]
   effects?: GemEffects
   adjustments?: readonly Adjustment[]
   order?: number
@@ -82,6 +90,12 @@ const bindingSchema = z.union([
   selection.transform(moves => ({ moves, partners: {} })),
   z.strictObject({ moves: selection.or(z.tuple([])), partners: z.record(z.string(), z.int().positive()) }),
 ])
+
+export function boundSkillIds(source: MarkInstanceImpl, id: string): string[] {
+  if (source.base.id !== gemMark) return []
+  const { moves } = bindingSchema.parse(JSON.parse(String(source.instanceParams?.loadout)))
+  return moves.filter(m => m.keys.includes(id)).map(m => m.skill)
+}
 
 function keysFor(m: Member, skill: string) {
   return Object.keys(m.gems)
@@ -140,6 +154,16 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       .map(key => {
         const g = registry.get(key)
         if (!g?.accepts(move) || seen.has(g.exclusive ?? g.id)) throw Error('Incompatible skill gem: ' + key)
+        for (const previous of keys) {
+          if (previous === key) continue
+          const other = registry.get(previous)
+          if (
+            g.conflicts?.includes(previous) ||
+            other?.conflicts?.includes(key) ||
+            (g.family && other?.family === g.family)
+          )
+            throw Error('Incompatible skill gem: ' + key)
+        }
         seen.add(g.exclusive ?? g.id)
         return g
       })
@@ -174,6 +198,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       ...data,
       marks: [
         ...data.marks,
+        ...shieldMarks(ids),
         {
           id: gemMark,
           scope: 'pet',
@@ -202,6 +227,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       const bindings = new WeakMap<MarkInstanceImpl, { moves: z.infer<typeof selection>; stacks: Stacks }>()
       const effect = defineNativeEffect({
         id: effectKey,
+        priority: -100,
         triggers: [
           EffectTrigger.OnMarkCreated,
           EffectTrigger.BeforeMultiHit,
@@ -283,7 +309,13 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       move,
       m.skills.map(k => index.getSkill(k)),
     )
-    return project(keys, move, power)
+    const result = project(keys, move, power)
+    result.rage += partners.previewRage(
+      partners.resolve(m.partnerGems),
+      move,
+      m.skills.map(k => index.getSkill(k)),
+    )
+    return result
   }
   function rewards(index: ContentIndex, metadata: EffectMarkRelations = {}): Reward[] {
     const cache = new Map<string, readonly EffectMarkRelation[]>()
@@ -304,7 +336,16 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         return g.accepts(index.getSkill(skill))
       }
       function eligible(m: Member, skill: string) {
-        if (!compatible(skill) || m.gems[g.id]?.includes(skill)) return false
+        if (!compatible(skill) || !partners.allows(m, g.id) || m.gems[g.id]?.includes(skill)) return false
+        if (
+          keysFor(m, skill).some(key => {
+            const other = registry.get(key)
+            return (
+              (g.family && other?.family === g.family) || g.conflicts?.includes(key) || other?.conflicts?.includes(g.id)
+            )
+          })
+        )
+          return false
         return (
           !g.exclusive ||
           !Object.entries(m.gems).some(
@@ -320,6 +361,8 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
           category: 'gem',
           gem: {
             id: g.id,
+            family: g.family ?? g.id,
+            detailFor: (m, k, r) => g.detailFor?.(m, k, index, r),
             validate(m, skill) {
               if (!compatible(skill)) throw Error('Incompatible skill gem: ' + g.id)
               resolve(keysFor(m, skill), index.getSkill(skill))
@@ -335,7 +378,17 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
               const moves = m.skills.filter(
                 key =>
                   eligible(m, key) &&
-                  (!g.available || g.available(key, { member: m, moves: m.skills, team: r.team, relations })),
+                  (!g.available ||
+                    g.available(key, {
+                      member: m,
+                      moves: m.skills,
+                      team: r.team,
+                      relations,
+                      index,
+                      run: r,
+                      skill: k => index.getSkill(k),
+                      mark: k => index.getMark(k),
+                    })),
               )
               return moves.map(key => m.id + '/' + key)
             }),

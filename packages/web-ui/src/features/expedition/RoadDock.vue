@@ -67,7 +67,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
     </header>
     <JourneyTeam v-if="managing" :content="content" :current="current" :road="road" @act="act" />
     <div v-else class="itinerary-body">
-      <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" />
+      <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" data-testid="expedition-omen" />
       <div v-if="forecast.warning || (!omen && forecast.hint)" class="warning">
         <p><WarningFilled />{{ forecast.warning ?? forecast.hint }}</p>
         <details v-if="forecast.mechanics?.length">
@@ -95,9 +95,12 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
           >
         </li>
       </ol>
-      <section v-if="road.passengers" class="brothers" role="status">
-        <img v-for="n in 5" :key="n" :src="seahorse" alt="" :class="{ absent: n > road.passengers }" />
-        海马五兄弟 · {{ road.passengers }} / 5
+      <section v-if="road.passengers !== undefined || road.reunionPhoto" class="brothers" role="status">
+        <img v-for="n in 5" :key="n" :src="seahorse" alt="" :class="{ absent: n > (road.passengers ?? 5) }" />
+        <span v-if="road.reunionPhoto">向导寄来的团聚合照</span>
+        <span v-else>
+          海马五兄弟 · {{ road.passengers }} / 5<span v-if="road.passengers === 5"> · 狂暴漩涡团聚</span>
+        </span>
       </section>
       <section v-if="contract" class="contract" aria-label="委托进度">
         <h3><Guide />第 {{ contract.stage.at + 1 }} 战 · {{ contract.stage.location }}</h3>
@@ -165,6 +168,9 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
               ></small
             >
             <small v-if="o.scout">{{ o.scout }}</small>
+            <small v-if="o.stop.region === 'water' && (event?.id === 'seahorse' || road.passengers === 1)"
+              >护送目的地 · 狂暴漩涡</small
+            >
             <small v-if="o.scouted?.length"
               >探路 ·
               {{
@@ -211,8 +217,8 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   color: var(--battle-cyan);
 }
 .brothers img {
-  height: 2.1em;
-  width: 2.1em;
+  height: min(2.1em, 8cqw);
+  width: min(2.1em, 8cqw);
   object-fit: cover;
   border-radius: 50%;
   background: #44749396;
@@ -226,6 +232,8 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   opacity: 0.48;
 }
 .itinerary .path-choice {
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-color: #72abca;
   padding: 14px 20px;
 }

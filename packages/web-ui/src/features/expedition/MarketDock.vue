@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Refresh,
 } from '@element-plus/icons-vue'
+import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
 import { statList } from '@/utils/teamBuildComparison'
@@ -39,6 +40,8 @@ const chaining = useSessionStorage('expedition.continue-wild', false)
 const shop = ref(false)
 const selected = ref('')
 const preserving = ref(false)
+const repainting = ref(false)
+const canRedraw = computed(() => board.value.free.some(k => market.value.actions.canExecute(market.value.redraw(k))))
 const canPreserve = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.preserve(key))),
 )
@@ -52,7 +55,10 @@ function targets(key: string) {
 }
 const item = props.content.rewards.item
 function name(key: string) {
-  return item(key).title ?? rewardName(key)
+  const d = item(key)
+  if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
+  const promoted = board.value.choices?.[key] && d.bind?.mode === 'single'
+  return (promoted ? (shop.value ? '共鸣 · 原价定向' : '共鸣 · 定向') : '') + (d.title ?? rewardName(key))
 }
 function detail(key: string, target: string) {
   const reward = item(key)
@@ -62,7 +68,9 @@ function detail(key: string, target: string) {
     const n = (member.partnerGems?.[gem.id] ?? 0) + Number(!board.value.sold.includes(key))
     return (n > 1 ? '共 ' + n + ' 颗，' : '') + gem.describe(member, n)
   }
-  return skillChanges(state.value.run, reward, target) || reward.detail
+  const m = recipient(target)
+  const specific = m && reward.gem?.detailFor?.(m, target.slice(target.indexOf('/') + 1), state.value.run)
+  return specific || skillChanges(state.value.run, reward, target) || reward.detail
 }
 function action(key: string, target: string) {
   const m = market.value
@@ -81,6 +89,10 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   emit('change', chaining.value ? continueOrdinaryEncounter(props.content, next) : next)
 }
 function choose(key: string) {
+  if (repainting.value) {
+    repainting.value = false
+    return execute(market.value.redraw(key))
+  }
   if (preserving.value) {
     preserving.value = false
     return execute(market.value.preserve(key))
@@ -91,6 +103,7 @@ function choose(key: string) {
 }
 function toggleShop() {
   preserving.value = false
+  repainting.value = false
   shop.value = !shop.value
   selected.value = ''
 }
@@ -128,7 +141,11 @@ const rewards = computed(() =>
       symbol: symbols[d.category] ?? Present,
       capsule: capsules.get(key),
       name: name(key),
-      disabled: !options.some(t => available(key, t)),
+      disabled: preserving.value
+        ? !market.value.actions.canExecute(market.value.preserve(key))
+        : repainting.value
+          ? !market.value.actions.canExecute(market.value.redraw(key))
+          : !options.some(t => available(key, t)),
       target:
         single && single !== 'party'
           ? displayTarget(single)
@@ -195,11 +212,26 @@ const targetOptions = computed(() =>
       </div>
     </div>
     <div v-else class="exp-options spoils">
+      <div v-if="shop && market.shops.length" class="counters">
+        <button v-for="offer in market.shops" :key="offer.key" @click="execute(market.counter(offer.key))">
+          {{ offer.title }} · 换入 {{ offer.size }} 件
+        </button>
+      </div>
+      <button
+        v-if="!shop && !preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
+        class="epic"
+        @click="execute(market.track())"
+      >
+        <Stamp class="art" /><span
+          ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b
+          ><small>{{ market.clue.detail }}</small></span
+        >
+      </button>
       <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">
         <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
         <component v-else :is="r.symbol" class="art" aria-hidden="true" />
         <span>
-          <em>{{ rarity[r.rarity] }}</em>
+          <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
           <b>{{ r.name }}</b>
           <small v-if="r.target">{{ r.target }}</small>
           <span v-if="r.detail" class="effect">{{ r.detail }}</span>
@@ -207,10 +239,12 @@ const targetOptions = computed(() =>
         </span>
       </button>
     </div>
-    <footer v-if="preserving">
+    <footer v-if="repainting"><span>选一颗宝石重绘</span><button @click="repainting = false">取消</button></footer>
+    <footer v-else-if="preserving">
       <span>选择一项保留，其余免费重抽</span><button @click="preserving = false">取消</button>
     </footer>
     <footer v-else-if="!shop && !selected">
+      <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
       <button v-if="canPreserve" @click="preserving = true">生财 · 保留一项重抽</button>
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
         <Refresh />{{
@@ -227,7 +261,7 @@ const targetOptions = computed(() =>
       <button :aria-pressed="chaining" class="chain" @click="chaining = !chaining">
         普通野战连战 · {{ chaining ? '开' : '关' }}
       </button>
-      <button @click="execute(market.pass())">跳过奖励</button>
+      <button @click="execute(market.pass())">{{ board.free.length ? '跳过奖励' : '继续行程' }}</button>
     </footer>
   </div>
 </template>
@@ -249,6 +283,16 @@ const targetOptions = computed(() =>
 .chain[aria-pressed='true'] {
   color: var(--battle-gold);
   border-color: currentColor;
+}
+.counters {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.market .counters button {
+  padding: 0.5em 0.9em;
+  color: var(--battle-gold);
 }
 .market svg {
   width: 1.15em;

@@ -1,9 +1,10 @@
 import { GameRng } from '@arcadia-eternity/battle/engine'
+import { trainerStop } from '../standard/trainers'
 import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
 import { breaks, type Site, type World } from './registry'
 
-type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream'>
+type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream' | 'themedTrainers' | 'contracts'>
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -15,6 +16,7 @@ export interface Stop {
   ordinary?: boolean
   capture?: number
   invitation?: true
+  trainer?: Encounter['trainer']
 }
 const stream = (seed: string, path: string[], label: string) => new GameRng(identity('voyage', seed, ...path, label))
 export function exits(world: World, seed: string, path: string[], all = false) {
@@ -28,6 +30,27 @@ export function exits(world: World, seed: string, path: string[], all = false) {
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)
   return (next < 0 ? breaks.length : next) - 1
+}
+
+export const seahorseCount = 5
+export const seahorseEscort = 'seahorse-escort'
+export const seahorseGuide = 'seahorse-guide'
+
+// Only the branch choice is saved. The itinerary and wins determine every milestone.
+export function seahorseJourney(run: Run) {
+  const grass = run.path?.indexOf('grass') ?? -1
+  if (grass < 0 || grass >= 3) return
+  const departure = breaks[grass + 1]
+  const escorted = !!run.spentInvites?.includes(seahorseEscort)
+  const aboard = run.wins - departure + 1
+  const waterbound = escorted && run.wins === departure
+  const inWater = escorted && run.path?.[grass + 1] === 'water' && run.wins < breaks[grass + 2]
+  return {
+    waterbound,
+    passengers: (waterbound || inWater) && aboard >= 1 && aboard <= seahorseCount ? aboard : undefined,
+    reunited: inWater && aboard >= seahorseCount,
+    photo: run.wins === breaks[grass + 2] && !!run.spentInvites?.includes(seahorseGuide),
+  }
 }
 
 function ending(world: World, position: Position, path: string[]): Stop {
@@ -104,6 +127,7 @@ export function schedule(world: World, position: Position, path: string[]): Stop
     return [{ ...single(leader, tuning.challenge), kind: 'leader', capture: 0.35 }]
   }
   if (tuning.trainers.includes(local)) {
+    if (position.themedTrainers) return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local))]
     const picks = rng('trainer-' + local)
       .shuffle([...area.common, ...area.uncommon])
       .slice(0, 2 + Math.floor(chapter / 3))
@@ -150,7 +174,7 @@ export function schedule(world: World, position: Position, path: string[]): Stop
       },
     ]
   const options = [wild]
-  if (local === length - 1) {
+  if (!position.contracts && local === length - 1) {
     const candidates = area.trial ? [area.trial] : []
     if (world.spec.invitations.length) candidates.push(rng('challenge').shuffle([...world.spec.invitations])[0])
     for (const trial of candidates)

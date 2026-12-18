@@ -10,6 +10,7 @@ import {
   type TrustedEffectFactory,
 } from '@arcadia-eternity/battle/engine'
 import type { effectId } from '@arcadia-eternity/const'
+import { guardian, guardianEffect, guardianEffectId } from './guardians'
 import { intent, king, kingPhase, sins, underworld } from './bosses'
 
 export const bossEffectId = 'expedition/telegraph' as effectId
@@ -18,6 +19,11 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
     ...data,
     marks: [
       ...data.marks,
+      {
+        id: guardian,
+        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: Number.MAX_SAFE_INTEGER },
+        effect: [guardianEffectId],
+      },
       ...[king, underworld].map(id => ({
         id,
         config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: intent.rest },
@@ -41,7 +47,8 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
   return marks => {
     const original = parent(marks)
     const effects = new Map(original.effects)
-    if (effects.has(bossEffectId)) throw Error('Duplicate boss effect')
+    if (effects.has(bossEffectId) || effects.has(guardianEffectId)) throw Error('Duplicate boss effect')
+    effects.set(guardianEffectId, guardianEffect)
     effects.set(
       bossEffectId,
       defineNativeEffect({

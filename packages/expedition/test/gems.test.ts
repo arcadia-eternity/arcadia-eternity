@@ -53,9 +53,17 @@ function party() {
   })
 }
 it('applies two native gem modifiers to exactly one skill on one owner, even after snapshot restore', async () => {
+  const rewardKeys = new Set(['gem.force', 'gem.heavy'])
+  const trainingRewards = registerRewards({
+    ...standardEconomy,
+    revision: 'battle-reward-integration',
+    items: rest.items.filter(item => rewardKeys.has(item.id)),
+    relics: [],
+  })
+  const training = registerExpedition(index, groups, config, trainingRewards)
   let c = party()
   for (const gem of ['force', 'heavy']) {
-    const foe = createMember(content, 'foe-' + gem, {
+    const foe = createMember(training, 'foe-' + gem, {
       species: 'pet_xiuxiu',
       name: '休休',
       level: 3,
@@ -65,7 +73,7 @@ it('applies two native gem modifiers to exactly one skill on one owner, even aft
     })
     const sent = enterBattle(c, { id: 'training-' + gem, kind: 'trainer', enemies: [foe] })
     const host = new LocalBattleSystem(createHostBattle(catalog, battleInput(sent.run)), catalog)
-    const observation = observeBattle(content, sent.run, host)
+    const observation = observeBattle(training, sent.run, host)
     try {
       await host.ready()
       const pending = await host.waitForPendingDecision()
@@ -82,23 +90,25 @@ it('applies two native gem modifiers to exactly one skill on one owner, even aft
       observation.dispose()
       await host.cleanup()
     }
-    const m = marketWindow(content, c)
+    const m = marketWindow(training, c)
     const key = 'gem.' + gem
     const owner = { platform: 'lamp', account: 'integration' } as const
-    const stored = checkpointFor(content, owner, c.run.wins, m.actions.checkpoint.state)
-    const recovered: Journey = journey(restore(content, owner, JSON.parse(JSON.stringify(stored))).campaign)
+    const stored = checkpointFor(training, owner, c.run.wins, m.actions.checkpoint.state)
+    const recovered: Journey = journey(restore(training, owner, JSON.parse(JSON.stringify(stored))).campaign)
     const phase = recovered.run.phase
     if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing rewards')
+    expect(phase.offers.free).toContain(key)
     const target = phase.offers.bound[key]
-    const restored = marketWindow(content, recovered)
+    expect(target).toBe(c.run.team[0].id + '/skill_shuipao')
+    const restored = marketWindow(training, recovered)
     expect(() => restored.actions.execute(restored.take(key, foe.id + '/skill_shuipao'))).toThrow()
     restored.actions.execute(restored.take(key, target))
     c = restored.actions.checkpoint.state
-    expect(rest.item(key).targets(c.run)).toHaveLength(0)
+    expect(trainingRewards.item(key).targets(c.run)).toHaveLength(0)
   }
   const skills = ['skill_shuipao', 'skill_paida']
   c.run.team[0].skills = skills
-  const opponent = createMember(content, 'opponent', {
+  const opponent = createMember(training, 'opponent', {
     species: 'pet_dilan',
     level: 15,
     name: base.name,
@@ -225,6 +235,18 @@ it('keeps mutually exclusive initiative effects per move and preserves inactive 
   expect(JSON.stringify(gemOpening(loaded))).not.toContain('heavy')
   loaded.skills.push('skill_shuipao')
   expect(JSON.stringify(gemOpening(loaded))).toContain('heavy')
+})
+
+it('rejects conflicting pairs when saving a current run and keeps allowed upgrades', () => {
+  const c = party()
+  const water = 'skill_shuipao'
+  const member = c.run.team[0]
+  member.gems = { echo: [water], overload: [water] }
+  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem/)
+  member.gems = { force: [water], heavy: [water] }
+  const save = checkpointFor(content, scope, 2, c)
+  const restored = journey(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign)
+  expect(restored.run.team[0].gems).toEqual(member.gems)
 })
 
 it('applies accuracy, cost, ordered hit-count hooks and one refund per cast after native restore', async () => {
@@ -469,27 +491,25 @@ it('settles eight hits once, drains real loss and restores only the active partn
   }
 })
 
-it('upgrades only the previous standard reward revision without redealing or replacing the profile', () => {
-  const previous = registerRewards({
+it('restores an existing reward board without redealing and refuses a different content revision', () => {
+  const economy = registerRewards({
     ...standardEconomy,
-    revision: 'standard-1-gems',
+    revision: 'current-reward-board',
     items: gems.rewards(index).filter(item => ['gem.force', 'gem.heavy'].includes(item.id)),
     relics: [],
   })
-  const old = prepareExpedition({ config, groups, rewards: previous }, data, 'same-base', officialEffectIds)
-  const current = prepareExpedition({ config, groups }, data, 'same-base', officialEffectIds)
+  const current = prepareExpedition({ config, groups, rewards: economy }, data, 'same-base', officialEffectIds)
   const other = prepareExpedition({ config, groups }, data, 'changed-base', officialEffectIds)
   const c = party()
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-  const prior = marketWindow(old, c).actions.checkpoint.state
-  const saved = checkpointFor(old, scope, 4, prior)
-  const migrated = restore(current, scope, saved)
-  expect(migrated.revision).toEqual(current.revision)
-  expect(migrated.revision).not.toEqual(saved.revision)
-  expect(migrated.sequence).toBe(4)
-  expect(migrated.campaign).toEqual(saved.campaign)
-  const resumed = marketWindow(current, journey(migrated.campaign))
+  const prior = marketWindow(current, c).actions.checkpoint.state
+  const saved = checkpointFor(current, scope, 4, prior)
+  const loaded = restore(current, scope, JSON.parse(JSON.stringify(saved)))
+  expect(loaded.revision).toEqual(current.revision)
+  expect(loaded.sequence).toBe(4)
+  expect(loaded.campaign).toEqual(saved.campaign)
+  const resumed = marketWindow(current, journey(loaded.campaign))
   expect(resumed.actions.checkpoint.state).toEqual(prior)
   const target = boardOf(prior).bound['gem.force']
   resumed.actions.execute(resumed.take('gem.force', target))
@@ -663,4 +683,65 @@ it('reads native mark relations for team setup, personal resources and burn syne
   other.gems.spark = ['skill_feiyesushe']
   expect(offered('scorch')).toBe(true)
   expect(offered('weakness')).toBe(false)
+})
+
+it('promotes a dealt move without changing its price, then copies once to a different legal member on purchase', () => {
+  const rewards = registerRewards({
+    ...standardEconomy,
+    items: gems.rewards(index).filter(d => d.bind?.mode === 'single'),
+  })
+  const game = registerExpedition(index, groups, config, rewards)
+  const c = party()
+  c.run.wins = 1
+  c.run.coins = 5000
+  c.run.team[0].skills = ['skill_paida', 'skill_shuipao']
+  for (const n of [1, 2])
+    c.run.team.push(
+      createMember(game, 'other-' + n, {
+        species: 'pet_dilan',
+        name: '迪兰',
+        level: 15,
+        skills: ['skill_paida', 'skill_shuipao'],
+        nature: 'Hardy',
+        ivs: base.ivs,
+      }),
+    )
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  c.run.relics = { resonator: 3, duplicator: 3 }
+  for (let i = 0; i < 128; i++) {
+    c.run.seed = 'promotion-' + i
+    const state = marketWindow(game, c).actions.checkpoint.state
+    const board = boardOf(state)
+    for (const key of board.shelf) {
+      const options = board.choices?.[key]
+      if (!options) continue
+      const reward = rewards.item(key)
+      expect(reward.bind?.mode).toBe('single')
+      expect(options).toHaveLength(2)
+      expect(new Set(options.map(t => t.split('/')[0])).size).toBe(1)
+      const buy = (source: Journey) => {
+        const market = marketWindow(game, source)
+        const price = market.price(source, key, false)
+        expect(price).toBe(standardEconomy.tiers[reward.rarity].price * 100)
+        market.actions.execute(market.buy(key, options[1], 'shop'))
+        const next = market.actions.checkpoint.state
+        expect(next.run.coins).toBe(5000 - price)
+        expect(boardOf(next).sold).toEqual([key])
+        expect(market.actions.canExecute(market.buy(key, options[1], 'shop'))).toBe(false)
+        return next
+      }
+      const next = buy(state)
+      const recipients = next.run.team.filter(m => m.gems[reward.gem!.id])
+      if (recipients.length < 2) continue
+      expect(recipients).toHaveLength(2)
+      expect(recipients.find(m => options[1].startsWith(m.id + '/'))!.gems[reward.gem!.id]).toEqual([
+        options[1].split('/')[1],
+      ])
+      const saved = checkpointFor(game, scope, 1, state)
+      expect(buy(journey(restore(game, scope, JSON.parse(JSON.stringify(saved))).campaign))).toEqual(next)
+      expect(c.run.team.every(m => !Object.keys(m.gems).length)).toBe(true)
+      return
+    }
+  }
+  throw Error('Missing resonant copy')
 })
