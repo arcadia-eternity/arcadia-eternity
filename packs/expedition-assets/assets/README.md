@@ -20,4 +20,4 @@
 
 items/ 文件名是原版 ItemConfig 的道具 ID。图标从 res/item/pet/icon/<ID>.swf 导出的 item 符号以 2 倍渲染并无损转为 WebP。远征独有宝石和遗物保留类别图标。
 
-`capsules/` 是原客户端 `res/item/pet/icon/{200001,200002,200003,200004,200006}.swf` 经 FFDec 导出的 60 × 60 首帧，由道具栏、捕捉画面和奖励共用。
+`capsules/` 是原客户端 `res/item/pet/icon/{200001,200002,200003,200004,200006}.swf` 经 FFDec 导出的 60 × 60 首帧，由道具栏、捕捉画面和奖励共用。导出前在 SWF 副本中移除舞台背景标签（`SetBackgroundColor`），保留胶囊图形的透明边缘。
