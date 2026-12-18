@@ -3,7 +3,7 @@ export interface SpriteAnimationEvent {
   side: Side
   state: string
 }
-type Event = 'attack-hit' | 'animation-complete'
+type Event = 'attack-hit' | 'animation-complete' | 'animation-start'
 interface SpriteEvents {
   on(event: Event, handler: (event: SpriteAnimationEvent) => void): void
   off(event: Event, handler: (event: SpriteAnimationEvent) => void): void
@@ -26,13 +26,20 @@ export function waitForSkillAnimation(events: SpriteEvents, side: Side, state: s
   const cancel = () => {
     events.off('attack-hit', onHit)
     events.off('animation-complete', onComplete)
+    events.off('animation-start', onStart)
     resolveHit()
     resolveComplete()
   }
   const onComplete = (event: SpriteAnimationEvent) => {
     if (matches(event)) cancel()
   }
+  // A reaction such as self-inflicted damage replaces the cast, so the awaited
+  // state can never report its own completion.
+  const onStart = (event: SpriteAnimationEvent) => {
+    if (event.side === side && event.state !== state) cancel()
+  }
   events.on('attack-hit', onHit)
   events.on('animation-complete', onComplete)
+  events.on('animation-start', onStart)
   return { hit, complete, cancel }
 }
