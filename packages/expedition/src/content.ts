@@ -39,7 +39,7 @@ export function registerExpedition(
   const rules = new Map(trials)
   for (const [key, rule] of rules) {
     index.getSkill(key)
-    if (!rule.hint || typeof rule.accepts !== 'function') throw Error('Invalid trial ' + key)
+    if ((!rule.hint && !rule.original?.size) || typeof rule.accepts !== 'function') throw Error('Invalid trial ' + key)
   }
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')

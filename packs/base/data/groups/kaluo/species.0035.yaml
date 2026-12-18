@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_baiyalianbozhan
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_xulichongji
       level: 60
       hidden: true

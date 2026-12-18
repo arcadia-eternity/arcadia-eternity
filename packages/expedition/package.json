@@ -9,6 +9,7 @@
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
     "@arcadia-eternity/const": "workspace:*",
+    "jsondiffpatch": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

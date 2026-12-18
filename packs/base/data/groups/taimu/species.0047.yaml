@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_shiguangzhongcai
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_shijianzhadan
       level: 60
       hidden: true

@@ -38,7 +38,9 @@ export function verifyTrialRoutes(content: ExpeditionContent, opponents: Readonl
     'Hidden sources',
     total,
     'family moves,',
-    registered.size,
-    'designated trials including four royal targets',
+    [...trials.values()].filter(rule => rule.hint).length,
+    'Expedition trials including four royal targets,',
+    [...trials.values()].reduce((total, rule) => total + (rule.original?.size ?? 0), 0),
+    'original species/move routes',
   )
 }

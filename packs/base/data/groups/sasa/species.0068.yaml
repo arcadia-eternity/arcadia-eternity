@@ -122,7 +122,7 @@
       hidden: false
     - skill_id: skill_xinlingzhenbao
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_tongjilianxie
       level: 60
       hidden: true
