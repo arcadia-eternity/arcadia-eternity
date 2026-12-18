@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import { roadWindow, standardLength, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
-import seahorse from '@/assets/expedition/seahorse.webp'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Guide, Flag, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
@@ -97,7 +97,13 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         </li>
       </ol>
       <section v-if="road.passengers !== undefined || road.reunionPhoto" class="brothers" role="status">
-        <img v-for="n in 5" :key="n" :src="seahorse" alt="" :class="{ absent: n > (road.passengers ?? 5) }" />
+        <ExpeditionImage
+          v-for="n in 5"
+          :key="n"
+          asset="seahorse"
+          alt=""
+          :class="{ absent: n > (road.passengers ?? 5) }"
+        />
         <span v-if="road.reunionPhoto">向导寄来的团聚合照</span>
         <span v-else>
           海马五兄弟 · {{ road.passengers }} / 5<span v-if="road.passengers === 5"> · 狂暴漩涡团聚</span>
@@ -157,7 +163,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
           class="path-choice"
           @click="!preview && act(road.proceed(o.key))"
         >
-          <img class="path-scene" :src="journeyBackdrop(o.stop.region, o.stop.location)" alt="" />
+          <ExpeditionImage class="path-scene" :asset="journeyBackdrop(o.stop.region, o.stop.location)" alt="" />
           <PartnerArt :species="o.stop.roster[0]" class="path-opponent" />
           <span class="path-details"
             ><em>{{ o.region }} · {{ o.stop.location }}</em>

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { relative, join, sep } from 'node:path'
 import { zipSync } from 'fflate'
@@ -10,12 +11,24 @@ for (const entry of await readdir('dist-toy', { recursive: true, withFileTypes: 
   if (
     !entry.isFile() ||
     /(^|\/)(?:\.|node_modules\/|src\/)/.test(key) ||
-    !/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|tgz|md|txt)$/.test(key)
+    (!/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|tgz|md|txt)$/.test(key) &&
+      !/^pack-assets\/[a-f0-9]{64}$/.test(key))
   )
     throw Error('Unsupported Toy file: ' + key)
-  files[key] = await readFile(file)
+  const bytes = await readFile(file)
+  const digest = /^expedition\/assets\/([a-f0-9]{64})\//.exec(key)?.[1]
+  if (digest && digest !== createHash('sha256').update(bytes).digest('hex'))
+    throw Error('Invalid content-addressed Toy asset: ' + key)
+  files[key] = bytes
 }
-for (const key of ['index.html', 'official-content/release.json', 'official-content/media.json', 'ruffle/ruffle.js'])
+for (const key of [
+  'index.html',
+  'official-content/release.json',
+  'official-content/media.json',
+  'expedition/environment.json',
+  'expedition/assets.json',
+  'ruffle/ruffle.js',
+])
   if (!files[key]) throw Error('Missing Toy file: ' + key)
 if (/(?:href|src)=["']\//.test(files['index.html'].toString())) throw Error('Root-relative Toy asset')
 if (files['index.html'].length > 1024 * 1024) throw Error('Toy entry exceeds 1 MiB')

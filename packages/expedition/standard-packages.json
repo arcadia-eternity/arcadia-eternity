@@ -39,6 +39,9 @@
       "resolved": "https://raw.githubusercontent.com/arcadia-eternity/arcadia-eternity/main/packages/pack-loader/src/npm/shipped/expedition-phantom.tgz"
     }
   ],
+  "mediaSourceOverrides": {
+    "northern-spirit-beasts-community:sfx-13103": "https://seer2-resource.yuuinih.com/sound/skill/13103_0.mp3"
+  },
   "media": {
     "northern-spirit-beasts-community:huanlingshou-cry": "2d364451742a66c2d2ab55e92498668fa70f98b842b16120ee5f46f0e5b3af57",
     "northern-spirit-beasts-community:huanlingshou-fight": "d36ba36b66f053df77c2801b3bcf38ea27f49bf043a8f9835234204ae63b36a0",

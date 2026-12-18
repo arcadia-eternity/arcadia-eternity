@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { expeditionArt } from './expeditionArt'
+import { useMediaImage } from '@/composition/useMediaImage'
 import { computed, onMounted, onBeforeUnmount } from 'vue'
 import type { Tier } from '@arcadia-eternity/expedition'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -16,6 +18,7 @@ const emit = defineEmits<{ done: [] }>()
 const preference = usePreferredReducedMotion()
 const settings = useGameSettingStore()
 const palette = { common: '#a9d6ed', rare: '#42ebd4', epic: '#d491ff', legendary: '#ffda4f', special: '#ff91a9' }
+const { url: egg } = useMediaImage(() => expeditionArt('egg'))
 const columns = computed(() => Math.ceil(Math.sqrt(props.results.length)))
 let timer: ReturnType<typeof setTimeout>
 onMounted(() => {
@@ -39,7 +42,7 @@ onBeforeUnmount(() => clearTimeout(timer))
         :style="{ '--glow': entry.tier ? palette[entry.tier] : '#ffdb82', '--delay': Math.min(i, 24) * 32 + 'ms' }"
       >
         <span class="starburst" />
-        <span class="shell">
+        <span class="shell" :style="{ '--egg-art': egg ? 'url(' + egg + ')' : undefined }">
           <span class="fragment top" />
           <span class="fragment bottom" />
         </span>
@@ -111,7 +114,7 @@ button.reveal:hover:enabled {
 .fragment {
   position: absolute;
   inset: 0;
-  background: url('@/assets/expedition/egg.webp') center / contain no-repeat;
+  background: var(--egg-art, none) center / contain no-repeat;
 }
 .top {
   clip-path: polygon(0 0, 100% 0, 100% 51%, 74% 43%, 52% 58%, 28% 43%, 0 51%);

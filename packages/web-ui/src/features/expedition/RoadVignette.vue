@@ -1,15 +1,26 @@
 <script setup lang="ts">
+import ExpeditionImage from './ExpeditionImage.vue'
+import { expeditionArt } from './expeditionArt'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
 import PartnerArt from './PartnerArt.vue'
 import type { Scenery } from './roadScene'
-import aura from '@/assets/expedition/aura.webp'
+import { usePreferredReducedMotion } from '@vueuse/core'
 const settings = useGameSettingStore()
 const props = defineProps<{ scene: Scenery; title: string; text: string }>()
 const { url } = useMediaImage(() =>
-  props.scene.backdrop ? battleScene(mediaEnvironment(), 'background', props.scene.backdrop) : undefined,
+  props.scene.place
+    ? expeditionArt(props.scene.place)
+    : props.scene.backdrop
+      ? battleScene(mediaEnvironment(), 'background', props.scene.backdrop)
+      : undefined,
+)
+const motion = usePreferredReducedMotion()
+const { url: aura } = useMediaImage(
+  () => expeditionArt('aura-frames'),
+  () => !!props.scene.mood && settings.battleMotion === 'standard' && motion.value === 'no-preference',
 )
 </script>
 <template>
@@ -17,19 +28,16 @@ const { url } = useMediaImage(() =>
     class="vignette"
     :class="[scene.mood, { illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' }]"
   >
-    <img v-if="scene.place || url" class="setting" :src="scene.place ?? url" alt="" />
-    <picture v-if="scene.mood && settings.battleMotion === 'standard'" aria-hidden="true">
-      <source media="(prefers-reduced-motion: no-preference)" :srcset="aura" />
-      <img class="radiance" alt="" />
-    </picture>
+    <img v-if="url" class="setting" :src="url" alt="" />
+    <span v-if="aura" class="radiance" :style="{ backgroundImage: 'url(' + aura + ')' }" aria-hidden="true" />
     <div class="dialogue">
-      <img v-if="scene.prop" class="relic" :src="scene.prop" alt="" />
+      <ExpeditionImage v-if="scene.prop" class="relic" :asset="scene.prop" alt="" />
       <div>
         <h3>{{ title }}</h3>
         <p>{{ text }}</p>
       </div>
     </div>
-    <img v-if="scene.actor" class="speaker" :src="scene.actor" alt="" />
+    <ExpeditionImage v-if="scene.actor" class="speaker" :asset="scene.actor" alt="" />
     <PartnerArt v-else-if="scene.species" class="speaker" :species="scene.species" />
   </div>
 </template>
@@ -110,6 +118,10 @@ h3 {
 .radiance {
   position: absolute;
   height: 170%;
+  aspect-ratio: 210 / 209;
+  background-repeat: no-repeat;
+  background-size: 1000% 100%;
+  animation: aura-frames 1.2s steps(9) 2 forwards;
   left: 84%;
   top: 50%;
   transform: translate(-50%, -50%);
@@ -122,8 +134,17 @@ h3 {
 .storm .radiance {
   filter: hue-rotate(146deg);
 }
+@keyframes aura-frames {
+  0% {
+    background-position-x: 0%;
+  }
+  90%,
+  100% {
+    background-position-x: 100%;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  picture {
+  .radiance {
     display: none;
   }
 }

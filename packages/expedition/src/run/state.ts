@@ -7,8 +7,8 @@ import { team, member, standardLength } from './member'
 export { member, standardLength, type Member } from './member'
 import { profileSchema } from '../profile/profile'
 
-export const capsule = z.enum(['regular', 'great', 'ultra', 'rogue', 'master'])
-export type Capsule = z.infer<typeof capsule>
+import { capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
+export { capsule, type Capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 export const encounter = z

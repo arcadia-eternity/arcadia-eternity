@@ -1,0 +1,24 @@
+# 阿卡迪亚远征环境
+
+标准远征使用基础包和五个固定版本的内容包。扩展包的下载地址、版本和完整性校验值由 [standard-packages.json](../../packages/expedition/standard-packages.json) 维护。基础包版本来自当前构建使用的基础包。Web 和 Toy 发行物附带 `expedition/environment.json`，可直接查看该次构建的包清单。
+
+| 内容包     | npm 包名（统一使用 `@arcadia-eternity/` 前缀） |
+| ---------- | ---------------------------------------------- |
+| 基础包     | `data-pack-base`                               |
+| 精灵王约瑟 | `joseph-community`                             |
+| 北半球灵兽 | `northern-spirit-beasts-community`             |
+| 七宗罪     | `seven-purgatories-community`                  |
+| 南半球魂兽 | `southern-soul-beasts-community`               |
+| 远征幻影   | `expedition-phantom`                           |
+
+标准远征在浏览器中通过内容包安装流程装配这套环境。发行构建用同一配方校验包版本和战斗执行材料。自定义远征仍从选中的本地环境读取战斗内容。
+
+## 远征素材包
+
+行程场景、人物、道具、精元、胶囊和演出图由独立的 [远征素材包](../../packs/expedition-assets/package.json) 管理，资源 ID 在 [resources.yaml](../../packs/expedition-assets/resources.yaml) 声明。素材包由 Web 和 Toy 构建随附，环境清单用 `assetPacks` 单独列出。远征包随应用构建，目前没有单独发布到 npm。标准与自定义远征都能通过 Web 的包媒体注册、缓存和校验加载这些图片。精灵的头像、立绘、模型和声音继续使用各内容包的表现声明。
+
+## 远征专属战斗内容
+
+远征自有的宝石、遗物、捕捉、委托和首领效果及其印记、特性在 [远征包的战斗源码](../../packs/expedition-assets/src/) 中维护。试炼计数由远征流程提供资源键，印记和效果由远征包注册。现有 ID、挂载顺序、存档和战斗快照结构保持不变。标准和自定义远征继续由各自的远征 Worker 加载这些宿主扩展，普通本地和联机对战无需加载它们。
+
+影灵兽和其他已发行内容包的特性、印记与效果仍由原包提供。远征引用这些定义时沿用原 ID。

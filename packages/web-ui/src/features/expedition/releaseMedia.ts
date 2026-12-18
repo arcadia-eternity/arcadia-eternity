@@ -4,9 +4,7 @@ import recipe from '../../../../expedition/standard-packages.json' with { type: 
 // the client release, leaving both the npm archive and installed catalog intact.
 const media: Readonly<Record<string, string>> = recipe.media
 // The published filename omits the original client's variant suffix.
-const soundCorrections: Readonly<Record<string, string>> = {
-  'northern-spirit-beasts-community:sfx-13103': 'https://seer2-resource.yuuinih.com/sound/skill/13103_0.mp3',
-}
+const soundCorrections: Readonly<Record<string, string>> = recipe.mediaSourceOverrides
 export function releaseMedia<T extends { id: string; kind: string; source: string; sha256?: string }>(
   rows: readonly T[],
   namespace = '',
