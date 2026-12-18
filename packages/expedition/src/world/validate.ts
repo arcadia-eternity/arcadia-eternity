@@ -1,5 +1,4 @@
-import {validateContract,due,promisedMember} from './contracts'
-import { encounterCatalog } from '../standard/journey8'
+import { validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
 import { drawStory } from '../run/party'
@@ -8,8 +7,7 @@ import { chapterFor, exits, schedule } from './schedule'
 import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
-export function validateRoute(registered: ExpeditionContent, r: Run) {
-  const content = encounterCatalog(registered,r)
+export function validateRoute(content: ExpeditionContent, r: Run) {
   const world = content.world
   if (!world) {
     if (r.path) throw Error('Unexpected path')
@@ -26,8 +24,8 @@ export function validateRoute(registered: ExpeditionContent, r: Run) {
     path.some((key, i) => !exits(world, r.seed, path.slice(0, i), content.rewards.benefits(r).mapRoutes).includes(key))
   )
     throw Error('Invalid path')
-  if (r.recruited)for(const family of r.recruited)content.family(family)
-  validateContract(content,world,r)
+  if (r.recruited) for (const family of r.recruited) content.family(family)
+  validateContract(content, world, r)
   const ordinary = (wins: number, species: string) => {
     if (!wins || wins > r.wins || wins > 56) return false
     const [stop] = schedule(world, { ...r, wins: wins - 1, dream: undefined }, path.slice(0, chapterFor(wins - 1) + 1))
@@ -52,11 +50,15 @@ export function validateRoute(registered: ExpeditionContent, r: Run) {
   const phase = r.phase
   if (phase.kind === 'capture' || phase.kind === 'recruit') {
     const previous = { ...r, wins: r.wins - 1 }
-    const stage=due(previous)
-    if(stage){
-      const promised=promisedMember(content,previous)
-      const valid=stage.wild ? phase.kind==='capture' ? !phase.hidden : phase.attempt>0 : phase.kind==='recruit' && phase.attempt===0
-      if(!promised||!valid||JSON.stringify(promised)!==JSON.stringify(phase.target))
+    const stage = due(previous)
+    if (stage) {
+      const promised = promisedMember(content, previous)
+      const valid = stage.wild
+        ? phase.kind === 'capture'
+          ? !phase.hidden
+          : phase.attempt > 0
+        : phase.kind === 'recruit' && phase.attempt === 0
+      if (!promised || !valid || JSON.stringify(promised) !== JSON.stringify(phase.target))
         throw Error('Invalid reserved recruit')
       return
     }

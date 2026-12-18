@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import {
   skillTrials,
   learnable,
+  slots,
   type roadWindow,
   type Journey,
   type ExpeditionContent,
@@ -27,7 +28,10 @@ const choices = ref<HTMLElement>()
 const species = computed(() => props.content.index.getSpecies(member.value.species))
 const values = computed(() => buildStatSteps(member.value, data))
 const moves = computed(() => learnable(props.content, props.current, member.value))
-const trials = computed(() => skillTrials(props.content, props.current.profile, member.value))
+const trials = computed(() => skillTrials(props.content, props.current.profile, member.value, props.current.run))
+const occupied = computed(() => slots(props.content.index, member.value.skills))
+const options = computed(() => moves.value.filter(s => props.road.actions.canExecute(action(s))))
+const hint = computed(() => props.content.companions.hint(member.value))
 const item = props.content.rewards.item
 const inactive = computed(() =>
   [...new Set(Object.values(member.value.gems).flat())].filter(s => !member.value.skills.includes(s)),
@@ -37,8 +41,17 @@ function select(key: string) {
   picked.value = ''
   if (sheet.value) sheet.value.scrollTop = 0
 }
+function action(key: string) {
+  return picked.value === '$empty'
+    ? props.road.equip(member.value.id, key)
+    : props.road.replace(member.value.id, picked.value, key)
+}
 function replace(key: string) {
-  emit('act', props.road.replace(member.value.id, picked.value, key))
+  emit('act', action(key))
+  picked.value = ''
+}
+function removeSelected() {
+  emit('act', props.road.remove(member.value.id, picked.value))
   picked.value = ''
 }
 watch(
@@ -53,7 +66,13 @@ function moveInfo(id: string) {
   const current = member.value
   const after =
     picked.value && !current.skills.includes(id)
-      ? { ...current, skills: current.skills.map(s => (s === picked.value ? id : s)) }
+      ? {
+          ...current,
+          skills:
+            picked.value === '$empty'
+              ? [...current.skills, id]
+              : current.skills.map(s => (s === picked.value ? id : s)),
+        }
       : current
   const value = props.content.rewards.preview?.(after, id) ?? base
   return [value.power && '威力 ' + value.power, '怒耗 ' + value.rage, value.priority && '先制 ' + value.priority]
@@ -90,6 +109,7 @@ function moveInfo(id: string) {
           >纹章 <strong>{{ member.emblem ? emblemName(member.emblem) : '无' }}</strong></span
         >
       </div>
+      <p v-if="hint">{{ hint }}</p>
       <p v-for="trial in trials" :key="trial.skill">{{ skillName(trial.skill) }} · {{ trial.hint }}</p>
       <table>
         <thead>
@@ -110,13 +130,27 @@ function moveInfo(id: string) {
         </tbody>
       </table>
       <h4>
-        技能 <small v-if="moves.length">{{ moves.length }} 招可替换</small>
+        技能
+        <small
+          >普通 {{ occupied.normal }}/{{ occupied.normalMax }} · 必杀 {{ occupied.climax }}/{{
+            occupied.climaxMax
+          }}</small
+        >
+        <button
+          :aria-pressed="member.autoLearn !== false"
+          @click="emit('act', road.autoLearn(member.id, member.autoLearn === false))"
+        >
+          {{ member.autoLearn === false ? '保留空槽' : '自动学招' }}
+        </button>
       </h4>
       <div class="moves">
         <button
           v-for="s in member.skills"
           :key="s"
-          :disabled="!moves.length"
+          :disabled="
+            !road.actions.canExecute(road.remove(member.id, s)) &&
+            !moves.some(k => road.actions.canExecute(road.replace(member.id, s, k)))
+          "
           :aria-pressed="picked === s"
           @click="picked = picked === s ? '' : s"
         >
@@ -125,11 +159,27 @@ function moveInfo(id: string) {
             >{{ item(key).title }} · {{ item(key).detail }}</small
           >
         </button>
+        <button
+          v-if="moves.some(s => road.actions.canExecute(road.equip(member.id, s)))"
+          :aria-pressed="picked === '$empty'"
+          @click="picked = picked === '$empty' ? '' : '$empty'"
+        >
+          装备新招
+        </button>
       </div>
       <section v-if="picked" ref="choices" class="options">
-        <h4>替换{{ skillName(picked) }}<button @click="picked = ''">取消</button></h4>
+        <h4>
+          {{ picked === '$empty' ? '装备新招' : '替换' + skillName(picked) }}
+          <button
+            v-if="picked !== '$empty' && road.actions.canExecute(road.remove(member.id, picked))"
+            @click="removeSelected"
+          >
+            卸下并留空
+          </button>
+          <button @click="picked = ''">取消</button>
+        </h4>
         <div class="moves">
-          <button v-for="s in moves" :key="s" @click="replace(s)">
+          <button v-for="s in options" :key="s" @click="replace(s)">
             <b>{{ skillName(s) }}</b><span>{{ moveInfo(s) }}</span>
             <small v-for="key in skillUpgrades(member, s)" :key="key">{{ item(key).title }}</small>
           </button>

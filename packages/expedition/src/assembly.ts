@@ -1,4 +1,20 @@
+import { readNatureCatalog } from '@arcadia-eternity/const'
+import { combatRelics, relicMark } from './standard/combatRelics'
+import { chipRewards } from './standard/chips'
+import {
+  extendObjectives,
+  objectiveEffects,
+  objectiveEffectId,
+  tailwindMark,
+  tailwindEffectId,
+} from './world/objectives'
+import { specialtyItems } from './rewards/counters'
+import { pivotAction } from './standard/switch'
+import { memoryRewards } from './standard/memory'
+import { trialCounters } from './standard/trialCounters'
+import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
+import { guardian, guardianEffectId } from './standard/guardians'
 import { bossPolicies, king, underworld } from './standard/bosses'
 import { extendBosses, bossEffects, bossEffectId } from './standard/bossEffects'
 import type { WorldDefinition } from './world/registry'
@@ -12,16 +28,33 @@ import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { standardEconomy } from './rewards/standard'
 import { captureExtension } from './run/combatCapture'
 
-export const internalPetMarks = Object.freeze([king, underworld, gemMark])
+export const internalPetMarks = Object.freeze([
+  king,
+  underworld,
+  gemMark,
+  guardian,
+  relicMark,
+  tailwindMark,
+  ...trialCounters.markIds,
+])
 const gems = defineSkillGems(standardGems, standardPartnerGems)
+
+const layers = [
+  gems,
+  captureExtension,
+  combatRelics,
+  trialCounters,
+  { extend: extendObjectives, effects: objectiveEffects, effectIds: [objectiveEffectId, tailwindEffectId] },
+  { extend: extendBosses, effects: bossEffects, effectIds: [bossEffectId, guardianEffectId] },
+]
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
   revision: 'expedition.capture.1',
-  actions: captureExtension.actions,
-  policies: bossPolicies,
-  extend: base => extendBosses(captureExtension.extend(gems.extend(base))),
-  effects: parent => bossEffects(captureExtension.effects(gems.effects(parent))),
+  actions: [...(captureExtension.actions ?? []), pivotAction],
+  policies: { ...bossPolicies, ...trainerPolicies },
+  extend: base => layers.reduce((data, layer) => layer.extend(data), base),
+  effects: parent => layers.reduce((factory, layer) => layer.effects(factory), parent),
 }
 
 export interface ExpeditionPack {
@@ -47,7 +80,7 @@ export function prepareExpedition(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
-      effectIds: [...(effectIds ?? []), ...gems.effectIds, ...captureExtension.effectIds, bossEffectId],
+      effectIds: [...(effectIds ?? []), ...layers.flatMap(layer => layer.effectIds)],
     },
   )
   const pack = typeof source === 'function' ? source(index) : source
@@ -55,21 +88,22 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-8',
+      revision: standardEconomy.revision + '-journey-9',
       // 6% overall target among gems; only rare, epic and legendary support partner effects.
       partnerShare: 6 / (27 + 10 + 2.5),
       preview: (member, skill) => gems.preview(index, member, skill),
-      weights: { ...standardEconomy.weights, emblem: 8 },
-      compatibleRevisions: [
-        'standard-1-gems',
-        'standard-1-gems-2',
-        'standard-1-journey-3',
-        'standard-1-journey-4',
-        'standard-1-journey-5',
-        'standard-1-journey-6',
-        'standard-1-journey-7',
+      weights: { ...standardEconomy.weights, emblem: 8, memory: 10, chip: 10, nature: 10 },
+      items: [
+        ...standardEconomy.items,
+        ...gems.rewards(index, relations),
+        emblemReward(index),
+        ...specialtyItems(
+          readNatureCatalog(base.natures).map(n => n.id),
+          emblemReward(index),
+        ),
+        ...memoryRewards(index),
+        ...(pack.world ? chipRewards(index, pack.nameOf ?? (k => k)) : []),
       ],
-      items: [...standardEconomy.items, ...gems.rewards(index, relations), emblemReward(index)],
     })
   return registerExpedition(
     index,

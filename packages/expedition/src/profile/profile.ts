@@ -40,6 +40,10 @@ export const profileSchema = z
       .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))
       .default([]),
     collection: z.record(id, entry),
+    discoveries: z
+      .array(z.strictObject({ species: id, source: id }))
+      .refine(rows => unique(rows.map(r => JSON.stringify([r.species, r.source]))))
+      .optional(),
     tickets: z.record(voucher, count),
     eggs: z.array(egg).max(capacity),
     serial: count,

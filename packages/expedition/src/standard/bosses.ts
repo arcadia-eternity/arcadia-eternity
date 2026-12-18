@@ -1,6 +1,7 @@
 import { GameRng, battlePolicies, type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
 import type { Run } from '../run/state'
+import { guardian, guardianBoss, guardianPolicy } from './guardians'
 import { identity } from '../run/party'
 
 export const king = 'expedition/king'
@@ -157,7 +158,15 @@ export function finalBoss(run: Run) {
   const boss = registry.get(run.story)
   if (boss && boss.species === run.phase.encounter.enemies[0].species) return boss
 }
+export function invitedGuardian(run: Run) {
+  if (run.phase.kind !== 'battle') return
+  const e = run.phase.encounter
+  return e.kind === 'leader' && e.invitation ? guardianBoss(e.enemies[0].species) : undefined
+}
 export function bossStatus(run: Run, pet: PetMessage, turn: number, rage: number): Status | undefined {
+  const trial = invitedGuardian(run)
+  const state = trial && signal(pet, guardian)
+  if (trial && state) return trial.status(state)
   return finalBoss(run)?.status(run, pet, turn, rage)
 }
 function policy(
@@ -192,6 +201,7 @@ function policy(
   }
 }
 export const bossPolicies = {
+  [guardian]: guardianPolicy,
   ...Object.fromEntries(
     Object.values(souls).flatMap(([a]) =>
       Object.values(souls)

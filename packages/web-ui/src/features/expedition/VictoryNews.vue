@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { pulls, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
-import { skillName } from './labels'
+import { skillName, rewardName } from './labels'
 
 const props = defineProps<{ content: ExpeditionContent; run: Run }>()
 const news = computed(() => {
@@ -9,6 +9,7 @@ const news = computed(() => {
   const name = props.content.world!.name
   const rows: string[] = []
   if (unlock) rows.push('领悟 ' + skillName(unlock.skill))
+  for (const earned of props.run.otherUnlocks ?? []) rows.push('领悟 ' + skillName(earned.skill))
   if (!report) return rows
   for (const hatch of report.hatched) {
     const pet = name(props.content.family(hatch.family).starter)
@@ -23,7 +24,10 @@ const news = computed(() => {
     for (const s of g.moves)
       rows.push(name(g.species) + (g.equipped.includes(s) ? ' 学会 ' : ' 可回忆 ') + skillName(s))
   }
-  if (report.income) rows.push('赛尔豆 +' + report.income)
+  if (report.income) {
+    const sources = report.relics?.map(key => rewardName(key).split(' · ')[0]).join('、')
+    rows.push((sources ? sources + ' · ' : '') + '赛尔豆 +' + report.income)
+  }
   for (const g of report.growth) rows.push(name(g.species) + ' Lv.' + g.level)
   return rows
 })

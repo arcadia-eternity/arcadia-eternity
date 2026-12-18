@@ -5,6 +5,7 @@ import {
   StatLevelMarkInstanceImpl,
   trainingStat,
   defineNativeEffect,
+  effectAuthoring as native,
   type effectId,
   type TrustedEffectFactory,
 } from '@arcadia-eternity/battle/engine'
@@ -146,6 +147,24 @@ export function expeditionThresholds(create: TrustedEffectFactory): TrustedEffec
   return marks => {
     const catalog = create(marks)
     const effects = new Map(catalog.effects)
+    // Expedition members have fractional weights. A shield mark requires an
+    // integral stack before OnBeforeAddMark (including energy barrier) runs.
+    const shield = marks.get('mark_zhifanghudun')
+    const weightShield = 'effect_skill_add_mark_zhifanghudun_stack_with_weight'
+    if (!shield || !effects.has(weightShield)) throw Error('Missing expedition weight shield')
+    effects.set(
+      weightShield,
+      native.compileEffect({
+        id: weightShield,
+        triggers: [At.OnHit],
+        when: native.conditions.selfUsesSkill,
+        apply: native.targets.ownerPet.apply(
+          native.ops.addMark(shield, {
+            stack: native.targets.ownerPet.first().map(p => Math.floor(p.stat.weight)),
+          }),
+        ),
+      }),
+    )
     for (const [id, stat, type] of [
       ['effect_ability_reduce_damage_when_max_hp_over_500', 'hp', undefined],
       ['effect_ability_reduce_incoming_physical_damage_10_percent_if_def_above_500', 'def', DamageType.Physical],

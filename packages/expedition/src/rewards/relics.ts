@@ -1,6 +1,89 @@
 import type { Relic } from './catalog'
 
-const growth: Relic[] = [
+type NamedRelic = Relic & { label: string }
+
+const growth: NamedRelic[] = [
+  {
+    id: 'medical-amp',
+    label: '医疗增幅器 · 招式与药剂治疗 +20%',
+    rarity: 'rare',
+    limit: 3,
+    contribute: (b, n) => {
+      b.healPercent += n * 20
+    },
+  },
+  {
+    id: 'flywheel',
+    label: '飞旋阵芯片 · 常规换场怒气损失 -50%',
+    rarity: 'epic',
+    limit: 2,
+    contribute: (b, n) => {
+      b.switchRefund += n * 50
+    },
+  },
+  {
+    id: 'barrier',
+    label: '能量屏障 · 获得的护盾 +25%',
+    rarity: 'common',
+    limit: 3,
+    contribute: (b, n) => {
+      b.shieldPercent += n * 25
+    },
+  },
+  {
+    id: 'bare-ring',
+    label: '素环 · 未戴纹章体力上限 +15%',
+    rarity: 'common',
+    limit: 2,
+    contribute: (b, n) => {
+      b.bareHp += n * 15
+    },
+  },
+  {
+    id: 'emblem-hammer',
+    label: '铸纹锤 · 戴纹章体力上限 +15%',
+    rarity: 'common',
+    limit: 2,
+    contribute: (b, n) => {
+      b.emblemHp += n * 15
+    },
+  },
+  {
+    id: 'stardust',
+    label: '星星碎片 · 原生有利效果触发率 +5%',
+    rarity: 'epic',
+    limit: 4,
+    contribute: (b, n) => {
+      b.starChance += n * 5
+    },
+  },
+  {
+    id: 'memory-spores',
+    label: '记忆孢子 · 每个回忆蘑菇可多回忆一招',
+    rarity: 'rare',
+    limit: 2,
+    contribute: (b, n) => {
+      b.extraRecall += n * 1
+    },
+  },
+  {
+    id: 'resonator',
+    label: '魔能共鸣器 · 招式宝石原价升为定向的概率 +20%',
+    rarity: 'epic',
+    limit: 3,
+    contribute: (b, n) => {
+      b.resonance += 20 * n
+    },
+  },
+  {
+    id: 'duplicator',
+    label: '魔能复制器 · 为队友复制招式宝石的概率 +10%',
+    rarity: 'legendary',
+    limit: 3,
+    contribute: (b, n) => {
+      b.duplicate += 10 * n
+    },
+  },
   {
     id: 'effort-amplifier',
     label: '学习力增幅器 · 精片与精元 +10',
@@ -29,7 +112,17 @@ const growth: Relic[] = [
     },
   },
 ]
-const travel: Relic[] = [
+const travel: NamedRelic[] = [
+  {
+    id: 'radar',
+    label: '遗迹雷达 · 稀有事件权重 +25%',
+    rarity: 'rare',
+    limit: 3,
+    available: r => r.wins < 53,
+    contribute: (b, n) => {
+      b.discovery += 25 * n
+    },
+  },
   {
     id: 'atlas',
     label: '星图 · 展开相邻航线',
@@ -71,7 +164,7 @@ const travel: Relic[] = [
     },
   },
 ]
-const teamwork: Relic[] = [
+const teamwork: NamedRelic[] = [
   {
     id: 'dew',
     label: '晨露 · 未参战队员战后恢复 5%',
@@ -100,7 +193,7 @@ const teamwork: Relic[] = [
     },
   },
 ]
-const trade: Relic[] = [
+const trade: NamedRelic[] = [
   {
     id: 'extension',
     label: '扩展货架 · 下次进店起随机商品 +1',
@@ -113,6 +206,7 @@ const trade: Relic[] = [
   },
   {
     id: 'coin-bell',
+    earnings: (_, bounty) => bounty > 0,
     label: '招财铃 · 击败对手后胜利额外获得 ¼ 基础收入',
     rarity: 'common',
     limit: 3,
@@ -122,4 +216,77 @@ const trade: Relic[] = [
     },
   },
 ]
-export const expeditionRelics: readonly Relic[] = [...growth, ...travel, ...teamwork, ...trade]
+const commerce: NamedRelic[] = [
+  {
+    id: 'treasure-bowl',
+    earnings: (pay, bounty) => pay + bounty > 0,
+    label: '聚宝盆 · 收入 +20%',
+    rarity: 'rare',
+    limit: 5,
+    milestones: [20],
+    overflowIncome: 3,
+    contribute: (b, n) => {
+      b.incomePercent += 20 * n
+    },
+  },
+  {
+    id: 'hourglass',
+    label: '时沙之瓶 · 可锁品质重抽',
+    rarity: 'legendary',
+    limit: 1,
+    fixedOnly: true,
+    milestones: [40],
+    overflowIncome: 3,
+    contribute: b => {
+      b.lockQuality = true
+    },
+  },
+  {
+    id: 'gold-capsule',
+    label: '黄金胶囊 · 奖励候选 +1',
+    rarity: 'rare',
+    limit: 2,
+    fixedOnly: true,
+    milestones: [10, 30],
+    contribute: (b, n) => {
+      b.freeSlots += n
+    },
+  },
+  {
+    id: 'guild-card',
+    label: '会员卡 · 折扣 15%',
+    rarity: 'epic',
+    limit: 3,
+    contribute: (b, n) => {
+      b.discountPercent += 15 * n
+    },
+  },
+  {
+    id: 'lucky-coin',
+    label: '幸运币 · 重抽返还率 +20%',
+    rarity: 'rare',
+    limit: 3,
+    contribute: (b, n) => {
+      b.refundPercent += 20 * n
+    },
+  },
+  {
+    id: 'incubator',
+    label: '孵化器 · 孵化进度 +1',
+    rarity: 'epic',
+    limit: 2,
+    contribute: (b, n) => {
+      b.incubation += n
+    },
+  },
+  {
+    id: 'advanced-catcher',
+    label: '捕捉器 · 捕捉率 +10%',
+    rarity: 'rare',
+    limit: 3,
+    contribute: (b, n) => {
+      b.capturePoints += 10 * n
+    },
+  },
+]
+export const expeditionRelics: readonly NamedRelic[] = [...growth, ...travel, ...teamwork, ...trade, ...commerce]

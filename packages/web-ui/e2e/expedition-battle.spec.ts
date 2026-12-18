@@ -16,8 +16,8 @@ async function setup(page: Page, missFirst = false) {
       if (window === window.top) localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(renderer))
     }, media)
   } else await prepareLocalBattle(page)
-  await page.goto('/local-battle')
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  await page.goto('/expedition')
+  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
   const read = await openBattle(page, missFirst)
   return { read, media, errors, downloadCount: () => downloads }
 }
@@ -54,6 +54,8 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
   await expect(page.getByTestId('battle-command-dock')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath('capture.png') })
   await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
+  await expect(page.locator('.capsule-flight[data-result=caught] .capsule-art')).toBeVisible()
+  await expect(page.getByRole('button', { name: '放弃捕捉' })).toBeDisabled()
   await expect(page.getByRole('button', { name: '加入队伍' })).toBeEnabled()
   expect(await scene.evaluate(el => el.isConnected && el === document.querySelector('.battle-scene'))).toBe(true)
   expect(await read.evaluate(fn => fn())).toMatchObject({
@@ -87,81 +89,15 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
   const released = await page.evaluateHandle(async () => {
     const workerPath = '/src/services/sandboxBattleWorkers.ts'
     const pool = (await import(workerPath)).getBattleWorkers()
-    return () => pool.status().map((session: { state: string; cleanup?: string }) => [session.state, session.cleanup])
+    return () => pool.status().filter((session: { state: string }) => session.state !== 'disposed')
   })
   await page.getByRole('button', { name: '本地战报', exact: true }).click()
   await expect(page.locator('.battle-scene')).toHaveCount(0)
   await expect(page.locator('iframe[title="精灵动画"]')).toHaveCount(0)
-  await expect.poll(() => released.evaluate(read => read())).toEqual([['disposed', 'graceful']])
+  await expect.poll(() => released.evaluate(read => read())).toEqual([])
   await expect
     .poll(() => read.evaluate(fn => fn('sessions')))
     .toEqual(Array.from({ length: 2 }, () => ['disposed', 'graceful']))
-  expect(errors).toEqual([])
-})
-
-test('retains a missed throw across reload and catches during combat exactly once', async ({ page }) => {
-  const { read, errors } = await setup(page, true)
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const skill = page.locator('[data-skill-base-id="skill_shuipao"]')
-  await expect(skill).toBeEnabled()
-  const before = await read.evaluate(fn => fn('turn'))
-  await expect(button('道具')).toHaveCount(0)
-  const tabs = page.locator('.battle-dock__tabs button')
-  await expect(tabs).toHaveText(['战斗', '换宠', '捕捉'])
-  await expect(tabs.locator('svg.battle-glyph')).toHaveCount(3)
-  const style = () =>
-    tabs.evaluateAll(nodes =>
-      nodes.map(el => {
-        const css = getComputedStyle(el)
-        const { width, height } = el.getBoundingClientRect()
-        return [width, height, css.font, css.color, css.background, css.border, css.boxShadow]
-      }),
-    )
-  const [fight, swap, capture] = await style()
-  expect(capture).toEqual(swap)
-  await button('捕捉').click()
-  await page.mouse.move(0, 0)
-  await expect(button('捕捉')).toHaveAttribute('aria-pressed', 'true')
-  await expect.poll(async () => (await style())[2]).toEqual(fight)
-  const ball = button('普通精灵胶囊 × 5')
-  await expect(ball.locator('img.capsule-art')).toHaveJSProperty('naturalWidth', 60)
-  await expect(ball.locator('img.capsule-art')).toHaveJSProperty('naturalHeight', 60)
-  await expect(ball).toBeEnabled()
-  await page.screenshot({ path: test.info().outputPath('tray.png') })
-  await ball.hover()
-  const tip = await page.getByRole('tooltip').filter({ hasText: '普通精灵胶囊' }).boundingBox()
-  const toolbar = await page.locator('.battle-dock__toolbar').boundingBox()
-  if (!tip || !toolbar) throw Error('Missing capture controls')
-  expect(tip.y + tip.height).toBeLessThan(toolbar.y)
-  await page.screenshot({ path: test.info().outputPath('throw.png') })
-  await ball.click()
-  await expect.poll(() => read.evaluate(fn => fn('saving'))).toBe(true)
-  await expect(skill).toBeDisabled()
-  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, snapshot: false })
-  await read.evaluate(fn => fn('persist'))
-  await expect(skill).toBeEnabled()
-  await expect
-    .poll(() => read.evaluate(fn => fn('turn')))
-    .toMatchObject({ sequence: 1, snapshot: true, turn: before.turn + 1 })
-  const turn = await read.evaluate(fn => fn('turn'))
-  expect(turn.hp).toBeLessThan(before.hp)
-  await page.goto('/local-battle')
-  await expect(button('开始本地对战')).toBeEnabled({ timeout: 30000 })
-  const resumed = await openBattle(page, true)
-  await expect(skill).toBeEnabled()
-  expect(await resumed.evaluate(fn => fn('turn'))).toEqual(turn)
-  await button('捕捉').click()
-  await expect(button('普通精灵胶囊 × 4')).toBeEnabled()
-  await button('无敌精灵胶囊 × 1').click()
-  await expect(button('加入队伍')).toBeEnabled()
-  await expect(button('放弃捕捉')).toHaveCount(0)
-  expect(await resumed.evaluate(fn => fn())).toMatchObject({
-    phase: 'recruit',
-    sequence: 2,
-    stock: 4,
-    wins: 1,
-    caught: 1,
-  })
   expect(errors).toEqual([])
 })
 

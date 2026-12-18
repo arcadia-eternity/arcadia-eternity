@@ -475,10 +475,19 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
 it('reserves only an ordinary slot for a chosen ambush and restores the exact opponent', async () => {
   const { standardEvents } = await import('../src/standard/events')
   const events = standardEvents(new Map()).filter(e => e.id === 'false-guardian')
+  const guards = ['dayandujiao', 'fengyong'].map(id => ({
+    id,
+    starter: 'pet_' + id,
+    cost: 2,
+    discounts: [],
+    common: [],
+    rare: [],
+    trial: [],
+  }))
   const route = registerExpedition(
     index,
     groups,
-    { ...config, families: game.families },
+    { ...config, families: [...game.families, ...guards] },
     undefined,
     spec,
     undefined,
@@ -486,7 +495,7 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
   )
   const c = start()
   const outcomes = new Set<string>()
-  for (let i = 0; i < 160 && outcomes.size < 2; i++) {
+  for (let i = 0; i < 160 && outcomes.size < 3; i++) {
     const seed = 'ambush-' + i
     const path = exits(route.world!, seed, [])
     if (path[0] !== 'grass') continue
@@ -494,11 +503,19 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       const state = { ...c, run: { ...c.run, seed, path, wins } }
       const safe = roadWindow(route, state)
       if (!safe.event) continue
+      if (!safe.offers[0].stop.ordinary) {
+        expect(safe.event.options.map(o => o.key)).toEqual(['patrol'])
+        expect(safe.actions.canExecute(safe.choose('pursue'))).toBe(false)
+        safe.actions.execute(safe.choose('patrol'))
+        expect(roadWindow(route, safe.actions.checkpoint.state).offers).toEqual(safe.offers)
+        outcomes.add('patrol')
+        continue
+      }
       expect(safe.offers[0].stop.ordinary).toBe(true)
       safe.actions.execute(safe.choose('patrol'))
       expect(roadWindow(route, safe.actions.checkpoint.state).offers).toEqual(safe.offers)
       const track = roadWindow(route, state)
-      track.actions.execute(track.choose('track'))
+      track.actions.execute(track.choose('pursue'))
       const next = track.actions.checkpoint.state
       expect(next.run.wins).toBe(wins)
       outcomes.add(next.run.phase.kind)
@@ -506,13 +523,14 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       expect(restore(route, owner, save).campaign).toEqual(next)
       if (next.run.phase.kind === 'battle') {
         expect(next.run.phase.encounter).toMatchObject({ kind: 'trainer', location: '异蘑谷' })
+        expect(next.run.phase.encounter.enemies.map(m => m.species)).toEqual(['pet_zhongjiadujiao', 'pet_qingfeng'])
         expect(next.run.phase.encounter.capture).toBeUndefined()
         save.campaign.run!.visit!.choice = 'patrol'
         expect(() => restore(route, owner, save)).toThrow('Encounter')
       } else expect(roadWindow(route, next).offers).toEqual(safe.offers)
     }
   }
-  expect(outcomes).toEqual(new Set(['road', 'battle']))
+  expect(outcomes).toEqual(new Set(['road', 'battle', 'patrol']))
 })
 
 it('chooses between awakening and keeping sand, then preserves one free ordinary reroll per region', async () => {

@@ -27,13 +27,14 @@ export async function fullCollection() {
   }
 }
 
-// Test-only fast forward. Keep the shipped itinerary, party growth, checkpoints and actual next battle.
-export async function stageJourney(wins: number, seed: string) {
+// Fixed checkpoint for presenting the finale without playing through the campaign.
+export async function stageFinale() {
   const { launch, starterOptions, roadWindow, initialFamilies } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
+    const seed = 'voyage-0'
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,
@@ -41,42 +42,11 @@ export async function stageJourney(wins: number, seed: string) {
       seed,
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
-    while (c.run.wins < wins) {
+    while (c.run.wins < 59) {
       const road = roadWindow(content, c)
       c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
     }
     await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
-  } finally {
-    await env.close()
-  }
-}
-
-// Find a genuine first reward roll and persist its binding, without replacing the pool.
-export async function stagePartnerReward() {
-  const { launch, starterOptions, roadWindow, initialFamilies, marketWindow } =
-    await import('@arcadia-eternity/expedition')
-  const { grow } = await import('../../../expedition/src/world/roster')
-  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
-  try {
-    const { content } = env
-    const campaign = standardCampaign(content, 'partner-rewards')
-    const team = initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice)
-    for (let i = 0; i < 256; i++) {
-      const c = launch(content, campaign, 'partner-reward-' + i, team)
-      c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins: 1 })
-      c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-      const state = marketWindow(content, c).actions.checkpoint.state
-      const phase = state.run.phase
-      if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing market')
-      const key = phase.offers.free.find(k => content.rewards.item(k).partnerGem)
-      if (!key) continue
-      const target = phase.offers.bound[key]
-      const m = state.run.team.find(m => m.id === target)!
-      const item = content.rewards.item(key)
-      await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, state)
-      return { title: item.title!, detail: item.partnerGem!.describe(m, 1), member: m.name }
-    }
-    throw Error('No partner gem in 256 opening rewards')
   } finally {
     await env.close()
   }

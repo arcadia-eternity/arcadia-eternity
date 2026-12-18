@@ -22,19 +22,36 @@ export interface Benefits {
   revivals: number
   relayRage: number
   openingRage: number
+  resonance: number
+  duplicate: number
+  discovery: number
+  healPercent: number
+  switchRefund: number
+  shieldPercent: number
+  bareHp: number
+  emblemHp: number
+  starChance: number
+  extraRecall: number
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export interface Reward {
+  /** Regional preference within one category and tier, never a new category roll. */
+  readonly favored?: (run: Run) => boolean
   readonly id: string
   readonly category: string
   readonly rarity: Rarity
   readonly freeOnly?: boolean
+  readonly counterOnly?: boolean
+  readonly nature?: string
   readonly supplyPrice?: number
   readonly partnerGem?: {
     readonly id: string
+    readonly validate?: (member: Member) => void
     readonly describe: (member: Member, stacks: number) => string
   }
   readonly gem?: {
+    readonly family: string
+    readonly detailFor?: (m: Member, k: string, r: Run) => string | undefined
     readonly id: string
     readonly validate: (member: Member, skill: string) => void
     readonly preview: (member: Member, skill: string, add?: boolean) => GemPreview
@@ -48,8 +65,14 @@ export interface Reward {
     accepts: (run: Run, target: string) => boolean
   }
   readonly offerWhen?: (target: string) => boolean
+  readonly validTargets?: (c: Journey, content: import('../content').ExpeditionContent) => readonly string[]
   readonly targets: (run: Run) => readonly string[]
-  readonly apply: (c: Journey, target: string, benefits: Benefits) => Journey
+  readonly apply: (
+    c: Journey,
+    target: string,
+    benefits: Benefits,
+    content?: import('../content').ExpeditionContent,
+  ) => Journey
 }
 export interface Relic {
   readonly id: string
@@ -61,14 +84,13 @@ export interface Relic {
   readonly overflowIncome?: number
   readonly label?: string
   readonly available?: (run: Run) => boolean
+  readonly earnings?: (pay: number, bounty: number) => boolean
   readonly contribute: (value: Benefits, stacks: number) => void
 }
 export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
   partnerShare?: number
-  /** Only additive releases able to replay previously dealt offers. */
-  compatibleRevisions?: readonly string[]
   preservePick?: (facts: BattleEvidence) => boolean
   initial: number
   base: (wins: number) => number
@@ -155,6 +177,16 @@ export function registerRewards(config: Economy) {
       revivals: 0,
       relayRage: 0,
       openingRage: 0,
+      resonance: 0,
+      duplicate: 0,
+      discovery: 0,
+      healPercent: 0,
+      switchRefund: 0,
+      shieldPercent: 0,
+      bareHp: 0,
+      emblemHp: 0,
+      starChance: 0,
+      extraRecall: 0,
     }
     const active = Object.entries(r.relics).map(([id, n]) => {
       const def = relics.get(id)
@@ -174,14 +206,17 @@ export function registerRewards(config: Economy) {
     const bonuses = benefits(r)
     const multiplier = { wild: 1, leader: 3, trainer: 2, champion: 2, final: 0 }[kind]
     const bonus = facts.some(row => row.defeats > 0) ? bonuses.defeatIncome : 0
-    const coins =
-      r.coins + Math.floor((base(r.wins) * (multiplier + bonus) * (100 + bonuses.incomePercent + extraIncome)) / 100)
+    // Companion treasure affects battle pay alone. Round each income source separately.
+    const pay = Math.floor((base(r.wins) * multiplier * (100 + bonuses.incomePercent + extraIncome)) / 100)
+    const bounty = Math.floor((base(r.wins) * bonus * (100 + bonuses.incomePercent)) / 100)
+    const coins = r.coins + pay + bounty
     let next = { ...r, coins }
     for (const def of milestones.get(r.wins) ?? []) {
       if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
       else if (def.overflowIncome) next.coins += base(r.wins) * def.overflowIncome
     }
-    return { run: next, bonuses }
+    const sources = Object.keys(r.relics).filter(id => relics.get(id)?.earnings?.(pay, bounty))
+    return { run: next, bonuses, sources }
   }
   function item(key: string) {
     const value = items.get(key)
@@ -193,7 +228,6 @@ export function registerRewards(config: Economy) {
     partnerShare,
     preservePick: config.preservePick,
     preview: config.preview,
-    compatibleRevisions: Object.freeze([...(config.compatibleRevisions ?? [])]),
     initial,
     base,
     benefits,

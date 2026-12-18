@@ -9,6 +9,7 @@ import lock from './shipped/lock.json' with { type: 'json' }
 const pins = lock.packages
 const base = '@arcadia-eternity/data-pack-base'
 const archives: Record<string, () => Promise<{ default: string }>> = {
+  'expedition-phantom': () => import('./shipped/expedition-phantom.tgz'),
   'joseph-community': () => import('./shipped/joseph.tgz'),
   'northern-spirit-beasts-community': () => import('./shipped/northern-spirit-beasts.tgz'),
   'southern-soul-beasts-community': () => import('./shipped/southern-soul-beasts.tgz'),

@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
-import { maxEquippedSkills } from '@arcadia-eternity/const'
+
 import {
   starterOptions,
+  fits,
+  slots,
   initialFamilies,
   createDiscount,
   createHatchery,
@@ -43,6 +45,9 @@ const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
 const selected = computed(() => starterOptions(content, props.profile, current.value))
 const species = computed(() => content.index.getSpecies(selected.value.species))
+const hint = computed(() =>
+  content.companions.hint({ species: selected.value.species, ability: species.value.ability[0] }),
+)
 const reduction = createDiscount(content)
 const { exchange } = createHatchery(content)
 const discount = computed(() => family.value.discounts[entry.value.discounts])
@@ -130,6 +135,7 @@ function select(key: string) {
 for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
 select(current.value)
 const choice = computed(() => choices.value[current.value])
+const occupied = computed(() => slots(content.index, choice.value.skills))
 const replacements = computed(() => {
   if (joined.value || !choice.value.skills.length) return []
   return team.value.filter(id => remaining.value + departureCost(content, props.profile, id) >= selected.value.cost)
@@ -150,7 +156,7 @@ function lead() {
 function move(key: string) {
   const moves = choice.value.skills
   if (moves.includes(key)) choice.value.skills = moves.filter(s => s !== key)
-  else if (moves.length < maxEquippedSkills) moves.push(key)
+  else if (fits(content.index, [...moves, key])) moves.push(key)
 }
 function launch() {
   emit(
@@ -221,18 +227,32 @@ function launch() {
             </option>
           </select></label
         >
+        <small v-if="hint" class="companion">{{ hint }}</small>
         <dl class="exp-ivs" aria-label="个体值">
           <div v-for="(value, stat) in entry.best" :key="stat">
             <dt>{{ stats[stat] }}</dt>
             <dd>{{ value }}</dd>
           </div>
         </dl>
+        <div class="loadout-count">
+          <span
+            >普通 {{ occupied.normal }}/{{ occupied.normalMax }} · 必杀 {{ occupied.climax }}/{{
+              occupied.climaxMax
+            }}</span
+          >
+          <button
+            :aria-pressed="choice.autoLearn !== false"
+            @click="choice.autoLearn = choice.autoLearn === false ? undefined : false"
+          >
+            {{ choice.autoLearn === false ? '保留空槽' : '自动学招' }}
+          </button>
+        </div>
         <div class="moves">
           <button
             v-for="s in selected.moves"
             :key="s"
             :aria-pressed="choice.skills.includes(s)"
-            :disabled="!choice.skills.includes(s) && choice.skills.length >= maxEquippedSkills"
+            :disabled="!choice.skills.includes(s) && !fits(content.index, [...choice.skills, s])"
             @click="move(s)"
           >
             <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
@@ -310,3 +330,21 @@ function launch() {
   </section>
 </template>
 <style scoped src="./formation.css"></style>
+<style scoped>
+.loadout-count,
+.companion {
+  grid-column: 1/-1;
+}
+.loadout-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 0.88em;
+  flex-wrap: wrap;
+}
+.loadout-count button {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+</style>

@@ -6,6 +6,10 @@ import type { Run } from './state'
 const record = z.strictObject({
   member: z.nanoid(),
   defeats: count,
+  defeated: z.array(z.nanoid()).optional(),
+  switchedIn: count.optional(),
+  openingDefeat: z.literal(true).optional(),
+  casts: z.record(id, count).optional(),
   direct: z.array(id),
   finisher: id.optional(),
   effects: z.array(id).optional(),
@@ -17,12 +21,14 @@ export const evidence = z
   .array(record)
   .max(6)
   .refine(rows => new Set(rows.map(r => r.member)).size === rows.length)
-export type BattleEvidence = z.infer<typeof evidence>
+// Debits are read from host-owned marks once at settlement. Never accept a
+// second, mutable copy of these values from a saved battle checkpoint.
+export type BattleEvidence = (z.infer<typeof record> & { spent?: Record<string, number> })[]
 
 // Only resolved engine events are counted. A hit reaching zero HP is not proof of a defeat.
 export function observeEvidence(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No encounter')
-  const rows = structuredClone(run.phase.evidence ?? [])
+  const rows: BattleEvidence = structuredClone(run.phase.evidence ?? [])
   const foes = new Set(run.phase.encounter.enemies.map(m => m.id))
   const pending = new Map<string, DamageOrigin>()
   function member(key: string) {
@@ -36,12 +42,19 @@ export function observeEvidence(run: Run) {
   member(run.lead)
   function observe(message: BattleMessage) {
     switch (message.type) {
-      case Event.PetSwitch:
-        member(message.data.toPet)
+      case Event.PetSwitch: {
+        const row = member(message.data.toPet)
+        if (row) row.switchedIn = (row.switchedIn ?? 0) + 1
         break
+      }
       case Event.SkillUse: {
         const row = member(message.data.user)
-        if (row && !row.moves.includes(message.data.baseSkill)) row.moves.push(message.data.baseSkill)
+        if (row) {
+          const skill = message.data.baseSkill
+          if (!row.moves.includes(skill)) row.moves.push(skill)
+          const casts = (row.casts ??= {})
+          casts[skill] = (casts[skill] ?? 0) + 1
+        }
         break
       }
       case Event.Damage: {
@@ -65,6 +78,8 @@ export function observeEvidence(run: Run) {
         const row = killer && member(killer)
         if (!row) break
         row.defeats++
+        if (message.turn === 1) row.openingDefeat = true
+        ;(row.defeated ??= []).push(pet)
         if (cause?.petId === killer) {
           if (cause.trigger === 'skill' && cause.skillId) {
             row.direct.push(cause.skillId)

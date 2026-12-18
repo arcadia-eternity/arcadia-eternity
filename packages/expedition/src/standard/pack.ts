@@ -5,7 +5,9 @@ import type { ExpeditionPack } from '../assembly'
 import type { Family } from '../content'
 import { id } from '../profile/eggs'
 import type { WorldDefinition } from '../world/registry'
-import { trialRules } from './trials'
+import { breaks } from '../world/registry'
+import { naturalGrowth } from './chips'
+import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
@@ -13,9 +15,17 @@ import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
 // a named resource, letting the host handle missing art in a custom environment.
-export function expeditionBackground(run: Pick<Run, 'phase' | 'story'>) {
-  if (run.phase.kind !== 'battle') return
-  const region = run.phase.encounter.region
+export function expeditionBackground(run: Pick<Run, 'phase' | 'story'> & Partial<Pick<Run, 'wins' | 'path'>>) {
+  let region: string | undefined
+  if (run.phase.kind === 'battle') region = run.phase.encounter.region
+  else if ((run.phase.kind === 'capture' || run.phase.kind === 'recruit') && run.wins) {
+    // A settled capture has already credited this victory. At chapter boundaries
+    // it belongs to the previous stop, not the route that will be chosen next.
+    const wins = run.wins
+    const end = breaks.findIndex(n => n >= wins)
+    if (end === -1) return stories.find(s => s.id === run.story)?.background
+    region = run.path?.[end - 1]
+  }
   if (!region) return
   const story = stories.find(s => s.id === run.story && s.title === region)
   if (story) return story.background
@@ -42,6 +52,7 @@ const chapters = [
   { first: 82, last: 90, challenge: 94, trainers: [4] },
 ]
 const extensions = [
+  { namespace: 'expedition-phantom', lines: [[2561]] },
   { namespace: 'joseph-community', lines: [[1000]] },
   { namespace: 'northern-spirit-beasts-community', lines: [[301], [302], [303], [304], [305], [306], [307]] },
   { namespace: 'southern-soul-beasts-community', lines: [[739], [740], [741]] },
@@ -130,13 +141,15 @@ export function standardPack(source: StandardSources) {
     }))
     // Ordinary level evolutions only. Branch choices require a separate unlock.
     const forks = new Set(branches.values())
-    const growth = evolution
-      .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
-      .map(({ from, to }) => ({
-        from,
-        to,
-        level: incoming.has(from) ? 32 : 16,
-      }))
+    const growth = naturalGrowth(
+      evolution
+        .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
+        .map(({ from, to }) => ({
+          from,
+          to,
+          level: incoming.has(from) ? 32 : 16,
+        })),
+    )
     const northern = habitats.filter(r => r.exits)
     const roster = [
       ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
@@ -152,7 +165,9 @@ export function standardPack(source: StandardSources) {
     const rare = new Set(habitats.flatMap(r => r.uncommon.map(([n]) => family(n))))
     const trials = new Set(habitats.flatMap(h => (h.trial ? [family(h.trial[0])] : [])))
     const invited = new Set([...guardians, ...sins].map(([n]) => family(n)))
+    invited.add(family(2561))
     const legendary = new Set([90, 234, 349].map(family))
+    const recruitFirst = new Set([90, 234].map(family))
     const special = new Set([1, 4, 7].map(family))
     const families: Family[] = groups.map(({ id, species }) => {
       const starter = species.find(s => !incoming.has(s))
@@ -168,6 +183,7 @@ export function standardPack(source: StandardSources) {
         ),
       ]
       const finale = requirements.get(id)
+      const eventRecruit = recruitFirst.has(id)
       const cost = finale
         ? 10
         : trials.has(id) || legendary.has(id)
@@ -196,10 +212,9 @@ export function standardPack(source: StandardSources) {
           { price: 5, cost: cost - 1 },
           { price: 10, cost: Math.max(0.5, cost - 2) },
         ],
-        common: hidden.slice(0, 3),
-        rare: hidden.slice(3, 4),
-        trial: hidden.slice(4),
-        egg: finale || trials.has(id) || invited.has(id) ? undefined : { tier, weight: 1, candy: 5 },
+        ...hiddenTiers(index, hidden),
+        ...(eventRecruit && { recruitFirst: true as const }),
+        egg: finale || trials.has(id) || invited.has(id) || eventRecruit ? undefined : { tier, weight: 1, candy: 5 },
         finale,
       }
     })
@@ -226,9 +241,9 @@ export function standardPack(source: StandardSources) {
       config: { revision: 'standard-families-1', natures: source.natures, families },
       world,
       nameOf: source.speciesName,
-      events: standardEvents(branches),
+      events: standardEvents(branches, familyBySpecies),
       companions: standardCompanions,
-      trials: trialRules,
+      trials: installedTrials(index),
     }
   }
 }

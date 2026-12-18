@@ -26,7 +26,6 @@
     "test:desktop-local-content": "vitest run --config electron/test/local-content.vitest.config.ts",
     "test:content-locales": "vitest run src/i18n/__tests__/contentLocales.test.ts src/i18n/__tests__/richDescription.test.ts src/components/__tests__/ContentDescription.test.ts src/features/authoring/__tests__/AuthorDescription.test.ts --maxWorkers=1",
     "build:toy": "vite build --mode expedition-toy && node scripts/package-toy.mjs",
-    "verify:toy": "node scripts/verify-toy.mjs",
     "build-only": "vite build",
     "type-check": "vue-tsc --build && vue-tsc --noEmit -p tsconfig.test.json && tsc -p tsconfig.electron.json",
     "lint:eslint": "eslint . --max-warnings 0",

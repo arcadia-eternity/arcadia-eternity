@@ -13,6 +13,7 @@ import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
+import { useVoyageMedia } from './useVoyageMedia'
 import './expedition.css'
 
 const {
@@ -33,6 +34,10 @@ const {
 } = useExpedition()
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
+useVoyageMedia(
+  () => content.value,
+  () => (view.value === 'journey' && !error.value ? campaign.value : undefined),
+)
 const { url } = useMediaImage(() =>
   content.value ? battleScene(mediaEnvironment(), 'background', 'bg:grass') : undefined,
 )

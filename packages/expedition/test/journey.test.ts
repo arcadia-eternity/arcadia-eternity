@@ -485,3 +485,17 @@ it('applies training relics at the item boundary, extends only the next shelf an
   expect(victory.campaign.run.coins - c.run.coins).toBe(165)
   expect(content.rewards.victory({ ...c.run, wins: 2 }, 'wild').run.coins - c.run.coins).toBe(110)
 })
+
+it('keeps relic labels in the gameplay catalog, separates treasure from bell income and rejects excessive stacks', () => {
+  for (const def of standardEconomy.relics) {
+    expect(def.label).toBeTruthy()
+    if (!def.fixedOnly) expect(content.rewards.item(def.id).title).toBe(def.label)
+    expect(() => content.rewards.benefits({ relics: { [def.id]: def.limit + 1 } })).toThrow(/stack/)
+  }
+  const c = fresh()
+  const member = c.run.team[0].id
+  const facts = [{ member, defeats: 2, direct: ['skill_paida'], indirect: 0, shieldDamage: 0, moves: ['skill_paida'] }]
+  const run = { ...c.run, wins: 3, relics: { 'coin-bell': 1, 'treasure-bowl': 1 } }
+  expect(content.rewards.victory(run, 'wild', 20, facts).run.coins - run.coins).toBe(168 + 36)
+  expect(content.rewards.victory(run, 'wild', 20, []).run.coins - run.coins).toBe(168)
+})

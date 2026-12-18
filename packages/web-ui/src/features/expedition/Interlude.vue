@@ -4,22 +4,29 @@ import { Trophy } from '@element-plus/icons-vue'
 import { journey, type ExpeditionContent, type Campaign } from '@arcadia-eternity/expedition'
 import VictoryNews from './VictoryNews.vue'
 import MarketDock from './MarketDock.vue'
+import RecallDock from './RecallDock.vue'
 import RoadDock from './RoadDock.vue'
+import RoadVignette from './RoadVignette.vue'
+import { storyCue } from './roadScene'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy: boolean }>()
 const emit = defineEmits<{ change: [next: Campaign] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
+const epilogue = computed(() =>
+  run.value.phase.kind === 'cleared' ? storyCue(run.value.story, run.value.wins) : undefined,
+)
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
     <PartnerArt
-      v-if="run.phase.kind === 'road'"
+      v-if="run.phase.kind === 'road' && !run.recall"
       class="road-lead"
       :species="run.team.find(m => m.id === run.lead)!.species"
     />
+    <RecallDock v-if="run.recall" :current="current" :content="content" @change="emit('change', $event)" />
     <MarketDock
-      v-if="run.phase.kind === 'reward'"
+      v-else-if="run.phase.kind === 'reward'"
       :content="content"
       :current="current"
       @change="emit('change', $event)"
@@ -34,7 +41,14 @@ const run = computed(() => current.value.run)
       <h2>
         <Trophy v-if="run.phase.kind === 'cleared'" />{{ run.phase.kind === 'cleared' ? '远征成功' : '远征结束' }}
       </h2>
-      <p>
+      <RoadVignette
+        v-if="epilogue"
+        class="epilogue"
+        :scene="epilogue.scene"
+        :title="content.world!.story(run.story).title + ' · ' + run.wins + ' 胜'"
+        :text="epilogue.line"
+      />
+      <p v-else>
         {{ content.world!.story(run.story).title }} · <strong>{{ run.wins }} 胜</strong>
       </p>
       <ul class="finishers">
@@ -79,6 +93,11 @@ const run = computed(() => current.value.run)
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+.epilogue {
+  width: min(920px, 95%);
+  flex: none;
+  text-align: left;
 }
 .summary {
   overflow: auto;

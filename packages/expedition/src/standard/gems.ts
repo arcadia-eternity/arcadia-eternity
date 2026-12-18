@@ -1,28 +1,33 @@
 import { Category, MAX_RAGE } from '@arcadia-eternity/const'
-import { changeRage, RageContext, type ContentIndex } from '@arcadia-eternity/battle/engine'
+import { changeRage, RageContext, EffectTrigger as At, UseSkillContext } from '@arcadia-eternity/battle/engine'
+import { probabilityGems } from './probability'
+import { switchGems } from './switch'
+import { shieldGems } from './shields'
 import { synergyGems } from './synergyGems'
-import { advancedGems, attack } from './skillEffects'
+import { advancedGems, attack, bound, multi, canAmplify } from './skillEffects'
 import type { SkillGem } from '../gems'
+import { gemEffect } from '../gemEffects'
 
 type Move = Parameters<SkillGem['accepts']>[0]
-type Entry = ReturnType<ContentIndex['getSkill']>
+
 const damagingCategory = (s: Move) => s.category === Category.Physical || s.category === Category.Special
 // Keep the original two bindings playable in existing saves, but stop offering
 // power changes for non-damaging and fixed-damage attacks.
-const powerOffer = (s: Entry) => attack(s) && !s.effect?.some(id => id.startsWith('effect_skill_fixed_damage_'))
-// Conditional hit counts need explicit support from the move before adding strikes.
-const plainHits = (s: Entry) => !s.effect?.length && !s.behaviors?.length
+
 export { attack } from './skillEffects'
 export const standardGems: readonly SkillGem[] = [
   ...advancedGems,
   ...synergyGems,
+  ...probabilityGems,
+  ...shieldGems,
+  ...switchGems,
   {
     id: 'force',
     name: '加力',
     detail: '威力 +15%',
     rarity: 'common',
     accepts: damagingCategory,
-    offerWhen: powerOffer,
+    offerWhen: canAmplify,
     adjustments: [{ attribute: 'power', mode: 'percent', value: 15 }],
   },
   {
@@ -40,7 +45,7 @@ export const standardGems: readonly SkillGem[] = [
     exclusive: 'initiative',
     rarity: 'rare',
     accepts: s => damagingCategory(s) && !s.priority,
-    offerWhen: powerOffer,
+    offerWhen: canAmplify,
     adjustments: [
       { attribute: 'power', mode: 'percent', value: 50 },
       { attribute: 'priority', mode: 'delta', value: -1 },
@@ -82,20 +87,26 @@ export const standardGems: readonly SkillGem[] = [
     detail: '随机段数取上限',
     rarity: 'epic',
     accepts: s => attack(s) && Array.isArray(s.multihit),
-    order: 10,
-    offerWhen: plainHits,
-    beforeMultiHit: ({ parent }) => {
-      if (Array.isArray(parent.multihit)) parent.multihitResult = parent.multihit[1]
-    },
+    // The engine already rolled and advanced its RNG. Replace only that
+    // interval roll, before native bonuses, penalties and appended hits.
+    effects: gemEffect<At.BeforeMultiHit>('steady', binding => ({
+      triggers: [At.BeforeMultiHit],
+      priority: 100,
+      when: bound(binding),
+      apply({ parent }) {
+        if (parent instanceof UseSkillContext && Array.isArray(parent.multihit))
+          parent.multihitResult = parent.multihit[1]
+      },
+    })),
   },
   {
     id: 'salvo',
     name: '连发',
     detail: '打出至少两段时再加一段',
     rarity: 'epic',
-    accepts: s => attack(s) && (Array.isArray(s.multihit) ? s.multihit[1] : (s.multihit ?? 1)) >= 2,
+    accepts: multi,
+    offerWhen: canAmplify,
     order: 20,
-    offerWhen: plainHits,
     beforeMultiHit: ({ parent }) => {
       if (parent.multihitResult >= 2) parent.multihitResult++
     },

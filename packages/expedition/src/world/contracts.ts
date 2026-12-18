@@ -1,0 +1,115 @@
+import { sha256Hex } from '@arcadia-eternity/const'
+import { z } from 'zod'
+import type { ExpeditionContent } from '../content'
+import type { Journey, Run } from '../run/state'
+import { breaks, type World } from './registry'
+import { chapterFor, schedule, type Stop } from './schedule'
+import { encounterFor } from './roster'
+
+import { plan, type Booking } from './contractSchema'
+
+export function openSlots(world: World, run: Run, from = run.wins) {
+  if (!run.path || from >= 56) return []
+  const chapter = chapterFor(from)
+  const path = run.path.slice(0, chapter + 1)
+  if (!path[chapter]) return []
+  const slots: number[] = []
+  for (let wins = from; wins < breaks[chapter + 1] - 1; wins++) {
+    const [stop, second] = schedule(world, { ...run, wins }, path)
+    if (!second && stop?.ordinary && stop.kind === 'wild') slots.push(wins)
+  }
+  return slots
+}
+
+function fingerprint(run: Run, p: z.infer<typeof plan>) {
+  return sha256Hex(JSON.stringify([run.seed, run.serial, run.path?.[chapterFor(p.since)], plan.parse(p)]))
+}
+export function reserve(run: Run, id: string, choice: string, booking: Booking) {
+  const p = plan.parse({ id, choice, since: run.wins, stages: booking.stages })
+  return { ...p, digest: fingerprint(run, p) }
+}
+
+export function validateContract(content: ExpeditionContent, world: World, run: Run) {
+  const record = run.contract
+  if (!record) return
+  const { digest, ...data } = record
+  if (!content.events.some(e => e.id === record.id) || record.since > run.wins || fingerprint(run, data) !== digest)
+    throw Error('Invalid event contract')
+  const eligible = openSlots(world, run, record.since)
+  let previous = -1
+  for (const s of record.stages) {
+    if (s.at <= previous || !eligible.includes(s.at)) throw Error('Invalid event reservation')
+    previous = s.at
+    if (
+      s.wild &&
+      (s.roster.length !== 1 || s.recruit !== s.roster[0] || s.challenge || s.recruitHidden || !s.moves || s.objective)
+    )
+      throw Error('Invalid wild invitation')
+    if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
+    for (const key of s.roster) content.index.getSpecies(key)
+    for (const move of [...(s.moves ?? []), ...(s.recruitMoves ?? [])]) content.index.getSkill(move)
+    if (s.recruit) {
+      const line = content.forSpecies(s.recruit)
+      if (!line || line.finale || content.index.getSpecies(s.recruit).battleOnly) throw Error('Invalid event recruit')
+      if (
+        s.recruitHidden &&
+        (content.trial(s.recruitHidden)?.exclusive || ![...line.common, ...line.rare].includes(s.recruitHidden))
+      )
+        throw Error('Invalid event hidden move')
+    } else if (s.recruitHidden || s.recruitMoves) throw Error('Missing event recruit')
+    const objective = s.objective
+    if (
+      objective?.kind === 'protect' &&
+      s.at >= run.wins &&
+      run.phase.kind !== 'failed' &&
+      !run.team.some(m => m.id === objective.member && m.hp > 0)
+    )
+      throw Error('Unavailable protection target')
+  }
+}
+export function due(run: Run) {
+  return run.contract?.stages.find(s => s.at === run.wins)
+}
+export function reservation(run: Run) {
+  const record = run.contract
+  const pending = record?.stages.find(s => s.at >= run.wins)
+  if (!record || !pending) return
+  return { id: record.id, stage: pending, arrived: pending.at === run.wins, remaining: pending.at - run.wins }
+}
+
+export function reservedStop(world: World, run: Run): Stop | undefined {
+  const s = due(run)
+  if (!s) return
+  const chapter = chapterFor(run.wins)
+  const local = schedule(world, run, run.path!)[0]
+  return {
+    kind: s.wild ? 'wild' : s.challenge ? 'leader' : 'trainer',
+    ...(s.wild && { capture: local.capture }),
+    id: s.title,
+    location: s.location,
+    region: local.region,
+    level: s.challenge ? world.spec.chapters[chapter].challenge : local.level,
+    roster: s.roster,
+    ...(s.moves && { moves: s.moves }),
+    ...(s.challenge && s.recruit && s.roster.length === 1 && { invitation: true as const }),
+  }
+}
+export function promisedMember(content: ExpeditionContent, run: Run) {
+  const s = due(run)
+  if (!s?.recruit) return
+  const world = content.world!
+  const stop = reservedStop(world, run)!
+  const local = schedule(world, run, run.path!)[0]
+  return encounterFor(content, run, { ...stop, roster: [s.recruit], moves: s.recruitMoves, level: local.level })
+    .enemies[0]
+}
+export function resolveContract(content: ExpeditionContent, prior: Run, current: Journey) {
+  const s = due(prior)
+  const p = prior.contract
+  if (!s || !p) return current
+  const reward = content.events.find(e => e.id === p.id)?.reward
+  const next = reward?.(current, p.stages.indexOf(s), s, content) ?? current
+  if (next.run.wins !== current.run.wins || next.run.phase.kind !== current.run.phase.kind)
+    throw Error('Invalid event reward')
+  return next
+}

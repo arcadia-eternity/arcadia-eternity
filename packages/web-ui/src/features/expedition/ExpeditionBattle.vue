@@ -11,6 +11,7 @@ import {
   internalPetMarks,
   capsuleChoices,
   captureActionId,
+  pivotActionId,
   inventory,
   captureWindow,
   commitCheckpoint,
@@ -28,7 +29,15 @@ import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
 import type { RegisteredActionSelection } from '@arcadia-eternity/const'
 import { useTurnCheckpoints } from './useTurnCheckpoints'
+import PivotTray from './PivotTray.vue'
 import ItemTray from './ItemTray.vue'
+import CapsuleFlight from './CapsuleFlight.vue'
+import CaptureBackdrop from './CaptureBackdrop.vue'
+import { useCapsuleFlight } from './useCapsuleFlight'
+import EggReveal, { type Reveal } from './EggReveal.vue'
+import { skillName } from './labels'
+import BattleFeedback from './BattleFeedback.vue'
+import StageObjective from './StageObjective.vue'
 import CaptureDock from './CaptureDock.vue'
 import type { ExpeditionEnvironment } from './environment'
 
@@ -48,6 +57,7 @@ let disposed = false
 const active = () => !disposed
 const ready = ref(false)
 const busy = ref(false)
+const hatches = shallowRef<Reveal[]>([])
 const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
@@ -55,6 +65,9 @@ const departure = journey(save.value.campaign)
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
+const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
+const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
+const { flight, arm, play, done } = useCapsuleFlight()
 const view = useBattleViewStore()
 const boss = computed(() => {
   if (!ready.value || store.isBattleEnd || view.showLogDetail || !store.opponent || !store.battleState) return undefined
@@ -65,11 +78,14 @@ const boss = computed(() => {
 })
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
-const tabs = computed(() =>
-  stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
+const tabs = computed(() => [
+  ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
     ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
-    : [],
-)
+    : []),
+  ...(store.availableActions.some(action => action.type === 'action' && action.action === pivotActionId)
+    ? ([{ id: 'pivot', label: '游击', icon: 'switch' }] as const)
+    : []),
+])
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
 }
@@ -92,6 +108,7 @@ function submitThrow(
 ) {
   const action = offer(actions, key)
   if (action && !failed.value) {
+    arm(key)
     submit(action)
     close()
   }
@@ -118,7 +135,7 @@ const { finishTurns, pending } = useTurnCheckpoints(
   },
 )
 
-async function transition(change: (current: Journey) => Journey | Promise<Journey>) {
+async function transition(change: (current: Journey) => Journey | Promise<Journey>, capsule?: Capsule) {
   if (busy.value || failed.value || !active()) return
   busy.value = true
   try {
@@ -128,6 +145,19 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (!active()) return
     const committed = await commitCheckpoint(saves, content, previous, updated)
     if (!active()) return
+    // Commit first. Reload during a throw must not reroll it, even on the last capsule.
+    if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
+    if (!active()) return
+    if (previous.campaign.run?.phase.kind === 'battle') {
+      hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
+        const species = content.family(hatch.family).starter
+        return {
+          species,
+          label: content.world?.name(species) ?? species,
+          detail: hatch.hidden ? skillName(hatch.hidden) : undefined,
+        }
+      })
+    }
     save.value = committed
     emit('saved', committed)
   } catch (error) {
@@ -179,15 +209,15 @@ watch(
   },
 )
 
-function decide(apply: (window: ReturnType<typeof captureWindow>) => void) {
+function decide(apply: (window: ReturnType<typeof captureWindow>) => void, capsule?: Capsule) {
   void transition(current => {
     const window = captureWindow(content, current)
     apply(window)
     return window.actions.checkpoint.state
-  })
+  }, capsule)
 }
 function throwCapsule(key: Capsule) {
-  decide(w => w.actions.execute(w.throwBall(key)))
+  decide(w => w.actions.execute(w.throwBall(key)), key)
 }
 function pass() {
   decide(w => w.actions.execute(w.pass()))
@@ -206,8 +236,9 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <DefineOutcome>
+    <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
     <CaptureDock
-      v-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
+      v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
       :busy="busy"
       :run="save.campaign.run"
       @throw="throwCapsule"
@@ -227,12 +258,38 @@ onBeforeUnmount(() => {
     :scene-background="sceneBackground"
   >
     <template #commands="{ tab, actions, submit, close }">
-      <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
+      <PivotTray
+        v-if="tab === 'pivot'"
+        :actions="actions"
+        @use="
+          choice => {
+            submit(choice)
+            close()
+          }
+        "
+        @cancel="close"
+      />
+      <ItemTray v-else :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
     </template>
     <template #result><Outcome /></template>
   </BattlePage>
   <div v-else-if="failed" role="alert">远征中断，请重新读取存档</div>
+  <CaptureBackdrop
+    v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
+    ref="backdrop"
+    :scene="sceneBackground"
+    :run="save.campaign.run"
+    v-bind="$attrs"
+    ><Outcome
+  /></CaptureBackdrop>
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
+  <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
+    <BattleFeedback />
+    <StageObjective :run="departure.run" />
+  </Teleport>
+  <Teleport v-if="flight && camera" :to="camera">
+    <CapsuleFlight v-bind="flight" @done="done" />
+  </Teleport>
 
   <Teleport v-if="boss && screen" :to="screen.$el">
     <aside class="boss-signal" role="status" :style="{ '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px' }">

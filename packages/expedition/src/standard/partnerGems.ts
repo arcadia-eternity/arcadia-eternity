@@ -1,5 +1,6 @@
 import {
   changeRage,
+  DamageContext,
   heal,
   HealContext,
   RageContext,
@@ -12,7 +13,9 @@ import { stageDelta } from '@arcadia-eternity/battle/authoring'
 import { gemEffect } from '../gemEffects'
 import type { Move } from '../gems'
 import type { PartnerGem } from '../partnerGems'
-import { attack } from './gems'
+import { attack, multi } from './skillEffects'
+import { partnerRules } from './partnerRules'
+import { resonanceGem } from './probability'
 
 const focused = (moves: readonly Move[]) => {
   const attacks = moves.filter(attack)
@@ -20,11 +23,12 @@ const focused = (moves: readonly Move[]) => {
 }
 const elements = (moves: readonly Move[]) => new Set(moves.filter(attack).map(s => s.element)).size
 const diverse = (moves: readonly Move[]) => elements(moves) >= 2
-const multi = (s: Move) => attack(s) && (Array.isArray(s.multihit) ? s.multihit[1] : (s.multihit ?? 1)) >= 2
 
 const { targets, contexts, conditions, ops } = sdk
 const firstStrike = defineEffectState({ id: 'expedition:first-strike', type: 'boolean', default: false })
 export const standardPartnerGems: readonly PartnerGem[] = [
+  ...partnerRules,
+  resonanceGem,
   {
     id: 'resolve',
     name: '斗志',
@@ -33,9 +37,11 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     describe: n => '直接击败对手且有后续敌人时，双攻各升 ' + n + ' 级',
     effects: gemEffect<At.OnDefeat>('resolve', ({ stacks }) => ({
       triggers: [At.OnDefeat],
-      when: conditions.selfUsesSkill,
+      when: ctx => conditions.selfUsesSkill(ctx) && stacks(ctx) > 0,
       apply(ctx) {
         const n = stacks(ctx)
+        const cause = ctx.parent.parent
+        if (!(cause instanceof DamageContext) || cause.origin.trigger !== 'skill') return
         const target = ctx.parent.target
         if (!n || target.owner === ctx.parent.killer?.owner || !target.owner?.team.some(m => m !== target && m.isAlive))
           return
@@ -53,6 +59,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     effects: {
       ...gemEffect<At.OnMarkCreated>('survival-grant', ({ stacks }) => ({
         triggers: [At.OnMarkCreated],
+        when: ctx => stacks(ctx) > 0,
         apply(ctx) {
           const n = stacks(ctx)
           if (n) targets.sourceMark.apply(ops.addStacks(n))(ctx)
@@ -75,7 +82,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     describe: n => '每战首次主动攻击先制 +' + n,
     effects: gemEffect<At.BeforeSort | At.AfterUseSkillCheck>('swift', ({ stacks }) => ({
       triggers: [At.BeforeSort, At.AfterUseSkillCheck],
-      when: conditions.selfUsesSkill,
+      when: ctx => conditions.selfUsesSkill(ctx) && stacks(ctx) > 0,
       apply(ctx) {
         const n = stacks(ctx)
         if (
@@ -99,12 +106,13 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     describe: n => '出招时体力低于一半，攻击威力 +' + n * 50 + '%',
     effects: gemEffect<At.AfterUseSkillCheck>('berserk', ({ stacks }) => ({
       triggers: [At.AfterUseSkillCheck],
-      when: conditions.selfUsesSkill,
+      priority: 1000,
+      when: ctx => conditions.selfUsesSkill(ctx) && stacks(ctx) > 0,
       apply(ctx) {
         const n = stacks(ctx)
         const { pet, skill } = ctx.parent
         if (n && attack(skill.base) && pet.currentHp * 2 < pet.stat.maxHp)
-          contexts.skillUse.apply(ops.amplifyPower(1 + n / 2))(ctx)
+          contexts.skillUse.apply(ops.addPower((skill.base.power * n) / 2))(ctx)
       },
     })),
   },

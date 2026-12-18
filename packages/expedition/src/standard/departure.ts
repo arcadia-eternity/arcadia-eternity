@@ -1,8 +1,9 @@
-import { individualValueSpread, maxEquippedSkills } from '@arcadia-eternity/const'
+import { individualValueSpread } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { newProfile, collect, type Profile } from '../profile/profile'
 import { departureCost } from '../profile/progression'
 import type { Campaign } from '../run/state'
+import { selectLoadout } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
 
 export const initialFamilies = ['dilan', 'xiuxiu', 'laao'] as const
@@ -27,6 +28,11 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
     moves,
     natures: record.natures,
     cost: departureCost(content, profile, family),
-    choice: { family, name: world.name(species), skills: moves.slice(0, maxEquippedSkills), nature: record.natures[0] },
+    choice: {
+      family,
+      name: world.name(species),
+      skills: selectLoadout(content.index, moves),
+      nature: record.natures[0],
+    },
   }
 }

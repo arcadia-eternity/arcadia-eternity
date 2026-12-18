@@ -1,5 +1,12 @@
 import { GameRng } from '@arcadia-eternity/battle/engine'
-import { Gender, sha256Hex, individualValueSpread, type StatOutBattle } from '@arcadia-eternity/const'
+import {
+  assertSkillSlots,
+  defaultEditorSkillSlots,
+  Gender,
+  sha256Hex,
+  individualValueSpread,
+  type StatOutBattle,
+} from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { departureCost } from '../profile/progression'
 import { member, type Member, type Campaign, type Journey } from './state'
@@ -39,6 +46,7 @@ export interface Starter {
   name: string
   nature: string
   skills: string[]
+  autoLearn?: false
 }
 export interface DepartureRules {
   stories: readonly string[]
@@ -81,7 +89,7 @@ export function depart(
   )
     throw Error('Invalid departure team')
   const story = drawStory(seed, rules.stories)
-  const team = choices.map(({ family, name, skills, nature }, i) => {
+  const team = choices.map(({ family, name, skills, nature, autoLearn }, i) => {
     const starter = content.family(family).starter
     const record = c.profile.collection[family]
     const legal = new Set(
@@ -92,7 +100,9 @@ export function depart(
     )
     for (const skill of record.hidden) legal.add(skill)
     if (!record.natures.includes(nature) || skills.some(s => !legal.has(s))) throw Error('Locked starter selection')
+    if (world) assertSkillSlots(defaultEditorSkillSlots, skills, k => content.index.getSkill(k))
     return createMember(content, identity(seed, 'starter', i), {
+      ...(autoLearn === false ? { autoLearn } : {}),
       name,
       species: starter,
       skills,

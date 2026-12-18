@@ -177,6 +177,10 @@ onBeforeUnmount(() => observer?.disconnect())
           </button>
         </div>
       </section>
+      <template v-if="profile.discoveries?.some(n => n.species === form)">
+        <h3>阿卡迪亚异闻</h3>
+        <p v-for="note in profile.discoveries.filter(n => n.species === form)" :key="note.source">{{ note.source }}</p>
+      </template>
       <h3>获取途径</h3>
       <p>{{ active.sources.join('　/　') || '暂无获取途径' }}</p>
       <template v-if="entry"

@@ -1,7 +1,6 @@
 {
   "base": {
-    "name": "@arcadia-eternity/data-pack-base",
-    "version": "6.13.0"
+    "name": "@arcadia-eternity/data-pack-base"
   },
   "extensions": [
     {
@@ -31,6 +30,13 @@
       "integrity": "sha512-hOTEh6POFod29VTH88L+rFBUl/ETEnKGWCV+XgemJi1RVxV4XLhNUFE/ydEWAWjyZjYTEIEVu2WUA2japdMl6g==",
       "namespace": "southern-soul-beasts-community",
       "resolved": "https://registry.npmjs.org/@arcadia-eternity/southern-soul-beasts-community/-/southern-soul-beasts-community-0.1.4.tgz"
+    },
+    {
+      "name": "@arcadia-eternity/expedition-phantom",
+      "version": "1.0.0",
+      "namespace": "expedition-phantom",
+      "integrity": "sha512-F1wnNsOoH2rRzF61/Shi1WM0bYiFG5wo7QUd0SFQHud3eq79CDnhEujmI68PZXoDB4PkJImQvW98fPq0BiejZw==",
+      "resolved": "https://raw.githubusercontent.com/arcadia-eternity/arcadia-eternity/main/packages/pack-loader/src/npm/shipped/expedition-phantom.tgz"
     }
   ],
   "media": {

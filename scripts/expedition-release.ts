@@ -5,7 +5,7 @@ import {
   prepareNpmProject,
   emptyNpmContentHost,
 } from '@arcadia-eternity/pack-loader/node'
-import recipe from '../packages/expedition/standard-packages.json' with { type: 'json' }
+import recipe from '../packages/expedition/standard-packages.ts'
 
 export const withExpeditionProject = <T>(run: (directory: string) => Promise<T>) =>
   withBundledEnvironmentProject(fileURLToPath(new URL('../packs/base', import.meta.url)), recipe.extensions, run)
