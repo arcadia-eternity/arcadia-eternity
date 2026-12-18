@@ -17,7 +17,7 @@ import { collect, newProfile } from '../src/profile/profile'
 import { checkpointFor, restore } from '../src/save'
 import { config, groups, data } from './base'
 
-const gems = defineSkillGems(standardGems, standardPartnerGems)
+const gems = defineSkillGems(standardGems(data.marks), standardPartnerGems)
 const expanded = gems.extend(data)
 const index = createContentIndex(expanded, 'partners', { effectIds: [...officialEffectIds, ...gems.effectIds] })
 const catalog = createContentCatalog(expanded, index.revision, gems.effects(createCatalog), ({ marks }) => ({

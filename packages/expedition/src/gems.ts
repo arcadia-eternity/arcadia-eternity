@@ -335,6 +335,9 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       function compatible(skill: string) {
         return g.accepts(index.getSkill(skill))
       }
+      function offerable(skill: string) {
+        return !g.offerWhen || g.offerWhen(index.getSkill(skill))
+      }
       function eligible(m: Member, skill: string) {
         if (!compatible(skill) || !partners.allows(m, g.id) || m.gems[g.id]?.includes(skill)) return false
         if (
@@ -364,7 +367,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
             family: g.family ?? g.id,
             detailFor: (m, k, r) => g.detailFor?.(m, k, index, r),
             validate(m, skill) {
-              if (!compatible(skill)) throw Error('Incompatible skill gem: ' + g.id)
+              if (!compatible(skill) || !offerable(skill)) throw Error('Incompatible skill gem: ' + g.id)
               resolve(keysFor(m, skill), index.getSkill(skill))
             },
             preview(m, skill, add = false) {
@@ -372,7 +375,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
             },
           },
           rarity: choice ? aimed[g.rarity] : g.rarity,
-          offerWhen: g.offerWhen ? t => g.offerWhen!(index.getSkill(t.slice(t.indexOf('/') + 1))) : undefined,
+          offerWhen: g.offerWhen ? t => offerable(t.slice(t.indexOf('/') + 1)) : undefined,
           targets: r =>
             r.team.flatMap(m => {
               const moves = m.skills.filter(
@@ -394,10 +397,12 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
             }),
           bind: {
             mode: choice ? 'choice' : 'single',
-            group: t => g.id + '/' + t.split('/', 1)[0],
+            group: t => (g.family ?? g.id) + '/' + t.split('/', 1)[0],
             accepts: (r, t) =>
               r.team.some(
-                m => t.startsWith(m.id + '/') && m.skills.some(skill => t === m.id + '/' + skill && compatible(skill)),
+                m =>
+                  t.startsWith(m.id + '/') &&
+                  m.skills.some(skill => t === m.id + '/' + skill && compatible(skill) && offerable(skill)),
               ),
           },
           apply: (c, target) => {

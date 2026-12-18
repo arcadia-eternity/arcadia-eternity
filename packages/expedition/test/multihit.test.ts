@@ -26,7 +26,7 @@ import { officialEffectIds, officialEffectMarkRelations } from '@arcadia-eternit
 import { collect, newProfile } from '../src/profile/profile'
 import { content, data, index } from './base'
 
-const gems = defineSkillGems(standardGems, standardPartnerGems)
+const gems = defineSkillGems(standardGems(data.marks), standardPartnerGems)
 const catalog = createContentCatalog(gems.extend(data), 'multihit', gems.effects(createCatalog), ({ marks }) => ({
   nativeExports: createEffects({ sdk, marks, id: k => k }),
 }))
@@ -168,7 +168,7 @@ it('applies all-in defence costs on a missed climax', () => {
 })
 it('excludes hazardous recasts and offers conditional hits without promising an extra hit', () => {
   const accepts = (key: string, move: string) => {
-    const gem = standardGems.find(g => g.id === key)!
+    const gem = standardGems(data.marks).find(g => g.id === key)!
     const entry = index.getSkill(move)
     return gem.accepts(entry) && (gem.offerWhen?.(entry) ?? true)
   }
@@ -333,13 +333,13 @@ it('disables a missed overload before the next selection without suppressing ano
 })
 
 it('exposes forty distinct combat upgrades regardless of the number of resource variants', () => {
-  const names = new Set(standardGems.map(g => g.name.split('·')[0]))
+  const names = new Set(standardGems(data.marks).map(g => g.name.split('·')[0]))
   expect([...names].sort()).toEqual(
     '加力 校准 星辉 重击 极速 破势 步步紧逼 连发 省力 回流 余力 蓄势 孤注一掷 破绽 火种 补给 加印 延续 残留 回收 储能 再试 止疗 趁热 余温 接战 护身 溢流 反震 血铠 汲取 掩护 接力 留怒 策应 游击 定数 异构 过载 回响'
       .split(' ')
       .sort(),
   )
-  expect(new Set(standardGems.map(g => g.family ?? g.id)).size).toBe(40)
+  expect(new Set(standardGems(data.marks).map(g => g.family ?? g.id)).size).toBe(40)
 })
 
 it.each([
@@ -347,22 +347,22 @@ it.each([
     'laaoye',
     'zhongzinengliang nengliangshifang feiyesushe nengliangzhaqu',
     {
-      'storage-seed': 'zhongzinengliang',
-      'recycle-seed': 'nengliangshifang',
+      'storage-zhongzinengliang': 'zhongzinengliang',
+      'recycle-zhongzinengliang': 'nengliangshifang',
       spark: 'feiyesushe',
     },
-    { 'imprint-seed': 'zhongzinengliang' },
+    { 'imprint-zhongzinengliang': 'zhongzinengliang' },
   ],
   [
     'dilante',
     'shuipao ruodiangongji haixiaolianji shuiliuhuti',
     {
-      'imprint-weakness': 'ruodiangongji',
-      'retain-weakness': 'haixiaolianji',
-      weakness: 'shuipao',
+      'imprint-ruodianjihao': 'ruodiangongji',
+      'retain-ruodianjihao': 'haixiaolianji',
+      'resource-ruodianjihao': 'shuipao',
       salvo: 'haixiaolianji',
     },
-    { weakness: 'ruodiangongji' },
+    { 'resource-ruodianjihao': 'ruodiangongji' },
   ],
   [
     'xiuluosi',

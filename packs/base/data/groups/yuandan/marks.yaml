@@ -18,6 +18,7 @@
     destroyable: true
     mutexGroup: electrical-polarity
 - id: mark_dianguangwaiyi
+  tags: [beneficial]
   config:
     duration: 3
     persistent: false

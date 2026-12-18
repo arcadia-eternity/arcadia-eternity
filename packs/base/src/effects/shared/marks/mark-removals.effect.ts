@@ -57,19 +57,19 @@ export class MarkRemovalsGeneratedEffects {
         triggers: [EffectTrigger.OnHit],
         priority: -1,
         when: conditions.selfUsesSkill,
-        apply: actions.sequence(ownerMarksById('mark_huohuanzhixin').apply(ops.removeMark())),
+        apply: actions.sequence(ownerMarksById('mark_huohuanzhixin').apply(ops.consumeStacks('all'))),
       },
       effect_skill_consume_mark_shuiliangbaohe: {
         triggers: [EffectTrigger.OnHit],
         priority: -1,
         when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shuiliangbaohe')),
-        apply: actions.sequence(ownerMarksById('mark_shuiliangbaohe').apply(ops.removeMark())),
+        apply: actions.sequence(ownerMarksById('mark_shuiliangbaohe').apply(ops.consumeStacks('all'))),
       },
       effect_skill_consume_mark_shuiliangchongzu: {
         triggers: [EffectTrigger.OnHit],
         priority: -1,
         when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shuiliangchongzu')),
-        apply: actions.sequence(ownerMarksById('mark_shuiliangchongzu').apply(ops.removeMark())),
+        apply: actions.sequence(ownerMarksById('mark_shuiliangchongzu').apply(ops.consumeStacks('all'))),
       },
       effect_skill_destroy_mark_zhongdu: onSkillHit(
         actions.sequence(ownerMarksById('mark_zhongdu').apply(ops.removeMark())),

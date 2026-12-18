@@ -48,9 +48,14 @@ export async function acquireStandardContent(signal: AbortSignal) {
 }
 
 export function standardSource(display: ServerEnvironmentContent, data: ContentPrototypeData) {
-  const species = display.locales?.bundles['zh-CN']?.species
+  const locale = display.locales?.bundles['zh-CN']
+  const species = locale?.species
   return standardPack({
     baseGroups: parse(groups),
+    markName: key => {
+      const row = locale?.mark?.[key]
+      return row && typeof row === 'object' && 'name' in row && typeof row.name === 'string' ? row.name : key
+    },
     natures: readNatureCatalog(data.natures).map(n => n.id),
     speciesName: key => {
       const row = species?.[key]

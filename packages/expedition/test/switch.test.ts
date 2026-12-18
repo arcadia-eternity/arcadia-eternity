@@ -67,13 +67,22 @@ function expedition(gems: Gems, teammate: Gems = {}) {
     capture: { baseChance: 0.25 },
   })
 }
-function battle(gems: Gems, teammate: Gems = {}, rage = 50, mastery = false, silence = false) {
+function battle(gems: Gems, teammate: Gems = {}, rage = 50, mastery = false, silence = false, forced = false) {
   const c = expedition(gems, teammate)
   if (mastery) c.run.team[0].partnerGems = { mastery: 1 }
+  if (forced) {
+    c.run.team[0].hp = 0.01
+    c.run.team[1].level = 75
+    if (c.run.phase.kind !== 'battle') throw Error('Expected battle')
+    c.run.phase.encounter.enemies[0].skills = [strike]
+  }
   const input = journeyBattleInput(content, c)
   const opening = input.options!.opening!
   const player = Object.keys(opening.players!)[0]
   if (silence) opening.pets![c.run.lead].marks!.push({ baseId: 'mark_chenmo', duration: 1 })
+  if (forced) {
+    opening.players![Object.keys(input.controllers!)[0]] = { rage: 100 }
+  }
   const create = () =>
     new LocalBattleSystem(
       createHostBattle(catalog, {
@@ -300,7 +309,11 @@ it('does not spend a pivot when the requested weakness did not land', async () =
 })
 
 it('keeps real rage gain on a gem eligible and requires a teammate for follow-through', () => {
-  const c = expedition({ reflux: [strike], 'recycle-weakness': ['skill_haixiaolianji'], weakness: ['skill_lizhua'] })
+  const c = expedition({
+    reflux: [strike],
+    'recycle-ruodianjihao': ['skill_haixiaolianji'],
+    'resource-ruodianjihao': ['skill_lizhua'],
+  })
   const a = c.run.team[0]
   a.skills.push(water)
   expect(content.rewards.item('gem.retain').targets(c.run)).toContain(a.id + '/' + strike)
@@ -330,6 +343,25 @@ it('pivots on a stat drop supplied by breakthrough after the foe has raised its 
     expect(b.history.some(e => e.type === Event.EffectApply && e.data.effect === 'expedition/gem/breakthrough')).toBe(
       true,
     )
+  } finally {
+    await b.close()
+  }
+})
+
+it('does not arm engage on forced replacement, including after restoring the next turn', async () => {
+  const b = battle({}, { engage: [strike] }, 50, false, false, true)
+  try {
+    await b.ready()
+    expect((await b.state()).team!.find(m => m.id === b.c.run.lead)?.currentHp).toBe(1)
+    await b.play(strike)
+    expect((await b.state()).team!.find(m => m.id === b.c.run.lead)?.currentHp).toBe(0)
+    expect((await b.choices()).map(action => action.type)).toEqual(['switch-pet', 'surrender'])
+    await b.play('switch')
+    expect((await b.state()).activePet).toBe(b.c.run.team[1].id)
+    await b.restore()
+    await b.play(strike)
+    expect(b.history.some(e => e.type === Event.EffectApply && e.data.effect === 'expedition/gem/engage')).toBe(false)
+    expect(b.history.find(e => e.type === Event.SkillUse)).not.toMatchObject({ data: { user: b.c.run.team[1].id } })
   } finally {
     await b.close()
   }

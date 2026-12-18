@@ -207,6 +207,7 @@
     duration: 3
   tags:
     - status
+    - duration:damage-over-time
   effect:
     - effect_mark_require_non_water_target
     - effect_mark_turn_damage
@@ -215,6 +216,7 @@
   config: *status_config_turn_3
   tags:
     - status
+    - duration:damage-over-time
   effect:
     - effect_mark_require_non_fire_target
     - effect_mark_turn_damage
@@ -224,6 +226,7 @@
   config: *status_config_turn_3
   tags:
     - status
+    - duration:damage-over-time
   effect:
     - effect_mark_require_non_ice_target
     - effect_mark_turn_damage
@@ -232,12 +235,14 @@
   config: *status_config_turn_3
   tags:
     - status
+    - duration:damage-over-time
   effect:
     - effect_mark_deal_poison_damage_at_turn_end
     - effect_mark_decrease_heal
 - id: mark_liuxie
   tags:
     - status
+    - duration:damage-over-time
   config:
     <<: *status_config_turn_3
     stackStrategy: max
@@ -256,6 +261,7 @@
 - id: mark_shiming
   tags:
     - status
+    - accuracy-loss
   config:
     <<: *status_config
     durationClock: { kind: petAction, bind: owner }
@@ -278,6 +284,7 @@
 - id: mark_manxingduyao
   tags:
     - status
+    - duration:damage-over-time
   config:
     durationClock: { kind: globalRound }
     duration: 3
@@ -340,6 +347,7 @@
     - effect_mark_mihuo_reduce_damage
     - effect_mark_mihuo_damage_self
 - id: mark_fantan
+  tags: [duration:self-buff, beneficial]
   config:
     duration: 5
     persistent: false
@@ -374,6 +382,7 @@
   effect:
     - effect_mark_reduce_accuracy_stack
 - id: mark_bizhong
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: petAction, bind: owner }
     duration: 5
@@ -386,6 +395,7 @@
   effect:
     - effect_mark_bizhong
 - id: mark_huifu
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -398,6 +408,7 @@
   effect:
     - effect_mark_heal_self_1_8_turnEnd
 - id: mark_mingzhongtisheng
+  tags: [beneficial]
   config:
     duration: -1
     persistent: false
@@ -410,6 +421,7 @@
   effect:
     - effect_mark_increase_accuracy_stack
 - id: mark_shanbi
+  tags: [beneficial]
   config:
     duration: 1
     persistent: true
@@ -421,6 +433,7 @@
   effect:
     - effect_mark_evade_with_stack
 - id: mark_rouhua
+  tags: [duration:self-buff, beneficial]
   config:
     duration: 5
     persistent: false
@@ -443,6 +456,7 @@
   effect:
     - effect_mark_reflect_damage
 - id: mark_mianyiruohua
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -455,6 +469,7 @@
   effect:
     - effect_mark_immune_stage_debuff
 - id: mark_mianyibuliang
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -470,6 +485,7 @@
   effect:
     - effect_mark_immune_status
 - id: mark_shanghaizengjia
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true
@@ -492,6 +508,7 @@
   effect:
     - effect_mark_add_damage_taken_with_stack
 - id: mark_mianyiyichang
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -517,6 +534,7 @@
     keepOnSwitchOut: true
   tags:
     - xinzhiyinji_tag
+    - resource:opponent
 - id: mark_xuehongyinji
   config:
     duration: 3
@@ -554,6 +572,7 @@
   effect:
     - effect_mark_limit_rage_gain
 - id: mark_huifu_1_16
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -591,6 +610,7 @@
   tags:
     - shield
 - id: mark_yinghua
+  tags: [duration:self-buff, beneficial]
   config:
     duration: 5
     persistent: false
@@ -605,6 +625,7 @@
   effect:
     - effect_mark_reduce_physical_damage_with_stack
 - id: mark_shoudaoshanghaijianshao
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true
@@ -647,6 +668,7 @@
   effect:
     - effect_mark_reflect_physical_damage_30
 - id: mark_huifu_50_per_turn
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -688,7 +710,7 @@
     duration: 2
     maxStacks: 1
     keepOnSwitchOut: true
-  tags: []
+  tags: [beneficial]
   effect:
     - effect_mark_amplify_electric_skill_70
 - id: mark_huixin
@@ -703,6 +725,7 @@
   effect:
     - effect_mark_next_non_status_skill_sure_crit
 - id: mark_huixin_crit_rate
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 5
@@ -719,7 +742,7 @@
     destroyable: true
     duration: 5
     keepOnSwitchOut: true
-  tags: []
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_reduce_fire_damage_half
 - id: mark_tongjiling
@@ -790,6 +813,7 @@
       kind: globalRound
   tags:
     - status
+    - duration:damage-over-time
 - id: mark_emblem_zhongji
   config:
     persistent: true

@@ -254,6 +254,10 @@ export function validateEnvironmentContent(
             !row ||
             !identifier(row.markId) ||
             (row.isShield !== undefined && typeof row.isShield !== 'boolean') ||
+            (row.stackAmounts !== undefined &&
+              (!Array.isArray(row.stackAmounts) ||
+                !row.stackAmounts.length ||
+                row.stackAmounts.some((amount: unknown) => amount !== 'default' && !Number.isSafeInteger(amount)))) ||
             !Object.values(markRelationTypes).includes(row.relationType) ||
             (row.from !== undefined && (row.relationType !== 'transfers' || !markTargets.includes(row.from))) ||
             (row.target !== undefined && !markTargets.includes(row.target)),

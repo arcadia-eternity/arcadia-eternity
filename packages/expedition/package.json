@@ -9,11 +9,11 @@
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
     "@arcadia-eternity/const": "workspace:*",
+    "@arcadia-eternity/data-pack-base": "workspace:*",
     "jsondiffpatch": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@arcadia-eternity/data-pack-base": "workspace:*",
     "@types/node": "catalog:",
     "yaml": "catalog:",
     "vitest": "catalog:",

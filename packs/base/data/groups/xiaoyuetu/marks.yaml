@@ -25,6 +25,7 @@
   effect:
     - effect_mark_heal_all_hp_on_expire
 - id: mark_jingyangshengxi
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: globalRound }
     duration: 10

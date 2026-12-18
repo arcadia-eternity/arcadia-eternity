@@ -13,6 +13,7 @@
   effect:
     - effect_mark_add_damage_increase_25_on_switch_in
 - id: mark_dadizhiyou
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true
@@ -24,6 +25,7 @@
   effect:
     - effect_mark_def_boost_25_per_stack
 - id: mark_shabaozhili
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true
@@ -35,6 +37,7 @@
   effect:
     - effect_mark_spa_boost_25_per_stack
 - id: mark_taitanzhihu
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true

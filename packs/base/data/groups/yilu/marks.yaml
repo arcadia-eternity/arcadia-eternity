@@ -10,7 +10,7 @@
     stackStrategy: stack
     destroyable: true
     keepOnSwitchOut: true
-  tags: []
+  tags: [resource:self]
 - id: mark_zhenshihuanxiang
   config:
     durationClock: { kind: petAction, bind: owner }

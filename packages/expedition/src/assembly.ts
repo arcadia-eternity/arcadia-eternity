@@ -37,10 +37,10 @@ export const internalPetMarks = Object.freeze([
   tailwindMark,
   ...trialCounters.markIds,
 ])
-const gems = defineSkillGems(standardGems, standardPartnerGems)
+const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
+  defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
-  gems,
   captureExtension,
   combatRelics,
   trialCounters,
@@ -50,11 +50,12 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.capture.1',
+  revision: 'expedition.gems.2',
   actions: [...(captureExtension.actions ?? []), pivotAction],
   policies: { ...bossPolicies, ...trainerPolicies },
-  extend: base => layers.reduce((data, layer) => layer.extend(data), base),
-  effects: parent => layers.reduce((factory, layer) => layer.effects(factory), parent),
+  extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
+  effects: parent => marks =>
+    layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),
 }
 
 export interface ExpeditionPack {
@@ -63,6 +64,7 @@ export interface ExpeditionPack {
   events?: readonly import('./world/events').RoadEvent[]
   world?: WorldDefinition
   nameOf?: (species: string) => string
+  markNameOf?: (mark: string) => string
   groups: unknown
   config: unknown
   rewards?: RewardCatalog
@@ -80,10 +82,11 @@ export function prepareExpedition(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
-      effectIds: [...(effectIds ?? []), ...layers.flatMap(layer => layer.effectIds)],
+      effectIds: [...(effectIds ?? []), ...gemsFor(base.marks).effectIds, ...layers.flatMap(layer => layer.effectIds)],
     },
   )
   const pack = typeof source === 'function' ? source(index) : source
+  const gems = gemsFor(base.marks, pack.markNameOf)
   const rewards =
     pack.rewards ??
     registerRewards({

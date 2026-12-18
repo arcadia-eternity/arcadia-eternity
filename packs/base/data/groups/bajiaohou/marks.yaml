@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_zhandoukuangnu
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_add_rage_10_per_turn
   config:

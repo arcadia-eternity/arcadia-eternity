@@ -60,6 +60,7 @@
   effect:
     - effect_mark_reduce_deal_damage_once_per_stack
 - id: mark_hanbingjia
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true

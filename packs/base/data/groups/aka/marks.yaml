@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_shuiwenzhenji
+  tags: [resource:self]
   config:
     duration: -1
     persistent: true

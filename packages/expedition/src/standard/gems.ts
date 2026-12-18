@@ -1,3 +1,4 @@
+import { resourceGems } from './resourceGems'
 import { Category, MAX_RAGE } from '@arcadia-eternity/const'
 import { changeRage, RageContext, EffectTrigger as At, UseSkillContext } from '@arcadia-eternity/battle/engine'
 import { probabilityGems } from './probability'
@@ -8,17 +9,10 @@ import { advancedGems, attack, bound, multi, canAmplify } from './skillEffects'
 import type { SkillGem } from '../gems'
 import { gemEffect } from '../gemEffects'
 
-type Move = Parameters<SkillGem['accepts']>[0]
-
-const damagingCategory = (s: Move) => s.category === Category.Physical || s.category === Category.Special
-// Keep the original two bindings playable in existing saves, but stop offering
-// power changes for non-damaging and fixed-damage attacks.
-
 export { attack } from './skillEffects'
-export const standardGems: readonly SkillGem[] = [
+const ordinaryGems: readonly SkillGem[] = [
   ...advancedGems,
   ...synergyGems,
-  ...probabilityGems,
   ...shieldGems,
   ...switchGems,
   {
@@ -26,7 +20,7 @@ export const standardGems: readonly SkillGem[] = [
     name: '加力',
     detail: '威力 +15%',
     rarity: 'common',
-    accepts: damagingCategory,
+    accepts: attack,
     offerWhen: canAmplify,
     adjustments: [{ attribute: 'power', mode: 'percent', value: 15 }],
   },
@@ -44,7 +38,7 @@ export const standardGems: readonly SkillGem[] = [
     detail: '威力 +50% · 先制 −1',
     exclusive: 'initiative',
     rarity: 'rare',
-    accepts: s => damagingCategory(s) && !s.priority,
+    accepts: s => attack(s) && !s.priority,
     offerWhen: canAmplify,
     adjustments: [
       { attribute: 'power', mode: 'percent', value: 50 },
@@ -112,3 +106,7 @@ export const standardGems: readonly SkillGem[] = [
     },
   },
 ]
+
+export function standardGems(...args: Parameters<typeof resourceGems>): readonly SkillGem[] {
+  return [...resourceGems(...args), ...probabilityGems(...args), ...ordinaryGems]
+}

@@ -15,6 +15,7 @@
     destroyable: true
     keepOnSwitchOut: false
 - id: mark_zhiyuzhiquan
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_heal_self_1_8_turnEnd
   config:

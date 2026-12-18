@@ -8,7 +8,7 @@ import {
   EffectContext,
   sha256Hex,
 } from '@arcadia-eternity/battle/engine'
-import { operationsFor } from './semantics'
+import { hasEffectTrait, operationsFor } from './semantics'
 import type { Move, SkillGem } from '../gems'
 import { gemEffect, type GemBinding, type GemFrame } from '../gemEffects'
 
@@ -25,18 +25,11 @@ export function multi(s: Move & Parameters<typeof operationsFor>[0]) {
   if ((Array.isArray(s.multihit) ? s.multihit[1] : (s.multihit ?? 1)) > 1) return true
   return operationsFor(s).some(op => op.operation === 'setMultihit' || op.operation === 'addMultihitResult')
 }
-const disableActions = new Set([
-  'effect_mark_stun',
-  'effect_mark_physical_stun',
-  'effect_mark_40probability_stun',
-  'effect_mark_random_use_skill',
-  'effect_mark_random_use_skill_except_jingshenshikong',
-])
 const unsafeFollowUp = new Set(['executeKill', 'setSkill', 'surviveDamage', 'win', 'deferSkillDamage'])
 export function canAmplify(s: Entry) {
   return (
     attack(s) &&
-    !s.effect?.some(id => id.startsWith('effect_skill_fixed_damage_')) &&
+    !hasEffectTrait(s.effect, 'fixed-damage') &&
     !operationsFor(s).some(op => op.operation === 'surviveDamage' || op.operation === 'reflectDamage')
   )
 }
@@ -44,11 +37,7 @@ function repeatable(s: Entry) {
   return canAmplify(s) && !operationsFor(s).some(op => unsafeFollowUp.has(op.operation))
 }
 function noBurst(s: Entry) {
-  return (
-    repeatable(s) &&
-    !operationsFor(s).some(op => op.operation === 'amplifyPower') &&
-    !s.effect?.some(id => /(?:double_(?:damage|power)|power_[2-9]x)/.test(id))
-  )
+  return repeatable(s) && !operationsFor(s).some(op => op.operation === 'amplifyPower')
 }
 export const bound = ({ matches }: GemBinding) =>
   contexts.skillUse.condition(
@@ -229,7 +218,7 @@ export const advancedGems: readonly SkillGem[] = [
           r =>
             r.relationType === 'adds' &&
             r.target !== 'self' &&
-            ctx.mark(r.markId).effect?.some(id => disableActions.has(id)),
+            hasEffectTrait(ctx.mark(r.markId).effect, 'action-restriction'),
         ),
     effects: gemEffect<At.SkillUseEnd | At.AfterUseSkillCheck>('echo', binding => {
       // Follow-ups run synchronously within a single action. Only a cast that

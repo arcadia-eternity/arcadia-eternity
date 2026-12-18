@@ -1,4 +1,3 @@
-import { resourceGems } from './resourceGems'
 import { AddMarkContext, EffectTrigger as At, effectAuthoring as sdk } from '@arcadia-eternity/battle/engine'
 import { gemEffect } from '../gemEffects'
 import type { GemOfferContext, SkillGem } from '../gems'
@@ -8,7 +7,6 @@ const { targets, contexts, ops } = sdk
 const supplies = (ctx: GemOfferContext, skill: string, id: string) =>
   ctx.relations(skill).some(r => r.markId === id && r.relationType === 'adds')
 export const synergyGems: readonly SkillGem[] = [
-  ...resourceGems,
   {
     id: 'scorch',
     name: '趁热',

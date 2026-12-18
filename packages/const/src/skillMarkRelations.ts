@@ -79,6 +79,8 @@ export function matchesMarkRelation(row: MarkRelationFilter, filter: MarkRelatio
 export interface EffectMarkRelation {
   readonly markId: string
   readonly isShield?: boolean
+  /** Possible initial stack values at author defaults. Omitted for computed or unknown amounts. */
+  readonly stackAmounts?: readonly (number | 'default')[]
   readonly relationType: (typeof markRelationTypes)[MarkOperation]
   readonly from?: MarkTarget
   readonly target?: MarkTarget
