@@ -5,6 +5,8 @@ import { expeditions, pass, invasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
+import { letterEvents } from './letters'
+import { fieldNoteEvents } from './fieldNotes'
 import { collect } from '../profile/profile'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
@@ -416,6 +418,8 @@ export function standardEvents(
     ...bountyEvents,
     ...challengeEvents,
     ...companionEvents,
+    ...letterEvents,
+    ...fieldNoteEvents,
     ...growthEvents,
     campEvent(branches),
   ]

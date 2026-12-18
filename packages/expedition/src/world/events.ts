@@ -39,6 +39,7 @@ export interface RoadEvent {
   contracts?: boolean
   once?: string
   reward?: (c: Journey, stage: number, def: Stage, content: ExpeditionContent) => Journey
+  invitationLabel?: string
   allowNoSlot?: boolean
   replacePick?: boolean
   followUp?: string
@@ -275,7 +276,11 @@ export function eventActions(
         title: invite.stage.title,
         text: invite.stage.detail,
         options: [
-          { key: 'accept', label: '应战', detail: invite.stage.location },
+          {
+            key: 'accept',
+            label: content.events.find(def => def.id === invite.id)?.invitationLabel ?? '应战',
+            detail: invite.stage.location,
+          },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
         ] as Omit<EventOption, 'apply' | 'contract'>[],
       }

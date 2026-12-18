@@ -129,6 +129,19 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
     },
     { canExecute: (_, key) => bindings.has(key) },
   )
+  const cancelContract = defineAction(
+    'road.cancel-contract',
+    z.tuple([]),
+    (state: Journey): Journey => ({
+      ...state,
+      run: {
+        ...state.run,
+        contract: undefined,
+        visit: { wins: state.run.wins, id: contract!.id, choice: 'decline' },
+      },
+    }),
+    { canExecute: state => state.run === c.run && contract?.stage.optional === true && !contract.arrived },
+  )
   const lead = defineAction(
     'road.lead',
     z.tuple([z.nanoid()]),
@@ -178,13 +191,14 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
   const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(runSchema.parse(c.run)))
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, remove, equip, autoLearn, proceed, choose],
+    [lead, replace, remove, equip, autoLearn, proceed, choose, cancelContract],
     state => state.run.phase.kind === 'battle' || state.run.visit !== c.run.visit,
   )
   return {
     actions,
     offers,
     contract,
+    cancelContract,
     passengers: escort?.passengers,
     reunionPhoto: escort?.photo ?? false,
     lead,

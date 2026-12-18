@@ -123,7 +123,57 @@ export function verifyInvitations(content: ExpeditionContent) {
     }
   }
   assert.deepEqual(doors, new Set(['地月 · 炼狱入口', '约瑟之钥']))
+  verifySharedPurgatoryProgress(content, restored)
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
   return new Set([...seen].map(id => content.forSpecies(id)!.id))
+}
+
+// Find both orders on legal paths, then carry the actual choice and save
+// through the intervening route cursors. Isolate the invitation draw so a
+// competing event cannot make a missing once-check look like a pass.
+function verifySharedPurgatoryProgress(content: ExpeditionContent, restored: (state: Journey) => Journey) {
+  const world = content.world!
+  const game = { ...content, events: content.events.filter(e => e.id === 'purgatory-invitation') }
+  assert.equal(game.events.length, 1)
+  const campaign = standardCampaign(game, 'shared-purgatory')
+  const starter = starterOptions(game, campaign.profile, 'dilan').choice
+  const tested = new Set<string>()
+  for (let i = 0; i < 512 && tested.size < 2; i++) {
+    const seed = 'purgatory-progress-' + i
+    const base = launch(game, campaign, seed, [starter])
+    const path: string[] = []
+    const openings = new Map<string, Journey>()
+    for (let chapter = 0; chapter < 6; chapter++) {
+      const options = exits(world, seed, path)
+      const region = options[(i + chapter) % options.length]
+      path.push(region)
+      const candidate = {
+        ...base,
+        run: { ...base.run, path: [...path], wins: eventCursor(seed, chapter, region) },
+      }
+      const door = roadWindow(game, candidate).event
+      if (!door) continue
+      const first = [...openings.values()].find(c => (c.run.path!.at(-1) === 'ground') !== (region === 'ground'))
+      if (first) {
+        const { event } = roadWindow(game, first)
+        if (!tested.has(event!.title)) {
+          for (const key of ['accept', 'decline']) {
+            const start = roadWindow(game, first)
+            start.actions.execute(start.choose(key))
+            const chosen = restored(start.actions.checkpoint.state)
+            assert.deepEqual(chosen.run.spentInvites, ['seven-sins'])
+            const later = restored({
+              ...chosen,
+              run: { ...chosen.run, path: candidate.run.path, wins: candidate.run.wins, phase: { kind: 'road' } },
+            })
+            assert.equal(roadWindow(game, later).event, undefined)
+          }
+          tested.add(event!.title)
+        }
+      }
+      openings.set(door.title, candidate)
+    }
+  }
+  assert.deepEqual(tested, new Set(['地月 · 炼狱入口', '约瑟之钥']))
 }

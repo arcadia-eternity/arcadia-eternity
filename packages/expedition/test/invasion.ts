@@ -4,6 +4,7 @@ import { chooseAction, battlePolicies } from '@arcadia-eternity/battle/engine'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import type { SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import {
+  captureWindow,
   checkpointFor,
   collect,
   journey,
@@ -123,7 +124,13 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       assert(!normal.run.contract)
       assert.deepEqual(normal.profile, rescued.profile)
       assert(roadWindow(route, normal).offers[0].stop.ordinary)
+      const proceed = roadWindow(route, decision)
+      proceed.actions.execute(proceed.proceed(proceed.offers[0].key))
+      const ordinary = restored(route, proceed.actions.checkpoint.state)
+      assert(!ordinary.run.contract)
+      assert(ordinary.run.phase.kind === 'battle' && ordinary.run.phase.encounter.kind === 'wild')
       const pursue = roadWindow(route, decision)
+      assert.equal(pursue.event?.options[0].label, '追踪影灵兽')
       pursue.actions.execute(pursue.choose('accept'))
       const chase = restored(route, pursue.actions.checkpoint.state)
       assert(chase.run.phase.kind === 'battle')
@@ -138,6 +145,16 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       assert.equal(won.profile.collection[content.forSpecies(phantom)!.id].captured, 1)
       assert.equal(won.run.story, c.run.story)
       assert.equal(won.profile.tickets.regular, rescued.profile.tickets.regular)
+      const recruit = captureWindow(route, won)
+      recruit.actions.execute(recruit.recruit('append'))
+      const joined = restored(route, recruit.actions.checkpoint.state)
+      assert.equal(joined.run.team.filter(m => m.species === phantom).length, 1)
+      const exit = marketWindow(route, joined)
+      exit.actions.execute(exit.pass())
+      const finished = restored(route, exit.actions.checkpoint.state)
+      assert(!finished.run.contract)
+      assert.deepEqual(finished.profile, won.profile)
+      assert.equal(finished.run.team.filter(m => m.species === phantom).length, 1)
       reached.add(c.run.story)
       break
     }

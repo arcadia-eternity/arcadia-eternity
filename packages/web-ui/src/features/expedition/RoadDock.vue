@@ -108,6 +108,9 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         <strong v-if="contract.stage.objective">{{ objectiveText(run, contract.stage.objective) }}</strong>
         <span v-if="contract.stage.recruit">招募 · {{ world.name(contract.stage.recruit) }}</span>
         <p v-if="!contract.arrived || !contract.stage.optional">{{ contract.stage.detail }}</p>
+        <button v-if="contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
+          取消追踪
+        </button>
       </section>
       <section v-if="event" class="event">
         <h3 v-if="omen && event.id === 'camp'"><Guide />{{ event.title }}</h3>
