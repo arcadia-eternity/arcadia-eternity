@@ -321,16 +321,28 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
     }
     return false
   }
-  for (const key of [...board.free]) {
-    if (legal(key)) continue
-    const tier = content.rewards.item(key).rarity
-    replaceCard(content, c, board, key, d => d.rarity === tier && d.id !== key, -100 - p.sequence)
-  }
+  const previousFree = [...board.free]
+  const invalid = new Set(previousFree.filter(key => !legal(key)))
+  board.free = previousFree.filter(key => !invalid.has(key))
+  for (const key of invalid) forget(board, key)
   board.shelf = board.shelf.filter(key => {
     if (board.sold.includes(key) || legal(key)) return true
     forget(board, key)
     return false
   })
+  // Remove every unavailable offer before redrawing so stale bindings cannot
+  // reserve a recipient or gem family needed by another slot.
+  let slot = 0
+  for (const key of previousFree) {
+    if (invalid.has(key)) {
+      const tier = content.rewards.item(key).rarity
+      const size = board.free.length
+      roll(content, c, board, size + 1, false, -100 - p.sequence, d => d.rarity === tier && !invalid.has(d.id))
+      if (board.free.length === size) continue
+      board.free.splice(slot, 0, board.free.pop()!)
+    }
+    slot++
+  }
   validateBindings(content.rewards, c.run, board)
   return update(c, { ...p, offers: board })
 }
