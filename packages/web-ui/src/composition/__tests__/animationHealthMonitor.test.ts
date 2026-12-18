@@ -151,9 +151,45 @@ describe('AnimationHealthMonitor', () => {
     store.availableActions = [{ type: 'test' }]
 
     monitor.start()
-    await vi.advanceTimersByTimeAsync(27000)
+    await vi.advanceTimersByTimeAsync(13500)
 
     expect(gsapManager.killAll).not.toHaveBeenCalled()
+    expect(stateMachine.forceRecover).not.toHaveBeenCalled()
+  })
+
+  it('recovers a stalled skill task well before a full minute', async () => {
+    ;(stateMachine as any).state = AnimationState.PLAYING
+    const startTime = performance.now()
+    ;(stateMachine.snapshot as ReturnType<typeof vi.fn>).mockReturnValue({
+      state: AnimationState.PLAYING,
+      startTime,
+      expectedDuration: 5000,
+      isSpriteAnimation: true,
+    })
+    store.availableActions = [{ type: 'test' }]
+
+    monitor.start()
+    await vi.advanceTimersByTimeAsync(12000)
+    expect(stateMachine.forceRecover).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(6000)
+
+    expect(stateMachine.forceRecover).toHaveBeenCalled()
+  })
+
+  it('keeps the extended budget for a climax cast', async () => {
+    ;(stateMachine as any).state = AnimationState.PLAYING
+    const startTime = performance.now()
+    ;(stateMachine.snapshot as ReturnType<typeof vi.fn>).mockReturnValue({
+      state: AnimationState.PLAYING,
+      startTime,
+      expectedDuration: 20000,
+      isSpriteAnimation: true,
+    })
+    store.availableActions = [{ type: 'test' }]
+
+    monitor.start()
+    await vi.advanceTimersByTimeAsync(30000)
+
     expect(stateMachine.forceRecover).not.toHaveBeenCalled()
   })
 

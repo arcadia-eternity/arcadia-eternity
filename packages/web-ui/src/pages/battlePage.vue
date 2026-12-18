@@ -129,6 +129,7 @@ type CombatEventMessageWithTarget = Extract<
 
 type AnimationEvents = {
   'attack-hit': SpriteAnimationEvent
+  'animation-start': SpriteAnimationEvent
   'animation-complete': SpriteAnimationEvent
   'climax-effect-complete': void
 }
@@ -2737,6 +2738,7 @@ watch(
                   class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
                   @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
+                  @animate-start="emitter.emit('animation-start', { side: 'left', state: $event.state })"
                   @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
                 />
                 <!-- 右侧精灵 - 绝对定位在画面右侧 -->
@@ -2754,6 +2756,7 @@ watch(
                   class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
                   :class="Z_INDEX_CLASS.PET_SPRITE"
                   @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
+                  @animate-start="emitter.emit('animation-start', { side: 'right', state: $event.state })"
                   @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
                 />
 

@@ -29,6 +29,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{
   hit: [detail: { state: string; instanceId: string }]
+  animateStart: [detail: { state: string }]
   animateComplete: [detail: { state: string; duration?: number; instanceId: string }]
 }>()
 const swfPlayer = inject(swfPlayerKey, undefined)
@@ -360,6 +361,9 @@ function canPlaySkill(state: ActionState, skillId: string) {
 }
 const setState = async (state: ActionState, effect?: ArrayBuffer, skillId?: string) => {
   if (skillId ? !canPlaySkill(state, skillId) : !availableState.value.includes(state)) return
+  // Announce before playback so a superseded cast can release its wait instead of
+  // stalling the queue until the health monitor intervenes.
+  if (currentMovie) emit('animateStart', { state })
   await currentMovie?.player?.setState(state, effect, skillId ? appearance.value.skills?.[skillId]?.action : undefined)
 }
 const getState = async () => (inited.value ? currentMovie?.player?.getState() : ActionState.IDLE)

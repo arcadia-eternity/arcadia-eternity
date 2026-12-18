@@ -4,6 +4,12 @@ import type { BattleStoreLike } from './animationTypes'
 
 const CHECK_INTERVAL_MS = 3000
 const ANIMATION_TIMEOUT_RATIO = 3
+/**
+ * A cast replaced by a reaction releases its wait immediately, so this floor only
+ * covers a genuinely dead renderer. Keep it short enough that a stuck sprite is
+ * visible as a pause rather than a freeze.
+ */
+const MIN_TIMEOUT_MS = 12000
 
 export class AnimationHealthMonitor {
   private checkTimer: ReturnType<typeof setInterval> | null = null
@@ -47,7 +53,7 @@ export class AnimationHealthMonitor {
       return
     }
 
-    const maxDuration = Math.max(ctx.expectedDuration * ANIMATION_TIMEOUT_RATIO, 30000)
+    const maxDuration = Math.max(ctx.expectedDuration * ANIMATION_TIMEOUT_RATIO, MIN_TIMEOUT_MS)
 
     if (elapsed > maxDuration) {
       console.warn(

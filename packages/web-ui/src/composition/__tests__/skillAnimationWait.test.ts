@@ -39,6 +39,32 @@ it('releases both waits when the playback task is cancelled', async () => {
   expect(vi.getTimerCount()).toBe(0)
 })
 
+it('releases a cast that a reaction replaces on the same sprite', async () => {
+  const events = mitt<Events>()
+  const wait = waitForSkillAnimation(events, 'left', '物理攻击')
+  const settled = vi.fn()
+  void wait.complete.then(settled)
+  events.emit('animation-start', { side: 'left', state: '被打' })
+  await Promise.all([wait.hit, wait.complete])
+  expect(settled).toHaveBeenCalledOnce()
+  expect(events.all.get('animation-start')).toHaveLength(0)
+  expect(events.all.get('animation-complete')).toHaveLength(0)
+})
+
+it('keeps waiting while another sprite starts its own animation', async () => {
+  const events = mitt<Events>()
+  const wait = waitForSkillAnimation(events, 'left', '物理攻击')
+  const settled = vi.fn()
+  void wait.complete.then(settled)
+  events.emit('animation-start', { side: 'right', state: '被打' })
+  events.emit('animation-start', { side: 'left', state: '物理攻击' })
+  await Promise.resolve()
+  expect(settled).not.toHaveBeenCalled()
+  events.emit('animation-complete', { side: 'left', state: '物理攻击' })
+  await wait.complete
+  expect(settled).toHaveBeenCalledOnce()
+})
+
 it('waits for both casts of a 125-frame attack at 24 fps', async () => {
   vi.useFakeTimers()
   const events = mitt<Events>()
