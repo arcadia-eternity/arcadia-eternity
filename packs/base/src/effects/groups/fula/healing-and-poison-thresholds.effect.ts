@@ -65,21 +65,6 @@ export class HealingAndPoisonThresholdEffects {
         when: ctx => ctx.parent.existingMark === ctx.read(targets.sourceMark.first()) && reachedSecondStack(ctx),
         apply: targets.ownerPet.apply(ops.addMark(poison)),
       },
-      effect_ability_reduce_healing_50_percent_if_opponent_has_poison_charge: {
-        triggers: [EffectTrigger.OnBeforeHeal],
-        when: conditions.all(
-          conditions.ownerIsActive,
-          contexts.heal.condition((ctx, events) => {
-            const opponent = ctx.read(targets.opponentActive.first())
-            return events.some(
-              event =>
-                event.target === opponent &&
-                event.target.marks.some(mark => mark.isActive && mark.baseId === POISON_CHARGE),
-            )
-          }),
-        ),
-        apply: contexts.heal.apply(ops.modifyHeal({ percent: -50, delta: 0 })),
-      },
       effect_skill_add_mark_target_poison_expiry_burst_if_poisoned: onSkillHit(
         targets.skillTarget.apply(ops.addMark(poisonBurst)),
         targets.skillTargetMarks.byMarkId(POISON).condition((_, marks) => marks.some(mark => mark.isActive)),

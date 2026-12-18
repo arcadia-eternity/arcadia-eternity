@@ -1,5 +1,6 @@
 import {
   actions,
+  checks,
   conditions,
   ConfigModifierType,
   contexts,
@@ -10,11 +11,12 @@ import {
   targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
-import { opponentHasMark, ownerHasMark, targetHasMark, targetMarksById } from '../../marks/mark-queries'
+import { opponentHasMark, targetHasMark, targetMarksById } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillConsumption() {
   const rageBonus = numberParam({ default: 0, role: 'rageGain', operations: [ConfigModifierType.delta] })
+  const targetFrost = targetMarksById('mark_dongqifuti').where(mark => mark.isActive)
   return defineEffects({
     effect_skill_add_rage_with_consume_yinbo_stack: {
       parameters: { rageBonus },
@@ -55,11 +57,8 @@ export function buildSkillConsumption() {
       }
     })(),
     effect_skill_consume_dongqifuti_heal_self_quarter_max_hp: onSkillHit(
-      actions.sequence(
-        targets.ownerPet.apply(ops.healByMaxHp(25)),
-        targetMarksById('mark_dongqifuti').apply(ops.removeMark()),
-      ),
-      ownerHasMark('mark_dongqifuti'),
+      actions.sequence(targetFrost.apply(ops.removeMark()), targets.ownerPet.apply(ops.healByMaxHp(25))),
+      targetFrost.condition(checks.exists()),
     ),
     effect_skill_consume_opponent_yinbo_damage_2x: (() => {
       const parameters = { action0_value_step2: numberParam({ default: 2, tags: [], legacyAliases: [] }) }

@@ -1,14 +1,20 @@
 import {
+  addMark,
+  AddMarkContext,
   consumeMarkStacks,
   EffectContext,
   EffectTrigger,
   heal,
   HealContext,
   type Pet,
+  removeMark,
+  RemoveMarkContext,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
 } from '@arcadia-eternity/battle/engine'
 import { expect, it } from 'vitest'
-import { petBattle, waitTurn } from './original-pet-battle'
+import { officialMark, petBattle, waitTurn } from './original-pet-battle'
 
 function findMark(pet: Pet, id: string) {
   return pet.marks.find(mark => mark.isActive && mark.baseId === id)
@@ -70,6 +76,66 @@ it('halves recovery with one poison charge and applies poison on the second land
   use(charges[2])
   expect(findMark(target, 'mark_duzhijinghua')?.stack).toBe(2)
   expect(findMark(target, 'mark_zhongdu')?.duration).toBe(poisonDuration)
+})
+
+it('applies the poison reduction to the holder and removes it with the mark', () => {
+  const { battle, opponent, owner } = petBattle('pet_dilan', ['skill_paida'])
+  const target = opponent.activePet
+  const source = owner.activePet.skills[0]!
+  target.attributeSystem.updateBaseValue('maxHp', 3000)
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  addMark(new AddMarkContext(event, target, officialMark('mark_zhongdu')))
+  const poison = findMark(target, 'mark_zhongdu')!
+  expect(poison).toBeDefined()
+
+  function restore() {
+    target.currentHp = 1000
+    heal(new HealContext(event, source, target, 100))
+    return target.currentHp - 1000
+  }
+
+  expect(restore()).toBe(85)
+  poison.isSuppressed = true
+  expect(restore()).toBe(100)
+  poison.isSuppressed = false
+  expect(restore()).toBe(85)
+  removeMark(new RemoveMarkContext(event, poison))
+  expect(restore()).toBe(100)
+})
+
+it('keeps poison charge reduction after the applier switches and adds the poison reduction', () => {
+  const charge = 'skill_duzhichouda'
+  const { battle, opponent, owner, use } = petBattle(
+    'pet_fulalunsi',
+    [charge],
+    undefined,
+    undefined,
+    [{ species: 'pet_dilan', skills: ['skill_paida'] }],
+  )
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 3000)
+  target.currentHp = target.stat.maxHp
+  const source = target.skills[0]!
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source)
+  function restore() {
+    target.currentHp = 1000
+    heal(new HealContext(event, source, target, 100))
+    return target.currentHp - 1000
+  }
+
+  use(charge)
+  expect(restore()).toBe(50)
+  use(charge)
+  expect(findMark(target, 'mark_zhongdu')).toBeDefined()
+  expect(restore()).toBe(35)
+
+  const change = new SwitchPetContext(new TurnContext(battle), owner, owner.team[1]!)
+  expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
+  expect(restore()).toBe(35)
+  removeMark(new RemoveMarkContext(event, findMark(target, 'mark_zhongdu')!))
+  expect(restore()).toBe(50)
+  removeMark(new RemoveMarkContext(event, findMark(target, 'mark_duzhijinghua')!))
+  expect(restore()).toBe(100)
 })
 
 it('applies one additional 100 damage on natural poison expiry', () => {
