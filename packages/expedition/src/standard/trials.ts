@@ -1,8 +1,9 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { Category } from '@arcadia-eternity/const'
-import type { SkillTrial, TrialContext } from '../profile/trials'
+import type { OriginalTrial, SkillTrial, TrialContext } from '../profile/trials'
 import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
+import { originalTrials } from './originalTrials.generated'
 
 function climax(member: Member, { facts, content }: TrialContext) {
   const finisher = facts.find(row => row.member === member.id)?.finisher
@@ -221,5 +222,47 @@ export function installedTrials(index: ContentIndex) {
   const rules = new Map(trialRules)
   const keys = new Set(index.skills.map(s => s.id))
   for (const [id, rule] of royal) if (keys.has(id)) rules.set(id, rule)
+  const species = new Map(index.species.filter(s => !s.battleOnly).map(s => [s.id, s]))
+  const originals = new Map<string, Map<string, OriginalTrial[]>>()
+  for (const [form, skill, , kind, goal, argument, other] of originalTrials) {
+    const member = species.get(form)
+    if (!member?.learnable_skills.some(m => m.hidden && m.skill_id === skill)) continue
+    const learns = (id: string) => member.learnable_skills.some(m => m.skill_id === id)
+    let trial: OriginalTrial
+    switch (kind) {
+      case 'weatherDefeat':
+        if (
+          !index.marks.some(mark => mark.id === argument && mark.config?.mutexGroup === 'weather') ||
+          (other && !learns(other))
+        )
+          continue
+        trial = { kind, goal, mark: argument, id: other }
+        break
+      case 'comboDefeat':
+        if (!learns(argument) || !learns(other)) continue
+        trial = { kind, goal, moves: [argument, other] }
+        break
+      case 'lowHpDefeat':
+        if (argument !== '1/4' && argument !== '1/8') continue
+        trial = { kind, goal, denominator: argument === '1/4' ? 4 : 8 }
+        break
+      case 'roundVictory':
+        trial = { kind, goal, rounds: Number(argument) }
+        break
+      case 'direct':
+      case 'casts':
+      case 'castVictories':
+        if (!learns(argument)) continue
+        trial = { kind, goal, id: argument }
+        break
+      default:
+        trial = { kind, goal }
+    }
+    const byForm = originals.get(skill) ?? new Map<string, OriginalTrial[]>()
+    byForm.set(form, [...(byForm.get(form) ?? []), trial])
+    originals.set(skill, byForm)
+  }
+  for (const [skill, original] of originals)
+    rules.set(skill, { ...(rules.get(skill) ?? { hint: '', accepts: () => false }), original })
   return rules
 }

@@ -18,7 +18,7 @@ import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createHatchery } from '../profile/hatchery'
-import { settleTrials } from '../profile/trials'
+import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
@@ -231,10 +231,14 @@ export function observeBattle(
       const state = await host.getState(undefined, true)
       if (winner === undefined) throw Error('Missing battle end')
       const { run: carried, captured } = carry(c.run, key, state, winner)
-      if (winner !== identity(key, 'player'))
-        return { campaign: archiveJourney({ ...c, run: { ...carried, phase: { kind: 'failed' } } }), hatched: [] }
-      const e = c.run.phase.encounter
       const facts = evidence.snapshot()
+      if (winner !== identity(key, 'player')) {
+        const original = settleOriginalTrials(content, c.profile, carried, facts, false)
+        const failed: Run = { ...carried, phase: { kind: 'failed' }, unlock: original.unlocked[0] }
+        if (original.unlocked.length > 1) failed.otherUnlocks = original.unlocked.slice(1)
+        return { campaign: archiveJourney({ ...c, profile: original.profile, run: failed }), hatched: [] }
+      }
+      const e = c.run.phase.encounter
       const {
         run: rewarded,
         bonuses,
@@ -281,10 +285,12 @@ export function observeBattle(
       const active = player.activePet
       resolveTrialSpending(player, facts)
       // A catch is a victory. Knockout trials still require observed defeat evidence.
-      const trial = settleTrials(content, rewards.profile, rewarded, active, e, facts)
-      next.unlock = trial.unlocked[0]
+      const original = settleOriginalTrials(content, rewards.profile, rewarded, facts, true)
+      const trial = settleTrials(content, original.profile, rewarded, active, e, facts)
+      const unlocked = [...original.unlocked, ...trial.unlocked]
+      next.unlock = unlocked[0]
       next.trialProgress = trial.progress
-      if (trial.unlocked.length > 1) next.otherUnlocks = trial.unlocked.slice(1)
+      if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
       let profile = trial.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })

@@ -28,7 +28,9 @@ const choices = ref<HTMLElement>()
 const species = computed(() => props.content.index.getSpecies(member.value.species))
 const values = computed(() => buildStatSteps(member.value, data))
 const moves = computed(() => learnable(props.content, props.current, member.value))
-const trials = computed(() => skillTrials(props.content, props.current.profile, member.value, props.current.run))
+const trials = computed(() =>
+  skillTrials(props.content, props.current.profile, member.value, props.current.run, skillName),
+)
 const occupied = computed(() => slots(props.content.index, member.value.skills))
 const options = computed(() => moves.value.filter(s => props.road.actions.canExecute(action(s))))
 const hint = computed(() => props.content.companions.hint(member.value))

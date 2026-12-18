@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_hongliannulongzhan
       level: 60
-      hidden: true
+      hidden: false
   ability:
     - mark_ability_fennu
   emblem:
@@ -161,7 +161,7 @@
       hidden: false
     - skill_id: skill_hongliannulongzhan
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_longdeliliang
       level: 60
       hidden: true

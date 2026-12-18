@@ -86,7 +86,7 @@
       hidden: false
     - skill_id: skill_wanyouyinli
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_guailijianita
       level: 60
       hidden: true

@@ -4,7 +4,7 @@ import { assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/con
 import { getRecallChoices } from './standard/memory'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
-import { validateTrials } from './profile/trials'
+import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
@@ -70,6 +70,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     if (entry.natures.some(n => !content.natures.includes(n)) || entry.hidden.some(m => !allowed.has(m)))
       throw Error('Invalid collection')
   }
+  validateOriginalTrials(content, profile)
   for (const note of profile.discoveries ?? []) if (!content.forSpecies(note.species)) throw Error('Unknown discovery')
   for (const egg of profile.eggs)
     if (egg.target && content.family(egg.target).egg?.tier !== egg.tier) throw Error('Invalid egg target')

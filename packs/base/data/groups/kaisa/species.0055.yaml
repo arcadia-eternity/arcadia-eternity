@@ -54,7 +54,7 @@
       hidden: false
     - skill_id: skill_yandihuangyanshan
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_zhenyangyan
       level: 60
       hidden: true

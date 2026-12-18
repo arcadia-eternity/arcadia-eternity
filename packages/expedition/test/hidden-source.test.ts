@@ -2,7 +2,14 @@ import { it, expect } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
-import { BattleStatus, Category, individualValueSpread, type PlayerSelection } from '@arcadia-eternity/const'
+import {
+  BattleMessageType,
+  BattleStatus,
+  Category,
+  individualValueSpread,
+  type PlayerSelection,
+  type petId,
+} from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { officialEffectIds } from '@arcadia-eternity/data-pack-base/metadata'
 import {
@@ -25,9 +32,11 @@ import {
   standardCampaign,
   type Journey,
 } from '../src'
+import { diff } from 'jsondiffpatch'
+import { observeEvidence } from '../src/run/evidence'
 import { captureExtension } from '../src/run/combatCapture'
-import { settleTrials } from '../src/profile/trials'
-import { hiddenTiers, trialRules } from '../src/standard/trials'
+import { settleOriginalTrials, settleTrials } from '../src/profile/trials'
+import { hiddenTiers, installedTrials, trialRules } from '../src/standard/trials'
 import { trialCounters } from '../src/standard/trialCounters'
 import { groups, config, data } from './base'
 
@@ -89,7 +98,7 @@ const content = registerExpedition(
   undefined,
   [],
   [],
-  trialRules,
+  installedTrials(index),
 )
 const ivs = individualValueSpread(31)
 const scope = { platform: 'lamp', account: 'trials' } as const
@@ -167,6 +176,135 @@ it.each([
   expect(finish(rows.slice(0, -1)).unlocked).toHaveLength(0)
   expect(finish(rows.map(row => ({ ...row, finisher: undefined }))).unlocked).toHaveLength(0)
   expect(finish(rows).profile.collection.yite.hidden).toEqual(['skill_' + move])
+})
+
+it('counts original victories from low levels, persists them, and unlocks without changing acquisition tiers', () => {
+  const c = start()
+  const m = { ...fighter('pet_dilante', ['skill_paida']), level: 8 }
+  const other = { ...m, id: fighter('pet_dilante', ['skill_zhuangji'], 'alternate').id }
+  const run = { ...c.run, team: [m, other], lead: m.id }
+  const facts = [evidence(m.id, []), evidence(other.id, [])]
+  const skill = 'skill_shuihuajianshe'
+  expect(content.family('dilan').common).toContain(skill)
+  expect(settleOriginalTrials(content, c.profile, run, facts, false).profile.originalTrialProgress).toBeUndefined()
+  const first = settleOriginalTrials(content, c.profile, run, facts, true)
+  expect(first.profile.originalTrialProgress?.[m.species]?.[skill]).toBe(1)
+  const saved = checkpointFor(content, scope, 1, { ...c, profile: first.profile, run })
+  let profile = restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile
+  expect(skillTrials(content, profile, m).find(t => t.skill === skill)?.hint).toBe('参战并获胜 · 1/50')
+  for (let win = 2; win <= 50; win++) profile = settleOriginalTrials(content, profile, run, facts, true).profile
+  expect(profile.collection.dilan.hidden).toContain(skill)
+  expect(profile.originalTrialProgress?.[m.species]?.[skill]).toBeUndefined()
+})
+
+it('credits original direct defeats only for the named finishing skill', () => {
+  const c = start()
+  const m = { ...fighter('pet_akanasi', ['skill_xushuipao']), level: 8 }
+  const run = { ...c.run, team: [m], lead: m.id }
+  const row = evidence(m.id, m.skills)
+  const skill = 'skill_jishuichuanliu'
+  const count = (direct: string[]) =>
+    settleOriginalTrials(content, c.profile, run, [{ ...row, direct }], false).profile.originalTrialProgress
+  expect(count(['skill_paida'])).toBeUndefined()
+  expect(count(['skill_xushuipao', 'skill_xushuipao'])?.[m.species]?.[skill]).toBe(2)
+})
+
+it.each([false, true])('uses the global rain mark at a real defeat (rain=%s)', async rain => {
+  const c = start()
+  const m = { ...fighter('pet_dilante', ['skill_paida']), hp: 0.1 }
+  const rival = { ...enemy, level: 8, hp: 0.01 }
+  const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [rival] })
+  const input = battleInput(sent.run, content)
+  if (rain) input.options!.opening!.marks = [{ baseId: 'mark_global_yutian' }]
+  const system = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const observation = observeBattle(content, sent.run, system)
+  try {
+    await system.ready()
+    const decision = await system.waitForPendingDecision()
+    const move = decision.selections[0].find(action => action.type === 'use-skill')
+    if (!move) throw Error('No attack')
+    await system.submitAction(move)
+    const { campaign } = await observation.settle(sent)
+    expect(observation.checkpoint()[0].defeats).toBe(1)
+    expect(observation.checkpoint()[0].lowHpDefeats).toEqual({ 4: 1, 8: 1 })
+    expect(observation.checkpoint()[0].weatherDefeats ?? []).toEqual(
+      rain ? [{ mark: 'mark_global_yutian', skill: 'skill_paida' }] : [],
+    )
+    expect(campaign.profile.collection.dilan.hidden).toEqual(
+      rain ? ['skill_yanmo', 'skill_ruodianbiaoji'] : ['skill_ruodianbiaoji'],
+    )
+  } finally {
+    observation.dispose()
+    await system.cleanup()
+  }
+})
+
+it('uses weather only from the defeat event, including the first event after restore', () => {
+  const c = start()
+  const m = fighter('pet_dilante', ['skill_paida'])
+  const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [enemy] })
+  const rain = {
+    marks: [{ baseId: 'mark_global_yutian', isActive: true, config: { mutexGroup: 'weather' } }],
+  }
+  const dry = { marks: [] }
+  const event = { battleId: 'weather', turn: 1 }
+  const defeat = {
+    ...event,
+    type: BattleMessageType.PetDefeated as const,
+    data: { pet: enemy.id as petId, killer: m.id as petId },
+  }
+  const restored = observeEvidence(sent.run)
+  restored.observe({ ...defeat, stateDelta: diff({}, rain) })
+  expect(restored.snapshot()[0].weatherDefeats).toEqual([{ mark: 'mark_global_yutian' }])
+
+  const expired = observeEvidence(sent.run)
+  expired.observe({ ...event, type: BattleMessageType.TurnStart, data: { turn: 1 }, stateDelta: diff({}, rain) })
+  expired.observe({ ...defeat, stateDelta: diff(rain, dry) })
+  expired.observe({ ...event, type: BattleMessageType.TurnEnd, data: { turn: 1 }, stateDelta: diff(dry, rain) })
+  expect(expired.snapshot()[0].defeats).toBe(1)
+  expect(expired.snapshot()[0].weatherDefeats).toBeUndefined()
+})
+
+it('uses ordinary victories for former mode-specific original trials', () => {
+  const c = start()
+  const m = fighter('pet_kaluote', ['skill_paida'])
+  const run = { ...c.run, team: [m], lead: m.id }
+  const initial = {
+    ...c.profile,
+    originalTrialProgress: { [m.species]: { skill_shanxunya: 9, skill_shanguangya: 19 } },
+  }
+  const { profile } = settleOriginalTrials(content, initial, run, [evidence(m.id, [])], true)
+  expect(profile.collection.kaluo.hidden).toEqual(expect.arrayContaining(['skill_shanxunya', 'skill_shanguangya']))
+})
+
+it('keeps the corrected climax moves as level 60 ordinary learnset entries', () => {
+  for (const [form, move] of [
+    ['pet_leikesi', 'skill_hongliannulongzhan'],
+    ['pet_leikesasi', 'skill_hongliannulongzhan'],
+    ['pet_akanasi', 'skill_chongnengjizhuangbo'],
+    ['pet_zhanyite', 'skill_zhankuangshankongpo'],
+  ]) {
+    expect(index.getSkill(move).category).toBe(Category.Climax)
+    expect(index.getSpecies(form).learnable_skills).toContainEqual({ skill_id: move, level: 60, hidden: false })
+  }
+  expect(content.family('aka').common).not.toContain('skill_chongnengjizhuangbo')
+  expect(content.family('aka').rare).not.toContain('skill_chongnengjizhuangbo')
+})
+
+it('installs both source alternatives and resolves the two Pade move IDs separately', () => {
+  const rules = installedTrials(index)
+  const kinds = (move: string, form: string) =>
+    rules
+      .get(move)
+      ?.original?.get(form)
+      ?.map(trial => trial.kind)
+  expect(kinds('skill_jiushuzhihuo', 'pet_palading')).toEqual(['battles', 'direct'])
+  expect(kinds('skill_mingxiang', 'pet_heben')).toEqual(['direct', 'roundVictory'])
+  expect(kinds('skill_qiankunzhiyan', 'pet_kaisa')).toEqual(['loweredDefeat', 'roundVictory'])
+  expect(kinds('skill_kuanglongzhuilie', 'pet_leikesasi')).toEqual(['fullHpDefeat', 'maxAttackDefeat'])
+  expect(kinds('skill_douzhanzhiyi', 'pet_leiaopade')).toEqual(['lowHpDefeat'])
+  expect(kinds('skill_douzhanzhinu', 'pet_leiaopade')).toEqual(['battles'])
+  expect(kinds('skill_yexingchongzhuang', 'pet_geerxike')).toEqual(['comboDefeat'])
 })
 
 it('requires both real climax casts for the twins and records both unlocks', () => {
@@ -332,7 +470,9 @@ it('counts actual resource debits once across battle and journey restore and ign
   expect(next).toEqual(await waterRound(c, false, true))
   for (let n = 1; n < 4; n++) {
     expect(next.run.trialProgress?.[m.id]?.skill_jishuichuanliu).toBe(n)
-    expect(skillTrials(content, next.profile, m, next.run).some(t => t.hint.endsWith(n + '/4'))).toBe(true)
+    expect(skillTrials(content, next.profile, m, next.run).find(t => t.skill === 'skill_jishuichuanliu')?.hint).toBe(
+      '阿卡纳斯一战消耗 2 层水纹震击，或累计消耗 4 层 · ' + n + '/4；或用skill_xushuipao击败对手 · 0/30',
+    )
     const cp = checkpointFor(content, scope, n, next)
     next = await waterRound(journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign), false, true)
   }

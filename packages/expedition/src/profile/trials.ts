@@ -11,12 +11,24 @@ export interface TrialContext {
   total: number
 }
 
-// Evaluate against each participant's pre-growth form. Counters are scoped
-// to a particular journey member, never shared by duplicates of a species.
+// Original conditions use the participant's pre-growth form and persist across runs.
+export type OriginalTrial = {
+  goal: number
+} & (
+  | { kind: 'victories' | 'battles' | 'openingDefeat' | 'fullHpDefeat' | 'loweredDefeat' | 'maxAttackDefeat' }
+  | { kind: 'lowHpDefeat'; denominator: 4 | 8 }
+  | { kind: 'roundVictory'; rounds: number }
+  | { kind: 'comboDefeat'; moves: readonly [string, string] }
+  | { kind: 'casts' | 'direct' | 'castVictories'; id: string }
+  | { kind: 'weatherDefeat'; mark: string; id?: string }
+)
+
+// Expedition-specific counters remain scoped to one journey member.
 export interface SkillTrial {
   hint: string
   exclusive?: boolean
   participants?: boolean
+  original?: ReadonlyMap<string, readonly OriginalTrial[]>
   progress?: { kind: 'spent' | 'casts'; id: string; goal: number } | { kind: 'victories'; goal: number }
   accepts: (member: Member, opponent: Encounter, context: TrialContext) => boolean
 }
@@ -32,7 +44,13 @@ export function trialDefinition(content: ExpeditionContent, skill: string) {
 export function trialSkills(content: ExpeditionContent, f: ReturnType<ExpeditionContent['family']>) {
   return [...f.common.filter(id => content.trial(id)), ...f.rare.filter(id => content.trial(id)), ...f.trial]
 }
-export function skillTrials(content: ExpeditionContent, profile: Profile, m: Member, run?: Run) {
+export function skillTrials(
+  content: ExpeditionContent,
+  profile: Profile,
+  m: Member,
+  run?: Run,
+  skillName: (id: string) => string = id => id,
+) {
   const family = content.forSpecies(m.species)
   if (!family) return []
   const record = profile.collection[family.id]
@@ -41,9 +59,167 @@ export function skillTrials(content: ExpeditionContent, profile: Profile, m: Mem
     if (!record || record.hidden.includes(skill) || !learned.some(s => s.hidden && s.skill_id === skill)) return []
     const rule = trialDefinition(content, skill)
     const done = run?.trialProgress?.[m.id]?.[skill] ?? 0
-    const hint = run && rule.progress ? rule.hint + ' · ' + done + '/' + rule.progress.goal : rule.hint
+    const expedition = run && rule.progress ? rule.hint + ' · ' + done + '/' + rule.progress.goal : rule.hint
+    const originals = rule.original?.get(m.species) ?? []
+    const extra = originals.map((trial, i) =>
+      originalHint(trial, profile.originalTrialProgress?.[m.species]?.[originalKey(skill, i)] ?? 0, skillName),
+    )
+    if (!expedition && !extra.length) return []
+    const hint = [expedition, ...extra].filter(Boolean).join('；或')
     return [{ family: family.id, skill, ...rule, hint }]
   })
+}
+
+function originalHint(trial: OriginalTrial, done: number, skillName: (id: string) => string) {
+  const name = 'id' in trial && trial.id ? skillName(trial.id) : ''
+  if (trial.kind === 'weatherDefeat') {
+    const weather =
+      new Map([
+        ['mark_global_yutian', '雨天'],
+        ['mark_global_qingtian', '晴天'],
+        ['mark_global_yanre', '炎热'],
+        ['mark_global_yemu', '夜幕'],
+        ['mark_global_baofengxue', '暴风雪'],
+      ]).get(trial.mark) ?? trial.mark
+    return weather + '时' + (name ? '用' + name : '') + '击倒对手' + (trial.goal > 1 ? ` · ${done}/${trial.goal}` : '')
+  }
+  const task = (() => {
+    switch (trial.kind) {
+      case 'victories':
+        return '参战并获胜'
+      case 'battles':
+        return '参加战斗'
+      case 'openingDefeat':
+        return '首回合击败对手'
+      case 'lowHpDefeat':
+        return '体力低于 1/' + trial.denominator + ' 时击倒对手'
+      case 'fullHpDefeat':
+        return '满血时击倒对手'
+      case 'loweredDefeat':
+        return '自身能力下降时击倒对手'
+      case 'maxAttackDefeat':
+        return '物攻和特攻都强化至 6 级时击倒对手'
+      case 'comboDefeat':
+        return '同一战使用' + trial.moves.map(skillName).join('和') + '后击倒对手'
+      case 'roundVictory':
+        return '参战并在第 ' + trial.rounds + ' 回合或之后获胜'
+      case 'direct':
+        return '用' + name + '击败对手'
+      case 'castVictories':
+        return '使用' + name + '并获胜'
+      case 'casts':
+        return '使用' + name
+    }
+  })()
+  return task + (trial.goal > 1 ? ` · ${done}/${trial.goal}` : '')
+}
+
+function originalKey(skill: string, alternative: number) {
+  return alternative ? skill + '|' + alternative : skill
+}
+
+function originalAmount(trial: OriginalTrial, row: BattleEvidence[number], won: boolean, first: boolean) {
+  switch (trial.kind) {
+    case 'victories':
+      return Number(won && first)
+    case 'battles':
+      return Number(first)
+    case 'weatherDefeat':
+      return (
+        row.weatherDefeats?.filter(hit => hit.mark === trial.mark && (!trial.id || hit.skill === trial.id)).length ?? 0
+      )
+    case 'openingDefeat':
+      return Number(!!row.openingDefeat)
+    case 'direct':
+      return row.direct.filter(id => id === trial.id).length
+    case 'castVictories':
+      return Number(won && first && row.moves.includes(trial.id))
+    case 'casts':
+      return row.casts?.[trial.id] ?? 0
+    case 'lowHpDefeat':
+      return row.lowHpDefeats?.[trial.denominator] ?? 0
+    case 'fullHpDefeat':
+      return row.fullHpDefeats ?? 0
+    case 'loweredDefeat':
+      return row.loweredDefeats ?? 0
+    case 'maxAttackDefeat':
+      return row.maxAttackDefeats ?? 0
+    case 'comboDefeat':
+      return row.comboDefeats ?? 0
+    case 'roundVictory':
+      return Number(won && (row.lastTurn ?? 0) >= trial.rounds)
+  }
+}
+
+export function settleOriginalTrials(
+  content: ExpeditionContent,
+  initial: Profile,
+  run: Run,
+  facts: BattleEvidence,
+  victory: boolean,
+) {
+  let profile = initial
+  const unlocked: NonNullable<Run['unlock']>[] = []
+  const progress = { ...initial.originalTrialProgress }
+  const countedBattles = new Set<string>()
+  for (const row of facts) {
+    const member = run.team.find(m => m.id === row.member)
+    if (!member) continue
+    for (const { skill, family, original } of skillTrials(content, profile, member)) {
+      const trials = original?.get(member.species) ?? []
+      for (const [i, trial] of trials.entries()) {
+        const counter = originalKey(skill, i)
+        const key = member.species + '/' + counter
+        const first = !countedBattles.has(key)
+        const amount = originalAmount(trial, row, victory, first)
+        if (!amount) continue
+        countedBattles.add(key)
+        const record = { ...progress[member.species] }
+        const total = (record[counter] ?? 0) + amount
+        if (total >= trial.goal) {
+          const entry = profile.collection[family]
+          profile = {
+            ...profile,
+            collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
+          }
+          unlocked.push({ family, skill, wins: run.wins })
+          break
+        }
+        record[counter] = total
+        progress[member.species] = record
+      }
+    }
+  }
+  for (const [species, row] of Object.entries(progress)) {
+    const family = content.forSpecies(species)
+    const hidden = family && profile.collection[family.id]?.hidden
+    if (!hidden?.length) continue
+    const kept = Object.fromEntries(Object.entries(row).filter(([id]) => !hidden.includes(id.split('|')[0])))
+    if (Object.keys(kept).length) progress[species] = kept
+    else delete progress[species]
+  }
+  if (Object.keys(progress).length || profile.originalTrialProgress) {
+    const { originalTrialProgress: _, ...rest } = profile
+    profile = Object.keys(progress).length ? { ...rest, originalTrialProgress: progress } : rest
+  }
+  return { profile, unlocked }
+}
+
+export function validateOriginalTrials(content: ExpeditionContent, profile: Profile) {
+  for (const [species, row] of Object.entries(profile.originalTrialProgress ?? {})) {
+    const family = content.forSpecies(species)
+    if (!family || !profile.collection[family.id] || !Object.keys(row).length)
+      throw Error('Invalid original trial species')
+    for (const [key, amount] of Object.entries(row)) {
+      const id = key.split('|')[0]
+      const trial = content
+        .trial(id)
+        ?.original?.get(species)
+        ?.find((_, i) => originalKey(id, i) === key)
+      if (!trial || amount >= trial.goal || !trialSkills(content, family).includes(id))
+        throw Error('Invalid original trial progress')
+    }
+  }
 }
 
 export function settleTrials(
@@ -105,6 +281,15 @@ export function validateTrials(content: ExpeditionContent, run: Run, profile: Pr
       if (
         row.defeated?.some(id => !enemies.has(id)) ||
         (row.defeated?.length ?? 0) > row.defeats ||
+        (row.weatherDefeats?.length ?? 0) > row.defeats ||
+        [
+          ...Object.values(row.lowHpDefeats ?? {}),
+          row.fullHpDefeats,
+          row.loweredDefeats,
+          row.maxAttackDefeats,
+          row.comboDefeats,
+        ].some(count => (count ?? 0) > row.defeats) ||
+        row.weatherDefeats?.some(hit => hit.skill && !row.direct.includes(hit.skill)) ||
         (row.openingDefeat && !row.defeats) ||
         Object.keys(row.casts ?? {}).some(skill => !row.moves.includes(skill))
       )

@@ -95,7 +95,7 @@
       hidden: false
     - skill_id: skill_woyaorenzhenle
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_qinangjudan
       level: 60
       hidden: true

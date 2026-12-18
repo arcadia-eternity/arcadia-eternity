@@ -102,7 +102,7 @@
       hidden: false
     - skill_id: skill_bingshuangdaxueqiu
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_tongganyindiao
       level: 60
       hidden: true
