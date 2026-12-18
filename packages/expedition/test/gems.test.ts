@@ -155,7 +155,7 @@ function dealFor(seed: string) {
   const c = party()
   c.run.seed = seed
   c.run.wins = 1
-  c.run.coins = 2000
+  c.run.coins = 2500
   c.run.team[0].skills = ['skill_paida', 'skill_shuipao', 'skill_ruodiangongji']
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
   return marketWindow(content, c).actions.checkpoint.state

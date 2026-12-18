@@ -16,11 +16,13 @@ import {
   registerExpedition,
   restore,
   roadWindow,
+  marketWindow,
   type WorldDefinition,
   type RoadEvent,
 } from '../src'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../src/run/party'
+import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
 import { exits, schedule, forecast } from '../src/world/schedule'
 import { groups, index, config } from './base'
@@ -71,6 +73,28 @@ function register(world: WorldDefinition, events: RoadEvent[] = []) {
   )
   return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events)
 }
+it('shows specialty stock before swapping and deals exactly the previewed cards', () => {
+  const c = start()
+  c.run.path = roadWindow(game, c).offers[0].path
+  const wins = Array.from({ length: 9 }, (_, i) => i + 1).find(wins => visitingMerchant({ ...c.run, wins }))
+  if (wins === undefined) throw Error('Missing merchant in first chapter')
+  c.run.wins = wins
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const market = marketWindow(game, c)
+  const initial = market.actions.checkpoint
+  expect(market.shops.length).toBeGreaterThan(0)
+  expect(marketWindow(game, c).shops).toEqual(market.shops)
+  expect(market.actions.checkpoint).toEqual(initial)
+  const preview = market.shops[0]
+  market.actions.execute(market.counter(preview.key))
+  const after = market.actions.checkpoint.state
+  expect(after.run.phase).toMatchObject({ counter: preview.key, offers: { shelf: preview.items.map(row => row.key) } })
+  for (const row of preview.items) {
+    if (row.targets.length) expect(market.targets(after, row.key)).toEqual(row.targets)
+  }
+  expect(marketWindow(game, after).shops).toEqual([])
+})
+
 it('continues only common wild fights and uses exactly the manual road transition', () => {
   const c = start()
   const next = (wins: number) => ({ ...c, run: { ...c.run, path: roadWindow(game, c).offers[0].path, wins } })

@@ -39,7 +39,15 @@ const board = computed(() => {
 const chaining = useSessionStorage('expedition.continue-wild', false)
 const shop = ref(false)
 const selected = ref('')
-const preserving = ref(false)
+const preserving = ref<'shengcai' | 'reroll'>()
+const counterPreview = ref<(typeof market.value.shops)[number]['key']>()
+const preview = computed(() => market.value.shops.find(offer => offer.key === counterPreview.value))
+const canKeepAndReroll = computed(() =>
+  board.value.free.some(key => market.value.actions.canExecute(market.value.keepAndReroll(key))),
+)
+function keepAction(key: string) {
+  return preserving.value === 'reroll' ? market.value.keepAndReroll(key) : market.value.preserve(key)
+}
 const repainting = ref(false)
 const canRedraw = computed(() => board.value.free.some(k => market.value.actions.canExecute(market.value.redraw(k))))
 const canPreserve = computed(() =>
@@ -54,10 +62,9 @@ function targets(key: string) {
   return market.value.targets(state.value, key)
 }
 const item = props.content.rewards.item
-function name(key: string) {
+function name(key: string, promoted = board.value.choices?.[key] && item(key).bind?.mode === 'single') {
   const d = item(key)
   if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
-  const promoted = board.value.choices?.[key] && d.bind?.mode === 'single'
   return (promoted ? (shop.value ? '共鸣 · 原价定向' : '共鸣 · 定向') : '') + (d.title ?? rewardName(key))
 }
 function detail(key: string, target: string) {
@@ -85,6 +92,7 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   if (!actions.canExecute(input)) return
   actions.execute(input)
   selected.value = ''
+  counterPreview.value = undefined
   const next = actions.checkpoint.state
   emit('change', chaining.value ? continueOrdinaryEncounter(props.content, next) : next)
 }
@@ -94,15 +102,17 @@ function choose(key: string) {
     return execute(market.value.redraw(key))
   }
   if (preserving.value) {
-    preserving.value = false
-    return execute(market.value.preserve(key))
+    const input = keepAction(key)
+    preserving.value = undefined
+    return execute(input)
   }
   const options = targets(key)
   if (options.length === 1) execute(action(key, options[0]))
   else selected.value = key
 }
 function toggleShop() {
-  preserving.value = false
+  preserving.value = undefined
+  counterPreview.value = undefined
   repainting.value = false
   shop.value = !shop.value
   selected.value = ''
@@ -142,7 +152,7 @@ const rewards = computed(() =>
       capsule: capsules.get(key),
       name: name(key),
       disabled: preserving.value
-        ? !market.value.actions.canExecute(market.value.preserve(key))
+        ? !market.value.actions.canExecute(keepAction(key))
         : repainting.value
           ? !market.value.actions.canExecute(market.value.redraw(key))
           : !options.some(t => available(key, t)),
@@ -211,10 +221,21 @@ const targetOptions = computed(() =>
         </button>
       </div>
     </div>
+    <div v-else-if="shop && preview" class="exp-options spoils">
+      <div class="counters">
+        <button @click="counterPreview = undefined">返回货架</button>
+        <button @click="execute(market.counter(preview.key))">换入{{ preview.title }}</button>
+      </div>
+      <div v-for="row in preview.items" :key="row.key">
+        <b>{{ name(row.key, row.targets.length > 1 && item(row.key).bind?.mode === 'single') }}</b>
+        <small v-if="row.targets.length">{{ row.targets.map(displayTarget).join('、') }}</small>
+        <strong>{{ market.price(state, row.key, false) }} 赛尔豆</strong>
+      </div>
+    </div>
     <div v-else class="exp-options spoils">
       <div v-if="shop && market.shops.length" class="counters">
-        <button v-for="offer in market.shops" :key="offer.key" @click="execute(market.counter(offer.key))">
-          {{ offer.title }} · 换入 {{ offer.size }} 件
+        <button v-for="offer in market.shops" :key="offer.key" @click="counterPreview = offer.key">
+          {{ offer.title }} · {{ offer.size }} 件
         </button>
       </div>
       <button
@@ -241,11 +262,18 @@ const targetOptions = computed(() =>
     </div>
     <footer v-if="repainting"><span>选一颗宝石重绘</span><button @click="repainting = false">取消</button></footer>
     <footer v-else-if="preserving">
-      <span>选择一项保留，其余免费重抽</span><button @click="preserving = false">取消</button>
+      <span
+        >选择一项保留 ·
+        {{
+          preserving === 'shengcai' || !market.rerollPrice(state) ? '免费' : market.rerollPrice(state) + ' 赛尔豆'
+        }}</span
+      >
+      <button @click="preserving = undefined">取消</button>
     </footer>
     <footer v-else-if="!shop && !selected">
       <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
-      <button v-if="canPreserve" @click="preserving = true">生财 · 保留一项重抽</button>
+      <button v-if="canPreserve" @click="preserving = 'shengcai'">生财 · 保留一项重抽</button>
+      <button v-if="canKeepAndReroll" @click="preserving = 'reroll'">保留一项重抽</button>
       <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
         <Refresh />{{
           market.rerollPrice(state) ? '重抽 · ' + market.rerollPrice(state) + ' 赛尔豆' : '时沙 · 免费重抽'
@@ -283,6 +311,12 @@ const targetOptions = computed(() =>
 .chain[aria-pressed='true'] {
   color: var(--battle-gold);
   border-color: currentColor;
+}
+.spoils > div:not(.counters) {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px;
 }
 .counters {
   grid-column: 1/-1;

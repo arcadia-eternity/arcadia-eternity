@@ -300,9 +300,9 @@ it('settles consecutive native battles with a durable reward window and independ
   const market = marketWindow(content, c)
   const first = market.actions.checkpoint.state
   const board = reward(first)
-  expect(board.free).toHaveLength(3)
-  expect(board.shelf).toHaveLength(2)
-  expect(new Set([...board.free, ...board.shelf]).size).toBe(5)
+  expect(board.free).toHaveLength(4)
+  expect(board.shelf).toHaveLength(3)
+  expect(new Set([...board.free, ...board.shelf]).size).toBe(7)
   market.actions.execute(market.reroll())
   const paid = market.actions.checkpoint.state
   expect(paid.run.coins).toBe(200)
@@ -327,6 +327,71 @@ it('settles consecutive native battles with a durable reward window and independ
   expect(campaign.run.team[0].id).toBe(c.run.team[0].id)
   expect(campaign.profile.collection.dilan).toEqual(c.profile.collection.dilan)
 })
+it('expands after the first chapter and keeps a card and its targets through a paid reroll', () => {
+  const c = fresh('keep-and-reroll')
+  c.run.wins = 10
+  c.run.coins = 5000
+  c.run.relics = { 'gold-capsule': 2 }
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const market = marketWindow(content, c)
+  const first = market.actions.checkpoint.state
+  const board = reward(first)
+  expect(board.free).toHaveLength(7)
+  expect(board.shelf).toHaveLength(3)
+  const key = board.free[0]
+  const targets = market.targets(first, key)
+  expect(market.actions.canExecute(market.keepAndReroll(board.shelf[0]))).toBe(false)
+  market.actions.execute(market.keepAndReroll(key))
+  const next = market.actions.checkpoint.state
+  expect(next.run.coins).toBe(c.run.coins - 380)
+  expect(market.rerollPrice(next)).toBe(760)
+  expect(reward(next).free).toHaveLength(7)
+  expect(reward(next).free[0]).toBe(key)
+  expect(market.targets(next, key)).toEqual(targets)
+  expect(reward(next).shelf).toEqual(board.shelf)
+  expect(marketWindow(content, next).actions.checkpoint.state).toEqual(next)
+})
+
+it('reserves a skill upgrade in a mixed reward pool when a move qualifies', () => {
+  const c = fresh('mixed-upgrades')
+  c.run.wins = 1
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const key = 'gem.market-test'
+  const target = c.run.team[0].id + '/' + start.skills[0]
+  const gem: Reward = {
+    id: key,
+    category: 'gem',
+    rarity: 'common',
+    gem: {
+      id: key,
+      family: key,
+      validate: () => {},
+      preview: () => {
+        throw Error('Unused preview')
+      },
+    },
+    bind: { mode: 'single', group: t => t, accepts: (_, t) => t === target },
+    targets: run => (run.team[0].skills.includes(start.skills[0]) ? [target] : []),
+    apply: state => state,
+  }
+  const mixed = registerExpedition(
+    index,
+    groups,
+    config,
+    registerRewards({ ...standardEconomy, items: [...standardEconomy.items, gem] }),
+  )
+  const first = marketWindow(mixed, c)
+  const board = reward(first.actions.checkpoint.state)
+  expect(board.free).toHaveLength(4)
+  expect(board.free[0]).toBe(key)
+  expect(board.bound[key]).toBe(target)
+  expect(board.shelf).not.toContain(key)
+  c.run.team[0].skills = [start.skills[1]]
+  const fallback = reward(marketWindow(mixed, c).actions.checkpoint.state)
+  expect(fallback.free).toHaveLength(4)
+  expect(fallback.free).not.toContain(key)
+})
+
 it('does not charge for invalid targets, renew stock by rerolling or use discounts for rerolls', async () => {
   const c = await won()
   c.run.team[0].hp = 0.8
@@ -476,7 +541,7 @@ it('applies training relics at the item boundary, extends only the next shelf an
   const c = await won()
   c.run.relics = { extension: 2, 'effort-amplifier': 2, 'experience-amplifier': 1, 'coin-bell': 2 }
   const market = marketWindow(content, c)
-  expect(reward(market.actions.checkpoint.state).shelf).toHaveLength(4)
+  expect(reward(market.actions.checkpoint.state).shelf).toHaveLength(5)
   const bonuses = content.rewards.benefits(c.run)
   const m = c.run.team[0]
   const raised = content.rewards.item('training.10').apply(c, m.id + '/atk', bonuses)
@@ -516,18 +581,19 @@ it('keeps relic labels in the gameplay catalog, separates treasure from bell inc
 it('grants golden capsules at victories 10 and 30 and still consumes the whole free pick', () => {
   const c = fresh()
   for (const [wins, slots] of [
-    [9, 3],
-    [10, 4],
-    [30, 5],
+    [9, 4],
+    [10, 6],
+    [30, 7],
   ] as const) {
     c.run.wins = wins
     c.run = content.rewards.victory(c.run, 'wild').run
     c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
     const market = marketWindow(content, c)
-    const { free } = reward(market.actions.checkpoint.state)
+    const dealt = market.actions.checkpoint.state
+    const { free } = reward(dealt)
     expect(new Set(free).size).toBe(slots)
     const [key, second] = free
-    market.actions.execute(market.take(key, content.rewards.item(key).targets(c.run)[0]))
+    market.actions.execute(market.take(key, market.targets(dealt, key)[0]))
     expect(market.actions.checkpoint.state.run.phase.kind).toBe('road')
     expect(() => market.actions.execute(market.take(second, 'party'))).toThrow()
   }
@@ -567,7 +633,7 @@ it('refunds only the paid fee, advances its round and retains the expanded shelf
     ...bought,
     run: { ...bought.run, wins: 12, phase: { kind: 'reward' as const, round: 0, sequence: 0 } },
   }
-  expect(reward(marketWindow(content, next).actions.checkpoint.state).shelf).toHaveLength(3)
+  expect(reward(marketWindow(content, next).actions.checkpoint.state).shelf).toHaveLength(4)
 })
 
 it('refills invalid free slots at the same rarity after a purchase', () => {
