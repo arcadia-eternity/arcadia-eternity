@@ -1,5 +1,5 @@
 import { expeditionRelics } from './relics'
-import { StatType, trainingLimits } from '@arcadia-eternity/const'
+import { StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
 import { capsule, type Journey, type Member } from '../run/state'
 import { registerRewards, type Rarity, type Reward, type Economy } from './catalog'
@@ -7,20 +7,39 @@ import { registerRewards, type Rarity, type Reward, type Economy } from './catal
 function modify(c: Journey, key: string, change: (m: Member) => Member): Journey {
   return { ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? change(m) : m)) } }
 }
-function medicine(id: string, rarity: Rarity, supplyPrice: number, amount: number, revive = false): Reward {
+function medicine(
+  id: string,
+  title: string,
+  rarity: Rarity,
+  supplyPrice: number,
+  amount: number,
+  revive = false,
+): Reward {
   return {
     id,
+    title,
+    detail: revive ? '复活并恢复 ' + amount * 100 + '% 体力' : '恢复 ' + amount + ' 点体力',
     category: 'medicine',
     rarity,
     supplyPrice,
     targets: r => r.team.filter(m => (revive ? m.hp === 0 : m.hp > 0 && m.hp < 1)).map(m => m.id),
-    apply: (c, target, b) =>
-      modify(c, target, m => ({ ...m, hp: Math.min(1, m.hp + amount * (revive ? 1 : 1 + b.healPercent / 100)) })),
+    apply: (c, target, b, content) =>
+      modify(c, target, m => {
+        if (revive) return { ...m, hp: amount }
+        if (!content) throw new Error('Missing expedition content for a fixed-HP medicine')
+        const species = content.index.getSpecies(m.species)
+        const nature = content.index.getNature(m.nature)
+        const maxHp = trainingStat('hp', species.baseStats.hp, m.level, m.ivs.hp, m.evs.hp, nature.multipliers.hp)
+        const heal = Math.round(amount * (1 + b.healPercent / 100))
+        return { ...m, hp: Math.min(1, m.hp + heal / maxHp) }
+      }),
   }
 }
-function effort(amount: number, rarity: Rarity): Reward {
+function effort(amount: number, title: string, rarity: Rarity): Reward {
   return {
     id: 'training.' + amount,
+    title,
+    detail: '学习力 +' + amount,
     category: 'training',
     rarity,
     targets: r =>
@@ -69,24 +88,28 @@ export const standardEconomy: Economy = {
     mythic: { weight: 1, price: 20 },
   },
   items: [
-    medicine('potion', 'common', 2, 0.3),
-    medicine('potion.large', 'rare', 4, 0.75),
-    medicine('potion.full', 'epic', 5, 1),
+    medicine('potion', '初级体力药剂', 'common', 2, 20),
+    medicine('potion.large', '高级体力药剂', 'rare', 4, 100),
+    medicine('potion.full', '超级体力药剂', 'epic', 5, 300),
     {
       id: 'potion.rage',
+      title: '高级怒气药剂',
+      detail: '下一战开场怒气 +30',
       category: 'medicine',
       rarity: 'rare',
       supplyPrice: 2,
       targets: r => (r.nextRage ? [] : ['party']),
       apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
     },
-    medicine('revive', 'rare', 5, 0.5, true),
-    medicine('revive.full', 'epic', 8, 1, true),
-    effort(10, 'common'),
-    effort(15, 'rare'),
-    effort(40, 'epic'),
+    medicine('revive', '初级复活药水', 'rare', 5, 0.5, true),
+    medicine('revive.full', '高级复活药水', 'epic', 8, 1, true),
+    effort(10, '学习力精片', 'common'),
+    effort(15, '中级学习力精片', 'rare'),
+    effort(40, '学习力精元', 'epic'),
     {
       id: 'training.level',
+      title: '升级果',
+      detail: '等级 +1',
       category: 'training',
       rarity: 'common',
       targets: r => r.team.filter(m => m.level < trainingLimits.level).map(m => m.id),

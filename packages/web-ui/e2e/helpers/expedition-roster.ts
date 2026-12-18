@@ -51,3 +51,33 @@ export async function stageFinale() {
     await env.close()
   }
 }
+
+export async function stageOrdinaryReward() {
+  const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, roadWindow, starterOptions } =
+    await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'interlude-test'
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    c.run = { ...c.run, path: roadWindow(content, c).offers[0].path }
+    for (let wins = 1; wins < 8; wins++) {
+      c.run = grow(content, { ...c.run, wins })
+      if (continueOrdinaryEncounter(content, c).run.phase.kind !== 'battle') continue
+      c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      const market = marketWindow(content, c)
+      await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, market.actions.checkpoint.state)
+      return wins
+    }
+    throw new Error('Expected an ordinary wild encounter')
+  } finally {
+    await env.close()
+  }
+}

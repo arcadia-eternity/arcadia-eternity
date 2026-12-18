@@ -4,13 +4,14 @@ import { roadWindow, standardLength, type ExpeditionContent, type Journey } from
 import seahorse from '@/assets/expedition/seahorse.webp'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { ArrowRightBold, Guide, Flag, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowRightBold, Guide, Flag, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene, storyCue, objectiveText } from './roadScene'
+import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
 import JourneyTeam from './JourneyTeam.vue'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
+import PartnerArt from './PartnerArt.vue'
+const props = defineProps<{ content: ExpeditionContent; current: Journey; preview?: boolean }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const data = useGameDataStore()
 const world = props.content.world!
@@ -59,11 +60,11 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   <div class="exp-dock itinerary" :class="{ managing }">
     <header>
       <h2>
-        第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
+        <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? road.offers[0].region }}</strong>
       <ArchiveButton :content="content" :profile="current.profile" compact />
-      <button @click="managing = !managing">{{ managing ? '返回行程' : '整备队伍' }}</button>
+      <button @click="managing = !managing"><Tickets />{{ managing ? '返回行程' : '整备队伍' }}</button>
     </header>
     <JourneyTeam v-if="managing" :content="content" :current="current" :road="road" @act="act" />
     <div v-else class="itinerary-body">
@@ -108,7 +109,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         <strong v-if="contract.stage.objective">{{ objectiveText(run, contract.stage.objective) }}</strong>
         <span v-if="contract.stage.recruit">招募 · {{ world.name(contract.stage.recruit) }}</span>
         <p v-if="!contract.arrived || !contract.stage.optional">{{ contract.stage.detail }}</p>
-        <button v-if="contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
+        <button v-if="!preview && contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
           取消追踪
         </button>
       </section>
@@ -121,7 +122,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
           :title="event.title"
           :text="event.text"
         />
-        <div :key="chipOwner" class="exp-options">
+        <div v-if="!preview" :key="chipOwner" class="exp-options">
           <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">返回营地选项</button>
           <template v-else>
             <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
@@ -149,13 +150,16 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         </div>
       </section>
       <div class="exp-options paths">
-        <button v-for="o in road.offers" :key="o.key" class="path-choice" @click="act(road.proceed(o.key))">
-          <PetIcon
-            aria-hidden="true"
-            :id="data.getSpecies(o.stop.roster[0])?.num"
-            :species="data.getSpecies(o.stop.roster[0])"
-          />
-          <span
+        <component
+          :is="preview ? 'article' : 'button'"
+          v-for="o in road.offers"
+          :key="o.key"
+          class="path-choice"
+          @click="!preview && act(road.proceed(o.key))"
+        >
+          <img class="path-scene" :src="journeyBackdrop(o.stop.region, o.stop.location)" alt="" />
+          <PartnerArt :species="o.stop.roster[0]" class="path-opponent" />
+          <span class="path-details"
             ><em>{{ o.region }} · {{ o.stop.location }}</em>
             <b
               >{{ o.stop.invitation ? '邀战' : o.stop.kind === 'trainer' ? o.stop.id : kinds[o.stop.kind] }}　{{
@@ -185,12 +189,12 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
             >
             <small v-else-if="o.stop.invitation">战胜后招募</small>
           </span>
-          <strong
+          <strong v-if="!preview"
             ><Flag v-if="o.stop.kind === 'final'" />{{
               contract?.arrived && contract.stage.optional ? '谢绝并前进' : o.stop.invitation ? '应战' : '迎战'
             }}<ArrowRightBold
           /></strong>
-        </button>
+        </component>
       </div>
     </div>
   </div>
@@ -234,11 +238,58 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   filter: brightness(0.2);
   opacity: 0.48;
 }
+.itinerary header :is(h2, button) {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.itinerary header h2 svg {
+  color: var(--battle-cyan);
+}
 .itinerary .path-choice {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  flex: 1 1 280px;
   min-width: 0;
+  min-height: clamp(160px, 24cqh, 270px);
+  overflow: hidden;
   overflow-wrap: anywhere;
-  border-color: #72abca;
-  padding: 14px 20px;
+  border: 1px solid #c9e8f680;
+  border-radius: 12px;
+  padding: 14px;
+  background: #17334d;
+  color: #fff;
+  text-shadow: 0 1px 4px #030d18;
+}
+.itinerary .paths .path-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -3;
+}
+.path-choice::before {
+  position: absolute;
+  content: '';
+  inset: 0;
+  background: linear-gradient(0deg, #061322f5 0%, #06132299 44%, transparent 82%);
+  z-index: -1;
+}
+.path-opponent {
+  position: absolute;
+  right: 2%;
+  top: 2%;
+  width: 48%;
+  height: 76%;
+  z-index: -2;
+}
+.path-details {
+  min-width: 0;
 }
 .path-choice em {
   font-style: normal;

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue'
-import { useSessionStorage } from '@vueuse/core'
 import {
   FirstAidKit,
+  MagicStick,
   Medal,
   TrendCharts,
-  MagicStick,
   Coin,
   Stamp,
   Present,
@@ -15,11 +14,13 @@ import {
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
+import bazaar from '@/assets/expedition/bazaar.webp'
+import oracle from '@/assets/expedition/oracle.webp'
+import { itemArt } from './itemArt'
 import { statList } from '@/utils/teamBuildComparison'
 import VictoryNews from './VictoryNews.vue'
 import CapsuleArt from './CapsuleArt.vue'
 import {
-  continueOrdinaryEncounter,
   marketWindow,
   capsuleChoices,
   type Capsule,
@@ -27,7 +28,7 @@ import {
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges } from './labels'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
+const props = defineProps<{ content: ExpeditionContent; current: Journey; shop?: boolean }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
@@ -36,8 +37,6 @@ const board = computed(() => {
   if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing reward board')
   return phase.offers
 })
-const chaining = useSessionStorage('expedition.continue-wild', false)
-const shop = ref(false)
 const selected = ref('')
 const preserving = ref<'shengcai' | 'reroll'>()
 const counterPreview = ref<(typeof market.value.shops)[number]['key']>()
@@ -55,9 +54,9 @@ const canPreserve = computed(() =>
 )
 const supplies = props.content.rewards.items.filter(d => d.supplyPrice !== undefined).map(d => d.id)
 function source(key: string) {
-  return !shop.value ? 'free' : supplies.includes(key) ? 'supply' : 'shop'
+  return !props.shop ? 'free' : supplies.includes(key) ? 'supply' : 'shop'
 }
-const items = computed(() => (shop.value ? [...new Set([...board.value.shelf, ...supplies])] : board.value.free))
+const items = computed(() => (props.shop ? [...new Set([...board.value.shelf, ...supplies])] : board.value.free))
 function targets(key: string) {
   return market.value.targets(state.value, key)
 }
@@ -65,7 +64,7 @@ const item = props.content.rewards.item
 function name(key: string, promoted = board.value.choices?.[key] && item(key).bind?.mode === 'single') {
   const d = item(key)
   if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
-  return (promoted ? (shop.value ? '共鸣 · 原价定向' : '共鸣 · 定向') : '') + (d.title ?? rewardName(key))
+  return (promoted ? (props.shop ? '共鸣 · 原价定向' : '共鸣 · 定向') : '') + (d.title ?? rewardName(key))
 }
 function detail(key: string, target: string) {
   const reward = item(key)
@@ -93,8 +92,7 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   actions.execute(input)
   selected.value = ''
   counterPreview.value = undefined
-  const next = actions.checkpoint.state
-  emit('change', chaining.value ? continueOrdinaryEncounter(props.content, next) : next)
+  emit('change', actions.checkpoint.state)
 }
 function choose(key: string) {
   if (repainting.value) {
@@ -110,14 +108,6 @@ function choose(key: string) {
   if (options.length === 1) execute(action(key, options[0]))
   else selected.value = key
 }
-function toggleShop() {
-  preserving.value = undefined
-  counterPreview.value = undefined
-  repainting.value = false
-  shop.value = !shop.value
-  selected.value = ''
-}
-
 const data = useGameDataStore()
 const rarity = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
 const symbols: Record<string, Component> = {
@@ -149,6 +139,7 @@ const rewards = computed(() =>
       key,
       rarity: d.rarity,
       symbol: symbols[d.category] ?? Present,
+      art: itemArt[key],
       capsule: capsules.get(key),
       name: name(key),
       disabled: preserving.value
@@ -163,7 +154,7 @@ const rewards = computed(() =>
             ? owner.name + ' · ' + options.length + ' 招可选'
             : '',
       detail: single ? detail(key, single) : d.detail,
-      price: shop.value
+      price: props.shop
         ? board.value.sold.includes(key)
           ? '售罄'
           : market.value.price(state.value, key, source(key) === 'supply') + ' 赛尔豆'
@@ -195,16 +186,18 @@ const targetOptions = computed(() =>
 )
 </script>
 <template>
-  <div class="exp-dock market">
+  <div class="exp-dock market" :class="{ shop }" :style="{ '--shop-scene': 'url(' + bazaar + ')' }">
     <header>
-      <h2>{{ shop ? '补给商店' : '战后奖励' }}</h2>
+      <h2><component :is="shop ? ShoppingBag : Present" />{{ shop ? '补给商店' : '战后奖励' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
-      <button @click="toggleShop"><ShoppingBag v-if="!shop" />{{ shop ? '返回奖励' : '商店' }}</button>
       <VictoryNews v-if="!shop && !selected" :run="state.run" :content="content" />
     </header>
     <div v-if="selected" class="exp-options recipients">
       <div class="selection">
-        <button @click="selected = ''">取消</button><b>{{ name(selected) }}</b
+        <button @click="selected = ''">取消</button
+        ><img v-if="itemArt[selected]" :src="itemArt[selected]" class="selection-item" alt="" /><b>{{
+          name(selected)
+        }}</b
         ><small>{{ item(selected).detail }}</small>
       </div>
       <div class="grid-targets">
@@ -243,14 +236,17 @@ const targetOptions = computed(() =>
         class="epic"
         @click="execute(market.track())"
       >
-        <Stamp class="art" /><span
+        <img :src="oracle" class="art" alt="" /><span
           ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b
           ><small>{{ market.clue.detail }}</small></span
         >
       </button>
       <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">
-        <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
-        <component v-else :is="r.symbol" class="art" aria-hidden="true" />
+        <span class="reward-art" aria-hidden="true">
+          <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
+          <img v-else-if="r.art" :src="r.art" class="art item-icon" alt="" />
+          <component v-else :is="r.symbol" class="art" />
+        </span>
         <span>
           <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
           <b>{{ r.name }}</b>
@@ -286,9 +282,6 @@ const targetOptions = computed(() =>
       >
         <Refresh />锁品质 · {{ market.qualityPrice(state) }} 赛尔豆
       </button>
-      <button :aria-pressed="chaining" class="chain" @click="chaining = !chaining">
-        普通野战连战 · {{ chaining ? '开' : '关' }}
-      </button>
       <button @click="execute(market.pass())">{{ board.free.length ? '跳过奖励' : '继续行程' }}</button>
     </footer>
   </div>
@@ -298,6 +291,7 @@ const targetOptions = computed(() =>
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
+.market header h2,
 .market header strong,
 .market header button,
 .market footer button,
@@ -308,9 +302,34 @@ const targetOptions = computed(() =>
   align-items: center;
   gap: 0.45em;
 }
-.chain[aria-pressed='true'] {
+.market.shop header {
+  padding: 12px;
+  min-height: 64px;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, #101c2ae8, #101c2a99),
+    var(--shop-scene) center 52% / cover;
+}
+.market header h2 svg {
   color: var(--battle-gold);
-  border-color: currentColor;
+}
+.reward-art {
+  display: grid;
+  place-items: center;
+  width: 3.2em;
+  height: 3.2em;
+  flex: none;
+  color: var(--tint);
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 40% 30%, color-mix(in srgb, var(--tint) 30%, #152634), #0b1724 78%);
+  border: 1px solid color-mix(in srgb, var(--tint) 48%, transparent);
+}
+.spoils button {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 19%, #111e2ec9), #0e1827b8);
+}
+.spoils button:focus-visible,
+.spoils button:hover:enabled {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 35%, #111e2e), #162b41);
 }
 .spoils > div:not(.counters) {
   display: grid;
@@ -337,6 +356,11 @@ const targetOptions = computed(() =>
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
+}
+.selection-item {
+  width: 2em;
+  height: 2em;
+  object-fit: contain;
 }
 .selection {
   flex-wrap: wrap;
@@ -386,6 +410,10 @@ const targetOptions = computed(() =>
   height: 2.4em;
   color: var(--tint);
 }
+.spoils button .item-icon {
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px #0009);
+}
 .spoils .effect {
   display: block;
   color: #d9edff;
@@ -416,7 +444,7 @@ const targetOptions = computed(() =>
     float: right;
     padding: 3px 0 0 9px;
   }
-  .spoils button span {
+  .spoils button > span:last-child {
     flex: 1;
   }
   .market footer button {

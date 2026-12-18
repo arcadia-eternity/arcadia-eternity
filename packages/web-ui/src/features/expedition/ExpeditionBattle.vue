@@ -44,7 +44,12 @@ import type { ExpeditionEnvironment } from './environment'
 // Mount once per encounter. A restored capture resumes the decision without replaying a win.
 defineOptions({ inheritAttrs: false })
 provide(hiddenBattleMarks, new Set(internalPetMarks))
-const props = defineProps<{ environment: ExpeditionEnvironment; initial: Checkpoint; saves: SaveStore }>()
+const props = defineProps<{
+  environment: ExpeditionEnvironment
+  initial: Checkpoint
+  saves: SaveStore
+  settledTarget?: string
+}>()
 const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
@@ -58,6 +63,10 @@ const active = () => !disposed
 const ready = ref(false)
 const busy = ref(false)
 const hatches = shallowRef<Reveal[]>([])
+const showInterlude = computed(() => {
+  const phase = save.value.campaign.run?.phase.kind
+  return !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
+})
 const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
@@ -245,7 +254,7 @@ onBeforeUnmount(() => {
       @pass="pass"
       @recruit="recruit"
     />
-    <Teleport v-else-if="save.campaign.run?.phase.kind !== 'battle'" :to="screen?.$el" :disabled="!screen">
+    <Teleport v-else-if="showInterlude" :to="settledTarget ?? screen?.$el" :disabled="!settledTarget && !screen">
       <slot name="settled" :checkpoint="save" />
     </Teleport>
   </DefineOutcome>
@@ -253,6 +262,7 @@ onBeforeUnmount(() => {
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
+    :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
     :commands-pending="pending"
     :scene-background="sceneBackground"

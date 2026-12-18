@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Trophy } from '@element-plus/icons-vue'
-import { journey, type ExpeditionContent, type Campaign } from '@arcadia-eternity/expedition'
+import {
+  continueOrdinaryEncounter,
+  journey,
+  marketWindow,
+  refreshMarket,
+  type ExpeditionContent,
+  type Campaign,
+  type Journey,
+} from '@arcadia-eternity/expedition'
 import VictoryNews from './VictoryNews.vue'
 import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
@@ -16,27 +24,48 @@ const run = computed(() => current.value.run)
 const epilogue = computed(() =>
   run.value.phase.kind === 'cleared' ? storyCue(run.value.story, run.value.wins) : undefined,
 )
+
+const marketOpen = computed(() => run.value.phase.kind === 'reward' && !run.value.recall)
+const roadPreview = computed(() => {
+  if (!marketOpen.value) return current.value
+  const market = marketWindow(props.content, current.value)
+  market.actions.execute(market.pass())
+  return market.actions.checkpoint.state
+})
+
+function finishMarketOrRecall(next: Journey) {
+  emit('change', continueOrdinaryEncounter(props.content, next))
+}
+
+function changeRoad(next: Journey) {
+  if (!marketOpen.value) {
+    emit('change', next)
+    return
+  }
+  // Only team edits are available in the preview. Keep the active reward and shop.
+  emit(
+    'change',
+    refreshMarket(props.content, {
+      ...current.value,
+      run: { ...run.value, team: next.run.team, lead: next.run.lead },
+    }),
+  )
+}
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
-    <PartnerArt
-      v-if="run.phase.kind === 'road' && !run.recall"
-      class="road-lead"
-      :species="run.team.find(m => m.id === run.lead)!.species"
-    />
-    <RecallDock v-if="run.recall" :current="current" :content="content" @change="emit('change', $event)" />
-    <MarketDock
-      v-else-if="run.phase.kind === 'reward'"
-      :content="content"
-      :current="current"
-      @change="emit('change', $event)"
-    />
-    <RoadDock
-      v-else-if="run.phase.kind === 'road'"
-      :content="content"
-      :current="current"
-      @change="emit('change', $event)"
-    />
+    <RecallDock v-if="run.recall" :current="current" :content="content" @change="finishMarketOrRecall" />
+    <div
+      v-else-if="marketOpen || run.phase.kind === 'road'"
+      class="interlude-layout"
+      :class="{ 'with-market': marketOpen }"
+    >
+      <div v-if="marketOpen" class="market-column">
+        <MarketDock :content="content" :current="current" @change="finishMarketOrRecall" />
+        <MarketDock :content="content" :current="current" shop @change="finishMarketOrRecall" />
+      </div>
+      <RoadDock :content="content" :current="roadPreview" :preview="marketOpen" @change="changeRoad" />
+    </div>
     <div v-else-if="run.phase.kind === 'failed' || run.phase.kind === 'cleared'" class="voyage-center summary">
       <h2>
         <Trophy v-if="run.phase.kind === 'cleared'" />{{ run.phase.kind === 'cleared' ? '远征成功' : '远征结束' }}
@@ -66,16 +95,51 @@ const epilogue = computed(() =>
 .exp-interlude {
   font-size: clamp(15px, 1.35cqw, 21px);
   line-height: 1.4;
-  overflow: hidden;
+  z-index: 5;
+  box-sizing: border-box;
+  padding: clamp(12px, 3cqw, 48px);
+  overflow: auto;
+  background: linear-gradient(180deg, #06132085, #06132030 62%, #06132055);
+  --interlude-panel: #0b1b2ba6;
+  --interlude-line: #d7ebff55;
 }
-:global(.battle-viewport .road-lead) {
-  display: none;
+.interlude-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(12px, 2cqw, 32px);
+  width: 100%;
+  max-width: 1500px;
+  align-items: start;
+}
+.market-column {
+  display: grid;
+  min-width: 0;
+  gap: clamp(12px, 2cqw, 24px);
+}
+.interlude-layout.with-market {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 .exp-interlude :deep(.exp-dock) {
   flex: none;
-  gap: clamp(6px, 1.5cqh, 18px);
-  padding: clamp(8px, 2.5cqh, 26px) clamp(10px, 4cqw, 68px);
-  scrollbar-color: #639eb6 #0b1b30;
+  max-height: none;
+  overflow: visible;
+  min-width: 0;
+  gap: clamp(10px, 1.5cqh, 18px);
+  padding: clamp(12px, 2cqw, 28px);
+  background: var(--interlude-panel);
+  border: 1px solid var(--interlude-line);
+  border-radius: 18px;
+  box-shadow: 0 12px 36px #0003;
+  backdrop-filter: blur(9px);
+  -webkit-backdrop-filter: blur(9px);
+}
+@container (width < 780px) {
+  .interlude-layout.with-market {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .interlude-layout.with-market :deep(.itinerary) {
+    grid-row: 1;
+  }
 }
 .exp-interlude :deep(.exp-dock header) {
   display: flex;

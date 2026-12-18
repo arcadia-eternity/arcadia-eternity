@@ -1,5 +1,7 @@
 import { ELEMENT_MAP } from '@arcadia-eternity/const'
 import type { Run } from '@arcadia-eternity/expedition'
+import wreckPassage from '@/assets/expedition/wreck-passage.webp'
+import waterBattle from '@/assets/expedition/water-battle.webp'
 import altar from '@/assets/expedition/altar.webp'
 import bazaar from '@/assets/expedition/bazaar.webp'
 import cavern from '@/assets/expedition/cavern.webp'
@@ -100,11 +102,25 @@ const events = new Map<string, Scenery>([
 
 const backdropByLocation = new Map([
   ['微光湖畔', lake],
+  ['残骸通道', wreckPassage],
   ['漩涡谷地', valley],
   ['能源之潮', tide],
   ['忏悔殿宗', temple],
   ['欲望回廊', rift],
 ])
+const backdropByRegion = new Map([
+  ['grass', garden],
+  ['water', waterBattle],
+  ['sand', track],
+  ['fire', cavern],
+  ['bug', garden],
+  ['wind', valley],
+])
+
+export function journeyBackdrop(region?: string, location?: string) {
+  return (location && backdropByLocation.get(location)) || (region && backdropByRegion.get(region)) || plaza
+}
+
 export function eventScene(id: string, speaker?: string, location?: string): Scenery {
   const scene = events.get(id) ?? {}
   const place = location ? backdropByLocation.get(location) : undefined
