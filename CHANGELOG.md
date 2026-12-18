@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.30.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.2...arcadia-eternity-v6.30.3) (2026-12-17)
+
+
+### 🐛 Bug Fixes
+
+* **base:** align judgment and poison healing reductions with descriptions ([a831ad5](https://github.com/arcadia-eternity/arcadia-eternity/commit/a831ad5e5f93a91de911e4afde76d8b60ef71914))
+* **base:** correct conditional mark ownership and sleep-triggered fear ([9c67401](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c674016bad39dd9e5ea99dc0cff9cfa962d6433))
+
+
+### ⚡ Performance Improvements
+
+* **server:** run trusted official package effects natively in battle workers ([e708910](https://github.com/arcadia-eternity/arcadia-eternity/commit/e708910f99a1de37051761c7e8130f7483ccab3c))
+
 ## [6.30.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.1...arcadia-eternity-v6.30.2) (2026-12-17)
 
 

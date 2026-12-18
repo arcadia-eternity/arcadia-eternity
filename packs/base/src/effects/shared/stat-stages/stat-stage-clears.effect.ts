@@ -1,5 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import { fieldHasMark, opponentHasMark } from '../marks/mark-queries'
+import { fieldHasMark, ownerHasActiveMark } from '../marks/mark-queries'
 import { beforeSkillHit } from '../skills/skill-events'
 // Reviewed native behavior; edit this TypeScript source directly.
 import { actions, conditions, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
@@ -19,11 +19,11 @@ export class StatStageClearsGeneratedEffects {
       ),
       effect_skill_clear_opponent_def_stage_if_has_mark_yinghua: beforeSkillHit(
         actions.sequence(targets.opponentActive.apply(ops.clearStatStages({ stats: ['def'], strategy: 'positive' }))),
-        opponentHasMark('mark_yinghua'),
+        ownerHasActiveMark('mark_yinghua'),
       ),
       effect_skill_clear_opponent_spd_stage_if_has_mark_yinghua: beforeSkillHit(
         actions.sequence(targets.opponentActive.apply(ops.clearStatStages({ stats: ['spd'], strategy: 'positive' }))),
-        opponentHasMark('mark_yinghua'),
+        ownerHasActiveMark('mark_yinghua'),
       ),
       effect_skill_clear_opponent_spe_stage: beforeSkillHit(
         actions.sequence(targets.opponentActive.apply(ops.clearStatStages({ stats: ['spe'], strategy: 'positive' }))),

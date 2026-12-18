@@ -1,5 +1,12 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import { opponentHasMark, ownerHasMark, ownerMarksById, targetMarksById } from '../marks/mark-queries'
+import {
+  activeOwnerMarks,
+  opponentHasMark,
+  ownerHasActiveMark,
+  ownerHasMark,
+  ownerMarksById,
+  targetMarksById,
+} from '../marks/mark-queries'
 import { afterSkillCheck } from './skill-events'
 import { skillElement } from './skill-queries'
 // Reviewed native behavior; edit this TypeScript source directly.
@@ -88,9 +95,9 @@ export class SkillOutcomeSequencesGeneratedEffects {
       effect_skill_consume_dongqifuti_sure_crit: afterSkillCheck(
         actions.sequence(
           contexts.skillUse.apply(ops.setSureCrit(0)),
-          targetMarksById('mark_dongqifuti').apply(ops.removeMark()),
+          activeOwnerMarks('mark_dongqifuti').apply(ops.removeMark()),
         ),
-        ownerHasMark('mark_dongqifuti'),
+        ownerHasActiveMark('mark_dongqifuti'),
       ),
       effect_skill_consume_heimowuzhi_2_sure_crit: afterSkillCheck(
         targetMarksById('mark_heianwuzhi').apply(ops.consumeStacks(2, contexts.skillUse.apply(ops.setSureCrit(1)))),
