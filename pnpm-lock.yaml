@@ -493,6 +493,9 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:*
         version: link:../../packs/base
+      '@arcadia-eternity/expedition-assets':
+        specifier: workspace:*
+        version: link:../../packs/expedition-assets
       jsondiffpatch:
         specifier: 'catalog:'
         version: 0.7.7
@@ -1011,6 +1014,18 @@ importers:
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:*
         version: link:../base
+
+  packs/expedition-assets:
+    dependencies:
+      '@arcadia-eternity/battle':
+        specifier: workspace:*
+        version: link:../../packages/battle
+      '@arcadia-eternity/const':
+        specifier: workspace:*
+        version: link:../../packages/const
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
 packages:
 

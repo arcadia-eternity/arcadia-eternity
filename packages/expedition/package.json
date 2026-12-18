@@ -11,7 +11,8 @@
     "@arcadia-eternity/const": "workspace:*",
     "@arcadia-eternity/data-pack-base": "workspace:*",
     "jsondiffpatch": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "@arcadia-eternity/expedition-assets": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

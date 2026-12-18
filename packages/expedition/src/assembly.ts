@@ -1,5 +1,5 @@
 import { readNatureCatalog } from '@arcadia-eternity/const'
-import { combatRelics, relicMark } from './standard/combatRelics'
+import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
 import { chipRewards } from './standard/chips'
 import {
   extendObjectives,
@@ -7,26 +7,30 @@ import {
   objectiveEffectId,
   tailwindMark,
   tailwindEffectId,
-} from './world/objectives'
+} from '@arcadia-eternity/expedition-assets/battle/world/objectives'
 import { specialtyItems } from './rewards/counters'
-import { pivotAction } from './standard/switch'
+import { pivotAction } from '@arcadia-eternity/expedition-assets/battle/standard/switch'
 import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
 import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
-import { guardian, guardianEffectId } from './standard/guardians'
+import { guardian, guardianEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
 import { bossPolicies, king, underworld } from './standard/bosses'
-import { extendBosses, bossEffects, bossEffectId } from './standard/bossEffects'
+import {
+  extendBosses,
+  bossEffects,
+  bossEffectId,
+} from '@arcadia-eternity/expedition-assets/battle/standard/bossEffects'
 import type { WorldDefinition } from './world/registry'
 import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { HostCatalogExtension } from '@arcadia-eternity/battle/sandbox/effects'
 import { registerExpedition } from './content'
-import { defineSkillGems, gemMark } from './gems'
-import { standardPartnerGems } from './standard/partnerGems'
-import { standardGems } from './standard/gems'
+import { defineSkillGems, gemMark } from '@arcadia-eternity/expedition-assets/battle/gems'
+import { standardPartnerGems } from '@arcadia-eternity/expedition-assets/battle/standard/partnerGems'
+import { standardGems } from '@arcadia-eternity/expedition-assets/battle/standard/gems'
 import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { standardEconomy } from './rewards/standard'
-import { captureExtension } from './run/combatCapture'
+import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
 export const internalPetMarks = Object.freeze([
   king,

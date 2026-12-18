@@ -1,11 +1,22 @@
-import { beforeEach, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { eventScene, storyCue, objectiveText } from '../roadScene'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { phantom } from '../../../../../expedition/src/standard/expeditions'
 import RoadVignette from '../RoadVignette.vue'
+import { registerExpeditionArt } from '../expeditionArt'
+import { acquireImageUrl } from '@/services/mediaLoader'
+
+vi.mock('@/services/mediaLoader', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/mediaLoader')>()),
+  acquireImageUrl: vi.fn(async source => ({ url: 'blob:' + source, release: vi.fn() })),
+}))
+vi.mock('@vueuse/core', async importOriginal => ({
+  ...(await importOriginal<typeof import('@vueuse/core')>()),
+  usePreferredReducedMotion: () => ({ value: 'no-preference' }),
+}))
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -33,22 +44,48 @@ it.each(['joseph', 'satan'])(
 it('replaces event assets with the next committed scene and respects motion preferences', async () => {
   const settings = useGameSettingStore()
   settings.battleMotion = 'standard'
-  const scene = eventScene('kitchen')
-  const view = mount(RoadVignette, { props: { scene, title: '七味小厨', text: '舒尔摆好了餐具。' } })
-  expect(view.get('h3').text()).toBe('七味小厨')
-  expect(view.get('.setting').attributes('src')).toContain('kitchen.webp')
-  expect(view.get('.speaker').attributes('src')).toContain('chef.webp')
-  expect(view.get('.relic').attributes('src')).toContain('dish.webp')
-  await view.setProps({ scene: storyCue('satan', 59)!.scene })
-  expect(view.get('.setting').attributes('src')).toContain('temple.webp')
-  expect(view.find('.speaker').exists()).toBe(false)
-  expect(view.find('.relic').exists()).toBe(false)
-  expect(view.get('picture source').attributes('srcset')).toContain('aura.webp')
-  settings.battleMotion = 'reduced'
-  await view.vm.$nextTick()
-  expect(view.find('picture').exists()).toBe(false)
-  expect(view.classes()).not.toContain('animated')
-  view.unmount()
+  const base = new URL('https://example.test/app/')
+  const resources = ['kitchen', 'chef', 'dish', 'temple', 'aura-frames'].map(id => ({
+    id: 'expedition-' + id,
+    source: 'expedition/assets/' + id + '.webp',
+    kind: 'file' as const,
+    bytes: 1,
+    mime: 'image/webp',
+    sha256: '1'.repeat(64),
+  }))
+  const unregister = registerExpeditionArt(
+    { version: 2, bindings: [], locales: {}, defaultLocale: 'zh-CN', resources },
+    base,
+  )
+  const view = mount(RoadVignette, {
+    props: { scene: eventScene('kitchen'), title: '七味小厨', text: '舒尔摆好了餐具。' },
+  })
+  try {
+    await flushPromises()
+    expect(view.get('h3').text()).toBe('七味小厨')
+    expect(view.get('.setting').attributes('src')).toBe('blob:https://example.test/app/expedition/assets/kitchen.webp')
+    expect(view.get('.speaker').attributes('src')).toBe('blob:https://example.test/app/expedition/assets/chef.webp')
+    expect(view.get('.relic').attributes('src')).toBe('blob:https://example.test/app/expedition/assets/dish.webp')
+    await view.setProps({ scene: storyCue('satan', 59)!.scene })
+    await flushPromises()
+    expect(view.get('.setting').attributes('src')).toBe('blob:https://example.test/app/expedition/assets/temple.webp')
+    expect(view.find('.speaker').exists()).toBe(false)
+    expect(view.find('.relic').exists()).toBe(false)
+    expect(view.get('.radiance').attributes('style')).toContain(
+      'blob:https://example.test/app/expedition/assets/aura-frames.webp',
+    )
+    expect(acquireImageUrl).toHaveBeenCalledWith(
+      'https://example.test/app/expedition/assets/aura-frames.webp',
+      expect.any(AbortSignal),
+    )
+    settings.battleMotion = 'reduced'
+    await view.vm.$nextTick()
+    expect(view.find('.radiance').exists()).toBe(false)
+    expect(view.classes()).not.toContain('animated')
+  } finally {
+    view.unmount()
+    unregister()
+  }
 })
 
 it('keeps the invited speaker local to that event, and identifies each victory condition', () => {
@@ -70,7 +107,7 @@ it('resolves the standard encounters without requiring a generic fallback or con
     const scene = eventScene(event.id)
     expect(scene.place ?? scene.backdrop, event.id).toBeTruthy()
   }
-  expect(eventScene('invasion', phantom, '能源之潮').place).toContain('tide.webp')
-  expect(eventScene('invasion').place).toContain('lake.webp')
+  expect(eventScene('invasion', phantom, '能源之潮').place).toBe('tide')
+  expect(eventScene('invasion').place).toBe('lake')
   expect(eventScene('custom').place).toBeUndefined()
 })

@@ -2,7 +2,8 @@ import { maxEquippedSkills } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { count, id } from '../profile/eggs'
 
-const turns = z.int().min(1).max(100)
+import { objectiveSchema } from '@arcadia-eternity/expedition-assets/battle/world/objectiveSchema'
+
 const skills = z
   .array(id)
   .min(1)
@@ -22,14 +23,7 @@ export const stage = z.strictObject({
   wild: z.boolean().optional(),
   optional: z.boolean().optional(),
   challenge: z.boolean().optional(),
-  objective: z
-    .discriminatedUnion('kind', [
-      z.strictObject({ kind: z.literal('limit'), turns }),
-      z.strictObject({ kind: z.literal('retreat'), turns }),
-      z.strictObject({ kind: z.literal('protect'), member: z.nanoid() }),
-      z.strictObject({ kind: z.literal('elements'), elements: z.array(id).min(1).max(6) }),
-    ])
-    .optional(),
+  objective: objectiveSchema.optional(),
 })
 export type Stage = z.infer<typeof stage>
 export const plan = z.strictObject({

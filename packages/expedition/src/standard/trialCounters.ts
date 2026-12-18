@@ -1,74 +1,15 @@
-import {
-  effectAuthoring as sdk,
-  EffectTrigger as At,
-  type ContentPrototypeData,
-  type TrustedEffectFactory,
-  type InitialMark,
-  type effectId,
-} from '@arcadia-eternity/battle/engine'
+import type { InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PlayerMessage } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import type { BattleEvidence } from '../run/evidence'
 import type { Member } from '../run/member'
-import { spentResource } from './resourceMarks'
 import { trialRules } from './trials'
+import { counter, markId, createTrialCounters } from '@arcadia-eternity/expedition-assets/battle/standard/trialCounters'
 
 const resources = new Set(
   [...trialRules.values()].flatMap(rule => (rule.progress?.kind === 'spent' ? [rule.progress.id] : [])),
 )
-const markId = (resource: string) => 'expedition/trial/' + resource
-const counter = 'expedition/trial-debit' as effectId
-const markIds = [...resources].map(markId)
-type Spend = At.OnConsumeStack
-
-// The first stack is a non-spendable anchor. The normal host snapshot owns
-// these totals until settlement, so a reconnect never replays an old debit.
-export const trialCounters = {
-  markIds,
-  effectIds: [counter],
-  extend(base: ContentPrototypeData): ContentPrototypeData {
-    return {
-      ...base,
-      marks: [
-        ...base.marks,
-        ...markIds.map(id => ({
-          id,
-          scope: 'pet' as const,
-          config: {
-            persistent: true,
-            destroyable: false,
-            keepOnSwitchOut: true,
-            defaultStacks: 1,
-            maxStacks: Number.MAX_SAFE_INTEGER,
-          },
-          effect: [counter],
-        })),
-      ],
-    }
-  },
-  effects(parent: TrustedEffectFactory): TrustedEffectFactory {
-    return marks => {
-      const original = parent(marks)
-      const effects = new Map(original.effects)
-      if (effects.has(counter)) throw Error('Duplicate trial counter')
-      effects.set(
-        counter,
-        sdk.compileEffect<Spend>({
-          id: counter,
-          triggers: [At.OnConsumeStack],
-          apply(ctx) {
-            const debit = spentResource(ctx)
-            if (!debit) return
-            const source = ctx.read(sdk.targets.sourceMark.first())
-            if (source?.owner === debit.cast.pet && source.baseId === markId(debit.key))
-              sdk.targets.sourceMark.apply(sdk.ops.addStacks(debit.amount))(ctx)
-          },
-        }),
-      )
-      return { ...original, effects }
-    }
-  },
-}
+export const trialCounters = createTrialCounters(resources)
 
 export function trialOpening(content: ExpeditionContent | undefined, member: Member): InitialMark[] {
   if (!content?.index.effectIds.includes(counter)) return []

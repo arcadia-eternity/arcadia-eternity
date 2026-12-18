@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { expeditionArt, loadExpeditionArt } from './expeditionArt'
+import { computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { initialFamilies } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
@@ -33,18 +34,22 @@ const {
   change,
   depart,
 } = useExpedition()
+onMounted(() => {
+  void loadExpeditionArt().catch(error => console.warn('远征素材包加载失败', error))
+})
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
 useVoyageMedia(
   () => content.value,
   () => (view.value === 'journey' && !error.value ? campaign.value : undefined),
 )
-const { url } = useMediaImage(() =>
-  content.value ? battleScene(mediaEnvironment(), 'background', 'bg:grass') : undefined,
-)
-const backdrop = computed(() =>
-  view.value === 'journey' && !encounter.value ? journeyBackdrop(campaign.value?.run?.path?.at(-1)) : url.value,
-)
+const { url: backdrop } = useMediaImage(() => {
+  if (!content.value) return
+  const grass = () => battleScene(mediaEnvironment(), 'background', 'bg:grass')
+  return view.value === 'journey' && !encounter.value
+    ? (expeditionArt(journeyBackdrop(campaign.value?.run?.path?.at(-1))) ?? grass())
+    : grass()
+})
 const companions = computed(() => {
   const run = campaign.value?.run
   if (!run) return initialFamilies.slice(0, 3).map(f => content.value!.family(f).starter)

@@ -5,6 +5,8 @@ import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { expeditionPlugin } from './scripts/expedition-bundle.ts'
+import { stageExpeditionAssets } from './scripts/expedition-assets.mjs'
+import expeditionRecipe from '../expedition/standard-packages.ts'
 import { buildWebInstallation } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
@@ -45,6 +47,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     mediaTargets,
     dispose,
   } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
+  await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
   if (!['true', 'false'].includes(autoConnect)) throw new Error('VITE_AUTO_CONNECT must be true or false')
@@ -139,6 +142,8 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             if (content === undefined) return next()
             res.setHeader('Cache-Control', 'no-store')
             res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : 'application/yaml')
+            if (path.startsWith('expedition/assets/'))
+              res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/webp')
             if (path.endsWith('.tgz')) res.setHeader('Content-Type', 'application/gzip')
             res.end(req.method === 'HEAD' ? undefined : content)
           })

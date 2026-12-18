@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
   createHatchery,
@@ -48,7 +49,7 @@ watch(
           <button :aria-pressed="machine === 'legendary'" @click="machine = 'legendary'">传说提升</button>
         </div>
         <PartnerArt v-if="machine === 'legendary'" :species="featured" />
-        <img v-else class="egg-art" src="@/assets/expedition/egg.webp" alt="" />
+        <ExpeditionImage v-else class="egg-art" asset="egg" alt="" />
         <strong v-if="machine === 'legendary'">{{ content.world!.name(featured) }}</strong>
         <div class="exp-options">
           <button

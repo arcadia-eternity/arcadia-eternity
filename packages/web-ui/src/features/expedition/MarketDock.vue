@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import ExpeditionImage from './ExpeditionImage.vue'
+import { expeditionArt } from './expeditionArt'
+import { useMediaImage } from '@/composition/useMediaImage'
 import { computed, ref, type Component } from 'vue'
 import {
   FirstAidKit,
@@ -14,8 +17,6 @@ import {
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
-import bazaar from '@/assets/expedition/bazaar.webp'
-import oracle from '@/assets/expedition/oracle.webp'
 import { itemArt } from './itemArt'
 import { statList } from '@/utils/teamBuildComparison'
 import VictoryNews from './VictoryNews.vue'
@@ -38,6 +39,7 @@ const board = computed(() => {
   return phase.offers
 })
 const selected = ref('')
+const selectedArt = computed(() => itemArt[selected.value])
 const preserving = ref<'shengcai' | 'reroll'>()
 const counterPreview = ref<(typeof market.value.shops)[number]['key']>()
 const preview = computed(() => market.value.shops.find(offer => offer.key === counterPreview.value))
@@ -184,9 +186,17 @@ const targetOptions = computed(() =>
       })
     : [],
 )
+const { url: bazaar } = useMediaImage(
+  () => expeditionArt('bazaar'),
+  () => !!props.shop,
+)
 </script>
 <template>
-  <div class="exp-dock market" :class="{ shop }" :style="{ '--shop-scene': 'url(' + bazaar + ')' }">
+  <div
+    class="exp-dock market"
+    :class="{ shop }"
+    :style="{ '--shop-scene': bazaar ? 'url(' + bazaar + ')' : undefined }"
+  >
     <header>
       <h2><component :is="shop ? ShoppingBag : Present" />{{ shop ? '补给商店' : '战后奖励' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
@@ -195,7 +205,7 @@ const targetOptions = computed(() =>
     <div v-if="selected" class="exp-options recipients">
       <div class="selection">
         <button @click="selected = ''">取消</button
-        ><img v-if="itemArt[selected]" :src="itemArt[selected]" class="selection-item" alt="" /><b>{{
+        ><ExpeditionImage v-if="selectedArt" :asset="selectedArt" class="selection-item" alt="" /><b>{{
           name(selected)
         }}</b
         ><small>{{ item(selected).detail }}</small>
@@ -236,7 +246,7 @@ const targetOptions = computed(() =>
         class="epic"
         @click="execute(market.track())"
       >
-        <img :src="oracle" class="art" alt="" /><span
+        <ExpeditionImage asset="oracle" class="art" alt="" /><span
           ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b
           ><small>{{ market.clue.detail }}</small></span
         >
@@ -244,7 +254,7 @@ const targetOptions = computed(() =>
       <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">
         <span class="reward-art" aria-hidden="true">
           <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
-          <img v-else-if="r.art" :src="r.art" class="art item-icon" alt="" />
+          <ExpeditionImage v-else-if="r.art" :asset="r.art" class="art item-icon" alt="" />
           <component v-else :is="r.symbol" class="art" />
         </span>
         <span>
@@ -308,7 +318,7 @@ const targetOptions = computed(() =>
   border-radius: 10px;
   background:
     linear-gradient(90deg, #101c2ae8, #101c2a99),
-    var(--shop-scene) center 52% / cover;
+    var(--shop-scene, none) center 52% / cover;
 }
 .market header h2 svg {
   color: var(--battle-gold);

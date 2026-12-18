@@ -1,0 +1,20 @@
+{
+  "name": "@arcadia-eternity/expedition-assets",
+  "version": "1.0.0",
+  "private": true,
+  "description": "远征使用的素材与专属战斗内容",
+  "files": [
+    "assets",
+    "resources.yaml",
+    "src"
+  ],
+  "type": "module",
+  "exports": {
+    "./battle/*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@arcadia-eternity/battle": "workspace:*",
+    "@arcadia-eternity/const": "workspace:*",
+    "zod": "catalog:"
+  }
+}

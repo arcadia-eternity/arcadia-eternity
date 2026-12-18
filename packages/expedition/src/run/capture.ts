@@ -8,13 +8,8 @@ import { identity } from './party'
 import { afterCapture, standardLength, capsule, type Capsule, type Journey } from './state'
 import { due } from '../world/contracts'
 
-export const capsuleSupply = {
-  regular: { amount: 5, weight: 6, multiplier: 1 },
-  great: { amount: 5, weight: 6, multiplier: 1.5 },
-  ultra: { amount: 5, weight: 15, multiplier: 2 },
-  rogue: { amount: 5, weight: 16, multiplier: 3 },
-  master: { amount: 1, weight: 24, multiplier: null },
-} as const
+import { capsuleSupply } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
+export { capsuleSupply }
 export function addCapsules(c: Journey, key: Capsule): Journey {
   const capsules = { ...c.run.capsules, [key]: Math.min(99, c.run.capsules[key] + capsuleSupply[key].amount) }
   return { ...c, run: { ...c.run, capsules } }
