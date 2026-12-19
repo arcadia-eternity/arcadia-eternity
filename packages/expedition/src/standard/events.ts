@@ -7,6 +7,8 @@ import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
 import { letterEvents } from './letters'
 import { fieldNoteEvents } from './fieldNotes'
+import { routeEvents } from './routeEvents'
+import { remainingEvents } from './remainingEvents'
 import { collect } from '../profile/profile'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
@@ -420,6 +422,8 @@ export function standardEvents(
     ...companionEvents,
     ...letterEvents,
     ...fieldNoteEvents,
+    ...routeEvents,
+    ...remainingEvents,
     ...growthEvents,
     campEvent(branches),
   ]

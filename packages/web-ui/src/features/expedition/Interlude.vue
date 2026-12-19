@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Trophy } from '@element-plus/icons-vue'
+import { Coin, Present, Trophy } from '@element-plus/icons-vue'
 import {
-  continueOrdinaryEncounter,
   journey,
   marketWindow,
   refreshMarket,
@@ -28,6 +27,7 @@ const epilogue = computed(() =>
 
 const marketOpen = computed(() => run.value.phase.kind === 'reward' && !run.value.recall)
 const merchantOpen = computed(() => run.value.phase.kind === 'reward' && run.value.phase.merchant === true)
+const showRoad = computed(() => run.value.phase.kind === 'reward' || run.value.phase.kind === 'road')
 const readingClue = ref(false)
 const clue = computed(() => (marketOpen.value ? marketWindow(props.content, current.value).clue : undefined))
 watch(
@@ -45,14 +45,15 @@ function takeClue() {
   finishMarketOrRecall(market.actions.checkpoint.state)
 }
 const roadPreview = computed(() => {
-  if (!marketOpen.value) return current.value
-  const market = marketWindow(props.content, current.value)
+  const next = run.value.recall ? { ...current.value, run: { ...run.value, recall: undefined } } : current.value
+  if (next.run.phase.kind !== 'reward') return next
+  const market = marketWindow(props.content, next)
   market.actions.execute(market.pass())
   return market.actions.checkpoint.state
 })
 
 function finishMarketOrRecall(next: Journey) {
-  emit('change', continueOrdinaryEncounter(props.content, next))
+  emit('change', next)
 }
 
 function leaveSupply() {
@@ -64,7 +65,7 @@ function changeRoad(next: Journey) {
     emit('change', next)
     return
   }
-  // Keep the active reward and shop while editing the team or resolving an event on this slot.
+  // Road decisions can update the run while its reward board is still open.
   emit(
     'change',
     refreshMarket(props.content, {
@@ -76,50 +77,47 @@ function changeRoad(next: Journey) {
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
-    <button
-      v-if="run.phase.kind === 'reward' || run.phase.kind === 'road'"
-      class="pause-expedition"
-      @click="emit('pause')"
-    >
-      返回营地
-    </button>
-    <RecallDock v-if="run.recall" :current="current" :content="content" @change="finishMarketOrRecall" />
-    <RoadVignette
-      v-else-if="readingClue && clue"
-      conversation
-      :scene="eventScene('trace-grass', undefined, undefined, run.path?.at(-1))"
-      :title="clue.title"
-      :text="clue.detail"
-      data-testid="expedition-clue-dialogue"
-    >
-      <div class="exp-options clue-options">
-        <button type="button" @click="takeClue">用本次奖励换取线索</button>
-        <button type="button" @click="readingClue = false">返回补给</button>
-      </div>
-    </RoadVignette>
-    <div
-      v-else-if="marketOpen || run.phase.kind === 'road'"
-      class="interlude-layout"
-      :class="{ 'with-market': marketOpen && !merchantOpen }"
-    >
-      <div v-if="marketOpen" class="market-column">
-        <MarketDock
-          v-if="!merchantOpen"
-          :content="content"
-          :current="current"
-          @change="finishMarketOrRecall"
-          @open-clue="readingClue = true"
-        />
-        <MarketDock :content="content" :current="current" shop @change="finishMarketOrRecall" />
+    <button v-if="showRoad" class="pause-expedition" @click="emit('pause')">返回营地</button>
+    <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
+      <MarketDock
+        v-if="marketOpen"
+        :content="content"
+        :current="current"
+        @change="finishMarketOrRecall"
+        @open-clue="readingClue = true"
+      />
+      <div v-else-if="run.wins" class="exp-dock settled-supply">
+        <header>
+          <h2><Present />战后补给</h2>
+          <strong><Coin />{{ run.coins }} 赛尔豆</strong>
+          <VictoryNews :run="run" :content="content" omit-moves />
+        </header>
       </div>
       <RoadDock
         v-if="!merchantOpen"
         :content="content"
         :current="roadPreview"
+        :recalling="!!run.recall"
         :supply-open="marketOpen"
         @change="changeRoad"
         @leave-supply="leaveSupply"
-      />
+      >
+        <RecallDock v-if="run.recall" :current="current" :content="content" @change="finishMarketOrRecall" />
+        <RoadVignette
+          v-if="readingClue && clue"
+          interactive
+          class="clue-card"
+          :scene="eventScene('trace-grass', undefined, undefined, run.path?.at(-1))"
+          :title="clue.title"
+          :text="clue.detail"
+          data-testid="expedition-clue-dialogue"
+        >
+          <div class="exp-options clue-options">
+            <button type="button" @click="takeClue">用本次奖励换取线索</button>
+            <button type="button" @click="readingClue = false">返回补给</button>
+          </div>
+        </RoadVignette>
+      </RoadDock>
     </div>
     <div v-else-if="run.phase.kind === 'failed' || run.phase.kind === 'cleared'" class="voyage-center summary">
       <h2>
@@ -171,25 +169,42 @@ function changeRoad(next: Journey) {
 }
 .interlude-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: clamp(12px, 2cqw, 32px);
   width: 100%;
+  height: 100%;
   max-width: 1500px;
-  align-items: start;
+  min-height: 0;
 }
-.market-column {
-  display: grid;
-  min-width: 0;
-  gap: clamp(12px, 2cqw, 24px);
+.interlude-layout.merchant-open {
+  grid-template-columns: minmax(0, 1fr);
 }
-.interlude-layout.with-market {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+.interlude-layout :deep(.itinerary) {
+  grid-column: 2;
+}
+.settled-supply {
+  align-content: start;
+}
+.settled-supply :is(h2, strong) {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.settled-supply strong {
+  margin-inline-start: auto;
+}
+.settled-supply svg {
+  width: 1em;
+  height: 1em;
 }
 .exp-interlude :deep(.exp-dock) {
   flex: none;
-  max-height: none;
-  overflow: visible;
+  height: 100%;
+  max-height: 100%;
+  overflow: auto;
   min-width: 0;
+  min-height: 0;
   gap: clamp(10px, 1.5cqh, 18px);
   padding: clamp(12px, 2cqw, 28px);
   background: var(--interlude-panel);
@@ -199,12 +214,23 @@ function changeRoad(next: Journey) {
   backdrop-filter: blur(9px);
   -webkit-backdrop-filter: blur(9px);
 }
+.exp-interlude :deep(.recall-dock) {
+  height: auto;
+  max-height: none;
+}
 @container (width < 780px) {
-  .interlude-layout.with-market {
+  .interlude-layout {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    height: auto;
+    flex: none;
   }
-  .interlude-layout.with-market :deep(.itinerary) {
-    grid-row: 1;
+  .interlude-layout :deep(.itinerary) {
+    grid-column: 1;
+    height: auto;
+  }
+  .interlude-layout :deep(.market) {
+    height: min(70cqh, 620px);
   }
 }
 .exp-interlude :deep(.exp-dock header) {

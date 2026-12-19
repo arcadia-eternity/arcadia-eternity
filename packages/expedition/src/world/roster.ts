@@ -20,16 +20,12 @@ export function ordinaryMoves(index: ContentIndex, species: string, level: numbe
     ),
   ]
 }
-export function learnOrdinary(
-  index: ContentIndex,
-  m: Member,
-  species: string,
-  level: number,
-  retained: readonly string[] = m.skills,
-) {
-  if (m.autoLearn === false && retained.length) return [...retained]
-  const pool = ordinaryMoves(index, species, level).filter(k => !m.forgotten?.includes(k) && !m.unequipped?.includes(k))
-  return selectLoadout(index, pool, retained)
+function learnOrdinary(index: ContentIndex, m: Member, species: string, level: number) {
+  const known = new Set(ordinaryMoves(index, m.species, m.level))
+  const pool = ordinaryMoves(index, species, level).filter(
+    k => !known.has(k) && !m.forgotten?.includes(k) && !m.unequipped?.includes(k),
+  )
+  return selectLoadout(index, pool, m.skills)
 }
 function loadout(index: ContentIndex, species: string, level: number, strict: boolean) {
   const pool = ordinaryMoves(index, species, level)

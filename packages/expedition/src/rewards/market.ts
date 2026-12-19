@@ -86,8 +86,18 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
       !['gem', 'emblem'].includes(catalog.item(board.treasure).category))
   )
     throw Error('Invalid treasure reward')
+  if (board.resolvedFree) {
+    const keys = board.resolvedFree.map(row => row.key)
+    if (
+      board.free.length ||
+      new Set(keys).size !== keys.length ||
+      board.resolvedFree.filter(row => row.claimed).length > 1
+    )
+      throw Error('Invalid resolved rewards')
+    for (const key of keys) catalog.item(key)
+  }
   if (run.forfeitPick === run.wins && board.free.length) throw Error('Clue already claimed')
-  if (p.merchant && (!p.counter || run.merchantVisitedAt !== run.wins || board.free.length))
+  if (p.merchant && (!p.counter || run.merchantVisitedAt !== run.wins || board.free.length || board.resolvedFree))
     throw Error('Invalid merchant board')
   if (
     p.counter &&
@@ -438,10 +448,26 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       },
     }
   }
+  function resolveFree(c: Journey, next: Journey, picked?: { key: string; target: string }) {
+    const p = phase(c.run)
+    const board = structuredClone(offers(c.run))
+    board.resolvedFree = board.free.map(key => {
+      const options = targets(c, key)
+      const claimed = picked?.key === key
+      return {
+        key,
+        target: claimed ? picked.target : options.length === 1 ? options[0] : undefined,
+        ...(claimed && { claimed: true as const }),
+      }
+    })
+    for (const key of board.free) forget(board, key)
+    board.free = []
+    return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: board }))
+  }
   const take = defineAction(
     'market.take',
     z.tuple([id, z.string().min(1).max(512)]),
-    (c: Journey, key, target) => leave(apply(c, key, target)),
+    (c: Journey, key, target) => resolveFree(c, apply(c, key, target), { key, target }),
     { canExecute: (c, k, t) => valid(c, k, t, 'free') },
   )
   const pass = defineAction('market.pass', z.tuple([]), leave, { canExecute: (c: Journey) => !c.run.recall })
@@ -541,13 +567,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   const track = defineAction(
     'market.track',
     z.tuple([]),
-    (c: Journey) => {
-      const p = phase(c.run)
-      const board = structuredClone(offers(c.run))
-      for (const key of board.free) forget(board, key)
-      board.free = []
-      return update(grassReward(content, c)!.apply(c), { ...p, sequence: p.sequence + 1, offers: board })
-    },
+    (c: Journey) => resolveFree(c, grassReward(content, c)!.apply(c)),
     {
       canExecute: (c: Journey) => !c.run.recall && offers(c.run).free.length > 0 && !!clue && !!grassReward(content, c),
     },

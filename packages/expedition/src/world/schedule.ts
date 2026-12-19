@@ -27,6 +27,15 @@ export function exits(world: World, seed: string, path: string[], all = false) {
   const options = world.region(path.at(-1)!).exits ?? []
   return rng.shuffle(options.filter(id => world.viable(path, id))).slice(0, all ? undefined : 2)
 }
+export function routeExits(world: World, run: Run, path: string[], all: boolean) {
+  const options = exits(world, run.seed, path, all)
+  if (run.routeErrand?.chapter !== path.length) return options
+  const target = run.routeErrand.kind === 'ice' ? 'ice' : 'grass'
+  return !options.includes(target) && exits(world, run.seed, path, true).includes(target)
+    ? [...options, target]
+    : options
+}
+
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)
   return (next < 0 ? breaks.length : next) - 1

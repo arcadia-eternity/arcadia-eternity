@@ -529,3 +529,73 @@ it('records the garden sighting or gives the flower nectar at the chapter exit a
   expect(healed.run.wins).toBe(48)
   expect(roadWindow(game, healed).event).toBeUndefined()
 })
+
+it.each([
+  ['ice-mail', 'rescue', 'ice', 'ice-mail-arrival', 'ice'],
+  ['traveller', 'travel', 'grass', 'traveller-arrival', 'traveller'],
+] as const)('carries %s through a saved route choice and settles at most once', (id, key, target, arrival, kind) => {
+  const areas = [
+    { ...world.regions[0], id: 'water', exits: ['grass', 'ice', 'fire'] },
+    { ...world.regions[0], id: 'grass', exits: ['ground'] },
+    { ...world.regions[0], id: 'ice', exits: ['ground'] },
+    { ...world.regions[0], id: 'fire', exits: ['ground'] },
+    { ...world.regions[0], id: 'ground', exits: ['fire', 'grass'] },
+    ...world.regions.slice(4),
+  ]
+  const game = prepareExpedition(
+    {
+      world: { ...world, origins: ['water'], regions: areas },
+      config: { ...config, families },
+      groups,
+      events: [event(id), event(arrival)],
+    },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const campaign = standardCampaign(game, 'route-errand')
+  const c = launch(game, campaign, id, [starterOptions(game, campaign.profile, 'dilan').choice])
+  c.run.path = ['water']
+  c.run.team[0].hp = 0.5
+  const reload = (state: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, state)))).campaign)
+  for (const at of [2, 3, 4]) {
+    c.run.wins = at
+    if (roadWindow(game, c).event?.id === id) break
+  }
+  const offer = roadWindow(game, c)
+  expect(offer.event?.id).toBe(id)
+  offer.actions.execute(offer.choose(key))
+  const pending = reload(offer.actions.checkpoint.state)
+  expect(pending.run.routeErrand).toEqual({ kind, chapter: 1 })
+  const branch = roadWindow(game, reload({ ...pending, run: { ...pending.run, wins: 10 } }))
+  expect(branch.offers.some(o => o.path.at(-1) !== target)).toBe(true)
+  const chosen = branch.offers.find(o => o.path.at(-1) === target)!
+  branch.actions.execute(branch.proceed(chosen.key))
+  const battle = reload(branch.actions.checkpoint.state)
+  const arrived = reload({ ...battle, run: { ...battle.run, wins: 11, phase: { kind: 'road' } } })
+  const result = roadWindow(game, arrived)
+  expect(result.event?.id).toBe(arrival)
+  result.actions.execute(result.choose(kind === 'ice' ? arrived.run.lead : 'join'))
+  const settled = reload(result.actions.checkpoint.state)
+  if (kind === 'ice') expect(settled.run.team[0].hp).toBe(0.75)
+  else expect(settled.run.team.at(-1)?.species).toBe('pet_abao')
+  expect(roadWindow(game, settled).event).toBeUndefined()
+})
+
+it('opens the penitence memory once and preserves its story and reward across saves', () => {
+  const { c, game, choose } = sample('satan-dawn', 'ground')
+  const read = choose(c, 'read')
+  expect(read.profile.tickets.plus).toBe(c.profile.tickets.plus + 1)
+  expect(read.profile.discoveries).toEqual([{ species: 'pet_sadan', source: expect.stringContaining('忏悔魔芯') }])
+  expect(read.run.wins).toBe(c.run.wins + 1)
+  expect(roadWindow(game, read).event).toBeUndefined()
+})
+
+it('allows following the gems to recruit an Yite in place of a wild encounter', () => {
+  const { c, choose } = sample('yite-trail', 'ground')
+  const adopted = choose(c, 'adopt')
+  expect(adopted.run.wins).toBe(c.run.wins + 1)
+  expect(adopted.run.team.at(-1)?.species).toBe('pet_yite')
+  expect(adopted.profile.collection.yite.captured).toBe(1)
+})

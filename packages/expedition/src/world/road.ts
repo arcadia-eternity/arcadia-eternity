@@ -10,7 +10,7 @@ import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
 import { runSchema, type Run, type Journey, type Campaign } from '../run/state'
 import { breaks, type World } from './registry'
-import { chapterFor, exits, schedule, forecast, clue, seahorseJourney } from './schedule'
+import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
 import { adjustMoves } from './slots'
 import { encounterFor, learnable } from './roster'
@@ -43,7 +43,7 @@ function routes(world: World, r: Run, all: boolean) {
   const path = r.path!
   const chapter = chapterFor(r.wins)
   if (chapter === 6 || path.length > chapter) return [path]
-  const choices = exits(world, r.seed, path, all)
+  const choices = routeExits(world, r, path, all)
   return (seahorseJourney(r)?.waterbound ? choices.filter(id => id === 'water') : choices).map(id => [...path, id])
 }
 
@@ -175,18 +175,6 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (state: Journey, key, move) => change(state, key, undefined, move)!,
     { canExecute: (state, key, move) => !!change(state, key, undefined, move) },
   )
-  const autoLearn = defineAction(
-    'road.autoLearn',
-    z.tuple([z.nanoid(), z.boolean()]),
-    (state: Journey, key, on): Journey => ({
-      ...state,
-      run: {
-        ...state.run,
-        team: state.run.team.map(m => (m.id === key ? { ...m, autoLearn: on ? undefined : false } : m)),
-      },
-    }),
-    { canExecute: (state, key, on) => state.run.team.some(m => m.id === key && (m.autoLearn !== false) !== on) },
-  )
   const { choose, event, skip, occupiesSlot } = eventActions(
     content,
     world,
@@ -223,7 +211,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, remove, equip, autoLearn, proceed, choose, visitMerchant, cancelContract],
+    [lead, replace, remove, equip, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       state.run.visit !== c.run.visit ||
@@ -240,7 +228,6 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     replace,
     remove,
     equip,
-    autoLearn,
     proceed,
     choose,
     event,

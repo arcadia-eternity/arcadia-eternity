@@ -156,6 +156,13 @@ const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
   contracts: true,
   once: 'seven-sins',
+  reward(c, _index, stage) {
+    if (stage.title !== '暗黑魔盒') return c
+    return {
+      ...c,
+      profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+    }
+  },
   rare: true,
   offer({ world, camp, current, region, openSlots, rng }) {
     const { run } = current
@@ -177,13 +184,36 @@ const purgatory: RoadEvent = {
       recruit,
       challenge: true,
     }
+    const dark = region === 'ground' ? world.spec.stories.find(story => story.id === 'satan')?.rare[0] : undefined
+    const box: EventOption[] = dark
+      ? [
+          {
+            key: 'box',
+            label: '打开暗黑魔盒',
+            detail: '本战迎战' + world.name(dark.species) + ' · 胜利获得普通扭蛋券',
+            apply: c => c,
+            contract: {
+              stages: [
+                {
+                  at: run.wins,
+                  title: '暗黑魔盒',
+                  location: '地下黑市',
+                  detail: '胜利获得普通扭蛋券',
+                  roster: [dark.species],
+                },
+              ],
+            },
+          },
+        ]
+      : []
     return {
       speaker: site.species,
       title: region === 'ground' ? '地月 · 炼狱入口' : '约瑟之钥',
       text: detail,
       weight: region === 'ground' ? 6 : 1,
       options: [
-        { key: 'accept', label: '挑战' + title, contract: { stages: [stage] }, apply: c => c },
+        { key: 'accept', label: '使用约瑟之钥 · 挑战' + title, contract: { stages: [stage] }, apply: c => c },
+        ...box,
         { key: 'decline', label: '谢绝', apply: c => c },
       ],
     }

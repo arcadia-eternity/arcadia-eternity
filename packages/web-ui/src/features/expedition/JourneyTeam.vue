@@ -140,12 +140,6 @@ function moveInfo(id: string) {
             occupied.climaxMax
           }}</small
         >
-        <button
-          :aria-pressed="member.autoLearn !== false"
-          @click="emit('act', road.autoLearn(member.id, member.autoLearn === false))"
-        >
-          {{ member.autoLearn === false ? '保留空槽' : '自动学招' }}
-        </button>
       </h4>
       <div class="moves">
         <button

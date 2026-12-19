@@ -3,7 +3,7 @@ import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
 import { drawStory } from '../run/party'
 import { breaks } from './registry'
-import { chapterFor, exits, schedule } from './schedule'
+import { chapterFor, routeExits, schedule } from './schedule'
 import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
@@ -21,7 +21,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (
     !path ||
     path.length !== visited ||
-    path.some((key, i) => !exits(world, r.seed, path.slice(0, i), content.rewards.benefits(r).mapRoutes).includes(key))
+    path.some((key, i) => !routeExits(world, r, path.slice(0, i), content.rewards.benefits(r).mapRoutes).includes(key))
   )
     throw Error('Invalid path')
   if (r.recruited) for (const family of r.recruited) content.family(family)

@@ -114,7 +114,7 @@ it('resolves the standard encounters without requiring a generic fallback or con
 
 it('shows conditions and choices only on the decision page and resets for the next scene', async () => {
   const wrapper = mount(RoadVignette, {
-    props: { scene: {}, title: '微光湖畔', text: '湖边有人求援。', lines: ['留神影钩。'], conversation: true },
+    props: { scene: {}, title: '微光湖畔', text: '湖边有人求援。', lines: ['留神影钩。'], interactive: true },
     slots: { default: '<button>赶去救援</button>', conditions: '<strong>坚持 3 回合</strong>' },
   })
   const button = (label: string) => wrapper.findAll('button').find(b => b.text() === label)!

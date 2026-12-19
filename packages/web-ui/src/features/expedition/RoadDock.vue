@@ -4,7 +4,7 @@ import { computed, inject, ref, watch } from 'vue'
 import { roadWindow, standardLength, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { ArrowRightBold, Guide, Flag, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
+import { ArrowRightBold, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene, eventDialogue, storyCue, objectiveText, journeyBackdrop } from './roadScene'
@@ -12,7 +12,7 @@ import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
-const props = defineProps<{ content: ExpeditionContent; current: Journey; supplyOpen?: boolean }>()
+const props = defineProps<{ content: ExpeditionContent; current: Journey; recalling?: boolean; supplyOpen?: boolean }>()
 const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
@@ -41,7 +41,7 @@ const chipOwner = ref('')
 const eventOpened = ref(false)
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
-const showEvent = computed(() => !!event.value && eventOpened.value)
+const showEvent = computed(() => !props.recalling && !!event.value && eventOpened.value)
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
   chipOwner.value = ''
   eventOpened.value = false
@@ -56,6 +56,17 @@ const visibleOptions = computed(() =>
   event.value?.options.filter(o => (chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip)),
 )
 const kinds = { wild: '野生', trainer: '训练师', leader: '首领', champion: '守关', final: '终局' }
+const selectedRoute = ref('')
+const offer = computed(() =>
+  road.value.offers.length === 1 ? road.value.offers[0] : road.value.offers.find(o => o.key === selectedRoute.value),
+)
+const canStart = computed(() => !props.recalling && !showEvent.value && (event.value || offer.value))
+function startBattle() {
+  if (!canStart.value) return
+  if (merchantAfterSupply.value) emit('leaveSupply')
+  else if (event.value) eventOpened.value = true
+  else if (offer.value) act(road.value.proceed(offer.value.key))
+}
 function eventAction(key: string) {
   return road.value.merchant ? road.value.visitMerchant(key) : road.value.choose(key)
 }
@@ -66,74 +77,57 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
     emit('change', actions.checkpoint.state)
   }
 }
+const skillCards = computed(() =>
+  run.value.team.flatMap(member => {
+    const moves = new Set(
+      run.value.report?.growth
+        .filter(growth => growth.species === member.species && growth.level === member.level)
+        .flatMap(growth => growth.moves),
+    )
+    return [...moves].map(move => {
+      const equipped = member.skills.includes(move)
+      const equip = road.value.equip(member.id, move)
+      const replacements = member.skills
+        .map(old => ({ old, action: road.value.replace(member.id, old, move) }))
+        .filter(row => road.value.actions.canExecute(row.action))
+      return { member, move, equipped, equip, replacements, canEquip: road.value.actions.canExecute(equip) }
+    })
+  }),
+)
 </script>
 <template>
-  <dialog
-    v-if="showEvent && event"
-    ref="eventDialog"
-    class="event-dialog"
-    :aria-label="event.title"
-    @cancel.prevent="eventOpened = false"
-  >
-    <RoadVignette
-      interactive
-      conversation
-      class="event"
-      aria-label="事件对白"
-      :key="event.id"
-      :scene="
-        eventScene(event.id, event.speaker, contract?.arrived ? contract.stage.location : undefined, run.path?.at(-1))
-      "
-      :title="event.title"
-      :text="event.text"
-      :lines="eventDialogue(event.id, contract?.id === event.id && contract.arrived)"
-      :speaker-name="event.speaker ? world.name(event.speaker) : undefined"
-      data-testid="expedition-event-dialogue"
-    >
-      <template #conditions>
-        <strong v-if="contract?.id === event.id && contract.arrived && contract.stage.objective" class="condition">
-          {{ objectiveText(run, contract.stage.objective) }}
-        </strong>
-      </template>
-      <div :key="chipOwner" class="exp-options">
-        <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">返回营地选项</button>
-        <template v-else>
-          <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
-            {{ menu.index + 1 }} · {{ menu.member.name }} Lv.{{ menu.member.level }}
-            <small>选择芯片 · {{ menu.count }}</small>
-          </button>
-        </template>
-        <button
-          v-for="option in visibleOptions"
-          :key="option.key"
-          :disabled="!road.actions.canExecute(eventAction(option.key))"
-          @click="act(eventAction(option.key))"
-        >
-          <PetIcon
-            v-if="option.chip"
-            aria-hidden="true"
-            class="chip-icon"
-            :species="data.getSpecies(option.chip.species)"
-            :id="data.getSpecies(option.chip.species)?.num"
-          />
-          {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
-          ><small v-if="option.emblem">{{ emblemName(option.emblem) }}</small
-          ><small v-if="option.detail && option.detail !== event.text">{{ option.detail }}</small>
-        </button>
-      </div>
-    </RoadVignette>
-  </dialog>
   <div class="exp-dock itinerary" :class="{ managing }">
     <header>
       <h2>
         <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
-      <strong>{{ forecast.title ?? road.offers[0].region }}</strong>
+      <strong>{{ forecast.title ?? offer?.region }}</strong>
       <ArchiveButton :content="content" :profile="current.profile" compact />
-      <button @click="managing = !managing"><Tickets />{{ managing ? '返回行程' : '整备队伍' }}</button>
+      <button :disabled="recalling" @click="managing = !managing">
+        <Tickets />{{ managing ? '返回行程' : '整备队伍' }}
+      </button>
     </header>
     <JourneyTeam v-if="managing" :content="content" :current="current" :road="road" @act="act" />
     <div v-else class="itinerary-body">
+      <slot />
+      <div v-if="skillCards.length" class="skill-cards">
+        <section v-for="card in skillCards" :key="card.member.id + '/' + card.move" class="skill-card">
+          <PartnerArt :species="card.member.species" />
+          <div>
+            <h3>{{ card.member.name }} {{ card.equipped ? '学会' : '可回忆' }} {{ skillName(card.move) }}</h3>
+            <template v-if="!card.equipped && !recalling">
+              <button v-if="card.canEquip" type="button" @click="act(card.equip)">装入空槽</button>
+              <details v-else-if="card.replacements.length">
+                <summary>替换招式</summary>
+                <button v-for="row in card.replacements" :key="row.old" type="button" @click="act(row.action)">
+                  替换{{ skillName(row.old) }}
+                </button>
+              </details>
+            </template>
+          </div>
+        </section>
+      </div>
+
       <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" data-testid="expedition-omen" />
       <div v-if="forecast.warning || (!omen && forecast.hint)" class="warning">
         <p><WarningFilled />{{ forecast.warning ?? forecast.hint }}</p>
@@ -179,63 +173,159 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         <h3><Guide />第 {{ contract.stage.at + 1 }} 战 · {{ contract.stage.location }}</h3>
         <span>{{ contract.stage.roster.map(world.name).join('、') }}</span>
         <span v-if="contract.stage.recruit">招募 · {{ world.name(contract.stage.recruit) }}</span>
-        <button v-if="contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
+        <button v-if="!recalling && contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
           取消追踪
         </button>
       </section>
-      <button v-if="event" type="button" @click="merchantAfterSupply ? emit('leaveSupply') : (eventOpened = true)">
-        {{ merchantAfterSupply ? '结束补给' : road.merchant ? '拜访巡回商人' : '下一战' }}
-        <ArrowRightBold />
-      </button>
-      <div v-else class="exp-options paths">
+      <div v-if="road.offers.length > 1 && !event" class="route-cards" role="group" aria-label="选择路线">
         <button
-          type="button"
           v-for="o in road.offers"
           :key="o.key"
-          class="path-choice"
-          @click="act(road.proceed(o.key))"
+          type="button"
+          :aria-pressed="offer?.key === o.key"
+          @click="selectedRoute = o.key"
         >
-          <ExpeditionImage class="path-scene" :asset="journeyBackdrop(o.stop.region, o.stop.location)" alt="" />
-          <PartnerArt :species="o.stop.roster[0]" class="path-opponent" />
+          <b>{{ o.region }} · {{ o.stop.location }}</b>
+          <small>{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
+          <small v-if="o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
+        </button>
+      </div>
+      <section class="next-battle" aria-label="下一战">
+        <dialog
+          v-if="showEvent && event"
+          ref="eventDialog"
+          class="event-dialog"
+          :aria-label="event.title"
+          @cancel.prevent="eventOpened = false"
+        >
+          <RoadVignette
+            interactive
+            fullscreen
+            class="event"
+            aria-label="事件对白"
+            :key="event.id"
+            :scene="
+              eventScene(
+                event.id,
+                event.speaker,
+                contract?.arrived ? contract.stage.location : undefined,
+                run.path?.at(-1),
+              )
+            "
+            :title="event.title"
+            :text="event.text"
+            :lines="eventDialogue(event.id, contract?.id === event.id && contract.arrived)"
+            :speaker-name="event.speaker ? world.name(event.speaker) : undefined"
+            data-testid="expedition-event-dialogue"
+          >
+            <template #conditions>
+              <strong
+                v-if="contract?.id === event.id && contract.arrived && contract.stage.objective"
+                class="condition"
+              >
+                {{ objectiveText(run, contract.stage.objective) }}
+              </strong>
+            </template>
+            <div :key="chipOwner" class="exp-options">
+              <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">返回营地选项</button>
+              <template v-else>
+                <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
+                  {{ menu.index + 1 }} · {{ menu.member.name }} Lv.{{ menu.member.level }}
+                  <small>选择芯片 · {{ menu.count }}</small>
+                </button>
+              </template>
+              <button
+                v-for="option in visibleOptions"
+                :key="option.key"
+                :disabled="!road.actions.canExecute(eventAction(option.key))"
+                @click="act(eventAction(option.key))"
+              >
+                <PetIcon
+                  v-if="option.chip"
+                  aria-hidden="true"
+                  class="chip-icon"
+                  :species="data.getSpecies(option.chip.species)"
+                  :id="data.getSpecies(option.chip.species)?.num"
+                />
+                {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
+                ><small v-if="option.emblem">{{ emblemName(option.emblem) }}</small
+                ><small v-if="option.detail && option.detail !== event.text">{{ option.detail }}</small>
+              </button>
+            </div>
+          </RoadVignette>
+        </dialog>
+        <article
+          v-if="offer && !event"
+          class="path-choice"
+          :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
+        >
+          <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
+          <PartnerArt :species="offer.stop.roster[0]" class="path-opponent" />
           <span class="path-details"
-            ><em>{{ o.region }} · {{ o.stop.location }}</em>
+            ><em>{{ offer.region }} · {{ offer.stop.location }}</em>
             <b
-              >{{ o.stop.invitation ? '邀战' : o.stop.kind === 'trainer' ? o.stop.id : kinds[o.stop.kind] }}　{{
-                o.stop.roster.map(world.name).join('、')
-              }}　Lv.{{ o.stop.level }}</b
+              >{{
+                offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
+              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ offer.stop.level }}</b
             >
-            <small v-if="road.offers.length > 1 && o.preview && road.offers.every(option => !option.stop.invitation)"
-              >首领 · {{ world.name(o.preview.roster[0]) }}</small
+            <small
+              v-if="road.offers.length > 1 && offer.preview && road.offers.every(option => !option.stop.invitation)"
+              >首领 · {{ world.name(offer.preview.roster[0]) }}</small
             >
-            <small v-if="o.scan"
-              ><span v-for="row in o.scan" :key="row.stat"
+            <small v-if="offer.scan"
+              ><span v-for="row in offer.scan" :key="row.stat"
                 >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
               ></small
             >
-            <small v-if="o.scout">{{ o.scout }}</small>
-            <small v-if="o.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
-            <small v-if="o.scouted?.length"
+            <small v-if="offer.scout">{{ offer.scout }}</small>
+            <small v-if="offer.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
+            <small v-if="offer.scouted?.length"
               >探路 ·
               {{
-                o.scouted.map(p => '第 ' + p.battle + ' 战 ' + p.location + ' ' + world.name(p.species)).join('　')
+                offer.scouted.map(p => '第 ' + p.battle + ' 战 ' + p.location + ' ' + world.name(p.species)).join('　')
               }}</small
             >
-            <small v-if="o.clue"
-              >第 {{ o.clue.battle }} 战 · {{ o.clue.location }}有{{ world.name(o.clue.species) }}的踪迹</small
+            <small v-if="offer.clue"
+              >第 {{ offer.clue.battle }} 战 · {{ offer.clue.location }}有{{
+                world.name(offer.clue.species)
+              }}的踪迹</small
             >
-            <small v-else-if="o.stop.invitation">战胜后招募</small>
+            <small v-else-if="offer.stop.invitation">战胜后招募</small>
+            <small v-if="contract?.arrived && !contract.stage.optional">{{ contract.stage.detail }}</small>
+            <small v-if="contract?.arrived && !contract.stage.optional && contract.stage.objective" class="condition">
+              {{ objectiveText(run, contract.stage.objective) }}
+            </small>
           </span>
-          <strong
-            ><Flag v-if="o.stop.kind === 'final'" />{{
-              contract?.arrived && contract.stage.optional ? '谢绝并前进' : o.stop.invitation ? '应战' : '迎战'
-            }}<ArrowRightBold
-          /></strong>
+        </article>
+        <button type="button" class="start-next" :disabled="!canStart" @click="startBattle">
+          {{ merchantAfterSupply ? '结束补给' : event?.id === 'visiting-merchant' ? '拜访巡回商人' : '下一战' }}
+          <ArrowRightBold />
         </button>
-      </div>
+      </section>
     </div>
   </div>
 </template>
 <style scoped>
+.itinerary {
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.itinerary-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.itinerary-body > * {
+  flex: none;
+}
+.next-battle {
+  margin-top: auto;
+  display: grid;
+  gap: 8px;
+}
 .event-dialog {
   position: fixed;
   inset: 0;
@@ -249,18 +339,49 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   color: white;
   background: #081d38;
 }
-.itinerary {
-  grid-template-rows: auto minmax(0, 1fr);
-  overflow: hidden;
+.start-next {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
 }
-.itinerary-body {
+.route-cards,
+.skill-cards {
   display: grid;
-  gap: 12px;
-  overflow: auto;
-  align-content: start;
-  grid-template-columns: minmax(0, 1fr);
-  overscroll-behavior: contain;
-  padding: 3px;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+.route-cards button {
+  text-align: left;
+  white-space: normal;
+}
+.route-cards button[aria-pressed='true'] {
+  border-color: var(--battle-cyan);
+  color: var(--battle-cyan);
+}
+.skill-card {
+  display: grid;
+  grid-template-columns: 3em minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.6em;
+  background: #102840;
+  border: 1px solid var(--interlude-line);
+  border-radius: 10px;
+}
+.skill-card h3 {
+  font-size: 0.95em;
+}
+.skill-card button {
+  margin: 4px 4px 0 0;
+}
+.skill-card summary {
+  cursor: pointer;
+  color: var(--battle-cyan);
+}
+.itinerary-body :deep(.vignette) {
+  border-radius: 12px;
 }
 .itinerary.managing {
   height: 100%;
@@ -314,7 +435,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   color: #fff;
   text-shadow: 0 1px 4px #030d18;
 }
-.itinerary .paths .path-scene {
+.itinerary .path-scene {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -354,6 +475,7 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   gap: 6px;
 }
 .path-choice b {
+  display: block;
   margin: 3px 0;
 }
 svg {
@@ -454,10 +576,6 @@ svg {
   .finale .pet-icon {
     width: 2.35em;
     height: 2.35em;
-  }
-  .itinerary .path-choice .pet-icon {
-    width: 52px;
-    height: 52px;
   }
   .event .exp-options {
     margin: 0;

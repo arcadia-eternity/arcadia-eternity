@@ -1,25 +1,12 @@
 <script setup lang="ts">
 import ExpeditionImage from './ExpeditionImage.vue'
-import { expeditionArt } from './expeditionArt'
-import { useMediaImage } from '@/composition/useMediaImage'
 import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
-import {
-  FirstAidKit,
-  MagicStick,
-  Medal,
-  TrendCharts,
-  Coin,
-  Stamp,
-  Present,
-  ShoppingBag,
-  Refresh,
-} from '@element-plus/icons-vue'
+import { FirstAidKit, MagicStick, Medal, TrendCharts, Coin, Stamp, Present, Refresh } from '@element-plus/icons-vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
 import { itemArt } from './itemArt'
 import { statList } from '@/utils/teamBuildComparison'
-import VictoryNews from './VictoryNews.vue'
 import CapsuleArt from './CapsuleArt.vue'
 import {
   marketWindow,
@@ -29,7 +16,7 @@ import {
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges } from './labels'
-const props = defineProps<{ content: ExpeditionContent; current: Journey; shop?: boolean }>()
+const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
@@ -54,20 +41,27 @@ const canPreserve = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.preserve(key))),
 )
 const supplies = props.content.rewards.items.filter(d => d.supplyPrice !== undefined).map(d => d.id)
-function source(key: string) {
-  return !props.shop ? 'free' : !merchant.value && supplies.includes(key) ? 'supply' : 'shop'
-}
-const items = computed(() =>
-  props.shop ? [...new Set([...board.value.shelf, ...(merchant.value ? [] : supplies)])] : board.value.free,
-)
+type OfferSource = 'free' | 'shop' | 'supply'
+const items = computed(() => [
+  ...(board.value.resolvedFree?.map(row => row.key) ?? board.value.free).map(key => ({ key, source: 'free' as const })),
+  ...[...new Set([...board.value.shelf, ...(merchant.value ? [] : supplies)])].map(key => ({
+    key,
+    source: !merchant.value && supplies.includes(key) ? ('supply' as const) : ('shop' as const),
+  })),
+])
+const selectedSource = ref<OfferSource>('free')
 function targets(key: string) {
   return market.value.targets(state.value, key)
 }
 const item = props.content.rewards.item
-function name(key: string, promoted = board.value.choices?.[key] && item(key).bind?.mode === 'single') {
+function name(
+  key: string,
+  from: OfferSource,
+  promoted = board.value.choices?.[key] && item(key).bind?.mode === 'single',
+) {
   const d = item(key)
   if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
-  return (promoted ? (props.shop ? '共鸣 · 原价定向' : '共鸣 · 定向') : '') + (d.title ?? rewardName(key))
+  return (promoted ? (from === 'free' ? '共鸣 · 定向' : '共鸣 · 原价定向') : '') + (d.title ?? rewardName(key))
 }
 function detail(key: string, target: string) {
   const reward = item(key)
@@ -81,13 +75,12 @@ function detail(key: string, target: string) {
   const specific = m && reward.gem?.detailFor?.(m, target.slice(target.indexOf('/') + 1), state.value.run)
   return specific || skillChanges(state.value.run, reward, target) || reward.detail
 }
-function action(key: string, target: string) {
+function action(key: string, target: string, from: OfferSource) {
   const m = market.value
-  const from = source(key)
   return from === 'free' ? m.take(key, target) : m.buy(key, target, from)
 }
-function available(key: string, target: string) {
-  return market.value.actions.canExecute(action(key, target))
+function available(key: string, target: string, from: OfferSource) {
+  return market.value.actions.canExecute(action(key, target, from))
 }
 function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   const { actions } = market.value
@@ -96,7 +89,7 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   selected.value = ''
   emit('change', actions.checkpoint.state)
 }
-function choose(key: string) {
+function choose(key: string, from: OfferSource) {
   if (repainting.value) {
     repainting.value = false
     return execute(market.value.redraw(key))
@@ -107,8 +100,11 @@ function choose(key: string) {
     return execute(input)
   }
   const options = targets(key)
-  if (options.length === 1) execute(action(key, options[0]))
-  else selected.value = key
+  if (options.length === 1) execute(action(key, options[0], from))
+  else {
+    selectedSource.value = from
+    selected.value = key
+  }
 }
 const data = useGameDataStore()
 const rarity = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
@@ -132,40 +128,47 @@ function recipient(target: string) {
   return state.value.run.team.find(m => m.id === target.split('/')[0])
 }
 const rewards = computed(() =>
-  items.value.map(key => {
+  items.value.map(({ key, source: from }) => {
     const d = item(key)
-    const options = targets(key)
-    const single = options.length === 1 ? options[0] : undefined
+    const resolved = from === 'free' && board.value.resolvedFree?.find(row => row.key === key)
+    const options = resolved ? [] : targets(key)
+    const single = resolved ? resolved.target : options.length === 1 ? options[0] : undefined
     const owner = board.value.choices?.[key] && options.length ? recipient(options[0]) : undefined
     return {
       key,
+      from,
       rarity: d.rarity,
       symbol: symbols[d.category] ?? Present,
       art: itemArt[key],
       capsule: capsules.get(key),
-      name: name(key),
+      name: name(key, from),
       disabled: preserving.value
-        ? !market.value.actions.canExecute(keepAction(key))
+        ? from !== 'free' || !market.value.actions.canExecute(keepAction(key))
         : repainting.value
-          ? !market.value.actions.canExecute(market.value.redraw(key))
-          : !options.some(t => available(key, t)),
+          ? from !== 'free' || !market.value.actions.canExecute(market.value.redraw(key))
+          : !options.some(t => available(key, t, from)),
       target:
         single && single !== 'party'
           ? displayTarget(single)
           : owner
             ? owner.name + ' · ' + options.length + ' 招可选'
             : '',
-      detail: single ? detail(key, single) : d.detail,
-      price: props.shop
-        ? board.value.sold.includes(key)
-          ? '售罄'
-          : market.value.price(state.value, key, source(key) === 'supply') + ' 赛尔豆'
-        : '',
+      detail: single && !resolved ? detail(key, single) : d.detail,
+      price:
+        from === 'free'
+          ? resolved
+            ? resolved.claimed
+              ? '已领取'
+              : '未选取'
+            : ''
+          : board.value.sold.includes(key)
+            ? '售罄'
+            : market.value.price(state.value, key, from === 'supply') + ' 赛尔豆',
     }
   }),
 )
 type Reward = (typeof rewards.value)[number]
-const rewardId = (reward: Reward) => reward.key
+const rewardId = (reward: Reward) => reward.from + '/' + reward.key
 const shownDetail = ref<string>()
 let press: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined
 let longPressed: string | undefined
@@ -196,13 +199,18 @@ function movePress(event: PointerEvent) {
   if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10)
     cancelPress(event)
 }
+function showFocusedDetail(event: FocusEvent, reward: Reward) {
+  if (event.target instanceof HTMLElement && event.target.matches(':focus-visible')) {
+    shownDetail.value = rewardId(reward)
+  }
+}
 function hideDetail(reward: Reward) {
   if (shownDetail.value === rewardId(reward)) shownDetail.value = undefined
 }
 function selectReward(event: MouseEvent, reward: Reward) {
   if (event.detail !== 0 && longPressed === rewardId(reward)) return
   hideDetail(reward)
-  choose(reward.key)
+  choose(reward.key, reward.from)
 }
 watch(
   () => [board.value, selected.value],
@@ -223,7 +231,7 @@ const targetOptions = computed(() =>
           target,
           species: m ? data.getSpecies(m.species) : undefined,
           title: displayTarget(target),
-          disabled: !available(selected.value, target),
+          disabled: !available(selected.value, target, selectedSource.value),
           detail: item(selected.value).gem
             ? detail(selected.value, target)
             : value && m
@@ -235,29 +243,18 @@ const targetOptions = computed(() =>
       })
     : [],
 )
-const { url: bazaar } = useMediaImage(
-  () => expeditionArt('bazaar'),
-  () => !!props.shop,
-)
 </script>
 <template>
-  <div
-    class="exp-dock market"
-    :class="{ shop }"
-    :style="{ '--shop-scene': bazaar ? 'url(' + bazaar + ')' : undefined }"
-  >
+  <div class="exp-dock market">
     <header>
-      <h2>
-        <component :is="shop ? ShoppingBag : Present" />{{ merchant ? '巡回商人' : shop ? '补给商店' : '战后奖励' }}
-      </h2>
+      <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
-      <VictoryNews v-if="!shop && !selected" :run="state.run" :content="content" />
     </header>
     <div v-if="selected" class="exp-options recipients">
       <div class="selection">
         <button @click="selected = ''">取消</button
         ><ExpeditionImage v-if="selectedArt" :asset="selectedArt" class="selection-item" alt="" /><b>{{
-          name(selected)
+          name(selected, selectedSource)
         }}</b
         ><small>{{ item(selected).detail }}</small>
       </div>
@@ -266,7 +263,7 @@ const { url: bazaar } = useMediaImage(
           v-for="row in targetOptions"
           :key="row.target"
           :disabled="row.disabled"
-          @click="execute(action(selected, row.target))"
+          @click="execute(action(selected, row.target, selectedSource))"
         >
           <PetIcon v-if="row.species" aria-hidden="true" :species="row.species" :id="row.species.num" />
           <span
@@ -277,7 +274,7 @@ const { url: bazaar } = useMediaImage(
     </div>
     <div v-else class="exp-options spoils">
       <button
-        v-if="!shop && !preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
+        v-if="!preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
         class="epic"
         @click="emit('openClue')"
       >
@@ -295,7 +292,7 @@ const { url: bazaar } = useMediaImage(
       >
         <div
           class="reward-card"
-          :data-source="source(r.key)"
+          :data-source="r.from"
           :tabindex="r.disabled && r.detail ? 0 : undefined"
           :aria-label="r.disabled && r.detail ? r.name + ' · ' + r.detail : undefined"
           @pointerenter="$event.pointerType === 'mouse' && (shownDetail = rewardId(r))"
@@ -306,11 +303,7 @@ const { url: bazaar } = useMediaImage(
           @pointercancel="cancelPress"
           @lostpointercapture="cancelPress"
           @contextmenu="r.detail && $event.preventDefault()"
-          @focusin="
-            $event.target instanceof HTMLElement &&
-            $event.target.matches(':focus-visible') &&
-            (shownDetail = rewardId(r))
-          "
+          @focusin="showFocusedDetail($event, r)"
           @focusout="hideDetail(r)"
           @keydown.esc.stop="hideDetail(r)"
         >
@@ -343,11 +336,15 @@ const { url: bazaar } = useMediaImage(
     <footer v-else-if="merchant && !selected">
       <button @click="execute(market.pass())">离开商人</button>
     </footer>
-    <footer v-else-if="!shop && !selected">
+    <footer v-else-if="!selected">
       <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
       <button v-if="canPreserve" @click="preserving = 'shengcai'">生财 · 保留一项重抽</button>
       <button v-if="canKeepAndReroll" @click="preserving = 'reroll'">保留一项重抽</button>
-      <button :disabled="!market.actions.canExecute(market.reroll())" @click="execute(market.reroll())">
+      <button
+        v-if="board.free.length"
+        :disabled="!market.actions.canExecute(market.reroll())"
+        @click="execute(market.reroll())"
+      >
         <Refresh />{{
           market.rerollPrice(state) ? '重抽 · ' + market.rerollPrice(state) + ' 赛尔豆' : '时沙 · 免费重抽'
         }}
@@ -359,7 +356,6 @@ const { url: bazaar } = useMediaImage(
       >
         <Refresh />锁品质 · {{ market.qualityPrice(state) }} 赛尔豆
       </button>
-      <button @click="execute(market.pass())">{{ board.free.length ? '跳过奖励' : '继续行程' }}</button>
     </footer>
   </div>
 </template>
@@ -367,10 +363,10 @@ const { url: bazaar } = useMediaImage(
 .market {
   box-sizing: border-box;
   grid-template-columns: minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
+  min-width: 0;
+  min-height: 0;
 }
 .market header h2,
 .market header strong,
@@ -382,14 +378,6 @@ const { url: bazaar } = useMediaImage(
   display: flex;
   align-items: center;
   gap: 0.45em;
-}
-.market.shop header {
-  padding: 12px;
-  min-height: 64px;
-  border-radius: 10px;
-  background:
-    linear-gradient(90deg, #101c2ae8, #101c2a99),
-    var(--shop-scene, none) center 52% / cover;
 }
 .market header h2 svg {
   color: var(--battle-gold);
@@ -435,7 +423,11 @@ const { url: bazaar } = useMediaImage(
 .grid-targets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
-  gap: 12px;
+  gap: 8px;
+  grid-auto-rows: max-content;
+  align-content: start;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 4px;
@@ -449,7 +441,9 @@ const { url: bazaar } = useMediaImage(
 .spoils button {
   --tint: #c2d8e6;
   gap: 1em;
-  padding: 14px 16px;
+  padding: 9px 11px;
+  height: auto;
+  min-width: 0;
 }
 .spoils .rare {
   --tint: #72dbff;
@@ -517,13 +511,6 @@ const { url: bazaar } = useMediaImage(
   .spoils button .art {
     width: 2em;
     height: 2em;
-  }
-  .spoils button em {
-    float: right;
-    padding: 3px 0 0 9px;
-  }
-  .spoils button > span:last-child {
-    flex: 1;
   }
   .market footer button {
     padding-inline: 9px;

@@ -107,8 +107,9 @@ it('applies two native gem modifiers to exactly one skill on one owner, even aft
     const restored = marketWindow(training, recovered)
     expect(() => restored.actions.execute(restored.take(key, foe.id + '/skill_shuipao'))).toThrow()
     restored.actions.execute(restored.take(key, target))
+    expect(trainingRewards.item(key).targets(restored.actions.checkpoint.state.run)).toHaveLength(0)
+    restored.actions.execute(restored.pass())
     c = restored.actions.checkpoint.state
-    expect(trainingRewards.item(key).targets(c.run)).toHaveLength(0)
   }
   const skills = ['skill_shuipao', 'skill_paida']
   c.run.team[0].skills = skills

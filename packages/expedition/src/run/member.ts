@@ -22,6 +22,7 @@ export const member = z.strictObject({
     .min(1)
     .max(maxEquippedSkills)
     .refine(s => new Set(s).size === s.length),
+  // Legacy checkpoints can still carry this setting. Growth ignores it.
   autoLearn: z.literal(false).optional(),
   forgotten: z
     .array(id)

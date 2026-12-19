@@ -357,7 +357,16 @@ it('settles consecutive native battles with a durable reward window and independ
   const target = content.rewards.item(key).targets(paid.run)[0]
   resume.actions.execute(resume.take(key, target))
   expect(() => resume.actions.execute(resume.take(key, target))).toThrow()
-  const next = resume.actions.checkpoint.state
+  const claimed = resume.actions.checkpoint.state
+  expect(reward(claimed).shelf).toEqual(reward(paid).shelf)
+  expect(reward(claimed).resolvedFree?.map(row => row.key)).toEqual(reward(paid).free)
+  const afterClaim = marketWindow(
+    content,
+    journey(restore(content, scope, checkpointFor(content, scope, 3, claimed)).campaign),
+  )
+  expect(afterClaim.actions.canExecute(afterClaim.reroll())).toBe(false)
+  afterClaim.actions.execute(afterClaim.pass())
+  const next = afterClaim.actions.checkpoint.state
   const { campaign } = await finish(wild(next))
   expect(campaign.profile.wins).toBe(2)
   expect(campaign.run.wins).toBe(2)
@@ -452,6 +461,27 @@ it('does not charge for invalid targets, renew stock by rerolling or use discoun
   expect(reward(market.actions.checkpoint.state).shelf).toEqual(reward(before.state).shelf)
   expect(market.actions.checkpoint.state.run.coins).toBe(60)
 })
+it('keeps paid supplies available after consuming the free pick', async () => {
+  const c = await won()
+  c.run.team[0].hp = 0.8
+  c.run.phase = {
+    kind: 'reward',
+    round: 0,
+    sequence: 0,
+    offers: { free: ['capsule.master', 'potion.large'], shelf: [], sold: [], bound: {} },
+  }
+  const market = marketWindow(content, c)
+  const target = market.targets(c, 'capsule.master')[0]
+  market.actions.execute(market.take('capsule.master', target))
+  expect(market.actions.canExecute(market.take('potion.large', c.run.lead))).toBe(false)
+  const purchase = market.buy('potion', c.run.lead, 'supply')
+  expect(market.actions.canExecute(purchase)).toBe(true)
+  market.actions.execute(purchase)
+  const purchased = market.actions.checkpoint.state
+  expect(purchased.run.team[0].hp).toBe(1)
+  expect(reward(purchased).resolvedFree?.map(row => row.key)).toEqual(['capsule.master', 'potion.large'])
+})
+
 it('combines registered relics in priority order and applies milestone rewards after income', () => {
   const extra = registerRewards({
     ...standardEconomy,
@@ -634,7 +664,8 @@ it('grants golden capsules at victories 10 and 30 and still consumes the whole f
     expect(new Set(free).size).toBe(slots)
     const [key, second] = free
     market.actions.execute(market.take(key, market.targets(dealt, key)[0]))
-    expect(market.actions.checkpoint.state.run.phase.kind).toBe('road')
+    expect(reward(market.actions.checkpoint.state).free).toEqual([])
+    expect(reward(market.actions.checkpoint.state).resolvedFree?.find(row => row.claimed)?.key).toBe(key)
     expect(() => market.actions.execute(market.take(second, 'party'))).toThrow()
   }
   expect(c.run.relics['gold-capsule']).toBe(2)
