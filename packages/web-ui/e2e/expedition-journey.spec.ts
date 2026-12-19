@@ -117,6 +117,21 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   expect(bounds).toEqual(viewport)
   expect(bounds?.y).toBe(0)
 
+  const market = screen.locator('.market.shop')
+  const ragePotion = market.locator('.reward-card').filter({ hasText: '高级怒气药剂' })
+  const tooltip = page.getByRole('tooltip').filter({ hasText: '下一战开场怒气 +30' })
+  const horizontalOverflow = (element: Element) => element.scrollWidth - element.clientWidth
+  const expectMarketFits = async () => {
+    expect(await market.evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
+    expect(await market.locator('.spoils').evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
+  }
+  await expectMarketFits()
+  await expect(ragePotion).not.toContainText('下一战开场怒气 +30')
+  await ragePotion.hover()
+  await expect(tooltip).toBeVisible()
+  await market.getByRole('heading').hover()
+  await expect(tooltip).toBeHidden()
+
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(screen).toHaveJSProperty('clientWidth', 390)
   await expect(screen).toHaveJSProperty('scrollWidth', 390)
@@ -124,6 +139,20 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(screen.getByRole('heading', { name: '补给商店' })).toBeAttached()
   await expect(screen.getByRole('heading', { name: '战后奖励' })).toBeAttached()
   const itemIcon = screen.locator('.market.shop button').filter({ hasText: '高级怒气药剂' }).locator('img.item-icon')
+  await expectMarketFits()
+  await ragePotion.scrollIntoViewIfNeeded()
+  const point = (await ragePotion.boundingBox())!
+  const touch = await page.context().newCDPSession(page)
+  const coins = await market.locator('header strong').innerText()
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
+  })
+  await expect(tooltip).toBeVisible()
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(market.locator('header strong')).toHaveText(coins)
+  await expect(ragePotion).toBeVisible()
+  await touch.detach()
   await expect(itemIcon).toHaveJSProperty('complete', true)
   await expect(itemIcon).not.toHaveJSProperty('naturalWidth', 0)
   await expect(screen.locator('.path-scene')).toHaveAttribute('src', /wreck-passage|water-battle/)
