@@ -13,6 +13,7 @@ import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
 const props = defineProps<{ run: Run; busy: boolean; content: ExpeditionContent }>()
 const emit = defineEmits<{ throw: [key: Capsule]; pass: []; recruit: [choice: string] }>()
+const hasVacancy = computed(() => props.run.team.length < 6)
 const selecting = ref(false)
 const selected = ref('')
 const outgoing = computed(() => props.run.team.find(m => m.id === selected.value))
@@ -20,14 +21,19 @@ const incoming = computed(() => (props.run.phase.kind === 'recruit' ? props.run.
 const nextLead = computed(() => {
   if (!incoming.value || !selected.value) return
   const { run } = props
-  const team =
-    selected.value === 'append'
-      ? [...run.team, incoming.value]
-      : run.team.map(m => (m.id === selected.value ? incoming.value! : m))
+  const team = run.team.map(m => (m.id === selected.value ? incoming.value! : m))
   return openingMember({ ...run, team, lead: run.lead === selected.value ? incoming.value.id : run.lead })
 })
+function join() {
+  if (props.busy) return
+  if (hasVacancy.value) {
+    emit('recruit', 'append')
+    return
+  }
+  selecting.value = true
+}
 function confirm() {
-  if (!selected.value || props.busy) return
+  if (!outgoing.value || props.busy) return
   emit('recruit', selected.value)
   selecting.value = false
   selected.value = ''
@@ -79,11 +85,11 @@ function supplies() {
       <button class="battle-control self-center" :disabled="busy" @click="emit('pass')">放弃捕捉</button>
     </template>
     <div v-else class="actions">
-      <button class="battle-control" :disabled="busy" @click="selecting = true">
-        {{ run.team.length < 6 ? '加入队伍' : '选择离队队员' }}
+      <button class="battle-control" :disabled="busy" @click="join">
+        {{ hasVacancy ? '加入队伍' : '选择离队队员' }}
       </button>
       <ExpeditionSelection
-        v-if="selecting && incoming"
+        v-if="!hasVacancy && selecting && incoming"
         title="招募入队"
         @close="
           () => {
@@ -95,15 +101,7 @@ function supplies() {
         <div class="selection-grid">
           <section class="selection-options">
             <h3>当前队伍 {{ run.team.length }}/6</h3>
-            <button v-if="run.team.length < 6" :aria-pressed="selected === 'append'" @click="selected = 'append'">
-              空位
-            </button>
-            <ExpeditionParty
-              :run="run"
-              :selected="selected"
-              :disabled="run.team.length < 6"
-              @select="selected = $event"
-            />
+            <ExpeditionParty :run="run" :selected="selected" @select="selected = $event" />
           </section>
           <div class="selection-grid">
             <section v-for="m in outgoing ? [incoming, outgoing] : [incoming]" :key="m.id" class="selection-options">
@@ -114,7 +112,7 @@ function supplies() {
         </div>
         <template #actions>
           <span v-if="nextLead && nextLead.id !== openingMember(run)?.id">新首发 {{ nextLead.name }}</span>
-          <button :disabled="!selected || busy" @click="confirm">
+          <button :disabled="!outgoing || busy" @click="confirm">
             {{ outgoing ? '换下 ' + outgoing.name + '，招募 ' + incoming.name : '确认招募 ' + incoming.name }}
           </button>
         </template>
