@@ -352,3 +352,36 @@ test('claiming a reward keeps the supply and itinerary columns on the settlement
   expect(await itinerary.boundingBox()).toEqual(before)
   await expect(page.locator('.battle-scene')).toHaveCount(0)
 })
+
+test('the camp mushroom opens the recall editor and returns to the route', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await prepareLocalBattle(page)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageCamp()
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const camp = page.getByRole('dialog', { name: '篝火营地' })
+  await camp
+    .getByRole('button', { name: /使用回忆蘑菇/ })
+    .first()
+    .click()
+  const editor = page.getByRole('dialog', { name: /回忆 1 次/ })
+  await expect(editor).toBeVisible()
+  await editor.locator('.selection-options').first().getByRole('button').first().click()
+  await editor.locator('.selection-options').nth(1).getByRole('button').first().click()
+  await editor.getByRole('button', { name: /确认回忆|用 .* 替换/ }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '结束回忆' })).toHaveCount(0)
+  await expect(camp).toHaveCount(0)
+  const routes = page.getByRole('group', { name: '选择路线' })
+  await routes.getByRole('button').first().click()
+  await expect(page.getByRole('button', { name: '下一战', exact: true })).toBeEnabled()
+  expect(errors).toEqual([])
+})
