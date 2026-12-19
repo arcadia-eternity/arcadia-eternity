@@ -269,6 +269,7 @@ onBeforeUnmount(() => {
     :commands-pending="pending"
     :skip-knockout="caughtInBattle"
     :scene-background="sceneBackground"
+    skip-loading-screen
   >
     <template #commands="{ tab, actions, submit, close }">
       <PivotTray

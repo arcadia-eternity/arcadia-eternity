@@ -19,7 +19,7 @@ export function useBattleStartup({
   setupDisconnectHandlers,
   snapshotSelection,
 }: {
-  props: { readonly replayMode: boolean; readonly localReportId?: string }
+  props: { readonly replayMode: boolean; readonly localReportId?: string; readonly skipLoadingScreen?: boolean }
   stage: BattleStage
   timeline: ReturnType<typeof useBattleTimeline>
   battleEntered: Ref<boolean>
@@ -63,7 +63,9 @@ export function useBattleStartup({
   } = preparation
   // The resource handshake can finish before the loading screen's exit animation.
   const loadingFinished = ref(false)
-  const battlePresentationReady = computed(() => isFullyLoaded.value && loadingFinished.value)
+  const battlePresentationReady = computed(
+    () => isFullyLoaded.value && (props.skipLoadingScreen || loadingFinished.value),
+  )
   const isReplayFullyLoaded = computed(
     () => props.replayMode && isFullyLoaded.value && store.replaySnapshots.length > 0,
   )
@@ -215,8 +217,7 @@ export function useBattleStartup({
     ])
   }
 
-  // The battle stays frozen behind the loading screen: the ready handshake, music and
-  // the entry animation start only after the loader has finished its exit.
+  // Start the handshake after preparation and, if shown, the loading screen exit.
   let startupRunning = false
   async function enterBattle() {
     if (startupRunning || battleEntered.value) return

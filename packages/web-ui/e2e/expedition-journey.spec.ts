@@ -164,9 +164,27 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(team.getByRole('button').nth(1)).toContainText('首发')
   await expect(screen.getByRole('heading', { name: '补给商店' })).toBeVisible()
   await screen.getByRole('button', { name: '返回行程' }).click()
+  await page.evaluate(() => {
+    const voyage = document.querySelector('.voyage')!
+    const selector = '[data-testid="battle-loading-overlay"]'
+    const observer = new MutationObserver(records => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) {
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) {
+            voyage.setAttribute('data-saw-battle-loading', '')
+            observer.disconnect()
+            return
+          }
+        }
+      }
+    })
+    observer.observe(voyage, { childList: true, subtree: true })
+  })
   await screen.getByRole('button', { name: /跳过奖励|继续行程/ }).click()
   await expect(screen).toHaveCount(0)
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('.voyage[data-saw-battle-loading]')).toHaveCount(0)
 })
 
 test('Next Battle opens an event and waits for the decision line', async ({ page }) => {
