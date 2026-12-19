@@ -12,6 +12,7 @@ it('invalidates a pending result after a snapshot, a replay seek and disposal', 
   const store = useBattleStore()
   const scope = effectScope()
   const replay = ref(false)
+  const skipKnockout = ref(false)
   const playVictorySound = vi.fn()
   const result = scope.run(() =>
     useBattleFinish(
@@ -27,6 +28,7 @@ it('invalidates a pending result after a snapshot, a replay seek and disposal', 
         },
       },
       replay,
+      () => skipKnockout.value,
     ),
   )!
   async function end() {
@@ -53,6 +55,14 @@ it('invalidates a pending result after a snapshot, a replay seek and disposal', 
   await nextTick()
   await end()
   expect(playVictorySound).toHaveBeenCalledTimes(4)
+  store.isBattleEnd = false
+  await nextTick()
+  skipKnockout.value = true
+  await end()
+  expect(result.showKoBanner.value).toBe(false)
+  expect(playVictorySound).toHaveBeenCalledTimes(4)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(result.showBattleEndUI.value).toBe(true)
   scope.stop()
   expect(vi.getTimerCount()).toBe(0)
   expect(result.showBattleEndUI.value).toBe(false)

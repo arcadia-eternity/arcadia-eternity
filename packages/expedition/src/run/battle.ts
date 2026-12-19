@@ -322,8 +322,15 @@ export function observeBattle(
       if (e.invitation)
         return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }
       const family = content.forSpecies(target.species)
+      // Route wildlife can be caught before it faints. Reserved targets and the
+      // finale encounters keep their post-battle opportunity.
+      const postBattleCapture = !content.world || e.kind !== 'wild' || stage?.wild || chapterFor(run.wins) === 6
       const capture =
-        e.capture && family && content.canCapture(family, profile, e.kind) && Object.values(next.capsules).some(Boolean)
+        postBattleCapture &&
+        e.capture &&
+        family &&
+        content.canCapture(family, profile, e.kind) &&
+        Object.values(next.capsules).some(Boolean)
       if (captured) {
         if (!e.capture || !canThrowCapsule(content, c)) throw Error('Capture unavailable')
         const spent =

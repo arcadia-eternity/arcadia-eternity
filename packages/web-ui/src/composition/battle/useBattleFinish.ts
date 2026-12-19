@@ -7,7 +7,11 @@ type FinishStage = Pick<BattleStage, 'playVictorySound' | 'gsapSet' | 'gsapTimel
   petSprites: Readonly<Ref<Record<'left' | 'right', BattleStage['petSprites']['value']['left'] | null>>>
 }
 
-export function useBattleFinish(stage: FinishStage, isReplayMode: Readonly<Ref<boolean>>) {
+export function useBattleFinish(
+  stage: FinishStage,
+  isReplayMode: Readonly<Ref<boolean>>,
+  skipKnockout?: () => boolean,
+) {
   const store = useBattleStore()
   const showBattleEndUI = ref(!isReplayMode.value && store.isBattleEnd)
   const showKoBanner = ref(false)
@@ -32,6 +36,7 @@ export function useBattleFinish(stage: FinishStage, isReplayMode: Readonly<Ref<b
             showBattleEndUI.value = true
           }, delay)
       }
+      if (skipKnockout?.()) return reveal(0)
       const { victor } = store
       const won = !!victor && victor === store.currentPlayer?.id
       for (const side of ['left', 'right'] as const) {

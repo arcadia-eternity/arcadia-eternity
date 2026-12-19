@@ -142,6 +142,8 @@ async function win(current: Journey) {
     expect(battle.status).toBe(BattleStatus.Ended)
     let settled = reload(journey((await observer.settle(current)).campaign))
     expect(settled.run.wins).toBe(current.run.wins + 1)
+    if (current.run.phase.kind === 'battle' && current.run.phase.encounter.kind === 'wild')
+      expect(settled.run.phase.kind).toBe('reward')
     if (settled.run.phase.kind === 'capture') {
       const capture = captureWindow(game, settled)
       capture.actions.execute(capture.pass())

@@ -42,6 +42,7 @@ interface Props {
   enableDeveloperMode?: boolean
   commandTabs?: readonly CommandTab[]
   commandsPending?: boolean
+  skipKnockout?: () => boolean
   sceneBackground?: string
   spectatorMode?: boolean
 }
@@ -92,7 +93,7 @@ const {
   rightSkin,
   spriteTransition,
 } = stage.media
-const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode)
+const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode, () => props.skipKnockout?.() ?? false)
 const { opponentDisconnected, selfDisconnected, reconnecting, disconnectGraceTime, setupDisconnectHandlers } =
   useBattleConnection({
     spectator: isSpectatorMode,
