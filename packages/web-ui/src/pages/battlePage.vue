@@ -44,6 +44,7 @@ interface Props {
   commandsPending?: boolean
   skipKnockout?: () => boolean
   sceneBackground?: string
+  skipLoadingScreen?: boolean
   spectatorMode?: boolean
 }
 
@@ -278,7 +279,7 @@ const navigateToHome = async () => {
         :style="{ transform: `translate(-50%, -50%) scale(${battleViewScale})` }"
       >
         <BattleLoading
-          v-if="!battlePresentationReady"
+          v-if="!battlePresentationReady && (!skipLoadingScreen || loadingError)"
           :left="currentPlayer"
           :right="opponentPlayer"
           :tasks="loadingTasks"
