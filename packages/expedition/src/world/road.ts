@@ -66,7 +66,7 @@ export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey
   return road.actions.checkpoint.state
 }
 
-export function roadWindow(content: ExpeditionContent, c: Journey) {
+export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?: string) {
   const world = requiredWorld(content)
   if (c.run.recall || c.run.phase.kind !== 'road') throw Error('Not on the road')
   validateRoute(content, c.run)
@@ -185,10 +185,20 @@ export function roadWindow(content: ExpeditionContent, c: Journey) {
     }),
     { canExecute: (state, key, on) => state.run.team.some(m => m.id === key && (m.autoLearn !== false) !== on) },
   )
-  const { choose, event, skip } = eventActions(content, world, c, (next, stop) =>
-    enterBattle(next, encounterFor(content, next.run, stop)),
+  const { choose, event, skip } = eventActions(
+    content,
+    world,
+    c,
+    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
+    forcedEvent,
   )
-  const window = identity(content.revision, c.run.serial, 'road', JSON.stringify(runSchema.parse(c.run)))
+  const window = identity(
+    content.revision,
+    c.run.serial,
+    'road',
+    JSON.stringify(runSchema.parse(c.run)),
+    ...(forcedEvent ? [forcedEvent] : []),
+  )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
     [lead, replace, remove, equip, autoLearn, proceed, choose, cancelContract],

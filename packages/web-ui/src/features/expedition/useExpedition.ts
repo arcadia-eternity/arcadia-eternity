@@ -16,14 +16,20 @@ import { usePlayerStore } from '@/stores/player'
 import { profileReady, profileStatus } from '@/services/profile'
 import { openExpeditionEnvironment, type ExpeditionEnvironment } from './environment'
 
-export function useExpedition() {
+export function useExpedition(devStore?: () => SaveStore) {
   const toy = import.meta.env.MODE === 'expedition-toy'
   const player = toy ? undefined : usePlayerStore()
   const toyOwner = toy ? useToyOwner() : undefined
   const accountKey = computed(() =>
-    toyOwner ? toyOwner.value : player?.isInitialized && profileReady() ? player.id : undefined,
+    devStore
+      ? 'expedition-dev'
+      : toyOwner
+        ? toyOwner.value
+        : player?.isInitialized && profileReady()
+          ? player.id
+          : undefined,
   )
-  const blocked = computed(() => !toy && profileStatus.value === 'blocked')
+  const blocked = computed(() => !devStore && !toy && profileStatus.value === 'blocked')
   const environment = shallowRef<ExpeditionEnvironment>()
   const saves = shallowRef<SaveStore>()
   const saved = shallowRef<Checkpoint>()
@@ -65,7 +71,7 @@ export function useExpedition() {
       const env = await openExpeditionEnvironment('standard', signal)
       if (signal.aborted) return await env.close()
       environment.value = env
-      const storage = toy ? toyLocalStore(account) : lampLocalStore(account)
+      const storage = devStore ? devStore() : toy ? toyLocalStore(account) : lampLocalStore(account)
       const record = await storage.read()
       signal.throwIfAborted()
       const cp =

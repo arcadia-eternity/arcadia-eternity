@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ExpeditionImage from './ExpeditionImage.vue'
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
 import { roadWindow, standardLength, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -9,6 +9,7 @@ import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
+import { forcedExpeditionEvent } from './expeditionConsole'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; current: Journey; preview?: boolean }>()
@@ -16,7 +17,8 @@ const emit = defineEmits<{ change: [next: Journey] }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const run = computed(() => props.current.run)
-const road = computed(() => roadWindow(props.content, props.current))
+const forcedEvent = inject(forcedExpeditionEvent, undefined)
+const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.event)
 const contract = computed(() => road.value.contract)

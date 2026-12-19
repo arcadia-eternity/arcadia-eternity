@@ -14,9 +14,17 @@ import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
+import { createDevSaveStore, useExpeditionConsole } from './expeditionConsole'
 import { useVoyageMedia } from './useVoyageMedia'
 import { journeyBackdrop } from './roadScene'
 import './expedition.css'
+
+const debug =
+  import.meta.env.DEV &&
+  import.meta.env.MODE !== 'expedition-toy' &&
+  new URLSearchParams(window.location.search).get('expeditionDev') === '1'
+const expedition = useExpedition(debug ? createDevSaveStore : undefined)
+if (debug) useExpeditionConsole(expedition)
 
 const {
   view,
@@ -33,7 +41,7 @@ const {
   reload,
   change,
   depart,
-} = useExpedition()
+} = expedition
 onMounted(() => {
   void loadExpeditionArt().catch(error => console.warn('远征素材包加载失败', error))
 })
@@ -73,7 +81,7 @@ const companions = computed(() => {
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
-      <CloudArchive :content="content" :local="saved" :store="saves" @restored="saved = $event" />
+      <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
       <ArchiveButton :content="content" :profile="campaign.profile" />
       <h1>阿卡迪亚<em>远征</em></h1>
       <div class="voyage-cast">
