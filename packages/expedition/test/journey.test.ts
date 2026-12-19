@@ -232,7 +232,7 @@ it('uses a living substitute for a fainted lead and restores the preference afte
   expect(opening()).toBe(lead.id)
 })
 
-it('applies opening health ratios while omitting fainted members, and leaves eggs alone on defeat', async () => {
+it('applies opening health ratios while retaining fainted members, and leaves eggs alone on defeat', async () => {
   const team = twoMembers()
   team.run.team[0].hp = 0
   team.run.team[1].hp = 0.4
@@ -243,9 +243,13 @@ it('applies opening health ratios while omitting fainted members, and leaves egg
     await system.ready()
     await system.waitForPendingDecision()
     const player = (await system.getState(undefined, true)).players[0]
-    expect(player.team).toHaveLength(1)
-    expect(player.activePet).toBe(team.run.team[1].id)
-    expect(player.team![0].currentHp).toBe(Math.round(player.team![0].maxHp * 0.4))
+    const [fainted, active] = player.team!
+    expect(player.team!.map(member => member.id)).toEqual(team.run.team.map(member => member.id))
+    expect(fainted.currentHp).toBe(0)
+    expect(player.activePet).toBe(active.id)
+    expect(active.currentHp).toBe(Math.round(active.maxHp * 0.4))
+    const actions = await system.getAvailableSelection(player.id)
+    expect(actions.some(action => action.type === 'switch' && action.pet === fainted.id)).toBe(false)
     await system.submitAction({ type: 'surrender', player: player.id })
     const result = await watch.settle(sent)
     expect(result.campaign.run.phase.kind).toBe('failed')

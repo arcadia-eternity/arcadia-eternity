@@ -19,7 +19,7 @@ const initialMark = z.strictObject({
 const marks = z.array(initialMark).max(64).optional()
 const playerOpening = z.strictObject({ rage: z.int().nonnegative().optional(), activePet: identity.optional(), marks })
 const petOpening = z.strictObject({
-  hp: z.union([z.int().positive(), z.strictObject({ ratio: z.number().positive().max(1) })]).optional(),
+  hp: z.union([z.int().nonnegative(), z.strictObject({ ratio: z.number().positive().max(1) })]).optional(),
   marks,
 })
 const openingSchema = z.strictObject({
@@ -81,6 +81,10 @@ export function prepareOpening(battle: Battle, input: unknown, resolveMark?: (id
     if (setup?.rage !== undefined && setup.rage > player.maxRage) throw new Error('Invalid opening rage')
     if (setup?.activePet && !player.team.some(pet => pet.id === setup.activePet))
       throw new Error('Opening starter must belong to its player')
+    if (player.team.some(pet => opening.pets?.[pet.id]?.hp === 0)) {
+      if (!setup?.activePet || opening.pets?.[setup.activePet]?.hp === 0)
+        throw new Error('Opening with fainted pets requires a living starter')
+    }
     plan(player, setup?.marks)
     for (const pet of player.team) {
       const member = opening.pets?.[pet.id]
@@ -106,8 +110,10 @@ export function installOpening(battle: Battle) {
     }
     for (const pet of player.team) {
       const hp = plan.input.pets?.[pet.id]?.hp
-      if (hp !== undefined)
+      if (hp !== undefined) {
         pet.currentHp = typeof hp === 'number' ? hp : Math.max(1, Math.round(pet.stat.maxHp * hp.ratio))
+        if (hp === 0) pet.isAlive = false
+      }
     }
   }
   for (const { owner, base, spec, params } of plan.installations) {
