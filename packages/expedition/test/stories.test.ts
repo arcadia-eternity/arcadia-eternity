@@ -509,9 +509,16 @@ it('keeps the marked teammate across a save and grants the reply once without co
   expect(roadWindow(game, complete).event).toBeUndefined()
 })
 
-it('records the garden sighting or gives the flower nectar at the chapter exit after reload', () => {
+function healthyReserve(game: typeof content, state: Journey) {
+  const campaign = standardCampaign(game, 'profile')
+  return launch(game, campaign, `${state.run.seed}-reserve`, [starterOptions(game, campaign.profile, 'xiuxiu').choice])
+    .run.team[0]
+}
+
+it.each([0, 0.25])('offers flower nectar at the chapter exit after reload with starting HP %s', hp => {
   const { c, choose } = sample('starlight', 'bug')
-  c.run.team[0].hp = 0.25
+  c.run.team[0].hp = hp
+  if (hp === 0) c.run.team.push(healthyReserve(content, c))
   const scene = choose(c, 'escort')
   expect(scene.profile.discoveries).toMatchObject([{ species: 'pet_xingxiaopiao' }])
   expect(scene.run.wins).toBe(c.run.wins + 1)
@@ -525,7 +532,7 @@ it('records the garden sighting or gives the flower nectar at the chapter exit a
   expect(road.event?.id).toBe('starlight-bloom')
   road.actions.execute(road.choose(c.run.lead))
   const healed = checkpoint(road.actions.checkpoint.state)
-  expect(healed.run.team[0].hp).toBe(0.75)
+  expect(healed.run.team[0].hp).toBe(hp + 0.5)
   expect(healed.run.wins).toBe(48)
   expect(roadWindow(game, healed).event).toBeUndefined()
 })
@@ -574,11 +581,15 @@ it.each([
   branch.actions.execute(branch.proceed(chosen.key))
   const battle = reload(branch.actions.checkpoint.state)
   const arrived = reload({ ...battle, run: { ...battle.run, wins: 11, phase: { kind: 'road' } } })
+  if (kind === 'ice') {
+    arrived.run.team[0].hp = 0
+    arrived.run.team.push(healthyReserve(content, arrived))
+  }
   const result = roadWindow(game, arrived)
   expect(result.event?.id).toBe(arrival)
   result.actions.execute(result.choose(kind === 'ice' ? arrived.run.lead : 'join'))
   const settled = reload(result.actions.checkpoint.state)
-  if (kind === 'ice') expect(settled.run.team[0].hp).toBe(0.75)
+  if (kind === 'ice') expect(settled.run.team[0].hp).toBe(0.25)
   else expect(settled.run.team.at(-1)?.species).toBe('pet_abao')
   expect(roadWindow(game, settled).event).toBeUndefined()
 })

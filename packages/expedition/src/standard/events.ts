@@ -64,11 +64,11 @@ function share(
 }
 function heal(ctx: EventContext, label: string): EventOption[] {
   return ctx.current.run.team
-    .filter(m => m.hp > 0 && m.hp < 1)
+    .filter(m => m.hp < 1)
     .map(m => ({
       key: 'heal-' + m.id,
       label: label + ' · ' + m.name,
-      detail: Math.ceil(m.hp * 100) + '% → 100%',
+      detail: m.hp === 0 ? '复活至 100% 体力' : Math.ceil(m.hp * 100) + '% → 100%',
       apply: c => change(c, m.id, m => ({ ...m, hp: 1 })),
     }))
 }
