@@ -41,8 +41,7 @@ const board = computed(() => {
 const selected = ref('')
 const selectedArt = computed(() => itemArt[selected.value])
 const preserving = ref<'shengcai' | 'reroll'>()
-const counterPreview = ref<(typeof market.value.shops)[number]['key']>()
-const preview = computed(() => market.value.shops.find(offer => offer.key === counterPreview.value))
+const merchant = computed(() => state.value.run.phase.kind === 'reward' && state.value.run.phase.merchant)
 const canKeepAndReroll = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.keepAndReroll(key))),
 )
@@ -56,9 +55,11 @@ const canPreserve = computed(() =>
 )
 const supplies = props.content.rewards.items.filter(d => d.supplyPrice !== undefined).map(d => d.id)
 function source(key: string) {
-  return !props.shop ? 'free' : supplies.includes(key) ? 'supply' : 'shop'
+  return !props.shop ? 'free' : !merchant.value && supplies.includes(key) ? 'supply' : 'shop'
 }
-const items = computed(() => (props.shop ? [...new Set([...board.value.shelf, ...supplies])] : board.value.free))
+const items = computed(() =>
+  props.shop ? [...new Set([...board.value.shelf, ...(merchant.value ? [] : supplies)])] : board.value.free,
+)
 function targets(key: string) {
   return market.value.targets(state.value, key)
 }
@@ -93,7 +94,6 @@ function execute(input: Parameters<typeof market.value.actions.execute>[0]) {
   if (!actions.canExecute(input)) return
   actions.execute(input)
   selected.value = ''
-  counterPreview.value = undefined
   emit('change', actions.checkpoint.state)
 }
 function choose(key: string) {
@@ -205,7 +205,7 @@ function selectReward(event: MouseEvent, reward: Reward) {
   choose(reward.key)
 }
 watch(
-  () => [board.value, selected.value, counterPreview.value],
+  () => [board.value, selected.value],
   () => {
     cancelPress()
     shownDetail.value = undefined
@@ -247,7 +247,9 @@ const { url: bazaar } = useMediaImage(
     :style="{ '--shop-scene': bazaar ? 'url(' + bazaar + ')' : undefined }"
   >
     <header>
-      <h2><component :is="shop ? ShoppingBag : Present" />{{ shop ? '补给商店' : '战后奖励' }}</h2>
+      <h2>
+        <component :is="shop ? ShoppingBag : Present" />{{ merchant ? '巡回商人' : shop ? '补给商店' : '战后奖励' }}
+      </h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
       <VictoryNews v-if="!shop && !selected" :run="state.run" :content="content" />
     </header>
@@ -273,23 +275,7 @@ const { url: bazaar } = useMediaImage(
         </button>
       </div>
     </div>
-    <div v-else-if="shop && preview" class="exp-options spoils">
-      <div class="counters">
-        <button @click="counterPreview = undefined">返回货架</button>
-        <button @click="execute(market.counter(preview.key))">换入{{ preview.title }}</button>
-      </div>
-      <div v-for="row in preview.items" :key="row.key">
-        <b>{{ name(row.key, row.targets.length > 1 && item(row.key).bind?.mode === 'single') }}</b>
-        <small v-if="row.targets.length">{{ row.targets.map(displayTarget).join('、') }}</small>
-        <strong>{{ market.price(state, row.key, false) }} 赛尔豆</strong>
-      </div>
-    </div>
     <div v-else class="exp-options spoils">
-      <div v-if="shop && market.shops.length" class="counters">
-        <button v-for="offer in market.shops" :key="offer.key" @click="counterPreview = offer.key">
-          {{ offer.title }} · {{ offer.size }} 件
-        </button>
-      </div>
       <button
         v-if="!shop && !preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
         class="epic"
@@ -309,6 +295,7 @@ const { url: bazaar } = useMediaImage(
       >
         <div
           class="reward-card"
+          :data-source="source(r.key)"
           :tabindex="r.disabled && r.detail ? 0 : undefined"
           :aria-label="r.disabled && r.detail ? r.name + ' · ' + r.detail : undefined"
           @pointerenter="$event.pointerType === 'mouse' && (shownDetail = rewardId(r))"
@@ -352,6 +339,9 @@ const { url: bazaar } = useMediaImage(
         }}</span
       >
       <button @click="preserving = undefined">取消</button>
+    </footer>
+    <footer v-else-if="merchant && !selected">
+      <button @click="execute(market.pass())">离开商人</button>
     </footer>
     <footer v-else-if="!shop && !selected">
       <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
@@ -421,22 +411,6 @@ const { url: bazaar } = useMediaImage(
 .spoils button:focus-visible,
 .spoils button:hover:enabled {
   background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 35%, #111e2e), #162b41);
-}
-.spoils > div:not(.counters, .reward-card) {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: 12px;
-}
-.counters {
-  grid-column: 1/-1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.market .counters button {
-  padding: 0.5em 0.9em;
-  color: var(--battle-gold);
 }
 .market svg {
   width: 1.15em;

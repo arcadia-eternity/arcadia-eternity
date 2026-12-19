@@ -1,3 +1,4 @@
+import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
@@ -55,6 +56,7 @@ export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey
   const [o] = road.offers
   if (
     road.event ||
+    road.merchant ||
     road.offers.length !== 1 ||
     o.scan ||
     !o.stop.ordinary ||
@@ -192,6 +194,26 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
     forcedEvent,
   )
+  const stalls = forcedEvent ? [] : merchantStalls(content, c)
+  const merchant = stalls.length
+    ? {
+        id: 'visiting-merchant',
+        speaker: undefined,
+        title: '巡回商人',
+        text: '路边的巡回商人掀开货箱。临走前，他只来得及打开一个专柜。',
+        options: [
+          ...stalls.map(s => ({ key: s.key, label: '逛' + s.title, detail: s.size + ' 件商品' })),
+          { key: 'leave', label: '继续赶路' },
+        ] as NonNullable<typeof event>['options'],
+      }
+    : undefined
+  const visitMerchant = defineAction(
+    'road.merchant',
+    z.tuple([id]),
+    (state: Journey, key) =>
+      stalls.find(s => s.key === key)?.next ?? { ...state, run: { ...state.run, merchantVisitedAt: state.run.wins } },
+    { canExecute: (state, key) => state.run === c.run && !!merchant && merchant.options.some(o => o.key === key) },
+  )
   const window = identity(
     content.revision,
     c.run.serial,
@@ -201,8 +223,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, remove, equip, autoLearn, proceed, choose, cancelContract],
-    state => state.run.phase.kind === 'battle' || state.run.visit !== c.run.visit,
+    [lead, replace, remove, equip, autoLearn, proceed, choose, visitMerchant, cancelContract],
+    state =>
+      state.run.phase.kind !== 'road' ||
+      state.run.visit !== c.run.visit ||
+      state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )
   return {
     actions,
@@ -219,6 +244,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     proceed,
     choose,
     event,
+    merchant,
+    visitMerchant,
     forecast: { ...forecast(world, c.run), mechanics: bossForecast(c.run) },
   }
 }

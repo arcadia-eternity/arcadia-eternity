@@ -41,6 +41,7 @@ const phase = z.discriminatedUnion('kind', [
     kind: z.literal('reward'),
     round: count,
     redrawUsed: z.literal(true).optional(),
+    merchant: z.literal(true).optional(),
     counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
     sequence: count,
     offers: z
@@ -114,6 +115,7 @@ export const runSchema = z
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
+    merchantVisitedAt: count.max(56).optional(),
     visit: z.strictObject({ wins: count.max(56), id, choice: id }).optional(),
     missed: z.strictObject({ wins: count.max(56), species: id }).optional(),
     dream: z.strictObject({ wins: count.max(48), species: id, source: count.max(48) }).optional(),

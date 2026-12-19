@@ -96,6 +96,37 @@ test('renders the finale scenery and battle warning from a fixed checkpoint', as
   await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
 })
 
+test('visits the merchant as a road event after supplies', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageOrdinaryReward(true)
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(page.locator('.market').getByRole('heading', { name: '战后奖励' })).toBeVisible()
+  await expect(page.locator('.market').getByRole('button', { name: /专柜|逛.*柜/ })).toHaveCount(0)
+  await button('结束补给').click()
+  await button('拜访巡回商人').click()
+  const dialogue = page.getByRole('dialog', { name: '巡回商人' })
+  await expect(dialogue).toBeVisible()
+  await dialogue
+    .getByRole('button', { name: /逛.*柜/ })
+    .first()
+    .click()
+  const market = page.locator('.market')
+  await expect(market.getByRole('heading', { name: '巡回商人' })).toBeVisible()
+  await expect(market.locator('[data-source="shop"]').first()).toBeVisible()
+  await expect(market.locator('[data-source="free"], [data-source="supply"]')).toHaveCount(0)
+  await button('离开商人').click()
+  await expect(button('拜访巡回商人')).toHaveCount(0)
+  await expect(page.locator('button.path-choice').or(button('下一战')).first()).toBeVisible()
+})
+
 test('battle rewards, shop and team preparation share the next encounter screen', async ({ page }) => {
   test.setTimeout(90_000)
   await prepareLocalBattle(page)

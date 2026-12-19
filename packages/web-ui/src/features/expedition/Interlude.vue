@@ -27,6 +27,7 @@ const epilogue = computed(() =>
 )
 
 const marketOpen = computed(() => run.value.phase.kind === 'reward' && !run.value.recall)
+const merchantOpen = computed(() => run.value.phase.kind === 'reward' && run.value.phase.merchant === true)
 const readingClue = ref(false)
 const clue = computed(() => (marketOpen.value ? marketWindow(props.content, current.value).clue : undefined))
 watch(
@@ -52,6 +53,10 @@ const roadPreview = computed(() => {
 
 function finishMarketOrRecall(next: Journey) {
   emit('change', continueOrdinaryEncounter(props.content, next))
+}
+
+function leaveSupply() {
+  emit('change', roadPreview.value)
 }
 
 function changeRoad(next: Journey) {
@@ -88,10 +93,11 @@ function changeRoad(next: Journey) {
     <div
       v-else-if="marketOpen || run.phase.kind === 'road'"
       class="interlude-layout"
-      :class="{ 'with-market': marketOpen }"
+      :class="{ 'with-market': marketOpen && !merchantOpen }"
     >
       <div v-if="marketOpen" class="market-column">
         <MarketDock
+          v-if="!merchantOpen"
           :content="content"
           :current="current"
           @change="finishMarketOrRecall"
@@ -99,7 +105,14 @@ function changeRoad(next: Journey) {
         />
         <MarketDock :content="content" :current="current" shop @change="finishMarketOrRecall" />
       </div>
-      <RoadDock :content="content" :current="roadPreview" @change="changeRoad" />
+      <RoadDock
+        v-if="!merchantOpen"
+        :content="content"
+        :current="roadPreview"
+        :supply-open="marketOpen"
+        @change="changeRoad"
+        @leave-supply="leaveSupply"
+      />
     </div>
     <div v-else-if="run.phase.kind === 'failed' || run.phase.kind === 'cleared'" class="voyage-center summary">
       <h2>

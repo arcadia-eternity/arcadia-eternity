@@ -12,15 +12,16 @@ import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
-const emit = defineEmits<{ change: [next: Journey] }>()
+const props = defineProps<{ content: ExpeditionContent; current: Journey; supplyOpen?: boolean }>()
+const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const run = computed(() => props.current.run)
 const forcedEvent = inject(forcedExpeditionEvent, undefined)
 const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
 const forecast = computed(() => road.value.forecast)
-const event = computed(() => road.value.event)
+const event = computed(() => road.value.merchant ?? road.value.event)
+const merchantAfterSupply = computed(() => props.supplyOpen && event.value?.id === 'visiting-merchant')
 const contract = computed(() => road.value.contract)
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
 const omen = computed(() => {
@@ -55,6 +56,9 @@ const visibleOptions = computed(() =>
   event.value?.options.filter(o => (chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip)),
 )
 const kinds = { wild: '野生', trainer: '训练师', leader: '首领', champion: '守关', final: '终局' }
+function eventAction(key: string) {
+  return road.value.merchant ? road.value.visitMerchant(key) : road.value.choose(key)
+}
 function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   const { actions } = road.value
   if (actions.canExecute(action)) {
@@ -102,8 +106,8 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
         <button
           v-for="option in visibleOptions"
           :key="option.key"
-          :disabled="!road.actions.canExecute(road.choose(option.key))"
-          @click="act(road.choose(option.key))"
+          :disabled="!road.actions.canExecute(eventAction(option.key))"
+          @click="act(eventAction(option.key))"
         >
           <PetIcon
             v-if="option.chip"
@@ -179,7 +183,10 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
           取消追踪
         </button>
       </section>
-      <button v-if="event" type="button" @click="eventOpened = true">下一战 <ArrowRightBold /></button>
+      <button v-if="event" type="button" @click="merchantAfterSupply ? emit('leaveSupply') : (eventOpened = true)">
+        {{ merchantAfterSupply ? '结束补给' : road.merchant ? '拜访巡回商人' : '下一战' }}
+        <ArrowRightBold />
+      </button>
       <div v-else class="exp-options paths">
         <button
           type="button"

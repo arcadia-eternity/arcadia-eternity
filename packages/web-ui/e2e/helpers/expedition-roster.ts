@@ -52,7 +52,7 @@ export async function stageFinale() {
   }
 }
 
-export async function stageOrdinaryReward() {
+export async function stageOrdinaryReward(merchant = false) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, roadWindow, starterOptions } =
     await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
@@ -68,15 +68,18 @@ export async function stageOrdinaryReward() {
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
     c.run = { ...c.run, path: roadWindow(content, c).offers[0].path }
-    for (let wins = 1; wins < 8; wins++) {
+    for (let wins = 1; wins < (merchant ? 10 : 8); wins++) {
       c.run = grow(content, { ...c.run, wins })
-      if (continueOrdinaryEncounter(content, c).run.phase.kind !== 'battle') continue
+      if (
+        merchant ? !roadWindow(content, c).merchant : continueOrdinaryEncounter(content, c).run.phase.kind !== 'battle'
+      )
+        continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
       const market = marketWindow(content, c)
       await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, market.actions.checkpoint.state)
       return wins
     }
-    throw new Error('Expected an ordinary wild encounter')
+    throw new Error(merchant ? 'Expected a visiting merchant' : 'Expected an ordinary wild encounter')
   } finally {
     await env.close()
   }
