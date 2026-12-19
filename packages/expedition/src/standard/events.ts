@@ -293,7 +293,7 @@ const bazaar: RoadEvent = {
       const swap: EventOption = {
         key: 'swap',
         label: owner.name + ' · ' + gem.title,
-        rewardIconId: gem.id,
+        rewardId: gem.id,
         skill: move.join('/'),
         detail: gem.detail,
         apply(c) {
@@ -330,7 +330,7 @@ const forge: RoadEvent = {
         key: m.id,
         label: m.name + ' · ' + g.title,
         detail: g.detail,
-        rewardIconId: g.id,
+        rewardId: g.id,
         skill: t.slice(m.id.length + 1),
         apply: c => g.apply(c, t, content.rewards.benefits(c.run)),
       })
@@ -372,7 +372,7 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
           options.push({
             key: 'recall/' + m.id,
             label: m.name + ' · 使用回忆蘑菇',
-            rewardIconId: 'memory-mushroom',
+            rewardId: 'memory-mushroom',
             apply: c =>
               content.rewards
                 .item('memory-mushroom')
@@ -386,6 +386,7 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
           options.push({
             key: key + '/' + chip.id.slice('chip.'.length),
             chip: { member: m.id, species: chip.id.slice('chip.'.length) },
+            rewardId: chip.id,
             label: m.name + ' · ' + chip.title,
             detail: chip.detail,
             apply: c => chip.apply(c, key, content.rewards.benefits(c.run)),

@@ -8,6 +8,7 @@ import { chapterFor, schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
 import { archiveJourney } from './history'
 import { victoryReport } from './report'
+import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
@@ -303,6 +304,7 @@ export function observeBattle(
       let profile = trial.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
       if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
+      profile = discoverHeldItems(profile, next)
       const stage = due(c.run)
       if (stage) {
         const objective = stage.objective
@@ -313,14 +315,16 @@ export function observeBattle(
           )
         const settled = { ...c, profile, run: { ...next, phase: afterCapture(next) } }
         const earned = completed ? resolveContract(content, c.run, settled) : settled
-        profile = earned.profile
+        profile = discoverHeldItems(earned.profile, earned.run)
         next = earned.run
         if (!stage.wild) {
           next.report = victoryReport(content, c, next, profile, rewards.hatched)
           if (sources.length) next.report.relics = sources
           const promised = completed && promisedMember(content, c.run)
           return {
-            campaign: promised ? recordCapture(content, earned, promised, 0, stage.recruitHidden) : earned,
+            campaign: promised
+              ? recordCapture(content, { ...earned, profile }, promised, 0, stage.recruitHidden)
+              : { ...earned, profile },
             hatched: rewards.hatched,
           }
         }

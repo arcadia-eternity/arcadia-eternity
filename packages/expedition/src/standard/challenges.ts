@@ -34,7 +34,7 @@ function upgrade(force: boolean) {
         {
           key: 'upgrade',
           label: force ? name + ' · ' + item.title : '领取' + item.title + ' · ' + name,
-          rewardIconId: item.id,
+          rewardId: item.id,
           skill: rest.join('/'),
           detail: item.detail,
           apply: c => item.apply(c, target, content.rewards.benefits(c.run)),
@@ -94,7 +94,7 @@ const clues: Record<
         .map(m => ({
           key: m.id,
           label: '回忆蘑菇 · ' + m.name,
-          rewardIconId: 'memory-mushroom',
+          rewardId: 'memory-mushroom',
           apply: c =>
             content.rewards
               .item('memory-mushroom')

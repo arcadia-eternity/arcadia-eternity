@@ -3,13 +3,14 @@ import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
+import { discoverExpeditionItems } from '../profile/itemDiscoveries'
 import { counters, visitingMerchant, type Counter } from './counters'
 import { reservation } from '../world/contracts'
 import { grassReward } from '../world/events'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
-import type { Journey, Run } from '../run/state'
+import { capsule, type Journey, type Run } from '../run/state'
 import type { Reward, RewardCatalog } from './catalog'
 
 type Market = Extract<Run['phase'], { kind: 'reward' }>
@@ -419,7 +420,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function apply(c: Journey, key: string, target: string) {
     const d = catalog.item(key)
     const benefits = catalog.benefits(c.run)
-    const earned = d.apply(c, target, benefits, content)
+    const applied = d.apply(c, target, benefits, content)
+    const earned = { ...applied, profile: discoverExpeditionItems(applied.profile, [key]) }
     if (!d.gem || !benefits.duplicate) return earned
     const rng = new GameRng(identity(c.run.seed, c.run.wins, phase(c.run).sequence, key, target, 'duplicate'))
     if (rng.nextInt(1, 100) > benefits.duplicate) return earned
@@ -433,7 +435,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const copy = pickVariant(alternatives, rng, earned.run)
     const destination = copy.targets[rng.nextInt(0, copy.targets.length - 1)]
     // Apply the leaf definition directly. A copy cannot purchase another card.
-    return copy.item.apply(earned, destination, benefits, content)
+    const copied = copy.item.apply(earned, destination, benefits, content)
+    return { ...copied, profile: discoverExpeditionItems(copied.profile, [copy.item.id]) }
   }
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
@@ -462,6 +465,16 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     })
     for (const key of board.free) forget(board, key)
     board.free = []
+    const report = next.run.report
+    if (picked && report) {
+      const key = picked.key
+      const kind = capsule.options.find(kind => key === 'capsule.' + kind)
+      const amount = kind ? next.run.capsules[kind] - c.run.capsules[kind] : 1
+      if (amount > 0) {
+        const items = { ...report.items, [key]: (report.items?.[key] ?? 0) + amount }
+        next = { ...next, run: { ...next.run, report: { ...report, items } } }
+      }
+    }
     return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: board }))
   }
   const take = defineAction(

@@ -72,6 +72,7 @@ const phase = z.discriminatedUnion('kind', [
 const victoryReport = z.strictObject({
   income: count,
   relics: z.array(id).optional(),
+  items: z.record(id, z.int().positive()).optional(),
   tickets: z.partialRecord(voucher, z.int().positive()),
   hatched: z.array(z.strictObject({ family: id, hidden: id.optional() })).max(capacity),
   growth: z

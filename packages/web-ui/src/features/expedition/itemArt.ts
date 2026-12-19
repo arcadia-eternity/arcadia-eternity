@@ -1,3 +1,5 @@
+import type { RelicIllustration } from './relicIllustrations'
+
 // Original inventory symbols keyed by the Expedition reward IDs.
 const item200011 = 'items-200011'
 const item200013 = 'items-200013'
@@ -25,6 +27,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
 
 export interface ItemIcon {
   asset?: string
+  illustration?: RelicIllustration
   symbol?: string
   fallback?: string
   tint?: string
@@ -33,36 +36,38 @@ export interface ItemIcon {
 const original = (id: number): ItemIcon => ({ asset: 'items-' + id })
 const drawn = (symbol: string, tint: string): ItemIcon => ({ symbol, tint })
 
+const illustrated = (illustration: RelicIllustration): ItemIcon => ({ illustration })
+
 const relics: Record<string, ItemIcon> = {
-  'medical-amp': drawn('medical', '#73e3a6'),
-  flywheel: drawn('chip', '#bba4ff'),
-  barrier: drawn('shield', '#7ccaff'),
-  'bare-ring': drawn('ring', '#f7cf81'),
-  'emblem-hammer': drawn('hammer', '#f9a767'),
-  stardust: drawn('stars', '#ffe78d'),
+  'medical-amp': illustrated('medical-amp'),
+  flywheel: illustrated('flywheel'),
+  barrier: { ...original(100505), fallback: 'shield' },
+  'bare-ring': illustrated('bare-ring'),
+  'emblem-hammer': illustrated('emblem-hammer'),
+  stardust: { ...original(401284), fallback: 'stars' },
   'memory-spores': original(400008),
-  resonator: drawn('wave', '#df9eff'),
-  duplicator: drawn('copy', '#ddaefc'),
-  'effort-amplifier': drawn('chip', '#8edab0'),
+  resonator: illustrated('resonator'),
+  duplicator: illustrated('duplicator'),
+  'effort-amplifier': illustrated('effort-amplifier'),
   'experience-amplifier': original(200207),
-  'emblem-sensor': drawn('sensor', '#f3b1ee'),
-  radar: drawn('radar', '#96efae'),
-  atlas: drawn('map', '#89d1ee'),
-  scanner: drawn('scan', '#9dd9fa'),
-  potential: drawn('bulb', '#eaadff'),
+  'emblem-sensor': illustrated('emblem-sensor'),
+  radar: illustrated('radar'),
+  atlas: { ...original(400386), fallback: 'map' },
+  scanner: illustrated('scanner'),
+  potential: illustrated('potential'),
   homebell: original(401300),
-  dew: drawn('drop', '#8ee8ff'),
-  baton: drawn('baton', '#fa9f86'),
+  dew: illustrated('dew'),
+  baton: illustrated('baton'),
   battery: original(401091),
-  extension: drawn('shelf', '#f1b37a'),
-  'coin-bell': drawn('bell', '#ffc84d'),
-  'treasure-bowl': drawn('bowl', '#ffdc83'),
+  extension: illustrated('extension'),
+  'coin-bell': illustrated('coin-bell'),
+  'treasure-bowl': illustrated('treasure-bowl'),
   hourglass: original(400348),
-  'gold-capsule': { asset: 'capsules-200004' },
+  'gold-capsule': { asset: 'capsules-200004', symbol: 'stars', fallback: 'capsule', tint: '#ffdb78' },
   'guild-card': original(400236),
-  'lucky-coin': drawn('coin', '#ffde7c'),
-  incubator: drawn('egg', '#b8e7a4'),
-  'advanced-catcher': drawn('target', '#f6a5a5'),
+  'lucky-coin': { ...original(401051), fallback: 'coin' },
+  incubator: illustrated('incubator'),
+  'advanced-catcher': { ...original(400311), fallback: 'target' },
 }
 
 const gems: Record<string, readonly [number, string]> = {
@@ -119,12 +124,56 @@ const gems: Record<string, readonly [number, string]> = {
   substitute: [200820, 'copy'],
 }
 
+const capsuleAssets: Record<string, string> = {
+  regular: 'capsules-200001',
+  great: 'capsules-200002',
+  ultra: 'capsules-200003',
+  rogue: 'capsules-200004',
+  master: 'capsules-200006',
+}
+
+// Original Seer 2 ItemConfig evolution chips, indexed by the resulting form.
+const evolutionChipAssets: Partial<Record<string, number>> = {
+  pet_yingfeidi: 200313,
+  pet_lanboni: 200327,
+  pet_lanbojini: 200328,
+  pet_lali: 200338,
+  pet_falali: 200339,
+  pet_fengyite: 200301,
+  pet_dianyite: 200302,
+  pet_bingyite: 200303,
+  pet_anyite: 200304,
+  pet_guangyite: 200305,
+  pet_feiyite: 200308,
+  pet_chongyite: 200309,
+  pet_shayite: 200310,
+  pet_zhanyite: 200311,
+  pet_longyite: 200332,
+  pet_diyite: 200333,
+  pet_chaoyite: 200352,
+  pet_shenyite: 200360,
+  pet_teyite: 200368,
+  pet_caoyite: 206541,
+  pet_shuiyite: 206547,
+  pet_huoyite: 206556,
+  pet_yite: 200312,
+}
+
 export function rewardIcon(id: string, gemFamily?: string): ItemIcon {
   if (itemArt[id]) return { asset: itemArt[id] }
   if (relics[id]) return relics[id]
   if (id === 'purse.3') return original(201088)
   if (id === 'purse.8') return original(201089)
-  if (id === 'emblem') return { ...original(401038), fallback: 'shield' }
+  if (id === 'emblem' || id.startsWith('emblem.')) return { ...original(401038), fallback: 'shield' }
+  if (id === 'memory-mushroom') return original(400008)
+  if (id.startsWith('nature.')) return { ...original(201118), fallback: 'drop' }
+  if (id.startsWith('chip.')) {
+    const asset = evolutionChipAssets[id.slice('chip.'.length)]
+    return asset ? { ...original(asset), fallback: 'chip' } : drawn('chip', '#a7ddfd')
+  }
+  if (id.startsWith('capsule.')) return { asset: capsuleAssets[id.slice(8)], fallback: 'capsule' }
+  if (id.startsWith('voucher.')) return { ...original(400154), fallback: 'scroll' }
+  if (id === 'coins') return drawn('coin', '#ffde7c')
   if (id.startsWith('gem.') || id.startsWith('partner.') || gemFamily) {
     const [asset, symbol] = gems[id.slice(id.indexOf('.') + 1)] ?? gems[gemFamily ?? ''] ?? [200801, 'stars']
     return { ...original(asset), symbol, fallback: 'gem', tint: id.startsWith('partner.') ? '#ffe1a2' : '#b5e9ff' }
@@ -170,10 +219,10 @@ const optionIcons: Record<string, ItemIcon> = {
 
 export function eventOptionIcon(
   event: string,
-  option: { key: string; skill?: string; emblem?: string; rewardIconId?: string; contract?: unknown },
+  option: { key: string; skill?: string; emblem?: string; rewardId?: string; contract?: unknown },
 ): ItemIcon {
   const key = option.key
-  if (option.rewardIconId) return rewardIcon(option.rewardIconId)
+  if (option.rewardId) return rewardIcon(option.rewardId)
   if (option.emblem || key === 'emblem') return rewardIcon('emblem')
   if (key.startsWith('heal-')) return rewardIcon('potion')
   if (key.startsWith('revive/')) return rewardIcon('revive.full')

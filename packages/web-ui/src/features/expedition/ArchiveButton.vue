@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { ref, nextTick } from 'vue'
-import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
+import { ref, nextTick, inject } from 'vue'
+import type { ExpeditionContent, Profile, Run } from '@arcadia-eternity/expedition'
 import { Collection, ArrowLeft } from '@element-plus/icons-vue'
 import ArchiveGuide from './ArchiveGuide.vue'
 import ArchiveRecords from './ArchiveRecords.vue'
-defineProps<{ content: ExpeditionContent; profile: Profile; compact?: boolean }>()
+import ArchiveItems from './ArchiveItems.vue'
+import { expeditionDeveloperMode } from './expeditionConsole'
+defineProps<{ content: ExpeditionContent; profile: Profile; run?: Run | null; compact?: boolean }>()
 const visible = ref(false)
-const history = ref(false)
+const tab = ref<'species' | 'items' | 'history'>('species')
+const developerMode = inject(expeditionDeveloperMode, false)
 const dialog = ref<HTMLDialogElement>()
 async function open() {
-  history.value = false
+  tab.value = 'species'
   visible.value = true
   await nextTick()
   dialog.value?.showModal()
@@ -36,12 +39,20 @@ async function open() {
       <header>
         <button aria-label="关闭图鉴" @click="dialog?.close()"><ArrowLeft />返回</button>
         <nav aria-label="远征记录">
-          <button :aria-pressed="!history" @click="history = false">精灵图鉴</button>
-          <button :aria-pressed="history" @click="history = true">远征历程</button>
+          <button :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
+          <button :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
+          <button :aria-pressed="tab === 'history'" @click="tab = 'history'">远征历程</button>
         </nav>
       </header>
-      <ArchiveGuide v-show="!history" :profile="profile" :content="content" />
-      <ArchiveRecords v-if="history" :profile="profile" :content="content" />
+      <ArchiveGuide v-show="tab === 'species'" :profile="profile" :content="content" />
+      <ArchiveItems
+        v-if="tab === 'items'"
+        :profile="profile"
+        :content="content"
+        :run="run"
+        :developer-mode="developerMode"
+      />
+      <ArchiveRecords v-if="tab === 'history'" :profile="profile" :content="content" />
     </dialog>
   </Teleport>
 </template>

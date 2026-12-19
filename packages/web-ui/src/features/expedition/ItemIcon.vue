@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { expeditionArt } from './expeditionArt'
+import { relicIllustrations } from './relicIllustrations'
 import type { ItemIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 
@@ -8,6 +9,9 @@ import ExpeditionImage from './ExpeditionImage.vue'
 const paths: Record<string, string> = {
   gem: 'M5 4h14l4 6-11 12L1 10z M1 10h22M5 4l3 6 4 12 4-12 3-6M8 10l4-6 4 6',
   medical: 'M9 4h6v5h5v6h-5v5H9v-5H4V9h5z',
+  flywheel: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M12 9V4m3 8h5m-8 3v5m-3-8H4 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  amplifier: 'M3 20h18M5 17v-4h3v4zm6 0V9h3v8zm6 0V5h3v12zM4 8l5-4 3 1 5-3',
+  capsule: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M3 12h6m6 0h6m-6 0a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
   chip: 'M6 6h12v12H6z M9 9h6v6H9z M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3',
   shield: 'M12 3l8 4v5c0 5-4 8-8 10-4-2-8-5-8-10V7z M8 12l3 3 5-6',
   ring: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
@@ -47,6 +51,8 @@ const paths: Record<string, string> = {
 }
 
 const props = defineProps<{ icon: ItemIcon }>()
+const gradientId = useId()
+const illustration = computed(() => props.icon.illustration && relicIllustrations[props.icon.illustration])
 const source = computed(() => expeditionArt(props.icon.asset))
 const failed = ref(false)
 watch(source, () => {
@@ -65,6 +71,22 @@ const fallback = computed(() => props.icon.fallback ?? props.icon.symbol ?? 'gif
       draggable="false"
       @error="failed = true"
     />
+    <svg v-else-if="illustration" class="illustration" viewBox="0 0 48 48" focusable="false">
+      <defs>
+        <linearGradient :id="gradientId" x1="16%" y1="0%" x2="84%" y2="100%">
+          <stop :stop-color="illustration.palette[0]" />
+          <stop offset="100%" :stop-color="illustration.palette[1]" />
+        </linearGradient>
+      </defs>
+      <path
+        v-for="([color, path], index) in illustration.layers"
+        :key="index"
+        :d="path"
+        :fill="color === 'paint' ? 'url(#' + gradientId + ')' : color"
+        :stroke="index === 0 ? '#16283a' : 'none'"
+        fill-rule="evenodd"
+      />
+    </svg>
     <svg v-else viewBox="0 0 24 24" focusable="false">
       <path :d="paths[fallback]" />
     </svg>
@@ -98,6 +120,11 @@ const fallback = computed(() => props.icon.fallback ?? props.icon.symbol ?? 'gif
   stroke-width: 1.65;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+.item-art svg.illustration {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 1px 1px #07121f99);
 }
 .item-art svg.badge {
   position: absolute;

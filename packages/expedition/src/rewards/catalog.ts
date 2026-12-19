@@ -239,6 +239,7 @@ export function registerRewards(config: Economy) {
     victory,
     item,
     items: Object.freeze([...items.values()]),
+    relics: Object.freeze([...relics.values()]),
     weight: (d: Reward, b?: Benefits) =>
       Math.round(
         weights[d.category] * tiers[d.rarity].weight * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1),

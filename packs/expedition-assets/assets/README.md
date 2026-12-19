@@ -30,3 +30,9 @@ items/ 文件名是原版 ItemConfig 的道具 ID。图标从 res/item/pet/icon/
 | item/pet/icon        | 200801、200806、200808、200810、200812、200818、200819、200820 | 魔能宝石底图                                                                 |
 | item/pet/icon        | 201088、201089                                                 | 赛尔豆小包和大包                                                             |
 | item/collection/icon | 400008、400236、400241、400348、400601、401038、401091、401300 | 蘑菇果实、黑集市入场券、许愿瓶、神沙漏、鱼饵、伊特王徽章、地球电池、爱神铃铛 |
+
+性格药剂、抽券与幸运币分别使用原作的特化性格药剂（`item/pet/icon/201118.swf`）、精灵兑换券（`item/collection/icon/400154.swf`）及海盗金币（`item/collection/icon/401051.swf`）。
+
+能量屏障、捕捉器、星图与星星碎片分别使用原作的五星之护盾（`item/equip/icon/100505.swf`）、捕捉绳（`item/collection/icon/400311.swf`）、极冰罗盘（`item/collection/icon/400386.swf`）和星屑·α（`item/collection/icon/401284.swf`）。其余远征专属遗物使用有填色和明暗的透明矢量插画。
+
+标准远征的 23 种进化芯片使用原作 `item/pet/icon/<ID>.swf` 的独立 `item` 符号，从 ItemConfig 按芯片名匹配。对应形态和原始道具 ID 记录在 Web 端的 `itemArt.ts`。

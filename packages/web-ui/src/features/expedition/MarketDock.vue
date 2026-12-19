@@ -2,6 +2,7 @@
 import ExpeditionImage from './ExpeditionImage.vue'
 
 import ItemIcon from './ItemIcon.vue'
+import VictoryNews from './VictoryNews.vue'
 import { rewardIcon } from './itemArt'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Coin, Present, Refresh } from '@element-plus/icons-vue'
@@ -259,6 +260,7 @@ const targetOptions = computed(() =>
     <header>
       <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
+      <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
     <ExpeditionSelection v-if="selected && gem" :title="name(selected, selectedSource)" @close="closeGem">
       <ItemIcon :icon="selectedArt" class="selection-item" />

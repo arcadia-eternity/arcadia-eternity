@@ -2,7 +2,8 @@ import { defineAction } from '@arcadia-eternity/battle/systems'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
-import { id } from './eggs'
+import { id, voucher } from './eggs'
+import { discoverExpeditionItems } from './itemDiscoveries'
 
 export function departureCost(content: ExpeditionContent, p: Profile, key: string) {
   const family = content.family(key)
@@ -39,6 +40,11 @@ export function createDiscount(content: ExpeditionContent) {
 export type Milestone = { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[] }
 export function award(p: Profile, reward: Milestone): Profile {
   const tickets = { ...p.tickets }
+  const discover = (profile: Profile) =>
+    discoverExpeditionItems(
+      profile,
+      voucher.options.filter(key => tickets[key] > p.tickets[key]).map(key => 'voucher.' + key),
+    )
   if (reward.kind === 'clear') {
     tickets[p.clears ? 'premium' : 'gold']++
     const ribbons = new Set(p.ribbons)
@@ -47,9 +53,9 @@ export function award(p: Profile, reward: Milestone): Profile {
       if (!ribbons.has(key)) tickets.plus++
       ribbons.add(key)
     }
-    return { ...p, clears: p.clears + 1, ribbons: [...ribbons], tickets }
+    return discover({ ...p, clears: p.clears + 1, ribbons: [...ribbons], tickets })
   }
   const repeat = p.defeated.includes(reward.id)
   tickets[reward.kind === 'leader' ? (repeat ? 'regular' : 'plus') : repeat ? 'plus' : 'premium']++
-  return { ...p, tickets, defeated: repeat ? p.defeated : [...p.defeated, reward.id] }
+  return discover({ ...p, tickets, defeated: repeat ? p.defeated : [...p.defeated, reward.id] })
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
-import { computed, onMounted } from 'vue'
+import { computed, provide, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
@@ -16,7 +16,7 @@ import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
-import { createDevSaveStore, useExpeditionConsole } from './expeditionConsole'
+import { createDevSaveStore, expeditionDeveloperMode, useExpeditionConsole } from './expeditionConsole'
 import { useVoyageMedia } from './useVoyageMedia'
 import { journeyBackdrop } from './roadScene'
 import './expedition.css'
@@ -25,6 +25,7 @@ const debug =
   import.meta.env.DEV &&
   import.meta.env.MODE !== 'expedition-toy' &&
   new URLSearchParams(window.location.search).get('expeditionDev') === '1'
+provide(expeditionDeveloperMode, debug)
 const expedition = useExpedition(debug ? createDevSaveStore : undefined)
 if (debug) useExpeditionConsole(expedition)
 
@@ -127,7 +128,7 @@ async function confirmAbandon(serial: number) {
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
-      <ArchiveButton :content="content" :profile="campaign.profile" />
+      <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" />
       <h1>阿卡迪亚<em>远征</em></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
