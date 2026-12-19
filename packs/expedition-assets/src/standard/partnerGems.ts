@@ -180,6 +180,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     name: '博学',
     rarity: 'rare',
     accepts: diverse,
+    detail: '招式中至少有两种攻击属性时，每种攻击属性使攻击威力 +10%',
     describe: (n, skills) => elements(skills) + ' 种攻击属性，威力 +' + elements(skills) * 10 * n + '%',
     powerPercent: (move, skills) => (attack(move) ? elements(skills) * 10 : 0),
   },

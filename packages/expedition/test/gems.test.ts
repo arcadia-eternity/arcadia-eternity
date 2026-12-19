@@ -342,7 +342,16 @@ const combinedRewards = registerRewards({
 })
 const combined = registerExpedition(index, groups, config, combinedRewards)
 
-it('deals bound partner gems and persists repeat acquisitions without touching the profile or trial moves', () => {
+it('provides roster-independent details for partner gems', () => {
+  for (const item of combinedRewards.items.filter(item => item.partnerGem)) {
+    expect(item.detail?.trim(), item.id).toBeTruthy()
+  }
+  expect(combinedRewards.item('partner.flow').detail).toBe('在场时回合末回复 10 怒')
+  expect(combinedRewards.item('partner.variety').detail).toContain('每种攻击属性使攻击威力 +10%')
+  expect(combinedRewards.item('partner.lightweight').detail).toBe('每空出一个招式槽，速度和攻击威力各 +20%')
+})
+
+it('deals bound partner gems and persists repeat acquisitions and records one discovery without changing other profile data', () => {
   const given = party()
   const member = given.run.team[0]
   const reward = combinedRewards.item('partner.flow')
@@ -372,7 +381,7 @@ it('deals bound partner gems and persists repeat acquisitions without touching t
     reloaded.actions.execute(reloaded.take(reward.id, member.id))
     current = reloaded.actions.checkpoint.state
     expect(current.run.team[0].partnerGems).toEqual({ flow: n })
-    expect(current.profile).toEqual(given.profile)
+    expect(current.profile).toEqual({ ...given.profile, itemDiscoveries: [reward.id] })
   }
   expect(member.partnerGems).toBeUndefined()
   expect(gemOpening(current.run.team[0])).toHaveLength(1)

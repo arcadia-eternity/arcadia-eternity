@@ -8,6 +8,7 @@ export interface PartnerGem {
   id: string
   name: string
   rarity: 'rare' | 'epic' | 'legendary'
+  detail?: string
   describe: (stacks: number, skills: readonly Move[]) => string
   preview?: (member: Member, index: ContentIndex, stacks: number) => string
   accepts: (skills: readonly Move[]) => boolean
@@ -74,6 +75,7 @@ export function definePartnerGems(input: readonly PartnerGem[]) {
       id: 'partner.' + gem.id,
       category: 'gem',
       title: gem.name + '宝石',
+      detail: gem.detail ?? gem.describe(1, []),
       rarity: gem.rarity,
       partnerGem: {
         id: gem.id,
