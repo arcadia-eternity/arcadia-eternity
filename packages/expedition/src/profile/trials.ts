@@ -60,18 +60,33 @@ export function skillTrials(
     const rule = trialDefinition(content, skill)
     const done = run?.trialProgress?.[m.id]?.[skill] ?? 0
     const expedition = run && rule.progress ? rule.hint + ' · ' + done + '/' + rule.progress.goal : rule.hint
-    const originals = rule.original?.get(m.species) ?? []
-    const extra = originals.map((trial, i) =>
-      originalHint(trial, profile.originalTrialProgress?.[m.species]?.[originalKey(skill, i)] ?? 0, skillName),
-    )
+    const extra = originalTrialHints(rule, profile, m.species, skill, skillName, true)
     if (!expedition && !extra.length) return []
     const hint = [expedition, ...extra].filter(Boolean).join('；或')
     return [{ family: family.id, skill, ...rule, hint }]
   })
 }
 
-function originalHint(trial: OriginalTrial, done: number, skillName: (id: string) => string) {
+export function originalTrialHints(
+  rule: SkillTrial,
+  profile: Profile,
+  species: string,
+  skill: string,
+  skillName: (id: string) => string,
+  showProgress = false,
+) {
+  return (rule.original?.get(species) ?? []).map((trial, i) =>
+    originalHint(
+      trial,
+      showProgress ? (profile.originalTrialProgress?.[species]?.[originalKey(skill, i)] ?? 0) : undefined,
+      skillName,
+    ),
+  )
+}
+
+function originalHint(trial: OriginalTrial, done: number | undefined, skillName: (id: string) => string) {
   const name = 'id' in trial && trial.id ? skillName(trial.id) : ''
+  const count = trial.goal > 1 ? (done === undefined ? ` · 累计 ${trial.goal} 次` : ` · ${done}/${trial.goal}`) : ''
   if (trial.kind === 'weatherDefeat') {
     const weather =
       new Map([
@@ -81,7 +96,7 @@ function originalHint(trial: OriginalTrial, done: number, skillName: (id: string
         ['mark_global_yemu', '夜幕'],
         ['mark_global_baofengxue', '暴风雪'],
       ]).get(trial.mark) ?? trial.mark
-    return weather + '时' + (name ? '用' + name : '') + '击倒对手' + (trial.goal > 1 ? ` · ${done}/${trial.goal}` : '')
+    return weather + '时' + (name ? '用' + name : '') + '击倒对手' + count
   }
   const task = (() => {
     switch (trial.kind) {
@@ -111,7 +126,7 @@ function originalHint(trial: OriginalTrial, done: number, skillName: (id: string
         return '使用' + name
     }
   })()
-  return task + (trial.goal > 1 ? ` · ${done}/${trial.goal}` : '')
+  return task + count
 }
 
 function originalKey(skill: string, alternative: number) {

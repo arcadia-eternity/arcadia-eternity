@@ -26,6 +26,7 @@ import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
 import { exits, schedule, forecast } from '../src/world/schedule'
 import { groups, index, config } from './base'
+import { installedTrials } from '../src/standard/trials'
 
 const site = (species: string) => ({ species, location: species })
 const north = ['grass', 'fire', 'water', 'sand']
@@ -67,11 +68,11 @@ const spec: WorldDefinition = {
   chapters: areas.map(() => ({ first: 8, last: 18, challenge: 21, trainers: [4] })),
   ending: [92, 94, 97, 100],
 }
-function register(world: WorldDefinition, events: RoadEvent[] = []) {
+function register(world: WorldDefinition, events: RoadEvent[] = [], trials?: ReturnType<typeof installedTrials>) {
   const families = config.families.map(f =>
     f.id === 'sadan' ? { ...f, finale: { required: ['dilan'], roster: ['xiuxiu'], minimum: 1 } } : f,
   )
-  return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events)
+  return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events, [], trials)
 }
 it('opens a separate merchant stall after supplies and resumes the road after leaving', () => {
   const c = start()
@@ -159,6 +160,22 @@ it('derives locked and unlocked guides from acquisition lines and actual gates',
   expect(collectionGuide(game, p).find(e => e.family === 'sadan')?.gate?.ready).toBe(true)
   const duplicate = collect(game, p, { family: 'xiuxiu', nature: 'Hardy', ivs: individualValueSpread(31) }, 'hatch')
   expect(duplicate.collection.xiuxiu.origin).toBe('邀战')
+})
+
+it('lists form-specific unlock conditions alongside hatch and capture sources before recruitment', () => {
+  const content = register(spec, [], installedTrials(index))
+  const guide = collectionGuide(content, newProfile('empty'))
+  const moves = guide.find(entry => entry.family === 'dilan')!.moves
+
+  expect(moves.find(move => move.id === 'skill_shuihuajianshe')).toMatchObject({
+    unlocked: false,
+    hint: '精元孵化或捕捉携带此招的伙伴',
+    formHints: [{ species: 'pet_dilante', hint: '参战并获胜 · 累计 50 次' }],
+  })
+  expect(moves.find(move => move.id === 'skill_yanmo')?.formHints).toContainEqual({
+    species: 'pet_dilante',
+    hint: '雨天时击倒对手',
+  })
 })
 
 it('archives the final build exactly once and recovers older pending summaries without replaying progress', () => {

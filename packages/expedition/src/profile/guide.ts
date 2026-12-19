@@ -1,11 +1,15 @@
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
-import { trialDefinition } from './trials'
+import { originalTrialHints, trialDefinition } from './trials'
 import { initialFamilies } from '../standard/departure'
 
 const tiers = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 
-export function collectionGuide(content: ExpeditionContent, profile: Profile) {
+export function collectionGuide(
+  content: ExpeditionContent,
+  profile: Profile,
+  skillName: (id: string) => string = id => id,
+) {
   const world = content.world
   if (!world) throw Error('Missing expedition schedule')
   const entries = new Map(content.families.map(f => [f.id, { forms: [f.starter], sources: new Set<string>() }]))
@@ -35,15 +39,22 @@ export function collectionGuide(content: ExpeditionContent, profile: Profile) {
     if (f.egg) sources.add(tiers[f.egg.tier] + '精元蛋')
     const hidden = profile.collection[f.id]?.hidden ?? []
     const moves = [...f.common, ...f.rare, ...f.trial].map(id => {
-      const hint =
-        f.trial.includes(id) || content.trial(id)
-          ? trialDefinition(content, id).hint
+      const rule = f.trial.includes(id) || content.trial(id) ? trialDefinition(content, id) : undefined
+      const acquisition =
+        f.trial.includes(id) || rule?.exclusive
+          ? ''
           : !f.egg
             ? '捕捉或招募'
             : f.rare.includes(id)
               ? '精元孵化 · 稀有隐技'
               : '精元孵化或捕捉携带此招的伙伴'
-      return { id, hint, unlocked: hidden.includes(id) }
+      const hint = [acquisition, rule?.hint].filter(Boolean).join('；或')
+      const formHints = rule
+        ? forms.flatMap(species =>
+            originalTrialHints(rule, profile, species, id, skillName).map(hint => ({ species, hint })),
+          )
+        : []
+      return { id, hint, formHints, unlocked: hidden.includes(id) }
     })
     const gate = f.finale
     const keys = gate ? [...new Set([...gate.required, ...gate.roster])] : []
