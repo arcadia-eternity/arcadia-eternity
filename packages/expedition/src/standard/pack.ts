@@ -228,7 +228,7 @@ export function standardPack(source: StandardSources) {
       growth,
       budget: 10,
       startLevel: 8,
-      training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
+      training: { north: 2, south: 1, catchUpGap: 4, recovery: 1 },
       invitations: [...guardians, ...sins].map(site),
       stories: stories.map(({ background: _scene, ...s }) => ({
         ...s,

@@ -63,7 +63,7 @@ const spec: WorldDefinition = {
   ],
   startLevel: 8,
   budget: 10,
-  training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
+  training: { north: 2, south: 1, catchUpGap: 4, recovery: 1 },
   chapters: areas.map(() => ({ first: 8, last: 18, challenge: 21, trainers: [4] })),
   ending: [92, 94, 97, 100],
 }
@@ -263,7 +263,7 @@ it('keeps skills, bound gems, damage, fainting and collection separate during ev
   expect(next.ability).toBe(index.getSpecies('pet_didilan').ability[0])
   const rest = (hp: number) => grow(game, { ...c.run, wins: 10, team: [{ ...next, hp }] }).team[0].hp
   expect(rest(0)).toBe(0)
-  expect(rest(0.4)).toBeCloseTo(0.7)
+  expect(rest(0.4)).toBe(1)
   expect(c).toEqual(start())
 })
 
@@ -530,7 +530,7 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
     },
     [{ member: m.id, defeats: 1, direct: ['skill_paida'], moves: ['skill_paida'], indirect: 0, shieldDamage: 0 }],
   )
-  expect(rest.team.map(member => member.hp)).toEqual([0.4, 0.55, 0.3, 0])
+  expect(rest.team.map(member => member.hp)).toEqual([1, 1, 0.3, 0])
 })
 
 it('reserves only an ordinary slot for a chosen ambush and restores the exact opponent', async () => {

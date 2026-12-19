@@ -43,15 +43,6 @@ const iceMail: RoadEvent = {
   },
 }
 
-function healOne(c: EventContext['current'], amount: number, member?: string) {
-  const target = c.run.team.find(m => m.id === member) ?? c.run.team.find(m => m.hp > 0 && m.hp < 1)
-  if (!target) return c
-  return {
-    ...c,
-    run: { ...c.run, team: c.run.team.map(m => (m.id === target.id ? { ...m, hp: Math.min(1, m.hp + amount) } : m)) },
-  }
-}
-
 const iceArrival: RoadEvent = {
   id: 'ice-mail-arrival',
   once: 'ice-mail-arrival',
@@ -59,7 +50,6 @@ const iceArrival: RoadEvent = {
   offer(ctx) {
     const { run } = ctx.current
     if (ctx.camp || run.routeErrand?.kind !== 'ice' || run.wins !== breaks[run.routeErrand.chapter] + 1) return
-    const target = run.team.find(m => m.hp > 0 && m.hp < 1)
     return {
       title: '冰沁的求援信',
       text:
@@ -67,16 +57,20 @@ const iceArrival: RoadEvent = {
           ? '冰沁氏族已经守住了入口。留在信封里的热源足够让一名队员恢复体力。'
           : '你没有赶上信标指向的航线，向导仍把热源交给了你。',
       options: [
-        ...(target
-          ? [
-              {
-                key: target.id,
-                label: target.name + ' · 接过热源',
-                detail: '恢复 25% 体力',
-                apply: (c: typeof ctx.current) => healOne(c, 0.25, target.id),
+        ...run.team
+          .filter(m => m.hp < 1)
+          .map(m => ({
+            key: m.id,
+            label: m.name + ' · 接过热源',
+            detail: m.hp === 0 ? '复活至 25% 体力' : '恢复 25% 体力',
+            apply: (c: typeof ctx.current) => ({
+              ...c,
+              run: {
+                ...c.run,
+                team: c.run.team.map(t => (t.id === m.id ? { ...t, hp: Math.min(1, t.hp + 0.25) } : t)),
               },
-            ]
-          : []),
+            }),
+          })),
         pass,
       ],
     }

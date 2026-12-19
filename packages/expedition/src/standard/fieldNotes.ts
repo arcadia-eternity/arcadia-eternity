@@ -112,11 +112,14 @@ const bloom: RoadEvent = {
       text: '最后一朵花在出口绽开。星小瓢推来一片盛着花蜜的叶子。',
       options: [
         ...run.team
-          .filter(m => m.hp > 0 && m.hp < 1)
+          .filter(m => m.hp < 1)
           .map(m => ({
             key: m.id,
             label: m.name + ' · 分食花蜜',
-            detail: Math.ceil(m.hp * 100) + '% → ' + Math.ceil(Math.min(1, m.hp + 0.5) * 100) + '%',
+            detail:
+              m.hp === 0
+                ? '复活至 50% 体力'
+                : Math.ceil(m.hp * 100) + '% → ' + Math.ceil(Math.min(1, m.hp + 0.5) * 100) + '%',
             apply: (c: typeof current) => ({
               ...c,
               run: {

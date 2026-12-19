@@ -7,11 +7,11 @@ import { beginRecall, getRecallChoices } from './memory'
 function healing(label: string) {
   return ({ current }: EventContext): EventOption[] =>
     current.run.team
-      .filter(m => m.hp > 0 && m.hp < 1)
+      .filter(m => m.hp < 1)
       .map(m => ({
         key: m.id,
         label: label + ' · ' + m.name,
-        detail: '恢复一半最大体力',
+        detail: m.hp === 0 ? '复活至 50% 体力' : '恢复一半最大体力',
         apply: c => ({
           ...c,
           run: { ...c.run, team: c.run.team.map(t => (t.id === m.id ? { ...t, hp: Math.min(1, t.hp + 0.5) } : t)) },
