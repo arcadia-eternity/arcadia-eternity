@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { expeditionArt } from './expeditionArt'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -9,7 +10,28 @@ import PartnerArt from './PartnerArt.vue'
 import type { Scenery } from './roadScene'
 import { usePreferredReducedMotion } from '@vueuse/core'
 const settings = useGameSettingStore()
-const props = defineProps<{ scene: Scenery; title: string; text: string }>()
+const props = defineProps<{
+  scene: Scenery
+  title: string
+  text: string
+  speakerName?: string
+  lines?: readonly string[]
+  conversation?: boolean
+}>()
+const line = ref(0)
+const panel = ref<HTMLElement>()
+onMounted(() => {
+  if (props.conversation) panel.value?.focus()
+})
+async function turn(offset: number) {
+  line.value += offset
+  await nextTick()
+  panel.value?.focus()
+}
+const pages = computed(() => [props.text, ...(props.lines ?? [])].filter(Boolean))
+watch(pages, () => {
+  line.value = 0
+})
 const { url } = useMediaImage(() =>
   props.scene.place
     ? expeditionArt(props.scene.place)
@@ -25,20 +47,36 @@ const { url: aura } = useMediaImage(
 </script>
 <template>
   <div
+    ref="panel"
     class="vignette"
-    :class="[scene.mood, { illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' }]"
+    :tabindex="conversation ? -1 : undefined"
+    :role="conversation ? 'region' : undefined"
+    :aria-label="conversation ? title : undefined"
+    :class="[
+      scene.mood,
+      { conversation, illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' },
+    ]"
   >
     <img v-if="url" class="setting" :src="url" alt="" />
     <span v-if="aura" class="radiance" :style="{ backgroundImage: 'url(' + aura + ')' }" aria-hidden="true" />
-    <div class="dialogue">
-      <ExpeditionImage v-if="scene.prop" class="relic" :asset="scene.prop" alt="" />
-      <div>
-        <h3>{{ title }}</h3>
-        <p>{{ text }}</p>
-      </div>
-    </div>
     <ExpeditionImage v-if="scene.actor" class="speaker" :asset="scene.actor" alt="" />
     <PartnerArt v-else-if="scene.species" class="speaker" :species="scene.species" />
+    <div class="dialogue">
+      <ExpeditionImage v-if="scene.prop" class="relic" :asset="scene.prop" alt="" />
+      <div class="dialogue-copy">
+        <h3>{{ title }}</h3>
+        <span v-if="speakerName" class="nameplate">{{ speakerName }}</span>
+        <p v-if="pages.length" aria-live="polite">{{ pages[line] }}</p>
+        <div v-if="pages.length > 1" class="dialogue-nav">
+          <button type="button" :disabled="line === 0" @click="turn(-1)">上一句</button>
+          <button v-if="line < pages.length - 1" type="button" @click="turn(1)">下一句</button>
+        </div>
+        <template v-if="line >= pages.length - 1">
+          <slot name="conditions" />
+          <slot />
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 <style scoped>
@@ -224,5 +262,65 @@ h3 {
   h3 {
     font-size: 1.1em;
   }
+}
+
+.conversation {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  padding: clamp(10px, 3cqw, 48px);
+  border: 0;
+  outline: none;
+}
+.conversation::before {
+  background: linear-gradient(0deg, #071325, #07132555 43%, transparent 76%);
+}
+.conversation .speaker {
+  top: 4%;
+  right: 10%;
+  width: min(52%, 600px);
+  height: 70%;
+}
+.conversation .dialogue {
+  box-sizing: border-box;
+  width: min(100%, 960px);
+  max-height: 80%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: clamp(12px, 2.5cqw, 30px);
+  align-items: start;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 12px;
+  background: #081625f2;
+  box-shadow: 0 10px 36px #0008;
+}
+@container (width < 640px) {
+  .conversation .speaker {
+    right: 10%;
+    width: 80%;
+    height: 62%;
+  }
+}
+.dialogue-copy {
+  min-width: 0;
+  flex: 1;
+}
+.nameplate {
+  display: inline-block;
+  color: var(--accent);
+  font-weight: 800;
+  margin-block: 0.1em 0.35em;
+}
+.dialogue-copy p {
+  margin: 0;
+}
+.dialogue-nav {
+  display: flex;
+  gap: 0.4em;
+  margin-block-start: 0.45em;
 }
 </style>

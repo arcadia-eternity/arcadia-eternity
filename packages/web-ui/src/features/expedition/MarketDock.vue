@@ -30,7 +30,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey; shop?: boolean }>()
-const emit = defineEmits<{ change: [next: Journey] }>()
+const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
 const board = computed(() => {
@@ -244,11 +244,10 @@ const { url: bazaar } = useMediaImage(
       <button
         v-if="!shop && !preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
         class="epic"
-        @click="execute(market.track())"
+        @click="emit('openClue')"
       >
         <ExpeditionImage asset="oracle" class="art" alt="" /><span
-          ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b
-          ><small>{{ market.clue.detail }}</small></span
+          ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b></span
         >
       </button>
       <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">

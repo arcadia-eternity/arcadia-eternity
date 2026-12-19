@@ -121,8 +121,14 @@ export function journeyBackdrop(region?: string, location?: string) {
   return (location && backdropByLocation.get(location)) || (region && backdropByRegion.get(region)) || plaza
 }
 
-export function eventScene(id: string, speaker?: string, location?: string): Scenery {
-  const scene = events.get(id) ?? {}
+export function eventDialogue(id: string, arrival: boolean): readonly string[] | undefined {
+  if (id === 'invasion')
+    return arrival ? ['它往树根下去了。追过去的话，留神那些影钩。'] : ['那些倒钩是从影子里长出来的。别让它们碰到湖水。']
+  if (id === 'traveller') return ['先去水仙溪口吧。我还差一块能刻字的石片。']
+}
+
+export function eventScene(id: string, speaker?: string, location?: string, region?: string): Scenery {
+  const scene = events.get(id) ?? (region ? { place: journeyBackdrop(region, location) } : {})
   const place = location ? backdropByLocation.get(location) : undefined
   const art = place ? { ...scene, place, backdrop: undefined } : scene
   return speaker ? { ...art, actor: undefined, species: speaker } : art

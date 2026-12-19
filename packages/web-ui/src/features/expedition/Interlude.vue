@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Trophy } from '@element-plus/icons-vue'
 import {
   continueOrdinaryEncounter,
@@ -15,7 +15,7 @@ import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
 import RoadDock from './RoadDock.vue'
 import RoadVignette from './RoadVignette.vue'
-import { storyCue } from './roadScene'
+import { eventScene, storyCue } from './roadScene'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy: boolean }>()
 const emit = defineEmits<{ change: [next: Campaign] }>()
@@ -26,6 +26,22 @@ const epilogue = computed(() =>
 )
 
 const marketOpen = computed(() => run.value.phase.kind === 'reward' && !run.value.recall)
+const readingClue = ref(false)
+const clue = computed(() => (marketOpen.value ? marketWindow(props.content, current.value).clue : undefined))
+watch(
+  () => props.campaign,
+  () => {
+    readingClue.value = false
+  },
+)
+function takeClue() {
+  const market = marketWindow(props.content, current.value)
+  const action = market.track()
+  if (!market.actions.canExecute(action)) return
+  market.actions.execute(action)
+  readingClue.value = false
+  finishMarketOrRecall(market.actions.checkpoint.state)
+}
 const roadPreview = computed(() => {
   if (!marketOpen.value) return current.value
   const market = marketWindow(props.content, current.value)
@@ -55,13 +71,31 @@ function changeRoad(next: Journey) {
 <template>
   <section class="exp-interlude" :inert="busy">
     <RecallDock v-if="run.recall" :current="current" :content="content" @change="finishMarketOrRecall" />
+    <RoadVignette
+      v-else-if="readingClue && clue"
+      conversation
+      :scene="eventScene('trace-grass', undefined, undefined, run.path?.at(-1))"
+      :title="clue.title"
+      :text="clue.detail"
+      data-testid="expedition-clue-dialogue"
+    >
+      <div class="exp-options clue-options">
+        <button type="button" @click="takeClue">用本次奖励换取线索</button>
+        <button type="button" @click="readingClue = false">返回补给</button>
+      </div>
+    </RoadVignette>
     <div
       v-else-if="marketOpen || run.phase.kind === 'road'"
       class="interlude-layout"
       :class="{ 'with-market': marketOpen }"
     >
       <div v-if="marketOpen" class="market-column">
-        <MarketDock :content="content" :current="current" @change="finishMarketOrRecall" />
+        <MarketDock
+          :content="content"
+          :current="current"
+          @change="finishMarketOrRecall"
+          @open-clue="readingClue = true"
+        />
         <MarketDock :content="content" :current="current" shop @change="finishMarketOrRecall" />
       </div>
       <RoadDock :content="content" :current="roadPreview" :preview="marketOpen" @change="changeRoad" />
@@ -102,6 +136,9 @@ function changeRoad(next: Journey) {
   background: linear-gradient(180deg, #06132085, #06132030 62%, #06132055);
   --interlude-panel: #0b1b2ba6;
   --interlude-line: #d7ebff55;
+}
+.clue-options {
+  margin-top: 0.65em;
 }
 .interlude-layout {
   display: grid;

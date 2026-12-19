@@ -111,3 +111,28 @@ it('resolves the standard encounters without requiring a generic fallback or con
   expect(eventScene('invasion').place).toBe('lake')
   expect(eventScene('custom').place).toBeUndefined()
 })
+
+it('shows conditions and choices only on the decision page and resets for the next scene', async () => {
+  const wrapper = mount(RoadVignette, {
+    props: { scene: {}, title: '微光湖畔', text: '湖边有人求援。', lines: ['留神影钩。'], conversation: true },
+    slots: { default: '<button>赶去救援</button>', conditions: '<strong>坚持 3 回合</strong>' },
+  })
+  const button = (label: string) => wrapper.findAll('button').find(b => b.text() === label)!
+  expect(wrapper.get('[aria-live]').text()).toBe('湖边有人求援。')
+  expect(button('赶去救援')).toBeUndefined()
+  expect(wrapper.text()).not.toContain('坚持 3 回合')
+  await button('下一句').trigger('click')
+  expect(wrapper.get('[aria-live]').text()).toBe('留神影钩。')
+  expect(button('赶去救援').exists()).toBe(true)
+  expect(wrapper.text()).toContain('坚持 3 回合')
+  expect(button('下一句')).toBeUndefined()
+  await button('上一句').trigger('click')
+  expect(wrapper.text()).not.toContain('坚持 3 回合')
+  expect(button('赶去救援')).toBeUndefined()
+  await button('下一句').trigger('click')
+  await wrapper.setProps({ text: '湖畔已经安静。', lines: undefined })
+  expect(button('赶去救援').exists()).toBe(true)
+  expect(wrapper.get('[aria-live]').text()).toBe('湖畔已经安静。')
+  expect(wrapper.find('.dialogue-nav').exists()).toBe(false)
+  wrapper.unmount()
+})
