@@ -2,7 +2,7 @@
 import ExpeditionImage from './ExpeditionImage.vue'
 import { expeditionArt } from './expeditionArt'
 import { useMediaImage } from '@/composition/useMediaImage'
-import { computed, ref, type Component } from 'vue'
+import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
 import {
   FirstAidKit,
   MagicStick,
@@ -164,6 +164,55 @@ const rewards = computed(() =>
     }
   }),
 )
+type Reward = (typeof rewards.value)[number]
+const rewardId = (reward: Reward) => reward.key
+const shownDetail = ref<string>()
+let press: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined
+let longPressed: string | undefined
+
+function cancelPress(event?: PointerEvent) {
+  if (!press || (event && event.pointerId !== press.id)) return
+  clearTimeout(press.timer)
+  press = undefined
+}
+function startPress(event: PointerEvent, reward: Reward) {
+  if (!event.isPrimary) return
+  cancelPress()
+  longPressed = undefined
+  if (event.pointerType === 'mouse' || !reward.detail) return
+  shownDetail.value = undefined
+  const id = rewardId(reward)
+  press = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    timer: setTimeout(() => {
+      longPressed = id
+      shownDetail.value = id
+    }, 500),
+  }
+}
+function movePress(event: PointerEvent) {
+  if (press?.id === event.pointerId && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10)
+    cancelPress(event)
+}
+function hideDetail(reward: Reward) {
+  if (shownDetail.value === rewardId(reward)) shownDetail.value = undefined
+}
+function selectReward(event: MouseEvent, reward: Reward) {
+  if (event.detail !== 0 && longPressed === rewardId(reward)) return
+  hideDetail(reward)
+  choose(reward.key)
+}
+watch(
+  () => [board.value, selected.value, counterPreview.value],
+  () => {
+    cancelPress()
+    shownDetail.value = undefined
+  },
+)
+onBeforeUnmount(() => cancelPress())
+
 const targetOptions = computed(() =>
   selected.value
     ? targets(selected.value).map(target => {
@@ -250,20 +299,49 @@ const { url: bazaar } = useMediaImage(
           ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b></span
         >
       </button>
-      <button v-for="r in rewards" :key="r.key" :class="r.rarity" :disabled="r.disabled" @click="choose(r.key)">
-        <span class="reward-art" aria-hidden="true">
-          <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
-          <ExpeditionImage v-else-if="r.art" :asset="r.art" class="art item-icon" alt="" />
-          <component v-else :is="r.symbol" class="art" />
-        </span>
-        <span>
-          <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
-          <b>{{ r.name }}</b>
-          <small v-if="r.target">{{ r.target }}</small>
-          <span v-if="r.detail" class="effect">{{ r.detail }}</span>
-          <strong v-if="r.price">{{ r.price }}</strong>
-        </span>
-      </button>
+      <el-tooltip
+        v-for="r in rewards"
+        :key="rewardId(r)"
+        :visible="Boolean(r.detail && shownDetail === rewardId(r))"
+        :content="r.detail"
+        :enterable="false"
+        popper-class="exp-reward-tooltip"
+      >
+        <div
+          class="reward-card"
+          :tabindex="r.disabled && r.detail ? 0 : undefined"
+          :aria-label="r.disabled && r.detail ? r.name + ' · ' + r.detail : undefined"
+          @pointerenter="$event.pointerType === 'mouse' && (shownDetail = rewardId(r))"
+          @pointerleave="$event.pointerType === 'mouse' && hideDetail(r)"
+          @pointerdown="startPress($event, r)"
+          @pointermove="movePress"
+          @pointerup="cancelPress"
+          @pointercancel="cancelPress"
+          @lostpointercapture="cancelPress"
+          @contextmenu="r.detail && $event.preventDefault()"
+          @focusin="
+            $event.target instanceof HTMLElement &&
+            $event.target.matches(':focus-visible') &&
+            (shownDetail = rewardId(r))
+          "
+          @focusout="hideDetail(r)"
+          @keydown.esc.stop="hideDetail(r)"
+        >
+          <button :class="r.rarity" :disabled="r.disabled" @click="selectReward($event, r)">
+            <span class="reward-art" aria-hidden="true">
+              <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
+              <ExpeditionImage v-else-if="r.art" :asset="r.art" class="art item-icon" alt="" />
+              <component v-else :is="r.symbol" class="art" />
+            </span>
+            <span class="reward-copy">
+              <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
+              <b>{{ r.name }}</b>
+              <small v-if="r.target">{{ r.target }}</small>
+              <strong v-if="r.price">{{ r.price }}</strong>
+            </span>
+          </button>
+        </div>
+      </el-tooltip>
     </div>
     <footer v-if="repainting"><span>选一颗宝石重绘</span><button @click="repainting = false">取消</button></footer>
     <footer v-else-if="preserving">
@@ -297,6 +375,10 @@ const { url: bazaar } = useMediaImage(
 </template>
 <style scoped>
 .market {
+  box-sizing: border-box;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
   grid-template-rows: auto minmax(0, 1fr) auto;
   overflow: hidden;
 }
@@ -340,7 +422,7 @@ const { url: bazaar } = useMediaImage(
 .spoils button:hover:enabled {
   background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 35%, #111e2e), #162b41);
 }
-.spoils > div:not(.counters) {
+.spoils > div:not(.counters, .reward-card) {
   display: grid;
   gap: 4px;
   align-content: start;
@@ -423,11 +505,24 @@ const { url: bazaar } = useMediaImage(
   object-fit: contain;
   filter: drop-shadow(0 2px 3px #0009);
 }
-.spoils .effect {
-  display: block;
-  color: #d9edff;
-  font-size: 0.9em;
-  font-weight: 500;
+.reward-copy {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reward-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  touch-action: pan-y;
+  user-select: none;
+}
+.reward-card button:disabled {
+  pointer-events: none;
+}
+:global(.exp-reward-tooltip) {
+  max-width: min(20rem, calc(100vw - 24px));
+  overflow-wrap: anywhere;
 }
 .grid-targets button .pet-icon {
   width: 2.5em;
