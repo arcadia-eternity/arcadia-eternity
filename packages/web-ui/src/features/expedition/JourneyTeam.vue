@@ -200,21 +200,23 @@ function moveInfo(id: string) {
           </span>
         </div>
       </template>
-      <h4>队伍遗物</h4>
-      <div v-if="Object.keys(run.relics).length" class="traits">
-        <span v-for="(count, key) in run.relics" :key="key"
-          >{{ rewardName(key) }} <strong>× {{ count }}</strong></span
-        >
-      </div>
-      <p v-else>暂无遗物</p>
     </div>
+    <section v-if="Object.keys(run.relics).length" class="team-relics" aria-label="队伍遗物">
+      <h4>队伍遗物</h4>
+      <div class="traits">
+        <span v-for="(count, key) in run.relics" :key="key">
+          {{ rewardName(key) }} <strong>× {{ count }}</strong>
+        </span>
+      </div>
+    </section>
   </div>
 </template>
 <style scoped>
 .squad {
   display: grid;
   grid-template-columns: minmax(230px, 28%) 1fr;
-  gap: 3%;
+  grid-template-rows: minmax(0, 1fr);
+  column-gap: 3%;
   min-height: 0;
 }
 .team,
@@ -227,6 +229,17 @@ function moveInfo(id: string) {
   display: flex;
   flex-direction: column;
   gap: 9px;
+}
+.team-relics {
+  grid-column: 1 / -1;
+  max-height: 8rem;
+  overflow: auto;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-top: 1px solid #426079;
+}
+.team-relics h4 {
+  margin: 0;
 }
 .team button {
   display: flex;
