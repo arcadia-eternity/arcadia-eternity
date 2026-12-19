@@ -3,6 +3,9 @@ import { nanoid } from 'nanoid'
 import {
   commitCheckpoint,
   launch,
+  expeditionSlots,
+  expeditionSaveLimit,
+  selectExpedition,
   restore,
   standardCampaign,
   type Campaign,
@@ -39,7 +42,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const busy = ref(false)
   const error = ref('')
   const campaign = computed(() => saved.value?.campaign)
-  const active = computed(() => !!campaign.value?.run && !['cleared', 'failed'].includes(campaign.value.run.phase.kind))
+  const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
   let lease: AbortController | undefined
   function fail(reason: unknown) {
     const message = reason instanceof Error ? reason.message : ''
@@ -101,47 +104,76 @@ export function useExpedition(devStore?: () => SaveStore) {
     generation++
     void reset()
   })
-  function resume() {
-    const phase = campaign.value?.run?.phase.kind
-    if (!phase) return
-    encounter.value = ['battle', 'capture', 'recruit'].includes(phase) ? saved.value : undefined
+  function enterJourney(cp: Checkpoint) {
+    const phase = cp.campaign.run?.phase.kind
+    encounter.value = phase && ['battle', 'capture', 'recruit'].includes(phase) ? cp : undefined
     view.value = 'journey'
   }
-  async function change(next: Campaign) {
+  async function persist(next: Campaign, battle?: Checkpoint['battle'], parked?: Checkpoint['parked']) {
     const current = saved.value
     const env = environment.value
     if (!current || !env || !saves.value || busy.value || error.value) return
     busy.value = true
     try {
-      const cp = await commitCheckpoint(saves.value, env.content, current, next)
+      const cp = await commitCheckpoint(saves.value, env.content, current, next, battle, parked)
       if (current !== saved.value) return
       saved.value = cp
-      if (!next.run) encounter.value = undefined
-      else if (next.run.phase.kind === 'battle') {
-        encounter.value = cp
-        view.value = 'journey'
-      } else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
-      if (!next.run && current.campaign.run) view.value = 'home'
+      return cp
     } catch (e) {
       if (env === environment.value) fail(e)
     } finally {
       if (env === environment.value) busy.value = false
     }
   }
-  function depart(team: Starter[]) {
-    if (!campaign.value || !environment.value) return
+  async function resume(serial = saved.value?.campaign.run?.serial) {
+    const current = saved.value
+    if (!current || serial === undefined || busy.value) return
+    if (current.campaign.run?.serial === serial) return enterJourney(current)
+    if (view.value !== 'home') return
+    const { campaign, battle, parked } = selectExpedition(current, serial)
+    const cp = await persist(campaign, battle, parked)
+    if (cp && saved.value === cp) enterJourney(cp)
+  }
+  async function abandon(serial: number, expected: Checkpoint) {
+    if (saved.value !== expected || !slots.value.some(slot => slot.run.serial === serial)) return
+    const active = expected.campaign.run?.serial === serial
+    await persist(
+      active ? { ...expected.campaign, run: null } : expected.campaign,
+      active ? undefined : expected.battle,
+      (expected.parked ?? []).filter(slot => slot.run.serial !== serial),
+    )
+  }
+  async function change(next: Campaign) {
+    const current = saved.value
+    const cp = await persist(next, current?.campaign.run === next.run ? current?.battle : undefined)
+    if (!cp || saved.value !== cp || current?.campaign.run === next.run) return
+    if (!next.run) {
+      encounter.value = undefined
+      if (current?.campaign.run && view.value === 'journey') view.value = 'home'
+    } else if (next.run.phase.kind === 'battle') enterJourney(cp)
+    else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
+  }
+  async function depart(team: Starter[]) {
+    if (!saved.value || !environment.value || slots.value.length >= expeditionSaveLimit) return
     try {
-      const run = launch(environment.value.content, campaign.value, nanoid(), team)
-      void change(run)
+      const { campaign, parked } = selectExpedition(saved.value, null)
+      const next = launch(environment.value.content, campaign, nanoid(), team)
+      const cp = await persist(next, undefined, parked)
+      if (cp && saved.value === cp) enterJourney(cp)
     } catch (e) {
       fail(e)
     }
+  }
+  function pause() {
+    if (busy.value) return
+    encounter.value = undefined
+    view.value = 'home'
   }
   return {
     view,
     busy,
     error,
-    active,
+    slots,
     environment,
     saves,
     saved,
@@ -149,6 +181,8 @@ export function useExpedition(devStore?: () => SaveStore) {
     campaign,
     fail,
     resume,
+    abandon,
+    pause,
     reload,
     change,
     depart,

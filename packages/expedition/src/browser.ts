@@ -126,7 +126,7 @@ export async function migrateToyGuest(
             guest.owner.account !== toyGuest
           )
             throw Error('Stale expedition save')
-          next = checkpointFor(content, owner, current.sequence + 1, prior.campaign, prior.battle)
+          next = checkpointFor(content, owner, current.sequence + 1, prior.campaign, prior.battle, prior.parked)
           const reset = checkpointFor(content, source, prior.sequence + 1, standardCampaign(content, freshSeed))
           store.put(next, owner.account)
           store.put(reset, toyGuest)

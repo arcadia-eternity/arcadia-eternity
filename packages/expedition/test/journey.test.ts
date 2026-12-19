@@ -16,6 +16,8 @@ import {
   createMember,
   depart,
   enterBattle,
+  expeditionSlots,
+  selectExpedition,
   journey,
   newProfile,
   observeBattle,
@@ -764,4 +766,45 @@ it('increases the emblem category weight per sensor without introducing an inval
   })
   expect(counts[1]).toBeGreaterThan(counts[0])
   expect(counts[2]).toBeGreaterThan(counts[1])
+})
+
+it('keeps exploration checkpoints separate while sharing profile and history', () => {
+  const first = wild(fresh())
+  const battle = { format: 'runtime', version: 1, payload: 'first-battle' }
+  const legacy = checkpointFor(content, scope, 0, first, battle)
+  expect(legacy.parked).toBeUndefined()
+
+  const paused = selectExpedition(legacy, null)
+  const second = depart(content, paused.campaign, 'second', [start], rules)
+  const both = checkpointFor(content, scope, 1, second, undefined, paused.parked)
+  expect(expeditionSlots(both).map(slot => slot.run.serial)).toEqual([0, 1])
+  const settled = checkpointFor(
+    content,
+    scope,
+    2,
+    { ...second, run: { ...second.run, phase: { kind: 'failed' } } },
+    undefined,
+    both.parked,
+  )
+  const resumed = selectExpedition(settled, 0)
+  expect(resumed.campaign.run).toEqual(first.run)
+  expect(resumed.battle).toEqual(battle)
+  expect(resumed.campaign.profile.history.map(row => row.serial)).toEqual([1])
+
+  const firstSettled = checkpointFor(
+    content,
+    scope,
+    3,
+    { ...resumed.campaign, run: { ...first.run, phase: { kind: 'failed' } } },
+    undefined,
+    resumed.parked,
+  )
+  expect(firstSettled.campaign.profile.history.map(row => row.serial)).toEqual([1, 0])
+
+  const surviving = checkpointFor(content, scope, 4, { ...firstSettled.campaign, run: null }, undefined, resumed.parked)
+  expect(expeditionSlots(surviving).map(slot => slot.run.serial)).toEqual([1])
+  expect(surviving.campaign.profile).toEqual(firstSettled.campaign.profile)
+  expect(() => checkpointFor(content, scope, 5, second, undefined, [{ run: second.run }])).toThrow(
+    'Invalid expedition slots',
+  )
 })
