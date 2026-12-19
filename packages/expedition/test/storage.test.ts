@@ -1,7 +1,13 @@
 import { it, expect } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
 import { lampLocalStore, toyLocalStore, migrateToyGuest, toyGuest } from '../src/browser'
-import { commitCheckpoint, newProfile, restore } from '../src'
+import {
+  commitCheckpoint,
+  newProfile,
+  restore,
+  incompatibleCheckpointSequence,
+  discardIncompatibleCheckpoint,
+} from '../src'
 import { content } from './base'
 
 it('persists a single atomic account checkpoint across reloads and competing tabs', async () => {
@@ -71,4 +77,26 @@ it('moves the legacy Toy slot to one empty account exactly once and rejects stal
   })
   expect(await other.read()).toEqual(initial)
   expect(await guest.read()).toEqual(empty)
+})
+
+it('replaces an incompatible save only on explicit deletion and refuses to overwrite a newer write', async () => {
+  const store = toyLocalStore('alice', new IDBFactory())
+  const previous = { ...content, revision: 'previous-release' }
+  const old = { profile: newProfile('existing'), attempts: 2, run: null }
+  const fresh = { profile: newProfile('fresh'), attempts: 0, run: null }
+  const first = await commitCheckpoint(store, previous, null, old)
+  expect(() => restore(content, store.owner, first)).toThrow('Content revision mismatch')
+  const stale = incompatibleCheckpointSequence(content, store.owner, await store.read())!
+  expect(stale).toBe(first.sequence)
+  expect(incompatibleCheckpointSequence(content, { ...store.owner, account: 'bob' }, first)).toBeUndefined()
+  expect(await store.read()).toEqual(first)
+
+  const latest = await commitCheckpoint(store, previous, first, old)
+  await expect(discardIncompatibleCheckpoint(store, content, stale, fresh)).rejects.toThrow('Stale expedition save')
+  expect(await store.read()).toEqual(latest)
+  const sequence = incompatibleCheckpointSequence(content, store.owner, await store.read())!
+  await discardIncompatibleCheckpoint(store, content, sequence, fresh)
+  const next = restore(content, store.owner, await store.read())
+  expect(next).toMatchObject({ sequence: latest.sequence + 1, revision: content.revision, campaign: fresh })
+  expect(incompatibleCheckpointSequence(content, store.owner, next)).toBeUndefined()
 })

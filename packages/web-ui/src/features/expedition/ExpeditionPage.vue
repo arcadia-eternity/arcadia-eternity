@@ -3,6 +3,7 @@ import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
+import 'element-plus/es/components/message-box/style/css'
 import { expeditionSaveLimit, initialFamilies, standardLength } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
@@ -42,6 +43,8 @@ const {
   abandon,
   pause,
   reload,
+  incompatible,
+  discard,
   change,
   depart,
 } = expedition
@@ -68,6 +71,20 @@ const companions = computed(() => {
   if (members.length === 3) [members[0], members[1]] = [members[1], members[0]]
   return members.map(m => m.species)
 })
+async function confirmDiscard() {
+  const expected = incompatible.value
+  if (!expected || busy.value) return
+  try {
+    await ElMessageBox.confirm('旧存档的图鉴、远征记录和所有探索进度将永久删除。', '删除旧存档', {
+      confirmButtonText: '删除旧存档',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  await discard(expected)
+}
 async function confirmAbandon(serial: number) {
   const expected = saved.value
   if (!expected || busy.value) return
@@ -86,12 +103,23 @@ async function confirmAbandon(serial: number) {
 <template>
   <main
     class="voyage battle-theme"
-    :data-camp="!error && !!campaign && view !== 'journey' ? '' : undefined"
+    :data-camp="!error && !!(campaign || incompatible) && view !== 'journey' ? '' : undefined"
     :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
-      <button @click="reload">重新读取</button>
+      <button :disabled="busy" @click="reload">重新读取</button>
+      <router-link v-if="hasLobby" to="/">返回大厅</router-link>
+    </div>
+    <div v-else-if="incompatible" class="voyage-home">
+      <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
+      <h1>阿卡迪亚<em>远征</em></h1>
+      <ul class="expedition-slots" aria-label="探索存档">
+        <li>
+          <span>旧存档 · 版本不匹配</span>
+          <button :disabled="busy" @click="confirmDiscard">删除旧存档</button>
+        </li>
+      </ul>
     </div>
     <div v-else-if="!environment || !content || !saves || !campaign || !saved" class="voyage-center" role="status">
       正在准备远征…

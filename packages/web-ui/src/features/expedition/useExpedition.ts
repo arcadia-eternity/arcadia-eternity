@@ -2,6 +2,8 @@ import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import {
   commitCheckpoint,
+  discardIncompatibleCheckpoint,
+  incompatibleCheckpointSequence,
   launch,
   expeditionSlots,
   expeditionSaveLimit,
@@ -41,6 +43,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const view = ref<'home' | 'party' | 'hatchery' | 'journey'>('home')
   const busy = ref(false)
   const error = ref('')
+  const incompatible = shallowRef<{ sequence: number }>()
   const campaign = computed(() => saved.value?.campaign)
   const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
   let lease: AbortController | undefined
@@ -53,6 +56,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   async function reset() {
     const old = environment.value
     const previous = lease
+    incompatible.value = undefined
     saved.value = undefined
     encounter.value = undefined
     environment.value = undefined
@@ -77,9 +81,16 @@ export function useExpedition(devStore?: () => SaveStore) {
       const storage = devStore ? devStore() : toy ? toyLocalStore(account) : lampLocalStore(account)
       const record = await storage.read()
       signal.throwIfAborted()
+      const fresh = () => standardCampaign(env.content, nanoid())
+      const sequence = incompatibleCheckpointSequence(env.content, storage.owner, record)
+      if (sequence !== undefined) {
+        saves.value = storage
+        incompatible.value = { sequence }
+        return
+      }
       const cp =
         record === null
-          ? await commitCheckpoint(storage, env.content, null, standardCampaign(env.content, nanoid()))
+          ? await commitCheckpoint(storage, env.content, null, fresh())
           : restore(env.content, storage.owner, record)
       signal.throwIfAborted()
       saves.value = storage
@@ -104,6 +115,28 @@ export function useExpedition(devStore?: () => SaveStore) {
     generation++
     void reset()
   })
+  async function discard(expected: { sequence: number }) {
+    const store = saves.value
+    const env = environment.value
+    if (!store || !env || busy.value || incompatible.value !== expected) return
+    busy.value = true
+    try {
+      const cp = await discardIncompatibleCheckpoint(
+        store,
+        env.content,
+        expected.sequence,
+        standardCampaign(env.content, nanoid()),
+      )
+      if (incompatible.value !== expected) return
+      saved.value = cp
+      incompatible.value = undefined
+    } catch (e) {
+      if (incompatible.value !== expected) return
+      fail(e)
+    } finally {
+      if (environment.value === env) busy.value = false
+    }
+  }
   function enterJourney(cp: Checkpoint) {
     const phase = cp.campaign.run?.phase.kind
     encounter.value = phase && ['battle', 'capture', 'recruit'].includes(phase) ? cp : undefined
@@ -184,6 +217,8 @@ export function useExpedition(devStore?: () => SaveStore) {
     abandon,
     pause,
     reload,
+    incompatible,
+    discard,
     change,
     depart,
   }
