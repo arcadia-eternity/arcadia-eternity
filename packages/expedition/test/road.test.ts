@@ -194,11 +194,11 @@ it('binds route offers to the seed and checks the actual encounter before resume
   const [option] = road.offers
   expect(road.offers).toHaveLength(1)
   expect(road.actions.canExecute(road.proceed('unknown'))).toBe(false)
-  expect(road.actions.canExecute(road.replace(c.run.lead, 'skill_paida', 'skill_shuihuajianshe'))).toBe(false)
-  road.actions.execute(road.replace(c.run.lead, 'skill_paida', 'skill_shuipao'))
+  expect(road.actions.canExecute(road.equip(c.run.lead, 'skill_shuihuajianshe'))).toBe(false)
+  road.actions.execute(road.equip(c.run.lead, 'skill_shuipao'))
   road.actions.execute(road.proceed(option.key))
   const next = road.actions.checkpoint.state
-  expect(next.run.team[0].skills).toEqual(['skill_shuipao'])
+  expect(next.run.team[0].skills).toEqual(['skill_paida', 'skill_shuipao'])
   expect(c.run.path).toEqual([])
   const saved = checkpointFor(game, owner, 1, next)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
@@ -379,7 +379,7 @@ it('rejects duplicate event definitions and stale targets after a loadout change
   c.run.wins = 10
   const window = roadWindow(content, c)
   expect(window.actions.canExecute(window.choose('water'))).toBe(true)
-  window.actions.execute(window.replace(c.run.lead, 'skill_paida', 'skill_shuipao'))
+  window.actions.execute(window.equip(c.run.lead, 'skill_shuipao'))
   expect(window.actions.canExecute(window.choose('water'))).toBe(false)
 })
 

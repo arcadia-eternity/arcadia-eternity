@@ -231,14 +231,8 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
   for (const m of c.run.team) {
     const strength = (id: string) => evaluate(m, id).strength
     for (const move of learnable(content, c, m)) {
-      const current = actions.checkpoint.state.run.team.find(p => p.id === m.id)!
-      const weakest = [...current.skills].sort((a, b) => strength(a) - strength(b))[0]
-      if (
-        strength(move) > strength(weakest) &&
-        actions.canExecute(road.replace(m.id, weakest, move)) &&
-        [...current.skills.filter(s => s !== weakest), move].some(id => evaluate(m, id).rage <= 10 && strength(id) > 0)
-      )
-        actions.execute(road.replace(m.id, weakest, move))
+      const equip = road.equip(m.id, move)
+      if (strength(move) > 0 && actions.canExecute(equip)) actions.execute(equip)
     }
   }
   const lead = actions.checkpoint.state.run.team.filter(m => m.hp > 0).sort((a, b) => best(b) - best(a))[0]

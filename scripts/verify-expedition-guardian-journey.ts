@@ -4,7 +4,6 @@ import {
   initialFamilies,
   journeyBattleInput,
   launch,
-  learnable,
   marketWindow,
   recallWindow,
   roadWindow,
@@ -98,14 +97,12 @@ export async function verifyGuardianJourney(
         }))
         const c = { ...cursor, run: { ...position, team, coins: 1000 } }
         if (region === 'psychic') {
-          const road = roadWindow(content, c)
           const member = c.run.team[0]
-          const swap = member.skills
-            .flatMap(old => learnable(content, c, member).map(move => road.replace(member.id, old, move)))
-            .find(action => road.actions.canExecute(action))
-          assert(swap, 'Missing legal move replacement for recall')
-          road.actions.execute(swap)
-          return { c: save(road.actions.checkpoint.state), at, chapter }
+          const [forgotten, ...remaining] = member.skills
+          assert(forgotten && remaining.length, 'The recall fixture needs at least two moves')
+          member.skills = remaining
+          member.forgotten = [...new Set([...(member.forgotten ?? []), forgotten])]
+          return { c: save(c), at, chapter }
         }
         return { c: save(c), at, chapter }
       }
@@ -221,7 +218,7 @@ export async function verifyGuardianJourney(
           const recall = recallWindow(content, immediate)
           const choice = recall.choices.find(o => recall.member.forgotten?.includes(o.move))
           assert(choice)
-          recall.actions.execute(recall.learn(choice.move, choice.replace[0] ?? null))
+          recall.actions.execute(recall.learn(choice.move, choice.equip ? null : choice.replace[0]))
           immediate = save(recall.actions.checkpoint.state)
           assert(!immediate.run.recall)
           assert(immediate.run.team.find(m => m.id === option.key)?.skills.includes(choice.move))

@@ -17,6 +17,10 @@ import {
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
+import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
+import ExpeditionParty from './ExpeditionParty.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
+import ExpeditionSkill from './ExpeditionSkill.vue'
 const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
@@ -28,6 +32,17 @@ const board = computed(() => {
 const selected = ref('')
 const selectedArt = computed(() => itemArt[selected.value])
 const preserving = ref<'shengcai' | 'reroll'>()
+const gemTarget = ref('')
+const gem = computed(() => (selected.value ? item(selected.value).gem : undefined))
+const gemOwner = computed(() => recipient(gemTarget.value))
+const gemMove = computed(() => gemTarget.value.slice(gemTarget.value.indexOf('/') + 1))
+function closeGem() {
+  selected.value = ''
+  gemTarget.value = ''
+}
+watch(selected, () => {
+  gemTarget.value = ''
+})
 const merchant = computed(() => state.value.run.phase.kind === 'reward' && state.value.run.phase.merchant)
 const canKeepAndReroll = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.keepAndReroll(key))),
@@ -100,7 +115,7 @@ function choose(key: string, from: OfferSource) {
     return execute(input)
   }
   const options = targets(key)
-  if (options.length === 1 && item(key).category !== 'memory') execute(action(key, options[0], from))
+  if (options.length === 1 && item(key).category !== 'memory' && !item(key).gem) execute(action(key, options[0], from))
   else {
     selectedSource.value = from
     selected.value = key
@@ -250,7 +265,54 @@ const targetOptions = computed(() =>
       <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
     </header>
-    <div v-if="selected" class="exp-options recipients">
+    <ExpeditionSelection v-if="selected && gem" :title="name(selected, selectedSource)" @close="closeGem">
+      <ExpeditionParty :run="state.run" :selected="gemOwner?.id" disabled />
+      <ExpeditionMemberHeader v-if="gemOwner" :member="gemOwner" />
+      <div class="selection-options">
+        <button
+          v-for="row in targetOptions"
+          :key="row.target"
+          :disabled="row.disabled"
+          :aria-pressed="row.target === gemTarget"
+          @click="gemTarget = row.target"
+        >
+          {{ row.title }}
+        </button>
+      </div>
+      <div v-if="gemOwner && gemMove" class="selection-grid">
+        <section>
+          <h3>改造前</h3>
+          <ExpeditionSkill
+            :content="content"
+            :member="gemOwner"
+            :move="gemMove"
+            :preview="gem.preview(gemOwner, gemMove)"
+          />
+        </section>
+        <section>
+          <h3>改造后</h3>
+          <ExpeditionSkill
+            :content="content"
+            :member="gemOwner"
+            :move="gemMove"
+            :preview="gem.preview(gemOwner, gemMove, true)"
+          />
+          <p>{{ detail(selected, gemTarget) }}</p>
+          <p v-if="skillChanges(state.run, item(selected), gemTarget) !== detail(selected, gemTarget)">
+            {{ skillChanges(state.run, item(selected), gemTarget) }}
+          </p>
+        </section>
+      </div>
+      <template #actions>
+        <button
+          :disabled="!gemTarget || !available(selected, gemTarget, selectedSource)"
+          @click="execute(action(selected, gemTarget, selectedSource))"
+        >
+          应用改造
+        </button>
+      </template>
+    </ExpeditionSelection>
+    <div v-if="selected && !gem" class="exp-options recipients">
       <div class="selection">
         <button @click="selected = ''">取消</button
         ><ExpeditionImage v-if="selectedArt" :asset="selectedArt" class="selection-item" alt="" /><b>{{

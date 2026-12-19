@@ -150,30 +150,18 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (state: Journey, key) => ({ ...state, run: { ...state.run, lead: key } }),
     { canExecute: (state, key) => state.run.lead !== key && state.run.team.some(m => m.id === key && m.hp > 0) },
   )
-  function change(state: Journey, key: string, old?: string, move?: string) {
+  function equipMove(state: Journey, key: string, move: string) {
     const target = state.run.team.find(m => m.id === key)
-    if (!target || (move && !learnable(content, state, target).includes(move))) return
-    const next = adjustMoves(content.index, target, old, move)
+    if (!target || !learnable(content, state, target).includes(move)) return
+    const next = adjustMoves(content.index, target, undefined, move)
     if (!next) return
     return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
   }
-  const replace = defineAction(
-    'road.replace',
-    z.tuple([z.nanoid(), id, id]),
-    (state: Journey, key, old, move) => change(state, key, old, move)!,
-    { canExecute: (state, key, old, move) => !!change(state, key, old, move) },
-  )
-  const remove = defineAction(
-    'road.remove',
-    z.tuple([z.nanoid(), id]),
-    (state: Journey, key, old) => change(state, key, old)!,
-    { canExecute: (state, key, old) => !!change(state, key, old) },
-  )
   const equip = defineAction(
     'road.equip',
     z.tuple([z.nanoid(), id]),
-    (state: Journey, key, move) => change(state, key, undefined, move)!,
-    { canExecute: (state, key, move) => !!change(state, key, undefined, move) },
+    (state: Journey, key, move) => equipMove(state, key, move)!,
+    { canExecute: (state, key, move) => !!equipMove(state, key, move) },
   )
   const { choose, event, skip, occupiesSlot } = eventActions(
     content,
@@ -211,7 +199,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, replace, remove, equip, proceed, choose, visitMerchant, cancelContract],
+    [lead, equip, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       state.run.visit !== c.run.visit ||
@@ -225,8 +213,6 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     passengers: escort?.passengers,
     reunionPhoto: escort?.photo ?? false,
     lead,
-    replace,
-    remove,
     equip,
     proceed,
     choose,

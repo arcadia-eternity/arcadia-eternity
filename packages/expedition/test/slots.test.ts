@@ -28,7 +28,7 @@ import {
 import { emblemReward } from '../src/standard/emblem'
 import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
-import { grow, encounterFor } from '../src/world/roster'
+import { grow, encounterFor, ordinaryMoves } from '../src/world/roster'
 import { groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
@@ -130,15 +130,18 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
   delete c.run.slotRules
   expect(restored(c).run.team[0].skills).toEqual(fifth)
 })
-it('keeps a chosen empty slot after natural evolution and lets a player undo the removal with its gems intact', () => {
+it('preserves legacy unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
   c.run.team[0].partnerGems = { lightweight: 1 }
   c.run.team[0].gems = { force: [old] }
-  // The selected attack can be parked even in a full loadout.
-  const road = roadWindow(content, c)
-  road.actions.execute(road.remove(c.run.lead, old))
-  const changed = road.actions.checkpoint.state
-  const grown = grow(content, changed.run)
+  const legacy = restored({
+    ...c,
+    run: {
+      ...c.run,
+      team: [{ ...c.run.team[0], skills: normals.slice(1), unequipped: [old] }],
+    },
+  })
+  const grown = grow(content, legacy.run)
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
   const afterSave = restored({ ...c, run: grown })
@@ -253,7 +256,11 @@ it.each(['free', 'shop'] as const)('lets the player choose any eligible mushroom
   c.run.coins = 1000
   const lead = c.run.team[0]
   const partner = createMember(content, 'recall-partner', lead)
-  const ineligible = createMember(content, 'recall-ineligible', { ...lead, skills: [hidden] })
+  const ineligible = createMember(content, 'recall-ineligible', {
+    ...lead,
+    level: 1,
+    skills: [...new Set([...ordinaryMoves(index, lead.species, 1), hidden])],
+  })
   c.run.team.push(partner, ineligible)
   c.profile.collection.dilan.hidden.push(hidden)
   const key = 'memory-mushroom'
@@ -270,6 +277,33 @@ it.each(['free', 'shop'] as const)('lets the player choose any eligible mushroom
   expect(market.actions.canExecute(action(ineligible.id))).toBe(false)
   market.actions.execute(action(partner.id))
   expect(market.actions.checkpoint.state.run.recall?.member).toBe(partner.id)
+})
+
+it('requires a mushroom to replace an equipped move with another ordinary move', () => {
+  const c = start()
+  const member = c.run.team[0]
+  member.skills = [old]
+  const next = ordinaryMoves(index, member.species, member.level).find(move => move !== old)!
+  const road = roadWindow(content, c)
+  expect(road.actions.canExecute(road.equip(member.id, next))).toBe(true)
+  road.actions.execute(road.equip(member.id, next))
+  expect(road.actions.checkpoint.state.run.team[0].skills).toEqual([old, next])
+
+  c.run.phase = {
+    kind: 'reward',
+    round: 0,
+    sequence: 0,
+    offers: { free: ['memory-mushroom'], shelf: [], bound: {}, sold: [] },
+  }
+  const market = marketWindow(content, c)
+  market.actions.execute(market.take('memory-mushroom', member.id))
+  const recall = recallWindow(content, market.actions.checkpoint.state)
+  expect(recall.actions.canExecute(recall.learn(next, old))).toBe(true)
+  recall.actions.execute(recall.learn(next, old))
+  const after = recall.actions.checkpoint.state.run
+  expect(after.team[0].skills).toEqual([next])
+  expect(after.team[0].forgotten).toContain(old)
+  expect(after.recall).toBeUndefined()
 })
 
 it('returns to the same sold shelf after a paid recall and rejects a second purchase', () => {
@@ -294,15 +328,9 @@ it('returns to the same sold shelf after a paid recall and rejects a second purc
   expect(resumed.actions.canExecute(resumed.buy(key, c.run.lead, 'shop'))).toBe(false)
 })
 
-it('preserves the last attack and learns a natural climax beside four occupied normal slots', () => {
+it('learns a natural climax beside four occupied normal slots', () => {
   const c = start()
   const m = c.run.team[0]
-  m.skills = [old, 'skill_tuoli']
-  const support = roadWindow(content, c)
-  expect(support.actions.canExecute(support.remove(m.id, old))).toBe(true)
-  m.partnerGems = { selfless: 1 }
-  const road = roadWindow(content, c)
-  expect(road.actions.canExecute(road.remove(m.id, old))).toBe(false)
   m.level = 70
   m.autoLearn = false
   m.skills = [...normals]

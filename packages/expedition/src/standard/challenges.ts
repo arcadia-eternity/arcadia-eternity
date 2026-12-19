@@ -2,7 +2,7 @@ import type { EventContext, EventOption, RoadEvent, Stage } from '../world/event
 import { breaks } from '../world/registry'
 import { schedule } from '../world/schedule'
 import { guardianWarning } from './guardians'
-import { beginRecall, getRecallChoices } from './memory'
+import { getRecallChoices } from './memory'
 
 function healing(label: string) {
   return ({ current }: EventContext): EventOption[] =>
@@ -92,8 +92,12 @@ const clues: Record<
         .filter(m => getRecallChoices(content, current, m.id).length > 0)
         .map(m => ({
           key: m.id,
-          label: '回忆招式 · ' + m.name,
-          apply: c => beginRecall(c, m.id, 1),
+          label: '回忆蘑菇 · ' + m.name,
+          rewardIconId: 'memory-mushroom',
+          apply: c =>
+            content.rewards
+              .item('memory-mushroom')
+              .apply(c, m.id, { ...content.rewards.benefits(c.run), extraRecall: 0 }, content),
         })),
   },
 }

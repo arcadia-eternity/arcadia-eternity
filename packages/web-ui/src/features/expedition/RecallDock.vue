@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { recallWindow, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
-import { skillName, skillUpgrades } from './labels'
-import PartnerArt from './PartnerArt.vue'
+import { skillName } from './labels'
+import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
+import ExpeditionParty from './ExpeditionParty.vue'
+import ExpeditionSkill from './ExpeditionSkill.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
 
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const panel = computed(() => recallWindow(props.content, props.current))
 const selected = ref('')
+const replacing = ref<string>()
+const open = ref(true)
 watch(panel, () => {
   selected.value = ''
+  replacing.value = undefined
 })
 const choice = computed(() => panel.value.choices.find(x => x.move === selected.value))
 function decide(old?: string) {
@@ -17,67 +23,73 @@ function decide(old?: string) {
   actions.execute(choice.value ? learn(choice.value.move, old ?? null) : stop())
   emit('change', actions.checkpoint.state)
 }
-function details(move: string) {
-  const { member } = panel.value
-  const base = props.content.rewards.preview?.(member, move) ?? props.content.index.getSkill(move)
-  return [
-    base.power && '威力 ' + base.power,
-    '怒耗 ' + base.rage,
-    ...skillUpgrades(member, move).map(id => props.content.rewards.item(id).title),
-  ]
-    .filter(Boolean)
-    .join(' · ')
-}
 </script>
+
 <template>
   <section class="exp-dock recall-dock" aria-label="回忆招式">
-    <header>
-      <h2>{{ panel.member.name }} · 回忆 {{ panel.remaining }} 次</h2>
-      <button v-if="choice" @click="selected = ''">返回</button>
-      <button v-else @click="decide()">结束回忆</button>
-    </header>
-    <div class="study">
-      <PartnerArt :species="panel.member.species" />
-      <div>
-        <template v-if="choice">
-          <h3>{{ skillName(choice.move) }}</h3>
-          <button v-if="!choice.replace.length" @click="decide()">装入空槽</button>
-          <button v-for="old in choice.replace" :key="old" @click="decide(old)">
-            替换{{ skillName(old) }}<small>{{ details(old) }}</small>
+    <button type="button" @click="open = true">{{ panel.member.name }} · 回忆招式（{{ panel.remaining }} 次）</button>
+    <button
+      type="button"
+      @click="
+        () => {
+          selected = ''
+          decide()
+        }
+      "
+    >
+      结束回忆
+    </button>
+    <ExpeditionSelection
+      v-if="open"
+      :title="panel.member.name + ' · 回忆 ' + panel.remaining + ' 次'"
+      @close="
+        () => {
+          open = false
+          selected = ''
+          replacing = undefined
+        }
+      "
+    >
+      <ExpeditionParty :run="current.run" :selected="panel.member.id" disabled />
+      <ExpeditionMemberHeader :member="panel.member" />
+      <div class="selection-grid">
+        <section class="selection-options">
+          <h3>可回忆</h3>
+          <button
+            v-for="item in panel.choices"
+            :key="item.move"
+            :aria-pressed="selected === item.move"
+            @click="
+              () => {
+                selected = item.move
+                replacing = item.equip && !item.replace.length ? '' : undefined
+              }
+            "
+          >
+            <ExpeditionSkill
+              :content="content"
+              :member="panel.member"
+              :move="item.move"
+              :replacing="selected === item.move ? replacing : undefined"
+            />
           </button>
-        </template>
-        <button v-for="item in choice ? [] : panel.choices" :key="item.move" @click="selected = item.move">
-          {{ skillName(item.move) }}<small>{{ details(item.move) }}</small>
-        </button>
+        </section>
+        <section v-if="choice" class="selection-options">
+          <h3>替换招式</h3>
+          <button v-if="choice.equip" :aria-pressed="replacing === ''" @click="replacing = ''">装入空槽</button>
+          <button v-for="old in choice.replace" :key="old" :aria-pressed="old === replacing" @click="replacing = old">
+            <ExpeditionSkill :content="content" :member="panel.member" :move="old" />
+          </button>
+        </section>
       </div>
-    </div>
+      <p v-if="choice && replacing !== undefined">
+        换招后 {{ [...panel.member.skills.filter(s => s !== replacing), choice.move].map(skillName).join('、') }}
+      </p>
+      <template #actions>
+        <button :disabled="!choice || replacing === undefined" @click="decide(replacing || undefined)">
+          {{ replacing ? '用 ' + skillName(selected) + ' 替换 ' + skillName(replacing) : '确认回忆' }}
+        </button>
+      </template>
+    </ExpeditionSelection>
   </section>
 </template>
-<style scoped>
-.recall-dock {
-  overflow: auto;
-  background: linear-gradient(115deg, #07172fee, #102e42e6);
-}
-.study {
-  display: grid;
-  grid-template-columns: min(22cqw, 180px) minmax(0, 1fr);
-  gap: 2cqw;
-  align-items: center;
-}
-.study > div:last-child {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-}
-h3 {
-  grid-column: 1/-1;
-}
-button {
-  padding: 8px 12px;
-  min-height: 44px;
-}
-small {
-  display: block;
-  color: #b6e8fc;
-}
-</style>

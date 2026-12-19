@@ -1,4 +1,4 @@
-import { getRecallChoices, beginRecall } from './memory'
+import { getRecallChoices } from './memory'
 import { chipRewards } from './chips'
 import { researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, invasion, phantom } from './expeditions'
@@ -369,8 +369,12 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
         if (getRecallChoices(content, current, m.id).length)
           options.push({
             key: 'recall/' + m.id,
-            label: m.name + ' · 回忆招式',
-            apply: c => beginRecall(c, m.id, 1),
+            label: m.name + ' · 使用回忆蘑菇',
+            rewardIconId: 'memory-mushroom',
+            apply: c =>
+              content.rewards
+                .item('memory-mushroom')
+                .apply(c, m.id, { ...content.rewards.benefits(c.run), extraRecall: 0 }, content),
           })
       }
       const nameOf = (id: string) => (content.forSpecies(id) ? world.name(id) : id)
