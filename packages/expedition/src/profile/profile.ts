@@ -41,6 +41,7 @@ export const profileSchema = z
       .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))
       .default([]),
     collection: z.record(id, entry),
+    itemDiscoveries: z.array(id).refine(unique).optional(),
     originalTrialProgress: z.record(id, z.record(id, z.int().positive())).optional(),
     discoveries: z
       .array(z.strictObject({ species: id, source: id }))

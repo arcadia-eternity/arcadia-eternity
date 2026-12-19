@@ -7,6 +7,7 @@ import { defineAction } from '@arcadia-eternity/battle/systems'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
+import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
 import type { Journey, Run } from '../run/state'
 import { breaks, type World } from './registry'
@@ -18,8 +19,8 @@ export interface EventOption {
   key: string
   label: string
   detail?: string
-  /** Reward whose artwork should be shown alongside this choice. */
-  rewardIconId?: string
+  /** Catalog reward granted by this choice, also used to show its artwork. */
+  rewardId?: string
   skill?: string
   emblem?: string
   apply: (state: Journey) => Journey
@@ -226,7 +227,12 @@ function resolveOption(
   }
   const used = o.contract?.once ?? once
   if (used) run.spentInvites = [...(run.spentInvites ?? []), used]
-  return { ...next, run }
+  const profile = discoverHeldItems(next.profile, run)
+  return {
+    ...next,
+    run,
+    profile: o.rewardId ? discoverExpeditionItems(profile, [o.rewardId]) : profile,
+  }
 }
 
 // The torn page is a competing reward. Buying supplies cannot turn it into

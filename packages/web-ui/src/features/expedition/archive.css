@@ -283,6 +283,8 @@
     gap: 0;
   }
   .field-book nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
     transform: none;
     margin: 0;
   }

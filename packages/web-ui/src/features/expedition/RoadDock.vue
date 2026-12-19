@@ -109,7 +109,7 @@ const skillCards = computed(() =>
         <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? offer?.region }}</strong>
-      <ArchiveButton :content="content" :profile="current.profile" compact />
+      <ArchiveButton :content="content" :profile="current.profile" :run="run" compact />
       <button :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
     </header>
     <ExpeditionSelection v-if="managing" title="整备队伍" @close="managing = false">
@@ -259,14 +259,7 @@ const skillCards = computed(() =>
                 :disabled="!road.actions.canExecute(eventAction(option.key))"
                 @click="act(eventAction(option.key))"
               >
-                <PetIcon
-                  v-if="option.chip"
-                  aria-hidden="true"
-                  class="chip-icon"
-                  :species="data.getSpecies(option.chip.species)"
-                  :id="data.getSpecies(option.chip.species)?.num"
-                />
-                <ItemIcon v-else :icon="eventOptionIcon(event.id, option)" />
+                <ItemIcon :class="{ 'chip-icon': option.chip }" :icon="eventOptionIcon(event.id, option)" />
                 {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
                 ><small v-if="option.emblem">{{ emblemName(option.emblem) }}</small
                 ><small v-if="option.detail && option.detail !== event.text">{{ option.detail }}</small>

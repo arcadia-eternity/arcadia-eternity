@@ -30,6 +30,8 @@ export function createDevSaveStore(): SaveStore {
   }
 }
 
+export const expeditionDeveloperMode: InjectionKey<boolean> = Symbol('expedition developer mode')
+
 export const forcedExpeditionEvent: InjectionKey<Readonly<ShallowRef<string | undefined>>> =
   Symbol('forced expedition event')
 

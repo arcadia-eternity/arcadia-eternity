@@ -315,7 +315,7 @@ const finishBlade: RoadEvent = {
         const [owner, skill] = target.split('/')
         return {
           key: 'forge-' + i,
-          rewardIconId: gem!.id,
+          rewardId: gem!.id,
           label: current.run.team.find(m => m.id === owner)!.name + ' · ' + gem!.title,
           skill,
           detail: gem!.detail,
@@ -346,6 +346,7 @@ const yiteTrail: RoadEvent = {
         if (!member) continue
         choices.push({
           key: chip.id + '/' + id,
+          rewardId: chip.id,
           label: member.name + ' · ' + chip.title,
           detail: chip.detail,
           apply: c => chip.apply(c, id, content.rewards.benefits(c.run)),

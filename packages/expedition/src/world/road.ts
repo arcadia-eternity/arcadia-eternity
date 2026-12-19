@@ -6,6 +6,7 @@ import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
+import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
 import { runSchema, type Run, type Journey, type Campaign } from '../run/state'
@@ -29,6 +30,7 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
   // Already launched saves retain their original deterministic wild loadouts.
   return {
     ...journey,
+    profile: discoverHeldItems(journey.profile, journey.run),
     run: {
       ...journey.run,
       wildMoves: 1 as const,
