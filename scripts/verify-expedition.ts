@@ -197,11 +197,8 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
       road.event.options[0]
     road.actions.execute(road.choose(choice.key))
     const next = roundTrip(content, resolveRecall(content, road.actions.checkpoint.state))
-    assert.equal(next.run.wins, c.run.wins)
+    assert.equal(next.run.wins - c.run.wins, (next.run.peacefulStops ?? 0) - (c.run.peacefulStops ?? 0))
     if (next.run.phase.kind === 'battle') return next
-    const continuation = roadWindow(content, next)
-    if (continuation.event) assert(continuation.contract?.arrived && continuation.contract.stage.optional)
-    else assert.equal(continuation.event, undefined)
     return outfit(content, next)
   }
   const { actions } = road
@@ -256,10 +253,11 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
   }
   assert.equal(c.run.story, story)
   const trace: string[] = []
-  for (let n = 1; n <= 60; n++) {
+  while (c.run.wins < 60) {
     const next = outfit(content, roundTrip(content, c))
     assert.deepEqual(next, outfit(content, c))
     c = roundTrip(content, next)
+    const n = c.run.wins + 1
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
@@ -306,20 +304,22 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       story,
       cleared: true,
       wins: 60,
+      ...(end.run.peacefulStops && { peacefulStops: end.run.peacefulStops }),
       path: end.run.path,
       starters: end.run.starters,
       team: end.run.team,
       relics: end.run.relics,
     },
   ])
-  assert.equal(end.profile.wins, 60)
+  assert.equal(end.profile.wins, 60 - (end.run.peacefulStops ?? 0))
   assert.equal(end.run.path?.length, 6)
   assert.equal(trace.filter(k => k === 'trainer').length, 9)
   assert.deepEqual(trace.slice(-4), ['wild', 'wild', 'champion', 'final'])
   console.log('Cleared', story, end.run.path)
 }
 
-function checkDeclinedRoutes(content: ExpeditionContent) {
+function checkRoutesWithoutEvents(content: ExpeditionContent) {
+  content = { ...content, events: [] }
   for (const [seed, story] of [
     ['voyage-0', 'joseph'],
     ['voyage-1', 'satan'],
@@ -331,7 +331,7 @@ function checkDeclinedRoutes(content: ExpeditionContent) {
     for (let wins = 0; wins < 60; wins++) {
       const road = roadWindow(content, c)
       const offer = road.offers.find(o => !o.stop.invitation)
-      assert(offer, 'No ordinary path after declining optional content: ' + story + ' / ' + wins)
+      assert(offer, 'No ordinary path without optional content: ' + story + ' / ' + wins)
       road.actions.execute(road.proceed(offer.key))
       const entered = roundTrip(content, road.actions.checkpoint.state)
       assert(entered.run.phase.kind === 'battle' && !entered.run.contract)
@@ -339,7 +339,7 @@ function checkDeclinedRoutes(content: ExpeditionContent) {
       c = { ...entered, run: { ...entered.run, wins: wins + 1, phase: { kind: 'road' } } }
     }
   }
-  console.log('Validated both finales through the road action and checkpoint without accepting optional encounters.')
+  console.log('Validated both finales through the road action and checkpoint without optional events.')
 }
 
 // Check route generation separately from playable full runs. A valid deck must
@@ -475,7 +475,7 @@ async function main(root: string) {
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
     checkSchedules(content, backgrounds)
-    checkDeclinedRoutes(content)
+    checkRoutesWithoutEvents(content)
     if (values['schedules-only']) return
     const release = await expeditionRelease()
     assert.equal(environmentDigest(env.sandbox), release.digest, 'Installed expedition differs from the trusted build')

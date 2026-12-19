@@ -169,7 +169,7 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
 })
 
-test('a road event fills the expedition screen and waits for the decision line', async ({ page }) => {
+test('Next Battle opens an event and waits for the decision line', async ({ page }) => {
   test.setTimeout(90_000)
   await prepareLocalBattle(page)
   await page.setViewportSize({ width: 390, height: 720 })
@@ -182,14 +182,36 @@ test('a road event fills the expedition screen and waits for the decision line',
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
   const dialogue = page.getByTestId('expedition-event-dialogue')
-  await expect(dialogue).toContainText(title)
-  expect(await dialogue.boundingBox()).toEqual(await page.locator('.voyage').boundingBox())
+  const next = page.getByRole('button', { name: '下一战', exact: true })
+  await expect(dialogue).toHaveCount(0)
   await expect(page.locator('.path-choice')).toHaveCount(0)
+  await next.click()
+  await expect(dialogue).toContainText(title)
+  const fullscreen = page.getByRole('dialog', { name: title })
+  await expect(fullscreen.getByTestId('expedition-event-dialogue')).toBeVisible()
+  expect(await fullscreen.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 720 })
   await expect(dialogue.locator('.exp-options')).toHaveCount(0)
   await dialogue.getByRole('button', { name: '下一句' }).click()
   await expect(dialogue.locator('.exp-options')).toBeVisible()
-  await dialogue.getByRole('button', { name: '查看行程' }).click()
-  await expect(page.locator('.path-choice').first()).toBeVisible()
-  await page.getByRole('button', { name: title, exact: true }).click()
-  await expect(dialogue.getByRole('button', { name: '下一句' })).toBeVisible()
+})
+
+test('a combat event enters battle as soon as its option is selected', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const label = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).stageCombatEvent() as Promise<string>
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  await page.getByRole('button', { name: '下一战', exact: true }).click()
+  const dialogue = page.getByTestId('expedition-event-dialogue')
+  const decision = dialogue.getByRole('button', { name: label })
+  const advance = dialogue.getByRole('button', { name: '下一句' })
+  await expect(decision.or(advance)).toBeVisible()
+  while (await advance.isVisible()) await advance.click()
+  await decision.click()
+  await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
 })

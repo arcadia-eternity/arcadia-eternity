@@ -83,6 +83,14 @@ export async function stageOrdinaryReward() {
 }
 
 export async function stageMultiLineEvent() {
+  return stageRoadEvent(false)
+}
+
+export async function stageCombatEvent() {
+  return stageRoadEvent(true)
+}
+
+async function stageRoadEvent(combat: boolean) {
   const { initialFamilies, launch, roadWindow, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -99,10 +107,23 @@ export async function stageMultiLineEvent() {
       )
       for (let wins = 1; wins < 12; wins++) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
-        const event = roadWindow(content, c).event
+        const road = roadWindow(content, c)
+        const event = road.event
         if (event?.id !== 'traveller' && event?.id !== 'invasion') continue
+        let label = event.title
+        if (combat) {
+          const option = event.options.find(o => {
+            const preview = roadWindow(content, c)
+            const action = preview.choose(o.key)
+            if (!preview.actions.canExecute(action)) return false
+            preview.actions.execute(action)
+            return preview.actions.checkpoint.state.run.phase.kind === 'battle'
+          })
+          if (!option) continue
+          label = option.label
+        }
         await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
-        return event.title
+        return label
       }
     }
     throw new Error('Expected a multi-line road event')

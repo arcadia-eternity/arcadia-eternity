@@ -127,7 +127,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       const choice = bindings.get(key)!
       return enterBattle({ ...state, run: { ...skip(state.run), path: choice.path } }, choice.encounter)
     },
-    { canExecute: (_, key) => bindings.has(key) },
+    { canExecute: (_, key) => !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -185,7 +185,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     }),
     { canExecute: (state, key, on) => state.run.team.some(m => m.id === key && (m.autoLearn !== false) !== on) },
   )
-  const { choose, event, skip } = eventActions(
+  const { choose, event, skip, occupiesSlot } = eventActions(
     content,
     world,
     c,

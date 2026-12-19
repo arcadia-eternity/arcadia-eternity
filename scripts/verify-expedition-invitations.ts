@@ -49,7 +49,8 @@ export function verifyInvitations(content: ExpeditionContent) {
       const options = exits(world, seed, path)
       const region = options[i % options.length]
       path.push(region)
-      const wins = eventCursor(seed, chapter, region)
+      const wins = eventCursor(world, { ...staged.run, path }, chapter)
+      if (wins === undefined) continue
       const c = { ...staged, run: { ...staged.run, path: [...path], wins } }
       const road = roadWindow(content, c)
       const reward: Journey = { ...c, run: { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } } }
@@ -148,9 +149,11 @@ function verifySharedPurgatoryProgress(content: ExpeditionContent, restored: (st
       const options = exits(world, seed, path)
       const region = options[(i + chapter) % options.length]
       path.push(region)
+      const wins = eventCursor(world, { ...base.run, path }, chapter)
+      if (wins === undefined) continue
       const candidate = {
         ...base,
-        run: { ...base.run, path: [...path], wins: eventCursor(seed, chapter, region) },
+        run: { ...base.run, path: [...path], wins },
       }
       const door = roadWindow(game, candidate).event
       if (!door) continue
