@@ -104,7 +104,7 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
       await slot.check()
       // After the local CAS succeeds, a network failure cannot roll it back.
       // The mounted view owns this exact account and ignores aborted sessions.
-      return commitCheckpoint(store, content, source, remote.campaign, remote.battle)
+      return commitCheckpoint(store, content, source, remote.campaign, remote.battle, remote.parked ?? null)
     },
   }
 }

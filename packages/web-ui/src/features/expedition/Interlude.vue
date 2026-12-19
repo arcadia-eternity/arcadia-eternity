@@ -18,7 +18,7 @@ import RoadVignette from './RoadVignette.vue'
 import { eventScene, storyCue } from './roadScene'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy: boolean }>()
-const emit = defineEmits<{ change: [next: Campaign] }>()
+const emit = defineEmits<{ change: [next: Campaign]; pause: [] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
 const victories = computed(() => run.value.wins - (run.value.peacefulStops ?? 0))
@@ -76,6 +76,13 @@ function changeRoad(next: Journey) {
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
+    <button
+      v-if="run.phase.kind === 'reward' || run.phase.kind === 'road'"
+      class="pause-expedition"
+      @click="emit('pause')"
+    >
+      返回营地
+    </button>
     <RecallDock v-if="run.recall" :current="current" :content="content" @change="finishMarketOrRecall" />
     <RoadVignette
       v-else-if="readingClue && clue"
@@ -140,6 +147,14 @@ function changeRoad(next: Journey) {
   </section>
 </template>
 <style scoped>
+.exp-interlude .pause-expedition {
+  align-self: flex-start;
+  flex: none;
+  margin-bottom: 8px;
+  padding: 6px 12px;
+  background: #091c36ed;
+}
+
 .exp-interlude {
   font-size: clamp(15px, 1.35cqw, 21px);
   line-height: 1.4;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
-import { restore } from '@arcadia-eternity/expedition'
+import { expeditionSlots, restore } from '@arcadia-eternity/expedition'
 import { toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
@@ -161,13 +161,13 @@ async function confirm() {
             >{{ Object.keys(row.campaign.profile.collection).length }} 种 ·
             {{ row.campaign.profile.clears }} 次通关</span
           >
-          <span>{{ row.campaign.run ? row.campaign.run.wins + ' / 60' : '营地' }}</span>
+          <span>{{ expeditionSlots(row).length }} 个探索存档</span>
           <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>
         </template>
         <span v-else>暂无存档</span>
       </section>
-      <p v-if="action === 'download'">将覆盖本机的收藏、履历和当前远征。</p>
-      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和当前远征。</p>
+      <p v-if="action === 'download'">将覆盖本机的收藏、履历和所有探索存档。</p>
+      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和所有探索存档。</p>
       <footer v-if="action">
         <button @click="action = undefined">取消</button>
         <button @click="confirm">{{ action === 'upload' ? '确认上传' : '确认恢复' }}</button>

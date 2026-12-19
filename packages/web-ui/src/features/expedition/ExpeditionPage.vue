@@ -2,7 +2,8 @@
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { computed, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
-import { initialFamilies } from '@arcadia-eternity/expedition'
+import { ElMessageBox } from 'element-plus'
+import { expeditionSaveLimit, initialFamilies, standardLength } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
@@ -30,7 +31,7 @@ const {
   view,
   busy,
   error,
-  active,
+  slots,
   environment,
   saves,
   saved,
@@ -38,6 +39,8 @@ const {
   campaign,
   fail,
   resume,
+  abandon,
+  pause,
   reload,
   change,
   depart,
@@ -65,6 +68,20 @@ const companions = computed(() => {
   if (members.length === 3) [members[0], members[1]] = [members[1], members[0]]
   return members.map(m => m.species)
 })
+async function confirmAbandon(serial: number) {
+  const expected = saved.value
+  if (!expected || busy.value) return
+  try {
+    await ElMessageBox.confirm(`远征 ${serial + 1} 的探索进度将永久删除。`, '放弃远征', {
+      confirmButtonText: '放弃远征',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  await abandon(serial, expected)
+}
 </script>
 <template>
   <main
@@ -87,12 +104,23 @@ const companions = computed(() => {
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
       </div>
+      <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
+        <li v-for="{ run } in slots" :key="run.serial">
+          <span>远征 {{ run.serial + 1 }}</span>
+          <button :disabled="busy" @click="resume(run.serial)">
+            {{ ['cleared', 'failed'].includes(run.phase.kind) ? '查看结算' : '继续远征' }}
+            <small>{{ run.wins }} / {{ standardLength }}</small>
+          </button>
+          <button :aria-label="`放弃远征 ${run.serial + 1}`" :disabled="busy" @click="confirmAbandon(run.serial)">
+            放弃
+          </button>
+        </li>
+      </ul>
       <div class="depart-actions">
-        <button v-if="campaign.run" class="go start" @click="resume">
-          {{ active ? '继续远征' : '查看结算' }}<small>{{ campaign.run.wins }} / 60</small>
+        <button v-if="slots.length < expeditionSaveLimit" class="go start" :disabled="busy" @click="view = 'party'">
+          组建队伍 <ArrowRightBold aria-hidden="true" />
         </button>
-        <button v-else class="go start" @click="view = 'party'">组建队伍 <ArrowRightBold aria-hidden="true" /></button>
-        <button v-if="!campaign.run" @click="view = 'hatchery'">
+        <button :disabled="busy" @click="view = 'hatchery'">
           精元扭蛋机
           <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
         </button>
@@ -125,9 +153,11 @@ const companions = computed(() => {
       @saved="saved = $event"
       @error="fail"
     >
-      <template #settled><Interlude :campaign="campaign" :content="content" :busy="busy" @change="change" /></template>
+      <template #settled
+        ><Interlude :campaign="campaign" :content="content" :busy="busy" @change="change" @pause="pause"
+      /></template>
     </ExpeditionBattle>
-    <Interlude v-else :campaign="campaign" :content="content" :busy="busy" @change="change" />
+    <Interlude v-else :campaign="campaign" :content="content" :busy="busy" @change="change" @pause="pause" />
   </main>
 </template>
 
@@ -177,6 +207,36 @@ const companions = computed(() => {
 .start svg {
   width: 1em;
   height: 1em;
+}
+.expedition-slots {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.expedition-slots li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #091c36ed;
+}
+.expedition-slots button {
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.voyage-home:has(.expedition-slots) {
+  box-sizing: border-box;
+  padding-block: 64px 12px;
+  overflow-y: auto;
+  justify-content: safe center;
+}
+.voyage-home:has(.expedition-slots) .voyage-cast {
+  height: min(25cqh, 35cqw);
+  flex-shrink: 0;
 }
 .voyage-home .depart-actions {
   flex-direction: column;

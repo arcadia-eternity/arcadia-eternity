@@ -8,12 +8,14 @@ import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, id } from './profile/eggs'
-import { standardLength, campaignSchema, type Campaign, type Member } from './run/state'
+import { standardLength, campaignSchema, runSchema, type Campaign, type Member } from './run/state'
 import { departureCost } from './profile/progression'
 
 const owner = z.strictObject({ platform: z.enum(['lamp', 'toy']), account: id })
 export type Owner = z.infer<typeof owner>
 const snapshot = z.strictObject({ format: id, version: count, payload: z.string().min(1) })
+export const expeditionSaveLimit = 3
+const savedRun = z.strictObject({ run: runSchema, battle: snapshot.optional() })
 const checkpoint = z.strictObject({
   format: z.literal('arcadia.expedition'),
   version: z.literal(1),
@@ -22,6 +24,7 @@ const checkpoint = z.strictObject({
   sequence: count,
   campaign: campaignSchema,
   battle: snapshot.optional(),
+  parked: z.array(savedRun).min(1).max(expeditionSaveLimit).optional(),
 })
 export type Checkpoint = z.infer<typeof checkpoint>
 function validateMember(content: ExpeditionContent, m: Member, profile: Campaign['profile']) {
@@ -62,7 +65,10 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
   if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
   if (save.revision !== content.revision) throw Error('Content revision mismatch')
   const { run, profile, attempts } = save.campaign
-  if (save.battle && run?.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
+  const slots = [...(run ? [{ run, battle: save.battle }] : []), ...(save.parked ?? [])]
+  if (save.battle && !run) throw Error('Orphan battle snapshot')
+  if (slots.length > expeditionSaveLimit || new Set(slots.map(slot => slot.run.serial)).size !== slots.length)
+    throw Error('Invalid expedition slots')
   for (const [key, entry] of Object.entries(profile.collection)) {
     const family = content.family(key)
     departureCost(content, profile, key)
@@ -89,11 +95,12 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     }
     content.rewards.benefits(record)
   }
-  if (run) {
-    if (profile.history[0]?.serial === run.serial && !['cleared', 'failed'].includes(run.phase.kind))
+  for (const { run, battle } of slots) {
+    if (battle && run.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
+    if (profile.history.some(record => record.serial === run.serial) && !['cleared', 'failed'].includes(run.phase.kind))
       throw Error('Already archived expedition')
     if (
-      run.serial + 1 !== attempts ||
+      run.serial >= attempts ||
       run.starters.some(s => !profile.collection[s]) ||
       new Set(run.starters).size !== run.starters.length
     )
@@ -196,6 +203,7 @@ export function checkpointFor(
   sequence: number,
   campaign: Campaign,
   battle?: Checkpoint['battle'],
+  parked?: Checkpoint['parked'],
 ): Checkpoint {
   return restore(content, owner, {
     format: 'arcadia.expedition',
@@ -205,6 +213,7 @@ export function checkpointFor(
     revision: content.revision,
     campaign,
     ...(battle ? { battle } : {}),
+    ...(parked?.length ? { parked } : {}),
   })
 }
 
@@ -221,9 +230,28 @@ export async function commitCheckpoint(
   previous: Checkpoint | null,
   campaign: Campaign,
   battle?: Checkpoint['battle'],
+  parked: Checkpoint['parked'] | null = previous?.parked,
 ) {
   const expected = previous ? restore(content, store.owner, previous).sequence : null
-  const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, battle)
+  const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, battle, parked ?? undefined)
   if (!(await store.compareAndSet(expected, next))) throw Error('Stale expedition save')
   return next
+}
+
+export function expeditionSlots(save: Checkpoint): z.infer<typeof savedRun>[] {
+  const { run } = save.campaign
+  return [...(run ? [{ run, battle: save.battle }] : []), ...(save.parked ?? [])].sort(
+    (a, b) => a.run.serial - b.run.serial,
+  )
+}
+
+export function selectExpedition(save: Checkpoint, serial: number | null) {
+  const slots = expeditionSlots(save)
+  const selected = slots.find(slot => slot.run.serial === serial)
+  if (serial !== null && !selected) throw Error('Unknown expedition slot')
+  return {
+    campaign: { ...save.campaign, run: selected?.run ?? null },
+    battle: selected?.battle,
+    parked: slots.filter(slot => slot !== selected),
+  }
 }

@@ -6,9 +6,7 @@ import type { Journey } from './state'
 export function archiveJourney(c: Journey): Journey {
   const { run, profile } = c
   if (run.phase.kind !== 'cleared' && run.phase.kind !== 'failed') return c
-  const latest = profile.history[0]
-  if (latest && latest.serial === run.serial) return c
-  if (latest && latest.serial > run.serial) throw Error('Out of order expedition')
+  if (profile.history.some(record => record.serial === run.serial)) return c
   const record = historyRecord.parse({
     serial: run.serial,
     seed: run.seed,
@@ -21,5 +19,5 @@ export function archiveJourney(c: Journey): Journey {
     starters: run.starters,
     relics: run.relics,
   })
-  return { ...c, profile: { ...profile, history: [record, ...profile.history] } }
+  return { ...c, profile: { ...profile, history: [record, ...profile.history].sort((a, b) => b.serial - a.serial) } }
 }
