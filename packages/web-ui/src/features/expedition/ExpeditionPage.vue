@@ -103,7 +103,7 @@ async function confirmAbandon(serial: number) {
 <template>
   <main
     class="voyage battle-theme"
-    :data-camp="!error && !!(campaign || incompatible) && view !== 'journey' ? '' : undefined"
+    :data-hide-site-navigation="!error && !!(campaign || incompatible) ? '' : undefined"
     :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
     <div v-if="error" class="voyage-center" role="alert">
@@ -190,9 +190,8 @@ async function confirmAbandon(serial: number) {
 </template>
 
 <style scoped>
-/* Keep navigation available during battle, loading and errors. */
-:global(.site-navigation:has(~ main > .voyage[data-camp])),
-:global(.site-navigation:has(~ main > .voyage > .exp-interlude)) {
+/* Keep navigation available during initial loading and errors. */
+:global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])) {
   display: none;
 }
 .camp-exit,

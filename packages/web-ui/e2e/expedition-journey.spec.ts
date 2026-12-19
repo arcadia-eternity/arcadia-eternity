@@ -26,12 +26,16 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   await expect(page.locator('.battle-scene')).toBeVisible()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await expect(skill).toBeEnabled({ timeout: 45_000 })
+  const navigation = page.locator('.site-navigation')
+  await expect(navigation).toBeHidden({ timeout: 1000 })
   if (media === 'swf') {
     await expect(page.locator('.battle-scene ruffle-player')).toHaveCount(2, { timeout: 60_000 })
     await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0)
   } else {
     await expect(page.getByAltText('精灵静态形象', { exact: true })).toHaveCount(2)
   }
+  await page.goto('/')
+  await expect(navigation).toBeVisible()
   expect(errors).toEqual([])
 })
 
