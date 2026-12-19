@@ -24,7 +24,7 @@ export function useVoyageMedia(
     const content = getContent()
     const campaign = getCampaign()
     const run = campaign?.run
-    if (!content || !campaign || !run || !['road', 'battle'].includes(run.phase.kind)) {
+    if (!content || !campaign || !run || run.recall || !['road', 'battle'].includes(run.phase.kind)) {
       preview.stop()
       return
     }

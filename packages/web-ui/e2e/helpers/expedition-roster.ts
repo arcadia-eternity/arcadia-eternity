@@ -164,3 +164,34 @@ export async function stageRouteChoice() {
     await env.close()
   }
 }
+
+export async function stageCamp() {
+  const { initialFamilies, launch, roadWindow, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    for (let i = 0; i < 30; i++) {
+      const seed = 'camp-interaction-' + i
+      const campaign = standardCampaign(content, seed)
+      const c = launch(
+        content,
+        campaign,
+        seed,
+        initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+      )
+      c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins: 10 })
+      const lead = c.run.team[0]
+      if (lead.skills.length < 2) continue
+      const [forgotten, ...skills] = lead.skills
+      c.run.team[0] = { ...lead, skills, forgotten: [forgotten] }
+      const { event, merchant } = roadWindow(content, c)
+      if (merchant || event?.id !== 'camp' || !event.options.some(o => o.key.startsWith('recall/'))) continue
+      await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+      return
+    }
+    throw new Error('Expected a camp with a recall option')
+  } finally {
+    await env.close()
+  }
+}
