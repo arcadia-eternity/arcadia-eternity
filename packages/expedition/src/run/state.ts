@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { contract } from '../world/contractSchema'
 import { evidence } from './evidence'
 import { capacity, count, id, voucher } from '../profile/eggs'
-import { team, member, standardLength } from './member'
+import { team, member, standardLength, type Member } from './member'
 export { member, standardLength, type Member } from './member'
 import { profileSchema } from '../profile/profile'
 
@@ -140,7 +140,7 @@ export const runSchema = z
       return false
     if (r.savedPick && r.savedPick.wins > r.wins) return false
     if (r.phase.kind === 'battle' && r.phase.evidence?.some(row => !r.team.some(m => m.id === row.member))) return false
-    if (!r.team.some(m => m.id === r.lead && (m.hp > 0 || k === 'failed'))) return false
+    if (!r.team.some(m => m.id === r.lead) || (k !== 'failed' && !r.team.some(m => m.hp > 0))) return false
     if (r.wins === standardLength && !['capture', 'recruit', 'cleared'].includes(k)) return false
     if (!r.wins && ['capture', 'recruit', 'reward'].includes(k)) return false
     if (r.phase.kind === 'capture' && (!Object.values(r.capsules).some(Boolean) || r.phase.target.hp === 0))
@@ -151,6 +151,10 @@ export const runSchema = z
     return true
   })
 export type Run = z.infer<typeof runSchema>
+// Lead is the player's preference. A fainted lead keeps its place after revival.
+export function openingMember(run: Run): Member | undefined {
+  return run.team.find(m => m.id === run.lead && m.hp > 0) ?? run.team.find(m => m.hp > 0)
+}
 export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
 export type Campaign = z.infer<typeof campaignSchema>
 export type Journey = Campaign & { run: Run }

@@ -6,7 +6,7 @@ import { mediaEnvironment } from '@/services/mediaLoader'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useBattleViewStore } from '@/stores/battleView'
-import type { Run } from '@arcadia-eternity/expedition'
+import { openingMember, type Run } from '@arcadia-eternity/expedition'
 import PartnerArt from './PartnerArt.vue'
 
 const props = defineProps<{ run: Run; scene?: string }>()
@@ -16,7 +16,7 @@ const view = useBattleViewStore()
 const scale = computed(() => Math.min(width.value / view.BATTLE_VIEW_WIDTH, height.value / view.BATTLE_VIEW_HEIGHT))
 const settings = useGameSettingStore()
 const { url } = useMediaImage(() => battleScene(mediaEnvironment(), 'background', props.scene ?? settings.background))
-const lead = computed(() => props.run.team.find(m => m.id === props.run.lead))
+const lead = computed(() => openingMember(props.run))
 </script>
 <template>
   <div ref="box" class="battle-viewport">

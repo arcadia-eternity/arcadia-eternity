@@ -1,5 +1,5 @@
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
-import type { Journey } from '../run/state'
+import { openingMember, type Journey } from '../run/state'
 
 const keep = (c: Journey) => c
 export const pass = { key: 'pass', label: '沿原路前进', apply: keep }
@@ -274,7 +274,8 @@ const melody: RoadEvent = {
   recruits: [{ species: 'pet_lilumu', source: '目灵祭台 · 守护歌声' }],
   offer({ camp, chapter, openSlots, current, world }) {
     if (camp || chapter === 0 || openSlots[0] !== current.run.wins) return
-    const member = current.run.team.find(m => m.id === current.run.lead)!
+    const member = openingMember(current.run)
+    if (!member) return
     return {
       title: '祭台的歌声',
       speaker: 'pet_lilumu',

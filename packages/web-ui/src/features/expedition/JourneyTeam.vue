@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import {
   skillTrials,
   learnable,
+  openingMember,
   slots,
   type roadWindow,
   type Journey,
@@ -20,7 +21,8 @@ const props = defineProps<{ content: ExpeditionContent; current: Journey; road: 
 const emit = defineEmits<{ act: [action: Parameters<Road['actions']['execute']>[0]] }>()
 const data = useGameDataStore()
 const run = computed(() => props.current.run)
-const inspected = ref(run.value.lead)
+const opening = computed(() => openingMember(run.value))
+const inspected = ref(opening.value?.id ?? run.value.lead)
 const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
 const picked = ref('')
 const sheet = ref<HTMLElement>()
@@ -88,7 +90,7 @@ function moveInfo(id: string) {
       <button v-for="m in run.team" :key="m.id" :aria-pressed="m.id === member.id" @click="select(m.id)">
         <PetIcon aria-hidden="true" :species="data.getSpecies(m.species)" :id="data.getSpecies(m.species)?.num" />
         <span
-          >{{ m.id === run.lead ? '首发 ' : '' }}{{ m.name }} Lv.{{ m.level
+          >{{ m.id === opening?.id ? '首发 ' : '' }}{{ m.name }} Lv.{{ m.level
           }}<small>体力 {{ Math.ceil(m.hp * 100) }}%</small>
           <meter min="0" max="1" low=".3" high=".6" optimum="1" :value="m.hp" aria-hidden="true"
         /></span>
