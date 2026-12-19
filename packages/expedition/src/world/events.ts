@@ -108,7 +108,7 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
 export function eventCursor(seed: string, chapter: number, region: string) {
   return breaks[chapter] + new GameRng(identity(seed, 'event', chapter, region)).nextInt(2, 5)
 }
-function draw(content: ExpeditionContent, world: World, current: Journey) {
+function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
   const pending = reservation(run)
   const follow =
@@ -131,15 +131,19 @@ function draw(content: ExpeditionContent, world: World, current: Journey) {
           .map(def => def.id)
       : [],
   )
-  if (!scheduled && !milestones.size) return
+  if (!forcedEvent && !scheduled && !milestones.size) return
   const luck = content.companions.benefits(run).lucky ? 25 : 0
   // Radar improves the weighted pool of eligible events. Trace rolls have their own gate.
   const discovery = content.rewards.benefits(run).discovery + luck
   const slots = camp ? [] : openSlots(world, run)
   const pool = content.events.flatMap(def => {
-    if (!scheduled && !milestones.has(def.id)) return []
+    if (forcedEvent ? def.id !== forcedEvent : !scheduled && !milestones.has(def.id)) return []
     if (follow && def.followUp !== follow) return []
-    if (def.chance && new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + luck))
+    if (
+      !forcedEvent &&
+      def.chance &&
+      new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + luck)
+    )
       return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
     if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
@@ -181,6 +185,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey) {
       },
     ]
   })
+  if (forcedEvent) return pool[0]
   const milestone = pool.find(offer => milestones.has(offer.id))
   if (milestone) return milestone
   const guaranteed = pool.find(x => x.priority)
@@ -243,11 +248,12 @@ export function eventActions(
   world: World,
   current: Journey,
   engage: (c: Journey, stop: Stop) => Journey,
+  forcedEvent?: string,
 ) {
   const pending = reservation(current.run)
   const invite = pending?.arrived && pending.stage.optional ? pending : undefined
-  const offer = draw(content, world, current)
-  const encounter = offer?.replacePick ? undefined : offer
+  const offer = draw(content, world, current, forcedEvent)
+  const encounter = offer?.replacePick && !forcedEvent ? undefined : offer
   function skip(run: Run): Run {
     if (invite) return { ...run, contract: undefined }
     if (offer?.once) return { ...run, spentInvites: [...(run.spentInvites ?? []), offer.once] }

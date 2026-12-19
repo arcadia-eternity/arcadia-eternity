@@ -4,6 +4,41 @@
 
 各系统已覆盖的行为、仍缺的功能及复验入口见[发行核对表](./coverage.md)。
 
+## 灯泡开发控制台
+
+用 `pnpm web:dev` 启动前端，打开 `/expedition?expeditionDev=1`。在浏览器开发者工具或 Playwright 的 `page.evaluate` 中调用 `window.expeditionDev`。生产版和 Toy 都不会挂载这个接口。调试页使用临时内存存档，不读写玩家的远征存档，也不会显示云档案入口。刷新页面即丢弃调试进度。
+
+```js
+const dev = window.expeditionDev
+dev.status() // 等 ready 为 true
+await dev.start('event-repro') // 可选第二个参数为初始伙伴的家族 ID 数组
+const { offers, event } = dev.road()
+if (event) await dev.choose(event.options[0].key)
+else await dev.proceed(offers[0].key)
+dev.snapshot() // 当前存档及已保存的战斗快照
+await dev.reset() // 清空调试存档，可用同一种子重跑
+```
+
+选路和事件使用游戏当前可用的选项。进入战斗后可继续操作页面。
+
+调试指令也可以组合使用。
+
+```js
+await dev.jump(10) // 视为已有 10 胜，来到第 11 战前的营地
+await dev.jump(1) // 第 2 战前，普通事件还未到自然抽取时间
+await dev.cheat({ coins: 9999, capsules: { master: 9 }, level: 50, hp: 0.5 })
+dev.events().filter(e => e.available)
+const spring = dev.forceEvent('shelter')
+await dev.choose(spring.options[0].key) // 也可以直接点页面上的事件选项
+await dev.cheat({ heal: true })
+await dev.jump(59) // 第 60 战前
+```
+
+- `jump(wins, path?)` 支持 0–59 胜。可以传入合法地区前缀，剩余路线按种子补齐。跳转保留伙伴、收藏和资源并恢复队伍体力，清除旧路线的事件和奖励状态，不补发跳过战次的成长和奖励。
+- `cheat({ coins, capsules, relics, level, hp, heal })` 中的数字直接设置对应值，体力比例为 0–1，遗物用内部 ID 指定叠层数。金币、胶囊和遗物仍须符合存档校验。
+- `forceEvent(id)` 跳过抽取时间和几率。地区、队伍、前置合约和可用选项仍由事件规则判断。强制事件会出现在正常界面，执行一次存档更新后恢复正常抽取，也可以用 `clearEvent()` 提前取消。
+- 跳转和改数值可以在路上或补给界面使用。战斗中可以先用 `reset()` 结束调试局，再以相同种子开局并跳转。
+
 ## 标准行程
 
 - `standardPack` 从已装配的内容索引解析精灵。宿主提供基础包分组、性格和名称。普通进化沿基础包同组关系进行，跨组共享收藏要求显式分支。奥黛丽与赫本各有独立的获取线。伊特满 16 级后可在营地选择分支。
