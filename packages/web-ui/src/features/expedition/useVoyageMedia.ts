@@ -2,6 +2,7 @@ import { watchEffect, onScopeDispose } from 'vue'
 import {
   expeditionBackground,
   journey,
+  openingMember,
   roadWindow,
   type Campaign,
   type ExpeditionContent,
@@ -27,7 +28,11 @@ export function useVoyageMedia(
       preview.stop()
       return
     }
-    const lead = run.team.find(member => member.id === run.lead)!
+    const lead = openingMember(run)
+    if (!lead) {
+      preview.stop()
+      return
+    }
     const phase = run.phase
     const opponents =
       phase.kind === 'battle'

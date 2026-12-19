@@ -22,7 +22,16 @@ import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
-import { afterCapture, encounter, standardLength, type Journey, type Encounter, type Member, type Run } from './state'
+import {
+  afterCapture,
+  encounter,
+  openingMember,
+  standardLength,
+  type Journey,
+  type Encounter,
+  type Member,
+  type Run,
+} from './state'
 
 export function enterBattle(c: Journey, input: Encounter): Journey {
   const e = encounter.parse(input)
@@ -57,7 +66,9 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const bonuses = content?.rewards.benefits(run)
-  const relay = run.previousLead && run.previousLead !== run.lead ? bonuses?.relayRage : 0
+  const lead = openingMember(run)?.id
+  if (!lead) throw Error('No survivors')
+  const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
   const team = run.team.filter(m => m.hp > 0),
@@ -79,7 +90,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       opening: {
         players: {
           [player]: {
-            activePet: run.lead,
+            activePet: lead,
             ...(objectives.length && { marks: objectives }),
             ...((extra || run.nextRageCost) && { rage: Math.min(100, 20 + extra) - (run.nextRageCost ?? 0) }),
           },
@@ -93,7 +104,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                 ...gemOpening(m),
                 ...(team.includes(m) ? trialOpening(content, m) : []),
-                ...(run.tailwind && m.id === run.lead ? [{ baseId: tailwindMark }] : []),
+                ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
               ],
             },
           ]),
@@ -188,17 +199,15 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       throw Error('Invalid battle HP')
     return { ...m, hp: result.currentHp / result.maxHp }
   })
-  const lead = members.find(m => m.id === side.activePet && m.hp > 0) ?? members.find(m => m.hp > 0)
-  if (winner === player && !lead) throw Error('No survivors')
+  if (winner === player && !members.some(m => m.hp > 0)) throw Error('No survivors')
   return reconcileCapsules(
     {
       ...run,
-      previousLead: run.lead,
+      previousLead: openingMember(run)?.id,
       nextRage: undefined,
       nextRageCost: undefined,
       tailwind: undefined,
       team: members,
-      lead: lead?.id ?? run.lead,
     },
     side,
   )

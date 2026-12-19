@@ -19,6 +19,7 @@ import {
   journey,
   newProfile,
   observeBattle,
+  runSchema,
   restore,
   type Journey,
   type Checkpoint,
@@ -89,7 +90,7 @@ function host(c: Journey) {
   return new LocalBattleSystem(createHostBattle(catalog, battleInput(c.run)), catalog)
 }
 
-async function finish(c: Journey, restoreAtWindow = false) {
+async function finish(c: Journey, restoreAtWindow = false, switchTo?: string) {
   let system = host(c)
   let watch = observeBattle(content, c.run, system)
   try {
@@ -114,11 +115,18 @@ async function finish(c: Journey, restoreAtWindow = false) {
       if (state.status === BattleStatus.Ended) break
       const player = state.players[0]
       const active = player.team!.find(p => p.id === player.activePet)!
+      if (i === 0 && switchTo) {
+        const action = pending.selections[0].find(s => s.type === 'switch-pet' && s.pet === switchTo)
+        if (!action) throw Error('Missing switch action')
+        await system.submitAction(action)
+        continue
+      }
       const moves = pending.selections[0].filter(s => s.type === 'use-skill')
       const water = moves.find(m => active.skills!.some(s => s.id === m.skill && s.baseId === 'skill_shuipao'))
       await system.submitAction(water ?? moves[0])
     }
     expect((await system.getState()).status).toBe(BattleStatus.Ended)
+    if (switchTo) expect((await system.getState(undefined, true)).players[0].activePet).toBe(switchTo)
     const result = await watch.settle(c)
     await expect(watch.settle(result.campaign)).rejects.toThrow()
     return result
@@ -178,7 +186,19 @@ it('keeps the battlefield result separate from catching, recruitment and the nex
   expect(replay.actions.checkpoint).toEqual(actions.checkpoint)
   expect(() => replay.actions.replay(actions.records[0])).toThrow()
 })
-it('applies opening health ratios while omitting fainted members, and leaves eggs alone on defeat', async () => {
+it('keeps the selected lead after winning with a different pet on the field', async () => {
+  const team = twoMembers()
+  const [dilan, xiuxiu] = team.run.team
+  team.run.lead = xiuxiu.id
+  const { campaign } = await finish(wild(team), false, dilan.id)
+  expect(campaign.run.wins).toBe(1)
+  expect(campaign.run.lead).toBe(xiuxiu.id)
+  expect(campaign.run.previousLead).toBe(xiuxiu.id)
+  const next = battleInput(wild({ ...campaign, run: { ...campaign.run, phase: { kind: 'road' } } }).run)
+  expect(Object.values(next.options?.opening?.players ?? {})[0]?.activePet).toBe(xiuxiu.id)
+})
+
+function twoMembers() {
   const c = fresh()
   const other = collect(
     content,
@@ -186,16 +206,34 @@ it('applies opening health ratios while omitting fainted members, and leaves egg
     { family: 'xiuxiu', nature: 'Hardy', ivs: individualValueSpread(18) },
     'capture',
   )
-  const team = depart(
+  return depart(
     content,
     { profile: other, attempts: 0, run: null },
     'carry',
     [start, { family: 'xiuxiu', nature: 'Hardy', name: '休休', skills: ['skill_lizhua'] }],
     rules,
   )
+}
+
+it('uses a living substitute for a fainted lead and restores the preference after revival', () => {
+  const team = twoMembers()
+  const [lead, substitute] = team.run.team
+  lead.hp = 0
+  const sent = wild(team)
+  expect(runSchema.parse(JSON.parse(JSON.stringify(sent.run))).lead).toBe(lead.id)
+  const opening = () => {
+    const input = battleInput(sent.run)
+    return Object.values(input.options?.opening?.players ?? {})[0]?.activePet
+  }
+  expect(opening()).toBe(substitute.id)
+  lead.hp = 1
+  expect(opening()).toBe(lead.id)
+})
+
+it('applies opening health ratios while omitting fainted members, and leaves eggs alone on defeat', async () => {
+  const team = twoMembers()
   team.run.team[0].hp = 0
   team.run.team[1].hp = 0.4
-  team.run.lead = team.run.team[1].id
   const sent = wild(team)
   const system = host(sent)
   const watch = observeBattle(content, sent.run, system)
@@ -204,7 +242,7 @@ it('applies opening health ratios while omitting fainted members, and leaves egg
     await system.waitForPendingDecision()
     const player = (await system.getState(undefined, true)).players[0]
     expect(player.team).toHaveLength(1)
-    expect(player.activePet).toBe(team.run.lead)
+    expect(player.activePet).toBe(team.run.team[1].id)
     expect(player.team![0].currentHp).toBe(Math.round(player.team![0].maxHp * 0.4))
     await system.submitAction({ type: 'surrender', player: player.id })
     const result = await watch.settle(sent)
@@ -230,7 +268,7 @@ it('applies opening health ratios while omitting fainted members, and leaves egg
     const again = depart(content, result.campaign, 'new', [start], rules)
     expect(again.run.team[0].hp).toBe(1)
     expect(again.run.wins).toBe(0)
-    expect(again.profile.collection.xiuxiu).toEqual(other.collection.xiuxiu)
+    expect(again.profile.collection.xiuxiu).toEqual(team.profile.collection.xiuxiu)
   } finally {
     watch.dispose()
     await system.cleanup()

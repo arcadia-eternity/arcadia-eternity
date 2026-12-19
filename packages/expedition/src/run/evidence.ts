@@ -7,7 +7,7 @@ import {
   type BattleState,
 } from '@arcadia-eternity/const'
 import { count, id } from '../profile/eggs'
-import type { Run } from './state'
+import { openingMember, type Run } from './state'
 
 const record = z.strictObject({
   member: z.nanoid(),
@@ -55,7 +55,8 @@ export function observeEvidence(run: Run) {
     rows.push(row)
     return row
   }
-  member(run.lead)
+  const lead = openingMember(run)
+  if (lead) member(lead.id)
   function observe(message: BattleMessage) {
     const delta = message.stateDelta
     if (delta && 'marks' in delta) patch(field, { marks: delta.marks })
