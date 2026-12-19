@@ -18,10 +18,6 @@ import {
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
-import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
-import ExpeditionParty from './ExpeditionParty.vue'
-import ExpeditionSelection from './ExpeditionSelection.vue'
-import ExpeditionSkill from './ExpeditionSkill.vue'
 import { emblemName, rewardName, targetName, skillChanges } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
@@ -33,17 +29,6 @@ const board = computed(() => {
   return phase.offers
 })
 const selected = ref('')
-const gemTarget = ref('')
-const gem = computed(() => (selected.value ? item(selected.value).gem : undefined))
-const gemOwner = computed(() => recipient(gemTarget.value))
-const gemMove = computed(() => gemTarget.value.slice(gemTarget.value.indexOf('/') + 1))
-function closeGem() {
-  selected.value = ''
-  gemTarget.value = ''
-}
-watch(selected, () => {
-  gemTarget.value = ''
-})
 const selectedArt = computed(() =>
   rewardIcon(selected.value, selected.value ? item(selected.value).gem?.family : undefined),
 )
@@ -243,6 +228,7 @@ const targetOptions = computed(() =>
           species: m ? data.getSpecies(m.species) : undefined,
           title: displayTarget(target),
           disabled: !available(selected.value, target, selectedSource.value),
+          changes: skillChanges(state.value.run, item(selected.value), target),
           detail: item(selected.value).gem
             ? detail(selected.value, target)
             : value && m
@@ -262,60 +248,15 @@ const targetOptions = computed(() =>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
       <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
-    <ExpeditionSelection v-if="selected && gem" :title="name(selected, selectedSource)" @close="closeGem">
-      <ItemIcon :icon="selectedArt" class="selection-item" />
-      <ExpeditionParty :run="state.run" :selected="gemOwner?.id" disabled />
-      <ExpeditionMemberHeader v-if="gemOwner" :member="gemOwner" />
-      <div class="selection-options">
-        <button
-          v-for="row in targetOptions"
-          :key="row.target"
-          :disabled="row.disabled"
-          :aria-pressed="row.target === gemTarget"
-          @click="gemTarget = row.target"
-        >
-          {{ row.title }}
-        </button>
-      </div>
-      <div v-if="gemOwner && gemMove" class="selection-grid">
-        <section>
-          <h3>改造前</h3>
-          <ExpeditionSkill
-            :content="content"
-            :member="gemOwner"
-            :move="gemMove"
-            :preview="gem.preview(gemOwner, gemMove)"
-          />
-        </section>
-        <section>
-          <h3>改造后</h3>
-          <ExpeditionSkill
-            :content="content"
-            :member="gemOwner"
-            :move="gemMove"
-            :preview="gem.preview(gemOwner, gemMove, true)"
-          />
-          <p>{{ detail(selected, gemTarget) }}</p>
-          <p v-if="skillChanges(state.run, item(selected), gemTarget) !== detail(selected, gemTarget)">
-            {{ skillChanges(state.run, item(selected), gemTarget) }}
-          </p>
-        </section>
-      </div>
-      <template #actions>
-        <button
-          :disabled="!gemTarget || !available(selected, gemTarget, selectedSource)"
-          @click="execute(action(selected, gemTarget, selectedSource))"
-        >
-          应用改造
-        </button>
-      </template>
-    </ExpeditionSelection>
-    <div v-if="selected && !gem" class="exp-options recipients">
+    <div v-if="selected" class="exp-options recipients">
       <div class="selection">
         <button @click="selected = ''">取消</button><ItemIcon :icon="selectedArt" class="selection-item" /><b>{{
           name(selected, selectedSource)
         }}</b
         ><small>{{ item(selected).detail }}</small>
+        <strong v-if="item(selected).gem && selectedSource !== 'free'">
+          {{ market.price(state, selected, selectedSource === 'supply') }} 赛尔豆
+        </strong>
       </div>
       <div class="grid-targets">
         <button
@@ -326,7 +267,8 @@ const targetOptions = computed(() =>
         >
           <PetIcon v-if="row.species" aria-hidden="true" :species="row.species" :id="row.species.num" />
           <span
-            >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small></span
+            >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small>
+            <small v-if="row.changes && row.changes !== row.detail">{{ row.changes }}</small></span
           >
         </button>
       </div>
