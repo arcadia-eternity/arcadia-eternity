@@ -178,15 +178,18 @@ function dismissBubble(key: string) {
       <ArchiveButton :content="content" :profile="current.profile" :run="run" compact />
       <button :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
     </header>
-    <ExpeditionSelection v-if="managing" title="整备队伍" @close="managing = false">
-      <JourneyTeam
-        :content="content"
-        :current="current"
-        :road="road"
-        :initial-member="inspected"
-        :initial-move="preferredMove"
-        @act="manageAction"
-      />
+    <JourneyTeam
+      v-if="managing && preferredMove"
+      :content="content"
+      :current="current"
+      :road="road"
+      :initial-member="inspected"
+      :initial-move="preferredMove"
+      @act="manageAction"
+      @close="managing = false"
+    />
+    <ExpeditionSelection v-else-if="managing" title="整备队伍" @close="managing = false">
+      <JourneyTeam :content="content" :current="current" :road="road" :initial-member="inspected" @act="manageAction" />
     </ExpeditionSelection>
     <div class="itinerary-body">
       <ExpeditionParty :run="run" :disabled="recalling" @select="manage" />

@@ -29,7 +29,7 @@ const props = defineProps<{
   initialMove?: string
 }>()
 type RoadAction = Parameters<Road['actions']['execute']>[0]
-const emit = defineEmits<{ act: [action: RoadAction] }>()
+const emit = defineEmits<{ act: [action: RoadAction]; close: [] }>()
 const data = useGameDataStore()
 const run = computed(() => props.current.run)
 const opening = computed(() => openingMember(run.value))
@@ -78,6 +78,10 @@ function select(key: string) {
   chooseMove('')
 }
 function closeEditor() {
+  if (props.initialMove) {
+    emit('close')
+    return
+  }
   editing.value = false
   chooseMove('')
 }
@@ -93,7 +97,7 @@ function equip() {
 }
 </script>
 <template>
-  <div class="squad">
+  <div v-if="!initialMove" class="squad">
     <ExpeditionParty :run="run" :selected="member.id" @select="select" />
     <div class="sheet">
       <div class="identity">
@@ -145,55 +149,6 @@ function equip() {
         </div>
         <button v-if="options.length" type="button" @click="editing = true">装备技能</button>
       </div>
-      <ExpeditionSelection v-if="editing" :title="'装备技能 · ' + member.name" @close="closeEditor">
-        <ExpeditionParty :run="run" :selected="member.id" @select="select" />
-        <ExpeditionMemberHeader :member="member" />
-        <div class="selection-grid">
-          <section class="selection-options">
-            <h3>可装备</h3>
-            <button
-              v-for="option in options"
-              :key="option.move"
-              :aria-pressed="candidate === option.move"
-              @click="chooseMove(option.move)"
-            >
-              <ExpeditionSkill
-                :content="content"
-                :member="member"
-                :move="option.move"
-                :replacing="candidate === option.move ? replacing : undefined"
-              />
-            </button>
-          </section>
-          <section v-if="choice" class="selection-options">
-            <h3>{{ choice.replace.length ? '选择要替换的技能' : '已装备' }}</h3>
-            <button
-              v-if="choice.equip && choice.replace.length"
-              :aria-pressed="replacing === ''"
-              @click="replacing = ''"
-            >
-              装入空槽
-            </button>
-            <button v-for="old in choice.replace" :key="old" :aria-pressed="replacing === old" @click="replacing = old">
-              <ExpeditionSkill :content="content" :member="member" :move="old" />
-            </button>
-            <template v-if="!choice.replace.length">
-              <ExpeditionSkill v-for="s in member.skills" :key="s" :content="content" :member="member" :move="s" />
-            </template>
-          </section>
-        </div>
-        <template #actions>
-          <button :disabled="!canConfirm" @click="equip">
-            {{
-              replacing
-                ? '替换 ' + skillName(replacing)
-                : candidate && replacing === ''
-                  ? '装入 ' + skillName(candidate)
-                  : '确认装备'
-            }}
-          </button>
-        </template>
-      </ExpeditionSelection>
       <p v-for="s in inactive" :key="s">
         未装备 · {{ skillName(s) }} ·
         {{
@@ -223,6 +178,51 @@ function equip() {
       </div>
     </section>
   </div>
+  <ExpeditionSelection v-if="editing" :title="'装备技能 · ' + member.name" @close="closeEditor">
+    <ExpeditionParty v-if="!initialMove" :run="run" :selected="member.id" @select="select" />
+    <ExpeditionMemberHeader :member="member" />
+    <div class="selection-grid">
+      <section class="selection-options">
+        <h3>可装备</h3>
+        <button
+          v-for="option in options"
+          :key="option.move"
+          :aria-pressed="candidate === option.move"
+          @click="chooseMove(option.move)"
+        >
+          <ExpeditionSkill
+            :content="content"
+            :member="member"
+            :move="option.move"
+            :replacing="candidate === option.move ? replacing : undefined"
+          />
+        </button>
+      </section>
+      <section v-if="choice" class="selection-options">
+        <h3>{{ choice.replace.length ? '选择要替换的技能' : '已装备' }}</h3>
+        <button v-if="choice.equip && choice.replace.length" :aria-pressed="replacing === ''" @click="replacing = ''">
+          装入空槽
+        </button>
+        <button v-for="old in choice.replace" :key="old" :aria-pressed="replacing === old" @click="replacing = old">
+          <ExpeditionSkill :content="content" :member="member" :move="old" />
+        </button>
+        <template v-if="!choice.replace.length">
+          <ExpeditionSkill v-for="s in member.skills" :key="s" :content="content" :member="member" :move="s" />
+        </template>
+      </section>
+    </div>
+    <template #actions>
+      <button :disabled="!canConfirm" @click="equip">
+        {{
+          replacing
+            ? '替换 ' + skillName(replacing)
+            : candidate && replacing === ''
+              ? '装入 ' + skillName(candidate)
+              : '确认装备'
+        }}
+      </button>
+    </template>
+  </ExpeditionSelection>
 </template>
 <style scoped>
 .squad {
