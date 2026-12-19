@@ -10,7 +10,7 @@ import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
 const data = useGameDataStore()
 const world = props.content.world!
-const guide = computed(() => collectionGuide(props.content, props.profile))
+const guide = computed(() => collectionGuide(props.content, props.profile, skillName))
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
 const query = ref('')
 const filter = ref('all')
@@ -197,10 +197,17 @@ onBeforeUnmount(() => observer?.disconnect())
       <ul>
         <li v-for="move in active.moves" :key="move.id">
           <strong>{{ skillName(move.id) }}</strong><small v-if="move.unlocked">已解锁</small>
-          <p>
-            {{ move.hint }}
+          <p v-if="move.hint">{{ move.hint }}</p>
+          <p v-for="condition in move.formHints" :key="condition.species + '/' + condition.hint">
+            {{ world.name(condition.species) }} · {{ condition.hint }}
           </p>
-          <p v-if="content.family(active.family).trial.includes(move.id) && !move.hint.includes(learners(move.id))">
+          <p
+            v-if="
+              move.hint &&
+              content.family(active.family).trial.includes(move.id) &&
+              !move.hint.includes(learners(move.id))
+            "
+          >
             试炼形态 · {{ learners(move.id) }}
           </p>
         </li>
