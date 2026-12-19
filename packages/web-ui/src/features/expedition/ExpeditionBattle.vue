@@ -27,7 +27,7 @@ import { createReusableTemplate } from '@vueuse/core'
 import { useBattleViewStore } from '@/stores/battleView'
 import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
-import type { RegisteredActionSelection } from '@arcadia-eternity/const'
+import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
 import { useTurnCheckpoints } from './useTurnCheckpoints'
 import PivotTray from './PivotTray.vue'
 import ItemTray from './ItemTray.vue'
@@ -57,6 +57,8 @@ const { content } = environment
 if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
 const save = shallowRef(restore(content, saves.owner, props.initial))
 const store = useBattleStore()
+const caughtInBattle = () =>
+  store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 const lifetime = new AbortController()
 let disposed = false
 const active = () => !disposed
@@ -265,6 +267,7 @@ onBeforeUnmount(() => {
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
     :commands-pending="pending"
+    :skip-knockout="caughtInBattle"
     :scene-background="sceneBackground"
   >
     <template #commands="{ tab, actions, submit, close }">

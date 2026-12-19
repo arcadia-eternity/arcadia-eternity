@@ -101,6 +101,27 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
   expect(errors).toEqual([])
 })
 
+test('shows recruitment without a KO banner after a successful battle throw', async ({ page }) => {
+  const { read, errors } = await setup(page)
+  await expect(page.locator('[data-skill-base-id="skill_shuipao"]')).toBeEnabled()
+  const ko = page.getByAltText('KO Banner')
+  await ko.evaluate(banner => {
+    if (!(banner instanceof HTMLElement)) throw Error('Missing KO banner')
+    const record = () => {
+      if (banner.style.display !== 'none') banner.dataset.shown = 'true'
+    }
+    new MutationObserver(record).observe(banner, { attributes: true, attributeFilter: ['style'] })
+    record()
+  })
+  await page.getByRole('button', { name: '捕捉', exact: true }).click()
+  await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
+  await expect(page.getByRole('button', { name: '加入队伍' })).toBeEnabled()
+  await expect(ko).toBeHidden()
+  await expect(page.locator('img[alt="KO Banner"][data-shown="true"]')).toHaveCount(0)
+  expect(await read.evaluate(fn => fn())).toMatchObject({ phase: 'recruit', wins: 1, caught: 1, stock: 4 })
+  expect(errors).toEqual([])
+})
+
 test.describe('touch commands', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
