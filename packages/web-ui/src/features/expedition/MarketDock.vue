@@ -9,7 +9,8 @@ import { Coin, Present, Refresh } from '@element-plus/icons-vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
-import { statList } from '@/utils/teamBuildComparison'
+import { statList, statNames } from '@/utils/teamBuildComparison'
+import { trainingLimits } from '@arcadia-eternity/const'
 import CapsuleArt from './CapsuleArt.vue'
 import {
   marketWindow,
@@ -29,6 +30,9 @@ const board = computed(() => {
   return phase.offers
 })
 const selected = ref('')
+const trainingMemberId = ref('')
+const trainingTarget = ref('')
+const isEffortItem = (key: string) => /^training\.\d+$/.test(key)
 const selectedArt = computed(() =>
   rewardIcon(selected.value, selected.value ? item(selected.value).gem?.family : undefined),
 )
@@ -105,8 +109,11 @@ function choose(key: string, from: OfferSource) {
     return execute(input)
   }
   const options = targets(key)
-  if (options.length === 1 && item(key).category !== 'memory' && !item(key).gem) execute(action(key, options[0], from))
+  if (options.length === 1 && !isEffortItem(key) && item(key).category !== 'memory' && !item(key).gem)
+    execute(action(key, options[0], from))
   else {
+    trainingMemberId.value = isEffortItem(key) ? (options[0]?.split('/')[0] ?? '') : ''
+    trainingTarget.value = ''
     selectedSource.value = from
     selected.value = key
   }
@@ -217,6 +224,36 @@ watch(
 )
 onBeforeUnmount(() => cancelPress())
 
+const training = computed(() => {
+  const key = selected.value
+  if (!isEffortItem(key)) return
+  const current = state.value
+  const reward = item(key)
+  const options = new Set(targets(key).filter(t => available(key, t, selectedSource.value)))
+  const member = current.run.team.find(m => m.id === trainingMemberId.value)
+  const benefits = props.content.rewards.benefits(current.run)
+  const total = member ? Object.values(member.evs).reduce((sum, value) => sum + value, 0) : 0
+  const rows = member
+    ? statList.map(stat => {
+        const target = member.id + '/' + stat
+        const before = member.evs[stat]
+        const after = options.has(target)
+          ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)!.evs[stat]
+          : before
+        return { target, label: statNames[stat], before, after, gain: after - before }
+      })
+    : []
+  return { total, rows, choice: rows.find(row => row.target === trainingTarget.value && row.gain > 0) }
+})
+function selectTrainingMember(id: string) {
+  trainingMemberId.value = id
+  trainingTarget.value = ''
+}
+function confirmTraining() {
+  const choice = training.value?.choice
+  if (choice) execute(action(selected.value, choice.target, selectedSource.value))
+}
+
 const targetOptions = computed(() =>
   selected.value
     ? targets(selected.value).map(target => {
@@ -253,12 +290,56 @@ const targetOptions = computed(() =>
         <button @click="selected = ''">取消</button><ItemIcon :icon="selectedArt" class="selection-item" /><b>{{
           name(selected, selectedSource)
         }}</b
-        ><small>{{ item(selected).detail }}</small>
-        <strong v-if="item(selected).gem && selectedSource !== 'free'">
+        ><small v-if="!training">{{ item(selected).detail }}</small>
+        <strong v-if="(training || item(selected).gem) && selectedSource !== 'free'">
           {{ market.price(state, selected, selectedSource === 'supply') }} 赛尔豆
         </strong>
       </div>
-      <div class="grid-targets">
+      <div v-if="training" class="training">
+        <div class="training-members" role="group" aria-label="选择精灵">
+          <button
+            v-for="member in state.run.team"
+            :key="member.id"
+            type="button"
+            :aria-pressed="member.id === trainingMemberId"
+            @click="selectTrainingMember(member.id)"
+          >
+            <PetIcon
+              aria-hidden="true"
+              :id="data.getSpecies(member.species)?.num"
+              :species="data.getSpecies(member.species)"
+            />
+            {{ member.name }}
+          </button>
+        </div>
+        <div class="training-total" aria-live="polite">
+          总学习力 {{ training.total }} / {{ trainingLimits.effortTotal }}
+          <strong v-if="training.choice">+{{ training.choice.gain }}</strong>
+        </div>
+        <div class="training-stats" role="group" aria-label="选择属性">
+          <button
+            v-for="row in training.rows"
+            :key="row.target"
+            type="button"
+            :disabled="row.gain <= 0"
+            :aria-pressed="row.target === trainingTarget"
+            @click="trainingTarget = row.target"
+          >
+            <b>{{ row.label }}</b>
+            <span
+              >{{ row.before }}<template v-if="row.gain > 0"> → {{ row.after }}</template></span
+            >
+            <strong v-if="row.gain > 0">+{{ row.gain }}</strong>
+            <small v-else-if="row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal"
+              >已满</small
+            >
+          </button>
+        </div>
+        <button class="training-confirm" type="button" :disabled="!training.choice" @click="confirmTraining">
+          {{ training.choice ? '使用 · ' + training.choice.label + ' +' + training.choice.gain : '使用道具' }}
+        </button>
+      </div>
+      <div v-else class="grid-targets">
         <button
           v-for="row in targetOptions"
           :key="row.target"
@@ -410,6 +491,59 @@ const targetOptions = computed(() =>
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
+}
+.training {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 4px;
+}
+.training-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.training-members button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.training-members .pet-icon {
+  width: 1.7em;
+  height: 1.7em;
+}
+.training-total,
+.training-stats button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+.training-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+  gap: 6px;
+}
+.training-stats button {
+  text-align: left;
+}
+.training-stats button strong,
+.training-stats button small {
+  margin-inline-start: auto;
+}
+.training button[aria-pressed='true'] {
+  border-color: var(--battle-gold);
+  background: #273347;
+}
+.training-total strong,
+.training-stats strong {
+  color: var(--battle-gold);
+}
+.training-confirm {
+  justify-self: end;
 }
 .selection-item {
   width: 2em;
