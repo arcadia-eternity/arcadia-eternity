@@ -121,6 +121,12 @@ test('visits the merchant as a road event after supplies', async ({ page }) => {
   await button('拜访巡回商人').click()
   const dialogue = page.getByRole('dialog', { name: '巡回商人' })
   await expect(dialogue).toBeVisible()
+  await expect(
+    dialogue
+      .getByRole('button', { name: /逛.*柜/ })
+      .first()
+      .locator('.item-art svg'),
+  ).toBeVisible()
   await dialogue
     .getByRole('button', { name: /逛.*柜/ })
     .first()
@@ -175,7 +181,7 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(screen).toHaveJSProperty('scrollWidth', 390)
 
   await expect(screen.getByRole('heading', { name: '战后补给' })).toBeAttached()
-  const itemIcon = ragePotion.locator('img.item-icon')
+  const itemIcon = ragePotion.locator('.item-icon img')
   await expectMarketFits()
   await ragePotion.scrollIntoViewIfNeeded()
   const point = (await ragePotion.boundingBox())!
@@ -192,6 +198,14 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await touch.detach()
   await expect(itemIcon).toHaveJSProperty('complete', true)
   await expect(itemIcon).not.toHaveJSProperty('naturalWidth', 0)
+  expect(
+    await itemIcon.evaluate((image: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      return ctx.getImageData(0, 0, 1, 1).data[3]
+    }),
+  ).toBe(0)
   const preview = screen.locator('article.path-choice')
   await expect(preview).toHaveAttribute('data-scene', /wreck-passage|water-battle/)
   await expect(preview.locator('.path-scene')).toHaveAttribute('src', /^blob:/)

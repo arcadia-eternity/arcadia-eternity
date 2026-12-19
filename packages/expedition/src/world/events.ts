@@ -18,6 +18,8 @@ export interface EventOption {
   key: string
   label: string
   detail?: string
+  /** Reward whose artwork should be shown alongside this choice. */
+  rewardIconId?: string
   skill?: string
   emblem?: string
   apply: (state: Journey) => Journey

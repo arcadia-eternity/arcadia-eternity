@@ -34,6 +34,7 @@ function upgrade(force: boolean) {
         {
           key: 'upgrade',
           label: force ? name + ' · ' + item.title : '领取' + item.title + ' · ' + name,
+          rewardIconId: item.id,
           skill: rest.join('/'),
           detail: item.detail,
           apply: c => item.apply(c, target, content.rewards.benefits(c.run)),
