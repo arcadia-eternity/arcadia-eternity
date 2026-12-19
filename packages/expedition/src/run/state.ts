@@ -68,7 +68,7 @@ const phase = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('failed') }),
   z.strictObject({ kind: z.literal('cleared') }),
 ])
-// Display-only facts from the most recent victory. They never grant progress on load.
+// Facts from the most recent victory, including newly learned moves eligible for replacement.
 const victoryReport = z.strictObject({
   income: count,
   relics: z.array(id).optional(),
@@ -79,6 +79,7 @@ const victoryReport = z.strictObject({
     .array(
       z.strictObject({
         species: id,
+        member: z.nanoid().optional(),
         from: id.optional(),
         level: z.int().positive().max(trainingLimits.level),
         moves: z.array(id),

@@ -23,6 +23,7 @@ export function victoryReport(
     const moves = ordinaryMoves(content.index, m.species, m.level).filter(s => !old.has(s))
     return [
       {
+        member: m.id,
         species: m.species,
         ...(m.species !== prev.species ? { from: prev.species } : {}),
         level: m.level,

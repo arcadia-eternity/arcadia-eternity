@@ -2,10 +2,17 @@
 import { computed } from 'vue'
 import { capsuleChoices, pulls, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
 import { skillName, rewardName } from './labels'
+import PetIcon from '@/components/PetIcon.vue'
+import { useGameDataStore } from '@/stores/gameData'
+import { Top } from '@element-plus/icons-vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon, type ItemIcon as Icon } from './itemArt'
 
 const props = defineProps<{ content: ExpeditionContent; run: Run; omitMoves?: boolean }>()
+const data = useGameDataStore()
+const evolutions = computed(() =>
+  (props.run.report?.growth ?? []).flatMap(({ from, species }) => (from ? [{ from, species }] : [])),
+)
 const news = computed(() => {
   const { report, unlock } = props.run
   const name = props.content.world!.name
@@ -29,7 +36,6 @@ const news = computed(() => {
     add(title + (count > 1 ? ' × ' + count : ''), rewardIcon(key, item?.gem?.family))
   }
   for (const g of report.growth) {
-    if (g.from) add(name(g.from) + ' 进化为 ' + name(g.species))
     for (const s of props.omitMoves ? [] : g.moves)
       add(name(g.species) + (g.equipped.includes(s) ? ' 学会 ' : ' 可回忆 ') + skillName(s))
   }
@@ -47,6 +53,13 @@ const news = computed(() => {
 })
 </script>
 <template>
+  <ul v-if="evolutions.length" class="evolutions" role="status" aria-label="进化">
+    <li v-for="({ from, species }, i) in evolutions" :key="i">
+      <PetIcon :species="data.getSpecies(species)" aria-hidden="true" />
+      <Top aria-hidden="true" />
+      <strong>{{ content.world!.name(from) }} 进化为 {{ content.world!.name(species) }}</strong>
+    </li>
+  </ul>
   <ul v-if="news.length" class="news" :class="{ compact: omitMoves }" tabindex="0" aria-label="战后收获">
     <li v-for="({ text, icons }, i) in news" :key="i">
       <ItemIcon v-for="(icon, j) in icons" :key="j" :icon="icon" />
@@ -55,6 +68,33 @@ const news = computed(() => {
   </ul>
 </template>
 <style scoped>
+.evolutions {
+  flex: 0 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+}
+.evolutions li {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.3em 0.65em;
+  border-radius: 8px;
+  background: #102840;
+  color: var(--battle-gold);
+}
+.evolutions .pet-icon {
+  width: 2.4em;
+  height: 2.4em;
+  flex: none;
+}
+.evolutions svg {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
 .news {
   display: flex;
   flex: 1 0 100%;

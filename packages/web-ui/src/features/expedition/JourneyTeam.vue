@@ -36,7 +36,10 @@ const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead
 const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
 const editing = ref(false)
 onMounted(() => {
-  editing.value = !!props.initialMove
+  if (props.initialMove) {
+    chooseMove(props.initialMove)
+    editing.value = true
+  }
 })
 const candidate = ref(props.initialMove ?? '')
 const values = computed(() => buildStatSteps(member.value, data))
@@ -46,8 +49,24 @@ const trials = computed(() =>
 )
 const occupied = computed(() => slots(props.content.index, member.value.skills))
 const options = computed(() =>
-  moves.value.filter(s => props.road.actions.canExecute(props.road.equip(member.value.id, s))),
+  moves.value.flatMap(move => {
+    const choices = props.road.moveOptions(member.value, move)
+    return choices.equip || choices.replace.length ? [{ move, ...choices }] : []
+  }),
 )
+const choice = computed(() => options.value.find(option => option.move === candidate.value))
+const replacing = ref<string>()
+const canConfirm = computed(
+  () =>
+    choice.value &&
+    (replacing.value === ''
+      ? choice.value.equip
+      : replacing.value !== undefined && choice.value.replace.includes(replacing.value)),
+)
+function chooseMove(move: string) {
+  candidate.value = move
+  replacing.value = choice.value?.equip ? '' : undefined
+}
 const hint = computed(() => props.content.companions.hint(member.value))
 const item = props.content.rewards.item
 const inactive = computed(() =>
@@ -55,17 +74,22 @@ const inactive = computed(() =>
 )
 function select(key: string) {
   inspected.value = key
-  candidate.value = ''
+  chooseMove('')
 }
 function closeEditor() {
   editing.value = false
-  candidate.value = ''
+  chooseMove('')
 }
 function equip() {
-  if (!options.value.includes(candidate.value)) return
-  emit('act', props.road.equip(member.value.id, candidate.value))
-  editing.value = false
-  candidate.value = ''
+  if (!canConfirm.value) return
+  const id = member.value.id
+  emit(
+    'act',
+    replacing.value
+      ? props.road.replaceNewMove(id, candidate.value, replacing.value)
+      : props.road.equip(id, candidate.value),
+  )
+  closeEditor()
 }
 </script>
 <template>
@@ -119,26 +143,54 @@ function equip() {
         <div v-for="s in member.skills" :key="s" class="equipped-move">
           <ExpeditionSkill :content="content" :member="member" :move="s" />
         </div>
-        <button v-if="options.length" type="button" @click="editing = true">装入空槽</button>
+        <button v-if="options.length" type="button" @click="editing = true">装备技能</button>
       </div>
-      <ExpeditionSelection v-if="editing" :title="'装入空槽 · ' + member.name" @close="closeEditor">
+      <ExpeditionSelection v-if="editing" :title="'装备技能 · ' + member.name" @close="closeEditor">
         <ExpeditionParty :run="run" :selected="member.id" @select="select" />
         <ExpeditionMemberHeader :member="member" />
         <div class="selection-grid">
           <section class="selection-options">
-            <h3>已装备</h3>
-            <ExpeditionSkill v-for="s in member.skills" :key="s" :content="content" :member="member" :move="s" />
-          </section>
-          <section class="selection-options">
-            <h3>可装入空槽</h3>
-            <button v-for="s in options" :key="s" :aria-pressed="candidate === s" @click="candidate = s">
-              <ExpeditionSkill :content="content" :member="member" :move="s" replacing="" />
+            <h3>可装备</h3>
+            <button
+              v-for="option in options"
+              :key="option.move"
+              :aria-pressed="candidate === option.move"
+              @click="chooseMove(option.move)"
+            >
+              <ExpeditionSkill
+                :content="content"
+                :member="member"
+                :move="option.move"
+                :replacing="candidate === option.move ? replacing : undefined"
+              />
             </button>
+          </section>
+          <section v-if="choice" class="selection-options">
+            <h3>{{ choice.replace.length ? '选择要替换的技能' : '已装备' }}</h3>
+            <button
+              v-if="choice.equip && choice.replace.length"
+              :aria-pressed="replacing === ''"
+              @click="replacing = ''"
+            >
+              装入空槽
+            </button>
+            <button v-for="old in choice.replace" :key="old" :aria-pressed="replacing === old" @click="replacing = old">
+              <ExpeditionSkill :content="content" :member="member" :move="old" />
+            </button>
+            <template v-if="!choice.replace.length">
+              <ExpeditionSkill v-for="s in member.skills" :key="s" :content="content" :member="member" :move="s" />
+            </template>
           </section>
         </div>
         <template #actions>
-          <button :disabled="!options.includes(candidate)" @click="equip">
-            {{ candidate ? '装入 ' + skillName(candidate) : '装入空槽' }}
+          <button :disabled="!canConfirm" @click="equip">
+            {{
+              replacing
+                ? '替换 ' + skillName(replacing)
+                : candidate && replacing === ''
+                  ? '装入 ' + skillName(candidate)
+                  : '确认装备'
+            }}
           </button>
         </template>
       </ExpeditionSelection>

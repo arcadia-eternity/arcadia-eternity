@@ -338,3 +338,32 @@ it('learns a natural climax beside four occupied normal slots', () => {
   expect(evolved.species).toBe('pet_dilante')
   expect(evolved.skills).toEqual([...normals, 'skill_wujindaxuanwo'])
 })
+
+it('lets only the member who just learned a skill replace an equipped move for free', () => {
+  const c = start()
+  const member = { ...c.run.team[0], species: 'pet_didilan', level: 25, skills: [...normals] }
+  const other = { ...member, id: 'abcdefghijklmnopqrstu' }
+  const incoming = 'skill_sashui'
+  c.run.team = [member, other]
+  c.run.path = roadWindow(content, c).offers[0].path
+  c.run.wins = 1
+  c.run.report = {
+    income: 0,
+    tickets: {},
+    hatched: [],
+    growth: [{ member: member.id, species: member.species, level: member.level, moves: [incoming], equipped: [] }],
+  }
+  const road = roadWindow(content, restored(c))
+  expect(road.moveOptions(member, incoming)).toEqual({ equip: false, replace: normals })
+  expect(road.moveOptions(other, incoming)).toEqual({ equip: false, replace: [] })
+  expect(road.actions.canExecute(road.replaceNewMove(member.id, 'skill_jiliuchuanji', old))).toBe(false)
+  expect(road.actions.canExecute(road.replaceNewMove(other.id, incoming, old))).toBe(false)
+  expect(road.actions.canExecute(road.replaceNewMove(member.id, incoming, 'skill_jiliuchuanji'))).toBe(false)
+  road.actions.execute(road.replaceNewMove(member.id, incoming, old))
+  const next = road.actions.checkpoint.state
+  expect(next.run.team[0].skills).toEqual([...normals.slice(1), incoming])
+  expect(next.run.team[0].forgotten).toContain(old)
+  expect(next.run.team[1].skills).toEqual(normals)
+  expect(next.run.recall).toBeUndefined()
+  expect(roadWindow(content, next).moveOptions(next.run.team[0], incoming)).toEqual({ equip: false, replace: [] })
+})

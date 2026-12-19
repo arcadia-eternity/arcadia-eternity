@@ -14,7 +14,7 @@ import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
 import { adjustMoves } from './slots'
-import { encounterFor, learnable } from './roster'
+import { encounterFor, learnable, newlyLearnedMoves } from './roster'
 
 function requiredWorld(content: ExpeditionContent) {
   if (!content.world) throw Error('No itinerary installed')
@@ -152,10 +152,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (state: Journey, key) => ({ ...state, run: { ...state.run, lead: key } }),
     { canExecute: (state, key) => state.run.lead !== key && state.run.team.some(m => m.id === key && m.hp > 0) },
   )
-  function equipMove(state: Journey, key: string, move: string) {
+  function equipMove(state: Journey, key: string, move: string, old?: string) {
     const target = state.run.team.find(m => m.id === key)
     if (!target || !learnable(content, state, target).includes(move)) return
-    const next = adjustMoves(content.index, target, undefined, move)
+    if (old && !newlyLearnedMoves(state.run, target).includes(move)) return
+    const next = adjustMoves(content.index, target, old, move)
     if (!next) return
     return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
   }
@@ -165,6 +166,20 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (state: Journey, key, move) => equipMove(state, key, move)!,
     { canExecute: (state, key, move) => !!equipMove(state, key, move) },
   )
+  const replaceNewMove = defineAction(
+    'road.replace-new-move',
+    z.tuple([z.nanoid(), id, id]),
+    (state: Journey, key, move, old) => equipMove(state, key, move, old)!,
+    { canExecute: (state, key, move, old) => !!equipMove(state, key, move, old) },
+  )
+  function moveOptions(member: (typeof c.run.team)[number], move: string) {
+    return {
+      equip: actions.canExecute(equip(member.id, move)),
+      replace: newlyLearnedMoves(c.run, member).includes(move)
+        ? member.skills.filter(old => actions.canExecute(replaceNewMove(member.id, move, old)))
+        : [],
+    }
+  }
   const { choose, event, skip, occupiesSlot } = eventActions(
     content,
     world,
@@ -201,7 +216,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, equip, proceed, choose, visitMerchant, cancelContract],
+    [lead, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       state.run.visit !== c.run.visit ||
@@ -216,6 +231,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     reunionPhoto: escort?.photo ?? false,
     lead,
     equip,
+    replaceNewMove,
+    moveOptions,
     proceed,
     choose,
     event,
