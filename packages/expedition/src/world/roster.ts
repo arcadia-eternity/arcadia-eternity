@@ -129,8 +129,25 @@ export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
   )
 }
 
+export function newlyLearnedMoves(run: Run, member: Member) {
+  return [
+    ...new Set(
+      run.report?.growth
+        .filter(
+          growth =>
+            growth.species === member.species &&
+            growth.level === member.level &&
+            (growth.member === member.id ||
+              (!growth.member &&
+                run.team.filter(m => m.species === growth.species && m.level === growth.level).length === 1)),
+        )
+        .flatMap(growth => growth.moves),
+    ),
+  ]
+}
+
 // Automatic changes preserve member id, HP fraction, fainted state and gem bindings.
-// Never evict an equipped skill. The road window offers explicit replacement.
+// Never evict an equipped skill. The road window offers replacement with newly learned moves.
 export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/evidence').BattleEvidence): Run {
   const world = content.world
   if (!world) return r

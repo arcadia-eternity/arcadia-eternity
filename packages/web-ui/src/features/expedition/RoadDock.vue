@@ -3,7 +3,13 @@ import ItemIcon from './ItemIcon.vue'
 import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, inject, ref, watch } from 'vue'
-import { roadWindow, standardLength, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
+import {
+  newlyLearnedMoves,
+  roadWindow,
+  standardLength,
+  type ExpeditionContent,
+  type Journey,
+} from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
@@ -89,17 +95,14 @@ function act(action: Parameters<typeof road.value.actions.execute>[0]) {
   }
 }
 const skillCards = computed(() =>
-  run.value.team.flatMap(member => {
-    const moves = new Set(
-      run.value.report?.growth
-        .filter(growth => growth.species === member.species && growth.level === member.level)
-        .flatMap(growth => growth.moves),
-    )
-    return [...moves].map(move => {
-      const equipped = member.skills.includes(move)
-      return { member, move, equipped, canEquip: road.value.actions.canExecute(road.value.equip(member.id, move)) }
-    })
-  }),
+  run.value.team.flatMap(member =>
+    newlyLearnedMoves(run.value, member).map(move => ({
+      member,
+      move,
+      equipped: member.skills.includes(move),
+      ...road.value.moveOptions(member, move),
+    })),
+  ),
 )
 </script>
 <template>
@@ -119,12 +122,7 @@ const skillCards = computed(() =>
         :road="road"
         :initial-member="inspected"
         :initial-move="preferredMove"
-        @act="
-          action => {
-            act(action)
-            if (preferredMove) managing = false
-          }
-        "
+        @act="act"
       />
     </ExpeditionSelection>
     <div class="itinerary-body">
@@ -132,12 +130,12 @@ const skillCards = computed(() =>
       <slot />
       <div v-if="skillCards.length" class="skill-cards">
         <section v-for="card in skillCards" :key="card.member.id + '/' + card.move" class="skill-card">
-          <PartnerArt :species="card.member.species" />
+          <PetIcon class="skill-portrait" :species="data.getSpecies(card.member.species)" aria-hidden="true" />
           <div>
             <h3>{{ card.member.name }} {{ card.equipped ? '学会' : '解锁' }} {{ skillName(card.move) }}</h3>
             <template v-if="!card.equipped && !recalling">
-              <button v-if="card.canEquip" type="button" @click="manage(card.member.id, card.move)">
-                装备 {{ skillName(card.move) }}
+              <button v-if="card.equip || card.replace.length" type="button" @click="manage(card.member.id, card.move)">
+                装入空槽
               </button>
             </template>
           </div>
@@ -396,9 +394,9 @@ const skillCards = computed(() =>
 .skill-card button {
   margin: 4px 4px 0 0;
 }
-.skill-card summary {
-  cursor: pointer;
-  color: var(--battle-cyan);
+.skill-portrait {
+  width: 3em;
+  height: 3em;
 }
 .itinerary-body :deep(.vignette) {
   border-radius: 12px;
