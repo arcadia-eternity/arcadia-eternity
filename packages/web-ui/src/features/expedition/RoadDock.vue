@@ -12,7 +12,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { ArrowRightBold, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
+import { ArrowRightBold, Close, Present, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene, eventDialogue, storyCue, objectiveText, journeyBackdrop } from './roadScene'
@@ -87,13 +87,22 @@ function startBattle() {
 function eventAction(key: string) {
   return road.value.merchant ? road.value.visitMerchant(key) : road.value.choose(key)
 }
-function act(action: Parameters<typeof road.value.actions.execute>[0]) {
+type RoadAction = Parameters<typeof road.value.actions.execute>[0]
+function equip(action: RoadAction) {
+  if (act(action)) managing.value = false
+}
+function act(action: RoadAction) {
   const { actions } = road.value
   if (actions.canExecute(action)) {
     actions.execute(action)
     emit('change', actions.checkpoint.state)
+    return true
   }
+  return false
 }
+const evolutions = computed(() =>
+  (run.value.report?.growth ?? []).flatMap(({ from, species }) => (from ? [{ from, species }] : [])),
+)
 const skillCards = computed(() =>
   run.value.team.flatMap(member =>
     newlyLearnedMoves(run.value, member).map(move => ({
@@ -104,6 +113,49 @@ const skillCards = computed(() =>
     })),
   ),
 )
+const dismissedBubbles = ref(new Set<string>())
+watch([() => run.value.serial, () => run.value.wins], () => {
+  dismissedBubbles.value = new Set()
+})
+const bubbles = computed(() => {
+  const rows: {
+    key: string
+    title: string
+    species?: string
+    text?: string
+    moves?: typeof skillCards.value
+  }[] = []
+  for (const member of run.value.team) {
+    const moves = skillCards.value.filter(card => card.member.id === member.id)
+    if (moves.length)
+      rows.push({
+        key: 'skills/' + member.id,
+        title: member.name + ' 学会新技能',
+        species: member.species,
+        moves,
+      })
+  }
+  for (const [i, { from, species }] of evolutions.value.entries()) {
+    rows.push({ key: 'evolution/' + i, title: world.name(from) + ' 进化为 ' + world.name(species), species })
+  }
+  const report = run.value.report
+  if (report) {
+    const itemCount = Object.values(report.items ?? {}).reduce((sum, count) => sum + count, 0)
+    const loot = [
+      ...(itemCount ? ['道具 × ' + itemCount] : []),
+      ...(report.income > 0 ? ['赛尔豆 +' + report.income] : []),
+      ...(report.hatched.length ? ['孵化 ' + report.hatched.length + ' 只精灵'] : []),
+      ...(Object.values(report.tickets).some(Boolean)
+        ? ['抽奖券 × ' + Object.values(report.tickets).reduce((a, b) => a + b, 0)]
+        : []),
+    ]
+    if (loot.length) rows.push({ key: 'loot', title: '战后收获', text: loot.join(' · ') })
+  }
+  return rows.filter(row => !dismissedBubbles.value.has(row.key))
+})
+function dismissBubble(key: string) {
+  dismissedBubbles.value.add(key)
+}
 </script>
 <template>
   <div class="exp-dock itinerary">
@@ -123,24 +175,46 @@ const skillCards = computed(() =>
         :initial-member="inspected"
         :initial-move="preferredMove"
         @act="act"
+        @equip="equip"
       />
     </ExpeditionSelection>
     <div class="itinerary-body">
       <ExpeditionParty :run="run" :disabled="recalling" @select="manage" />
       <slot />
-      <div v-if="skillCards.length" class="skill-cards">
-        <section v-for="card in skillCards" :key="card.member.id + '/' + card.move" class="skill-card">
-          <PetIcon class="skill-portrait" :species="data.getSpecies(card.member.species)" aria-hidden="true" />
-          <div>
-            <h3>{{ card.member.name }} {{ card.equipped ? '学会' : '解锁' }} {{ skillName(card.move) }}</h3>
-            <template v-if="!card.equipped && !recalling">
-              <button v-if="card.equip || card.replace.length" type="button" @click="manage(card.member.id, card.move)">
-                装入空槽
-              </button>
-            </template>
+      <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
+        <li v-for="bubble in bubbles" :key="bubble.key" class="notice-bubble">
+          <div class="bubble-heading">
+            <PetIcon
+              v-if="bubble.species"
+              class="skill-portrait"
+              :species="data.getSpecies(bubble.species)"
+              aria-hidden="true"
+            />
+            <Present v-else aria-hidden="true" />
+            <div role="status">
+              <strong>{{ bubble.title }}</strong>
+              <small v-if="bubble.text">{{ bubble.text }}</small>
+            </div>
           </div>
-        </section>
-      </div>
+          <button class="dismiss-bubble" type="button" aria-label="忽略这条提醒" @click="dismissBubble(bubble.key)">
+            <Close aria-hidden="true" />
+          </button>
+          <ul v-if="bubble.moves">
+            <li v-for="card in bubble.moves" :key="card.move">
+              <span>{{ skillName(card.move) }}</span>
+              <small v-if="card.equipped">已装备</small>
+              <button
+                v-else-if="card.equip || card.replace.length"
+                type="button"
+                :aria-label="(card.equip ? '装备 ' : '替换为 ') + skillName(card.move)"
+                @click="manage(card.member.id, card.move)"
+              >
+                {{ card.equip ? '装备' : '换招' }}
+              </button>
+            </li>
+          </ul>
+        </li>
+      </TransitionGroup>
 
       <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" data-testid="expedition-omen" />
       <div v-if="forecast.warning || (!omen && forecast.hint)" class="warning">
@@ -364,8 +438,7 @@ const skillCards = computed(() =>
   gap: 0.5em;
   min-height: 44px;
 }
-.route-cards,
-.skill-cards {
+.route-cards {
   display: grid;
   gap: 8px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
@@ -378,25 +451,100 @@ const skillCards = computed(() =>
   border-color: var(--battle-cyan);
   color: var(--battle-cyan);
 }
-.skill-card {
+.notice-list {
+  position: relative;
   display: grid;
-  grid-template-columns: 3em minmax(0, 1fr);
+  gap: 0.45em;
+  width: min(100%, 28em);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notice-list:empty {
+  display: none;
+}
+.notice-bubble {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.5em;
-  padding: 0.6em;
-  background: #102840;
-  border: 1px solid var(--interlude-line);
-  border-radius: 10px;
+  gap: 0.2em 0.5em;
+  align-self: start;
+  width: 100%;
+  padding: 0.35em 0.65em;
+  border: 1px solid #77acbf;
+  border-radius: 15px;
+  background: #163449;
+  box-shadow: 0 3px 10px #06132283;
 }
-.skill-card h3 {
-  font-size: 0.95em;
+.bubble-heading,
+.notice-bubble li {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  overflow-wrap: anywhere;
 }
-.skill-card button {
-  margin: 4px 4px 0 0;
+.notice-bubble small {
+  display: block;
+  color: #c4d9e7;
+}
+.notice-bubble ul {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notice-bubble li {
+  justify-content: space-between;
+  padding: 0.2em 0;
+}
+.notice-bubble button {
+  padding-inline: 0.6em;
+  flex: none;
+}
+.notice-bubble .dismiss-bubble {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border-color: transparent;
+}
+.battle-notice-enter-active {
+  transition:
+    opacity 200ms ease-out,
+    transform 240ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.battle-notice-move {
+  transition: transform 190ms ease-out;
+}
+.battle-notice-leave-active {
+  position: absolute;
+  inset-inline-start: 0;
+  pointer-events: none;
+  transition:
+    opacity 120ms ease-in,
+    transform 120ms ease-in;
+}
+.battle-notice-enter-from {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+}
+.battle-notice-leave-to {
+  opacity: 0;
+  transform: translateX(8px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-notice-enter-active,
+  .battle-notice-move,
+  .battle-notice-leave-active {
+    transition: none;
+  }
+  .battle-notice-enter-from,
+  .battle-notice-leave-to {
+    transform: none;
+  }
 }
 .skill-portrait {
-  width: 3em;
-  height: 3em;
+  width: 2.3em;
+  height: 2.3em;
 }
 .itinerary-body :deep(.vignette) {
   border-radius: 12px;

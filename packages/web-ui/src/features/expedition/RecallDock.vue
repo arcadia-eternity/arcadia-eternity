@@ -18,37 +18,33 @@ watch(panel, () => {
   replacing.value = undefined
 })
 const choice = computed(() => panel.value.choices.find(x => x.move === selected.value))
-function decide(old?: string) {
-  const { actions, learn, stop } = panel.value
-  actions.execute(choice.value ? learn(choice.value.move, old ?? null) : stop())
+function closeEditor() {
+  open.value = false
+  selected.value = ''
+  replacing.value = undefined
+}
+function apply(action: Parameters<typeof panel.value.actions.execute>[0]) {
+  const { actions } = panel.value
+  if (!actions.canExecute(action)) return
+  actions.execute(action)
+  closeEditor()
   emit('change', actions.checkpoint.state)
+}
+function learn() {
+  if (choice.value && replacing.value !== undefined) {
+    apply(panel.value.learn(choice.value.move, replacing.value || null))
+  }
 }
 </script>
 
 <template>
   <section class="exp-dock recall-dock" aria-label="回忆招式">
     <button type="button" @click="open = true">{{ panel.member.name }} · 回忆招式（{{ panel.remaining }} 次）</button>
-    <button
-      type="button"
-      @click="
-        () => {
-          selected = ''
-          decide()
-        }
-      "
-    >
-      结束回忆
-    </button>
+    <button type="button" @click="apply(panel.stop())">结束回忆</button>
     <ExpeditionSelection
       v-if="open"
       :title="panel.member.name + ' · 回忆 ' + panel.remaining + ' 次'"
-      @close="
-        () => {
-          open = false
-          selected = ''
-          replacing = undefined
-        }
-      "
+      @close="closeEditor"
     >
       <ExpeditionParty :run="current.run" :selected="panel.member.id" disabled />
       <ExpeditionMemberHeader :member="panel.member" />
@@ -86,7 +82,7 @@ function decide(old?: string) {
         换招后 {{ [...panel.member.skills.filter(s => s !== replacing), choice.move].map(skillName).join('、') }}
       </p>
       <template #actions>
-        <button :disabled="!choice || replacing === undefined" @click="decide(replacing || undefined)">
+        <button :disabled="!choice || replacing === undefined" @click="learn">
           {{ replacing ? '用 ' + skillName(selected) + ' 替换 ' + skillName(replacing) : '确认回忆' }}
         </button>
       </template>
