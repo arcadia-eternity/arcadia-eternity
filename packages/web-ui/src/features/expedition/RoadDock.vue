@@ -88,8 +88,15 @@ function eventAction(key: string) {
   return road.value.merchant ? road.value.visitMerchant(key) : road.value.choose(key)
 }
 type RoadAction = Parameters<typeof road.value.actions.execute>[0]
-function equip(action: RoadAction) {
-  if (act(action)) managing.value = false
+function manageAction(action: RoadAction) {
+  const { equip, replaceNewMove } = road.value
+  const changesSkill = action.id === equip.id || action.id === replaceNewMove.id
+  if (!act(action) || !changesSkill) return
+  const [member, move] = action.args
+  if (typeof member === 'string' && typeof move === 'string') {
+    handledSkills.value.add(member + '/' + move)
+  }
+  managing.value = false
 }
 function act(action: RoadAction) {
   const { actions } = road.value
@@ -114,8 +121,10 @@ const skillCards = computed(() =>
   ),
 )
 const dismissedBubbles = ref(new Set<string>())
+const handledSkills = ref(new Set<string>())
 watch([() => run.value.serial, () => run.value.wins], () => {
   dismissedBubbles.value = new Set()
+  handledSkills.value = new Set()
 })
 const bubbles = computed(() => {
   const rows: {
@@ -126,8 +135,10 @@ const bubbles = computed(() => {
     moves?: typeof skillCards.value
   }[] = []
   for (const member of run.value.team) {
-    const moves = skillCards.value.filter(card => card.member.id === member.id)
-    if (moves.length)
+    const learned = skillCards.value.filter(card => card.member.id === member.id)
+    const moves = learned.filter(card => !handledSkills.value.has(member.id + '/' + card.move))
+    const hasPendingMove = moves.some(card => !card.equipped && (card.equip || card.replace.length))
+    if (moves.length && (moves.length === learned.length || hasPendingMove))
       rows.push({
         key: 'skills/' + member.id,
         title: member.name + ' 学会新技能',
@@ -174,8 +185,7 @@ function dismissBubble(key: string) {
         :road="road"
         :initial-member="inspected"
         :initial-move="preferredMove"
-        @act="act"
-        @equip="equip"
+        @act="manageAction"
       />
     </ExpeditionSelection>
     <div class="itinerary-body">
