@@ -10,9 +10,10 @@ import { rewardIcon, type ItemIcon as Icon } from './itemArt'
 
 const props = defineProps<{ content: ExpeditionContent; run: Run; omitMoves?: boolean }>()
 const data = useGameDataStore()
-const evolutions = computed(() =>
-  (props.run.report?.growth ?? []).flatMap(({ from, species }) => (from ? [{ from, species }] : [])),
-)
+const evolutions = computed(() => {
+  if (props.run.phase.kind !== 'cleared') return []
+  return (props.run.report?.growth ?? []).flatMap(({ from, species }) => (from ? [{ from, species }] : []))
+})
 const news = computed(() => {
   const { report, unlock } = props.run
   const name = props.content.world!.name

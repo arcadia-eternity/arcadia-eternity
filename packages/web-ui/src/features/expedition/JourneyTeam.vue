@@ -28,7 +28,8 @@ const props = defineProps<{
   initialMember?: string
   initialMove?: string
 }>()
-const emit = defineEmits<{ act: [action: Parameters<Road['actions']['execute']>[0]] }>()
+type RoadAction = Parameters<Road['actions']['execute']>[0]
+const emit = defineEmits<{ act: [action: RoadAction]; equip: [action: RoadAction] }>()
 const data = useGameDataStore()
 const run = computed(() => props.current.run)
 const opening = computed(() => openingMember(run.value))
@@ -84,12 +85,11 @@ function equip() {
   if (!canConfirm.value) return
   const id = member.value.id
   emit(
-    'act',
+    'equip',
     replacing.value
       ? props.road.replaceNewMove(id, candidate.value, replacing.value)
       : props.road.equip(id, candidate.value),
   )
-  closeEditor()
 }
 </script>
 <template>
