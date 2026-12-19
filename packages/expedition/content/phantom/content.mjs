@@ -53,7 +53,7 @@ export const presentation = {
   locales: { 'zh-CN': locale },
   bindings: [
     binding('species', speciesId, {
-      icon: 'icon',
+      icon: 'portrait',
       portrait: 'portrait',
       battle: { renderer: 'seer2-swf', source: 'fight', fallback: 'portrait' },
     }),

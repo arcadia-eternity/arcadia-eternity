@@ -26,7 +26,6 @@ if (!input) {
 const files = new Map()
 const resources = []
 for (const name of [
-  'icon.png',
   'portrait.png',
   'fight.swf',
   ...['11906', '11907', '11908', '11909'].map(id => 'icon-' + id + '.png'),
