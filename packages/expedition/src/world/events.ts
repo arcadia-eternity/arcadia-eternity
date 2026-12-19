@@ -105,8 +105,12 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
     kind: 'trainer',
   }
 }
-export function eventCursor(seed: string, chapter: number, region: string) {
-  return breaks[chapter] + new GameRng(identity(seed, 'event', chapter, region)).nextInt(2, 5)
+export function eventCursor(world: World, run: Run, chapter: number) {
+  return eventSlot(world, run, chapter, new GameRng(identity(run.seed, 'event', chapter, run.path![chapter])))
+}
+function eventSlot(world: World, run: Run, chapter: number, rng: GameRng): number | undefined {
+  const cursor = breaks[chapter] + rng.nextInt(2, 5)
+  return openSlots(world, run, cursor)[0]
 }
 function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
@@ -123,7 +127,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
   const region = run.path![chapter]
   const seed = identity(run.seed, 'event', chapter, region)
   const rng = new GameRng(seed)
-  const scheduled = camp || run.wins === breaks[chapter] + rng.nextInt(2, 5)
+  const scheduled = camp || run.wins === eventSlot(world, run, chapter, rng)
   const milestones = new Set(
     run.phase.kind === 'road'
       ? content.events
@@ -181,6 +185,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
         priority: def.chance !== undefined,
         once: def.once,
         replacePick: def.replacePick,
+        milestone: milestones.has(def.id),
         weight: discovery ? weight * (def.rare ? 100 + discovery : 100) : weight,
       },
     ]
@@ -254,6 +259,7 @@ export function eventActions(
   const invite = pending?.arrived && pending.stage.optional ? pending : undefined
   const offer = draw(content, world, current, forcedEvent)
   const encounter = offer?.replacePick && !forcedEvent ? undefined : offer
+  const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
     if (invite) return { ...run, contract: undefined }
     if (offer?.once) return { ...run, spentInvites: [...(run.spentInvites ?? []), offer.once] }
@@ -270,7 +276,18 @@ export function eventActions(
       }
       const next = resolveOption(content, world, state, encounter!.id, encounter!.once, options.get(key)!)
       const stop = eventBattle(content, world, next.run)
-      return stop && !due(next.run)?.optional ? engage(next, stop) : next
+      if (stop && !due(next.run)?.optional) return engage(next, stop)
+      // Keep a current optional challenge on this slot until the player answers it.
+      if (!occupiesSlot || stop) return next
+      return {
+        ...next,
+        run: {
+          ...next.run,
+          wins: next.run.wins + 1,
+          peacefulStops: (next.run.peacefulStops ?? 0) + 1,
+          report: undefined,
+        },
+      }
     },
     {
       canExecute: (state, key) =>
@@ -304,5 +321,5 @@ export function eventActions(
             option.detail,
         })),
       }
-  return { choose, event, skip }
+  return { choose, event, skip, occupiesSlot }
 }

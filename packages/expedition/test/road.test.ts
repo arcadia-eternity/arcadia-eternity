@@ -544,21 +544,21 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       const state = { ...c, run: { ...c.run, seed, path, wins } }
       const safe = roadWindow(route, state)
       if (!safe.event) continue
-      if (!safe.offers[0].stop.ordinary) {
-        expect(safe.event.options.map(o => o.key)).toEqual(['patrol'])
-        expect(safe.actions.canExecute(safe.choose('pursue'))).toBe(false)
-        safe.actions.execute(safe.choose('patrol'))
-        expect(roadWindow(route, safe.actions.checkpoint.state).offers).toEqual(safe.offers)
-        outcomes.add('patrol')
-        continue
-      }
       expect(safe.offers[0].stop.ordinary).toBe(true)
+      expect(safe.actions.canExecute(safe.proceed(safe.offers[0].key))).toBe(false)
       safe.actions.execute(safe.choose('patrol'))
-      expect(roadWindow(route, safe.actions.checkpoint.state).offers).toEqual(safe.offers)
+      const peaceful = safe.actions.checkpoint.state
+      expect(peaceful.run).toMatchObject({ wins: wins + 1, peacefulStops: 1, phase: { kind: 'road' } })
+      expect(peaceful.profile).toEqual(state.profile)
+      const saved = checkpointFor(route, owner, 0, peaceful)
+      expect(restore(route, owner, saved).campaign).toEqual(peaceful)
+      expect(roadWindow(route, peaceful).event).toBeUndefined()
+      expect(roadWindow(route, peaceful).offers[0].key).not.toBe(safe.offers[0].key)
+      outcomes.add('patrol')
       const track = roadWindow(route, state)
       track.actions.execute(track.choose('pursue'))
       const next = track.actions.checkpoint.state
-      expect(next.run.wins).toBe(wins)
+      expect(next.run.wins).toBe(wins + Number(next.run.phase.kind === 'road'))
       outcomes.add(next.run.phase.kind)
       const save = checkpointFor(route, owner, 0, next)
       expect(restore(route, owner, save).campaign).toEqual(next)
@@ -568,7 +568,7 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
         expect(next.run.phase.encounter.capture).toBeUndefined()
         save.campaign.run!.visit!.choice = 'patrol'
         expect(() => restore(route, owner, save)).toThrow('Encounter')
-      } else expect(roadWindow(route, next).offers).toEqual(safe.offers)
+      } else expect(next.run.peacefulStops).toBe(1)
     }
   }
   expect(outcomes).toEqual(new Set(['road', 'battle', 'patrol']))

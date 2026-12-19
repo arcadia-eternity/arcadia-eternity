@@ -76,8 +76,9 @@ export async function verifyGuardianJourney(
         const exit = choices.includes(region) ? region : choices[i % choices.length]
         path.push(exit)
         if (exit !== region) continue
-        const wins = eventCursor(seed, chapter, region)
         const base = launch(content, party, seed, starters)
+        const wins = eventCursor(world, { ...base.run, path }, chapter)
+        if (wins === undefined) break
         const position = { ...base.run, wins, path }
         const wait = region === 'bug' ? 2 : 1
         const at = openSlots(world, position).find(n => n >= wins + wait)
@@ -142,7 +143,8 @@ export async function verifyGuardianJourney(
     if (opening) {
       const seed = opening[1]
       c = launch(content, party, seed, starters)
-      const wins = eventCursor(seed, 0, region)
+      const wins = eventCursor(world, { ...c.run, path: [region] }, 0)
+      assert(wins !== undefined)
       while (c.run.wins < wins) {
         c = passCapture(await win(outfit(c)))
         if (c.run.wins !== wins) c = save(shop(c))

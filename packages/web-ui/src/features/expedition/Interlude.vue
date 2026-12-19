@@ -21,6 +21,7 @@ const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy
 const emit = defineEmits<{ change: [next: Campaign] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
+const victories = computed(() => run.value.wins - (run.value.peacefulStops ?? 0))
 const epilogue = computed(() =>
   run.value.phase.kind === 'cleared' ? storyCue(run.value.story, run.value.wins) : undefined,
 )
@@ -54,16 +55,16 @@ function finishMarketOrRecall(next: Journey) {
 }
 
 function changeRoad(next: Journey) {
-  if (!marketOpen.value) {
+  if (!marketOpen.value || next.run.phase.kind === 'battle' || next.run.wins !== run.value.wins) {
     emit('change', next)
     return
   }
-  // Only team edits are available in the preview. Keep the active reward and shop.
+  // Keep the active reward and shop while editing the team or resolving an event on this slot.
   emit(
     'change',
     refreshMarket(props.content, {
-      ...current.value,
-      run: { ...run.value, team: next.run.team, lead: next.run.lead },
+      ...next,
+      run: { ...next.run, phase: run.value.phase },
     }),
   )
 }
@@ -98,7 +99,7 @@ function changeRoad(next: Journey) {
         />
         <MarketDock :content="content" :current="current" shop @change="finishMarketOrRecall" />
       </div>
-      <RoadDock :content="content" :current="roadPreview" :preview="marketOpen" @change="changeRoad" />
+      <RoadDock :content="content" :current="roadPreview" @change="changeRoad" />
     </div>
     <div v-else-if="run.phase.kind === 'failed' || run.phase.kind === 'cleared'" class="voyage-center summary">
       <h2>
@@ -108,11 +109,11 @@ function changeRoad(next: Journey) {
         v-if="epilogue"
         class="epilogue"
         :scene="epilogue.scene"
-        :title="content.world!.story(run.story).title + ' · ' + run.wins + ' 胜'"
+        :title="content.world!.story(run.story).title + ' · ' + victories + ' 胜'"
         :text="epilogue.line"
       />
       <p v-else>
-        {{ content.world!.story(run.story).title }} · <strong>{{ run.wins }} 胜</strong>
+        {{ content.world!.story(run.story).title }} · <strong>{{ victories }} 胜</strong>
       </p>
       <ul class="finishers">
         <li v-for="m in run.team" :key="m.id">

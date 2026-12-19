@@ -29,7 +29,7 @@ function inspect(i: number) {
     <div class="book-log" role="group" aria-label="已结束的远征">
       <button v-for="(r, i) in profile.history" :key="r.serial" :aria-pressed="i === index" @click="inspect(i)">
         <span>第 {{ r.serial + 1 }} 次 · {{ world.story(r.story).title }}</span>
-        <strong>{{ r.cleared ? '通关' : r.wins + ' 胜' }}</strong>
+        <strong>{{ r.cleared ? '通关' : r.wins - (r.peacefulStops ?? 0) + ' 胜' }}</strong>
       </button>
     </div>
     <article ref="sheet" class="book-sheet">

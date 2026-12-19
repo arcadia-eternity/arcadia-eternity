@@ -91,7 +91,8 @@ export const runSchema = z
       .refine(ids => new Set(ids).size === ids.length)
       .optional(),
     starters: z.array(id).min(1).max(6),
-    wins: count.max(standardLength),
+    wins: count.max(standardLength), // Completed itinerary slots, including peaceful events.
+    peacefulStops: count.positive().max(56).optional(),
     wildMoves: z.literal(1).optional(),
     themedTrainers: z.literal(1).optional(),
     slotRules: z.literal(1).optional(),
@@ -129,6 +130,7 @@ export const runSchema = z
   })
   .refine(r => {
     const k = r.phase.kind
+    if (r.peacefulStops && r.peacefulStops > r.wins) return false
     if (r.friendship && r.friendship.at > r.wins + 2) return false
     const roll = r.regionalReroll
     if (

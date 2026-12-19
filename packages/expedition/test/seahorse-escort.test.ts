@@ -87,8 +87,13 @@ function startIn(region: string, allowWater = true) {
     const seed = 'seahorse-' + i
     if (exits(world, seed, [])[0] !== region) continue
     if (region === 'grass' && exits(world, seed, [region]).includes('water') !== allowWater) continue
-    if (region === 'grass' && allowWater && eventCursor(seed, 1, 'water') >= 14) continue
     const current = launch(game, campaign, seed, [starterOptions(game, campaign.profile, 'dilan').choice])
+    if (
+      region === 'grass' &&
+      allowWater &&
+      (eventCursor(world, { ...current.run, path: [region, 'water'] }, 1) ?? Infinity) >= 14
+    )
+      continue
     return {
       ...current,
       run: { ...current.run, path: [region], team: current.run.team.map(m => ({ ...m, level: 100 })) },
@@ -99,11 +104,11 @@ function startIn(region: string, allowWater = true) {
 function reload(current: Journey) {
   return journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, current)))).campaign)
 }
-function choose(current: Journey, key: string) {
+function choose(current: Journey, key: string, consumed = 0) {
   const road = roadWindow(game, current)
   road.actions.execute(road.choose(key))
   const next = reload(road.actions.checkpoint.state)
-  expect(next.run.wins).toBe(current.run.wins)
+  expect(next.run.wins).toBe(current.run.wins + consumed)
   expect(next.run.phase).toEqual({ kind: 'road' })
   expect(next.run.coins).toBe(current.run.coins)
   expect(next.run.relics).toEqual(current.run.relics)
@@ -215,9 +220,11 @@ it('keeps the guide route free and shows the photo at the next camp after restor
 
 it('keeps the ordinary bottle on a direct water route and scouts the next route options', () => {
   const start = startIn('water')
-  const water = reload({ ...start, run: { ...start.run, wins: eventCursor(start.run.seed, 0, 'water') } })
+  const wins = eventCursor(world, start.run, 0)
+  if (wins === undefined) throw Error('Missing water event slot')
+  const water = reload({ ...start, run: { ...start.run, wins } })
   expect(roadWindow(game, water).event).toMatchObject({ id: 'bottle', text: expect.stringContaining('漂到了岸边') })
-  const scouted = choose(water, 'map')
+  const scouted = choose(water, 'map', 1)
   expect(scouted.profile).toEqual(water.profile)
   expect(scouted.run.team).toEqual(water.run.team)
   expect(scouted.run.spentInvites).toEqual(['wish-bottle'])
@@ -231,7 +238,9 @@ it('keeps the ordinary bottle on a direct water route and scouts the next route 
     expect(expected.length).toBeGreaterThan(0)
     expect(offer.scouted).toEqual(expected)
   }
-  expect(proceed(water, 'water').run.spentInvites).toEqual(['wish-bottle'])
+  const before = roadWindow(game, water)
+  expect(before.actions.canExecute(before.proceed(before.offers[0].key))).toBe(false)
+  expect(proceed(scouted, 'water').run.spentInvites).toEqual(['wish-bottle'])
 })
 
 it('does not offer an escort when water is absent from the seeded exits', () => {

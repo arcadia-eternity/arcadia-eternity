@@ -119,7 +119,7 @@ function sample(id: string, region: string, find: (s: Journey) => boolean = () =
     c.run.path = regions.slice(0, regions.indexOf(region) + 1)
     c.run.team[0].level = 100
     c.run.relics = { baton: 1 }
-    for (let offset = 2; offset <= 4; offset++) {
+    for (let offset = 2; offset <= 6; offset++) {
       c.run.wins = Math.min(40, (c.run.path.length - 1) * 10) + offset
       const window = roadWindow(game, c)
       if (!window.event) continue
@@ -448,7 +448,7 @@ it.each([
   })
   const after = choose(c, 'fruit')
   expect(after.run.team.at(-1)?.species).toBe(guest)
-  expect(after.run.wins).toBe(c.run.wins)
+  expect(after.run.wins).toBe(c.run.wins + 1)
 })
 
 it('delivers the airfield letter directly or receives the forwarded postcard once after restore', () => {
@@ -481,7 +481,7 @@ it('delivers the airfield letter directly or receives the forwarded postcard onc
   expect(roadWindow(game, s).event?.id).toBe('post')
   expect(choose(s, 'clock').run.scoutedUntil).toBe(20)
   const sent = choose(s, 'post')
-  expect(sent.run.wins).toBe(s.run.wins)
+  expect(sent.run.wins).toBe(s.run.wins + 1)
   expect(sent.profile).toEqual(s.profile)
   const camp = checkpoint({ ...sent, run: { ...sent.run, wins: 10 } })
   expect(roadWindow(game, camp).event?.id).toBe('postcard')
@@ -514,7 +514,7 @@ it('records the garden sighting or gives the flower nectar at the chapter exit a
   c.run.team[0].hp = 0.25
   const scene = choose(c, 'escort')
   expect(scene.profile.discoveries).toMatchObject([{ species: 'pet_xingxiaopiao' }])
-  expect(scene.run.wins).toBe(c.run.wins)
+  expect(scene.run.wins).toBe(c.run.wins + 1)
   const pollinated = choose(c, 'pollen')
   const game = { ...content, events: [event('starlight'), event('starlight-bloom')] }
   const checkpoint = (s: Journey) =>

@@ -14,6 +14,7 @@ export function archiveJourney(c: Journey): Journey {
     seed: run.seed,
     story: run.story,
     wins: run.wins,
+    ...(run.peacefulStops && { peacefulStops: run.peacefulStops }),
     cleared: run.phase.kind === 'cleared',
     path: run.path ?? [],
     team: run.team,

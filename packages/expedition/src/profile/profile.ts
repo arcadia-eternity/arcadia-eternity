@@ -25,12 +25,13 @@ export const historyRecord = z
     story: id,
     path: z.array(id).max(6).refine(unique),
     wins: count.max(standardLength),
+    peacefulStops: count.positive().max(56).optional(),
     cleared: z.boolean(),
     team,
     starters: z.array(id).min(1).max(6).refine(unique),
     relics: z.record(id, z.int().positive()),
   })
-  .refine(record => record.cleared === (record.wins === standardLength))
+  .refine(record => (record.peacefulStops ?? 0) <= record.wins && record.cleared === (record.wins === standardLength))
 
 export const profileSchema = z
   .strictObject({
