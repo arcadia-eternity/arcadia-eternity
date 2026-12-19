@@ -197,12 +197,23 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(preview.locator('.path-scene')).toHaveAttribute('src', /^blob:/)
   await expect(preview.locator('.path-scene')).not.toHaveJSProperty('naturalWidth', 0)
   await screen.getByRole('button', { name: '整备队伍', exact: true }).click()
-  const team = screen.getByRole('group', { name: '队员' })
+  const preparation = screen.getByRole('dialog', { name: '整备队伍' })
+  const team = preparation.getByRole('group', { name: '当前队伍' })
+  const partyPortraits = team.locator('button .party-avatar')
+  await expect(partyPortraits).toHaveCount(await team.getByRole('button').count())
+  for (const portrait of await partyPortraits.all()) {
+    await expect(portrait).toHaveCSS('width', '40px')
+    await expect(portrait).toHaveCSS('height', '40px')
+    await expect(portrait).toHaveCSS('background-image', /url\(".+?"\)/)
+  }
   await team.getByRole('button').nth(1).click()
-  await screen.getByRole('button', { name: '设为首发', exact: true }).click()
+  const memberPortrait = preparation.locator('.member-header .portrait')
+  await expect(memberPortrait).toHaveCSS('background-size', 'contain')
+  await expect(memberPortrait).toHaveCSS('background-position', '50% 50%')
+  await expect(memberPortrait).toHaveCSS('background-image', /url\(".+?"\)/)
+  await preparation.getByRole('button', { name: '设为首发', exact: true }).click()
   await expect(team.getByRole('button').nth(1)).toContainText('首发')
   await expect(screen.getByRole('heading', { name: '战后补给' })).toBeVisible()
-  await screen.getByRole('button', { name: '返回行程' }).click()
   await expect(screen.getByRole('button', { name: '跳过奖励', exact: true })).toHaveCount(0)
   await expect(market).toBeVisible()
   await expect(screen.locator('.next-battle .path-choice')).toBeVisible()
@@ -215,6 +226,12 @@ test('battle rewards, shop and team preparation share the next encounter screen'
         for (const node of addedNodes) {
           if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) {
             voyage.setAttribute('data-saw-battle-loading', '')
+            const equipped = preparation.locator('.equipped-move').filter({ hasText: '怒耗' }).first()
+            await expect(equipped).toContainText('命中')
+            await expect(equipped).toContainText('先制')
+            await expect(preparation.getByRole('button', { name: /换技能|替换|卸下/ })).toHaveCount(0)
+            await preparation.getByRole('button', { name: '返回' }).click()
+            await expect(preparation).toHaveCount(0)
             observer.disconnect()
             return
           }

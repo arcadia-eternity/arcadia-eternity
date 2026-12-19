@@ -12,6 +12,8 @@ import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
+import ExpeditionParty from './ExpeditionParty.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
 const props = defineProps<{ content: ExpeditionContent; current: Journey; recalling?: boolean; supplyOpen?: boolean }>()
 const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
@@ -39,6 +41,13 @@ const omen = computed(() => {
 const managing = ref(false)
 const chipOwner = ref('')
 const eventOpened = ref(false)
+const inspected = ref<string>()
+const preferredMove = ref<string>()
+function manage(id?: string, move?: string) {
+  inspected.value = id
+  preferredMove.value = move
+  managing.value = true
+}
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
 const showEvent = computed(() => !props.recalling && !!event.value && eventOpened.value)
@@ -86,43 +95,48 @@ const skillCards = computed(() =>
     )
     return [...moves].map(move => {
       const equipped = member.skills.includes(move)
-      const equip = road.value.equip(member.id, move)
-      const replacements = member.skills
-        .map(old => ({ old, action: road.value.replace(member.id, old, move) }))
-        .filter(row => road.value.actions.canExecute(row.action))
-      return { member, move, equipped, equip, replacements, canEquip: road.value.actions.canExecute(equip) }
+      return { member, move, equipped, canEquip: road.value.actions.canExecute(road.value.equip(member.id, move)) }
     })
   }),
 )
 </script>
 <template>
-  <div class="exp-dock itinerary" :class="{ managing }">
+  <div class="exp-dock itinerary">
     <header>
       <h2>
         <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? offer?.region }}</strong>
       <ArchiveButton :content="content" :profile="current.profile" compact />
-      <button :disabled="recalling" @click="managing = !managing">
-        <Tickets />{{ managing ? '返回行程' : '整备队伍' }}
-      </button>
+      <button :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
     </header>
-    <JourneyTeam v-if="managing" :content="content" :current="current" :road="road" @act="act" />
-    <div v-else class="itinerary-body">
+    <ExpeditionSelection v-if="managing" title="整备队伍" @close="managing = false">
+      <JourneyTeam
+        :content="content"
+        :current="current"
+        :road="road"
+        :initial-member="inspected"
+        :initial-move="preferredMove"
+        @act="
+          action => {
+            act(action)
+            if (preferredMove) managing = false
+          }
+        "
+      />
+    </ExpeditionSelection>
+    <div class="itinerary-body">
+      <ExpeditionParty :run="run" :disabled="recalling" @select="manage" />
       <slot />
       <div v-if="skillCards.length" class="skill-cards">
         <section v-for="card in skillCards" :key="card.member.id + '/' + card.move" class="skill-card">
           <PartnerArt :species="card.member.species" />
           <div>
-            <h3>{{ card.member.name }} {{ card.equipped ? '学会' : '可回忆' }} {{ skillName(card.move) }}</h3>
+            <h3>{{ card.member.name }} {{ card.equipped ? '学会' : '解锁' }} {{ skillName(card.move) }}</h3>
             <template v-if="!card.equipped && !recalling">
-              <button v-if="card.canEquip" type="button" @click="act(card.equip)">装入空槽</button>
-              <details v-else-if="card.replacements.length">
-                <summary>替换招式</summary>
-                <button v-for="row in card.replacements" :key="row.old" type="button" @click="act(row.action)">
-                  替换{{ skillName(row.old) }}
-                </button>
-              </details>
+              <button v-if="card.canEquip" type="button" @click="manage(card.member.id, card.move)">
+                装备 {{ skillName(card.move) }}
+              </button>
             </template>
           </div>
         </section>
@@ -382,10 +396,6 @@ const skillCards = computed(() =>
 }
 .itinerary-body :deep(.vignette) {
   border-radius: 12px;
-}
-.itinerary.managing {
-  height: 100%;
-  background: linear-gradient(#102746ed, #061427fb);
 }
 .brothers {
   display: flex;

@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import ItemIcon from './ItemIcon.vue'
+import { rewardIcon } from './itemArt'
+import { computed, onMounted, ref } from 'vue'
 import {
   skillTrials,
   learnable,
@@ -12,29 +14,40 @@ import {
 import { useGameDataStore } from '@/stores/gameData'
 import { buildStatSteps, statList } from '@/utils/teamBuildComparison'
 import { gameplayName } from '@/i18n/environment'
-import PetIcon from '@/components/PetIcon.vue'
-import ElementIcon from '@/components/battle/ElementIcon.vue'
+import ExpeditionSkill from './ExpeditionSkill.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
+import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
+import ExpeditionParty from './ExpeditionParty.vue'
 import { skillName, skillUpgrades, rewardName, emblemName, stats } from './labels'
 
 type Road = ReturnType<typeof roadWindow>
-const props = defineProps<{ content: ExpeditionContent; current: Journey; road: Road }>()
+const props = defineProps<{
+  content: ExpeditionContent
+  current: Journey
+  road: Road
+  initialMember?: string
+  initialMove?: string
+}>()
 const emit = defineEmits<{ act: [action: Parameters<Road['actions']['execute']>[0]] }>()
 const data = useGameDataStore()
 const run = computed(() => props.current.run)
 const opening = computed(() => openingMember(run.value))
-const inspected = ref(opening.value?.id ?? run.value.lead)
+const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead)
 const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
-const picked = ref('')
-const sheet = ref<HTMLElement>()
-const choices = ref<HTMLElement>()
-const species = computed(() => props.content.index.getSpecies(member.value.species))
+const editing = ref(false)
+onMounted(() => {
+  editing.value = !!props.initialMove
+})
+const candidate = ref(props.initialMove ?? '')
 const values = computed(() => buildStatSteps(member.value, data))
 const moves = computed(() => learnable(props.content, props.current, member.value))
 const trials = computed(() =>
   skillTrials(props.content, props.current.profile, member.value, props.current.run, skillName),
 )
 const occupied = computed(() => slots(props.content.index, member.value.skills))
-const options = computed(() => moves.value.filter(s => props.road.actions.canExecute(action(s))))
+const options = computed(() =>
+  moves.value.filter(s => props.road.actions.canExecute(props.road.equip(member.value.id, s))),
+)
 const hint = computed(() => props.content.companions.hint(member.value))
 const item = props.content.rewards.item
 const inactive = computed(() =>
@@ -42,64 +55,25 @@ const inactive = computed(() =>
 )
 function select(key: string) {
   inspected.value = key
-  picked.value = ''
-  if (sheet.value) sheet.value.scrollTop = 0
+  candidate.value = ''
 }
-function action(key: string) {
-  return picked.value === '$empty'
-    ? props.road.equip(member.value.id, key)
-    : props.road.replace(member.value.id, picked.value, key)
+function closeEditor() {
+  editing.value = false
+  candidate.value = ''
 }
-function replace(key: string) {
-  emit('act', action(key))
-  picked.value = ''
-}
-function removeSelected() {
-  emit('act', props.road.remove(member.value.id, picked.value))
-  picked.value = ''
-}
-watch(
-  picked,
-  key => {
-    if (key) choices.value?.scrollIntoView({ block: 'nearest' })
-  },
-  { flush: 'post' },
-)
-function moveInfo(id: string) {
-  const base = props.content.index.getSkill(id)
-  const current = member.value
-  const after =
-    picked.value && !current.skills.includes(id)
-      ? {
-          ...current,
-          skills:
-            picked.value === '$empty'
-              ? [...current.skills, id]
-              : current.skills.map(s => (s === picked.value ? id : s)),
-        }
-      : current
-  const value = props.content.rewards.preview?.(after, id) ?? base
-  return [value.power && '威力 ' + value.power, '怒耗 ' + value.rage, value.priority && '先制 ' + value.priority]
-    .filter(Boolean)
-    .join(' · ')
+function equip() {
+  if (!options.value.includes(candidate.value)) return
+  emit('act', props.road.equip(member.value.id, candidate.value))
+  editing.value = false
+  candidate.value = ''
 }
 </script>
 <template>
   <div class="squad">
-    <div class="team" role="group" aria-label="队员">
-      <button v-for="m in run.team" :key="m.id" :aria-pressed="m.id === member.id" @click="select(m.id)">
-        <PetIcon aria-hidden="true" :species="data.getSpecies(m.species)" :id="data.getSpecies(m.species)?.num" />
-        <span
-          >{{ m.id === opening?.id ? '首发 ' : '' }}{{ m.name }} Lv.{{ m.level
-          }}<small>体力 {{ Math.ceil(m.hp * 100) }}%</small>
-          <meter min="0" max="1" low=".3" high=".6" optimum="1" :value="m.hp" aria-hidden="true"
-        /></span>
-      </button>
-    </div>
-    <div ref="sheet" class="sheet">
+    <ExpeditionParty :run="run" :selected="member.id" @select="select" />
+    <div class="sheet">
       <div class="identity">
-        <ElementIcon :element="species.element" />
-        <h3>{{ member.name }}</h3>
+        <ExpeditionMemberHeader :member="member" />
         <span>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</span>
         <button :disabled="!road.actions.canExecute(road.lead(member.id))" @click="emit('act', road.lead(member.id))">
           设为首发
@@ -142,47 +116,32 @@ function moveInfo(id: string) {
         >
       </h4>
       <div class="moves">
-        <button
-          v-for="s in member.skills"
-          :key="s"
-          :disabled="
-            !road.actions.canExecute(road.remove(member.id, s)) &&
-            !moves.some(k => road.actions.canExecute(road.replace(member.id, s, k)))
-          "
-          :aria-pressed="picked === s"
-          @click="picked = picked === s ? '' : s"
-        >
-          <b>{{ skillName(s) }}</b><span>{{ moveInfo(s) }}</span>
-          <small v-for="key in skillUpgrades(member, s)" :key="key"
-            >{{ item(key).title }} · {{ item(key).detail }}</small
-          >
-        </button>
-        <button
-          v-if="moves.some(s => road.actions.canExecute(road.equip(member.id, s)))"
-          :aria-pressed="picked === '$empty'"
-          @click="picked = picked === '$empty' ? '' : '$empty'"
-        >
-          装备新招
-        </button>
-      </div>
-      <section v-if="picked" ref="choices" class="options">
-        <h4>
-          {{ picked === '$empty' ? '装备新招' : '替换' + skillName(picked) }}
-          <button
-            v-if="picked !== '$empty' && road.actions.canExecute(road.remove(member.id, picked))"
-            @click="removeSelected"
-          >
-            卸下并留空
-          </button>
-          <button @click="picked = ''">取消</button>
-        </h4>
-        <div class="moves">
-          <button v-for="s in options" :key="s" @click="replace(s)">
-            <b>{{ skillName(s) }}</b><span>{{ moveInfo(s) }}</span>
-            <small v-for="key in skillUpgrades(member, s)" :key="key">{{ item(key).title }}</small>
-          </button>
+        <div v-for="s in member.skills" :key="s" class="equipped-move">
+          <ExpeditionSkill :content="content" :member="member" :move="s" />
         </div>
-      </section>
+        <button v-if="options.length" type="button" @click="editing = true">装入空槽</button>
+      </div>
+      <ExpeditionSelection v-if="editing" :title="'装入空槽 · ' + member.name" @close="closeEditor">
+        <ExpeditionParty :run="run" :selected="member.id" @select="select" />
+        <ExpeditionMemberHeader :member="member" />
+        <div class="selection-grid">
+          <section class="selection-options">
+            <h3>已装备</h3>
+            <ExpeditionSkill v-for="s in member.skills" :key="s" :content="content" :member="member" :move="s" />
+          </section>
+          <section class="selection-options">
+            <h3>可装入空槽</h3>
+            <button v-for="s in options" :key="s" :aria-pressed="candidate === s" @click="candidate = s">
+              <ExpeditionSkill :content="content" :member="member" :move="s" replacing="" />
+            </button>
+          </section>
+        </div>
+        <template #actions>
+          <button :disabled="!options.includes(candidate)" @click="equip">
+            {{ candidate ? '装入 ' + skillName(candidate) : '装入空槽' }}
+          </button>
+        </template>
+      </ExpeditionSelection>
       <p v-for="s in inactive" :key="s">
         未装备 · {{ skillName(s) }} ·
         {{
@@ -195,6 +154,7 @@ function moveInfo(id: string) {
         <h4>精灵宝石</h4>
         <div class="traits">
           <span v-for="(count, key) in member.partnerGems" :key="key">
+            <ItemIcon :icon="rewardIcon('partner.' + key)" />
             <strong>{{ item('partner.' + key).title }} × {{ count }}</strong>
             {{ item('partner.' + key).partnerGem?.describe(member, count) }}
           </span>
@@ -205,6 +165,7 @@ function moveInfo(id: string) {
       <h4>队伍遗物</h4>
       <div class="traits">
         <span v-for="(count, key) in run.relics" :key="key">
+          <ItemIcon :icon="rewardIcon(key)" />
           {{ rewardName(key) }} <strong>× {{ count }}</strong>
         </span>
       </div>
@@ -214,21 +175,11 @@ function moveInfo(id: string) {
 <style scoped>
 .squad {
   display: grid;
-  grid-template-columns: minmax(230px, 28%) 1fr;
-  grid-template-rows: minmax(0, 1fr);
-  column-gap: 3%;
-  min-height: 0;
+  gap: 0.5rem;
+  min-width: 0;
 }
-.team,
 .sheet {
-  overflow: auto;
-  overscroll-behavior: contain;
   padding: 5px;
-}
-.team {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
 }
 .team-relics {
   grid-column: 1 / -1;
@@ -240,26 +191,6 @@ function moveInfo(id: string) {
 }
 .team-relics h4 {
   margin: 0;
-}
-.team button {
-  display: flex;
-  text-align: left;
-  align-items: center;
-  gap: 10px;
-  flex: none;
-  padding: 9px;
-}
-.team span {
-  flex: 1;
-}
-.team meter {
-  width: 100%;
-  display: block;
-  height: 12px;
-}
-.pet-icon {
-  height: 3.3em;
-  width: 3.3em;
 }
 .identity,
 .traits,
@@ -307,6 +238,7 @@ tr th:first-child {
   grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
   gap: 8px;
 }
+.equipped-move,
 .moves button {
   text-align: left;
   padding: 10px 14px;
@@ -323,37 +255,11 @@ tr th:first-child {
   color: #c4d9e7;
   font-weight: 500;
 }
-.options {
-  padding: 6px 12px 12px;
-  background: #193e55;
-  border-radius: 12px;
-}
-.options h4 {
-  margin-top: 0;
-}
 .sheet p {
   color: #c1d6e7;
   margin-top: 0.6em;
 }
-@container (width < 730px) {
-  .squad {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 4px;
-  }
-  .team {
-    flex-direction: row;
-    gap: 6px;
-  }
-  .team button {
-    font-size: 14px;
-    gap: 4px;
-    padding: 5px 8px;
-  }
-  .pet-icon {
-    width: 2.25em;
-    height: 2.25em;
-  }
+@media (width < 730px) {
   .identity,
   .traits {
     gap: 8px;
@@ -362,7 +268,7 @@ tr th:first-child {
     padding-inline: 10px;
   }
   .moves {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
   .moves button {
     padding: 6px;

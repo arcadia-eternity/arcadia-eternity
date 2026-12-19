@@ -7,6 +7,7 @@ import { refreshMarket } from '../rewards/market'
 import type { Reward } from '../rewards/catalog'
 import { identity } from '../run/party'
 import type { Journey } from '../run/state'
+import { learnable } from '../world/roster'
 import { adjustMoves } from '../world/slots'
 
 export function getRecallChoices(content: ExpeditionContent, c: Journey, key: string) {
@@ -15,12 +16,14 @@ export function getRecallChoices(content: ExpeditionContent, c: Journey, key: st
   const family = content.forSpecies(m.species)
   if (!family) return []
   const hidden = c.profile.collection[family.id]?.hidden ?? []
-  const pool = new Set([...(m.forgotten ?? []), ...hidden])
+  const ordinary = new Set(learnable(content, c, m))
+  const pool = new Set([...(m.forgotten ?? []), ...hidden, ...ordinary])
   return [...pool].flatMap(move => {
-    if (m.skills.includes(move) || m.unequipped?.includes(move)) return []
-    if (adjustMoves(content.index, m, undefined, move)) return [{ move, replace: [] as string[] }]
+    if (m.skills.includes(move)) return []
+    const canEquipDirectly = !!adjustMoves(content.index, m, undefined, move)
+    const equip = canEquipDirectly && !ordinary.has(move)
     const replace = m.skills.filter(old => adjustMoves(content.index, m, old, move))
-    return replace.length ? [{ move, replace }] : []
+    return equip || replace.length ? [{ move, equip, replace }] : []
   })
 }
 
@@ -35,7 +38,7 @@ export function memoryRewards(index: ContentIndex): Reward[] {
       id: 'memory-mushroom',
       category: 'memory',
       title: '回忆蘑菇',
-      detail: '回忆旧招或已解锁隐技',
+      detail: '替换已装备招式，或回忆旧招和已解锁的隐技',
       rarity: 'rare',
       targets: r => r.team.map(m => m.id),
       validTargets: (c, content) => c.run.team.filter(m => getRecallChoices(content, c, m.id).length).map(m => m.id),
@@ -72,7 +75,7 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
     },
     {
       canExecute: (_, move, old) =>
-        choices.some(x => x.move === move && (old === null ? !x.replace.length : x.replace.includes(old))),
+        choices.some(x => x.move === move && (old === null ? x.equip : x.replace.includes(old))),
     },
   )
   const actions = openActionWindow(

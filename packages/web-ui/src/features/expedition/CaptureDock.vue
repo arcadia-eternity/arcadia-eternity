@@ -1,12 +1,37 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
+import { openingMember, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
+import ExpeditionParty from './ExpeditionParty.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
+import ExpeditionSkill from './ExpeditionSkill.vue'
 import { skillName } from './labels'
 import ItemTray from './ItemTray.vue'
 import { capsuleChoices, type Capsule, type Run } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
-const props = defineProps<{ run: Run; busy: boolean }>()
+const props = defineProps<{ run: Run; busy: boolean; content: ExpeditionContent }>()
 const emit = defineEmits<{ throw: [key: Capsule]; pass: []; recruit: [choice: string] }>()
+const selecting = ref(false)
+const selected = ref('')
+const outgoing = computed(() => props.run.team.find(m => m.id === selected.value))
+const incoming = computed(() => (props.run.phase.kind === 'recruit' ? props.run.phase.target : undefined))
+const nextLead = computed(() => {
+  if (!incoming.value || !selected.value) return
+  const { run } = props
+  const team =
+    selected.value === 'append'
+      ? [...run.team, incoming.value]
+      : run.team.map(m => (m.id === selected.value ? incoming.value! : m))
+  return openingMember({ ...run, team, lead: run.lead === selected.value ? incoming.value.id : run.lead })
+})
+function confirm() {
+  if (!selected.value || props.busy) return
+  emit('recruit', selected.value)
+  selecting.value = false
+  selected.value = ''
+}
 function supplies() {
   return capsuleChoices
     .map(({ key, name, detail }) => ({
@@ -54,20 +79,46 @@ function supplies() {
       <button class="battle-control self-center" :disabled="busy" @click="emit('pass')">放弃捕捉</button>
     </template>
     <div v-else class="actions">
-      <button v-if="run.team.length < 6" class="battle-control" :disabled="busy" @click="emit('recruit', 'append')">
-        加入队伍
+      <button class="battle-control" :disabled="busy" @click="selecting = true">
+        {{ run.team.length < 6 ? '加入队伍' : '选择离队队员' }}
       </button>
-      <template v-else>
-        <button
-          v-for="m in run.team"
-          :key="m.id"
-          class="battle-control"
-          :disabled="busy"
-          @click="emit('recruit', m.id)"
-        >
-          换下 {{ m.name }} Lv.{{ m.level }}
-        </button>
-      </template>
+      <ExpeditionSelection
+        v-if="selecting && incoming"
+        title="招募入队"
+        @close="
+          () => {
+            selecting = false
+            selected = ''
+          }
+        "
+      >
+        <div class="selection-grid">
+          <section class="selection-options">
+            <h3>当前队伍 {{ run.team.length }}/6</h3>
+            <button v-if="run.team.length < 6" :aria-pressed="selected === 'append'" @click="selected = 'append'">
+              空位
+            </button>
+            <ExpeditionParty
+              :run="run"
+              :selected="selected"
+              :disabled="run.team.length < 6"
+              @select="selected = $event"
+            />
+          </section>
+          <div class="selection-grid">
+            <section v-for="m in outgoing ? [incoming, outgoing] : [incoming]" :key="m.id" class="selection-options">
+              <ExpeditionMemberHeader :member="m" :status="m.id === incoming.id ? '入队' : '离队'" />
+              <ExpeditionSkill v-for="move in m.skills" :key="move" :content="content" :member="m" :move="move" />
+            </section>
+          </div>
+        </div>
+        <template #actions>
+          <span v-if="nextLead && nextLead.id !== openingMember(run)?.id">新首发 {{ nextLead.name }}</span>
+          <button :disabled="!selected || busy" @click="confirm">
+            {{ outgoing ? '换下 ' + outgoing.name + '，招募 ' + incoming.name : '确认招募 ' + incoming.name }}
+          </button>
+        </template>
+      </ExpeditionSelection>
       <button class="battle-control" :disabled="busy" @click="emit('recruit', 'keep')">保留原队伍</button>
     </div>
   </section>

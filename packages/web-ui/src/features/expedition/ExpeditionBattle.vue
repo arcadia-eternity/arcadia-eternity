@@ -252,6 +252,7 @@ onBeforeUnmount(() => {
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
       :busy="busy"
       :run="save.campaign.run"
+      :content="content"
       @throw="throwCapsule"
       @pass="pass"
       @recruit="recruit"
