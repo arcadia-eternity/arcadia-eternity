@@ -12,7 +12,6 @@ import { identity } from '../run/party'
 import type { Journey, Run } from '../run/state'
 import type { Reward, RewardCatalog } from './catalog'
 
-const countersKeys = ['gem', 'emblem', 'relic', 'training'] as const
 type Market = Extract<Run['phase'], { kind: 'reward' }>
 function phase(r: Run) {
   if (r.phase.kind !== 'reward') throw Error('Market closed')
@@ -88,6 +87,8 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
   )
     throw Error('Invalid treasure reward')
   if (run.forfeitPick === run.wins && board.free.length) throw Error('Clue already claimed')
+  if (p.merchant && (!p.counter || run.merchantVisitedAt !== run.wins || board.free.length))
+    throw Error('Invalid merchant board')
   if (
     p.counter &&
     (!visitingMerchant(run) ||
@@ -363,6 +364,22 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
   return update(c, { ...p, offers: board })
 }
 
+export function merchantStalls(content: ExpeditionContent, c: Journey) {
+  if (c.run.phase.kind !== 'road' || c.run.merchantVisitedAt === c.run.wins || !visitingMerchant(c.run)) return []
+  return (Object.keys(counters) as Counter[]).flatMap(key => {
+    const board: Board = { free: [], shelf: [], sold: [], bound: {} }
+    const stall = counters[key]
+    roll(content, c, board, stall.size, true, -20, stall.accepts, true)
+    if (!board.shelf.length) return []
+    const next = update(
+      { ...c, run: { ...c.run, merchantVisitedAt: c.run.wins } },
+      { kind: 'reward', round: 0, sequence: 0, merchant: true, counter: key, offers: board },
+    )
+    validateBindings(content.rewards, next.run, board)
+    return [{ key, title: stall.title, size: board.shelf.length, next }]
+  })
+}
+
 export function marketWindow(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
   const initial = deal(content, c)
@@ -386,7 +403,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       return false
     if (source === 'free') return board.free.includes(key)
     if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
-    if (source === 'supply' && d.supplyPrice === undefined) return false
+    if (source === 'supply' && (phase(c.run).merchant || d.supplyPrice === undefined)) return false
     return c.run.coins >= price(c, key, source === 'supply')
   }
   function apply(c: Journey, key: string, target: string) {
@@ -411,7 +428,15 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
     const finished = c.run.contract && !reservation(c.run)
-    return { ...c, run: { ...c.run, ...(finished && { contract: undefined }), phase: { kind: 'road' } } }
+    return {
+      ...c,
+      run: {
+        ...c.run,
+        ...(finished && { contract: undefined }),
+        ...(phase(c.run).counter && { merchantVisitedAt: c.run.wins }),
+        phase: { kind: 'road' },
+      },
+    }
   }
   const take = defineAction(
     'market.take',
@@ -512,42 +537,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       return canReroll(c) && key !== board.treasure && board.free.includes(key) && board.free.length > 1
     },
   })
-  function selectCounter(c: Journey, key: Counter) {
-    const p = phase(c.run)
-    const old = offers(c.run)
-    if (c.run.recall || p.counter || old.sold.length || !visitingMerchant(c.run)) return
-    const board = structuredClone(old)
-    for (const item of board.shelf) forget(board, item)
-    board.shelf = []
-    const def = counters[key]
-    roll(content, c, board, def.size, true, -20, def.accepts, true)
-    if (board.shelf.length) return board
-  }
-  const counter = defineAction(
-    'market.counter',
-    z.tuple([z.enum(countersKeys)]),
-    (c: Journey, key) => {
-      const p = phase(c.run)
-      const board = selectCounter(c, key)
-      if (!board) throw Error('Unavailable counter')
-      return update(c, { ...p, counter: key, sequence: p.sequence + 1, offers: board })
-    },
-    { canExecute: (c, k) => !!selectCounter(c, k) },
-  )
-  const shops = countersKeys.flatMap(key => {
-    const stock = selectCounter(initial, key)
-    return stock
-      ? [
-          {
-            key,
-            title: counters[key].title,
-            size: stock.shelf.length,
-            items: stock.shelf.map(key => ({ key, targets: locked(stock, key) ?? [] })),
-          },
-        ]
-      : []
-  })
-  const clue = grassReward(content, initial)
+  const clue = phase(initial.run).merchant ? undefined : grassReward(content, initial)
   const track = defineAction(
     'market.track',
     z.tuple([]),
@@ -558,7 +548,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       board.free = []
       return update(grassReward(content, c)!.apply(c), { ...p, sequence: p.sequence + 1, offers: board })
     },
-    { canExecute: (c: Journey) => !c.run.recall && offers(c.run).free.length > 0 && !!grassReward(content, c) },
+    {
+      canExecute: (c: Journey) => !c.run.recall && offers(c.run).free.length > 0 && !!clue && !!grassReward(content, c),
+    },
   )
   function redrawn(c: Journey, key: string) {
     const p = phase(c.run)
@@ -596,17 +588,21 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   )
   const actions = openActionWindow(
     {
-      window: identity(content.revision, c.run.seed, c.run.serial, c.run.wins, 'market'),
+      window: identity(
+        content.revision,
+        c.run.seed,
+        c.run.serial,
+        c.run.wins,
+        phase(initial.run).merchant ? 'merchant' : 'market',
+      ),
       sequence: phase(initial.run).sequence,
       state: initial,
     },
-    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, counter, track, redraw],
+    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, track, redraw],
     s => s.run.phase.kind !== 'reward',
   )
   return {
     actions,
-    counter,
-    shops,
     clue,
     track,
     redraw,

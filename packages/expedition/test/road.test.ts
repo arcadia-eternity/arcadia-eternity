@@ -73,26 +73,46 @@ function register(world: WorldDefinition, events: RoadEvent[] = []) {
   )
   return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events)
 }
-it('shows specialty stock before swapping and deals exactly the previewed cards', () => {
+it('opens a separate merchant stall after supplies and resumes the road after leaving', () => {
   const c = start()
   c.run.path = roadWindow(game, c).offers[0].path
   const wins = Array.from({ length: 9 }, (_, i) => i + 1).find(wins => visitingMerchant({ ...c.run, wins }))
   if (wins === undefined) throw Error('Missing merchant in first chapter')
   c.run.wins = wins
+  c.run.coins = 10_000
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
   const market = marketWindow(game, c)
-  const initial = market.actions.checkpoint
-  expect(market.shops.length).toBeGreaterThan(0)
-  expect(marketWindow(game, c).shops).toEqual(market.shops)
-  expect(market.actions.checkpoint).toEqual(initial)
-  const preview = market.shops[0]
-  market.actions.execute(market.counter(preview.key))
-  const after = market.actions.checkpoint.state
-  expect(after.run.phase).toMatchObject({ counter: preview.key, offers: { shelf: preview.items.map(row => row.key) } })
-  for (const row of preview.items) {
-    if (row.targets.length) expect(market.targets(after, row.key)).toEqual(row.targets)
-  }
-  expect(marketWindow(game, after).shops).toEqual([])
+  expect(market.actions.checkpoint.state.run.phase).toMatchObject({
+    offers: { free: expect.arrayContaining([expect.any(String)]) },
+  })
+  market.actions.execute(market.pass())
+  const onRoad = market.actions.checkpoint.state
+  const road = roadWindow(game, onRoad)
+  expect(road.merchant?.id).toBe('visiting-merchant')
+  expect(continueOrdinaryEncounter(game, onRoad)).toBe(onRoad)
+  const stall = road.merchant!.options.find(o => o.key !== 'leave')!
+  road.actions.execute(road.visitMerchant(stall.key))
+  const after = road.actions.checkpoint.state
+  expect(after.run.phase).toMatchObject({ merchant: true, counter: stall.key, offers: { free: [] } })
+  const saved = checkpointFor(game, owner, 1, after)
+  const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  expect(loaded).toEqual(after)
+  const specialty = marketWindow(game, loaded)
+  expect(specialty.actions.canExecute(specialty.reroll())).toBe(false)
+  if (loaded.run.phase.kind !== 'reward') throw Error('Expected merchant stock')
+  const [item] = loaded.run.phase.offers!.shelf
+  const [target] = specialty.targets(loaded, item)
+  specialty.actions.execute(specialty.buy(item, target, 'shop'))
+  expect(specialty.actions.checkpoint.state.run.coins).toBe(loaded.run.coins - specialty.price(loaded, item, false))
+  expect(specialty.actions.canExecute(specialty.buy(item, target, 'shop'))).toBe(false)
+  specialty.actions.execute(specialty.pass())
+  const resumed = specialty.actions.checkpoint.state
+  expect(resumed.run.wins).toBe(wins)
+  expect(roadWindow(game, resumed).merchant).toBeUndefined()
+
+  const skip = roadWindow(game, onRoad)
+  skip.actions.execute(skip.visitMerchant('leave'))
+  expect(roadWindow(game, skip.actions.checkpoint.state).merchant).toBeUndefined()
 })
 
 it('continues only common wild fights and uses exactly the manual road transition', () => {

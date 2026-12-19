@@ -134,6 +134,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     validateRoute(content, run)
     content.rewards.benefits(run)
     const phase = run.phase
+    if (phase.kind === 'reward' && phase.merchant && !phase.offers) throw Error('Missing merchant stock')
     if (phase.kind === 'reward' && phase.offers) {
       const { free, shelf, sold } = phase.offers
       const keys = [...free, ...shelf]
