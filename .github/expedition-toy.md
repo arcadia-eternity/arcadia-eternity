@@ -4,7 +4,7 @@
 
 ## 配置
 
-- 将两个发布工作流合并到默认分支后才能通过 Actions 手动触发。仅允许受信任的发布分支使用 GitHub Environment `expedition-toy`。
+- 将两个发布工作流合并到默认分支后才能通过 Actions 手动触发。在 GitHub Environment `expedition-toy` 的部署分支规则中单独允许 `codex/expedition-release`。默认分支启用预览后，再单独允许 `main`。
 - 在该环境保存变量 `TOY_ID`、`TOY_PREVIEW_PUBLIC_KEY` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
 - 预览地址在运行日志中以 RSA-OAEP/SHA-256 密文记录。使用配对的本地私钥 `~/.toy/expedition/preview-key.pem`，限制为本人可读，禁止上传仓库、Actions 或产物。
 
@@ -15,7 +15,6 @@
 ```bash
 pnpm install --frozen-lockfile --ignore-scripts
 node --test scripts/resolve-toy-preview.test.mjs
-pnpm --filter @arcadia-eternity/web-ui build:deps
 pnpm build:expedition:toy
 ```
 

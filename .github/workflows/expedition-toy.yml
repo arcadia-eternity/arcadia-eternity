@@ -60,8 +60,6 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check preview selection, release dispatch and approval gates
         run: node --test scripts/resolve-toy-preview.test.mjs
-      - name: Build workspace dependencies
-        run: pnpm --filter @arcadia-eternity/web-ui build:deps
       - name: Build the standalone ZIP
         run: pnpm build:expedition:toy
       - name: Check ZIP with the official Toy doctor

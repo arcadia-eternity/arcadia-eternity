@@ -110,11 +110,16 @@ test('the uploader has no checkout or author scripts, and review is an independe
   assert.doesNotMatch(JSON.stringify(preview), /--yes/)
   assert.match(JSON.stringify(review.jobs.submit), /--yes/)
   assert.match(preview.jobs.upload.steps.at(-1).run, /pkeyutl -encrypt/)
-  assert.match(
-    preview.jobs.verify.steps.map(s => s.run).join('\n'),
-    /build:deps[\s\S]*build:expedition:toy[\s\S]*toy_doctor\.py/,
-  )
+  assert.match(preview.jobs.verify.steps.map(s => s.run).join('\n'), /build:expedition:toy[\s\S]*toy_doctor\.py/)
 })
+test('the standalone Toy build refreshes workspace dependencies before bundling', () => {
+  const root = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+  const web = JSON.parse(readFileSync(new URL('../packages/web-ui/package.json', import.meta.url), 'utf8'))
+  assert.equal(root.scripts['build:expedition:toy'], 'pnpm --filter @arcadia-eternity/web-ui build:toy')
+  assert.equal(web.scripts['build:toy'], 'run-s build:deps build:toy-only')
+  assert.match(web.scripts['build:toy-only'], /^vite build --mode expedition-toy && node scripts\/package-toy\.mjs$/)
+})
+
 test('joint tags dispatch one client preview and npm retries dispatch none', () => {
   const jobs = workflow('release-please').jobs
   const dispatch = jobs['preview-expedition']
