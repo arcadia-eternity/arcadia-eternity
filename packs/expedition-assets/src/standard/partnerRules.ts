@@ -44,6 +44,7 @@ const lightweight: PartnerGem = {
   name: '轻装',
   rarity: 'epic',
   accepts: moves => empty(moves) > 0 && moves.some(attack),
+  detail: '每空出一个招式槽，速度和攻击威力各 +20%',
   describe: (n, moves) => '空槽 ×' + empty(moves) + ' · 速度和攻击威力 +' + 20 * empty(moves) * n + '%',
   powerPercent: (move, skills) => (attack(move) ? 20 * empty(skills) : 0),
   effects: gemEffect<At.OnMarkCreated>('lightweight', ({ stacks }) => ({
