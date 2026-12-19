@@ -5,14 +5,11 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
+import { memberHpLabel } from './memberHp'
 
 defineProps<{ run: Run; selected?: string; disabled?: boolean }>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
-function hp(m: Run['team'][number]) {
-  if (!m.hp) return '已倒下'
-  return 'HP ' + Math.ceil(m.hp * 100) + '%'
-}
 function element(species: string) {
   const id = data.getSpecies(species)?.element
   return id && gameplayName('element', id, data.getElement(id)?.name)
@@ -49,7 +46,7 @@ function element(species: string) {
           />
           {{ element(m.species) }}
           <WarningFilled v-if="!m.hp" class="fainted" aria-hidden="true" />
-          {{ hp(m) }}
+          {{ memberHpLabel(m, data) }}
         </small>
         <meter min="0" max="1" :value="m.hp" aria-hidden="true"
       /></span>

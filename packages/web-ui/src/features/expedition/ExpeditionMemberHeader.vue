@@ -5,6 +5,7 @@ import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
+import { memberHpLabel } from './memberHp'
 
 const props = defineProps<{ member: Member; status?: string }>()
 const data = useGameDataStore()
@@ -24,7 +25,7 @@ const species = computed(() => data.getSpecies(props.member.species))
           <span>{{ gameplayName('element', species.element, data.getElement(species.element)?.name) }}</span>
         </template>
         <span>Lv.{{ member.level }}</span>
-        <span>{{ member.hp ? 'HP ' + Math.ceil(member.hp * 100) + '%' : '已倒下' }}</span>
+        <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
       </div>
     </div>
   </div>
