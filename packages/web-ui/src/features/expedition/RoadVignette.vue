@@ -18,6 +18,7 @@ const props = defineProps<{
   lines?: readonly string[]
   interactive?: boolean
   fullscreen?: boolean
+  showOptionsImmediately?: boolean
 }>()
 const line = ref(0)
 const panel = ref<HTMLElement>()
@@ -72,7 +73,7 @@ const { url: aura } = useMediaImage(
           <button type="button" :disabled="line === 0" @click="turn(-1)">上一句</button>
           <button v-if="line < pages.length - 1" type="button" @click="turn(1)">下一句</button>
         </div>
-        <template v-if="line >= pages.length - 1">
+        <template v-if="showOptionsImmediately || line >= pages.length - 1">
           <slot name="conditions" />
           <slot />
         </template>
