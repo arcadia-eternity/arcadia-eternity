@@ -248,6 +248,30 @@ it('requires a living partner before a paired emblem can be offered or applied',
   expect(d.targets(c.run)).not.toContain(target)
 })
 
+it.each(['free', 'shop'] as const)('lets the player choose any eligible mushroom recipient from %s', source => {
+  const c = start()
+  c.run.coins = 1000
+  const lead = c.run.team[0]
+  const partner = createMember(content, 'recall-partner', lead)
+  const ineligible = createMember(content, 'recall-ineligible', { ...lead, skills: [hidden] })
+  c.run.team.push(partner, ineligible)
+  c.profile.collection.dilan.hidden.push(hidden)
+  const key = 'memory-mushroom'
+  c.run.phase = {
+    kind: 'reward',
+    round: 0,
+    sequence: 0,
+    offers: { free: source === 'free' ? [key] : [], shelf: source === 'shop' ? [key] : [], bound: {}, sold: [] },
+  }
+  const market = marketWindow(content, c)
+  const action = (target: string) => (source === 'free' ? market.take(key, target) : market.buy(key, target, source))
+  expect(market.targets(c, key)).toEqual([lead.id, partner.id])
+  expect(market.actions.canExecute(action(lead.id))).toBe(true)
+  expect(market.actions.canExecute(action(ineligible.id))).toBe(false)
+  market.actions.execute(action(partner.id))
+  expect(market.actions.checkpoint.state.run.recall?.member).toBe(partner.id)
+})
+
 it('returns to the same sold shelf after a paid recall and rejects a second purchase', () => {
   const c = start()
   c.run.path = roadWindow(content, c).offers[0].path

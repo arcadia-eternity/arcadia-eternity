@@ -100,7 +100,7 @@ function choose(key: string, from: OfferSource) {
     return execute(input)
   }
   const options = targets(key)
-  if (options.length === 1) execute(action(key, options[0], from))
+  if (options.length === 1 && item(key).category !== 'memory') execute(action(key, options[0], from))
   else {
     selectedSource.value = from
     selected.value = key
