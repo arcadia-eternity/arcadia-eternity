@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemIcon from './ItemIcon.vue'
+import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, inject, ref, watch } from 'vue'
 import { roadWindow, standardLength, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
@@ -10,10 +12,10 @@ import RoadVignette from './RoadVignette.vue'
 import { eventScene, eventDialogue, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
-import JourneyTeam from './JourneyTeam.vue'
-import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
+import JourneyTeam from './JourneyTeam.vue'
+import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; current: Journey; recalling?: boolean; supplyOpen?: boolean }>()
 const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
@@ -39,8 +41,6 @@ const omen = computed(() => {
   }
 })
 const managing = ref(false)
-const chipOwner = ref('')
-const eventOpened = ref(false)
 const inspected = ref<string>()
 const preferredMove = ref<string>()
 function manage(id?: string, move?: string) {
@@ -48,6 +48,8 @@ function manage(id?: string, move?: string) {
   preferredMove.value = move
   managing.value = true
 }
+const chipOwner = ref('')
+const eventOpened = ref(false)
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
 const showEvent = computed(() => !props.recalling && !!event.value && eventOpened.value)
@@ -199,7 +201,7 @@ const skillCards = computed(() =>
           :aria-pressed="offer?.key === o.key"
           @click="selectedRoute = o.key"
         >
-          <b>{{ o.region }} · {{ o.stop.location }}</b>
+          <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
           <small>{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
           <small v-if="o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
         </button>
@@ -241,9 +243,12 @@ const skillCards = computed(() =>
               </strong>
             </template>
             <div :key="chipOwner" class="exp-options">
-              <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">返回营地选项</button>
+              <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
+                <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" /> 返回营地选项
+              </button>
               <template v-else>
                 <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
+                  <ItemIcon :icon="{ asset: 'items-200207' }" />
                   {{ menu.index + 1 }} · {{ menu.member.name }} Lv.{{ menu.member.level }}
                   <small>选择芯片 · {{ menu.count }}</small>
                 </button>
@@ -261,6 +266,7 @@ const skillCards = computed(() =>
                   :species="data.getSpecies(option.chip.species)"
                   :id="data.getSpecies(option.chip.species)?.num"
                 />
+                <ItemIcon v-else :icon="eventOptionIcon(event.id, option)" />
                 {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
                 ><small v-if="option.emblem">{{ emblemName(option.emblem) }}</small
                 ><small v-if="option.detail && option.detail !== event.text">{{ option.detail }}</small>

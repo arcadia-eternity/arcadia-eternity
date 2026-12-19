@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import ExpeditionImage from './ExpeditionImage.vue'
-import { computed, onBeforeUnmount, ref, watch, type Component } from 'vue'
-import { FirstAidKit, MagicStick, Medal, TrendCharts, Coin, Stamp, Present, Refresh } from '@element-plus/icons-vue'
+
+import ItemIcon from './ItemIcon.vue'
+import { rewardIcon } from './itemArt'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { Coin, Present, Refresh } from '@element-plus/icons-vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
-import { itemArt } from './itemArt'
 import { statList } from '@/utils/teamBuildComparison'
 import CapsuleArt from './CapsuleArt.vue'
 import {
@@ -15,12 +17,12 @@ import {
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
-import { emblemName, rewardName, targetName, skillChanges } from './labels'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
+import { emblemName, rewardName, targetName, skillChanges } from './labels'
+const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
@@ -30,8 +32,6 @@ const board = computed(() => {
   return phase.offers
 })
 const selected = ref('')
-const selectedArt = computed(() => itemArt[selected.value])
-const preserving = ref<'shengcai' | 'reroll'>()
 const gemTarget = ref('')
 const gem = computed(() => (selected.value ? item(selected.value).gem : undefined))
 const gemOwner = computed(() => recipient(gemTarget.value))
@@ -43,6 +43,10 @@ function closeGem() {
 watch(selected, () => {
   gemTarget.value = ''
 })
+const selectedArt = computed(() =>
+  rewardIcon(selected.value, selected.value ? item(selected.value).gem?.family : undefined),
+)
+const preserving = ref<'shengcai' | 'reroll'>()
 const merchant = computed(() => state.value.run.phase.kind === 'reward' && state.value.run.phase.merchant)
 const canKeepAndReroll = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.keepAndReroll(key))),
@@ -123,14 +127,6 @@ function choose(key: string, from: OfferSource) {
 }
 const data = useGameDataStore()
 const rarity = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
-const symbols: Record<string, Component> = {
-  medicine: FirstAidKit,
-  relic: Medal,
-  training: TrendCharts,
-  gem: MagicStick,
-  money: Coin,
-  emblem: Stamp,
-}
 const capsules = new Map<string, Capsule>(capsuleChoices.map(c => ['capsule.' + c.key, c.key] as const))
 const marks = new Set(props.content.index.marks.map(m => m.id))
 function displayTarget(target: string) {
@@ -153,8 +149,7 @@ const rewards = computed(() =>
       key,
       from,
       rarity: d.rarity,
-      symbol: symbols[d.category] ?? Present,
-      art: itemArt[key],
+      art: rewardIcon(key, d.gem?.family),
       capsule: capsules.get(key),
       name: name(key, from),
       disabled: preserving.value
@@ -266,6 +261,7 @@ const targetOptions = computed(() =>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
     </header>
     <ExpeditionSelection v-if="selected && gem" :title="name(selected, selectedSource)" @close="closeGem">
+      <ItemIcon :icon="selectedArt" class="selection-item" />
       <ExpeditionParty :run="state.run" :selected="gemOwner?.id" disabled />
       <ExpeditionMemberHeader v-if="gemOwner" :member="gemOwner" />
       <div class="selection-options">
@@ -314,8 +310,7 @@ const targetOptions = computed(() =>
     </ExpeditionSelection>
     <div v-if="selected && !gem" class="exp-options recipients">
       <div class="selection">
-        <button @click="selected = ''">取消</button
-        ><ExpeditionImage v-if="selectedArt" :asset="selectedArt" class="selection-item" alt="" /><b>{{
+        <button @click="selected = ''">取消</button><ItemIcon :icon="selectedArt" class="selection-item" /><b>{{
           name(selected, selectedSource)
         }}</b
         ><small>{{ item(selected).detail }}</small>
@@ -372,8 +367,7 @@ const targetOptions = computed(() =>
           <button :class="r.rarity" :disabled="r.disabled" @click="selectReward($event, r)">
             <span class="reward-art" aria-hidden="true">
               <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
-              <ExpeditionImage v-else-if="r.art" :asset="r.art" class="art item-icon" alt="" />
-              <component v-else :is="r.symbol" class="art" />
+              <ItemIcon v-else :icon="r.art" class="art item-icon" />
             </span>
             <span class="reward-copy">
               <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
@@ -462,7 +456,8 @@ const targetOptions = computed(() =>
 .spoils button:hover:enabled {
   background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 35%, #111e2e), #162b41);
 }
-.market svg {
+.market header svg,
+.market footer svg {
   width: 1.15em;
   height: 1.15em;
   flex: none;
@@ -529,7 +524,6 @@ const targetOptions = computed(() =>
 .spoils button .art {
   width: 2.4em;
   height: 2.4em;
-  color: var(--tint);
 }
 .spoils button .item-icon {
   object-fit: contain;

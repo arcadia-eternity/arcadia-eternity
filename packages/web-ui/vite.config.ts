@@ -135,6 +135,13 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       {
         name: 'arcadia-web-content',
         configureServer(server) {
+          const expeditionManifest = normalizePath(
+            fileURLToPath(new URL('../../packs/expedition-assets/resources.yaml', import.meta.url)),
+          )
+          server.watcher.add(expeditionManifest)
+          server.watcher.on('change', file => {
+            if (normalizePath(file) === expeditionManifest) void server.restart()
+          })
           server.middlewares.use((req, res, next) => {
             if (!req.url || !['GET', 'HEAD'].includes(req.method ?? '')) return next()
             const path = new URL(req.url, 'http://localhost').pathname.slice(1)

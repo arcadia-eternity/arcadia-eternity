@@ -293,6 +293,7 @@ const bazaar: RoadEvent = {
       const swap: EventOption = {
         key: 'swap',
         label: owner.name + ' · ' + gem.title,
+        rewardIconId: gem.id,
         skill: move.join('/'),
         detail: gem.detail,
         apply(c) {
@@ -329,6 +330,7 @@ const forge: RoadEvent = {
         key: m.id,
         label: m.name + ' · ' + g.title,
         detail: g.detail,
+        rewardIconId: g.id,
         skill: t.slice(m.id.length + 1),
         apply: c => g.apply(c, t, content.rewards.benefits(c.run)),
       })

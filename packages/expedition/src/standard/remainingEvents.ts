@@ -315,6 +315,7 @@ const finishBlade: RoadEvent = {
         const [owner, skill] = target.split('/')
         return {
           key: 'forge-' + i,
+          rewardIconId: gem!.id,
           label: current.run.team.find(m => m.id === owner)!.name + ' · ' + gem!.title,
           skill,
           detail: gem!.detail,

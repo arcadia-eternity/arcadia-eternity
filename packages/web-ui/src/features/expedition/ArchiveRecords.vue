@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ItemIcon from './ItemIcon.vue'
+import { rewardIcon } from './itemArt'
 import { computed, ref } from 'vue'
 import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
 import { useGameDataStore } from '@/stores/gameData'
@@ -58,10 +60,13 @@ function inspect(i: number) {
       <ul class="book-build">
         <li v-for="id in [...member.skills, ...inactive]" :key="id">
           <strong>{{ skillName(id) }}</strong><small v-if="inactive.includes(id)">未装备</small>
-          <p v-for="key in skillUpgrades(member, id)" :key="key">{{ item(key).title }} · {{ item(key).detail }}</p>
+          <p v-for="key in skillUpgrades(member, id)" :key="key">
+            <ItemIcon :icon="rewardIcon(key, item(key).gem?.family)" /> {{ item(key).title }} · {{ item(key).detail }}
+          </p>
         </li>
       </ul>
       <p v-for="(count, key) in member.partnerGems" :key="key">
+        <ItemIcon :icon="rewardIcon('partner.' + key)" />
         <strong>{{ item('partner.' + key).title }} × {{ count }}</strong> ·
         {{ item('partner.' + key).partnerGem?.describe(member, count) }}
       </p>
@@ -74,7 +79,9 @@ function inspect(i: number) {
       </dl>
       <h3>遗物</h3>
       <p v-if="!Object.keys(record.relics).length">无</p>
-      <p v-for="(count, key) in record.relics" :key="key">{{ rewardName(key) }} × {{ count }}</p>
+      <p v-for="(count, key) in record.relics" :key="key">
+        <ItemIcon :icon="rewardIcon(key)" /> {{ rewardName(key) }} × {{ count }}
+      </p>
       <h3>行程</h3>
       <p>{{ record.path.map(key => world.region(key).name).join(' → ') }}</p>
       <p>出发队伍 · {{ record.starters.map(id => world.name(content.family(id).starter)).join('、') }}</p>
