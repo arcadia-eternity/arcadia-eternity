@@ -177,7 +177,11 @@ function shop(content: ExpeditionContent, c: Journey) {
     .sort((a, b) => b.priority - a.priority)
   const decision = options.find(x => actions.canExecute(x.action))?.action ?? market.pass()
   actions.execute(decision)
-  return resolveRecall(content, state())
+  const next = resolveRecall(content, state())
+  if (next.run.phase.kind !== 'reward') return next
+  const remaining = marketWindow(content, next)
+  remaining.actions.execute(remaining.pass())
+  return remaining.actions.checkpoint.state
 }
 
 function resolveRecall(content: ExpeditionContent, state: Journey): Journey {

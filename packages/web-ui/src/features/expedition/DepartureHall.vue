@@ -240,12 +240,6 @@ function launch() {
               occupied.climaxMax
             }}</span
           >
-          <button
-            :aria-pressed="choice.autoLearn !== false"
-            @click="choice.autoLearn = choice.autoLearn === false ? undefined : false"
-          >
-            {{ choice.autoLearn === false ? '保留空槽' : '自动学招' }}
-          </button>
         </div>
         <div class="moves">
           <button
@@ -342,9 +336,5 @@ function launch() {
   gap: 4px;
   font-size: 0.88em;
   flex-wrap: wrap;
-}
-.loadout-count button {
-  min-height: 32px;
-  padding: 4px 8px;
 }
 </style>

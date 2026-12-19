@@ -16,12 +16,13 @@ const props = defineProps<{
   text: string
   speakerName?: string
   lines?: readonly string[]
-  conversation?: boolean
+  interactive?: boolean
+  fullscreen?: boolean
 }>()
 const line = ref(0)
 const panel = ref<HTMLElement>()
 onMounted(() => {
-  if (props.conversation) panel.value?.focus()
+  if (props.interactive) panel.value?.focus({ preventScroll: true })
 })
 async function turn(offset: number) {
   line.value += offset
@@ -49,12 +50,12 @@ const { url: aura } = useMediaImage(
   <div
     ref="panel"
     class="vignette"
-    :tabindex="conversation ? -1 : undefined"
-    :role="conversation ? 'region' : undefined"
-    :aria-label="conversation ? title : undefined"
+    :tabindex="interactive ? -1 : undefined"
+    :role="interactive ? 'region' : undefined"
+    :aria-label="interactive ? title : undefined"
     :class="[
       scene.mood,
-      { conversation, illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' },
+      { fullscreen, illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' },
     ]"
   >
     <img v-if="url" class="setting" :src="url" alt="" />
@@ -264,47 +265,6 @@ h3 {
   }
 }
 
-.conversation {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  box-sizing: border-box;
-  padding: clamp(10px, 3cqw, 48px);
-  border: 0;
-  outline: none;
-}
-.conversation::before {
-  background: linear-gradient(0deg, #071325, #07132555 43%, transparent 76%);
-}
-.conversation .speaker {
-  top: 4%;
-  right: 10%;
-  width: min(52%, 600px);
-  height: 70%;
-}
-.conversation .dialogue {
-  box-sizing: border-box;
-  width: min(100%, 960px);
-  max-height: 80%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: clamp(12px, 2.5cqw, 30px);
-  align-items: start;
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-radius: 12px;
-  background: #081625f2;
-  box-shadow: 0 10px 36px #0008;
-}
-@container (width < 640px) {
-  .conversation .speaker {
-    right: 10%;
-    width: 80%;
-    height: 62%;
-  }
-}
 .dialogue-copy {
   min-width: 0;
   flex: 1;
@@ -322,5 +282,29 @@ h3 {
   display: flex;
   gap: 0.4em;
   margin-block-start: 0.45em;
+}
+
+.fullscreen.vignette {
+  min-height: 100%;
+  border: 0;
+  align-items: flex-end;
+}
+.fullscreen .speaker {
+  height: 64%;
+  width: min(64%, 580px);
+  top: 0;
+  right: 4%;
+}
+.fullscreen .dialogue {
+  width: 100%;
+  padding: clamp(16px, 4vw, 64px);
+  background: linear-gradient(0deg, var(--ink) 50%, transparent);
+}
+.fullscreen .dialogue-copy {
+  width: min(100%, 840px);
+  margin-inline: auto;
+  padding: clamp(12px, 2vw, 24px);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
 }
 </style>

@@ -47,6 +47,16 @@ const phase = z.discriminatedUnion('kind', [
     offers: z
       .strictObject({
         free: z.array(id),
+        resolvedFree: z
+          .array(
+            z.strictObject({
+              key: id,
+              target: z.string().min(1).max(512).optional(),
+              claimed: z.literal(true).optional(),
+            }),
+          )
+          .min(1)
+          .optional(),
         treasure: id.optional(),
         shelf: z.array(id),
         sold: z.array(id),
@@ -110,6 +120,9 @@ export const runSchema = z
     nextRageCost: z.literal(15).optional(),
     tailwind: z.literal(true).optional(),
     scoutedUntil: count.max(56).optional(),
+    routeErrand: z
+      .strictObject({ kind: z.enum(['ice', 'traveller', 'prophecy']), chapter: z.int().min(1).max(3) })
+      .optional(),
     friendship: z.strictObject({ at: count.min(2).max(54), member: z.nanoid() }).optional(),
     report: victoryReport.optional(),
     unlock: trialUnlock.optional(),

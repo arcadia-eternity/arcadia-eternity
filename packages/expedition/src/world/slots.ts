@@ -24,19 +24,14 @@ export function selectLoadout(index: ContentIndex, pool: readonly string[], star
 // A replacement retires the original move. Deliberately emptying a slot parks
 // its move instead, so the player can undo it without spending a mushroom.
 export function adjustMoves(index: ContentIndex, m: Member, old?: string, move?: string) {
-  if ((old && !m.skills.includes(old)) || (move && m.skills.includes(move))) return
-  const skills = old
-    ? move
-      ? m.skills.map(k => (k === old ? move : k))
-      : m.skills.filter(k => k !== old)
-    : move
-      ? [...m.skills, move]
-      : []
+  if ((!old && !move) || (old && !m.skills.includes(old)) || (move && m.skills.includes(move))) return
+  const skills = m.skills.filter(k => k !== old)
+  if (move) skills.push(move)
   if (!skills.length || !fits(index, skills)) return
   if (Object.keys(m.partnerGems ?? {}).some(id => needsAttack.has(id)) && !skills.some(k => attack(index.getSkill(k))))
     return
   const forgotten = (m.forgotten ?? []).filter(k => k !== move)
   const unequipped = (m.unequipped ?? []).filter(k => k !== move)
   if (old) (move ? forgotten : unequipped).push(old)
-  return { ...m, skills, forgotten, unequipped, ...(!move ? { autoLearn: false as const } : {}) }
+  return { ...m, skills, forgotten, unequipped }
 }

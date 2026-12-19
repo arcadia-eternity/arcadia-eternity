@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { pulls, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
 import { skillName, rewardName } from './labels'
 
-const props = defineProps<{ content: ExpeditionContent; run: Run }>()
+const props = defineProps<{ content: ExpeditionContent; run: Run; omitMoves?: boolean }>()
 const news = computed(() => {
   const { report, unlock } = props.run
   const name = props.content.world!.name
@@ -21,7 +21,7 @@ const news = computed(() => {
   }
   for (const g of report.growth) {
     if (g.from) rows.push(name(g.from) + ' 进化为 ' + name(g.species))
-    for (const s of g.moves)
+    for (const s of props.omitMoves ? [] : g.moves)
       rows.push(name(g.species) + (g.equipped.includes(s) ? ' 学会 ' : ' 可回忆 ') + skillName(s))
   }
   if (report.income) {
@@ -33,7 +33,7 @@ const news = computed(() => {
 })
 </script>
 <template>
-  <ul v-if="news.length" class="news" tabindex="0" aria-label="战后收获">
+  <ul v-if="news.length" class="news" :class="{ compact: omitMoves }" tabindex="0" aria-label="战后收获">
     <li v-for="(text, i) in news" :key="i">{{ text }}</li>
   </ul>
 </template>
@@ -53,6 +53,9 @@ const news = computed(() => {
 .news li {
   flex: none;
   white-space: nowrap;
+}
+.news.compact {
+  flex: none;
 }
 .news li:first-child {
   color: var(--battle-gold);

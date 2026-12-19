@@ -46,7 +46,6 @@ export interface Starter {
   name: string
   nature: string
   skills: string[]
-  autoLearn?: false
 }
 export interface DepartureRules {
   stories: readonly string[]
@@ -89,7 +88,7 @@ export function depart(
   )
     throw Error('Invalid departure team')
   const story = drawStory(seed, rules.stories)
-  const team = choices.map(({ family, name, skills, nature, autoLearn }, i) => {
+  const team = choices.map(({ family, name, skills, nature }, i) => {
     const starter = content.family(family).starter
     const record = c.profile.collection[family]
     const legal = new Set(
@@ -102,7 +101,6 @@ export function depart(
     if (!record.natures.includes(nature) || skills.some(s => !legal.has(s))) throw Error('Locked starter selection')
     if (world) assertSkillSlots(defaultEditorSkillSlots, skills, k => content.index.getSkill(k))
     return createMember(content, identity(seed, 'starter', i), {
-      ...(autoLearn === false ? { autoLearn } : {}),
       name,
       species: starter,
       skills,

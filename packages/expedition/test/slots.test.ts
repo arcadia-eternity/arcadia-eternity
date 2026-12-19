@@ -151,7 +151,7 @@ it('keeps a chosen empty slot after natural evolution and lets a player undo the
   expect(gemOpening(back.actions.checkpoint.state.run.team[0])[0].params?.loadout).toContain(old)
   expect(c.run.team[0].skills).toEqual(normals)
 })
-it('limits a mushroom to one owner, persists spore uses and restores the road on stop without learning an unearned move', () => {
+it('limits a mushroom to one owner, persists spore uses and restores the market on stop without learning an unearned move', () => {
   const c = start()
   c.run.path = roadWindow(content, c).offers[0].path
   c.run.wins = 1
@@ -176,7 +176,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the road on
   const second = recallWindow(content, restored(first.actions.checkpoint.state))
   expect(second.remaining).toBe(2)
   expect(second.member.id).toBe(target)
-  expect(second.member.skills).toContain(hidden)
+  expect(second.member.skills).toEqual([...normals.filter(move => move !== old), hidden])
   expect(second.member.gems.force).toEqual([old])
   expect(gemOpening(second.member)).toEqual([])
   expect(second.choices.map(k => k.move)).toContain(old)
@@ -186,10 +186,12 @@ it('limits a mushroom to one owner, persists spore uses and restores the road on
   last.actions.execute(last.stop())
   const complete = restored(last.actions.checkpoint.state)
   expect(complete.run.recall).toBeUndefined()
-  expect(complete.run.team[0].skills).toEqual(normals)
+  expect(complete.run.team[0].skills).toEqual([...normals.filter(move => move !== old), old])
   expect(complete.profile).toEqual(c.profile)
   expect(gemOpening(complete.run.team[0])[0].params?.loadout).toContain(old)
-  expect(roadWindow(content, complete).offers.length).toBeGreaterThan(0)
+  const resumed = marketWindow(content, complete)
+  resumed.actions.execute(resumed.pass())
+  expect(roadWindow(content, resumed.actions.checkpoint.state).offers.length).toBeGreaterThan(0)
 })
 it('rolls only native wild emblems deterministically, carries them on capture and never grants them to a starter', () => {
   const c = start()
@@ -278,6 +280,7 @@ it('preserves the last attack and learns a natural climax beside four occupied n
   const road = roadWindow(content, c)
   expect(road.actions.canExecute(road.remove(m.id, old))).toBe(false)
   m.level = 70
+  m.autoLearn = false
   m.skills = [...normals]
   const evolved = grow(content, c.run).team[0]
   expect(evolved.species).toBe('pet_dilante')
