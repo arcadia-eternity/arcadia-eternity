@@ -238,6 +238,34 @@ export async function commitCheckpoint(
   return next
 }
 
+const checkpointHeader = checkpoint
+  .pick({ format: true, version: true, owner: true, revision: true, sequence: true })
+  .strip()
+
+export function incompatibleCheckpointSequence(content: ExpeditionContent, owner: Owner, input: unknown) {
+  const header = checkpointHeader.safeParse(input)
+  if (!header.success) return
+  const prior = header.data
+  if (
+    prior.owner.platform === owner.platform &&
+    prior.owner.account === owner.account &&
+    prior.revision !== content.revision
+  )
+    return prior.sequence
+}
+
+// Replace the old slot atomically. Keeping its sequence prevents stale tabs from writing over the new save.
+export async function discardIncompatibleCheckpoint(
+  store: SaveStore,
+  content: ExpeditionContent,
+  incompatibleSequence: number,
+  fresh: Campaign,
+) {
+  const next = checkpointFor(content, store.owner, incompatibleSequence + 1, fresh)
+  if (!(await store.compareAndSet(incompatibleSequence, next))) throw Error('Stale expedition save')
+  return next
+}
+
 export function expeditionSlots(save: Checkpoint): z.infer<typeof savedRun>[] {
   const { run } = save.campaign
   return [...(run ? [{ run, battle: save.battle }] : []), ...(save.parked ?? [])].sort(
