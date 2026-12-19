@@ -25,7 +25,7 @@ const forcedEvent = inject(forcedExpeditionEvent, undefined)
 const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.merchant ?? road.value.event)
-const merchantAfterSupply = computed(() => props.supplyOpen && event.value?.id === 'visiting-merchant')
+const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
 const contract = computed(() => road.value.contract)
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
 const omen = computed(() => {
@@ -49,13 +49,13 @@ function manage(id?: string, move?: string) {
   managing.value = true
 }
 const chipOwner = ref('')
-const eventOpened = ref(false)
+const eventDismissed = ref(false)
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
-const showEvent = computed(() => !props.recalling && !!event.value && eventOpened.value)
+const showEvent = computed(() => !props.recalling && !props.supplyOpen && !!event.value && !eventDismissed.value)
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
   chipOwner.value = ''
-  eventOpened.value = false
+  eventDismissed.value = false
 })
 const chipMenus = computed(() =>
   run.value.team.flatMap((member, index) => {
@@ -74,8 +74,8 @@ const offer = computed(() =>
 const canStart = computed(() => !props.recalling && !showEvent.value && (event.value || offer.value))
 function startBattle() {
   if (!canStart.value) return
-  if (merchantAfterSupply.value) emit('leaveSupply')
-  else if (event.value) eventOpened.value = true
+  if (eventAfterSupply.value) emit('leaveSupply')
+  else if (event.value) eventDismissed.value = false
   else if (offer.value) act(road.value.proceed(offer.value.key))
 }
 function eventAction(key: string) {
@@ -212,11 +212,12 @@ const skillCards = computed(() =>
           ref="eventDialog"
           class="event-dialog"
           :aria-label="event.title"
-          @cancel.prevent="eventOpened = false"
+          @cancel.prevent="eventDismissed = true"
         >
           <RoadVignette
             interactive
             fullscreen
+            show-options-immediately
             class="event"
             aria-label="事件对白"
             :key="event.id"
@@ -310,8 +311,14 @@ const skillCards = computed(() =>
             </small>
           </span>
         </article>
-        <button type="button" class="start-next" :disabled="!canStart" @click="startBattle">
-          {{ merchantAfterSupply ? '结束补给' : event?.id === 'visiting-merchant' ? '拜访巡回商人' : '下一战' }}
+        <button v-if="!showEvent" type="button" class="start-next" :disabled="!canStart" @click="startBattle">
+          {{
+            eventAfterSupply
+              ? '结束补给'
+              : event?.id === 'visiting-merchant'
+                ? '拜访巡回商人'
+                : (event?.title ?? '下一战')
+          }}
           <ArrowRightBold />
         </button>
       </section>
