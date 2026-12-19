@@ -49,7 +49,7 @@ function ticket(run: Run) {
 }
 
 function fighter({
-  hp,
+  hp: _hp,
   blessing: _blessing,
   autoLearn: _autoLearn,
   forgotten: _forgotten,
@@ -58,7 +58,6 @@ function fighter({
   partnerGems: _partnerGems,
   ...fields
 }: Member) {
-  if (!hp) throw Error('Fainted participant')
   return structuredClone(fields)
 }
 
@@ -71,7 +70,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
-  const team = run.team.filter(m => m.hp > 0),
+  const team = run.team,
     enemies = run.phase.encounter.enemies
   const player = identity(key, 'player'),
     opponent = identity(key, 'rival')
@@ -80,7 +79,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       { id: player, name: '远征队', team: team.map(fighter) },
       { id: opponent, name: run.phase.encounter.id, team: enemies.map(fighter) },
     ],
-    ...(team.some(m => m.gems.pivot?.some(move => m.skills.includes(move))) && {
+    ...(team.some(m => m.hp > 0 && m.gems.pivot?.some(move => m.skills.includes(move))) && {
       actions: { [player]: [pivotActionId] },
     }),
     controllers: { [opponent]: run.phase.encounter.trainer ? trainerPolicy(run.phase.encounter.trainer) : 'offensive' },
@@ -99,13 +98,16 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
           [...team, ...enemies].map(m => [
             m.id,
             {
-              hp: { ratio: m.hp },
-              marks: [
-                ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
-                ...gemOpening(m),
-                ...(team.includes(m) ? trialOpening(content, m) : []),
-                ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
-              ],
+              hp: m.hp === 0 ? 0 : { ratio: m.hp },
+              marks:
+                m.hp === 0
+                  ? []
+                  : [
+                      ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
+                      ...gemOpening(m),
+                      ...(team.includes(m) ? trialOpening(content, m) : []),
+                      ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
+                    ],
             },
           ]),
         ),
@@ -183,10 +185,8 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   )
     throw Error('Invalid battle result')
   const team = new Map(side.team.map(m => [String(m.id), m]))
-  if (team.size !== side.team.length || team.size !== run.team.filter(m => m.hp > 0).length)
-    throw Error('Participant mismatch')
+  if (team.size !== side.team.length || team.size !== run.team.length) throw Error('Participant mismatch')
   const members = run.team.map(m => {
-    if (!m.hp) return m
     const result = team.get(m.id)
     if (
       !result ||
