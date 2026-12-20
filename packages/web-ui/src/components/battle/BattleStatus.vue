@@ -224,6 +224,7 @@ const petStatsInfo = computed(() => {
               class="battle-status__pet"
               :reverse="side === 'right'"
             />
+            <slot name="portrait-badge" :pet="activePet" />
           </button>
         </template>
         <div class="text-sm">

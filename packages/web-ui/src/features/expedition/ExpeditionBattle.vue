@@ -34,6 +34,7 @@ import CaptureBackdrop from './CaptureBackdrop.vue'
 import { useCapsuleFlight } from './useCapsuleFlight'
 import EggReveal, { type Reveal } from './EggReveal.vue'
 import { skillName } from './labels'
+import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import StageObjective from './StageObjective.vue'
 import CaptureDock from './CaptureDock.vue'
@@ -55,6 +56,10 @@ const { content } = environment
 if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
 const save = shallowRef(restore(content, saves.owner, props.initial))
 const store = useBattleStore()
+function previouslyCaptured(species: string) {
+  const family = content.forSpecies(species)
+  return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
+}
 const caughtInBattle = () =>
   store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 const lifetime = new AbortController()
@@ -260,6 +265,17 @@ onBeforeUnmount(() => {
     :scene-background="sceneBackground"
     skip-loading-screen
   >
+    <template #opponent-badge="{ pet }">
+      <span
+        v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
+        class="capture-badge"
+        title="已捕捉"
+        role="img"
+        aria-label="已捕捉"
+      >
+        <CapsuleArt item="regular" />
+      </span>
+    </template>
     <template #progress>
       <div ref="progress" class="expedition-progress">
         <span
@@ -306,6 +322,21 @@ onBeforeUnmount(() => {
   </Teleport>
 </template>
 <style scoped>
+.capture-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #102337;
+  box-shadow: 0 0 0 1px #89efff;
+}
+.capture-badge .capsule-art {
+  width: 100%;
+  height: 100%;
+}
+
 .expedition-progress {
   display: flex;
   align-items: center;

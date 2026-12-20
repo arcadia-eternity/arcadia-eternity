@@ -373,7 +373,11 @@ const navigateToHome = async () => {
                 <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
-            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" :boss-segments="bossSegments" />
+            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" :boss-segments="bossSegments">
+              <template #portrait-badge="{ pet }">
+                <slot name="opponent-badge" :pet="pet" />
+              </template>
+            </BattleStatus>
           </div>
           <div v-if="selfDisconnected" class="battle-notice battle-notice--error" role="status">
             {{ reconnecting ? '连接中断，正在重连…' : '连接已断开，请检查网络连接' }}
