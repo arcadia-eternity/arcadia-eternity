@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed, ref, watch } from 'vue'
 import { Coin, Present } from '@element-plus/icons-vue'
 import {
@@ -72,7 +73,9 @@ function changeRoad(next: Journey) {
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
-    <button v-if="showRoad" class="pause-expedition" @click="emit('pause')">返回营地</button>
+    <div v-if="showRoad" class="road-tools">
+      <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
+    </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
       <MarketDock
         v-if="marketOpen"
@@ -125,10 +128,14 @@ function changeRoad(next: Journey) {
   </section>
 </template>
 <style scoped>
-.exp-interlude .pause-expedition {
+.road-tools {
+  display: flex;
+  gap: 8px;
   align-self: flex-start;
   flex: none;
   margin-bottom: 8px;
+}
+.exp-interlude .pause-expedition {
   padding: 6px 12px;
   background: #091c36ed;
 }

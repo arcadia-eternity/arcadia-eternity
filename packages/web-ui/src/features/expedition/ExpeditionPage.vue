@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameSettings from '@/components/battle/GameSettings.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { computed, provide, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
@@ -140,7 +141,9 @@ async function confirmAbandon(serial: number) {
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <MediaPreloadIndicator v-else persistent class="camp-preload" />
       <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
-      <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" />
+      <div class="camp-tools">
+        <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><GameSettings />
+      </div>
       <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
@@ -233,10 +236,19 @@ async function confirmAbandon(serial: number) {
   color: #fff;
   text-decoration: none;
 }
-.voyage-home :deep(.camp-guide) {
+.camp-tools {
+  display: flex;
+  gap: 8px;
   position: absolute;
   top: max(12px, 3cqh);
   right: max(12px, 3cqw);
+}
+@container (width < 470px) {
+  .camp-tools :deep(.camp-guide span) {
+    display: none;
+  }
+}
+.voyage-home :deep(.camp-guide) {
   padding-inline: 10px;
   background: #091c36cf;
 }

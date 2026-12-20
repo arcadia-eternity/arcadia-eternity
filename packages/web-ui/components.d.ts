@@ -77,6 +77,7 @@ declare module 'vue' {
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
     ElUpload: typeof import('element-plus/es')['ElUpload']
     FeatureRow: typeof import('./src/components/FeatureRow.vue')['default']
+    GameSettings: typeof import('./src/components/battle/GameSettings.vue')['default']
     HealDisplay: typeof import('./src/components/battle/HealDisplay.vue')['default']
     HealthRageBar: typeof import('./src/components/battle/HealthRageBar.vue')['default']
     LinuxIcon: typeof import('./src/components/icons/LinuxIcon.vue')['default']

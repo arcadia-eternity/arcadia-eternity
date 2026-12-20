@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 
 import {
@@ -171,6 +172,7 @@ function launch() {
       <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
       <strong aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
+      <GameSettings />
     </header>
     <div class="library" :class="{ compact }">
       <div v-if="!compact" class="filters">

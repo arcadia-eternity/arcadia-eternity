@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GameSettings from '@/components/battle/GameSettings.vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
@@ -40,6 +41,7 @@ watch(
     <header :inert="!!prizes.length">
       <button @click="emit('back')">返回</button>
       <h2>精元扭蛋机</h2>
+      <GameSettings />
       <strong>{{ profile.eggs.length }} / {{ capacity }}</strong>
     </header>
     <div class="egg-hall" :inert="!!prizes.length">

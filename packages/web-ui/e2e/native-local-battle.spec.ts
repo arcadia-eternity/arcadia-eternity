@@ -202,7 +202,9 @@ test('a heavy hit visibly pans even a square battle background', async ({ page }
     await expect(attack).toBeEnabled()
   }
   expect(await pan.evaluate(stop => stop())).toBeGreaterThan(16)
-  await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
+  await page.getByTestId('battle-command-dock').getByRole('button', { name: '游戏设置' }).click()
+  await page.getByRole('combobox', { name: '动效模式' }).selectOption('reduced')
+  await page.getByRole('button', { name: '关闭设置' }).click()
   await expect(backdrop).toHaveCSS('background-position-x', '50%')
 })
 

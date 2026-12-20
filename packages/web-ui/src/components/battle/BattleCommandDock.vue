@@ -19,7 +19,7 @@ import SkillButton from './SkillButton.vue'
 import PetButton from './PetButton.vue'
 import BattleLogPanel from './BattleLogPanel.vue'
 import { useBattleViewStore } from '@/stores/battleView'
-import { useGameSettingStore } from '@/stores/gameSetting'
+import GameSettings from './GameSettings.vue'
 import i18next from 'i18next'
 import { ref, watch } from 'vue'
 const props = defineProps<{
@@ -63,7 +63,6 @@ watch(
   },
 )
 const view = useBattleViewStore()
-const settings = useGameSettingStore()
 </script>
 <template>
   <section class="battle-dock" data-testid="battle-command-dock">
@@ -106,21 +105,7 @@ const settings = useGameSettingStore()
           <BattleGlyph name="log" />
         </button>
         <label class="battle-motion"><input type="checkbox" v-model="showSkins" />皮肤</label>
-        <label class="battle-motion">
-          <span class="sr-only">精灵表现</span>
-          <select v-model="settings.battleRenderer" aria-label="精灵表现">
-            <option value="swf">动态模型</option>
-            <option value="image">纯图片战斗</option>
-          </select>
-        </label>
-        <label class="battle-motion"
-          ><BattleGlyph name="motion" /><span class="sr-only">动效模式</span
-          ><select v-model="settings.battleMotion" aria-label="动效模式">
-            <option value="standard">标准动效</option>
-            <option value="simple">简化动效</option>
-            <option value="reduced">减少动态</option>
-          </select></label
-        >
+        <GameSettings />
         <button
           v-if="training"
           class="battle-control battle-control--icon"
