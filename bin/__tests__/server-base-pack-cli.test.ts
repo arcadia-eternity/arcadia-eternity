@@ -127,13 +127,14 @@ async function buildOfficialRelease(source: string) {
   const { withShippedCatalogArchive, withShippedEnvironmentProject } =
     await import('@arcadia-eternity/pack-loader/node')
   const name = '@arcadia-eternity/data-pack-base'
-  const version = '6.9999.0'
-  const url = 'https://registry.npmjs.org/' + name + '/-/data-pack-base-' + version + '.tgz'
   await withShippedEnvironmentProject(resolve('packs/base'), project =>
     cp(join(project, 'node_modules', name), source, { recursive: true }),
   )
   const manifest = JSON.parse(await readFile(join(source, 'package.json'), 'utf8'))
-  const shipped = manifest.version
+  const shipped: string = manifest.version
+  const [major, minor, patch] = shipped.split('.').map(Number)
+  const version = `${major}.${minor}.${patch + 1}`
+  const url = 'https://registry.npmjs.org/' + name + '/-/data-pack-base-' + version + '.tgz'
   manifest.version = version
   manifest.engines = { arcadia: '*' }
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest))
