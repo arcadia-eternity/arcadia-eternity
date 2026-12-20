@@ -90,7 +90,7 @@ export interface Relic {
 export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
-  drawWeight?: (item: Reward, wins: number) => number
+  drawWeight?: (item: Reward, wins: number, team: readonly Pick<Member, 'hp'>[]) => number
   partnerShare?: number
   preservePick?: (facts: BattleEvidence) => boolean
   initial: number

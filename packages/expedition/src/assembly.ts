@@ -95,13 +95,20 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-10',
+      revision: standardEconomy.revision + '-journey-11',
       partnerShare: 0.55,
-      drawWeight(item, wins) {
+      drawWeight(item, wins, team) {
         if (item.drawPool === 'revive') {
           const fainted = Math.min(3, team.filter(m => m.hp === 0).length)
           if (item.id === 'revive') return fainted * (wins <= breaks[2] ? 1.5 : wins <= breaks[4] ? 1 : 0.6)
           return fainted * (wins <= breaks[2] ? 0.75 : wins <= breaks[4] ? 1.5 : 2.5)
+        }
+        if (item.id === 'potion') {
+          if (wins > breaks[4]) return 0.15
+          if (wins > breaks[3]) return 0.4
+          if (wins > breaks[2]) return 1
+          const wounded = Math.min(3, team.filter(m => m.hp > 0 && m.hp <= 0.875).length)
+          return 0.5 + wounded * (wins <= breaks[1] ? 1 : 0.75)
         }
         if (item.category !== 'gem') return 1
         if (wins <= breaks[item.partnerGem ? 3 : 2]) return 0

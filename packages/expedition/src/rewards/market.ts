@@ -161,7 +161,7 @@ function roll(
   )
   for (const d of rewards.items) {
     if (
-      rewards.drawWeight?.(d, r.wins) === 0 ||
+      rewards.drawWeight?.(d, r.wins, r.team) === 0 ||
       (!specialty && d.counterOnly) ||
       exclude.includes(d.id) ||
       (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
@@ -183,7 +183,7 @@ function roll(
     ),
   )
   const weight = (item: Reward) =>
-    Math.max(1, Math.round(rewards.weight(item, bonuses) * (rewards.drawWeight?.(item, r.wins) ?? 1)))
+    Math.max(1, Math.round(rewards.weight(item, bonuses) * (rewards.drawWeight?.(item, r.wins, r.team) ?? 1)))
   while (groups.size && result.length < size) {
     const total = [...groups.values()].reduce((s, g) => s + weight(g[0].item), 0)
     let draw: number = rng.nextInt(1, total)
@@ -420,7 +420,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const alternatives = catalog.items.flatMap(other =>
       other.gem?.family === d.gem!.family &&
       other.bind?.mode === d.bind?.mode &&
-      catalog.drawWeight?.(other, c.run.wins) !== 0
+      catalog.drawWeight?.(other, c.run.wins, c.run.team) !== 0
         ? candidates(other, earned, content).filter(p => p.targets[0].split('/')[0] !== owner)
         : [],
     )
