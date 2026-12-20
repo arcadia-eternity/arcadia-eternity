@@ -927,6 +927,58 @@ it('splits participation and defeat rewards independently and shares uncredited 
   expect(xp([foe], { 'experience-charm': 1 }, true)[0]).toBe(2068)
 })
 
+it('favors the first learning device through chapter two without changing its tier', () => {
+  const { run } = start()
+  const device = game.rewards.item('experience-share')
+  expect(device.rarity).toBe('rare')
+  expect(device.favored?.({ ...run, wins: 20 })).toBe(true)
+  expect(device.favored?.({ ...run, wins: 21 })).toBe(false)
+  const equipped = game.rewards.grantRelic(run, device.id)
+  expect(device.favored?.(equipped)).toBe(false)
+  expect(device.targets(equipped)).toEqual(['party'])
+  expect(device.targets(game.rewards.grantRelic(equipped, device.id))).toEqual([])
+})
+
+it('only boosts trailing members and caps the catch-up multiplier at two', () => {
+  const content = { ...game, experienceYields: new Map([['pet_qilu', 70]]) }
+  const { run } = start()
+  const encounter = encounterFor(content, run, {
+    kind: 'wild',
+    level: 50,
+    roster: ['pet_qilu'],
+    id: 'test',
+    region: 'grass',
+    location: 'grass',
+  })
+  const levels = [50, 51, 50, 48, 40]
+  const team = levels.map((level, i) => ({ ...run.team[0], id: identity(String(i)), level }))
+  const facts = [{ member: team[0].id, defeats: 0, defeated: [], direct: [], moves: [], indirect: 0, shieldDamage: 0 }]
+  const awards = experienceAwards(content, { ...run, team, wins: 24 }, encounter, facts, content.rewards.benefits(run))
+  const raw = 500 * 19
+  expect(awards).toEqual(
+    levels.map((level, i) =>
+      Math.floor(raw * (i === 0 ? 1 : 0.7) * (110 / (level + 60)) ** 2.5 * [1, 1, 1, 1.3, 2][i]),
+    ),
+  )
+})
+
+it('honors a chip already offered in a saved reward board', () => {
+  const c = start()
+  c.run.wins = 1
+  c.run.path = exits(world, c.run.seed, [])
+  c.run.phase = {
+    kind: 'reward',
+    round: 0,
+    sequence: 0,
+    offers: { free: ['exp.200201'], shelf: [], sold: [], bound: {} },
+  }
+  const saved = checkpointFor(game, owner, 1, c)
+  const market = marketWindow(game, journey(restore(game, owner, saved).campaign))
+  const m = c.run.team[0]
+  market.actions.execute(market.take('exp.200201', m.id))
+  expect(market.actions.checkpoint.state.run.team[0].experience).toBe((m.experience ?? experienceAt(m.level)) + 1000)
+})
+
 it('preserves progress, evolves on item use and validates the resulting save', () => {
   const c = start()
   const starter = c.run.team[0]
@@ -943,6 +995,8 @@ it('preserves progress, evolves on item use and validates the resulting save', (
     experienceAt(16) + Math.floor((50 * (experienceAt(17) - experienceAt(16))) / (experienceAt(16) - experienceAt(15))),
   )
   expect(raised.run.report!.growth[0]).toMatchObject({ member: target, from: 'pet_dilan', species: m.species })
+  expect(game.rewards.items.filter(d => d.category === 'experience').map(d => d.id)).toEqual(['training.level'])
+  // An old save may still contain an unclaimed chip.
   const chip = game.rewards.item('exp.200201')
   expect(chip.targets({ ...raised.run, wins: 11 })).toEqual([])
   const next = chip.apply(raised, target, game.rewards.benefits({ relics: { 'experience-amplifier': 1 } }), game)
@@ -978,7 +1032,7 @@ it('weights the experience pool by route slot and the needs of all six members',
   // Slot 52 is a level 97 trainer.
   expect(weight(52, [92, 93, 93, 93, 93, 93])).toBe(1)
   expect(weight(52, [92, 92, 93, 93, 93, 93])).toBe(1.25)
-  expect(weight(52, full(92), 'exp.200243')).toBe(1.5)
+  expect(weight(52, full(92), 'training.level')).toBe(1.5)
   expect(weight(52, [98, 98, 99, 100, 97, 97])).toBe(0.5)
   expect(weight(52, full(100))).toBe(0)
   expect(weight(52, full(92), 'training.iv.basic')).toBe(1)

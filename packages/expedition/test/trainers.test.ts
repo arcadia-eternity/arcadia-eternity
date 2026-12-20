@@ -20,7 +20,9 @@ import { type RoadEvent, eventBattle, eventActions } from '../src/world/events'
 import { schedule, clue } from '../src/world/schedule'
 import { encounterFor } from '../src/world/roster'
 import { fits } from '../src/world/slots'
-import { config, data, groups, index } from './base'
+import { naturalGrowth } from '../src/standard/chips'
+import { compileWorld } from '../src/world/registry'
+import { config, data, groups, index, relations } from './base'
 
 const site = ([dex, location]: Site) => ({ species: index.species.find(s => s.num === dex)!.id, location })
 const regions = habitats.map(r => ({
@@ -358,6 +360,38 @@ it('combines reserve incubation with the relic once and credits just one actual 
     settlement.dispose()
     await host.cleanup()
   }
+})
+
+it('delays high-stat wild and trainer picks without rewriting saved encounters or leaders', () => {
+  const { run } = journey()
+  const growth = (relations as { kind: string; from: string; to: string; level: number }[])
+    .filter(r => r.kind === 'evolution' && route.forSpecies(r.from) && route.forSpecies(r.to))
+    .map(({ from, to, level }) => ({ from, to, level }))
+  const opening = compileWorld(
+    index,
+    id => route.forSpecies(id),
+    { ...world.spec, ...standardProgression, growth: naturalGrowth(growth) },
+    world.name,
+  )
+  const legacy = new Set<string>()
+  for (const origin of world.spec.origins) {
+    for (let i = 0; i < 24; i++) {
+      for (const wins of [3, 7, 8, 9, 12, 17]) {
+        const path = wins < 10 ? [origin] : [origin, origin === 'water' ? 'grass' : 'water']
+        const old = { ...run, seed: 'opening-' + i, wins, themedTrainers: 2 as const }
+        const original = schedule(opening, old, path)[0]
+        const current = schedule(opening, { ...old, openingPool: 1 }, path)[0]
+        if (wins >= 9) {
+          expect(current).toEqual(original)
+          continue
+        }
+        for (const species of original.roster) if (world.baseStatTotal(species) >= 950) legacy.add(original.kind)
+        expect(current.roster).toHaveLength(wins === 3 ? 2 : 1)
+        expect(current.roster.every(id => world.baseStatTotal(id) < 950)).toBe(true)
+      }
+    }
+  }
+  expect(legacy).toEqual(new Set(['wild', 'trainer']))
 })
 
 it('expands standard trainer slots without changing legacy schedules or repeating species', () => {
