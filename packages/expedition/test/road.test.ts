@@ -341,7 +341,10 @@ it('replays a single camp choice and reconstructs a missed wild partner from the
   equipment.actions.execute(equipment.choose(selected.key))
   const equipped = equipment.actions.checkpoint.state
   expect(equipped.run.team[0].emblem).toBe(selected.emblem)
-  expect(equipped.profile).toEqual(c.profile)
+  expect(equipped.profile).toEqual({
+    ...c.profile,
+    itemDiscoveries: [...(c.profile.itemDiscoveries ?? []), 'emblem'],
+  })
   expect(roadWindow(route, equipped).event).toBeUndefined()
   expect(() => equipment.actions.execute(equipment.choose('dream'))).toThrow(/closed/)
   const saved = checkpointFor(route, owner, 1, equipped)
@@ -498,7 +501,10 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
     hp: 0.45,
     skills: root.skills,
   })
-  expect(next.profile).toEqual(c.profile)
+  expect(next.profile).toEqual({
+    ...c.profile,
+    itemDiscoveries: [...(c.profile.itemDiscoveries ?? []), 'chip.pet_fengyite'],
+  })
   expect(restore(route, owner, checkpointFor(route, owner, 2, next)).campaign).toEqual(next)
 })
 

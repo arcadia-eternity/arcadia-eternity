@@ -29,6 +29,7 @@ import {
   type Journey,
   type WorldDefinition,
 } from '../src'
+import { discoverHeldItems } from '../src/profile/itemDiscoveries'
 import { standardEvents } from '../src/standard/events'
 import { openSlots } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
@@ -119,6 +120,7 @@ function sample(id: string, region: string, find: (s: Journey) => boolean = () =
     c.run.path = regions.slice(0, regions.indexOf(region) + 1)
     c.run.team[0].level = 100
     c.run.relics = { baton: 1 }
+    c.profile = discoverHeldItems(c.profile, c.run)
     for (let offset = 2; offset <= 6; offset++) {
       c.run.wins = Math.min(40, (c.run.path.length - 1) * 10) + offset
       const window = roadWindow(game, c)

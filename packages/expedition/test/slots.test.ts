@@ -190,7 +190,10 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   const complete = restored(last.actions.checkpoint.state)
   expect(complete.run.recall).toBeUndefined()
   expect(complete.run.team[0].skills).toEqual([...normals.filter(move => move !== old), old])
-  expect(complete.profile).toEqual(c.profile)
+  expect(complete.profile).toEqual({
+    ...c.profile,
+    itemDiscoveries: [...(c.profile.itemDiscoveries ?? []), 'memory-mushroom'],
+  })
   expect(gemOpening(complete.run.team[0])[0].params?.loadout).toContain(old)
   const resumed = marketWindow(content, complete)
   resumed.actions.execute(resumed.pass())

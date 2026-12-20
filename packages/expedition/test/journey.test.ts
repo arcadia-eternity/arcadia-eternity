@@ -249,7 +249,7 @@ it('applies opening health ratios while retaining fainted members, and leaves eg
     expect(player.activePet).toBe(active.id)
     expect(active.currentHp).toBe(Math.round(active.maxHp * 0.4))
     const actions = await system.getAvailableSelection(player.id)
-    expect(actions.some(action => action.type === 'switch' && action.pet === fainted.id)).toBe(false)
+    expect(actions.some(action => action.type === 'switch-pet' && action.pet === fainted.id)).toBe(false)
     await system.submitAction({ type: 'surrender', player: player.id })
     const result = await watch.settle(sent)
     expect(result.campaign.run.phase.kind).toBe('failed')
