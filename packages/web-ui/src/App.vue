@@ -99,7 +99,7 @@
           <el-button :disabled="$route.name === 'Creation'" @click="router.push({ name: 'Creation' })">创作</el-button>
           <!-- 房间状态显示 -->
           <el-button
-            v-if="!isStaticMode && privateRoomStore.currentRoom"
+            v-if="!isStaticMode && privateRoomStore?.currentRoom"
             type="warning"
             size="small"
             @click="handleRoomButtonClick"
@@ -562,11 +562,11 @@ const serverState = useServerStateStore()
 const gameSettingStore = useGameSettingStore()
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
-const privateRoomStore = usePrivateRoomStore()
+const privateRoomStore = import.meta.env.VITE_STATIC_MODE === '1' ? null : usePrivateRoomStore()
 
 watch(
   () =>
-    !!privateRoomStore.currentRoom ||
+    !!privateRoomStore?.currentRoom ||
     battleClientStore.currentState.matchmaking !== 'idle' ||
     battleClientStore.currentState.battle !== 'idle',
   busy => {
@@ -575,7 +575,7 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
-const matchmaking = isStaticMode ? null : useMatchmakingStore()
+const matchmaking = import.meta.env.VITE_STATIC_MODE === '1' ? null : useMatchmakingStore()
 watch(
   () => matchmaking?.error,
   error => {
@@ -648,7 +648,7 @@ const setupBattleReconnectHandler = () => {
 
     try {
       if (data.fullBattleState) {
-        const restored = await privateRoomStore.restoreServerBattle(
+        const restored = await privateRoomStore?.restoreServerBattle(
           data.roomId,
           data.fullBattleState as unknown as BattleState,
           canRestore,
@@ -712,7 +712,7 @@ watch(isMobile, newIsMobile => {
 
 // 房间按钮点击处理
 const handleRoomButtonClick = () => {
-  if (privateRoomStore.currentRoom) {
+  if (privateRoomStore?.currentRoom) {
     const roomCode = privateRoomStore.currentRoom.config.roomCode
     router.push(`/room/${roomCode}`)
   }
@@ -720,9 +720,8 @@ const handleRoomButtonClick = () => {
 
 const handleServerSessionInvalidated = (event: Event) => {
   const reason = (event as CustomEvent<{ reason: string }>).detail.reason
-  const wasOnlineBattle =
-    privateRoomStore.currentRoom !== null || router.currentRoute.value.query.privateRoom === 'true'
-  privateRoomStore.cleanup()
+  const wasOnlineBattle = !!privateRoomStore?.currentRoom || router.currentRoute.value.query.privateRoom === 'true'
+  privateRoomStore?.cleanup()
   battleClientStore.resetState()
   if (battleStore.isOfflineBattle) return
   if (wasOnlineBattle) void battleStore.resetBattleWithoutSurrender()
@@ -743,6 +742,7 @@ let onlineConnection: Promise<void> | null = null
 
 async function connectOnlineRoute() {
   if (
+    !privateRoomStore ||
     profileSwitching.value ||
     profileStatus.value === 'blocked' ||
     !localInitializationComplete.value ||

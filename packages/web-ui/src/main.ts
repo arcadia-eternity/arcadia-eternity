@@ -21,7 +21,9 @@ async function bootstrap() {
   if (!window.arcadiaAuthorPreview) await initializeProfile()
 
   const app = createApp(
-    window.arcadiaAuthorPreview ? (await import('./features/authoring/AuthorPreviewShell.vue')).default : App,
+    import.meta.env.VITE_BROWSER_ONLY !== '1' && window.arcadiaAuthorPreview
+      ? (await import('./features/authoring/AuthorPreviewShell.vue')).default
+      : App,
   )
   const pinia = createPinia()
   initI18n()
@@ -68,6 +70,7 @@ async function bootstrap() {
     })
   if (
     import.meta.env.PROD &&
+    import.meta.env.VITE_BROWSER_ONLY !== '1' &&
     !window.arcadiaAuthorPreview &&
     isDesktop &&
     !window.arcadiaDesktop?.bundledOfficialMedia

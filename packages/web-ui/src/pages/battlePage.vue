@@ -220,7 +220,8 @@ const navigateToMatchmaking = async () => {
   if (isFullscreen.value) {
     await exitFullscreen()
   }
-  if (route.query.matchmaking === 'true') await usePrivateRoomStore().leaveRoom()
+  if (import.meta.env.VITE_STATIC_MODE !== '1' && route.query.matchmaking === 'true')
+    await usePrivateRoomStore().leaveRoom()
   if (previewEndpoint.value) {
     await returnToPreviewSetup(router, previewEndpoint.value)
     return
@@ -232,7 +233,7 @@ const navigateToHome = async () => {
   if (isFullscreen.value) {
     await exitFullscreen()
   }
-  if (route.query.matchmaking === 'true') {
+  if (import.meta.env.VITE_STATIC_MODE !== '1' && route.query.matchmaking === 'true') {
     await usePrivateRoomStore()
       .leaveRoom()
       .catch(() => undefined)

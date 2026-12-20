@@ -37,10 +37,16 @@ function buildCommitHash(): string {
 }
 
 // https://vite.dev/config/
-export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const expedition = expeditionPlugin()
   const toy = mode === 'expedition-toy'
   const staticMode = process.env.VITE_STATIC_MODE === '1'
+  const onlineStores = new Set(
+    ['privateRoom', 'matchmaking'].map(name =>
+      normalizePath(fileURLToPath(new URL('./src/stores/' + name + '.ts', import.meta.url))),
+    ),
+  )
+  const browserOnly = command === 'build' && process.env.ARCADIA_DESKTOP_RENDERER !== '1'
   const env = loadEnv(mode, process.cwd())
   const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
@@ -67,6 +73,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     publicDir: toy ? false : 'public',
     base: toy || staticMode ? './' : '/',
     define: {
+      'import.meta.env.VITE_BROWSER_ONLY': JSON.stringify(browserOnly ? '1' : '0'),
       ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
@@ -126,6 +133,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
       expedition(),
+      (staticMode || toy) && {
+        // These modules only define Pinia stores. Shared pages can drop their
+        // imports when the online branches are compiled out.
+        name: 'offline-store-imports',
+        apply: 'build',
+        enforce: 'post',
+        transform(code, id) {
+          if (onlineStores.has(normalizePath(id))) return { code, moduleSideEffects: false }
+        },
+      },
       {
         // AuthorGitWorkspace uses plain diffs. Skip the default registry of every
         // highlight.js grammar without changing lowlight for other consumers.
@@ -195,11 +212,11 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       vueDevTools(),
       tailwindcss(),
       AutoImport({
-        dts: !toy && !staticMode,
+        dts: !toy && !staticMode && !browserOnly,
         resolvers: [ElementPlusResolver()],
       }),
       Components({
-        dts: !toy && !staticMode,
+        dts: !toy && !staticMode && !browserOnly,
         resolvers: [ElementPlusResolver()],
       }),
       viteStaticCopy({

@@ -189,7 +189,7 @@ jobs:
           node --test --test-name-pattern='portable recipe' packages/web-ui/electron/test/content-library-real.test.ts
 
       - name: Build desktop renderer
-        run: pnpm --filter @arcadia-eternity/web-ui run build-only | tee .artifacts/desktop/renderer-build.log
+        run: pnpm --filter @arcadia-eternity/web-ui run build:desktop:renderer | tee .artifacts/desktop/renderer-build.log
 
       - name: Verify remote permissions and SWF layout in Electron
         if: runner.os == 'Linux'

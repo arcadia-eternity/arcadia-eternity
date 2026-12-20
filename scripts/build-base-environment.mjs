@@ -151,7 +151,7 @@ export async function buildBaseEnvironmentArtifact() {
       [
         "import { createContentIndex } from '@arcadia-eternity/battle/engine';",
         ...Object.entries(metadata).map(
-          ([name, value]) => `export const ${name} = Object.freeze(${JSON.stringify(value)});`,
+          ([name, value]) => `export const ${name} = /* @__PURE__ */ Object.freeze(${JSON.stringify(value)});`,
         ),
         'export const createOfficialContentIndex = (data, revision) => createContentIndex(data, revision, { templates: [], effectIds: officialEffectIds });',
         '',

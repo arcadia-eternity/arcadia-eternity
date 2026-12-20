@@ -14,6 +14,7 @@ import { captureOAuthCallbackAtBoot } from '@/services/serverSession'
 const LocalBattleReports = () => import('@/components/battleReport/LocalBattleReports.vue')
 // Select the loader, not an import inside a shared loader. The production
 // bundler can merge conditional imports and retain only the fallback CSS deps.
+const desktopRoutes = import.meta.env.VITE_BROWSER_ONLY !== '1' && isDesktop
 const LocalContentOnlyPage = () => import('@/features/content/LocalContentOnlyPage.vue')
 const routes: RouteRecordRaw[] = [
   {
@@ -43,7 +44,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/creation',
     name: 'Creation',
-    component: isDesktop
+    component: desktopRoutes
       ? () => import('@/features/content/CreationPage.vue')
       : () => import('@/features/content/CreationStart.vue'),
     meta: { title: '创作' },
@@ -74,25 +75,27 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/environments/source/:projectId',
     name: 'EnvironmentSource',
-    component: isDesktop ? () => import('@/features/authoring/AuthorWorkspacePage.vue') : LocalContentOnlyPage,
+    component: desktopRoutes ? () => import('@/features/authoring/AuthorWorkspacePage.vue') : LocalContentOnlyPage,
     meta: { title: '环境编辑与发布' },
   },
   {
     path: '/settings/local-service',
     name: 'LocalContentService',
-    component: isDesktop ? () => import('@/features/content/LocalServicePage.vue') : LocalContentOnlyPage,
+    component: desktopRoutes ? () => import('@/features/content/LocalServicePage.vue') : LocalContentOnlyPage,
     meta: { title: '高级本机工具' },
   },
   {
     path: '/creation/development',
     name: 'DevelopmentWorkspace',
-    component: isDesktop ? () => import('@/features/development/DevelopmentWorkspacePage.vue') : LocalContentOnlyPage,
+    component: desktopRoutes
+      ? () => import('@/features/development/DevelopmentWorkspacePage.vue')
+      : LocalContentOnlyPage,
     meta: { title: '开发服务工作区' },
   },
   {
     path: '/creation/edit/:projectId?',
     name: 'AuthorWorkspace',
-    component: isDesktop ? () => import('@/features/authoring/AuthorWorkspacePage.vue') : LocalContentOnlyPage,
+    component: desktopRoutes ? () => import('@/features/authoring/AuthorWorkspacePage.vue') : LocalContentOnlyPage,
     meta: { title: '编辑内容包' },
   },
   {

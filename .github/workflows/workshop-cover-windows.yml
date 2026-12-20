@@ -59,7 +59,7 @@ jobs:
           ARCADIA_AUTHOR_TEST_ORIGIN: http://127.0.0.1:5199
           DEBUG: pw:browser
         run: |
-          pnpm --filter @arcadia-eternity/web-ui build-only
+          pnpm --filter @arcadia-eternity/web-ui build:desktop:renderer
           pnpm --filter @arcadia-eternity/web-ui preview --host 127.0.0.1 --port 5199 --strictPort &
           preview=$!
           trap 'kill "$preview" 2>/dev/null || true' EXIT

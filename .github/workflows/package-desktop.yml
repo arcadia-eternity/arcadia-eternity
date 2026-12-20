@@ -205,7 +205,7 @@ jobs:
         env:
           GITHUB_SHA: ${{ inputs.commit || github.sha }}
           COMMIT_HASH: ${{ inputs.commit || github.sha }}
-        run: pnpm --filter @arcadia-eternity/web-ui run build-only
+        run: pnpm --filter @arcadia-eternity/web-ui run build:desktop:renderer
       - name: Stage runtime and native addon for this target
         if: steps.retry.outputs.published != 'true' && steps.retry.outputs.recovered != 'true'
         run: pnpm exec node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-server --online
