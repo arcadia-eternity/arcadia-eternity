@@ -34,6 +34,7 @@ if (debug) useExpeditionConsole(expedition)
 
 const {
   view,
+  loading,
   busy,
   error,
   slots,
@@ -133,7 +134,8 @@ async function confirmAbandon(serial: number) {
       </ul>
     </div>
     <div v-else-if="!environment || !content || !saves || !campaign || !saved" class="voyage-center" role="status">
-      正在准备远征…
+      {{ loading.label }}… {{ loading.percent }}%
+      <progress class="voyage-loading" :value="loading.percent" max="100" aria-label="远征加载进度" />
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
@@ -216,6 +218,11 @@ async function confirmAbandon(serial: number) {
 /* Keep navigation available during initial loading and errors. */
 :global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])) {
   display: none;
+}
+.voyage-loading {
+  width: min(65cqw, 280px);
+  height: 12px;
+  accent-color: var(--battle-cyan);
 }
 .camp-preload {
   position: absolute;

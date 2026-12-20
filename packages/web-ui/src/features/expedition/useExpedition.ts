@@ -1,4 +1,6 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { usesWebInstallation } from '@/services/webInstallation'
+import { startupSteps } from './startup'
 import { nanoid } from 'nanoid'
 import {
   commitCheckpoint,
@@ -41,6 +43,12 @@ export function useExpedition(devStore?: () => SaveStore) {
   // Keep the original mount key through turn snapshots, capture and post-battle actions.
   const encounter = shallowRef<Checkpoint>()
   const view = ref<'home' | 'party' | 'hatchery' | 'journey'>('home')
+  const steps = startupSteps(usesWebInstallation)
+  const completed = ref(0)
+  const loading = computed(() => ({
+    label: steps[completed.value],
+    percent: Math.round((completed.value / steps.length) * 100),
+  }))
   const busy = ref(false)
   const error = ref('')
   const incompatible = shallowRef<{ sequence: number }>()
@@ -75,8 +83,13 @@ export function useExpedition(devStore?: () => SaveStore) {
     lease = controller
     const { signal } = controller
     try {
-      const env = await openExpeditionEnvironment('standard', signal)
+      const advance = () => {
+        if (lease === controller && !signal.aborted && !error.value) completed.value++
+      }
+      advance()
+      const env = await openExpeditionEnvironment('standard', signal, undefined, advance)
       if (signal.aborted) return await env.close()
+      advance()
       environment.value = env
       const storage = devStore ? devStore() : toy ? toyLocalStore(account) : lampLocalStore(account)
       const record = await storage.read()
@@ -105,6 +118,7 @@ export function useExpedition(devStore?: () => SaveStore) {
     view.value = 'home'
     busy.value = false
     error.value = ''
+    completed.value = 0
     await reset()
     if (generation !== ticket) return
     if (blocked.value) return fail(Error('请先恢复本机档案'))
@@ -204,6 +218,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   }
   return {
     view,
+    loading,
     busy,
     error,
     slots,

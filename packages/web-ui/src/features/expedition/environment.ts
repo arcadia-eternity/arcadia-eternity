@@ -15,12 +15,13 @@ export async function openExpeditionEnvironment(
   pack: ExpeditionSource | 'standard',
   signal: AbortSignal,
   environmentId?: string,
+  advance?: () => void,
 ) {
   signal.throwIfAborted()
   const data = useGameDataStore()
   const local =
     pack === 'standard'
-      ? await (await import('./standardEnvironment')).acquireStandardContent(signal)
+      ? await (await import('./standardEnvironment')).acquireStandardContent(signal, advance)
       : await acquireLocalContent(environmentId)
   if (!local) throw new Error('远征需要已安装的对战环境')
   const pool = createBrowserBattleWorkers(() => (pack === 'standard' ? new ExpeditionWorker() : new CustomWorker()))
@@ -44,8 +45,10 @@ export async function openExpeditionEnvironment(
   try {
     signal.throwIfAborted()
     const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    advance?.()
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
+    advance?.()
     if (pack === 'standard' && environmentDigest(environment) !== digest)
       throw Error('标准远征内容与客户端发行版本不匹配')
     const source =

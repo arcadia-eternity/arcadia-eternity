@@ -1,7 +1,7 @@
 import { readNatureCatalog } from '@arcadia-eternity/const'
 import type { ContentPrototypeData } from '@arcadia-eternity/battle/engine'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
-import { readBundledPacks } from '@/services/bundledPacks'
+import { readExtensions } from './startup'
 import { standardPack } from '@arcadia-eternity/expedition'
 import { releaseMedia } from './releaseMedia'
 import purgatoryGroups from 'virtual:expedition/purgatory-groups'
@@ -12,7 +12,7 @@ import { leaseBrowserInstallation } from '@/services/browserWorkshopLibrary'
 import { readWebBase, readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
 import { acquireLocalContent } from '@/services/localContent'
 
-export async function acquireStandardContent(signal: AbortSignal) {
+export async function acquireStandardContent(signal: AbortSignal, advance?: () => void) {
   if (!usesWebInstallation) {
     const local = await acquireLocalContent()
     if (!local) return
@@ -31,7 +31,9 @@ export async function acquireStandardContent(signal: AbortSignal) {
   if (installed.release.version !== version && installed.shipped?.version !== version)
     throw Error('请更新客户端以匹配远征基础包')
   const base = installed.release.version === version ? installed : await readWebBase(version, signal)
-  const packs = await readBundledPacks(pins.extensions)
+  signal.throwIfAborted()
+  advance?.()
+  const packs = await readExtensions(signal, advance)
   signal.throwIfAborted()
   const installation = await assembleBundledInstallation(base, packs, {
     id: 'expedition:standard',
