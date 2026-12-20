@@ -67,12 +67,18 @@ useVoyageMedia(
   () => content.value,
   () => (view.value === 'journey' && !error.value ? campaign.value : undefined),
 )
+// Keep the road visible while the encounter prepares its own battlefield.
+const roadArt = computed<string | undefined>(previous => {
+  if (view.value !== 'journey') return
+  const run = campaign.value?.run
+  // The checkpoint changes before the encounter component mounts.
+  if (previous && run?.phase.kind === 'battle') return previous
+  return journeyBackdrop(run?.path?.at(-1))
+})
 const { url: backdrop } = useMediaImage(() => {
   if (!content.value) return
-  const grass = () => battleScene(mediaEnvironment(), 'background', 'bg:grass')
-  return view.value === 'journey' && !encounter.value
-    ? (expeditionArt(journeyBackdrop(campaign.value?.run?.path?.at(-1))) ?? grass())
-    : grass()
+  if (roadArt.value) return expeditionArt(roadArt.value)
+  return battleScene(mediaEnvironment(), 'background', 'bg:grass')
 })
 const companions = computed(() => {
   const run = campaign.value?.run

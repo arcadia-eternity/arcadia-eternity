@@ -22,10 +22,26 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   const scene = choice.locator('img.path-scene')
   await expect(scene).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => scene.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  const voyage = page.locator('main.voyage')
+  await expect(voyage).toHaveCSS('background-image', /url\(/)
+  const transition = await voyage.evaluateHandle(element => {
+    const road = getComputedStyle(element).backgroundImage
+    const changes: string[] = []
+    const observer = new MutationObserver(() => {
+      const background = getComputedStyle(element).backgroundImage
+      if (background !== road) changes.push(background)
+    })
+    observer.observe(element, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      observer.disconnect()
+      return changes
+    }
+  })
   await next.click()
   await expect(page.locator('.battle-scene')).toBeVisible()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await expect(skill).toBeEnabled({ timeout: 45_000 })
+  expect(await transition.evaluate(finish => finish())).toEqual([])
   const progress = page.getByRole('progressbar', { name: '远征战次' })
   await expect(progress).toHaveJSProperty('value', 1)
   await expect(progress).toHaveJSProperty('max', 60)
