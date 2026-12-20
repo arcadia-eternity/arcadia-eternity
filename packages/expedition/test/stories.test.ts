@@ -159,17 +159,56 @@ function sample(id: string, region: string, find: (s: Journey) => boolean = () =
           await system.cleanup()
         }
       }
-      return { c, game, choose, win, reload }
+      async function travel(j: Journey) {
+        const road = roadWindow(game, j)
+        expect(road.event).toBeUndefined()
+        road.actions.execute(road.proceed(road.offers[0].key))
+        let result = await win(reload(road.actions.checkpoint.state))
+        if (result.run.phase.kind === 'capture') {
+          const capture = captureWindow(game, result)
+          capture.actions.execute(capture.pass())
+          result = reload(capture.actions.checkpoint.state)
+        }
+        const market = marketWindow(game, result)
+        market.actions.execute(market.pass())
+        return reload(market.actions.checkpoint.state)
+      }
+      return { c, game, choose, win, reload, travel }
     }
   }
   throw Error('No encounter in ' + id)
 }
 
+it('varies the pursuit gap across seeds and repeats the same booking on reload', () => {
+  const { c } = sample('grass-defense', 'grass')
+  const draw = (seed: string) =>
+    event('grass-defense')
+      .offer({
+        current: c,
+        content,
+        world: content.world!,
+        region: 'grass',
+        chapter: 0,
+        camp: false,
+        openSlots: [2, 3, 4, 6, 8],
+        rng: new GameRng(seed),
+      })!
+      .options[0].contract!.stages.map(s => s.at)
+  const gaps = new Set<number>()
+  for (let i = 0; i < 64; i++) {
+    const stages = draw(String(i))
+    expect(draw(String(i))).toEqual(stages)
+    expect(stages[0]).toBe(2)
+    gaps.add(stages[1] - stages[0] - 1)
+  }
+  expect(gaps).toEqual(new Set([1, 3, 5]))
+})
+
 it('releases pursuit after saving the rescued partner and keeps a separately earned captain reward', async () => {
-  const { c, game, choose, win, reload } = sample(
+  const { c, game, choose, win, reload, travel } = sample(
     'grass-defense',
     'grass',
-    c => openSlots(content.world!, c.run)[1] === c.run.wins + 1,
+    c => openSlots(content.world!, c.run)[2] === c.run.wins + 2,
   )
   const start = choose(c, 'rescue')
   expect(start.run.contract?.stages.map(s => s.roster)).toEqual([['pet_zhongjiadujiao'], ['pet_qingfeng']])
@@ -180,7 +219,10 @@ it('releases pursuit after saving the rescued partner and keeps a separately ear
   join.actions.execute(join.recruit('append'))
   const post = marketWindow(game, reload(join.actions.checkpoint.state))
   post.actions.execute(post.pass())
-  const choice = reload(post.actions.checkpoint.state)
+  let choice = reload(post.actions.checkpoint.state)
+  const destination = start.run.contract!.stages[1].at
+  expect(destination).toBeGreaterThan(c.run.wins + 1)
+  while (choice.run.wins < destination) choice = await travel(choice)
   const decline = choose(choice, 'decline')
   expect(decline.run.contract).toBeUndefined()
   expect(decline.profile.collection.fengyong.captured).toBe(1)
@@ -196,7 +238,7 @@ it.each([
   ['water-source', 'water', 'mouth', 'pet_batu', 'pet_xiaoba'],
   ['water-source', 'water', 'upstream', 'pet_zidian', 'pet_azi'],
   ['thunder-rescue', 'bug', 'escape', 'pet_zhongjiadujiao', 'pet_dayandujiao'],
-  ['ray', 'grass', 'duel', 'pet_leiyi', 'pet_leiyi'],
+  ['ray', 'water', 'duel', 'pet_leiyi', 'pet_leiyi'],
   ['kaiser', 'fire', 'duel', 'pet_kaisa', 'pet_kaisa'],
   ['melody', 'fire', 'follow', 'pet_xiaoemo', 'pet_lilumu'],
 ])('replays %s in %s, branch %s, with the right opponent and reward', async (id, area, key, foe, recruit) => {
@@ -211,7 +253,7 @@ it.each([
 })
 
 it.each([
-  ['ray', 'grass', 'pet_leiyi'],
+  ['ray', 'water', 'pet_leiyi'],
   ['kaiser', 'fire', 'pet_kaisa'],
 ] as const)('requires winning the %s event before a finale recapture', async (id, area, species) => {
   const { c, game, choose, win, reload } = sample(id, area)
@@ -285,7 +327,7 @@ it.each([
 })
 
 it('keeps the event recruits out of raw, featured, and candy eggs', () => {
-  const { c, game, reload } = sample('ray', 'grass')
+  const { c, game, reload } = sample('ray', 'water')
   const hatchery = createHatchery(game)
   const featured = Array.from({ length: 8 }, (_, day) => hatchery.banner(day))
   expect(new Set(featured)).toEqual(new Set(['lanmiao', 'maoguai']))
@@ -405,10 +447,10 @@ it('offers four gates and both twin orders on a fresh profile without committing
 })
 
 it('keeps both independent Twin Gate recruits after resuming a second invitation', async () => {
-  const { c, game, choose, reload, win } = sample('ingvar', 'grass', s => {
+  const { c, game, choose, reload, win, travel } = sample('ingvar', 'grass', s => {
     const road = roadWindow({ ...content, events: [event('ingvar')] }, s)
     road.actions.execute(road.choose('enter'))
-    return road.actions.checkpoint.state.run.contract?.stages[1]?.at === s.run.wins + 1
+    return road.actions.checkpoint.state.run.contract?.stages[1]?.at === s.run.wins + 2
   })
   function join(s: Journey) {
     const capture = captureWindow(game, s)
@@ -418,12 +460,13 @@ it('keeps both independent Twin Gate recruits after resuming a second invitation
   const first = join(await win(choose(c, 'enter')))
   const reward = marketWindow(game, first)
   reward.actions.execute(reward.pass())
-  const next = reload(reward.actions.checkpoint.state)
+  const next = await travel(reload(reward.actions.checkpoint.state))
   const decline = choose(next, 'decline')
-  expect(decline.run.team).toEqual(first.run.team)
+  expect(decline.run.team).toEqual(next.run.team)
+  expect(decline.run.team.map(m => m.id)).toEqual(first.run.team.map(m => m.id))
   expect(decline.run.contract).toBeUndefined()
   const both = join(await win(choose(next, 'accept')))
-  expect(both.run.wins).toBe(c.run.wins + 2)
+  expect(both.run.wins).toBe(c.run.wins + 3)
   expect(new Set(both.run.team.slice(1).map(m => m.species))).toEqual(new Set(['pet_kate', 'pet_kaluo']))
 })
 

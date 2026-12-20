@@ -1,8 +1,17 @@
+import { GameRng } from '@arcadia-eternity/battle/engine'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { openingMember, type Journey } from '../run/state'
 
 const keep = (c: Journey) => c
 export const pass = { key: 'pass', label: '沿原路前进', apply: keep }
+
+// Keep the opening fight and leave at least one route battle before the sequel.
+export function storySlots({ openSlots, rng }: EventContext) {
+  const later = openSlots.filter(at => at >= openSlots[0] + 2)
+  if (!later.length) return openSlots.slice(0, 1)
+  const timing = new GameRng(rng.getState().seed + '/follow-up')
+  return [openSlots[0], later[timing.nextInt(0, later.length - 1)]]
+}
 
 export function accept(key: string, label: string, ...stages: Stage[]): EventOption {
   return {
@@ -22,7 +31,9 @@ const grass: RoadEvent = {
     { species: 'pet_fengyong', source: '信奉广场 · 草系保卫战' },
     { species: 'pet_qingfeng', source: '碧玉森林 · 追击巴卢特' },
   ],
-  offer({ camp, region, openSlots }) {
+  offer(ctx) {
+    const { camp, region } = ctx
+    const openSlots = storySlots(ctx)
     if (camp || region !== 'grass' || !openSlots.length) return
     const stages: Stage[] = [
       {
@@ -104,7 +115,9 @@ const thunder: RoadEvent = {
     { species: 'pet_dayandujiao', source: '召唤雷伊 · 解救独角' },
     { species: 'pet_leiyi', source: '召唤雷伊 · 切磋' },
   ],
-  offer({ camp, region, openSlots }) {
+  offer(ctx) {
+    const { camp, region } = ctx
+    const openSlots = storySlots(ctx)
     if (camp || !['fly', 'bug'].includes(region) || !openSlots.length) return
     const stages: Stage[] = [
       {
@@ -131,8 +144,8 @@ const ray: RoadEvent = {
   id: 'ray',
   rare: true,
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
-  offer({ camp, region, openSlots }) {
-    if (camp || !openSlots.length) return
+  offer({ chapter, camp, region, openSlots }) {
+    if (chapter === 0 || camp || !openSlots.length) return
     return {
       title: '天边的落雷',
       text: '雷光散去，时镜之岛传来一声邀战。',
@@ -146,8 +159,8 @@ const kaiser: RoadEvent = {
   id: 'kaiser',
   rare: true,
   recruits: [{ species: 'pet_kaisa', source: '蛮神战场 · 凯萨的战书' }],
-  offer({ camp, region, openSlots }) {
-    if (camp || !openSlots.length) return
+  offer({ chapter, camp, region, openSlots }) {
+    if (chapter === 0 || camp || !openSlots.length) return
     return {
       title: '凯萨的战书',
       speaker: 'pet_kaisa',
@@ -185,8 +198,9 @@ export const invasion: RoadEvent = {
   once: 'invasion',
   recruits: [{ species: phantom, source: '能源之潮 · 影灵兽入侵' }],
   offer(ctx) {
-    const { camp, openSlots, content, rng } = ctx
-    if (camp || openSlots.length < 2 || !content.forSpecies(phantom)) return
+    const { camp, content, rng } = ctx
+    const openSlots = storySlots(ctx)
+    if (ctx.chapter < 2 || camp || openSlots.length < 2 || !content.forSpecies(phantom)) return
     const target = met(ctx, 'pet_kaisa')
       ? ['暗影替身', 'pet_xiaoemo']
       : rng.nextInt(0, 1)
@@ -239,7 +253,9 @@ const ingvar: RoadEvent = {
   once: 'ingvar',
   rare: true,
   recruits: gates.map(([gate, , species]) => ({ species, source: '英格瓦要塞 · ' + gate })),
-  offer({ current, openSlots, camp, world, rng }) {
+  offer(ctx) {
+    const { current, camp, world, rng } = ctx
+    const openSlots = storySlots(ctx)
     if (camp || !openSlots.length) return
     const healthy = current.run.team.filter(m => m.hp > 0)
     const choices = gates.filter((_, i) => (i >= 4 ? openSlots.length >= 2 : i !== 2 || healthy.length >= 3))

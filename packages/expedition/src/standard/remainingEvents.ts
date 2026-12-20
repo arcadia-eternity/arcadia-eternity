@@ -2,7 +2,7 @@ import type { EventOption, RoadEvent, Stage } from '../world/events'
 import { exits, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
 import { guardianSpecies, join, remember } from './growthEvents'
-import { pass } from './expeditions'
+import { pass, storySlots } from './expeditions'
 
 const prophecy: RoadEvent = {
   id: 'prophecy-fragments',
@@ -92,10 +92,10 @@ const determination: RoadEvent = {
   rare: true,
   recruits: [{ species: 'pet_ailixisi', source: '微光湖畔 · 一百次方决心' }],
   offer(ctx) {
-    if (ctx.camp || ctx.region !== 'psychic' || ctx.openSlots.length < 2 || !ctx.content.forSpecies('pet_ailixisi'))
-      return
+    const slots = storySlots(ctx)
+    if (ctx.camp || ctx.region !== 'psychic' || slots.length < 2 || !ctx.content.forSpecies('pet_ailixisi')) return
     const stage: Stage = {
-      at: ctx.openSlots[0],
+      at: slots[0],
       title: '艾丽希斯的试炼',
       location: '微光湖畔',
       roster: ['pet_ailixisi'],
@@ -124,7 +124,7 @@ const determination: RoadEvent = {
                 objective: { kind: 'retreat', turns: 3 },
                 detail: '撑过 3 回合或击败艾丽希斯',
               },
-              { ...stage, at: ctx.openSlots[1], optional: true },
+              { ...stage, at: slots[1], optional: true },
             ],
           },
         },
@@ -141,7 +141,8 @@ const champions: RoadEvent = {
   rare: true,
   recruits: [{ species: 'pet_mogu', source: '三八跑道线 · 双雄战' }],
   offer(ctx) {
-    if (ctx.camp || ctx.region !== 'sand' || ctx.openSlots.length < 2) return
+    const slots = storySlots(ctx)
+    if (ctx.camp || ctx.region !== 'sand' || slots.length < 2) return
     const { content, current, world } = ctx
     const pairs = [
       { key: 'partner', roster: ['pet_shahuangniao', 'pet_juchuimogu'], recruit: 'pet_mogu' },
@@ -163,7 +164,7 @@ const champions: RoadEvent = {
         apply: c => c,
         contract: {
           stages: p.roster.map((species, i) => ({
-            at: ctx.openSlots[i],
+            at: slots[i],
             title: world.name(species),
             location: '三八跑道线',
             roster: [species],

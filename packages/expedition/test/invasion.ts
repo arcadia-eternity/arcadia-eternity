@@ -63,7 +63,7 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
   const profile = standardCampaign(content, 'energy-tree')
   const starters = ['dilan', 'xiuxiu', 'laao'].map(key => starterOptions(content, profile.profile, key).choice)
   const current = launch(content, profile, 'trees', starters.slice(0, 1))
-  const slots = [2, 4]
+  const slots = [22, 23, 24]
   const kaiser = content.forSpecies('pet_kaisa')!
   const context = {
     content,
@@ -71,11 +71,16 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
     current,
     region: 'grass',
     camp: false,
-    chapter: 0,
+    chapter: 2,
     openSlots: slots,
     rng: new GameRng('invasion'),
   }
-  assert(!invasion.offer({ ...context, openSlots: [slots[0]] }))
+  for (const chapter of [0, 1]) assert(!invasion.offer({ ...context, chapter }))
+  assert(!invasion.offer({ ...context, openSlots: slots.slice(0, 2) }))
+  assert.deepEqual(
+    invasion.offer(context)!.options[0].contract!.stages.map(s => s.at),
+    [22, 24],
+  )
   const past = collect(
     content,
     current.profile,
@@ -98,12 +103,13 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
     const c = launch(route, profile, 'energy-tree-' + n, starters.slice(0, 1))
     if (reached.has(c.run.story)) continue
     c.run.path = exits(world, c.run.seed, [])
+    while (c.run.path.length < 3) c.run.path.push(exits(world, c.run.seed, c.run.path)[0])
     // Use the real ordinary-slot schedule, with only a test-team level advantage.
     c.run.team[0].level = 100
-    for (let i = 2; i <= 5; i++) {
+    for (let i = 22; i <= 26; i++) {
       c.run.wins = i
       const available = openSlots(world, c.run)
-      if (available[0] !== i || available[1] !== i + 1) continue
+      if (available[0] !== i || !available.some(at => at >= i + 2)) continue
       const actions = roadWindow(route, c)
       if (actions.event?.id !== 'invasion') continue
       const refusal = roadWindow(route, c)
@@ -123,12 +129,29 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       assert.equal(rescued.profile.tickets.regular, c.profile.tickets.regular + 1)
       const market = marketWindow(route, rescued)
       market.actions.execute(market.pass())
-      const decision = restored(route, market.actions.checkpoint.state)
+      let decision = restored(route, market.actions.checkpoint.state)
+      const destination = start.run.contract!.stages[1].at
+      assert(destination >= i + 2)
+      while (decision.run.wins < destination) {
+        const travel = roadWindow(route, decision)
+        assert(!travel.event)
+        travel.actions.execute(travel.proceed(travel.offers[0].key))
+        let result = await win(host, route, restored(route, travel.actions.checkpoint.state))
+        if (result.run.phase.kind === 'capture') {
+          const capture = captureWindow(route, result)
+          capture.actions.execute(capture.pass())
+          result = restored(route, capture.actions.checkpoint.state)
+        }
+        const reward = marketWindow(route, result)
+        reward.actions.execute(reward.pass())
+        decision = restored(route, reward.actions.checkpoint.state)
+        assert.deepEqual(decision.run.contract, start.run.contract)
+      }
       const decline = roadWindow(route, decision)
       decline.actions.execute(decline.choose('decline'))
       const normal = restored(route, decline.actions.checkpoint.state)
       assert(!normal.run.contract)
-      assert.deepEqual(normal.profile, rescued.profile)
+      assert.deepEqual(normal.profile, decision.profile)
       assert(roadWindow(route, normal).offers[0].stop.ordinary)
       const proceed = roadWindow(route, decision)
       proceed.actions.execute(proceed.proceed(proceed.offers[0].key))
