@@ -20,6 +20,8 @@ describe('basic team validation', () => {
     const store = useValidationStore()
     data.getSpecies.mockReturnValue({ genderRatio: [1, 0] })
     expect(await store.getAllowedGendersForSpecies('female')).toEqual(['Female'])
+    data.getSpecies.mockReturnValue({ genderRatio: 'Fusion' })
+    expect(await store.getAllowedGendersForSpecies('pet_fuxiaotu')).toEqual(['Fusion'])
     data.getSpecies.mockReturnValue({ genderRatio: [0, 0] })
     expect(await store.getAllowedGendersForSpecies('genderless')).toEqual(['NoGender'])
   })

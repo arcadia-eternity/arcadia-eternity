@@ -42,7 +42,7 @@ describe('parseWithErrors', () => {
     })
     expect(species.baseStats).not.toHaveProperty('ignored')
     expect(source.heightRange).toEqual(['5', '10', '99'])
-    species.genderRatio?.push(99)
+    if (Array.isArray(species.genderRatio)) species.genderRatio.push(99)
     expect(parseWithErrors(SpeciesSchema, { id: 'fresh' }).genderRatio).toEqual([50, 50])
     expect(parseWithErrors(SpeciesSchema, { id: 'partial', heightRange: ['5'] }).heightRange).toEqual([5, 20])
 

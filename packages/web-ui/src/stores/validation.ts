@@ -32,6 +32,7 @@ export const useValidationStore = defineStore('validation', () => {
   const getAllowedGendersForSpecies = async (id: string): Promise<string[]> => {
     const species = useGameDataStore().getSpecies(id)
     if (!species) return ['Male', 'Female', 'NoGender']
+    if (species.genderRatio === 'Fusion') return ['Fusion']
     if (!species.genderRatio || species.genderRatio.every(ratio => ratio <= 0)) return ['NoGender']
     return [species.genderRatio[0] > 0 && 'Female', species.genderRatio[1] > 0 && 'Male'].filter(Boolean) as string[]
   }

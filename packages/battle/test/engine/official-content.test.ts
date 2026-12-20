@@ -58,6 +58,17 @@ afterEach(async () => {
   }
 })
 
+it('uses fusion gender for both rabbits even with legacy team selections', () => {
+  const directory = content()
+  const teams = structuredClone(input.teams)
+  Object.assign(teams[0].team[0], { species: 'pet_fuxiaotu', gender: 'Female' })
+  Object.assign(teams[1].team[0], { species: 'pet_bomutu', gender: 'Male' })
+  const [a, b] = directory.parsePlayers(teams)
+  battles.push(directory.createBattle(a, b, { timerConfig: { enabled: false } }))
+  expect(a.activePet.gender).toBe('Fusion')
+  expect(b.activePet.gender).toBe('Fusion')
+})
+
 it('loads every native definition and wires canonical metadata without mutating the input', () => {
   const raw = JSON.stringify(data)
   const directory = content()

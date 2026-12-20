@@ -14,7 +14,7 @@ function petValues(target: Selector<Pet>) {
     level: target.select(pet => pet.level).first(),
     height: target.select(pet => pet.height).first(),
     weight: target.select(pet => pet.weight).first(),
-    hasGender: (gender: 'Male' | 'Female' | 'NoGender') =>
+    hasGender: (gender: 'Male' | 'Female' | 'NoGender' | 'Fusion') =>
       target.condition((_, pets) => pets.some(pet => pet.gender === gender)),
   }
 }

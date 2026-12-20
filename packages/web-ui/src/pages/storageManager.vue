@@ -583,7 +583,7 @@
                               性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
                             </span>
                             <span class="text-gray-300">
-                              性别: <span class="text-white">{{ getGenderText(pet.gender) }}</span>
+                              性别: <span class="text-white">{{ getGenderText(pet) }}</span>
                             </span>
                           </div>
                           <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-gray-600">
@@ -815,6 +815,7 @@
                 <div class="flex items-center space-x-2">
                   <label class="text-xs font-medium text-gray-600 w-12 flex-shrink-0">性别:</label>
                   <el-select v-model="filters.gender" placeholder="全部" clearable size="small" class="flex-1">
+                    <el-option label="合体" :value="Gender.Fusion" />
                     <el-option label="雄性" :value="Gender.Male" />
                     <el-option label="雌性" :value="Gender.Female" />
                     <el-option label="无性别" :value="Gender.NoGender" />
@@ -964,7 +965,7 @@
                           <span class="text-white">{{ getNatureText(pet.nature) }}</span>
                         </span>
                         <span class="text-gray-300">
-                          性别: <span class="text-white">{{ getGenderText(pet.gender) }}</span>
+                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
                         </span>
                       </div>
                       <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-gray-600">
@@ -1117,7 +1118,7 @@
                           性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
                         </span>
                         <span class="text-gray-300">
-                          性别: <span class="text-white">{{ getGenderText(pet.gender) }}</span>
+                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
                         </span>
                       </div>
                       <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-gray-600">
@@ -1367,6 +1368,7 @@
                 <div class="flex items-center space-x-2">
                   <label class="text-xs font-medium text-gray-600 w-12 flex-shrink-0">性别:</label>
                   <el-select v-model="filters.gender" placeholder="全部" clearable size="small" class="flex-1">
+                    <el-option label="合体" :value="Gender.Fusion" />
                     <el-option label="雄性" :value="Gender.Male" />
                     <el-option label="雌性" :value="Gender.Female" />
                     <el-option label="无性别" :value="Gender.NoGender" />
@@ -1481,7 +1483,7 @@
                           性格: <span class="text-white">{{ getNatureText(pet.nature) }}</span>
                         </span>
                         <span class="text-gray-300">
-                          性别: <span class="text-white">{{ getGenderText(pet.gender) }}</span>
+                          性别: <span class="text-white">{{ getGenderText(pet) }}</span>
                         </span>
                       </div>
                       <div v-if="pet.skills && pet.skills.length > 0" class="mt-2 pt-2 border-t border-gray-600">
@@ -1625,11 +1627,7 @@
             <div class="space-y-1 text-sm">
               <p>
                 <span class="text-gray-600">性别:</span>
-                {{
-                  selectedPetForDetail && selectedPetForDetail.gender !== undefined
-                    ? genderMap[selectedPetForDetail.gender]
-                    : '未知'
-                }}
+                {{ selectedPetForDetail ? getGenderText(selectedPetForDetail) : '未知' }}
               </p>
               <p>
                 <span class="text-gray-600">性格:</span>
@@ -2027,6 +2025,7 @@ const storagePagination = ref({
 
 // 映射对象
 const genderMap = {
+  [Gender.Fusion]: '合体',
   [Gender.Male]: '雄性',
   [Gender.Female]: '雌性',
   [Gender.NoGender]: '无性别',
@@ -2099,7 +2098,7 @@ const filteredPets = computed(() => {
 
   // 性别筛选
   if (filters.value.gender !== undefined) {
-    pets = pets.filter(pet => pet.gender === filters.value.gender)
+    pets = pets.filter(pet => effectiveGender(pet) === filters.value.gender)
   }
 
   // 排序
@@ -2514,18 +2513,14 @@ const computePetStat = (pet: PetSchemaType, stat: StatKey) =>
   buildStatSteps(pet, gameDataStore, [stat])[stat]?.total ?? '—'
 
 // 获取性别文本
-const getGenderText = (gender?: Gender) => {
+function effectiveGender(pet: PetSchemaType) {
+  return gameDataStore.getSpecies(pet.species)?.genderRatio === 'Fusion' ? Gender.Fusion : pet.gender
+}
+
+const getGenderText = (pet: PetSchemaType) => {
+  const gender = effectiveGender(pet)
   if (gender === undefined) return '未知'
-  switch (gender) {
-    case Gender.Male:
-      return '雄性'
-    case Gender.Female:
-      return '雌性'
-    case Gender.NoGender:
-      return '无性别'
-    default:
-      return '未知'
-  }
+  return genderMap[gender] ?? '未知'
 }
 
 // 获取性格文本

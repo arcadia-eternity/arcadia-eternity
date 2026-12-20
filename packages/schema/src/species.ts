@@ -31,7 +31,7 @@ export const SpeciesSchema = z.object({
       .default({ hp: 100, atk: 100, spa: 100, def: 100, spd: 100, spe: 100 }),
     { display: 'inline' },
   ),
-  genderRatio: z.union([z.tuple([z.number(), z.number()]), z.null()]).default([50, 50]),
+  genderRatio: z.union([z.tuple([z.number(), z.number()]), z.null(), z.literal('Fusion')]).default([50, 50]),
   heightRange: z.tuple([z.number(), z.number()]).default([10, 20]),
   weightRange: z.tuple([z.number(), z.number()]).default([10, 20]),
   enhancementBranches: uniqueStrings(z.array(z.string().min(1))).optional(),

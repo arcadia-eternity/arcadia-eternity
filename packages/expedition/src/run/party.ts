@@ -27,7 +27,14 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
   const prototype = content.index.getSpecies(spec.species)
   const rng = new GameRng(seed)
   const ratio = prototype.genderRatio
-  const gender = !ratio ? Gender.NoGender : rng.next() * (ratio[0] + ratio[1]) < ratio[0] ? Gender.Female : Gender.Male
+  const gender =
+    ratio === 'Fusion'
+      ? Gender.Fusion
+      : !ratio
+        ? Gender.NoGender
+        : rng.next() * (ratio[0] + ratio[1]) < ratio[0]
+          ? Gender.Female
+          : Gender.Male
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
   return member.parse({
     ...spec,

@@ -94,7 +94,12 @@
                   </div>
                 </div>
                 <div v-else class="text-gray-600">
-                  {{ i18next.t('dex.speciesDetail.genderless', { ns: 'webui' }) }}
+                  {{
+                    i18next.t(
+                      species?.genderRatio === 'Fusion' ? 'dex.speciesDetail.fusion' : 'dex.speciesDetail.genderless',
+                      { ns: 'webui' },
+                    )
+                  }}
                 </div>
               </div>
 
@@ -252,7 +257,7 @@ const markGroups = computed(() => [
 ])
 const genderPercent = computed(() => {
   const ratio = species.value?.genderRatio
-  if (!ratio || ratio[0] + ratio[1] <= 0) return null
+  if (!ratio || ratio === 'Fusion' || ratio[0] + ratio[1] <= 0) return null
   return ratio.map(weight => Number(((100 * weight) / (ratio[0] + ratio[1])).toFixed(2)))
 })
 const statValues = computed(() => (species.value ? Object.values(species.value.baseStats) : []))

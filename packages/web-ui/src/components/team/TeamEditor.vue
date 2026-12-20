@@ -384,7 +384,9 @@
                   />
                 </el-form-item>
                 <el-form-item label="性别">
+                  <span v-if="currentSpecies?.genderRatio === 'Fusion'">{{ genderChineseMap[Gender.Fusion] }}</span>
                   <el-select-v2
+                    v-else
                     v-model="selectedPet.gender"
                     :options="genderOptions"
                     :disabled="!currentSpecies?.genderRatio"
@@ -1617,6 +1619,7 @@ function requiresInheritance(id: string) {
 }
 
 const genderChineseMap: Record<Gender, string> = {
+  [Gender.Fusion]: '合体',
   [Gender.Male]: '雄性',
   [Gender.Female]: '雌性',
   [Gender.NoGender]: '无性别',
@@ -1683,7 +1686,7 @@ const genderOptions = computed(() => {
     .map(gender => ({
       value: gender,
       label: genderChineseMap[gender as Gender],
-      icon: gender === Gender.Male ? '♂' : gender === Gender.Female ? '♀' : '⚲',
+      icon: gender === Gender.Male ? '♂' : gender === Gender.Female ? '♀' : gender === Gender.Fusion ? '⚥' : '⚲',
     }))
 })
 
@@ -2003,7 +2006,14 @@ const speciesCandidate = computed(() => {
   pet.emblem = species.emblem.find(id => allowsTeamContent(gameDataStore.rules, 'marks', id))
   if (!pet.ability) delete pet.ability
   if (!pet.emblem) delete pet.emblem
-  pet.gender = !species.genderRatio ? Gender.NoGender : species.genderRatio[0] > 0 ? Gender.Female : Gender.Male
+  pet.gender =
+    species.genderRatio === 'Fusion'
+      ? Gender.Fusion
+      : !species.genderRatio
+        ? Gender.NoGender
+        : species.genderRatio[0] > 0
+          ? Gender.Female
+          : Gender.Male
   pet.height = species.heightRange[1]
   pet.weight = species.weightRange[1]
   return pet

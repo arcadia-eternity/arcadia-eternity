@@ -50,9 +50,7 @@
     spa: 185
     spd: 160
     spe: 165
-  genderRatio:
-    - 10
-    - 10
+  genderRatio: Fusion
   heightRange:
     - 65
     - 70
