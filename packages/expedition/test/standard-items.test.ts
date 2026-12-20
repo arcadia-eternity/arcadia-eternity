@@ -42,9 +42,18 @@ it('uses original item names and fixed HP recovery for ordinary medicines', () =
   expect(fruit.apply(c, 'lead', bonuses).run.team[0].level).toBe(100)
 })
 
-it('raises only lower IVs for this run and caps supreme fruit at 31', () => {
+it('raises team and family IVs independently and caps supreme fruit at 31', () => {
   const ivs = { ...individualValueSpread(12), atk: 31 }
-  let c = { run: { team: [{ id: 'lead', ivs }], relics: {} } } as unknown as Journey
+  const best = { ...individualValueSpread(15), atk: 31, hp: 30 }
+  const content = { forSpecies: (id: string) => (id === 'evolved' ? { id: 'base' } : undefined) } as ExpeditionContent
+  let c = {
+    run: { team: [{ id: 'lead', species: 'evolved', ivs }], relics: {} },
+    profile: { collection: { base: { best, candy: 2 } } },
+  } as unknown as Journey
+  const supreme = standardRewards.item('training.iv.supreme').apply(c, 'lead', standardRewards.benefits(c.run), content)
+  expect(supreme.run.team[0].ivs.hp).toBe(13)
+  expect(supreme.profile.collection.base.best.hp).toBe(31)
+
   for (const [key, value] of [
     ['basic', 20],
     ['medium', 25],
@@ -53,10 +62,15 @@ it('raises only lower IVs for this run and caps supreme fruit at 31', () => {
   ] as const) {
     const fruit = standardRewards.item('training.iv.' + key)
     expect(fruit.targets(c.run)).toEqual(['lead'])
-    c = fruit.apply(c, 'lead', standardRewards.benefits(c.run))
+    c = fruit.apply(c, 'lead', standardRewards.benefits(c.run), content)
+    expect(c.profile.collection.base).toEqual({
+      best: { ...individualValueSpread(value), atk: 31, hp: Math.max(30, value) },
+      candy: 2,
+    })
     expect(c.run.team[0].ivs).toEqual({ ...individualValueSpread(value), atk: 31 })
     expect(fruit.targets(c.run)).toEqual([])
   }
+  expect(best.hp).toBe(30)
   expect(ivs.hp).toBe(12)
 })
 

@@ -68,21 +68,37 @@ function effort(amount: number, title: string, rarity: Rarity): Reward {
   }
 }
 function aptitude(key: string, title: string, rarity: Rarity, floor?: number): Reward {
+  function raise(values: Member['ivs']) {
+    const ivs = { ...values }
+    for (const stat of Object.values(StatType)) {
+      ivs[stat] = floor ? Math.max(ivs[stat], floor) : Math.min(31, ivs[stat] + 1)
+    }
+    return ivs
+  }
   return {
     id: 'training.iv.' + key,
     title: title + '资质果实',
-    detail: floor ? '本次远征各项资质至少提升至 ' + floor : '本次远征各项资质 +1，最高 31',
+    detail: floor ? '各项资质永久保底 ' + floor : '各项资质永久 +1',
     category: 'training',
     rarity,
     targets: r => r.team.filter(m => Object.values(m.ivs).some(value => value < (floor ?? 31))).map(m => m.id),
-    apply: (c, target) =>
-      modify(c, target, m => {
-        const ivs = { ...m.ivs }
-        for (const stat of Object.values(StatType)) {
-          ivs[stat] = floor ? Math.max(ivs[stat], floor) : Math.min(31, ivs[stat] + 1)
-        }
-        return { ...m, ivs }
-      }),
+    apply: (c, target, _, content) => {
+      if (!content) throw new Error('Missing expedition content for aptitude fruit')
+      const member = c.run.team.find(m => m.id === target)
+      if (!member) throw new Error('Unknown aptitude fruit target')
+      const next = modify(c, target, m => ({ ...m, ivs: raise(m.ivs) }))
+      const family = content.forSpecies(member.species)
+      const { collection } = c.profile
+      if (!family || !collection[family.id]) return next
+      const record = collection[family.id]
+      return {
+        ...next,
+        profile: {
+          ...c.profile,
+          collection: { ...collection, [family.id]: { ...record, best: raise(record.best) } },
+        },
+      }
+    },
   }
 }
 
