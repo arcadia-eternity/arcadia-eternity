@@ -8,6 +8,7 @@ declare module 'virtual:expedition/manifest' {
   export const movies:readonly string[]
   export const digest:string
 }
+declare const __BUNDLED_ARCHIVES__: Readonly<Record<string, string>>
 declare const __HAS_BASE_SKINS__: boolean
 declare const __RUFFLE_RUNTIME_SHA256__: Readonly<Record<string, string>>
 

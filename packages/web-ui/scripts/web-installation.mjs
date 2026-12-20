@@ -8,8 +8,18 @@ import { releaseMedia } from '../src/features/expedition/releaseMedia.ts'
 import expedition from '../../expedition/standard-packages.json' with { type: 'json' }
 import { readShippedPacks, readBundledPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { packTar, unpackTar } from 'modern-tar'
-import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
+import { readEmbeddedArchives, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
+
+export async function stageBundledArchives(files) {
+  const hashes = {}
+  for (const { namespace, bytes } of await readEmbeddedArchives()) {
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    files.set('bundled-packs/' + hash + '.tgz', Buffer.from(bytes))
+    hashes[namespace] = hash
+  }
+  return hashes
+}
 
 /** Stage a relocatable content-only npm archive, including the package's client locales and skins. */
 export async function buildWebInstallation() {

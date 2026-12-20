@@ -1,11 +1,7 @@
+import { readShippedPacks, type readBundledPacks } from './bundledPacks'
 import { assertEnvironmentRequirements, prepareRulesForContent } from '@arcadia-eternity/content-sdk/environment-rules'
 import { canonical, environmentVersion, gameplayRevision } from '@arcadia-eternity/pack-loader/native'
-import {
-  canUpgradeShippedPacks,
-  matchesShippedRecipe,
-  readShippedPacks,
-  type readBundledPacks,
-} from '@arcadia-eternity/pack-loader/browser-install'
+import { canUpgradeShippedPacks, matchesShippedRecipe } from '@arcadia-eternity/pack-loader/browser-install'
 import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { nanoid } from 'nanoid'
 import semver from 'semver'

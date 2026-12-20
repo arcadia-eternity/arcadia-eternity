@@ -1,5 +1,6 @@
 export { contentDependencies } from './src/npm/content-dependencies'
 export {
+  createBundledPackReader,
   canUpgradeShippedPacks,
   matchesShippedPacks,
   matchesShippedRecipe,

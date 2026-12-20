@@ -1,7 +1,7 @@
 import { readNatureCatalog } from '@arcadia-eternity/const'
 import type { ContentPrototypeData } from '@arcadia-eternity/battle/engine'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
-import { readBundledPacks } from '@arcadia-eternity/pack-loader/browser-install'
+import { readBundledPacks } from '@/services/bundledPacks'
 import { standardPack } from '@arcadia-eternity/expedition'
 import { releaseMedia } from './releaseMedia'
 import { parse } from 'yaml'

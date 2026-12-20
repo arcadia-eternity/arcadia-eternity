@@ -15,7 +15,8 @@ import type {
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import { checkPresentationMedia, SkinReleaseSchema, SKIN_MANIFEST_MAX_BYTES } from '@arcadia-eternity/schema'
 import { canonical } from '@arcadia-eternity/pack-loader/native'
-import { matchesShippedPacks, readShippedPacks } from '@arcadia-eternity/pack-loader/browser-install'
+import { readShippedPacks } from '@/services/bundledPacks'
+import { matchesShippedPacks } from '@arcadia-eternity/pack-loader/browser-install'
 import {
   browserWorkspaceSnapshot,
   readBrowserInstallation,

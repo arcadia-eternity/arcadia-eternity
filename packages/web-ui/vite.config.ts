@@ -1,3 +1,4 @@
+import { battleWorkerBundle } from './scripts/battle-worker-bundle.ts'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
 
@@ -7,7 +8,7 @@ import vueDevTools from 'vite-plugin-vue-devtools'
 import { expeditionPlugin } from './scripts/expedition-bundle.ts'
 import { stageExpeditionAssets } from './scripts/expedition-assets.mjs'
 import expeditionRecipe from '../expedition/standard-packages.ts'
-import { buildWebInstallation } from './scripts/web-installation.mjs'
+import { buildWebInstallation, stageBundledArchives } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
@@ -54,6 +55,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     mediaTargets,
     dispose,
   } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
+  const archiveHashes = await stageBundledArchives(webContent)
   await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
@@ -76,6 +78,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       'import.meta.env.VITE_BROWSER_ONLY': JSON.stringify(browserOnly ? '1' : '0'),
       ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
+      __BUNDLED_ARCHIVES__: JSON.stringify(archiveHashes),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
@@ -133,6 +136,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
       expedition(),
+      battleWorkerBundle(expedition),
       (staticMode || toy) && {
         // These modules only define Pinia stores. Shared pages can drop their
         // imports when the online branches are compiled out.
