@@ -62,7 +62,6 @@ const category = computed(() =>
       :content-id="move"
       :fallback="description"
       :context="{ skill: { ...skill, ...value } }"
-      :depth="2"
     />
     <span v-for="id in skillUpgrades(member, move)" :key="id" class="skill-upgrade">
       <MagicStick aria-hidden="true" />
