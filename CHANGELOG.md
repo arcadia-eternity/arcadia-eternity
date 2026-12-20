@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.0...arcadia-eternity-v7.2.1) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** keep portrait skill callouts and damage clear of battle status panels ([84e7496](https://github.com/arcadia-eternity/arcadia-eternity/commit/84e749672f87e146706dea3c1796ddbb7ffa1ae4))
+
 ## [7.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.1.0...arcadia-eternity-v7.2.0) (2026-12-20)
 
 
