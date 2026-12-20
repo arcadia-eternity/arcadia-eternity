@@ -114,7 +114,7 @@ async function confirmAbandon(serial: number) {
     </div>
     <div v-else-if="incompatible" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
-      <h1>阿卡迪亚<em>远征</em></h1>
+      <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
       <ul class="expedition-slots" aria-label="探索存档">
         <li>
           <span>旧存档 · 版本不匹配</span>
@@ -129,7 +129,7 @@ async function confirmAbandon(serial: number) {
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
       <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" />
-      <h1>阿卡迪亚<em>远征</em></h1>
+      <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
       <div class="voyage-cast">
         <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
       </div>
@@ -292,7 +292,7 @@ async function confirmAbandon(serial: number) {
     height: 42cqh;
   }
   .voyage-home h1 {
-    font-size: min(6cqw, 12cqh);
+    width: min(72cqw, 36cqh);
   }
 }
 @container (width < 950px) and (height < 530px) {

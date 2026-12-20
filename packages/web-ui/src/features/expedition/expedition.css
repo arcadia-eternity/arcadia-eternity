@@ -26,20 +26,13 @@
   text-align: center;
 }
 .voyage-home h1 {
-  font-weight: 1000;
-  font-size: clamp(36px, min(7cqw, 12cqh), 96px);
-  line-height: 1.15;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  paint-order: stroke fill;
-  -webkit-text-stroke: 0.093em #143459;
-  color: #fff;
-  text-shadow:
-    0 0.095em 0.04em #09264c,
-    0 0.15em 0.38em #09123099;
+  width: min(78cqw, 48cqh, 480px);
 }
-.voyage-home h1 em {
-  color: #ffdd62;
+.voyage-home h1 img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3;
 }
 .voyage-cast {
   display: flex;

@@ -18,8 +18,7 @@
             </el-icon>
           </button>
           <div class="relative flex items-center gap-2">
-            <img src="@/assets/logo.png" alt="AE" class="h-7 w-7" />
-            <span class="text-white text-lg font-bold" style="text-shadow: 0 0 8px #409eff">AE</span>
+            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-[min(24vw,108px)] h-auto" />
             <MediaPreloadIndicator />
           </div>
         </div>
@@ -41,14 +40,9 @@
 
       <!-- 桌面端导航 -->
       <div v-else class="flex justify-between items-center px-3 2xl:px-6 h-full">
-        <div class="flex items-center gap-3">
-          <img src="@/assets/logo.png" alt="Arcadia Eternity" class="h-10" />
-          <div class="relative">
-            <span class="block text-white text-2xl font-bold" style="text-shadow: 0 0 8px #409eff">{{
-              spaciousNavigation ? 'Arcadia Eternity' : 'AE'
-            }}</span>
-            <MediaPreloadIndicator />
-          </div>
+        <div class="relative">
+          <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-36 h-auto" />
+          <MediaPreloadIndicator />
         </div>
         <div class="desktop-navigation flex gap-1 2xl:gap-2 items-center">
           <el-button
@@ -145,8 +139,7 @@
       <div class="h-full flex flex-col bg-white">
         <div class="flex justify-between items-center p-4 border-b border-gray-200 bg-gray-50">
           <div class="flex items-center gap-3">
-            <img src="@/assets/logo.png" alt="Arcadia Eternity" class="h-8 w-8" />
-            <span class="text-xl font-bold text-gray-800">Arcadia Eternity</span>
+            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-40 h-auto" />
           </div>
           <button
             aria-label="关闭导航"
