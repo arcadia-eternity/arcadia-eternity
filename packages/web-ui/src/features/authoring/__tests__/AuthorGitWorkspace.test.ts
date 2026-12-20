@@ -120,3 +120,32 @@ it.each([false, true])(
     }
   },
 )
+
+it('renders both sides of a plain unified diff without syntax highlighting', async () => {
+  // jsdom has no canvas text metrics. DiffView measures line numbers when wrapping.
+  const prototype: { getContext(type: '2d'): { measureText(text: string): { width: number } } | null } =
+    HTMLCanvasElement.prototype
+  const canvas = vi.spyOn(prototype, 'getContext').mockReturnValue({ measureText: () => ({ width: 8 }) })
+  vi.mocked(authorCall).mockImplementation(async input =>
+    input.operation === 'diff'
+      ? {
+          patch:
+            'diff --git a/test.ts b/test.ts\n--- a/test.ts\n+++ b/test.ts\n@@ -1,2 +1,2 @@\n context\n-removed\n+added\n',
+        }
+      : { repository: true, branch: 'main', files: [{ path: 'test.ts', changed: true }] },
+  )
+  const wrapper = mount(AuthorGitWorkspace, {
+    props: { project: 'pack', projectName: 'Frost', message: '', dirty: false, running: false, hasLock: true },
+    global: { stubs: { CreatorGitHubPanel: true } },
+  })
+  try {
+    await flushPromises()
+    const diff = wrapper.get('.diff').text()
+    expect(diff).toContain('context')
+    expect(diff).toContain('removed')
+    expect(diff).toContain('added')
+  } finally {
+    canvas.mockRestore()
+    wrapper.unmount()
+  }
+})

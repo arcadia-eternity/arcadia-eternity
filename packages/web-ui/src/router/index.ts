@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory, createWebHashHistory, type RouteRecordRaw } from 'vue-router'
-import LobbyView from '../pages/lobbyPage.vue'
 // import BattleView from '../pages/battlePage.vue'
 const BattleView = () => import('../pages/battlePage.vue')
 // import LocalBattlePage from '../pages/localBattlePage.vue'
@@ -8,7 +7,6 @@ const LocalBattlePage = () => import('../pages/localBattlePage.vue')
 // 路由守卫
 import { battleGuard } from './guards'
 const TeamBuilder = () => import('@/pages/teamBuilder.vue')
-const AccountPage = () => import('@/pages/accountPage.vue')
 import { isDesktop, isStaticMode } from '@/utils/env'
 import { captureOAuthCallbackAtBoot } from '@/services/serverSession'
 
@@ -98,24 +96,6 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '编辑内容包' },
   },
   {
-    path: '/',
-    alias: '/lobby',
-    name: 'Lobby',
-    beforeEnter: route => {
-      if (route.query.entry === 'management') return { path: '/management', query: { target: 'server' } }
-      return true
-    },
-    component: LobbyView,
-    meta: {
-      title: '对战大厅',
-      requiresServer: true,
-    },
-  },
-  {
-    path: '/matchmaking',
-    redirect: { name: 'Lobby' },
-  },
-  {
     path: '/battle',
     name: 'Battle',
     component: BattleView,
@@ -128,17 +108,6 @@ const routes: RouteRecordRaw[] = [
     meta: {
       title: '对战界面',
       requiresBattle: true, // 需要有效对战会话
-    },
-  },
-  {
-    path: '/room/:roomCode',
-    name: 'PrivateRoom',
-    component: () => import('@/pages/PrivateRoomPage.vue'),
-    props: true,
-    meta: {
-      title: '私人房间',
-      requiresServer: true,
-      requiresAuth: false, // 私人房间不需要强制认证
     },
   },
   {
@@ -171,15 +140,6 @@ const routes: RouteRecordRaw[] = [
     component: LocalBattlePage,
     meta: {
       title: '本地对战测试',
-    },
-  },
-  {
-    path: '/account',
-    name: 'Account',
-    component: AccountPage,
-    meta: {
-      title: '账户管理',
-      serverOnly: true,
     },
   },
 
@@ -249,6 +209,52 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
+// Keep the build flag next to the imports so static builds drop the entire online branch.
+if (import.meta.env.VITE_STATIC_MODE === '1') {
+  routes.unshift({ path: '/', redirect: '/local-battle' })
+} else {
+  routes.push(
+    {
+      path: '/',
+      alias: '/lobby',
+      name: 'Lobby',
+      beforeEnter: route => {
+        if (route.query.entry === 'management') return { path: '/management', query: { target: 'server' } }
+        return true
+      },
+      component: () => import('../pages/lobbyPage.vue'),
+      meta: {
+        title: '对战大厅',
+        requiresServer: true,
+      },
+    },
+    {
+      path: '/matchmaking',
+      redirect: { name: 'Lobby' },
+    },
+    {
+      path: '/room/:roomCode',
+      name: 'PrivateRoom',
+      component: () => import('@/pages/PrivateRoomPage.vue'),
+      props: true,
+      meta: {
+        title: '私人房间',
+        requiresServer: true,
+        requiresAuth: false, // 私人房间不需要强制认证
+      },
+    },
+    {
+      path: '/account',
+      name: 'Account',
+      component: () => import('@/pages/accountPage.vue'),
+      meta: {
+        title: '账户管理',
+        serverOnly: true,
+      },
+    },
+  )
+}
+
 const devOnlyRoutes: RouteRecordRaw[] = []
 
 if (import.meta.env.DEV) {
@@ -275,12 +281,7 @@ if (!isStaticMode) captureOAuthCallbackAtBoot(window.location, window.history)
 
 const router = createRouter({
   history: isStaticMode ? createWebHashHistory() : createWebHistory(import.meta.env.BASE_URL),
-  routes: isStaticMode
-    ? [
-        { path: '/', redirect: '/local-battle' },
-        ...routes.filter(route => !route.meta?.requiresServer && !route.meta?.serverOnly),
-      ]
-    : routes,
+  routes,
   scrollBehavior(_to, _from, savedPosition) {
     return savedPosition || { top: 0 }
   },

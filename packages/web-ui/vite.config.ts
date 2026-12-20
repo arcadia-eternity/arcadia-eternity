@@ -40,6 +40,7 @@ function buildCommitHash(): string {
 export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   const expedition = expeditionPlugin()
   const toy = mode === 'expedition-toy'
+  const staticMode = process.env.VITE_STATIC_MODE === '1'
   const env = loadEnv(mode, process.cwd())
   const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
@@ -64,7 +65,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
   })
   return {
     publicDir: toy ? false : 'public',
-    base: toy || process.env.VITE_STATIC_MODE === '1' ? './' : '/',
+    base: toy || staticMode ? './' : '/',
     define: {
       ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
@@ -125,6 +126,16 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
       expedition(),
+      {
+        // AuthorGitWorkspace uses plain diffs. Skip the default registry of every
+        // highlight.js grammar without changing lowlight for other consumers.
+        name: 'plain-git-diff',
+        apply: 'build',
+        transform(code, id) {
+          if (!normalizePath(id).endsWith('/@git-diff-view/lowlight/dist/esm/index.mjs')) return
+          return code.replace('createLowlight(all)', 'createLowlight()')
+        },
+      },
       toy && {
         name: 'toy-svg-references',
         enforce: 'pre',
@@ -184,11 +195,11 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       vueDevTools(),
       tailwindcss(),
       AutoImport({
-        dts: !toy,
+        dts: !toy && !staticMode,
         resolvers: [ElementPlusResolver()],
       }),
       Components({
-        dts: !toy,
+        dts: !toy && !staticMode,
         resolvers: [ElementPlusResolver()],
       }),
       viteStaticCopy({
