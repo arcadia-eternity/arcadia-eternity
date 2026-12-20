@@ -5,6 +5,7 @@ import { movies } from 'virtual:expedition/manifest'
 import { hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
+  standardLength,
   journeyBattleInput,
   bossStatus,
   expeditionBackground,
@@ -71,6 +72,7 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
@@ -267,6 +269,14 @@ onBeforeUnmount(() => {
     :scene-background="sceneBackground"
     skip-loading-screen
   >
+    <template #progress>
+      <div class="expedition-progress">
+        <span
+          >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
+        >
+        <progress aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+      </div>
+    </template>
     <template #commands="{ tab, actions, submit, close }">
       <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
     </template>
@@ -298,6 +308,38 @@ onBeforeUnmount(() => {
   </Teleport>
 </template>
 <style scoped>
+.expedition-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #ffda8e;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.expedition-progress small {
+  color: #d2dce5;
+}
+.expedition-progress progress {
+  appearance: none;
+  width: 100px;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: #405263;
+}
+.expedition-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+.expedition-progress progress::-webkit-progress-value {
+  background: #ffcf71;
+}
+.expedition-progress progress::-moz-progress-bar {
+  background: #ffcf71;
+}
+
 .boss-signal {
   position: absolute;
   left: 50%;

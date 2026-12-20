@@ -26,6 +26,9 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   await expect(page.locator('.battle-scene')).toBeVisible()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await expect(skill).toBeEnabled({ timeout: 45_000 })
+  const progress = page.getByRole('progressbar', { name: '远征战次' })
+  await expect(progress).toHaveJSProperty('value', 1)
+  await expect(progress).toHaveJSProperty('max', 60)
   const navigation = page.locator('.site-navigation')
   await expect(navigation).toBeHidden({ timeout: 1000 })
   if (media === 'swf') {

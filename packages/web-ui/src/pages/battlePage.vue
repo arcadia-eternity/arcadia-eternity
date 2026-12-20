@@ -3,7 +3,6 @@ import '@/assets/battle-theme.css'
 import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
 import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
-import BattleFrame from '@/components/battle/BattleFrame.vue'
 import BattleLogDetail from '@/components/battle/BattleLogDetail.vue'
 import BattleStatus from '@/components/battle/BattleStatus.vue'
 import TrainingPanel from '@/components/battle/TrainingPanel.vue'
@@ -354,18 +353,21 @@ const navigateToHome = async () => {
           <div class="battle-hud" :style="{ opacity: isFullyLoaded ? 1 : 0 }">
             <BattleStatus v-if="currentPlayer" :player="currentPlayer" side="left" />
             <div class="battle-hud__center">
-              <BattleFrame />
-              <div class="relative">
-                <div class="battle-hud__round">{{ i18next.t('turn', { ns: 'battle' }) }} {{ currentTurn || 1 }}</div>
+              <div class="battle-hud__plate">
+                <div class="battle-hud__round">
+                  <span>{{ i18next.t('turn', { ns: 'battle' }) }}</span>
+                  <strong>{{ currentTurn || 1 }}</strong>
+                </div>
+                <slot name="progress" />
                 <div v-if="!isReplayMode && !isSpectatorMode" class="battle-hud__timers">
                   <SimpleBattleTimer type="turn" :player-id="currentPlayer?.id" /><SimpleBattleTimer
                     type="total"
                     :player-id="currentPlayer?.id"
                   />
                 </div>
-                <div v-if="globalMarks.length" class="battle-hud__marks">
-                  <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
-                </div>
+              </div>
+              <div v-if="globalMarks.length" class="battle-hud__marks">
+                <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
             <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" />

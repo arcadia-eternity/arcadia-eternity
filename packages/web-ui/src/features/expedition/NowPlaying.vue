@@ -68,6 +68,10 @@ onMounted(() => banner.value?.showPopover?.())
   animation: show 3.6s both;
   pointer-events: none;
 }
+/* Clear the top 144px of the scaled 1600 × 900 battle stage. */
+:global(body:has(.battle-stage) .voyage-track) {
+  top: max(env(safe-area-inset-top), min(9vw, 16vh));
+}
 section {
   min-width: 0;
   overflow-wrap: anywhere;
