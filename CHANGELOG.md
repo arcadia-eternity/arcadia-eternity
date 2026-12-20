@@ -1,5 +1,20 @@
 # Changelog
 
+## [7.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.1.0...arcadia-eternity-v7.2.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **expedition:** show client version on the title screen ([a5e7c98](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e7c987e3168e189fe8d3dc178eb774c527c13a))
+* **web-ui:** support portrait battles and compact battle summaries ([5ced911](https://github.com/arcadia-eternity/arcadia-eternity/commit/5ced911b057970dc7b46ef565f557096c3e1aec5))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** forward the Toy session token to automatic release review ([85fb746](https://github.com/arcadia-eternity/arcadia-eternity/commit/85fb7462c98c5b56bf33c6e1ea853a801549bddd))
+* **expedition:** restore effect tooltips in skill descriptions ([ee7a0d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee7a0d0f463b748a6fa01c812ce23d6d2e319bac))
+* **expedition:** use Toy container controls for landscape fullscreen in battle ([0e182ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e182eff26b8a67d370cdaa10acdae8214ee9423))
+
 ## [7.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.0.1...arcadia-eternity-v7.1.0) (2026-12-20)
 
 
