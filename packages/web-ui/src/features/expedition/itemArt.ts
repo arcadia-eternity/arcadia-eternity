@@ -29,6 +29,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
 
 export interface ItemIcon {
   asset: string
+  markId?: string
 }
 
 const original = (id: number): ItemIcon => ({ asset: 'items-' + id })
@@ -154,12 +155,15 @@ const evolutionChipAssets: Partial<Record<string, number>> = {
   pet_yite: 200312,
 }
 
-export function rewardIcon(id: string, gemFamily?: string): ItemIcon {
+export function rewardIcon(id: string, gemFamily?: string, target?: string): ItemIcon {
   if (itemArt[id]) return { asset: itemArt[id] }
   if (relics[id]) return relics[id]
   if (id === 'purse.3') return original(201088)
   if (id === 'purse.8') return original(201089)
-  if (id === 'emblem' || id.startsWith('emblem.')) return original(401038)
+  if (id === 'emblem' || id.startsWith('emblem.')) {
+    const markId = target?.split('/').slice(1).join('/')
+    return { asset: 'items-emblem', markId }
+  }
   if (id === 'memory-mushroom') return original(400008)
   if (id.startsWith('nature.')) return original(201119)
   if (id.startsWith('chip.')) {
@@ -217,8 +221,9 @@ export function eventOptionIcon(
   option: { key: string; skill?: string; emblem?: string; rewardId?: string; contract?: unknown },
 ): ItemIcon {
   const key = option.key
+  if (option.emblem) return { asset: 'items-emblem', markId: option.emblem }
   if (option.rewardId) return rewardIcon(option.rewardId)
-  if (option.emblem || key === 'emblem') return rewardIcon('emblem')
+  if (key === 'emblem') return rewardIcon('emblem')
   if (key.startsWith('heal-')) return rewardIcon('potion')
   if (key.startsWith('revive/')) return rewardIcon('revive.full')
   if (key.startsWith('recall/')) return optionIcons.recall

@@ -36,3 +36,5 @@ items/ 文件名是原版 ItemConfig 的道具 ID。图标从 res/item/pet/icon/
 能量屏障、捕捉器、星图与星星碎片分别使用原作的五星之护盾（`item/equip/icon/100505.swf`）、捕捉绳（`item/collection/icon/400311.swf`）、极冰罗盘（`item/collection/icon/400386.swf`）和星屑·α（`item/collection/icon/401284.swf`）。其余远征专属遗物使用有填色和明暗的透明矢量插画。
 
 标准远征的 23 种进化芯片使用原作 `item/pet/icon/<ID>.swf` 的独立 `item` 符号，从 ItemConfig 按芯片名匹配。对应形态和原始道具 ID 记录在 Web 端的 `itemArt.ts`。
+
+通用纹章 `items/emblem.png` 原样取自 `seer2-resource/png/markImage/emblem.png`，与基础包的 `mark:default-emblem` 一致。

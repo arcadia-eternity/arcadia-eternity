@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { expeditionArt } from './expeditionArt'
 import type { ItemIcon } from './itemArt'
+import MarkIcon from '@/components/MarkIcon.vue'
 import ExpeditionImage from './ExpeditionImage.vue'
 
 const props = defineProps<{ icon: ItemIcon }>()
@@ -14,7 +15,9 @@ watch(source, () => {
 
 <template>
   <span class="item-art" aria-hidden="true">
+    <MarkIcon v-if="icon.markId" :mark-id="icon.markId" />
     <ExpeditionImage
+      v-else
       :asset="source && !failed ? icon.asset : 'items-201080'"
       alt=""
       draggable="false"
@@ -37,5 +40,10 @@ watch(source, () => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.item-art .mark-icon {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0 !important;
 }
 </style>

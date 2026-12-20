@@ -406,3 +406,6 @@
 - id: expedition-items-emblem-sensor
   kind: image
   source: assets/items/emblem-sensor.webp
+- id: expedition-items-emblem
+  kind: image
+  source: assets/items/emblem.png

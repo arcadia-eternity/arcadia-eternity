@@ -142,7 +142,7 @@ const rewards = computed(() =>
       key,
       from,
       rarity: d.rarity,
-      art: rewardIcon(key, d.gem?.family),
+      art: rewardIcon(key, d.gem?.family, single),
       capsule: capsules.get(key),
       name: name(key, from),
       disabled: preserving.value
@@ -263,6 +263,8 @@ const targetOptions = computed(() =>
         return {
           target,
           species: m ? data.getSpecies(m.species) : undefined,
+          emblem:
+            item(selected.value).category === 'emblem' ? rewardIcon(selected.value, undefined, target) : undefined,
           title: displayTarget(target),
           disabled: !available(selected.value, target, selectedSource.value),
           changes: skillChanges(state.value.run, item(selected.value), target),
@@ -346,6 +348,7 @@ const targetOptions = computed(() =>
           :disabled="row.disabled"
           @click="execute(action(selected, row.target, selectedSource))"
         >
+          <ItemIcon v-if="row.emblem" :icon="row.emblem" />
           <PetIcon v-if="row.species" aria-hidden="true" :species="row.species" :id="row.species.num" />
           <span
             >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small>
