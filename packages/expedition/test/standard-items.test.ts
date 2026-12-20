@@ -59,13 +59,14 @@ it('rolls one IV above its current value and shares the roll with the collection
   const supreme = standardRewards
     .item('training.iv.supreme')
     .apply(c, 'lead/hp', standardRewards.benefits(c.run), content)
-  expect(supreme.run.team[0].ivs.hp).toBe(13)
+  expect(supreme.run.team[0].ivs.hp).toBe(31)
   expect(supreme.profile.collection.base.best.hp).toBe(31)
 
   for (const [key, value] of [
     ['basic', 20],
     ['medium', 25],
     ['high', 30],
+    ['supreme', 31],
   ] as const) {
     const fruit = standardRewards.item('training.iv.' + key)
     expect(fruit.targets(c.run)).toContain('lead/hp')

@@ -71,13 +71,13 @@ function effort(id: string, amount: number, title: string, rarity: Rarity): Rewa
     },
   }
 }
-function aptitude(key: string, title: string, rarity: Rarity, floor?: number): Reward {
+function aptitude(key: string, title: string, rarity: Rarity, floor: number): Reward {
   const fruitId = 'training.iv.' + key
   return {
     id: fruitId,
     ivFloor: floor,
     title: title + '资质果实',
-    detail: floor ? '单项资质随机提升至 ' + floor + '～31，永久保留较高值' : '单项资质永久 +1',
+    detail: floor === 31 ? '指定单项资质永久提升至 31' : '单项资质随机提升至 ' + floor + '～31，永久保留较高值',
     category: 'training',
     rarity,
     targets: r =>
@@ -96,19 +96,17 @@ function aptitude(key: string, title: string, rarity: Rarity, floor?: number): R
       const current = member.ivs[stat]
       const { seed, wins, phase } = c.run
       const sequence = phase.kind === 'reward' ? phase.sequence : 0
-      const value = floor
-        ? new GameRng(identity(seed, wins, sequence, fruitId, target, current)).nextInt(
-            Math.max(floor, current + 1),
-            31,
-          )
-        : current + 1
+      const value = new GameRng(identity(seed, wins, sequence, fruitId, target, current)).nextInt(
+        Math.max(floor, current + 1),
+        31,
+      )
       const next = modify(c, id, m => ({ ...m, ivs: { ...m.ivs, [stat]: value } }))
       const family = content.forSpecies(member.species)
       const { collection } = c.profile
       if (!family || !collection[family.id]) return next
       const record = collection[family.id]
       const previous = record.best[stat]
-      const best = { ...record.best, [stat]: floor ? Math.max(previous, value) : Math.min(31, previous + 1) }
+      const best = { ...record.best, [stat]: Math.max(previous, value) }
       return {
         ...next,
         profile: {
@@ -161,7 +159,7 @@ export const standardEconomy: Economy = {
     aptitude('basic', '初级', 'common', 20),
     aptitude('medium', '中级', 'rare', 25),
     aptitude('high', '高级', 'epic', 30),
-    aptitude('supreme', '至尊', 'legendary'),
+    aptitude('supreme', '至尊', 'legendary', 31),
     effort('training.10', 60, '初级学习力果实', 'common'),
     effort('training.15', 100, '中级学习力果实', 'rare'),
     effort('training.40', 160, '高级学习力果实', 'epic'),
