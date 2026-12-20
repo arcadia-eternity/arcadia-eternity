@@ -1,3 +1,4 @@
+import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards } from './chips'
 import { researchOptions, growthEvents } from './growthEvents'
@@ -92,7 +93,7 @@ const kitchen: RoadEvent = {
 const sandBottle: RoadEvent = {
   id: 'sand-bottle',
   rare: true,
-  recruits: [{ species: 'pet_luboli', source: '沙爪 · 时沙之瓶的思念' }],
+  recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念' }],
   offer(ctx) {
     const { world, content, current, region, camp } = ctx
     if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
@@ -127,7 +128,7 @@ const sandBottle: RoadEvent = {
           })),
       })
     }
-    if (options.length === 1) options.push(share(ctx, 'guest', '唤醒路边的鲁鲁', species))
+    if (options.length === 1) options.push(share(ctx, 'guest', '收集六颗温暖之心，唤醒鲁鲁', 'pet_lulu'))
     return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', weight: 8, options }
   },
 }
@@ -433,5 +434,6 @@ export function standardEvents(
     ...remainingEvents,
     ...growthEvents,
     campEvent(branches),
+    ...(families ? [fishingLesson, guestStories] : []),
   ]
 }

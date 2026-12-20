@@ -27,7 +27,7 @@ function learnOrdinary(index: ContentIndex, m: Member, species: string, level: n
   )
   return selectLoadout(index, pool, m.skills)
 }
-function loadout(index: ContentIndex, species: string, level: number, strict: boolean) {
+export function loadout(index: ContentIndex, species: string, level: number, strict: boolean) {
   const pool = ordinaryMoves(index, species, level)
   const latest = strict ? selectLoadout(index, [...pool].reverse()).reverse() : pool.slice(-maxEquippedSkills)
   const attack = (move: string) => {

@@ -110,7 +110,13 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       refusal.actions.execute(refusal.choose('pass'))
       const safe = restored(route, refusal.actions.checkpoint.state)
       assert(!safe.run.contract)
-      assert.deepEqual(roadWindow(route, safe).offers, actions.offers)
+      // Passing a regular road event spends one peaceful stop. Compare the
+      // entire next offer with an independent cursor on the same seed and path.
+      assert.equal(safe.run.wins, i + 1)
+      assert.equal(safe.run.peacefulStops, (c.run.peacefulStops ?? 0) + 1)
+      assert.deepEqual(safe.profile, c.profile)
+      const expected = roadWindow(route, { ...c, run: { ...c.run, wins: i + 1 } })
+      assert.deepEqual(roadWindow(route, safe).offers, expected.offers)
       actions.actions.execute(actions.choose('rescue'))
       const start = restored(route, actions.actions.checkpoint.state)
       const rescued = await win(host, route, start)

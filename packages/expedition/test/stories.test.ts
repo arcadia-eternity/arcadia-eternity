@@ -368,7 +368,7 @@ it('makes the bounty an exclusive choice between hatching and a non-shiny hidden
   expect(recruit.profile.collection[f.id].shiny).toBeFalsy()
 })
 
-it('covers four gates and both twin orders without committing a missing second slot', () => {
+it('offers four gates and both twin orders on a fresh profile without committing a missing second slot', () => {
   const { c } = sample('ingvar', 'grass')
   const gate = event('ingvar')
   const campaign = standardCampaign(content, 'profile')
@@ -611,4 +611,9 @@ it('allows following the gems to recruit an Yite in place of a wild encounter', 
   expect(adopted.run.wins).toBe(c.run.wins + 1)
   expect(adopted.run.team.at(-1)?.species).toBe('pet_yite')
   expect(adopted.profile.collection.yite.captured).toBe(1)
+})
+
+it('offers the laboratory on the first visit without a flame contest record', () => {
+  const { c, choose } = sample('yite-research', 'ground')
+  expect(choose(c, 'adopt').run.team.at(-1)?.species).toBe('pet_yite')
 })

@@ -635,7 +635,7 @@ it('chooses between awakening and keeping sand, then preserves one free ordinary
       const guest = roadWindow(route, state)
       guest.actions.execute(guest.choose('guest'))
       const invited = guest.actions.checkpoint.state
-      expect(invited.run.team.at(-1)?.species).toBe('pet_luboli')
+      expect(invited.run.team.at(-1)?.species).toBe('pet_lulu')
       expect(invited.run.relics.hourglass).toBeUndefined()
       expect(invited.profile.collection.lulu).toBeDefined()
       choice.actions.execute(choice.choose('keep'))
