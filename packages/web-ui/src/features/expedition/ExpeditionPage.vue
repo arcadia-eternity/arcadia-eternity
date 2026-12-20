@@ -133,9 +133,28 @@ async function confirmAbandon(serial: number) {
         </li>
       </ul>
     </div>
-    <div v-else-if="!environment || !content || !saves || !campaign || !saved" class="voyage-center" role="status">
-      {{ loading.label }}… {{ loading.percent }}%
-      <progress class="voyage-loading" :value="loading.percent" max="100" aria-label="远征加载进度" />
+    <div
+      v-else-if="!environment || !content || !saves || !campaign || !saved"
+      class="voyage-center launch"
+      role="status"
+    >
+      <svg class="ridge" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
+        <path
+          fill="#175276"
+          d="M0 0 160 104 246 61 430 186 518 153 600 210 737 124 800 148 970 38 1040 84 1200 0V320H0Z"
+        />
+        <path fill="#103756" d="M0 30 90 88 148 76 370 215 488 182 615 240 830 158 873 170 1090 54 1200 106V320H0Z" />
+        <path fill="#08233d" d="M0 81 185 175 280 154 558 271 770 220 834 232 1040 142 1110 148 1200 93V320H0Z" />
+        <path fill="#06182c" d="M0 166 140 202 180 193 410 260 690 290 970 228 1010 232 1200 158V320H0Z" />
+      </svg>
+      <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+      <div class="launch-meter">
+        <div class="launch-track" role="progressbar" aria-label="远征加载进度" :aria-valuenow="loading.percent">
+          <i :style="{ width: loading.percent + '%' }" />
+        </div>
+        <span>{{ loading.label }}…</span>
+        <strong>{{ loading.percent }}%</strong>
+      </div>
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
@@ -219,10 +238,71 @@ async function confirmAbandon(serial: number) {
 :global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])) {
   display: none;
 }
-.voyage-loading {
-  width: min(65cqw, 280px);
-  height: 12px;
-  accent-color: var(--battle-cyan);
+.launch {
+  position: relative;
+  box-sizing: border-box;
+  isolation: isolate;
+  gap: 9cqh;
+  background: radial-gradient(ellipse at 50% 85%, #389dc0, #10446b 43%, #06162f 90%);
+}
+.ridge {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 42%;
+  z-index: -1;
+}
+.launch img {
+  width: min(82cqw, 86cqh, 560px);
+  aspect-ratio: 3;
+}
+.launch-meter {
+  width: min(75cqw, 76cqh, 456px);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 12px;
+  text-align: left;
+  color: #fff;
+  font-weight: 700;
+  text-shadow: 0 2px 4px #03132b;
+}
+.launch-meter strong {
+  color: var(--battle-gold);
+  font-size: 1.35em;
+  font-style: italic;
+}
+.launch-track {
+  grid-column: 1 / -1;
+  padding: 3px;
+  border: 1px solid #a9e9ff;
+  border-radius: 8px;
+  background: #04152c;
+  box-shadow: 0 4px 12px #02102880;
+}
+.launch-track i {
+  display: block;
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #168aff, var(--battle-cyan), #fff);
+}
+.launch-track i::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  top: -3px;
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  border: 2px solid white;
+  box-sizing: border-box;
+  background: var(--battle-gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .launch-track i {
+    transition: width 200ms ease-out;
+  }
 }
 .camp-preload {
   position: absolute;
