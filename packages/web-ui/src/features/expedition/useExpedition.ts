@@ -1,4 +1,4 @@
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { usesWebInstallation } from '@/services/webInstallation'
 import { startupSteps } from './startup'
 import { nanoid } from 'nanoid'
@@ -18,6 +18,7 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/browser'
+import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
 import { useToyOwner } from './cloudOwner'
 import { usePlayerStore } from '@/stores/player'
 import { profileReady, profileStatus } from '@/services/profile'
@@ -27,11 +28,15 @@ export function useExpedition(devStore?: () => SaveStore) {
   const toy = import.meta.env.MODE === 'expedition-toy'
   const player = toy ? undefined : usePlayerStore()
   const toyOwner = toy ? useToyOwner() : undefined
+  provide(
+    battleLogPlayerName,
+    computed(() => (toyOwner ? toyOwner.name.value : player?.name)),
+  )
   const accountKey = computed(() =>
     devStore
       ? 'expedition-dev'
       : toyOwner
-        ? toyOwner.value
+        ? toyOwner.account.value
         : player?.isInitialized && profileReady()
           ? player.id
           : undefined,

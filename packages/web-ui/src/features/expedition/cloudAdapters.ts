@@ -67,7 +67,7 @@ export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSi
 }
 export interface ToyStorage {
   isSupport(method: string): Promise<boolean>
-  getUserProfile(): Promise<{ toyOpenId?: string }>
+  getUserProfile(): Promise<{ toyOpenId?: string; nickname?: string }>
   getCloudStorage(keys: string[]): Promise<Record<string, string>>
   setCloudStorage(items: Record<string, string>): Promise<void>
 }
@@ -134,10 +134,13 @@ export function toySDK() {
   return (window as Window & { toy?: ToyStorage }).toy
 }
 export async function toyAccount(sdk: ToyStorage, signal: AbortSignal, timeout?: number) {
-  const { toyOpenId } = await callHost(sdk, signal, () => sdk.getUserProfile(), timeout)
+  return (await toyProfile(sdk, signal, timeout)).account
+}
+export async function toyProfile(sdk: ToyStorage, signal: AbortSignal, timeout?: number) {
+  const { toyOpenId, nickname } = await callHost(sdk, signal, () => sdk.getUserProfile(), timeout)
   signal.throwIfAborted()
   if (typeof toyOpenId !== 'string' || !toyOpenId.trim()) throw Error('无法确认 Toy 账号')
-  return sha256Hex(toyOpenId)
+  return { account: sha256Hex(toyOpenId), name: typeof nickname === 'string' ? nickname.trim() : '' }
 }
 export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<CloudSlot> {
   if (

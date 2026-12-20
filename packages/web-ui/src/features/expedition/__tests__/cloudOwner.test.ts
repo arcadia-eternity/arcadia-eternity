@@ -13,7 +13,7 @@ const host = (getUserProfile: () => Promise<{ toyOpenId?: string }>) => {
 }
 const probe = () =>
   mount({
-    setup: () => ({ account: useToyOwner() }),
+    setup: useToyOwner,
     template: '<span>{{account}}</span>',
   })
 
@@ -23,7 +23,7 @@ it('changes Toy slots in one tab and ignores stale foreground lookups', async ()
     expect(view.text()).toBe('local')
     let id = 'one'
     let next: Promise<{ toyOpenId?: string }> | undefined
-    const get = vi.fn(() => next ?? Promise.resolve({ toyOpenId: id }))
+    const get = vi.fn(() => next ?? Promise.resolve({ toyOpenId: id, nickname: ` 用户${id} ` }))
     host(get)
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
@@ -40,14 +40,17 @@ it('changes Toy slots in one tab and ignores stale foreground lookups', async ()
     release()
     await flushPromises()
     expect(view.text()).toBe(sha256Hex('two'))
+    expect(view.vm.name).toBe('用户two')
     get.mockRejectedValueOnce(Error('offline'))
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view.text()).toBe(sha256Hex('two'))
+    expect(view.vm.name).toBe('用户two')
     id = ''
     window.dispatchEvent(new Event('focus'))
     await flushPromises()
     expect(view.text()).toBe('local')
+    expect(view.vm.name).toBe('')
   } finally {
     view.unmount()
   }

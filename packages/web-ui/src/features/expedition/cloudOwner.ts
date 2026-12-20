@@ -1,9 +1,10 @@
-import { onUnmounted, provide, ref } from 'vue'
+import { computed, onUnmounted, provide, ref } from 'vue'
 import { toyGuest } from '@arcadia-eternity/expedition/browser'
-import { toyAccount, toySDK, recheckToyAccount } from './cloudAdapters'
+import { toyProfile, toySDK, recheckToyAccount } from './cloudAdapters'
 
 export function useToyOwner() {
-  const toyOwner = ref<string>()
+  const profile = ref<{ account: string; name: string }>()
+  const guest = { account: toyGuest, name: '' }
   let pending: AbortController | undefined
   let activeHost = toySDK()
   async function refresh() {
@@ -13,18 +14,18 @@ export function useToyOwner() {
     const sdk = toySDK()
     if (activeHost !== sdk) {
       // Never leave an old user's save visible while a new host is resolving.
-      toyOwner.value = undefined
+      profile.value = undefined
       activeHost = sdk
     }
     try {
-      const account = sdk ? await toyAccount(sdk, controller.signal, 2000) : toyGuest
-      if (!controller.signal.aborted) toyOwner.value = account
+      const resolved = sdk ? await toyProfile(sdk, controller.signal, 2000) : guest
+      if (!controller.signal.aborted) profile.value = resolved
     } catch (e) {
       if (controller.signal.aborted) return
       if (sdk !== toySDK()) return void refresh()
       // A missing ID means a guest. Transient network problems must not
       // abandon an already-open local adventure.
-      if (!toyOwner.value || (e instanceof Error && e.message === '无法确认 Toy 账号')) toyOwner.value = toyGuest
+      if (!profile.value || (e instanceof Error && e.message === '无法确认 Toy 账号')) profile.value = guest
     }
   }
   function foreground() {
@@ -44,5 +45,5 @@ export function useToyOwner() {
     window.removeEventListener('pageshow', foreground)
   })
   void refresh()
-  return toyOwner
+  return { account: computed(() => profile.value?.account), name: computed(() => profile.value?.name) }
 }
