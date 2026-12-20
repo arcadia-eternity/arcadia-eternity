@@ -156,7 +156,7 @@ test('visits the merchant as a road event after supplies', async ({ page }) => {
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
   await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
-    await (await import(path)).stageOrdinaryReward(true)
+    await (await import(path)).stageOrdinaryReward({ merchant: true })
   })
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
@@ -167,16 +167,11 @@ test('visits the merchant as a road event after supplies', async ({ page }) => {
   await button('结束补给').click()
   const dialogue = page.getByRole('dialog', { name: '巡回商人' })
   await expect(dialogue).toBeVisible()
-  await expect(
-    dialogue
-      .getByRole('button', { name: /逛.*柜/ })
-      .first()
-      .locator('.item-art svg'),
-  ).toBeVisible()
-  await dialogue
-    .getByRole('button', { name: /逛.*柜/ })
-    .first()
-    .click()
+  const counter = dialogue.getByRole('button', { name: /逛.*柜/ }).first()
+  const icon = counter.locator('.item-art img')
+  await expect(icon).toBeVisible()
+  await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
+  await counter.click()
   const market = page.locator('.market')
   await expect(market.getByRole('heading', { name: '巡回商人' })).toBeVisible()
   await expect(market.locator('[data-source="shop"]').first()).toBeVisible()
@@ -444,7 +439,7 @@ test('the bag cancels training without claiming and applies a gem to a legal slo
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
   await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
-    await (await import(path)).stageOrdinaryReward(false, true)
+    await (await import(path)).stageOrdinaryReward({ bagItems: true })
   })
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45000 })
@@ -472,7 +467,7 @@ test('aptitude fruit previews and raises only the chosen stat', async ({ page })
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
   await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
-    await (await import(path)).stageOrdinaryReward(false, true)
+    await (await import(path)).stageOrdinaryReward({ bagItems: true })
   })
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45000 })
@@ -483,13 +478,49 @@ test('aptitude fruit previews and raises only the chosen stat', async ({ page })
   await expect(bag.locator('.training-total')).toHaveCount(0)
   await expect(bag.locator('.training-stats button:disabled')).toHaveCount(5)
   const atk = bag.locator('.training-stats button:enabled')
-  await expect(atk).toContainText(/物攻23 → 30\+7/)
+  await expect(atk).toHaveText('物攻23 → 30～31')
   await expect(bag.locator('.training-confirm')).toBeDisabled()
   await atk.click()
-  await expect(bag.locator('.training-confirm')).toContainText('+7')
+  await expect(bag.locator('.training-confirm')).toHaveText('使用 · 物攻')
   await bag.locator('.training-confirm').click()
   await expect(fruit).toContainText('已领取')
   await page.getByRole('button', { name: '整备队伍', exact: true }).click()
   const stats = page.getByRole('row', { name: /资质/ }).locator('td')
-  await expect(stats).toHaveText(['30', '30', '30', '30', '30', '30'])
+  // This seeded first victory rolls 31 for the chosen attack stat.
+  await expect(stats).toHaveText(['31', '31', '31', '31', '31', '31'])
+})
+
+test('portrait swipes from party portraits and skill notices scroll the interlude', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.setViewportSize({ width: 390, height: 700 })
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageOrdinaryReward({ withMoves: true })
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45000 })
+  const screen = page.locator('.exp-interlude')
+  const avatar = screen.locator('.itinerary-body .party-avatar').first()
+  const notice = screen.locator('.notice-bubble').filter({ hasText: '学会新技能' }).first()
+  await expect(notice).toBeVisible()
+  const touch = await page.context().newCDPSession(page)
+  for (const target of [avatar, notice]) {
+    await target.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const before = await screen.evaluate(el => el.scrollTop)
+    const box = (await target.boundingBox())!
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 6; i++)
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + 15 * i }] })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect.poll(() => screen.evaluate(el => el.scrollTop)).toBeLessThan(before - 20)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  }
+  await touch.detach()
+  await avatar.click()
+  await expect(page.getByRole('dialog', { name: '整备队伍' })).toBeVisible()
 })

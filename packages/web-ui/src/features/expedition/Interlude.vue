@@ -215,6 +215,12 @@ function changeRoad(next: Journey) {
   .interlude-layout :deep(.itinerary) {
     grid-column: 1;
     height: auto;
+    overflow: visible;
+  }
+  /* The stacked layout scrolls as a single page, including the party and notices. */
+  .interlude-layout :deep(.itinerary-body) {
+    overflow: visible;
+    overscroll-behavior: auto;
   }
   .interlude-layout :deep(.market) {
     height: min(70cqh, 620px);

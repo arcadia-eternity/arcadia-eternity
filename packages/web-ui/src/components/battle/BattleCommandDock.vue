@@ -94,7 +94,7 @@ const view = useBattleViewStore()
   <section
     class="battle-dock"
     :class="{
-      'battle-dock--skills': !spectator && !opponentsOpen && !extra && panel === 'skills' && skills.length <= 5,
+      'battle-dock--five-skills': !spectator && !opponentsOpen && !extra && panel === 'skills' && skills.length === 5,
     }"
     data-testid="battle-command-dock"
   >
