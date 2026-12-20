@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.1...arcadia-eternity-v7.2.2) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** align four-skill portrait battles and restore expedition scrolling ([f54bb2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/f54bb2c69652ff899b755193bfbda6f344b8c214))
+
 ## [7.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.0...arcadia-eternity-v7.2.1) (2026-12-20)
 
 
