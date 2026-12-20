@@ -33,6 +33,7 @@ it.each(['joseph', 'satan'])(
         .map(f => f.line)
         .join(''),
     ).not.toMatch(/约瑟|撒旦/)
+    expect(frames.map(f => f.anonymous).join('')).not.toMatch(/约瑟|撒旦|冥王|守关者|守护者/)
     expect(frames.at(-2)!.line).toContain(story === 'joseph' ? '约瑟' : '冥王')
     expect(frames[0].scene.place).not.toBe(frames.at(-1)!.scene.place)
     expect(frames).toEqual(wins.map(w => storyCue(story, w)))

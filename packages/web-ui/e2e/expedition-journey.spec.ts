@@ -40,6 +40,8 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   await expect(next).toBeEnabled()
   await expect(page.locator('.battle-scene')).toHaveCount(0)
   const choice = page.locator('.path-choice')
+  await expect(choice.locator('.path-opponent, .path-details b')).toHaveCount(0)
+  await expect(choice).not.toContainText('Lv.')
   const scene = choice.locator('img.path-scene')
   await expect(scene).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => scene.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
@@ -109,6 +111,22 @@ test('a full collection keeps the team visible while finding starters on desktop
   expect(errors).toEqual([])
 })
 
+test('scanner reveals the finale opponent before battle', async ({ page }) => {
+  test.setTimeout(90_000)
+  if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageFinale(true)
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
+  await expect(page.locator('.path-choice .path-opponent')).toBeVisible()
+  await expect(page.locator('.path-details')).toContainText('Lv.')
+  await expect(page.locator('.itinerary .warning')).toContainText('约瑟')
+})
+
 test('renders the finale scenery and battle warning from a fixed checkpoint', async ({ page }) => {
   test.setTimeout(90_000)
   if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
@@ -120,8 +138,10 @@ test('renders the finale scenery and battle warning from a fixed checkpoint', as
   })
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
+  await expect(page.locator('.itinerary .warning, .finale small, .path-opponent')).toHaveCount(0)
   const finale = page.locator('.itinerary .vignette')
   await expect(finale).toContainText('两枚王魄归位')
+  await expect(finale).not.toContainText('约瑟')
   await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
   await page.getByRole('button', { name: '下一战', exact: true }).click()
   await expect(page.locator('.boss-signal')).toContainText('幻空圣斩', { timeout: 45_000 })
@@ -344,6 +364,7 @@ test('choosing a route updates the bottom encounter card and waits for Next Batt
   const next = page.getByRole('region', { name: '下一战' })
   const start = next.getByRole('button', { name: '下一战', exact: true })
   await expect(start).toBeDisabled()
+  await expect(routes.locator('small')).toHaveCount(0)
   const selected = routes.getByRole('button').first()
   const location = await selected.locator('b').innerText()
   await selected.click()

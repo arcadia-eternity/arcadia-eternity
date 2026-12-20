@@ -29,6 +29,7 @@ const world = props.content.world!
 const run = computed(() => props.current.run)
 const forcedEvent = inject(forcedExpeditionEvent, undefined)
 const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
+const reveal = computed(() => road.value.revealEnemies)
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.merchant ?? road.value.event)
 const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
@@ -41,9 +42,9 @@ const omen = computed(() => {
   const index = story.finale ? run.value.wins + story.finale.length - standardLength : -1
   const stop = story.finale?.[index]
   return {
-    scene: { ...frame.scene, species: stop?.roster[0] },
+    scene: { ...frame.scene, species: reveal.value ? stop?.roster[0] : undefined },
     title: stop?.location ?? story.title ?? '沿途异象',
-    text: frame.line,
+    text: reveal.value ? frame.line : frame.anonymous,
   }
 })
 const managing = ref(false)
@@ -230,7 +231,7 @@ function dismissBubble(key: string) {
       </TransitionGroup>
 
       <RoadVignette v-if="omen" v-bind="omen" :key="run.wins" data-testid="expedition-omen" />
-      <div v-if="forecast.warning || (!omen && forecast.hint)" class="warning">
+      <div v-if="reveal && (forecast.warning || (!omen && forecast.hint))" class="warning">
         <p><WarningFilled />{{ forecast.warning ?? forecast.hint }}</p>
         <details v-if="forecast.mechanics?.length">
           <summary>终章机制</summary>
@@ -247,13 +248,14 @@ function dismissBubble(key: string) {
           :class="{ passed: standardLength - forecast.finale.length + i < run.wins }"
         >
           <PetIcon
+            v-if="reveal"
             aria-hidden="true"
             :species="data.getSpecies(stop.roster[0])"
             :id="data.getSpecies(stop.roster[0])?.num"
           />
           <span
             >{{ standardLength - forecast.finale.length + i + 1 }} · {{ stop.location }}
-            <small>{{ stop.roster.map(world.name).join('、') }} Lv.{{ stop.level }}</small></span
+            <small v-if="reveal">{{ stop.roster.map(world.name).join('、') }} Lv.{{ stop.level }}</small></span
           >
         </li>
       </ol>
@@ -272,8 +274,8 @@ function dismissBubble(key: string) {
       </section>
       <section v-if="contract" class="contract" aria-label="委托进度">
         <h3><Guide />第 {{ contract.stage.at + 1 }} 战 · {{ contract.stage.location }}</h3>
-        <span>{{ contract.stage.roster.map(world.name).join('、') }}</span>
-        <span v-if="contract.stage.recruit">招募 · {{ world.name(contract.stage.recruit) }}</span>
+        <span v-if="reveal">{{ contract.stage.roster.map(world.name).join('、') }}</span>
+        <span v-if="reveal && contract.stage.recruit">招募 · {{ world.name(contract.stage.recruit) }}</span>
         <button v-if="!recalling && contract.stage.optional && !contract.arrived" @click="act(road.cancelContract())">
           取消追踪
         </button>
@@ -287,8 +289,8 @@ function dismissBubble(key: string) {
           @click="selectedRoute = o.key"
         >
           <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
-          <small>{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
-          <small v-if="o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
+          <small v-if="reveal">{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
+          <small v-if="reveal && o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
         </button>
       </div>
       <section class="next-battle" aria-label="下一战">
@@ -352,16 +354,21 @@ function dismissBubble(key: string) {
           :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
         >
           <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
-          <PartnerArt :species="offer.stop.roster[0]" class="path-opponent" />
+          <PartnerArt v-if="reveal" :species="offer.stop.roster[0]" class="path-opponent" />
           <span class="path-details"
             ><em>{{ offer.region }} · {{ offer.stop.location }}</em>
-            <b
+            <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
               }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ offer.stop.level }}</b
             >
             <small
-              v-if="road.offers.length > 1 && offer.preview && road.offers.every(option => !option.stop.invitation)"
+              v-if="
+                reveal &&
+                road.offers.length > 1 &&
+                offer.preview &&
+                road.offers.every(option => !option.stop.invitation)
+              "
               >首领 · {{ world.name(offer.preview.roster[0]) }}</small
             >
             <small v-if="offer.scan"
@@ -374,16 +381,18 @@ function dismissBubble(key: string) {
             <small v-if="offer.scouted?.length"
               >探路 ·
               {{
-                offer.scouted.map(p => '第 ' + p.battle + ' 战 ' + p.location + ' ' + world.name(p.species)).join('　')
+                offer.scouted
+                  .map(p => '第 ' + p.battle + ' 战 ' + p.location + (reveal ? ' ' + world.name(p.species) : ''))
+                  .join('　')
               }}</small
             >
-            <small v-if="offer.clue"
+            <small v-if="reveal && offer.clue"
               >第 {{ offer.clue.battle }} 战 · {{ offer.clue.location }}有{{
                 world.name(offer.clue.species)
               }}的踪迹</small
             >
-            <small v-else-if="offer.stop.invitation">战胜后招募</small>
-            <small v-if="contract?.arrived && !contract.stage.optional">{{ contract.stage.detail }}</small>
+            <small v-else-if="reveal && offer.stop.invitation">战胜后招募</small>
+            <small v-if="reveal && contract?.arrived && !contract.stage.optional">{{ contract.stage.detail }}</small>
             <small v-if="contract?.arrived && !contract.stage.optional && contract.stage.objective" class="condition">
               {{ objectiveText(run, contract.stage.objective) }}
             </small>

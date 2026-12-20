@@ -126,7 +126,7 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'scanner',
-    label: '资质扫描仪 · 显示野生资质',
+    label: '资质扫描仪 · 显示敌方阵容和野生资质',
     rarity: 'rare',
     limit: 1,
     available: r => r.wins < 55,

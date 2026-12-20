@@ -176,12 +176,17 @@ export function eventScene(id: string, speaker?: string, location?: string, regi
 interface Chronicle {
   omen: Scenery
   finale: Scenery
+  anonymous: ReadonlyMap<number, string>
   lines: ReadonlyMap<number, string>
 }
 const stories = new Map<string, Chronicle>([
   [
     'joseph',
     {
+      anonymous: new Map([
+        [58, '树影在阶梯上交错。'],
+        [59, '两枚王魄归位。'],
+      ]),
       omen: { place: lake, prop: oracle, mood: 'gold' },
       finale: { place: tide, mood: 'gold' },
       lines: new Map([
@@ -201,6 +206,11 @@ const stories = new Map<string, Chronicle>([
   [
     'satan',
     {
+      anonymous: new Map([
+        [40, '裂隙彼端传来了你的名字。'],
+        [58, '忏悔殿宗的大门缓缓开启。'],
+        [59, '大门轰然合拢。'],
+      ]),
       omen: { place: rift, prop: shadow, mood: 'dusk' },
       finale: { place: temple, mood: 'dusk' },
       lines: new Map([
@@ -224,5 +234,5 @@ export function storyCue(id: string, wins: number) {
   const story = stories.get(id)
   const line = story?.lines.get(wins)
   if (!story || !line) return
-  return { line, scene: wins >= 56 ? story.finale : story.omen }
+  return { line, anonymous: story.anonymous.get(wins) ?? line, scene: wins >= 56 ? story.finale : story.omen }
 }

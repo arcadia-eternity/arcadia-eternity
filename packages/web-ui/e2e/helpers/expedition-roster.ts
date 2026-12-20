@@ -36,7 +36,7 @@ export async function fullCollection() {
 }
 
 // Fixed checkpoint for presenting the finale without playing through the campaign.
-export async function stageFinale() {
+export async function stageFinale(scanner = false) {
   const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -50,6 +50,7 @@ export async function stageFinale() {
       seed,
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
+    if (scanner) c.run.relics.scanner = 1
     while (c.run.wins < 59) {
       const road = roadWindow(content, c)
       c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })

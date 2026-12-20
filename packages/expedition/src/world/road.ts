@@ -226,6 +226,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   return {
     actions,
     offers,
+    revealEnemies: bonuses.scan,
     contract,
     cancelContract,
     passengers: escort?.passengers,

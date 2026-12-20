@@ -587,6 +587,7 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
 it('binds travel and teamwork relics to the actual encounter, lead and participating members', () => {
   const c = start()
   const m = c.run.team[0]
+  expect(roadWindow(game, c).revealEnemies).toBeFalsy()
   c.run.relics = { scanner: 1, potential: 4, battery: 3, baton: 2, dew: 3, homebell: 1 }
   c.run.previousLead = '123456789012345678901'
   const road = roadWindow(game, c)
@@ -594,6 +595,7 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   road.actions.execute(road.proceed(o.key))
   const next = road.actions.checkpoint.state
   if (next.run.phase.kind !== 'battle') throw Error('Expected encounter')
+  expect(road.revealEnemies).toBe(true)
   expect(o.scan).toHaveLength(6)
   const enemy = next.run.phase.encounter.enemies[0]
   expect(Object.fromEntries(o.scan!.map(row => [row.stat, row.value]))).toEqual(enemy.ivs)
