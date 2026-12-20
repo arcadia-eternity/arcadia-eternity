@@ -42,12 +42,18 @@ it('uses original item names and fixed HP recovery for ordinary medicines', () =
   expect(fruit.apply(c, 'lead', bonuses).run.team[0].level).toBe(100)
 })
 
-it('raises team and family IVs independently and caps supreme fruit at 31', () => {
+it('rolls one IV above its current value and shares the roll with the collection', () => {
   const ivs = { ...individualValueSpread(12), atk: 31 }
   const best = { ...individualValueSpread(15), atk: 31, hp: 30 }
   const content = { forSpecies: (id: string) => (id === 'evolved' ? { id: 'base' } : undefined) } as ExpeditionContent
-  let c = {
-    run: { team: [{ id: 'lead', species: 'evolved', ivs }], relics: {} },
+  const c = {
+    run: {
+      seed: 'fruit',
+      wins: 1,
+      phase: { kind: 'reward', sequence: 0 },
+      team: [{ id: 'lead', species: 'evolved', ivs }],
+      relics: {},
+    },
     profile: { collection: { base: { best, candy: 2 } } },
   } as unknown as Journey
   const supreme = standardRewards
@@ -60,24 +66,32 @@ it('raises team and family IVs independently and caps supreme fruit at 31', () =
     ['basic', 20],
     ['medium', 25],
     ['high', 30],
-    ['supreme', 31],
   ] as const) {
     const fruit = standardRewards.item('training.iv.' + key)
     expect(fruit.targets(c.run)).toContain('lead/hp')
     expect(fruit.targets(c.run)).not.toContain('lead/atk')
     const bonuses = standardRewards.benefits(c.run)
     expect(() => fruit.apply(c, 'lead', bonuses, content)).toThrow('Invalid aptitude fruit target')
-    c = fruit.apply(c, 'lead/hp', bonuses, content)
-    expect(c.profile.collection.base).toEqual({ best: { ...best, hp: Math.max(30, value) }, candy: 2 })
-    expect(c.run.team[0].ivs).toEqual({ ...ivs, hp: value })
-    expect(fruit.targets(c.run)).not.toContain('lead/hp')
-    expect(fruit.targets(c.run)).toContain('lead/def')
+    const rolls = new Set<number>()
+    for (let i = 0; i < 128; i++) {
+      const state = { ...c, run: { ...c.run, seed: String(i) } }
+      const use = () => fruit.apply(state, 'lead/def', bonuses, content)
+      const next = use()
+      const def = next.run.team[0].ivs.def
+      rolls.add(def)
+      expect(use()).toEqual(next)
+      expect(next.run.team[0].ivs).toEqual({ ...ivs, def })
+      expect(next.profile.collection.base).toEqual({ best: { ...best, def }, candy: 2 })
+      const hp = fruit.apply(state, 'lead/hp', bonuses, content)
+      expect(hp.profile.collection.base.best.hp).toBe(Math.max(30, hp.run.team[0].ivs.hp))
+    }
+    expect(Math.min(...rolls)).toBe(value)
+    expect(Math.max(...rolls)).toBe(31)
+    const nearMax = { ...c, run: { ...c.run, team: [{ ...c.run.team[0], ivs: { ...ivs, hp: 30 } }] } }
+    const capped = fruit.apply(nearMax, 'lead/hp', bonuses, content)
+    expect(capped.run.team[0].ivs.hp).toBe(31)
+    expect(fruit.targets(capped.run)).not.toContain('lead/hp')
   }
-  const defense = standardRewards
-    .item('training.iv.basic')
-    .apply(c, 'lead/def', standardRewards.benefits(c.run), content)
-  expect(defense.run.team[0].ivs).toEqual({ ...ivs, hp: 31, def: 20 })
-  expect(defense.profile.collection.base.best).toEqual({ ...best, hp: 31, def: 20 })
   expect(best.hp).toBe(30)
   expect(ivs.hp).toBe(12)
 })

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { openActionWindow } from '@arcadia-eternity/battle/systems'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { individualValueSpread, StatType } from '@arcadia-eternity/const'
 import {
   award,
   collect,
@@ -95,6 +95,31 @@ it('hatches in serial order across saves, respecting species pity and excluding 
   expect(profile.collection.dilan.candy).toBe(2)
   expect(h.victory(profileSchema.parse(JSON.parse(JSON.stringify(ready))))).toEqual({ profile, hatched })
   expect(() => h.victory({ ...ready, eggs: [{ ...ready.eggs[1], target: 'sadan' }] })).toThrow()
+})
+it('boosts one non-maxed IV on machine eggs while retaining the original candy roll', () => {
+  for (const [tier, floor] of [
+    ['common', 20],
+    ['rare', 25],
+    ['epic', 30],
+    ['special', 30],
+    ['legendary', 31],
+  ] as const) {
+    for (const source of ['moves', 'legendary'] as const) {
+      for (let serial = 0; serial < 24; serial++) {
+        const p = { ...fresh(), serial: serial + 1 }
+        const egg = { tier, serial, remaining: 1 }
+        const pet = h.victory({ ...p, eggs: [{ ...egg, source }] }).hatched[0]
+        const candy = h.victory({ ...p, eggs: [{ ...egg, source: 'candy', target: pet.family }] }).hatched[0]
+        if (tier === 'legendary' && source === 'legendary') {
+          const banner = h.victory({ ...p, eggs: [{ ...egg, source, target: pet.family }] }).hatched[0]
+          const changed = Object.values(StatType).filter(stat => banner.ivs[stat] !== candy.ivs[stat])
+          expect(changed).toHaveLength(1)
+          expect(banner.ivs[changed[0]]).toBe(31)
+        }
+        expect(Math.max(...Object.values(pet.ivs))).toBeGreaterThanOrEqual(floor)
+      }
+    }
+  }
 })
 it('applies per-stat maxima, ribbon rewards and exclusive candy spending without changing past records', () => {
   const p = collect(content, fresh(), { ...dilan, ivs: { ...individualValueSpread(4), spe: 31 } }, 'hatch')

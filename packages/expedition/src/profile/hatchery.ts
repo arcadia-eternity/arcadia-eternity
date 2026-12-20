@@ -5,6 +5,7 @@ import { z } from 'zod'
 import {
   capacity,
   count,
+  eggIvFloor,
   hatchWins,
   id,
   machine,
@@ -109,6 +110,14 @@ export function createHatchery(content: ExpeditionContent) {
     if (f.egg?.tier !== t) throw Error('Egg target outside pool')
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
+    if (e.source !== 'candy') {
+      const available = Object.values(StatType).filter(stat => ivs[stat] < 31)
+      if (available.length) {
+        const bonus = stream(p, e.serial, 'aptitude')
+        const stat = pick(bonus, available)
+        ivs[stat] = bonus.nextInt(Math.max(eggIvFloor[t], ivs[stat] + 1), 31)
+      }
+    }
     const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
     const rare = f.rare.filter(k => !content.trial(k)?.exclusive)
     const hidden =

@@ -10,6 +10,7 @@ export const count = z.int().nonnegative()
 export const id = z.string().trim().min(1).max(256)
 export const pulls = { regular: 1, plus: 5, premium: 10, gold: 25 } as const
 export const hatchWins = { common: 10, rare: 25, epic: 50, legendary: 100, special: 50 } as const
+export const eggIvFloor = { common: 20, rare: 25, epic: 30, legendary: 31, special: 30 } satisfies Record<Tier, number>
 export const capacity = 99
 export const moveDenominator = {
   normal: { common: 36, rare: 24, epic: 12, legendary: 6, special: 12 },

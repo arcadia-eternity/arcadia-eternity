@@ -1,3 +1,5 @@
+import { GameRng } from '@arcadia-eternity/battle/engine'
+import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
 import { StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
@@ -68,20 +70,18 @@ function effort(amount: number, title: string, rarity: Rarity): Reward {
   }
 }
 function aptitude(key: string, title: string, rarity: Rarity, floor?: number): Reward {
-  const limit = floor ?? 31
-  function raise(values: Member['ivs'], stat: StatType) {
-    return { ...values, [stat]: floor ? Math.max(values[stat], floor) : Math.min(31, values[stat] + 1) }
-  }
+  const fruitId = 'training.iv.' + key
   return {
-    id: 'training.iv.' + key,
+    id: fruitId,
+    ivFloor: floor,
     title: title + '资质果实',
-    detail: floor ? '单项资质永久保底 ' + floor : '单项资质永久 +1',
+    detail: floor ? '单项资质随机提升至 ' + floor + '～31，永久保留较高值' : '单项资质永久 +1',
     category: 'training',
     rarity,
     targets: r =>
       r.team.flatMap(m =>
         Object.values(StatType)
-          .filter(stat => m.ivs[stat] < limit)
+          .filter(stat => m.ivs[stat] < 31)
           .map(stat => m.id + '/' + stat),
       ),
     apply: (c, target, _, content) => {
@@ -89,18 +89,29 @@ function aptitude(key: string, title: string, rarity: Rarity, floor?: number): R
       const [id, field, extra] = target.split('/')
       const member = c.run.team.find(m => m.id === id)
       const stat = Object.values(StatType).find(value => value === field)
-      if (!member || !stat || extra !== undefined || member.ivs[stat] >= limit)
+      if (!member || !stat || extra !== undefined || member.ivs[stat] >= 31)
         throw new Error('Invalid aptitude fruit target')
-      const next = modify(c, id, m => ({ ...m, ivs: raise(m.ivs, stat) }))
+      const current = member.ivs[stat]
+      const { seed, wins, phase } = c.run
+      const sequence = phase.kind === 'reward' ? phase.sequence : 0
+      const value = floor
+        ? new GameRng(identity(seed, wins, sequence, fruitId, target, current)).nextInt(
+            Math.max(floor, current + 1),
+            31,
+          )
+        : current + 1
+      const next = modify(c, id, m => ({ ...m, ivs: { ...m.ivs, [stat]: value } }))
       const family = content.forSpecies(member.species)
       const { collection } = c.profile
       if (!family || !collection[family.id]) return next
       const record = collection[family.id]
+      const previous = record.best[stat]
+      const best = { ...record.best, [stat]: floor ? Math.max(previous, value) : Math.min(31, previous + 1) }
       return {
         ...next,
         profile: {
           ...c.profile,
-          collection: { ...collection, [family.id]: { ...record, best: raise(record.best, stat) } },
+          collection: { ...collection, [family.id]: { ...record, best } },
         },
       }
     },

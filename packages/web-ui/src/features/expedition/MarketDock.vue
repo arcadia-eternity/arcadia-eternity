@@ -236,10 +236,21 @@ const training = computed(() => {
     ? statList.map(stat => {
         const target = member.id + '/' + stat
         const before = member[field][stat]
+        if (reward.ivFloor && options.has(target)) {
+          const low = Math.max(before + 1, reward.ivFloor)
+          return {
+            target,
+            label: stats[stat],
+            before,
+            after: low === 31 ? '31' : low + '～31',
+            gain: low - before,
+            random: true,
+          }
+        }
         const after = options.has(target)
           ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)![field][stat]
           : before
-        return { target, label: stats[stat], before, after, gain: after - before }
+        return { target, label: stats[stat], before, after, gain: after - before, random: false }
       })
     : []
   return { field, total, rows, choice: rows.find(row => row.target === trainingTarget.value && row.gain > 0) }
@@ -328,15 +339,23 @@ const otherTargets = computed(() =>
               <span
                 >{{ row.before }}<template v-if="row.gain > 0"> → {{ row.after }}</template></span
               >
-              <strong v-if="row.gain > 0">+{{ row.gain }}</strong>
-              <small v-else-if="training.field === 'ivs'">已达标</small>
-              <small v-else-if="row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal"
+              <strong v-if="row.gain > 0 && !row.random">+{{ row.gain }}</strong>
+              <small v-else-if="training.field === 'ivs' && !row.gain">已达标</small>
+              <small
+                v-else-if="
+                  training.field === 'evs' &&
+                  (row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal)
+                "
                 >已满</small
               >
             </button>
           </div>
           <button class="training-confirm" type="button" :disabled="!training.choice" @click="confirmTraining">
-            {{ training.choice ? '使用 · ' + training.choice.label + ' +' + training.choice.gain : '使用道具' }}
+            {{
+              training.choice
+                ? '使用 · ' + training.choice.label + (training.choice.random ? '' : ' +' + training.choice.gain)
+                : '使用道具'
+            }}
           </button>
         </div>
         <template v-else>
