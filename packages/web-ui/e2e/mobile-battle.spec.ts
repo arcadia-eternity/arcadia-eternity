@@ -261,3 +261,37 @@ test('portrait keeps the opponent skill and damage clear of both status panels',
     }),
   )
 })
+
+test('four skills form two rows above a separate command row', async ({ page }) => {
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
+  await page.evaluate(async () => {
+    const path = '/src/stores/battle.ts'
+    const { useBattleStore } = await import(/* @vite-ignore */ path)
+    const store = useBattleStore()
+    store.getPetById(store.currentPlayer.activePet).skills.pop()
+  })
+  const skills = page.getByTestId('skill-button')
+  await expect(skills).toHaveCount(4)
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect
+      .poll(() => page.locator('.battle-shell').evaluate(el => Math.round(el.getBoundingClientRect().width)))
+      .toBe(viewport.width)
+    const boxes = await skills.evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().toJSON()))
+    expect(boxes[0].left).toBe(boxes[2].left)
+    expect(boxes[1].left).toBe(boxes[3].left)
+    expect(boxes[2].top).toBe(boxes[3].top)
+    const actions = await page
+      .locator('.command-actions button,.battle-dock__tools :is(.gear,.dock-log)')
+      .evaluateAll(nodes => nodes.filter(el => el.getClientRects().length).map(el => el.getBoundingClientRect().top))
+    expect(actions).toHaveLength(4)
+    expect(new Set(actions).size).toBe(1)
+    expect(Math.min(...actions)).toBeGreaterThan(boxes[3].bottom)
+    expect(
+      await page.locator('.battle-dock__commands').evaluate(el => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(1)
+  }
+})

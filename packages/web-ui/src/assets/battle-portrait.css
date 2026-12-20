@@ -314,7 +314,7 @@
   overflow: auto;
 }
 .battle-shell.battle-portrait
-  .battle-dock:not(.battle-dock--skills)
+  .battle-dock:not(.battle-dock--five-skills)
   :is(.command-actions, .battle-dock__tools)
   > button:not(.dock-training, .dock-fullscreen) {
   bottom: 1px;
@@ -324,24 +324,31 @@
   align-items: center;
   justify-content: center;
 }
-.battle-portrait .battle-dock:not(.battle-dock--skills) .command-actions > button:first-child {
+.battle-portrait .battle-dock:not(.battle-dock--five-skills) .command-actions > button:first-child {
   left: 25%;
 }
-.battle-portrait .battle-dock:not(.battle-dock--skills) .battle-dock__tools > .dock-log {
+.battle-portrait .battle-dock:not(.battle-dock--five-skills) .battle-dock__tools > .dock-log {
   right: 25%;
 }
-.battle-shell.battle-portrait .battle-dock:not(.battle-dock--skills):has(.battle-dock__tools) .battle-dock__commands {
+.battle-shell.battle-portrait
+  .battle-dock:not(.battle-dock--five-skills):has(.battle-dock__tools)
+  .battle-dock__commands {
   margin-bottom: 46px;
 }
 .battle-shell.battle-portrait .battle-dock__skills {
-  /* Leave room for two gaps while preserving the original 158 × 85 art. */
+  --slot: 164px;
+  height: 100%;
+  align-content: space-evenly;
   --row-gap: clamp(8px, calc(10cqh - 17px), 16px);
-  --slot: min(164px, calc((100cqh - 2 * var(--row-gap) - 2px) * 158 / 255));
   grid-template-columns: repeat(2, var(--slot));
   justify-content: center;
   gap: var(--row-gap) 20px;
 }
-.battle-shell.battle-portrait .battle-skill-slot:nth-child(5):last-child {
+.battle-shell.battle-portrait .battle-dock--five-skills .battle-dock__skills {
+  /* Only the five-skill layout shares its last row with the dock controls. */
+  --slot: min(164px, calc((100cqh - 2 * var(--row-gap) - 2px) * 158 / 255));
+}
+.battle-shell.battle-portrait .battle-skill-slot:nth-child(odd):last-child {
   grid-column: 1/-1;
   width: var(--slot);
   justify-self: center;
@@ -508,11 +515,7 @@
 .battle-portrait .battle-scene .battle-stage__backdrop {
   mask-image: linear-gradient(transparent, #000 14% 86%, transparent);
 }
-.battle-portrait .battle-dock__skills {
-  height: 100%;
-  align-content: space-evenly;
-}
-.battle-portrait .battle-dock:not(.battle-dock--skills) .battle-dock__skills {
+.battle-shell.battle-portrait .battle-dock__skills:has(.battle-skill-slot:nth-child(6)) {
   --slot: 151px;
   height: auto;
   align-content: start;

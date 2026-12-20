@@ -61,14 +61,15 @@ export async function stageFinale(scanner = false) {
   }
 }
 
-export async function stageOrdinaryReward(merchant = false, bagItems = false) {
+export async function stageOrdinaryReward({ merchant = false, bagItems = false, withMoves = false } = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
     await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    const seed = 'interlude-test'
+    // The merchant test needs a visit on the first chapter's route.
+    const seed = merchant ? 'merchant-test' : 'interlude-test'
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,
@@ -84,8 +85,22 @@ export async function stageOrdinaryReward(merchant = false, bagItems = false) {
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (withMoves) {
+        c.run.report = {
+          income: 0,
+          tickets: {},
+          hatched: [],
+          growth: c.run.team.map(({ id, species, level, skills }) => ({
+            member: id,
+            species,
+            level,
+            moves: skills,
+            equipped: skills,
+          })),
+        }
+      }
       if (bagItems) {
-        c.run.team[0].ivs = { ...individualValueSpread(30), atk: 23 }
+        c.run.team[0].ivs = { ...individualValueSpread(31), atk: 23 }
         const gem = content.rewards.items.find(d => d.gem && d.bind?.mode === 'choice' && d.targets(c.run).length)
         if (!gem?.bind) throw Error('No skill gem')
         const targets = gem.targets(c.run)
