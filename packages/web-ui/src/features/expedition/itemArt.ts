@@ -45,7 +45,7 @@ const relics: Record<string, ItemIcon> = {
   duplicator: original(400174),
   'effort-amplifier': original(200605),
   'experience-amplifier': original(200207),
-  'emblem-sensor': original(400062),
+  'emblem-sensor': { asset: 'items-emblem-sensor' },
   radar: original(401023),
   atlas: original(400386),
   scanner: { asset: 'items-scanner' },

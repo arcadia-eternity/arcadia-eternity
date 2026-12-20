@@ -403,3 +403,6 @@
 - id: expedition-items-treasure-bowl
   kind: image
   source: assets/items/treasure-bowl.webp
+- id: expedition-items-emblem-sensor
+  kind: image
+  source: assets/items/emblem-sensor.webp
