@@ -1,5 +1,26 @@
-import { expect, test } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
+
+async function watchRoadBackground(page: Page) {
+  const voyage = page.locator('main.voyage')
+  await expect(voyage).toHaveCSS('background-image', /url\(/)
+  const transition = await voyage.evaluateHandle(element => {
+    const road = getComputedStyle(element).backgroundImage
+    const changes: string[] = []
+    const observer = new MutationObserver(() => {
+      const background = getComputedStyle(element).backgroundImage
+      if (background !== road) changes.push(background)
+    })
+    observer.observe(element, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      observer.disconnect()
+      return changes
+    }
+  })
+  return async () => {
+    expect(await transition.evaluate(finish => finish())).toEqual([])
+  }
+}
 
 test('standard departure renders the battlefield and skill controls', async ({ page }) => {
   test.setTimeout(90_000)
@@ -22,26 +43,12 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   const scene = choice.locator('img.path-scene')
   await expect(scene).toHaveAttribute('src', /^blob:/)
   await expect.poll(() => scene.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
-  const voyage = page.locator('main.voyage')
-  await expect(voyage).toHaveCSS('background-image', /url\(/)
-  const transition = await voyage.evaluateHandle(element => {
-    const road = getComputedStyle(element).backgroundImage
-    const changes: string[] = []
-    const observer = new MutationObserver(() => {
-      const background = getComputedStyle(element).backgroundImage
-      if (background !== road) changes.push(background)
-    })
-    observer.observe(element, { attributes: true, attributeFilter: ['style'] })
-    return () => {
-      observer.disconnect()
-      return changes
-    }
-  })
+  const checkBackground = await watchRoadBackground(page)
   await next.click()
   await expect(page.locator('.battle-scene')).toBeVisible()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await expect(skill).toBeEnabled({ timeout: 45_000 })
-  expect(await transition.evaluate(finish => finish())).toEqual([])
+  await checkBackground()
   const progress = page.getByRole('progressbar', { name: '远征战次' })
   await expect(progress).toHaveJSProperty('value', 1)
   await expect(progress).toHaveJSProperty('max', 60)
@@ -316,8 +323,10 @@ test('a combat event enters battle as soon as its option is selected', async ({ 
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
   const dialogue = page.getByTestId('expedition-event-dialogue')
   const decision = dialogue.getByRole('button', { name: label })
+  const checkBackground = await watchRoadBackground(page)
   await decision.click()
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+  await checkBackground()
 })
 
 test('choosing a route updates the bottom encounter card and waits for Next Battle', async ({ page }) => {
@@ -342,8 +351,10 @@ test('choosing a route updates the bottom encounter card and waits for Next Batt
   await expect(next.locator('.path-choice')).toContainText(location)
   await expect(start).toBeEnabled()
   await expect(page.locator('.battle-scene')).toHaveCount(0)
+  const checkBackground = await watchRoadBackground(page)
   await start.click()
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+  await checkBackground()
 })
 
 test('claiming a reward keeps the supply and itinerary columns on the settlement screen', async ({ page }) => {
