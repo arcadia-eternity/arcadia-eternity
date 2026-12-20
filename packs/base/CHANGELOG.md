@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.0.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.1...data-pack-base-v7.0.2) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* **content:** decouple engine compatibility from application releases ([a697b6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/a697b6ecfd48f243e87b93db24b2760d59e721c7))
+
 ## [7.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.0...data-pack-base-v7.0.1) (2026-12-20)
 
 
