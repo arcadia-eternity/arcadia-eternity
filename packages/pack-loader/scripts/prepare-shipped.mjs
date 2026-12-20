@@ -1,3 +1,4 @@
+import loader from '../package.json' with { type: 'json' }
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -73,7 +74,6 @@ if (process.argv.includes('--update-phantom')) {
 if (digest(phantom) !== pin.integrity)
   throw Error('Phantom sources changed. Review them and run prepare-shipped.mjs --update-phantom')
 await save(new URL('expedition-phantom.tgz', root), phantom)
-const client = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8'))
 const base = JSON.parse(await readFile(new URL('../../../packs/base/package.json', import.meta.url), 'utf8'))
 async function checkCompatibility(pin, bytes) {
   const files = await unpackTar(gunzipSync(bytes), { strict: true })
@@ -83,7 +83,7 @@ async function checkCompatibility(pin, bytes) {
   if (manifest.name !== pin.name || manifest.version !== pin.version)
     throw Error('Unexpected bundled package: ' + pin.name)
   for (const [name, version, range] of [
-    ['Arcadia', client.version, manifest.engines?.arcadia],
+    ['Arcadia engine', loader.arcadiaEngineVersion, manifest.engines?.arcadia],
     [base.name, base.version, manifest.dependencies?.[base.name]],
   ]) {
     if (!range || !semver.satisfies(version, range))

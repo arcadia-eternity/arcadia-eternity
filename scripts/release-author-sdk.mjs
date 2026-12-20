@@ -33,6 +33,8 @@ const workspace = await Promise.all(
 const packages = workspace.filter(
   ({ manifest }) => (manifest.name === '@arcadia-eternity/data-pack-base') === contentRelease,
 )
+const engineVersion = workspace.find(pkg => pkg.manifest.name === '@arcadia-eternity/pack-loader').manifest
+  .arcadiaEngineVersion
 const packageNames = new Set(workspace.map(({ manifest }) => manifest.name))
 const { name: releaseName, version: sdkVersion } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const output = resolve(process.argv[3] ?? join(root, 'dist', 'ugc-release'))
@@ -244,7 +246,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
       assert.deepEqual(packed.arcadiaEnvironment, manifest.arcadiaEnvironment)
       assert.deepEqual(packed.dependencies, manifest.dependencies)
       assert.deepEqual(packed.engines, manifest.engines)
-      assertArcadiaEngineRange(sdkVersion, packed.engines?.arcadia, packed.name)
+      assertArcadiaEngineRange(engineVersion, packed.engines?.arcadia, packed.name)
       assert.deepEqual(files.sort(), ['package/LICENSE', 'package/package.json'])
     }
     if (manifest.name === '@arcadia-eternity/data-pack-base') {
@@ -256,7 +258,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-random'].includes(command)) {
         !files.some(file => /^package\/(?:dist\/)?environment\//.test(file)),
         'base pack includes environment definitions',
       )
-      assertArcadiaEngineRange(sdkVersion, packed.engines?.arcadia, 'base pack')
+      assertArcadiaEngineRange(engineVersion, packed.engines?.arcadia, 'base pack')
       assert.equal(packed.scripts, undefined, 'base pack: publish without scripts')
       assert.equal(packed.devDependencies, undefined, 'base pack: publish without devDependencies')
       assert.deepEqual(

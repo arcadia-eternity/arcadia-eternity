@@ -1,3 +1,4 @@
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import assert from 'node:assert/strict'
 import { cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -74,7 +75,7 @@ test('watch rebuilds sources, templates and bundled skills, removes stale files 
   assert.deepEqual(errors, [])
   assert.deepEqual(JSON.parse(await readFile(join(directory, 'dist/template/package.json'))).engines, {
     node: '>=24',
-    arcadia: '^5.2.1',
+    arcadia: '^' + loader.arcadiaEngineVersion,
   })
   assert.equal(await readFile(join(directory, 'dist/template/gitignore-template'), 'utf8'), 'dist/\nnode_modules/\n')
   assert.match(await readFile(join(directory, 'dist/cli.js'), 'utf8'), /\/\/ original/)

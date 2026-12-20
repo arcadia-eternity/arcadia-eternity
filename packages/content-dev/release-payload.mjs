@@ -16,7 +16,7 @@ const { isDependencySpec, WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } = awa
 export function requireClientRange(source) {
   const range = source.engines?.arcadia
   if (typeof range !== 'string' || !range.trim() || range.length > 256 || !validRange(range))
-    throw Error('发行内容包必须在 package.json 的 engines.arcadia 声明有效的客户端版本范围')
+    throw Error('发行内容包必须在 package.json 的 engines.arcadia 声明有效的引擎版本范围')
 }
 
 export function releasePayload(source, included, presentation, skins) {

@@ -22,7 +22,7 @@ export const shippedBaseRoot = () =>
   dirname(fileURLToPath(import.meta.resolve('@arcadia-eternity/data-pack-base/package.json')))
 const store = (dataDirectory: string) => join(dataDirectory, 'official-base', 'releases')
 export const serverBase = (dataDirectory: string, pin?: string) =>
-  selectServerBase(store(dataDirectory), shippedBaseRoot(), host.version, pin, validateBase)
+  selectServerBase(store(dataDirectory), shippedBaseRoot(), host.arcadiaEngineVersion, pin, validateBase)
 
 /** Environment downloads must never enter the server's automatic startup selection. */
 export async function serverBaseInRange(
@@ -32,19 +32,32 @@ export async function serverBaseInRange(
 ) {
   const cache = join(dataDirectory, 'official-base', 'environment-releases')
   const installed =
-    (await selectServerBaseInRange(store(dataDirectory), shippedBaseRoot(), host.version, range, validateBase)) ??
-    (await selectServerBaseInRange(cache, shippedBaseRoot(), host.version, range, validateDependency, true))
+    (await selectServerBaseInRange(
+      store(dataDirectory),
+      shippedBaseRoot(),
+      host.arcadiaEngineVersion,
+      range,
+      validateBase,
+    )) ??
+    (await selectServerBaseInRange(
+      cache,
+      shippedBaseRoot(),
+      host.arcadiaEngineVersion,
+      range,
+      validateDependency,
+      true,
+    ))
   if (installed || !acquire) return installed?.directory
   const candidate = await findPackageUpdate(
     officialPackage,
     '0.0.0-0',
-    host.version,
+    host.arcadiaEngineVersion,
     acquire.signal,
     acquire.registry?.replace(/\/?$/, '/'),
     range,
   )
   if (!candidate) return
-  await installServerBaseUpdate(cache, candidate, host.version, validateDependency, {
+  await installServerBaseUpdate(cache, candidate, host.arcadiaEngineVersion, validateDependency, {
     signal: acquire.signal,
     dependencyOnly: true,
   })
@@ -108,11 +121,11 @@ export async function updateRunningServerBase(
   activate: (directory: string, signal?: AbortSignal) => Promise<void>,
   signal: AbortSignal,
 ) {
-  const candidate = await findPackageUpdate(officialPackage, current.version, host.version, signal)
+  const candidate = await findPackageUpdate(officialPackage, current.version, host.arcadiaEngineVersion, signal)
   if (!candidate) return current
   let activating = false
   try {
-    await installServerBaseUpdate(store(dataDirectory), candidate, host.version, validateBase, {
+    await installServerBaseUpdate(store(dataDirectory), candidate, host.arcadiaEngineVersion, validateBase, {
       signal,
       beforeCommit: async directory => {
         await serverOfficialMaterials(dataDirectory, directory)
@@ -144,15 +157,15 @@ export async function runServerBasePackCli(args: string[]) {
     if (process.env.ARCADIA_OFFLINE_CONTENT === '1') throw new Error('Offline content mode is enabled')
     const dataDirectory = resolve(program.opts<{ dataDir: string }>().dataDir)
     const current = await serverBase(dataDirectory)
-    const candidate = await findPackageUpdate(officialPackage, current.version, host.version)
+    const candidate = await findPackageUpdate(officialPackage, current.version, host.arcadiaEngineVersion)
     if (action === 'update' && candidate)
-      await installServerBaseUpdate(store(dataDirectory), candidate, host.version, validateBase)
+      await installServerBaseUpdate(store(dataDirectory), candidate, host.arcadiaEngineVersion, validateBase)
     const installedVersion = action === 'update' && candidate ? candidate.version : current.version
     console.log(
       JSON.stringify({
         installedVersion,
         availableVersion: installedVersion === candidate?.version ? null : (candidate?.version ?? null),
-        hostVersion: host.version,
+        hostVersion: host.arcadiaEngineVersion,
       }),
     )
     return 0

@@ -1,3 +1,4 @@
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { constants } from 'node:fs'
 import { cp, copyFile, lstat, mkdir, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -72,7 +73,7 @@ async function createEnvironment(directory: string, id: string, document?: Envir
       pack: 'arcadia-content pack',
       release: 'arcadia-content pack --release',
     },
-    engines: { arcadia: '^' + sdkVersion },
+    engines: { arcadia: '^' + loader.arcadiaEngineVersion },
     devDependencies: { '@arcadia-eternity/content-sdk': sdkVersion },
     dependencies: packages,
     arcadiaEnvironment: declaration,

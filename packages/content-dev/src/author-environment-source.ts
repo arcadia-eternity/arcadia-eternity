@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, mkdir, mkdtemp, open, readdir, rm, writeFile } from 'node:fs/promises'
 import { runGitProcessTree } from './git-process-tree.ts'
-import { createRequire } from 'node:module'
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { dirname, isAbsolute, join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { Readable } from 'node:stream'
@@ -47,6 +47,7 @@ type AcquireOptions = {
   offline?: boolean
   cache?: string
   signal?: AbortSignal
+  /** @deprecated The installed loader determines the content engine version. */
   clientVersion?: string
   /** HTTPS npm registry for npm sources; defaults to the public registry. */
   registry?: string
@@ -55,8 +56,6 @@ type AcquireOptions = {
 const npmName = /^(?:@[a-z0-9_.-]+\/)?[a-z0-9][a-z0-9_.-]*$/
 const candidate = /^file:candidates\/[a-zA-Z0-9_.-]+\.tgz$/
 const maxBytes = 256 * 1024 * 1024
-const require = createRequire(import.meta.url)
-const sdkVersion: string = require('../package.json').version
 const exec = promisify(execFile)
 
 const isPackageName = (name: unknown): name is string =>
@@ -365,7 +364,7 @@ export async function acquireAuthorEnvironment(
   const range = isRecord(manifest.engines) ? manifest.engines.arcadia : undefined
   if (
     range !== undefined &&
-    (typeof range !== 'string' || !validRange(range) || !satisfies(options.clientVersion ?? sdkVersion, range))
+    (typeof range !== 'string' || !validRange(range) || !satisfies(loader.arcadiaEngineVersion, range))
   )
     throw contentError('ARCADIA_VERSION_INCOMPATIBLE')
   const retained = new Map<string, Buffer>()

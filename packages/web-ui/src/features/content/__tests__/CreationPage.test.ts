@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import CreationPage from '../CreationPage.vue'
 import CreationStart from '../CreationStart.vue'
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { getVersionInfo } from '@/utils/version'
 vi.mock('@/stores/privateRoom', () => ({ usePrivateRoomStore: () => ({ currentRoom: null }) }))
 vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => ({}) }))
@@ -161,7 +162,7 @@ it('prefills the host compatibility range and submits the author’s override', 
       .trigger('click')
     await flushPromises()
     const range = page.get<HTMLInputElement>('input[aria-label="Arcadia 兼容范围"]')
-    expect(range.element.value).toBe('^' + getVersionInfo().version)
+    expect(range.element.value).toBe('^' + loader.arcadiaEngineVersion)
     await page.get('input[aria-label="内容包名称"]').setValue('示例')
     await range.setValue('bad range')
     expect(page.get('button[type="submit"]').attributes('disabled')).toBeDefined()

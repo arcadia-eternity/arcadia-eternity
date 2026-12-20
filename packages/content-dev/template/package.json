@@ -38,6 +38,6 @@
   "license": "MIT",
   "engines": {
     "node": ">=24 <25",
-    "arcadia": "^4.11.0"
+    "arcadia": "^7.0.0"
   }
 }

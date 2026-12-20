@@ -46,7 +46,7 @@ for (const script of ['release-payload.mjs', 'release-test-npm.mjs'])
 await rename(new URL('template/.gitignore', output), new URL('template/gitignore-template', output))
 const templateManifest = new URL('template/package.json', output)
 const manifest = JSON.parse(await readFile(templateManifest, 'utf8'))
-manifest.engines.arcadia = '^' + require('./package.json').version
+manifest.engines.arcadia = '^' + require('@arcadia-eternity/pack-loader/package.json').arcadiaEngineVersion
 await writeFile(templateManifest, JSON.stringify(manifest, null, 2) + '\n')
 await cp(
   new URL('../../docs/guides/ugc-authoring-agent/', import.meta.url),

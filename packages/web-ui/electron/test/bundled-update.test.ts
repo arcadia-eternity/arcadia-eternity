@@ -223,11 +223,11 @@ function officialUpdateScenario(scenario) {
       stageBundledOfficialEnvironmentPackages,
     } = await import('@arcadia-eternity/content-sdk/management-workspace')
     const { createHash } = await import('node:crypto')
-    const { version: clientVersion } = JSON.parse(
-      await readFile(new URL('../../package.json', import.meta.url), 'utf8'),
+    const { arcadiaEngineVersion: engineVersion } = JSON.parse(
+      await readFile(new URL('../../../pack-loader/package.json', import.meta.url), 'utf8'),
     )
-    const compatibleRange = '^' + clientVersion
-    const futureClientVersion = `${Number(clientVersion.split('.')[0]) + 1}.0.0`
+    const compatibleRange = '^' + engineVersion
+    const nextMajor = `${Number(engineVersion.split('.')[0]) + 1}.0.0`
     const root = await mkdtemp(join(tmpdir(), 'independent-base-'))
     t.after(() => rm(root, { recursive: true, force: true }))
     const name = '@arcadia-eternity/data-pack-base'
@@ -320,8 +320,10 @@ function officialUpdateScenario(scenario) {
           stageBundledOfficialEnvironmentPackages(version, directory, resolveRecipe),
         readEnvironments: directory =>
           readInstalledOfficialEnvironments(join(directory, 'node_modules', name), directory),
-        clientVersion,
-        find: async (pkg, version) => {
+        clientVersion: nextMajor,
+        engineVersion,
+        find: async (pkg, version, host) => {
+          assert.equal(host, engineVersion)
           assert.equal(pkg, name)
           if (offline) throw new Error('registry offline')
           return version === candidate.version ? null : candidate
@@ -372,18 +374,19 @@ function officialUpdateScenario(scenario) {
           manifest.engines = { arcadia: range }
           await writeFile(join(bundled, 'package.json'), JSON.stringify(manifest))
           await library.close()
-          options.packageUpdates.clientVersion = host
+          options.packageUpdates.engineVersion = host
           library = new ContentLibrary(options)
           await library.resume()
           return (await library.list()).packages.find(item => item.bundled)
         }
-        assert.equal((await restart('6.2.0', futureClientVersion, '*')).id, legacy.id)
+        assert.equal((await restart(previousVersion, engineVersion, '*')).id, updatedId)
+        assert.equal((await restart('6.2.0', nextMajor, '*')).id, legacy.id)
         await activateOfficialEnvironments(library, synchronize)
-        assert.equal((await restart(previousVersion, clientVersion, '*')).id, updatedId)
+        assert.equal((await restart(previousVersion, engineVersion, '*')).id, updatedId)
         await activateOfficialEnvironments(library, synchronize)
         await writeFile(effectFile, JSON.stringify(effect))
         manifest.description = 'packaging metadata only'
-        assert.equal((await restart(candidate.version, clientVersion, compatibleRange)).id, updatedId)
+        assert.equal((await restart(candidate.version, engineVersion, compatibleRange)).id, updatedId)
         const pinnedSame = { ...current.document, id: 'same-version-pin' }
         await workspace.prepareEnvironment(
           {
@@ -397,7 +400,7 @@ function officialUpdateScenario(scenario) {
         const file = manifest.arcadia.catalog
         const original = await readFile(join(bundled, file), 'utf8')
         await writeFile(join(bundled, file), original + '\n')
-        const selected = await restart(candidate.version, clientVersion, compatibleRange)
+        const selected = await restart(candidate.version, engineVersion, compatibleRange)
         assert.notEqual(selected.id, updatedId)
         let failOnce = true
         await activateOfficialEnvironments(library, async () => {
@@ -408,7 +411,7 @@ function officialUpdateScenario(scenario) {
           await synchronize()
         })
         assert.equal((await library.list()).packages.find(item => item.bundled).id, updatedId)
-        await restart(candidate.version, clientVersion, compatibleRange)
+        await restart(candidate.version, engineVersion, compatibleRange)
         await activateOfficialEnvironments(library, synchronize)
         for (const [id, expected] of [
           [envId, original + '\n'],

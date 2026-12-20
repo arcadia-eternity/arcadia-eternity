@@ -390,7 +390,9 @@ test('selected registry dependencies travel with the export and satisfy later im
 
 test('import checks every declared Arcadia range against the recipient and preserves the current installation on rejection', async t => {
   const { open, project, root } = await fixture(t)
-  const { version } = JSON.parse(await readFile(new URL('../../pack-loader/package.json', import.meta.url)))
+  const { arcadiaEngineVersion: version } = JSON.parse(
+    await readFile(new URL('../../pack-loader/package.json', import.meta.url)),
+  )
   const sampleFile = join(project, 'node_modules/sample/package.json')
   const sample = JSON.parse(await readFile(sampleFile))
   sample.dependencies = { helper: '1.0.0' }

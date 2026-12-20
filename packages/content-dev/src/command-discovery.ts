@@ -180,6 +180,7 @@ export async function commandsCli(args: string[]) {
     JSON.stringify({
       schemaVersion: 1,
       sdkVersion: createRequire(import.meta.url)('../package.json').version,
+      engineVersion: createRequire(import.meta.url)('@arcadia-eternity/pack-loader/package.json').arcadiaEngineVersion,
       commands,
       workspace: {
         operations,
