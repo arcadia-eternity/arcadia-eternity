@@ -1,7 +1,7 @@
 import { applyEffect } from '../../src/engine/phase/effectExecution'
 import { loadBasePrototypeData } from './base-metadata'
 import officialEffectArtifact from '@arcadia-eternity/data-pack-base/effects?effect-module'
-import { LocalBattleSystem } from '../../host'
+import { createHostBattle, LocalBattleSystem } from '../../host'
 import { expect, it, vi } from 'vitest'
 import { getQuickJS } from 'quickjs-emscripten'
 import { Arena } from 'quickjs-emscripten-sync'
@@ -11,12 +11,12 @@ import {
   ArenaCallbackScopes,
   releaseArenaSession,
 } from '../../src/sandbox/arena-session'
-import { prepareSandboxContent } from '../../src/sandbox/content'
+import { prepareSandboxContent, type HostCatalogExtension } from '../../src/sandbox/content'
 import { ArenaEffectModule } from '../../src/sandbox/effect-module'
 import { sandboxPolicy } from '../../src/sandbox/contracts'
 import * as sdk from '../../authoring'
 import type { SandboxEnvironment } from '../../src/sandbox/runtime'
-import { BattleMessageType, EffectContext, EffectTrigger, TurnContext } from '../../engine'
+import { defineBattleAction, BattleMessageType, EffectContext, EffectTrigger, TurnContext } from '../../engine'
 import input from '../fixtures/official-switch.input.json'
 
 it('releases automatic marshalled views and explicit identities at each Arena session boundary', async () => {
@@ -169,6 +169,47 @@ const players = () =>
       },
     ],
   }))
+it('accepts host actions only from the worker and only for assigned seats, keeping package VMs isolated', async () => {
+  const id = 'host:test'
+  const extension: HostCatalogExtension = {
+    revision: 'extra/1',
+    actions: [
+      defineBattleAction({
+        id,
+        options: () => ['once'],
+        prepare() {
+          throw Error('not executed')
+        },
+      }),
+    ],
+    extend: data => data,
+    effects: parent => parent,
+  }
+  const spec = { ...environment(), extension }
+  const params = {
+    players: players(),
+    actions: { [players()[0].id]: [id] },
+    options: { timerConfig: { enabled: false } },
+  }
+  const plain = await prepareSandboxContent(spec)
+  try {
+    expect(() => createHostBattle(plain.content, params)).toThrow('Unknown or duplicate turn action')
+    const extended = await prepareSandboxContent(spec, { extension })
+    try {
+      expect(extended.vmCount).toBe(2)
+      expect(extended.content.revision).not.toBe(plain.content.revision)
+      const battle = createHostBattle(extended.content, params)
+      expect(battle.playerA.turnActions?.has(id)).toBe(true)
+      expect(battle.playerB.turnActions).toBeUndefined()
+      expect(createHostBattle(extended.content, { players: players() }).playerA.turnActions).toBeUndefined()
+    } finally {
+      extended.dispose()
+    }
+  } finally {
+    plain.dispose()
+  }
+})
+
 it.each(['package', 'environment'] as const)(
   'reuses prepared %s logic across clean native battle sessions',
   async grouping => {

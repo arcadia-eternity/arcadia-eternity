@@ -166,30 +166,35 @@ export function buildSkillModifiers() {
       apply: changeDamagePercent(-50),
     },
     effect_skill_fixed_damage_30_70: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfUsesSkill,
       apply: changeDamageAmount(values.randomInt(30, 70)),
     },
     effect_skill_fixed_damage_30_70_if_opponent_has_cuimian: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_cuimian')),
       apply: changeDamageAmount(values.randomInt(30, 70)),
     },
     effect_skill_fixed_damage_40: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfUsesSkill,
       apply: changeDamageAmount(40),
     },
     effect_skill_fixed_damage_50: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill),
       apply: changeDamageAmount(50),
     },
     effect_skill_fixed_damage_50_if_hp_lt_half: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5))),
@@ -198,6 +203,7 @@ export function buildSkillModifiers() {
     effect_skill_fixed_damage_7_percent_max_hp: (() => {
       const parameters = { delta_step1: numberParam({ default: 0.07, tags: [], legacyAliases: [] }) }
       return {
+        tags: ['fixed-damage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
         priority: 0,
         parameters,
@@ -208,6 +214,7 @@ export function buildSkillModifiers() {
       }
     })(),
     effect_skill_fixed_damage_max_hp_1_8: {
+      tags: ['fixed-damage'],
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfUsesSkill,

@@ -4,10 +4,22 @@ import { dirname, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
-import { readShippedPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { releaseMedia } from '../src/features/expedition/releaseMedia.ts'
+import expedition from '../../expedition/standard-packages.json' with { type: 'json' }
+import { readShippedPacks, readBundledPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { packTar, unpackTar } from 'modern-tar'
-import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
+import { readEmbeddedArchives, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
+
+export async function stageBundledArchives(files) {
+  const hashes = {}
+  for (const { namespace, bytes } of await readEmbeddedArchives()) {
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    files.set('bundled-packs/' + hash + '.tgz', Buffer.from(bytes))
+    hashes[namespace] = hash
+  }
+  return hashes
+}
 
 /** Stage a relocatable content-only npm archive, including the package's client locales and skins. */
 export async function buildWebInstallation() {
@@ -80,11 +92,13 @@ export async function buildWebInstallation() {
 
 async function shippedMedia(release) {
   const random = release?.environments?.find(doc => doc.id === 'random-battle')
-  if (!random || Object.keys(random.packages).length === 1) return []
-  const packs = await readShippedPacks(random.packages)
-  return packs.flatMap(({ files }) => {
+  const packs = random && Object.keys(random.packages).length > 1 ? await readShippedPacks(random.packages) : []
+  const extra = expedition.extensions.filter(pin => !packs.some(p => p.integrity === pin.integrity))
+  const all = [...packs, ...(await readBundledPacks(extra))]
+  return all.flatMap(({ files, namespace }) => {
     const json = path => JSON.parse(new TextDecoder().decode(files.get(path)))
-    return json(json('package.json').arcadia.presentation).resources
+    const rows = json(json('package.json').arcadia.presentation).resources
+    return extra.some(p => p.namespace === namespace) ? releaseMedia(rows, namespace) : rows
   })
 }
 

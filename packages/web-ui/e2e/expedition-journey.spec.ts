@@ -1,0 +1,387 @@
+import { expect, test } from 'playwright/test'
+import { prepareLocalBattle } from './helpers/local-battle-fixture'
+
+test('standard departure renders the battlefield and skill controls', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  const media = process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA
+  if (media === 'swf' || media === 'image') {
+    await page.addInitScript(renderer => {
+      localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(renderer))
+    }, media)
+  } else await prepareLocalBattle(page)
+
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: '组建队伍', exact: true }).click({ timeout: 45_000 })
+  await page.getByRole('button', { name: '出发', exact: true }).click()
+  const next = page.getByRole('button', { name: '下一战', exact: true })
+  await expect(next).toBeEnabled()
+  await expect(page.locator('.battle-scene')).toHaveCount(0)
+  const choice = page.locator('.path-choice')
+  const scene = choice.locator('img.path-scene')
+  await expect(scene).toHaveAttribute('src', /^blob:/)
+  await expect.poll(() => scene.evaluate(image => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+  await next.click()
+  await expect(page.locator('.battle-scene')).toBeVisible()
+  const skill = page.locator('[data-skill-base-id="skill_paida"]')
+  await expect(skill).toBeEnabled({ timeout: 45_000 })
+  const navigation = page.locator('.site-navigation')
+  await expect(navigation).toBeHidden({ timeout: 1000 })
+  if (media === 'swf') {
+    await expect(page.locator('.battle-scene ruffle-player')).toHaveCount(2, { timeout: 60_000 })
+    await expect(page.locator('.battle-scene [data-testid="pet-static-fallback"]')).toHaveCount(0)
+  } else {
+    await expect(page.getByAltText('精灵静态形象', { exact: true })).toHaveCount(2)
+  }
+  await page.goto('/')
+  await expect(navigation).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a full collection keeps the team visible while finding starters on desktop and mobile', async ({ page }) => {
+  test.setTimeout(100_000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  const total: number = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).fullCollection()
+  })
+  expect(total).toBeGreaterThan(150)
+  await page.goto('/expedition')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('组建队伍').click({ timeout: 45000 })
+  const roster = page.getByRole('group', { name: '已收集精灵' })
+  const entries = roster.getByRole('button')
+  await expect(entries).toHaveCount(total)
+  const icons = roster.locator('.pet-icon')
+  await expect(icons.first()).toBeVisible()
+  expect(await icons.count()).toBeLessThan(total)
+  await entries.last().click()
+  await expect(entries.last()).toHaveAttribute('aria-pressed', 'true')
+  await expect(button('出发')).toBeInViewport()
+  await page.setViewportSize({ width: 390, height: 844 })
+  const search = page.getByRole('searchbox', { name: '搜索精灵' })
+  await search.fill('迪兰特')
+  await expect(entries).toHaveCount(1)
+  await expect(entries.first()).toHaveAttribute('data-family', 'dilan')
+  await search.fill('小小葵')
+  await entries.first().click()
+  const swap = page.getByRole('combobox', { name: '替换队员' })
+  await swap.selectOption('xiuxiu')
+  await button('设为首发').click()
+  await expect(button('首发 小小葵')).toBeInViewport()
+  await expect(button('出发')).toBeEnabled()
+  await expect(button('出发')).toBeInViewport()
+  await page.getByRole('combobox', { name: '费用' }).selectOption('available')
+  await button('重置筛选').click()
+  await expect(entries).toHaveCount(total)
+  await expect(page.locator('.formation')).toHaveJSProperty('clientWidth', 390)
+  expect(errors).toEqual([])
+})
+
+test('renders the finale scenery and battle warning from a fixed checkpoint', async ({ page }) => {
+  test.setTimeout(90_000)
+  if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageFinale()
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
+  const finale = page.locator('.itinerary .vignette')
+  await expect(finale).toContainText('两枚王魄归位')
+  await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
+  await page.getByRole('button', { name: '下一战', exact: true }).click()
+  await expect(page.locator('.boss-signal')).toContainText('幻空圣斩', { timeout: 45_000 })
+  await expect(page.locator('.boss-signal')).toBeInViewport()
+  await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
+})
+
+test('visits the merchant as a road event after supplies', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageOrdinaryReward(true)
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(page.locator('.market').getByRole('heading', { name: '战后补给' })).toBeVisible()
+  await expect(page.locator('.market').getByRole('button', { name: /专柜|逛.*柜/ })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '巡回商人' })).toHaveCount(0)
+  await button('结束补给').click()
+  const dialogue = page.getByRole('dialog', { name: '巡回商人' })
+  await expect(dialogue).toBeVisible()
+  await expect(
+    dialogue
+      .getByRole('button', { name: /逛.*柜/ })
+      .first()
+      .locator('.item-art svg'),
+  ).toBeVisible()
+  await dialogue
+    .getByRole('button', { name: /逛.*柜/ })
+    .first()
+    .click()
+  const market = page.locator('.market')
+  await expect(market.getByRole('heading', { name: '巡回商人' })).toBeVisible()
+  await expect(market.locator('[data-source="shop"]').first()).toBeVisible()
+  await expect(market.locator('[data-source="free"], [data-source="supply"]')).toHaveCount(0)
+  await button('离开商人').click()
+  await expect(button('拜访巡回商人')).toHaveCount(0)
+  await expect(button('下一战')).toBeVisible()
+})
+
+test('battle rewards, shop and team preparation share the next encounter screen', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const wins = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).stageOrdinaryReward() as Promise<number>
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const screen = page.locator('.voyage > .exp-interlude')
+  await expect(screen.getByRole('heading', { name: '战后补给' })).toBeVisible()
+  await expect(screen.getByRole('heading', { name: '第 ' + (wins + 1) + ' 战 / 60' })).toBeVisible()
+  await expect(screen.locator('article.path-choice')).toBeVisible()
+  await expect(screen).not.toContainText('连战')
+  const bounds = await screen.boundingBox()
+  const viewport = await page.locator('.voyage').boundingBox()
+  expect(bounds).toEqual(viewport)
+  expect(bounds?.y).toBe(0)
+
+  const market = screen.locator('.market')
+  const ragePotion = market.locator('.reward-card[data-source="supply"]').filter({ hasText: '高级怒气药剂' })
+  const tooltip = page.getByRole('tooltip').filter({ hasText: '下一战开场怒气 +30' })
+  const horizontalOverflow = (element: Element) => element.scrollWidth - element.clientWidth
+  const expectMarketFits = async () => {
+    expect(await market.evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
+    expect(await market.locator('.spoils').evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
+  }
+  await expectMarketFits()
+  await expect(ragePotion).not.toContainText('下一战开场怒气 +30')
+  await ragePotion.hover()
+  await expect(tooltip).toBeVisible()
+  await market.getByRole('heading').hover()
+  await expect(tooltip).toBeHidden()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(screen).toHaveJSProperty('clientWidth', 390)
+  await expect(screen).toHaveJSProperty('scrollWidth', 390)
+
+  await expect(screen.getByRole('heading', { name: '战后补给' })).toBeAttached()
+  const itemIcon = ragePotion.locator('.item-icon img')
+  await expectMarketFits()
+  await ragePotion.scrollIntoViewIfNeeded()
+  const point = (await ragePotion.boundingBox())!
+  const touch = await page.context().newCDPSession(page)
+  const coins = await market.locator('header strong').innerText()
+  await touch.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: point.x + point.width / 2, y: point.y + point.height / 2 }],
+  })
+  await expect(tooltip).toBeVisible()
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(market.locator('header strong')).toHaveText(coins)
+  await expect(ragePotion).toBeVisible()
+  await touch.detach()
+  await expect(itemIcon).toHaveJSProperty('complete', true)
+  await expect(itemIcon).not.toHaveJSProperty('naturalWidth', 0)
+  expect(
+    await itemIcon.evaluate((image: HTMLImageElement) => {
+      const canvas = document.createElement('canvas')
+      const ctx = canvas.getContext('2d')!
+      ctx.drawImage(image, 0, 0)
+      return ctx.getImageData(0, 0, 1, 1).data[3]
+    }),
+  ).toBe(0)
+  const preview = screen.locator('article.path-choice')
+  await expect(preview).toHaveAttribute('data-scene', /wreck-passage|water-battle/)
+  await expect(preview.locator('.path-scene')).toHaveAttribute('src', /^blob:/)
+  await expect(preview.locator('.path-scene')).not.toHaveJSProperty('naturalWidth', 0)
+  await screen.getByRole('button', { name: '整备队伍', exact: true }).click()
+  const preparation = screen.getByRole('dialog', { name: '整备队伍' })
+  const team = preparation.getByRole('group', { name: '当前队伍' })
+  const partyPortraits = team.locator('button .party-avatar')
+  await expect(partyPortraits).toHaveCount(await team.getByRole('button').count())
+  for (const portrait of await partyPortraits.all()) {
+    await expect(portrait).toHaveCSS('width', '40px')
+    await expect(portrait).toHaveCSS('height', '40px')
+    await expect(portrait).toHaveCSS('background-image', /url\(".+?"\)/)
+  }
+  await team.getByRole('button').nth(1).click()
+  const memberPortrait = preparation.locator('.member-header .portrait')
+  await expect(memberPortrait).toHaveCSS('background-size', 'contain')
+  await expect(memberPortrait).toHaveCSS('background-position', '50% 50%')
+  await expect(memberPortrait).toHaveCSS('background-image', /url\(".+?"\)/)
+  await preparation.getByRole('button', { name: '设为首发', exact: true }).click()
+  await expect(team.getByRole('button').nth(1)).toContainText('首发')
+  const equipped = preparation.locator('.equipped-move').filter({ hasText: '怒耗' }).first()
+  await expect(equipped).toContainText('命中')
+  await expect(equipped).toContainText('先制')
+  await expect(preparation.getByRole('button', { name: /换技能|替换|卸下/ })).toHaveCount(0)
+  await preparation.getByRole('button', { name: '返回' }).click()
+  await expect(preparation).toHaveCount(0)
+  await expect(screen.getByRole('heading', { name: '战后补给' })).toBeVisible()
+  await expect(screen.getByRole('button', { name: '跳过奖励', exact: true })).toHaveCount(0)
+  await expect(market).toBeVisible()
+  await expect(screen.locator('.next-battle .path-choice')).toBeVisible()
+  await expect(page.locator('.battle-scene')).toHaveCount(0)
+  await page.evaluate(() => {
+    const voyage = document.querySelector('.voyage')!
+    const selector = '[data-testid="battle-loading-overlay"]'
+    const observer = new MutationObserver(records => {
+      for (const { addedNodes } of records) {
+        for (const node of addedNodes) {
+          if (node instanceof Element && (node.matches(selector) || node.querySelector(selector))) {
+            voyage.setAttribute('data-saw-battle-loading', '')
+            observer.disconnect()
+            return
+          }
+        }
+      }
+    })
+    observer.observe(voyage, { childList: true, subtree: true })
+  })
+  await screen.getByRole('button', { name: '下一战', exact: true }).click()
+  await expect(screen).toHaveCount(0)
+  await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
+  await expect(page.locator('.voyage[data-saw-battle-loading]')).toHaveCount(0)
+})
+
+test('road events open automatically with immediately available options', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const title = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).stageMultiLineEvent() as Promise<string>
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const dialogue = page.getByTestId('expedition-event-dialogue')
+  await expect(page.locator('.path-choice')).toHaveCount(0)
+  await expect(dialogue).toContainText(title)
+  const fullscreen = page.getByRole('dialog', { name: title })
+  await expect(fullscreen.getByTestId('expedition-event-dialogue')).toBeVisible()
+  expect(await fullscreen.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 720 })
+  await expect(dialogue.locator('.exp-options')).toBeVisible()
+  await dialogue.getByRole('button', { name: '下一句' }).click()
+  await expect(dialogue.locator('.exp-options')).toBeVisible()
+})
+
+test('a combat event enters battle as soon as its option is selected', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const label = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).stageCombatEvent() as Promise<string>
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const dialogue = page.getByTestId('expedition-event-dialogue')
+  const decision = dialogue.getByRole('button', { name: label })
+  await decision.click()
+  await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+})
+
+test('choosing a route updates the bottom encounter card and waits for Next Battle', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageRouteChoice()
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const routes = page.getByRole('group', { name: '选择路线' })
+  const next = page.getByRole('region', { name: '下一战' })
+  const start = next.getByRole('button', { name: '下一战', exact: true })
+  await expect(start).toBeDisabled()
+  const selected = routes.getByRole('button').first()
+  const location = await selected.locator('b').innerText()
+  await selected.click()
+  await expect(selected).toHaveAttribute('aria-pressed', 'true')
+  await expect(next.locator('.path-choice')).toContainText(location)
+  await expect(start).toBeEnabled()
+  await expect(page.locator('.battle-scene')).toHaveCount(0)
+  await start.click()
+  await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
+})
+
+test('claiming a reward keeps the supply and itinerary columns on the settlement screen', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageOrdinaryReward()
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const screen = page.locator('.exp-interlude')
+  const itinerary = screen.locator('.itinerary')
+  const before = await itinerary.boundingBox()
+  await screen.locator('.reward-card[data-source="free"] button:enabled').first().click()
+  const targets = screen.locator('.grid-targets button:enabled')
+  if (await targets.first().isVisible()) await targets.first().click()
+  await expect(screen.locator('.market')).toBeVisible()
+  await expect(screen.locator('.reward-card[data-source="free"]').filter({ hasText: '已领取' })).toHaveCount(1)
+  await expect(screen.locator('.reward-card[data-source="free"] button:enabled')).toHaveCount(0)
+  await expect(screen.locator('.reward-card[data-source="supply"]').first()).toBeVisible()
+  await expect(screen.getByRole('button', { name: '下一战', exact: true })).toBeEnabled()
+  expect(await itinerary.boundingBox()).toEqual(before)
+  await expect(page.locator('.battle-scene')).toHaveCount(0)
+})
+
+test('the camp mushroom opens the recall editor and returns to the route', async ({ page }) => {
+  test.setTimeout(90_000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await prepareLocalBattle(page)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageCamp()
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const camp = page.getByRole('dialog', { name: '篝火营地' })
+  await camp
+    .getByRole('button', { name: /使用回忆蘑菇/ })
+    .first()
+    .click()
+  const editor = page.getByRole('dialog', { name: /回忆 1 次/ })
+  await expect(editor).toBeVisible()
+  await editor.locator('.selection-options').first().getByRole('button').first().click()
+  await editor.locator('.selection-options').nth(1).getByRole('button').first().click()
+  await editor.getByRole('button', { name: /确认回忆|用 .* 替换/ }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '结束回忆' })).toHaveCount(0)
+  await expect(camp).toHaveCount(0)
+  const routes = page.getByRole('group', { name: '选择路线' })
+  await routes.getByRole('button').first().click()
+  await expect(page.getByRole('button', { name: '下一战', exact: true })).toBeEnabled()
+  expect(errors).toEqual([])
+})

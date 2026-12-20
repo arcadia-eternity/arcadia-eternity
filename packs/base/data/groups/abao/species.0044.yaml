@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_lingyinsiqi
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_changmingbuzhi
       level: 60
       hidden: true

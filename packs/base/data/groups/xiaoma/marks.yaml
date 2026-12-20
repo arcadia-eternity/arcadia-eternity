@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_linggan
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_raise_spe_by_25_per_stack
   config:

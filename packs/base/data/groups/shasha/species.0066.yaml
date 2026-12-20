@@ -147,7 +147,7 @@
       hidden: false
     - skill_id: skill_qunsheluanwu
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_rourenchuanci
       level: 60
       hidden: true

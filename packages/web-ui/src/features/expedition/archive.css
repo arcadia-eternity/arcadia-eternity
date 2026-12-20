@@ -1,0 +1,307 @@
+.field-book {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  container-type: size;
+  color-scheme: dark;
+  background: radial-gradient(ellipse at top right, #145473, #0c2134 67%);
+  color: #f4fbff;
+  font-size: clamp(15px, 1.28vw, 20px);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.field-book[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.field-book :is(button, select, input) {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.45em 0.78em;
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid #537995;
+  border-radius: 8px;
+  font: inherit;
+  background: #122c43;
+  color: inherit;
+  cursor: pointer;
+  font-weight: 650;
+}
+.field-book header,
+.field-book nav,
+.book-filters,
+.book-count,
+.book-forms,
+.book-portrait,
+.book-sheet h2 {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1cqw, 16px);
+}
+.field-book header {
+  padding: max(6px, env(safe-area-inset-top)) max(12px, 3cqw) 6px;
+  background: #0a1f32;
+  border-bottom: 2px solid #4d829a;
+}
+.field-book header button {
+  border: 0;
+  background: transparent;
+}
+.field-book nav {
+  margin-inline: auto;
+  transform: translateX(-3em);
+}
+.field-book nav button {
+  padding-inline: 2em;
+}
+.field-book header svg,
+.book-filters svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+.field-book button:hover {
+  background: #205072;
+  border-color: #82d6ef;
+}
+.field-book button[aria-pressed='true'] {
+  background: #15537a;
+  border-color: #ffe27b;
+  box-shadow: inset 0 0 0 2px #ffe27b;
+  color: #fff5be;
+}
+.field-book :focus-visible {
+  outline: 3px solid #86eeff;
+  outline-offset: -3px;
+}
+.book-spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(327px, 45%);
+  min-height: 0;
+  gap: clamp(10px, 2cqw, 32px);
+  padding: clamp(8px, 2cqh, 24px) max(12px, 3cqw) max(10px, env(safe-area-inset-bottom), 2cqh);
+}
+.book-index {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  min-height: 0;
+}
+.book-filters label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.book-filters svg {
+  position: absolute;
+  top: calc(50% - 0.575em);
+  left: 0.7em;
+  color: #b3d5e3;
+}
+.book-filters input {
+  width: 100%;
+  padding-left: 2.2em;
+  cursor: text;
+  background: #071927;
+}
+.book-filters input::placeholder {
+  color: #b3d5e3;
+}
+.book-count {
+  justify-content: space-between;
+  color: #aee3f9;
+  padding: 0.4em 0;
+  font-size: 0.92em;
+}
+.book-grid,
+.book-log,
+.book-sheet {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #639eb6 #0b1b30;
+}
+.book-grid,
+.book-team {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(5.2em, 1fr));
+  align-content: start;
+  gap: 6px;
+}
+.book-grid button,
+.book-team button {
+  position: relative;
+  flex-direction: column;
+  justify-content: end;
+  height: 5.85em;
+  gap: 0;
+  padding: 0.2em;
+  border-color: #305571;
+}
+.book-grid .pet-icon,
+.book-team .pet-icon {
+  width: 90%;
+  min-height: 0;
+  flex: 1;
+}
+.book-grid button > svg {
+  position: absolute;
+  top: 0.3em;
+  right: 0.3em;
+  width: 1em;
+  height: 1em;
+  color: #c3d4df;
+  filter: drop-shadow(0 2px 1px #001);
+}
+.book-grid button > .book-owned {
+  color: #65ffcf;
+  stroke: #65ffcf;
+  stroke-width: 32;
+}
+.book-grid button:not(:has(.book-owned)):not([aria-pressed='true']) .pet-icon {
+  filter: saturate(0.38);
+  opacity: 0.72;
+}
+.book-grid span,
+.book-team span {
+  font-size: 0.86em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.book-sheet {
+  padding: clamp(12px, 1.6cqw, 28px);
+  border-radius: 12px;
+  border: 1px solid #6095ae;
+  background: radial-gradient(ellipse at 18% 0%, #236085, #0c2942 50%, #0b2135 90%);
+  overflow-wrap: anywhere;
+}
+.book-portrait .partner-art {
+  width: 40%;
+  height: clamp(110px, 24cqh, 245px);
+  flex: none;
+}
+.book-sheet h2 {
+  font-size: 1.6em;
+  font-weight: 900;
+}
+.book-sheet h3 {
+  font-size: 1.05em;
+  font-weight: 800;
+  color: #ffdf84;
+  margin: 0.85em 0 0.35em;
+  padding-block-end: 0.24em;
+  border-bottom: 1px solid #477293;
+}
+.book-sheet small {
+  color: #95eaff;
+  font-size: 0.9em;
+}
+.book-sheet p {
+  margin: 0.3em 0;
+  color: #dbedf6;
+}
+.book-sheet li {
+  padding: 0.4em 0;
+}
+.book-sheet li small,
+.book-sheet h3 strong {
+  margin-left: 0.7em;
+}
+.book-forms {
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 0.5em;
+}
+.book-forms button {
+  font-size: 0.93em;
+}
+.book-values {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  text-align: center;
+}
+.book-values dt {
+  font-size: 0.9em;
+  color: #b3d5e3;
+}
+.book-values dd {
+  font-weight: 800;
+}
+.book-empty {
+  grid-column: 1/-1;
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+}
+.book-empty button {
+  margin: 0.5em auto;
+}
+.book-runs {
+  grid-template-columns: minmax(240px, 32%) minmax(0, 1fr);
+}
+.book-log button {
+  width: 100%;
+  justify-content: space-between;
+  margin-bottom: 0.45em;
+  text-align: left;
+}
+.book-log strong {
+  white-space: nowrap;
+  color: #ffdf84;
+}
+.book-team {
+  grid-template-columns: repeat(auto-fit, minmax(4em, 1fr));
+}
+.book-build {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 1em;
+}
+@container (width<700px) {
+  .book-spread {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: fit-content(42%) minmax(0, 1fr);
+  }
+  .book-grid {
+    grid-template-columns: repeat(auto-fill, minmax(4.45em, 1fr));
+  }
+  .book-grid button,
+  .book-team button {
+    height: 5em;
+  }
+  .book-runs {
+    grid-template-rows: fit-content(min(22%, 128px)) minmax(0, 1fr);
+  }
+  .field-book header {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .field-book nav {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    transform: none;
+    margin: 0;
+  }
+  .field-book nav button,
+  .field-book header > button {
+    padding-inline: 0.55em;
+  }
+  .book-portrait .partner-art {
+    height: clamp(90px, 15cqh, 150px);
+  }
+}
+@container (height < 500px) and (width >= 560px) {
+  .book-spread {
+    grid-template-columns: 42% minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .book-portrait .partner-art {
+    height: 110px;
+  }
+}

@@ -59,6 +59,7 @@
   effect:
     - effect_mark_baiyapo_add_damage_based_on_stack
 - id: mark_gongshoujianbei
+  tags: [beneficial]
   config:
     duration: -1
     persistent: true

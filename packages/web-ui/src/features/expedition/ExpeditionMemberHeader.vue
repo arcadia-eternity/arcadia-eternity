@@ -1,0 +1,66 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { Member } from '@arcadia-eternity/expedition'
+import PetIcon from '@/components/PetIcon.vue'
+import ElementIcon from '@/components/battle/ElementIcon.vue'
+import { useGameDataStore } from '@/stores/gameData'
+import { gameplayName } from '@/i18n/environment'
+import { memberHpLabel } from './memberHp'
+
+const props = defineProps<{ member: Member; status?: string }>()
+const data = useGameDataStore()
+const species = computed(() => data.getSpecies(props.member.species))
+</script>
+
+<template>
+  <div class="member-header">
+    <PetIcon class="portrait" :species="species" :id="species?.num" aria-hidden="true" />
+    <div>
+      <div class="name">
+        <span v-if="status" class="status">{{ status }}</span><strong>{{ member.name }}</strong>
+      </div>
+      <div class="facts">
+        <template v-if="species">
+          <ElementIcon :element="species.element" :size="17" aria-hidden="true" />
+          <span>{{ gameplayName('element', species.element, data.getElement(species.element)?.name) }}</span>
+        </template>
+        <span>Lv.{{ member.level }}</span>
+        <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.member-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0;
+}
+.portrait {
+  width: 3.75rem;
+  height: 3.75rem;
+  flex: none;
+  border: 1px solid #566f8b;
+  border-radius: 0.65rem;
+  background-color: #142a43;
+}
+.name,
+.facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+.name strong {
+  font-size: 1.15rem;
+}
+.facts {
+  color: #c4d9e7;
+}
+.status {
+  font-size: 0.85rem;
+  color: #9cd4ff;
+}
+</style>

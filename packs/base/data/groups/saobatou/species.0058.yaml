@@ -140,7 +140,7 @@
       hidden: false
     - skill_id: skill_baozhatou
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_sangenfasi
       level: 60
       hidden: true

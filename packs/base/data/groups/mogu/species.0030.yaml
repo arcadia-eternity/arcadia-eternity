@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_juchuidilichong
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_liuxingdun
       level: 60
       hidden: true

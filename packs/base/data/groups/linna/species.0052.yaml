@@ -86,7 +86,7 @@
       hidden: false
     - skill_id: skill_shuanghounhunqu
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_hanshuangpingzhang
       level: 60
       hidden: true

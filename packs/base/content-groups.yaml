@@ -1325,9 +1325,6 @@ relations:
   - from: pet_balusi
     to: pet_balujinsi
     kind: evolution
-  - from: pet_aodaili
-    to: pet_heben
-    kind: evolution
   - from: pet_yite
     to: pet_diyite
     kind: evolution

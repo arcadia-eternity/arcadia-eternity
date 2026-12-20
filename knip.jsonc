@@ -16,9 +16,12 @@
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
+        "src/features/expedition/toy.ts",
         "electron/*preload.cjs",
         "scripts/*.mjs",
         "playwright*.config.ts",
+        // Imported by URL inside the Playwright browser, outside the shipping router.
+        "e2e/helpers/expedition-route.ts",
         "src/styles.css",
         "scripts/build-web-content.d.mts",
         "scripts/web-installation.d.mts",

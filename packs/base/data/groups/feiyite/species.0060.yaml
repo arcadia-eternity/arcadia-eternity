@@ -50,7 +50,7 @@
       hidden: false
     - skill_id: skill_feikongluoxuanzhan
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_feizhilingyu
       level: 60
       hidden: true

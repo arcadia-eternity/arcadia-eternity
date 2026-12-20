@@ -1,0 +1,554 @@
+import { verifyGrowth } from './verify-expedition-growth.ts'
+import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
+import { verifyPhantom } from './verify-expedition-phantom.ts'
+import { verifyTrialRoutes } from './verify-expedition-trials.ts'
+import { verifyInvitations } from './verify-expedition-invitations.ts'
+import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
+import { verifyGuardians } from './verify-expedition-guardians.ts'
+import assert from 'node:assert/strict'
+import { parseArgs } from 'node:util'
+import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+import { expeditionRelease, withExpeditionProject } from './expedition-release.ts'
+import recipe from '../packages/expedition/standard-packages.ts'
+import { resolve } from 'node:path'
+import { parse } from 'yaml'
+import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
+import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
+import { BattleStatus, readNatureCatalog, elementMultiplier, ELEMENT_CHART } from '@arcadia-eternity/const'
+import { chooseAction, battlePolicies, setGlobalLogger } from '@arcadia-eternity/battle/engine'
+import {
+  environmentDigest,
+  prepareSandboxContent,
+  type BundledEffects,
+  type SandboxContent,
+} from '@arcadia-eternity/battle/sandbox/effects'
+import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
+import {
+  bossStatus,
+  captureWindow,
+  checkpointFor,
+  collectionGuide,
+  standardCampaign,
+  drawStory,
+  expeditionExtension,
+  standardBattleBundle,
+  expeditionBackground,
+  journey,
+  journeyBattleInput,
+  launch,
+  learnable,
+  recallWindow,
+  marketWindow,
+  starterOptions,
+  observeBattle,
+  initialFamilies,
+  prepareExpedition,
+  restore,
+  roadWindow,
+  standardPack,
+  type ExpeditionContent,
+  type Journey,
+  type Member,
+} from '../packages/expedition/src'
+
+import { exits, schedule, chapterFor } from '../packages/expedition/src/world/schedule'
+import { encounterFor } from '../packages/expedition/src/world/roster'
+
+setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    'guardian-region': { type: 'string', multiple: true },
+    'guardian-later-only': { type: 'boolean' },
+    'guardian-journey-only': { type: 'boolean' },
+    'phantom-only': { type: 'boolean' },
+    'schedules-only': { type: 'boolean', default: false },
+    'targeted-only': { type: 'boolean' },
+    'level-bonus': { type: 'string', default: '0' },
+  },
+})
+const bonus = Number(values['level-bonus'])
+assert(Number.isInteger(bonus) && bonus >= 0 && bonus <= 10, 'Expected --level-bonus=0..10')
+assert(positionals.length <= 1)
+const owner = { platform: 'lamp', account: 'verification' } as const
+function roundTrip(content: ExpeditionContent, c: Journey) {
+  const save = checkpointFor(content, owner, c.run.wins, c)
+  return journey(restore(content, owner, JSON.parse(JSON.stringify(save))).campaign)
+}
+
+// This exercises legal player inputs against the native opponent. It measures reachability only.
+async function fight(host: SandboxContent, content: ExpeditionContent, c: Journey) {
+  host.beginSession()
+  try {
+    const battle = createHostBattle(host.content, journeyBattleInput(content, c))
+    const system = new LocalBattleSystem(battle, host.content)
+    const result = observeBattle(content, c.run, system)
+    try {
+      await system.ready()
+      let inputs = 0
+      for (;;) {
+        await system.waitForPendingDecision()
+        if (battle.status === BattleStatus.Ended) break
+        assert(++inputs < 250, 'Input loop stalled')
+        if (c.run.wins === 59) {
+          const rival = battle.playerB
+          const pet = rival.activePet.toMessage(rival.id, true)
+          const status = bossStatus(c.run, pet, battle.currentTurn, rival.currentRage)
+          assert(status, 'Missing final boss')
+          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
+        }
+        await system.submitAction(chooseAction(battle.playerA, battlePolicies.offensive))
+      }
+      return (await result.settle(c)).campaign
+    } finally {
+      result.dispose()
+      await system.cleanup()
+    }
+  } finally {
+    host.endSession()
+  }
+}
+
+function shop(content: ExpeditionContent, c: Journey) {
+  const market = marketWindow(content, c)
+  const { actions } = market
+  const state = () => actions.checkpoint.state
+  // A surviving reserve buys another action against the final boss. Save the
+  // last top-ups until the gatekeeper is down, and revive before healing.
+  const lastStop = c.run.wins === 59
+  const members = [...c.run.team].sort((a, b) => Number(!b.hp) - Number(!a.hp) || b.level - a.level)
+  for (const member of members) {
+    for (const key of member.hp === 0
+      ? ['revive']
+      : member.hp < 0.3
+        ? ['potion.large', 'potion']
+        : member.hp < (lastStop ? 0.75 : 0.48)
+          ? ['potion']
+          : []) {
+      const buy = market.buy(key, member.id, 'supply')
+      if (actions.canExecute(buy)) {
+        actions.execute(buy)
+        break
+      }
+    }
+  }
+  const phase = state().run.phase
+  assert(phase.kind === 'reward' && phase.offers)
+  const board = phase.offers
+  if (lastStop) {
+    for (const m of state().run.team) {
+      const buy = market.buy('potion', m.id, 'supply')
+      if (m.hp > 0 && m.hp < 0.9 && actions.canExecute(buy)) actions.execute(buy)
+    }
+  }
+  for (const key of board.shelf) {
+    const reward = content.rewards.item(key)
+    if (c.run.wins > 35) continue
+    if (reward.category !== 'gem' && reward.category !== 'emblem') continue
+    for (const target of market.targets(state(), key)) {
+      const buy = market.buy(key, target, 'shop')
+      if (
+        actions.canExecute(buy) &&
+        state().run.coins - market.price(state(), key, false) > content.rewards.base(c.run.wins) * 30
+      ) {
+        actions.execute(buy)
+        break
+      }
+    }
+  }
+  const options = board.free
+    .flatMap(key => {
+      const d = content.rewards.item(key)
+      return market.targets(state(), key).map(target => ({
+        action: market.take(key, target),
+        priority:
+          d.category === 'money'
+            ? 8
+            : d.category === 'medicine'
+              ? 7
+              : d.category.startsWith('capsule.')
+                ? 6
+                : d.category === 'gem'
+                  ? 5
+                  : 1,
+      }))
+    })
+    .sort((a, b) => b.priority - a.priority)
+  const decision = options.find(x => actions.canExecute(x.action))?.action ?? market.pass()
+  actions.execute(decision)
+  const next = resolveRecall(content, state())
+  if (next.run.phase.kind !== 'reward') return next
+  const remaining = marketWindow(content, next)
+  remaining.actions.execute(remaining.pass())
+  return remaining.actions.checkpoint.state
+}
+
+function resolveRecall(content: ExpeditionContent, state: Journey): Journey {
+  if (!state.run.recall) return state
+  const choice = recallWindow(content, state)
+  const add = choice.choices.find(v => !v.replace.length)
+  choice.actions.execute(add ? choice.learn(add.move, null) : choice.stop())
+  return resolveRecall(content, choice.actions.checkpoint.state)
+}
+
+function outfit(content: ExpeditionContent, c: Journey): Journey {
+  const road = roadWindow(content, c)
+  if (road.event) {
+    const choice =
+      road.event.options.find(o => o.skill) ??
+      road.event.options.find(o => o.emblem && !c.run.team.find(m => o.key.startsWith(m.id + '/'))?.emblem) ??
+      road.event.options[0]
+    road.actions.execute(road.choose(choice.key))
+    const next = roundTrip(content, resolveRecall(content, road.actions.checkpoint.state))
+    assert.equal(next.run.wins - c.run.wins, (next.run.peacefulStops ?? 0) - (c.run.peacefulStops ?? 0))
+    if (next.run.phase.kind === 'battle') return next
+    return outfit(content, next)
+  }
+  const { actions } = road
+  const offer = road.offers.find(o => o.stop.invitation) ?? road.offers[0]
+  const opponent = content.index.getSpecies(offer.stop.roster[0])
+  // Estimate moves from the same projection as the player's loadout, including inactive gems on recalled moves.
+  function evaluate(m: Member, move: string) {
+    const s = content.index.getSkill(move)
+    const owner = content.index.getSpecies(m.species)
+    const stats = content.rewards.preview?.(m, move) ?? s
+    const hits = Array.isArray(s.multihit) ? (s.multihit[0] + s.multihit[1]) / 2 : (s.multihit ?? 1)
+    const strength =
+      (stats.power *
+        hits *
+        (s.sureHit ? 1 : stats.accuracy / 100) *
+        elementMultiplier(ELEMENT_CHART, s.element, opponent.element) *
+        (owner.element === s.element ? 1.5 : 1)) /
+      (1 + stats.rage / 50)
+    return { strength, rage: stats.rage }
+  }
+  function best(m: Member) {
+    const moves = m.skills.map(id => evaluate(m, id)).filter(s => s.rage <= 20)
+    const incoming = elementMultiplier(ELEMENT_CHART, opponent.element, content.index.getSpecies(m.species).element)
+    return (Math.max(0, ...moves.map(s => s.strength)) * m.level * m.hp) / Math.max(0.5, incoming)
+  }
+  for (const m of c.run.team) {
+    const strength = (id: string) => evaluate(m, id).strength
+    for (const move of learnable(content, c, m)) {
+      const equip = road.equip(m.id, move)
+      if (strength(move) > 0 && actions.canExecute(equip)) actions.execute(equip)
+    }
+  }
+  const lead = actions.checkpoint.state.run.team.filter(m => m.hp > 0).sort((a, b) => best(b) - best(a))[0]
+  if (lead.id !== c.run.lead) actions.execute(road.lead(lead.id))
+  actions.execute(road.proceed(offer.key))
+  return actions.checkpoint.state
+}
+
+async function verify(host: SandboxContent, content: ExpeditionContent, seed: string, story: string, boss: number) {
+  const initial = standardCampaign(content, seed)
+  const starters = initialFamilies.map(key => starterOptions(content, initial.profile, key).choice)
+  let c = launch(content, initial, seed, starters)
+  if (bonus) {
+    console.log('Mechanics test only: initial party level bonus', bonus)
+    for (const member of c.run.team) member.level += bonus
+  }
+  assert.equal(c.run.story, story)
+  const trace: string[] = []
+  while (c.run.wins < 60) {
+    const next = outfit(content, roundTrip(content, c))
+    assert.deepEqual(next, outfit(content, c))
+    c = roundTrip(content, next)
+    const n = c.run.wins + 1
+    const phase = c.run.phase
+    assert(phase.kind === 'battle')
+    const e = phase.encounter
+    const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
+    if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
+    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
+    if (n >= 57) console.log('Reserve', c.run.coins, 'coins', c.run.team.map(m => m.name).join('/'))
+    if (n === 60) assert.equal(content.index.getSpecies(e.enemies[0].species).num, boss)
+    console.log(
+      seed,
+      n,
+      e.region,
+      e.location,
+      e.enemies.map(m => m.name).join('/'),
+      c.run.team.map(m => m.level + '@' + Math.round(m.hp * 100)).join(' '),
+    )
+    c = roundTrip(content, await fight(host, content, c))
+    assert.equal(c.run.wins, n, 'Defeat at ' + seed + ' battle ' + n)
+    while (c.run.phase.kind === 'capture' || c.run.phase.kind === 'recruit') {
+      const capture = captureWindow(content, c)
+      const target = c.run.phase.target
+      const weak = [...c.run.team].sort((a, b) => a.hp - b.hp)[0]
+      const choice = c.run.team.length < 6 ? 'append' : weak.hp < 0.5 ? weak.id : 'keep'
+      if (c.run.phase.kind === 'recruit') capture.actions.execute(capture.recruit(choice))
+      else {
+        const ball = (['regular', 'great', 'ultra', 'rogue', 'master'] as const).find(key => c.run.capsules[key])
+        capture.actions.execute(
+          ball && choice !== 'keep' && (choice === 'append' || target.level >= weak.level - 5)
+            ? capture.throwBall(ball)
+            : capture.pass(),
+        )
+      }
+      c = capture.actions.checkpoint.state
+    }
+    if (n < 60) c = shop(content, roundTrip(content, c))
+  }
+  const end = roundTrip(content, c)
+  assert.equal(end.run.phase.kind, 'cleared')
+  assert.equal(end.profile.clears, 1)
+  assert.deepEqual(end.profile.history, [
+    {
+      serial: 0,
+      seed,
+      story,
+      cleared: true,
+      wins: 60,
+      ...(end.run.peacefulStops && { peacefulStops: end.run.peacefulStops }),
+      path: end.run.path,
+      starters: end.run.starters,
+      team: end.run.team,
+      relics: end.run.relics,
+    },
+  ])
+  assert.equal(end.profile.wins, 60 - (end.run.peacefulStops ?? 0))
+  assert.equal(end.run.path?.length, 6)
+  assert.equal(trace.filter(k => k === 'trainer').length, 9)
+  assert.deepEqual(trace.slice(-4), ['wild', 'wild', 'champion', 'final'])
+  console.log('Cleared', story, end.run.path)
+}
+
+function checkRoutesWithoutEvents(content: ExpeditionContent) {
+  content = { ...content, events: [] }
+  for (const [seed, story] of [
+    ['voyage-0', 'joseph'],
+    ['voyage-1', 'satan'],
+  ] as const) {
+    const campaign = standardCampaign(content, 'declined-' + story)
+    const choices = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
+    let c = launch(content, campaign, seed, choices)
+    assert.equal(c.run.story, story)
+    for (let wins = 0; wins < 60; wins++) {
+      const road = roadWindow(content, c)
+      const offer = road.offers.find(o => !o.stop.invitation)
+      assert(offer, 'No ordinary path without optional content: ' + story + ' / ' + wins)
+      road.actions.execute(road.proceed(offer.key))
+      const entered = roundTrip(content, road.actions.checkpoint.state)
+      assert(entered.run.phase.kind === 'battle' && !entered.run.contract)
+      assert.equal(entered.run.phase.encounter.kind === 'final', wins === 59)
+      c = { ...entered, run: { ...entered.run, wins: wins + 1, phase: { kind: 'road' } } }
+    }
+  }
+  console.log('Validated both finales through the road action and checkpoint without optional events.')
+}
+
+// Check route generation separately from playable full runs. A valid deck must
+// be able to materialize every offered encounter, including declined challenges.
+function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<string>) {
+  const world = content.world!
+  const visited = new Set<string>()
+  const rare = new Set<string>()
+  const encounters = new Set<string>()
+  const wild = new Set<string>()
+  const opponents = new Map<string, ReturnType<typeof encounterFor>>()
+  const stories = world.spec.stories.map(s => s.id)
+  for (let i = 0; i < 128; i++) {
+    const seed = 'schedule-' + i
+    const story = drawStory(seed, stories)
+    const path: string[] = []
+    for (let wins = 0; wins < 60; wins++) {
+      if (path.length <= chapterFor(wins) && path.length < 6) {
+        const choices = exits(world, seed, path)
+        const key = choices[i % choices.length]
+        visited.add(key)
+        path.push(key)
+      }
+      const position = {
+        seed,
+        wins,
+        story,
+        wildMoves: 1 as const,
+        contracts: 1 as const,
+        themedTrainers: 1 as const,
+        slotRules: 1 as const,
+      }
+      for (const stop of schedule(world, position, path)) {
+        const e = encounterFor(content, position, stop)
+        for (const enemy of e.enemies) opponents.set(content.index.getSpecies(enemy.species).element, e)
+        const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
+        assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
+        if (e.capture || e.invitation) {
+          encounters.add(content.forSpecies(e.enemies[0].species)!.id)
+          if (e.kind === 'wild') wild.add(e.enemies[0].species)
+        }
+        if (wins === 56 || wins === 57) rare.add(e.enemies[0].species)
+      }
+    }
+  }
+  verifyTrialRoutes(content, opponents)
+  assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
+  assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
+  const guide = collectionGuide(content, standardCampaign(content, 'guide').profile)
+  assert.equal(guide.length, content.families.length)
+  for (const g of guide) {
+    assert(g.sources.length, 'No collection source: ' + g.family)
+    assert.equal(g.forms[0], content.family(g.family).starter)
+    for (const form of g.forms) assert(world.name(form), 'Missing species name: ' + form)
+  }
+  for (const family of verifyInvitations(content)) encounters.add(family)
+  const unavailable = content.families.filter(f => !f.egg && !encounters.has(f.id))
+  const noOpener = content.families.filter(
+    f => !content.index.getSpecies(f.starter).learnable_skills.some(s => !s.hidden && s.level <= world.spec.startLevel),
+  )
+  console.log(
+    'Collection',
+    content.families.length,
+    'encounters',
+    encounters.size,
+    'wild forms',
+    wild.size,
+    'egg pools',
+    content.families.filter(f => f.egg).length,
+  )
+  assert.deepEqual(
+    unavailable.map(f => f.id),
+    [],
+    'No egg, invitation or capture route',
+  )
+  assert.deepEqual(
+    noOpener.map(f => f.id),
+    [],
+    'Starter cannot leave without unlocking moves',
+  )
+  for (const f of content.families) {
+    if (!f.finale) continue
+    const required = new Set([...f.finale.required, ...f.finale.roster])
+    for (const key of required) assert(encounters.has(key), 'Unseen finale prerequisite: ' + key)
+    console.log(f.id, 'reachable prerequisite families', required.size)
+  }
+  for (const key of ['skill_lingdangshouhu', 'skill_yitedaluandou'])
+    assert(
+      content.families.some(f => f.trial.includes(key)),
+      'Missing special trial: ' + key,
+    )
+  console.log('Validated 128 schedules in', visited.size, 'regions.')
+}
+
+async function main(root: string) {
+  const lock = JSON.parse(await readFile(resolve(root, 'package-lock.json'), 'utf8'))
+  const pins = [recipe.base, ...recipe.extensions]
+  assert.deepEqual(Object.keys(lock.packages).sort(), ['', ...pins.map(p => 'node_modules/' + p.name)].sort())
+  for (const pin of pins) {
+    const installed = lock.packages['node_modules/' + pin.name]
+    assert.equal(installed.version, pin.version, pin.name)
+    if ('integrity' in pin) assert.equal(installed.integrity, pin.integrity, pin.name)
+  }
+  const env = await prepareNpmProject(
+    resolve(root),
+    emptyNpmContentHost,
+    { policy: { profile: 'self-hosted' } },
+    { effectPreparation: 'prebuilt-only' },
+  )
+  try {
+    const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
+    const pack = standardPack({
+      baseGroups: parse(await readFile(new URL('../packs/base/content-groups.yaml', import.meta.url), 'utf8')),
+      speciesName: key => (names[key] as { name: string }).name,
+      natures: readNatureCatalog(env.data.natures).map(n => n.id),
+    })
+    const content = prepareExpedition(
+      pack,
+      env.sandbox.data,
+      env.revision,
+      env.content.effectIds,
+      env.authoring?.effectMarkRelations,
+    )
+    for (const key of ['aodaili', 'heben']) {
+      assert.equal(content.forSpecies('pet_' + key)?.id, key)
+      assert.equal(content.family(key).starter, 'pet_' + key)
+      assert.equal(content.world!.evolution('pet_' + key), undefined)
+      assert(content.world!.story('satan').rare.some(s => s.species === 'pet_' + key))
+    }
+    const backgrounds = new Set<string>()
+    for (const pack of env.presentation) {
+      if (pack.namespace) continue
+      for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
+    }
+    checkSchedules(content, backgrounds)
+    checkRoutesWithoutEvents(content)
+    if (values['schedules-only']) return
+    const release = await expeditionRelease()
+    assert.equal(environmentDigest(env.sandbox), release.digest, 'Installed expedition differs from the trusted build')
+    const build = await mkdtemp(resolve('node_modules/.expedition-'))
+    const factories = new Map<string, BundledEffects['factories'] extends ReadonlyMap<string, infer F> ? F : never>()
+    try {
+      for (const [i, { id, source }] of release.modules.entries()) {
+        const file = resolve(build, i + '.mjs')
+        await writeFile(file, source)
+        factories.set(id, await import(pathToFileURL(file).href))
+      }
+    } finally {
+      await rm(build, { recursive: true, force: true })
+    }
+    const bundle: BundledEffects = { environmentSha256: release.digest, factories }
+    const host = await prepareSandboxContent(env.sandbox, {
+      extension: expeditionExtension,
+      bundle: standardBattleBundle(bundle),
+    })
+    console.log(
+      'Trusted expedition',
+      bundle.environmentSha256,
+      bundle.factories.size,
+      'native modules',
+      release.swfs.length,
+      'movies',
+    )
+    try {
+      const verifyJourney = (coverage?: 'later') =>
+        verifyGuardianJourney(
+          content,
+          {
+            fight: c => fight(host, content, c),
+            save: c => roundTrip(content, c),
+            shop: c => shop(content, c),
+            outfit: c => outfit(content, c),
+          },
+          coverage,
+          values['guardian-region'],
+        )
+      if (values['guardian-later-only']) {
+        await verifyJourney('later')
+        return
+      }
+      if (values['guardian-journey-only']) {
+        await verifyJourney()
+        return
+      }
+      await verifyInvasion(content, host)
+      await verifyPhantom(host, content)
+      if (values['phantom-only']) return
+      await verifyGuardians(host, content)
+      await verifyJourney()
+      await verifyGrowth(host, content)
+      if (values['targeted-only']) return
+      const failures: unknown[] = []
+      for (const [seed, story, boss] of [
+        ['voyage-0', 'joseph', 1000],
+        ['voyage-1', 'satan', 496],
+      ] as const) {
+        try {
+          await verify(host, content, seed, story, boss)
+        } catch (error) {
+          failures.push(error)
+          console.error(error)
+        }
+      }
+      if (failures.length) throw new AggregateError(failures, 'Expedition verification failed')
+    } finally {
+      host.dispose()
+    }
+  } finally {
+    await env.dispose()
+  }
+}
+
+if (positionals[0]) await main(positionals[0])
+else await withExpeditionProject(main)

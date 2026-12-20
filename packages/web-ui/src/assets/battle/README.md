@@ -15,3 +15,5 @@ Reference: https://github.com/arcadia-star/seer2-fight-ui/tree/1c9d524e89b367fd5
 `numbers/` contains the 20 HP/rage digit symbols and two slash symbols exported from the same reference SWF. Their native outlines, italic silhouettes and strokes are retained; exporter metadata is removed, viewBoxes are added, IDs are namespaced, and white fills use currentColor so live modifier colors remain visible. Values stay dynamic and accessible.
 
 `status-chrome.svg` is an original vector design for the old status layout, with a chamfered indigo portrait bezel and a stepped gauge shelf. The layout and 40-frame meter behavior reference the old PVE controllers and the #228, #369 and #647 placements in `UI_Arena.swf`. The gauge shelf and fills are 48 px longer than the original placements. The fill paths in `HealthRageBar.vue` are hand-authored, the meters interpolate between the 24 fps frames on every display refresh, and the HP, rage and level labels use CSS text. The panel and fills contain no exported artwork or embedded rasters.
+
+远征胶囊图标的来源见 `packs/expedition-assets/assets/README.md`。

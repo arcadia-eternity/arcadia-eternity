@@ -1,0 +1,144 @@
+import { GameRng } from '@arcadia-eternity/battle/engine'
+import { individualValueSpread, StatType } from '@arcadia-eternity/const'
+import { defineAction } from '@arcadia-eternity/battle/systems'
+import { z } from 'zod'
+import {
+  capacity,
+  count,
+  hatchWins,
+  id,
+  machine,
+  moveDenominator,
+  pulls,
+  resolveRoll,
+  rotatedTarget,
+  voucher,
+  type Tier,
+  type Egg,
+} from './eggs'
+import { collect, type Profile, type Acquisition } from './profile'
+import type { ExpeditionContent, Family } from '../content'
+
+function pick<T>(rng: GameRng, values: readonly T[]) {
+  if (!values.length) throw Error('Empty pool')
+  return values[rng.nextInt(0, values.length - 1)]
+}
+
+function weighted(rng: GameRng, pool: readonly Family[]) {
+  let n: number = rng.nextInt(
+    1,
+    pool.reduce((total, f) => total + f.egg!.weight, 0),
+  )
+  for (const f of pool) {
+    n -= f.egg!.weight
+    if (n <= 0) return f
+  }
+  throw Error('Empty egg pool')
+}
+
+function stream(p: Profile, serial: number, phase: string) {
+  return new GameRng(JSON.stringify(['hatchery', p.seed, serial, phase]))
+}
+
+export function createHatchery(content: ExpeditionContent) {
+  const pools = new Map<Tier, Family[]>()
+  for (const f of content.families)
+    if (f.egg) {
+      const pool = pools.get(f.egg.tier) ?? []
+      pool.push(f)
+      pools.set(f.egg.tier, pool)
+    }
+  for (const t of Object.keys(hatchWins) as Tier[]) if (!pools.has(t)) throw Error('Missing egg pool: ' + t)
+  const targets = pools.get('legendary')!.map(f => f.id)
+  const banner = (day: number) => rotatedTarget(content.revision, targets, day)
+  const draw = defineAction(
+    'eggs.draw',
+    z.tuple([machine, voucher, count]),
+    (p: Profile, m, v, day): Profile => {
+      let misses = p.misses
+      const eggs = [...p.eggs]
+      for (let i = 0; i < pulls[v]; i++) {
+        const serial = p.serial + i
+        const rng = stream(p, serial, 'roll')
+        const result = resolveRoll(rng.nextInt(0, 255), m, misses, v === 'gold' && i === 0)
+        misses = result.misses
+        eggs.push({
+          serial,
+          tier: result.tier,
+          remaining: hatchWins[result.tier],
+          source: m,
+          ...(result.featured ? { target: banner(day) } : {}),
+        })
+      }
+      return { ...p, serial: p.serial + pulls[v], tickets: { ...p.tickets, [v]: p.tickets[v] - 1 }, misses, eggs }
+    },
+    { canExecute: (p, _m, v) => p.tickets[v] > 0 && p.eggs.length + pulls[v] <= capacity },
+  )
+
+  const exchange = defineAction(
+    'eggs.exchange',
+    z.tuple([id]),
+    (p: Profile, family): Profile => {
+      const offer = content.family(family).egg!
+      const entry = p.collection[family]
+      return {
+        ...p,
+        serial: p.serial + 1,
+        collection: { ...p.collection, [family]: { ...entry, candy: entry.candy - offer.candy } },
+        eggs: [
+          ...p.eggs,
+          { serial: p.serial, source: 'candy', tier: offer.tier, remaining: hatchWins[offer.tier], target: family },
+        ],
+      }
+    },
+    {
+      canExecute: (p, family) => {
+        const offer = content.find(family)?.egg
+        return !!offer && p.eggs.length < capacity && p.collection[family]?.candy >= offer.candy
+      },
+    },
+  )
+
+  function hatch(p: Profile, e: Egg) {
+    const rng = stream(p, e.serial, 'hatch')
+    const t = e.tier
+    const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
+    const pool = pools.get(t)!
+    const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
+    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool)
+    if (f.egg?.tier !== t) throw Error('Egg target outside pool')
+    const ivs = individualValueSpread(0)
+    for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
+    const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
+    const rare = f.rare.filter(k => !content.trial(k)?.exclusive)
+    const hidden =
+      rare.length && rng.nextInt(1, denom) === 1 ? rare : f.common.filter(k => !content.trial(k)?.exclusive)
+    const pet: Acquisition = {
+      family: f.id,
+      ivs,
+      nature: pick(rng, content.natures),
+      ...(hidden.length ? { hidden: pick(rng, hidden) } : {}),
+    }
+    const duplicates = track
+      ? { ...p.duplicates, [track]: p.collection[f.id] ? p.duplicates[track] + 1 : 0 }
+      : p.duplicates
+    return { pet, profile: collect(content, { ...p, duplicates }, pet, 'hatch') }
+  }
+
+  function victory(p: Profile, steps = 1) {
+    if (!Number.isSafeInteger(steps) || steps < 1) throw Error('Invalid incubation')
+    const eggs: Egg[] = []
+    const hatched: Acquisition[] = []
+    let profile = { ...p, wins: p.wins + 1, eggs }
+    for (const e of p.eggs) {
+      if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
+      else {
+        const result = hatch(profile, e)
+        profile = result.profile
+        hatched.push(result.pet)
+      }
+    }
+    return { profile, hatched }
+  }
+  return { banner, draw, exchange, victory }
+}

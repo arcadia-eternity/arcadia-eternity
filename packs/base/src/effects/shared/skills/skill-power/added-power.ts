@@ -30,6 +30,7 @@ export function buildAddedPower() {
   )
   return defineEffects({
     effect_skill_add_power_10_per_opponent_manxingduyao: {
+      tags: ['power-depends-on-mark-stacks'],
       triggers: [EffectTrigger.AfterUseSkillCheck],
       priority: 0,
       when: () => true,

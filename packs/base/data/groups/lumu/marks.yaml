@@ -18,6 +18,7 @@
     stackable: false
     keepOnSwitchOut: true
 - id: mark_ganlin
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_increase_heal_50_percent
   config:
@@ -27,6 +28,7 @@
     stackStrategy: refresh
     keepOnSwitchOut: false
 - id: mark_zhagen
+  tags: [beneficial]
   effect:
     - effect_mark_heal_self_13_percent_max_hp_on_turn_end
   config:

@@ -18,7 +18,8 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
           entry.markId === row.markId &&
           entry.relationType === row.relationType &&
           entry.from === row.from &&
-          entry.target === row.target,
+          entry.target === row.target &&
+          JSON.stringify(entry.stackAmounts) === JSON.stringify(row.stackAmounts),
       )
     )
       return
@@ -27,7 +28,7 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
   }
   for (const skill of skills) {
     for (const row of skillMarkRelations(skill)) {
-      const { effectId, operation, markId, from, target } = row
+      const { effectId, operation, markId, from, target, stackAmounts } = row
       const isShield = matchesRelation(skill, row, { mark: { isShield: true } })
       const key = effectId.startsWith('ae:behavior:') ? skillMarkRelationKey(skill.id) : effectId
       add(key, {
@@ -36,6 +37,7 @@ export function collectEffectMarkRelations(skills: readonly BaseSkill[]): Effect
         ...(from && { from }),
         ...(target && { target }),
         ...(isShield && { isShield }),
+        ...(stackAmounts && { stackAmounts }),
       })
     }
   }

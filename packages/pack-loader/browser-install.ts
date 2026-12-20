@@ -1,9 +1,11 @@
 export { contentDependencies } from './src/npm/content-dependencies'
 export {
+  createBundledPackReader,
   canUpgradeShippedPacks,
   matchesShippedPacks,
   matchesShippedRecipe,
   readShippedPacks,
+  readBundledPacks,
 } from './src/npm/shipped-packs'
 export { assembleInstallation, installationDigest, installationPresentationDigest } from './src/npm/assemble'
 export { validatePrebuiltEffectModule } from './src/npm/validate-effect'

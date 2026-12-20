@@ -2,7 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_shuiliangchongzu
-  tags: []
+  tags: [resource:self]
   config:
     persistent: true
     stackable: false
@@ -10,7 +10,7 @@
     destroyable: true
     keepOnSwitchOut: true
 - id: mark_shuiliangbaohe
-  tags: []
+  tags: [resource:self]
   config:
     persistent: true
     stackable: false

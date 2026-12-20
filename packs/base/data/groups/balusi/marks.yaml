@@ -1,4 +1,5 @@
 - id: mark_daocao
+  tags: [resource:self]
   config:
     persistent: true
     maxStacks: 10

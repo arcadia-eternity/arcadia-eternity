@@ -1,0 +1,49 @@
+import { mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, expect, it } from 'vitest'
+import { BattleMessageType as Event, type BattleMessage } from '@arcadia-eternity/const'
+import EggReveal from '../EggReveal.vue'
+import { battleFeedback, combineFeedback } from '../battleFeedback'
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
+it('renders a simultaneous hatch as one dismissible reveal', async () => {
+  const results = [
+    { species: 'pet_dilan', label: '迪兰', detail: '淹没' },
+    { species: 'pet_xiuxiu', label: '休休' },
+  ]
+  const wrapper = mount(EggReveal, { props: { results, hatching: true }, global: { stubs: { PartnerArt: true } } })
+  expect(wrapper.findAll('.award')).toHaveLength(2)
+  expect(wrapper.text()).toContain('淹没')
+  await wrapper.get('.reveal').trigger('click')
+  expect(wrapper.emitted('done')).toHaveLength(1)
+  wrapper.unmount()
+})
+
+it('uses causal parent IDs and actual deltas, ignoring attempts, unrelated messages, zero healing and failed effects', () => {
+  const cue = battleFeedback({
+    instance: id => (id === 'burn' ? 'mark_shaoshang' : undefined),
+    mark: id => (id === 'mark_shaoshang' ? '烧伤' : id),
+    skill: () => '炎火',
+  })
+  const dispatch = (type: Event, data: unknown, sequenceId: number, parentSequenceId?: number) =>
+    cue({ type, data, sequenceId, parentSequenceId, battleId: 'test', stateDelta: undefined } as BattleMessage)
+  expect(dispatch(Event.SkillUse, { baseSkill: 'skill_fire' }, 1)).toBeUndefined()
+  expect(dispatch(Event.EffectApply, { effect: 'expedition/gem/spark' }, 2, 1)).toBeUndefined()
+  expect(dispatch(Event.RageChange, { before: 20, after: 35, reason: 'skillHit' }, 3, 1)).toBeUndefined()
+  expect(dispatch(Event.MarkApply, { baseMarkId: 'mark_shaoshang', mark: { isActive: true } }, 4, 2)).toEqual({
+    from: '火种',
+    result: '烧伤',
+  })
+  expect(dispatch(Event.EffectApply, { effect: 'expedition/gem/warmth' }, 5, 1)).toBeUndefined()
+  expect(dispatch(Event.Heal, { actualAmount: 0, amount: 99 }, 6, 5)).toBeUndefined()
+  expect(dispatch(Event.RageChange, { before: 100, after: 100, reason: 'effect' }, 7, 5)).toBeUndefined()
+  const rage = dispatch(Event.RageChange, { before: 84, after: 100, reason: 'effect' }, 8, 5)!
+  expect(rage).toEqual({ from: '余温', result: '怒气', amount: 16 })
+  expect(dispatch(Event.EffectApply, { effect: 'burn-turn', source: 'burn' }, 9)).toBeUndefined()
+  const burn = dispatch(Event.Damage, { hpLoss: 23 }, 10, 9)!
+  expect(combineFeedback([rage, burn], burn)).toEqual([rage, { from: '烧伤', result: '伤害', amount: 46 }])
+  expect(dispatch(Event.EffectApplyFail, { effect: 'expedition/gem/warmth' }, 11, 1)).toBeUndefined()
+})

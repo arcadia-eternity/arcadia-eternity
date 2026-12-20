@@ -1,0 +1,243 @@
+import { merchantStalls } from '../rewards/market'
+import { reservation, reservedStop } from './contracts'
+import { eventActions } from './events'
+import { bossForecast } from '../standard/bosses'
+import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
+import { z } from 'zod'
+import type { ExpeditionContent } from '../content'
+import { id } from '../profile/eggs'
+import { discoverHeldItems } from '../profile/itemDiscoveries'
+import { depart, identity, type Starter } from '../run/party'
+import { enterBattle } from '../run/battle'
+import { runSchema, type Run, type Journey, type Campaign } from '../run/state'
+import { breaks, type World } from './registry'
+import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
+import { validateRoute } from './validate'
+import { adjustMoves } from './slots'
+import { encounterFor, learnable, newlyLearnedMoves } from './roster'
+
+function requiredWorld(content: ExpeditionContent) {
+  if (!content.world) throw Error('No itinerary installed')
+  return content.world
+}
+export function launch(content: ExpeditionContent, c: Campaign, seed: string, choices: readonly Starter[]): Journey {
+  const { spec } = requiredWorld(content)
+  const journey = depart(content, c, seed, choices, {
+    stories: spec.stories.map(s => s.id),
+    budget: spec.budget,
+    level: spec.startLevel,
+  })
+  // Already launched saves retain their original deterministic wild loadouts.
+  return {
+    ...journey,
+    profile: discoverHeldItems(journey.profile, journey.run),
+    run: {
+      ...journey.run,
+      wildMoves: 1 as const,
+      slotRules: 1 as const,
+      ...(spec.revision === 'standard-route-1' && { themedTrainers: 1 as const }),
+      ...(content.events.some(e => e.contracts) && { contracts: 1 as const }),
+    },
+  }
+}
+
+function routes(world: World, r: Run, all: boolean) {
+  const path = r.path!
+  const chapter = chapterFor(r.wins)
+  if (chapter === 6 || path.length > chapter) return [path]
+  const choices = routeExits(world, r, path, all)
+  return (seahorseJourney(r)?.waterbound ? choices.filter(id => id === 'water') : choices).map(id => [...path, id])
+}
+
+// A quick departure is still the same road action. Never choose a new chapter,
+// an event, a scout report or a special encounter for the player.
+export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
+  const r = c.run
+  if (r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  const road = roadWindow(content, c)
+  const [o] = road.offers
+  if (
+    road.event ||
+    road.merchant ||
+    road.offers.length !== 1 ||
+    o.scan ||
+    !o.stop.ordinary ||
+    o.stop.kind !== 'wild' ||
+    o.stop.invitation
+  )
+    return c
+  road.actions.execute(road.proceed(o.key))
+  return road.actions.checkpoint.state
+}
+
+export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?: string) {
+  const world = requiredWorld(content)
+  if (c.run.recall || c.run.phase.kind !== 'road') throw Error('Not on the road')
+  validateRoute(content, c.run)
+  const bonuses = content.rewards.benefits(c.run)
+  const escort = seahorseJourney(c.run)
+  const contract = reservation(c.run)
+  const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
+  const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
+    (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
+      const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
+      const chapter = chapterFor(c.run.wins)
+      const area = chapter < 6 ? world.region(path[chapter]) : undefined
+      const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
+      const enemy = bonuses.scan && stop.kind === 'wild' ? encounterFor(content, c.run, stop).enemies[0] : undefined
+      const best = enemy && c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
+      const scan =
+        enemy &&
+        Object.entries(enemy.ivs).map(([stat, value]) => ({
+          stat,
+          value,
+          improves: !best || value > best[stat as keyof typeof best],
+        }))
+      // A scout report covers the chapter ending at the saved boundary.
+      const until = c.run.scoutedUntil
+      const scouted =
+        until !== undefined && until === breaks[chapter + 1] && c.run.wins < until
+          ? Array.from({ length: until - c.run.wins }, (_, i) => c.run.wins + i).flatMap(wins => {
+              const next = schedule(world, { ...c.run, wins }, path)[0]
+              return next.kind === 'wild'
+                ? [{ battle: wins + 1, location: next.location, species: next.roster[0] }]
+                : []
+            })
+          : undefined
+      const scout =
+        area && path.length > c.run.path!.length && content.companions.benefits(c.run).scout
+          ? '诺基博探路 · ' + area.common.map(site => world.name(site.species)).join('、')
+          : undefined
+      return {
+        key,
+        path,
+        stop,
+        scouted,
+        preview,
+        scan,
+        scout,
+        clue: clue(world, c.run, path),
+        region: area?.name ?? stop.region,
+      }
+    }),
+  )
+  const bindings = new Map(
+    offers.map(o => [o.key, { path: [...o.path], encounter: encounterFor(content, c.run, o.stop) }]),
+  )
+  const proceed = defineAction(
+    'road.proceed',
+    z.tuple([id]),
+    (state: Journey, key) => {
+      const choice = bindings.get(key)!
+      return enterBattle({ ...state, run: { ...skip(state.run), path: choice.path } }, choice.encounter)
+    },
+    { canExecute: (_, key) => !occupiesSlot && bindings.has(key) },
+  )
+  const cancelContract = defineAction(
+    'road.cancel-contract',
+    z.tuple([]),
+    (state: Journey): Journey => ({
+      ...state,
+      run: {
+        ...state.run,
+        contract: undefined,
+        visit: { wins: state.run.wins, id: contract!.id, choice: 'decline' },
+      },
+    }),
+    { canExecute: state => state.run === c.run && contract?.stage.optional === true && !contract.arrived },
+  )
+  const lead = defineAction(
+    'road.lead',
+    z.tuple([z.nanoid()]),
+    (state: Journey, key) => ({ ...state, run: { ...state.run, lead: key } }),
+    { canExecute: (state, key) => state.run.lead !== key && state.run.team.some(m => m.id === key && m.hp > 0) },
+  )
+  function equipMove(state: Journey, key: string, move: string, old?: string) {
+    const target = state.run.team.find(m => m.id === key)
+    if (!target || !learnable(content, state, target).includes(move)) return
+    if (old && !newlyLearnedMoves(state.run, target).includes(move)) return
+    const next = adjustMoves(content.index, target, old, move)
+    if (!next) return
+    return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
+  }
+  const equip = defineAction(
+    'road.equip',
+    z.tuple([z.nanoid(), id]),
+    (state: Journey, key, move) => equipMove(state, key, move)!,
+    { canExecute: (state, key, move) => !!equipMove(state, key, move) },
+  )
+  const replaceNewMove = defineAction(
+    'road.replace-new-move',
+    z.tuple([z.nanoid(), id, id]),
+    (state: Journey, key, move, old) => equipMove(state, key, move, old)!,
+    { canExecute: (state, key, move, old) => !!equipMove(state, key, move, old) },
+  )
+  function moveOptions(member: (typeof c.run.team)[number], move: string) {
+    return {
+      equip: actions.canExecute(equip(member.id, move)),
+      replace: newlyLearnedMoves(c.run, member).includes(move)
+        ? member.skills.filter(old => actions.canExecute(replaceNewMove(member.id, move, old)))
+        : [],
+    }
+  }
+  const { choose, event, skip, occupiesSlot } = eventActions(
+    content,
+    world,
+    c,
+    (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
+    forcedEvent,
+  )
+  const stalls = forcedEvent ? [] : merchantStalls(content, c)
+  const merchant = stalls.length
+    ? {
+        id: 'visiting-merchant',
+        speaker: undefined,
+        title: '巡回商人',
+        text: '路边的巡回商人掀开货箱。临走前，他只来得及打开一个专柜。',
+        options: [
+          ...stalls.map(s => ({ key: s.key, label: '逛' + s.title, detail: s.size + ' 件商品' })),
+          { key: 'leave', label: '继续赶路' },
+        ] as NonNullable<typeof event>['options'],
+      }
+    : undefined
+  const visitMerchant = defineAction(
+    'road.merchant',
+    z.tuple([id]),
+    (state: Journey, key) =>
+      stalls.find(s => s.key === key)?.next ?? { ...state, run: { ...state.run, merchantVisitedAt: state.run.wins } },
+    { canExecute: (state, key) => state.run === c.run && !!merchant && merchant.options.some(o => o.key === key) },
+  )
+  const window = identity(
+    content.revision,
+    c.run.serial,
+    'road',
+    JSON.stringify(runSchema.parse(c.run)),
+    ...(forcedEvent ? [forcedEvent] : []),
+  )
+  const actions = openActionWindow(
+    { window, sequence: 0, state: c },
+    [lead, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
+    state =>
+      state.run.phase.kind !== 'road' ||
+      state.run.visit !== c.run.visit ||
+      state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
+  )
+  return {
+    actions,
+    offers,
+    contract,
+    cancelContract,
+    passengers: escort?.passengers,
+    reunionPhoto: escort?.photo ?? false,
+    lead,
+    equip,
+    replaceNewMove,
+    moveOptions,
+    proceed,
+    choose,
+    event,
+    merchant,
+    visitMerchant,
+    forecast: { ...forecast(world, c.run), mechanics: bossForecast(c.run) },
+  }
+}

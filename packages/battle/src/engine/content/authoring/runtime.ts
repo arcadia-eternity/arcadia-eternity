@@ -50,7 +50,6 @@ import {
 } from '../../context'
 import { Pet } from '../../pet'
 import type { ParameterTarget } from '../../values/dependencies'
-import { EffectHandlingStrategy } from '../../transformation'
 import { Player } from '../../player'
 import { changeRage } from '../../phase/rage'
 import { finiteMagnitude, settleMagnitude } from '../../modifierMath'
@@ -1980,15 +1979,7 @@ const operatorFactories: OperatorFactories = {
     if (!skill) throw new Error(`Unknown content skill: ${id}`)
     for (const target of selected) {
       assertWriteTarget(ctx, target)
-      battle.transformationSystem.applyTransformation(
-        target,
-        skill,
-        'permanent',
-        0,
-        source,
-        'clear_temporary',
-        EffectHandlingStrategy.Override,
-      )
+      battle.transformationSystem.replaceSkill(target, skill, source)
     }
   },
   transformSkill: base => (ctx, selected) => {

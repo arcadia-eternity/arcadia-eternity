@@ -1,0 +1,65 @@
+import i18next from 'i18next'
+import {
+  capsuleChoices,
+  capsuleSupply,
+  type Run,
+  type GemPreview,
+  type Reward,
+  type Member,
+} from '@arcadia-eternity/expedition'
+export function skillName(id: string) {
+  return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
+}
+export function emblemName(key: string) {
+  return i18next.t(key + '.name', { ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'], defaultValue: key })
+}
+export const stats: Record<string, string> = {
+  hp: '体力',
+  atk: '物攻',
+  def: '物防',
+  spa: '特攻',
+  spd: '特防',
+  spe: '速度',
+}
+import { expeditionRelics } from '@arcadia-eternity/expedition'
+const labels: Record<string, string> = {
+  ...Object.fromEntries(expeditionRelics.map(r => [r.id, r.label])),
+  'purse.3': '小袋赛尔豆',
+  'purse.8': '大袋赛尔豆',
+  ...Object.fromEntries(capsuleChoices.map(c => ['capsule.' + c.key, c.name + ' × ' + capsuleSupply[c.key].amount])),
+}
+export function rewardName(id: string) {
+  return labels[id] ?? id
+}
+const attributes: Record<keyof GemPreview, string> = { power: '威力', rage: '怒耗', priority: '先制', accuracy: '命中' }
+export function skillChanges(run: Run, reward: Reward, target: string) {
+  const gem = reward.gem
+  if (!gem || !reward.targets(run).includes(target)) return ''
+  const [owner, ...parts] = target.split('/')
+  const member = run.team.find(m => m.id === owner)
+  if (!member) return ''
+  const skill = parts.join('/')
+  const before = gem.preview(member, skill)
+  const after = gem.preview(member, skill, true)
+  return (Object.keys(attributes) as (keyof GemPreview)[])
+    .filter(k => before[k] !== after[k])
+    .map(k => attributes[k] + ' ' + before[k] + ' → ' + after[k])
+    .join(' · ')
+}
+export function skillUpgrades(member: Member, skill: string) {
+  return Object.keys(member.gems)
+    .filter(key => member.gems[key].includes(skill))
+    .map(key => 'gem.' + key)
+}
+export function targetName(run: Run, target: string) {
+  if (target === 'party') return '全队'
+  const [key, ...rest] = target.split('/')
+  const detail = rest.join('/')
+  const member = run.team.find(m => m.id === key)
+  return [
+    member?.name,
+    detail && (stats[detail] ?? (detail.includes('mark_emblem_') ? emblemName(detail) : skillName(detail))),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}

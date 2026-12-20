@@ -399,7 +399,18 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
 }
 
 export async function acquireBrowserEnvironment(id: string) {
-  const { info: entry, material } = await readBrowserInstallation(id)
+  return leaseBrowserInstallation(await readBrowserInstallation(id))
+}
+
+// Consumes a fresh installation. Resource URLs are scoped to this lease only.
+export async function leaseBrowserInstallation({
+  info: entry,
+  material,
+}: {
+  info: BrowserEnvironmentInfo
+  material: BrowserEnvironmentMaterial
+}) {
+  const id = entry.id
   const owned = acquirePackageAssets(material.assets)
   let unregister: (() => void) | undefined
   let releaseSkins: (() => void) | undefined

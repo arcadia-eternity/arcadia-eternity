@@ -107,9 +107,10 @@ export function buildSkillHealthAndRage() {
       actions.sequence(targets.opponentActive.apply(ops.reduceRage(30))),
       opponentHasMark('mark_tongjiling'),
     ),
-    effect_skill_reduce_self_hp_1_6: beforeSkillHit(
-      actions.sequence(targets.ownerPet.apply(ops.dealDamage(ownerPetValues.maxHpDividedBy(6)))),
-    ),
+    effect_skill_reduce_self_hp_1_6: {
+      tags: ['hp-cost'],
+      ...beforeSkillHit(actions.sequence(targets.ownerPet.apply(ops.dealDamage(ownerPetValues.maxHpDividedBy(6))))),
+    },
     effect_skill_self_damage_25_percent: {
       triggers: [EffectTrigger.PostDamage],
       priority: 0,

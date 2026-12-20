@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_huanmiediewu
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_fushidufeng
       level: 60
       hidden: true

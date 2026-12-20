@@ -1,4 +1,4 @@
-import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten'
+import { newQuickJSWASMModuleFromVariant, newVariant } from 'quickjs-emscripten-core'
 import variant from '@jitl/quickjs-singlefile-browser-release-sync'
 import { Arena } from 'quickjs-emscripten-sync'
 import type { CodeEffectModule, CodeEffectModuleContext } from '../engine/content/effect-sdk'

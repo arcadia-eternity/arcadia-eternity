@@ -230,7 +230,7 @@ it('infers mark relations once per effect, mark and operation across repeated sk
   const effectId = exchange.effects[0].id
   expect(collectEffectMarkRelations([exchange, exchange])[effectId]).toEqual([
     { markId: 'mark_shuizhengqi', relationType: 'consumes', target: 'hitTarget' },
-    { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self' },
+    { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self', stackAmounts: [1] },
   ])
 })
 

@@ -8,9 +8,9 @@ import { isStaticMode } from '@/utils/env'
 export const battleGuard = async (to: RouteLocationNormalized, from: RouteLocationNormalized) => {
   if (isStaticMode && to.query.privateRoom === 'true') return '/local-battle'
   if (
-    !isStaticMode &&
+    import.meta.env.VITE_STATIC_MODE !== '1' &&
     !window.arcadiaAuthorPreview &&
-    (to.name === 'LocalBattleReportPlay' || to.name === 'AuthorPreview') &&
+    (to.name === 'LocalBattleReportPlay' || to.name === 'AuthorPreview' || to.name === 'Expedition') &&
     useMatchmakingStore().blocksOtherBattles
   ) {
     ElMessage.warning('请先取消匹配，再进入其他对战或回放')

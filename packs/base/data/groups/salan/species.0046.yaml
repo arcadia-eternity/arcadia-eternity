@@ -99,7 +99,7 @@
       hidden: false
     - skill_id: skill_salangulerjian
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_gangduoyizhi
       level: 60
       hidden: true

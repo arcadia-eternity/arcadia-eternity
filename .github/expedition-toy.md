@@ -1,0 +1,27 @@
+# 远征 Toy 发行
+
+`Expedition Toy Preview` 在 `main` 和 `codex/expedition-release` 推送后构建预览。发布清单变化时由 Release Please 按标签请求一次预览。客户端与基础包一起发布时使用客户端标签，单独发基础包时使用基础包标签。重试 npm 发布不会请求预览。
+
+## 配置
+
+- 将两个发布工作流合并到默认分支后才能通过 Actions 手动触发。在 GitHub Environment `expedition-toy` 的部署分支规则中单独允许 `codex/expedition-release`。默认分支启用预览后，再单独允许 `main`。
+- 在该环境保存变量 `TOY_ID`、`TOY_PREVIEW_PUBLIC_KEY` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
+- 预览地址在运行日志中以 RSA-OAEP/SHA-256 密文记录。使用配对的本地私钥 `~/.toy/expedition/preview-key.pem`，限制为本人可读，禁止上传仓库、Actions 或产物。
+
+## 本地复核
+
+在干净工作区使用 Node 24，依次运行
+
+```bash
+pnpm install --frozen-lockfile --ignore-scripts
+node --test scripts/resolve-toy-preview.test.mjs
+pnpm build:expedition:toy
+```
+
+`packages/web-ui/expedition-toy.zip` 的基础包跟随检出版本，附加包取自带完整性摘要的发行清单。CI 使用官方 Toy Doctor 检查生成的 ZIP。完整浏览器场景、60 战和 Electron 恢复可按需运行，正式宿主与多设备体验仍需单独验证。
+
+## 预览和提审
+
+1. 预览成功后在本机运行 `bash scripts/toy-preview.sh <运行 ID>`。也可传入分支或发版标签查找成功预览。标准输出包含可访问地址，避免在 CI 或共享终端执行。
+2. 复核预览、构建提交和 ZIP 摘要。Actions 产物保留 14 天。产物过期时重新预览。
+3. 获得提审授权后，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。
