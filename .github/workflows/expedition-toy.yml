@@ -75,11 +75,11 @@ jobs:
           set -euo pipefail
           [[ "$(git rev-parse HEAD)" == "$SOURCE" ]]
           mkdir "$RUNNER_TEMP/toy-package"
-          cp packages/web-ui/expedition-toy.zip "$RUNNER_TEMP/toy-package/"
+          cp packages/web-ui/expedition-toy.zip artwork/expedition-toy/{cover,icon}.png "$RUNNER_TEMP/toy-package/"
           cd "$RUNNER_TEMP/toy-package"
           printf '%s\n' "$SOURCE" > commit
           printf '%s\n' "$TAG" > tag
-          sha256sum expedition-toy.zip > expedition-toy.sha256
+          sha256sum expedition-toy.zip cover.png icon.png > expedition-toy.sha256
       - name: Save the tested package
         id: package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -114,7 +114,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TOY_ID" =~ ^[1-9][0-9]+$ && -f package/expedition-toy.zip ]]
-          (cd package && sha256sum expedition-toy.zip | cmp - expedition-toy.sha256)
+          (cd package && sha256sum expedition-toy.zip cover.png icon.png | cmp - expedition-toy.sha256)
           cat package/expedition-toy.sha256 >> "$GITHUB_STEP_SUMMARY"
           curl -fsSL --retry 3 --max-time 90 https://boss.hdslb.com/toy-cli/toy/releases/v0.9.0/toy_linux_amd64 -o "$RUNNER_TEMP/toy"
           echo "f0cdadae170e218ecc5638537f0e5e0cba46ca9a0b91f20784a6343f2b3b998b  $RUNNER_TEMP/toy" | sha256sum -c -
@@ -128,7 +128,7 @@ jobs:
         run: |
           set -euo pipefail
           : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
-          if ! "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --json >"$RUNNER_TEMP/result.json" 2>"$RUNNER_TEMP/toy-stderr"; then
+          if ! "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --json >"$RUNNER_TEMP/result.json" 2>"$RUNNER_TEMP/toy-stderr"; then
             stage=$(grep -Eo 'upload/(init|complete|part)' "$RUNNER_TEMP/toy-stderr" | head -1 || true)
             echo "::error::Toy ${stage:-update} failed for $(( $(wc -c < package/expedition-toy.zip) )) bytes"
             exit 1

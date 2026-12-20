@@ -8,6 +8,10 @@
 - 在该环境保存变量 `TOY_ID` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
 - 新预览地址以明文写入 Actions 日志和运行摘要，所有能查看运行记录的人都能看到链接。
 
+## 投稿图片
+
+预览和提审均使用 `artwork/expedition-toy/cover.png`（1200 × 900）和 `artwork/expedition-toy/icon.png`（500 × 500，最多 512 KB）。图片与游戏 ZIP 一同保存在预览产物中，独立传给 Toy CLI。更换图片或使用缺少图片的旧产物时，请重新生成预览。
+
 ## 背景音乐
 
 Toy 按需读取 `seer2-resource.yuuinih.com` 上的原始 MP3。BGM_1002 至 BGM_1005 复用基础包的 `music/battle/` 原文件。发布其他新曲或替换音频时，先将原文件放入 `arcadia-eternity/seer2-resource` 的 `music/expedition/<文件 SHA-256>/<文件名>`，确认线上文件摘要与本地一致后再发布 Toy。保留旧摘要目录供已发布版本使用。按钮音效随 ZIP 分发。
@@ -27,5 +31,5 @@ pnpm build:expedition:toy
 ## 预览和提审
 
 1. 在运行摘要中打开预览，或运行 `bash scripts/toy-preview.sh <运行 ID>`。也可传入分支或发版标签。读取历史加密日志仍需本地私钥 `~/.toy/expedition/preview-key.pem`。
-2. 复核预览、构建提交和 ZIP 摘要。Actions 产物保留 14 天。产物过期时重新预览。
-3. 获得提审授权后，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。
+2. 复核预览、构建提交、ZIP 和两张图片的摘要。Actions 产物保留 14 天。产物过期时重新预览。
+3. 获得提审授权后，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP 和两张图片，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。

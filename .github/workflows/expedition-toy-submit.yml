@@ -86,19 +86,19 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$TOY_ID" =~ ^[1-9][0-9]+$ && -f package/expedition-toy.zip ]]
-          (cd package && sha256sum expedition-toy.zip | cmp - expedition-toy.sha256)
+          (cd package && sha256sum expedition-toy.zip cover.png icon.png | cmp - expedition-toy.sha256)
           cat package/expedition-toy.sha256 >> "$GITHUB_STEP_SUMMARY"
           curl -fsSL --retry 3 --max-time 90 https://boss.hdslb.com/toy-cli/toy/releases/v0.9.0/toy_linux_amd64 -o "$RUNNER_TEMP/toy"
           echo "f0cdadae170e218ecc5638537f0e5e0cba46ca9a0b91f20784a6343f2b3b998b  $RUNNER_TEMP/toy" | sha256sum -c -
           chmod 700 "$RUNNER_TEMP/toy"
           "$RUNNER_TEMP/toy" version
-      - name: Submit the previewed ZIP for review
+      - name: Submit the previewed ZIP and artwork for review
         env:
           TOY_ID: ${{ vars.TOY_ID }}
           TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
         run: |
           set -euo pipefail
           : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
-          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --yes --json 2>"$RUNNER_TEMP/toy-stderr" |
+          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --yes --json 2>"$RUNNER_TEMP/toy-stderr" |
             jq -er --arg id "$TOY_ID" 'select((.id | tostring) == $id and .status) | "Toy \(.id) · \(.status)"' |
             tee -a "$GITHUB_STEP_SUMMARY"
