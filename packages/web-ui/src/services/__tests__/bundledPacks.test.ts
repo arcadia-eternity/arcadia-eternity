@@ -52,21 +52,13 @@ it('allows only content-addressed bundled archives through the desktop protocol'
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-it('keeps the expedition evolution data separate from the multiplayer archive', async () => {
+it('shares the verified Seven Purgatories archive between expedition and shipped environments', async () => {
   const pin = recipe.extensions.find(row => row.namespace === 'seven-purgatories-community')!
-  const archives = await readEmbeddedArchives()
-  const current = archives.find(row => row.namespace === pin.namespace + '@' + pin.version)!
-  const ordinary = archives.find(row => row.namespace === pin.namespace)!
-  const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
-  const hash = sha(current.bytes)
-  expect(hash).not.toBe(sha(ordinary.bytes))
-  vi.stubGlobal('__BUNDLED_ARCHIVES__', { [ordinary.namespace]: sha(ordinary.bytes), [current.namespace]: hash })
-  vi.stubGlobal('location', new URL('https://example.org/'))
-  vi.stubEnv('BASE_URL', '/')
-  const request = vi.fn(async () => new Response(Uint8Array.from(current.bytes)))
-  vi.stubGlobal('fetch', request)
-  const [pack] = await readBundledPacks([pin])
-  expect(request).toHaveBeenCalledWith('https://example.org/bundled-packs/' + hash + '.tgz', expect.anything())
+  const shipped = (await import('../../../../pack-loader/src/npm/shipped/lock.json')).default
+  expect(shipped.packages.find(row => row.namespace === pin.namespace)).toMatchObject(pin)
+  const archives = (await readEmbeddedArchives()).filter(row => row.namespace.startsWith(pin.namespace))
+  expect(archives).toHaveLength(1)
+  const [pack] = await readEmbedded([pin])
   const groups = JSON.parse(new TextDecoder().decode(pack!.files.get('dist/content-groups.json')))
   expect(groups.relations).toHaveLength(14)
   expect(pack!.files.has('content-groups.yaml')).toBe(false)

@@ -1,8 +1,8 @@
 {
   "recipes": {
-    "builtin-server": "e271ebdd955c515e125d926a942e46e55b06d3f5b2c5c2f6254ed82f3703fafd",
-    "training-120": "8ee9207144aec0db47e0bbe86840c77ce240ce92ec91b2b4b0dc398f215f9101",
-    "random-battle": "57708094501a04a2981d32472c4013c14747193faedc4a07c79c4ac6bca7d211"
+    "builtin-server": "dd921c9dce5c98a0c7a0ea0211943a3ad777a5bf3de8853008fb34ff751a6ada",
+    "training-120": "384c1a075499a8f57ae0ee84a1de940e9d443746e736edc77bad5a590d892f99",
+    "random-battle": "12799287c70186961292381bf9bb222ba02bf834736d03b4e403cd243184a555"
   },
   "packages": [
     {
@@ -16,18 +16,18 @@
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
       "namespace": "seven-purgatories-community",
-      "version": "0.1.6",
-      "commit": "a004160b5d9b207061c997c6a76ee4d130374452",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.6.tgz",
-      "integrity": "sha512-Q+S6dvQ5wI3Hton2jnCkcz19W8xGUSabwgVfbk8n5ZZbew4pAB1zv1KIYMb9cPDKvTeI4g/uOv23XpRrnroOkA=="
+      "version": "0.1.7",
+      "commit": "e54397c064900b178fc94de17bdeb9e51c87f63a",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.7.tgz",
+      "integrity": "sha512-RrLpGrYYR6njYrn8gIM+9m8BICFtfL/ZfVjW8yKHQrOrbdTjnDUUpypZm3JAR0K+Bx8P0XTZKLQkJUQNQ1p/sQ=="
     },
     {
       "name": "@arcadia-eternity/celestial-guardians-community",
       "namespace": "celestial-guardians-community",
-      "version": "0.1.7",
-      "commit": "380164da5b36dc8842ff72f1d8616ba0c63d27d2",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.7.tgz",
-      "integrity": "sha512-Ii9FmcMXp6hkU/nacqXrowUPeiAWs8Cb8KMq3oU+jlp2T6ujT3r1kT0py4VxVtBBlJltG87XAcc23GZLrHM3TA=="
+      "version": "0.1.8",
+      "commit": "5e168ee8cdc46280a8d0b3373da5fbb0dfacbf64",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.8.tgz",
+      "integrity": "sha512-0yorfdoGujeTVATOFiyjB8daW+3FnvM5PoZbkSJsMDP2rCoyQ4oyzP/Imh5b1Qjahz8uNS4xI8pEjhzpu0WNMA=="
     }
   ]
 }
