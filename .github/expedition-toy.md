@@ -1,6 +1,6 @@
 # 远征 Toy 发行
 
-`Expedition Toy Preview` 在 `main` 和 `codex/expedition-release` 推送后构建预览。发布清单变化时由 Release Please 按标签请求一次预览。客户端与基础包一起发布时使用客户端标签，单独发基础包时使用基础包标签。重试 npm 发布不会请求预览。
+`Expedition Toy Preview` 在 `main` 和 `codex/expedition-release` 推送后构建预览。发布清单变化时由 Release Please 按标签请求一次预览并开启 `auto_submit`。上传成功后自动将本次构建的 ZIP、封面和图标提交审核。普通推送和默认的手动预览仅上传预览。客户端与基础包一起发布时使用客户端标签，单独发基础包时使用基础包标签。重试 npm 发布不会请求预览。
 
 ## 配置
 
@@ -32,4 +32,4 @@ pnpm build:expedition:toy
 
 1. 在运行摘要中打开预览，或运行 `bash scripts/toy-preview.sh <运行 ID>`。也可传入分支或发版标签。读取历史加密日志仍需本地私钥 `~/.toy/expedition/preview-key.pem`。
 2. 复核预览、构建提交、ZIP 和两张图片的摘要。Actions 产物保留 14 天。产物过期时重新预览。
-3. 获得提审授权后，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP 和两张图片，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。
+3. 自动提审失败或状态不明时，先核对 Toy 后台记录。确认需要补提时，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP 和两张图片，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。

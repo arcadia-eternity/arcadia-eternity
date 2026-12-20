@@ -4,7 +4,7 @@ import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
 import { breaks, type Site, type World, type WorldDefinition } from './registry'
 
-type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream' | 'themedTrainers' | 'contracts'>
+type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts'>
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -162,11 +162,27 @@ export function schedule(world: World, position: Position, path: string[]): Stop
     const leader = rng('leader').shuffle([...area.leaders])[0]
     return [{ ...single(leader, level), kind: 'leader', capture: 0.35 }]
   }
+  // Check the actual encounter form, not the fully evolved habitat entry.
+  // Older saves must reproduce their original deck for encounter validation.
+  const eligible = (species: string) => !position.openingPool || chapter !== 0 || world.baseStatTotal(species) < 950
+  const allowedSite = (site: Site) => eligible(world.form(site.species, level))
   if (tuning.trainers.includes(local)) {
     if (position.themedTrainers)
-      return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local), position.themedTrainers === 2)]
+      return [
+        trainerStop(
+          world,
+          path,
+          chapter,
+          local,
+          level,
+          rng('trainer-' + local),
+          position.themedTrainers === 2,
+          eligible,
+        ),
+      ]
     const picks = rng('trainer-' + local)
       .shuffle([...area.common, ...area.uncommon])
+      .filter(allowedSite)
       .slice(0, 2 + Math.floor(chapter / 3))
     return [
       {
@@ -184,8 +200,12 @@ export function schedule(world: World, position: Position, path: string[]): Stop
   // announced uncommon family for the last guaranteed wild slot before invitations.
   const slots = wildSlots(world, chapter)
   const cursor = slots.indexOf(local)
-  const common = rng('common').shuffle([...area.common])
-  const uncommon = rng('uncommon').shuffle([...area.uncommon])
+  const common = rng('common')
+    .shuffle([...area.common])
+    .filter(allowedSite)
+  const uncommon = rng('uncommon')
+    .shuffle([...area.uncommon])
+    .filter(allowedSite)
   const target = uncommon.shift()
   const pool = [...common, ...uncommon]
   const promised = slots.length - 2

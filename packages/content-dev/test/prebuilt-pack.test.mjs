@@ -21,7 +21,7 @@ import {
   WORKSHOP_COVER_MAX_BYTES,
   WORKSHOP_COVER_THUMB_FILE,
 } from '@arcadia-eternity/pack-loader/workshop'
-import sdk from '../package.json' with { type: 'json' }
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { packBuiltProject } from '../src/pack-project.ts'
 import { AuthorWorkspace } from '../src/workspace.ts'
 import { workshopDeclaration } from '../src/workshop-author.ts'
@@ -39,7 +39,7 @@ async function fixture(t, { files = ['dist/content.json'] } = {}) {
   await mkdir(join(project, 'node_modules', 'artifact-helper'), { recursive: true })
   const manifest = {
     name: '@test/prebuilt-pack',
-    engines: { arcadia: '^' + sdk.version },
+    engines: { arcadia: '^' + loader.arcadiaEngineVersion },
     version: '1.0.0',
     type: 'module',
     files,

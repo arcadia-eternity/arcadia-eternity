@@ -62,7 +62,7 @@ function pickVariant(pool: Candidate[], rng: GameRng, run: Run) {
     variants.set(family, group)
   }
   const choices = [...variants.values()]
-  // Draw a family before its variants. Local chips receive one additional
+  // Draw a family before its variants. Favored items receive one additional
   // ticket, after the independent category and quality draw.
   const preferred = choices.filter(rows => rows[0].item.favored?.(run))
   const group = [...choices, ...preferred][rng.nextInt(0, choices.length + preferred.length - 1)]
@@ -395,7 +395,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   }
   function valid(c: Journey, key: string, target: string, source: 'free' | 'shop' | 'supply') {
     const board = offers(c.run)
-    const d = catalog.items.find(x => x.id === key)
+    const d = catalog.findItem(key)
     if (
       c.run.recall ||
       !d ||

@@ -1,3 +1,4 @@
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { cp, lstat, mkdir, mkdtemp, rm, readFile, realpath, readdir, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { ManagedProjects } from './managed-projects.ts'
@@ -167,7 +168,7 @@ export async function copyEnvironmentAuthorSkills(directory: string) {
 export async function createSourceProject(
   directory: string,
   identity: string,
-  arcadiaRange: string = '^' + require('../package.json').version,
+  arcadiaRange: string = '^' + loader.arcadiaEngineVersion,
 ) {
   if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(identity)) throw new WorkspaceError('PROJECT_INVALID', '项目 ID 无效')
   const range = normalizeArcadiaRange(arcadiaRange)

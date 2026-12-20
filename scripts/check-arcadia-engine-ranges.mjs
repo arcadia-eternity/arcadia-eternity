@@ -8,6 +8,7 @@ import { assertOfficialContentPackage, officialContentDirectories, officialConte
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const requireFromSdk = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))
+const loaderManifest = 'packages/pack-loader/package.json'
 const releaseManifest = '.release-please-manifest.json'
 const baseDirectory = 'packs/base'
 const baseManifest = `${baseDirectory}/package.json`
@@ -16,12 +17,12 @@ const slowManifest = 'examples/ugc/slow/package.json'
 export function assertArcadiaEngineRange(version, range, source) {
   // The publish job installs only the dependencies needed to upload verified archives.
   const semver = requireFromSdk('semver')
-  assert.ok(semver.valid(version), 'package.json: declare a valid Arcadia client version')
+  assert.ok(semver.valid(version), `${loaderManifest}: declare a valid arcadiaEngineVersion`)
   assert.ok(
     typeof range === 'string' && range.trim() && range.length <= 256 && semver.validRange(range),
     `${source}: declare a valid engines.arcadia range`,
   )
-  assert.ok(semver.satisfies(version, range), `${source} requires Arcadia ${range}, release client is ${version}`)
+  assert.ok(semver.satisfies(version, range), `${source} requires Arcadia ${range}, content engine is ${version}`)
 }
 
 function readGitJson(directory, source) {
@@ -36,7 +37,9 @@ function readGitJson(directory, source) {
 
 async function checkRanges(directory, baseCommit) {
   const readJson = async file => JSON.parse(await readFile(resolve(directory, file), 'utf8'))
-  const { version } = await readJson('package.json')
+  const { version: clientVersion } = await readJson('package.json')
+  assert.ok(requireFromSdk('semver').valid(clientVersion), 'package.json: declare a valid Arcadia client version')
+  const { arcadiaEngineVersion: version } = await readJson(loaderManifest)
   const base = await readJson(baseManifest)
   const slow = await readJson(slowManifest)
   for (const [source, range] of [
@@ -54,8 +57,8 @@ async function checkRanges(directory, baseCommit) {
   if (!contentChanged && candidate['.'] === published['.']) return
 
   assert.ok(
-    version === candidate['.'],
-    `package.json version ${version} must match ${releaseManifest} version ${candidate['.']}`,
+    clientVersion === candidate['.'],
+    `package.json version ${clientVersion} must match ${releaseManifest} version ${candidate['.']}`,
   )
   const tag = officialContentTag(candidate.packs)
   const ref = `refs/tags/${tag}`

@@ -67,7 +67,7 @@ jobs:
   preview-expedition:
     needs: release
     if: >-
-      inputs.npm_tag == '' &&
+      github.run_attempt == '1' && inputs.npm_tag == '' &&
       (needs.release.outputs.client_release != '' || needs.release.outputs.base_tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 3
@@ -75,12 +75,12 @@ jobs:
     permissions:
       actions: write
     steps:
-      - name: Request a Toy preview from the release tag
+      - name: Request Toy preview and review for the release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.client_release || needs.release.outputs.base_tag }}
-        run: gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG"
+        run: gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG" -F auto_submit=true
 
   publish-content:
     needs: [release, publish-sdk]

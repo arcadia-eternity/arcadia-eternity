@@ -398,6 +398,7 @@ function getContentLibrary() {
     root,
     packageUpdates: {
       clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
+      engineVersion: runtimeRequire('@arcadia-eternity/pack-loader/package.json').arcadiaEngineVersion,
       find: async (...args) => {
         const { findPackageUpdate } = await loadPackageUpdates()
         return findPackageUpdate(...args)
@@ -593,7 +594,6 @@ function getLocalEnvironments() {
           ...options,
           verifySkin:
             options.verifySkin ?? (options.captureSkins ? getWorkshop().skinVerifier(options.signal) : undefined),
-          clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
           cache: contentNpmCache(),
           ...(options.packageSources && {
             registry: options.packageSources.npmRegistry,

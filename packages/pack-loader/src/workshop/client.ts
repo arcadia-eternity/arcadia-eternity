@@ -264,7 +264,7 @@ export function npmVersionLister(
         const latest = value['dist-tags']?.latest
         const eligible =
           !pkg?.deprecated &&
-          (!range || semver.satisfies(host.version, range)) &&
+          (!range || semver.satisfies(host.arcadiaEngineVersion, range)) &&
           (!latest || (semver.valid(latest) && semver.lte(version, latest))) &&
           (project.name !== '@arcadia-eternity/data-pack-base' || !!range)
         return eligible ? { version } : { version, updateEligible: false as const }

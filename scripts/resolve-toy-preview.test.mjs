@@ -88,10 +88,10 @@ test('explicit runs cannot bypass workflow, ref, repository, artifact and step c
 function workflow(name) {
   return parse(readFileSync(new URL('../.github/workflows/' + name + '.yml', import.meta.url), 'utf8'))
 }
-test('the uploader has no checkout or author scripts, and review is an independent manual dispatch', () => {
+test('the uploader has no checkout or author scripts, and review supports manual and reusable invocation', () => {
   const preview = workflow('expedition-toy'),
     review = workflow('expedition-toy-submit')
-  assert.deepEqual(Object.keys(review.on), ['workflow_dispatch'])
+  assert.deepEqual(Object.keys(review.on), ['workflow_call', 'workflow_dispatch'])
   for (const [flow, name] of [
     [preview, 'upload'],
     [review, 'submit'],
@@ -126,6 +126,8 @@ test('joint tags dispatch one client preview and npm retries dispatch none', () 
     Object.values(jobs).filter(j => JSON.stringify(j).includes('gh workflow run expedition-toy.yml')).length,
     1,
   )
+  assert.match(dispatch.if, /github.run_attempt == '1'/)
+  assert.match(dispatch.steps[0].run, /-F auto_submit=true/)
   assert.match(dispatch.if, /inputs.npm_tag == ''/)
   assert.match(dispatch.steps[0].env.TAG, /client_release \|\| needs.release.outputs.base_tag/)
 })
@@ -187,4 +189,30 @@ test('preview failures report the upload stage without exposing CLI output', t =
   assert.equal(result.status, 1)
   assert.match(result.stdout, /Toy upload\/init failed for 3 bytes/)
   assert.doesNotMatch(result.stdout + result.stderr, /private-output|private-error|offline-fixture/)
+})
+
+test('automatic review requires an opted-in first release upload and uses its exact artifact', () => {
+  const preview = workflow('expedition-toy')
+  const review = preview.jobs.review
+  assert.equal(preview.on.workflow_dispatch.inputs.auto_submit.default, false)
+  assert.deepEqual(review.needs, ['verify', 'upload'])
+  assert.equal(review.uses, './.github/workflows/expedition-toy-submit.yml')
+  assert.deepEqual(review.if.split(/\s*&&\s*/), [
+    "github.event_name == 'workflow_dispatch'",
+    "github.ref == 'refs/heads/main'",
+    "github.run_attempt == '1'",
+    'inputs.auto_submit',
+    "inputs.release_tag != ''",
+  ])
+  assert.deepEqual(review.with, {
+    release_tag: '${{ inputs.release_tag }}',
+    artifact_id: '${{ needs.verify.outputs.artifact }}',
+  })
+  const { select, submit } = workflow('expedition-toy-submit').jobs
+  assert.match(select.if, /^!inputs.artifact_id &&/)
+  assert.match(submit.if, /github.run_attempt == '1'/)
+  assert.match(submit.if, /needs.select.result == 'skipped' && github.ref == 'refs\/heads\/main'/)
+  assert.match(submit.if, /inputs.release_tag != '' && inputs.artifact_id != ''/)
+  assert.equal(submit.steps[0].with['artifact-ids'], '${{ inputs.artifact_id || needs.select.outputs.artifact }}')
+  assert.equal(submit.steps[0].with['run-id'], '${{ needs.select.outputs.run || github.run_id }}')
 })

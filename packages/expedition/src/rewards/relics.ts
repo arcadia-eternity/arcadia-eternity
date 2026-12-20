@@ -1,3 +1,4 @@
+import { breaks } from '../world/registry'
 import type { Relic } from './catalog'
 
 type NamedRelic = Relic & { label: string }
@@ -86,6 +87,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'experience-share',
+    favored: run => run.wins <= breaks[2] && !run.relics['experience-share'],
     label: '学习装置 · 每层将 10% 战斗经验从参战平分转为全队共享',
     rarity: 'rare',
     limit: 2,
@@ -104,7 +106,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'experience-amplifier',
-    label: '经验放大器 · 经验道具 +30%，升级果 +1 级',
+    label: '经验放大器 · 升级果额外提升 1 级',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {

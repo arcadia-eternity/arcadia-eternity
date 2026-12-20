@@ -63,7 +63,7 @@ export function readManifest(value: unknown): NpmContentManifest {
   return input
 }
 
-/** The loader is versioned with the Arcadia distribution, including on hosts without the base pack. */
+/** Content compatibility is independent of the loader release and installed base pack. */
 export function checkArcadiaVersion(name: string, engines: Json | undefined) {
   if (!engines || typeof engines !== 'object' || Array.isArray(engines) || !Object.hasOwn(engines, 'arcadia')) return
   const range = engines.arcadia
@@ -71,8 +71,8 @@ export function checkArcadiaVersion(name: string, engines: Json | undefined) {
     throw Object.assign(new Error(`${name} 的 engines.arcadia 必须是有效的版本范围。`), {
       code: 'ARCADIA_VERSION_RANGE_INVALID',
     })
-  if (!satisfies(release.version, range))
-    throw Object.assign(new Error(`${name} 要求 Arcadia ${range}，当前版本为 ${release.version}。`), {
+  if (!satisfies(release.arcadiaEngineVersion, range))
+    throw Object.assign(new Error(`${name} 要求 Arcadia ${range}，当前引擎版本为 ${release.arcadiaEngineVersion}。`), {
       code: 'ARCADIA_VERSION_INCOMPATIBLE',
     })
 }

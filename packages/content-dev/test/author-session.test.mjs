@@ -23,10 +23,12 @@ async function finish(session, kind) {
   }
   return job
 }
-test('new projects default to the current Arcadia release and accept an author range or no requirement', async t => {
+test('new projects default to the current Arcadia engine and accept an author range or no requirement', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'arcadia-author-compat-'))
   t.after(() => rm(dir, { recursive: true, force: true }))
-  const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url)))
+  const { arcadiaEngineVersion: version } = JSON.parse(
+    await readFile(new URL('../../pack-loader/package.json', import.meta.url)),
+  )
   for (const [name, input, expected] of [
     ['default', undefined, '^' + version],
     ['custom', ' >=4.5 <5 ', '>=4.5 <5'],

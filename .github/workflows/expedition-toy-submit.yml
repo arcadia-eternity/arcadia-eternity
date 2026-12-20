@@ -2,6 +2,14 @@ name: Expedition Toy · 提交审核
 run-name: 提交远征预览 · ${{ inputs.release_tag || inputs.preview_run_id || github.ref_name }}
 
 on:
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+      artifact_id:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       release_tag:
@@ -20,7 +28,7 @@ permissions:
 jobs:
   select:
     if: >-
-      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      !inputs.artifact_id && github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/expedition-release')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
@@ -43,7 +51,11 @@ jobs:
 
   submit:
     needs: select
-    if: github.event_name == 'workflow_dispatch' && github.run_attempt == '1'
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      (needs.select.result == 'success' ||
+       (needs.select.result == 'skipped' && github.ref == 'refs/heads/main' &&
+        inputs.release_tag != '' && inputs.artifact_id != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment: expedition-toy
@@ -53,10 +65,10 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.select.outputs.artifact }}
+          artifact-ids: ${{ inputs.artifact_id || needs.select.outputs.artifact }}
           merge-multiple: true
           github-token: ${{ github.token }}
-          run-id: ${{ needs.select.outputs.run }}
+          run-id: ${{ needs.select.outputs.run || github.run_id }}
           path: package
       - name: Check branch head or original release tag
         env:
@@ -99,6 +111,34 @@ jobs:
         run: |
           set -euo pipefail
           : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
-          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --yes --json 2>"$RUNNER_TEMP/toy-stderr" |
-            jq -er --arg id "$TOY_ID" 'select((.id | tostring) == $id and .status) | "Toy \(.id) · \(.status)"' |
-            tee -a "$GITHUB_STEP_SUMMARY"
+          started=$(date +%s)
+          result="$RUNNER_TEMP/toy-result.json"
+          errors="$RUNNER_TEMP/toy-stderr"
+          if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
+            echo "Toy $TOY_ID 提审命令执行成功" >> "$GITHUB_STEP_SUMMARY"
+          else
+            code=$?
+            stage=$(grep -Eo 'upload/(init|complete|part)' "$errors" | head -1 || true)
+            echo "::error::Toy ${stage:-update} failed (exit $code). 请先核对后台审核记录。"
+            exit "$code"
+          fi
+
+          # Only expose validated fields. A missing summary must never trigger another update.
+          summary() {
+            jq -ers --arg source "$2" --arg id "$TOY_ID" --argjson started "$started" '
+              [ .[] | if $source == "list" then
+                  .list[] | select(.submit_time | numbers | . >= $started)
+                else . end
+                | select((.id | tostring) == $id)
+                | select(.status | strings | test("^[a-zA-Z0-9_-]+$"))
+                | "Toy \(.id) · \(.status)" + (if (.version_id | type) == "number" then " · 版本 \(.version_id)" else "" end)
+              ] | last // empty' "$1" 2>/dev/null
+          }
+          if details=$(summary "$result" update); then
+            echo "$details" >> "$GITHUB_STEP_SUMMARY"
+          elif "$RUNNER_TEMP/toy" mylist --json >"$RUNNER_TEMP/toy-list.json" 2>"$errors" &&
+               details=$(summary "$RUNNER_TEMP/toy-list.json" list); then
+            echo "回查结果 · $details" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Toy $TOY_ID 提审命令已成功，未能确认本次审核状态，请在后台核对，避免重复提审。"
+          fi

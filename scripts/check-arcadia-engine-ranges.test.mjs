@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 const script = fileURLToPath(new URL('./check-arcadia-engine-ranges.mjs', import.meta.url))
 const base = 'packs/base/package.json'
 const slow = 'examples/ugc/slow/package.json'
+const loader = 'packages/pack-loader/package.json'
 const releaseManifest = '.release-please-manifest.json'
 const environmentDirectories = ['environment-default', 'environment-training-120', 'environment-random-battle']
 
@@ -32,8 +33,6 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
         path: slow,
         jsonpath: "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]",
       },
-      { type: 'generic', path: base },
-      { type: 'generic', path: slow },
     ],
   )
   assert.deepEqual(
@@ -44,29 +43,16 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
   )
 })
 
-for (const path of [base, slow]) {
-  test(`release markers in ${path} cover only the major-aligned Arcadia range`, async () => {
-    const source = await readSource(path)
-    const manifest = JSON.parse(source)
-    const start = 'x-release-please-start-major'
-    const end = 'x-release-please-end'
-    const range = manifest.engines.arcadia
-    const markerLines = source.split('\n').filter(line => line.includes('x-release-please-'))
-
-    if (!/^\^\d+\.0\.0$/.test(range)) {
-      assert.deepEqual(markerLines, [], 'Manually maintained ranges must opt out of Release Please updates')
-      return
-    }
-
-    assert.equal(manifest[start], true)
-    assert.equal(manifest[end], true)
-    assert.deepEqual(markerLines, [`  "${start}": true,`, `  "${end}": true`])
-    assert.ok(
-      source.includes(`  "${start}": true,\n  "engines": {\n    "arcadia": "${range}"\n  },\n  "${end}": true`),
-      'Only engines.arcadia should be inside the Release Please block',
-    )
-  })
-}
+test('release automation leaves content compatibility declarations alone', async () => {
+  const config = JSON.parse(await readSource('.github/release-please-config.json'))
+  assert.deepEqual(
+    config.packages['.']['extra-files'].filter(entry => entry.path === loader),
+    [{ type: 'json', path: loader, jsonpath: '$.version' }],
+  )
+  for (const path of [loader, base, slow, ...environmentDirectories.map(name => `packs/${name}/package.json`)]) {
+    assert.doesNotMatch(await readSource(path), /x-release-please-/)
+  }
+})
 
 async function temporaryDirectory(t) {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-engine-ranges-'))
@@ -94,6 +80,7 @@ async function runCheck(t, version, baseEngines, slowEngines) {
   const directory = await temporaryDirectory(t)
   await writeManifests(directory, [
     ['package.json', { version }],
+    [loader, { arcadiaEngineVersion: version }],
     [base, { engines: baseEngines }],
     [slow, { engines: slowEngines }],
   ])
@@ -123,7 +110,7 @@ for (const path of [base, slow]) {
       path === slow ? incompatible : compatible,
     )
     assert.equal(result.status, 1)
-    assert.equal(result.stderr.trim(), `${path} requires Arcadia ^5.0.0, release client is 6.0.0`)
+    assert.equal(result.stderr.trim(), `${path} requires Arcadia ^5.0.0, content engine is 6.0.0`)
   })
 }
 
@@ -166,6 +153,7 @@ async function runReleaseCheck(
     presetVersion = content,
     taggedPresetVersion = taggedContent,
     rootVersion = client,
+    engine = client,
   } = {},
 ) {
   const directory = await temporaryDirectory(t)
@@ -194,6 +182,7 @@ async function runReleaseCheck(
   await writeManifests(directory, [
     [releaseManifest, { '.': client, packs: content }],
     ['package.json', { version: rootVersion }],
+    [loader, { version: client, arcadiaEngineVersion: engine }],
     [base, candidateBase],
     [slow, { engines: { arcadia: range } }],
     ...presets(presetVersion),
@@ -227,7 +216,7 @@ for (const [client, range, tagRange] of [
   test(`client-only ${client} rejects an incompatible tagged base even when workspace ranges pass`, async t => {
     const result = await runReleaseCheck(t, { client, range, tagRange })
     assert.equal(result.status, 1)
-    assert.equal(result.stderr.trim(), `${taggedBase} requires Arcadia ${tagRange}, release client is ${client}`)
+    assert.equal(result.stderr.trim(), `${taggedBase} requires Arcadia ${tagRange}, content engine is ${client}`)
   })
 }
 
@@ -299,8 +288,28 @@ test('rejects a tagged base package whose version disagrees with its tag', async
   assert.equal(result.stderr.trim(), `${taggedBase} must declare @arcadia-eternity/data-pack-base@${publishedContent}`)
 })
 
-test('rejects an environment that excludes the release client', async t => {
+test('rejects an environment that excludes the content engine', async t => {
   const result = await runReleaseCheck(t, { content: '5.2.2', presetRange: '^4.0.0' })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /environment-default.*requires Arcadia \^4\.0\.0/)
+})
+
+test('an app major upgrade keeps the tagged packs when the engine is unchanged', async t => {
+  const result = await runReleaseCheck(t, { client: '8.0.0', engine: '7.0.1', range: '^7.0.0', tagRange: '^7.0.1' })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stdout, /Production base .*Arcadia 7\.0\.1 satisfies \^7\.0\.1/)
+})
+
+test('an incompatible engine upgrade rejects a previously compatible tag', async t => {
+  const result = await runReleaseCheck(t, { client: '7.0.2', engine: '8.0.0', range: '^8.0.0', tagRange: '^7.0.0' })
+  assert.equal(result.status, 1)
+  assert.equal(result.stderr.trim(), `${taggedBase} requires Arcadia ^7.0.0, content engine is 8.0.0`)
+})
+
+test('a missing or invalid engine version never falls back to the client', async t => {
+  for (const engine of [null, '7']) {
+    const result = await runReleaseCheck(t, { engine })
+    assert.equal(result.status, 1)
+    assert.equal(result.stderr.trim(), `${loader}: declare a valid arcadiaEngineVersion`)
+  }
 })

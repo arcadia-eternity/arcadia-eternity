@@ -58,6 +58,7 @@ type OfficialEnvironmentCatalog = Awaited<ReturnType<typeof readOfficialEnvironm
 
 interface PackageUpdates {
   clientVersion: string
+  engineVersion: string
   find: typeof findPackageUpdate
   shippedRoot?: string
   shippedCatalog: () => Promise<OfficialEnvironmentCatalog>
@@ -591,9 +592,9 @@ export class ContentLibrary {
     if (!shippedRoot) return this.#installShipped(state, active)
     const manifest = await readJson<PackageManifest>(join(shippedRoot, 'package.json'))
     const shipped = manifest.version
-    const host = updates.clientVersion
+    const { engineVersion, clientVersion: host } = updates
     const bundledCompatible =
-      manifest.engines?.arcadia === undefined || semver.satisfies(host, manifest.engines.arcadia)
+      manifest.engines?.arcadia === undefined || semver.satisfies(engineVersion, manifest.engines.arcadia)
     const refs: (OfficialReference | { id?: undefined; version: string })[] = [active, ...(state.officialHistory ?? [])]
     // For equal versions, reuse the installed project only if its materials match the shipped copy.
     if (bundledCompatible) refs.push({ version: shipped })
@@ -615,7 +616,7 @@ export class ContentLibrary {
         entry = ref.id === active.id ? active : await this.#readOfficial(ref)
         const equalShipped = bundledCompatible && entry.version === shipped
         const range = entry.engines?.arcadia
-        if (!equalShipped && (range === undefined || !semver.satisfies(host, range))) continue
+        if (!equalShipped && (range === undefined || !semver.satisfies(engineVersion, range))) continue
         digest = await this.#digestEntry(entry)
         if (entry.materialDigest && entry.materialDigest !== digest)
           throw new Error('OFFICIAL_MATERIAL_DIGEST_MISMATCH')
@@ -754,7 +755,7 @@ export class ContentLibrary {
     return this.packageUpdates.find(
       entry.name,
       current,
-      this.packageUpdates.clientVersion,
+      this.packageUpdates.engineVersion,
       signal,
       packageSources?.npmRegistry,
     )
@@ -805,7 +806,7 @@ export class ContentLibrary {
             entry.name !== officialPackage ||
             entry.version !== candidate.version ||
             entry.engines?.arcadia !== candidate.range ||
-            !semver.satisfies(updates.clientVersion, candidate.range)
+            !semver.satisfies(updates.engineVersion, candidate.range)
           )
             throw new Error('基础包与客户端不兼容')
           const directory = await this.#directory(plan.project)
@@ -881,7 +882,7 @@ export class ContentLibrary {
       const digest = await this.#digestEntry(previous)
       if (previous.materialDigest && previous.materialDigest !== digest) return false
       if (previous.engines?.arcadia) {
-        if (!semver.satisfies(updates.clientVersion, previous.engines.arcadia)) return false
+        if (!semver.satisfies(updates.engineVersion, previous.engines.arcadia)) return false
       } else if (!updates.shippedRoot || digest !== (await this.catalogDigest(updates.shippedRoot))) return false
       if (previous.validatedHost !== updates.clientVersion)
         await updates.validate(directory, this.#controller.signal, catalog)
@@ -1674,7 +1675,7 @@ export class ContentLibrary {
               githubGitMirror: packageSources.githubGitMirror,
             }),
             resolveBaseVersion: async (range, { latest }) => {
-              const client = this.packageUpdates?.clientVersion
+              const engineVersion = this.packageUpdates?.engineVersion
               let best: { root: string; version: string } | undefined
               const consider = async (root: string) => {
                 const manifest = await readJson<{ name?: string; version?: string; engines?: { arcadia?: string } }>(
@@ -1685,7 +1686,7 @@ export class ContentLibrary {
                   !manifest.version ||
                   !semver.satisfies(manifest.version, range) ||
                   (manifest.engines?.arcadia &&
-                    (client === undefined || !semver.satisfies(client, manifest.engines.arcadia))) ||
+                    (engineVersion === undefined || !semver.satisfies(engineVersion, manifest.engines.arcadia))) ||
                   (best && !semver.gt(manifest.version, best.version))
                 )
                   return
@@ -1702,7 +1703,7 @@ export class ContentLibrary {
               const candidate = await this.packageUpdates.find(
                 officialPackage,
                 best?.version ?? '0.0.0-0',
-                this.packageUpdates.clientVersion,
+                this.packageUpdates.engineVersion,
                 combined,
                 packageSources?.npmRegistry,
                 range,

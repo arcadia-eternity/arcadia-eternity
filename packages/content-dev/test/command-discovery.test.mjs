@@ -17,9 +17,13 @@ test('CLI inventories project and Desktop commands from an empty directory', asy
   t.after(() => rm(cwd, { force: true, recursive: true }))
   const run = (...args) => exec(process.execPath, [cli, ...args], { cwd })
   const [{ stdout }, help] = await Promise.all([run('commands', '--json'), run('--help')])
-  const { schemaVersion, sdkVersion, commands, workspace } = JSON.parse(stdout)
+  const { schemaVersion, sdkVersion, engineVersion, commands, workspace } = JSON.parse(stdout)
   assert.equal(schemaVersion, 1)
   assert.equal(sdkVersion, createRequire(import.meta.url)('../package.json').version)
+  assert.equal(
+    engineVersion,
+    createRequire(import.meta.url)('@arcadia-eternity/pack-loader/package.json').arcadiaEngineVersion,
+  )
   const byName = new Map(commands.map(command => [command.name, command]))
   assert.equal(byName.size, commands.length)
   assert.match(byName.get('init').arguments, /pack\|environment/)

@@ -9,6 +9,10 @@ on:
       release_tag:
         description: Optional client or base release tag (main only)
         type: string
+      auto_submit:
+        description: Submit for review after a successful release preview (main only)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -136,3 +140,16 @@ jobs:
           url=$(jq -er '.preview_url | select(startswith("https://www.bilibili.com/toy/preview/") and (test("[[:space:][:cntrl:]<>]") | not))' "$RUNNER_TEMP/result.json")
           echo "Toy preview: $url"
           echo "本次预览 · <$url>" >> "$GITHUB_STEP_SUMMARY"
+
+  review:
+    needs: [verify, upload]
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == '1' && inputs.auto_submit && inputs.release_tag != ''
+    permissions:
+      actions: read
+      contents: read
+    uses: ./.github/workflows/expedition-toy-submit.yml
+    with:
+      release_tag: ${{ inputs.release_tag }}
+      artifact_id: ${{ needs.verify.outputs.artifact }}

@@ -52,7 +52,7 @@ export function selectPackageUpdate(
   metadata: unknown,
   name: string,
   current: string,
-  client: string,
+  engineVersion: string,
   registry = 'https://registry.npmjs.org/',
   allowed = '*',
 ): PackageUpdate | null {
@@ -85,7 +85,7 @@ export function selectPackageUpdate(
       typeof range !== 'string' ||
       !range.trim() ||
       range.length > 256 ||
-      !semver.satisfies(client, range)
+      !semver.satisfies(engineVersion, range)
     )
       continue
     if (
@@ -105,14 +105,14 @@ export function selectPackageUpdate(
 export async function findPackageUpdate(
   name: string,
   current: string,
-  client: string,
+  engineVersion: string,
   signal?: AbortSignal,
   registry = 'https://registry.npmjs.org/',
   allowed = '*',
 ) {
   const url = registry + encodeURIComponent(name)
   const metadata = await registryJson(url, 'application/vnd.npm.install-v1+json', signal)
-  return selectPackageUpdate(metadata, name, current, client, registry, allowed)
+  return selectPackageUpdate(metadata, name, current, engineVersion, registry, allowed)
 }
 
 export async function registryJson(url: string, accept: string, signal?: AbortSignal): Promise<unknown> {
