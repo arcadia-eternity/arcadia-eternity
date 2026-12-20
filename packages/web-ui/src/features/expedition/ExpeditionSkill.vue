@@ -17,6 +17,7 @@ const props = defineProps<{
   member: Member
   move: string
   replacing?: string
+  largeIcon?: boolean
   preview?: GemPreview
 }>()
 const data = useGameDataStore()
@@ -40,11 +41,12 @@ const category = computed(() =>
 </script>
 
 <template>
-  <span class="skill-facts">
+  <span class="skill-facts" :class="{ 'large-icon': largeIcon }">
+    <span v-if="largeIcon" class="badge"><ElementIcon :element="skill.element" :size="52" aria-hidden="true" /></span>
     <strong>{{ skillName(move) }}</strong>
     <span class="skill-tags">
       <span class="skill-element"
-        ><ElementIcon :element="skill.element" :size="18" aria-hidden="true" />{{ element }}</span
+        ><ElementIcon v-if="!largeIcon" :element="skill.element" :size="18" aria-hidden="true" />{{ element }}</span
       >
       <span>{{ category }}</span>
       <span v-if="skill.category === Category.Climax" class="climax">必杀</span>
@@ -106,5 +108,49 @@ const category = computed(() =>
 .climax,
 .skill-upgrade {
   color: #ffe098;
+}
+
+.large-icon {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.large-icon > :nth-child(n + 4) {
+  grid-column: 1/-1;
+}
+.large-icon > strong {
+  align-self: end;
+}
+.large-icon .skill-tags {
+  align-self: start;
+}
+.badge {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin-right: 0.3rem;
+  border: 2px solid #83cae8;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 70%, #376588, #081b36);
+  box-shadow:
+    inset 0 3px 6px #06152d,
+    0 2px 0 #082039;
+}
+@container (width < 500px) {
+  .badge {
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: 0;
+  }
+  .badge :deep(.element-icon) {
+    max-width: 2rem;
+    max-height: 2rem;
+    min-height: 0 !important;
+  }
+  .large-icon .skill-tags {
+    font-size: 0.9em;
+    gap: 0.25rem;
+  }
 }
 </style>

@@ -186,7 +186,7 @@ function equip() {
               @click="pickSlot(i)"
             >
               <span v-if="cell.climax" class="critical-title"><Lightning aria-hidden="true" />必杀技</span>
-              <ExpeditionSkill v-if="cell.move" :content="content" :member="member" :move="cell.move" />
+              <ExpeditionSkill large-icon v-if="cell.move" :content="content" :member="member" :move="cell.move" />
               <span v-else>{{ cell.active ? '＋ 装入空槽' : cell.climax ? '未装备' : '空槽' }}</span>
             </component>
           </div>
@@ -200,6 +200,7 @@ function equip() {
               @click="pickMove(option.move)"
             >
               <ExpeditionSkill
+                large-icon
                 :content="content"
                 :member="member"
                 :move="option.move"
@@ -618,6 +619,79 @@ tr th:first-child {
   }
   .squad > .party-strip :deep(b svg) {
     display: none;
+  }
+}
+
+@media (width >= 730px) {
+  .squad > .party-strip :deep(.party-avatar) {
+    width: 4rem;
+    height: 4rem;
+  }
+  .squad > .party-strip :deep(button) {
+    gap: 0.8rem;
+    background: linear-gradient(#244d70, #112e49);
+    border-radius: 0.85rem;
+  }
+  .squad > .party-strip :deep(button[aria-pressed='true']) {
+    background: linear-gradient(#277794, #12435b);
+    border-color: #84edff;
+  }
+}
+.slots .critical :deep(.badge) {
+  border-color: #ffcd69;
+  background: #382235;
+}
+
+.squad > .party-strip:has(button:nth-child(4)) :deep(button) {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 0.15rem;
+}
+@media (width < 1320px) {
+  .squad > .party-strip:has(button:nth-child(4)) :deep(button) {
+    flex-direction: column;
+    gap: 0.2rem;
+    font-size: 0.85rem;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(b),
+  .squad > .party-strip:has(button:nth-child(4)) :deep(small) {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}
+@media (width < 850px) {
+  .squad > .party-strip:has(button:nth-child(4)) {
+    gap: 0.2rem;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(button) {
+    position: relative;
+    padding: 0.35rem 0;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(button > span:last-child) {
+    width: 90%;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(b),
+  .squad > .party-strip:has(button:nth-child(4)) :deep(small) {
+    font-size: 0;
+    gap: 0;
+    height: 0;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(small > *) {
+    display: none;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(b svg) {
+    display: block;
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 1rem;
+    color: #ffe371;
+    background: #0b233e;
+    border-radius: 3px;
+  }
+  .squad > .party-strip:has(button:nth-child(4)) :deep(.party-avatar) {
+    width: 40px;
+    height: 40px;
   }
 }
 </style>
