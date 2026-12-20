@@ -150,6 +150,8 @@ jobs:
       actions: read
       contents: read
     uses: ./.github/workflows/expedition-toy-submit.yml
+    secrets:
+      TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
     with:
       release_tag: ${{ inputs.release_tag }}
       artifact_id: ${{ needs.verify.outputs.artifact }}

@@ -19,6 +19,7 @@ const battleStore = useBattleStore()
 interface Props {
   pet: PetMessage
   position: 'left' | 'bottom' | 'right'
+  compact?: boolean
   disabled?: boolean
   isActive?: boolean
 }
@@ -249,7 +250,7 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
           :aria-label="petDisplayName"
           :disabled="!canClick"
           :class="[
-            ...petButtonClasses,
+            ...(compact ? ['portrait-pet'] : petButtonClasses),
             `z-[${Z_INDEX.PET_BUTTON}]`,
             position === 'left' ? 'mr-auto' : '',
             position === 'right' ? 'ml-auto' : '',
@@ -260,9 +261,13 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
               ? pet.currentHp <= 0
                 ? 'opacity-50 grayscale'
                 : ''
-              : disabled
-                ? 'opacity-50 grayscale'
-                : '',
+              : compact
+                ? !isPetUnknown && pet.currentHp <= 0
+                  ? 'opacity-50 grayscale'
+                  : ''
+                : disabled
+                  ? 'opacity-50 grayscale'
+                  : '',
             // 侧边模式的己方按钮：可点击时添加hover效果和cursor
             position === 'left' && canClick ? 'hover:scale-110 cursor-pointer' : '',
             // 敌方侧栏和不可点击的按钮：默认cursor
@@ -270,7 +275,24 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
           ]"
           @click="handleClick"
         >
-          <div class="pet-icon flex flex-col">
+          <template v-if="compact">
+            <PetIcon
+              class="size-10"
+              :id="petIconId"
+              :species="speciesInfo ?? undefined"
+              :is-unknown="isPetUnknown || !speciesInfo"
+              :skin-id="pet.skinId"
+              :original-species-id="pet.originalSpeciesID"
+            />
+            <span
+              >{{ petDisplayName
+              }}<small v-if="!isPetUnknown" class="block"
+                >{{ isActive ? '出战中 · ' : ''
+                }}{{ pet.currentHp > 0 ? pet.currentHp + ' / ' + pet.maxHp : '已阵亡' }}</small
+              ></span
+            >
+          </template>
+          <div v-else class="pet-icon flex flex-col">
             <!-- 图标容器 -->
             <div class="relative">
               <PetIcon

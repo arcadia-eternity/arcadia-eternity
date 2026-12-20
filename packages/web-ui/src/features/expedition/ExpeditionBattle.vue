@@ -82,6 +82,7 @@ const battleNumber = departure.run.wins + 1
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
+const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
 const progress = ref<HTMLElement>()
 const { height: hudHeight } = useElementSize(
   computed(() => progress.value?.closest<HTMLElement>('.battle-hud__center')),
@@ -263,6 +264,7 @@ onBeforeUnmount(() => {
     :command-tabs="tabs"
     :skip-knockout="caughtInBattle"
     :scene-background="sceneBackground"
+    hide-skins
     skip-loading-screen
   >
     <template #opponent-badge="{ pet }">
@@ -303,7 +305,7 @@ onBeforeUnmount(() => {
     <BattleFeedback :marks="content.index.marks" />
     <StageObjective :run="departure.run" />
   </Teleport>
-  <Teleport v-if="flight && camera" :to="camera">
+  <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 
@@ -395,8 +397,8 @@ onBeforeUnmount(() => {
 }
 @container (orientation:portrait) {
   .boss-signal {
-    top: auto;
-    bottom: calc(50% + var(--stage-height) * 0.5 + 8px);
+    top: min(38cqw, 22cqh);
+    font-size: 12px;
     max-width: 90%;
     width: max-content;
   }

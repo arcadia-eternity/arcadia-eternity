@@ -3,9 +3,9 @@ import { computed, nextTick, ref, onBeforeUnmount } from 'vue'
 import { DArrowLeft, DArrowRight, Film, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { showSkins } from '@/services/skins'
+import BattleSkinToggle from './BattleSkinToggle.vue'
 import BattleLogPanel from './BattleLogPanel.vue'
-const props = defineProps<{ ready: boolean }>()
+const props = defineProps<{ portrait?: boolean; ready: boolean }>()
 const emit = defineEmits<{ exit: []; seek: [] }>()
 const store = useBattleStore()
 const gameSettingStore = useGameSettingStore()
@@ -137,9 +137,9 @@ function exitReplay() {
 </script>
 <template>
   <section class="battle-dock" aria-label="录像回放">
-    <div class="battle-dock__log"><BattleLogPanel /></div>
+    <div class="battle-dock__log"><BattleLogPanel :compact="portrait" /></div>
     <div class="battle-dock__toolbar">
-      <label><input type="checkbox" v-model="showSkins" /> 自定义皮肤</label>
+      <BattleSkinToggle />
       <span>回合 {{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}</span>
       <label class="battle-motion">
         <span class="sr-only">精灵表现</span>

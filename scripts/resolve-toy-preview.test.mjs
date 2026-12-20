@@ -92,6 +92,7 @@ test('the uploader has no checkout or author scripts, and review supports manual
   const preview = workflow('expedition-toy'),
     review = workflow('expedition-toy-submit')
   assert.deepEqual(Object.keys(review.on), ['workflow_call', 'workflow_dispatch'])
+  assert.deepEqual(review.on.workflow_call.secrets, { TOY_SESSION_TOKEN: { required: true } })
   for (const [flow, name] of [
     [preview, 'upload'],
     [review, 'submit'],
@@ -102,9 +103,18 @@ test('the uploader has no checkout or author scripts, and review supports manual
       job.steps.filter(s => s.uses).map(s => s.uses.split('@')[0]),
       ['actions/download-artifact'],
     )
-    assert.equal(job.steps.filter(s => s.env?.TOY_SESSION_TOKEN).length, 1)
-    for (const [key, j] of Object.entries(flow.jobs))
-      if (key !== name) assert.doesNotMatch(JSON.stringify(j), /TOY_SESSION_TOKEN/)
+    assert.deepEqual(
+      job.steps.flatMap(s => s.env?.TOY_SESSION_TOKEN ?? []),
+      ['${{ secrets.TOY_SESSION_TOKEN }}'],
+    )
+    for (const [key, j] of Object.entries(flow.jobs)) {
+      if (key === name) continue
+      const { secrets, ...rest } = j
+      if (flow === preview && key === 'review') {
+        assert.deepEqual(secrets, { TOY_SESSION_TOKEN: '${{ secrets.TOY_SESSION_TOKEN }}' })
+      } else assert.equal(secrets, undefined)
+      assert.doesNotMatch(JSON.stringify(rest), /TOY_SESSION_TOKEN/)
+    }
   }
   assert.doesNotMatch(JSON.stringify(preview), /--yes/)
   assert.match(JSON.stringify(review.jobs.submit), /--yes/)

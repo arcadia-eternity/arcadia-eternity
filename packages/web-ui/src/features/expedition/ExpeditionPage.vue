@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { version } from '../../../package.json'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { computed, provide, onMounted } from 'vue'
@@ -125,7 +126,10 @@ async function confirmAbandon(serial: number) {
     </div>
     <div v-else-if="incompatible" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
-      <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
+      <h1>
+        <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+        <small class="camp-version">v{{ version }}</small>
+      </h1>
       <ul class="expedition-slots" aria-label="探索存档">
         <li>
           <span>旧存档 · 版本不匹配</span>
@@ -163,7 +167,10 @@ async function confirmAbandon(serial: number) {
       <div class="camp-tools">
         <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><GameSettings />
       </div>
-      <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
+      <h1>
+        <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
+        <small class="camp-version">v{{ version }}</small>
+      </h1>
       <div class="camp-menu">
         <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
           <li v-for="{ run } in slots" :key="run.serial">
@@ -392,6 +399,16 @@ async function confirmAbandon(serial: number) {
   flex: none;
   width: min(88cqw, 65cqh, 560px);
   margin: 0;
+}
+.camp-version {
+  display: block;
+  margin-right: 4%;
+  text-align: right;
+  font:
+    600 14px/1.4 ui-monospace,
+    monospace;
+  color: #e1efff;
+  text-shadow: 0 1px 3px #06182c;
 }
 .camp-menu {
   display: grid;

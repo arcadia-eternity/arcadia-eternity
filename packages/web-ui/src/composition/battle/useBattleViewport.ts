@@ -1,70 +1,68 @@
-import { computed, ref, onUnmounted, type Ref } from 'vue'
-import { useScreenOrientation, useFullscreen } from '@vueuse/core'
-import { useMobile } from '@/composition/useMobile'
+import { computed, inject, type InjectionKey, ref, onUnmounted, type Ref } from 'vue'
+import { useFullscreen } from '@vueuse/core'
 import { useBattleViewStore } from '@/stores/battleView'
+
+export interface BattleFullscreen {
+  supported: Ref<boolean>
+  active: Ref<boolean>
+  enter(): Promise<void> | undefined
+  exit(): Promise<void> | undefined
+  restore(): Promise<void>
+}
+
+export const battleFullscreenKey: InjectionKey<BattleFullscreen> = Symbol('battleFullscreen')
+
 export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>) {
   const battleViewStore = useBattleViewStore()
   let resizeObserver: ResizeObserver | null = null
 
-  // 屏幕方向控制
-  const { lockOrientation, unlockOrientation } = useScreenOrientation()
-
-  const { isMobile, isPortrait } = useMobile()
-  const orientationHintDismissed = ref(false)
-  // 包装VueUse的全屏函数，添加屏幕方向控制
+  const size = ref({ width: 0, height: 0 })
+  // Portrait UI has its own coordinates. Only the effects scene uses 1600 × 900.
+  const portrait = computed(() => size.value.height > size.value.width && size.value.width > 0)
+  const uiScale = computed(() =>
+    portrait.value ? Math.min(size.value.width / 390, size.value.height / 680) : battleViewStore.scale,
+  )
+  const shellStyle = computed(() => {
+    const scale = uiScale.value
+    const transform = 'translate(-50%, -50%) scale(' + scale + ')'
+    if (!portrait.value) return { transform }
+    const height = size.value.height / scale
+    const width = size.value.width / scale
+    // The map, sprites, hit feedback and capsule flight all share the same transform.
+    // Crop the two unused 84px roster rails and their 12px margins as a pair.
+    const fieldWidth = battleViewStore.BATTLE_VIEW_WIDTH - 2 * (84 + 12)
+    return { transform, width: width + 'px', height: height + 'px', '--scene-scale': Math.min(width, 390) / fieldWidth }
+  })
   const {
     isFullscreen: vueUseIsFullscreen,
-    isSupported: fullscreenSupported,
+    isSupported: nativeSupported,
     enter: vueUseEnterFullscreen,
     exit: vueUseExitFullscreen,
   } = useFullscreen(battleContainerRef)
 
-  // 自定义进入全屏函数，包含屏幕方向锁定
-  const enterFullscreenWithOrientation = async () => {
-    try {
-      await vueUseEnterFullscreen()
-      // 在全屏模式下尝试锁定屏幕方向为横屏
-      try {
-        await lockOrientation('landscape-primary')
-      } catch (error) {
-        console.warn('无法锁定屏幕方向:', error)
-      }
-    } catch (error) {
-      console.error('进入全屏失败:', error)
-    }
-  }
-
-  // 自定义退出全屏函数，包含屏幕方向解锁
-  const exitFullscreenWithOrientation = async () => {
-    try {
-      await vueUseExitFullscreen()
-      // 退出全屏时解锁屏幕方向
-      try {
-        unlockOrientation()
-      } catch (error) {
-        console.warn('无法解锁屏幕方向:', error)
-      }
-    } catch (error) {
-      console.error('退出全屏失败:', error)
-    }
-  }
-
-  // 自定义切换全屏函数
-  const toggleFullscreenWithOrientation = () => {
-    if (vueUseIsFullscreen.value) {
-      exitFullscreenWithOrientation()
-    } else {
-      enterFullscreenWithOrientation()
-    }
-  }
-
-  // 为了保持向后兼容性，创建别名
-  const isFullscreen = vueUseIsFullscreen
-  const exitFullscreen = exitFullscreenWithOrientation
-  const toggleFullscreen = toggleFullscreenWithOrientation
-  const showOrientationHint = computed(
-    () => isMobile.value && isPortrait.value && !isFullscreen.value && !orientationHintDismissed.value,
+  const host = inject(battleFullscreenKey, null)
+  const useHost = computed(() => host?.supported.value && !vueUseIsFullscreen.value)
+  const fullscreenSupported = computed(() =>
+    Boolean(useHost.value || (nativeSupported.value && document.fullscreenEnabled !== false)),
   )
+  const isFullscreen = computed(() => (useHost.value && host ? host.active.value : vueUseIsFullscreen.value))
+  onUnmounted(() => {
+    void host?.restore()
+  })
+
+  function toggleFullscreen() {
+    if (useHost.value && host) return isFullscreen.value ? host.exit() : host.enter()
+    return (isFullscreen.value ? vueUseExitFullscreen() : vueUseEnterFullscreen()).catch(error =>
+      console.warn('全屏切换失败', error),
+    )
+  }
+  function exitFullscreen() {
+    if (isFullscreen.value) return toggleFullscreen()
+  }
+  function resize({ width, height }: { width: number; height: number }) {
+    size.value = { width, height }
+    battleViewStore.setContainerSize(width, height)
+  }
   const initAdaptiveScaling = () => {
     if (!battleContainerRef.value) return
 
@@ -72,9 +70,7 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
     if (typeof ResizeObserver !== 'undefined') {
       resizeObserver = new ResizeObserver(entries => {
         for (const entry of entries) {
-          const { width, height } = entry.contentRect
-          // 更新battleViewStore中的容器尺寸
-          battleViewStore.setContainerSize(width, height)
+          resize(entry.contentRect)
         }
       })
 
@@ -86,7 +82,7 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
 
       // 初始设置容器尺寸
       const rect = battleContainerRef.value.getBoundingClientRect()
-      battleViewStore.setContainerSize(rect.width, rect.height)
+      resize(rect)
     }
   }
 
@@ -105,10 +101,10 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
     isFullscreen,
     exitFullscreen,
     toggleFullscreen,
-    showOrientationHint,
+    portrait,
+    uiScale,
+    shellStyle,
     fullscreenSupported,
-    orientationHintDismissed,
-    enterFullscreenWithOrientation,
     initAdaptiveScaling,
   }
 }
