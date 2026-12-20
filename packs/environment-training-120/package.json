@@ -12,9 +12,9 @@
     "arcadia": "^6.29.0"
   },
   "arcadiaShippedDependencies": {
-    "@arcadia-eternity/golden-zodiac-community": "0.1.6",
-    "@arcadia-eternity/seven-purgatories-community": "0.1.5",
-    "@arcadia-eternity/celestial-guardians-community": "0.1.6"
+    "@arcadia-eternity/golden-zodiac-community": "0.1.7",
+    "@arcadia-eternity/seven-purgatories-community": "0.1.6",
+    "@arcadia-eternity/celestial-guardians-community": "0.1.7"
   },
   "arcadiaEnvironment": {
     "schemaVersion": 2,
