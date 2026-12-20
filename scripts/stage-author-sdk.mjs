@@ -25,7 +25,7 @@ async function workspacePackages() {
         if (error.code !== 'ENOENT') throw error
       }
       if (manifest) {
-        if (typeof manifest.name !== 'string' || typeof manifest.version !== 'string' || found.has(manifest.name))
+        if (typeof manifest.name !== 'string' || found.has(manifest.name))
           throw new Error(`Invalid or duplicate workspace package: ${path}`)
         found.set(manifest.name, { directory: path, manifest })
       } else await visit(path)
@@ -71,6 +71,8 @@ export async function stageAuthorSdk(output) {
     if (selected.has(name)) return
     const pkg = packages.get(name)
     if (!pkg) throw new Error(`Missing workspace dependency: ${name}`)
+    if (typeof pkg.manifest.version !== 'string' || !pkg.manifest.version)
+      throw new Error(`Missing SDK package version: ${name}`)
     selected.set(name, pkg)
     for (const section of sections)
       for (const [dep, spec] of Object.entries(pkg.manifest[section] ?? {}))

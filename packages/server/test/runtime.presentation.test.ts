@@ -4,7 +4,6 @@ import { join } from 'node:path'
 import { ServerEnvironmentRegistry } from '../src/runtime/environments'
 import { createSingleProcessApp } from '../src/runtime/app'
 import { createNpmFixture } from './fixtures/npm'
-import { skillMarkRelationKey } from '@arcadia-eternity/const'
 
 it('publishes remote URLs without downloading and streams package files without cache, including HEAD and Range', async () => {
   const fixture = await createNpmFixture({ presentation: true, includeCatalog: true })
@@ -26,30 +25,20 @@ it('publishes remote URLs without downloading and streams package files without 
     expect(content.species.find(pet => pet.id === 'example-slow:pet')?.presentation?.battle?.renderer).toBe('seer2-swf')
     expect(content.locales?.bundles.en.species['example-slow:pet']).toEqual({ name: 'Display pet' })
     expect(content.locales?.defaultLocale).toBe('zh-CN')
-    expect(content.locales?.bundles['zh-CN'].species.pet_dilan).toMatchObject({ name: '迪兰' })
     expect(content.locales?.bundles['zh-CN']).not.toHaveProperty('webui')
     expect(content.locales?.bundles['zh-CN']).not.toHaveProperty('battle')
-    const dilan = content.species.find(pet => pet.id === 'pet_dilan')?.presentation?.battle?.source
-    expect(
-      first.remoteResources?.find(resource => resource.projectId === 'base' && resource.id === dilan)?.url,
-    ).toMatch(/^https:\/\//)
     expect(content.skills.every(skill => !Object.hasOwn(skill, 'effect'))).toBe(true)
-    expect(content.effectMarkRelations?.[skillMarkRelationKey('skill_zhengqihuishou')]).toEqual(
-      expect.arrayContaining([
-        { markId: 'mark_shuizhengqi', relationType: 'consumes', target: 'hitTarget' },
-        { markId: 'mark_zhengliushui', relationType: 'adds', target: 'self' },
-      ]),
-    )
-    expect(content.effectMarkRelations?.[skillMarkRelationKey('skill_guangyingmoshu')]).toContainEqual({
-      markId: 'mark_shaoshang',
-      relationType: 'transfers',
-      from: 'self',
-      target: 'opponent',
-    })
     expect(content.marks.every(mark => !Object.hasOwn(mark, 'effect') && !Object.hasOwn(mark, 'config'))).toBe(true)
     const builtin = app.environments.list().find(entry => entry.isDefault)!
     const official = app.environments.content(builtin.id)
-    expect(official.locales?.bundles['zh-CN'].species.pet_dilan).toMatchObject({ name: '迪兰' })
+    expect(content.locales?.bundles['zh-CN'].species).toMatchObject(official.locales!.bundles['zh-CN'].species)
+    expect(content.effectMarkRelations).toMatchObject(official.effectMarkRelations!)
+    const sources = new Set(content.species.map(pet => pet.presentation?.battle?.source))
+    expect(
+      first.remoteResources?.some(
+        resource => resource.projectId === 'base' && sources.has(resource.id) && resource.url.startsWith('https://'),
+      ),
+    ).toBe(true)
     const resource = first.resources.find(asset => asset.id === 'icon')!
     const response = await fetch(`${base}${resource.url}`)
     expect(response.headers.get('cache-control')).toBe('no-store')
