@@ -88,6 +88,9 @@
   gap: 5px;
   width: 320px;
 }
+.battle-hud--boss .battle-hud__center {
+  margin-top: 44px;
+}
 .battle-hud__plate {
   position: relative;
   min-width: 244px;

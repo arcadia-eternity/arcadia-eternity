@@ -36,6 +36,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 // Props 定义
 interface Props {
+  bossSegments?: number
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -350,8 +351,12 @@ const navigateToHome = async () => {
                   : 'none',
             }"
           ></div>
-          <div class="battle-hud" :style="{ opacity: isFullyLoaded ? 1 : 0 }">
-            <BattleStatus v-if="currentPlayer" :player="currentPlayer" side="left" />
+          <div
+            class="battle-hud"
+            :class="{ 'battle-hud--boss': bossSegments }"
+            :style="{ opacity: isFullyLoaded ? 1 : 0 }"
+          >
+            <BattleStatus v-if="currentPlayer" :player="currentPlayer" side="left" :boss-segments="bossSegments" />
             <div class="battle-hud__center">
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
@@ -370,7 +375,7 @@ const navigateToHome = async () => {
                 <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
-            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" />
+            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" :boss-segments="bossSegments" />
           </div>
           <div v-if="selfDisconnected" class="battle-notice battle-notice--error" role="status">
             {{ reconnecting ? '连接中断，正在重连…' : '连接已断开，请检查网络连接' }}

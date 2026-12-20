@@ -2,6 +2,8 @@
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import { hiddenBattleMarks } from './markVisibility'
 import { computed, inject, ref, watch } from 'vue'
+import fighterChrome from '@/assets/battle/fighter-panel.svg'
+import bossChrome from '@/assets/battle/spt-panel.svg'
 import statusChrome from '@/assets/battle/status-chrome.svg'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
@@ -19,6 +21,7 @@ const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
 
 const props = defineProps<{
+  bossSegments?: number
   player: PlayerMessage
   side: 'left' | 'right'
 }>()
@@ -186,8 +189,18 @@ const petStatsInfo = computed(() => {
 
 <template>
   <div v-if="activePet" class="battle-status" :class="`battle-status--${side}`" :data-battle-status="side">
-    <div class="battle-status__panel">
-      <img :src="statusChrome" class="battle-status__chrome" alt="" />
+    <div
+      class="battle-status__panel"
+      :class="{
+        'battle-status__panel--boss': bossSegments && side === 'right',
+        'battle-status__panel--fighter': bossSegments && side === 'left',
+      }"
+    >
+      <img
+        :src="bossSegments ? (side === 'right' ? bossChrome : fighterChrome) : statusChrome"
+        class="battle-status__chrome"
+        alt=""
+      />
       <Tooltip
         v-model:show="statsOpen"
         portal
@@ -245,6 +258,7 @@ const petStatsInfo = computed(() => {
       <ElementIcon :element="activePet.element" :size="17" class="battle-status__element" />
 
       <HealthRageBar
+        :boss-segments="bossSegments"
         :key="activePet.id"
         :current="activePet.currentHp"
         :max="activePet.maxHp"
@@ -433,5 +447,61 @@ const petStatsInfo = computed(() => {
   background: var(--battle-panel);
   border: 1px solid var(--battle-line);
   z-index: 100;
+}
+.battle-status__panel--boss {
+  position: absolute;
+  right: 0;
+  width: 798px;
+  height: 128px;
+  scale: 1.25;
+  transform-origin: top right;
+}
+.battle-status__panel--boss .battle-status__chrome {
+  scale: 1;
+}
+.battle-status__panel--boss .battle-status__portrait {
+  width: 85px;
+  height: 85px;
+}
+.battle-status__panel--boss .battle-status__name {
+  top: 104px;
+  width: 90px;
+}
+.battle-status__panel--boss .battle-status__level {
+  right: 104px;
+}
+.battle-status__panel--boss .battle-status__element {
+  right: 159px;
+}
+.battle-status__panel--boss .battle-status__marks {
+  right: 104px;
+  top: 73px;
+}
+.battle-status__panel--fighter {
+  width: 374px;
+  height: 101px;
+  top: 25px;
+  scale: 1.25;
+}
+.battle-status__panel--fighter .battle-status__portrait {
+  width: 60px;
+  height: 60px;
+}
+.battle-status__panel--fighter :deep(.battle-status__portrait-anchor) {
+  top: 6px;
+  left: 10px;
+}
+.battle-status__panel--fighter .battle-status__name {
+  top: 78px;
+}
+.battle-status__panel--fighter .battle-status__level {
+  top: 15px;
+  left: 80px;
+}
+.battle-status__panel--fighter .battle-status__element {
+  top: 13px;
+}
+.battle-status__panel--fighter .battle-status__marks {
+  top: 74px;
 }
 </style>

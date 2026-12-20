@@ -11,6 +11,7 @@ const props = withDefaults(
     max: number
     rage?: number
     maxRage?: number
+    bossSegments?: number
     reverse?: boolean
     currentHpModifierInfo?: AttributeModifierInfo<number>
     maxHpModifierInfo?: AttributeModifierInfo<number>
@@ -180,7 +181,15 @@ const meters = computed(() =>
 )
 </script>
 <template>
-  <div ref="root" class="battle-bars" :class="{ 'battle-bars--reverse': reverse }">
+  <div
+    ref="root"
+    class="battle-bars"
+    :class="{
+      'battle-bars--reverse': reverse,
+      'battle-bars--boss': bossSegments && reverse,
+      'battle-bars--fighter': bossSegments && !reverse,
+    }"
+  >
     <div v-for="meter in meters" :key="meter.kind" class="battle-bars__row" :class="`battle-bars__row--${meter.kind}`">
       <span class="battle-bars__label" aria-hidden="true">{{ meter.kind === 'hp' ? 'HP' : '怒' }}</span>
       <div
@@ -194,6 +203,8 @@ const meters = computed(() =>
       >
         <svg
           class="battle-bars__visual"
+          :viewBox="`0 0 ${meter.width} ${meter.height}`"
+          preserveAspectRatio="none"
           :width="meter.width"
           :height="meter.height"
           :data-frame="Math.round(meter.frame)"
@@ -214,6 +225,15 @@ const meters = computed(() =>
             :transform="`scale(${meter.scale} 1)`"
           />
         </svg>
+        <template v-if="reverse && bossSegments && meter.kind === 'hp'">
+          <i
+            v-for="point in bossSegments - 1"
+            :key="point"
+            class="battle-bars__divider"
+            aria-hidden="true"
+            :style="{ right: `${(100 * point) / bossSegments}%` }"
+          />
+        </template>
         <span class="battle-bars__value">
           <ModifiedValue :value="meter.current" :attribute-info="meter.currentInfo" size="sm" inline>
             <template #default="{ value }"><BattleBarNumber :value="value" :kind="meter.kind" /></template>
@@ -306,5 +326,42 @@ const meters = computed(() =>
 }
 .battle-bars--reverse .battle-bars__label {
   left: 322px;
+}
+.battle-bars--boss .battle-bars__row {
+  --fill-anchor: 125px;
+  --meter-width: 659px;
+  top: 9px;
+}
+.battle-bars--boss .battle-bars__row--rage {
+  --meter-width: 255px;
+  top: 32px;
+}
+.battle-bars--fighter .battle-bars__row {
+  --fill-anchor: 109px;
+  --meter-width: 248px;
+  --meter-height: 11px;
+  --value-top: -1px;
+  top: 39px;
+}
+.battle-bars--fighter .battle-bars__row--rage {
+  --meter-width: 255px;
+  --meter-height: 10px;
+  top: 55px;
+}
+.battle-bars--fighter .battle-bars__visual,
+.battle-bars--boss .battle-bars__visual {
+  height: 100%;
+  width: 100%;
+}
+.battle-bars--boss .battle-bars__label {
+  left: auto;
+  right: 100px;
+}
+.battle-bars__divider {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #10182ca6;
+  box-shadow: 1px 0 #ffffff70;
 }
 </style>

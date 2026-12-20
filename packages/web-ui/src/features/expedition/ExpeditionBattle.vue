@@ -23,7 +23,7 @@ import {
   type SaveStore,
   type Capsule,
 } from '@arcadia-eternity/expedition'
-import { createReusableTemplate } from '@vueuse/core'
+import { createReusableTemplate, useElementSize } from '@vueuse/core'
 import { useBattleViewStore } from '@/stores/battleView'
 import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
@@ -78,15 +78,20 @@ const battleNumber = departure.run.wins + 1
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
+const progress = ref<HTMLElement>()
+const { height: hudHeight } = useElementSize(
+  computed(() => progress.value?.closest<HTMLElement>('.battle-hud__center')),
+)
 const { flight, arm, play, done } = useCapsuleFlight()
 const view = useBattleViewStore()
+const opponentPet = computed(() => store.opponent && store.getPetById(store.opponent.activePet))
 const boss = computed(() => {
-  if (!ready.value || store.isBattleEnd || view.showLogDetail || !store.opponent || !store.battleState) return undefined
-  const pet = store.getPetById(store.opponent.activePet)
-  if (pet && pet.currentHp > 0)
-    return bossStatus(departure.run, pet, store.battleState.currentTurn, store.opponent.rage)
-  return undefined
+  if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
+  return bossStatus(departure.run, opponentPet.value, store.battleState.currentTurn, store.opponent.rage)
 })
+const showBossSignal = computed(
+  () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
+)
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
 const tabs = computed(() => [
@@ -259,6 +264,7 @@ onBeforeUnmount(() => {
     </Teleport>
   </DefineOutcome>
   <BattlePage
+    :boss-segments="boss?.total"
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
@@ -270,7 +276,7 @@ onBeforeUnmount(() => {
     skip-loading-screen
   >
     <template #progress>
-      <div class="expedition-progress">
+      <div ref="progress" class="expedition-progress">
         <span
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
@@ -300,8 +306,15 @@ onBeforeUnmount(() => {
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 
-  <Teleport v-if="boss && screen" :to="screen.$el">
-    <aside class="boss-signal" role="status" :style="{ '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px' }">
+  <Teleport v-if="boss && screen && showBossSignal" :to="screen.$el">
+    <aside
+      class="boss-signal"
+      role="status"
+      :style="{
+        '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px',
+        '--hud-height': view.scale * (44 + hudHeight) + 'px',
+      }"
+    >
       <b>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
       <span v-if="boss.intent">{{ boss.intent }}</span>
     </aside>
@@ -343,7 +356,7 @@ onBeforeUnmount(() => {
 .boss-signal {
   position: absolute;
   left: 50%;
-  top: calc(50% - var(--stage-height) * 0.32);
+  top: max(calc(50% - var(--stage-height) * 0.32), calc(50% - var(--stage-height) * 0.5 + var(--hud-height) + 8px));
   transform: translateX(-50%);
   max-width: 52%;
   width: fit-content;

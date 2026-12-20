@@ -162,3 +162,27 @@ it('keeps mirrored artwork separate from the readable SVG numbers and exposes bo
   }
   bar.unmount()
 })
+
+it('segments only boss HP and keeps the shared meter animation when the panel changes', async () => {
+  const advance = mockAnimationFrames()
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, reverse: true, bossSegments: 5 } })
+  expect(bar.findAll(`${hp} .battle-bars__divider`)).toHaveLength(4)
+  expect(bar.findAll(`${rage} .battle-bars__divider`)).toHaveLength(0)
+  await bar.setProps({ current: 50 })
+  await advance(42)
+  expect(bar.get(`${hp} .battle-bars__visual`).attributes('data-frame')).toBe('2')
+  await bar.setProps({ bossSegments: undefined })
+  expect(bar.find('.battle-bars__divider').exists()).toBe(false)
+  await advance(800)
+  expect(bar.get(`${hp} .battle-bars__visual`).attributes('data-frame')).toBe('20')
+  bar.unmount()
+})
+
+it('uses the short unsegmented player bar only in boss battles', async () => {
+  const bar = mount(HealthRageBar, { props: { current: 80, max: 100, bossSegments: 5 } })
+  expect(bar.classes()).toContain('battle-bars--fighter')
+  expect(bar.find('.battle-bars__divider').exists()).toBe(false)
+  await bar.setProps({ bossSegments: undefined })
+  expect(bar.classes()).not.toContain('battle-bars--fighter')
+  bar.unmount()
+})
