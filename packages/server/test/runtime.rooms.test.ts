@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, onTestFinished, vi } from 'vitest'
 import { io, type Socket } from 'socket.io-client'
 import { AttributeSystem, setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import type {
@@ -495,6 +495,14 @@ it('restores the authorized seat after reload and only treats the last socket di
 it.each([true, false])(
   'locks knockout actions privately through the room protocol (reward: %s)',
   async reward => {
+    const output = vi.spyOn(console, 'info').mockImplementation(() => {})
+    onTestFinished(() => {
+      output.mockRestore()
+    })
+    const trace = () =>
+      output.mock.calls.flatMap(([line]) =>
+        typeof line === 'string' && line.startsWith('{"event":"knockout-action"') ? [JSON.parse(line)] : [],
+      )
     const {
       app,
       users: [a, b],
@@ -560,6 +568,11 @@ it.each([true, false])(
       ? { type: 'use-skill', player: state.players[0].id, skill: skill.id, target: skill.target }
       : options.find(action => action.type === 'switch-pet')!
     const awayOptions = await choices(b.socket)
+    expect(trace().map(row => row.stage)).toEqual(['prompt'])
+    await expect(
+      ack(a.socket, 'submitPlayerSelection', { ...home, expectedTurn: 0, requestId: 'outdated' }),
+    ).resolves.toMatchObject({ code: 'STALE_ACTION' })
+    await submit(a.socket, home, 1)
     await submit(a.socket, home, 1)
     expect(await choices(a.socket)).toEqual([])
     expect(await choices(b.socket)).toEqual(awayOptions)
@@ -569,6 +582,31 @@ it.each([true, false])(
     await submit(b.socket, remote, 1)
     await expect.poll(async () => (await success<BattleState>(a.socket, 'getState')).currentTurn).toBe(2)
     const after = await success<BattleState>(a.socket, 'getState')
+    await expect.poll(() => trace().at(-1)?.stage).toBe('resolution')
+    const rows = trace()
+    expect(rows.map(r => r.result ?? r.stage)).toEqual([
+      'prompt',
+      'STALE_ACTION',
+      'accepted',
+      'retry',
+      'accepted',
+      'resolution',
+    ])
+    expect(rows.every(r => r.afterTurn === 1 && r.battleId === rows[0].battleId)).toBe(true)
+    expect(rows[2].request).toBe(rows[3].request)
+    expect(rows[4]).toMatchObject({
+      seat: 'B',
+      action: 'switch-skill',
+      offered: true,
+      projectedRage: expect.any(Number),
+    })
+    if (reward) {
+      expect(rows[2]).toMatchObject({ seat: 'A', action: 'use-skill', offered: true })
+      expect(rows[5].outcomes).toContainEqual({ seat: 'A', skill: rows[2].skill, result: 'used' })
+    }
+    expect(rows[5].events).toContainEqual(expect.objectContaining({ type: 'PET_SWITCH', seat: 'B', to: rows[4].pet }))
+    for (const privateValue of [a.session.seatId, b.session.seatId, skill.id, lead.id, 'outdated'])
+      expect(JSON.stringify(rows)).not.toContain(privateValue)
     expect(after.players.map(p => p.activePet)).toEqual([
       home.type === 'switch-pet' ? home.pet : lead.id,
       remote.type === 'switch-skill' && remote.pet,
