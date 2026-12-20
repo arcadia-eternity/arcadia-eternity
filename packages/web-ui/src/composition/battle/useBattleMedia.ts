@@ -1,4 +1,5 @@
-import { computed, ref, onUnmounted, watchEffect } from 'vue'
+import { externalBattleMusic } from './battleMusicOwner'
+import { inject, computed, ref, onUnmounted, watchEffect } from 'vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -11,6 +12,7 @@ import { useMediaImage } from '@/composition/useMediaImage'
 import { activeMediaCatalog, mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene, createMediaPreloader, resetBattleScene } from '@/services/environmentMedia'
 export function useBattleMedia(sceneBackground?: () => string | undefined) {
+  const externalMusic = inject(externalBattleMusic, false)
   const store = useBattleStore()
   const gameDataStore = useGameDataStore()
   const gameSettingStore = useGameSettingStore()
@@ -105,7 +107,7 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
       pets,
       {
         background: backgroundId.value,
-        battleMusic: gameSettingStore.battleMusic,
+        battleMusic: externalMusic ? null : gameSettingStore.battleMusic,
         battleRenderer: gameSettingStore.battleRenderer,
       },
       globalMarks.value.map(mark => mark.baseId),

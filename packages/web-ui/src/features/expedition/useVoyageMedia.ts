@@ -44,7 +44,7 @@ export function useVoyageMedia(
       [...species].map(species => ({ species })),
       {
         battleRenderer: settings.battleRenderer,
-        battleMusic: settings.battleMusic,
+        battleMusic: null,
         background: expeditionBackground(run) ?? settings.background,
       },
     )

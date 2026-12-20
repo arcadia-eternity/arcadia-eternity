@@ -182,7 +182,10 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             res.setHeader('Cache-Control', 'no-store')
             res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : 'application/yaml')
             if (path.startsWith('expedition/assets/'))
-              res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/webp')
+              res.setHeader(
+                'Content-Type',
+                path.endsWith('.mp3') ? 'audio/mpeg' : path.endsWith('.png') ? 'image/png' : 'image/webp',
+              )
             if (path.endsWith('.bin')) res.setHeader('Content-Type', 'application/octet-stream')
             if (path.endsWith('.tgz')) res.setHeader('Content-Type', 'application/gzip')
             res.end(req.method === 'HEAD' ? undefined : content)

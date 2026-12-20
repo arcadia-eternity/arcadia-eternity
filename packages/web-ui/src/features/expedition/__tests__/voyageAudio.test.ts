@@ -1,0 +1,159 @@
+import { mount, flushPromises } from '@vue/test-utils'
+import { afterEach, expect, it, vi } from 'vitest'
+import { h, shallowRef, reactive } from 'vue'
+import {
+  expeditionMusic as music,
+  journeyMusic,
+  type ExpeditionContent,
+  type Profile as RunProfile,
+  type Run,
+} from '@arcadia-eternity/expedition'
+import ArchiveButton from '../ArchiveButton.vue'
+import { useVoyageAudio } from '../voyageAudio'
+import { useGameSettingStore } from '@/stores/gameSetting'
+
+vi.mock('@/services/mediaLoader', () => ({ loadMedia: async () => new Blob() }))
+vi.mock('../expeditionArt', () => ({ expeditionArt: (id: string) => id }))
+vi.mock('@/stores/gameSetting', () => ({ useGameSettingStore: vi.fn() }))
+const content = {
+  index: { getSpecies: () => ({ num: 17 }) },
+  world: { region: () => ({ leaders: [{ species: 'spt' }] }) },
+} as unknown as ExpeditionContent
+function state(kind: string, wins = 0, story = 'joseph'): Run {
+  const phase = ['battle', 'wild', 'leader', 'trainer', 'champion', 'final'].includes(kind)
+    ? {
+        kind: 'battle',
+        encounter: {
+          kind,
+          region: 'grass',
+          enemies: [{ species: 'spt' }],
+          capture: kind === 'leader' ? {} : undefined,
+        },
+      }
+    : { kind }
+  return { serial: 3, phase, story, path: ['grass'], wins } as unknown as Run
+}
+it('distinguishes clan leaders, invited challenges, guards and both final battles', () => {
+  const track = (run: Run) => journeyMusic(content, run)
+  expect(track(state('leader', 9))).toBe(music.spt)
+  expect(track(state('leader', 8))).toBe(music.grass)
+  const challenge = state('leader', 4)
+  if (challenge.phase.kind !== 'battle') throw Error()
+  challenge.phase.encounter.capture = undefined
+  challenge.phase.encounter.invitation = true
+  expect(track(challenge)).toBe(music.challenge)
+  expect(track(state('reward', 56))).toBe(music.grass)
+  for (const wins of [56, 57]) {
+    expect(track(state('wild', wins))).toBe(music.psychic)
+    expect(track(state('wild', wins, 'satan'))).toBe(music.purgatory)
+  }
+  expect(track(state('champion', 58))).toBe(music.champion)
+  expect(track(state('final', 59))).toBe(music.joseph)
+  expect(track(state('final', 59, 'satan'))).toBe(music.satan)
+  expect(track(state('cleared', 60))).toBe(music.cleared)
+  expect(track(state('failed', 3))).toBe(music.failed)
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+  vi.useRealTimers()
+})
+it('keeps one theme across wild encounters, resumes it after trainers and announces actual playback once', async () => {
+  vi.useFakeTimers()
+  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 50, soundVolume: 40 })
+  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+  const players: Player[] = []
+  class Player extends EventTarget {
+    loop = false
+    paused = true
+    currentTime = 0
+    volume = 0
+    constructor() {
+      super()
+      players.push(this)
+    }
+    play = vi.fn(async () => {
+      this.paused = false
+    })
+    pause() {
+      this.paused = true
+    }
+    removeAttribute() {}
+    load() {}
+  }
+  vi.stubGlobal('Audio', Player)
+  vi.stubGlobal('URL', { createObjectURL: () => 'blob:test', revokeObjectURL: vi.fn() })
+  const run = shallowRef(state('road'))
+  const showModal = HTMLDialogElement.prototype.showModal
+  HTMLDialogElement.prototype.showModal = vi.fn()
+  const wrapper = mount(
+    {
+      setup() {
+        const { notice } = useVoyageAudio(
+          () => 'journey',
+          () => run.value,
+          () => content,
+        )
+        return () =>
+          h('div', [
+            h('output', notice.value?.title),
+            h(ArchiveButton, { content, profile: { history: [] } as unknown as RunProfile }),
+          ])
+      },
+    },
+    { global: { stubs: { teleport: true, ArchiveGuide: true, ArchiveItems: true, ArchiveRecords: true } } },
+  )
+  const change = async (kind: string) => {
+    run.value = state(kind)
+    await flushPromises()
+  }
+  try {
+    await flushPromises()
+    const region = players.find(a => a.loop)!
+    expect(wrapper.get('output').text()).toBe('')
+    region.dispatchEvent(new Event('playing'))
+    await flushPromises()
+    expect(wrapper.get('output').text()).toBe(music.grass.title)
+    vi.advanceTimersByTime(3700)
+    region.dispatchEvent(new Event('playing'))
+    await change('wild')
+    await change('reward')
+    expect(wrapper.get('output').text()).toBe('')
+    expect(players.filter(a => a.loop)).toHaveLength(1)
+    region.currentTime = 25
+    await change('trainer')
+    vi.advanceTimersByTime(550)
+    expect(region.paused).toBe(true)
+    expect(players.filter(a => a.loop)).toHaveLength(2)
+    await change('reward')
+    const restored = players.at(-1)!
+    expect(restored.currentTime).toBe(25)
+    restored.dispatchEvent(new Event('playing'))
+    vi.advanceTimersByTime(550)
+    expect(restored.volume).toBe(0.5)
+    restored.currentTime = 36
+    await wrapper.get('.archive-open').trigger('click')
+    await flushPromises()
+    players.at(-1)!.dispatchEvent(new Event('playing'))
+    await flushPromises()
+    expect(wrapper.get('output').text()).toContain('BGM_032')
+    const count = players.length
+    for (const button of wrapper.findAll('nav button')) {
+      await button.trigger('click')
+      await flushPromises()
+      expect(players).toHaveLength(count)
+    }
+    await wrapper.get('dialog').trigger('close')
+    await flushPromises()
+    const afterArchive = players.at(-1)!
+    expect(afterArchive.currentTime).toBe(36)
+    settings.musicMute = true
+    await flushPromises()
+    expect(afterArchive.paused).toBe(true)
+    expect(wrapper.get('output').text()).toBe('')
+  } finally {
+    wrapper.unmount()
+    HTMLDialogElement.prototype.showModal = showModal
+  }
+  expect(players.every(p => p.paused)).toBe(true)
+})

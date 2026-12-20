@@ -199,7 +199,7 @@ export function battleScene(environment: MediaEnvironment, tag: 'music' | 'backg
   return row && officialAssetUrl(row.source)
 }
 
-type PreloadSettings = { battleRenderer: string; battleMusic: string; background: string }
+type PreloadSettings = { battleRenderer: string; battleMusic: string | null; background: string }
 type TeamMedia = {
   /** Assets the battle page waits for. */
   critical: Asset[]
@@ -224,7 +224,7 @@ function teamMediaAssets(
   }
   const background = battleScene(env, 'background', settings.background)
   if (background) critical.push({ url: background, kind: 'image', label: '战斗背景' })
-  const music = battleScene(env, 'music', settings.battleMusic)
+  const music = settings.battleMusic === null ? undefined : battleScene(env, 'music', settings.battleMusic)
   if (music) movies.push({ url: music, kind: 'audio', label: '战斗音乐' })
   const elements = [...new Set(pets.filter(pet => !pet.deferSprite).flatMap(pet => pet.elements ?? []))].flatMap(
     element => {

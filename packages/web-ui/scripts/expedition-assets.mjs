@@ -16,11 +16,14 @@ export async function stageExpeditionAssets(files, base, extensions) {
   const resources = []
   const ids = new Set()
   for (const { id, source, kind } of defs) {
-    if (kind !== 'image' || !/^assets\/(?:[\w-]+\/)*[\w-]+\.(?:webp|png)$/.test(source) || ids.has(id))
-      throw Error('Invalid expedition asset: ' + id)
+    const valid =
+      kind === 'image'
+        ? /^assets\/(?:[\w-]+\/)*[\w-]+\.(?:webp|png)$/.test(source)
+        : kind === 'audio' && /^assets\/audio\/[\w-]+\.mp3$/.test(source)
+    if (!valid || ids.has(id)) throw Error('Invalid expedition asset: ' + id)
     ids.add(id)
     const bytes = await readFile(new URL(source, root))
-    const row = describePresentationFile(id, source, inspectMedia('image', bytes), bytes)
+    const row = describePresentationFile(id, source, inspectMedia(kind, bytes), bytes)
     const path = 'expedition/assets/' + row.sha256 + '/' + basename(source)
     files.set(path, bytes)
     resources.push({ ...row, source: path })

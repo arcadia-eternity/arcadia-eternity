@@ -18,6 +18,8 @@ import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
 import { createDevSaveStore, expeditionDeveloperMode, useExpeditionConsole } from './expeditionConsole'
 import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
+import NowPlaying from './NowPlaying.vue'
+import { useVoyageAudio } from './voyageAudio'
 import { useVoyageMedia } from './useVoyageMedia'
 import { journeyBackdrop } from './roadScene'
 import './expedition.css'
@@ -55,6 +57,11 @@ onMounted(() => {
 })
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
+const { notice, interact } = useVoyageAudio(
+  () => view.value,
+  () => campaign.value?.run,
+  () => content.value,
+)
 useVoyageMedia(
   () => content.value,
   () => (view.value === 'journey' && !error.value ? campaign.value : undefined),
@@ -105,9 +112,12 @@ async function confirmAbandon(serial: number) {
 <template>
   <main
     class="voyage battle-theme"
+    @pointerover.capture="interact"
+    @click.capture="interact"
     :data-hide-site-navigation="!error && !!(campaign || incompatible) ? '' : undefined"
     :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
+    <NowPlaying v-if="notice" :key="notice.id" :track="notice" />
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
       <button :disabled="busy" @click="reload">重新读取</button>

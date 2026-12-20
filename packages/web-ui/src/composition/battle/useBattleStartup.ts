@@ -1,4 +1,5 @@
-import { computed, ref, nextTick, onMounted, onUnmounted, watch, type Ref } from 'vue'
+import { externalBattleMusic } from './battleMusicOwner'
+import { inject, computed, ref, nextTick, onMounted, onUnmounted, watch, type Ref } from 'vue'
 import { useRoute } from 'vue-router'
 import type { BattleStage } from './useBattleStage'
 import type { useBattleTimeline } from './useBattleTimeline'
@@ -44,7 +45,7 @@ export function useBattleStartup({
   const battleReportStore = useBattleReportStore()
   const gameDataStore = useGameDataStore()
   const resourceStore = useResourceStore()
-  const { startMusic, stopMusic } = useMusic(false)
+  const music = inject(externalBattleMusic, false) ? undefined : useMusic(false)
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
   const petsShown = ref(props.replayMode)
@@ -302,7 +303,7 @@ export function useBattleStartup({
 
   watch(battlePresentationReady, presented => {
     if (!presented || battleDisposed) return
-    startMusic()
+    music?.startMusic()
     if (!props.replayMode) void enterBattle()
   })
   onUnmounted(() => {
@@ -310,7 +311,7 @@ export function useBattleStartup({
     releaseBattleStateWait?.()
     preparation.cancel()
     releaseBattleStartWait?.()
-    stopMusic()
+    music?.stopMusic()
   })
   return {
     isFullyLoaded,

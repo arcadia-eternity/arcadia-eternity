@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, nextTick, inject } from 'vue'
+import { archiveMusic } from './voyageAudio'
+import { ref, nextTick, inject, watchEffect } from 'vue'
 import type { ExpeditionContent, Profile, Run } from '@arcadia-eternity/expedition'
 import { Collection, ArrowLeft } from '@element-plus/icons-vue'
 import ArchiveGuide from './ArchiveGuide.vue'
@@ -8,6 +9,14 @@ import ArchiveItems from './ArchiveItems.vue'
 import { expeditionDeveloperMode } from './expeditionConsole'
 defineProps<{ content: ExpeditionContent; profile: Profile; run?: Run | null; compact?: boolean }>()
 const visible = ref(false)
+const reviewing = inject(archiveMusic, undefined)
+watchEffect(cleanup => {
+  if (!reviewing || !visible.value) return
+  reviewing.value = true
+  cleanup(() => {
+    reviewing.value = false
+  })
+})
 const tab = ref<'species' | 'items' | 'history'>('species')
 const developerMode = inject(expeditionDeveloperMode, false)
 const dialog = ref<HTMLDialogElement>()
