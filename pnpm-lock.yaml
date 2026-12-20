@@ -257,6 +257,9 @@ importers:
       quickjs-emscripten:
         specifier: 0.32.0
         version: 0.32.0
+      quickjs-emscripten-core:
+        specifier: 0.32.0
+        version: 0.32.0
       quickjs-emscripten-sync:
         specifier: 1.11.0
         version: 1.11.0(patch_hash=978cbb15e563636d29c300e41cc219449d0e9f886078074c479a6921121d8d81)(quickjs-emscripten@0.32.0)

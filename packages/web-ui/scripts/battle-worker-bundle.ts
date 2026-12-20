@@ -54,7 +54,13 @@ export function battleWorkerBundle(expedition: () => Plugin): Plugin {
         if (file.isEntry) references.set(file.name, ref)
       }
     },
-    generateBundle() {
+    generateBundle(_, bundle) {
+      // The sandbox embeds QuickJS in its single-file release variant. The
+      // umbrella package also emits unused WASM files into offline downloads.
+      for (const name of Object.keys(bundle)) {
+        if (/(?:^|\/)emscripten-module(?:-[\w-]+)?\.wasm$/.test(name))
+          throw Error('Unexpected standalone QuickJS asset: ' + name + '. Import helpers from quickjs-emscripten-core.')
+      }
       for (const [ref, name] of assets)
         if (this.getFileName(ref) !== name) throw Error('Battle worker asset path changed: ' + name)
     },
