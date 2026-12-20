@@ -60,8 +60,10 @@ export function experienceAwards(
       const split = participating ? (100 - share - (owners.length ? 10 : 0)) / active.length : 0
       const kill = owners.some(row => row.member === m.id) ? 10 / owners.length : 0
       const scaling = ((2 * level + 10) / (level + m.level + 10)) ** 2.5
-      // Keep close fights unchanged. Give lagging members a modest boost without scaling item XP.
-      const catchUp = 1 + Math.min(0.4, 0.03 * Math.max(0, level - m.level - 3))
+      // Later chapters need stronger catch-up as the XP cost per level rises.
+      // Only trailing members get the bonus, capped at double the normal award.
+      const gap = Math.max(0, level - m.level)
+      const catchUp = 1 + Math.min(1, 0.003 * level * gap)
       total += ((raw * (share + split + kill)) / 100) * (3 + 0.32 * level) * scaling * catchUp
     }
     const gain = (total / enemies.length ** 0.75) * pace * (1 + b.experiencePercent / 100)

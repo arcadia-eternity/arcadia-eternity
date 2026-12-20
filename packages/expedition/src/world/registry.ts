@@ -154,6 +154,7 @@ export function compileWorld(
   }
   return Object.freeze({
     spec,
+    baseStatTotal: (species: string) => Object.values(index.getSpecies(species).baseStats).reduce((a, b) => a + b, 0),
     element: (species: string) => index.getSpecies(species).element,
     region,
     story,

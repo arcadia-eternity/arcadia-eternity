@@ -86,6 +86,7 @@ export interface Relic {
   readonly fixedOnly?: boolean
   readonly overflowIncome?: number
   readonly label?: string
+  readonly favored?: (run: Run) => boolean
   readonly available?: (run: Run) => boolean
   readonly earnings?: (pay: number, bounty: number) => boolean
   readonly contribute: (value: Benefits, stacks: number) => void
@@ -100,6 +101,7 @@ export interface Economy {
   base: (wins: number) => number
   weights: Record<string, number>
   tiers: Record<Rarity, { weight: number; price: number }>
+  savedItems?: readonly Reward[]
   items: readonly Reward[]
   relics: readonly Relic[]
 }
@@ -155,6 +157,7 @@ export function registerRewards(config: Economy) {
         id: def.id,
         category: 'relic',
         title: def.label,
+        favored: def.favored,
         rarity: def.rarity,
         targets: r => ((r.relics[relic.id] ?? 0) < relic.limit && (relic.available?.(r) ?? true) ? ['party'] : []),
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
@@ -223,6 +226,8 @@ export function registerRewards(config: Economy) {
     const sources = Object.keys(r.relics).filter(id => relics.get(id)?.earnings?.(pay, bounty))
     return { run: next, bonuses, sources }
   }
+  const activeItems = Object.freeze([...items.values()])
+  for (const saved of config.savedItems ?? []) register(saved)
   function item(key: string) {
     const value = items.get(key)
     if (!value) throw Error('Unknown reward: ' + key)
@@ -244,7 +249,8 @@ export function registerRewards(config: Economy) {
     victory,
     item,
     drawWeight: config.drawWeight,
-    items: Object.freeze([...items.values()]),
+    items: activeItems,
+    findItem: (key: string) => items.get(key),
     relics: Object.freeze([...relics.values()]),
     weight: (d: Reward, b?: Benefits) =>
       Math.round(

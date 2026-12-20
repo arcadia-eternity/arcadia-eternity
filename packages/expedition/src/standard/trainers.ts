@@ -56,6 +56,7 @@ export function trainerStop(
   level: number,
   rng: GameRng,
   expanded = false,
+  eligible: (species: string) => boolean = () => true,
 ): Stop {
   const region = path[chapter]
   const area = world.region(region)
@@ -83,14 +84,14 @@ export function trainerStop(
       : trainer === 'finalist'
         ? [picks[0], signature, ...rare, ...picks]
         : [signature, ...picks]
-  const roster = [...new Set(candidates)].slice(0, expanded ? 2 : 2 + Math.floor(chapter / 3))
+  const roster = [...new Set(candidates)].filter(eligible).slice(0, expanded ? 2 : 2 + Math.floor(chapter / 3))
   if (expanded) {
     const size = [2, 3, first ? 3 : 4, first ? 4 : 5, 5, 6][chapter]
     const reserves = rng.shuffle(path.slice(0, chapter).flatMap(key => world.region(key).common))
     const pool = [...new Set([...candidates, ...rare, ...reserves.map(s => world.form(s.species, level))])]
     while (roster.length < size) {
       const types = new Set(roster.map(world.element))
-      const available = pool.filter(id => !roster.includes(id))
+      const available = pool.filter(id => eligible(id) && !roster.includes(id))
       const next = available.find(id => !types.has(world.element(id))) ?? available[0]
       if (!next) break
       roster.push(next)

@@ -374,7 +374,13 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
       const member = entered.run.team[0]
       if (wins === 51) {
         assert.equal(offer.stop.level, 97)
-        assert(member.level >= 94 && member.level <= 96)
+        console.log(
+          'Before trainer 52',
+          story,
+          entered.run.team.map(m => m.level),
+        )
+        assert.equal(member.level, offer.stop.level)
+        for (const reserve of entered.run.team.slice(1)) assert.equal(reserve.level, offer.stop.level - 2)
       }
       const run = grow(
         content,
@@ -531,7 +537,8 @@ function checkSchedules(
         story,
         wildMoves: 1 as const,
         contracts: 1 as const,
-        themedTrainers: 1 as const,
+        themedTrainers: 2 as const,
+        openingPool: 1 as const,
         slotRules: 1 as const,
       }
       for (const stop of schedule(world, position, path)) {

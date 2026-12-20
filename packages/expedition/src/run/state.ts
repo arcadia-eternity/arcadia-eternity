@@ -108,6 +108,7 @@ export const runSchema = z
     wins: count.max(standardLength), // Completed itinerary slots, including peaceful events.
     peacefulStops: count.positive().max(56).optional(),
     wildMoves: z.literal(1).optional(),
+    openingPool: z.literal(1).optional(),
     themedTrainers: z.literal([1, 2]).optional(),
     slotRules: z.literal(1).optional(),
     recall: z.strictObject({ member: z.nanoid(), remaining: z.int().min(1).max(3) }).optional(),

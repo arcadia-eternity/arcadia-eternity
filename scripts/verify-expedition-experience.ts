@@ -35,6 +35,7 @@ export function fullParty(content: ExpeditionContent, c: Journey) {
 
 export function compareFullParties(content: ExpeditionContent, party: Journey) {
   const initial = party.run
+  const trainerGaps = new Map<number, number[]>()
   const samples = new Map<string, number[][]>()
   function sample(key: string, run: Run) {
     const rows = samples.get(key) ?? []
@@ -52,12 +53,18 @@ export function compareFullParties(content: ExpeditionContent, party: Journey) {
         'share2',
         'rotate1',
         'rotate2',
-        'rotate2-ticket',
+        'rotate2-fruit',
         'rotate-late',
       ]) {
         const layers = plan.endsWith('1') ? 1 : plan.includes('2') ? 2 : 0
         let run: Run = { ...initial, relics: layers ? { 'experience-share': layers } : {} }
         for (const [i, e] of encounters.entries()) {
+          // Measure before the fight. The opening trainer is intentionally below the party.
+          if (plan === 'solo' && e.kind === 'trainer' && i >= 10) {
+            const gaps = trainerGaps.get(i + 1) ?? []
+            gaps.push(e.enemies[0].level - run.team[1].level)
+            trainerGaps.set(i + 1, gaps)
+          }
           if (plan === 'rotate-late' && (i === 10 || i === 30))
             run = content.rewards.grantRelic(run, 'experience-share')
           const finisher = plan.startsWith('rotate') || plan === 'all' ? i % 6 : 0
@@ -69,18 +76,26 @@ export function compareFullParties(content: ExpeditionContent, party: Journey) {
             ]
           })
           run = grow(content, { ...run, wins: i + 1 }, facts, e)
-          if (i === 47 && plan === 'rotate2-ticket') {
-            const ticket = content.rewards.item('exp.200243')
+          if (i === 47 && plan === 'rotate2-fruit') {
+            const fruit = content.rewards.item('training.level')
             const target = run.team[0].id
-            assert(ticket.targets(run).includes(target))
+            assert(fruit.targets(run).includes(target))
             const state = { ...party, run }
-            run = ticket.apply(state, target, content.rewards.benefits(run), content).run
+            run = fruit.apply(state, target, content.rewards.benefits(run), content).run
           }
           if (i === 50 || i === 58 || i === 59) sample(plan + ' after ' + (i + 1), run)
         }
       }
     },
     summarize() {
+      assert(trainerGaps.size > 0)
+      for (const [slot, gaps] of trainerGaps) {
+        assert.equal(gaps.length, 128)
+        gaps.sort((a, b) => a - b)
+        const median = (gaps[63] + gaps[64]) / 2
+        console.log('Before trainer', slot, 'bench gap min/median/max', gaps[0], median, gaps[127])
+        assert(median >= 1 && median <= 2, 'Unexpected bench gap before trainer ' + slot)
+      }
       for (const [key, rows] of samples) {
         assert.equal(rows.length, 128)
         const medians = initial.team.map((_, i) => {
