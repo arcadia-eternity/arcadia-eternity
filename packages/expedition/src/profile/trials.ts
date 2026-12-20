@@ -1,3 +1,4 @@
+import { objectiveAmount, perMove, type Objective } from './objectives'
 import type { ExpeditionContent } from '../content'
 import type { Encounter, Member, Run } from '../run/state'
 import type { BattleEvidence } from '../run/evidence'
@@ -15,6 +16,7 @@ export interface TrialContext {
 export type OriginalTrial = {
   goal: number
 } & (
+  | Objective
   | { kind: 'victories' | 'battles' | 'openingDefeat' | 'fullHpDefeat' | 'loweredDefeat' | 'maxAttackDefeat' }
   | { kind: 'lowHpDefeat'; denominator: 4 | 8 }
   | { kind: 'roundVictory'; rounds: number }
@@ -25,6 +27,8 @@ export type OriginalTrial = {
 
 // Expedition-specific counters remain scoped to one journey member.
 export interface SkillTrial {
+  learners?: readonly string[]
+  teamForms?: readonly string[]
   hint: string
   exclusive?: boolean
   participants?: boolean
@@ -44,6 +48,27 @@ export function trialDefinition(content: ExpeditionContent, skill: string) {
 export function trialSkills(content: ExpeditionContent, f: ReturnType<ExpeditionContent['family']>) {
   return [...f.common.filter(id => content.trial(id)), ...f.rare.filter(id => content.trial(id)), ...f.trial]
 }
+export function acquisitionHint(
+  content: ExpeditionContent,
+  family: ReturnType<ExpeditionContent['family']>,
+  skill: string,
+) {
+  if (family.trial.includes(skill) || content.trial(skill)?.exclusive) return ''
+  const bounty = content.events.some(
+    e => e.id === 'bounty' && e.recruits?.some(r => content.forSpecies(r.species) === family),
+  )
+  const routes: string[] = []
+  if (family.egg) routes.push(family.rare.includes(skill) ? '精元孵化 · 稀有隐技' : '精元孵化')
+  if (
+    family.common.includes(skill) &&
+    content.world?.spec.regions.some(r =>
+      [...r.common, ...r.uncommon].some(s => content.forSpecies(s.species) === family),
+    )
+  )
+    routes.push('捕捉携带此招的伙伴')
+  if (bounty) routes.push('悬赏指定隐技奖励')
+  return routes.join('或')
+}
 export function skillTrials(
   content: ExpeditionContent,
   profile: Profile,
@@ -58,12 +83,26 @@ export function skillTrials(
   return trialSkills(content, family).flatMap(skill => {
     if (!record || record.hidden.includes(skill) || !learned.some(s => s.hidden && s.skill_id === skill)) return []
     const rule = trialDefinition(content, skill)
+    const eligible = !rule.learners || rule.learners.includes(m.species)
     const done = run?.trialProgress?.[m.id]?.[skill] ?? 0
-    const expedition = run && rule.progress ? rule.hint + ' · ' + done + '/' + rule.progress.goal : rule.hint
+    const expedition = !eligible
+      ? ''
+      : run && rule.progress
+        ? rule.hint + ' · ' + done + '/' + rule.progress.goal
+        : rule.hint
     const extra = originalTrialHints(rule, profile, m.species, skill, skillName, true)
     if (!expedition && !extra.length) return []
     const hint = [expedition, ...extra].filter(Boolean).join('；或')
-    return [{ family: family.id, skill, ...rule, hint }]
+    return [
+      {
+        family: family.id,
+        skill,
+        ...rule,
+        eligible,
+        hint,
+        acquisition: run ? acquisitionHint(content, family, skill) : undefined,
+      },
+    ]
   })
 }
 
@@ -75,18 +114,45 @@ export function originalTrialHints(
   skillName: (id: string) => string,
   showProgress = false,
 ) {
-  return (rule.original?.get(species) ?? []).map((trial, i) =>
-    originalHint(
+  return (rule.original?.get(species) ?? []).map((trial, i) => {
+    if (trial.kind === 'objective' && perMove(trial)) {
+      const prefix = trial.task === 'eachCast' ? '分别使用' : '分别用下列招式击倒对手 · '
+      return (
+        prefix +
+        trial.args
+          .map(
+            (id, j) =>
+              skillName(id) +
+              ' ' +
+              (showProgress
+                ? (profile.originalTrialProgress?.[species]?.[originalKey(skill, i) + '|m' + j] ?? 0) + '/'
+                : '') +
+              trial.goal +
+              '次',
+          )
+          .join('、')
+      )
+    }
+    return originalHint(
       trial,
       showProgress ? (profile.originalTrialProgress?.[species]?.[originalKey(skill, i)] ?? 0) : undefined,
       skillName,
-    ),
-  )
+    )
+  })
 }
 
 function originalHint(trial: OriginalTrial, done: number | undefined, skillName: (id: string) => string) {
   const name = 'id' in trial && trial.id ? skillName(trial.id) : ''
   const count = trial.goal > 1 ? (done === undefined ? ` · 累计 ${trial.goal} 次` : ` · ${done}/${trial.goal}`) : ''
+  if (trial.kind === 'objective') {
+    if (trial.task === 'comeback')
+      return done === undefined
+        ? trial.label
+        : done >= 20
+          ? '参战并获胜 · 0/1'
+          : '被对手击倒 · ' + done + '/20，随后参战获胜'
+    return (trial.reason ? '远征适配 · ' : '') + trial.label + count
+  }
   if (trial.kind === 'weatherDefeat') {
     const weather =
       new Map([
@@ -117,7 +183,7 @@ function originalHint(trial: OriginalTrial, done: number | undefined, skillName:
       case 'comboDefeat':
         return '同一战使用' + trial.moves.map(skillName).join('和') + '后击倒对手'
       case 'roundVictory':
-        return '参战并在第 ' + trial.rounds + ' 回合或之后获胜'
+        return '参战并在第 ' + trial.rounds + ' 回合获胜'
       case 'direct':
         return '用' + name + '击败对手'
       case 'castVictories':
@@ -133,8 +199,10 @@ function originalKey(skill: string, alternative: number) {
   return alternative ? skill + '|' + alternative : skill
 }
 
-function originalAmount(trial: OriginalTrial, row: BattleEvidence[number], won: boolean, first: boolean) {
+function originalAmount(trial: OriginalTrial, row: BattleEvidence[number], won: boolean, first: boolean, done: number) {
   switch (trial.kind) {
+    case 'objective':
+      return objectiveAmount(trial, row, won, first, done)
     case 'victories':
       return Number(won && first)
     case 'battles':
@@ -162,7 +230,7 @@ function originalAmount(trial: OriginalTrial, row: BattleEvidence[number], won: 
     case 'comboDefeat':
       return row.comboDefeats ?? 0
     case 'roundVictory':
-      return Number(won && (row.lastTurn ?? 0) >= trial.rounds)
+      return Number(won && row.lastTurn === trial.rounds)
   }
 }
 
@@ -186,10 +254,20 @@ export function settleOriginalTrials(
         const counter = originalKey(skill, i)
         const key = member.species + '/' + counter
         const first = !countedBattles.has(key)
-        const amount = originalAmount(trial, row, victory, first)
+        const record = { ...progress[member.species] }
+        let amount: number
+        if (trial.kind === 'objective' && perMove(trial)) {
+          const values = trial.args.map((id, j) => {
+            const part = counter + '|m' + j
+            const change = trial.task === 'eachCast' ? (row.casts?.[id] ?? 0) : row.direct.filter(a => a === id).length
+            if (change) record[part] = Math.min(trial.goal, (record[part] ?? 0) + change)
+            return record[part] ?? 0
+          })
+          if (Object.keys(record).length) progress[member.species] = record
+          amount = values.every(v => v === trial.goal) ? trial.goal : 0
+        } else amount = originalAmount(trial, row, victory, first, record[counter] ?? 0)
         if (!amount) continue
         countedBattles.add(key)
-        const record = { ...progress[member.species] }
         const total = (record[counter] ?? 0) + amount
         if (total >= trial.goal) {
           const entry = profile.collection[family]
@@ -230,8 +308,17 @@ export function validateOriginalTrials(content: ExpeditionContent, profile: Prof
       const trial = content
         .trial(id)
         ?.original?.get(species)
-        ?.find((_, i) => originalKey(id, i) === key)
-      if (!trial || amount >= trial.goal || !trialSkills(content, family).includes(id))
+        ?.find((t, i) =>
+          t.kind === 'objective' && perMove(t)
+            ? t.args.some((_, j) => originalKey(id, i) + '|m' + j === key)
+            : originalKey(id, i) === key,
+        )
+      if (
+        !trial ||
+        amount > trial.goal ||
+        (amount === trial.goal && !perMove(trial)) ||
+        !trialSkills(content, family).includes(id)
+      )
         throw Error('Invalid original trial progress')
     }
   }
@@ -252,6 +339,7 @@ export function settleTrials(
   for (const m of team) {
     const row = facts.find(f => f.member === m.id)
     for (const trial of skillTrials(content, profile, m)) {
+      if (!trial.eligible) continue
       if (!trial.participants && (m.id !== active || m.hp === 0)) continue
       const { skill, family, progress: metric } = trial
       const amount = metric?.kind === 'victories' ? Number(!!row) : metric ? (row?.[metric.kind]?.[metric.id] ?? 0) : 0
@@ -295,6 +383,10 @@ export function validateTrials(content: ExpeditionContent, run: Run, profile: Pr
     for (const row of run.phase.evidence ?? []) {
       if (
         row.defeated?.some(id => !enemies.has(id)) ||
+        row.bombs?.some(id => !enemies.has(id)) ||
+        (row.finishes?.length ?? 0) > row.defeats ||
+        row.finishes?.some(f => f.at > (row.history?.length ?? 0) || (f.skill && !row.direct.includes(f.skill))) ||
+        row.history?.some(id => !row.moves.includes(id)) ||
         (row.defeated?.length ?? 0) > row.defeats ||
         (row.weatherDefeats?.length ?? 0) > row.defeats ||
         [

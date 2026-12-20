@@ -231,7 +231,8 @@ export function observeBattle(
   const key = ticket(run)
   const hatchery = createHatchery(content)
   let winner: string | null | undefined
-  const evidence = observeEvidence(run)
+  let settled = false
+  const evidence = observeEvidence(run, content)
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
@@ -243,10 +244,12 @@ export function observeBattle(
     dispose: off,
     checkpoint: evidence.snapshot,
     async settle(c: Journey) {
-      if (ticket(c.run) !== key || c.run.phase.kind !== 'battle') throw Error('Stale battle result')
+      if (settled || ticket(c.run) !== key || c.run.phase.kind !== 'battle') throw Error('Stale battle result')
       await host.waitForCompletion()
       const state = await host.getState(undefined, true)
       if (winner === undefined) throw Error('Missing battle end')
+      if (settled) throw Error('Stale battle result')
+      settled = true
       const { run: carried, captured } = carry(c.run, key, state, winner)
       const facts = evidence.snapshot()
       if (winner !== identity(key, 'player')) {

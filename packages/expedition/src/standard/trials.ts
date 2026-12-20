@@ -3,7 +3,7 @@ import { Category } from '@arcadia-eternity/const'
 import type { OriginalTrial, SkillTrial, TrialContext } from '../profile/trials'
 import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
-import { originalTrials } from './originalTrials.generated'
+import { originalTrials, objectives } from './originalTrials.generated'
 
 function climax(member: Member, { facts, content }: TrialContext) {
   const finisher = facts.find(row => row.member === member.id)?.finisher
@@ -12,9 +12,11 @@ function climax(member: Member, { facts, content }: TrialContext) {
 
 // The participant ids come from the host, not from the roster. Reserve pets
 // and temporary transformations cannot impersonate a missing branch.
-function formation(names: string, species: readonly string[]): SkillTrial {
+function formation(names: string, species: readonly string[], learners = species): SkillTrial {
   return {
     exclusive: true,
+    learners,
+    teamForms: species,
     hint: names + '同场出战，由该伙伴用必杀收尾',
     accepts(member, _, ctx) {
       if (!climax(member, ctx)) return false
@@ -36,6 +38,7 @@ const royal: [string, SkillTrial][] = [
   {
     exclusive: true,
     participants: true,
+    learners: ['joseph-community:pet_yuese'],
     hint: '约瑟佩戴王者纹章击败' + label + '系对手',
     accepts: (m, e, { content, facts }) =>
       m.emblem === 'joseph-community:mark_emblem_wangzhe' &&
@@ -51,6 +54,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_xuanfengduyandan',
     {
+      learners: ['pet_dayanzai', 'pet_maoguai'],
       hint: '大眼仔与毛怪都可出战时，由该伙伴在首回合击败对手',
       exclusive: true,
       participants: true,
@@ -64,6 +68,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_tongganyindiao',
     {
+      learners: ['pet_duopuli'],
       hint: '多普利首发，再由多摩或多摩桑换入击败对手',
       exclusive: true,
       participants: true,
@@ -78,6 +83,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_binghuzhiwu',
     {
+      learners: ['pet_duopuli'],
       hint: '多摩或多摩桑首发，再由多普利换入击败对手',
       exclusive: true,
       participants: true,
@@ -89,6 +95,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_xiezuojieli',
     {
+      learners: ['pet_ailudake'],
       hint: '埃鲁达克在同一战换入至少 3 次',
       exclusive: true,
       participants: true,
@@ -98,6 +105,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_mingwangmieshi',
     {
+      learners: ['pet_sadan'],
       hint: '撒旦本局参战并获胜 30 次',
       exclusive: true,
       participants: true,
@@ -110,12 +118,17 @@ export const trialRules = new Map<string, SkillTrial>([
   ['skill_miewangsanjiaozhen', formation('飞、沙、虫伊特', ['pet_feiyite', 'pet_shayite', 'pet_chongyite'])],
   ['skill_podibaolongzhan', formation('地、龙伊特', ['pet_diyite', 'pet_longyite'])],
   ['skill_chaoshenjunengbo', formation('超、神伊特', ['pet_chaoyite', 'pet_shenyite'])],
-  ['skill_techaoshenzhanbo', formation('特、超、神伊特', ['pet_teyite', 'pet_chaoyite', 'pet_shenyite'])],
+  [
+    'skill_techaoshenzhanbo',
+    formation('特、超、神伊特', ['pet_teyite', 'pet_chaoyite', 'pet_shenyite'], ['pet_teyite']),
+  ],
   ['skill_yuansusanmangzhen', formation('草、水、火伊特', ['pet_caoyite', 'pet_shuiyite', 'pet_huoyite'])],
   [
     'skill_shengmoshizizhan',
     {
-      hint: '同一战中卡特罗、卡罗特各施放一次必杀并取胜',
+      learners: ['pet_kateluo', 'pet_kaluote'],
+      teamForms: ['pet_kateluo', 'pet_kaluote'],
+      hint: '远征适配 · 同一战中卡特罗、卡罗特各施放一次必杀并取胜',
       exclusive: true,
       participants: true,
       accepts: (member, _, { run, facts, content }) =>
@@ -134,6 +147,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_lingdangshouhu',
     {
+      learners: ['pet_acai'],
       hint: '阿财使用长鸣不止累计 10 次',
       exclusive: true,
       participants: true,
@@ -144,6 +158,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_yitedaluandou',
     {
+      learners: ['pet_zhanyite'],
       hint: '以战伊特在场通过终章守关战',
       exclusive: true,
       accepts: (_, e) => e.kind === 'champion',
@@ -152,6 +167,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_jishuichuanliu',
     {
+      learners: ['pet_akanasi'],
       hint: '阿卡纳斯一战消耗 2 层水纹震击，或累计消耗 4 层',
       exclusive: true,
       participants: true,
@@ -162,6 +178,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_ruodianbiaoji',
     {
+      learners: ['pet_dilante'],
       hint: '迪兰特累计消耗 4 层弱点记号，也可由稀有隐技蛋获得',
       participants: true,
       progress: { kind: 'spent', id: 'mark_ruodianjihao', goal: 4 },
@@ -171,7 +188,8 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_dixiulazhinu',
     {
-      hint: '三主宠同场出战首领战，由该伙伴用必杀击败最后一名对手',
+      learners: ['pet_dilante', 'pet_xiuluosi', 'pet_laaoye'],
+      hint: '远征适配 · 三主宠同场出战首领战，由该伙伴用必杀击败最后一名对手',
       exclusive: true,
       accepts(member, encounter, ctx) {
         if (!['leader', 'champion', 'final'].includes(encounter.kind) || !climax(member, ctx)) return false
@@ -187,6 +205,7 @@ export const trialRules = new Map<string, SkillTrial>([
   [
     'skill_yazhi',
     {
+      learners: ['pet_akanasi'],
       hint: '阿卡纳斯用反射水盾反弹击败对手',
       exclusive: true,
       participants: true,
@@ -260,6 +279,13 @@ export function installedTrials(index: ContentIndex) {
     }
     const byForm = originals.get(skill) ?? new Map<string, OriginalTrial[]>()
     byForm.set(form, [...(byForm.get(form) ?? []), trial])
+    originals.set(skill, byForm)
+  }
+  for (const [form, skill, , task, goal, args, label, reason] of objectives) {
+    const member = species.get(form)
+    if (!member?.learnable_skills.some(m => m.hidden && m.skill_id === skill)) continue
+    const byForm = originals.get(skill) ?? new Map<string, OriginalTrial[]>()
+    byForm.set(form, [...(byForm.get(form) ?? []), { kind: 'objective', task, goal, args, label, reason }])
     originals.set(skill, byForm)
   }
   for (const [skill, original] of originals)

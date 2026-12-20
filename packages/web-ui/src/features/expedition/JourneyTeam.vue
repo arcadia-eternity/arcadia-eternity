@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import HiddenLearning from './HiddenLearning.vue'
+import ExpeditionSkill from './ExpeditionSkill.vue'
 import ExpeditionBag from './ExpeditionBag.vue'
 import BagMoves from './BagMoves.vue'
 import ItemIcon from './ItemIcon.vue'
@@ -81,7 +83,17 @@ function equip(move: string, old: string) {
     </nav>
     <template v-if="!items">
       <p v-if="hint">{{ hint }}</p>
-      <p v-for="trial in trials" :key="trial.skill">{{ skillName(trial.skill) }} · {{ trial.hint }}</p>
+      <section v-if="trials.length" aria-label="隐藏技能学习方式">
+        <h4>隐藏技能</h4>
+        <details v-for="trial in trials" :key="trial.skill">
+          <summary>
+            <strong>{{ skillName(trial.skill) }}</strong> · {{ trial.hint
+            }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
+          </summary>
+          <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
+        </details>
+      </section>
+      <HiddenLearning v-else :content="content" :profile="current.profile" :species="member.species" />
       <table>
         <thead>
           <tr>

@@ -3,6 +3,9 @@ import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import {
+  AttackTargetOpinion,
+  type skillId,
+  type baseSkillId,
   BattleMessageType,
   BattleStatus,
   Category,
@@ -580,3 +583,132 @@ it('restores a captured resource spend and credits its victory once without unlo
     await host.cleanup()
   }
 }, 15000)
+
+it('requires both domains from this branch, in order and before the knockout, across a restored decision', () => {
+  const c = start()
+  const first = 'skill_yitelingyu',
+    second = 'skill_fengzhilingyu'
+  const m = fighter('pet_fengyite', [first, second, 'skill_zhuangji'])
+  const profile = collect(content, c.profile, { family: 'yite', nature: 'Hardy', ivs, hidden: second }, 'capture')
+  const sent = enterBattle(
+    { ...c, profile, run: { ...c.run, team: [m], lead: m.id } },
+    { ...trainer, enemies: [enemy] },
+  )
+  if (sent.run.phase.kind !== 'battle') throw Error()
+  const run = sent.run
+  const phase = sent.run.phase
+  const cast = (baseSkill: string) => ({
+    battleId: 'order',
+    turn: 1,
+    stateDelta: undefined,
+    type: BattleMessageType.SkillUse as const,
+    data: {
+      user: m.id as petId,
+      target: AttackTargetOpinion.opponent,
+      skill: m.id as skillId,
+      baseSkill: baseSkill as baseSkillId,
+      rage: 0,
+    },
+  })
+  const check = (moves: string[], before: number) => {
+    const initial = observeEvidence(run)
+    initial.observe(cast(moves[0]))
+    const restored = observeEvidence({
+      ...run,
+      phase: { ...phase, evidence: JSON.parse(JSON.stringify(initial.snapshot())) },
+    })
+    for (const id of moves.slice(1, before)) restored.observe(cast(id))
+    restored.observe({
+      battleId: 'order',
+      turn: 3,
+      stateDelta: undefined,
+      type: BattleMessageType.PetDefeated,
+      data: { pet: enemy.id as petId, killer: m.id as petId },
+    })
+    for (const id of moves.slice(before)) restored.observe(cast(id))
+    return settleOriginalTrials(content, profile, run, restored.snapshot(), true).profile.collection.yite.hidden
+  }
+  expect(check([second, first], 2)).not.toContain('skill_longjuankuangfeng')
+  expect(check([first, second], 1)).not.toContain('skill_longjuankuangfeng')
+  expect(check([first, second], 2)).toContain('skill_longjuankuangfeng')
+})
+
+it('persists independent cast totals across journeys, including a completed component', () => {
+  const c = start()
+  const m = fighter('pet_duomosang', ['skill_jinyin', 'skill_zaoyin'])
+  const run = { ...c.run, team: [m], lead: m.id }
+  const skill = 'skill_yinzhiwang'
+  const play = (casts: Record<string, number>, profile = c.profile, serial = run.serial) =>
+    settleOriginalTrials(
+      content,
+      profile,
+      { ...run, serial },
+      [{ ...evidence(m.id, Object.keys(casts)), casts }],
+      false,
+    ).profile
+  const partial = play({ skill_jinyin: 60, skill_zaoyin: 29 })
+  expect(partial.collection.duomo.hidden).not.toContain(skill)
+  const saved = checkpointFor(content, scope, 1, { ...c, profile: partial, run })
+  const profile = restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile
+  expect(skillTrials(content, profile, m).find(t => t.skill === skill)?.hint).toContain('29/30')
+  const learned = play({ skill_zaoyin: 1 }, profile, run.serial + 1)
+  expect(learned.collection.duomo.hidden).toContain(skill)
+  expect(learned.originalTrialProgress?.[m.species]?.[skill + '|m0']).toBeUndefined()
+})
+
+it('credits a marked knockout only to the original learner, with the mark active at confirmation', () => {
+  const c = start()
+  const satan = fighter('pet_sadan', ['skill_yuwangzhiyi'])
+  const ally = c.run.team[0]
+  const sent = enterBattle(
+    { ...c, run: { ...c.run, team: [satan, ally], lead: satan.id } },
+    { ...trainer, enemies: [enemy] },
+  )
+  function progress(killer: string, active: boolean) {
+    const watcher = observeEvidence(sent.run)
+    const state = {
+      players: [
+        {
+          activePet: killer,
+          team: [{ id: killer, speciesID: killer === satan.id ? ally.species : satan.species, marks: [] }],
+        },
+        {
+          activePet: enemy.id,
+          team: [{ id: enemy.id, marks: [{ baseId: 'mark_meihuo', stack: 1, isActive: active }] }],
+        },
+      ],
+    }
+    watcher.observe({
+      type: BattleMessageType.PetDefeated,
+      battleId: 'marked',
+      turn: 2,
+      stateDelta: diff({}, state),
+      data: { pet: enemy.id as petId, killer: killer as petId },
+    })
+    const result = settleOriginalTrials(content, c.profile, sent.run, watcher.snapshot(), true)
+    return result.profile.originalTrialProgress?.pet_sadan?.skill_lianyuhaojie
+  }
+  expect(progress(ally.id, true)).toBeUndefined()
+  expect(progress(satan.id, false)).toBeUndefined()
+  expect(progress(satan.id, true)).toBe(1)
+})
+
+it('does not count a failed cast when resuming a legacy evidence row', () => {
+  const c = start()
+  const m = fighter('pet_fengyite', ['skill_yitelingyu'])
+  const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [enemy] })
+  if (sent.run.phase.kind !== 'battle') throw Error()
+  const watch = observeEvidence({ ...sent.run, phase: { ...sent.run.phase, evidence: [evidence(m.id, [])] } })
+  watch.observe({
+    battleId: 'fail',
+    turn: 1,
+    type: BattleMessageType.SkillUseFail,
+    stateDelta: undefined,
+    data: { user: m.id as petId, skill: m.skills[0] as skillId, reason: 'no_rage' },
+  })
+  expect(watch.snapshot()[0].casts).toBeUndefined()
+  expect(
+    settleOriginalTrials(content, c.profile, sent.run, watch.snapshot(), false).profile.originalTrialProgress
+      ?.pet_fengyite,
+  ).toBeUndefined()
+})

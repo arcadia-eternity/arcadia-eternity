@@ -1,6 +1,6 @@
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
-import { originalTrialHints, trialDefinition } from './trials'
+import { acquisitionHint, originalTrialHints, trialDefinition } from './trials'
 import { initialFamilies } from '../standard/departure'
 
 const tiers = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
@@ -37,25 +37,7 @@ export function collectionGuide(
     const { forms, sources } = entries.get(f.id)!
     if (initialFamilies.some(k => k === f.id)) sources.add('初始伙伴')
     if (f.egg) sources.add(tiers[f.egg.tier] + '精元蛋')
-    const hidden = profile.collection[f.id]?.hidden ?? []
-    const moves = [...f.common, ...f.rare, ...f.trial].map(id => {
-      const rule = f.trial.includes(id) || content.trial(id) ? trialDefinition(content, id) : undefined
-      const acquisition =
-        f.trial.includes(id) || rule?.exclusive
-          ? ''
-          : !f.egg
-            ? '捕捉或招募'
-            : f.rare.includes(id)
-              ? '精元孵化 · 稀有隐技'
-              : '精元孵化或捕捉携带此招的伙伴'
-      const hint = [acquisition, rule?.hint].filter(Boolean).join('；或')
-      const formHints = rule
-        ? forms.flatMap(species =>
-            originalTrialHints(rule, profile, species, id, skillName).map(hint => ({ species, hint })),
-          )
-        : []
-      return { id, hint, formHints, unlocked: hidden.includes(id) }
-    })
+    const moves = familyLearning(content, profile, f.starter, skillName)
     const gate = f.finale
     const keys = gate ? [...new Set([...gate.required, ...gate.roster])] : []
     const missing = keys.filter(k => !profile.collection[k])
@@ -73,5 +55,35 @@ export function collectionGuide(
           }
         : undefined,
     }
+  })
+}
+
+export function familyLearning(
+  content: ExpeditionContent,
+  profile: Profile,
+  species: string,
+  skillName: (id: string) => string,
+) {
+  const f = content.forSpecies(species)
+  if (!f) return []
+  const forms = content.formsOf(f.id).filter(id => content.forSpecies(id) === f)
+  const hidden = profile.collection[f.id]?.hidden ?? []
+  return [...f.common, ...f.rare, ...f.trial].map(id => {
+    const rule = f.trial.includes(id) || content.trial(id) ? trialDefinition(content, id) : undefined
+    const acquisition = acquisitionHint(content, f, id)
+    const hint = [acquisition, rule?.hint].filter(Boolean).join('；或')
+    const formHints = rule
+      ? forms.flatMap(species =>
+          originalTrialHints(
+            rule,
+            profile,
+            species,
+            id,
+            skillName,
+            !!profile.collection[f.id] && !hidden.includes(id),
+          ).map(hint => ({ species, hint })),
+        )
+      : []
+    return { id, hint, formHints, unlocked: hidden.includes(id) }
   })
 }

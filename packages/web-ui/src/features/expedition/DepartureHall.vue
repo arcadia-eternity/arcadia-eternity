@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HiddenLearning from './HiddenLearning.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 
@@ -254,6 +255,7 @@ function launch() {
             <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
           </button>
         </div>
+        <HiddenLearning :content="content" :profile="profile" :species="family.starter" />
         <div class="candy">
           <span>糖果 × {{ entry.candy }}</span>
           <button

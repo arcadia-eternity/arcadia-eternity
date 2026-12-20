@@ -9,7 +9,7 @@ vi.mock('@arcadia-eternity/expedition', async importOriginal => ({
   ...(await importOriginal<typeof import('@arcadia-eternity/expedition')>()),
   openingMember: () => undefined,
   learnable: () => ['new', 'ultimate', 'extra'],
-  skillTrials: () => [],
+  skillTrials: () => [{ skill: 'hidden', hint: '同一战依次使用伊特领域 → 风之领域后击倒对手 · 1/3' }],
 }))
 vi.mock('@/stores/gameData', () => ({
   useGameDataStore: () => ({ getNature: () => undefined, getSpecies: () => undefined }),
@@ -48,6 +48,9 @@ function prepare(initialMove?: string) {
   })
 }
 describe('journey team', () => {
+  it('shows the trial and progress inside preparation', () => {
+    expect(prepare().get('[aria-label="隐藏技能学习方式"]').text()).toContain('伊特领域 → 风之领域后击倒对手 · 1/3')
+  })
   it('only equips a climax move in the dedicated slot', async () => {
     const wrapper = prepare()
     await wrapper.get('button.critical').trigger('click')

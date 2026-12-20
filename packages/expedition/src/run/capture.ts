@@ -28,15 +28,10 @@ export function recordCapture(
     const stage = due({ ...c.run, wins: c.run.wins - 1 })
     if (stage?.recruit !== target.species || stage.wild) throw Error('Missing event recruitment')
   }
-  // Partners outside the egg pools have no hatch to roll their family moves.
-  // Keep the actual wild move when present. An invitation or finale grants
-  // a remaining family move without changing the encounter or its loadout.
+  // A reservation can advertise a specific reward. Ordinary catches must
+  // actually carry the move. Neither path draws from the family pool.
+  if (hidden && attempt > 0 && !target.skills.includes(hidden)) throw Error('Capture move is not equipped')
   const learned = c.profile.collection[family.id]?.hidden ?? []
-  if (!family.egg && !hidden) {
-    const pool = [...family.common, ...family.rare].filter(id => !content.trial(id)?.exclusive && !learned.includes(id))
-    const rng = new GameRng(identity(c.run.seed, c.run.wins, target.id, 'recruit-move'))
-    hidden = rng.shuffle(pool)[0]
-  }
   const profile = collect(
     content,
     c.profile,

@@ -38,7 +38,7 @@ function fresh(seed = 'first') {
   const initial = collect(content, newProfile('collection'), { ...start, ivs: individualValueSpread(24) }, 'starter')
   return depart(content, { attempts: 0, profile: initial, run: null }, seed, [start], rules)
 }
-it('learns one remaining family move per non-egg recruitment, never a trial or an opponent-only move', () => {
+it('does not grant hidden moves on first or repeated non-egg recruitment', () => {
   const game = registerExpedition(index, groups, {
     ...config,
     families: config.families.map(f => (f.id === 'dilan' ? { ...f, egg: undefined } : f)),
@@ -60,21 +60,18 @@ it('learns one remaining family move per non-egg recruitment, never a trial or a
     expect(recordCapture(game, c, target, 0)).toEqual(next)
     expect(next.run.phase).toMatchObject({ kind: 'recruit', target })
     const entry = next.profile.collection.dilan
-    expect(entry.hidden).toHaveLength(Math.min(i + 1, allowed.length))
-    expect(entry.hidden.every(s => allowed.includes(s))).toBe(true)
+    expect(entry.hidden).toEqual([])
+    expect(next.run.phase).not.toHaveProperty('hidden')
     const save = checkpointFor(game, scope, i, next)
-    if (i < allowed.length) {
-      expect(next.run.phase).toMatchObject({ hidden: entry.hidden.at(-1) })
-      const bad = structuredClone(save)
-      Object.assign(bad.campaign.run!.phase, { hidden: f.trial[0] })
-      expect(() => restore(game, scope, bad)).toThrow('Invalid recruitment move')
-    } else expect(next.run.phase).not.toHaveProperty('hidden')
+    const bad = structuredClone(save)
+    Object.assign(bad.campaign.run!.phase, { hidden: f.trial[0] })
+    expect(() => restore(game, scope, bad)).toThrow('Invalid recruitment move')
     const window = captureWindow(game, journey(restore(game, scope, save).campaign))
     window.actions.execute(window.recruit('keep'))
     c = window.actions.checkpoint.state
   }
   expect(c.run.team).toEqual(fresh().run.team)
-  expect(c.profile.collection.dilan.hidden.sort()).toEqual(allowed.sort())
+  expect(c.profile.collection.dilan.hidden).toEqual([])
 })
 
 function wild(c: Journey) {
@@ -131,6 +128,7 @@ async function finish(c: Journey, restoreAtWindow = false, switchTo?: string) {
     if (switchTo) expect((await system.getState(undefined, true)).players[0].activePet).toBe(switchTo)
     const result = await watch.settle(c)
     await expect(watch.settle(result.campaign)).rejects.toThrow()
+    await expect(watch.settle(c)).rejects.toThrow('Stale battle result')
     return result
   } finally {
     watch.dispose()
@@ -848,4 +846,26 @@ it('keeps exploration checkpoints separate while sharing profile and history', (
   expect(() => checkpointFor(content, scope, 5, second, undefined, [{ run: second.run }])).toThrow(
     'Invalid expedition slots',
   )
+})
+
+it('keeps an actual captured move and does not grant another on a repeated non-egg catch', () => {
+  const game = registerExpedition(index, groups, {
+    ...config,
+    families: config.families.map(f => (f.id === 'dilan' ? { ...f, egg: undefined } : f)),
+  })
+  const move = game.family('dilan').common[0]
+  const c = fresh()
+  const target = createMember(game, 'wild-hidden', {
+    name: start.name,
+    nature: start.nature,
+    species: 'pet_dilante',
+    level: 40,
+    skills: [move],
+    ivs: individualValueSpread(15),
+  })
+  const first = recordCapture(game, c, target, 1, move)
+  expect(first.profile.collection.dilan.hidden).toEqual([move])
+  const again = recordCapture(game, first, { ...target, skills: ['skill_paida'] }, 1)
+  expect(again.profile.collection.dilan.hidden).toEqual([move])
+  expect(again.run.phase).not.toHaveProperty('hidden')
 })

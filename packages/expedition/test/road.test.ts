@@ -245,7 +245,8 @@ it('derives locked and unlocked guides from acquisition lines and actual gates',
 })
 
 it('lists form-specific unlock conditions alongside hatch and capture sources before recruitment', () => {
-  const content = register(spec, [], installedTrials(index))
+  const habitat = { ...spec, regions: spec.regions.map(r => ({ ...r, common: [...r.common, site('pet_dilante')] })) }
+  const content = register(habitat, [], installedTrials(index))
   const guide = collectionGuide(content, newProfile('empty'))
   const moves = guide.find(entry => entry.family === 'dilan')!.moves
 

@@ -1,3 +1,4 @@
+import { beginRecall } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
 import { due } from '../packages/expedition/src/world/contracts'
 import { verifyGrowth } from './verify-expedition-growth.ts'
@@ -16,7 +17,13 @@ import recipe from '../packages/expedition/standard-packages.ts'
 import { resolve } from 'node:path'
 import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
 import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
-import { BattleStatus, readNatureCatalog, elementMultiplier, ELEMENT_CHART } from '@arcadia-eternity/const'
+import {
+  individualValueSpread,
+  BattleStatus,
+  readNatureCatalog,
+  elementMultiplier,
+  ELEMENT_CHART,
+} from '@arcadia-eternity/const'
 import { chooseAction, battlePolicies, setGlobalLogger } from '@arcadia-eternity/battle/engine'
 import {
   environmentDigest,
@@ -26,6 +33,8 @@ import {
 } from '@arcadia-eternity/battle/sandbox/effects'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
+  createMember,
+  collect,
   bossStatus,
   addCapsules,
   captureActionId,
@@ -68,6 +77,7 @@ const { values, positionals } = parseArgs({
     'guardian-journey-only': { type: 'boolean' },
     'phantom-only': { type: 'boolean' },
     'experience-only': { type: 'boolean', default: false },
+    'trial-input': { type: 'string' },
     'schedules-only': { type: 'boolean', default: false },
     'targeted-only': { type: 'boolean' },
     'level-bonus': { type: 'string', default: '0' },
@@ -397,6 +407,36 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
   return fixtures
 }
 
+// Stage only the pre-battle collection and progress. The actual first
+// scheduled opponent, native battle and recall action must complete the route.
+async function verifyCommunityLearning(host: SandboxContent, content: ExpeditionContent, fixture: Journey) {
+  const ns = 'seven-purgatories-community:'
+  const species = ns + 'pet_yilidan'
+  const skill = ns + 'skill_moji'
+  const family = content.forSpecies(species)!.id
+  const actor = createMember(content, 'trial-learner', {
+    species,
+    name: '伊利丹',
+    level: 45,
+    skills: ['skill_lizhua'],
+    ivs: individualValueSpread(31),
+    nature: 'Hardy',
+  })
+  const profile = collect(content, fixture.profile, { family, ivs: actor.ivs, nature: actor.nature }, 'capture')
+  assert.deepEqual(profile.collection[family].hidden, [])
+  profile.originalTrialProgress = { [species]: { [skill]: 29 } }
+  const sent = roundTrip(content, { ...fixture, profile, run: { ...fixture.run, team: [actor], lead: actor.id } })
+  const won = roundTrip(content, await fight(host, content, sent))
+  assert(won.profile.collection[family].hidden.includes(skill))
+  assert(!won.profile.originalTrialProgress?.[species]?.[skill])
+  assert.equal(won.profile.collection[family].hidden.filter(m => m === skill).length, 1)
+  assert.equal(won.run.phase.kind, 'reward')
+  const recall = recallWindow(content, beginRecall(won, actor.id, 1))
+  recall.actions.execute(recall.learn(skill, null))
+  assert(roundTrip(content, recall.actions.checkpoint.state).run.team[0].skills.includes(skill))
+  console.log('Verified native community first-turn unlock and recall', skill)
+}
+
 async function verifyBattleGrowth(host: SandboxContent, content: ExpeditionContent, fixtures: Journey[]) {
   for (const c of fixtures) {
     host.beginSession()
@@ -458,7 +498,11 @@ async function verifyBattleGrowth(host: SandboxContent, content: ExpeditionConte
 
 // Check route generation separately from playable full runs. A valid deck must
 // be able to materialize every offered encounter, including declined challenges.
-function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<string>) {
+function checkSchedules(
+  content: ExpeditionContent,
+  backgrounds: ReadonlySet<string>,
+  relations: import('@arcadia-eternity/const').EffectMarkRelations,
+) {
   const world = content.world!
   const campaign = standardCampaign(content, 'full-party')
   const starters = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
@@ -493,7 +537,11 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
         if (battles.length === wins) battles.push(e)
-        for (const enemy of e.enemies) opponents.set(content.index.getSpecies(enemy.species).element, e)
+        for (const enemy of e.enemies) {
+          opponents.set(content.index.getSpecies(enemy.species).element, e)
+          opponents.set(enemy.species, e)
+          opponents.set(enemy.gender, e)
+        }
         const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
         assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
         if (e.capture || e.invitation) {
@@ -506,7 +554,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
     full.simulate(battles)
   }
   full.summarize()
-  verifyTrialRoutes(content, opponents)
+  verifyTrialRoutes(content, opponents, relations)
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
   const guide = collectionGuide(content, standardCampaign(content, 'guide').profile)
@@ -587,6 +635,23 @@ async function main(root: string) {
       env.content.effectIds,
       env.authoring?.effectMarkRelations,
     )
+    if (values['trial-input']) {
+      const locale = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN']
+      await writeFile(
+        values['trial-input'],
+        JSON.stringify({
+          names,
+          skills: locale.skill,
+          marks: locale.mark,
+          data: content.index.skills,
+          species: content.index.species.filter(s => !s.battleOnly && content.forSpecies(s.id)),
+          authored: content.index.skills.flatMap(s =>
+            (content.trial(s.id)?.learners ?? []).map(form => [form, s.id, content.trial(s.id)!.hint]),
+          ),
+        }),
+      )
+      return
+    }
     const world = content.world!
     assert.equal(world.form('pet_duomosang', 27), 'pet_duomo')
     assert.equal(world.form('pet_duomosang', 28), 'pet_duomosang')
@@ -608,7 +673,7 @@ async function main(root: string) {
       if (pack.namespace) continue
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
-    checkSchedules(content, backgrounds)
+    checkSchedules(content, backgrounds, env.authoring?.effectMarkRelations ?? {})
     const fixtures = checkRoutesWithoutEvents(content)
     if (values['schedules-only']) return
     const release = await expeditionRelease()
@@ -638,6 +703,7 @@ async function main(root: string) {
       'movies',
     )
     try {
+      await verifyCommunityLearning(host, content, fixtures[0])
       await verifyBattleGrowth(host, content, fixtures)
       if (values['experience-only']) return
       const verifyJourney = (coverage?: 'later') =>
