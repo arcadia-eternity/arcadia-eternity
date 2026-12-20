@@ -242,3 +242,22 @@ test('portrait shows multiple field marks and spaces all five commands', async (
   await rain.tap()
   await expect(page.getByRole('tooltip')).toContainText('水系技能')
 })
+
+test('portrait keeps the opponent skill and damage clear of both status panels', async ({ page }) => {
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
+  await page.getByTestId('skill-button').filter({ hasText: '奋力突破' }).tap()
+  await Promise.all(
+    ['.battle-skill-callout--right', '.battle-damage'].map(async selector => {
+      const effect = page.locator(selector).first()
+      await expect(effect).toBeVisible({ timeout: 15000 })
+      const bounds = await effect.evaluate(el => {
+        const box = el.getBoundingClientRect()
+        const top = document.querySelector('.battle-status--right')!.getBoundingClientRect().bottom
+        const bottom = document.querySelector('.battle-status--left')!.getBoundingClientRect().top
+        return { top: box.top - top, bottom: bottom - box.bottom }
+      })
+      expect(bounds.top).toBeGreaterThanOrEqual(0)
+      expect(bounds.bottom).toBeGreaterThanOrEqual(0)
+    }),
+  )
+})

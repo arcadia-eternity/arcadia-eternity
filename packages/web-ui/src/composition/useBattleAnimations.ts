@@ -26,6 +26,7 @@ export function useBattleAnimations(
   getManager?: () => AnimationGsapManager | undefined,
   motion?: ComputedRef<Motion>,
   cameraRef?: Ref<HTMLElement | null>,
+  feedbackRef?: Readonly<Ref<HTMLElement | null>>,
 ) {
   const mode = computed(() => motion?.value ?? 'standard')
   const feedbackArtwork = createBattleFeedbackArtwork()
@@ -61,7 +62,8 @@ export function useBattleAnimations(
     return tl
   }
   function hostFor(side: Side, kind: string) {
-    const root = battleViewRef.value
+    const root =
+      kind === 'skill' || kind === 'damage' ? (feedbackRef?.value ?? battleViewRef.value) : battleViewRef.value
     if (!root) return null
     const matching = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
     // Bound concurrent floating numbers; retain the latest hit instead of a delayed backlog.

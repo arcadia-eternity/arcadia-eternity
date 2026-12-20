@@ -504,6 +504,7 @@ const navigateToHome = async () => {
               </div>
             </div>
           </div>
+          <div ref="feedbackRef" class="battle-feedback" />
         </div>
 
         <!-- Team Selection Panel -->
