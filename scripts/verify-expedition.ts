@@ -10,10 +10,9 @@ import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { expeditionRelease, withExpeditionProject } from './expedition-release.ts'
+import { expeditionRelease, readPurgatoryGroups, withExpeditionProject } from './expedition-release.ts'
 import recipe from '../packages/expedition/standard-packages.ts'
 import { resolve } from 'node:path'
-import { parse } from 'yaml'
 import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
 import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
 import { BattleStatus, readNatureCatalog, elementMultiplier, ELEMENT_CHART } from '@arcadia-eternity/const'
@@ -462,7 +461,10 @@ async function main(root: string) {
   try {
     const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
     const pack = standardPack({
-      baseGroups: parse(await readFile(new URL('../packs/base/content-groups.yaml', import.meta.url), 'utf8')),
+      purgatoryGroups: await readPurgatoryGroups(root),
+      baseGroups: JSON.parse(
+        await readFile(new URL('../packs/base/dist/content-groups.json', import.meta.url), 'utf8'),
+      ),
       speciesName: key => (names[key] as { name: string }).name,
       natures: readNatureCatalog(env.data.natures).map(n => n.id),
     })

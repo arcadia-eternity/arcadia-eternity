@@ -4,6 +4,10 @@ declare module 'virtual:expedition/effects' {
   const bundle:import('@arcadia-eternity/battle/sandbox/effects').BundledEffects
   export default bundle
 }
+declare module 'virtual:expedition/purgatory-groups' {
+  const groups: unknown
+  export default groups
+}
 declare module 'virtual:expedition/manifest' {
   export const movies:readonly string[]
   export const digest:string

@@ -14,6 +14,7 @@ const archives: Record<string, () => Promise<{ default: string }>> = {
   'northern-spirit-beasts-community': () => import('./shipped/northern-spirit-beasts.tgz'),
   'southern-soul-beasts-community': () => import('./shipped/southern-soul-beasts.tgz'),
   'golden-zodiac-community': () => import('./shipped/golden-zodiac.tgz'),
+  'seven-purgatories-community@0.1.7': () => import('./shipped/seven-purgatories-0.1.7.tgz'),
   'seven-purgatories-community': () => import('./shipped/seven-purgatories.tgz'),
   'celestial-guardians-community': () => import('./shipped/celestial-guardians.tgz'),
 }
@@ -59,7 +60,9 @@ export function createBundledPackReader(load: (namespace: string) => Promise<Uin
   async function readBundledPacks<T extends BundledPin>(packs: readonly T[]) {
     return Promise.all(
       packs.map(async pin => {
-        const bytes = await load(pin.namespace)
+        // Expedition can pin a different release from the built-in multiplayer environments.
+        const versioned = pin.namespace + '@' + pin.version
+        const bytes = await load(Object.hasOwn(archives, versioned) ? versioned : pin.namespace)
         if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)
           throw Error('SHIPPED_INTEGRITY_MISMATCH: ' + pin.name)
         const files = new Map<string, Uint8Array>()

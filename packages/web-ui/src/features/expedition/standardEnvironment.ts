@@ -4,8 +4,8 @@ import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { readBundledPacks } from '@/services/bundledPacks'
 import { standardPack } from '@arcadia-eternity/expedition'
 import { releaseMedia } from './releaseMedia'
-import { parse } from 'yaml'
-import groups from '../../../../../packs/base/content-groups.yaml?raw'
+import purgatoryGroups from 'virtual:expedition/purgatory-groups'
+import groups from '@arcadia-eternity/data-pack-base/content-groups.json'
 import pins from '../../../../expedition/standard-packages'
 import { assembleBundledInstallation } from '@/services/shippedBrowserInstallations'
 import { leaseBrowserInstallation } from '@/services/browserWorkshopLibrary'
@@ -51,7 +51,8 @@ export function standardSource(display: ServerEnvironmentContent, data: ContentP
   const locale = display.locales?.bundles['zh-CN']
   const species = locale?.species
   return standardPack({
-    baseGroups: parse(groups),
+    baseGroups: groups,
+    purgatoryGroups,
     markName: key => {
       const row = locale?.mark?.[key]
       return row && typeof row === 'object' && 'name' in row && typeof row.name === 'string' ? row.name : key

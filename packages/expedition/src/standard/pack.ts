@@ -11,7 +11,6 @@ import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
-import { purgatoryGrowth } from './purgatoryGrowth.generated'
 import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
@@ -45,6 +44,7 @@ const baseMetadata = z.object({
 })
 export interface StandardSources {
   baseGroups: unknown
+  purgatoryGroups: unknown
   speciesName: (id: string) => string
   markName?: (id: string) => string
   natures: readonly string[]
@@ -66,7 +66,6 @@ const extensions = [
   {
     namespace: 'seven-purgatories-community',
     lines: sins.map(([last]) => [last - 2, last - 1, last]),
-    growth: purgatoryGrowth,
   },
 ]
 
@@ -74,6 +73,8 @@ const extensions = [
 export function standardPack(source: StandardSources) {
   return (index: ContentIndex): ExpeditionPack => {
     const metadata = baseMetadata.parse(source.baseGroups)
+    const purgatory = baseMetadata.parse(source.purgatoryGroups)
+    const levels = new Map(purgatory.relations.filter(r => r.kind === 'evolution').map(r => [r.from, r]))
     const byNumber = new Map<number, string>()
     const extensionNumbers = new Map<number, string>()
     for (const e of extensions) for (const n of e.lines.flat()) extensionNumbers.set(n, e.namespace)
@@ -133,8 +134,9 @@ export function standardPack(source: StandardSources) {
             const from = species(line[i - 1]),
               to = species(n)
             incoming.set(to, from)
-            const edge = ext.growth?.find(e => e.from === line[i - 1] && e.to === n)
-            if (!edge) throw Error('Missing community evolution level: ' + from + ' -> ' + to)
+            const edge = levels.get(from.slice(ext.namespace.length + 1))
+            if (ext.namespace !== 'seven-purgatories-community' || !edge || ext.namespace + ':' + edge.to !== to)
+              throw Error('Missing community evolution level: ' + from + ' -> ' + to)
             evolution.push({ from, to, kind: 'evolution', level: edge.level })
           }
         }

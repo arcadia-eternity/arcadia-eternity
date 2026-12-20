@@ -6,6 +6,7 @@ import { bundledNotices } from './build-battle-environment.mjs'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
 import { compileSkinProject } from '../packages/content-dev/src/skin-project.ts'
+import { parse } from 'yaml'
 import { rolldown } from 'rolldown'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -124,7 +125,9 @@ export async function buildBaseEnvironmentArtifact() {
       data: { effects: [], marks: [], skills: [], species: [] },
       locales: localeFiles,
     }
+    const { groups, relations } = parse(await readFile(resolve(base, 'content-groups.yaml'), 'utf8'))
     await Promise.all([
+      writeFile(resolve(dir, 'content-groups.json'), JSON.stringify({ groups, relations }) + '\n'),
       writeFile(resolve(base, pkg.arcadiaSkins), JSON.stringify(skins) + '\n'),
       writeFile(resolve(dir, 'content.json'), JSON.stringify({ data }) + '\n'),
       writeFile(resolve(dir, 'presentation.json'), JSON.stringify({ ...presentation, locales }) + '\n'),

@@ -13,8 +13,9 @@ export function expeditionPlugin() {
     },
     async load(id) {
       if (!id.startsWith('\0' + prefix)) return
-      const { digest, modules, swfs } = await (release ??= expeditionRelease())
+      const { digest, modules, swfs, purgatoryGroups } = await (release ??= expeditionRelease())
       const name = id.slice(prefix.length + 1)
+      if (name === 'purgatory-groups') return 'export default ' + JSON.stringify(purgatoryGroups)
       if (name === 'manifest')
         return 'export const digest=' + JSON.stringify(digest) + ';export const movies=' + JSON.stringify(swfs)
       if (name === 'effects')

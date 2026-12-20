@@ -35,7 +35,6 @@
   },
   "files": [
     "skins.json",
-    "content-groups.yaml",
     "assets/**/*",
     "dist/**/*",
     "!dist/**/*.tsbuildinfo",
@@ -43,7 +42,7 @@
     "LICENSE"
   ],
   "exports": {
-    "./content-groups.yaml": "./content-groups.yaml",
+    "./content-groups.json": "./dist/content-groups.json",
     "./metadata": {
       "types": "./dist/metadata.d.ts",
       "import": "./dist/metadata.mjs",

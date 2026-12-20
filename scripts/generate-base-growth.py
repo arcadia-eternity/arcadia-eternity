@@ -46,16 +46,3 @@ result = re.sub(pattern, update, path.read_text())
 if levels:
     raise ValueError(f'Unmatched relations: {levels}')
 path.write_text(result)
-
-# The pinned seven-purgatories archive predates content-groups.yaml. Keep a
-# compact copy for the standard expedition, keyed by the pack's local dex IDs.
-namespace = json.loads((pack / 'package.json').read_text())['arcadia']['namespace']
-if namespace == 'seven-purgatories-community':
-    snapshot = Path('packages/expedition/src/standard/purgatoryGrowth.generated.ts')
-    lines = ['// Generated from seven-purgatories-community/content-groups.yaml by scripts/generate-base-growth.py.',
-             'export const purgatoryGrowth = [']
-    for edge in data['edges']:
-        start, end = data['ids'][edge['from']], data['ids'][edge['to']]
-        level = edge['level']
-        lines.append(f'  {{ from: {start}, to: {end}, level: {level} }},')
-    snapshot.write_text('\n'.join(lines + ['] as const', '']))

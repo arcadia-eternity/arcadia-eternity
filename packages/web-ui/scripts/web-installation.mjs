@@ -96,10 +96,10 @@ async function shippedMedia(release) {
   const packs = random && Object.keys(random.packages).length > 1 ? await readShippedPacks(random.packages) : []
   const extra = expedition.extensions.filter(pin => !packs.some(p => p.integrity === pin.integrity))
   const all = [...packs, ...(await readBundledPacks(extra))]
-  return all.flatMap(({ files, namespace }) => {
+  return all.flatMap(({ files, namespace, integrity }) => {
     const json = path => JSON.parse(new TextDecoder().decode(files.get(path)))
     const rows = json(json('package.json').arcadia.presentation).resources
-    return extra.some(p => p.namespace === namespace) ? releaseMedia(rows, namespace) : rows
+    return extra.some(p => p.integrity === integrity) ? releaseMedia(rows, namespace) : rows
   })
 }
 
