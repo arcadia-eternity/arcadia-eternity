@@ -476,7 +476,7 @@ export const guestStories: RoadEvent = {
         detail: name + ' · 战中或战后可捕捉',
       })
     })
-    return { title, text, weight: 6, options: [...options, pass] }
+    return { title, text, location: story.location, weight: 6, options: [...options, pass] }
   },
 }
 

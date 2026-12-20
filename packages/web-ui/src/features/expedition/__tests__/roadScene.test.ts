@@ -100,6 +100,15 @@ it('keeps the invited speaker local to that event, and identifies each victory c
   expect(objectiveText(run)).toBeUndefined()
 })
 
+it.each([
+  ['实验室', 'ground', { backdrop: 'bg:laboratory' }],
+  ['冰脊山脉', 'ice', { backdrop: 'bg:ice' }],
+  ['赤链山脉', 'fire', { backdrop: 'bg:fire' }],
+  ['漩涡谷地', 'water', { place: 'valley' }],
+])('uses the scenery for the guest encounter at %s', (location, region, scenery) => {
+  expect(eventScene('guest-stories', undefined, location, region)).toMatchObject(scenery)
+})
+
 it('resolves the standard encounters without requiring a generic fallback or consulting wall time', () => {
   const events = standardEvents(new Map(), new Map([[phantom, phantom]]))
   expect(events.some(e => e.id === 'invasion')).toBe(true)

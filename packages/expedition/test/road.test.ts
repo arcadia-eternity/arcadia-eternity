@@ -717,6 +717,24 @@ it('increases the availability of native common hidden moves without leaking tri
   expect(counts[2]).toBe(96)
 })
 
+it('exposes the selected encounter location before a player picks an option', () => {
+  const route = register(spec, [
+    {
+      id: 'site-test',
+      offer: () => ({
+        title: '博士的实战课',
+        text: '啾啾已经站上训练台。',
+        location: '实验室',
+        options: [{ key: 'leave', label: '离开', apply: state => state }],
+      }),
+    },
+  ])
+  const c = start()
+  c.run.path = roadWindow(route, c).offers[0].path
+  c.run.wins = 1
+  expect(roadWindow(route, c, 'site-test').event).toMatchObject({ id: 'site-test', location: '实验室' })
+})
+
 it('boosts eligible rare events without raising the independent clue threshold', () => {
   const option = { key: 'leave', label: '离开', apply: (state: ReturnType<typeof start>) => state }
   const offer = (title: string) => ({ title, text: title, options: [option] })

@@ -121,6 +121,31 @@ const backdropByLocation = new Map([
   ['忏悔殿宗', temple],
   ['欲望回廊', rift],
 ])
+const guestSceneryByLocation = new Map<string, Scenery>([
+  ['实验室', { backdrop: 'bg:laboratory' }],
+  ['荆棘小道', { place: garden, mood: 'dusk' }],
+  ['荆棘林', { place: garden, mood: 'dusk' }],
+  ['脉流之瀑', { place: waterBattle }],
+  ['幻彩珊瑚', { backdrop: 'bg:water' }],
+  ['珊瑚路', { backdrop: 'bg:water' }],
+  ['赤链山脉', { backdrop: 'bg:fire' }],
+  ['火焰山', { backdrop: 'bg:fire' }],
+  ['神龙火圈', { backdrop: 'bg:fire' }],
+  ['冰脊山脉', { backdrop: 'bg:ice' }],
+  ['姜饼城', { backdrop: 'bg:ice' }],
+  ['空港', { backdrop: 'bg:fly' }],
+  ['飞翼氏族主城', { backdrop: 'bg:fly' }],
+  ['旋云之冠', { backdrop: 'bg:wind' }],
+  ['天空竞技场', { backdrop: 'bg:fly' }],
+  ['时空裂隙', { place: rift }],
+  ['深渊入口', { place: rift }],
+  ['影月林', { place: garden, mood: 'dusk' }],
+  ['后花园', { place: garden }],
+  ['农场', { place: garden }],
+  ['多茨莫商店', { place: bazaar }],
+  ['水系主城', { place: plaza }],
+])
+
 const backdropByRegion = new Map([
   ['grass', garden],
   ['water', waterBattle],
@@ -143,7 +168,8 @@ export function eventDialogue(id: string, arrival: boolean): readonly string[] |
 export function eventScene(id: string, speaker?: string, location?: string, region?: string): Scenery {
   const scene = events.get(id) ?? (region || id === 'guest-stories' ? { place: journeyBackdrop(region, location) } : {})
   const place = location ? backdropByLocation.get(location) : undefined
-  const art = place ? { ...scene, place, backdrop: undefined } : scene
+  const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
+  const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)
   return speaker ? { ...art, actor: undefined, species: speaker } : art
 }
 

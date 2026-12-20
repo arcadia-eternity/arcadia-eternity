@@ -192,6 +192,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     ? {
         id: 'visiting-merchant',
         speaker: undefined,
+        location: undefined,
         title: '巡回商人',
         text: '路边的巡回商人掀开货箱。临走前，他只来得及打开一个专柜。',
         options: [

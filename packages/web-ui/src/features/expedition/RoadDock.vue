@@ -306,14 +306,7 @@ function dismissBubble(key: string) {
             class="event"
             aria-label="事件对白"
             :key="event.id"
-            :scene="
-              eventScene(
-                event.id,
-                event.speaker,
-                contract?.arrived ? contract.stage.location : undefined,
-                run.path?.at(-1),
-              )
-            "
+            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1))"
             :title="event.title"
             :text="event.text"
             :lines="eventDialogue(event.id, contract?.id === event.id && contract.arrived)"

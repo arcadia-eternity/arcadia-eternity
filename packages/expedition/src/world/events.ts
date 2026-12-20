@@ -64,6 +64,7 @@ export interface RoadEvent {
         options: EventOption[]
         weight?: number
         speaker?: string
+        location?: string
       }
     | undefined
 }
@@ -305,6 +306,7 @@ export function eventActions(
   const event = invite
     ? {
         speaker: invite.stage.roster[0],
+        location: invite.stage.location,
         id: invite.id,
         title: invite.stage.title,
         text: invite.stage.detail,
@@ -319,6 +321,7 @@ export function eventActions(
       }
     : encounter && {
         speaker: encounter.speaker,
+        location: encounter.location,
         id: encounter.id,
         title: encounter.title,
         text: encounter.text,
