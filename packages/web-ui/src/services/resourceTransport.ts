@@ -85,7 +85,8 @@ export async function readResourceBytes(
   if (import.meta.env?.VITE_WEB_INSTALLATION === '1' && globalThis.location && candidate.origin === location.origin) {
     const root = new URL(import.meta.env.BASE_URL, location.href)
     const prefix = new URL('pack-assets/', root).href
-    const hash = candidate.href.startsWith(prefix) && candidate.href.slice(prefix.length)
+    const name = candidate.href.startsWith(prefix) && candidate.href.slice(prefix.length)
+    const hash = name && import.meta.env.MODE === 'expedition-toy' ? name.replace(/\.bin$/, '') : name
     if (hash && /^[a-f0-9]{64}$/.test(hash)) {
       const { installedAsset, readArchiveRecord } = await import('./webInstallationStore')
       const bytes =

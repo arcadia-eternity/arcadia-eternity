@@ -54,8 +54,8 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     files: webContent,
     mediaTargets,
     dispose,
-  } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
-  const archiveHashes = await stageBundledArchives(webContent)
+  } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation(toy)
+  const archiveHashes = await stageBundledArchives(webContent, toy)
   await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
@@ -183,6 +183,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : 'application/yaml')
             if (path.startsWith('expedition/assets/'))
               res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : 'image/webp')
+            if (path.endsWith('.bin')) res.setHeader('Content-Type', 'application/octet-stream')
             if (path.endsWith('.tgz')) res.setHeader('Content-Type', 'application/gzip')
             res.end(req.method === 'HEAD' ? undefined : content)
           })

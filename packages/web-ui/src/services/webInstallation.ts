@@ -1,3 +1,4 @@
+import { archiveName, packAssetPath } from './installationPaths'
 import semver from 'semver'
 import { automaticInstallation, type ReportProgress } from '@/features/content/installProgress'
 import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
@@ -125,12 +126,15 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
   const archive = valid
     ? cached
     : new Uint8Array(
-        await readResourceBytes(new URL(release.sha256 + '.tgz', releaseUrl()).href, {
-          maxBytes: 32 * 1024 * 1024,
-          bundledEnvironment: true,
-          idleTimeoutMs: 60_000,
-          cache: cached ? 'reload' : 'default',
-        }),
+        await readResourceBytes(
+          new URL(archiveName(release.sha256, import.meta.env.MODE === 'expedition-toy'), releaseUrl()).href,
+          {
+            maxBytes: 32 * 1024 * 1024,
+            bundledEnvironment: true,
+            idleTimeoutMs: 60_000,
+            cache: cached ? 'reload' : 'default',
+          },
+        ),
       )
   report?.({ stage: 'verifying', name: '基础包 ' + release.version })
   if (!valid && sha256Hex(archive) !== release.sha256) throw Error('基础包归档校验失败')
@@ -203,7 +207,9 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
   const presentations = [{ namespace: '', manifest: presentation }]
   const display = buildDisplayCatalog(assembled.data, [], presentations, { includeRuleDetails: true })
   const resources = presentation.resources.map(row =>
-    row.kind === 'file' ? { ...row, source: 'pack-assets/' + row.sha256 } : row,
+    row.kind === 'file'
+      ? { ...row, source: packAssetPath(row.sha256, import.meta.env.MODE === 'expedition-toy') }
+      : row,
   )
   const sources = new Map(resources.map(row => [row.id, row.source]))
   for (const kind of ['species', 'skills', 'marks'] as const)

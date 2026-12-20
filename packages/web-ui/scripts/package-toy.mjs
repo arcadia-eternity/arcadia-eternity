@@ -11,12 +11,13 @@ for (const entry of await readdir('dist-toy', { recursive: true, withFileTypes: 
   if (
     !entry.isFile() ||
     /(^|\/)(?:\.|node_modules\/|src\/)/.test(key) ||
-    (!/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|tgz|md|txt)$/.test(key) &&
-      !/^pack-assets\/[a-f0-9]{64}$/.test(key))
+    !/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|bin|md|txt)$/.test(key)
   )
     throw Error('Unsupported Toy file: ' + key)
   const bytes = await readFile(file)
-  const digest = /^expedition\/assets\/([a-f0-9]{64})\//.exec(key)?.[1]
+  const digest =
+    /^(?:pack-assets|official-content|bundled-packs)\/([a-f0-9]{64})\.bin$/.exec(key)?.[1] ??
+    /^expedition\/assets\/([a-f0-9]{64})\//.exec(key)?.[1]
   if (digest && digest !== createHash('sha256').update(bytes).digest('hex'))
     throw Error('Invalid content-addressed Toy asset: ' + key)
   files[key] = bytes
@@ -30,6 +31,8 @@ for (const key of [
   'ruffle/ruffle.js',
 ])
   if (!files[key]) throw Error('Missing Toy file: ' + key)
+const release = JSON.parse(files['official-content/release.json'])
+if (!files['official-content/' + release.sha256 + '.bin']) throw Error('Missing Toy base archive')
 if (/(?:href|src)=["']\//.test(files['index.html'].toString())) throw Error('Root-relative Toy asset')
 if (files['index.html'].length > 1024 * 1024) throw Error('Toy entry exceeds 1 MiB')
 const count = Object.keys(files).length

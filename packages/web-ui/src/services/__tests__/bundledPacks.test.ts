@@ -5,9 +5,18 @@ import { readBundledPacks as readEmbedded } from '@arcadia-eternity/pack-loader/
 import recipe from '../../../../expedition/standard-packages.json'
 import { readBundledPacks } from '../bundledPacks'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
-it('fetches only the staged archive and verifies its original integrity before unpacking', async () => {
+it.each([
+  ['production', '/', '.tgz'],
+  ['expedition-toy', './', '.bin'],
+])('fetches and verifies the staged archive in %s', async (mode, base, suffix) => {
+  vi.stubEnv('MODE', mode)
+  vi.stubEnv('BASE_URL', base)
+  vi.stubGlobal('location', new URL('https://example.org/toy/preview/sample/index.html#/'))
   const pin = recipe.extensions.find(row => row.namespace === 'expedition-phantom')!
   const { bytes } = (await readEmbeddedArchives()).find(row => row.namespace === pin.namespace)!
   const hash = createHash('sha256').update(bytes).digest('hex')
@@ -18,7 +27,10 @@ it('fetches only the staged archive and verifies its original integrity before u
   expect(request).not.toHaveBeenCalled()
   const [pack] = await readBundledPacks([pin])
   expect(request).toHaveBeenCalledWith(
-    new URL('/bundled-packs/' + hash + '.tgz', location.href).href,
+    new URL(
+      (mode === 'expedition-toy' ? '/toy/preview/sample/' : '/') + 'bundled-packs/' + hash + suffix,
+      location.href,
+    ).href,
     expect.objectContaining({ redirect: 'error', credentials: 'omit' }),
   )
   const [embedded] = await readEmbedded([pin])

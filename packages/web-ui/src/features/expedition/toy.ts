@@ -1,6 +1,6 @@
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { createApp } from 'vue'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { createWebHashHistory, createRouter } from 'vue-router'
 import { createPinia } from 'pinia'
 import I18NextVue from 'i18next-vue'
 import i18next from 'i18next'
@@ -12,7 +12,7 @@ await loadDeploymentConfig()
 initI18n()
 const app = createApp(ExpeditionPage)
 app.use(createPinia())
-app.use(createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
+app.use(createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
 app.use(I18NextVue, { i18next })
 app.mount('#app')
 
