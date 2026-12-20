@@ -359,6 +359,7 @@ const shelter: RoadEvent = {
 function campEvent(chipLevels: ChipLevels): RoadEvent {
   return {
     id: 'camp',
+    repeatable: true,
     offer(ctx) {
       const { content, current, world, camp, chapter } = ctx
       if (!camp) return

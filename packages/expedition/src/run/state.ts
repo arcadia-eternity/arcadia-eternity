@@ -112,6 +112,11 @@ export const runSchema = z
     recall: z.strictObject({ member: z.nanoid(), remaining: z.int().min(1).max(3) }).optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),
+    seenEvents: z
+      .array(id)
+      .max(56)
+      .refine(keys => keys.length === new Set(keys).size)
+      .optional(),
     spentInvites: z
       .array(id)
       .max(56)

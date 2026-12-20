@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
-import { counters, visitingMerchant, type Counter } from './counters'
+import { counters, merchantSlot, visitingMerchant, type Counter } from './counters'
 import { reservation } from '../world/contracts'
 import { grassReward } from '../world/events'
 import { breaks } from '../world/registry'
@@ -100,7 +100,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     throw Error('Invalid merchant board')
   if (
     p.counter &&
-    (!visitingMerchant(run) ||
+    (!merchantSlot(run) ||
       board.shelf.length > counters[p.counter].size ||
       board.shelf.some(k => !counters[p.counter!].accepts(catalog.item(k))))
   )
@@ -372,7 +372,7 @@ export function merchantStalls(content: ExpeditionContent, c: Journey) {
     const board: Board = { free: [], shelf: [], sold: [], bound: {} }
     const stall = counters[key]
     roll(content, c, board, stall.size, true, -20, stall.accepts, true)
-    if (!board.shelf.length) return []
+    if (!board.shelf.some(id => content.rewards.price(c.run, content.rewards.item(id), false) <= c.run.coins)) return []
     const next = update(
       { ...c, run: { ...c.run, merchantVisitedAt: c.run.wins } },
       { kind: 'reward', round: 0, sequence: 0, merchant: true, counter: key, offers: board },

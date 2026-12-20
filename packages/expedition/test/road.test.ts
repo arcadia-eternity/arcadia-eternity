@@ -22,9 +22,11 @@ import {
 } from '../src'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../src/run/party'
+import { eventCursor } from '../src/world/events'
+import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
-import { exits, schedule, forecast } from '../src/world/schedule'
+import { chapterFor, exits, schedule, forecast } from '../src/world/schedule'
 import { groups, index, config } from './base'
 import { installedTrials } from '../src/standard/trials'
 
@@ -74,11 +76,74 @@ function register(world: WorldDefinition, events: RoadEvent[] = [], trials?: Ret
   )
   return registerExpedition(index, groups, { ...config, families }, undefined, world, undefined, events, [], trials)
 }
+async function campRewards() {
+  const { emblemReward } = await import('../src/standard/emblem')
+  const { registerRewards, standardEconomy } = await import('../src')
+  return registerRewards({
+    ...standardEconomy,
+    weights: { ...standardEconomy.weights, emblem: 8 },
+    items: [...standardEconomy.items, emblemReward(index)],
+  })
+}
+
+it('removes a resolved random event across chapters and restores while retaining camp', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const route = registerExpedition(
+    index,
+    groups,
+    { ...config, families: game.families },
+    await campRewards(),
+    spec,
+    undefined,
+    standardEvents(new Map()).filter(e => ['shelter', 'camp'].includes(e.id)),
+  )
+  const c = start()
+  c.run.path = roadWindow(route, c).offers[0].path
+  c.run.team[0].hp = 0.5
+  c.run.wins = eventCursor(route.world!, c.run, 0)!
+  const first = roadWindow(route, c)
+  expect(first.event?.id).toBe('shelter')
+  first.actions.execute(first.choose(first.event!.options[0].key))
+  const saved = checkpointFor(route, owner, 1, first.actions.checkpoint.state)
+  const loaded = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  loaded.run.wins = 10
+  const camp = roadWindow(route, loaded)
+  expect(camp.event?.id).toBe('camp')
+  camp.actions.execute(camp.choose(camp.event!.options.find(o => o.emblem)!.key))
+  const after = camp.actions.checkpoint.state
+  const path = camp.offers[0].path
+  const run = { ...after.run, path, team: after.run.team.map(m => ({ ...m, hp: 0.5 })) }
+  run.wins = eventCursor(route.world!, run, 1)!
+  expect(roadWindow(route, { ...after, run }).event).toBeUndefined()
+  expect(roadWindow(route, { ...after, run: { ...run, seenEvents: undefined } }).event?.id).toBe('shelter')
+  expect(roadWindow(route, { ...after, run: { ...run, wins: 20 } }).event?.id).toBe('camp')
+})
+
+it('randomizes three distinct merchant chapters reproducibly across runs', () => {
+  const { run } = start()
+  const chapters = new Set<number>()
+  for (let i = 0; i < 32; i++) {
+    const state = { ...run, seed: 'merchant-' + i, path: areas }
+    const visits = Array.from({ length: 56 }, (_, i) => i + 1).filter(wins => visitingMerchant({ ...state, wins }))
+    expect(visits).toHaveLength(3)
+    const selected = visits.map(wins => chapterFor(wins - 1))
+    expect(new Set(selected).size).toBe(3)
+    for (const chapter of selected) chapters.add(chapter)
+    for (const wins of visits) {
+      const path = areas.slice(0, chapterFor(wins - 1) + 1)
+      expect(visitingMerchant({ ...state, path, wins })).toBe(true)
+    }
+  }
+  expect(chapters.size).toBe(6)
+})
+
 it('opens a separate merchant stall after supplies and resumes the road after leaving', () => {
   const c = start()
-  c.run.path = roadWindow(game, c).offers[0].path
-  const wins = Array.from({ length: 9 }, (_, i) => i + 1).find(wins => visitingMerchant({ ...c.run, wins }))
-  if (wins === undefined) throw Error('Missing merchant in first chapter')
+  const path: string[] = []
+  while (path.length < areas.length) path.push(exits(world, c.run.seed, path)[0])
+  const wins = Array.from({ length: 56 }, (_, i) => i + 1).find(wins => visitingMerchant({ ...c.run, path, wins }))
+  if (wins === undefined) throw Error('Missing merchant')
+  c.run.path = path.slice(0, chapterFor(wins - 1) + 1)
   c.run.wins = wins
   c.run.coins = 10_000
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
@@ -88,7 +153,21 @@ it('opens a separate merchant stall after supplies and resumes the road after le
   })
   market.actions.execute(market.pass())
   const onRoad = market.actions.checkpoint.state
-  const road = roadWindow(game, onRoad)
+  expect(roadWindow(game, { ...onRoad, run: { ...onRoad.run, coins: 0 } }).merchant).toBeUndefined()
+  const stalls = merchantStalls(game, onRoad)
+  const prices = stalls.map(({ next }) => {
+    if (next.run.phase.kind !== 'reward') throw Error('Expected merchant stock')
+    return Math.min(
+      ...next.run.phase.offers!.shelf.map(id => game.rewards.price(next.run, game.rewards.item(id), false)),
+    )
+  })
+  const coins = Math.min(...prices)
+  expect(merchantStalls(game, { ...onRoad, run: { ...onRoad.run, coins: coins - 1 } })).toHaveLength(0)
+  expect(merchantStalls(game, { ...onRoad, run: { ...onRoad.run, coins } }).map(s => s.key)).toEqual(
+    stalls.filter((_, i) => prices[i] === coins).map(s => s.key),
+  )
+  const restored = journey(restore(game, owner, checkpointFor(game, owner, 1, onRoad)).campaign)
+  const road = roadWindow(game, restored)
   expect(road.merchant?.id).toBe('visiting-merchant')
   expect(continueOrdinaryEncounter(game, onRoad)).toBe(onRoad)
   const stall = road.merchant!.options.find(o => o.key !== 'leave')!
@@ -310,13 +389,7 @@ it('builds a fresh departure from collected moves without unlocking hidden skill
 
 it('replays a single camp choice and reconstructs a missed wild partner from the previous path prefix', async () => {
   const { standardEvents } = await import('../src/standard/events')
-  const { emblemReward } = await import('../src/standard/emblem')
-  const { registerRewards, standardEconomy } = await import('../src')
-  const rewards = registerRewards({
-    ...standardEconomy,
-    weights: { ...standardEconomy.weights, emblem: 8 },
-    items: [...standardEconomy.items, emblemReward(index)],
-  })
+  const rewards = await campRewards()
   const events = standardEvents(new Map()).filter(x => x.id === 'camp')
   const route = registerExpedition(
     index,

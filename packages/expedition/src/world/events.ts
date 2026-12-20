@@ -37,6 +37,8 @@ export interface EventContext {
   rng: GameRng
 }
 export interface RoadEvent {
+  /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
+  repeatable?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
   chance?: number
@@ -154,6 +156,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
       new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + luck)
     )
       return []
+    if (!def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
     if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
     const offer = def.offer({
@@ -189,6 +192,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
         id: def.id,
         priority: def.chance !== undefined,
         once: def.once,
+        repeatable: def.repeatable,
         replacePick: def.replacePick,
         milestone: milestones.has(def.id),
         weight: discovery ? weight * (def.rare ? 100 + discovery : 100) : weight,
@@ -211,28 +215,29 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
   }
   throw Error('Invalid event weights')
 }
-function resolveOption(
-  content: ExpeditionContent,
-  world: World,
-  state: Journey,
-  id: string,
-  once: string | undefined,
-  o: EventOption,
-) {
+type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'>
+
+function recordVisit(run: Run, event: Visit, used = event.once): Run {
+  return {
+    ...run,
+    ...(!event.repeatable && { seenEvents: [...(run.seenEvents ?? []), event.id] }),
+    ...(used && { spentInvites: [...(run.spentInvites ?? []), used] }),
+  }
+}
+
+function resolveOption(content: ExpeditionContent, world: World, state: Journey, event: Visit, o: EventOption) {
   const next = o.apply(state)
   if (next.run.phase.kind !== state.run.phase.kind || next.run.wins !== state.run.wins)
     throw Error('Invalid event transition')
-  const run = { ...next.run, visit: { wins: state.run.wins, id, choice: o.key } }
+  const run = { ...next.run, visit: { wins: state.run.wins, id: event.id, choice: o.key } }
   if (o.contract) {
-    run.contract = reserve(run, id, o.key, o.contract)
+    run.contract = reserve(run, event.id, o.key, o.contract)
     validateContract(content, world, run)
   }
-  const used = o.contract?.once ?? once
-  if (used) run.spentInvites = [...(run.spentInvites ?? []), used]
   const profile = discoverHeldItems(next.profile, run)
   return {
     ...next,
-    run,
+    run: recordVisit(run, event, o.contract?.once),
     profile: o.rewardId ? discoverExpeditionItems(profile, [o.rewardId]) : profile,
   }
 }
@@ -252,7 +257,7 @@ export function grassReward(content: ExpeditionContent, c: Journey) {
       const current = draw(content, world, state)
       if (!current?.replacePick || current.id !== offer.id || state.run.phase.kind !== 'reward')
         throw Error('Stale clue')
-      const next = resolveOption(content, world, state, current.id, current.once, current.options[0])
+      const next = resolveOption(content, world, state, current, current.options[0])
       return { ...next, run: { ...next.run, forfeitPick: state.run.wins } }
     },
   }
@@ -272,8 +277,7 @@ export function eventActions(
   const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
     if (invite) return { ...run, contract: undefined }
-    if (offer?.once) return { ...run, spentInvites: [...(run.spentInvites ?? []), offer.once] }
-    return run
+    return offer ? recordVisit(run, offer) : run
   }
   const options = new Map(encounter?.options.map(o => [o.key, o]))
   const choose = defineAction(
@@ -284,7 +288,7 @@ export function eventActions(
         if (key === 'accept') return engage(state, reservedStop(world, state.run)!)
         return { ...state, run: { ...skip(state.run), visit: { wins: state.run.wins, id: invite.id, choice: key } } }
       }
-      const next = resolveOption(content, world, state, encounter!.id, encounter!.once, options.get(key)!)
+      const next = resolveOption(content, world, state, encounter!, options.get(key)!)
       const stop = eventBattle(content, world, next.run)
       if (stop && !due(next.run)?.optional) return engage(next, stop)
       // Keep a current optional challenge on this slot until the player answers it.

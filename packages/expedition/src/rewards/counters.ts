@@ -18,6 +18,17 @@ export const counters = {
 }
 export type Counter = keyof typeof counters
 export function visitingMerchant(r: Run) {
+  if (!merchantSlot(r)) return false
+  const rng = new GameRng(identity(r.seed, 'merchant-chapters'))
+  const chapters = Array.from({ length: breaks.length - 1 }, (_, i) => i)
+  return rng
+    .shuffle(chapters)
+    .slice(0, 3)
+    .includes(chapterFor(r.wins - 1))
+}
+
+// Previously every chapter could open a stall. Keep already-open saves valid.
+export function merchantSlot(r: Run) {
   if (!r.path || r.wins > 56 || !r.wins) return false
   const chapter = chapterFor(r.wins - 1)
   const rng = new GameRng(identity(r.seed, 'merchant', chapter, r.path[chapter]))
