@@ -32,7 +32,7 @@ export class PlayerParser {
 
     const pets = validated.team.map((pet, index) => {
       try {
-        return PetParser.parse(pet, repository, options.individualValueMax)
+        return PetParser.parse(pet, repository, options.individualValueMax, options.controller?.scriptedLevel)
       } catch (e) {
         throw new Error(
           `[PlayerParser] 玩家 '${validated.name}' 的第 ${index + 1} 只精灵解析失败: ${(e as Error).message}`,

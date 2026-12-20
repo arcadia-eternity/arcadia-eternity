@@ -1,3 +1,4 @@
+import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
 import { due } from '../packages/expedition/src/world/contracts'
 import { verifyGrowth } from './verify-expedition-growth.ts'
 import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
@@ -26,6 +27,9 @@ import {
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import {
   bossStatus,
+  addCapsules,
+  captureActionId,
+  experienceAt,
   captureWindow,
   checkpointFor,
   collectionGuide,
@@ -53,7 +57,7 @@ import {
 } from '../packages/expedition/src'
 
 import { exits, schedule, chapterFor } from '../packages/expedition/src/world/schedule'
-import { encounterFor } from '../packages/expedition/src/world/roster'
+import { encounterFor, grow } from '../packages/expedition/src/world/roster'
 
 setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
 const { values, positionals } = parseArgs({
@@ -63,6 +67,7 @@ const { values, positionals } = parseArgs({
     'guardian-later-only': { type: 'boolean' },
     'guardian-journey-only': { type: 'boolean' },
     'phantom-only': { type: 'boolean' },
+    'experience-only': { type: 'boolean', default: false },
     'schedules-only': { type: 'boolean', default: false },
     'targeted-only': { type: 'boolean' },
     'level-bonus': { type: 'string', default: '0' },
@@ -95,6 +100,7 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
         if (c.run.wins === 59) {
           const rival = battle.playerB
           const pet = rival.activePet.toMessage(rival.id, true)
+          assert.equal(pet.level, 105, 'Final boss battle level')
           const status = bossStatus(c.run, pet, battle.currentTurn, rival.currentRage)
           assert(status, 'Missing final boss')
           console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
@@ -328,6 +334,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
 }
 
 function checkRoutesWithoutEvents(content: ExpeditionContent) {
+  const fixtures: Journey[] = []
   content = { ...content, events: [] }
   for (const [seed, story] of [
     ['voyage-0', 'joseph'],
@@ -345,16 +352,117 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
       const entered = roundTrip(content, road.actions.checkpoint.state)
       assert(entered.run.phase.kind === 'battle' && !entered.run.contract)
       assert.equal(entered.run.phase.encounter.kind === 'final', wins === 59)
-      c = { ...entered, run: { ...entered.run, wins: wins + 1, phase: { kind: 'road' } } }
+      if (wins === 0 && seed === 'voyage-0') {
+        const catchable = addCapsules(entered, 'master')
+        fixtures.push(catchable, roundTrip(content, fullParty(content, catchable)))
+      }
+      if (wins === 59) {
+        assert.equal(offer.stop.level, 105)
+        fixtures.push(entered)
+      }
+      const encounter = entered.run.phase.encounter
+      const member = entered.run.team[0]
+      if (wins === 51) {
+        assert.equal(offer.stop.level, 97)
+        assert(member.level >= 94 && member.level <= 96)
+      }
+      const run = grow(
+        content,
+        { ...entered.run, wins: wins + 1 },
+        [
+          {
+            member: member.id,
+            defeats: encounter.enemies.length,
+            defeated: encounter.enemies.map(m => m.id),
+            direct: [],
+            indirect: 0,
+            shieldDamage: 0,
+            moves: [],
+          },
+        ],
+        encounter,
+      )
+      c = { ...entered, run: { ...run, phase: { kind: 'road' } } }
+      if (wins === 59) {
+        assert.equal(run.team[0].level, 100)
+        console.log(
+          '60 scheduled victories',
+          story,
+          run.team.map(m => m.level),
+        )
+      }
     }
   }
   console.log('Validated both finales through the road action and checkpoint without optional events.')
+  return fixtures
+}
+
+async function verifyBattleGrowth(host: SandboxContent, content: ExpeditionContent, fixtures: Journey[]) {
+  for (const c of fixtures) {
+    host.beginSession()
+    try {
+      const battle = createHostBattle(host.content, journeyBattleInput(content, c))
+      const system = new LocalBattleSystem(battle, host.content)
+      const observer = observeBattle(content, c.run, system)
+      try {
+        await system.ready()
+        const pending = await system.waitForPendingDecision()
+        if (c.run.wins === 59) {
+          assert.equal(battle.playerB.activePet.level, 105)
+          assert.equal(battle.playerB.activePet.toMessage(battle.playerB.id, true).level, 105)
+          assert.equal(battle.playerA.activePet.level, 100)
+          console.log('Verified Lv.105', c.run.story)
+          continue
+        }
+        const ball = pending.selections[0].find(
+          s => s.type === 'action' && s.action === captureActionId && s.option === 'master',
+        )
+        assert(ball)
+        await system.submitAction(ball)
+        const caught = roundTrip(content, (await observer.settle(c)).campaign)
+        assert(caught.run.phase.kind === 'recruit')
+        assert(c.run.phase.kind === 'battle')
+        const enemy = c.run.phase.encounter.enemies[0]
+        const base = content.experienceYields!.get(enemy.species)!
+        const raw = Math.floor((base * enemy.level) / 7)
+        const lead = c.run.team[0]
+        const expected = Math.floor(
+          raw * (3 + 0.32 * enemy.level) * ((2 * enemy.level + 10) / (enemy.level + lead.level + 10)) ** 2.5,
+        )
+        assert(expected > 0)
+        assert.equal(caught.run.team[0].experience, experienceAt(lead.level) + expected)
+        assert(caught.run.team.every(m => (m.experience ?? 0) > experienceAt(8)))
+        const capture = captureWindow(content, caught)
+        const full = caught.run.team.length === 6
+        if (full) assert(!capture.actions.canExecute(capture.recruit('append')))
+        capture.actions.execute(capture.recruit(full ? caught.run.team[5].id : 'append'))
+        const joined = roundTrip(content, capture.actions.checkpoint.state)
+        assert.equal(joined.run.team.length, full ? 6 : 4)
+        assert.deepEqual(joined.run.team.slice(0, -1), full ? caught.run.team.slice(0, -1) : caught.run.team)
+        assert.equal(joined.run.team.at(-1)?.id, enemy.id)
+        assert.equal(joined.run.team.at(-1)?.experience, undefined)
+        console.log(
+          'Verified native capture',
+          full ? 'replace' : 'append',
+          caught.run.team.map(m => m.experience! - experienceAt(8)),
+        )
+      } finally {
+        observer.dispose()
+        await system.cleanup()
+      }
+    } finally {
+      host.endSession()
+    }
+  }
 }
 
 // Check route generation separately from playable full runs. A valid deck must
 // be able to materialize every offered encounter, including declined challenges.
 function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<string>) {
   const world = content.world!
+  const campaign = standardCampaign(content, 'full-party')
+  const starters = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
+  const full = compareFullParties(content, fullParty(content, launch(content, campaign, 'schedule-0', starters)))
   const visited = new Set<string>()
   const rare = new Set<string>()
   const encounters = new Set<string>()
@@ -362,6 +470,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
   const opponents = new Map<string, ReturnType<typeof encounterFor>>()
   const stories = world.spec.stories.map(s => s.id)
   for (let i = 0; i < 128; i++) {
+    const battles: ReturnType<typeof encounterFor>[] = []
     const seed = 'schedule-' + i
     const story = drawStory(seed, stories)
     const path: string[] = []
@@ -383,6 +492,7 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
       }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
+        if (battles.length === wins) battles.push(e)
         for (const enemy of e.enemies) opponents.set(content.index.getSpecies(enemy.species).element, e)
         const scene = expeditionBackground({ story, phase: { kind: 'battle', encounter: e } })
         assert(scene && backgrounds.has(scene), 'Unknown background for ' + stop.region)
@@ -393,7 +503,9 @@ function checkSchedules(content: ExpeditionContent, backgrounds: ReadonlySet<str
         if (wins === 56 || wins === 57) rare.add(e.enemies[0].species)
       }
     }
+    full.simulate(battles)
   }
+  full.summarize()
   verifyTrialRoutes(content, opponents)
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
@@ -497,7 +609,7 @@ async function main(root: string) {
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
     checkSchedules(content, backgrounds)
-    checkRoutesWithoutEvents(content)
+    const fixtures = checkRoutesWithoutEvents(content)
     if (values['schedules-only']) return
     const release = await expeditionRelease()
     assert.equal(environmentDigest(env.sandbox), release.digest, 'Installed expedition differs from the trusted build')
@@ -526,6 +638,8 @@ async function main(root: string) {
       'movies',
     )
     try {
+      await verifyBattleGrowth(host, content, fixtures)
+      if (values['experience-only']) return
       const verifyJourney = (coverage?: 'later') =>
         verifyGuardianJourney(
           content,

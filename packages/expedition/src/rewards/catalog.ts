@@ -13,6 +13,8 @@ export interface Benefits {
   shelfSlots: number
   defeatIncome: number
   effortPercent: number
+  sharePoints: number
+  experiencePercent: number
   levelBonus: number
   emblemWeight: number
   mapRoutes: boolean
@@ -170,6 +172,8 @@ export function registerRewards(config: Economy) {
       shelfSlots: 0,
       defeatIncome: 0,
       effortPercent: 0,
+      sharePoints: 0,
+      experiencePercent: 0,
       levelBonus: 0,
       emblemWeight: 0,
       mapRoutes: false,

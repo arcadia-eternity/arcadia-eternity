@@ -1,3 +1,4 @@
+import { experienceAt, experienceAwards } from '../src/run/experience'
 import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
@@ -29,6 +30,7 @@ import { encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, forecast } from '../src/world/schedule'
 import { groups, index, config } from './base'
 import { installedTrials } from '../src/standard/trials'
+import { standardProgression } from '../src/standard/pack'
 
 const site = (species: string) => ({ species, location: species })
 const north = ['grass', 'fire', 'water', 'sand']
@@ -870,4 +872,83 @@ it('boosts eligible rare events without raising the independent clue threshold',
   const scheduled = new GameRng(identity(boundary, 'event', 0, origin(boundary)[0])).nextInt(2, 5)
   expect(road(boundary, scheduled, 0).event?.id).not.toBe('trace-test')
   expect(road(boundary, scheduled, 3).event?.id).not.toBe('trace-test')
+})
+
+it('keeps standard encounters close to a starter growing without items', () => {
+  const route = register({ ...spec, ...standardProgression })
+  let run = start().run
+  const levels: number[] = []
+  for (let wins = 0; wins < 60; wins++) {
+    const [stop] = schedule(route.world!, { ...run, wins }, areas)
+    levels.push(stop.level)
+    expect(stop.level).toBeLessThanOrEqual(wins === 59 ? 105 : 100)
+    expect(run.team[0].level - stop.level, 'battle ' + (wins + 1)).toBeLessThanOrEqual(wins < 10 ? 4 : 2)
+    run = grow(route, { ...run, wins: wins + 1 })
+  }
+  expect(levels[51]).toBe(97)
+  expect(levels.slice(55)).toEqual([100, 100, 100, 100, 105])
+})
+
+it('splits participation and defeat rewards independently and shares uncredited captures', () => {
+  const content = { ...game, experienceYields: new Map([['pet_qilu', 70]]) }
+  const { run } = start()
+  const team = ['lead', 'assist', 'bench'].map(id => ({ ...run.team[0], id: identity(id), level: 20 }))
+  const encounter = encounterFor(content, run, {
+    kind: 'wild',
+    level: 20,
+    roster: ['pet_qilu'],
+    id: 'test',
+    region: 'grass',
+    location: 'grass',
+  })
+  const foe = encounter.enemies[0].id
+  const xp = (defeated: string[], relics: Record<string, number> = {}, solo = false) => {
+    const state = { ...run, team, wins: 20, relics }
+    const facts = team.slice(0, solo ? 1 : 2).map(({ id }, i) => ({
+      member: id,
+      defeats: i ? 0 : defeated.length,
+      defeated: i ? [] : defeated,
+      direct: [],
+      moves: [],
+      indirect: 0,
+      shieldDamage: 0,
+    }))
+    return experienceAwards(content, state, encounter, facts, content.rewards.benefits(state))
+  }
+  // 70 * 20 / 7 = 200, multiplied by 9.4 for this encounter.
+  expect(xp([foe])).toEqual([1692, 1504, 1316])
+  expect(xp([foe, foe])).toEqual(xp([foe]))
+  expect(xp([])).toEqual([1598, 1598, 1316])
+  expect(xp([], {}, true)).toEqual(xp([foe], {}, true))
+  expect(xp([foe], { 'experience-share': 1 })).toEqual([1786, 1598, 1504])
+  expect(xp([foe], { 'experience-share': 2 })).toEqual([1880, 1692, 1692])
+  expect(xp([foe], { 'experience-charm': 1 }, true)[0]).toBe(2068)
+})
+
+it('preserves progress, evolves on item use and validates the resulting save', () => {
+  const c = start()
+  const starter = c.run.team[0]
+  const target = starter.id
+  c.run.team[0] = { ...starter, level: 15, experience: experienceAt(15) + 50 }
+  c.run.wins = 1
+  c.run.path = exits(world, c.run.seed, [])
+  c.run.report = { growth: [], income: 0, tickets: {}, hatched: [] }
+  const fruit = game.rewards.item('training.level')
+  const raised = fruit.apply(c, target, game.rewards.benefits(c.run), game)
+  const m = raised.run.team[0]
+  expect(m).toMatchObject({ level: 16, species: 'pet_didilan' })
+  expect(m.experience).toBe(
+    experienceAt(16) + Math.floor((50 * (experienceAt(17) - experienceAt(16))) / (experienceAt(16) - experienceAt(15))),
+  )
+  expect(raised.run.report!.growth[0]).toMatchObject({ member: target, from: 'pet_dilan', species: m.species })
+  const chip = game.rewards.item('exp.200201')
+  expect(chip.targets({ ...raised.run, wins: 11 })).toEqual([])
+  const next = chip.apply(raised, target, game.rewards.benefits({ relics: { 'experience-amplifier': 1 } }), game)
+  expect(next.run.team[0].experience).toBe(m.experience! + 1300)
+  const save = checkpointFor(game, owner, 1, next)
+  expect(restore(game, owner, JSON.parse(JSON.stringify(save))).campaign.run!.team).toEqual(next.run.team)
+  next.run.team[0].experience = experienceAt(100)
+  expect(() => checkpointFor(game, owner, 2, next)).toThrow(/Experience/)
+  expect(experienceAt(59)).toBe(199999)
+  expect(experienceAt(100)).toBe(1059860)
 })

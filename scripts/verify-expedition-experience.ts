@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import {
+  collect,
+  createMember,
+  type Encounter,
+  type ExpeditionContent,
+  type Journey,
+  type Run,
+} from '../packages/expedition/src'
+import { grow, loadout } from '../packages/expedition/src/world/roster'
+
+// The normal departure still uses the starter budget. Stage three additional
+// members at the same level to compare all six seats over identical encounters.
+export function fullParty(content: ExpeditionContent, c: Journey) {
+  const world = content.world!
+  const team = [...c.run.team]
+  let profile = c.profile
+  const { level, nature, ivs } = team[0]
+  for (const species of ['pet_anke', 'pet_huoke', 'pet_xiaoshugen']) {
+    profile = collect(content, profile, { family: content.forSpecies(species)!.id, nature, ivs }, 'capture')
+    team.push(
+      createMember(content, c.run.seed + species, {
+        name: world.name(species),
+        species,
+        nature,
+        ivs,
+        level,
+        skills: loadout(content.index, species, level, true),
+      }),
+    )
+  }
+  assert.equal(team.length, 6)
+  return { ...c, profile, run: { ...c.run, team } }
+}
+
+export function compareFullParties(content: ExpeditionContent, party: Journey) {
+  const initial = party.run
+  const samples = new Map<string, number[][]>()
+  function sample(key: string, run: Run) {
+    const rows = samples.get(key) ?? []
+    rows.push(run.team.map(m => m.level))
+    samples.set(key, rows)
+  }
+  return {
+    simulate(encounters: Encounter[]) {
+      assert.equal(encounters.length, 60)
+      for (const plan of [
+        'solo',
+        'rotate',
+        'all',
+        'share1',
+        'share2',
+        'rotate1',
+        'rotate2',
+        'rotate2-ticket',
+        'rotate-late',
+      ]) {
+        const layers = plan.endsWith('1') ? 1 : plan.includes('2') ? 2 : 0
+        let run: Run = { ...initial, relics: layers ? { 'experience-share': layers } : {} }
+        for (const [i, e] of encounters.entries()) {
+          if (plan === 'rotate-late' && (i === 10 || i === 30))
+            run = content.rewards.grantRelic(run, 'experience-share')
+          const finisher = plan.startsWith('rotate') || plan === 'all' ? i % 6 : 0
+          const facts = run.team.flatMap((m, j) => {
+            if (j !== finisher && plan !== 'all') return []
+            const defeated = j === finisher ? e.enemies.map(p => p.id) : []
+            return [
+              { member: m.id, defeats: defeated.length, defeated, direct: [], indirect: 0, shieldDamage: 0, moves: [] },
+            ]
+          })
+          run = grow(content, { ...run, wins: i + 1 }, facts, e)
+          if (i === 47 && plan === 'rotate2-ticket') {
+            const ticket = content.rewards.item('exp.200243')
+            const target = run.team[0].id
+            assert(ticket.targets(run).includes(target))
+            const state = { ...party, run }
+            run = ticket.apply(state, target, content.rewards.benefits(run), content).run
+          }
+          if (i === 50 || i === 58 || i === 59) sample(plan + ' after ' + (i + 1), run)
+        }
+      }
+    },
+    summarize() {
+      for (const [key, rows] of samples) {
+        assert.equal(rows.length, 128)
+        const medians = initial.team.map((_, i) => {
+          const levels = rows.map(row => row[i]).sort((a, b) => a - b)
+          return (levels[63] + levels[64]) / 2
+        })
+        console.log('6 members / 128 routes', key, medians)
+      }
+    },
+  }
+}

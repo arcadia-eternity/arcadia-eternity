@@ -95,6 +95,7 @@ export async function verifyGuardianJourney(
         const team = grown.team.map((m, index) => ({
           ...m,
           level: Math.min(100, m.level + margin),
+          experience: margin ? undefined : m.experience,
           hp: index === 0 ? 0.7 : 1,
         }))
         const c = { ...cursor, run: { ...position, team, coins: 1000 } }

@@ -49,7 +49,8 @@ const news = computed(() => {
       rewardIcon('coins'),
     )
   }
-  for (const g of report.growth) add(name(g.species) + ' Lv.' + g.level)
+  for (const g of report.growth)
+    add(name(g.species) + ' Lv.' + g.level + (g.experienceGain ? ' · 经验 +' + g.experienceGain : ''))
   return rows
 })
 </script>

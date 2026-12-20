@@ -1,5 +1,6 @@
 import { Gender, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { experienceAt } from './experience'
 import { count, id } from '../profile/eggs'
 
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
@@ -9,6 +10,7 @@ export const member = z.strictObject({
   name: id,
   species: id,
   level: z.int().positive().max(trainingLimits.level),
+  experience: count.optional(),
   nature: id,
   gender: z.enum(Gender),
   height: z.number().positive(),
@@ -49,7 +51,17 @@ export const member = z.strictObject({
 })
 export type Member = z.infer<typeof member>
 export const team = z
-  .array(member)
+  .array(
+    member.refine(
+      m =>
+        m.experience === undefined ||
+        (m.experience >= experienceAt(m.level) &&
+          (m.level === trainingLimits.level
+            ? m.experience === experienceAt(m.level)
+            : m.experience < experienceAt(m.level + 1))),
+      'Experience does not match level',
+    ),
+  )
   .min(1)
   .max(6)
   .refine(s => new Set(s.map(m => m.id)).size === s.length)
