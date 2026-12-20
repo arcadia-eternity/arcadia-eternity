@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.0...data-pack-base-v7.0.1) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* **content:** restore Arcadia 7 compatibility for official environments and bundled packs ([e5e6421](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5e64215bc9cae5f4e5108c27f62b7be22a68d71))
+
 ## [7.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v6.13.1...data-pack-base-v7.0.0) (2026-12-20)
 
 
