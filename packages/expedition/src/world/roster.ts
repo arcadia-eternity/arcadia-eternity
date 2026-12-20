@@ -1,8 +1,10 @@
+import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../run/experience'
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import { individualValueSpread, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createMember, identity } from '../run/party'
-import { encounter, type Journey, type Member, type Run } from '../run/state'
+import type { BattleEvidence } from '../run/evidence'
+import { encounter, type Encounter, type Journey, type Member, type Run } from '../run/state'
 import { selectLoadout, fits } from './slots'
 import { canRecommend } from '../standard/emblem'
 import { trainerLoadout } from '../standard/trainers'
@@ -96,7 +98,8 @@ export function encounterFor(
     const enemy = createMember(content, seed, {
       name: world.name(species),
       species,
-      level,
+      // The policy applies the boss level in battle. Captured members keep legal training levels.
+      level: Math.min(level, trainingLimits.level),
       ivs,
       nature: content.natures[rng.nextInt(0, content.natures.length - 1)],
       skills,
@@ -163,41 +166,54 @@ export function regionRecovery(content: ExpeditionContent, run: Run): Run {
   return { ...run, team }
 }
 
-// Growth preserves member IDs and gem bindings.
-// Never evict an equipped skill. The road window offers replacement with newly learned moves.
-export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/evidence').BattleEvidence): Run {
-  const world = content.world
-  if (!world) return r
-  const bonuses = content.rewards.benefits(r)
+// Level-up items and battles use exactly the same evolution and move rules.
+export function advanceMember(content: ExpeditionContent | undefined, m: Member, total: number): Member {
+  const updated = withExperience(m, total)
+  const world = content?.world
+  if (!content || !world) return updated
+  const { level } = updated
+  let species = m.species
+  let next = world.evolution(species)
+  while (next && level >= next.level) {
+    species = next.to
+    next = world.evolution(species)
+  }
+  const skills = learnOrdinary(content.index, m, species, level)
+  const form = content.index.getSpecies(species)
+  if (species !== m.species) {
+    updated.name = world.name(species)
+    delete updated.blessing
+    if (form.ability[0]) updated.ability = form.ability[0]
+    else delete updated.ability
+    if (updated.emblem && !form.emblem.includes(updated.emblem)) delete updated.emblem
+  }
+  return { ...updated, species, skills }
+}
+
+// Custom itineraries without experience data retain their configured level increments.
+function fixedGrowth(content: ExpeditionContent, r: Run, m: Member) {
+  const world = content.world!
   const { north, south, catchUpGap } = world.spec.training
   const pace = Math.min(
     trainingLimits.level,
     world.spec.startLevel + Math.min(breaks[4], r.wins) * north + Math.max(0, r.wins - breaks[4]) * south,
   )
-  const team = r.team.map(m => {
-    const base = (r.wins <= breaks[4] ? north : south) + Number(m.level < pace - catchUpGap)
-    const gain = content.companions.gain(m, base, r.wins)
-    const level = Math.min(trainingLimits.level, m.level + gain)
-    let species = m.species
-    let next = world.evolution(species)
-    while (next && level >= next.level) {
-      species = next.to
-      next = world.evolution(species)
-    }
-    const skills = learnOrdinary(content.index, m, species, level)
-    const form = content.index.getSpecies(species)
-    const changes =
-      species === m.species
-        ? {}
-        : {
-            name: world.name(species),
-            blessing: undefined,
-            ability: form.ability[0],
-            emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
-          }
+
+  const base = (r.wins <= breaks[4] ? north : south) + Number(m.level < pace - catchUpGap)
+  const gain = Math.floor(content.companions.gain(m, base, r.wins))
+  return raiseLevels(m, gain)
+}
+export function grow(content: ExpeditionContent, r: Run, facts?: BattleEvidence, battle?: Encounter): Run {
+  if (!content.world) return r
+  const bonuses = content.rewards.benefits(r)
+  const awards =
+    content.experienceYields && battle ? experienceAwards(content, r, battle, facts ?? [], bonuses) : undefined
+  const team = r.team.map((m, i) => {
+    const total = awards ? experienceOf(m) + awards[i] : fixedGrowth(content, r, m)
+    const updated = advanceMember(content, m, total)
     const rested = facts && !facts.some(row => row.member === m.id)
     const hp = rested && m.hp > 0 ? Math.min(1, m.hp + bonuses.restPercent / 100) : m.hp
-    return { ...m, ...changes, species, level, skills, hp }
+    return { ...updated, hp }
   })
   return regionRecovery(content, { ...r, team })
 }

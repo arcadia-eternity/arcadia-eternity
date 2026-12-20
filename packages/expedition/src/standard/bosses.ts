@@ -159,6 +159,7 @@ function policy(
   preferred: (pet: Vitals, state: number | undefined, turn: number, rage: number) => string | undefined,
 ): BattlePolicy {
   return {
+    scriptedLevel: { species: key === king ? 'joseph-community:pet_yuese' : 'pet_sadan', level: 105 },
     decide(ctx) {
       const { active, rage } = ctx.self
       const state = signal(active, key)

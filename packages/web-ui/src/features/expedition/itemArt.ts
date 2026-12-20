@@ -5,7 +5,6 @@ const item200015 = 'items-200015'
 const item200023 = 'items-200023'
 const item200062 = 'items-200062'
 const item200064 = 'items-200064'
-const item200255 = 'items-200255'
 const item200213 = 'items-200213'
 const item200214 = 'items-200214'
 const item200215 = 'items-200215'
@@ -21,7 +20,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'potion.rage': item200023,
   revive: item200062,
   'revive.full': item200064,
-  'training.level': item200255,
+  'training.level': 'items-200254',
   'training.10': item200213,
   'training.15': item200214,
   'training.40': item200215,
@@ -45,6 +44,8 @@ const relics: Record<string, ItemIcon> = {
   'memory-spores': original(400008),
   duplicator: original(400174),
   'effort-amplifier': original(200605),
+  'experience-share': original(200234),
+  'experience-charm': original(200235),
   'experience-amplifier': original(200207),
   'emblem-sensor': { asset: 'items-emblem-sensor' },
   radar: original(401023),
@@ -123,6 +124,10 @@ const evolutionChipAssets: Partial<Record<string, number>> = {
 }
 
 export function rewardIcon(id: string, gemFamily?: string, target?: string): ItemIcon {
+  if (id === 'exp.200215') return original(200215)
+  if (id === 'exp.200232' || id === 'exp.200591') return original(200255)
+  if (id === 'exp.200206' || id === 'exp.200243') return original(400154)
+  if (id.startsWith('exp.')) return original(200207)
   if (itemArt[id]) return { asset: itemArt[id] }
   if (relics[id]) return relics[id]
   if (id === 'purse.3') return original(201088)

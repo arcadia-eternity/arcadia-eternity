@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Member } from '@arcadia-eternity/expedition'
+import { experienceProgress, type Member } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -9,6 +9,7 @@ import { memberHpLabel } from './memberHp'
 
 const props = defineProps<{ member: Member; status?: string }>()
 const data = useGameDataStore()
+const xp = computed(() => experienceProgress(props.member))
 const species = computed(() => data.getSpecies(props.member.species))
 </script>
 
@@ -27,6 +28,10 @@ const species = computed(() => data.getSpecies(props.member.species))
         <span>Lv.{{ member.level }}</span>
         <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
       </div>
+      <div v-if="xp.required" class="exp">
+        <progress aria-label="升级经验" :value="xp.current" :max="xp.required" />
+        <span>经验 {{ xp.current }} / {{ xp.required }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -37,6 +42,19 @@ const species = computed(() => data.getSpecies(props.member.species))
   align-items: center;
   gap: 0.75rem;
   padding: 0.65rem 0;
+}
+.exp {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: #9cd4ff;
+  flex-wrap: wrap;
+}
+.exp progress {
+  width: 6rem;
+  height: 0.55rem;
+  accent-color: #73daca;
 }
 .portrait {
   width: 3.75rem;

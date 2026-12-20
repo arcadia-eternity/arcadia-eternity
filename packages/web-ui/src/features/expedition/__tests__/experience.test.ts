@@ -1,0 +1,36 @@
+import { mount } from '@vue/test-utils'
+import { expect, it, vi } from 'vitest'
+import { experienceAt, type Member, type Run, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import ExpeditionMemberHeader from '../ExpeditionMemberHeader.vue'
+import VictoryNews from '../VictoryNews.vue'
+
+vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => ({ getSpecies: () => undefined }) }))
+vi.mock('../memberHp', () => ({ memberHpLabel: () => 'HP 20/20' }))
+vi.mock('@/components/PetIcon.vue', () => ({ default: { template: '<i />' } }))
+
+it('shows partial progress after a catch without leveling and hides the meter at the cap', async () => {
+  const member = { name: '迪兰', species: 'pet_dilan', level: 8, hp: 1, experience: experienceAt(8) + 93 } as Member
+  const wrapper = mount(ExpeditionMemberHeader, { props: { member } })
+  const progress = wrapper.get('progress').element
+  expect(progress.value).toBe(93)
+  expect(progress.max).toBe(experienceAt(9) - experienceAt(8))
+  await wrapper.setProps({ member: { ...member, level: 100, experience: experienceAt(100) } })
+  expect(wrapper.find('progress').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('shows awarded experience in the victory summary even without a level change', () => {
+  const content = { world: { name: () => '迪兰' } } as unknown as ExpeditionContent
+  const run = {
+    phase: { kind: 'reward' },
+    report: {
+      income: 0,
+      tickets: {},
+      hatched: [],
+      growth: [{ species: 'pet_dilan', level: 8, experienceGain: 93, moves: [], equipped: [] }],
+    },
+  } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run } })
+  expect(wrapper.text()).toContain('迪兰 Lv.8 · 经验 +93')
+  wrapper.unmount()
+})

@@ -6,7 +6,7 @@ export const standardCompanions: readonly Companion[] = [
   {
     ability: 'mark_ability_sucheng',
     hint: '自身经验 +50%',
-    gain: (base, wins) => base + Math.floor((base + (wins % 2)) / 2),
+    gain: base => base * 1.5,
   },
   {
     ability: 'mark_ability_yingyan',

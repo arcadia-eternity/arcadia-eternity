@@ -35,6 +35,7 @@ export function registerExpedition(
   events: readonly RoadEvent[] = [],
   companions: readonly Companion[] = [],
   trials: ReadonlyMap<string, SkillTrial> = new Map(),
+  experienceYields?: ReadonlyMap<string, number>,
 ) {
   const rules = new Map(trials)
   for (const [key, rule] of rules) {
@@ -116,6 +117,7 @@ export function registerExpedition(
   )
   return {
     world,
+    experienceYields,
     trial: (key: string) => rules.get(key),
     events: registerEvents(events),
     companions: registerCompanions(companions),

@@ -82,6 +82,7 @@ const victoryReport = z.strictObject({
         member: z.nanoid().optional(),
         from: id.optional(),
         level: z.int().positive().max(trainingLimits.level),
+        experienceGain: count.optional(),
         moves: z.array(id),
         equipped: z.array(id).max(maxEquippedSkills),
       }),

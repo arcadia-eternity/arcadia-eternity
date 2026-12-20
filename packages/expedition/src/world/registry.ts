@@ -48,7 +48,7 @@ const definition = z.strictObject({
   chapters: z
     .array(z.strictObject({ first: level, last: level, challenge: level, trainers: z.array(z.int().positive()) }))
     .length(6),
-  ending: z.tuple([level, level, level, level]),
+  ending: z.tuple([level, level, level, z.union([level, z.literal(105)])]),
 })
 export type WorldDefinition = z.input<typeof definition>
 export type Site = z.output<typeof site>

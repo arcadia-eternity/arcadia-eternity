@@ -50,6 +50,7 @@ function ticket(run: Run) {
 
 function fighter({
   hp: _hp,
+  experience: _experience,
   blessing: _blessing,
   autoLearn: _autoLearn,
   forgotten: _forgotten,
@@ -255,7 +256,7 @@ export function observeBattle(
         content.companions.income(carried),
         facts,
       )
-      let next = grow(content, rewarded, facts)
+      let next = grow(content, rewarded, facts, e)
       if (invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
       if (
         !captured &&

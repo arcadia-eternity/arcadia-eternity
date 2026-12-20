@@ -63,6 +63,7 @@ export const expeditionExtension: HostCatalogExtension = {
 }
 
 export interface ExpeditionPack {
+  experienceYields?: ReadonlyMap<string, number>
   trials?: ReadonlyMap<string, import('./profile/trials').SkillTrial>
   companions?: readonly import('./run/companions').Companion[]
   events?: readonly import('./world/events').RoadEvent[]
@@ -141,5 +142,6 @@ export function prepareExpedition(
     pack.events,
     pack.companions,
     pack.trials,
+    pack.experienceYields,
   )
 }

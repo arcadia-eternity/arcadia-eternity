@@ -1,3 +1,4 @@
+import { originalExperience } from './originalExperience.generated'
 import type { Run } from '../run/state'
 import { z } from 'zod'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
@@ -50,14 +51,21 @@ export interface StandardSources {
   natures: readonly string[]
 }
 
-const chapters = [
-  { first: 4, last: 19, challenge: 23, trainers: [4] },
-  { first: 20, last: 36, challenge: 41, trainers: [3, 7] },
-  { first: 38, last: 53, challenge: 60, trainers: [4, 8] },
-  { first: 55, last: 72, challenge: 78, trainers: [3, 7] },
-  { first: 74, last: 81, challenge: 85, trainers: [4] },
-  { first: 82, last: 90, challenge: 94, trainers: [4] },
-]
+export const standardProgression = {
+  startLevel: 8,
+  training: { north: 2, south: 1, catchUpGap: 4, recovery: 1 },
+  // Keep the opening advantage, then close the gap as starters approach level 100.
+  chapters: [
+    { first: 4, last: 20, challenge: 26, trainers: [4] },
+    { first: 26, last: 42, challenge: 46, trainers: [3, 7] },
+    { first: 46, last: 62, challenge: 66, trainers: [4, 8] },
+    { first: 66, last: 82, challenge: 86, trainers: [3, 7] },
+    { first: 87, last: 93, challenge: 96, trainers: [4] },
+    { first: 95, last: 99, challenge: 100, trainers: [4] },
+  ],
+  ending: [100, 100, 100, 105],
+} satisfies Pick<WorldDefinition, 'startLevel' | 'training' | 'chapters' | 'ending'>
+
 const extensions = [
   { namespace: 'expedition-phantom', lines: [[2561]] },
   { namespace: 'joseph-community', lines: [[1000]] },
@@ -236,12 +244,9 @@ export function standardPack(source: StandardSources) {
       revision: 'standard-route-1',
       origins: ['grass', 'water', 'fire'],
       regions,
-      chapters,
-      ending: [92, 94, 97, 100],
+      ...standardProgression,
       growth,
       budget: 10,
-      startLevel: 8,
-      training: { north: 2, south: 1, catchUpGap: 4, recovery: 1 },
       invitations: [...guardians, ...sins].map(site),
       stories: stories.map(({ background: _scene, ...s }) => ({
         ...s,
@@ -251,6 +256,12 @@ export function standardPack(source: StandardSources) {
       })),
     }
     return {
+      experienceYields: new Map(
+        [...byNumber].flatMap(([num, key]) => {
+          const entry = originalExperience[num]
+          return entry ? [[key, entry[0]] as const] : []
+        }),
+      ),
       groups,
       config: { revision: 'standard-families-1', natures: source.natures, families },
       world,

@@ -1,3 +1,4 @@
+export { experienceAt, experienceProgress } from './run/experience'
 export { standardBattleBundle } from './standard/adaptation'
 export { bossStatus } from './standard/bosses'
 export type { RoadEvent, EventContext, EventOption } from './world/events'
