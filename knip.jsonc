@@ -24,6 +24,7 @@
         "e2e/helpers/expedition-route.ts",
         "src/styles.css",
         "scripts/build-web-content.d.mts",
+        "scripts/expedition-assets.d.mts",
         "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
         "vite.config.ts",
@@ -37,6 +38,13 @@
       "vite": {
         "config": [],
       },
+    },
+    "packages/pack-loader": {
+      "entry": ["scripts/pack-phantom.mjs"],
+    },
+    "packages/expedition": {
+      // pack-phantom compiles these entry points by directory.
+      "entry": ["content/phantom/effects/*.effect.ts"],
     },
     "packages/content-dev": {
       "entry": [
