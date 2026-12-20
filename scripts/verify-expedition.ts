@@ -1,3 +1,4 @@
+import { due } from '../packages/expedition/src/world/contracts'
 import { verifyGrowth } from './verify-expedition-growth.ts'
 import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
 import { verifyPhantom } from './verify-expedition-phantom.ts'
@@ -86,9 +87,10 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
     const result = observeBattle(content, c.run, system)
     try {
       await system.ready()
+      const objective = due(c.run)?.objective
       let inputs = 0
       for (;;) {
-        await system.waitForPendingDecision()
+        const pending = await system.waitForPendingDecision()
         if (battle.status === BattleStatus.Ended) break
         assert(++inputs < 250, 'Input loop stalled')
         if (c.run.wins === 59) {
@@ -98,7 +100,12 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
           assert(status, 'Missing final boss')
           console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
         }
-        await system.submitAction(chooseAction(battle.playerA, battlePolicies.offensive))
+        // A protection contract ends immediately if the designated lead falls.
+        const retreat =
+          objective?.kind === 'protect' && battle.playerA.activePet.id === objective.member
+            ? pending.selections[0]?.find(action => action.type === 'switch-pet')
+            : undefined
+        await system.submitAction(retreat ?? chooseAction(battle.playerA, battlePolicies.offensive))
       }
       return (await result.settle(c)).campaign
     } finally {
@@ -138,8 +145,13 @@ function shop(content: ExpeditionContent, c: Journey) {
   const board = phase.offers
   if (lastStop) {
     for (const m of state().run.team) {
-      const buy = market.buy('potion', m.id, 'supply')
-      if (m.hp > 0 && m.hp < 0.9 && actions.canExecute(buy)) actions.execute(buy)
+      if (m.hp <= 0 || m.hp >= 0.9) continue
+      for (const key of ['potion.full', 'potion.large', 'potion']) {
+        const buy = market.buy(key, m.id, 'supply')
+        if (!actions.canExecute(buy)) continue
+        actions.execute(buy)
+        break
+      }
     }
   }
   for (const key of board.shelf) {
