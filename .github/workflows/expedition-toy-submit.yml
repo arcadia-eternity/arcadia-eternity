@@ -3,6 +3,9 @@ run-name: 提交远征预览 · ${{ inputs.release_tag || inputs.preview_run_id 
 
 on:
   workflow_call:
+    secrets:
+      TOY_SESSION_TOKEN:
+        required: true
     inputs:
       release_tag:
         required: true
