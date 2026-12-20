@@ -1,3 +1,4 @@
+import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { createApp } from 'vue'
 import { createWebHashHistory, createRouter } from 'vue-router'
@@ -11,7 +12,9 @@ import './toy.css'
 await loadDeploymentConfig()
 initI18n()
 const app = createApp(ExpeditionPage)
-app.use(createPinia())
+const pinia = createPinia()
+app.use(pinia)
+app.use(installMediaPreload, pinia)
 app.use(createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
 app.use(I18NextVue, { i18next })
 app.mount('#app')

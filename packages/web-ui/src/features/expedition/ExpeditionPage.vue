@@ -17,6 +17,7 @@ import Interlude from './Interlude.vue'
 import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
 import { createDevSaveStore, expeditionDeveloperMode, useExpeditionConsole } from './expeditionConsole'
+import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
 import { useVoyageMedia } from './useVoyageMedia'
 import { journeyBackdrop } from './roadScene'
 import './expedition.css'
@@ -127,6 +128,7 @@ async function confirmAbandon(serial: number) {
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
+      <MediaPreloadIndicator v-else persistent class="camp-preload" />
       <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
       <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" />
       <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
@@ -194,6 +196,12 @@ async function confirmAbandon(serial: number) {
 /* Keep navigation available during initial loading and errors. */
 :global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])) {
   display: none;
+}
+.camp-preload {
+  position: absolute;
+  top: max(12px, 3cqh);
+  left: calc(max(12px, 3cqw) + 52px);
+  z-index: 5;
 }
 .camp-exit,
 .voyage-home button.start {

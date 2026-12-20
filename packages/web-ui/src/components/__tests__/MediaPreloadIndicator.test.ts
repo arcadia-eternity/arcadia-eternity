@@ -136,3 +136,23 @@ it('reports concurrent batches independently and keeps cancelled work out of fai
     indicator.unmount()
   }
 })
+
+it('keeps recent results accessible after a persistent trigger is closed', async () => {
+  const indicator = mount(MediaPreloadIndicator, { props: { persistent: true } })
+  try {
+    const { startMediaPreload } = await import('@/services/mediaPreloadProgress')
+    const batch = startMediaPreload('远征出战', 1, new AbortController().signal)
+    await batch.run(0, '资源', async () => true)
+    batch.finish()
+    const trigger = indicator.get('[aria-label="查看预载详情"]')
+    await trigger.trigger('click')
+    expect(indicator.text()).toContain('远征出战')
+    expect(indicator.text()).toContain('已完成')
+    await indicator.get('[aria-label="关闭预载详情"]').trigger('click')
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    await trigger.trigger('click')
+    expect(indicator.text()).toContain('远征出战')
+  } finally {
+    indicator.unmount()
+  }
+})
