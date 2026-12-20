@@ -38,12 +38,13 @@ function medicine(
       }),
   }
 }
-function effort(amount: number, title: string, rarity: Rarity): Reward {
+// Keep the original reward IDs stable for saved offers.
+function effort(id: string, amount: number, title: string, rarity: Rarity): Reward {
   return {
-    id: 'training.' + amount,
+    id,
     title,
-    detail: '学习力 +' + amount,
-    category: 'training',
+    detail: amount === trainingLimits.effort ? '补满单项学习力（受总上限限制）' : '学习力 +' + amount,
+    category: 'effort',
     rarity,
     targets: r =>
       r.team.flatMap(m =>
@@ -57,12 +58,13 @@ function effort(amount: number, title: string, rarity: Rarity): Reward {
       const [key, field] = target.split('/')
       const stat = field as StatType
       return modify(c, key, m => {
+        const gain = Math.floor((amount * (100 + b.effortPercent)) / 100)
         const space = trainingLimits.effortTotal - Object.values(m.evs).reduce((s, x) => s + x, 0)
         return {
           ...m,
           evs: {
             ...m.evs,
-            [stat]: Math.min(trainingLimits.effort, m.evs[stat] + Math.min(amount + b.effortBonus, space)),
+            [stat]: Math.min(trainingLimits.effort, m.evs[stat] + Math.min(gain, space)),
           },
         }
       })
@@ -126,6 +128,7 @@ export const standardEconomy: Economy = {
   base: wins => 100 + 10 * (wins - 1),
   weights: {
     training: 15,
+    effort: 3,
     relic: 12,
     medicine: 12,
     money: 8,
@@ -159,9 +162,10 @@ export const standardEconomy: Economy = {
     aptitude('medium', '中级', 'rare', 25),
     aptitude('high', '高级', 'epic', 30),
     aptitude('supreme', '至尊', 'legendary'),
-    effort(10, '初级学习力果实', 'common'),
-    effort(15, '中级学习力果实', 'rare'),
-    effort(40, '高级学习力果实', 'epic'),
+    effort('training.10', 60, '初级学习力果实', 'common'),
+    effort('training.15', 100, '中级学习力果实', 'rare'),
+    effort('training.40', 160, '高级学习力果实', 'epic'),
+    effort('training.255', trainingLimits.effort, '至尊学习力果实', 'legendary'),
     {
       id: 'training.level',
       title: '升级果',

@@ -120,3 +120,27 @@ it('weights healing and revival by team condition and chapter', () => {
     expect(weight(50, [0.5], id)).toBe(1)
   }
 })
+
+it('offers four effort tiers and stacks amplifiers additively within both caps', () => {
+  const c = {
+    run: { team: [{ id: 'lead', evs: individualValueSpread(0) }], relics: {} },
+  } as unknown as Journey
+  const fruits = ['training.10', 'training.15', 'training.40', 'training.255'].map(id => standardRewards.item(id))
+  const gains = (layers: number) => {
+    c.run.relics = layers ? { 'effort-amplifier': layers } : {}
+    const benefits = standardRewards.benefits(c.run)
+    return fruits.map(fruit => fruit.apply(c, 'lead/atk', benefits).run.team[0].evs.atk)
+  }
+  expect(fruits.every(fruit => fruit.category === 'effort')).toBe(true)
+  expect(gains(0)).toEqual([60, 100, 160, 255])
+  expect(gains(1)).toEqual([90, 150, 240, 255])
+  expect(gains(2)).toEqual([120, 200, 255, 255])
+  const stats = c.run.team[0].evs
+  stats.atk = 200
+  expect(gains(0)).toEqual([255, 255, 255, 255])
+  stats.def = 255
+  stats.hp = 50
+  expect(gains(5)).toEqual([205, 205, 205, 205])
+  stats.atk = 205
+  for (const fruit of fruits) expect(fruit.targets(c.run)).toEqual([])
+})

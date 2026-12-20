@@ -77,11 +77,11 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'effort-amplifier',
-    label: '学习力增幅器 · 学习力果实 +10',
+    label: '学习力增幅器 · 学习力果实 +50%',
     rarity: 'common',
     limit: 5,
     contribute: (b, n) => {
-      b.effortBonus += 10 * n
+      b.effortPercent += 50 * n
     },
   },
   {

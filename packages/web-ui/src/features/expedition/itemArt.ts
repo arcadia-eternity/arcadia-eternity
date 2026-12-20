@@ -25,6 +25,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'training.10': item200213,
   'training.15': item200214,
   'training.40': item200215,
+  'training.255': item200215,
 }
 
 export interface ItemIcon {

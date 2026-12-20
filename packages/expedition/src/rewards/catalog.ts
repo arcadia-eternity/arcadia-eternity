@@ -12,7 +12,7 @@ export interface Benefits {
   lockQuality: boolean
   shelfSlots: number
   defeatIncome: number
-  effortBonus: number
+  effortPercent: number
   levelBonus: number
   emblemWeight: number
   mapRoutes: boolean
@@ -169,7 +169,7 @@ export function registerRewards(config: Economy) {
       lockQuality: false,
       shelfSlots: 0,
       defeatIncome: 0,
-      effortBonus: 0,
+      effortPercent: 0,
       levelBonus: 0,
       emblemWeight: 0,
       mapRoutes: false,

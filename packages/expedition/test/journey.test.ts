@@ -625,7 +625,7 @@ it('applies training relics at the item boundary, extends only the next shelf an
   const bonuses = content.rewards.benefits(c.run)
   const m = c.run.team[0]
   const raised = content.rewards.item('training.10').apply(c, m.id + '/atk', bonuses)
-  expect(raised.run.team[0].evs.atk).toBe(m.evs.atk + 30)
+  expect(raised.run.team[0].evs.atk).toBe(m.evs.atk + 120)
   const level = content.rewards.item('training.level').apply(raised, m.id, bonuses)
   expect(level.run.team[0].level).toBe(m.level + 2)
   const evs = m.evs
