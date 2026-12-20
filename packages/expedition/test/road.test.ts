@@ -341,6 +341,7 @@ it('replays a single camp choice and reconstructs a missed wild partner from the
   equipment.actions.execute(equipment.choose(selected.key))
   const equipped = equipment.actions.checkpoint.state
   expect(equipped.run.team[0].emblem).toBe(selected.emblem)
+  expect(equipped.run.team[0]).not.toHaveProperty('blessing')
   expect(equipped.profile).toEqual({
     ...c.profile,
     itemDiscoveries: [...(c.profile.itemDiscoveries ?? []), 'emblem'],

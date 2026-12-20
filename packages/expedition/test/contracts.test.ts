@@ -228,6 +228,7 @@ it('reserves only ordinary wild stops, releases declined pursuit and restores se
   expect(joined.run.coins).toBe(won.run.coins)
   const after = marketWindow(content, joined)
   after.actions.execute(after.pass())
+  expect(after.actions.checkpoint.state.run).not.toHaveProperty('contract')
   const finished = reload(after.actions.checkpoint.state)
   expect(finished.run.contract).toBeUndefined()
   expect(finished.profile).toEqual(won.profile)

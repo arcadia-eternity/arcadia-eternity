@@ -433,12 +433,12 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   }
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
-    const finished = c.run.contract && !reservation(c.run)
+    const run = { ...c.run }
+    if (run.contract && !reservation(run)) delete run.contract
     return {
       ...c,
       run: {
-        ...c.run,
-        ...(finished && { contract: undefined }),
+        ...run,
         ...(phase(c.run).counter && { merchantVisitedAt: c.run.wins }),
         phase: { kind: 'road' },
       },

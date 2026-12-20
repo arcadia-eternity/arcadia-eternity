@@ -32,7 +32,12 @@ export function emblemReward(index: ContentIndex): Reward {
       if (!accepts(c.run, target) || !canRecommend(target.substring(target.indexOf('/') + 1), c.run))
         throw Error('Incompatible emblem')
       const [key, ...parts] = target.split('/')
-      const team = c.run.team.map(m => (m.id === key ? { ...m, blessing: undefined, emblem: parts.join('/') } : m))
+      const team = c.run.team.map(m => {
+        if (m.id !== key) return m
+        const equipped = { ...m, emblem: parts.join('/') }
+        delete equipped.blessing
+        return equipped
+      })
       return { ...c, run: { ...c.run, team } }
     },
   }
