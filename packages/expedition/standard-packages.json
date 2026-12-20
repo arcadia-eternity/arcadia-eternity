@@ -22,7 +22,7 @@
       "version": "0.1.7",
       "integrity": "sha512-RrLpGrYYR6njYrn8gIM+9m8BICFtfL/ZfVjW8yKHQrOrbdTjnDUUpypZm3JAR0K+Bx8P0XTZKLQkJUQNQ1p/sQ==",
       "namespace": "seven-purgatories-community",
-      "resolved": "https://github.com/arcadia-eternity/seven-purgatories-community-pack/releases/download/v0.1.7/arcadia-eternity-seven-purgatories-community-0.1.7.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.7.tgz"
     },
     {
       "name": "@arcadia-eternity/southern-soul-beasts-community",
