@@ -193,3 +193,31 @@ it('uses the short unsegmented player bar only in boss battles', async () => {
   expect(bar.classes()).not.toContain('battle-bars--fighter')
   bar.unmount()
 })
+
+it('fits the SPT recess and preserves the HP bevel as health falls', async () => {
+  const advance = mockAnimationFrames()
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, reverse: true, bossSegments: 1 } })
+  const visual = bar.get(`${hp} .battle-bars__visual`)
+  expect(visual.attributes('viewBox')).toBe('0 0 660 18')
+  const fill = visual.get('.battle-bars__fill')
+  expect(fill.attributes('d')).toBe('M0 0H660l-10 18H0Z')
+  expect(fill.attributes('transform')).toBeUndefined()
+  await bar.setProps({ current: 50 })
+  await advance(900)
+  expect(fill.attributes('d')).toMatch(/^M0 0H33\d(\.\d+)?l-10 18H0Z$/)
+  await bar.setProps({ bossSegments: undefined })
+  expect(visual.attributes('viewBox')).toBe('0 0 306 18')
+  bar.unmount()
+})
+
+it.each([
+  [true, '0 0 256 12', 'M0 0H256l-8 12H0Z'],
+  [false, '0 0 254 10', 'M0 0H248l6 10H0Z'],
+] as const)('fits rage to the encounter panel (reverse=%s)', (reverse, box, shape) => {
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, rage: 100, reverse, bossSegments: 5 } })
+  const visual = bar.get(`${rage} .battle-bars__visual`)
+  expect(visual.attributes('viewBox')).toBe(box)
+  expect(visual.get('path').attributes('d')).toBe(shape)
+  if (!reverse) expect(bar.get(`${hp} .battle-bars__fill`).attributes('d')).toBe('M0 0H239l7 11H0Z')
+  bar.unmount()
+})
