@@ -56,7 +56,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     dispose,
   } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation(toy)
   const archiveHashes = await stageBundledArchives(webContent, toy)
-  await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions)
+  await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions, toy)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
   if (!['true', 'false'].includes(autoConnect)) throw new Error('VITE_AUTO_CONNECT must be true or false')
