@@ -38,3 +38,7 @@ packages/web-ui/.eslintrc-auto-import.json
 # Agent work records and verification artifacts
 .omo/
 .sisyphus/
+
+# npm archives are build outputs
+*.tgz
+!/packages/expedition/content/phantom/media/fight.swf

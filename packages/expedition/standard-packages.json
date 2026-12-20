@@ -35,8 +35,8 @@
       "name": "@arcadia-eternity/expedition-phantom",
       "version": "1.0.0",
       "namespace": "expedition-phantom",
-      "integrity": "sha512-Y7xJp9YdwstoN0MkaapWHdEpJfbMGqo7+V27BwTbSE0uD1f02/UiMTFOQa+o6SS8sjQipR4ASZlkgeZst8Kq0w==",
-      "resolved": "https://raw.githubusercontent.com/arcadia-eternity/arcadia-eternity/main/packages/pack-loader/src/npm/shipped/expedition-phantom.tgz"
+      "integrity": "sha512-+UVGjWVgSrxOjlAQ3WIP0/QezDOsDUuY0QEccjRTvxPnHUE1ciI248l9YFQInhpHmmmc4cOLSnJ3u4s8vd8rIw==",
+      "resolved": "file:expedition-phantom.tgz"
     }
   ],
   "mediaSourceOverrides": {
