@@ -1,7 +1,18 @@
-import { computed, ref, onUnmounted, type Ref } from 'vue'
+import { computed, inject, type InjectionKey, ref, onUnmounted, type Ref } from 'vue'
 import { useScreenOrientation, useFullscreen } from '@vueuse/core'
 import { useMobile } from '@/composition/useMobile'
 import { useBattleViewStore } from '@/stores/battleView'
+
+export interface BattleFullscreen {
+  supported: Ref<boolean>
+  active: Ref<boolean>
+  enter(): Promise<void> | undefined
+  exit(): Promise<void> | undefined
+  restore(): Promise<void>
+}
+
+export const battleFullscreenKey: InjectionKey<BattleFullscreen> = Symbol('battleFullscreen')
+
 export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>) {
   const battleViewStore = useBattleViewStore()
   let resizeObserver: ResizeObserver | null = null
@@ -14,13 +25,24 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
   // 包装VueUse的全屏函数，添加屏幕方向控制
   const {
     isFullscreen: vueUseIsFullscreen,
-    isSupported: fullscreenSupported,
+    isSupported: nativeSupported,
     enter: vueUseEnterFullscreen,
     exit: vueUseExitFullscreen,
   } = useFullscreen(battleContainerRef)
 
+  const host = inject(battleFullscreenKey, null)
+  const useHost = computed(() => host?.supported.value && !vueUseIsFullscreen.value)
+  const fullscreenSupported = computed(() =>
+    Boolean(useHost.value || (nativeSupported.value && document.fullscreenEnabled !== false)),
+  )
+  const isFullscreen = computed(() => (useHost.value && host ? host.active.value : vueUseIsFullscreen.value))
+  onUnmounted(() => {
+    void host?.restore()
+  })
+
   // 自定义进入全屏函数，包含屏幕方向锁定
   const enterFullscreenWithOrientation = async () => {
+    if (useHost.value) return host?.enter()
     try {
       await vueUseEnterFullscreen()
       // 在全屏模式下尝试锁定屏幕方向为横屏
@@ -36,6 +58,7 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
 
   // 自定义退出全屏函数，包含屏幕方向解锁
   const exitFullscreenWithOrientation = async () => {
+    if (useHost.value) return host?.exit()
     try {
       await vueUseExitFullscreen()
       // 退出全屏时解锁屏幕方向
@@ -51,7 +74,7 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
 
   // 自定义切换全屏函数
   const toggleFullscreenWithOrientation = () => {
-    if (vueUseIsFullscreen.value) {
+    if (isFullscreen.value) {
       exitFullscreenWithOrientation()
     } else {
       enterFullscreenWithOrientation()
@@ -59,7 +82,6 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
   }
 
   // 为了保持向后兼容性，创建别名
-  const isFullscreen = vueUseIsFullscreen
   const exitFullscreen = exitFullscreenWithOrientation
   const toggleFullscreen = toggleFullscreenWithOrientation
   const showOrientationHint = computed(

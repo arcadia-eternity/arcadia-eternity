@@ -567,6 +567,7 @@ const navigateToHome = async () => {
           @wait="waitAction && store.sendplayerSelection(waitAction)"
           @surrender="handleEscape"
           @training="isTrainingPanelOpen = !isTrainingPanelOpen"
+          :fullscreen-supported="fullscreenSupported"
           @fullscreen="toggleFullscreen"
           @exit="navigateToHome"
         >

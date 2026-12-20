@@ -23,6 +23,7 @@ import GameSettings from './GameSettings.vue'
 import i18next from 'i18next'
 import { ref, watch } from 'vue'
 const props = defineProps<{
+  fullscreenSupported?: boolean
   tabs?: readonly CommandTab[]
   panel: 'skills' | 'pets'
   switchPreview?: { name: string; rage?: number }
@@ -115,7 +116,13 @@ const view = useBattleViewStore()
         >
           <BattleGlyph name="training" />
         </button>
-        <button class="battle-control battle-control--icon" title="全屏" aria-label="全屏" @click="$emit('fullscreen')">
+        <button
+          v-if="fullscreenSupported"
+          class="battle-control battle-control--icon"
+          title="全屏"
+          aria-label="全屏"
+          @click="$emit('fullscreen')"
+        >
           <BattleGlyph name="fullscreen" />
         </button>
       </div>
