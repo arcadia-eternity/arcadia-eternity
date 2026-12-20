@@ -84,7 +84,22 @@ function ending(world: World, position: Position, path: string[]): Stop {
       moves: s.moves,
       capture: 0.25,
     }
-  if (offset === 2) return { region, id: s.guardSite, location: s.guardSite, kind: 'champion', roster: guards, level }
+  if (offset === 2) {
+    // Keep the two rare encounters unchanged. Prefer reserves that were not just encountered.
+    const roster =
+      position.themedTrainers === 2
+        ? [
+            ...new Set([
+              ...draw('guard').shuffle([...s.guards]),
+              ...draw('rare')
+                .shuffle([...s.rare])
+                .reverse()
+                .map(site => world.form(site.species, level)),
+            ]),
+          ].slice(0, 6)
+        : guards
+    return { region, id: s.guardSite, location: s.guardSite, kind: 'champion', roster, level }
+  }
   const rare = draw('rare')
     .shuffle([...s.rare])
     .sort((a, b) => Number(guards.includes(a.species)) - Number(guards.includes(b.species)))
@@ -148,7 +163,8 @@ export function schedule(world: World, position: Position, path: string[]): Stop
     return [{ ...single(leader, level), kind: 'leader', capture: 0.35 }]
   }
   if (tuning.trainers.includes(local)) {
-    if (position.themedTrainers) return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local))]
+    if (position.themedTrainers)
+      return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local), position.themedTrainers === 2)]
     const picks = rng('trainer-' + local)
       .shuffle([...area.common, ...area.uncommon])
       .slice(0, 2 + Math.floor(chapter / 3))

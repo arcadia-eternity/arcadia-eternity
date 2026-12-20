@@ -80,6 +80,7 @@ export async function buildBaseEnvironmentArtifact() {
     )
     const catalog = official.createOfficialContent(data, identity.registryBuildId)
     const metadata = {
+      officialSkillPresets: data.presets.map(({ species, fields }) => [species, fields.skills]),
       officialEffectIds: catalog.effects.map(effect => effect.id),
       officialEffectMarkRelations: official.collectEffectMarkRelations(catalog.skills),
       officialEffectSemantics: collectBaseEffectSemantics(catalog, official),
@@ -164,6 +165,7 @@ export async function buildBaseEnvironmentArtifact() {
       resolve(dir, 'metadata.d.ts'),
       [
         "import type { ContentPrototypeData, ContentIndex } from '@arcadia-eternity/battle/engine';",
+        'export declare const officialSkillPresets: readonly (readonly [string, readonly string[]])[];',
         'export declare const officialEffectIds: readonly string[];',
         "export declare const officialEffectMarkRelations: import('@arcadia-eternity/const').EffectMarkRelations;",
         'export declare const officialEffectSemantics: Readonly<{ operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',

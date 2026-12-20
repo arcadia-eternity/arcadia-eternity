@@ -65,9 +65,13 @@ export function encounterFor(
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
+    const tactical = run.themedTrainers === 2 && !stop.moves
     let skills =
       stop.moves ??
-      trainerLoadout(content.index, stop, species, i, loadout(content.index, species, level, !!run.slotRules))
+      (tactical
+        ? []
+        : trainerLoadout(content.index, stop, species, i, loadout(content.index, species, level, !!run.slotRules)))
+    let bonusMove: string | undefined
     if (run.wildMoves && stop.kind === 'wild' && stop.capture && !stop.moves) {
       const family = content.forSpecies(species)!
       const natural = content.index
@@ -80,27 +84,31 @@ export function encounterFor(
       )[0]
       const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
-        const slot =
-          skills.length < maxEquippedSkills && (!run.slotRules || fits(content.index, [...skills, choice]))
-            ? skills.length
-            : skills.findIndex(
-                (_, i) =>
-                  (!run.slotRules ||
-                    fits(
-                      content.index,
-                      skills.map((v, j) => (i === j ? choice : v)),
-                    )) &&
-                  skills.some(
-                    (id, j) => j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
-                  ),
-              )
-        if (slot >= 0) {
-          skills[slot] = choice
-          hidden = choice
+        if (tactical) bonusMove = choice
+        else {
+          const slot =
+            skills.length < maxEquippedSkills && (!run.slotRules || fits(content.index, [...skills, choice]))
+              ? skills.length
+              : skills.findIndex(
+                  (_, i) =>
+                    (!run.slotRules ||
+                      fits(
+                        content.index,
+                        skills.map((v, j) => (i === j ? choice : v)),
+                      )) &&
+                    skills.some(
+                      (id, j) =>
+                        j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
+                    ),
+                )
+          if (slot >= 0) {
+            skills[slot] = choice
+            hidden = choice
+          }
         }
       }
     }
-    if (run.themedTrainers === 2 && !stop.moves) {
+    if (tactical) {
       skills = enemyMoves(
         content.index,
         stop,
@@ -108,9 +116,9 @@ export function encounterFor(
         i,
         ordinaryMoves(content.index, species, level),
         new GameRng(identity(seed, 'moves')),
-        hidden,
+        bonusMove,
       )
-      if (hidden && !skills.includes(hidden)) hidden = undefined
+      if (bonusMove && skills.includes(bonusMove)) hidden = bonusMove
     }
     const enemy = createMember(content, seed, {
       name: world.name(species),

@@ -5,6 +5,7 @@ import {
   type DecisionContext,
   type GameRng,
 } from '@arcadia-eternity/battle/engine'
+import { tactics as expeditionTactics, tacticsId } from './tactics'
 import { trainerRoles } from '../run/state'
 import { selectLoadout } from '../world/slots'
 import { Category } from '@arcadia-eternity/const'
@@ -54,13 +55,23 @@ export function trainerStop(
   local: number,
   level: number,
   rng: GameRng,
+  expanded = false,
 ): Stop {
   const region = path[chapter]
   const area = world.region(region)
   const captain = localTrainers[region]
   if (!captain) throw Error('Missing standard trainer: ' + region)
   const first = world.spec.chapters[chapter].trainers[0] === local
-  const trainer: Role = chapter === 0 ? 'novice' : first ? 'local' : chapter < 3 ? 'collector' : 'finalist'
+  const trainer: Role =
+    chapter === 0
+      ? 'novice'
+      : expanded && chapter === 5
+        ? 'finalist'
+        : first
+          ? 'local'
+          : chapter < 3
+            ? 'collector'
+            : 'finalist'
   const home = rng.shuffle([...area.common, ...area.uncommon])
   const away = rng.shuffle(path.slice(0, chapter).flatMap(key => world.region(key).uncommon))
   const signature = world.form(captain.partner, level)
@@ -72,7 +83,19 @@ export function trainerStop(
       : trainer === 'finalist'
         ? [picks[0], signature, ...rare, ...picks]
         : [signature, ...picks]
-  const roster = [...new Set(candidates)].slice(0, 2 + Math.floor(chapter / 3))
+  const roster = [...new Set(candidates)].slice(0, expanded ? 2 : 2 + Math.floor(chapter / 3))
+  if (expanded) {
+    const size = [2, 3, first ? 3 : 4, first ? 4 : 5, 5, 6][chapter]
+    const reserves = rng.shuffle(path.slice(0, chapter).flatMap(key => world.region(key).common))
+    const pool = [...new Set([...candidates, ...rare, ...reserves.map(s => world.form(s.species, level))])]
+    while (roster.length < size) {
+      const types = new Set(roster.map(world.element))
+      const available = pool.filter(id => !roster.includes(id))
+      const next = available.find(id => !types.has(world.element(id))) ?? available[0]
+      if (!next) break
+      roster.push(next)
+    }
+  }
   return {
     id: trainer === 'local' ? captain.name : visitors[trainer],
     trainer,
@@ -165,4 +188,8 @@ function tactics(role: Role): BattlePolicy {
   }
 }
 export const trainerPolicy = (role: Role) => 'expedition/trainer/' + role
-export const trainerPolicies = Object.fromEntries(trainerRoles.map(role => [trainerPolicy(role), tactics(role)]))
+const styles = [...trainerRoles, 'wild', 'leader', 'champion'] as const
+export const trainerPolicies = {
+  ...Object.fromEntries(trainerRoles.map(role => [trainerPolicy(role), tactics(role)])),
+  ...Object.fromEntries(styles.map(style => [tacticsId(style), expeditionTactics(style)])),
+}

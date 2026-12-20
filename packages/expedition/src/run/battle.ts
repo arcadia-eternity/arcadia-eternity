@@ -2,6 +2,7 @@ import { due, resolveContract, promisedMember } from '../world/contracts'
 import { objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, invitedGuardian } from '../standard/bosses'
+import { tacticsId } from '../standard/tactics'
 import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
@@ -73,6 +74,15 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const objectives = objectiveOpening(run)
   const team = run.team,
     enemies = run.phase.encounter.enemies
+  const encounter = run.phase.encounter
+  const policy =
+    run.themedTrainers === 2
+      ? tacticsId(
+          encounter.trainer ?? (encounter.kind === 'champion' || encounter.kind === 'leader' ? encounter.kind : 'wild'),
+        )
+      : encounter.trainer
+        ? trainerPolicy(encounter.trainer)
+        : 'offensive'
   const player = identity(key, 'player'),
     opponent = identity(key, 'rival')
   return {
@@ -80,7 +90,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       { id: player, name: '远征队', team: team.map(fighter) },
       { id: opponent, name: run.phase.encounter.id, team: enemies.map(fighter) },
     ],
-    controllers: { [opponent]: run.phase.encounter.trainer ? trainerPolicy(run.phase.encounter.trainer) : 'offensive' },
+    controllers: { [opponent]: policy },
     options: {
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       timerConfig: { enabled: false },

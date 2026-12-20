@@ -154,6 +154,7 @@ export function compileWorld(
   }
   return Object.freeze({
     spec,
+    element: (species: string) => index.getSpecies(species).element,
     region,
     story,
     name,

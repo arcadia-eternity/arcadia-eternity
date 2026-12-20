@@ -1,3 +1,4 @@
+import { standardProgression } from '../src/standard/pack'
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, GameRng } from '@arcadia-eternity/battle/engine'
@@ -356,5 +357,148 @@ it('combines reserve incubation with the relic once and credits just one actual 
   } finally {
     settlement.dispose()
     await host.cleanup()
+  }
+})
+
+it('expands standard trainer slots without changing legacy schedules or repeating species', () => {
+  const { run } = journey()
+  const path = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
+  const expanded = { ...world, spec: { ...world.spec, chapters: standardProgression.chapters } }
+  for (const [wave, count] of [
+    [4, 2],
+    [13, 3],
+    [17, 3],
+    [24, 3],
+    [28, 4],
+    [33, 4],
+    [37, 5],
+    [44, 5],
+    [52, 6],
+  ]) {
+    const position = { ...run, wins: wave - 1, themedTrainers: 2 as const, slotRules: 1 as const }
+    const [stop] = schedule(expanded, position, path)
+    expect(stop.roster, String(wave)).toHaveLength(count)
+    expect(new Set(stop.roster).size).toBe(count)
+    if (wave === 52 || wave === 37) expect(stop.trainer).toBe('finalist')
+    const e = encounterFor(route, position, stop)
+    expect(e.enemies.every(m => fits(index, m.skills))).toBe(true)
+    expect(encounterFor(route, JSON.parse(JSON.stringify(position)), stop)).toEqual(e)
+    expect(schedule(expanded, { ...position, themedTrainers: 1 }, path)[0].roster.length).toBeLessThanOrEqual(3)
+  }
+})
+it('retains the four guards and fills the gate with two distinct reserves only on new runs', () => {
+  const { run } = journey()
+  const guards = ['pet_dilante', 'pet_xiuluosi', 'pet_laaoye', 'pet_qingfeng']
+  const finale = { ...world, story: (id: string) => ({ ...world.story(id), guards, guardCount: 4 }) }
+  const [stop] = schedule(finale, { ...run, wins: 58, themedTrainers: 2 }, [])
+  expect(stop.roster).toHaveLength(6)
+  expect(new Set(stop.roster.slice(0, 4))).toEqual(new Set(guards))
+  expect(schedule(finale, { ...run, wins: 58, themedTrainers: 1 }, [])[0].roster).toHaveLength(4)
+})
+it('equips a cheap bee mark source with consumers even after learning the climax', () => {
+  const { run } = journey()
+  for (const level of [35, 40, 45, 50, 55, 60, 100]) {
+    const stop = {
+      kind: 'wild' as const,
+      id: 'bee',
+      region: 'bug',
+      location: 'garden',
+      roster: ['pet_qingfeng'],
+      level,
+    }
+    const [bee] = encounterFor(route, { ...run, themedTrainers: 2, slotRules: 1 }, stop).enemies
+    expect(bee.skills).toContain('skill_fengwenzhike')
+    expect(
+      bee.skills.some(id =>
+        ['skill_judafengci', 'skill_mabifengzhen', 'skill_fengwenfushi', 'skill_qunfengjijie'].includes(id),
+      ),
+    ).toBe(true)
+    if (level >= 60) expect(bee.skills).toContain('skill_qingfengduomingci')
+  }
+})
+
+it('sets up a bee mark then spends it in a native battle', async () => {
+  const c = journey()
+  c.run.themedTrainers = 2
+  const bee = companion('pet_qingfeng')
+  bee.skills = ['skill_judafengci', 'skill_fengwenzhike']
+  const e = { kind: 'trainer' as const, trainer: 'finalist' as const, id: 'bee', enemies: [bee] }
+  const input = battleInput(enterBattle(c, e).run, route)
+  const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const skills: string[] = []
+  host.BattleEvent(
+    m => {
+      if (m.type === BattleMessageType.SkillUse && m.data.user === bee.id) skills.push(m.data.baseSkill)
+    },
+    { showAll: true },
+  )
+  try {
+    await host.ready()
+    for (let i = 0; i < 2; i++) {
+      const pending = await host.waitForPendingDecision()
+      await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+      await host.waitForPendingDecision()
+    }
+    expect(skills).toEqual(['skill_fengwenzhike', 'skill_judafengci'])
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it.each([false, true])(
+  'prefers a healthy grass reserve against water unless it can finish (finisher %s)',
+  async finisher => {
+    const c = journey()
+    c.run.themedTrainers = 2
+    if (finisher) c.run.team[0].hp = 0.001
+    const lead = companion('pet_xiuluosi', 'fire')
+    lead.hp = 0.1
+    const reserve = companion('pet_laaoye', 'grass')
+    const e = {
+      kind: 'trainer' as const,
+      trainer: 'finalist' as const,
+      id: 'matchup',
+      enemies: [lead, companion('pet_dilante', 'water'), reserve],
+    }
+    const input = battleInput(enterBattle(c, e).run, route)
+    const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+    const observed: string[] = []
+    host.BattleEvent(
+      m => {
+        if (m.type === BattleMessageType.PetSwitch) observed.push(m.data.toPet)
+        if (m.type === BattleMessageType.SkillUse && m.data.user === lead.id) observed.push('finish')
+      },
+      { showAll: true },
+    )
+    try {
+      await host.ready()
+      const pending = await host.waitForPendingDecision()
+      await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+      await host.waitForPendingDecision()
+      expect(observed[0]).toBe(finisher ? 'finish' : reserve.id)
+    } finally {
+      await host.cleanup()
+    }
+  },
+)
+
+it('keeps a usable opener across standard habitat forms and level breakpoints', () => {
+  const { run } = journey()
+  const pool = new Set(regions.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(s => s.species)))
+  for (const species of pool) {
+    const known = index.getSpecies(species).learnable_skills.filter(s => !s.hidden)
+    for (const level of new Set([...known.map(s => s.level), 100])) {
+      if (level < 1 || level > 100) continue
+      const options = known.filter(s => s.level <= level).map(s => s.skill_id)
+      const attack = (id: string) => {
+        const skill = index.getSkill(id)
+        return skill.power > 0 && skill.rage <= 20 && skill.target !== 'self'
+      }
+      if (!options.some(attack)) continue
+      const stop = { kind: 'wild' as const, id: 'test', region: 'test', location: 'test', roster: [species], level }
+      const [pet] = encounterFor(route, { ...run, themedTrainers: 2, slotRules: 1 }, stop).enemies
+      expect(pet.skills.some(attack), species + ' ' + level).toBe(true)
+      expect(fits(index, pet.skills) && pet.skills.every(id => options.includes(id))).toBe(true)
+    }
   }
 })
