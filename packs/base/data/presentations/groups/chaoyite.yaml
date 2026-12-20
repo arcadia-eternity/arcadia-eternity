@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_yineng
-  icon: mark:default-ability
+  icon: mark:mark_ability_yineng
 - id: marks.mark_emblem_chaoneng
   target:
     kind: marks
     id: mark_emblem_chaoneng
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_chaoneng
 - id: marks.mark_chaozhilingyu
   target:
     kind: marks

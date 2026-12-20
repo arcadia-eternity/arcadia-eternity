@@ -113,9 +113,9 @@
   target:
     kind: marks
     id: mark_ability_qianggong
-  icon: mark:default-ability
+  icon: mark:mark_ability_qianggong
 - id: marks.mark_emblem_yanhuo
   target:
     kind: marks
     id: mark_emblem_yanhuo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yanhuo

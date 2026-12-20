@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_fengyong
-  icon: mark:default-ability
+  icon: mark:mark_ability_fengyong
 - id: marks.mark_emblem_fengyong
   target:
     kind: marks
     id: mark_emblem_fengyong
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_fengyong
 - id: skills.skill_weizhen
   target:
     kind: skills

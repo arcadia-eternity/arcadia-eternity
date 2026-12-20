@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_lulu
-  icon: mark:default-ability
+  icon: mark:mark_ability_lulu
 - id: marks.mark_emblem_lulu
   target:
     kind: marks
     id: mark_emblem_lulu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_lulu
 - id: skills.skill_shaquan
   target:
     kind: skills

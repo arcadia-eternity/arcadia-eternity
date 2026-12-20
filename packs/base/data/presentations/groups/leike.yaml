@@ -119,9 +119,9 @@
   target:
     kind: marks
     id: mark_ability_fennu
-  icon: mark:default-ability
+  icon: mark:mark_ability_fennu
 - id: marks.mark_emblem_jihuo
   target:
     kind: marks
     id: mark_emblem_jihuo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_jihuo

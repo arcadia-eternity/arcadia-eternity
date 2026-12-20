@@ -44,6 +44,22 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
+it('loads dedicated icons for every base ability and emblem', async () => {
+  const store = useGameDataStore()
+  await store.initialize()
+  for (const [tag, directory] of [
+    ['ability', 'feature'],
+    ['emblem', 'emblem'],
+  ] as const) {
+    const marks = Object.values(store.marks.byId).filter(mark => mark.tags?.includes(tag))
+    expect(marks.length).toBeGreaterThan(0)
+    for (const mark of marks) {
+      expect(mark.presentation?.icon, mark.id).toContain(`/png/${directory}/`)
+    }
+  }
+  store.reset()
+})
+
 it('desktop local names and descriptions survive a remote room round trip and reload replaces only its metadata lease', async () => {
   const pet = {
     ...structuredClone(data.species[0]),

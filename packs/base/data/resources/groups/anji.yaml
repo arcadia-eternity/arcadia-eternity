@@ -43,3 +43,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3209.png
   sha256: 78fcc0227b7ca53ffcae597139c07af6197b841c930ccd655d15135f4d81307d
+- id: mark:mark_ability_liushui_spa_damage
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1103.png
+  sha256: ff860795ae91bab291867db2c77a22d09b853a9f2ef080a58d41df481af679de
+- id: mark:mark_emblem_jiliu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300103.png
+  sha256: 999c4c575f0318baa707c2457547cf0afe5319693ce954916084e658ae388464

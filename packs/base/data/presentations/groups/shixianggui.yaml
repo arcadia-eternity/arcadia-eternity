@@ -91,12 +91,12 @@
   target:
     kind: marks
     id: mark_ability_moshi
-  icon: mark:default-ability
+  icon: mark:mark_ability_moshi
 - id: marks.mark_emblem_shifu
   target:
     kind: marks
     id: mark_emblem_shifu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_shifu
 - id: species.pet_shixianggui
   target:
     kind: species

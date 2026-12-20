@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_jinu
-  icon: mark:default-ability
+  icon: mark:mark_ability_jinu
 - id: marks.mark_emblem_rennai
   target:
     kind: marks
     id: mark_emblem_rennai
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_rennai
 - id: skills.skill_qiangshi
   target:
     kind: skills

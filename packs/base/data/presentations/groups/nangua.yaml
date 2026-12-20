@@ -102,12 +102,12 @@
   target:
     kind: marks
     id: mark_ability_kuanghuan
-  icon: mark:default-ability
+  icon: mark:mark_ability_kuanghuan
 - id: marks.mark_emblem_zhaohuan
   target:
     kind: marks
     id: mark_emblem_zhaohuan
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhaohuan
 - id: species.pet_nangua
   target:
     kind: species

@@ -8,12 +8,12 @@
   target:
     kind: marks
     id: mark_ability_ganjue
-  icon: mark:default-ability
+  icon: mark:mark_ability_ganjue
 - id: marks.mark_emblem_tingjue
   target:
     kind: marks
     id: mark_emblem_tingjue
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_tingjue
 - id: species.pet_hema
   target:
     kind: species

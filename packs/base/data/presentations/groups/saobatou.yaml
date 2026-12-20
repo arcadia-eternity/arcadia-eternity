@@ -140,9 +140,9 @@
   target:
     kind: marks
     id: mark_ability_penti
-  icon: mark:default-ability
+  icon: mark:mark_ability_penti
 - id: marks.mark_emblem_fasi
   target:
     kind: marks
     id: mark_emblem_fasi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_fasi

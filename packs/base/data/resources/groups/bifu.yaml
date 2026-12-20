@@ -51,3 +51,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3425.png
   sha256: 9a58c97cf4c9b69d27c0bbd2110977a4e0275d85a933b4a075945f4423880f72
+- id: mark:mark_ability_kaiping
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1141.png
+  sha256: 1d256ef5d2591e78bdb11708b84182ecb1e019aaade53e29bf4ac223a4d298e4
+- id: mark:mark_emblem_yanli
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300141.png
+  sha256: 04968d223e917981ad3a39e8b7a541c6315b6f2eecddf4aed4c83403fd8479bd

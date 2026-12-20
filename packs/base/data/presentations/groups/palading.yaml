@@ -134,12 +134,12 @@
   target:
     kind: marks
     id: mark_ability_shensheng
-  icon: mark:default-ability
+  icon: mark:mark_ability_shensheng
 - id: marks.mark_emblem_bihu
   target:
     kind: marks
     id: mark_emblem_bihu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_bihu
 - id: species.pet_pala
   target:
     kind: species

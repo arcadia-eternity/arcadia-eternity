@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4019.png
   sha256: 3458a0341b602c655edd6dfacb5fd9fc18e8fbf9cea462f25aacf56d8f66b966
+- id: mark:mark_ability_fuchou
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1128.png
+  sha256: bcaff9f828dc49c0cbea947ff9e078c5b488dd155292f41df903fc45a02d9e98
+- id: mark:mark_emblem_yineng
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300128.png
+  sha256: bf4e096de92be6e2789e1c4e2a19badc7449682684962e4f2c01a4eae43e4089

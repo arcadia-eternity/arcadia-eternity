@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/183.png
   sha256: b7d2b3dd9a2da8337c1cf9e9b11b58b4af87a28fa4f09eb1096d193530b05ee9
+- id: mark:mark_ability_kaowen
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1090.png
+  sha256: db49477827cbd89d30cea0d6f4b3cc2f3d8eae85df663e89b5e33d9f92bb3496
+- id: mark:mark_emblem_kaoda
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300090.png
+  sha256: cf51102b6ca5f585a5cc560f2de0f7493422e3e547a5f025deac5a101b5e0768

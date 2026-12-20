@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/80.png
   sha256: a7f48a2cc563fc7e61a644b40d6f1c2fdad1893e728c171b2590127d4bb599ca
+- id: mark:mark_ability_pofang
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1033.png
+  sha256: a9d5fa2387ffbc5099f6b36d2c695578177bfeb73dc66a8dc707660736c4d973
+- id: mark:mark_emblem_bipo
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300033.png
+  sha256: 1f1e84d89b6cb505eee4c5e08b7434e416890621f56fbf380e186c391472c307

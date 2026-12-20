@@ -131,9 +131,9 @@
   target:
     kind: marks
     id: mark_ability_yuhuo
-  icon: mark:default-ability
+  icon: mark:mark_ability_yuhuo
 - id: marks.mark_emblem_yanyu
   target:
     kind: marks
     id: mark_emblem_yanyu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yanyu

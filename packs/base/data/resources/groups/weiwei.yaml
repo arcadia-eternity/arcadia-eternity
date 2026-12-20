@@ -51,3 +51,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3259.png
   sha256: 8cde955719fc4abb35c66c53481da0c48e72085d31b1a9399ed8480f50f8a820
+- id: mark:mark_ability_meiwei
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1110.png
+  sha256: a72afb9d314ce4a831f1d07ad575241f59d97d7f4260691b54fe14943cefc239
+- id: mark:mark_emblem_pifeng
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300110.png
+  sha256: afd1c88b2644445f5706e37e2bbb66585114a17cdf7238b5a388488316b0d5ad

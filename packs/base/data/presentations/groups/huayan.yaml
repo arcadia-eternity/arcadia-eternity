@@ -129,12 +129,12 @@
   target:
     kind: marks
     id: mark_ability_yanhuo_huoxizengshang
-  icon: mark:default-ability
+  icon: mark:mark_ability_yanhuo_huoxizengshang
 - id: marks.mark_emblem_huoyao
   target:
     kind: marks
     id: mark_emblem_huoyao
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_huoyao
 - id: marks.mark_huoyao
   target:
     kind: marks

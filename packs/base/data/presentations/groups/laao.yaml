@@ -136,9 +136,9 @@
   target:
     kind: marks
     id: mark_ability_jianren
-  icon: mark:default-ability
+  icon: mark:mark_ability_jianren
 - id: marks.mark_emblem_zhiyu
   target:
     kind: marks
     id: mark_emblem_zhiyu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhiyu

@@ -133,12 +133,12 @@
   target:
     kind: marks
     id: mark_ability_fengnu
-  icon: mark:default-ability
+  icon: mark:mark_ability_fengnu
 - id: marks.mark_emblem_fengsu_low_speed
   target:
     kind: marks
     id: mark_emblem_fengsu_low_speed
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_fengsu_low_speed
 - id: species.pet_haixiaokui
   target:
     kind: species

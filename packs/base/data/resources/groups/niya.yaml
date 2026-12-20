@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3123.png
   sha256: ae5a9cf933c5ccda59cfc0b4ffc158ddde7c9c25148a51ad5125582c2c06cdfa
+- id: mark:mark_ability_niya
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1065.png
+  sha256: cf7d520b509a981c487a7501990d35acbc8e9ef11728a5717d8668ba1e61ef44
+- id: mark:mark_emblem_niya
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300065.png
+  sha256: 7767bb0dc187c69dc071634b40fb3fc235ff7694635d7d5c2d8fd792bf0d0483

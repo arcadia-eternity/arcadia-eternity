@@ -112,9 +112,9 @@
   target:
     kind: marks
     id: mark_ability_shahe
-  icon: mark:default-ability
+  icon: mark:mark_ability_shahe
 - id: marks.mark_emblem_shahe
   target:
     kind: marks
     id: mark_emblem_shahe
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_shahe

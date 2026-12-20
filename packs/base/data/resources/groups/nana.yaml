@@ -43,3 +43,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3464.png
   sha256: 731b2b1bce0e59e1810cee2e29b5b6e63f7c6eb560df11440ed32ab1759b7c66
+- id: mark:mark_ability_huanhua
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1179.png
+  sha256: 2009b8c22965f94bc5ebbd384d62dbdda21c9cdb9ba2edb2731b7df678782cae
+- id: mark:mark_emblem_tuibian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300179.png
+  sha256: 9bca2f5a7a931bea2b3484a18167e659dff25e3ad5fc672bf2c8dbff09b6bdba

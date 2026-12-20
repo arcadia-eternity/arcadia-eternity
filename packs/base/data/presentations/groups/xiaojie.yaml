@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_xiaojie
-  icon: mark:default-ability
+  icon: mark:mark_ability_xiaojie
 - id: marks.mark_emblem_xiaojie
   target:
     kind: marks
     id: mark_emblem_xiaojie
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xiaojie
 - id: skills.skill_zhangshou
   target:
     kind: skills

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_badu
-  icon: mark:default-ability
+  icon: mark:mark_ability_badu
 - id: marks.mark_emblem_badu
   target:
     kind: marks
     id: mark_emblem_badu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_badu
 - id: skills.skill_hunya
   target:
     kind: skills

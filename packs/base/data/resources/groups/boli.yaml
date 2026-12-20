@@ -39,3 +39,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3128.png
   sha256: a254dbc1c550884361e25c359b82f3b013f78bff925c6b0754fd8320c69ca02b
+- id: mark:mark_ability_boli
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1066.png
+  sha256: 4729082c9b561b19996ff80c75c31116e2682f3f55cdf18d65c251858457039a
+- id: mark:mark_emblem_boli
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300066.png
+  sha256: 609ea3ccde541f83f9df4887ede53bd6d248bdac4149416132ea28044698f7bc

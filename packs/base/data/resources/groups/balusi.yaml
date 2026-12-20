@@ -43,3 +43,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4037.png
   sha256: 146eb183c7137f7c741fdcb4bd4639fb69783c87626250350af3b6b0f3385088
+- id: mark:mark_ability_wudun
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1235.png
+  sha256: ca867bd506610d406bd83fc4aefe8d62b8a6c9f53454b1f7d915a722be07d7e6
+- id: mark:mark_emblem_tedun
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300235.png
+  sha256: 8e08e0ab449b00f5c3da520acebce9aac7a2ede885066bc18bb7412193650dd3

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_aisa
-  icon: mark:default-ability
+  icon: mark:mark_ability_aisa
 - id: marks.mark_emblem_aisa
   target:
     kind: marks
     id: mark_emblem_aisa
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_aisa
 - id: skills.skill_xuanguang
   target:
     kind: skills

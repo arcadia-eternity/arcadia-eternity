@@ -43,3 +43,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4025.png
   sha256: 3afd55cd18e0b7f2335253f6be9efdaf8a97e4cf9e8fd98c50ba0fa1ddff6858
+- id: mark:mark_ability_yushui
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1183.png
+  sha256: 5b2976c0cc7d72de33416ed03efad87b5fe78d2b240ca13372e7368e63365648
+- id: mark:mark_emblem_quanshui
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300183.png
+  sha256: 587634dd0c2083aeb33c99f72416bb0b6f436c1315b5bd1cd9c01c3f2661a672

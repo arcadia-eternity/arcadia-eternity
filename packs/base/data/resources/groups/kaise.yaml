@@ -39,3 +39,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3186.png
   sha256: 143230d72a4f2cbbfcb6b449c066bb5bc7cc3de9fdd86f78cf951e192a30c120
+- id: mark:mark_ability_kaise
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1095.png
+  sha256: 5b4b50e32b756ac38075f3fbceacec4b3c564eb28624ea561c783face94908b2
+- id: mark:mark_emblem_kaise
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300095.png
+  sha256: 2a1728b1b9d58e120b83c4bb40f2e1909e40747138f8f2327b1d667d524ad60a

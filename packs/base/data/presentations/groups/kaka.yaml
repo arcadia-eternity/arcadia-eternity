@@ -128,12 +128,12 @@
   target:
     kind: marks
     id: mark_ability_duya
-  icon: mark:default-ability
+  icon: mark:mark_ability_duya
 - id: marks.mark_emblem_shexing
   target:
     kind: marks
     id: mark_emblem_shexing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_shexing
 - id: marks.mark_duya
   target:
     kind: marks

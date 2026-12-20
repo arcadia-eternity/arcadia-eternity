@@ -113,12 +113,12 @@
   target:
     kind: marks
     id: mark_ability_liushui_spa_damage
-  icon: mark:default-ability
+  icon: mark:mark_ability_liushui_spa_damage
 - id: marks.mark_emblem_jiliu
   target:
     kind: marks
     id: mark_emblem_jiliu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_jiliu
 - id: skills.skill_xushuipao_drowning_20_percent
   target:
     kind: skills

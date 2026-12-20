@@ -8,6 +8,8 @@
 
 迪兰的表现绑定在 `data/presentations/groups/dilan.yaml`，专属资源在 `data/resources/groups/dilan.yaml`。共享素材在 `data/resources/shared/`。例如，共用的 `03_2_002.mp3` 在 `skill-sfx/03.yaml`，`skillVfx:03_2_002` 在 `skill-vfx/03.yaml`。纯数字文件名的共享音效在 `skill-sfx/numeric-ids.yaml`。同一素材只声明一次，使用它的对象在表现文件里引用已有 ID。例如「拍打」和「弱点攻击」都写 `sfx: skillSound:03_1_002`。「迪休拉之怒」有独立音效 `10017.mp3`，即使多个系列学会该技能，也共用这条技能表现。
 
+特性图标使用素材库的 `png/feature/<Features>.png`，纹章图标使用 `png/emblem/<emblemID>.png`。特性编号取自精灵表，纹章编号取自图鉴表。多个形态共用印记时，先核对名称和效果。例如伊特的「重击」使用 `300039.png`，其他进化形态的专属纹章各有编号。在资源文件中登记 `mark:<印记 ID>` 和 PNG 的 SHA-256，并在对应表现的 `icon` 中引用该资源。
+
 新增系列技能或印记文件时，在 `pack.json` 的 `data.skills` 或 `data.marks` 登记路径。表现和资源目录递归读取。
 
 系列专属效果在 `src/effects/groups/<group>/`，通用效果在 `src/effects/shared/<mechanic>/`，两者共用同一个效果 ID 目录；技能和印记的 `effect` 字段继续通过稳定 ID 引用效果。旧效果 YAML 只作为回归测试夹具保留，不随基础内容包分发。

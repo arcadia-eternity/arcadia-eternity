@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4022.png
   sha256: 01591c04db8ded165e319ec0edffcdbb3f5cb49e937fa8d510bb4862246c5a26
+- id: mark:mark_ability_zitai
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1140.png
+  sha256: a2c923b67dbfbb791ee6e28a2c5f70f2a54d48659744f24c5ea4144cab638b45
+- id: mark:mark_emblem_huti
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300140.png
+  sha256: ccce3a01899adad87c06a086fe280c3ca375770ec143ca10559208f69579e7d3

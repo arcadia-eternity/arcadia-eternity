@@ -107,12 +107,12 @@
   target:
     kind: marks
     id: mark_ability_fengsu
-  icon: mark:default-ability
+  icon: mark:mark_ability_fengsu
 - id: marks.mark_emblem_wufeng
   target:
     kind: marks
     id: mark_emblem_wufeng
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_wufeng
 - id: species.pet_haite
   target:
     kind: species

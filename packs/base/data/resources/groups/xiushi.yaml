@@ -67,3 +67,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3455.png
   sha256: 17d88b0a120873f3388c73c41291fc0d6bff3dd3ce39977211e6e4db34334a35
+- id: mark:mark_ability_xiuqiu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1175.png
+  sha256: e5aca90aeb8ca727475b7c14fc3ddbc4426a256188cb71a8cc3e659ec6b0b5bb
+- id: mark:mark_emblem_mianju
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300175.png
+  sha256: c71abf7f1dca51c1925c9019fd3a80a9b297bc117cf30a70ad7e2d5ab7f9faf2

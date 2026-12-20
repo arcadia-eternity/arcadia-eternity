@@ -124,12 +124,12 @@
   target:
     kind: marks
     id: mark_ability_tuya
-  icon: mark:default-ability
+  icon: mark:mark_ability_tuya
 - id: marks.mark_emblem_chuangyi
   target:
     kind: marks
     id: mark_emblem_chuangyi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_chuangyi
 - id: species.pet_xiaoma
   target:
     kind: species

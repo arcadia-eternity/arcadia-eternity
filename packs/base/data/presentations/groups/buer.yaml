@@ -106,9 +106,9 @@
   target:
     kind: marks
     id: mark_ability_zhongya
-  icon: mark:default-ability
+  icon: mark:mark_ability_zhongya
 - id: marks.mark_emblem_zhongliang
   target:
     kind: marks
     id: mark_emblem_zhongliang
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhongliang

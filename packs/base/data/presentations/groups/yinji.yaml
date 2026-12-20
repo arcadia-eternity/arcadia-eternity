@@ -147,9 +147,9 @@
   target:
     kind: marks
     id: mark_ability_cangyuepodi
-  icon: mark:default-ability
+  icon: mark:mark_ability_cangyuepodi
 - id: marks.mark_emblem_jisha
   target:
     kind: marks
     id: mark_emblem_jisha
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_jisha

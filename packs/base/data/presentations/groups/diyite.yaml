@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_podi
-  icon: mark:default-ability
+  icon: mark:mark_ability_podi
 - id: marks.mark_emblem_dihe
   target:
     kind: marks
     id: mark_emblem_dihe
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dihe
 - id: marks.mark_dizhilingyu
   target:
     kind: marks

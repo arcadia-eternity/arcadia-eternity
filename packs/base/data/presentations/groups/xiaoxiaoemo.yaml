@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_xiaoxiaoemo
-  icon: mark:default-ability
+  icon: mark:mark_ability_xiaoxiaoemo
 - id: marks.mark_emblem_xiaoxiaoemo
   target:
     kind: marks
     id: mark_emblem_xiaoxiaoemo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xiaoxiaoemo
 - id: skills.skill_emozhiwen
   target:
     kind: skills

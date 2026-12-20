@@ -89,9 +89,9 @@
   target:
     kind: marks
     id: mark_ability_feikong
-  icon: mark:default-ability
+  icon: mark:mark_ability_feikong
 - id: marks.mark_emblem_feixuan
   target:
     kind: marks
     id: mark_emblem_feixuan
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_feixuan

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_boli
-  icon: mark:default-ability
+  icon: mark:mark_ability_boli
 - id: marks.mark_emblem_boli
   target:
     kind: marks
     id: mark_emblem_boli
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_boli
 - id: skills.skill_zhibing
   target:
     kind: skills

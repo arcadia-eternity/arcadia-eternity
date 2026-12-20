@@ -162,9 +162,9 @@
   target:
     kind: marks
     id: mark_ability_youhun
-  icon: mark:default-ability
+  icon: mark:mark_ability_youhun
 - id: marks.mark_emblem_youling
   target:
     kind: marks
     id: mark_emblem_youling
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_youling

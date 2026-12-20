@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_dayandujiao
-  icon: mark:default-ability
+  icon: mark:mark_ability_dayandujiao
 - id: marks.mark_emblem_dayandujiao
   target:
     kind: marks
     id: mark_emblem_dayandujiao
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dayandujiao
 - id: skills.skill_jiaotu
   target:
     kind: skills

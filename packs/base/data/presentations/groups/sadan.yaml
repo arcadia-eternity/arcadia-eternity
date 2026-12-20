@@ -147,9 +147,9 @@
   target:
     kind: marks
     id: mark_ability_shuangming
-  icon: mark:default-ability
+  icon: mark:mark_ability_shuangming
 - id: marks.mark_emblem_mingbian
   target:
     kind: marks
     id: mark_emblem_mingbian
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mingbian

@@ -113,9 +113,9 @@
   target:
     kind: marks
     id: mark_ability_zhongjie
-  icon: mark:default-ability
+  icon: mark:mark_ability_zhongjie
 - id: marks.mark_emblem_zhuiji
   target:
     kind: marks
     id: mark_emblem_zhuiji
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhuiji

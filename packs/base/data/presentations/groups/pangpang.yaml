@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_pangpang
-  icon: mark:default-ability
+  icon: mark:mark_ability_pangpang
 - id: marks.mark_emblem_pangpang
   target:
     kind: marks
     id: mark_emblem_pangpang
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_pangpang
 - id: skills.skill_fangun
   target:
     kind: skills

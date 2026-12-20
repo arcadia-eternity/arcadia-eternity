@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_mijing
-  icon: mark:default-ability
+  icon: mark:mark_ability_mijing
 - id: marks.mark_emblem_mituan
   target:
     kind: marks
     id: mark_emblem_mituan
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mituan
 - id: marks.mark_shenzhixinxing
   target:
     kind: marks

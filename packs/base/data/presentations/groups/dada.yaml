@@ -118,9 +118,9 @@
   target:
     kind: marks
     id: mark_ability_huohuan
-  icon: mark:default-ability
+  icon: mark:mark_ability_huohuan
 - id: marks.mark_emblem_huoxin
   target:
     kind: marks
     id: mark_emblem_huoxin
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_huoxin

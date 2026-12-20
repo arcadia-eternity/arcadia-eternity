@@ -114,9 +114,9 @@
   target:
     kind: marks
     id: mark_ability_jianggu
-  icon: mark:default-ability
+  icon: mark:mark_ability_jianggu
 - id: marks.mark_emblem_dadi
   target:
     kind: marks
     id: mark_emblem_dadi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dadi

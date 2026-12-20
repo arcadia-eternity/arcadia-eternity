@@ -27,3 +27,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3616.png
   sha256: baf63d2622e8fae70710a2a55e6d5bfb04727ab5e03232f7819b4b82c3eebe8e
+- id: mark:mark_ability_mingnu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1208.png
+  sha256: e605e1e37a127fda7f4a346a0cbdb513aa426cf455e91cf88bfbd307d751d65d
+- id: mark:mark_emblem_mingsha
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300208.png
+  sha256: de1f2a5359f128a1b36241e5dfd1d8df9f0bfb029959076c158f69a19ee5b9b8

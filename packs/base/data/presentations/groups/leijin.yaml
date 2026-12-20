@@ -92,12 +92,12 @@
   target:
     kind: marks
     id: mark_ability_dingquan
-  icon: mark:default-ability
+  icon: mark:mark_ability_dingquan
 - id: marks.mark_emblem_yuannu
   target:
     kind: marks
     id: mark_emblem_yuannu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yuannu
 - id: species.pet_leijin
   target:
     kind: species

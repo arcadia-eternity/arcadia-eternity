@@ -103,9 +103,9 @@
   target:
     kind: marks
     id: mark_ability_renzhen
-  icon: mark:default-ability
+  icon: mark:mark_ability_renzhen
 - id: marks.mark_emblem_wuxing
   target:
     kind: marks
     id: mark_emblem_wuxing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_wuxing

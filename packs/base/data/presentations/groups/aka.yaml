@@ -113,9 +113,9 @@
   target:
     kind: marks
     id: mark_ability_chaoshi
-  icon: mark:default-ability
+  icon: mark:mark_ability_chaoshi
 - id: marks.mark_emblem_zhenji
   target:
     kind: marks
     id: mark_emblem_zhenji
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhenji

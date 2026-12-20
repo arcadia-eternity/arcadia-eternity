@@ -67,3 +67,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3335.png
   sha256: 241d530295cc048e2adb2fb6844790e10b8fb503496faeb55caf11636df20f3d
+- id: mark:mark_ability_fengnu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1125.png
+  sha256: 366f896f4f304c0bfe3efbf75c8086b4bab7e24c4d2db1c4fe3947f03168fada
+- id: mark:mark_emblem_fengsu_low_speed
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300125.png
+  sha256: 1e9d3d8946a3d4e785225ac3f11666cb9d8e5ba6a2b8d0e33a297961a507e1a0

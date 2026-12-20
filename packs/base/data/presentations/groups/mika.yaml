@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_mika
-  icon: mark:default-ability
+  icon: mark:mark_ability_mika
 - id: marks.mark_emblem_mika
   target:
     kind: marks
     id: mark_emblem_mika
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mika
 - id: skills.skill_gaosuzitai
   target:
     kind: skills

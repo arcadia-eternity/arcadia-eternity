@@ -59,3 +59,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3274.png
   sha256: 004a6553697575de188878ec5f9a4c240703310311f9f86c60e27c5fa18fdce6
+- id: mark:mark_ability_mouhua
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1113.png
+  sha256: 54a6dfa83767da25373e92963029167543beed772f5a9adc838014e5f910b6bc
+- id: mark:mark_emblem_xianjing
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300113.png
+  sha256: a3e4fa0c66a221761f00ae8449fa8351b6fae9f13b1ec345af17b831a8ac2031

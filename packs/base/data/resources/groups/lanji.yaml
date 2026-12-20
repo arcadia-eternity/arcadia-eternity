@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3375.png
   sha256: 2c7c806e517f490ba32a18ea83213ac74daa119d81a3144a7dddd854484ab720
+- id: mark:mark_ability_budou
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1135.png
+  sha256: cb3fa7d0e6d3ddc7ba3cde7da33e09e50446e07907be62c168b89dc3ac6c1ce3
+- id: mark:mark_emblem_jiadou
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300135.png
+  sha256: 76c3ecbded38b30a535017e733c367414a916f25939227be1b9c3b31e0963e19

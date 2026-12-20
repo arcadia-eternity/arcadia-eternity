@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_huohuali
-  icon: mark:default-ability
+  icon: mark:mark_ability_huohuali
 - id: marks.mark_emblem_huohuali
   target:
     kind: marks
     id: mark_emblem_huohuali
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_huohuali
 - id: skills.skill_juhuo
   target:
     kind: skills

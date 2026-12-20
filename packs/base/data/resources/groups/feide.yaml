@@ -67,3 +67,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3236.png
   sha256: bf0bae39df410ee6ab7c71e97df32425f6951df0b919a1858cade51c9090c31a
+- id: mark:mark_ability_feide
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1093.png
+  sha256: ad47e23a2b8f21cf15857b79074cf44fc789a90fbc0ba799ed64d602518bf864
+- id: mark:mark_emblem_feide
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300093.png
+  sha256: 32456e0f8a32a03112834710894bb50a9fa45288e73e7e005759c594bd2383f4

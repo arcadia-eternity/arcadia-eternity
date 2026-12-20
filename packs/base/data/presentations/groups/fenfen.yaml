@@ -131,9 +131,9 @@
   target:
     kind: marks
     id: mark_ability_tongji
-  icon: mark:default-ability
+  icon: mark:mark_ability_tongji
 - id: marks.mark_emblem_jina
   target:
     kind: marks
     id: mark_emblem_jina
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_jina

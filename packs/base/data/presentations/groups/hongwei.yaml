@@ -125,9 +125,9 @@
   target:
     kind: marks
     id: mark_ability_chihong
-  icon: mark:default-ability
+  icon: mark:mark_ability_chihong
 - id: marks.mark_emblem_zhenguo
   target:
     kind: marks
     id: mark_emblem_zhenguo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhenguo

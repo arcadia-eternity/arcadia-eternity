@@ -130,9 +130,9 @@
   target:
     kind: marks
     id: mark_ability_binggu
-  icon: mark:default-ability
+  icon: mark:mark_ability_binggu
 - id: marks.mark_emblem_dongqi
   target:
     kind: marks
     id: mark_emblem_dongqi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dongqi

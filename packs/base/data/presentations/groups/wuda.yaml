@@ -101,9 +101,9 @@
   target:
     kind: marks
     id: mark_ability_xushui
-  icon: mark:default-ability
+  icon: mark:mark_ability_xushui
 - id: marks.mark_emblem_chaoshui
   target:
     kind: marks
     id: mark_emblem_chaoshui
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_chaoshui

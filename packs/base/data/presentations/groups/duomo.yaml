@@ -131,9 +131,9 @@
   target:
     kind: marks
     id: mark_ability_yinwang
-  icon: mark:default-ability
+  icon: mark:mark_ability_yinwang
 - id: marks.mark_emblem_yinbo
   target:
     kind: marks
     id: mark_emblem_yinbo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yinbo

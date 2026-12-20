@@ -124,12 +124,12 @@
   target:
     kind: marks
     id: mark_ability_kongqi
-  icon: mark:default-ability
+  icon: mark:mark_ability_kongqi
 - id: marks.mark_emblem_zhixi
   target:
     kind: marks
     id: mark_emblem_zhixi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhixi
 - id: skills.skill_zhixi
   target:
     kind: skills

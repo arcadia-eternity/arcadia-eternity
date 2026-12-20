@@ -145,9 +145,9 @@
   target:
     kind: marks
     id: mark_ability_boyi
-  icon: mark:default-ability
+  icon: mark:mark_ability_boyi
 - id: marks.mark_emblem_xingyun
   target:
     kind: marks
     id: mark_emblem_xingyun
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xingyun

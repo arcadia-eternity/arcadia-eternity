@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_tiaotiaoshu
-  icon: mark:default-ability
+  icon: mark:mark_ability_tiaotiaoshu
 - id: marks.mark_emblem_tiaotiaoshu
   target:
     kind: marks
     id: mark_emblem_tiaotiaoshu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_tiaotiaoshu
 - id: skills.skill_biansutuji
   target:
     kind: skills

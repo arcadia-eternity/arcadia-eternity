@@ -19,3 +19,11 @@
   kind: swf
   source: https://seer2-pet-resource.yuuinih.com/public/fight/411.swf
   sha256: b415ae0b3b9041b23a1c5797786bf3a48ea8095978bfad7d05eeed6e22f0c06c
+- id: mark:mark_ability_lieyan
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1207.png
+  sha256: e87bea068733b00cac5068b960b3783f64d5be22a207372a6c54fe7f953fb816
+- id: mark:mark_emblem_dianran
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300207.png
+  sha256: 68aadc686191fe358d020265c21c647c3ebe9eab862669eb70b9fd062d45a521

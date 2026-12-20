@@ -89,9 +89,9 @@
   target:
     kind: marks
     id: mark_ability_guangming
-  icon: mark:default-ability
+  icon: mark:mark_ability_guangming
 - id: marks.mark_emblem_guangming
   target:
     kind: marks
     id: mark_emblem_guangming
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_guangming

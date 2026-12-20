@@ -108,9 +108,9 @@
   target:
     kind: marks
     id: mark_ability_shifu
-  icon: mark:default-ability
+  icon: mark:mark_ability_shifu
 - id: marks.mark_emblem_zhongxin
   target:
     kind: marks
     id: mark_emblem_zhongxin
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_zhongxin

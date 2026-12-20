@@ -114,9 +114,9 @@
   target:
     kind: marks
     id: mark_ability_dufen
-  icon: mark:default-ability
+  icon: mark:mark_ability_dufen
 - id: marks.mark_emblem_yingguang
   target:
     kind: marks
     id: mark_emblem_yingguang
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yingguang

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_shuiliu
-  icon: mark:default-ability
+  icon: mark:mark_ability_shuiliu
 - id: marks.mark_emblem_qingxi
   target:
     kind: marks
     id: mark_emblem_qingxi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_qingxi
 - id: marks.mark_shuizhichengchi
   target:
     kind: marks

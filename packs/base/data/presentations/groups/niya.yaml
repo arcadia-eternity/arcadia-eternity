@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_niya
-  icon: mark:default-ability
+  icon: mark:mark_ability_niya
 - id: marks.mark_emblem_niya
   target:
     kind: marks
     id: mark_emblem_niya
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_niya
 - id: skills.skill_bingqiu
   target:
     kind: skills

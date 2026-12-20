@@ -39,3 +39,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3588.png
   sha256: 07f30263e5d098ea739d0276b8509c6bbd634368375960dc77c5dc7d11a60e29
+- id: mark:mark_ability_nujie
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1201.png
+  sha256: 9ca72f56256c7a287fa652ba7ee6fc8ea363034e0fb7bd120388a87f7a073684
+- id: mark:mark_emblem_ninu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300201.png
+  sha256: e106d0782e7b195bc2f4dfa9cae7b1a90acdf0a1fc7e71c4a68b94d197698897
