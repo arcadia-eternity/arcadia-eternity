@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.0.1...arcadia-eternity-v7.1.0) (2026-12-20)
+
+
+### ✨ Features
+
+* **ci:** automatically submit BiliToy previews for release review ([8945c04](https://github.com/arcadia-eternity/arcadia-eternity/commit/8945c0410a80dba0e1a5286a87caf47c372d4dfa))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** avoid false Toy submission failures when parsing review status ([82c6b6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/82c6b6df789bedbae766bb43d01542486f82e528))
+* **content:** decouple engine compatibility from application releases ([a697b6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/a697b6ecfd48f243e87b93db24b2760d59e721c7))
+* **expedition:** delay high-stat encounters and improve reserve growth ([d908c19](https://github.com/arcadia-eternity/arcadia-eternity/commit/d908c19c9d29c381d6bf58f5763cc21bfe3d9082))
+
 ## [7.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.0.0...arcadia-eternity-v7.0.1) (2026-12-20)
 
 
