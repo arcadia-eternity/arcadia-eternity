@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { generateKeyPairSync, privateDecrypt } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -169,4 +169,33 @@ echo '${JSON.stringify({ preview_url: url })}'
     url,
   )
   assert.doesNotMatch(readFileSync(summary, 'utf8'), /preview\/test-fixture|simulated-error-stream|offline-fixture/)
+})
+
+test('preview failures report the upload stage without exposing CLI output', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'expedition-upload-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  mkdirSync(join(dir, 'package'))
+  writeFileSync(join(dir, 'package/expedition-toy.zip'), 'zip')
+  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+  writeFileSync(
+    join(dir, 'toy'),
+    '#!/bin/sh\necho private-output\necho "upload/init failed: private-error" >&2\nexit 4\n',
+    {
+      mode: 0o700,
+    },
+  )
+  const result = spawnSync('bash', ['-c', workflow('expedition-toy').jobs.upload.steps.at(-1).run], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      PATH: process.env.PATH,
+      TOY_SESSION_TOKEN: 'offline-fixture',
+      TOY_ID: '1',
+      RUNNER_TEMP: dir,
+      PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
+    },
+  })
+  assert.equal(result.status, 1)
+  assert.match(result.stdout, /Toy upload\/init failed for 3 bytes/)
+  assert.doesNotMatch(result.stdout + result.stderr, /private-output|private-error|offline-fixture/)
 })

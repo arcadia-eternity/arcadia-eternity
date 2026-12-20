@@ -8,6 +8,10 @@
 - 在该环境保存变量 `TOY_ID`、`TOY_PREVIEW_PUBLIC_KEY` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
 - 预览地址在运行日志中以 RSA-OAEP/SHA-256 密文记录。使用配对的本地私钥 `~/.toy/expedition/preview-key.pem`，限制为本人可读，禁止上传仓库、Actions 或产物。
 
+## 背景音乐
+
+Toy 按需读取 `seer2-resource.yuuinih.com` 上的原始 MP3。BGM_1002 至 BGM_1005 复用基础包的 `music/battle/` 原文件。发布其他新曲或替换音频时，先将原文件放入 `arcadia-eternity/seer2-resource` 的 `music/expedition/<文件 SHA-256>/<文件名>`，确认线上文件摘要与本地一致后再发布 Toy。保留旧摘要目录供已发布版本使用。按钮音效随 ZIP 分发。
+
 ## 本地复核
 
 在干净工作区使用 Node 24，依次运行

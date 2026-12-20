@@ -104,7 +104,7 @@ function boundedJson(value: unknown): string {
     if (!item || typeof item !== 'object' || ancestors.has(item)) invalid()
     if (!Array.isArray(item) && ![Object.prototype, null].includes(Object.getPrototypeOf(item))) invalid()
     const entries = Object.entries(item)
-    if (entries.length > 20_000) invalid()
+    if (!Array.isArray(item) && entries.length > 20_000) invalid()
     ancestors.add(item)
     for (const [key, child] of entries) {
       if (key.length > 256 || ['__proto__', 'constructor', 'prototype'].includes(key)) invalid()
@@ -213,7 +213,7 @@ async function checkedReference(value: unknown): Promise<PersonalEnvironmentRefe
 
 function checkedAssets(value: unknown): Map<string, { mime: string; bytes: Uint8Array }> {
   if (value === undefined) return new Map()
-  if (!Array.isArray(value) || value.length > 4096) invalid()
+  if (!Array.isArray(value)) invalid()
   const assets = new Map<string, { mime: string; bytes: Uint8Array }>()
   for (const asset of value) {
     if (
@@ -329,7 +329,7 @@ async function validateBundle(value: unknown) {
     invalid()
   const assets = checkedAssets(value.assets)
   if (value.media !== undefined) {
-    if (!Array.isArray(value.media) || value.media.length > 4096) invalid()
+    if (!Array.isArray(value.media)) invalid()
     for (const row of value.media) {
       if (
         !record(row) ||

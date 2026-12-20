@@ -4,6 +4,7 @@ import { SpeciesSchema, SkillSchema, parseWithErrors } from '@arcadia-eternity/s
 import { createHash } from 'node:crypto'
 import type { ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
 import { environmentServerUrl, listServerEnvironments, prepareServerEnvironment } from '../serverEnvironment'
+import { validateEnvironmentDescriptor } from '../serverContentValidation'
 
 const bytes = new Uint8Array([1, 2, 3])
 const hash = createHash('sha256').update(bytes).digest('hex')
@@ -25,6 +26,20 @@ const descriptor: ServerEnvironmentDescriptor = {
     },
   ],
 }
+
+it('checks every resource in large local and remote catalogs', () => {
+  const resources = Array.from({ length: 4097 }, (_, i) => ({ ...descriptor.resources[0], id: 'icon-' + i }))
+  const remoteResources = Array.from({ length: 20001 }, (_, i) => ({
+    projectId: 'sample-pack',
+    id: 'track-' + i,
+    url: 'https://media.test/' + i,
+  }))
+  const catalog = { ...descriptor, resources, remoteResources }
+  validateEnvironmentDescriptor(catalog)
+  remoteResources[20000].url = 'file:///track'
+  expect(() => validateEnvironmentDescriptor(catalog)).toThrow('服务器远程资源地址无效')
+})
+
 const { effect: _effect, ...skill } = parseWithErrors(SkillSchema, { id: 'sample:strike' })
 const content = {
   effectIds: ['sample:strike'],

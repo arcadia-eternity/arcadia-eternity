@@ -90,7 +90,7 @@ function invalid(): never {
 /** Bound all untrusted JSON, including ignored properties, before schema traversal or formatting. */
 export function validateMetadataTree(value: unknown): void {
   let nodes = 0
-  const visit = (item: unknown, depth: number) => {
+  const visit = (item: unknown, depth: number, resourceList = false) => {
     if (++nodes > 500_000 || depth > 16) invalid()
     if (typeof item === 'string') {
       if (item.length > 16_384) invalid()
@@ -102,7 +102,8 @@ export function validateMetadataTree(value: unknown): void {
       return
     }
     if (Array.isArray(item)) {
-      if (item.length > 20_000) invalid()
+      // Resource catalogs grow with content. The total node and transport byte budgets still apply.
+      if (item.length > 20_000 && !resourceList) invalid()
       for (const value of item) visit(value, depth + 1)
       return
     }
@@ -111,7 +112,7 @@ export function validateMetadataTree(value: unknown): void {
     if (entries.length > 20_000) invalid()
     for (const [key, value] of entries) {
       if (key.length > 256 || ['__proto__', 'prototype', 'constructor'].includes(key)) invalid()
-      visit(value, depth + 1)
+      visit(value, depth + 1, ['resources', 'remoteResources', 'files', 'remote'].includes(key))
     }
   }
   visit(value, 0)
@@ -157,9 +158,7 @@ export function validateEnvironmentDescriptor(value: unknown): asserts value is 
     !Array.isArray(descriptor.packages) ||
     descriptor.packages.length > 256 ||
     !Array.isArray(descriptor.resources) ||
-    descriptor.resources.length > 4096 ||
-    (descriptor.remoteResources !== undefined &&
-      (!Array.isArray(descriptor.remoteResources) || descriptor.remoteResources.length > 4096))
+    (descriptor.remoteResources !== undefined && !Array.isArray(descriptor.remoteResources))
   )
     invalid()
   const projects = new Set<string>()
