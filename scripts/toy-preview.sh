@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print only the decrypted URL on stdout. The run ID on stderr can pin a specific build.
+# Print only the preview URL on stdout. The run ID on stderr can pin a specific build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 target=${1:-}
@@ -18,7 +18,14 @@ fi
 source_run=$(GITHUB_REF_NAME="$branch" RELEASE_TAG="$tag" PREVIEW_RUN="$run_id" node scripts/resolve-toy-preview.mjs)
 read -r run attempt <<< "$source_run"
 echo "预览运行 ID $run" >&2
-gh run view "$run" --log --attempt "$attempt" |
+logs=$(gh run view "$run" --log --attempt "$attempt")
+url=$(sed -nE 's|^.*Toy preview: (https://www\.bilibili\.com/toy/preview/[^[:space:]]+)[[:space:]]*$|\1|p' <<< "$logs")
+if [[ -n "$url" ]]; then
+  printf '%s\n' "$url"
+  exit 0
+fi
+# Older runs only logged encrypted previews.
+printf '%s\n' "$logs" |
   sed -nE 's/^.*Toy preview \(encrypted\): ([A-Za-z0-9+\/=]+)$/\1/p' |
   openssl base64 -d -A |
   openssl pkeyutl -decrypt -inkey "$HOME/.toy/expedition/preview-key.pem" \

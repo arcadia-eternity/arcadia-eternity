@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { generateKeyPairSync, privateDecrypt } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -109,7 +108,7 @@ test('the uploader has no checkout or author scripts, and review is an independe
   }
   assert.doesNotMatch(JSON.stringify(preview), /--yes/)
   assert.match(JSON.stringify(review.jobs.submit), /--yes/)
-  assert.match(preview.jobs.upload.steps.at(-1).run, /pkeyutl -encrypt/)
+  assert.doesNotMatch(JSON.stringify(preview.jobs.upload), /TOY_PREVIEW_PUBLIC_KEY|pkeyutl/)
   assert.match(preview.jobs.verify.steps.map(s => s.run).join('\n'), /build:expedition:toy[\s\S]*toy_doctor\.py/)
 })
 test('the standalone Toy build refreshes workspace dependencies before bundling', () => {
@@ -131,10 +130,9 @@ test('joint tags dispatch one client preview and npm retries dispatch none', () 
   assert.match(dispatch.steps[0].env.TAG, /client_release \|\| needs.release.outputs.base_tag/)
 })
 
-test('the preview shell emits only OAEP ciphertext and suppresses the CLI error stream', t => {
+test('the preview shell prints the preview URL without a key and suppresses the CLI error stream', t => {
   const dir = mkdtempSync(join(tmpdir(), 'expedition-preview-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
-  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   const url = 'https://www.bilibili.com/toy/preview/test-fixture'
   const summary = join(dir, 'summary')
   // Exercise the actual upload step without credentials, network, or a live Toy binary.
@@ -154,21 +152,14 @@ echo '${JSON.stringify({ preview_url: url })}'
       TOY_SESSION_TOKEN: 'offline-fixture',
       TOY_ID: '1',
       RUNNER_TEMP: dir,
-      PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
       GITHUB_STEP_SUMMARY: summary,
       GITHUB_RUN_ID: '421',
     },
   })
   assert.equal(result.status, 0, result.stderr)
   assert.equal(result.stderr, '')
-  const out = result.stdout.trim()
-  const match = /^Toy preview \(encrypted\): ([A-Za-z0-9+/=]+)$/.exec(out)
-  assert.ok(match)
-  assert.equal(
-    privateDecrypt({ key: privateKey, oaepHash: 'sha256' }, Buffer.from(match[1], 'base64')).toString().trim(),
-    url,
-  )
-  assert.doesNotMatch(readFileSync(summary, 'utf8'), /preview\/test-fixture|simulated-error-stream|offline-fixture/)
+  assert.equal(result.stdout.trim(), `Toy preview: ${url}`)
+  assert.equal(readFileSync(summary, 'utf8').trim(), `本次预览 · <${url}>`)
 })
 
 test('preview failures report the upload stage without exposing CLI output', t => {
@@ -176,7 +167,6 @@ test('preview failures report the upload stage without exposing CLI output', t =
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   mkdirSync(join(dir, 'package'))
   writeFileSync(join(dir, 'package/expedition-toy.zip'), 'zip')
-  const { publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
   writeFileSync(
     join(dir, 'toy'),
     '#!/bin/sh\necho private-output\necho "upload/init failed: private-error" >&2\nexit 4\n',
@@ -192,7 +182,6 @@ test('preview failures report the upload stage without exposing CLI output', t =
       TOY_SESSION_TOKEN: 'offline-fixture',
       TOY_ID: '1',
       RUNNER_TEMP: dir,
-      PUBLIC_KEY: publicKey.export({ type: 'spki', format: 'pem' }),
     },
   })
   assert.equal(result.status, 1)

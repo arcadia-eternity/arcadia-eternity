@@ -125,19 +125,14 @@ jobs:
         env:
           TOY_ID: ${{ vars.TOY_ID }}
           TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
-          PUBLIC_KEY: ${{ vars.TOY_PREVIEW_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
-          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/preview.pub"
-          openssl pkey -pubin -in "$RUNNER_TEMP/preview.pub" -noout
           if ! "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --json >"$RUNNER_TEMP/result.json" 2>"$RUNNER_TEMP/toy-stderr"; then
             stage=$(grep -Eo 'upload/(init|complete|part)' "$RUNNER_TEMP/toy-stderr" | head -1 || true)
             echo "::error::Toy ${stage:-update} failed for $(( $(wc -c < package/expedition-toy.zip) )) bytes"
             exit 1
           fi
-          jq -er '.preview_url | select(startswith("https://www.bilibili.com/toy/preview/"))' "$RUNNER_TEMP/result.json" |
-            openssl pkeyutl -encrypt -pubin -inkey "$RUNNER_TEMP/preview.pub" -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 |
-            openssl base64 -A > "$RUNNER_TEMP/preview.b64"
-          echo "Toy preview (encrypted): $(cat "$RUNNER_TEMP/preview.b64")"
-          echo "本次预览 · \`bash scripts/toy-preview.sh $GITHUB_RUN_ID\`" >> "$GITHUB_STEP_SUMMARY"
+          url=$(jq -er '.preview_url | select(startswith("https://www.bilibili.com/toy/preview/") and (test("[[:space:][:cntrl:]<>]") | not))' "$RUNNER_TEMP/result.json")
+          echo "Toy preview: $url"
+          echo "本次预览 · <$url>" >> "$GITHUB_STEP_SUMMARY"

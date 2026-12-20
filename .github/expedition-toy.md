@@ -5,8 +5,8 @@
 ## 配置
 
 - 将两个发布工作流合并到默认分支后才能通过 Actions 手动触发。在 GitHub Environment `expedition-toy` 的部署分支规则中单独允许 `codex/expedition-release`。默认分支启用预览后，再单独允许 `main`。
-- 在该环境保存变量 `TOY_ID`、`TOY_PREVIEW_PUBLIC_KEY` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
-- 预览地址在运行日志中以 RSA-OAEP/SHA-256 密文记录。使用配对的本地私钥 `~/.toy/expedition/preview-key.pem`，限制为本人可读，禁止上传仓库、Actions 或产物。
+- 在该环境保存变量 `TOY_ID` 和密钥 `TOY_SESSION_TOKEN`。只有上传和提审任务使用该环境，两者都不检出源码。构建和回归环节拿不到部署凭据。
+- 新预览地址以明文写入 Actions 日志和运行摘要，所有能查看运行记录的人都能看到链接。
 
 ## 背景音乐
 
@@ -26,6 +26,6 @@ pnpm build:expedition:toy
 
 ## 预览和提审
 
-1. 预览成功后在本机运行 `bash scripts/toy-preview.sh <运行 ID>`。也可传入分支或发版标签查找成功预览。标准输出包含可访问地址，避免在 CI 或共享终端执行。
+1. 在运行摘要中打开预览，或运行 `bash scripts/toy-preview.sh <运行 ID>`。也可传入分支或发版标签。读取历史加密日志仍需本地私钥 `~/.toy/expedition/preview-key.pem`。
 2. 复核预览、构建提交和 ZIP 摘要。Actions 产物保留 14 天。产物过期时重新预览。
 3. 获得提审授权后，手动运行 `Expedition Toy · 提交审核`。可指定预览运行 ID 或主线发版标签，两者留空则选择当前提交。提审仅使用成功上传步骤对应的 ZIP，核对仓库、分支、来源提交、标签和 SHA-256。普通分支若在审批期间前移，须重新预览。禁止用 rerun 重复提审。
