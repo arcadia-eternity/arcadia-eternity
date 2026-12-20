@@ -103,6 +103,9 @@ it('keeps the invited speaker local to that event, and identifies each victory c
 it('resolves the standard encounters without requiring a generic fallback or consulting wall time', () => {
   const events = standardEvents(new Map(), new Map([[phantom, phantom]]))
   expect(events.some(e => e.id === 'invasion')).toBe(true)
+  expect(eventScene('quest-leads', undefined, undefined, 'grass')).toMatchObject({ place: 'spring', actor: 'fisher' })
+  expect(eventScene('guest-stories', undefined, undefined, 'water').place).toBe('water-battle')
+  expect(eventScene('guest-stories', undefined, '能源之潮', 'water').place).toBe('tide')
   for (const event of events) {
     const scene = eventScene(event.id)
     expect(scene.place ?? scene.backdrop, event.id).toBeTruthy()

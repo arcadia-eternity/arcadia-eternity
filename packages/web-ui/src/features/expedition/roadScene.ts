@@ -59,6 +59,7 @@ const events = new Map<string, Scenery>([
   ['imperial-blade-finish', { backdrop: 'bg:fire', mood: 'gold' }],
   ['track-champions', { place: track }],
   ['satan-dawn', { place: rift, prop: shadow }],
+  ['quest-leads', { place: spring, actor: fisher }],
   ['fire-bait', { backdrop: 'bg:fire' }],
   ['fire-fishing', { backdrop: 'bg:fire' }],
   ['yite-research', { backdrop: 'bg:laboratory', species: 'pet_yite' }],
@@ -140,7 +141,7 @@ export function eventDialogue(id: string, arrival: boolean): readonly string[] |
 }
 
 export function eventScene(id: string, speaker?: string, location?: string, region?: string): Scenery {
-  const scene = events.get(id) ?? (region ? { place: journeyBackdrop(region, location) } : {})
+  const scene = events.get(id) ?? (region || id === 'guest-stories' ? { place: journeyBackdrop(region, location) } : {})
   const place = location ? backdropByLocation.get(location) : undefined
   const art = place ? { ...scene, place, backdrop: undefined } : scene
   return speaker ? { ...art, actor: undefined, species: speaker } : art
