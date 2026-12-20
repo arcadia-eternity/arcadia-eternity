@@ -32,7 +32,7 @@ it('uses original item names and fixed HP recovery for ordinary medicines', () =
   } as unknown as ExpeditionContent
   const bonuses = standardRewards.benefits(c.run)
   const recover = (id: string) => standardRewards.item(id).apply(c, 'lead', bonuses, content).run.team[0].hp
-  expect(recover('potion')).toBeCloseTo(0.24)
+  expect(recover('potion')).toBeCloseTo(0.27)
   expect(recover('potion.large')).toBeCloseTo(0.4)
   expect(recover('potion.full')).toBeCloseTo(0.8)
   const fruit = standardRewards.item('training.level')

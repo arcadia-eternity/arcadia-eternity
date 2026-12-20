@@ -196,7 +196,7 @@ export const standardEconomy: Economy = {
     mythic: { weight: 1, price: 20 },
   },
   items: [
-    medicine('potion', '初级体力药剂', 'common', 2, 20),
+    medicine('potion', '初级体力药剂', 'common', 2, 35),
     medicine('potion.large', '高级体力药剂', 'rare', 4, 100),
     medicine('potion.full', '超级体力药剂', 'epic', 5, 300),
     {
