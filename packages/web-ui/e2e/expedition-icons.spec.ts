@@ -23,6 +23,18 @@ test('expedition gems and emblems load transparent artwork and missing gems show
     'training.iv.high',
     'training.iv.supreme',
     'flywheel',
+    'radar',
+    'effort-amplifier',
+    'incubator',
+    'extension',
+    'medical-amp',
+    'advanced-catcher',
+    'emblem-sensor',
+    'scanner',
+    'potential',
+    'baton',
+    'coin-bell',
+    'treasure-bowl',
   ]) {
     const icon = page.locator(`[data-icon="${name}"] img`)
     await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)

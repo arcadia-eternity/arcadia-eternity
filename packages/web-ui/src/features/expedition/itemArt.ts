@@ -34,7 +34,7 @@ export interface ItemIcon {
 const original = (id: number): ItemIcon => ({ asset: 'items-' + id })
 
 const relics: Record<string, ItemIcon> = {
-  'medical-amp': original(200014),
+  'medical-amp': original(400223),
   flywheel: original(400026),
   barrier: original(100505),
   'bare-ring': original(400426),
@@ -46,23 +46,23 @@ const relics: Record<string, ItemIcon> = {
   'effort-amplifier': original(200605),
   'experience-amplifier': original(200207),
   'emblem-sensor': original(400062),
-  radar: original(400395),
+  radar: original(401023),
   atlas: original(400386),
-  scanner: original(100210),
-  potential: original(400264),
+  scanner: { asset: 'items-scanner' },
+  potential: { asset: 'items-potential' },
   homebell: original(401300),
   dew: original(400096),
-  baton: original(100647),
+  baton: { asset: 'items-baton' },
   battery: original(401091),
-  extension: original(100400),
-  'coin-bell': original(206576),
-  'treasure-bowl': original(606739),
+  extension: original(401319),
+  'coin-bell': { asset: 'items-coin-bell' },
+  'treasure-bowl': { asset: 'items-treasure-bowl' },
   hourglass: original(400348),
   'gold-capsule': { asset: 'capsules-200004' },
   'guild-card': original(400236),
   'lucky-coin': original(401051),
-  incubator: original(400069),
-  'advanced-catcher': original(400311),
+  incubator: original(607010),
+  'advanced-catcher': original(400605),
 }
 
 const gems: Record<string, number> = {

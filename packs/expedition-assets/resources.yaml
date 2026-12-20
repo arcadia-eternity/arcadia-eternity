@@ -373,3 +373,33 @@
 - id: expedition-items-201119
   kind: image
   source: assets/items/201119.webp
+- id: expedition-items-401023
+  kind: image
+  source: assets/items/401023.webp
+- id: expedition-items-607010
+  kind: image
+  source: assets/items/607010.webp
+- id: expedition-items-401319
+  kind: image
+  source: assets/items/401319.webp
+- id: expedition-items-400223
+  kind: image
+  source: assets/items/400223.webp
+- id: expedition-items-400605
+  kind: image
+  source: assets/items/400605.webp
+- id: expedition-items-scanner
+  kind: image
+  source: assets/items/scanner.webp
+- id: expedition-items-potential
+  kind: image
+  source: assets/items/potential.webp
+- id: expedition-items-baton
+  kind: image
+  source: assets/items/baton.webp
+- id: expedition-items-coin-bell
+  kind: image
+  source: assets/items/coin-bell.webp
+- id: expedition-items-treasure-bowl
+  kind: image
+  source: assets/items/treasure-bowl.webp
