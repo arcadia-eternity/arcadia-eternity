@@ -93,6 +93,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     preferredMotion.value === 'reduce' ? 'reduced' : gameSettingStore.battleMotion,
   )
   const battleViewRef = useTemplateRef<HTMLElement>('battleViewRef')
+  const feedbackRef = useTemplateRef<HTMLElement>('feedbackRef')
   const battleCameraRef = useTemplateRef<HTMLElement>('battleCameraRef')
   const backgroundContainerRef = useTemplateRef<HTMLElement>('backgroundContainerRef')
   const leftPetRef = useTemplateRef<InstanceType<typeof PetSprite>>('leftPetRef')
@@ -126,6 +127,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     () => animationController?.gsapManager,
     effectiveMotion,
     battleCameraRef as Ref<HTMLElement | null>,
+    feedbackRef,
   )
   const { playSkillSound, playPetSound, playVictorySound, prepareVictorySound } = useSound()
   let battleDisposed = false

@@ -14,6 +14,38 @@
   translate: -50% -50%;
   scale: var(--scene-scale);
 }
+/* The scaled scene creates a stacking context below the HUD. Keep transient
+   feedback above it, without intercepting taps on marks or changing pet anchors. */
+.battle-portrait .battle-feedback {
+  position: absolute;
+  inset: calc(var(--header-height) + var(--status-height)) 0 var(--status-height);
+  z-index: 41;
+  pointer-events: none;
+}
+.battle-portrait .battle-feedback .battle-skill-callout {
+  top: auto;
+  bottom: 5px;
+  width: 45%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 2px 6px;
+  font-size: 14px;
+  line-height: 20px;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 4px #000;
+}
+.battle-portrait .battle-feedback [data-battle-effect='damage'] {
+  /* Align the animation's 28% starting line with the middle of the open field. */
+  position: absolute;
+  width: 1600px;
+  height: 900px;
+  left: 50%;
+  top: 50%;
+  translate: -50% -28%;
+  transform-origin: 50% 28%;
+  scale: var(--scene-scale);
+}
 .battle-shell.battle-portrait .battle-roster {
   display: none;
 }
