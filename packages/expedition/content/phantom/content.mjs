@@ -4,10 +4,10 @@ export const namespace = 'expedition-phantom'
 export const speciesId = 'pet_yinglingdehuanshi'
 export const manifest = {
   name: '@arcadia-eternity/expedition-phantom',
-  version: '1.0.0',
+  version: '1.0.1',
   private: true,
   type: 'module',
-  engines: { arcadia: '^6.29.0' },
+  engines: { arcadia: '^6.29.0 || ^7.0.0' },
   arcadia: {
     formatVersion: 1,
     projectId: namespace,
@@ -18,7 +18,7 @@ export const manifest = {
     effectArtifact: 'dist/arcadia-effects.json',
   },
   arcadiaDisplayName: { defaultLocale: 'zh-CN', names: { 'zh-CN': '影灵的幻视' } },
-  dependencies: { '@arcadia-eternity/data-pack-base': '^6.13.0' },
+  dependencies: { '@arcadia-eternity/data-pack-base': '^6.13.0 || ^7.0.0' },
 }
 const ref = (kind, id) => ({ $ref: { projectId: namespace, kind, id } })
 const behavior = id => ({ useId: id, definitionId: ref('behavior', id) })

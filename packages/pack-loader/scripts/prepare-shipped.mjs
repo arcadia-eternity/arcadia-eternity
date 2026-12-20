@@ -1,6 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
+import { gunzipSync } from 'node:zlib'
+import { unpackTar } from 'modern-tar'
+import semver from 'semver'
 import { packPhantom } from './pack-phantom.mjs'
 
 const root = new URL('../src/npm/shipped/', import.meta.url)
@@ -33,7 +36,7 @@ async function prepare(pin) {
   const cached = await readFile(file).catch(error => {
     if (error.code !== 'ENOENT') throw error
   })
-  if (cached && digest(cached) === integrity) return
+  if (cached && digest(cached) === integrity) return cached
   for (let i = 0; i < 3; i++) {
     try {
       const response = await fetch(resolved, { signal: AbortSignal.timeout(45000), redirect: 'error' })
@@ -41,7 +44,7 @@ async function prepare(pin) {
       const bytes = new Uint8Array(await response.arrayBuffer())
       if (digest(bytes) !== integrity) throw Error('SHA-512 mismatch')
       await save(file, bytes)
-      return
+      return bytes
     } catch (error) {
       if (i === 2) throw Error(`Cannot prepare ${name}@${version}: ${error.message}`, { cause: error })
       await delay(1000 * (i + 1))
@@ -70,4 +73,22 @@ if (process.argv.includes('--update-phantom')) {
 if (digest(phantom) !== pin.integrity)
   throw Error('Phantom sources changed. Review them and run prepare-shipped.mjs --update-phantom')
 await save(new URL('expedition-phantom.tgz', root), phantom)
-await Promise.all([...pins.values()].map(prepare))
+const client = JSON.parse(await readFile(new URL('../../../package.json', import.meta.url), 'utf8'))
+const base = JSON.parse(await readFile(new URL('../../../packs/base/package.json', import.meta.url), 'utf8'))
+async function checkCompatibility(pin, bytes) {
+  const files = await unpackTar(gunzipSync(bytes), { strict: true })
+  const entry = files.find(file => file.header.name === 'package/package.json')
+  if (!entry?.data) throw Error('Missing bundled manifest: ' + pin.name)
+  const manifest = JSON.parse(new TextDecoder().decode(entry.data))
+  if (manifest.name !== pin.name || manifest.version !== pin.version)
+    throw Error('Unexpected bundled package: ' + pin.name)
+  for (const [name, version, range] of [
+    ['Arcadia', client.version, manifest.engines?.arcadia],
+    [base.name, base.version, manifest.dependencies?.[base.name]],
+  ]) {
+    if (!range || !semver.satisfies(version, range))
+      throw Error(`${pin.name}@${pin.version} requires ${name} ${range}, found ${version}`)
+  }
+}
+await checkCompatibility(pin, phantom)
+await Promise.all([...pins.values()].map(async item => checkCompatibility(item, await prepare(item))))

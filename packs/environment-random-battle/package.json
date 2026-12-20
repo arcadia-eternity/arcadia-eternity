@@ -9,12 +9,12 @@
     "@arcadia-eternity/data-pack-base": "workspace:*"
   },
   "engines": {
-    "arcadia": "^6.25.0"
+    "arcadia": "^7.0.0"
   },
   "arcadiaShippedDependencies": {
-    "@arcadia-eternity/golden-zodiac-community": "0.1.8",
-    "@arcadia-eternity/seven-purgatories-community": "0.1.7",
-    "@arcadia-eternity/celestial-guardians-community": "0.1.9"
+    "@arcadia-eternity/golden-zodiac-community": "0.1.9",
+    "@arcadia-eternity/seven-purgatories-community": "0.1.8",
+    "@arcadia-eternity/celestial-guardians-community": "0.1.10"
   },
   "arcadiaEnvironment": {
     "schemaVersion": 2,

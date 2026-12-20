@@ -69,14 +69,15 @@ async function checkRanges(directory, baseCommit) {
   const source = contentChanged ? baseManifest : `${ref}:${baseManifest}`
   const selected = contentChanged ? base : readGitJson(directory, source)
   assertOfficialContentPackage(selected, baseDirectory, candidate.packs, source)
+  assertArcadiaEngineRange(version, selected.engines?.arcadia, source)
   for (const presetDirectory of officialContentDirectories(contentChanged ? undefined : ref, directory).slice(1)) {
     const path = `${presetDirectory}/package.json`
     const source = contentChanged ? path : `${ref}:${path}`
     const preset = contentChanged ? await readJson(path) : readGitJson(directory, source)
     assertOfficialContentPackage(preset, presetDirectory, candidate.packs, source)
+    assertArcadiaEngineRange(version, preset.engines?.arcadia, source)
   }
   const range = selected.engines?.arcadia
-  assertArcadiaEngineRange(version, range, source)
   console.log(`Production base ${tag}: Arcadia ${version} satisfies ${range}`)
 }
 

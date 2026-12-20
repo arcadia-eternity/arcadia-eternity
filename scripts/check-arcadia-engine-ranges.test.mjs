@@ -162,6 +162,7 @@ async function runReleaseCheck(
     taggedContent = publishedContent,
     tagVersion = taggedContent,
     baseVersion = content,
+    presetRange = range,
     presetVersion = content,
     taggedPresetVersion = taggedContent,
     rootVersion = client,
@@ -177,7 +178,7 @@ async function runReleaseCheck(
   const presets = version =>
     environmentDirectories.map(directory => [
       `packs/${directory}/package.json`,
-      { name: `@arcadia-eternity/${directory}`, version },
+      { name: `@arcadia-eternity/${directory}`, version, engines: { arcadia: presetRange } },
     ])
   git('init', '--quiet')
   await writeManifests(directory, [
@@ -296,4 +297,10 @@ test('rejects a tagged base package whose version disagrees with its tag', async
   const result = await runReleaseCheck(t, { client: '5.10.0', tagRange: '^5.0.0', tagVersion: '5.2.0' })
   assert.equal(result.status, 1)
   assert.equal(result.stderr.trim(), `${taggedBase} must declare @arcadia-eternity/data-pack-base@${publishedContent}`)
+})
+
+test('rejects an environment that excludes the release client', async t => {
+  const result = await runReleaseCheck(t, { content: '5.2.2', presetRange: '^4.0.0' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /environment-default.*requires Arcadia \^4\.0\.0/)
 })
