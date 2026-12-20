@@ -1,0 +1,496 @@
+/* 390 logical units wide on phones. The scene keeps the engine's 1600 × 900
+   surface, independent of the status panels and the number of commands. */
+.battle-shell.battle-portrait {
+  /* Keep the visible field close to a landscape frame, even on tall phones. */
+  --dock-height: max(352px, calc(25% + 182px), calc(100% - 388px));
+  --header-height: 38px;
+  --status-height: 87px;
+}
+.battle-shell.battle-portrait .battle-stage {
+  bottom: var(--dock-height);
+}
+.battle-shell.battle-portrait .battle-scene {
+  inset: calc(50% + var(--header-height) / 2) auto auto 50%;
+  translate: -50% -50%;
+  scale: var(--scene-scale);
+}
+.battle-shell.battle-portrait .battle-roster {
+  display: none;
+}
+.battle-shell.battle-portrait .battle-hud {
+  display: block;
+  inset: 0;
+}
+.battle-shell.battle-portrait .battle-hud__center {
+  width: 100%;
+  gap: 0;
+}
+.battle-shell.battle-portrait .battle-hud__plate {
+  height: var(--header-height);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 74px;
+  gap: 10px;
+}
+.battle-shell.battle-portrait .battle-hud__round {
+  gap: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.battle-shell.battle-portrait .battle-hud__round strong {
+  font-size: 20px;
+}
+.battle-shell.battle-portrait .battle-hud__round:before,
+.battle-shell.battle-portrait .battle-hud__round:after {
+  display: none;
+}
+.battle-shell.battle-portrait .battle-hud__timers {
+  gap: 0 6px;
+}
+.battle-shell.battle-portrait .battle-hud__timers > div {
+  font-size: 11px;
+}
+.battle-shell.battle-portrait .battle-hud__marks {
+  position: absolute;
+  top: calc(var(--header-height) + var(--status-height));
+  max-width: 88%;
+  justify-content: safe center;
+  scrollbar-width: none;
+  flex-wrap: nowrap;
+  overflow: auto;
+  padding: 2px 8px;
+}
+.battle-portrait .battle-hud__marks > * {
+  flex: none;
+}
+.battle-shell.battle-portrait .battle-hud__marks .battle-mark__trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  height: 30px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.battle-portrait .battle-hud__marks .battle-mark__icon {
+  width: 26px;
+  height: 26px;
+}
+.battle-portrait .battle-hud__marks .battle-mark__stack {
+  position: static;
+}
+.battle-shell.battle-portrait .battle-status {
+  position: absolute;
+  width: 335px;
+  height: var(--status-height);
+}
+.battle-shell.battle-portrait .battle-status--right {
+  top: var(--header-height);
+  right: 6px;
+}
+.battle-shell.battle-portrait .battle-status--left {
+  bottom: 0;
+  left: 6px;
+}
+.battle-shell.battle-portrait .battle-status .battle-status__panel {
+  scale: 0.78;
+}
+.battle-shell.battle-portrait .battle-status .battle-status__marks {
+  display: flex;
+  top: 73px;
+  width: 338px;
+  overflow-x: auto;
+  gap: 5px;
+  scrollbar-width: none;
+}
+.battle-shell.battle-portrait .battle-status .battle-status__marks > * {
+  flex: none;
+}
+.battle-shell.battle-portrait .battle-status .battle-status__marks .battle-mark__trigger {
+  width: 37px;
+  height: 37px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-status__marks {
+  top: 0;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-status__portrait-anchor {
+  top: 31px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-status__name {
+  top: 4px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-status__level {
+  top: 42px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-status__element {
+  top: 41px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-bars__row--hp {
+  top: 82px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-bars__row--rage {
+  top: 65px;
+}
+.battle-shell.battle-portrait .battle-status--left .battle-bars__visual {
+  scale: 1 -1;
+}
+.battle-shell.battle-portrait .battle-dock {
+  margin: auto;
+  width: min(100%, 460px);
+  height: var(--dock-height);
+  padding: 0 8px 6px;
+  gap: 4px;
+  grid-template: 30px 54px minmax(0, 1fr) / minmax(0, 1fr);
+  background: linear-gradient(#071421 28px, #21364a 28px, #102331 88px, #081421);
+  border-radius: 14px;
+}
+.battle-shell.battle-portrait .battle-dock__log {
+  grid-area: 1/1;
+}
+.battle-summary {
+  display: block;
+  width: 100%;
+  height: 100%;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #cde0ed;
+  font-size: 13px;
+}
+.battle-summary:before {
+  content: '›';
+  color: #6ff;
+  margin-right: 8px;
+}
+.battle-shell.battle-portrait .battle-dock__toolbar {
+  grid-area: 2/1;
+  justify-content: center;
+  gap: 4px;
+}
+.battle-shell.battle-portrait .battle-dock__tabs {
+  width: 100%;
+  gap: 3px;
+  overflow-x: auto;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .battle-control {
+  display: block;
+  flex: 1 0 50px;
+  min-height: 52px;
+  padding: 2px;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  white-space: nowrap;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .battle-control:has(.strip) {
+  flex: 2 0 100px;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .battle-control[aria-pressed='true'] {
+  background: #102331;
+  box-shadow: inset 0 2px #6ff;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .battle-glyph {
+  display: none;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .dock-capture {
+  flex: 1 0 84px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  color: #ffdc89;
+  font-size: 16px;
+}
+.battle-shell.battle-portrait .battle-dock__tabs .dock-capture .battle-glyph {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+.battle-shell.battle-portrait .battle-dock__waiting {
+  position: absolute;
+  top: 0;
+  right: 5px;
+  background: #071421;
+  padding: 5px;
+  color: var(--battle-gold);
+  border-radius: 6px;
+}
+.battle-shell.battle-portrait .battle-dock__tools {
+  display: contents;
+}
+.battle-shell.battle-portrait .battle-dock__tools > button,
+.battle-shell.battle-portrait .command-actions > button {
+  position: fixed;
+  top: 0;
+  width: 36px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  color: #b6d7eb;
+}
+.battle-shell.battle-portrait .battle-dock__tools > .dock-fullscreen {
+  right: 3px;
+}
+.battle-shell.battle-portrait .battle-dock__tools > .dock-training {
+  right: 40px;
+}
+.battle-shell.battle-portrait .command-actions > button,
+.battle-shell.battle-portrait .battle-dock__tools > :is(.gear, .dock-log) {
+  position: absolute;
+  top: auto;
+  bottom: 14px;
+  width: 48px;
+  height: 54px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  font-size: 12px;
+  z-index: 2;
+}
+.battle-portrait .battle-dock__tools > .gear {
+  left: 6px;
+}
+.battle-portrait .command-actions > button:first-child {
+  left: 56px;
+}
+.battle-portrait .battle-dock__tools > .dock-log {
+  right: 56px;
+}
+.battle-portrait .command-actions > button:last-child {
+  right: 6px;
+  color: #ffaaaa;
+}
+.battle-shell.battle-portrait .battle-dock__tools > .gear:after {
+  content: '设置';
+  font-size: 12px;
+}
+.battle-shell.battle-portrait .battle-dock__tools > .dock-log:after {
+  content: '日志';
+  font-size: 12px;
+}
+.battle-shell.battle-portrait .battle-dock__commands {
+  grid-area: 3/1;
+  container-type: size;
+  min-height: 0;
+  align-self: stretch;
+  overflow: auto;
+}
+.battle-shell.battle-portrait
+  .battle-dock:not(.battle-dock--skills)
+  :is(.command-actions, .battle-dock__tools)
+  > button:not(.dock-training, .dock-fullscreen) {
+  bottom: 1px;
+  width: 24%;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.battle-portrait .battle-dock:not(.battle-dock--skills) .command-actions > button:first-child {
+  left: 25%;
+}
+.battle-portrait .battle-dock:not(.battle-dock--skills) .battle-dock__tools > .dock-log {
+  right: 25%;
+}
+.battle-shell.battle-portrait .battle-dock:not(.battle-dock--skills):has(.battle-dock__tools) .battle-dock__commands {
+  margin-bottom: 46px;
+}
+.battle-shell.battle-portrait .battle-dock__skills {
+  /* Leave room for two gaps while preserving the original 158 × 85 art. */
+  --row-gap: clamp(8px, calc(10cqh - 17px), 16px);
+  --slot: min(164px, calc((100cqh - 2 * var(--row-gap) - 2px) * 158 / 255));
+  grid-template-columns: repeat(2, var(--slot));
+  justify-content: center;
+  gap: var(--row-gap) 20px;
+}
+.battle-shell.battle-portrait .battle-skill-slot:nth-child(5):last-child {
+  grid-column: 1/-1;
+  width: var(--slot);
+  justify-self: center;
+}
+.battle-shell.battle-portrait .battle-skill {
+  height: auto;
+  aspect-ratio: 158/85;
+}
+.battle-shell.battle-portrait .battle-skill__name {
+  font-size: 14px;
+  line-height: 16px;
+}
+.battle-shell.battle-portrait .battle-skill__category,
+.battle-shell.battle-portrait .battle-skill__stat {
+  font-size: 12px;
+  line-height: 15px;
+}
+.battle-shell.battle-portrait .battle-skill__info {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+  right: 1px;
+  bottom: 1px;
+}
+.battle-shell.battle-portrait .battle-dock__pets {
+  min-height: 100cqh;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(5px, 4cqh, 12px) 10px;
+  align-content: safe center;
+}
+.portrait-pet {
+  width: 176px;
+  height: 59px;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  border: 1px solid #416380;
+  border-radius: 10px;
+  background: #102337;
+  font-size: 14px;
+  text-align: left;
+}
+.portrait-pet small {
+  color: #aec6dc;
+}
+.battle-shell.battle-portrait .battle-log-detail__window {
+  width: 98%;
+  height: 96%;
+}
+.battle-shell.battle-portrait .battle-log-detail__filters,
+.battle-shell.battle-portrait .battle-dock[aria-label] .battle-dock__toolbar {
+  flex-wrap: wrap;
+  padding: 4px;
+}
+.battle-shell.battle-portrait .battle-log-detail__body {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+.battle-shell.battle-portrait .battle-dock[aria-label] {
+  grid-template-rows: 30px 95px 90px 1fr;
+}
+.battle-shell.battle-portrait .battle-dock[aria-label] .battle-dock__commands {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.battle-shell.battle-portrait .battle-selection > div {
+  width: 100%;
+  max-height: 100%;
+  overflow: auto;
+}
+.battle-portrait .battle-dock__actions .battle-glyph {
+  width: 19px;
+  height: 19px;
+}
+.battle-portrait .command-actions {
+  display: contents;
+}
+.battle-portrait .battle-dock__pets .portrait-pet > div {
+  width: 42px;
+  height: 42px;
+}
+.battle-viewport:has(.battle-portrait) .battle-tooltip {
+  padding: 5px 12px;
+}
+.battle-portrait .battle-skill-slot .battle-detail-trigger {
+  display: block;
+}
+.battle-portrait .battle-degraded {
+  bottom: var(--status-height);
+  max-width: 96%;
+  white-space: nowrap;
+}
+.battle-portrait .battle-status__name {
+  font-size: 14px;
+}
+.battle-portrait .battle-status__level {
+  font-size: 12px;
+}
+.battle-portrait .battle-dock__commands .battle-skill__name {
+  font-size: 13px;
+}
+.battle-portrait .battle-notice {
+  top: calc(var(--header-height) + var(--status-height));
+  font-size: 12px;
+  width: max-content;
+}
+
+.battle-portrait .battle-loading__stage {
+  top: 50%;
+  translate: 0 -50%;
+}
+.battle-portrait .expedition-progress progress {
+  display: none;
+}
+.battle-portrait .expedition-progress {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.battle-portrait .exp-chain {
+  top: calc((100% - var(--dock-height)) / 2);
+  font-size: 14px;
+  width: max-content;
+  max-width: 100%;
+}
+.battle-portrait .stage-objective {
+  top: calc(var(--header-height) + var(--status-height));
+  font-size: 13px;
+  max-width: 95%;
+  padding: 3px 12px;
+  width: max-content;
+}
+.battle-shell.battle-portrait .tray {
+  height: 100cqh;
+  padding: 0;
+  align-content: safe center;
+  --cell-size: min(84px, (100cqh - 18px) / 3);
+  grid-template-columns: 40px repeat(3, var(--cell-size)) 40px;
+  gap: 8px;
+  justify-content: center;
+}
+.battle-shell.battle-portrait .tray .arrow {
+  grid-row: 1/4;
+  transform: none;
+}
+.battle-shell.battle-portrait .tray .arrow:first-child {
+  grid-column: 1;
+}
+.battle-shell.battle-portrait .tray .next {
+  grid-column: 5;
+}
+.battle-shell.battle-portrait .tray .cell {
+  transform: none;
+}
+.battle-shell.battle-portrait .tray .cell button {
+  /* Include the cell's border in the touch target. */
+  inset: -2px;
+}
+.battle-shell.battle-portrait .tray .tip {
+  display: none;
+}
+.battle-portrait .battle-dock__pets .portrait-pet {
+  line-height: 1.35;
+}
+
+.battle-portrait .battle-scene .battle-stage__backdrop {
+  mask-image: linear-gradient(transparent, #000 14% 86%, transparent);
+}
+.battle-portrait .battle-dock__skills {
+  height: 100%;
+  align-content: space-evenly;
+}
+.battle-portrait .battle-dock:not(.battle-dock--skills) .battle-dock__skills {
+  --slot: 151px;
+  height: auto;
+  align-content: start;
+}
+.battle-viewport:has(.battle-portrait) .battle-tooltip :is(.mb-3, .mb-2) {
+  margin-bottom: 4px;
+}
+.battle-viewport:has(.battle-portrait) .battle-tooltip .mt-4 {
+  margin-top: 6px;
+}
+.battle-portrait:has(.battle-hud__marks) .stage-objective {
+  top: calc(var(--header-height) + var(--status-height) + 36px);
+}

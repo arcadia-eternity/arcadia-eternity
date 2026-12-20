@@ -52,6 +52,13 @@ const portalPoint = ref({ x: 0, y: 0, scale: 1 })
 
 function detailBounds(container?: HTMLElement | null) {
   const host = container?.getBoundingClientRect()
+  const portrait = container?.querySelector('.battle-portrait')
+  if (portrait && host) {
+    const gap = 5 * portalScale.value
+    const top = portrait.querySelector('.battle-status--right')?.getBoundingClientRect().bottom ?? host.top
+    const bottom = portrait.querySelector('.battle-status--left')?.getBoundingClientRect().top ?? host.bottom
+    return { host, gap, left: host.left + gap, right: host.right - gap, top: top + gap, bottom: bottom - gap }
+  }
   const hud = container?.querySelector('.battle-hud')?.getBoundingClientRect()
   const dock = container?.querySelector('.battle-dock')?.getBoundingClientRect()
   const leftRoster = container?.querySelector('.battle-roster--left')?.getBoundingClientRect()
@@ -82,7 +89,10 @@ const adjustTooltipPosition = async () => {
   if (props.portal && triggerRef.value) {
     const anchor = triggerRef.value.getBoundingClientRect()
     const { host, gap, left, right, top, bottom } = detailBounds(portalContainer.value)
-    const scale = battlePortal && bottom > top ? Math.min(portalScale.value, (bottom - top) / tooltip.offsetHeight) : 1
+    const scale =
+      battlePortal && bottom > top
+        ? Math.min(portalScale.value, (bottom - top) / tooltip.offsetHeight, (right - left) / tooltip.offsetWidth)
+        : 1
     const width = tooltip.offsetWidth * scale
     const height = tooltip.offsetHeight * scale
     let x = anchor.left + (anchor.width - width) / 2

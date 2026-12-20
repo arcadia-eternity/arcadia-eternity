@@ -3,24 +3,57 @@ import { computed, nextTick, ref, watch } from 'vue'
 import BattleLogEntry from './BattleLogEntry.vue'
 import BattleFrame from './BattleFrame.vue'
 import BattleGlyph from './BattleGlyph.vue'
-import { type TimestampedBattleMessage } from '@/symbol/battlelog'
+import { BattleMessageType as Message } from '@arcadia-eternity/const'
 import { useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { useBattleViewStore } from '@/stores/battleView'
 import { useBattleStore } from '@/stores/battle'
 
+const props = defineProps<{ compact?: boolean }>()
 const gameSettingStore = useGameSettingStore()
 const battleViewStore = useBattleViewStore()
 const battleStore = useBattleStore()
 const { format } = useBattleLogFormatter()
 
-const formattedMessages = computed(() =>
-  battleStore.log.filter((msg: TimestampedBattleMessage) => gameSettingStore.visibleLogTypes.has(msg.type)).map(format),
-)
+// Pair damage only with its recorded cast, never the last skill seen on screen.
+const formattedMessages = computed(() => {
+  const casts = new Map<number, string>()
+  return battleStore.log
+    .filter(msg => gameSettingStore.visibleLogTypes.has(msg.type))
+    .map(msg => {
+      const row = format(msg)
+      if (msg.type === Message.SkillUse && msg.sequenceId !== undefined && row.summary)
+        casts.set(msg.sequenceId, row.summary)
+      if (msg.type === Message.Damage && msg.data.skillSequenceId !== undefined) {
+        const cast = casts.get(msg.data.skillSequenceId)
+        if (cast) return { ...row, summary: cast + ' → ' + row.summary }
+      }
+      return row
+    })
+})
 
+// Round bookkeeping often arrives immediately after a hit. Keep its outcome readable.
+const bookkeeping = new Set([
+  Message.TurnStart,
+  Message.TurnEnd,
+  Message.SkillUseEnd,
+  Message.RageChange,
+  Message.HpChange,
+  Message.TurnAction,
+  Message.MarkUpdate,
+  Message.EffectApply,
+])
+const latest = computed(() => {
+  const rows = formattedMessages.value
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i]
+    if (row.content && !bookkeeping.has(row.type)) return row.summary ?? row.content
+  }
+  return rows.at(-1)?.content
+})
 const logContainerRef = ref<HTMLElement | null>(null)
 watch(
-  () => formattedMessages.value.length,
+  () => (props.compact ? 0 : formattedMessages.value.length),
   async () => {
     await nextTick()
     if (logContainerRef.value) {
@@ -31,7 +64,10 @@ watch(
 </script>
 
 <template>
-  <section data-testid="battle-log-panel" class="battle-log">
+  <button v-if="compact" class="battle-summary" aria-label="战斗记录" @click="battleViewStore.openLogDetail()">
+    {{ latest || '等待战斗开始' }}
+  </button>
+  <section v-else data-testid="battle-log-panel" class="battle-log">
     <BattleFrame />
     <header class="battle-log__header">
       <span><BattleGlyph name="log" />战斗记录</span>

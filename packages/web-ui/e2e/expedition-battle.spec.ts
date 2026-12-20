@@ -149,7 +149,8 @@ test.describe('touch commands', () => {
   test('keeps the capsule tray across rotation and returns to skills without spending', async ({ page }) => {
     const { read, errors } = await setup(page)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
-    await button('继续游戏').tap()
+    await expect(page.locator('.battle-portrait')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: '皮肤' })).toHaveCount(0)
     const skill = page.locator('[data-skill-base-id="skill_shuipao"]')
     await expect(skill).toBeEnabled()
     await button('捕捉').tap()
@@ -183,6 +184,20 @@ test.describe('touch commands', () => {
         .toBe(true)
     }
     await expectFullyTappable()
+    expect((await button('捕捉').boundingBox())!.width).toBeGreaterThanOrEqual(84)
+    expect((await ball.boundingBox())!.width).toBeGreaterThanOrEqual(76)
+    const cells = await page
+      .locator('.tray .cell')
+      .evaluateAll(nodes => nodes.map(el => el.getBoundingClientRect().bottom))
+    expect(new Set(cells).size).toBe(3)
+    for (const id of ['do-nothing-button', 'surrender-button']) {
+      expect((await page.getByTestId(id).boundingBox())!.y).toBeGreaterThanOrEqual(Math.max(...cells))
+    }
+    await page.setViewportSize({ width: 320, height: 568 })
+    await expectFullyTappable()
+    await expect
+      .poll(() => page.locator('.battle-dock__commands').evaluate(el => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1)
     await page.setViewportSize({ width: 844, height: 390 })
     await expect(button('捕捉')).toHaveAttribute('aria-pressed', 'true')
     await expectFullyTappable()

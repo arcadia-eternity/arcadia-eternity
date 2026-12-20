@@ -4,6 +4,7 @@ import { type BattleMessageType } from '@arcadia-eternity/const'
 interface FormattedBattleMessage {
   type: BattleMessageType
   icon: string
+  summary?: string
   content: string
   timestamp: string
 }
@@ -16,8 +17,7 @@ defineProps<{
 <template>
   <article data-testid="battle-log-entry" :data-log-type="message.type" class="battle-log-entry">
     <span class="battle-log-entry__dot" aria-hidden="true"></span>
-    <p>{{ message.content }}</p>
-    <time>{{ message.timestamp }}</time>
+    <p :title="message.content">{{ message.summary ?? message.content }}</p>
   </article>
 </template>
 <style scoped>
@@ -27,7 +27,7 @@ defineProps<{
   grid-template-columns: 5px minmax(0, 1fr);
   column-gap: 8px;
   row-gap: 3px;
-  padding: 9px 0;
+  padding: 4px 0;
   border-bottom: 1px solid #36536855;
   color: var(--battle-text);
   font-size: 12px;
@@ -42,12 +42,6 @@ defineProps<{
 .battle-log-entry p {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.battle-log-entry time {
-  grid-column: 2;
-  color: var(--battle-muted);
-  font-size: 10px;
-  letter-spacing: 0.04em;
 }
 .battle-log-entry[data-log-type='DAMAGE'],
 .battle-log-entry[data-log-type='PET_DEFEATED'] {

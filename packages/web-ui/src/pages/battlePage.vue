@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import '@/assets/battle-theme.css'
+import '@/assets/battle-portrait.css'
 import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
 import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
@@ -36,6 +37,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 // Props 定义
 interface Props {
+  hideSkins?: boolean
   bossSegments?: number
   replayMode?: boolean
   localReportId?: string
@@ -68,10 +70,10 @@ const {
   isFullscreen,
   exitFullscreen,
   toggleFullscreen,
-  showOrientationHint,
+  portrait,
+  uiScale,
+  shellStyle,
   fullscreenSupported,
-  orientationHintDismissed,
-  enterFullscreenWithOrientation,
   initAdaptiveScaling,
 } = useBattleViewport(battleContainerRef)
 
@@ -143,9 +145,8 @@ const {
   isSpectatorMode,
   selfDisconnected,
 })
-// 使用battleView store中的缩放
-const battleViewScale = computed(() => battleViewStore.scale)
-provide(battleTooltipPortalKey, { container: battleContainerRef, scale: battleViewScale })
+const hudSegments = computed(() => (portrait.value ? undefined : props.bossSegments))
+provide(battleTooltipPortalKey, { container: battleContainerRef, scale: uiScale })
 
 const isTrainingMode = computed(
   () => props.enableDeveloperMode && !props.replayMode && !props.localReportId && !!store.trainingSystem,
@@ -189,7 +190,6 @@ provide(
   computed(
     () =>
       !battlePresentationReady.value ||
-      showOrientationHint.value ||
       showBattleEndUI.value ||
       (showTeamSelectionPanel.value && !isSpectatorMode.value) ||
       showCustomConfirm.value ||
@@ -250,32 +250,12 @@ const navigateToHome = async () => {
     <div data-testid="battle-actions-ready" :data-ready="battleActionsReady ? 'true' : 'false'" class="sr-only">
       {{ battleActionsReady ? 'ready' : 'pending' }}
     </div>
-    <div
-      v-if="showOrientationHint"
-      class="battle-theme absolute inset-0 flex items-center justify-center bg-black/60"
-      :class="Z_INDEX_CLASS.MOBILE_ORIENTATION_HINT"
-      @click.self="orientationHintDismissed = true"
-      @keydown.esc="orientationHintDismissed = true"
-    >
-      <section
-        role="dialog"
-        aria-labelledby="battle-orientation-title"
-        class="rounded-xl bg-slate-900 p-5 text-center text-white"
-      >
-        <h2 id="battle-orientation-title" class="mb-4 text-lg">建议横屏游戏</h2>
-        <div class="flex justify-center gap-3">
-          <button v-if="fullscreenSupported" class="battle-control" @click="enterFullscreenWithOrientation">
-            进入全屏
-          </button>
-          <button class="battle-control" @click="orientationHintDismissed = true">继续游戏</button>
-        </div>
-      </section>
-    </div>
-    <div ref="battleCameraRef" class="battle-camera" :inert="showOrientationHint">
+    <div ref="battleCameraRef" class="battle-camera">
       <div
         class="battle-shell"
         :data-motion="effectiveMotion"
-        :style="{ transform: `translate(-50%, -50%) scale(${battleViewScale})` }"
+        :style="shellStyle"
+        :class="{ 'battle-portrait': portrait }"
       >
         <BattleLoading
           v-if="!battlePresentationReady && (!skipLoadingScreen || loadingError)"
@@ -339,22 +319,17 @@ const navigateToHome = async () => {
 
         <div class="battle-stage" data-testid="battle-stage" :inert="!battlePresentationReady || showBattleEndUI">
           <div
-            ref="backgroundContainerRef"
-            class="battle-stage__backdrop"
-            :style="{
-              backgroundImage: degradedResources.includes('战斗场景')
-                ? 'none'
-                : background
-                  ? `url(${background})`
-                  : 'none',
-            }"
-          ></div>
-          <div
             class="battle-hud"
-            :class="{ 'battle-hud--boss': bossSegments }"
+            :class="{ 'battle-hud--boss': hudSegments }"
             :style="{ opacity: isFullyLoaded ? 1 : 0 }"
           >
-            <BattleStatus v-if="currentPlayer" :player="currentPlayer" side="left" :boss-segments="bossSegments" />
+            <BattleStatus
+              v-if="currentPlayer"
+              :player="currentPlayer"
+              side="left"
+              :portrait="portrait"
+              :boss-segments="hudSegments"
+            />
             <div class="battle-hud__center">
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
@@ -370,10 +345,22 @@ const navigateToHome = async () => {
                 </div>
               </div>
               <div v-if="globalMarks.length" class="battle-hud__marks">
-                <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
+                <Mark
+                  v-for="mark in globalMarks"
+                  :field-label="portrait"
+                  :key="mark.id"
+                  :mark="mark"
+                  :replay="isReplayMode"
+                />
               </div>
             </div>
-            <BattleStatus v-if="opponentPlayer" :player="opponentPlayer" side="right" :boss-segments="bossSegments">
+            <BattleStatus
+              v-if="opponentPlayer"
+              :player="opponentPlayer"
+              side="right"
+              :portrait="portrait"
+              :boss-segments="hudSegments"
+            >
               <template #portrait-badge="{ pet }">
                 <slot name="opponent-badge" :pet="pet" />
               </template>
@@ -434,35 +421,21 @@ const navigateToHome = async () => {
             }"
           >
             <div
+              ref="backgroundContainerRef"
+              class="battle-stage__backdrop"
+              :style="{
+                backgroundImage: degradedResources.includes('战斗场景')
+                  ? 'none'
+                  : background
+                    ? `url(${background})`
+                    : 'none',
+              }"
+            ></div>
+            <div
               v-show="climaxEffectSide"
               class="absolute inset-0 bg-black pointer-events-none"
               :class="Z_INDEX_CLASS.CLIMAX_BLACK_SCREEN"
             />
-            <!-- Team Selection Panel -->
-            <Transition name="fade">
-              <div
-                v-if="showTeamSelectionPanel && !isSpectatorMode"
-                class="absolute inset-0 bg-black/80 flex items-center justify-center"
-                :class="Z_INDEX_CLASS.TEAM_SELECTION_PANEL"
-              >
-                <TeamSelectionPanel
-                  v-if="teamSelectionConfig"
-                  :can-surrender="canSurrender"
-                  :fullTeam="currentPlayerTeam"
-                  :opponentTeam="store.teamSelectionOpponent?.pets"
-                  :config="teamSelectionConfig"
-                  :timeLimit="teamSelectionConfig.timeLimit"
-                  :initialSelection="currentTeamSelection || undefined"
-                  :opponentProgress="opponentSelectionProgress"
-                  :opponentSelection="opponentTeamSelection || undefined"
-                  @selectionChange="onTeamSelectionChange"
-                  @confirm="onTeamSelectionConfirm"
-                  @surrender="handleEscape"
-                  @timeout="onTeamSelectionTimeout"
-                />
-              </div>
-            </Transition>
-
             <img
               v-show="showKoBanner"
               ref="koBannerRef"
@@ -533,8 +506,34 @@ const navigateToHome = async () => {
           </div>
         </div>
 
+        <!-- Team Selection Panel -->
+        <Transition name="fade">
+          <div
+            v-if="showTeamSelectionPanel && !isSpectatorMode"
+            class="battle-selection absolute inset-0 bg-black/80 flex items-center justify-center"
+            :class="Z_INDEX_CLASS.TEAM_SELECTION_PANEL"
+          >
+            <TeamSelectionPanel
+              v-if="teamSelectionConfig"
+              :can-surrender="canSurrender"
+              :fullTeam="currentPlayerTeam"
+              :opponentTeam="store.teamSelectionOpponent?.pets"
+              :config="teamSelectionConfig"
+              :timeLimit="teamSelectionConfig.timeLimit"
+              :initialSelection="currentTeamSelection || undefined"
+              :opponentProgress="opponentSelectionProgress"
+              :opponentSelection="opponentTeamSelection || undefined"
+              @selectionChange="onTeamSelectionChange"
+              @confirm="onTeamSelectionConfirm"
+              @surrender="handleEscape"
+              @timeout="onTeamSelectionTimeout"
+            />
+          </div>
+        </Transition>
+
         <BattleReplayDock
           v-if="battlePresentationReady && isReplayMode"
+          :portrait="portrait"
           :ready="isReplayFullyLoaded"
           @seek="resetReplayAnimation"
           @exit="goBackFromReplay"
@@ -547,6 +546,13 @@ const navigateToHome = async () => {
             (!showTeamSelectionPanel || isSpectatorMode) &&
             !(showBattleEndUI && $slots.result)
           "
+          :portrait="portrait"
+          :hide-skins="hideSkins"
+          :opponents="rightPlayerPets"
+          :ally-alive="currentPlayer?.teamAlives"
+          :enemy-alive="opponentPlayer?.teamAlives"
+          :ally-active="currentPlayer?.activePet"
+          :enemy-active="opponentPlayer?.activePet"
           :tabs="props.commandTabs"
           :panel="panelState"
           :skills="availableSkills"
@@ -567,6 +573,7 @@ const navigateToHome = async () => {
           @wait="waitAction && store.sendplayerSelection(waitAction)"
           @surrender="handleEscape"
           @training="isTrainingPanelOpen = !isTrainingPanelOpen"
+          :fullscreen="isFullscreen"
           :fullscreen-supported="fullscreenSupported"
           @fullscreen="toggleFullscreen"
           @exit="navigateToHome"

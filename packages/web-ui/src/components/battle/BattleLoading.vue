@@ -43,7 +43,11 @@ const completeDuration = computed(() => (animate.value ? 900 : 300))
 // The original client scales its 1200×660 loader independently on each axis.
 const root = useTemplateRef<HTMLElement>('root')
 const { width, height } = useElementSize(root)
-const stageScale = computed(() => `scale(${(width.value || 1200) / 1200}, ${(height.value || 660) / 660})`)
+const stageScale = computed(() =>
+  height.value > width.value && width.value
+    ? 'scale(' + width.value / 1200 + ')'
+    : `scale(${(width.value || 1200) / 1200}, ${(height.value || 660) / 660})`,
+)
 
 const digitGlyphs = import.meta.glob<string>('../../assets/battle/loading/digit-*.svg', {
   import: 'default',

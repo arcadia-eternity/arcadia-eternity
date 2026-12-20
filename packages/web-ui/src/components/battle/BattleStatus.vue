@@ -4,6 +4,7 @@ import { hiddenBattleMarks } from './markVisibility'
 import { computed, inject, ref, watch } from 'vue'
 import fighterChrome from '@/assets/battle/fighter-panel.svg'
 import bossChrome from '@/assets/battle/spt-panel.svg'
+import allyChrome from '@/assets/battle/ally-status.svg'
 import statusChrome from '@/assets/battle/status-chrome.svg'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
@@ -21,6 +22,7 @@ const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
 
 const props = defineProps<{
+  portrait?: boolean
   bossSegments?: number
   player: PlayerMessage
   side: 'left' | 'right'
@@ -46,6 +48,7 @@ const statusMarks = computed(() => {
 const markCapacity = 12
 const visibleMarkCount = computed(() => {
   const count = statusMarks.value.length
+  if (props.portrait) return count
   return count > markCapacity ? markCapacity - 1 : count
 })
 const visibleMarks = computed(() => statusMarks.value.slice(0, visibleMarkCount.value))
@@ -197,7 +200,15 @@ const petStatsInfo = computed(() => {
       }"
     >
       <img
-        :src="bossSegments ? (side === 'right' ? bossChrome : fighterChrome) : statusChrome"
+        :src="
+          portrait && side === 'left'
+            ? allyChrome
+            : bossSegments
+              ? side === 'right'
+                ? bossChrome
+                : fighterChrome
+              : statusChrome
+        "
         class="battle-status__chrome"
         alt=""
       />

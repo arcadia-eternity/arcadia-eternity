@@ -80,6 +80,7 @@ const MISS_REASON_MAP: Record<string, string> = {
 
 export type FormattedBattleMessage = TimestampedBattleMessage & {
   icon: string
+  summary?: string
   content: string
   timestamp: string
 }
@@ -133,6 +134,7 @@ export function useBattleLogFormatter() {
   function formatBattleMessage(msg: TimestampedBattleMessage): FormattedBattleMessage {
     const icon = MESSAGE_ICONS[msg.type] || '📝'
     let content = ''
+    let summary: string | undefined
 
     switch (msg.type) {
       case BattleMessageType.BattleStart:
@@ -143,6 +145,7 @@ export function useBattleLogFormatter() {
         break
       case BattleMessageType.SkillUse: {
         const { user, baseSkill, rage, target } = msg.data
+        summary = getPetName(user) + ' 使用 ' + getSkillName(baseSkill)
         const targetName = target === 'self' ? '自身' : '对手'
         content = `${getPetName(user)} 使用 ${getSkillName(baseSkill)} (消耗${rage}怒气) → ${targetName}`
         break
@@ -157,6 +160,13 @@ export function useBattleLogFormatter() {
           currentHp: number
           maxHp: number
         }
+        summary =
+          getPetName(msg.data.target) +
+          ' −' +
+          (msg.data.hpLoss ?? msg.data.damage) +
+          ' HP' +
+          (data.isCrit ? ' · 暴击' : '') +
+          (data.effectiveness > 1 ? ' · 克制' : '')
         const damageTypeLabel =
           DAMAGE_TYPE_MAP[data.damageType] ??
           DAMAGE_TYPE_MAP[data.damageType.charAt(0).toUpperCase() + data.damageType.slice(1)] ??
@@ -178,6 +188,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.PetSwitch: {
         const data = msg.data as { player: string; fromPet: string; toPet: string; currentHp: number }
+        summary = getPetName(msg.data.fromPet) + ' → ' + getPetName(msg.data.toPet)
         content = `${playerName(data.player)} 更换精灵：${getPetName(
           data.fromPet as petId,
         )} → ${getPetName(data.toPet as petId)} (剩余HP: ${data.currentHp})`
@@ -185,6 +196,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.RageChange: {
         const data = msg.data as { pet: string; before: number; after: number; reason: string }
+        summary = getPetName(data.pet as petId) + ' 怒气 ' + data.before + ' → ' + data.after
         content = `${getPetName(data.pet as petId)} 怒气 ${data.before} → ${
           data.after
         } (${RAGE_REASON_MAP[data.reason] || data.reason})`
@@ -193,6 +205,7 @@ export function useBattleLogFormatter() {
       case BattleMessageType.SkillMiss: {
         const data = msg.data as BattleMessageData[BattleMessageType.SkillMiss]
         const skillInfo = battleStore.getSkillInfo(data.skill)
+        summary = getPetName(data.user) + ' · ' + (skillInfo ? getSkillName(skillInfo.baseId) : '技能') + ' 未命中'
         content = `${getPetName(data.user as petId)} 的 ${
           skillInfo ? getSkillName(skillInfo.baseId) : data.skill
         } ${data.strike ? `第${data.strike}段` : ''}未命中！ (${MISS_REASON_MAP[data.reason] || data.reason})`
@@ -206,6 +219,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.MarkApply: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkApply]
+        summary = getMarkTargetName(data) + ' 获得 ' + getMarkName(data.mark.baseId)
         content = `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记`
         break
       }
@@ -246,6 +260,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.Heal: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.Heal]
+        summary = getPetName(data.target) + ' +' + (data.actualAmount ?? data.amount) + ' HP'
         const targetPet = battleStore.getPetById(data.target)
         content = `${getPetName(data.target)} 恢复 ${data.amount} HP (当前: ${targetPet?.currentHp})`
         break
@@ -341,6 +356,7 @@ export function useBattleLogFormatter() {
     return {
       ...msg,
       icon,
+      summary,
       content,
       timestamp: new Date(msg.receivedAt).toLocaleTimeString(),
     }

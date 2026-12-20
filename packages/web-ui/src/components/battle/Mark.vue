@@ -18,6 +18,7 @@ const props = withDefaults(
   defineProps<{
     mark: MarkMessage
     petMark?: boolean
+    fieldLabel?: boolean
     replay?: boolean
   }>(),
   {},
@@ -88,6 +89,7 @@ const durationDescription = computed(() =>
             :alt="name"
             :class="{ 'opacity-50': dimIcon }"
           />
+          <span v-if="fieldLabel">{{ name }}</span>
           <div v-if="mark.config.stackable && (mark.config.maxStacks ?? 1) > 1" class="battle-mark__stack">
             {{ stackText }}
           </div>

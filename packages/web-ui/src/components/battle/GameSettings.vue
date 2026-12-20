@@ -27,6 +27,7 @@ const channels = [
         <strong>游戏设置</strong>
         <button type="button" class="gear" aria-label="关闭设置" @click="dialog?.close()"><Close /></button>
       </div>
+      <slot />
       <label class="row">全部静音<input type="checkbox" v-model="settings.mute" /></label>
       <div v-for="channel in channels" :key="channel.volume">
         <div class="row">

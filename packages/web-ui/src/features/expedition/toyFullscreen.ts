@@ -24,7 +24,7 @@ export function createToyFullscreen() {
 
   function update(state: ContainerState) {
     revision++
-    active.value = state.immersive && state.orientation === 'landscape'
+    active.value = state.immersive && (previousImmersive !== undefined || state.orientation === 'landscape')
   }
 
   async function refresh(toy: ToyContainer) {
@@ -45,7 +45,7 @@ export function createToyFullscreen() {
     if (enter) {
       const state = await refresh(toy)
       if (active.value) return
-      await toy.setContainerMode({ orientation: 'landscape', immersive: true })
+      await toy.setContainerMode({ orientation: 'auto', immersive: true })
       previousImmersive ??= state.immersive
     } else {
       // The SDK reports physical orientation, not the previous orientation lock.
