@@ -320,13 +320,13 @@ it('keeps the event recruits out of raw, featured, and candy eggs', () => {
 
 it('exchanges only a common relic for a pre-disclosed eligible move and restores once', () => {
   const { game, c, choose, reload } = sample('bazaar', 'ground')
-  const offer = roadWindow(game, c).event!.options.find(o => o.key === 'swap')!
+  const offer = roadWindow(game, c).event!.options.find(o => o.key === 'swap-0')!
   expect(offer.skill).toBeTruthy()
-  const paid = choose(c, 'swap')
+  const paid = choose(c, offer.key)
   expect(paid.run.relics).toEqual({})
   expect(Object.values(paid.run.team[0].gems).flat()).toEqual([offer.skill])
   expect(roadWindow(game, reload(paid)).event).toBeUndefined()
-  expect(() => choose(paid, 'swap')).toThrow()
+  expect(() => choose(paid, offer.key)).toThrow()
   expect(c.run.relics).toEqual({ baton: 1 })
   c.run.relics = { 'treasure-bowl': 1 }
   expect(roadWindow(game, c).event).toBeUndefined()
@@ -616,4 +616,62 @@ it('allows following the gems to recruit an Yite in place of a wild encounter', 
 it('offers the laboratory on the first visit without a flame contest record', () => {
   const { c, choose } = sample('yite-research', 'ground')
   expect(choose(c, 'adopt').run.team.at(-1)?.species).toBe('pet_yite')
+})
+
+it('offers only the selected directed families and stages gem rewards by chapter', () => {
+  const { rewards } = content
+  const gems = rewards.items.filter(d => d.gem)
+  expect(new Set(gems.map(d => d.gem!.family))).toEqual(
+    new Set([
+      'heavy',
+      'haste',
+      'steady',
+      'salvo',
+      'overload',
+      'echo',
+      'breakthrough',
+      'spark',
+      'starlight',
+      'retry',
+      'substitute',
+      'imprint',
+      'mark-retain',
+    ]),
+  )
+  expect(gems.every(d => d.bind?.mode === 'choice')).toBe(true)
+  expect(
+    rewards.items
+      .filter(d => d.partnerGem)
+      .map(d => d.partnerGem!.id)
+      .sort(),
+  ).toEqual(['barrage', 'berserk', 'resolve', 'resonance', 'survival'])
+  expect(rewards.items.some(d => d.id === 'resonator')).toBe(false)
+  const { c } = sample('bazaar', 'ground')
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const counts = Array.from({ length: 6 }, () => [0, 0, 0, 0])
+  for (let i = 0; i < 12; i++) {
+    c.run.seed = 'gem-roll-' + i
+    for (let wins = 1; wins <= 56; wins++) {
+      c.run.wins = wins
+      const phase = marketWindow(content, c).actions.checkpoint.state.run.phase
+      if (phase.kind !== 'reward' || !phase.offers) throw Error('missing offers')
+      const board = phase.offers
+      const stats = counts[[10, 20, 30, 40, 48, 56].findIndex(end => wins <= end)]
+      for (const id of [...board.free, ...board.shelf]) {
+        const item = rewards.item(id)
+        if (item.category !== 'gem') continue
+        expect(wins).toBeGreaterThan(item.partnerGem ? 30 : 20)
+        if (item.gem) expect(board.choices?.[id]?.length).toBeGreaterThan(0)
+        stats[(board.free.includes(id) ? 0 : 2) + Number(!!item.partnerGem)]++
+      }
+    }
+  }
+  expect(counts.slice(0, 2)).toEqual([
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ])
+  expect(counts[2][2]).toBeGreaterThan(0)
+  expect(counts[3][3]).toBeGreaterThan(0)
+  expect(counts[2][0]).toBeGreaterThan(0)
+  expect(counts[3][1]).toBeGreaterThan(0)
 })

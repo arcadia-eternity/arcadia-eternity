@@ -63,14 +63,10 @@ function targets(key: string) {
   return market.value.targets(state.value, key)
 }
 const item = props.content.rewards.item
-function name(
-  key: string,
-  from: OfferSource,
-  promoted = board.value.choices?.[key] && item(key).bind?.mode === 'single',
-) {
+function name(key: string) {
   const d = item(key)
   if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
-  return (promoted ? (from === 'free' ? '共鸣 · 定向' : '共鸣 · 原价定向') : '') + (d.title ?? rewardName(key))
+  return d.title ?? rewardName(key)
 }
 function detail(key: string, target: string) {
   const reward = item(key)
@@ -144,7 +140,7 @@ const rewards = computed(() =>
       rarity: d.rarity,
       art: rewardIcon(key, d.gem?.family, single),
       capsule: capsules.get(key),
-      name: name(key, from),
+      name: name(key),
       disabled: preserving.value
         ? from !== 'free' || !market.value.actions.canExecute(keepAction(key))
         : repainting.value
@@ -290,7 +286,7 @@ const targetOptions = computed(() =>
     <div v-if="selected" class="exp-options recipients">
       <div class="selection">
         <button @click="selected = ''">取消</button><ItemIcon :icon="selectedArt" class="selection-item" /><b>{{
-          name(selected, selectedSource)
+          name(selected)
         }}</b
         ><small v-if="!training">{{ item(selected).detail }}</small>
         <strong v-if="(training || item(selected).gem) && selectedSource !== 'free'">

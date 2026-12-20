@@ -308,7 +308,8 @@ const finishBlade: RoadEvent = {
   milestone: run => !!run.spentInvites?.includes(bladeMaterial + '/' + run.path?.at(-1)),
   offer({ camp, current, region, content }) {
     if (camp || !current.run.spentInvites?.includes(bladeMaterial + '/' + region)) return
-    const gem = content.rewards.items.find(item => item.id === 'gem.spark')
+    if (current.run.wins <= breaks[2]) return
+    const gem = content.rewards.items.find(item => item.id === 'aim.spark')
     const options = (gem?.targets(current.run) ?? [])
       .filter(t => !gem?.offerWhen || gem.offerWhen(t))
       .map((target, i) => {

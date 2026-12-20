@@ -35,10 +35,10 @@ export async function mountExpeditionIcons() {
           'coin-bell',
           'treasure-bowl',
         ].map(id => h(ItemIcon, { 'data-icon': id, icon: rewardIcon(id) })),
-        h(ItemIcon, { 'data-icon': 'gem', icon: rewardIcon('gem.cover') }),
+        h(ItemIcon, { 'data-icon': 'gem', icon: rewardIcon('aim.steady') }),
         h(ItemIcon, { 'data-icon': 'emblem', icon: rewardIcon('emblem') }),
         h(ItemIcon, { 'data-icon': 'gift', icon: { asset: 'items-201080' } }),
-        h(ItemIcon, { 'data-icon': 'missing', icon: { ...rewardIcon('gem.cover'), asset: 'absent' } }),
+        h(ItemIcon, { 'data-icon': 'missing', icon: { ...rewardIcon('aim.steady'), asset: 'absent' } }),
       ]),
   }).mount(target)
 }

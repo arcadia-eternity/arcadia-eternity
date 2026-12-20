@@ -7,14 +7,12 @@ import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/e
 import { expeditionThresholds } from '../src/standard/adaptation'
 import { combatRelics, relicOpening, relicMark } from '../src/standard/combatRelics'
 import { defineSkillGems, gemOpening } from '../src/gems'
-import { switchGems } from '../src/standard/switch'
-import { shieldGems } from '../src/standard/shields'
 import { standardPartnerGems } from '../src/standard/partnerGems'
 import { createMember, depart, identity } from '../src/run/party'
 import { collect, newProfile } from '../src/profile/profile'
 import { content, data } from './base'
 
-const gems = defineSkillGems([...shieldGems, ...switchGems], standardPartnerGems)
+const gems = defineSkillGems([], standardPartnerGems)
 const catalog = createContentCatalog(
   combatRelics.extend(gems.extend(data)),
   'combat-relics',
@@ -139,20 +137,6 @@ it.each([
   }
 })
 
-it('never refunds a switch debit already waived by retain', async () => {
-  const { host, battle } = prepare({ flywheel: 1 }, 'skill_shixue', { gem: 'retain', rage: 20 })()
-  try {
-    await host.ready()
-    await turn(host)
-    const before = battle.playerA.currentRage
-    expect(before).toBeLessThan(85)
-    await turn(host, 'switch-pet')
-    expect(battle.playerA.currentRage).toBe(before + 15)
-  } finally {
-    await host.cleanup()
-  }
-})
-
 it('does not discount a forced replacement after the lead faints', async () => {
   const { host, battle } = prepare({ flywheel: 2 }, 'skill_qili', { ambush: true })()
   const paid: number[] = []
@@ -196,22 +180,9 @@ it('boosts the received native fat shield once without increasing opponent shiel
   expect(await shield(3)).toBe(Math.floor(((await shield(0)) * 175) / 100))
 })
 
-it('amplifies a gem shield once even when its skill raises both defenses', async () => {
-  const { host, battle } = prepare({ barrier: 2 }, 'skill_shuiliuhuti', { gem: 'ward' })()
-  try {
-    await host.ready()
-    await turn(host)
-    const pet = battle.playerA.activePet
-    const shield = pet.marks.find(mark => mark.baseId === 'expedition/shield/ward')
-    expect(shield?.stack).toBe(Math.floor(Math.floor(pet.stat.maxHp * 0.08) * 1.5))
-  } finally {
-    await host.cleanup()
-  }
-})
-
-it('amplifies cast and gem drain healing but excludes end-of-turn renewal', async () => {
-  for (const move of ['skill_zhiyu', 'skill_paida']) {
-    const { host, battle } = prepare({ 'medical-amp': 3 }, move, { partners: { renewal: 1, drain: 1 } })()
+it('amplifies native cast healing', async () => {
+  for (const move of ['skill_zhiyu']) {
+    const { host, battle } = prepare({ 'medical-amp': 3 }, move)()
     const healing: number[] = []
     const off = host.BattleEvent(msg => {
       if (msg.type === Event.Heal && msg.data.target === battle.playerA.activePet.id) healing.push(msg.data.amount)
@@ -223,7 +194,7 @@ it('amplifies cast and gem drain healing but excludes end-of-turn renewal', asyn
       const max = battle.playerA.activePet.stat.maxHp
       const source = move === 'skill_zhiyu' ? Math.floor(max / 4) : loss / 10
       expect(source).toBeGreaterThan(1)
-      expect(healing).toEqual([Math.floor((source * 160) / 100), Math.floor(max / 20)])
+      expect(healing).toEqual([Math.floor((source * 160) / 100)])
     } finally {
       off()
       await host.cleanup()

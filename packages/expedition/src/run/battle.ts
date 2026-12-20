@@ -13,7 +13,6 @@ import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
 import { relicOpening } from '../standard/combatRelics'
-import { pivotActionId } from '../standard/switch'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
 import { BattleStatus, BattleMessageType, type BattleState } from '@arcadia-eternity/const'
@@ -80,9 +79,6 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       { id: player, name: '远征队', team: team.map(fighter) },
       { id: opponent, name: run.phase.encounter.id, team: enemies.map(fighter) },
     ],
-    ...(team.some(m => m.hp > 0 && m.gems.pivot?.some(move => m.skills.includes(move))) && {
-      actions: { [player]: [pivotActionId] },
-    }),
     controllers: { [opponent]: run.phase.encounter.trainer ? trainerPolicy(run.phase.encounter.trainer) : 'offensive' },
     options: {
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),

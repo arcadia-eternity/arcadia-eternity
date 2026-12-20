@@ -49,7 +49,7 @@ export function skillChanges(run: Run, reward: Reward, target: string) {
 export function skillUpgrades(member: Member, skill: string) {
   return Object.keys(member.gems)
     .filter(key => member.gems[key].includes(skill))
-    .map(key => 'gem.' + key)
+    .map(key => 'aim.' + key)
 }
 export function targetName(run: Run, target: string) {
   if (target === 'party') return '全队'

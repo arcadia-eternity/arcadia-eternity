@@ -42,7 +42,6 @@ const relics: Record<string, ItemIcon> = {
   'emblem-hammer': original(100406),
   stardust: original(401284),
   'memory-spores': original(400008),
-  resonator: original(400173),
   duplicator: original(400174),
   'effort-amplifier': original(200605),
   'experience-amplifier': original(200207),
@@ -67,56 +66,23 @@ const relics: Record<string, ItemIcon> = {
 }
 
 const gems: Record<string, number> = {
-  force: 200819,
   breakthrough: 200820,
-  pressure: 200819,
-  'all-in': 200820,
   spark: 200812,
   overload: 200820,
   echo: 200818,
-  calibrate: 200812,
   heavy: 200820,
   haste: 200808,
-  efficient: 200812,
-  reflux: 200810,
   steady: 200806,
   salvo: 200819,
-  scorch: 200819,
-  warmth: 200819,
-  cautery: 200819,
-  ward: 200806,
-  overflow: 200810,
-  rebound: 200808,
-  'blood-armor': 200820,
-  siphon: 200818,
-  'reserve-power': 200820,
-  charge: 200812,
-  engage: 200819,
-  cover: 200806,
-  relay: 200808,
-  retain: 200810,
-  pivot: 200808,
   starlight: 200801,
   resonance: 200818,
   retry: 200808,
   resolve: 200820,
   survival: 200806,
-  swift: 200808,
   berserk: 200819,
-  flow: 200810,
-  renewal: 200810,
-  drain: 200818,
   barrage: 200819,
-  focus: 200812,
-  variety: 200801,
-  supply: 200810,
-  expose: 200812,
   'mark-retain': 200806,
-  recycle: 200808,
-  assist: 200819,
-  storage: 200806,
   imprint: 200801,
-  extend: 200818,
   substitute: 200820,
 }
 
@@ -173,7 +139,7 @@ export function rewardIcon(id: string, gemFamily?: string, target?: string): Ite
   if (id.startsWith('capsule.')) return { asset: capsuleAssets[id.slice(8)] }
   if (id.startsWith('voucher.')) return original(400154)
   if (id === 'coins') return original(401051)
-  if (id.startsWith('gem.') || id.startsWith('partner.') || gemFamily) {
+  if (id.startsWith('aim.') || id.startsWith('partner.') || gemFamily) {
     const asset = gems[id.slice(id.indexOf('.') + 1)] ?? gems[gemFamily ?? ''] ?? 200801
     return original(asset)
   }
@@ -235,12 +201,12 @@ export function eventOptionIcon(
   if (event === 'fire-kiln') return rewardIcon('training.10')
   if (event === 'friendship' || event === 'postcard') return optionIcons.post
   if (event === 'friendship-response') return rewardIcon('training.10')
-  if (event === 'starlight' || event === 'starlight-bloom') return rewardIcon('gem.starlight')
+  if (event === 'starlight' || event === 'starlight-bloom') return rewardIcon('aim.starlight')
   if (event === 'yite-trail' && key.startsWith('chip.')) return rewardIcon(key)
   if (event === 'sand-bottle') return key === 'keep' ? relics.hourglass : { asset: 'sand' }
   if (event === 'phoenix-fishing' && key === 'fruit') return original(400601)
   if (event === 'phoenix-kitchen' && key === 'fruit') return { asset: 'dish' }
   if (event === 'visiting-merchant' && key !== 'leave') return optionIcons.stock
-  if (option.skill) return rewardIcon('gem.' + (key === 'swap' ? 'substitute' : 'force'))
+  if (option.skill) return rewardIcon('aim.starlight')
   return optionIcons[key] ?? (option.contract ? optionIcons.accept : original(201080))
 }

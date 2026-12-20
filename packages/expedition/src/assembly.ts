@@ -8,8 +8,8 @@ import {
   tailwindMark,
   tailwindEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/world/objectives'
+import { breaks } from './world/registry'
 import { specialtyItems } from './rewards/counters'
-import { pivotAction } from '@arcadia-eternity/expedition-assets/battle/standard/switch'
 import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
 import { trainerPolicies } from './standard/trainers'
@@ -54,8 +54,8 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.2',
-  actions: [...(captureExtension.actions ?? []), pivotAction],
+  revision: 'expedition.gems.3',
+  actions: captureExtension.actions,
   policies: { ...bossPolicies, ...trainerPolicies },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
@@ -95,9 +95,20 @@ export function prepareExpedition(
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
-      revision: standardEconomy.revision + '-journey-9',
-      // 6% overall target among gems; only rare, epic and legendary support partner effects.
-      partnerShare: 6 / (27 + 10 + 2.5),
+      revision: standardEconomy.revision + '-journey-10',
+      partnerShare: 0.55,
+      drawWeight(item, wins) {
+        if (item.drawPool === 'revive') {
+          const fainted = Math.min(3, team.filter(m => m.hp === 0).length)
+          if (item.id === 'revive') return fainted * (wins <= breaks[2] ? 1.5 : wins <= breaks[4] ? 1 : 0.6)
+          return fainted * (wins <= breaks[2] ? 0.75 : wins <= breaks[4] ? 1.5 : 2.5)
+        }
+        if (item.category !== 'gem') return 1
+        if (wins <= breaks[item.partnerGem ? 3 : 2]) return 0
+        if (wins <= breaks[3]) return 0.5
+        if (wins <= breaks[4]) return 0.75
+        return wins > breaks[5] && ['legendary', 'mythic'].includes(item.rarity) ? 2 : 1
+      },
       preview: (member, skill) => gems.preview(index, member, skill),
       weights: { ...standardEconomy.weights, emblem: 8, memory: 10, chip: 10, nature: 10 },
       items: [

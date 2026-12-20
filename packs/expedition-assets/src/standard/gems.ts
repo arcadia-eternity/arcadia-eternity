@@ -1,10 +1,7 @@
 import { resourceGems } from './resourceGems'
-import { Category, MAX_RAGE } from '@arcadia-eternity/const'
-import { changeRage, RageContext, EffectTrigger as At, UseSkillContext } from '@arcadia-eternity/battle/engine'
+import { MAX_RAGE } from '@arcadia-eternity/const'
+import { EffectTrigger as At, UseSkillContext } from '@arcadia-eternity/battle/engine'
 import { probabilityGems } from './probability'
-import { switchGems } from './switch'
-import { shieldGems } from './shields'
-import { synergyGems } from './synergyGems'
 import { advancedGems, attack, bound, multi, canAmplify } from './skillEffects'
 import type { SkillGem } from '../gems'
 import { gemEffect } from '../gemEffects'
@@ -12,26 +9,6 @@ import { gemEffect } from '../gemEffects'
 export { attack } from './skillEffects'
 const ordinaryGems: readonly SkillGem[] = [
   ...advancedGems,
-  ...synergyGems,
-  ...shieldGems,
-  ...switchGems,
-  {
-    id: 'force',
-    name: '加力',
-    detail: '威力 +15%',
-    rarity: 'common',
-    accepts: attack,
-    offerWhen: canAmplify,
-    adjustments: [{ attribute: 'power', mode: 'percent', value: 15 }],
-  },
-  {
-    id: 'calibrate',
-    name: '校准',
-    detail: '命中 +10，最高 100',
-    rarity: 'common',
-    accepts: s => attack(s) && !s.sureHit && s.accuracy < 100,
-    adjustments: [{ attribute: 'accuracy', mode: 'delta', value: 10, ceiling: 100 }],
-  },
   {
     id: 'heavy',
     name: '重击',
@@ -56,24 +33,6 @@ const ordinaryGems: readonly SkillGem[] = [
       { attribute: 'priority', mode: 'delta', value: 1 },
       { attribute: 'rage', mode: 'delta', value: 15 },
     ],
-  },
-  {
-    id: 'efficient',
-    name: '省力',
-    detail: '怒耗 −5',
-    rarity: 'common',
-    accepts: s => s.category !== Category.Climax && s.rage >= 10,
-    adjustments: [{ attribute: 'rage', mode: 'delta', value: -5 }],
-  },
-  {
-    id: 'reflux',
-    name: '回流',
-    detail: '命中后回 20 怒，每招一次',
-    rarity: 'common',
-    accepts: s => attack(s) && s.power <= 75,
-    afterHits: ctx => {
-      if (ctx.parent.landedHitCount > 0) changeRage(new RageContext(ctx, ctx.parent.origin, 'effect', 'add', 20))
-    },
   },
   {
     id: 'steady',

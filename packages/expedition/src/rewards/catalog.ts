@@ -22,7 +22,6 @@ export interface Benefits {
   revivals: number
   relayRage: number
   openingRage: number
-  resonance: number
   duplicate: number
   discovery: number
   healPercent: number
@@ -39,6 +38,7 @@ export interface Reward {
   readonly favored?: (run: Run) => boolean
   readonly id: string
   readonly category: string
+  readonly drawPool?: string
   readonly rarity: Rarity
   readonly freeOnly?: boolean
   readonly counterOnly?: boolean
@@ -90,6 +90,7 @@ export interface Relic {
 export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
+  drawWeight?: (item: Reward, wins: number) => number
   partnerShare?: number
   preservePick?: (facts: BattleEvidence) => boolean
   initial: number
@@ -177,7 +178,6 @@ export function registerRewards(config: Economy) {
       revivals: 0,
       relayRage: 0,
       openingRage: 0,
-      resonance: 0,
       duplicate: 0,
       discovery: 0,
       healPercent: 0,
@@ -238,6 +238,7 @@ export function registerRewards(config: Economy) {
     },
     victory,
     item,
+    drawWeight: config.drawWeight,
     items: Object.freeze([...items.values()]),
     relics: Object.freeze([...relics.values()]),
     weight: (d: Reward, b?: Benefits) =>

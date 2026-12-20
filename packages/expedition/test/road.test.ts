@@ -273,7 +273,7 @@ it('always yields four distinct northern regions and two southern ones with a st
 
 it('keeps skills, bound gems, damage, fainting and collection separate during evolution', () => {
   const c = start()
-  const member = { ...c.run.team[0], level: 15, hp: 0.4, gems: { force: ['skill_paida'] } }
+  const member = { ...c.run.team[0], level: 15, hp: 0.4, gems: { heavy: ['skill_paida'] } }
   const next = grow(game, { ...c.run, wins: 4, team: [member] }).team[0]
   expect(next).toMatchObject({ id: member.id, species: 'pet_didilan', level: 17, gems: member.gems, hp: 0.4 })
   expect(next.skills).toContain('skill_paida')

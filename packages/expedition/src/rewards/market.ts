@@ -45,9 +45,7 @@ function candidates(item: Reward, c: Journey, content: ExpeditionContent): Candi
     list.push(target)
     groups.set(group, list)
   }
-  return [...groups].flatMap(([group, targets]) =>
-    item.bind?.mode === 'choice' && targets.length < 2 ? [] : [{ item, group, targets }],
-  )
+  return [...groups].map(([group, targets]) => ({ item, group, targets }))
 }
 
 // Only the deal uses the design family. Persist the concrete id so a later
@@ -115,11 +113,9 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
   for (const key of keys) {
     const item = catalog.item(key)
     const binding = item.bind
-    const upgraded = !!(item.gem && binding?.mode === 'single' && board.choices?.[key])
-    if (upgraded && !catalog.benefits(run).resonance) throw Error('Missing resonator')
     if (
-      (binding?.mode === 'single' && !upgraded) !== Object.hasOwn(board.bound, key) ||
-      (binding?.mode === 'choice' || upgraded) !== Object.hasOwn(board.choices ?? {}, key)
+      (binding?.mode === 'single') !== Object.hasOwn(board.bound, key) ||
+      (binding?.mode === 'choice') !== Object.hasOwn(board.choices ?? {}, key)
     )
       throw Error('Invalid reward binding')
     if (!binding) continue
@@ -165,6 +161,7 @@ function roll(
   )
   for (const d of rewards.items) {
     if (
+      rewards.drawWeight?.(d, r.wins) === 0 ||
       (!specialty && d.counterOnly) ||
       exclude.includes(d.id) ||
       (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
@@ -175,7 +172,7 @@ function roll(
       c => (!c.group || !used.has(drawGroup(c))) && (!recipient || c.targets[0]?.startsWith(recipient + '/')),
     )
     if (!pool.length) continue
-    const key = JSON.stringify([d.category, d.rarity])
+    const key = JSON.stringify([d.category, d.rarity, d.drawPool])
     const group = groups.get(key) ?? []
     group.push(...pool)
     groups.set(key, group)
@@ -185,11 +182,13 @@ function roll(
       rewards.item(key).gem ? (locked(board, key) ?? []).map(target => target.split('/')[0]) : [],
     ),
   )
+  const weight = (item: Reward) =>
+    Math.max(1, Math.round(rewards.weight(item, bonuses) * (rewards.drawWeight?.(item, r.wins) ?? 1)))
   while (groups.size && result.length < size) {
-    const total = [...groups.values()].reduce((s, g) => s + rewards.weight(g[0].item, bonuses), 0)
+    const total = [...groups.values()].reduce((s, g) => s + weight(g[0].item), 0)
     let draw: number = rng.nextInt(1, total)
     for (const g of groups.values()) {
-      draw -= rewards.weight(g[0].item, bonuses)
+      draw -= weight(g[0].item)
       if (draw > 0) continue
       // Sample the recipient before the partner trait. A large eligible
       // loadout must not buy its owner more chances than another member.
@@ -205,16 +204,9 @@ function roll(
       const chosen = pickVariant(pool, rng, current.run)
       const { item, targets } = chosen
       const group = drawGroup(chosen)
-      const promoted =
-        item.gem &&
-        item.bind?.mode === 'single' &&
-        targets.length >= 2 &&
-        bonuses.resonance > 0 &&
-        new GameRng(identity(r.seed, r.wins, round, Number(shelf), group!, 'resonate')).nextInt(1, 100) <=
-          bonuses.resonance
       if (item.gem) owners.add(targets[0].split('/')[0])
       result.push(item.id)
-      if (promoted || item.bind?.mode === 'choice') (board.choices ??= {})[item.id] = targets
+      if (item.bind?.mode === 'choice') (board.choices ??= {})[item.id] = targets
       else if (item.bind) {
         const pick = new GameRng(identity(r.seed, r.wins, item.id, round))
         board.bound[item.id] = targets[pick.nextInt(0, targets.length - 1)]
@@ -282,7 +274,6 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
   }
   if (c.run.forfeitPick !== c.run.wins) {
     const size = 4 + Number(c.run.wins >= breaks[1]) + rewards.benefits(c.run).freeSlots
-    if (!p.offers) roll(content, c, board, 1, false, -6, d => !!d.gem)
     roll(content, c, board, size, false, reroll === 'regional' ? -2 : round, undefined, false, undefined, true)
   }
   if (!p.offers && board.free.length && c.run.treasureWin === c.run.wins) {
@@ -343,7 +334,7 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
     if (!selected) return live.length > 0
     const left = selected.filter(t => live.includes(t))
     if (left.length === selected.length) return true
-    if (left.length >= 2 && board.choices?.[key]) {
+    if (left.length >= 1 && board.choices?.[key]) {
       board.choices[key] = left
       return true
     }
@@ -427,7 +418,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     if (rng.nextInt(1, 100) > benefits.duplicate) return earned
     const owner = target.split('/')[0]
     const alternatives = catalog.items.flatMap(other =>
-      other.gem?.family === d.gem!.family && other.bind?.mode === 'single'
+      other.gem?.family === d.gem!.family &&
+      other.bind?.mode === d.bind?.mode &&
+      catalog.drawWeight?.(other, c.run.wins) !== 0
         ? candidates(other, earned, content).filter(p => p.targets[0].split('/')[0] !== owner)
         : [],
     )

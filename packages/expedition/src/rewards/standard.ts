@@ -20,6 +20,7 @@ function medicine(
     title,
     detail: revive ? '复活并恢复 ' + amount * 100 + '% 体力' : '恢复 ' + amount + ' 点体力',
     category: 'medicine',
+    drawPool: revive ? 'revive' : undefined,
     rarity,
     supplyPrice,
     targets: r => r.team.filter(m => (revive ? m.hp === 0 : m.hp > 0 && m.hp < 1)).map(m => m.id),
@@ -96,7 +97,7 @@ export const standardEconomy: Economy = {
     relic: 12,
     medicine: 12,
     money: 8,
-    gem: 35,
+    gem: 4,
     ...Object.fromEntries(capsule.options.map(k => ['capsule.' + k, capsuleSupply[k].weight])),
   },
   tiers: {

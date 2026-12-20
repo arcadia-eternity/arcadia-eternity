@@ -67,15 +67,6 @@ const growth: NamedRelic[] = [
     },
   },
   {
-    id: 'resonator',
-    label: '魔能共鸣器 · 招式宝石原价升为定向的概率 +20%',
-    rarity: 'epic',
-    limit: 3,
-    contribute: (b, n) => {
-      b.resonance += 20 * n
-    },
-  },
-  {
     id: 'duplicator',
     label: '魔能复制器 · 为队友复制招式宝石的概率 +10%',
     rarity: 'legendary',

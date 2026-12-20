@@ -27,7 +27,6 @@ import { z } from 'zod'
 import type { Rarity, Reward } from '../../../packages/expedition/src/rewards/catalog'
 import type { Run, Member } from '../../../packages/expedition/src/run/state'
 
-import { shieldMarks } from './standard/shields'
 import { authoredGems, type GemEffects } from './gemEffects'
 import { definePartnerGems, type PartnerGem } from './partnerGems'
 
@@ -198,7 +197,6 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       ...data,
       marks: [
         ...data.marks,
-        ...shieldMarks(ids),
         {
           id: gemMark,
           scope: 'pet',
@@ -331,7 +329,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
       return rows
     }
     index.getMark(gemMark)
-    const skillRewards = gems.flatMap(g => {
+    const skillRewards = gems.map((g): Reward => {
       function compatible(skill: string) {
         return g.accepts(index.getSkill(skill))
       }
@@ -356,66 +354,63 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
           )
         )
       }
-      function reward(choice: boolean): Reward {
-        return {
-          id: (choice ? 'aim.' : 'gem.') + g.id,
-          title: (choice ? '定向' : '') + g.name + '宝石',
-          detail: g.detail,
-          category: 'gem',
-          gem: {
-            id: g.id,
-            family: g.family ?? g.id,
-            detailFor: (m, k, r) => g.detailFor?.(m, k, index, r),
-            validate(m, skill) {
-              if (!compatible(skill) || !offerable(skill)) throw Error('Incompatible skill gem: ' + g.id)
-              resolve(keysFor(m, skill), index.getSkill(skill))
-            },
-            preview(m, skill, add = false) {
-              return preview(index, m, skill, add ? g.id : undefined)
-            },
+      return {
+        id: 'aim.' + g.id,
+        title: '定向' + g.name + '宝石',
+        detail: g.detail,
+        category: 'gem',
+        gem: {
+          id: g.id,
+          family: g.family ?? g.id,
+          detailFor: (m, k, r) => g.detailFor?.(m, k, index, r),
+          validate(m, skill) {
+            if (!compatible(skill) || !offerable(skill)) throw Error('Incompatible skill gem: ' + g.id)
+            resolve(keysFor(m, skill), index.getSkill(skill))
           },
-          rarity: choice ? aimed[g.rarity] : g.rarity,
-          offerWhen: g.offerWhen ? t => offerable(t.slice(t.indexOf('/') + 1)) : undefined,
-          targets: r =>
-            r.team.flatMap(m => {
-              const moves = m.skills.filter(
-                key =>
-                  eligible(m, key) &&
-                  (!g.available ||
-                    g.available(key, {
-                      member: m,
-                      moves: m.skills,
-                      team: r.team,
-                      relations,
-                      index,
-                      run: r,
-                      skill: k => index.getSkill(k),
-                      mark: k => index.getMark(k),
-                    })),
-              )
-              return moves.map(key => m.id + '/' + key)
-            }),
-          bind: {
-            mode: choice ? 'choice' : 'single',
-            group: t => (g.family ?? g.id) + '/' + t.split('/', 1)[0],
-            accepts: (r, t) =>
-              r.team.some(
-                m =>
-                  t.startsWith(m.id + '/') &&
-                  m.skills.some(skill => t === m.id + '/' + skill && compatible(skill) && offerable(skill)),
-              ),
+          preview(m, skill, add = false) {
+            return preview(index, m, skill, add ? g.id : undefined)
           },
-          apply: (c, target) => {
-            const [key, ...parts] = target.split('/')
-            const skill = parts.join('/')
-            const team = c.run.team.map(m =>
-              m.id !== key ? m : { ...m, gems: { ...m.gems, [g.id]: [...(m.gems[g.id] ?? []), skill] } },
+        },
+        rarity: aimed[g.rarity],
+        offerWhen: g.offerWhen ? t => offerable(t.slice(t.indexOf('/') + 1)) : undefined,
+        targets: r =>
+          r.team.flatMap(m => {
+            const moves = m.skills.filter(
+              key =>
+                eligible(m, key) &&
+                (!g.available ||
+                  g.available(key, {
+                    member: m,
+                    moves: m.skills,
+                    team: r.team,
+                    relations,
+                    index,
+                    run: r,
+                    skill: k => index.getSkill(k),
+                    mark: k => index.getMark(k),
+                  })),
             )
-            return { ...c, run: { ...c.run, team } }
-          },
-        }
+            return moves.map(key => m.id + '/' + key)
+          }),
+        bind: {
+          mode: 'choice',
+          group: t => (g.family ?? g.id) + '/' + t.split('/', 1)[0],
+          accepts: (r, t) =>
+            r.team.some(
+              m =>
+                t.startsWith(m.id + '/') &&
+                m.skills.some(skill => t === m.id + '/' + skill && compatible(skill) && offerable(skill)),
+            ),
+        },
+        apply: (c, target) => {
+          const [key, ...parts] = target.split('/')
+          const skill = parts.join('/')
+          const team = c.run.team.map(m =>
+            m.id !== key ? m : { ...m, gems: { ...m.gems, [g.id]: [...(m.gems[g.id] ?? []), skill] } },
+          )
+          return { ...c, run: { ...c.run, team } }
+        },
       }
-      return [reward(false), reward(true)]
     })
     return [...skillRewards, ...partners.rewards(index)]
   }

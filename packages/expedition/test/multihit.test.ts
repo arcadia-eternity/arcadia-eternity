@@ -113,7 +113,7 @@ function duel(
 }
 
 it('resolves actual weakness stacks before appended strikes and rechecks the consumed resource for echo', () => {
-  const d = duel('skill_haixiaolianji', ['calibrate', 'salvo', 'echo'], {
+  const d = duel('skill_haixiaolianji', ['salvo', 'echo'], {
     target: [{ baseId: 'mark_ruodianjihao', stack: 2 }],
   })
   d.use()
@@ -142,14 +142,14 @@ it('uses the native fixed override before selecting an interval maximum and addi
   const without = duel(move, ['steady', 'salvo'])
   expect(without.use().multihitResult).toBe((Array.isArray(native) ? native[1] : 0) + 1)
 })
-it('rolls and refunds per cast on two eight-hit volleys, not per strike', () => {
-  const d = duel('skill_feiyesushe', ['steady', 'salvo', 'reflux', 'calibrate', 'echo', 'efficient'], {
+it('charges only the original cast on two eight-hit volleys', () => {
+  const d = duel('skill_feiyesushe', ['steady', 'salvo', 'echo'], {
     partner: { barrage: 2 },
   })
   d.use(undefined, true, 20)
-  expect(d.costs).toEqual([10, 0])
+  expect(d.costs).toEqual([15, 0])
   expect(d.strikes).toEqual([8, 8])
-  expect(d.gains).toEqual([20, 20])
+  expect(d.gains).toEqual([])
 })
 it('does not charge echo for a missed original', () => {
   const d = duel('skill_paida', ['echo'])
@@ -157,14 +157,6 @@ it('does not charge echo for a missed original', () => {
   d.use()
   d.use()
   expect(d.strikes).toEqual([0, 1, 1, 1])
-})
-it('applies all-in defence costs on a missed climax', () => {
-  const d = duel('skill_liehuofentianshao', ['all-in'])
-  d.use(undefined, false, 100)
-  expect(d.strikes).toEqual([0])
-  expect(d.pet.marks.filter(m => m.isActive).map(m => m.baseId)).toEqual(
-    expect.arrayContaining(['stat_stage_def_down', 'stat_stage_spd_down']),
-  )
 })
 it('excludes hazardous recasts and offers conditional hits without promising an extra hit', () => {
   const accepts = (key: string, move: string) => {
@@ -179,18 +171,16 @@ it('excludes hazardous recasts and offers conditional hits without promising an 
     'skill_shuiqiangliansha',
     'skill_feiyesushe',
   ]) {
-    for (const key of ['salvo', 'pressure', 'spark', 'echo']) expect(accepts(key, move), key + ' ' + move).toBe(true)
+    for (const key of ['salvo', 'spark', 'echo']) expect(accepts(key, move), key + ' ' + move).toBe(true)
     expect(accepts('overload', move)).toBe(false)
   }
   for (const move of ['skill_huohai', 'skill_ruodiangongji']) {
-    for (const key of ['force', 'calibrate', 'heavy', 'haste', 'efficient', 'reflux', 'overload', 'echo'])
-      expect(accepts(key, move), key + ' ' + move).toBe(true)
+    for (const key of ['heavy', 'haste', 'overload', 'echo']) expect(accepts(key, move), key + ' ' + move).toBe(true)
   }
   const risky = data.skills.filter((s: { effect?: string[] }) => s.effect?.includes('effect_skill_save_hp_to_1'))
   expect(risky.length).toBeGreaterThan(0)
   for (const move of [...risky, index.getSkill('skill_feiti')])
-    for (const key of ['echo', 'heavy', 'force', 'scorch', 'overload'])
-      expect(accepts(key, move.id), key + ' ' + move.id).toBe(false)
+    for (const key of ['echo', 'heavy', 'overload']) expect(accepts(key, move.id), key + ' ' + move.id).toBe(false)
   expect(accepts('steady', 'skill_shuiqiangliansha')).toBe(true)
 })
 
@@ -214,7 +204,7 @@ it('lets Forecast supply the first free cast, then retains echo for the next nor
 // Fixed seeds cover ignition on each strike, including the last, plus a
 // completely unlit cast. A new burn must not benefit its own strike.
 it.each([5, 1, 6, 2, 3, 1, 0, 6, 4, 4].map((strike, i) => ['spark-' + i, strike] as const))(
-  'resolves fire immunity, warmth and next-strike scorch for %s with ignition on strike %i',
+  'resolves fire immunity and per-hit ignition for %s with ignition on strike %i',
   (seed, strike) => {
     const move = 'skill_feiyesushe'
     for (const [foe, initial] of [
@@ -222,7 +212,7 @@ it.each([5, 1, 6, 2, 3, 1, 0, 6, 4, 4].map((strike, i) => ['spark-' + i, strike]
       ['pet_xiuluosi', false],
       ['pet_dilante', true],
     ] as const) {
-      const d = duel(move, ['steady', 'salvo', 'spark', 'warmth', 'pressure', 'scorch'], {
+      const d = duel(move, ['steady', 'salvo', 'spark'], {
         seed,
         foe,
         target: initial ? [{ baseId: 'mark_shaoshang' }] : [],
@@ -232,38 +222,27 @@ it.each([5, 1, 6, 2, 3, 1, 0, 6, 4, 4].map((strike, i) => ['spark-' + i, strike]
       const ignited = foe === 'pet_dilante' && strike > 0 && !initial
       expect(cast.power).toBeCloseTo(25)
       expect(burning).toBe(initial || ignited)
-      expect(d.gains).toEqual(ignited ? [35] : [])
-      expect(d.powers).toEqual(
-        [25, 27.5, 30, 32.5, 35, 35].map((power, i) => power + (initial || (ignited && i >= strike) ? 7.5 : 0)),
-      )
+      expect(d.powers).toEqual(Array(6).fill(25))
     }
   },
 )
 
-it('applies pressure per strike and clips the sixth strike to the same bonus as the fifth', () => {
-  const d = duel('skill_feiyesushe', ['pressure', 'steady', 'salvo'])
-  d.use()
-  expect(d.powers).toEqual([25, 27.5, 30, 32.5, 35, 35])
-})
-it('measures burn before each strike and grants warmth only to the responsible cast', () => {
-  const d = duel('skill_feiyesushe', ['scorch', 'steady', 'salvo', 'warmth', 'spark'], {
-    target: [{ baseId: 'mark_shaoshang' }],
-  })
-  d.use()
-  expect(d.powers).toEqual([32.5, 32.5, 32.5, 32.5, 32.5, 32.5])
-  expect(d.gains).toEqual([])
-})
 it('modifies power, accuracy, priority and rage exactly as previewed for attacks with native effects', () => {
   const move = 'skill_huohai'
   for (const [keys, power, priority, rage] of [
-    [['force', 'heavy', 'calibrate', 'efficient'], Math.floor(70 * 1.65), -1, 10],
-    [['haste', 'calibrate'], 70, 1, 30],
+    [['heavy'], Math.floor(70 * 1.5), -1, 15],
+    [['haste'], 70, 1, 30],
   ] as const) {
     const d = duel(move, [...keys])
     const cast = d.use()
     expect(cast.power).toBe(power)
-    expect(gems.preview(index, d.attacker, move)).toEqual({ power, accuracy: 100, priority, rage })
-    expect(cast.accuracy).toBe(100)
+    expect(gems.preview(index, d.attacker, move)).toEqual({
+      power,
+      accuracy: index.getSkill(move).accuracy,
+      priority,
+      rage,
+    })
+    expect(cast.accuracy).toBe(index.getSkill(move).accuracy)
     expect(cast.priority).toBe(priority)
     expect(d.costs).toEqual([rage])
   }
@@ -299,7 +278,7 @@ function catalogOffers() {
   const member = run.team[0]
 
   const offered = (id: string) => {
-    const reward = options.find(o => o.id === 'gem.' + id)!
+    const reward = options.find(o => o.id === 'aim.' + id)!
     return reward
       .targets(run)
       .filter(t => reward.offerWhen?.(t) ?? true)
@@ -332,14 +311,12 @@ it('disables a missed overload before the next selection without suppressing ano
   expect(choices.disabledOptions).toEqual([options[0]])
 })
 
-it('exposes forty distinct combat upgrades regardless of the number of resource variants', () => {
+it('exposes thirteen distinct combat upgrades regardless of the number of resource variants', () => {
   const names = new Set(standardGems(data.marks).map(g => g.name.split('·')[0]))
   expect([...names].sort()).toEqual(
-    '加力 校准 星辉 重击 极速 破势 步步紧逼 连发 省力 回流 余力 蓄势 孤注一掷 破绽 火种 补给 加印 延续 残留 回收 储能 再试 止疗 趁热 余温 接战 护身 溢流 反震 血铠 汲取 掩护 接力 留怒 策应 游击 定数 异构 过载 回响'
-      .split(' ')
-      .sort(),
+    '星辉 重击 极速 破势 连发 火种 加印 残留 再试 定数 异构 过载 回响'.split(' ').sort(),
   )
-  expect(new Set(standardGems(data.marks).map(g => g.family ?? g.id)).size).toBe(40)
+  expect(new Set(standardGems(data.marks).map(g => g.family ?? g.id)).size).toBe(13)
 })
 
 it.each([
@@ -347,31 +324,25 @@ it.each([
     'laaoye',
     'zhongzinengliang nengliangshifang feiyesushe nengliangzhaqu',
     {
-      'storage-zhongzinengliang': 'zhongzinengliang',
-      'recycle-zhongzinengliang': 'nengliangshifang',
       spark: 'feiyesushe',
     },
-    { 'imprint-zhongzinengliang': 'zhongzinengliang' },
+    { imprint: 'zhongzinengliang' },
   ],
   [
     'dilante',
     'shuipao ruodiangongji haixiaolianji shuiliuhuti',
     {
-      'imprint-ruodianjihao': 'ruodiangongji',
-      'retain-ruodianjihao': 'haixiaolianji',
-      'resource-ruodianjihao': 'shuipao',
+      imprint: 'ruodiangongji',
+      'mark-retain': 'haixiaolianji',
       salvo: 'haixiaolianji',
     },
-    { 'resource-ruodianjihao': 'ruodiangongji' },
+    { imprint: 'shuipao' },
   ],
   [
     'xiuluosi',
     'yanggong huohai shixue lieyanjuexiji',
     {
       breakthrough: 'yanggong',
-      'blood-armor': 'shixue',
-      retain: 'shixue',
-      'reserve-power': 'shixue',
     },
     { heavy: 'yanggong' },
   ],
@@ -380,7 +351,6 @@ it.each([
     'shouxialiuqing xianfazhiren shouxiawuqing meihuo',
     {
       breakthrough: 'xianfazhiren',
-      reflux: 'shouxialiuqing',
     },
     { echo: 'shouxialiuqing', overload: 'shouxiawuqing', starlight: 'meihuo', retry: 'meihuo' },
   ],
@@ -389,7 +359,6 @@ it.each([
     'yaoling zhenling feiling bailingji',
     {
       salvo: 'bailingji',
-      calibrate: 'feiling',
     },
     { steady: 'bailingji' },
   ],
@@ -400,7 +369,7 @@ it.each([
       breakthrough: 'jisushanji',
       'substitute-nishui': 'shalieshe',
     },
-    { starlight: 'shaxuanwo', calibrate: 'shalieshe', echo: 'shaxuanwo' },
+    { starlight: 'shaxuanwo', echo: 'shaxuanwo' },
   ],
 ] as const)(
   'checks real level-55 rewards for %s without assuming every skill can roll every gem',
@@ -413,7 +382,6 @@ it.each([
       expect(
         index.getSpecies(member.species).learnable_skills.some(s => !s.hidden && s.level <= 55 && s.skill_id === move),
       ).toBe(true)
-    if (species === 'xiuluosi') expect(offered('retain')).toEqual([])
     if (species === 'shayite' || species === 'xiuluosi')
       run.team.push(
         createMember(content, 'water-ally', {
@@ -427,30 +395,15 @@ it.each([
       )
     for (const [gem, skill] of Object.entries(positive)) expect(offered(gem), gem).toContain('skill_' + skill)
     for (const [gem, skill] of Object.entries(negative)) expect(offered(gem), gem).not.toContain('skill_' + skill)
-    if (species === 'acai') {
-      member.gems.calibrate = ['skill_feiling']
-      expect(gems.preview(index, member, 'skill_feiling').accuracy).toBe(95)
-    }
   },
 )
 
-it('adds strike bonuses to expedition power without multiplying the other bonuses', () => {
-  const d = duel('skill_feiyesushe', ['pressure', 'scorch', 'force', 'steady', 'salvo'], {
-    target: [{ baseId: 'mark_shaoshang' }],
-    partner: { berserk: 1 },
-  })
-  d.pet.currentHp = 1
-  d.use()
-  const base = 25
-  const initial = Math.floor(base * 1.15) + base / 2
-  expect(d.powers).toEqual([0, 1, 2, 3, 4, 4].map(i => initial + 7.5 + 2.5 * i))
-})
 it('preserves the original double power of a full-health first strike', () => {
   const move = 'skill_xianfazhiren'
-  const d = duel(move, ['scorch', 'force'], { target: [{ baseId: 'mark_shaoshang' }] })
+  const d = duel(move, [], { target: [{ baseId: 'mark_shaoshang' }] })
   const base = index.getSkill(move).power
   d.use()
-  expect(d.powers).toEqual([(Math.floor(base * 1.15) + base * 0.3) * 2])
+  expect(d.powers).toEqual([base * 2])
 })
 
 it('keeps echo after a KO and only repeats a later cast on the replacement', () => {

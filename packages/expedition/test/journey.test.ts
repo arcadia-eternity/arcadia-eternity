@@ -405,7 +405,7 @@ it('expands after the first chapter and keeps a card and its targets through a p
   expect(marketWindow(content, next).actions.checkpoint.state).toEqual(next)
 })
 
-it('reserves a skill upgrade in a mixed reward pool when a move qualifies', () => {
+it('draws eligible upgrades without reserving a free slot', () => {
   const c = fresh('mixed-upgrades')
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
@@ -433,12 +433,18 @@ it('reserves a skill upgrade in a mixed reward pool when a move qualifies', () =
     config,
     registerRewards({ ...standardEconomy, items: [...standardEconomy.items, gem] }),
   )
-  const first = marketWindow(mixed, c)
-  const board = reward(first.actions.checkpoint.state)
-  expect(board.free).toHaveLength(4)
-  expect(board.free[0]).toBe(key)
-  expect(board.bound[key]).toBe(target)
-  expect(board.shelf).not.toContain(key)
+  const outcomes = new Set<boolean>()
+  for (let i = 0; i < 32; i++) {
+    c.run.seed = 'mixed-upgrades-' + i
+    const board = reward(marketWindow(mixed, c).actions.checkpoint.state)
+    expect(board.free).toHaveLength(4)
+    outcomes.add(board.free.includes(key))
+    if (board.free.includes(key)) {
+      expect(board.bound[key]).toBe(target)
+      expect(board.shelf).not.toContain(key)
+    }
+  }
+  expect(outcomes).toEqual(new Set([true, false]))
   c.run.team[0].skills = [start.skills[1]]
   const fallback = reward(marketWindow(mixed, c).actions.checkpoint.state)
   expect(fallback.free).toHaveLength(4)

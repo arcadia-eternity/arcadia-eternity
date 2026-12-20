@@ -23,7 +23,7 @@ function* heldItems(run: HeldItems) {
   for (const key of Object.keys(run.report?.items ?? {})) yield key
   for (const member of run.team) {
     if (member.emblem) yield 'emblem'
-    for (const [key, moves] of Object.entries(member.gems)) if (moves.length) yield 'gem.' + key
+    for (const [key, moves] of Object.entries(member.gems)) if (moves.length) yield 'aim.' + key
     for (const [key, amount] of Object.entries(member.partnerGems ?? {})) if (amount > 0) yield 'partner.' + key
   }
 }

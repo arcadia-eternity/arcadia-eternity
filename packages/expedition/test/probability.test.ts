@@ -105,15 +105,15 @@ it('mirrors actual operation semantics and filters hard control, power gambles, 
       sdk.operationsOf(catalog.getSkill(skill as Parameters<typeof catalog.getSkill>[0])),
     )
   for (const gem of ['starlight', 'retry'])
-    expect(get('gem.' + gem).targets(run)).toEqual([m.id + '/' + water, m.id + '/' + flame])
+    expect(get('aim.' + gem).targets(run)).toEqual([m.id + '/' + water, m.id + '/' + flame])
   expect(get('partner.resonance').targets(run)).toEqual([m.id])
   m.partnerGems = { resonance: 7 }
   expect(get('partner.resonance').targets(run)).toEqual([])
-  expect(get('gem.starlight').targets(run)).toEqual([m.id + '/' + flame])
+  expect(get('aim.starlight').targets(run)).toEqual([m.id + '/' + flame])
   m.skills = [power, burn, spirit]
-  expect(get('gem.substitute-nishui').targets(run)).toEqual([m.id + '/' + power, m.id + '/' + burn])
+  expect(get('aim.substitute-nishui').targets(run)).toEqual([m.id + '/' + power, m.id + '/' + burn])
   m.skills = [power, burn]
-  expect(get('gem.substitute-nishui').targets(run)).toEqual([])
+  expect(get('aim.substitute-nishui').targets(run)).toEqual([])
 })
 it('combines scoped chances with one independent retry and no repeat on a successful roll', async () => {
   const { battle, host } = prepare()

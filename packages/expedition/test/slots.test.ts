@@ -73,7 +73,7 @@ const world: WorldDefinition = {
 const gemIndex = prepareExpedition({ config, groups }, data, index.revision, index.effectIds).index
 const bindings = defineSkillGems(standardGems(data.marks), standardPartnerGems)
   .rewards(gemIndex)
-  .filter(item => item.id === 'gem.force' || item.id === 'partner.lightweight')
+  .filter(item => item.id === 'aim.heavy' || item.id === 'partner.resolve')
   .map(item => ({ ...item, targets: () => [] }))
 const catalog = registerRewards({
   ...standardEconomy,
@@ -132,8 +132,8 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
 })
 it('preserves legacy unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
-  c.run.team[0].partnerGems = { lightweight: 1 }
-  c.run.team[0].gems = { force: [old] }
+  c.run.team[0].partnerGems = { resolve: 1 }
+  c.run.team[0].gems = { heavy: [old] }
   const legacy = restored({
     ...c,
     run: {
@@ -145,12 +145,12 @@ it('preserves legacy unequipped moves and their gems across evolution and equipp
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
   const afterSave = restored({ ...c, run: grown })
-  expect(afterSave.run.team[0].gems.force).toEqual([old])
+  expect(afterSave.run.team[0].gems.heavy).toEqual([old])
   expect(gemOpening(afterSave.run.team[0])[0].params?.loadout).not.toContain(old)
   const back = roadWindow(content, afterSave)
   back.actions.execute(back.equip(grown.lead, old))
   expect(back.actions.checkpoint.state.run.team[0].skills).toEqual([...normals.slice(1), old])
-  expect(back.actions.checkpoint.state.run.team[0].partnerGems).toEqual({ lightweight: 1 })
+  expect(back.actions.checkpoint.state.run.team[0].partnerGems).toEqual({ resolve: 1 })
   expect(gemOpening(back.actions.checkpoint.state.run.team[0])[0].params?.loadout).toContain(old)
   expect(c.run.team[0].skills).toEqual(normals)
 })
@@ -160,7 +160,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
   c.run.relics = { 'memory-spores': 2 }
-  c.run.team[0].gems = { force: [old] }
+  c.run.team[0].gems = { heavy: [old] }
   const target = c.run.lead
   expect(getRecallChoices(content, c, target)).toEqual([])
   c.profile.collection.dilan.hidden.push(hidden, 'skill_yanmo')
@@ -180,7 +180,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   expect(second.remaining).toBe(2)
   expect(second.member.id).toBe(target)
   expect(second.member.skills).toEqual([...normals.filter(move => move !== old), hidden])
-  expect(second.member.gems.force).toEqual([old])
+  expect(second.member.gems.heavy).toEqual([old])
   expect(gemOpening(second.member)).toEqual([])
   expect(second.choices.map(k => k.move)).toContain(old)
   second.actions.execute(second.learn(old, hidden))

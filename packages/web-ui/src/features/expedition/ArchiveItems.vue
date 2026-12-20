@@ -37,14 +37,6 @@ interface Entry {
 }
 const rarities = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话' }
 const gemFamilyDetails: Partial<Record<string, string>> = {
-  supply: '命中后有 30% 概率给自己增加一层指定资源，每招一次',
-  expose: '命中后有 40% 概率给对手施加一层指定标记，每招一次',
-  'mark-retain': '消耗指定资源后，有 40% 概率返还一层，每招一次',
-  recycle: '消耗指定资源时，首层回 20 怒，后续每层多回 10 怒，最多 50 怒',
-  assist: '出招时目标带有队友施加的指定标记，威力 +25%',
-  storage: '新增至少三层指定资源时，获得最大体力 10% 的护盾',
-  imprint: '实际增加指定印记后额外增加一层，每招一次',
-  extend: '指定印记的持续时间 +1 回合',
   substitute: '目标带有指定异常时，也满足原招的异常增威条件',
 }
 const entries = computed(() => {

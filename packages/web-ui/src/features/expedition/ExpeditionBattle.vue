@@ -11,7 +11,6 @@ import {
   internalPetMarks,
   capsuleChoices,
   captureActionId,
-  pivotActionId,
   inventory,
   captureWindow,
   commitCheckpoint,
@@ -29,7 +28,6 @@ import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
 import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
 import { useTurnCheckpoints } from './useTurnCheckpoints'
-import PivotTray from './PivotTray.vue'
 import ItemTray from './ItemTray.vue'
 import CapsuleFlight from './CapsuleFlight.vue'
 import CaptureBackdrop from './CaptureBackdrop.vue'
@@ -92,9 +90,6 @@ const stock = computed(() => store.currentPlayer && inventory(store.currentPlaye
 const tabs = computed(() => [
   ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
     ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
-    : []),
-  ...(store.availableActions.some(action => action.type === 'action' && action.action === pivotActionId)
-    ? ([{ id: 'pivot', label: '游击', icon: 'switch' }] as const)
     : []),
 ])
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
@@ -273,18 +268,7 @@ onBeforeUnmount(() => {
     skip-loading-screen
   >
     <template #commands="{ tab, actions, submit, close }">
-      <PivotTray
-        v-if="tab === 'pivot'"
-        :actions="actions"
-        @use="
-          choice => {
-            submit(choice)
-            close()
-          }
-        "
-        @cancel="close"
-      />
-      <ItemTray v-else :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
+      <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
     </template>
     <template #result><Outcome /></template>
   </BattlePage>

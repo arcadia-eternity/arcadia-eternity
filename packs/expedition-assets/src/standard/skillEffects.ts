@@ -5,12 +5,11 @@ import {
   effectAuthoring as sdk,
   defineEffectState,
   UseSkillContext,
-  EffectContext,
   sha256Hex,
 } from '@arcadia-eternity/battle/engine'
 import { hasEffectTrait, operationsFor } from './semantics'
 import type { Move, SkillGem } from '../gems'
-import { gemEffect, type GemBinding, type GemFrame } from '../gemEffects'
+import { gemEffect, type GemBinding } from '../gemEffects'
 
 const { conditions, contexts, targets, ops } = sdk
 export const attack = (s: Pick<Move, 'power' | 'category' | 'target'>) =>
@@ -46,64 +45,8 @@ export const bound = ({ matches }: GemBinding) =>
 const spent = (key: string, id: string) =>
   defineEffectState({ id: 'expedition:' + key + '/' + sha256Hex(id), type: 'boolean', default: false })
 const stages = ['atk', 'spa', 'spe', 'def', 'spd'] as const
-const defenses = ['def', 'spd'] as const
 const burn = 'mark_shaoshang'
 export const burned = targets.skillTargetMarks.byMarkId(burn).condition((_, list) => list.some(m => m.isActive))
-
-// Strike bonuses use the unmodified base, just like cast-wide upgrades. Track
-// only a native multiplier that actually executed, never unrelated +power.
-// These cursors end with the synchronous SkillPhase and are not battle state.
-export function strikeBonus(id: string, fraction: (ctx: GemFrame, cast: UseSkillContext) => number) {
-  return gemEffect<At.BeforeHit | At.OnHit | At.BeforeEffect | At.AfterEffect>(id, binding => {
-    const pending = new WeakMap<object, number>()
-    const scale = new WeakMap<UseSkillContext, number>()
-    const bonus = new WeakMap<UseSkillContext, number>()
-    const matches = bound(binding)
-    return {
-      triggers: [At.BeforeHit, At.OnHit, At.BeforeEffect, At.AfterEffect],
-      priority: 100,
-      when(ctx) {
-        const outer = ctx.parent
-        if (outer instanceof UseSkillContext) return matches(ctx)
-        if (!(outer instanceof EffectContext)) return false
-        if (ctx.trigger === At.AfterEffect) return pending.has(outer)
-        const cast = outer.parent
-        return (
-          cast instanceof UseSkillContext &&
-          outer.source === cast.skill &&
-          cast.pet === ctx.read(targets.ownerPet.first()) &&
-          binding.matches(ctx, cast.skill.baseId) &&
-          operationsFor(cast.skill.base).some(op => op.effectId === outer.effect?.id && op.operation === 'amplifyPower')
-        )
-      },
-      apply(ctx) {
-        const outer = ctx.parent
-        if (outer instanceof EffectContext && outer.parent instanceof UseSkillContext) {
-          const cast = outer.parent
-          if (ctx.trigger === At.BeforeEffect) pending.set(outer, cast.power)
-          else {
-            const previous = pending.get(outer)
-            pending.delete(outer)
-            if (previous) {
-              const ratio = cast.power / previous
-              scale.set(cast, (scale.get(cast) ?? 1) * ratio)
-              if (bonus.has(cast)) bonus.set(cast, bonus.get(cast)! * ratio)
-            }
-          }
-          return
-        }
-        if (!(outer instanceof UseSkillContext)) return
-        const amount =
-          ctx.trigger === At.BeforeHit
-            ? outer.skill.base.power * fraction(ctx, outer) * (scale.get(outer) ?? 1)
-            : -(bonus.get(outer) ?? 0)
-        if (ctx.trigger === At.BeforeHit) bonus.set(outer, amount)
-        else bonus.delete(outer)
-        if (amount) contexts.skillUse.apply(ops.addPower(amount))(ctx)
-      },
-    }
-  })
-}
 
 export const advancedGems: readonly SkillGem[] = [
   {
@@ -128,30 +71,6 @@ export const advancedGems: readonly SkillGem[] = [
           }
         }
         if (stat) targets.skillTarget.apply(ops.changeStatStage(stat, -1))(ctx)
-      },
-    })),
-  },
-  {
-    id: 'pressure',
-    name: '步步紧逼',
-    detail: '第二段起每段威力递增 10%，最高 +40%',
-    rarity: 'rare',
-    accepts: multi,
-    offerWhen: canAmplify,
-    effects: strikeBonus('pressure', (_, cast) => Math.min(4, cast.currentHitCount - 1) / 10),
-  },
-  {
-    id: 'all-in',
-    name: '孤注一掷',
-    detail: '必杀威力 +35%，使用后双防各降 1 级',
-    rarity: 'epic',
-    accepts: s => s.category === Category.Climax && s.power > 0,
-    adjustments: [{ attribute: 'power', mode: 'percent', value: 35 }],
-    effects: gemEffect<At.SkillUseEnd>('all-in', binding => ({
-      triggers: [At.SkillUseEnd],
-      when: bound(binding),
-      apply(ctx) {
-        for (const stat of defenses) targets.ownerPet.apply(ops.changeStatStage(stat, -1))(ctx)
       },
     })),
   },

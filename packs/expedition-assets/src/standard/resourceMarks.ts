@@ -69,29 +69,6 @@ export function stackingMarks(marks: readonly unknown[], nameOf: (id: string) =>
   })
 }
 
-export const resourceGemId = (resource: Pick<Resource, 'id'>) => 'resource-' + resource.id
-
-const resourceIndexes = new WeakMap<GemOfferContext['index'], ReadonlyMap<string, Resource>>()
-
-export function hasResourceGem(ctx: GemOfferContext, move: string, self: boolean) {
-  const keys = Object.keys(ctx.member.gems).filter(
-    id => id.startsWith('resource-') && ctx.member.gems[id].includes(move),
-  )
-  if (!keys.length) return false
-  let index = resourceIndexes.get(ctx.index)
-  if (!index) {
-    index = new Map(resourcesIn(ctx.index.marks).map(resource => [resourceGemId(resource), resource]))
-    resourceIndexes.set(ctx.index, index)
-  }
-  return keys.some(id => index.get(id)?.self === self)
-}
-
-const sourcePrefix = 'expedition/gem/'
-export function resourceEffect(mark: ResourceMark, effect: string | undefined, self: boolean) {
-  const resource = resourceFor(mark)
-  return !!resource && resource.self === self && effect === sourcePrefix + resourceGemId(resource)
-}
-
 export function relates(
   ctx: GemOfferContext,
   move: string,
@@ -131,22 +108,6 @@ export function spentResource(ctx: Debit): Spent | undefined {
   const amount = ctx.parent.actualAmount
   if (amount <= 0) return
   return { cast, amount, key: res.key, target, applier: mark.appliedBy?.petId }
-}
-
-export function isBeneficialMark(mark: ResourceMark) {
-  return !!mark.tags?.includes('beneficial') || !!resourceFor(mark)?.self
-}
-
-export function timedMarks(marks: readonly unknown[], nameOf: (id: string) => string = id => id) {
-  return markDefinitions(marks).flatMap(mark => {
-    if (mark.config?.isShield || (mark.scope && mark.scope !== 'pet')) return []
-    const self = !!mark.tags?.includes('duration:self-buff')
-    if (self === !!mark.tags?.includes('duration:damage-over-time')) return []
-    const suffix = /^mark_[a-z0-9_-]+$/.test(mark.id)
-      ? mark.id.slice(5).replaceAll('_', '-')
-      : sha256Hex(mark.id).slice(0, 21)
-    return [{ key: mark.id, id: 'extend-' + suffix, name: nameOf(mark.id), self }]
-  })
 }
 
 export function gemMarkKey(id: string) {

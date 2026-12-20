@@ -32,7 +32,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
   content.index.getNature(m.nature)
   for (const move of m.skills) content.index.getSkill(move)
   for (const [key, skills] of Object.entries(m.gems)) {
-    const gem = content.rewards.item('gem.' + key).gem
+    const gem = content.rewards.item('aim.' + key).gem
     if (!gem || gem.id !== key) throw Error('Invalid gem binding')
     for (const skill of skills) gem.validate(m, skill)
   }

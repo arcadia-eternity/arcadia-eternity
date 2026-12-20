@@ -1,5 +1,4 @@
 export { standardBattleBundle } from './standard/adaptation'
-export { pivotActionId } from './standard/switch'
 export { bossStatus } from './standard/bosses'
 export type { RoadEvent, EventContext, EventOption } from './world/events'
 export * from './content'

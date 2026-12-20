@@ -278,44 +278,52 @@ const contests = [
 const bazaar: RoadEvent = {
   id: 'bazaar',
   offer({ camp, region, current, content, rng }) {
-    if (camp || region !== 'ground') return
+    if (camp || region !== 'ground' || current.run.wins <= breaks[2]) return
     const { run } = current
     const { rewards } = content
     const tender = rng.shuffle(
       rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.relics[r.id] > 0),
     )[0]
     if (!tender) return
-    const moves = rng.shuffle(rewards.items.filter(r => r.gem && r.bind?.mode === 'single'))
+    const moves = rng.shuffle(rewards.items.filter(r => r.gem && r.bind?.mode === 'choice'))
     for (const gem of moves) {
-      const target = rng.shuffle(gem.targets(run).filter(t => !gem.offerWhen || gem.offerWhen(t)))[0]
+      const targets = rng.shuffle(gem.targets(run).filter(t => !gem.offerWhen || gem.offerWhen(t)))
+      const target = targets[0]
       if (!target) continue
-      const [member, ...move] = target.split('/')
+      const [member] = target.split('/')
       const owner = run.team.find(m => m.id === member)!
-      const swap: EventOption = {
-        key: 'swap',
-        label: owner.name + ' · ' + gem.title,
-        rewardId: gem.id,
-        skill: move.join('/'),
-        detail: gem.detail,
-        apply(c) {
-          const relics = { ...c.run.relics }
-          if (!relics[tender.id] || !gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
-          if (--relics[tender.id] === 0) delete relics[tender.id]
-          const next = { ...c, run: { ...c.run, relics } }
-          return gem.apply(next, target, rewards.benefits(next.run))
-        },
+      const swaps = targets
+        .filter(t => t.startsWith(member + '/'))
+        .map((target, i): EventOption => ({
+          key: 'swap-' + i,
+          label: owner.name + ' · ' + gem.title,
+          rewardId: gem.id,
+          skill: target.slice(member.length + 1),
+          detail: gem.detail,
+          apply(c) {
+            const relics = { ...c.run.relics }
+            if (!relics[tender.id] || !gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
+            if (--relics[tender.id] === 0) delete relics[tender.id]
+            const next = { ...c, run: { ...c.run, relics } }
+            return gem.apply(next, target, rewards.benefits(next.run))
+          },
+        }))
+      return {
+        title: '地下黑市',
+        text: '交出一件遗物换取改造。失去 ' + tender.title,
+        options: [...swaps, pass],
+        weight: 8,
       }
-      return { title: '地下黑市', text: '交出一件遗物换取改造。失去 ' + tender.title, options: [swap, pass], weight: 8 }
     }
   },
 }
 const forge: RoadEvent = {
   id: 'forge',
   offer({ content, current, camp, region, rng }) {
-    if (camp) return
+    if (camp || current.run.wins <= breaks[2]) return
     const run = current.run
     const options: EventOption[] = []
-    const gems = content.rewards.items.filter(i => i.gem && i.bind?.mode === 'single')
+    const gems = content.rewards.items.filter(i => i.gem && i.bind?.mode === 'choice')
     for (const m of rng.shuffle([...run.team])) {
       const picks = rng.shuffle(
         gems.flatMap(g =>
@@ -326,16 +334,17 @@ const forge: RoadEvent = {
         ),
       )
       if (!picks.length) continue
-      const { g, t } = picks[0]
-      options.push({
-        key: m.id,
-        label: m.name + ' · ' + g.title,
-        detail: g.detail,
-        rewardId: g.id,
-        skill: t.slice(m.id.length + 1),
-        apply: c => g.apply(c, t, content.rewards.benefits(c.run)),
-      })
-      if (options.length === 2) break
+      const { g } = picks[0]
+      for (const { t } of picks.filter(p => p.g === g))
+        options.push({
+          key: 'forge-' + options.length,
+          label: m.name + ' · ' + g.title,
+          detail: g.detail,
+          rewardId: g.id,
+          skill: t.slice(m.id.length + 1),
+          apply: c => g.apply(c, t, content.rewards.benefits(c.run)),
+        })
+      if (options.length >= 2) break
     }
     return { title: region === 'wind' ? '风涡工房' : '流动工房', text: '缇姆从废料里拆出一枚还能用的零件。', options }
   },

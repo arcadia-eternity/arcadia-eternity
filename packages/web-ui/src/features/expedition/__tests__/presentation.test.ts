@@ -24,8 +24,8 @@ it('renders a simultaneous hatch as one dismissible reveal', async () => {
 
 it('uses causal parent IDs and actual deltas, ignoring attempts, unrelated messages, zero healing and failed effects', () => {
   const cue = battleFeedback({
-    instance: id => (id === 'burn' ? 'mark_shaoshang' : undefined),
-    mark: id => (id === 'mark_shaoshang' ? '烧伤' : id),
+    instance: id => (id === 'burn' ? 'mark_shaoshang' : id === 'energy' ? 'mark_energy' : undefined),
+    mark: id => (id === 'mark_shaoshang' ? '烧伤' : id === 'mark_energy' ? '蓄能' : id),
     skill: () => '炎火',
   })
   const dispatch = (type: Event, data: unknown, sequenceId: number, parentSequenceId?: number) =>
@@ -37,13 +37,13 @@ it('uses causal parent IDs and actual deltas, ignoring attempts, unrelated messa
     from: '火种',
     result: '烧伤',
   })
-  expect(dispatch(Event.EffectApply, { effect: 'expedition/gem/warmth' }, 5, 1)).toBeUndefined()
+  expect(dispatch(Event.EffectApply, { effect: 'energy-gain', source: 'energy' }, 5, 1)).toBeUndefined()
   expect(dispatch(Event.Heal, { actualAmount: 0, amount: 99 }, 6, 5)).toBeUndefined()
   expect(dispatch(Event.RageChange, { before: 100, after: 100, reason: 'effect' }, 7, 5)).toBeUndefined()
   const rage = dispatch(Event.RageChange, { before: 84, after: 100, reason: 'effect' }, 8, 5)!
-  expect(rage).toEqual({ from: '余温', result: '怒气', amount: 16 })
+  expect(rage).toEqual({ from: '蓄能', result: '怒气', amount: 16 })
   expect(dispatch(Event.EffectApply, { effect: 'burn-turn', source: 'burn' }, 9)).toBeUndefined()
   const burn = dispatch(Event.Damage, { hpLoss: 23 }, 10, 9)!
   expect(combineFeedback([rage, burn], burn)).toEqual([rage, { from: '烧伤', result: '伤害', amount: 46 }])
-  expect(dispatch(Event.EffectApplyFail, { effect: 'expedition/gem/warmth' }, 11, 1)).toBeUndefined()
+  expect(dispatch(Event.EffectApplyFail, { effect: 'energy-gain', source: 'energy' }, 11, 1)).toBeUndefined()
 })
