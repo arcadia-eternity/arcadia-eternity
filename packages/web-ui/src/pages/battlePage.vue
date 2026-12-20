@@ -41,7 +41,6 @@ interface Props {
   localReportId?: string
   enableDeveloperMode?: boolean
   commandTabs?: readonly CommandTab[]
-  commandsPending?: boolean
   skipKnockout?: () => boolean
   sceneBackground?: string
   skipLoadingScreen?: boolean
@@ -143,7 +142,6 @@ const {
   isReplayMode,
   isSpectatorMode,
   selfDisconnected,
-  commandsPending: computed(() => props.commandsPending === true),
 })
 // 使用battleView store中的缩放
 const battleViewScale = computed(() => battleViewStore.scale)

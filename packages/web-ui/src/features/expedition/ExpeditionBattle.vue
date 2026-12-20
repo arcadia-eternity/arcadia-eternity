@@ -28,7 +28,6 @@ import { useBattleViewStore } from '@/stores/battleView'
 import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
 import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
-import { useTurnCheckpoints } from './useTurnCheckpoints'
 import ItemTray from './ItemTray.vue'
 import CapsuleFlight from './CapsuleFlight.vue'
 import CaptureBackdrop from './CaptureBackdrop.vue'
@@ -136,27 +135,10 @@ function fail(error: unknown) {
   emit('error', error)
 }
 
-const { finishTurns, pending } = useTurnCheckpoints(
-  content,
-  saves,
-  save,
-  value => {
-    if (active()) emit('saved', value)
-  },
-  fail,
-  () => {
-    const current = journey(save.value.campaign)
-    const phase = current.run.phase
-    if (phase.kind !== 'battle' || !observation) throw Error('远征战斗已结束')
-    return { ...current, run: { ...current.run, phase: { ...phase, evidence: observation.checkpoint() } } }
-  },
-)
-
 async function transition(change: (current: Journey) => Journey | Promise<Journey>, capsule?: Capsule) {
   if (busy.value || failed.value || !active()) return
   busy.value = true
   try {
-    if (!(await finishTurns()) || !active()) return
     const previous = save.value
     const updated = await change(journey(previous.campaign))
     if (!active()) return
@@ -274,7 +256,6 @@ onBeforeUnmount(() => {
     v-bind="$attrs"
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
-    :commands-pending="pending"
     :skip-knockout="caughtInBattle"
     :scene-background="sceneBackground"
     skip-loading-screen

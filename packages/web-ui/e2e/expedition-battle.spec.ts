@@ -30,6 +30,27 @@ async function openBattle(page: Page, missFirst: boolean) {
     { groups, config, missFirst },
   )
 }
+test('restarts an interrupted battle with the pre-battle inventory and turn', async ({ page }) => {
+  const { read, errors } = await setup(page, true)
+  const capture = page.getByRole('button', { name: '捕捉', exact: true })
+  await expect(capture).toBeEnabled()
+  const initial = await read.evaluate(fn => fn('turn'))
+  await capture.click()
+  await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
+  await expect(capture).toBeEnabled()
+  await capture.click()
+  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 4' })).toBeEnabled()
+  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, snapshot: false })
+  await page.goto('/expedition')
+  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
+  const resumed = await openBattle(page, true)
+  await expect(capture).toBeEnabled()
+  expect(await resumed.evaluate(fn => fn('turn'))).toEqual(initial)
+  await capture.click()
+  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 5' })).toBeEnabled()
+  expect(errors).toEqual([])
+})
+
 test('keeps the battlefield through capture, recruits and opens a fresh second battle in the same environment', async ({
   page,
 }) => {
