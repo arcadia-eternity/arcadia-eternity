@@ -11,6 +11,7 @@ import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, type Site } from './habitats'
+import { purgatoryGrowth } from './purgatoryGrowth.generated'
 import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
@@ -35,7 +36,12 @@ export function expeditionBackground(run: Pick<Run, 'phase' | 'story'> & Partial
 
 const baseMetadata = z.object({
   groups: z.array(z.object({ id, species: z.array(id).min(1) })),
-  relations: z.array(z.object({ from: id, to: id, kind: id })),
+  relations: z.array(
+    z.discriminatedUnion('kind', [
+      z.object({ from: id, to: id, kind: z.literal('evolution'), level: z.number().int().positive() }),
+      z.object({ from: id, to: id, kind: z.literal('branch') }),
+    ]),
+  ),
 })
 export interface StandardSources {
   baseGroups: unknown
@@ -57,7 +63,11 @@ const extensions = [
   { namespace: 'joseph-community', lines: [[1000]] },
   { namespace: 'northern-spirit-beasts-community', lines: [[301], [302], [303], [304], [305], [306], [307]] },
   { namespace: 'southern-soul-beasts-community', lines: [[739], [740], [741]] },
-  { namespace: 'seven-purgatories-community', lines: sins.map(([last]) => [last - 2, last - 1, last]) },
+  {
+    namespace: 'seven-purgatories-community',
+    lines: sins.map(([last]) => [last - 2, last - 1, last]),
+    growth: purgatoryGrowth,
+  },
 ]
 
 // Resolve dex numbers only within the declaring package. Never bind an unrelated pack with a matching number.
@@ -82,6 +92,9 @@ export function standardPack(source: StandardSources) {
     // A content group can be a separate authoring unit within one acquisition line (e.g. 伊特).
     const evolution = metadata.relations.filter(r => r.kind === 'evolution')
     const branches = new Map(metadata.relations.filter(r => r.kind === 'branch').map(r => [r.from, r.to]))
+    const chipLevels = new Map(
+      evolution.filter(e => e.from !== 'pet_yite' || branches.get(e.to) === e.from).map(e => [e.to, e] as const),
+    )
     const incoming = new Map<string, string>()
     for (const { from, to } of evolution) {
       if (incoming.has(to)) throw Error('Ambiguous predecessor: ' + to)
@@ -120,7 +133,9 @@ export function standardPack(source: StandardSources) {
             const from = species(line[i - 1]),
               to = species(n)
             incoming.set(to, from)
-            evolution.push({ from, to, kind: 'evolution' })
+            const edge = ext.growth?.find(e => e.from === line[i - 1] && e.to === n)
+            if (!edge) throw Error('Missing community evolution level: ' + from + ' -> ' + to)
+            evolution.push({ from, to, kind: 'evolution', level: edge.level })
           }
         }
       }
@@ -145,11 +160,7 @@ export function standardPack(source: StandardSources) {
     const growth = naturalGrowth(
       evolution
         .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
-        .map(({ from, to }) => ({
-          from,
-          to,
-          level: incoming.has(from) ? 32 : 16,
-        })),
+        .map(({ from, to, level }) => ({ from, to, level })),
     )
     const northern = habitats.filter(r => r.exits)
     const roster = [
@@ -243,7 +254,8 @@ export function standardPack(source: StandardSources) {
       world,
       nameOf: source.speciesName,
       markNameOf: source.markName,
-      events: standardEvents(branches, familyBySpecies),
+      chipLevels,
+      events: standardEvents(chipLevels, familyBySpecies),
       companions: standardCompanions,
       trials: installedTrials(index),
     }

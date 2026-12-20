@@ -466,7 +466,9 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
     weights: { ...standardEconomy.weights, emblem: 8 },
     items: [...standardEconomy.items, emblemReward(index)],
   })
-  const events = standardEvents(new Map([['pet_fengyite', 'pet_yite']])).filter(e => e.id === 'camp')
+  const events = standardEvents(new Map([['pet_fengyite', { from: 'pet_yite', level: 24 }]])).filter(
+    e => e.id === 'camp',
+  )
   const family = { ...config.families[1], id: 'yite', starter: 'pet_yite' }
   const route = registerExpedition(
     index,

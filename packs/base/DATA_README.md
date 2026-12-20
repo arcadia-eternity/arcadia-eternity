@@ -1,5 +1,11 @@
 # 数据包
 
+## 进化等级
+
+`content-groups.yaml` 中每条 `kind: evolution` 关系的 `level` 取自前置形态的 `EvolvingLv`。分支分别记录等级。等级是进化门槛，尼禄等形态还需要对应道具。
+
+在仓库根目录运行 `python3 scripts/generate-base-growth.py <PetConfig__petXmlClass.xml 路径>` 可从原客户端精灵表更新等级。脚本按基础包种族编号核对前后形态。
+
 ## 关于命名规范
 
 ### 内容文件

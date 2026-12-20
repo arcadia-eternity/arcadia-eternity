@@ -71,7 +71,7 @@ const prophecyArrival: RoadEvent = {
               challenge: true,
               optional: true,
               recruit: guardianSpecies,
-              detail: '胜利后可招募目灵兽',
+              detail: '胜利后全队复活并回满体力，可招募目灵兽',
             },
           ],
         },

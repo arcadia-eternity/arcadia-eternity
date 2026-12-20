@@ -256,6 +256,7 @@ export function observeBattle(
         facts,
       )
       let next = grow(content, rewarded, facts)
+      if (invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
       if (
         !captured &&
         content.world &&

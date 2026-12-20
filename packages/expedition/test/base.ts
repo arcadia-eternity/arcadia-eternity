@@ -5,7 +5,7 @@ import { registerExpedition, type Family } from '../src/content'
 const base = new URL('../../../packs/base/', import.meta.url)
 export const data = JSON.parse(readFileSync(new URL('dist/content.json', base), 'utf8')).data
 export const index = createOfficialContentIndex(data, 'base-integration')
-export const { groups } = parse(readFileSync(new URL('content-groups.yaml', base), 'utf8'))
+export const { groups, relations } = parse(readFileSync(new URL('content-groups.yaml', base), 'utf8'))
 // Distribution fixtures use real families and moves. No final balance choices in the engine.
 const entry = (name: string, tier: NonNullable<Family['egg']>['tier'], weight = 1): Family => ({
   id: name,

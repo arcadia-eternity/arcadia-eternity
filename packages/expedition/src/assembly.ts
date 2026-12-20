@@ -1,6 +1,6 @@
 import { readNatureCatalog } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
-import { chipRewards } from './standard/chips'
+import { chipRewards, type ChipLevels } from './standard/chips'
 import {
   extendObjectives,
   objectiveEffects,
@@ -67,6 +67,7 @@ export interface ExpeditionPack {
   companions?: readonly import('./run/companions').Companion[]
   events?: readonly import('./world/events').RoadEvent[]
   world?: WorldDefinition
+  chipLevels?: ChipLevels
   nameOf?: (species: string) => string
   markNameOf?: (mark: string) => string
   groups: unknown
@@ -127,7 +128,7 @@ export function prepareExpedition(
           emblemReward(index),
         ),
         ...memoryRewards(index),
-        ...(pack.world ? chipRewards(index, pack.nameOf ?? (k => k)) : []),
+        ...(pack.world && pack.chipLevels ? chipRewards(index, pack.nameOf ?? (k => k), pack.chipLevels) : []),
       ],
     })
   return registerExpedition(

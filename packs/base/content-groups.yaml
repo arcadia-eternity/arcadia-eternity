@@ -731,183 +731,243 @@ relations:
   - from: pet_dilan
     to: pet_didilan
     kind: evolution
+    level: 20
   - from: pet_didilan
     to: pet_dilante
     kind: evolution
+    level: 40
   - from: pet_xiuxiu
     to: pet_xiuyier
     kind: evolution
+    level: 20
   - from: pet_xiuyier
     to: pet_xiuluosi
     kind: evolution
+    level: 40
   - from: pet_laao
     to: pet_laaomiao
     kind: evolution
+    level: 20
   - from: pet_laaomiao
     to: pet_laaoye
     kind: evolution
+    level: 40
   - from: pet_fala
     to: pet_fana
     kind: evolution
+    level: 18
   - from: pet_fana
     to: pet_fayina
     kind: evolution
+    level: 36
   - from: pet_xiaoxiaokui
     to: pet_daidaokui
     kind: evolution
+    level: 21
   - from: pet_daidaokui
     to: pet_xiaoxiaokui_2
     kind: evolution
+    level: 41
   - from: pet_buer
     to: pet_bulutuo
     kind: evolution
+    level: 20
   - from: pet_xiaoshugen
     to: pet_shugenshizhe
     kind: evolution
+    level: 26
   - from: pet_qilu
     to: pet_kuqilu
     kind: evolution
+    level: 25
   - from: pet_gusi
     to: pet_gujialuo
     kind: evolution
+    level: 19
   - from: pet_gujialuo
     to: pet_gujialuosi
     kind: evolution
+    level: 39
   - from: pet_anke
     to: pet_anya
     kind: evolution
+    level: 18
   - from: pet_anya
     to: pet_anmiya
     kind: evolution
+    level: 38
   - from: pet_lanmiao
     to: pet_lanhujing
     kind: evolution
+    level: 31
   - from: pet_aka
     to: pet_akanasi
     kind: evolution
+    level: 29
   - from: pet_youni
     to: pet_qiaoni
     kind: evolution
+    level: 31
   - from: pet_xiaoyanfu
     to: pet_dajiaoyanfu
     kind: evolution
+    level: 17
   - from: pet_dajiaoyanfu
     to: pet_dajiangyanfu
     kind: evolution
+    level: 37
   - from: pet_huoke
     to: pet_huokenuer
     kind: evolution
+    level: 29
   - from: pet_xiaochitun
     to: pet_chiyanshou
     kind: evolution
+    level: 27
   - from: pet_shuimodian
     to: pet_shuimofeima
     kind: evolution
+    level: 28
   - from: pet_jiujiu
     to: pet_weiniqiujiu
     kind: evolution
+    level: 18
   - from: pet_weiniqiujiu
     to: pet_kadunqiujiu
     kind: evolution
+    level: 38
   - from: pet_tangni
     to: pet_taini
     kind: evolution
+    level: 17
   - from: pet_taini
     to: pet_luni
     kind: evolution
+    level: 37
   - from: pet_duomo
     to: pet_duomosang
     kind: evolution
+    level: 28
   - from: pet_abao
     to: pet_acai
     kind: evolution
+    level: 30
   - from: pet_niuniu
     to: pet_niudun
     kind: evolution
+    level: 28
   - from: pet_maimaizi
     to: pet_maimaitou
     kind: evolution
+    level: 20
   - from: pet_maimaitou
     to: pet_maimaidi
     kind: evolution
+    level: 40
   - from: pet_daerhou
     to: pet_quantaohou
     kind: evolution
+    level: 19
   - from: pet_quantaohou
     to: pet_changbihou
     kind: evolution
+    level: 39
   - from: pet_xiaoyuetu
     to: pet_fuxiaotu
     kind: evolution
+    level: 26
   - from: pet_gexike
     to: pet_geerxike
     kind: evolution
+    level: 29
   - from: pet_huanhuan
     to: pet_huanli
     kind: evolution
+    level: 28
   - from: pet_zhikejji
     to: pet_kukejji
     kind: evolution
+    level: 18
   - from: pet_kukejji
     to: pet_dankejji
     kind: evolution
+    level: 38
   - from: pet_wuda
     to: pet_wuguda
     kind: evolution
+    level: 31
   - from: pet_dada
     to: pet_dakeer
     kind: evolution
+    level: 21
   - from: pet_dakeer
     to: pet_dakelaer
     kind: evolution
+    level: 41
   - from: pet_chilunying
     to: pet_daimuchilunying
     kind: evolution
+    level: 28
   - from: pet_mogu
     to: pet_juchuimogu
     kind: evolution
+    level: 29
   - from: pet_shazhihe
     to: pet_shahuangniao
     kind: evolution
+    level: 30
   - from: pet_saobatou
     to: pet_meihuatou
     kind: evolution
+    level: 21
   - from: pet_meihuatou
     to: pet_baozhatou
     kind: evolution
+    level: 41
   - from: pet_sanyanxie
     to: pet_sanyanshixie
     kind: evolution
+    level: 29
   - from: pet_pige
     to: pet_pipige
     kind: evolution
+    level: 28
   - from: pet_yite
     to: pet_fengyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_dianyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_bingyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_anyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_guangyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_feiyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_shayite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_chongyite
     kind: evolution
+    level: 24
   - from: pet_yite
     to: pet_zhanyite
     kind: evolution
+    level: 24
   - from: pet_fengyite
     to: pet_yite
     kind: branch
@@ -938,453 +998,596 @@ relations:
   - from: pet_aika
     to: pet_aikaweite
     kind: evolution
+    level: 27
   - from: pet_shasha
     to: pet_shajita
     kind: evolution
+    level: 28
   - from: pet_dongqigui
     to: pet_hanbinggui
     kind: evolution
+    level: 28
   - from: pet_yilu
     to: pet_yiluxin
     kind: evolution
+    level: 29
   - from: pet_duoli
     to: pet_duopuli
     kind: evolution
+    level: 28
   - from: pet_xijie
     to: pet_xijietie
     kind: evolution
+    level: 29
   - from: pet_xiaoba
     to: pet_batu
     kind: evolution
+    level: 29
   - from: pet_feiya
     to: pet_feiyasi
     kind: evolution
+    level: 30
   - from: pet_leike
     to: pet_leikesi
     kind: evolution
+    level: 29
   - from: pet_leikesi
     to: pet_leikesasi
     kind: evolution
+    level: 60
   - from: pet_fenfen
     to: pet_leifen
     kind: evolution
+    level: 21
   - from: pet_leifen
     to: pet_geleifen
     kind: evolution
+    level: 41
   - from: pet_kate
     to: pet_kateluo
     kind: evolution
+    level: 30
   - from: pet_kaluo
     to: pet_kaluote
     kind: evolution
+    level: 30
   - from: pet_nigu
     to: pet_nilu
     kind: evolution
+    level: 28
   - from: pet_nilu
     to: pet_nigulasi
     kind: evolution
+    level: 28
   - from: pet_sasa
     to: pet_sabo
     kind: evolution
+    level: 21
   - from: pet_sabo
     to: pet_saber
     kind: evolution
+    level: 41
   - from: pet_taimu
     to: pet_taimuer
     kind: evolution
+    level: 31
   - from: pet_yingguangdie
     to: pet_huancaidie
     kind: evolution
+    level: 32
   - from: pet_aixi
     to: pet_ailixisi
     kind: evolution
+    level: 30
   - from: pet_naipu
     to: pet_naiputulong
     kind: evolution
+    level: 30
   - from: pet_ailu
     to: pet_ailudake
     kind: evolution
+    level: 30
   - from: pet_linna
     to: pet_katelinna
     kind: evolution
+    level: 30
   - from: pet_salan
     to: pet_salanguer
     kind: evolution
+    level: 30
   - from: pet_dudu
     to: pet_kadundudu
     kind: evolution
+    level: 29
   - from: pet_pala
     to: pet_palading
     kind: evolution
+    level: 30
   - from: pet_tuntun
     to: pet_binghutun
     kind: evolution
+    level: 21
   - from: pet_binghutun
     to: pet_bingchuantun
     kind: evolution
+    level: 41
   - from: pet_hema
     to: pet_heyimi
     kind: evolution
+    level: 28
   - from: pet_shifeng
     to: pet_suijingfeng
     kind: evolution
+    level: 32
   - from: pet_tiaotiaoshu
     to: pet_bengbengshu
     kind: evolution
+    level: 29
   - from: pet_pangpang
     to: pet_pangpangtuo
     kind: evolution
+    level: 29
   - from: pet_abu
     to: pet_abubu
     kind: evolution
+    level: 30
   - from: pet_niya
     to: pet_kaniya
     kind: evolution
+    level: 30
   - from: pet_boli
     to: pet_guaixiaoboli
     kind: evolution
+    level: 28
   - from: pet_huohuali
     to: pet_huohuazai
     kind: evolution
+    level: 21
   - from: pet_huohuazai
     to: pet_huohuashou
     kind: evolution
+    level: 41
   - from: pet_xiaojie
     to: pet_daguan
     kind: evolution
+    level: 29
   - from: pet_lulu
     to: pet_luboli
     kind: evolution
+    level: 21
   - from: pet_luboli
     to: pet_lubohali
     kind: evolution
+    level: 41
   - from: pet_qiaoba
     to: pet_tuoniqiaoba
     kind: evolution
+    level: 30
   - from: pet_dayandujiao
     to: pet_yingkedujiao
     kind: evolution
+    level: 18
   - from: pet_yingkedujiao
     to: pet_zhongjiadujiao
     kind: evolution
+    level: 38
   - from: pet_fengyong
     to: pet_youfeng
     kind: evolution
+    level: 19
   - from: pet_youfeng
     to: pet_qingfeng
     kind: evolution
+    level: 39
   - from: pet_azi
     to: pet_zidian
     kind: evolution
+    level: 31
   - from: pet_yinji
     to: pet_yinjialuo
     kind: evolution
+    level: 18
   - from: pet_yinjialuo
     to: pet_yinkasite
     kind: evolution
+    level: 38
   - from: pet_mimi
     to: pet_miqilin
     kind: evolution
+    level: 30
   - from: pet_xiaoxiaoemo
     to: pet_xiaoemo
     kind: evolution
+    level: 28
   - from: pet_atongtie
     to: pet_atonggang
     kind: evolution
+    level: 28
   - from: pet_qiuding
     to: pet_qiuji
     kind: evolution
+    level: 30
   - from: pet_badu
     to: pet_baduo
     kind: evolution
+    level: 30
   - from: pet_feide
     to: pet_feidetike
     kind: evolution
+    level: 30
   - from: pet_nuoji
     to: pet_nuojibo
     kind: evolution
+    level: 32
   - from: pet_kaise
     to: pet_kaiselin
     kind: evolution
+    level: 31
   - from: pet_kelipu
     to: pet_kelipute
     kind: evolution
+    level: 32
   - from: pet_aisa
     to: pet_aisaka
     kind: evolution
+    level: 28
   - from: pet_moumou
     to: pet_moumouwang
     kind: evolution
+    level: 28
   - from: pet_langpu
     to: pet_weilangpu
     kind: evolution
+    level: 29
   - from: pet_fula
     to: pet_fulalunsi
     kind: evolution
+    level: 31
   - from: pet_leijin
     to: pet_leijinnade
     kind: evolution
+    level: 31
   - from: pet_anji
     to: pet_anjilita
     kind: evolution
+    level: 31
   - from: pet_fuge
     to: pet_fugesi
     kind: evolution
+    level: 28
   - from: pet_shixianggui
     to: pet_shixiangmo
     kind: evolution
+    level: 28
   - from: pet_sisi
     to: pet_duyazhishou
     kind: evolution
+    level: 29
   - from: pet_weiwei
     to: pet_weikeduo
     kind: evolution
+    level: 31
   - from: pet_zhanmu
     to: pet_zhanmusi
     kind: evolution
+    level: 31
   - from: pet_minuo
     to: pet_minuonuo
     kind: evolution
+    level: 21
   - from: pet_minuonuo
     to: pet_minuotaoer
     kind: evolution
+    level: 41
   - from: pet_mila
     to: pet_pamila
     kind: evolution
+    level: 21
   - from: pet_pamila
     to: pet_papamila
     kind: evolution
+    level: 41
   - from: pet_kala
     to: pet_kalaer
     kind: evolution
+    level: 29
   - from: pet_haite
     to: pet_haiteer
     kind: evolution
+    level: 31
   - from: pet_moke
     to: pet_simoke
     kind: evolution
+    level: 29
   - from: pet_yingfei
     to: pet_yingfeidi
     kind: evolution
+    level: 21
   - from: pet_yingfeidi
     to: pet_yingfeinidi
     kind: evolution
+    level: 41
   - from: pet_bogu
     to: pet_boguta
     kind: evolution
+    level: 31
   - from: pet_babo
     to: pet_babosa
     kind: evolution
+    level: 29
   - from: pet_aoluo
     to: pet_aoluoer
     kind: evolution
+    level: 21
   - from: pet_aoluoer
     to: pet_aoluojier
     kind: evolution
+    level: 41
   - from: pet_lanji
     to: pet_lanjier
     kind: evolution
+    level: 29
   - from: pet_kali
     to: pet_kaliya
     kind: evolution
+    level: 29
   - from: pet_niao
     to: pet_niaozu
     kind: evolution
+    level: 29
   - from: pet_ruike
     to: pet_ruikeke
     kind: evolution
+    level: 29
   - from: pet_loulan
     to: pet_loulansi
     kind: evolution
+    level: 29
   - from: pet_bifu
     to: pet_bifulai
     kind: evolution
+    level: 29
   - from: pet_fenni
     to: pet_fennisi
     kind: evolution
+    level: 19
   - from: pet_fennisi
     to: pet_fennisidi
     kind: evolution
+    level: 39
   - from: pet_hongwei
     to: pet_chirongwei
     kind: evolution
+    level: 29
   - from: pet_masha
     to: pet_mashadi
     kind: evolution
+    level: 26
   - from: pet_mashadi
     to: pet_mashaladi
     kind: evolution
+    level: 46
   - from: pet_xiongji
     to: pet_xiongwulang
     kind: evolution
+    level: 29
   - from: pet_timu
     to: pet_sitimu
     kind: evolution
+    level: 29
   - from: pet_kaduo
     to: pet_kaduosi
     kind: evolution
+    level: 30
   - from: pet_lumu
     to: pet_lilumu
     kind: evolution
+    level: 31
   - from: pet_haixiaokui
     to: pet_haikui
     kind: evolution
+    level: 28
   - from: pet_biqiu
     to: pet_tabiqiu
     kind: evolution
+    level: 29
   - from: pet_laika
     to: pet_laikasi
     kind: evolution
+    level: 19
   - from: pet_laikasi
     to: pet_laikasiang
     kind: evolution
+    level: 39
   - from: pet_xiaoma
     to: pet_shenbimaliang
     kind: evolution
+    level: 29
   - from: pet_xiaoxiang
     to: pet_xiangpishenjun
     kind: evolution
+    level: 29
   - from: pet_nangua
     to: pet_nanguaguai
     kind: evolution
+    level: 30
   - from: pet_xiuxiu_344
     to: pet_xiuzhao
     kind: evolution
+    level: 26
   - from: pet_xiuzhao
     to: pet_xiushi
     kind: evolution
+    level: 46
   - from: pet_yuandan
     to: pet_qilin
     kind: evolution
+    level: 20
   - from: pet_qilin
     to: pet_shandianqilin
     kind: evolution
+    level: 41
   - from: pet_safu
     to: pet_safula
     kind: evolution
+    level: 29
   - from: pet_nana
     to: pet_lifunajia
     kind: evolution
+    level: 29
   - from: pet_kaka
     to: pet_kasiqi
     kind: evolution
+    level: 29
   - from: pet_lanbo
     to: pet_lanboni
     kind: evolution
+    level: 21
   - from: pet_lanboni
     to: pet_lanbojini
     kind: evolution
+    level: 41
   - from: pet_jinli
     to: pet_liyuwang
     kind: evolution
+    level: 29
   - from: pet_gulu
     to: pet_gulumu
     kind: evolution
+    level: 29
   - from: pet_pade
     to: pet_leiaopade
     kind: evolution
+    level: 29
   - from: pet_yide
     to: pet_foluoyide
     kind: evolution
+    level: 29
   - from: pet_tana
     to: pet_tanatuosi
     kind: evolution
+    level: 29
   - from: pet_shajie
     to: pet_baojie
     kind: evolution
+    level: 26
   - from: pet_baojie
     to: pet_baoshijie
     kind: evolution
+    level: 46
   - from: pet_bajiaohou
     to: pet_huobaohou
     kind: evolution
+    level: 30
   - from: pet_xingxiaopiao
     to: pet_qixingpiao
     kind: evolution
+    level: 29
   - from: pet_yuemi
     to: pet_yuemiya
     kind: evolution
+    level: 29
   - from: pet_semi
     to: pet_semiya
     kind: evolution
+    level: 29
   - from: pet_huayan
     to: pet_yanhuayan
     kind: evolution
+    level: 30
   - from: pet_dimu
     to: pet_dimusen
     kind: evolution
+    level: 30
   - from: pet_youming
     to: pet_chiyiyouming
     kind: evolution
+    level: 18
   - from: pet_chiyiyouming
     to: pet_huanyiyouming
     kind: evolution
+    level: 38
   - from: pet_hetong
     to: pet_lvwenhetong
     kind: evolution
+    level: 30
   - from: pet_balusi
     to: pet_balujinsi
     kind: evolution
+    level: 30
   - from: pet_yite
     to: pet_diyite
     kind: evolution
+    level: 24
   - from: pet_diyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_longyite
     kind: evolution
+    level: 24
   - from: pet_longyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_chaoyite
     kind: evolution
+    level: 24
   - from: pet_chaoyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_shenyite
     kind: evolution
+    level: 24
   - from: pet_shenyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_teyite
     kind: evolution
+    level: 24
   - from: pet_teyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_caoyite
     kind: evolution
+    level: 24
   - from: pet_caoyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_shuiyite
     kind: evolution
+    level: 24
   - from: pet_shuiyite
     to: pet_yite
     kind: branch
   - from: pet_yite
     to: pet_huoyite
     kind: evolution
+    level: 24
   - from: pet_huoyite
     to: pet_yite
     kind: branch
   - from: pet_kangkang
     to: pet_kangte
     kind: evolution
+    level: 29
   - from: pet_lafa
     to: pet_lali
     kind: evolution
+    level: 21
   - from: pet_lali
     to: pet_falali
     kind: evolution
+    level: 41
   - from: pet_anyuetu
     to: pet_bomutu
     kind: evolution
+    level: 26
   - from: pet_baoxiaozong
     to: pet_baoxinzong
     kind: evolution
+    level: 29

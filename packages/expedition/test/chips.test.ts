@@ -12,11 +12,15 @@ import {
   type Journey,
 } from '../src'
 import { chipRewards, naturalGrowth } from '../src/standard/chips'
-import { groups, index, config } from './base'
+import { groups, index, config, relations } from './base'
 
 const branches = index.species.filter(s => s.num && s.num >= 92 && s.num <= 108).map(s => s.id)
-const chips = chipRewards(index, id => id)
-const added = ['lanbo', 'lafa', 'yingfei', 'yite']
+const evolution = (relations as { from: string; to: string; kind: string; level: number }[]).filter(
+  e => e.kind === 'evolution',
+)
+const levels = new Map(evolution.map(e => [e.to, e]))
+const chips = chipRewards(index, id => id, levels)
+const added = ['nigu', 'lanbo', 'lafa', 'yingfei', 'yite']
 const rewards = registerRewards({ ...standardEconomy, weights: { ...standardEconomy.weights, chip: 1 }, items: chips })
 const content = registerExpedition(
   index,
@@ -109,10 +113,10 @@ it('requires two successive chips for each racing dragon and only the first for 
     ['lafa', 'lali', 'falali'],
     ['yingfei', 'yingfeidi', 'yingfeinidi'],
   ]) {
-    edges.push(
-      { from: 'pet_' + base, to: 'pet_' + next, level: 16 },
-      { from: 'pet_' + next, to: 'pet_' + last, level: 32 },
-    )
+    for (const to of [next, last]) {
+      const edge = levels.get('pet_' + to)!
+      edges.push({ from: edge.from, to: edge.to, level: edge.level })
+    }
     const c = make(base, 20)
     expect(chips.flatMap(x => x.targets(c.run))).toEqual([])
     expect(() => rewards.item('chip.pet_' + next).apply(c, c.run.lead, rewards.benefits(c.run))).toThrow(/Unavailable/)
@@ -125,4 +129,22 @@ it('requires two successive chips for each racing dragon and only the first for 
     else expect(chips.flatMap(x => x.targets(once.run))).toEqual([])
   }
   expect(naturalGrowth(edges)).toEqual([{ from: 'pet_yingfeidi', to: 'pet_yingfeinidi', level: 41 }])
+})
+
+it('uses original levels for both stages and preserves custom growth', () => {
+  const edges = ['pet_duomosang', 'pet_didilan', 'pet_dilante'].map(to => levels.get(to)!)
+  expect(
+    naturalGrowth([...edges, { from: 'pet_duomo', to: 'custom:other', level: 23 }]).map(edge => edge.level),
+  ).toEqual([28, 20, 40, 23])
+})
+
+it('requires the Nigu chip for the second level 28 evolution', () => {
+  const c = make('nigu', 28)
+  const chip = rewards.item('chip.pet_nigulasi')
+  expect(chip.targets(c.run)).toEqual([])
+  c.run.team[0].species = 'pet_nilu'
+  c.run.team[0].level = 27
+  expect(chip.targets(c.run)).toEqual([])
+  c.run.team[0].level = 28
+  use(c, 'nigulasi')
 })

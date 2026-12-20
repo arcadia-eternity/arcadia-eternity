@@ -115,7 +115,9 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const choices = def.alternative(ctx)
       const name = ctx.world.name(site.species)
       const warning = guardianWarning(site.species)
-      const detail = [site.location, warning, '全队倒下则结束远征', '胜利招募' + name].filter(Boolean).join(' · ')
+      const detail = [site.location, warning, '全队倒下则结束远征', '胜利后全队复活并回满体力，可招募' + name]
+        .filter(Boolean)
+        .join(' · ')
       const stage: Stage = {
         at,
         title: name + '的试炼',

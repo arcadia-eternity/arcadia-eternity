@@ -1,6 +1,6 @@
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
-import { chipRewards } from './chips'
+import { chipRewards, type ChipLevels } from './chips'
 import { researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, invasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
@@ -356,7 +356,7 @@ const shelter: RoadEvent = {
     return { title: '林间泉眼', text: '泉眼里还剩一捧清水。', options: heal(ctx, '饮水') }
   },
 }
-function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
+function campEvent(chipLevels: ChipLevels): RoadEvent {
   return {
     id: 'camp',
     offer(ctx) {
@@ -390,7 +390,7 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
           })
       }
       const nameOf = (id: string) => (content.forSpecies(id) ? world.name(id) : id)
-      for (const chip of chipRewards(content.index, nameOf, branches)) {
+      for (const chip of chipRewards(content.index, nameOf, chipLevels)) {
         for (const key of chip.targets(run)) {
           const m = run.team.find(m => m.id === key)!
           options.push({
@@ -418,10 +418,7 @@ function campEvent(branches: ReadonlyMap<string, string>): RoadEvent {
     },
   }
 }
-export function standardEvents(
-  branches: ReadonlyMap<string, string>,
-  families?: ReadonlyMap<string, string>,
-): RoadEvent[] {
+export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<string, string>): RoadEvent[] {
   return [
     kitchen,
     guardian,
@@ -442,7 +439,7 @@ export function standardEvents(
     ...routeEvents,
     ...remainingEvents,
     ...growthEvents,
-    campEvent(branches),
+    campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories] : []),
   ]
 }

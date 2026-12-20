@@ -4,7 +4,7 @@ import type { Reward } from '../rewards/catalog'
 import { ordinaryMoves } from '../world/roster'
 import { selectLoadout } from '../world/slots'
 
-// ItemConfig 200301–305, 200308–312, 200332–333, 200352, 200360,
+// ItemConfig 200301–305, 200308–312, 200331–333, 200352, 200360,
 // 200368, 206541, 206547, 206556. Only explicit family branches are eligible.
 const yiteStones = new Map([
   ['pet_fengyite', '飓风'],
@@ -54,21 +54,20 @@ interface Chip {
   level: number
 }
 
-// EvolvFlag 13, 17, 18, 26, 27 from PetConfig. The second step of
+// EvolvFlag 13, 17, 18, 19, 26, 27 from PetConfig. The second step of
 // 英菲 is a natural evolution, never a consumable reward.
-const dragons: Chip[] = [
-  { stone: '英菲', from: ['pet_yingfei'], to: 'pet_yingfeidi', level: 21 },
-  { stone: '兰博', from: ['pet_lanbo'], to: 'pet_lanboni', level: 21 },
-  { stone: '基尼', from: ['pet_lanboni'], to: 'pet_lanbojini', level: 41 },
-  { stone: '展翼', from: ['pet_lafa'], to: 'pet_lali', level: 21 },
-  { stone: '闪翼', from: ['pet_lali'], to: 'pet_falali', level: 41 },
+const chipEvolutions: Omit<Chip, 'level'>[] = [
+  { stone: '尼古', from: ['pet_nilu'], to: 'pet_nigulasi' },
+  { stone: '英菲', from: ['pet_yingfei'], to: 'pet_yingfeidi' },
+  { stone: '兰博', from: ['pet_lanbo'], to: 'pet_lanboni' },
+  { stone: '基尼', from: ['pet_lanboni'], to: 'pet_lanbojini' },
+  { stone: '展翼', from: ['pet_lafa'], to: 'pet_lali' },
+  { stone: '闪翼', from: ['pet_lali'], to: 'pet_falali' },
 ]
 
 export function naturalGrowth(edges: readonly { from: string; to: string; level: number }[]) {
-  const blocked = new Map(dragons.map(item => [item.from[0], item.to]))
-  return edges
-    .filter(e => blocked.get(e.from) !== e.to)
-    .map(e => (e.from === 'pet_yingfeidi' && e.to === 'pet_yingfeinidi' ? { ...e, level: 41 } : e))
+  const blocked = new Map(chipEvolutions.map(item => [item.from[0], item.to]))
+  return edges.filter(e => blocked.get(e.from) !== e.to)
 }
 
 function eligible(chip: Chip, m: Member) {
@@ -110,25 +109,32 @@ function change(index: ContentIndex, nameOf: (id: string) => string, c: Journey,
   return { ...c, run: { ...c.run, team: c.run.team.map(p => (p.id === key ? evolved : p)) } }
 }
 
-function chipDefinitions(index: ContentIndex, branches?: ReadonlyMap<string, string>): Chip[] {
+export type ChipLevels = ReadonlyMap<string, { from: string; level: number }>
+
+function chipDefinitions(index: ContentIndex, levels: ChipLevels): Chip[] {
   const available = new Set(index.species.map(s => s.id))
-  const destinations = [...yiteStones.keys()].filter(
-    to => available.has(to) && (!branches || branches.get(to) === 'pet_yite'),
-  )
-  const result = dragons.filter(chip => available.has(chip.to) && available.has(chip.from[0]))
-  if (available.has('pet_yite') && destinations.length) {
-    for (const to of destinations) result.push({ stone: yiteStones.get(to)!, from: ['pet_yite'], to, level: 24 })
-    result.push({ stone: '本源', from: destinations, to: 'pet_yite', level: 24 })
+  const result: Chip[] = []
+  for (const chip of chipEvolutions) {
+    const edge = levels.get(chip.to)
+    if (edge?.from === chip.from[0] && available.has(chip.to) && available.has(edge.from))
+      result.push({ ...chip, level: edge.level })
+  }
+  const destinations: string[] = []
+  if (available.has('pet_yite')) {
+    for (const [to, stone] of yiteStones) {
+      const edge = levels.get(to)
+      if (edge?.from !== 'pet_yite' || !available.has(to)) continue
+      destinations.push(to)
+      result.push({ stone, from: [edge.from], to, level: edge.level })
+    }
+    if (destinations.length)
+      result.push({ stone: '本源', from: destinations, to: 'pet_yite', level: levels.get(destinations[0])!.level })
   }
   return result
 }
 
-export function chipRewards(
-  index: ContentIndex,
-  nameOf: (species: string) => string,
-  branches?: ReadonlyMap<string, string>,
-): Reward[] {
-  return chipDefinitions(index, branches).map(chip => ({
+export function chipRewards(index: ContentIndex, nameOf: (species: string) => string, levels: ChipLevels): Reward[] {
+  return chipDefinitions(index, levels).map(chip => ({
     id: 'chip.' + chip.to,
     category: 'chip',
     favored: run => run.wins <= 56 && !!regions.get(chip.to)?.includes(run.path?.at(-1) ?? ''),
