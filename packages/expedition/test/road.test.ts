@@ -279,7 +279,7 @@ it('keeps skills, bound gems, damage, fainting and collection separate during ev
   expect(next.skills).toContain('skill_paida')
   expect(next.ability).toBe(index.getSpecies('pet_didilan').ability[0])
   const rest = (hp: number) => grow(game, { ...c.run, wins: 10, team: [{ ...next, hp }] }).team[0].hp
-  expect(rest(0)).toBe(0)
+  expect(rest(0)).toBe(1)
   expect(rest(0.4)).toBe(1)
   expect(c).toEqual(start())
 })
@@ -556,7 +556,32 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
     },
     [{ member: m.id, defeats: 1, direct: ['skill_paida'], moves: ['skill_paida'], indirect: 0, shieldDamage: 0 }],
   )
-  expect(rest.team.map(member => member.hp)).toEqual([1, 1, 0.3, 0])
+  expect(rest.team.map(member => member.hp)).toEqual([1, 1, 1, 1])
+})
+
+it('fully restores the entire team at every region boundary without relics', () => {
+  const { run } = start()
+  const [member] = run.team
+  const team = [member, { ...member, id: 'a', hp: 0 }, { ...member, id: 'b', hp: 0 }]
+  const after = (wins: number) => grow(game, { ...run, team, wins }).team.map(m => m.hp)
+  for (const wins of [10, 20, 30, 40, 48, 56]) {
+    expect(after(wins - 1)).toEqual([1, 0, 0])
+    expect(after(wins)).toEqual([1, 1, 1])
+  }
+})
+
+it('triggers homebells only at region midpoints, once per stack, without extra dew healing', () => {
+  const { run } = start()
+  const [member] = run.team
+  const team = ['bench', 'a', 'b', 'c'].map(id => ({ ...member, id, hp: id === 'bench' ? 0.4 : 0 }))
+  const after = (wins: number, homebell: number) =>
+    grow(game, { ...run, team, wins, relics: { homebell, dew: 1 } }, []).team.map(m => m.hp)
+  for (const wins of [5, 15, 25, 35, 44, 52]) {
+    expect(after(wins - 1, 2)).toEqual([0.45, 0, 0, 0])
+    expect(after(wins, 1)).toEqual([0.45, 0.3, 0, 0])
+    expect(after(wins, 2)).toEqual([0.45, 0.3, 0.3, 0])
+    expect(after(wins + 1, 2)).toEqual([0.45, 0, 0, 0])
+  }
 })
 
 it('reserves only an ordinary slot for a chosen ambush and restores the exact opponent', async () => {

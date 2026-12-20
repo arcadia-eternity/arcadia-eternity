@@ -146,10 +146,10 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'homebell',
-    label: '归巢铃 · 跨区复活一位队员至 30%',
+    label: '归巢铃 · 每区过半时复活一位倒下的队员，恢复 30% 体力',
     rarity: 'epic',
     limit: 2,
-    available: r => r.wins < 56,
+    available: r => r.wins < 52,
     contribute: (b, n) => {
       b.revivals += n
     },

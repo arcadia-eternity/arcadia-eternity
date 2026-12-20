@@ -1,3 +1,4 @@
+import { regionRecovery } from './roster'
 import { companionAmbush } from '../run/companions'
 import { due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
 import type { Booking, Stage } from './contractSchema'
@@ -290,12 +291,12 @@ export function eventActions(
       if (!occupiesSlot || stop) return next
       return {
         ...next,
-        run: {
+        run: regionRecovery(content, {
           ...next.run,
           wins: next.run.wins + 1,
           peacefulStops: (next.run.peacefulStops ?? 0) + 1,
           report: undefined,
-        },
+        }),
       }
     },
     {

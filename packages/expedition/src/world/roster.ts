@@ -146,15 +146,30 @@ export function newlyLearnedMoves(run: Run, member: Member) {
   ]
 }
 
-// Automatic changes preserve member id, HP fraction, fainted state and gem bindings.
+export function regionRecovery(content: ExpeditionContent, run: Run): Run {
+  if (!content.world || !run.wins) return run
+  if (breaks.includes(run.wins as (typeof breaks)[number])) {
+    const { recovery } = content.world.spec.training
+    return { ...run, team: run.team.map(m => ({ ...m, hp: Math.min(1, m.hp + recovery) })) }
+  }
+  if (!breaks.some((end, i) => i > 0 && run.wins * 2 === breaks[i - 1] + end)) return run
+  let remaining = content.rewards.benefits(run).revivals
+  if (!remaining) return run
+  const team = run.team.map(m => {
+    if (m.hp || !remaining) return m
+    remaining--
+    return { ...m, hp: 0.3 }
+  })
+  return { ...run, team }
+}
+
+// Growth preserves member IDs and gem bindings.
 // Never evict an equipped skill. The road window offers replacement with newly learned moves.
 export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/evidence').BattleEvidence): Run {
   const world = content.world
   if (!world) return r
   const bonuses = content.rewards.benefits(r)
-  let revivals = bonuses.revivals
-  const chapterEnd = breaks.includes(r.wins as (typeof breaks)[number])
-  const { north, south, recovery, catchUpGap } = world.spec.training
+  const { north, south, catchUpGap } = world.spec.training
   const pace = Math.min(
     trainingLimits.level,
     world.spec.startLevel + Math.min(breaks[4], r.wins) * north + Math.max(0, r.wins - breaks[4]) * south,
@@ -181,12 +196,8 @@ export function grow(content: ExpeditionContent, r: Run, facts?: import('../run/
             emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
           }
     const rested = facts && !facts.some(row => row.member === m.id)
-    let hp = m.hp > 0 ? Math.min(1, m.hp + (chapterEnd ? recovery : 0) + (rested ? bonuses.restPercent / 100 : 0)) : 0
-    if (chapterEnd && !hp && revivals > 0) {
-      hp = 0.3
-      revivals--
-    }
+    const hp = rested && m.hp > 0 ? Math.min(1, m.hp + bonuses.restPercent / 100) : m.hp
     return { ...m, ...changes, species, level, skills, hp }
   })
-  return { ...r, team }
+  return regionRecovery(content, { ...r, team })
 }
