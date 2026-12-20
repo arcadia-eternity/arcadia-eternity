@@ -4738,7 +4738,7 @@ skill_jinduanemeng:
   description: 消耗<mark>mark_emeng</mark>恢复自身<rage>30点怒气</rage>
 skill_emengmaxituan:
   name: 噩梦马戏团
-  description: 使自身获得<mark>mark_emengmaxi</mark>
+  description: '<guaranteedHit>必中</guaranteedHit> 使自身获得<mark>mark_emengmaxi</mark>'
 skill_jinnuyouxi:
   name: 禁怒游戏
   description: 使双方获得<mark>mark_jinnuyouxi</mark>
@@ -5863,7 +5863,7 @@ skill_qianglifantan:
   description: 使自身获得<mark>mark_qianglifantan</mark>
 skill_kongbaishijie:
   name: 空白世界
-  description: 清除<markName>环境</markName> 清除对手的<mark>mark_ranliao</mark>
+  description: '<guaranteedHit>必中</guaranteedHit> 清除<markName>环境</markName> 清除对手的<mark>mark_ranliao</mark>'
 skill_gaodanxiangjiao:
   name: 高弹橡胶
   description: 使自身获得<mark>mark_xiangjiao</mark> <mark>mark_gaotan</mark>

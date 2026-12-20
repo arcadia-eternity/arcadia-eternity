@@ -5,17 +5,17 @@
   "extensions": [
     {
       "name": "@arcadia-eternity/joseph-community",
-      "version": "0.1.6",
-      "integrity": "sha512-q+SLIqHTxiyk+xyxca7IGp/oNgcd/maP0IWhXExyL+XbV7kTvS8QCsifO/wGLCAArncItW+yPjb/7sAZMEnpwQ==",
+      "version": "0.1.7",
+      "integrity": "sha512-rjTvgeEi31EsQZI62uaexG8v8ebnlrF8eM6ZHQFfXFH0yLQsTyBq5VE3i4UP4i8mflCIaINRcwAslgQdYSuJ5Q==",
       "namespace": "joseph-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/joseph-community/-/joseph-community-0.1.6.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/joseph-community/-/joseph-community-0.1.7.tgz"
     },
     {
       "name": "@arcadia-eternity/northern-spirit-beasts-community",
-      "version": "0.1.4",
-      "integrity": "sha512-0jaLjYnqLKyIVG9xTERQYxuHXQc4YNwy6ULzE0Fa7bZ8xAte1fwb2BBYOBqGCifeI3i/z/0ZWLtpce6N6EWw9A==",
+      "version": "0.1.5",
+      "integrity": "sha512-YhO6Z7gTIgklz6WLcUpW57DHTOZDvgmYYJuEdzCO0HAuUk5t0LGxDVuf/JNkrYYTVfZYOqUKOPsMuhRtFikofQ==",
       "namespace": "northern-spirit-beasts-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/northern-spirit-beasts-community/-/northern-spirit-beasts-community-0.1.4.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/northern-spirit-beasts-community/-/northern-spirit-beasts-community-0.1.5.tgz"
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
@@ -26,10 +26,10 @@
     },
     {
       "name": "@arcadia-eternity/southern-soul-beasts-community",
-      "version": "0.1.5",
-      "integrity": "sha512-c1WjOH/FZQvUZK34p05pdkmBHP7MroHnMgMA62AmUh9/ltJsiM73bdiDrHBjzCDC/+Q60H/yjCKkWDpOBbqn2g==",
+      "version": "0.1.6",
+      "integrity": "sha512-y4h6TKgpw/1bOj52u3ma71UVQ/a84W4t7nRDiC9FN7iDx9oi+f3GZ/Pd0h/NDIG/iyNVjSXnAjY/OIK+dGoWsA==",
       "namespace": "southern-soul-beasts-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/southern-soul-beasts-community/-/southern-soul-beasts-community-0.1.5.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/southern-soul-beasts-community/-/southern-soul-beasts-community-0.1.6.tgz"
     },
     {
       "name": "@arcadia-eternity/expedition-phantom",

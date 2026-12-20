@@ -112,7 +112,7 @@
   rage: 100
   accuracy: 100
   target: opponent
-  sureHit: false
+  sureHit: true
   effect:
     - effect_skill_add_mark_self_emengmaxi
 - id: skill_jinnuyouxi
