@@ -1,12 +1,13 @@
 import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../run/experience'
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
-import { individualValueSpread, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
+import { Category, individualValueSpread, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createMember, identity } from '../run/party'
 import type { BattleEvidence } from '../run/evidence'
 import { encounter, type Encounter, type Journey, type Member, type Run } from '../run/state'
 import { selectLoadout, fits } from './slots'
 import { canRecommend } from '../standard/emblem'
+import { enemyMoves } from '../standard/enemyMoves'
 import { trainerLoadout } from '../standard/trainers'
 import type { Stop } from './schedule'
 import { breaks } from './registry'
@@ -25,7 +26,11 @@ export function ordinaryMoves(index: ContentIndex, species: string, level: numbe
 function learnOrdinary(index: ContentIndex, m: Member, species: string, level: number) {
   const known = new Set(ordinaryMoves(index, m.species, m.level))
   const pool = ordinaryMoves(index, species, level).filter(
-    k => !known.has(k) && !m.forgotten?.includes(k) && !m.unequipped?.includes(k),
+    // A member can already be past the unlock level with an empty climax slot.
+    k =>
+      (!known.has(k) || index.getSkill(k).category === Category.Climax) &&
+      !m.forgotten?.includes(k) &&
+      !m.unequipped?.includes(k),
   )
   return selectLoadout(index, pool, m.skills)
 }
@@ -49,7 +54,7 @@ export function loadout(index: ContentIndex, species: string, level: number, str
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'slotRules'> & Partial<Pick<Run, 'relics'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'slotRules'> & Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -60,7 +65,7 @@ export function encounterFor(
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
-    const skills =
+    let skills =
       stop.moves ??
       trainerLoadout(content.index, stop, species, i, loadout(content.index, species, level, !!run.slotRules))
     if (run.wildMoves && stop.kind === 'wild' && stop.capture && !stop.moves) {
@@ -94,6 +99,18 @@ export function encounterFor(
           hidden = choice
         }
       }
+    }
+    if (run.themedTrainers === 2 && !stop.moves) {
+      skills = enemyMoves(
+        content.index,
+        stop,
+        species,
+        i,
+        ordinaryMoves(content.index, species, level),
+        new GameRng(identity(seed, 'moves')),
+        hidden,
+      )
+      if (hidden && !skills.includes(hidden)) hidden = undefined
     }
     const enemy = createMember(content, seed, {
       name: world.name(species),

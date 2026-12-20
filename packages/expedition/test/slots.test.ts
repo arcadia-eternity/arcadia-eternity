@@ -28,7 +28,8 @@ import {
 import { emblemReward } from '../src/standard/emblem'
 import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
-import { grow, encounterFor, ordinaryMoves } from '../src/world/roster'
+import { experienceAt } from '../src/run/experience'
+import { advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
 import { groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
@@ -329,6 +330,29 @@ it('returns to the same sold shelf after a paid recall and rejects a second purc
   expect(done.run.phase).toMatchObject({ kind: 'reward', offers: { shelf: [key], sold: [key] } })
   const resumed = marketWindow(content, done)
   expect(resumed.actions.canExecute(resumed.buy(key, c.run.lead, 'shop'))).toBe(false)
+})
+
+it.each([
+  [59, 60],
+  [58, 62],
+  [60, 61],
+])('fills an empty climax slot on Xiuluosi growth from %i to %i', (level, target) => {
+  const species = 'pet_xiuluosi'
+  const skills = ordinaryMoves(index, species, 59).slice(-4)
+  const member = { ...start().run.team[0], species, skills, level, experience: experienceAt(level) }
+  const next = advanceMember(content, member, experienceAt(target))
+  expect(next.skills).toEqual([...skills, 'skill_liehuofentianshao'])
+})
+
+it('respects deliberately removed climax moves and occupied climax slots during growth', () => {
+  const species = 'pet_xiuluosi'
+  const move = 'skill_liehuofentianshao'
+  const skills = ordinaryMoves(index, species, 59).slice(-4)
+  const member = { ...start().run.team[0], species, skills, level: 60, experience: experienceAt(60) }
+  for (const state of [{ forgotten: [move] }, { unequipped: [move] }, { skills: [...skills, 'skill_wujindaxuanwo'] }]) {
+    const before = { ...member, ...state }
+    expect(advanceMember(content, before, experienceAt(61)).skills).toEqual(before.skills)
+  }
 })
 
 it('learns a natural climax beside four occupied normal slots', () => {
