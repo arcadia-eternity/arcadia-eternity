@@ -109,7 +109,7 @@
   rage: 100
   accuracy: 100
   target: opponent
-  sureHit: false
+  sureHit: true
   effect:
     - effect_skill_clear_field_and_remove_opponent_ranliao
 - id: skill_gaodanxiangjiao

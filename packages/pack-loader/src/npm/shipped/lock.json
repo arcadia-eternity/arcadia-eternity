@@ -1,17 +1,17 @@
 {
   "recipes": {
-    "builtin-server": "dd921c9dce5c98a0c7a0ea0211943a3ad777a5bf3de8853008fb34ff751a6ada",
-    "training-120": "384c1a075499a8f57ae0ee84a1de940e9d443746e736edc77bad5a590d892f99",
-    "random-battle": "12799287c70186961292381bf9bb222ba02bf834736d03b4e403cd243184a555"
+    "builtin-server": "fc582642f9099642a363a4a03a1081fe771f13e6249d84b9d1e020a0d5b64270",
+    "training-120": "a12e39597b220df9101c00c37cd8fb937be0ca72317adcdab288ede2d859ed9d",
+    "random-battle": "b4dff45a668292a0a1dd573230d5385b0795c9acd1555d95ed3ae3957eee44a2"
   },
   "packages": [
     {
       "name": "@arcadia-eternity/golden-zodiac-community",
       "namespace": "golden-zodiac-community",
-      "version": "0.1.7",
-      "commit": "8b0411b284c127da53525ef26358ec693a3c51a2",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.7.tgz",
-      "integrity": "sha512-6d4cty3eAzm92NeAvXeFpknqFrR742SLB/JnupCEkniESdUtz0N6ORAudtbCX4irWfy/YaVjrF+OaYlb9JCjfw=="
+      "version": "0.1.8",
+      "commit": "bf985415ac5267a15671b0d226a57bb86d4abfee",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.8.tgz",
+      "integrity": "sha512-8WXCtevRFVpuxIPMW6UL9K9L57670AHsqNF1gPKiWhUliscq5FV+4gsOWQRkxXaEdCcdCAw+/NarGNswQonxhw=="
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
@@ -24,10 +24,10 @@
     {
       "name": "@arcadia-eternity/celestial-guardians-community",
       "namespace": "celestial-guardians-community",
-      "version": "0.1.8",
-      "commit": "5e168ee8cdc46280a8d0b3373da5fbb0dfacbf64",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.8.tgz",
-      "integrity": "sha512-0yorfdoGujeTVATOFiyjB8daW+3FnvM5PoZbkSJsMDP2rCoyQ4oyzP/Imh5b1Qjahz8uNS4xI8pEjhzpu0WNMA=="
+      "version": "0.1.9",
+      "commit": "4992691016060f03ace8ef5f40936e50561a3df1",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.9.tgz",
+      "integrity": "sha512-BzU5lrvbpX3NkYfjdlty8DMYps4hD7sGCzJH5lCn1ymzU3R/4hJyiAh8FCOkuVEyyTglaUj7ATszCcodPxmVdA=="
     }
   ]
 }
