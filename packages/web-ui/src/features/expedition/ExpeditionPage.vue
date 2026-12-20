@@ -5,7 +5,7 @@ import { computed, provide, onMounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import { expeditionSaveLimit, initialFamilies, standardLength } from '@arcadia-eternity/expedition'
+import { expeditionSaveLimit, standardLength } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
@@ -15,7 +15,6 @@ import EggHall from './EggHall.vue'
 import ArchiveButton from './ArchiveButton.vue'
 import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
-import PartnerArt from './PartnerArt.vue'
 import { useExpedition } from './useExpedition'
 import { createDevSaveStore, expeditionDeveloperMode, useExpeditionConsole } from './expeditionConsole'
 import MediaPreloadIndicator from '@/components/MediaPreloadIndicator.vue'
@@ -79,13 +78,6 @@ const { url: backdrop } = useMediaImage(() => {
   if (!content.value) return
   if (roadArt.value) return expeditionArt(roadArt.value)
   return battleScene(mediaEnvironment(), 'background', 'bg:grass')
-})
-const companions = computed(() => {
-  const run = campaign.value?.run
-  if (!run) return initialFamilies.slice(0, 3).map(f => content.value!.family(f).starter)
-  const members = [...run.team].sort((a, b) => Number(b.id === run.lead) - Number(a.id === run.lead)).slice(0, 3)
-  if (members.length === 3) [members[0], members[1]] = [members[1], members[0]]
-  return members.map(m => m.species)
 })
 async function confirmDiscard() {
   const expected = incompatible.value
@@ -151,29 +143,38 @@ async function confirmAbandon(serial: number) {
         <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><GameSettings />
       </div>
       <h1><img src="@/assets/expedition.webp" alt="阿卡迪亚远征" /></h1>
-      <div class="voyage-cast">
-        <PartnerArt v-for="(species, i) in companions" :key="i" :species="species" />
-      </div>
-      <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
-        <li v-for="{ run } in slots" :key="run.serial">
-          <span>远征 {{ run.serial + 1 }}</span>
-          <button :disabled="busy" @click="resume(run.serial)">
-            {{ ['cleared', 'failed'].includes(run.phase.kind) ? '查看结算' : '继续远征' }}
-            <small>{{ run.wins }} / {{ standardLength }}</small>
+      <div class="camp-menu">
+        <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
+          <li v-for="{ run } in slots" :key="run.serial">
+            <button class="resume" :disabled="busy" @click="resume(run.serial)">
+              <span>远征 {{ run.serial + 1 }}</span>
+              {{ ['cleared', 'failed'].includes(run.phase.kind) ? '查看结算' : '继续远征' }}
+              <small>{{ run.wins }} / {{ standardLength }}</small>
+              <ArrowRightBold aria-hidden="true" />
+              <span class="track" aria-hidden="true"
+                ><i :style="{ width: Math.min(100, (run.wins / standardLength) * 100) + '%' }"
+              /></span>
+            </button>
+            <button :aria-label="`放弃远征 ${run.serial + 1}`" :disabled="busy" @click="confirmAbandon(run.serial)">
+              放弃
+            </button>
+          </li>
+        </ul>
+        <div class="depart-actions">
+          <button
+            v-if="slots.length < expeditionSaveLimit"
+            class="start"
+            :class="{ go: !slots.length }"
+            :disabled="busy"
+            @click="view = 'party'"
+          >
+            组建队伍 <ArrowRightBold aria-hidden="true" />
           </button>
-          <button :aria-label="`放弃远征 ${run.serial + 1}`" :disabled="busy" @click="confirmAbandon(run.serial)">
-            放弃
+          <button :disabled="busy" @click="view = 'hatchery'">
+            精元扭蛋机
+            <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
           </button>
-        </li>
-      </ul>
-      <div class="depart-actions">
-        <button v-if="slots.length < expeditionSaveLimit" class="go start" :disabled="busy" @click="view = 'party'">
-          组建队伍 <ArrowRightBold aria-hidden="true" />
-        </button>
-        <button :disabled="busy" @click="view = 'hatchery'">
-          精元扭蛋机
-          <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
-        </button>
+        </div>
       </div>
     </div>
     <DepartureHall
@@ -292,54 +293,91 @@ async function confirmAbandon(serial: number) {
   min-height: 44px;
   padding: 6px 10px;
 }
-.voyage-home:has(.expedition-slots) {
+
+.voyage-home {
   box-sizing: border-box;
-  padding-block: 64px 12px;
+  padding: 72px 12px 24px;
   overflow-y: auto;
   justify-content: safe center;
+  gap: clamp(20px, 7cqh, 72px);
 }
-.voyage-home:has(.expedition-slots) .voyage-cast {
-  height: min(25cqh, 35cqw);
-  flex-shrink: 0;
+.voyage-home h1 {
+  flex: none;
+  width: min(88cqw, 65cqh, 560px);
+  margin: 0;
 }
-.voyage-home .depart-actions {
-  flex-direction: column;
-  gap: clamp(12px, 2cqh, 26px);
+.camp-menu {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 420px);
 }
-.voyage-home .depart-actions button {
-  min-width: clamp(212px, 21cqw, 320px);
+.camp-menu li {
+  grid-template-columns: 1fr auto;
+  padding: 0;
+  gap: 6px;
+  background: none;
 }
-.voyage-home .voyage-cast {
-  height: min(43cqh, 58cqw);
+.camp-menu button.resume {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  text-align: left;
+  align-items: center;
+  gap: clamp(6px, 2cqw, 16px);
+  padding: 12px;
+  min-height: 58px;
+  position: relative;
+  overflow: hidden;
 }
-.voyage-home .voyage-cast:has(:only-child) .partner-art {
-  width: 75%;
-  height: 100%;
+.resume small {
+  color: var(--battle-cyan);
 }
-@container (height < 530px) {
-  .voyage-home .depart-actions {
+.resume svg {
+  width: 14px;
+}
+.track {
+  position: absolute;
+  inset: auto 0 0;
+  background: #ffffff24;
+}
+.track i {
+  display: block;
+  height: 4px;
+  background: var(--battle-cyan);
+}
+.camp-menu .resume + button {
+  background: #091c36e6;
+  font-size: 14px;
+}
+.depart-actions {
+  display: grid;
+  gap: 12px;
+}
+.expedition-slots + .depart-actions:has(.start) {
+  grid-template-columns: 1fr 1fr;
+}
+.depart-actions button {
+  padding-inline: 8px;
+  min-height: 50px;
+}
+.depart-actions small {
+  color: var(--battle-gold);
+}
+@container (height < 530px) and (width > 640px) {
+  .voyage-home:has(.camp-menu) {
     flex-direction: row;
-  }
-  .voyage-home .depart-actions button {
-    min-width: 0;
-    padding: 6px 20px;
-  }
-  .voyage-home .voyage-cast {
-    height: 42cqh;
+    gap: 4cqw;
+    padding-block: 64px 12px;
   }
   .voyage-home h1 {
-    width: min(72cqw, 36cqh);
+    width: 36cqw;
   }
-}
-@container (width < 950px) and (height < 530px) {
-  .voyage-home {
-    padding-top: 56px;
+  .camp-menu {
+    gap: 8px;
+    flex: 0 1 420px;
+    margin-block: auto;
   }
-  .voyage-home .voyage-cast {
-    height: 32cqh;
-  }
-  .voyage-home .depart-actions button {
-    padding-inline: 10px;
+  .camp-menu button.resume {
+    min-height: 46px;
   }
 }
 </style>

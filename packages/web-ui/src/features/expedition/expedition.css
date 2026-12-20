@@ -34,13 +34,6 @@
   height: auto;
   aspect-ratio: 3;
 }
-.voyage-cast {
-  display: flex;
-  width: min(88%, 115cqh);
-  height: min(48cqh, 50cqw);
-  justify-content: center;
-  align-items: end;
-}
 .partner-art {
   display: grid;
   place-items: center;
@@ -55,17 +48,6 @@
   min-height: 0;
   filter: drop-shadow(0 14px 9px #06132e66);
 }
-.voyage-cast .partner-art {
-  width: 36%;
-  height: 83%;
-}
-.voyage-cast .partner-art:nth-child(2) {
-  width: 43%;
-  height: 100%;
-  margin: 0 -6%;
-  z-index: 1;
-}
-.depart-actions,
 .exp-options,
 .exp-screen footer,
 .exp-candy,
@@ -76,9 +58,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-}
-.depart-actions {
-  justify-content: center;
 }
 :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) :is(button, select) {
   cursor: pointer;
@@ -119,9 +98,6 @@
 }
 .voyage .go small {
   margin-left: 12px;
-}
-.depart-actions {
-  font-size: clamp(16px, 1.65cqw, 24px);
 }
 .voyage-center {
   padding: 24px;
@@ -253,9 +229,6 @@
   }
   .exp-screen header strong {
     font-size: 14px;
-  }
-  .depart-actions {
-    flex-direction: column;
   }
   .voyage .exp-options.paths button {
     padding: 8px;

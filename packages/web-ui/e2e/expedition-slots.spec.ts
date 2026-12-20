@@ -13,6 +13,7 @@ test('creates, resumes and abandons individual exploration saves', async ({ page
     await button('返回营地').click()
   }
   await expect(saves.getByRole('listitem')).toHaveCount(3)
+  await expect(page.locator('.voyage-home .partner-art')).toHaveCount(0)
   await expect(button('组建队伍')).toHaveCount(0)
   await expect(button('精元扭蛋机')).toBeVisible()
 
