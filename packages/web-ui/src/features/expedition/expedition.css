@@ -166,54 +166,6 @@
   border-radius: 8px;
   padding: 5px 16px;
 }
-.incubator,
-.egg-machine {
-  overflow: auto;
-  scrollbar-color: #568097 #0c1a30;
-}
-.incubator {
-  align-self: center;
-  max-height: 100%;
-  background: #081727ed;
-  border: 2px solid #758ea2;
-  border-radius: 16px;
-  padding: 20px;
-  display: grid;
-  gap: 16px;
-}
-.egg-hall {
-  display: grid;
-  grid-template-columns: 1fr 40%;
-  gap: 5%;
-  min-height: 0;
-}
-.egg-machine {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-around;
-  gap: 12px;
-}
-.egg-machine .partner-art {
-  height: 50%;
-}
-.egg-machine .exp-options {
-  justify-content: center;
-}
-.exp-egg {
-  height: 45%;
-  aspect-ratio: 4/5;
-  border-radius: 50% 50% 48% 48% / 65% 65% 38% 38%;
-  background:
-    radial-gradient(ellipse at 30% 20%, #fff, transparent 23%),
-    radial-gradient(circle at 60% 60%, #f8df64 10%, #224873 11% 15%, transparent 16%),
-    linear-gradient(155deg, #9dfbff, #4aa9db 47%, #174478 48% 53%, #e6fff8 54%, #7093ae);
-  border: 4px solid #173a59;
-}
-.incubator progress {
-  display: block;
-  accent-color: #5fe7ea;
-}
 .exp-interlude {
   position: absolute;
   inset: 0;
@@ -301,18 +253,6 @@
   }
   .exp-screen header strong {
     font-size: 14px;
-  }
-  .egg-hall {
-    display: flex;
-    flex-direction: column;
-    overflow: auto;
-  }
-  .egg-machine {
-    min-height: 280px;
-  }
-  .incubator {
-    align-self: stretch;
-    flex: none;
   }
   .depart-actions {
     flex-direction: column;
