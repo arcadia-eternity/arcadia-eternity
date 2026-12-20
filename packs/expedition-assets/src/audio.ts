@@ -4,7 +4,7 @@ function track(id: string, title: string, source = '赛尔计划') {
 
 export const expeditionMusic = {
   grass: track('seerplan-pano-battle-2', '帕诺 战斗2'),
-  water: track('seerplan-butterfly-minuet-instrumental', '少女与蝴蝶的小步舞曲 剧情1（主页面无人声版）'),
+  water: track('seerplan-butterfly-minuet-instrumental', '少女与蝴蝶的小步舞曲 剧情1'),
   fire: track('seerplan-pano-battle-1', '帕诺 战斗1'),
   sand: track('seerplan-kalan-battle-2', '卡兰 战斗2（鸣沙破晓 战斗）'),
   ground: track('seerplan-singing-sands-story-2', '鸣沙破晓 剧情2'),
@@ -13,7 +13,7 @@ export const expeditionMusic = {
   wind: track('seerplan-roge-battle', '罗格 战斗'),
   bug: track('seerplan-fantasy-carnival-battle', '幻想曲上的狂欢 战斗'),
   psychic: track('seerplan-time-loop-999', '时空轮回999 活动主页面'),
-  shadow: track('seerplan-abyss-instrumental', '凝视深渊 活动主页面坠入深渊（无人声）'),
+  shadow: track('seerplan-abyss-instrumental', '凝视深渊 活动主页面坠入深渊'),
   home: track('seerplan-home', '主页'),
   party: track('seerplan-preparation-hall-v2', '备战长廊 v2.0.0'),
   trainer: track('seer2-bgm-1002', 'BGM_1002', '赛尔号 2'),

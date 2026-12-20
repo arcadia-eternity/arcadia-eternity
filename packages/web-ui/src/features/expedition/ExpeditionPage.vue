@@ -57,7 +57,7 @@ onMounted(() => {
 })
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
-const { notice, interact } = useVoyageAudio(
+const { notice, analyser, interact } = useVoyageAudio(
   () => view.value,
   () => campaign.value?.run,
   () => content.value,
@@ -117,7 +117,7 @@ async function confirmAbandon(serial: number) {
     :data-hide-site-navigation="!error && !!(campaign || incompatible) ? '' : undefined"
     :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
-    <NowPlaying v-if="notice" :key="notice.id" :track="notice" />
+    <NowPlaying v-if="notice" :key="notice.id" :track="notice" :analyser="analyser" />
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
       <button :disabled="busy" @click="reload">重新读取</button>

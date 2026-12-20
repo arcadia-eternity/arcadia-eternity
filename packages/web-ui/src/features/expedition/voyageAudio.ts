@@ -71,14 +71,16 @@ export function useVoyageAudio(
     const data = content()
     return view() === 'journey' && state && data ? journeyMusic(data, state) : music.home
   })
-  const notice = shallowRef<Track>()
-  let timer: ReturnType<typeof setTimeout> | undefined
+  const playing = shallowRef<Track>()
+  const analyser = shallowRef<AnalyserNode>()
+  let context: AudioContext | undefined
+  const notice = useTrackNotice(playing, current, () => (view() === 'journey' ? run() : undefined), content)
   let resume: { track: Track; time: number; serial?: number } | undefined
   let outgoing: AbortController | undefined
   let disposed = false
   onScopeDispose(() => {
     disposed = true
-    clearTimeout(timer)
+    void context?.close()
     outgoing?.abort()
   })
   watch(
@@ -94,8 +96,8 @@ export function useVoyageAudio(
   watch(
     [current, () => expeditionArt(current.value.id)],
     ([track, url], _, cleanup) => {
-      clearTimeout(timer)
-      notice.value = undefined
+      playing.value = undefined
+      analyser.value = undefined
       if (!url) return
       const controller = new AbortController()
       const { signal } = controller
@@ -106,10 +108,11 @@ export function useVoyageAudio(
       const serial = regional ? state.serial : undefined
       const offset = resume?.track === track && resume.serial === serial ? resume.time : 0
       let gain = 0
-      let announced = false
+      let started = false
       let leaving = false
       let pending = false
       const retry = () => {
+        if (context?.state === 'suspended') void context.resume().catch(() => {})
         if (leaving || !audio || !volume.value || signal.aborted || !audio.paused || pending) return
         pending = true
         void audio
@@ -126,15 +129,45 @@ export function useVoyageAudio(
         audio.volume = volume.value * gain
         audio.muted = !volume.value
         if (!volume.value) {
-          notice.value = undefined
+          playing.value = undefined
           audio.pause()
           return
         }
         retry()
       }
+      // Only tap announced music. Keep the output connected through the whole fade-out.
+      const stopAnalysis = watch(notice, shown => {
+        if (!audio || shown !== track || analyser.value || typeof AudioContext === 'undefined') return
+        try {
+          context ??= new AudioContext()
+          const ctx = context
+          const connect = () => {
+            if (!audio || leaving || signal.aborted || notice.value !== track || ctx.state !== 'running') return
+            const meter = ctx.createAnalyser()
+            meter.fftSize = 2048
+            meter.smoothingTimeConstant = 0.58
+            meter.minDecibels = -90
+            meter.maxDecibels = -18
+            const source = ctx.createMediaElementSource(audio)
+            source.connect(ctx.destination)
+            source.connect(meter)
+            analyser.value = meter
+            signal.addEventListener('abort', () => source.disconnect(), { once: true })
+          }
+          if (ctx.state === 'running') connect()
+          else
+            void ctx
+              .resume()
+              .then(connect)
+              .catch(() => {})
+        } catch {
+          // Analysis is optional. Keep native playback on unsupported devices.
+        }
+      })
       const stop = watch(volume, sync)
       cleanup(() => {
         leaving = true
+        stopAnalysis()
         stop()
         if (
           audio &&
@@ -144,7 +177,7 @@ export function useVoyageAudio(
           resume = { track, time: audio.currentTime, serial }
         }
         outgoing?.abort()
-        if (disposed || !audio || audio.paused || audio.muted || !announced) {
+        if (disposed || !audio || audio.paused || audio.muted || !started) {
           controller.abort()
           return
         }
@@ -168,18 +201,14 @@ export function useVoyageAudio(
           player.addEventListener(
             'playing',
             () => {
-              if (announced || leaving || signal.aborted) return
-              announced = true
+              if (started || leaving || signal.aborted) return
+              started = true
               fade(signal, progress => {
                 if (leaving) return
                 gain = progress
                 player.volume = volume.value * gain
               })
-              if (!volume.value) return
-              notice.value = track
-              timer = setTimeout(() => {
-                notice.value = undefined
-              }, 3600)
+              if (volume.value) playing.value = track
             },
             { signal },
           )
@@ -194,7 +223,65 @@ export function useVoyageAudio(
     { immediate: true },
   )
 
-  return { notice, interact: useInteractions(sound) }
+  return { notice, analyser, interact: useInteractions(sound) }
+}
+
+// A scene change can request a title independently of a change of audio source.
+function useTrackNotice(
+  playing: Readonly<Ref<Track | undefined>>,
+  current: Readonly<Ref<Track>>,
+  run: () => Run | null | undefined,
+  content: () => ExpeditionContent | undefined,
+) {
+  const notice = shallowRef<Track>()
+  const cue = shallowRef<{ track: Track; delay: number }>()
+  const scene = computed(() => {
+    const state = run()
+    const data = content()
+    if (!state || !data) return
+    const { serial, phase, wins } = state
+    const region = regionMusic(data, state)
+    const final = phase.kind === 'battle' && phase.encounter.kind === 'final'
+    return { serial, region, wins, final, phase: phase.kind }
+  })
+  watch(
+    [scene, current],
+    ([next, track], [previous, oldTrack]) => {
+      const entering = next?.serial !== previous?.serial
+      if (entering || oldTrack !== track) cue.value = undefined
+      if (!next) return
+      if (
+        !entering &&
+        ((next.final && !previous?.final) || (next.phase === 'cleared' && previous?.phase !== 'cleared'))
+      ) {
+        cue.value = { track, delay: 500 }
+      } else if (
+        track === next.region &&
+        (entering ? next.wins === 0 && next.phase === 'road' : next.region !== previous?.region)
+      ) {
+        cue.value = { track, delay: 0 }
+      }
+    },
+    { immediate: true },
+  )
+
+  watch([cue, playing], ([request, track], _, cleanup) => {
+    notice.value = undefined
+    if (!track || request?.track !== track) return
+    const show = () => {
+      notice.value = track
+    }
+    const pending = request.delay ? setTimeout(show, request.delay) : undefined
+    if (!pending) show()
+    const hide = setTimeout(() => {
+      notice.value = undefined
+    }, request.delay + 3600)
+    cleanup(() => {
+      clearTimeout(pending)
+      clearTimeout(hide)
+    })
+  })
+  return notice
 }
 
 function useInteractions(sound: Readonly<{ value: number }>) {
