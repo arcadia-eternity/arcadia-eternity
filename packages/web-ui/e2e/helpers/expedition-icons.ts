@@ -12,6 +12,8 @@ export async function mountExpeditionIcons() {
     render: () =>
       h('div', [
         ...[
+          'training.level',
+          'nature.Adamant',
           'training.10',
           'training.15',
           'training.40',

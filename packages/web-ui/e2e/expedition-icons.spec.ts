@@ -13,6 +13,8 @@ test('expedition gems and emblems load transparent artwork and missing gems show
     'emblem',
     'missing',
     'gift',
+    'training.level',
+    'nature.Adamant',
     'training.10',
     'training.15',
     'training.40',

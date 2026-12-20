@@ -367,3 +367,9 @@
 - id: expedition-items-606739
   kind: image
   source: assets/items/606739.webp
+- id: expedition-items-200255
+  kind: image
+  source: assets/items/200255.webp
+- id: expedition-items-201119
+  kind: image
+  source: assets/items/201119.webp

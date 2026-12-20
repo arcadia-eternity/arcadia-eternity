@@ -5,7 +5,7 @@ const item200015 = 'items-200015'
 const item200023 = 'items-200023'
 const item200062 = 'items-200062'
 const item200064 = 'items-200064'
-const item200254 = 'items-200254'
+const item200255 = 'items-200255'
 const item200213 = 'items-200213'
 const item200214 = 'items-200214'
 const item200215 = 'items-200215'
@@ -21,7 +21,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'potion.rage': item200023,
   revive: item200062,
   'revive.full': item200064,
-  'training.level': item200254,
+  'training.level': item200255,
   'training.10': item200213,
   'training.15': item200214,
   'training.40': item200215,
@@ -161,7 +161,7 @@ export function rewardIcon(id: string, gemFamily?: string): ItemIcon {
   if (id === 'purse.8') return original(201089)
   if (id === 'emblem' || id.startsWith('emblem.')) return original(401038)
   if (id === 'memory-mushroom') return original(400008)
-  if (id.startsWith('nature.')) return original(201118)
+  if (id.startsWith('nature.')) return original(201119)
   if (id.startsWith('chip.')) {
     const asset = evolutionChipAssets[id.slice('chip.'.length)]
     return original(asset ?? 200312)
