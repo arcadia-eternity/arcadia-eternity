@@ -39,3 +39,21 @@ it('uses original item names and fixed HP recovery for ordinary medicines', () =
   c.run.team[0].level = 99
   expect(fruit.apply(c, 'lead', bonuses).run.team[0].level).toBe(100)
 })
+
+it('raises only lower IVs for this run and caps supreme fruit at 31', () => {
+  const ivs = { ...individualValueSpread(12), atk: 31 }
+  let c = { run: { team: [{ id: 'lead', ivs }], relics: {} } } as unknown as Journey
+  for (const [key, value] of [
+    ['basic', 20],
+    ['medium', 25],
+    ['high', 30],
+    ['supreme', 31],
+  ] as const) {
+    const fruit = standardRewards.item('training.iv.' + key)
+    expect(fruit.targets(c.run)).toEqual(['lead'])
+    c = fruit.apply(c, 'lead', standardRewards.benefits(c.run))
+    expect(c.run.team[0].ivs).toEqual({ ...individualValueSpread(value), atk: 31 })
+    expect(fruit.targets(c.run)).toEqual([])
+  }
+  expect(ivs.hp).toBe(12)
+})

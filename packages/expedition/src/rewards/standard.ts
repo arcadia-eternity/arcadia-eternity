@@ -66,6 +66,25 @@ function effort(amount: number, title: string, rarity: Rarity): Reward {
     },
   }
 }
+function aptitude(key: string, title: string, rarity: Rarity, floor?: number): Reward {
+  return {
+    id: 'training.iv.' + key,
+    title: title + '资质果实',
+    detail: floor ? '本次远征各项资质至少提升至 ' + floor : '本次远征各项资质 +1，最高 31',
+    category: 'training',
+    rarity,
+    targets: r => r.team.filter(m => Object.values(m.ivs).some(value => value < (floor ?? 31))).map(m => m.id),
+    apply: (c, target) =>
+      modify(c, target, m => {
+        const ivs = { ...m.ivs }
+        for (const stat of Object.values(StatType)) {
+          ivs[stat] = floor ? Math.max(ivs[stat], floor) : Math.min(31, ivs[stat] + 1)
+        }
+        return { ...m, ivs }
+      }),
+  }
+}
+
 const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
 export const standardEconomy: Economy = {
   revision: 'standard-1',
@@ -103,9 +122,13 @@ export const standardEconomy: Economy = {
     },
     medicine('revive', '初级复活药水', 'rare', 5, 0.5, true),
     medicine('revive.full', '高级复活药水', 'epic', 8, 1, true),
-    effort(10, '学习力精片', 'common'),
-    effort(15, '中级学习力精片', 'rare'),
-    effort(40, '学习力精元', 'epic'),
+    aptitude('basic', '初级', 'common', 20),
+    aptitude('medium', '中级', 'rare', 25),
+    aptitude('high', '高级', 'epic', 30),
+    aptitude('supreme', '至尊', 'legendary'),
+    effort(10, '初级学习力果实', 'common'),
+    effort(15, '中级学习力果实', 'rare'),
+    effort(40, '高级学习力果实', 'epic'),
     {
       id: 'training.level',
       title: '升级果',

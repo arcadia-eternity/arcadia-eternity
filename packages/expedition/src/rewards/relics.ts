@@ -86,7 +86,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'effort-amplifier',
-    label: '学习力增幅器 · 精片与精元 +10',
+    label: '学习力增幅器 · 学习力果实 +10',
     rarity: 'common',
     limit: 5,
     contribute: (b, n) => {
@@ -95,7 +95,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'experience-amplifier',
-    label: '经验放大器 · 经验芯片 +1 级',
+    label: '经验放大器 · 升级果 +1 级',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {
