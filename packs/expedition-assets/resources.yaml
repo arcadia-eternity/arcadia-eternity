@@ -451,13 +451,13 @@
   source: assets/audio/seerplan-preparation-hall-v2.mp3
 - id: expedition-audio-seer2-bgm-1002
   kind: audio
-  source: assets/audio/seer2-bgm-1002.mp3
+  source: bgm:BGM_1002
 - id: expedition-audio-seer2-bgm-1004
   kind: audio
-  source: assets/audio/seer2-bgm-1004.mp3
+  source: bgm:BGM_1004
 - id: expedition-audio-seer2-bgm-1005
   kind: audio
-  source: assets/audio/seer2-bgm-1005.mp3
+  source: bgm:BGM_1005
 - id: expedition-audio-seerplan-battle-boss
   kind: audio
   source: assets/audio/seerplan-battle-boss.mp3
@@ -466,7 +466,7 @@
   source: assets/audio/seerplan-time-loop-999-battle.mp3
 - id: expedition-audio-seer2-bgm-1003
   kind: audio
-  source: assets/audio/seer2-bgm-1003.mp3
+  source: bgm:BGM_1003
 - id: expedition-audio-seerplan-pano-impressions
   kind: audio
   source: assets/audio/seerplan-pano-impressions.mp3
