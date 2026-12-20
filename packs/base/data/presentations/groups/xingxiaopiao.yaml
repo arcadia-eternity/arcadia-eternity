@@ -149,9 +149,9 @@
   target:
     kind: marks
     id: mark_ability_xingnian
-  icon: mark:default-ability
+  icon: mark:mark_ability_xingnian
 - id: marks.mark_emblem_xingban
   target:
     kind: marks
     id: mark_emblem_xingban
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xingban

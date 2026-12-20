@@ -90,9 +90,9 @@
   target:
     kind: marks
     id: mark_ability_haozhan
-  icon: mark:default-ability
+  icon: mark:mark_ability_haozhan
 - id: marks.mark_emblem_douhun
   target:
     kind: marks
     id: mark_emblem_douhun
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_douhun

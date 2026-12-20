@@ -123,9 +123,9 @@
   target:
     kind: marks
     id: mark_ability_guanghua
-  icon: mark:default-ability
+  icon: mark:mark_ability_guanghua
 - id: marks.mark_emblem_xuruo
   target:
     kind: marks
     id: mark_emblem_xuruo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xuruo

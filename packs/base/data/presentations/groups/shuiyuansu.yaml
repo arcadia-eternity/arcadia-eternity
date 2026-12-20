@@ -117,9 +117,9 @@
   target:
     kind: marks
     id: mark_ability_buji
-  icon: mark:default-ability
+  icon: mark:mark_ability_buji
 - id: marks.mark_emblem_nishui
   target:
     kind: marks
     id: mark_emblem_nishui
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_nishui

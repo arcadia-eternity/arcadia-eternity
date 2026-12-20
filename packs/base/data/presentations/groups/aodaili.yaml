@@ -116,12 +116,12 @@
   target:
     kind: marks
     id: mark_ability_mingshi
-  icon: mark:default-ability
+  icon: mark:mark_ability_mingshi
 - id: marks.mark_emblem_tongming
   target:
     kind: marks
     id: mark_emblem_tongming
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_tongming
 - id: marks.mark_fengyin
   target:
     kind: marks

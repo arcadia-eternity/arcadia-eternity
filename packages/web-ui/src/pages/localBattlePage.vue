@@ -117,7 +117,7 @@ const battleStore = useBattleStore()
 const playerStore = usePlayerStore()
 const petStorage = usePetStorageStore()
 const dataStore = useGameDataStore()
-const matchmaking = isStaticMode ? null : useMatchmakingStore()
+const matchmaking = import.meta.env.VITE_STATIC_MODE === '1' ? null : useMatchmakingStore()
 const errorMessage = ref<string | null>(null)
 const loadingPhase = ref<'configuration' | 'battle' | null>('configuration')
 watch(

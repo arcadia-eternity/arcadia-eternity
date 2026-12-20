@@ -17,6 +17,7 @@ export class WeightDamageEffects {
         apply: changeDamageAmount(selfWeight.map(weight => -weight)),
       },
       effect_skill_fixed_damage_by_weight: {
+        tags: ['fixed-damage'],
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: conditions.selfUsesSkill,

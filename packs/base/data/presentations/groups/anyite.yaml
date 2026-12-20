@@ -88,9 +88,9 @@
   target:
     kind: marks
     id: mark_ability_anying
-  icon: mark:default-ability
+  icon: mark:mark_ability_anying
 - id: marks.mark_emblem_anying
   target:
     kind: marks
     id: mark_emblem_anying
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_anying

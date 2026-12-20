@@ -98,7 +98,7 @@
       hidden: false
     - skill_id: skill_anyeshisha
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_zhiheiyi
       level: 60
       hidden: true
@@ -173,7 +173,7 @@
       hidden: false
     - skill_id: skill_anyeshisha
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_zhiheiyi
       level: 60
       hidden: true

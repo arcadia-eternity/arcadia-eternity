@@ -52,7 +52,7 @@ test('repairs a damaged archive once and verifies the release again on a warm na
   let downloads = 0
   let manifests = 0
   page.on('request', request => {
-    if (request.url().endsWith('.tgz')) downloads++
+    if (/^\/official-content\/[^/]+\.tgz$/.test(new URL(request.url()).pathname)) downloads++
     if (request.url().endsWith('/official-content/release.json')) manifests++
   })
   const start = page.getByRole('button', { name: '开始本地对战', exact: true })
@@ -88,7 +88,7 @@ test('switches to the installed 120 environment with one shared package download
   await prepareLocalBattle(page)
   let downloads = 0
   page.on('request', request => {
-    if (request.url().endsWith('.tgz')) downloads++
+    if (/^\/official-content\/[^/]+\.tgz$/.test(new URL(request.url()).pathname)) downloads++
   })
   await page.goto('/local-battle')
   const picker = page.getByRole('combobox', { name: '对战环境', exact: true })
@@ -202,7 +202,9 @@ test('a heavy hit visibly pans even a square battle background', async ({ page }
     await expect(attack).toBeEnabled()
   }
   expect(await pan.evaluate(stop => stop())).toBeGreaterThan(16)
-  await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
+  await page.getByTestId('battle-command-dock').getByRole('button', { name: '游戏设置' }).click()
+  await page.getByRole('combobox', { name: '动效模式' }).selectOption('reduced')
+  await page.getByRole('button', { name: '关闭设置' }).click()
   await expect(backdrop).toHaveCSS('background-position-x', '50%')
 })
 

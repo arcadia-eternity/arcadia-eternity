@@ -20,7 +20,7 @@ export const SpeciesSchema = z.object({
     spd: z.number(),
     spe: z.number(),
   }),
-  genderRatio: z.tuple([z.number(), z.number()]).nullable(),
+  genderRatio: z.union([z.tuple([z.number(), z.number()]), z.literal('Fusion')]).nullable(),
   heightRange: z.tuple([z.number(), z.number()]).refine(([min, max]) => min < max, {
     message: '第一个元素必须小于第二个元素',
   }),

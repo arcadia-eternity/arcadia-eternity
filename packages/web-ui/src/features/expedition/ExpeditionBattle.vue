@@ -1,0 +1,410 @@
+<script setup lang="ts">
+import { swfPlayerKey } from '@/composition/swfPlayer'
+import { createBundledSwfFactory } from '@/services/swf/direct'
+import { movies } from 'virtual:expedition/manifest'
+import { hiddenBattleMarks } from '@/components/battle/markVisibility'
+import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import {
+  standardLength,
+  journeyBattleInput,
+  bossStatus,
+  expeditionBackground,
+  internalPetMarks,
+  capsuleChoices,
+  captureActionId,
+  inventory,
+  captureWindow,
+  commitCheckpoint,
+  journey,
+  observeBattle,
+  restore,
+  type Checkpoint,
+  type Journey,
+  type SaveStore,
+  type Capsule,
+} from '@arcadia-eternity/expedition'
+import { createReusableTemplate, useElementSize } from '@vueuse/core'
+import { useBattleViewStore } from '@/stores/battleView'
+import BattlePage from '@/pages/battlePage.vue'
+import { useBattleStore } from '@/stores/battle'
+import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
+import ItemTray from './ItemTray.vue'
+import CapsuleFlight from './CapsuleFlight.vue'
+import CaptureBackdrop from './CaptureBackdrop.vue'
+import { useCapsuleFlight } from './useCapsuleFlight'
+import EggReveal, { type Reveal } from './EggReveal.vue'
+import { skillName } from './labels'
+import CapsuleArt from './CapsuleArt.vue'
+import BattleFeedback from './BattleFeedback.vue'
+import StageObjective from './StageObjective.vue'
+import CaptureDock from './CaptureDock.vue'
+import type { ExpeditionEnvironment } from './environment'
+
+// Mount once per encounter. A restored capture resumes the decision without replaying a win.
+defineOptions({ inheritAttrs: false })
+provide(hiddenBattleMarks, new Set(internalPetMarks))
+const props = defineProps<{
+  environment: ExpeditionEnvironment
+  initial: Checkpoint
+  saves: SaveStore
+  settledTarget?: string
+}>()
+const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
+const [DefineOutcome, Outcome] = createReusableTemplate()
+const { environment, saves } = props
+const { content } = environment
+if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
+const save = shallowRef(restore(content, saves.owner, props.initial))
+const store = useBattleStore()
+function previouslyCaptured(species: string) {
+  const family = content.forSpecies(species)
+  return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
+}
+const caughtInBattle = () =>
+  store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
+const lifetime = new AbortController()
+let disposed = false
+const active = () => !disposed
+const ready = ref(false)
+const busy = ref(false)
+const hatches = shallowRef<Reveal[]>([])
+const showInterlude = computed(() => {
+  const phase = save.value.campaign.run?.phase.kind
+  return !hatches.value.length && phase !== 'battle' && phase !== 'capture' && phase !== 'recruit'
+})
+const failed = ref(false)
+let observation: ReturnType<typeof observeBattle> | undefined
+
+const departure = journey(save.value.campaign)
+const battleNumber = departure.run.wins + 1
+// The result slot is inside the scaled battle camera. Mount the controls on the
+// unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
+const screen = shallowRef<InstanceType<typeof BattlePage>>()
+const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
+const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
+const progress = ref<HTMLElement>()
+const { height: hudHeight } = useElementSize(
+  computed(() => progress.value?.closest<HTMLElement>('.battle-hud__center')),
+)
+const { flight, arm, play, done } = useCapsuleFlight()
+const view = useBattleViewStore()
+const opponentPet = computed(() => store.opponent && store.getPetById(store.opponent.activePet))
+const boss = computed(() => {
+  if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
+  return bossStatus(departure.run, opponentPet.value, store.battleState.currentTurn, store.opponent.rage)
+})
+const bossSegments = computed(() => {
+  const { phase } = departure.run
+  return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
+})
+const showBossSignal = computed(
+  () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
+)
+const sceneBackground = expeditionBackground(departure.run)
+const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
+const tabs = computed(() => [
+  ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
+    ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
+    : []),
+])
+function offer(actions: RegisteredActionSelection[], key: Capsule) {
+  return actions.find(a => a.action === captureActionId && a.option === key)
+}
+function items(actions: RegisteredActionSelection[]) {
+  return capsuleChoices
+    .map(({ key, name, detail }) => ({
+      key,
+      name,
+      detail,
+      quantity: stock.value?.count(key) ?? 0,
+      enabled: !failed.value && !!offer(actions, key),
+    }))
+    .filter(i => i.quantity > 0)
+}
+function submitThrow(
+  key: Capsule,
+  actions: RegisteredActionSelection[],
+  submit: (a: RegisteredActionSelection) => void,
+  close: () => void,
+) {
+  const action = offer(actions, key)
+  if (action && !failed.value) {
+    arm(key)
+    submit(action)
+    close()
+  }
+}
+function fail(error: unknown) {
+  if (!active()) return
+  failed.value = true
+  emit('error', error)
+}
+
+async function transition(change: (current: Journey) => Journey | Promise<Journey>, capsule?: Capsule) {
+  if (busy.value || failed.value || !active()) return
+  busy.value = true
+  try {
+    const previous = save.value
+    const updated = await change(journey(previous.campaign))
+    if (!active()) return
+    const committed = await commitCheckpoint(saves, content, previous, updated)
+    if (!active()) return
+    // Commit first. Reload during a throw must not reroll it, even on the last capsule.
+    if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
+    if (!active()) return
+    if (previous.campaign.run?.phase.kind === 'battle') {
+      hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
+        const species = content.family(hatch.family).starter
+        return {
+          species,
+          label: content.world?.name(species) ?? species,
+          detail: hatch.hidden ? skillName(hatch.hidden) : undefined,
+        }
+      })
+    }
+    save.value = committed
+    emit('saved', committed)
+  } catch (error) {
+    fail(error)
+  } finally {
+    busy.value = false
+  }
+}
+
+onMounted(async () => {
+  const { run } = departure
+  if (run.phase.kind !== 'battle') return
+  let host: Awaited<ReturnType<typeof environment.create>> | undefined
+  try {
+    host = await environment.create(journeyBattleInput(content, departure), lifetime.signal)
+    const worker = host
+    worker.onClosed(() => {
+      const fault = worker.status().fault
+      if (fault && ready.value) fail(fault)
+    })
+    lifetime.signal.throwIfAborted()
+    observation = observeBattle(content, run, host)
+    if (save.value.battle) await host.restoreRuntimeSnapshot(save.value.battle)
+    const player = (await host.getState(undefined, true)).players[0].id
+    lifetime.signal.throwIfAborted()
+    await store.initBattle(host, player, 'local', active)
+    lifetime.signal.throwIfAborted()
+    if (store.battleInterface !== host) throw Error('Battle session superseded')
+    ready.value = true
+  } catch (error) {
+    observation?.dispose()
+    if (host && store.battleInterface === host) await store.resetBattleWithoutSurrender()
+    else await host?.cleanup()
+    fail(error)
+  }
+})
+
+watch(
+  () => ready.value && store.isBattleEnd,
+  ended => {
+    const result = observation
+    if (!ended || !result || !active()) return
+    void transition(async current => (await result.settle(current)).campaign).finally(() => {
+      if (observation === result) {
+        observation = undefined
+        result.dispose()
+      }
+    })
+  },
+)
+
+function decide(apply: (window: ReturnType<typeof captureWindow>) => void, capsule?: Capsule) {
+  void transition(current => {
+    const window = captureWindow(content, current)
+    apply(window)
+    return window.actions.checkpoint.state
+  }, capsule)
+}
+function throwCapsule(key: Capsule) {
+  decide(w => w.actions.execute(w.throwBall(key)), key)
+}
+function pass() {
+  decide(w => w.actions.execute(w.pass()))
+}
+function recruit(choice: string) {
+  decide(w => w.actions.execute(w.recruit(choice)))
+}
+
+onBeforeUnmount(() => {
+  disposed = true
+  // After handoff BattlePage owns normal cleanup. Aborting a live Worker would mark it faulted.
+  if (!ready.value) lifetime.abort()
+  observation?.dispose()
+  observation = undefined
+})
+</script>
+<template>
+  <DefineOutcome>
+    <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
+    <CaptureDock
+      v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
+      :busy="busy"
+      :run="save.campaign.run"
+      :content="content"
+      @throw="throwCapsule"
+      @pass="pass"
+      @recruit="recruit"
+    />
+    <Teleport v-else-if="showInterlude" :to="settledTarget ?? screen?.$el" :disabled="!settledTarget && !screen">
+      <slot name="settled" :checkpoint="save" />
+    </Teleport>
+  </DefineOutcome>
+  <BattlePage
+    :boss-segments="bossSegments"
+    ref="screen"
+    v-if="ready && !failed"
+    v-bind="$attrs"
+    :inert="!!settledTarget && showInterlude"
+    :command-tabs="tabs"
+    :skip-knockout="caughtInBattle"
+    :scene-background="sceneBackground"
+    skip-loading-screen
+  >
+    <template #opponent-badge="{ pet }">
+      <span
+        v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
+        class="capture-badge"
+        title="已捕捉"
+        role="img"
+        aria-label="已捕捉"
+      >
+        <CapsuleArt item="regular" />
+      </span>
+    </template>
+    <template #progress>
+      <div ref="progress" class="expedition-progress">
+        <span
+          >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
+        >
+        <progress aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+      </div>
+    </template>
+    <template #commands="{ tab, actions, submit, close }">
+      <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
+    </template>
+    <template #result><Outcome /></template>
+  </BattlePage>
+  <div v-else-if="failed" role="alert">远征中断，请重新读取存档</div>
+  <CaptureBackdrop
+    v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
+    ref="backdrop"
+    :scene="sceneBackground"
+    :run="save.campaign.run"
+    v-bind="$attrs"
+    ><Outcome
+  /></CaptureBackdrop>
+  <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
+  <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
+    <BattleFeedback :marks="content.index.marks" />
+    <StageObjective :run="departure.run" />
+  </Teleport>
+  <Teleport v-if="flight && camera" :to="camera">
+    <CapsuleFlight v-bind="flight" @done="done" />
+  </Teleport>
+
+  <Teleport v-if="boss && screen && showBossSignal" :to="screen.$el">
+    <aside
+      class="boss-signal"
+      role="status"
+      :style="{
+        '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px',
+        '--hud-height': view.scale * (44 + hudHeight) + 'px',
+      }"
+    >
+      <b>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
+      <span v-if="boss.intent">{{ boss.intent }}</span>
+    </aside>
+  </Teleport>
+</template>
+<style scoped>
+.capture-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #102337;
+  box-shadow: 0 0 0 1px #89efff;
+}
+.capture-badge .capsule-art {
+  width: 100%;
+  height: 100%;
+}
+
+.expedition-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #ffda8e;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.expedition-progress small {
+  color: #d2dce5;
+}
+.expedition-progress progress {
+  appearance: none;
+  width: 100px;
+  height: 5px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 4px;
+  background: #405263;
+}
+.expedition-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+.expedition-progress progress::-webkit-progress-value {
+  background: #ffcf71;
+}
+.expedition-progress progress::-moz-progress-bar {
+  background: #ffcf71;
+}
+
+.boss-signal {
+  position: absolute;
+  left: 50%;
+  top: max(calc(50% - var(--stage-height) * 0.32), calc(50% - var(--stage-height) * 0.5 + var(--hud-height) + 8px));
+  transform: translateX(-50%);
+  max-width: 52%;
+  width: fit-content;
+  pointer-events: none;
+  text-align: center;
+  background: #07182eef;
+  color: var(--battle-text);
+  border: 1px solid #e9b759;
+  border-radius: 9px;
+  padding: 5px 13px;
+  font-size: clamp(13px, 1.24cqw, 20px);
+  line-height: 1.35;
+}
+.boss-signal b {
+  display: block;
+  color: var(--battle-gold);
+}
+:global(.battle-viewport:has(.battle-loading) .boss-signal) {
+  display: none;
+}
+@container (orientation:portrait) {
+  .boss-signal {
+    top: auto;
+    bottom: calc(50% + var(--stage-height) * 0.5 + 8px);
+    max-width: 90%;
+    width: max-content;
+  }
+}
+@container (height < 450px) and (orientation:landscape) {
+  .boss-signal {
+    line-height: 1.2;
+    padding: 3px 7px;
+  }
+}
+</style>

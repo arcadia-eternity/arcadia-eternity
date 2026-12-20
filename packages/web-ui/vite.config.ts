@@ -1,10 +1,14 @@
+import { battleWorkerBundle } from './scripts/battle-worker-bundle.ts'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
-import { buildWebInstallation } from './scripts/web-installation.mjs'
+import { expeditionPlugin } from './scripts/expedition-bundle.ts'
+import { stageExpeditionAssets } from './scripts/expedition-assets.mjs'
+import expeditionRecipe from '../expedition/standard-packages.ts'
+import { buildWebInstallation, stageBundledArchives } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
@@ -34,14 +38,25 @@ function buildCommitHash(): string {
 }
 
 // https://vite.dev/config/
-export default defineConfig(async ({ mode }): Promise<UserConfig> => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
+  const expedition = expeditionPlugin()
+  const toy = mode === 'expedition-toy'
+  const staticMode = process.env.VITE_STATIC_MODE === '1'
+  const onlineStores = new Set(
+    ['privateRoom', 'matchmaking'].map(name =>
+      normalizePath(fileURLToPath(new URL('./src/stores/' + name + '.ts', import.meta.url))),
+    ),
+  )
+  const browserOnly = command === 'build' && process.env.ARCADIA_DESKTOP_RENDERER !== '1'
   const env = loadEnv(mode, process.cwd())
-  const environmentProject = process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
+  const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
     files: webContent,
     mediaTargets,
     dispose,
-  } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation()
+  } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation(toy)
+  const archiveHashes = await stageBundledArchives(webContent, toy)
+  await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions, toy)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
   const autoConnect = process.env.VITE_AUTO_CONNECT ?? env.VITE_AUTO_CONNECT ?? 'true'
   if (!['true', 'false'].includes(autoConnect)) throw new Error('VITE_AUTO_CONNECT must be true or false')
@@ -57,14 +72,18 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
     allowServerSelection: true,
   })
   return {
-    base: process.env.VITE_STATIC_MODE === '1' ? './' : '/',
+    publicDir: toy ? false : 'public',
+    base: toy || staticMode ? './' : '/',
     define: {
+      'import.meta.env.VITE_BROWSER_ONLY': JSON.stringify(browserOnly ? '1' : '0'),
+      ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
+      __BUNDLED_ARCHIVES__: JSON.stringify(archiveHashes),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
       __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
-      'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(environmentProject ? '0' : '1'),
+      'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(toy || environmentProject ? '0' : '1'),
       // 注入构建时间和commit hash
       'import.meta.env.VITE_BUILD_TIME': JSON.stringify(new Date().toISOString()),
       'import.meta.env.VITE_COMMIT_HASH': JSON.stringify(buildCommitHash()),
@@ -88,7 +107,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
         },
       },
     },
-    worker: { format: 'es' },
+    worker: { format: 'es', plugins: () => [expedition()] },
     optimizeDeps: {
       include: [
         'element-plus/es',
@@ -107,20 +126,54 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       exclude: ['seer2-pet-animator/core', 'wasm-webp'],
     },
     build: {
+      ...(toy && { outDir: 'dist-toy', rolldownOptions: { input: 'toy.html' } }),
       assetsInlineLimit: (filePath, content) => {
-        // 对于SWF文件，永远不内联
-        if (filePath.endsWith('.swf')) {
-          return false
-        }
+        if (filePath.endsWith('.swf')) return toy
         // 其他文件使用默认的4KB阈值
         return content.length < 4096
       },
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      expedition(),
+      battleWorkerBundle(expedition),
+      (staticMode || toy) && {
+        // These modules only define Pinia stores. Shared pages can drop their
+        // imports when the online branches are compiled out.
+        name: 'offline-store-imports',
+        apply: 'build',
+        enforce: 'post',
+        transform(code, id) {
+          if (onlineStores.has(normalizePath(id))) return { code, moduleSideEffects: false }
+        },
+      },
+      {
+        // AuthorGitWorkspace uses plain diffs. Skip the default registry of every
+        // highlight.js grammar without changing lowlight for other consumers.
+        name: 'plain-git-diff',
+        apply: 'build',
+        transform(code, id) {
+          if (!normalizePath(id).endsWith('/@git-diff-view/lowlight/dist/esm/index.mjs')) return
+          return code.replace('createLowlight(all)', 'createLowlight()')
+        },
+      },
+      toy && {
+        name: 'toy-svg-references',
+        enforce: 'pre',
+        transform(code, id) {
+          if (id.endsWith('.css')) return code.replaceAll('.svg?inline', '.svg?no-inline')
+        },
+      },
       {
         name: 'arcadia-web-content',
         configureServer(server) {
+          const expeditionManifest = normalizePath(
+            fileURLToPath(new URL('../../packs/expedition-assets/resources.yaml', import.meta.url)),
+          )
+          server.watcher.add(expeditionManifest)
+          server.watcher.on('change', file => {
+            if (normalizePath(file) === expeditionManifest) void server.restart()
+          })
           server.middlewares.use((req, res, next) => {
             if (!req.url || !['GET', 'HEAD'].includes(req.method ?? '')) return next()
             const path = new URL(req.url, 'http://localhost').pathname.slice(1)
@@ -128,6 +181,12 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             if (content === undefined) return next()
             res.setHeader('Cache-Control', 'no-store')
             res.setHeader('Content-Type', path.endsWith('.json') ? 'application/json' : 'application/yaml')
+            if (path.startsWith('expedition/assets/'))
+              res.setHeader(
+                'Content-Type',
+                path.endsWith('.mp3') ? 'audio/mpeg' : path.endsWith('.png') ? 'image/png' : 'image/webp',
+              )
+            if (path.endsWith('.bin')) res.setHeader('Content-Type', 'application/octet-stream')
             if (path.endsWith('.tgz')) res.setHeader('Content-Type', 'application/gzip')
             res.end(req.method === 'HEAD' ? undefined : content)
           })
@@ -139,7 +198,7 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
           await dispose()
         },
       },
-      {
+      !toy && {
         name: 'arcadia-deployment-config',
         configureServer(server) {
           server.middlewares.use('/arcadia-client.json', (_req, res) => {
@@ -161,10 +220,11 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
       vueDevTools(),
       tailwindcss(),
       AutoImport({
-        dts: true,
+        dts: !toy && !staticMode && !browserOnly,
         resolvers: [ElementPlusResolver()],
       }),
       Components({
+        dts: !toy && !staticMode && !browserOnly,
         resolvers: [ElementPlusResolver()],
       }),
       viteStaticCopy({
@@ -184,14 +244,21 @@ export default defineConfig(async ({ mode }): Promise<UserConfig> => {
             src: normalizePath(target.src),
             rename: { stripBase: true as const },
           })),
-          // 复制脚本文件（优先复制JavaScript文件）
-          {
-            src: '../../scripts/**/*.{js,mjs}',
-            dest: '.',
-          },
+          ...(toy
+            ? ['LICENSE_MIT', 'LICENSE_APACHE'].map(name => ({
+                src: 'node_modules/@ruffle-rs/ruffle/' + name,
+                dest: 'licenses',
+                rename: { stripBase: true as const, name: 'ruffle-' + name + '.txt' },
+              }))
+            : [
+                {
+                  src: '../../scripts/**/*.{js,mjs}',
+                  dest: '.',
+                },
+              ]),
           // 复制 @ruffle-rs/ruffle 包的所有文件到 ruffle 文件夹
           {
-            src: 'node_modules/@ruffle-rs/ruffle/*',
+            src: toy ? 'node_modules/@ruffle-rs/ruffle/*.{js,wasm}' : 'node_modules/@ruffle-rs/ruffle/*',
             dest: 'ruffle',
             rename: { stripBase: true },
           },

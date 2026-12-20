@@ -62,7 +62,9 @@ async function enterBattle(page: Page) {
   await page.getByRole('button', { name: '确认', exact: true }).click()
   await expect(page.getByTestId('battle-command-dock')).toBeVisible()
   await expect(page.getByText('对战开始！', { exact: true })).toBeVisible()
-  await page.getByLabel('动效模式', { exact: true }).selectOption('reduced')
+  await page.getByTestId('battle-command-dock').getByRole('button', { name: '游戏设置' }).click()
+  await page.getByRole('combobox', { name: '动效模式' }).selectOption('reduced')
+  await page.getByRole('button', { name: '关闭设置' }).click()
 }
 
 async function attackUntilResult(page: Page) {

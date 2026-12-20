@@ -63,3 +63,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3690.png
   sha256: 76ec72f265b392978d10ea8e726da49303763978e3045309b0e2a363ccca3c32
+- id: mark:mark_ability_youhun
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1224.png
+  sha256: 6c0ecb65d4878388329e986aa075b8dc3d5a84dccbd12be8c1d30e5499632f6d
+- id: mark:mark_emblem_youling
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300224.png
+  sha256: e4857e194e57f12c3574111ad71deca371d2d0e4b798ab20b46956e9a7507a4e

@@ -59,3 +59,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4011.png
   sha256: f180a01b88829de67b8e3be7b862977c96a84ef38d85e2f0dd04a382a5fe79e7
+- id: mark:mark_ability_huohuali
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1067.png
+  sha256: 20e0ada7fca85f262b82b147b6bb1832f86db969c50539b8049746b9fbbc7063
+- id: mark:mark_emblem_huohuali
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300067.png
+  sha256: 7167003787beac8b65807e6e64d68e8082d2dddcda820ff1d6e3b2658e2d4895

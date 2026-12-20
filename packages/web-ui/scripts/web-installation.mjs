@@ -4,13 +4,26 @@ import { dirname, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
-import { readShippedPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { archiveName, packAssetPath } from '../src/services/installationPaths.ts'
+import { releaseMedia } from '../src/features/expedition/releaseMedia.ts'
+import expedition from '../../expedition/standard-packages.json' with { type: 'json' }
+import { readShippedPacks, readBundledPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { packTar, unpackTar } from 'modern-tar'
-import { withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
+import { readEmbeddedArchives, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
 import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
 
+export async function stageBundledArchives(files, toy = false) {
+  const hashes = {}
+  for (const { namespace, bytes } of await readEmbeddedArchives()) {
+    const hash = createHash('sha256').update(bytes).digest('hex')
+    files.set('bundled-packs/' + archiveName(hash, toy), Buffer.from(bytes))
+    hashes[namespace] = hash
+  }
+  return hashes
+}
+
 /** Stage a relocatable content-only npm archive, including the package's client locales and skins. */
-export async function buildWebInstallation() {
+export async function buildWebInstallation(toy = false) {
   const repository = resolvePath(dirname(fileURLToPath(import.meta.url)), '../../..')
   const root = join(repository, 'packs/base')
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
@@ -55,7 +68,7 @@ export async function buildWebInstallation() {
     material.set('package.json', Buffer.from(JSON.stringify(manifest)))
     const presentation = JSON.parse(material.get(manifest.arcadia.presentation))
     for (const resource of presentation.resources.filter(row => row.kind === 'file'))
-      files.set('pack-assets/' + resource.sha256, material.get(resource.source))
+      files.set(packAssetPath(resource.sha256, toy), material.get(resource.source))
     const mediaSources = officialMediaSources([
       ...presentation.resources,
       ...skinResources,
@@ -71,7 +84,7 @@ export async function buildWebInstallation() {
       ),
     )
     const sha256 = createHash('sha256').update(archive).digest('hex')
-    files.set('official-content/' + sha256 + '.tgz', archive)
+    files.set('official-content/' + archiveName(sha256, toy), archive)
     const release = JSON.stringify({ schemaVersion: 1, version: pkg.version, sha256, ...definitions })
     files.set('official-content/release.json', release)
   })
@@ -80,11 +93,13 @@ export async function buildWebInstallation() {
 
 async function shippedMedia(release) {
   const random = release?.environments?.find(doc => doc.id === 'random-battle')
-  if (!random || Object.keys(random.packages).length === 1) return []
-  const packs = await readShippedPacks(random.packages)
-  return packs.flatMap(({ files }) => {
+  const packs = random && Object.keys(random.packages).length > 1 ? await readShippedPacks(random.packages) : []
+  const extra = expedition.extensions.filter(pin => !packs.some(p => p.integrity === pin.integrity))
+  const all = [...packs, ...(await readBundledPacks(extra))]
+  return all.flatMap(({ files, namespace, integrity }) => {
     const json = path => JSON.parse(new TextDecoder().decode(files.get(path)))
-    return json(json('package.json').arcadia.presentation).resources
+    const rows = json(json('package.json').arcadia.presentation).resources
+    return extra.some(p => p.integrity === integrity) ? releaseMedia(rows, namespace) : rows
   })
 }
 

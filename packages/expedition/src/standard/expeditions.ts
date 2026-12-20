@@ -1,0 +1,316 @@
+import { GameRng } from '@arcadia-eternity/battle/engine'
+import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
+import { openingMember, type Journey } from '../run/state'
+
+const keep = (c: Journey) => c
+export const pass = { key: 'pass', label: '沿原路前进', apply: keep }
+
+// Keep the opening fight and leave at least one route battle before the sequel.
+export function storySlots({ openSlots, rng }: EventContext) {
+  const later = openSlots.filter(at => at >= openSlots[0] + 2)
+  if (!later.length) return openSlots.slice(0, 1)
+  const timing = new GameRng(rng.getState().seed + '/follow-up')
+  return [openSlots[0], later[timing.nextInt(0, later.length - 1)]]
+}
+
+export function accept(key: string, label: string, ...stages: Stage[]): EventOption {
+  return {
+    key,
+    label,
+    detail: stages.map(s => (s.optional ? '可选 · ' : '') + s.detail).join(' → '),
+    apply: keep,
+    contract: { stages },
+  }
+}
+
+// Every branch owns its opposing team. Rescued guests and challengers are
+// deliberately separate, including when their species happen to match.
+const grass: RoadEvent = {
+  id: 'grass-defense',
+  recruits: [
+    { species: 'pet_fengyong', source: '信奉广场 · 草系保卫战' },
+    { species: 'pet_qingfeng', source: '碧玉森林 · 追击巴卢特' },
+  ],
+  offer(ctx) {
+    const { camp, region } = ctx
+    const openSlots = storySlots(ctx)
+    if (camp || region !== 'grass' || !openSlots.length) return
+    const stages: Stage[] = [
+      {
+        at: openSlots[0],
+        title: '帝国卫兵',
+        location: '信奉广场',
+        roster: ['pet_zhongjiadujiao'],
+        recruit: 'pet_fengyong',
+        detail: '击败重甲独角，救出蜂蛹',
+      },
+    ]
+    if (openSlots.length > 1)
+      stages.push({
+        at: openSlots[1],
+        title: '巴卢特',
+        location: '碧玉森林',
+        optional: true,
+        roster: ['pet_qingfeng'],
+        recruit: 'pet_qingfeng',
+        detail: '追击巴卢特，胜后招募青蜂',
+      })
+    return {
+      title: '草系保卫战',
+      text: '卫兵拦住了信奉广场的出口。蜂蛹还困在栅栏后面！',
+      weight: 6,
+      options: [accept('rescue', '突破栅栏', ...stages), pass],
+    }
+  },
+}
+
+const water: RoadEvent = {
+  id: 'water-source',
+  recruits: [
+    { species: 'pet_xiaoba', source: '水源之心 · 萨伦士官' },
+    { species: 'pet_azi', source: '水源之心 · 缇娜' },
+  ],
+  offer({ camp, region, openSlots }) {
+    if (camp || region !== 'water' || !openSlots.length) return
+    const stop = { at: openSlots[0], location: '水源之心' }
+    return {
+      title: '重夺水源之心',
+      text: '缇娜把守上游，帝国士官正在封锁河口。',
+      weight: 6,
+      options: [
+        accept('mouth', '夺回河口', {
+          ...stop,
+          title: '帝国士官',
+          roster: ['pet_batu'],
+          recruit: 'pet_xiaoba',
+          detail: '击败巴图，救出小巴',
+        }),
+        accept('upstream', '突袭上游', {
+          ...stop,
+          title: '缇娜',
+          roster: ['pet_zidian'],
+          recruit: 'pet_azi',
+          detail: '击败紫电，救出阿紫',
+        }),
+        pass,
+      ],
+    }
+  },
+}
+
+function rayDuel(at: number): Stage {
+  return {
+    at,
+    title: '雷伊',
+    location: '时镜之岛',
+    roster: ['pet_leiyi'],
+    recruit: 'pet_leiyi',
+    detail: '与雷伊切磋，取胜后同行',
+  }
+}
+const thunder: RoadEvent = {
+  id: 'thunder-rescue',
+  rare: true,
+  recruits: [
+    { species: 'pet_dayandujiao', source: '召唤雷伊 · 解救独角' },
+    { species: 'pet_leiyi', source: '召唤雷伊 · 切磋' },
+  ],
+  offer(ctx) {
+    const { camp, region } = ctx
+    const openSlots = storySlots(ctx)
+    if (camp || !['fly', 'bug'].includes(region) || !openSlots.length) return
+    const stages: Stage[] = [
+      {
+        at: openSlots[0],
+        title: '帝国卫兵',
+        location: region === 'bug' ? '虫穴地牢' : '时镜之岛',
+        roster: ['pet_zhongjiadujiao', 'pet_batu'],
+        recruit: 'pet_dayandujiao',
+        detail: '挡住重甲独角和巴图 3 回合，带走大眼独角',
+        objective: { kind: 'retreat', turns: 3 },
+      },
+    ]
+    if (openSlots.length > 1) stages.push({ ...rayDuel(openSlots[1]), optional: true })
+    return {
+      title: '召唤雷伊',
+      text: '一道闪电劈开了牢门。趁卫兵赶来前带独角离开！',
+      weight: 6,
+      options: [accept('escape', '掩护撤离', ...stages), pass],
+    }
+  },
+}
+
+const ray: RoadEvent = {
+  id: 'ray',
+  rare: true,
+  recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
+  offer({ chapter, camp, region, openSlots }) {
+    if (chapter === 0 || camp || !openSlots.length) return
+    return {
+      title: '天边的落雷',
+      text: '雷光散去，时镜之岛传来一声邀战。',
+      weight: region === 'fly' ? 6 : 1,
+      options: [accept('duel', '迎战雷伊', rayDuel(openSlots[0])), pass],
+    }
+  },
+}
+
+const kaiser: RoadEvent = {
+  id: 'kaiser',
+  rare: true,
+  recruits: [{ species: 'pet_kaisa', source: '蛮神战场 · 凯萨的战书' }],
+  offer({ chapter, camp, region, openSlots }) {
+    if (chapter === 0 || camp || !openSlots.length) return
+    return {
+      title: '凯萨的战书',
+      speaker: 'pet_kaisa',
+      text: '战书的边缘还在燃烧，落款是蛮神战场。',
+      weight: region === 'fire' ? 8 : 1,
+      options: [
+        accept('duel', '应战', {
+          at: openSlots[0],
+          title: '凯萨',
+          location: '蛮神战场',
+          roster: ['pet_kaisa'],
+          recruit: 'pet_kaisa',
+          detail: '战胜凯萨后同行',
+        }),
+        pass,
+      ],
+    }
+  },
+}
+
+function met({ current: { run }, content }: EventContext, species: string) {
+  const family = content.forSpecies(species)?.id
+  return (
+    !!family &&
+    (run.starters.includes(family) || run.recruited?.includes(family) || run.team.some(m => m.species === species))
+  )
+}
+
+export const phantom = 'expedition-phantom:pet_yinglingdehuanshi'
+export const invasion: RoadEvent = {
+  id: 'invasion',
+  invitationLabel: '追踪影灵兽',
+  contracts: true,
+  rare: true,
+  once: 'invasion',
+  recruits: [{ species: phantom, source: '能源之潮 · 影灵兽入侵' }],
+  offer(ctx) {
+    const { camp, content, rng } = ctx
+    const openSlots = storySlots(ctx)
+    if (ctx.chapter < 2 || camp || openSlots.length < 2 || !content.forSpecies(phantom)) return
+    const target = met(ctx, 'pet_kaisa')
+      ? ['暗影替身', 'pet_xiaoemo']
+      : rng.nextInt(0, 1)
+        ? ['黑化凯萨', 'pet_kaisa']
+        : ['受侵蚀的艾丽希斯', 'pet_ailixisi']
+    const rescue: Stage = {
+      at: openSlots[0],
+      title: target[0],
+      location: '微光湖畔',
+      roster: [target[1]],
+      detail: '击败' + target[0] + '，获扭蛋券 ×1',
+    }
+    const chase: Stage = {
+      at: openSlots[1],
+      title: '影灵的幻视',
+      location: '能源之潮',
+      roster: [phantom],
+      moves: ['anyingbianta', 'jingxianghongmo', 'anyingzhuizong', 'gouhunlueduo'].map(
+        k => 'expedition-phantom:skill_' + k,
+      ),
+      recruit: phantom,
+      optional: true,
+      detail: '追踪影灵的幻视，战胜后招募。影钩 0/16 · 命中它时 +1，4 钩可夺取强化。追踪后换入每钩受 50 点伤害',
+    }
+    return {
+      title: '影灵兽入侵',
+      speaker: target[1],
+      text: '野生精灵的影子里冒出倒钩。微光湖畔的守护者正在求救。',
+      weight: 3,
+      options: [accept('rescue', '赶赴能源之树', rescue, chase), pass],
+    }
+  },
+  reward(c, step) {
+    if (step !== 0) return c
+    const { profile } = c
+    return { ...c, profile: { ...profile, tickets: { ...profile.tickets, regular: profile.tickets.regular + 1 } } }
+  },
+}
+
+const gates = [
+  ['试炼之门', 'pet_luni', 'pet_tangni'],
+  ['勇士之门', 'pet_changbihou', 'pet_daerhou'],
+  ['竞技之门', 'pet_daimuchilunying', 'pet_chilunying'],
+  ['英雄之门', 'pet_daguan', 'pet_xiaojie'],
+  ['双子之门上', 'pet_kateluo', 'pet_kate'],
+  ['双子之门下', 'pet_kaluote', 'pet_kaluo'],
+] as const
+const ingvar: RoadEvent = {
+  id: 'ingvar',
+  once: 'ingvar',
+  rare: true,
+  recruits: gates.map(([gate, , species]) => ({ species, source: '英格瓦要塞 · ' + gate })),
+  offer(ctx) {
+    const { current, camp, world, rng } = ctx
+    const openSlots = storySlots(ctx)
+    if (camp || !openSlots.length) return
+    const healthy = current.run.team.filter(m => m.hp > 0)
+    const choices = gates.filter((_, i) => (i >= 4 ? openSlots.length >= 2 : i !== 2 || healthy.length >= 3))
+    const selected = rng.shuffle([...choices])[0]
+    function challenge([location, foe, recruit]: (typeof gates)[number], n: number): Stage {
+      const roster = location === '竞技之门' ? [foe, 'pet_luni', 'pet_changbihou'] : [foe]
+      return {
+        at: openSlots[n],
+        title: location.startsWith('双子') ? '西贡 · ' + location : location,
+        location,
+        roster,
+        recruit,
+        optional: n === 1,
+        detail: roster.map(world.name).join('、') + ' · 胜后招募' + world.name(recruit),
+      }
+    }
+    const stages = [challenge(selected, 0)]
+    if (selected === gates[4] || selected === gates[5])
+      stages.push(challenge(selected === gates[4] ? gates[5] : gates[4], 1))
+    return {
+      title: '英格瓦要塞',
+      text: '六番队长送来一封烫金战帖。',
+      weight: 3,
+      options: [accept('enter', selected[0], ...stages), pass],
+    }
+  },
+}
+
+const melody: RoadEvent = {
+  id: 'melody',
+  rare: true,
+  recruits: [{ species: 'pet_lilumu', source: '目灵祭台 · 守护歌声' }],
+  offer({ camp, chapter, openSlots, current, world }) {
+    if (camp || chapter === 0 || openSlots[0] !== current.run.wins) return
+    const member = openingMember(current.run)
+    if (!member) return
+    return {
+      title: '祭台的歌声',
+      speaker: 'pet_lilumu',
+      text: '上一个氏族听过的旋律又响了起来。利路姆正在目灵祭台吟唱。',
+      weight: 2,
+      options: [
+        accept('follow', '循声前往', {
+          at: openSlots[0],
+          title: '祭台的暗影',
+          location: '目灵祭台',
+          roster: ['pet_xiaoemo'],
+          recruit: 'pet_lilumu',
+          detail: '保护' + world.name(member.species) + '存活，战胜小恶魔后招募利路姆',
+          objective: { kind: 'protect', member: member.id },
+        }),
+        pass,
+      ],
+    }
+  },
+}
+
+export const expeditions: readonly RoadEvent[] = [grass, water, thunder, ray, kaiser, ingvar, melody]

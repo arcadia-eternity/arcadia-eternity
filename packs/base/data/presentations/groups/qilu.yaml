@@ -108,9 +108,9 @@
   target:
     kind: marks
     id: mark_ability_liushui
-  icon: mark:default-ability
+  icon: mark:mark_ability_liushui
 - id: marks.mark_emblem_shiming
   target:
     kind: marks
     id: mark_emblem_shiming
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_shiming

@@ -56,7 +56,7 @@
       hidden: false
     - skill_id: skill_zhankuangshankongpo
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_zhanzhilingyu
       level: 60
       hidden: true

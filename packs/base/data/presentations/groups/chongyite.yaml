@@ -94,9 +94,9 @@
   target:
     kind: marks
     id: mark_ability_lianxie
-  icon: mark:default-ability
+  icon: mark:mark_ability_lianxie
 - id: marks.mark_emblem_chongqun
   target:
     kind: marks
     id: mark_emblem_chongqun
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_chongqun

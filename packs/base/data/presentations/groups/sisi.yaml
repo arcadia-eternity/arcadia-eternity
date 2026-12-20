@@ -107,7 +107,7 @@
   target:
     kind: marks
     id: mark_emblem_menghui
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_menghui
 - id: species.pet_sisi
   target:
     kind: species
@@ -134,4 +134,4 @@
   target:
     kind: marks
     id: mark_ability_huantong
-  icon: mark:default-ability
+  icon: mark:mark_ability_huantong

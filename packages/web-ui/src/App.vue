@@ -18,8 +18,7 @@
             </el-icon>
           </button>
           <div class="relative flex items-center gap-2">
-            <img src="@/assets/logo.png" alt="AE" class="h-7 w-7" />
-            <span class="text-white text-lg font-bold" style="text-shadow: 0 0 8px #409eff">AE</span>
+            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-[min(24vw,108px)] h-auto" />
             <MediaPreloadIndicator />
           </div>
         </div>
@@ -41,14 +40,9 @@
 
       <!-- 桌面端导航 -->
       <div v-else class="flex justify-between items-center px-3 2xl:px-6 h-full">
-        <div class="flex items-center gap-3">
-          <img src="@/assets/logo.png" alt="Arcadia Eternity" class="h-10" />
-          <div class="relative">
-            <span class="block text-white text-2xl font-bold" style="text-shadow: 0 0 8px #409eff">{{
-              spaciousNavigation ? 'Arcadia Eternity' : 'AE'
-            }}</span>
-            <MediaPreloadIndicator />
-          </div>
+        <div class="relative">
+          <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-36 h-auto" />
+          <MediaPreloadIndicator />
         </div>
         <div class="desktop-navigation flex gap-1 2xl:gap-2 items-center">
           <el-button
@@ -76,6 +70,9 @@
             :disabled="$route.path === '/local-battle'"
             >人机对战</el-button
           >
+          <el-button :icon="Compass" :disabled="$route.name === 'Expedition'" @click="router.push('/expedition')"
+            >远征</el-button
+          >
           <el-button type="info" :icon="Document" @click="router.push('/local-battle-reports')">本地战报</el-button>
           <el-button
             @click="router.push('/servers')"
@@ -96,7 +93,7 @@
           <el-button :disabled="$route.name === 'Creation'" @click="router.push({ name: 'Creation' })">创作</el-button>
           <!-- 房间状态显示 -->
           <el-button
-            v-if="!isStaticMode && privateRoomStore.currentRoom"
+            v-if="!isStaticMode && privateRoomStore?.currentRoom"
             type="warning"
             size="small"
             @click="handleRoomButtonClick"
@@ -142,8 +139,7 @@
       <div class="h-full flex flex-col bg-white">
         <div class="flex justify-between items-center p-4 border-b border-gray-200 bg-gray-50">
           <div class="flex items-center gap-3">
-            <img src="@/assets/logo.png" alt="Arcadia Eternity" class="h-8 w-8" />
-            <span class="text-xl font-bold text-gray-800">Arcadia Eternity</span>
+            <img src="@/assets/eternity.webp" alt="阿卡迪亚永恒" class="w-40 h-auto" />
           </div>
           <button
             aria-label="关闭导航"
@@ -184,6 +180,14 @@
           >
             <el-icon><MagicStick /></el-icon>
             <span>人机对战</span>
+          </router-link>
+          <router-link
+            to="/expedition"
+            @click="showMobileMenu = false"
+            class="flex items-center gap-4 px-6 py-4 text-gray-600 no-underline text-base font-medium border-l-4 border-transparent hover:bg-gray-100"
+            active-class="bg-blue-50 text-blue-600 border-l-blue-600"
+          >
+            <el-icon><Compass /></el-icon><span>阿卡迪亚远征</span>
           </router-link>
           <router-link
             to="/storage"
@@ -469,7 +473,9 @@
       <div
         v-if="
           !isMobile &&
-          !['Battle', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(String($route.name))
+          !['Battle', 'Expedition', 'LocalBattleReportPlay', 'AuthorWorkspace', 'Management'].includes(
+            String($route.name),
+          )
         "
         class="fixed bottom-4 left-4 z-30 pointer-events-none"
       >
@@ -501,6 +507,7 @@ import {
   House,
   Edit,
   MagicStick,
+  Compass,
   Document,
   Box,
   User,
@@ -548,11 +555,11 @@ const serverState = useServerStateStore()
 const gameSettingStore = useGameSettingStore()
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
-const privateRoomStore = usePrivateRoomStore()
+const privateRoomStore = import.meta.env.VITE_STATIC_MODE === '1' ? null : usePrivateRoomStore()
 
 watch(
   () =>
-    !!privateRoomStore.currentRoom ||
+    !!privateRoomStore?.currentRoom ||
     battleClientStore.currentState.matchmaking !== 'idle' ||
     battleClientStore.currentState.battle !== 'idle',
   busy => {
@@ -561,7 +568,7 @@ watch(
   { immediate: true, flush: 'sync' },
 )
 
-const matchmaking = isStaticMode ? null : useMatchmakingStore()
+const matchmaking = import.meta.env.VITE_STATIC_MODE === '1' ? null : useMatchmakingStore()
 watch(
   () => matchmaking?.error,
   error => {
@@ -634,7 +641,7 @@ const setupBattleReconnectHandler = () => {
 
     try {
       if (data.fullBattleState) {
-        const restored = await privateRoomStore.restoreServerBattle(
+        const restored = await privateRoomStore?.restoreServerBattle(
           data.roomId,
           data.fullBattleState as unknown as BattleState,
           canRestore,
@@ -698,7 +705,7 @@ watch(isMobile, newIsMobile => {
 
 // 房间按钮点击处理
 const handleRoomButtonClick = () => {
-  if (privateRoomStore.currentRoom) {
+  if (privateRoomStore?.currentRoom) {
     const roomCode = privateRoomStore.currentRoom.config.roomCode
     router.push(`/room/${roomCode}`)
   }
@@ -706,9 +713,8 @@ const handleRoomButtonClick = () => {
 
 const handleServerSessionInvalidated = (event: Event) => {
   const reason = (event as CustomEvent<{ reason: string }>).detail.reason
-  const wasOnlineBattle =
-    privateRoomStore.currentRoom !== null || router.currentRoute.value.query.privateRoom === 'true'
-  privateRoomStore.cleanup()
+  const wasOnlineBattle = !!privateRoomStore?.currentRoom || router.currentRoute.value.query.privateRoom === 'true'
+  privateRoomStore?.cleanup()
   battleClientStore.resetState()
   if (battleStore.isOfflineBattle) return
   if (wasOnlineBattle) void battleStore.resetBattleWithoutSurrender()
@@ -729,6 +735,7 @@ let onlineConnection: Promise<void> | null = null
 
 async function connectOnlineRoute() {
   if (
+    !privateRoomStore ||
     profileSwitching.value ||
     profileStatus.value === 'blocked' ||
     !localInitializationComplete.value ||

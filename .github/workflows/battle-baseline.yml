@@ -223,9 +223,12 @@ jobs:
           pnpm lint:web
       - name: Verify shared native factory and actual P2P messages
         run: pnpm test:web-native
+      - name: Verify expedition rules and native battle integration
+        run: pnpm --filter @arcadia-eternity/expedition test:run
       - name: Verify browser account, management, environment and authoring units
         run: >-
           pnpm --filter @arcadia-eternity/web-ui run test:run
+          src/features/expedition/__tests__
           src/services/__tests__/serverSession.test.ts
           src/services/__tests__/managementClient.test.ts src/features/management/__tests__
           src/services/__tests__/serverEnvironment.test.ts src/stores/__tests__/privateRoomEnvironment.test.ts

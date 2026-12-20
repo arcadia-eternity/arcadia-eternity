@@ -63,3 +63,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3250.png
   sha256: c29233fcf3178ad1748d1c6547304f8ad1e56f665f7701ee91bd4983eea59a53
+- id: mark:mark_ability_atongtie
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1085.png
+  sha256: d73d7b82c4dd46a7ade182c6aa8928af0f3a6973b53f03bc60faa1adc442b8d5
+- id: mark:mark_emblem_atongtie
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300085.png
+  sha256: bc986b05c6db7d672872cb1bf7efbb2e4327ad82a1a1682e383b6dcd7726f9a2

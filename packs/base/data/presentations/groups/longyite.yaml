@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_baolong
-  icon: mark:default-ability
+  icon: mark:mark_ability_baolong
 - id: marks.mark_emblem_longxi
   target:
     kind: marks
     id: mark_emblem_longxi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_longxi
 - id: marks.mark_longzhilingyu
   target:
     kind: marks

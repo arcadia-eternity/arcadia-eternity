@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_jifeng
-  icon: mark:default-ability
+  icon: mark:mark_ability_jifeng
 - id: marks.mark_emblem_jufeng
   target:
     kind: marks
     id: mark_emblem_jufeng
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_jufeng
 - id: marks.mark_jufengqiang
   target:
     kind: marks

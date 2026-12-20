@@ -93,7 +93,8 @@ export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
     { immediate: true },
   )
   const previewTeam = computed(() => {
-    if (isStaticMode || !ready.value || !visible.value) return []
+    if (import.meta.env.VITE_STATIC_MODE === '1') return []
+    if (!ready.value || !visible.value) return []
     if (page.value === 'Lobby' && !usePrivateRoomStore(pinia).currentRoom && !holdSweep.value)
       return preferredMediaTeam(storage)
     if (page.value !== 'LocalBattle' || useGameDataStore(pinia).rules?.team?.randomPool) return []

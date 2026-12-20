@@ -27,3 +27,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4026.png
   sha256: 8ef2f59276c283d6811c845ef1901e1488e5b1cfd9175937a0d1744fdd89cedd
+- id: mark:mark_ability_buji
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1200.png
+  sha256: be5928614f15323fa1a667e6cca441ee99c5dc13cd59938721ff001e2de206c1
+- id: mark:mark_emblem_nishui
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300200.png
+  sha256: 4ab85b230f54f95782ba86e923ee7aebc6b9b60b24883f0064572c1e0d963397

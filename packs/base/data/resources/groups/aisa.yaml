@@ -43,3 +43,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3199.png
   sha256: 3d5f2a17e9c59637f9b9571a1cfc6731b7f79967f38ab9d2821b3db1d27f538a
+- id: mark:mark_ability_aisa
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1097.png
+  sha256: d8227b84a19b5bb602fe635536ba1eb915798e594ae5341de8ac284aab50407d
+- id: mark:mark_emblem_aisa
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300097.png
+  sha256: 577826df8784730c6e46f981c413a880e8e3a0c77d6fa810558602296177ff2d

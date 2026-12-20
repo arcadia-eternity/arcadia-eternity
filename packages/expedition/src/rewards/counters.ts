@@ -1,0 +1,56 @@
+import { GameRng } from '@arcadia-eternity/battle/engine'
+import type { Run } from '../run/state'
+import { identity } from '../run/party'
+import type { Reward } from './catalog'
+import { breaks } from '../world/registry'
+import { chapterFor } from '../world/schedule'
+
+export const counters = {
+  gem: { title: '宝石柜', size: 5, accepts: (d: Reward) => d.category === 'gem' },
+  emblem: { title: '纹章柜', size: 6, accepts: (d: Reward) => d.category === 'emblem' },
+  relic: { title: '古物柜', size: 3, accepts: (d: Reward) => d.category === 'relic' && d.rarity !== 'common' },
+  training: {
+    title: '培养柜',
+    size: 4,
+    accepts: (d: Reward) =>
+      d.category === 'effort' ||
+      d.category === 'chip' ||
+      d.category === 'nature' ||
+      d.category === 'training' ||
+      (d.category === 'experience' && d.id !== 'training.level'),
+  },
+}
+export type Counter = keyof typeof counters
+export function visitingMerchant(r: Run) {
+  if (!merchantSlot(r)) return false
+  const rng = new GameRng(identity(r.seed, 'merchant-chapters'))
+  const chapters = Array.from({ length: breaks.length - 1 }, (_, i) => i)
+  return rng
+    .shuffle(chapters)
+    .slice(0, 3)
+    .includes(chapterFor(r.wins - 1))
+}
+
+// Previously every chapter could open a stall. Keep already-open saves valid.
+export function merchantSlot(r: Run) {
+  if (!r.path || r.wins > 56 || !r.wins) return false
+  const chapter = chapterFor(r.wins - 1)
+  const rng = new GameRng(identity(r.seed, 'merchant', chapter, r.path[chapter]))
+  return r.wins === rng.nextInt(breaks[chapter] + 1, breaks[chapter + 1] - 1)
+}
+
+export function specialtyItems(natures: readonly string[], emblem: Reward): Reward[] {
+  // All six members may purchase an emblem, still limited to one offer per member.
+  const duplicates = Array.from({ length: 5 }, (_, i) => ({ ...emblem, id: 'emblem.' + (i + 2), counterOnly: true }))
+  const medicines = natures.map((nature): Reward => ({
+    id: 'nature.' + nature,
+    nature,
+    category: 'nature',
+    title: '性格药剂',
+    rarity: 'rare',
+    counterOnly: true,
+    targets: r => r.team.filter(m => m.nature !== nature).map(m => m.id),
+    apply: (c, key) => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? { ...m, nature } : m)) } }),
+  }))
+  return [...duplicates, ...medicines]
+}

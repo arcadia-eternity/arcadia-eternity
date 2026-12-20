@@ -125,9 +125,9 @@
   target:
     kind: marks
     id: mark_ability_xukong
-  icon: mark:default-ability
+  icon: mark:mark_ability_xukong
 - id: marks.mark_emblem_ganying
   target:
     kind: marks
     id: mark_emblem_ganying
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_ganying

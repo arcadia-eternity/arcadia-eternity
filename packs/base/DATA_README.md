@@ -1,5 +1,11 @@
 # 数据包
 
+## 进化等级
+
+`content-groups.yaml` 中每条 `kind: evolution` 关系的 `level` 取自前置形态的 `EvolvingLv`。分支分别记录等级。等级是进化门槛，尼禄等形态还需要对应道具。
+
+在仓库根目录运行 `python3 scripts/generate-base-growth.py <PetConfig__petXmlClass.xml 路径>` 可从原客户端精灵表更新等级。脚本按基础包种族编号核对前后形态。
+
 ## 关于命名规范
 
 ### 内容文件
@@ -7,6 +13,8 @@
 从精灵系列查找内容。例如，迪兰一系的种族、专属技能和印记都在 `data/groups/dilan/`，分别见 `species.0000.yaml`、`skills.yaml` 和 `marks.yaml`。特性和纹章也在该系列的印记文件中。跨系列共用的技能和印记在 `data/shared/`，暂未确认归属的旧条目在 `data/unassigned/`。
 
 迪兰的表现绑定在 `data/presentations/groups/dilan.yaml`，专属资源在 `data/resources/groups/dilan.yaml`。共享素材在 `data/resources/shared/`。例如，共用的 `03_2_002.mp3` 在 `skill-sfx/03.yaml`，`skillVfx:03_2_002` 在 `skill-vfx/03.yaml`。纯数字文件名的共享音效在 `skill-sfx/numeric-ids.yaml`。同一素材只声明一次，使用它的对象在表现文件里引用已有 ID。例如「拍打」和「弱点攻击」都写 `sfx: skillSound:03_1_002`。「迪休拉之怒」有独立音效 `10017.mp3`，即使多个系列学会该技能，也共用这条技能表现。
+
+特性图标使用素材库的 `png/feature/<Features>.png`，纹章图标使用 `png/emblem/<emblemID>.png`。特性编号取自精灵表，纹章编号取自图鉴表。多个形态共用印记时，先核对名称和效果。例如伊特的「重击」使用 `300039.png`，其他进化形态的专属纹章各有编号。在资源文件中登记 `mark:<印记 ID>` 和 PNG 的 SHA-256，并在对应表现的 `icon` 中引用该资源。
 
 新增系列技能或印记文件时，在 `pack.json` 的 `data.skills` 或 `data.marks` 登记路径。表现和资源目录递归读取。
 

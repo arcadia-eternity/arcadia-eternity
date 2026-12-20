@@ -94,9 +94,9 @@
   target:
     kind: marks
     id: mark_ability_zhiming
-  icon: mark:default-ability
+  icon: mark:mark_ability_zhiming
 - id: marks.mark_emblem_dianhe
   target:
     kind: marks
     id: mark_emblem_dianhe
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dianhe

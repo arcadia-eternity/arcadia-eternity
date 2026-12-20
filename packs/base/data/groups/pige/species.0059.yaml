@@ -147,7 +147,7 @@
       hidden: false
     - skill_id: skill_xiaozhubieduidui
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_jingshenguangbo
       level: 60
       hidden: true

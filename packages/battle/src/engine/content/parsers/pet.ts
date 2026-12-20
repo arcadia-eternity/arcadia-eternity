@@ -1,7 +1,6 @@
 import { assignSkin } from '../../pet-appearance'
 import { BaseMark, Pet, type Species } from '../../index'
 import {
-  Gender,
   scaledIndividualValues,
   type baseMarkId,
   type baseSkillId,
@@ -19,6 +18,7 @@ export class PetParser {
     rawData: unknown,
     repository: Pick<PrototypeLookup, 'getSpecies' | 'getSkill' | 'getMark' | 'getNature' | 'getEnhancement'>,
     individualValueMax = 31,
+    scriptedLevel?: import('../../controller').BattlePolicy['scriptedLevel'],
   ): Pet {
     let validated: ReturnType<typeof PetSchema.parse>
     try {
@@ -81,19 +81,16 @@ export class PetParser {
       }
     }
 
-    let gender: Gender
-    if (!species.genderRatio) gender = Gender.NoGender
-    else if (species.genderRatio[0] != 0) gender = Gender.Female
-    else gender = Gender.Male
-
     const stage = validated.enhancement ? repository.getEnhancement?.(validated.enhancement) : undefined
     if (validated.enhancement && !stage) throw new Error('Unknown enhancement: ' + validated.enhancement)
+    const level = scriptedLevel?.species === validated.species ? scriptedLevel.level : validated.level
+    if (!Number.isSafeInteger(level) || level < 1) throw Error('Invalid scripted level')
     return assignSkin(
       new Pet(
         validated.name,
         uid as petId,
         species,
-        validated.level,
+        level,
         validated.evs,
         scaledIndividualValues(validated, individualValueMax),
         validated.nature,
@@ -102,7 +99,7 @@ export class PetParser {
         emblem,
         validated.weight ?? species.weightRange[1],
         validated.height ?? species.heightRange[1],
-        validated.gender ?? gender,
+        validated.gender,
         validated.maxHp,
         repository.getNature?.(validated.nature).multipliers,
         stage?.bonus,

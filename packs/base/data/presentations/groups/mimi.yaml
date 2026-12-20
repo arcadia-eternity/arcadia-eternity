@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_mimi
-  icon: mark:default-ability
+  icon: mark:mark_ability_mimi
 - id: marks.mark_emblem_mimi
   target:
     kind: marks
     id: mark_emblem_mimi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mimi
 - id: skills.skill_tanshe
   target:
     kind: skills

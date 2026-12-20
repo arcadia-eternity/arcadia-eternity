@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_abu
-  icon: mark:default-ability
+  icon: mark:mark_ability_abu
 - id: marks.mark_emblem_abu
   target:
     kind: marks
     id: mark_emblem_abu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_abu
 - id: skills.skill_zuzhoubengdai
   target:
     kind: skills

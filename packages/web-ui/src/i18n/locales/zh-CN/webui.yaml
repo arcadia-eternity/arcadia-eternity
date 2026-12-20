@@ -89,6 +89,7 @@ dex:
     weightRange: 体重范围
     male: 雄性
     female: 雌性
+    fusion: 合体
     genderless: 无性别
     cm: 厘米
     kg: 千克

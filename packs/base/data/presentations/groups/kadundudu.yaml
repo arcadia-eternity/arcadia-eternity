@@ -95,12 +95,12 @@
   target:
     kind: marks
     id: mark_ability_yinji
-  icon: mark:default-ability
+  icon: mark:mark_ability_yinji
 - id: marks.mark_emblem_hongxin
   target:
     kind: marks
     id: mark_emblem_hongxin
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_hongxin
 - id: species.pet_dudu
   target:
     kind: species

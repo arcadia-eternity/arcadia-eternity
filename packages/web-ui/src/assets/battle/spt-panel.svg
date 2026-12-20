@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 798 128" fill="none">
+  <defs>
+    <linearGradient id="shell" x1="0" x2="0" y1="1" y2="71" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#465570"/>
+      <stop offset=".4" stop-color="#252f47"/>
+      <stop offset="1" stop-color="#0e1424"/>
+    </linearGradient>
+    <linearGradient id="frame" x1="0" x2="0" y1="1" y2="108" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#d2d9df"/>
+      <stop offset=".5" stop-color="#68727e"/>
+      <stop offset="1" stop-color="#46505e"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="6" x2="50" y1="6" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7eacdd" stop-opacity=".34"/>
+      <stop offset="1" stop-color="#516d99" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="recess" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#151925"/>
+      <stop offset="1" stop-color="#464646"/>
+    </linearGradient>
+  </defs>
+  <path d="M711 2H7Q0 2 3 8L15 30Q16 33 21 33H411L421 50H613L627 69H711Z" fill="url(#shell)" stroke="url(#frame)" stroke-width="2"/>
+  <path d="M10 8H674V28H21Z" fill="url(#recess)" stroke="#101623"/>
+  <path d="M415 31H674V45H424Z" fill="url(#recess)" stroke="#101623"/>
+  <path d="M619 52H700V67H629Z" fill="#0b111f" stroke="#46505e"/>
+  <g transform="translate(798 0) scale(-1 1)">
+    <rect x="2" y="2" width="93" height="95" rx="14" fill="#0e1424" stroke="url(#frame)" stroke-width="2"/>
+    <path d="M6 16Q6 6 16 6H82Q91 6 91 16C63 17 30 31 6 68Z" fill="url(#glass)"/>
+    <rect x="2" y="102" width="93" height="24" rx="10" fill="#0e1424" stroke="url(#frame)" stroke-width="1.5"/>
+  </g>
+</svg>

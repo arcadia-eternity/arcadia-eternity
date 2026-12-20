@@ -47,3 +47,11 @@
   kind: audio
   source: https://seer2-resource.yuuinih.com/sound/skill/12779.mp3
   sha256: cbb144c6e6e7df685d227ca5472d94c98c3d6cadcbcb806fbfa049d0dfc2624f
+- id: mark:mark_ability_zongye
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1205.png
+  sha256: 2c1247347185db9541f2b760305401cc310f92ddb9842e633499b7cab7c0f8f1
+- id: mark:mark_emblem_meiwei
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300205.png
+  sha256: 48f28bc4a16a2d88f4fd534dd01b527b9030530fa969f96b5c325afc5292c1b0

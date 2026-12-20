@@ -51,3 +51,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/4017.png
   sha256: 3d8d15aaa1b7aa781585259944cefa507b5ed848ee601135129beb72b04cbaa3
+- id: mark:mark_ability_yuanqi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1120.png
+  sha256: b0f8627194448fd7b3e3662368a65d808174d60dc1004e73d72b2b8730eaaa45
+- id: mark:mark_emblem_dantian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300120.png
+  sha256: 6783ebc8a750fb1ac82aaf099b0f545e7506e46c44b6930d2d1965e1b70fd80b

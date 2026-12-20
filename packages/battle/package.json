@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/battle",
-  "version": "6.30.4",
+  "version": "7.0.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -89,6 +89,7 @@
     "mitt": "^3.0.1",
     "nanoid": "catalog:",
     "quickjs-emscripten": "0.32.0",
+    "quickjs-emscripten-core": "0.32.0",
     "quickjs-emscripten-sync": "1.11.0",
     "type-fest": "catalog:",
     "zod": "catalog:",

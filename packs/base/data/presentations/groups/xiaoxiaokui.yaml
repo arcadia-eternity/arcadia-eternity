@@ -129,9 +129,9 @@
   target:
     kind: marks
     id: mark_ability_yangguang
-  icon: mark:default-ability
+  icon: mark:mark_ability_yangguang
 - id: marks.mark_emblem_kangdu
   target:
     kind: marks
     id: mark_emblem_kangdu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_kangdu

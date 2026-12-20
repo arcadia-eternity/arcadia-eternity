@@ -20,7 +20,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, useTemplateRef } from 'vue'
+import { ref, onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 
 // 导入所有 climax_effect 图片
 import climaxEffect90 from '@/assets/images/climax_effect/90.png'
@@ -244,10 +244,24 @@ const hideAllFrames = () => {
   })
 }
 
-// 播放动画
+let generation = 0
+let releaseFrame: (() => void) | undefined
+let loopTimer: ReturnType<typeof setTimeout> | undefined
+
+function stop() {
+  generation++
+  clearTimeout(loopTimer)
+  releaseFrame?.()
+  hideAllFrames()
+  isPlaying.value = false
+  currentFrame.value = 0
+}
+onBeforeUnmount(stop)
+
 const playAnimation = async () => {
   if (isPlaying.value) return
 
+  const owner = ++generation
   isPlaying.value = true
   currentFrame.value = 0
 
@@ -263,7 +277,16 @@ const playAnimation = async () => {
     updateFrameVisibility(frameData)
 
     // 等待下一帧
-    await new Promise(resolve => setTimeout(resolve, props.frameDuration))
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(finish, props.frameDuration)
+      function finish() {
+        clearTimeout(timer)
+        releaseFrame = undefined
+        resolve()
+      }
+      releaseFrame = finish
+    })
+    if (generation !== owner) return
   }
 
   // 动画结束
@@ -277,9 +300,9 @@ const playAnimation = async () => {
   }
 
   // 如果需要循环播放
-  if (props.loop && !isPlaying.value) {
-    setTimeout(() => {
-      playAnimation()
+  if (props.loop && generation === owner) {
+    loopTimer = setTimeout(() => {
+      if (generation === owner) void playAnimation()
     }, 500)
   }
 }
@@ -291,11 +314,7 @@ defineExpose({
     await Promise.all((frameImages.value ?? []).map(image => image.decode()))
   },
   play: playAnimation,
-  stop: () => {
-    isPlaying.value = false
-    hideAllFrames()
-    currentFrame.value = 0
-  },
+  stop,
   isPlaying: () => isPlaying.value,
 })
 

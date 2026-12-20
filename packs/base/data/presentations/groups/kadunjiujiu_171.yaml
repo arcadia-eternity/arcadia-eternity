@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_kadunjiujiu_171
-  icon: mark:default-ability
+  icon: mark:mark_ability_kadunjiujiu_171
 - id: marks.mark_emblem_kadunjiujiu_171
   target:
     kind: marks
     id: mark_emblem_kadunjiujiu_171
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_kadunjiujiu_171
 - id: skills.skill_xinsushanyao
   target:
     kind: skills

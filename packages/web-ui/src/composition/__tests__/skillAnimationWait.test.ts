@@ -2,7 +2,7 @@ import mitt from 'mitt'
 import { afterEach, expect, it, vi } from 'vitest'
 import { type SpriteAnimationEvent, waitForSkillAnimation } from '../skillAnimationWait'
 
-type Events = { 'attack-hit': SpriteAnimationEvent; 'animation-complete': SpriteAnimationEvent }
+type Events = Record<'attack-hit' | 'animation-start' | 'animation-complete', SpriteAnimationEvent>
 afterEach(() => vi.useRealTimers())
 it('does not trigger impact before a late hit in a five-second attack', async () => {
   vi.useFakeTimers()

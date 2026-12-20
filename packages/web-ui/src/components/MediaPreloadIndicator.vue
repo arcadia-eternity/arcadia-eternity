@@ -9,6 +9,7 @@ import {
   type MediaPreloadBatch,
 } from '@/services/mediaPreloadProgress'
 
+const props = defineProps<{ persistent?: boolean }>()
 const root = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
 const panelId = useId()
@@ -45,9 +46,10 @@ function timing(batch: MediaPreloadBatch) {
 }
 
 async function close() {
-  const returnTo = visible.value
-    ? trigger.value
-    : root.value?.closest('header')?.querySelector('button:not([aria-controls])')
+  const returnTo =
+    props.persistent || visible.value
+      ? trigger.value
+      : root.value?.closest('header')?.querySelector('button:not([aria-controls])')
   open.value = false
   await nextTick()
   if (returnTo instanceof HTMLElement) returnTo.focus()
@@ -62,9 +64,9 @@ onKeyStroke('Escape', event => {
 </script>
 
 <template>
-  <div ref="root" class="absolute left-0 top-full text-left">
+  <div ref="root" class="text-left" :class="{ 'absolute left-0 top-full': !persistent }">
     <button
-      v-if="visible || open"
+      v-if="persistent || visible || open"
       ref="trigger"
       type="button"
       :aria-controls="panelId"
@@ -99,7 +101,8 @@ onKeyStroke('Escape', event => {
           <XMarkIcon aria-hidden="true" class="size-4" />
         </button>
       </div>
-      <ul class="divide-y divide-slate-700/70">
+      <p v-if="!mediaPreloadBatches.length" class="px-4 py-3">暂无预载记录</p>
+      <ul v-else class="divide-y divide-slate-700/70">
         <li v-for="batch in mediaPreloadBatches" :key="batch.id" class="space-y-1.5 px-4 py-3">
           <div class="flex items-baseline justify-between gap-2">
             <span class="font-medium">{{ batch.label }}</span>

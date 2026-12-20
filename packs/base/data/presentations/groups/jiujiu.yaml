@@ -48,9 +48,9 @@
   target:
     kind: marks
     id: mark_ability_hongxin
-  icon: mark:default-ability
+  icon: mark:mark_ability_hongxin
 - id: marks.mark_emblem_yinji
   target:
     kind: marks
     id: mark_emblem_yinji
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yinji

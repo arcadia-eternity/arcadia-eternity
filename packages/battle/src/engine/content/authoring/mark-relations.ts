@@ -6,7 +6,8 @@ import {
   normalizeMarkSelection,
 } from '@arcadia-eternity/const'
 import { BaseMark } from '../../mark'
-import { alternatives, collectInputs, trackBranches } from './parameter-inputs'
+import { alternatives, collectInputs, literalValues, trackBranches } from './parameter-inputs'
+import { declaredDefault } from './parameters'
 import type {
   MarkIds,
   MarkFilter,
@@ -394,6 +395,7 @@ export function compileMarkRelations(
   }
   const build = (marks?: MarkCatalog) => {
     const rows = new Map<string, SkillMarkRelation & { parameters: Bindings }>()
+    const stackAmounts = new Map<string, Set<number | 'default'> | null>()
     function include({ operation, markId, from, target, parameters: refs }: Operation, explicit = false) {
       if (!markId || typeof markId !== 'string' || !markId.trim()) return fail('missing mark ID')
       if (explicit && !target) {
@@ -428,6 +430,23 @@ export function compileMarkRelations(
           const bound = (row.parameters[role] ??= [])
           if (explicit && bound.length && !bound.includes(entry)) fail(`conflicting ${name} binding for ${markId}`)
           if (!bound.includes(entry)) bound.push(entry)
+        }
+      }
+      // Descriptive declarations without an amount don't override an inferred amount.
+      if (operation === 'add' && (!explicit || refs?.stack !== undefined)) {
+        const known = stackAmounts.get(key) ?? new Set<number | 'default'>()
+        if (stackAmounts.get(key) !== null) {
+          for (const input of alternatives(refs?.stack)) {
+            const value =
+              input && typeof input === 'object' ? (literalValues.get(input) ?? declaredDefault(input)) : input
+            if (input === undefined) known.add('default')
+            else if (typeof value === 'number' && Number.isSafeInteger(value)) known.add(value)
+            else {
+              stackAmounts.set(key, null)
+              break
+            }
+          }
+          if (stackAmounts.get(key) !== null) stackAmounts.set(key, known)
         }
       }
       rows.set(key, row)
@@ -465,12 +484,14 @@ export function compileMarkRelations(
           parameters: { [role]: refs[entry.name] },
         })
     }
-    for (const row of rows.values()) {
-      for (const bindings of Object.values(row.parameters)) Object.freeze(bindings)
-      Object.freeze(row.parameters)
-      Object.freeze(row)
-    }
-    return Object.freeze([...rows.values()])
+    return Object.freeze(
+      [...rows].map(([key, row]) => {
+        for (const bindings of Object.values(row.parameters)) Object.freeze(bindings)
+        Object.freeze(row.parameters)
+        const amounts = stackAmounts.get(key)
+        return Object.freeze({ ...row, ...(amounts?.size && { stackAmounts: Object.freeze([...amounts]) }) })
+      }),
+    )
   }
   const fixed = build()
   if (![...inferred, ...declared].some(row => row.filters)) {

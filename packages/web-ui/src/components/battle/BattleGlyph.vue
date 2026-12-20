@@ -1,10 +1,23 @@
 <script setup lang="ts">
 defineProps<{
   name:
-    'fight' | 'switch' | 'wait' | 'flag' | 'log' | 'expand' | 'close' | 'fullscreen' | 'training' | 'motion' | 'shield'
+    | 'fight'
+    | 'capsule'
+    | 'switch'
+    | 'wait'
+    | 'flag'
+    | 'log'
+    | 'expand'
+    | 'close'
+    | 'fullscreen'
+    | 'training'
+    | 'motion'
+    | 'shield'
 }>()
 const paths = {
   fight: 'M4 3l7 3 7 12-3 3L4 10V3zm16 0-7 3-7 12 3 3 11-11V3M3 17l4 4m10-4 4 4',
+  capsule:
+    'M6 19a6 6 0 0 1 0-8l5-5a6 6 0 1 1 8 8l-5 5a6 6 0 0 1-8 0ZM8.5 8.5l2.2 2.2m2.6 2.6 2.2 2.2M10 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
   switch: 'M4 8h15l-4-4m4 4-4 4M20 16H5l4 4m-4-4 4-4',
   wait: 'M8 4v16M16 4v16',
   flag: 'M5 21V3h14l-3 5 3 5H5',

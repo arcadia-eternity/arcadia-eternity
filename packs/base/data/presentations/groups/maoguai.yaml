@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_changmao
-  icon: mark:default-ability
+  icon: mark:mark_ability_changmao
 - id: marks.mark_emblem_huoban
   target:
     kind: marks
     id: mark_emblem_huoban
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_huoban
 - id: skills.skill_dunzu_wugong
   target:
     kind: skills

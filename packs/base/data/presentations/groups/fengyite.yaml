@@ -89,9 +89,9 @@
   target:
     kind: marks
     id: mark_ability_qiliu
-  icon: mark:default-ability
+  icon: mark:mark_ability_qiliu
 - id: marks.mark_emblem_fengbao
   target:
     kind: marks
     id: mark_emblem_fengbao
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_fengbao

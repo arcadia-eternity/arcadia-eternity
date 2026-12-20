@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3480.png
   sha256: 49ca6f29589df38db15e113eebde2ee35eb9dca31653f6ff5a6f8f2c09b87838
+- id: mark:mark_ability_mala
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1187.png
+  sha256: 9f2dc05afb199afa6e75faa8765284b1d5602c53b0b7be5be38f3de179d5dc66
+- id: mark:mark_emblem_qingtang
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300187.png
+  sha256: dadaebf93df785c18f08e23ad0ed9eef30f663d396d620ff4e381844bcaf747b

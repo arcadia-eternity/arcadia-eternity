@@ -136,9 +136,9 @@
   target:
     kind: marks
     id: mark_ability_huanxiang
-  icon: mark:default-ability
+  icon: mark:mark_ability_huanxiang
 - id: marks.mark_emblem_huashen
   target:
     kind: marks
     id: mark_emblem_huashen
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_huashen

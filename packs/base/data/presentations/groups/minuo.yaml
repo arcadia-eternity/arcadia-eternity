@@ -103,12 +103,12 @@
   target:
     kind: marks
     id: mark_ability_mouhua
-  icon: mark:default-ability
+  icon: mark:mark_ability_mouhua
 - id: marks.mark_emblem_xianjing
   target:
     kind: marks
     id: mark_emblem_xianjing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xianjing
 - id: species.pet_minuo
   target:
     kind: species

@@ -53,7 +53,14 @@ export function createTeamPet(requested?: string): PetSchemaType | undefined {
     ivs: individualValueSpread(defaultValue),
     ivMax: individualValueSpread(max),
     skills: startingSkills(data, species, level),
-    gender: species.genderRatio?.[1] ? Gender.Male : species.genderRatio?.[0] ? Gender.Female : Gender.NoGender,
+    gender:
+      species.genderRatio === 'Fusion'
+        ? Gender.Fusion
+        : species.genderRatio?.[1]
+          ? Gender.Male
+          : species.genderRatio?.[0]
+            ? Gender.Female
+            : Gender.NoGender,
     nature: nature.id,
     ability: species.ability.find(id => allowsTeamContent(data.rules, 'marks', id)),
     emblem: species.emblem.find(id => allowsTeamContent(data.rules, 'marks', id)),

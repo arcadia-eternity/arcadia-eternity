@@ -118,12 +118,12 @@
   target:
     kind: marks
     id: mark_ability_xinshi
-  icon: mark:default-ability
+  icon: mark:mark_ability_xinshi
 - id: marks.mark_emblem_youchuo
   target:
     kind: marks
     id: mark_emblem_youchuo
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_youchuo
 - id: species.pet_biqiu
   target:
     kind: species

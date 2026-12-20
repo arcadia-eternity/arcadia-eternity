@@ -141,9 +141,9 @@
   target:
     kind: marks
     id: mark_ability_shenguang
-  icon: mark:default-ability
+  icon: mark:mark_ability_shenguang
 - id: marks.mark_emblem_guangwu
   target:
     kind: marks
     id: mark_emblem_guangwu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_guangwu

@@ -34,7 +34,7 @@ export interface Species extends Prototype {
   battleOnly?: boolean
   element: Element
   baseStats: StatOutBattle
-  genderRatio: [number, number] | null
+  genderRatio: [number, number] | 'Fusion' | null
   heightRange: [number, number]
   weightRange: [number, number]
   enhancementBranches?: string[]
@@ -46,7 +46,7 @@ export interface Species extends Prototype {
 export class Pet implements OwnedEntity, Instance {
   public emitter?: Emitter<Events>
 
-  public gender: Gender = Gender.NoGender
+  public gender: Gender
 
   public readonly baseCritRate: number = 7 // 暴击率默认为7%
   public readonly baseAccuracy: number = 100 // 命中率默认为100%
@@ -90,10 +90,10 @@ export class Pet implements OwnedEntity, Instance {
     // Initialize attribute system with pet ID (battleId will be set later in setOwner)
     this.attributeSystem = new PetAttributeSystem(this.id)
 
-    // Set gender
-    if (gender !== undefined) {
-      this.gender = gender
-    }
+    const ratio = originalSpecies.genderRatio
+    if (ratio === 'Fusion') this.gender = Gender.Fusion
+    else if (gender !== undefined && gender !== Gender.Fusion) this.gender = gender
+    else this.gender = !ratio ? Gender.NoGender : ratio[0] ? Gender.Female : Gender.Male
   }
 
   // base 和 species 都指向同一个对象，确保变身时两者保持同步
@@ -242,12 +242,6 @@ export class Pet implements OwnedEntity, Instance {
 
     // Initialize attribute system with calculated stats
     this.attributeSystem.initializePetAttributes(baseStats, baseStats.maxHp)
-
-    if (!this.gender) {
-      if (!this.originalSpecies.genderRatio) this.gender = Gender.NoGender
-      else if (this.originalSpecies.genderRatio[0] != 0) this.gender = Gender.Female
-      else this.gender = Gender.Male
-    }
 
     // 防止重复添加特性和纹章印记
     if (this.ability) {

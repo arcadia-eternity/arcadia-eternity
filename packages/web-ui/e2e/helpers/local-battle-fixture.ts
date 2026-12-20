@@ -107,17 +107,26 @@ export async function prepareLocalBattle(
       for (const resource of json(json('package.json').arcadia.presentation).resources) shared.add(resource.source)
     }
   }
+  function patchMedia(resource: { source: string; sha256?: string }) {
+    if (shared.has(resource.source)) return
+    if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
+    if (stubMovies && resource.source.endsWith('.swf')) resource.sha256 = movie.sha256
+  }
   await patchOfficialContent(
     page,
     (presentation, skins) => {
-      for (const resource of [...presentation.resources, ...skins.resources]) {
-        if (shared.has(resource.source)) continue
-        if (cdnMedia.test(resource.source)) resource.sha256 = mediaFixture(resource.source).sha256
-        if (stubMovies && resource.source.endsWith('.swf')) resource.sha256 = movie.sha256
-      }
+      for (const resource of [...presentation.resources, ...skins.resources]) patchMedia(resource)
     },
     rules,
   )
+  // Expedition registers its own manifest for tracks served by the same CDN.
+  await page.route('**/expedition/assets.json', async route => {
+    const response = await route.fetch()
+    if (!response.ok()) return route.fulfill({ response })
+    const manifest = await response.json()
+    for (const resource of manifest.presentation.resources) patchMedia(resource)
+    await route.fulfill({ response, json: manifest })
+  })
   if (stubMovies) await page.route(/^https:\/\/.+\.swf$/, route => route.fulfill({ body: movie.body }))
   await page.route(cdnMedia, async route => {
     const url = route.request().url()

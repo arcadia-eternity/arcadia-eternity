@@ -1,6 +1,5 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { enterLocalServer } from '@/services/serverNavigation'
 import type { LocalServerConfiguration, LocalServerRequest, LocalServerSnapshot } from '@/types/localServer'
 
 export const useLocalServerStore = defineStore('localServer', () => {
@@ -38,6 +37,7 @@ export const useLocalServerStore = defineStore('localServer', () => {
       snapshot.value = result
       if (result.error) throw new Error(result.error.message)
       if (input.action === 'start' && result.host.status === 'running') {
+        const { enterLocalServer } = await import('@/services/serverNavigation')
         await enterLocalServer()
       }
       return result

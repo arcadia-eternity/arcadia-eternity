@@ -1,0 +1,152 @@
+import { expect, it } from 'vitest'
+import * as sdk from '@arcadia-eternity/battle/authoring'
+import { createContentCatalog } from '@arcadia-eternity/battle/engine'
+import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
+import { individualValueSpread } from '@arcadia-eternity/const'
+import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
+import { collect, createMember, depart, enterBattle, expeditionExtension, journeyBattleInput, newProfile } from '../src'
+import { bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
+import { nextIntent } from '../src/standard/bossEffects'
+import { content, data } from './base'
+
+const ext = expeditionExtension
+const catalog = createContentCatalog(ext.extend(data), 'boss-test', ext.effects(createCatalog), ({ marks }) => ({
+  nativeExports: createEffects({ sdk, marks, id: k => k }),
+  policies: ext.policies,
+  actions: ext.actions,
+}))
+function setup() {
+  const starter = {
+    name: '迪兰',
+    family: 'dilan',
+    skills: ['skill_paida'],
+    nature: 'Hardy',
+    ivs: individualValueSpread(31),
+  }
+  const profile = collect(content, newProfile('final'), starter, 'starter')
+  const c = depart(content, { attempts: 0, profile, run: null }, 'king', [starter], {
+    budget: 10,
+    level: 100,
+    stories: ['satan'],
+  })
+  c.run.wins = 59
+  const enemy = createMember(content, 'boss', {
+    ivs: starter.ivs,
+    nature: starter.nature,
+    species: 'pet_sadan',
+    name: '撒旦',
+    level: 100,
+    skills: ['skill_shenpan_jiangtefang'],
+  })
+  enemy.ability = content.index.getSpecies(enemy.species).ability[0]
+  return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
+}
+it('keeps the telegraph and the rotating skill after restoring a native decision window', async () => {
+  const c = setup()
+  const original = structuredClone(c)
+  const input = journeyBattleInput(content, c)
+  expect(c).toEqual(original)
+  expect(input.players[1]).toMatchObject({
+    team: [{ emblem: 'mark_emblem_mingbian', ability: 'mark_ability_shuangming' }],
+  })
+  expect(input.actions).toBeUndefined()
+  const start = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  let host = start()
+  const state = async () => {
+    await host.waitForPendingDecision()
+    const s = await host.getState(undefined, true)
+    const p = s.players[1]
+    const pet = p.team![0]
+    return {
+      turn: s.currentTurn,
+      marks: pet.marks.map(m => [m.baseId, m.stack]),
+      skills: pet.skills!.map(s => s.baseId),
+      status: bossStatus(c.run, pet, s.currentTurn, p.rage),
+    }
+  }
+  try {
+    await host.ready()
+    const before = await state()
+    expect(before.skills).toContain(sins[0][0])
+    expect(before.status?.intent).toBe(sins[0][1])
+    const pending = await host.waitForPendingDecision()
+    const move = pending.selections[0].find(m => m.type === 'use-skill')!
+    await host.submitAction(move)
+    const after = await state()
+    expect(after.marks.map(m => m[0])).toContain(underworld)
+    expect(after.skills).toContain(sins[1][0])
+    expect(after.skills).not.toContain(sins[0][0])
+    const snapshot = await host.createRuntimeSnapshot()
+    await host.cleanup()
+    host = start()
+    await host.restoreRuntimeSnapshot(snapshot)
+    await host.ready()
+    expect(await state()).toEqual(after)
+  } finally {
+    await host.cleanup()
+  }
+})
+it('reveals distinct souls at 40 wins and skips intermediate thresholds without double turns', () => {
+  const run = { ...setup().run, story: 'joseph', path: ['grass', 'water', 'ground', 'sand'], wins: 39 }
+  expect(bossForecast(run)).toBeUndefined()
+  run.wins++
+  const reveal = bossForecast(run)!
+  expect(reveal[0].slice(6)).not.toEqual(reveal[1].slice(6))
+  expect(bossForecast({ ...run, wins: 59, path: [...run.path, 'wind', 'bug'] })).toEqual(reveal)
+  expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 4, 5])
+  expect(nextIntent(intent.idle, 4, true)).toBe(intent.second)
+  expect(nextIntent(intent.secondSpent, 4, true)).toBe(intent.rest)
+  expect(nextIntent(intent.rest, 5, true)).toBe(intent.charging)
+  expect(nextIntent(intent.charging, 5, false)).toBe(intent.rest)
+  expect(nextIntent(intent.charging, 5, true)).toBe(intent.ready)
+  expect(nextIntent(intent.ready, 5, true)).toBe(intent.rest)
+})
+
+it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
+  const { AddMarkContext, addMark, changeRage, EffectContext, EffectTrigger, RageContext, TurnContext } =
+    await import('@arcadia-eternity/battle/engine')
+  const { king } = await import('../src/standard/bosses')
+  const c = setup()
+  const input = journeyBattleInput(content, c)
+  const target = c.run.phase.kind === 'battle' && c.run.phase.encounter.enemies[0]
+  if (!target) throw Error('Missing target')
+  const battle = createHostBattle(catalog, {
+    ...input,
+    controllers: undefined,
+    options: { ...input.options, opening: undefined },
+    players: [
+      input.players[0],
+      { name: '王魄试炼', id: '012345678901234567890', team: [{ ...target, ability: king, maxHp: 1000 }] },
+    ],
+  })
+  const host = new LocalBattleSystem(battle, catalog)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const { playerB: side, playerA: other } = battle
+    const pet = side.activePet
+    const ctx = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, other.activePet.skills[0])
+    function apply(id: string) {
+      const event = new AddMarkContext(ctx, pet, catalog.getMark(id as import('@arcadia-eternity/const').baseMarkId), 1)
+      addMark(event)
+      return event.available
+    }
+    function drain() {
+      side.currentRage = 70
+      changeRage(new RageContext(ctx, side, 'effect', 'reduce', 65))
+      return side.currentRage
+    }
+    expect(drain()).toBe(5)
+    pet.currentHp = 500
+    battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnEnd)
+    expect(drain()).toBe(30)
+    expect(apply('mark_ruodianjihao')).toBe(true)
+    expect(apply('mark_shaoshang')).toBe(false)
+    expect(apply('mark_shaoshang')).toBe(true)
+    expect(drain()).toBe(30)
+    battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnEnd)
+    expect(drain()).toBe(5)
+  } finally {
+    await host.cleanup()
+  }
+})

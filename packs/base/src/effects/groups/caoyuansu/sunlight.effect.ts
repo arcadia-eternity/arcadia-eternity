@@ -52,6 +52,7 @@ export class SunlightAttackEffects {
       ),
       effect_skill_add_chlorophyll_to_self: onSkillHit(targets.ownerPet.apply(ops.addMark(chlorophyll))),
       effect_skill_raise_atk_1_stage_or_2_at_35_percent_in_sunlight: {
+        tags: ['chances-alter-outcome'],
         ...beforeSkillHit(
           actions.choose(
             conditions.all(sunny, conditions.chance(chance)),

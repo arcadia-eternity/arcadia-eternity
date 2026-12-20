@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_feide
-  icon: mark:default-ability
+  icon: mark:mark_ability_feide
 - id: marks.mark_emblem_feide
   target:
     kind: marks
     id: mark_emblem_feide
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_feide
 - id: skills.skill_zaoyin_tegong
   target:
     kind: skills

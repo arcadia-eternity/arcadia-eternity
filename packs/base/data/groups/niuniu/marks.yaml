@@ -9,7 +9,7 @@
     destroyable: true
     keepOnSwitchOut: true
     duration: -1
-  tags: []
+  tags: [beneficial]
   effect:
     - effect_mark_damage_boost_based_on_hp_percentage
 - id: mark_ability_shifu

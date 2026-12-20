@@ -42,6 +42,7 @@ export function usePetManagement() {
    */
   function getDefaultGender(speciesId: string): Gender {
     const species = gameDataStore.getSpecies(speciesId)
+    if (species?.genderRatio === 'Fusion') return Gender.Fusion
     if (!species?.genderRatio) return Gender.NoGender
     return species.genderRatio[0] > 0 ? Gender.Female : Gender.Male
   }

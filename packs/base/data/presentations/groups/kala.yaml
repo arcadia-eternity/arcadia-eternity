@@ -118,12 +118,12 @@
   target:
     kind: marks
     id: mark_ability_emeng
-  icon: mark:default-ability
+  icon: mark:mark_ability_emeng
 - id: marks.mark_emblem_youxi
   target:
     kind: marks
     id: mark_emblem_youxi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_youxi
 - id: species.pet_kala
   target:
     kind: species

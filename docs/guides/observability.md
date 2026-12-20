@@ -27,3 +27,16 @@ The exported metrics are:
 Route labels use Express route patterns, so dynamic IDs and player data are not exported as metric labels. Unmatched requests share one `unmatched` route label.
 
 The [Arcadia Server Overview dashboard](../../monitoring/grafana/arcadia-server-overview.yaml) queries the `grafanacloud-prom` data source. The server exports metrics only. Docker checks `/health` separately.
+
+## Knockout turn diagnostics
+
+For server-hosted battles with simultaneous switch and skill selection, the server writes JSON lines to stdout after a knockout. Filter the container logs by the event name and group by `battleId` and `afterTurn`. The prompt also includes the `engineBattleId` from battle messages.
+
+```sh
+docker compose logs --no-log-prefix --since 24h battle | grep '"event":"knockout-action"'
+```
+
+- `prompt` opens the choice for the turn following `afterTurn`.
+- `request` records the seat, elapsed milliseconds and submission result. A `retry` acknowledges an earlier request. Only `accepted` adds a new choice. A late packet for the last closed window can appear after its resolution.
+- `resolution` matches accepted skill instances to observed attempts. Check `missing` first. The turn ended without a corresponding skill use or failure. For `failed`, `beforeTurn` distinguishes rejection during replacement from failure during execution. A `used` skill can still miss or have its damage replaced. An `interrupted` turn ended with the battle or room before a matching attempt.
+- The event list includes timeouts, switches, rage changes and damage outcomes. It retains 48 entries and counts omissions in `dropped`. After the first 12 requests per prompt only new acceptances are logged. Instance and request identifiers are hashed. Match them within a battle. Player names, credentials and teams are omitted.

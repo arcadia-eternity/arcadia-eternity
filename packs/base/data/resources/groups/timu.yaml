@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3306.png
   sha256: 889042701ce4f51668289921e759d517a5e7954cbb6766a4847498917bc69550
+- id: mark:mark_ability_dangwei
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1121.png
+  sha256: 33044e9306c3c1eb981ffbe659bb3d0c0c1e2753920fd7a696240591651459f1
+- id: mark:mark_emblem_mianbao
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300121.png
+  sha256: e94e8708d80c9f7652026766ce4d99f65145175b32bacd6bd02f9b3f37d794fd

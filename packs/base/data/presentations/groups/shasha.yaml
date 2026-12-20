@@ -135,9 +135,9 @@
   target:
     kind: marks
     id: mark_ability_rouxing
-  icon: mark:default-ability
+  icon: mark:mark_ability_rouxing
 - id: marks.mark_emblem_rouxing
   target:
     kind: marks
     id: mark_emblem_rouxing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_rouxing

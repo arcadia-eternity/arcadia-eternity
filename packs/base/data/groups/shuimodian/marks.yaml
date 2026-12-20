@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_suijixianzhi
+  tags: [duration:self-buff, beneficial]
   config:
     duration: 5
     persistent: false

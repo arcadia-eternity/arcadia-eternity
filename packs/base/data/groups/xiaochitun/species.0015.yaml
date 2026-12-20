@@ -151,7 +151,7 @@
       hidden: false
     - skill_id: skill_lieyanyachongpo
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_yanwu
       level: 60
       hidden: true

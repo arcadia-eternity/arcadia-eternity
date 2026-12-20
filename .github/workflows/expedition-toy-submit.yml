@@ -1,0 +1,104 @@
+name: Expedition Toy · 提交审核
+run-name: 提交远征预览 · ${{ inputs.release_tag || inputs.preview_run_id || github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 发版标签（仅 main，留空提审当前提交）
+        type: string
+        required: false
+      preview_run_id:
+        description: 指定预览运行 ID（可选，与标签二选一）
+        type: string
+        required: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  select:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.run_attempt == '1' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/codex/expedition-release')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      run: ${{ steps.source.outputs.run }}
+      artifact: ${{ steps.source.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/resolve-toy-preview.mjs
+          sparse-checkout-cone-mode: false
+      - name: Select a successful preview for this source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PREVIEW_RUN: ${{ inputs.preview_run_id }}
+        run: node scripts/resolve-toy-preview.mjs
+
+  submit:
+    needs: select
+    if: github.event_name == 'workflow_dispatch' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment: expedition-toy
+    concurrency:
+      group: expedition-toy-submit
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.select.outputs.artifact }}
+          merge-multiple: true
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.select.outputs.run }}
+          path: package
+      - name: Check branch head or original release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.release_tag }}
+          REQUESTED_RUN: ${{ inputs.preview_run_id }}
+        run: |
+          set -euo pipefail
+          commit=$(cat package/commit)
+          tag=$(cat package/tag)
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          if [[ -n "$REQUESTED_TAG" ]]; then
+            [[ "$tag" == "$REQUESTED_TAG" ]] || exit 1
+          elif [[ -z "$REQUESTED_RUN" ]]; then
+            [[ "$commit" == "$GITHUB_SHA" ]] || exit 1
+          fi
+          if [[ -n "$tag" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$tag" =~ ^(data-pack-base|arcadia-eternity)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$tag" --jq .sha)" == "$commit" ]]
+          else
+            [[ "$commit" == "$GITHUB_SHA" && "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" == "$commit" ]] || { echo '分支已更新，请重新预览'; exit 1; }
+          fi
+          echo "Source: ${tag:-$GITHUB_REF_NAME} at $commit" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify Toy CLI and package
+        env:
+          TOY_ID: ${{ vars.TOY_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$TOY_ID" =~ ^[1-9][0-9]+$ && -f package/expedition-toy.zip ]]
+          (cd package && sha256sum expedition-toy.zip cover.png icon.png | cmp - expedition-toy.sha256)
+          cat package/expedition-toy.sha256 >> "$GITHUB_STEP_SUMMARY"
+          curl -fsSL --retry 3 --max-time 90 https://boss.hdslb.com/toy-cli/toy/releases/v0.9.0/toy_linux_amd64 -o "$RUNNER_TEMP/toy"
+          echo "f0cdadae170e218ecc5638537f0e5e0cba46ca9a0b91f20784a6343f2b3b998b  $RUNNER_TEMP/toy" | sha256sum -c -
+          chmod 700 "$RUNNER_TEMP/toy"
+          "$RUNNER_TEMP/toy" version
+      - name: Submit the previewed ZIP and artwork for review
+        env:
+          TOY_ID: ${{ vars.TOY_ID }}
+          TOY_SESSION_TOKEN: ${{ secrets.TOY_SESSION_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${TOY_SESSION_TOKEN:?Missing Toy deploy token}"
+          "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --yes --json 2>"$RUNNER_TEMP/toy-stderr" |
+            jq -er --arg id "$TOY_ID" 'select((.id | tostring) == $id and .status) | "Toy \(.id) · \(.status)"' |
+            tee -a "$GITHUB_STEP_SUMMARY"

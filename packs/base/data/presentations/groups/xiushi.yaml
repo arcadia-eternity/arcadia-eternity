@@ -147,12 +147,12 @@
   target:
     kind: marks
     id: mark_ability_xiuqiu
-  icon: mark:default-ability
+  icon: mark:mark_ability_xiuqiu
 - id: marks.mark_emblem_mianju
   target:
     kind: marks
     id: mark_emblem_mianju
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mianju
 - id: marks.mark_xingshi_3449
   target:
     kind: marks

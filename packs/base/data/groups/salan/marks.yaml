@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_qianggong
+  tags: [beneficial]
   config:
     persistent: true
     stackable: true

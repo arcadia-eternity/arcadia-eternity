@@ -67,3 +67,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/85.png
   sha256: 8925a3797d95ef3618a76b7482c19c4f81bed358ef6afe32aeaba5435a2cf940
+- id: mark:mark_ability_penti
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1035.png
+  sha256: 53c0f4d7bf24583f8eef423590bf7b9ac4f42053ad64aa59226d11e818986c0d
+- id: mark:mark_emblem_fasi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300035.png
+  sha256: 203105d73834056c8cf421a9294dde854074be585adfcd1d5bb18a48f2421c9f

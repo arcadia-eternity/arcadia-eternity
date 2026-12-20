@@ -91,9 +91,9 @@
   target:
     kind: marks
     id: mark_ability_ranshao
-  icon: mark:default-ability
+  icon: mark:mark_ability_ranshao
 - id: marks.mark_emblem_yiran
   target:
     kind: marks
     id: mark_emblem_yiran
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yiran

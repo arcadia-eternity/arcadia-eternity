@@ -1,4 +1,4 @@
-import { toRaw } from 'vue'
+import { computed, hasInjectionContext, inject, toRaw, type InjectionKey, type Ref } from 'vue'
 import {
   BattleMessageType,
   DamageType,
@@ -87,8 +87,19 @@ export type FormattedBattleMessage = TimestampedBattleMessage & {
 // Entries are formatted once, when first displayed, so later state changes do not rewrite history.
 const formattedCache = new WeakMap<TimestampedBattleMessage, FormattedBattleMessage>()
 
+export const battleLogPlayerName: InjectionKey<Readonly<Ref<string | undefined>>> = Symbol('battleLogPlayerName')
+
 export function useBattleLogFormatter() {
   const battleStore = useBattleStore()
+
+  const localName = hasInjectionContext() ? inject(battleLogPlayerName, undefined) : undefined
+  const cache = computed(() =>
+    localName?.value ? new WeakMap<TimestampedBattleMessage, FormattedBattleMessage>() : formattedCache,
+  )
+  function playerName(id: string) {
+    if (id === battleStore.playerId && localName?.value) return localName.value
+    return battleStore.getPlayerById(id as playerId)?.name || id
+  }
 
   // 获取精灵名称
   function getPetName(petId: petId): string {
@@ -100,7 +111,7 @@ export function useBattleLogFormatter() {
     target,
     targetPlayerId,
   }: Pick<BattleMessageData[BattleMessageType.MarkApply], 'target' | 'targetPlayerId'>) {
-    if (targetPlayerId) return `${battleStore.getPlayerById(targetPlayerId)?.name || targetPlayerId}的队伍`
+    if (targetPlayerId) return `${playerName(targetPlayerId)}的队伍`
     return target === 'battle' ? '战场' : getPetName(target)
   }
 
@@ -167,8 +178,7 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.PetSwitch: {
         const data = msg.data as { player: string; fromPet: string; toPet: string; currentHp: number }
-        const player = battleStore.getPlayerById(data.player as playerId)
-        content = `${player?.name || data.player} 更换精灵：${getPetName(
+        content = `${playerName(data.player)} 更换精灵：${getPetName(
           data.fromPet as petId,
         )} → ${getPetName(data.toPet as petId)} (剩余HP: ${data.currentHp})`
         break
@@ -200,15 +210,13 @@ export function useBattleLogFormatter() {
         break
       }
       case BattleMessageType.BattleEnd:
-        const winnerPlayer = battleStore.getPlayerById(msg.data.winner as playerId)
-        content = `🎉 对战结束！胜利者：${winnerPlayer?.name || msg.data.winner || '无'}`
+        content = `🎉 对战结束！胜利者：${msg.data.winner ? playerName(msg.data.winner) : '无'}`
         break
       case BattleMessageType.ForcedSwitch:
-        content = `${msg.data.player.map(p => battleStore.getPlayerById(p as playerId)?.name || p).join(',')} 必须更换倒下的精灵！`
+        content = `${msg.data.player.map(playerName).join(',')} 必须更换倒下的精灵！`
         break
       case BattleMessageType.FaintSwitch:
-        const player = battleStore.getPlayerById(msg.data.player as playerId)
-        content = `🎁 ${player?.name || msg.data.player} 击倒对手，获得换宠机会！`
+        content = `🎁 ${playerName(msg.data.player)} 击倒对手，获得换宠机会！`
         break
       case BattleMessageType.PetRevive: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.PetRevive]
@@ -340,10 +348,10 @@ export function useBattleLogFormatter() {
 
   function format(msg: TimestampedBattleMessage): FormattedBattleMessage {
     const key = toRaw(msg)
-    let formatted = formattedCache.get(key)
+    let formatted = cache.value.get(key)
     if (!formatted) {
       formatted = formatBattleMessage(msg)
-      formattedCache.set(key, formatted)
+      cache.value.set(key, formatted)
     }
     return formatted
   }

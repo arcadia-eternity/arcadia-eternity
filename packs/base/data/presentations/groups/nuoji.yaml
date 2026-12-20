@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_nuoji
-  icon: mark:default-ability
+  icon: mark:mark_ability_nuoji
 - id: marks.mark_emblem_nuoji
   target:
     kind: marks
     id: mark_emblem_nuoji
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_nuoji
 - id: skills.skill_baiwei
   target:
     kind: skills

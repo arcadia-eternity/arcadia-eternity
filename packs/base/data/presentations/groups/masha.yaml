@@ -136,9 +136,9 @@
   target:
     kind: marks
     id: mark_ability_qianzhi
-  icon: mark:default-ability
+  icon: mark:mark_ability_qianzhi
 - id: marks.mark_emblem_shuixing
   target:
     kind: marks
     id: mark_emblem_shuixing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_shuixing

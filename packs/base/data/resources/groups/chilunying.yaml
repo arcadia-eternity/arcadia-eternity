@@ -39,3 +39,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/78.png
   sha256: 4eb5a15a00a8d6ebff282b5cf24c3ea4bdbcc386f7873054be53d450f4cad493
+- id: mark:mark_ability_yingyan
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1032.png
+  sha256: 8b06897a3fddf442abcf5cef0b5ba6e388f952bae7cb4f2977dadc22a52bc418
+- id: mark:mark_emblem_yeshi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300032.png
+  sha256: 135720ae0c7c9ac2e97659be8a79dc2fefae1218ef03f7c91f9e74d49767e010

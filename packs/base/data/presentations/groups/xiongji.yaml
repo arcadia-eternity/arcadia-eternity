@@ -118,12 +118,12 @@
   target:
     kind: marks
     id: mark_ability_yuanqi
-  icon: mark:default-ability
+  icon: mark:mark_ability_yuanqi
 - id: marks.mark_emblem_dantian
   target:
     kind: marks
     id: mark_emblem_dantian
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dantian
 - id: species.pet_xiongji
   target:
     kind: species

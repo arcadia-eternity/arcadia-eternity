@@ -11,6 +11,7 @@ const props = withDefaults(
     max: number
     rage?: number
     maxRage?: number
+    bossSegments?: number
     reverse?: boolean
     currentHpModifierInfo?: AttributeModifierInfo<number>
     maxHpModifierInfo?: AttributeModifierInfo<number>
@@ -134,6 +135,19 @@ function fillColors(position: number, kind: 'hp' | 'rage') {
   )
 }
 
+// Insets follow spt-panel.svg and fighter-panel.svg. Only the straight section changes length.
+const panelTracks = {
+  boss: { hp: { width: 660, height: 18, bevel: -10 }, rage: { width: 256, height: 12, bevel: -8 } },
+  fighter: { hp: { width: 246, height: 11, bevel: 7 }, rage: { width: 254, height: 10, bevel: 6 } },
+}
+
+function panelFill(track: { width: number; height: number; bevel: number }, fraction: number) {
+  const { width, height, bevel } = track
+  const length = width * fraction
+  const edge = Math.sign(bevel) * Math.min(Math.abs(bevel), length)
+  return `M0 0H${length - Math.max(0, edge)}l${edge} ${height}H0Z`
+}
+
 const meters = computed(() =>
   (
     [
@@ -170,21 +184,35 @@ const meters = computed(() =>
     ] as const
   ).map(meter => {
     const position = Math.min(meter.frame, emptyFrame - 1)
+    const scale = meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38
+    const track = props.bossSegments ? panelTracks[props.reverse ? 'boss' : 'fighter'][meter.kind] : undefined
     return {
       ...meter,
+      width: track?.width ?? meter.width,
+      height: track?.height ?? meter.height,
+      shape: track ? panelFill(track, scale / meter.fullScale) : meter.shape,
       empty: meter.frame >= emptyFrame,
-      scale: meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38,
+      transform: track ? undefined : `scale(${scale} 1)`,
       colors: meter.frame >= emptyFrame ? [] : fillColors(position, meter.kind),
     }
   }),
 )
 </script>
 <template>
-  <div ref="root" class="battle-bars" :class="{ 'battle-bars--reverse': reverse }">
+  <div
+    ref="root"
+    class="battle-bars"
+    :class="{
+      'battle-bars--reverse': reverse,
+      'battle-bars--boss': bossSegments && reverse,
+      'battle-bars--fighter': bossSegments && !reverse,
+    }"
+  >
     <div v-for="meter in meters" :key="meter.kind" class="battle-bars__row" :class="`battle-bars__row--${meter.kind}`">
       <span class="battle-bars__label" aria-hidden="true">{{ meter.kind === 'hp' ? 'HP' : '怒' }}</span>
       <div
         class="battle-bars__track"
+        :style="{ width: `${meter.width}px`, height: `${meter.height}px` }"
         role="meter"
         :aria-label="meter.name"
         :aria-valuenow="meter.current"
@@ -194,6 +222,8 @@ const meters = computed(() =>
       >
         <svg
           class="battle-bars__visual"
+          :viewBox="`0 0 ${meter.width} ${meter.height}`"
+          preserveAspectRatio="none"
           :width="meter.width"
           :height="meter.height"
           :data-frame="Math.round(meter.frame)"
@@ -211,9 +241,18 @@ const meters = computed(() =>
             class="battle-bars__fill"
             :d="meter.shape"
             :fill="`url(#${gradientId}-${meter.kind})`"
-            :transform="`scale(${meter.scale} 1)`"
+            :transform="meter.transform"
           />
         </svg>
+        <template v-if="reverse && bossSegments && meter.kind === 'hp'">
+          <i
+            v-for="point in bossSegments - 1"
+            :key="point"
+            class="battle-bars__divider"
+            aria-hidden="true"
+            :style="{ right: `${(100 * point) / bossSegments}%` }"
+          />
+        </template>
         <span class="battle-bars__value">
           <ModifiedValue :value="meter.current" :attribute-info="meter.currentInfo" size="sm" inline>
             <template #default="{ value }"><BattleBarNumber :value="value" :kind="meter.kind" /></template>
@@ -239,15 +278,11 @@ const meters = computed(() =>
   top: 10px;
   --fill-anchor: 111px;
   --value-top: 3px;
-  --meter-width: 306px;
-  --meter-height: 18px;
 }
 .battle-bars__row--rage {
   top: 33px;
   --fill-anchor: 110px;
   --value-top: 0px;
-  --meter-width: 294px;
-  --meter-height: 12.25px;
 }
 .battle-bars__label {
   position: absolute;
@@ -265,8 +300,6 @@ const meters = computed(() =>
   position: absolute;
   left: var(--fill-anchor);
   top: 0;
-  width: var(--meter-width);
-  height: var(--meter-height);
 }
 .battle-bars__visual {
   display: block;
@@ -306,5 +339,31 @@ const meters = computed(() =>
 }
 .battle-bars--reverse .battle-bars__label {
   left: 322px;
+}
+.battle-bars--boss .battle-bars__row {
+  --fill-anchor: 125px;
+  top: 9px;
+}
+.battle-bars--boss .battle-bars__row--rage {
+  top: 32px;
+}
+.battle-bars--fighter .battle-bars__row {
+  --fill-anchor: 109px;
+  --value-top: -1px;
+  top: 39px;
+}
+.battle-bars--fighter .battle-bars__row--rage {
+  top: 55px;
+}
+.battle-bars--boss .battle-bars__label {
+  left: auto;
+  right: 100px;
+}
+.battle-bars__divider {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #10182ca6;
+  box-shadow: 1px 0 #ffffff70;
 }
 </style>

@@ -22,7 +22,7 @@
     destroyable: true
     duration: 3
     keepOnSwitchOut: true
-  tags: []
+  tags: [duration:self-buff, beneficial]
   effect:
     - effect_mark_add_rage_35_per_turn
 - id: mark_ability_leishen

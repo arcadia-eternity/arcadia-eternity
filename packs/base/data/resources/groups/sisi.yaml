@@ -51,3 +51,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3549.png
   sha256: 7bf8b6ec826d66c5c0f23ee0775f3a6946976b808266c99f5f0acb83b457f9b3
+- id: mark:mark_ability_huantong
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1107.png
+  sha256: 7c23c3948542172d8a0e3ddc4a92b48323981a82cbeac0a5f822ca3a0fdf5e14
+- id: mark:mark_emblem_menghui
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300107.png
+  sha256: dd5d39573d4fae52cf614560e66128cef9695decfb403f27584fee50bad52a19

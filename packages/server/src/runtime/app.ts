@@ -8,6 +8,7 @@ import {
 import { sha256Hex } from '@arcadia-eternity/const'
 import { ManagementAuthError } from './management/auth'
 import { SQLAccountDirectory } from '@arcadia-eternity/database'
+import { expeditionSavePath, mountExpeditionSaves } from './accounts/expedition-saves'
 import { AccountLoginSessions } from './accounts/login-sessions'
 import { createServer, type Server as HttpServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
@@ -204,7 +205,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
   app.use(cors(corsOptions))
   if (development) app.use('/api/v1/development', express.json({ limit: '2mb', strict: true }))
   const parsePublicJson = express.json({ limit: '32kb', strict: true })
-  app.use((req, res, next) => (req.path.startsWith('/api/management/v1/') ? next() : parsePublicJson(req, res, next)))
+  app.use((req, res, next) =>
+    req.path.startsWith('/api/management/v1/') || (req.method === 'PUT' && req.path === expeditionSavePath)
+      ? next()
+      : parsePublicJson(req, res, next),
+  )
   app.use((_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store')
     next()
@@ -486,6 +491,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       if (session.principal.kind !== 'account') throw new SessionError('ACCOUNT_REQUIRED', 403)
       return session as typeof session & { principal: { kind: 'account'; accountId: string } }
     }
+    if (accounts.directory instanceof SQLAccountDirectory)
+      mountExpeditionSaves(app, accounts.directory, req => {
+        if (stopped) throw new SessionError('SERVER_STOPPED', 503)
+        return accountSession(req).principal.accountId
+      })
     const intent = (req: Request, value: unknown): AuthIntent => {
       if (value === 'login') return { kind: 'login' }
       if (value === 'link') {

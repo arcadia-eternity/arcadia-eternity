@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/pack-loader",
-  "version": "6.30.4",
+  "version": "7.0.0",
   "description": "",
   "type": "module",
   "repository": {
@@ -44,8 +44,8 @@
   "scripts": {
     "build": "run-s clear build:code build:types",
     "clear": "rm -rf dist",
-    "build:code": "rolldown -c",
-    "watch:code": "rolldown -c --watch",
+    "build:code": "node scripts/prepare-shipped.mjs && rolldown -c",
+    "watch:code": "node scripts/prepare-shipped.mjs && rolldown -c --watch",
     "watch:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly --watch --preserveWatchOutput",
     "watch": "run-p watch:code watch:types",
     "build:types": "node ../../scripts/tsgo.mjs -p tsconfig.build.json --emitDeclarationOnly",

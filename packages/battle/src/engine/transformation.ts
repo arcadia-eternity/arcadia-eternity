@@ -142,6 +142,18 @@ export class TransformationStrategyRegistry {
  * 管理所有实体的变身状态，包括临时变身和永久变身
  */
 export class TransformationSystem {
+  replaceSkill(target: SkillInstance, skill: BaseSkill, source: MarkInstance | SkillInstance): boolean {
+    return this.applyTransformation(
+      target,
+      skill,
+      'permanent',
+      0,
+      source,
+      'clear_temporary',
+      EffectHandlingStrategy.Override,
+    )
+  }
+
   private transformations = new Map<string, TransformationRecord[]>() // targetId -> transformations
   private temporaryTransformStack = new Map<string, TransformationRecord[]>() // targetId -> stack
   private permanentTransforms = new Map<string, TransformationRecord>() // targetId -> permanent transform

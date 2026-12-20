@@ -140,9 +140,9 @@
   target:
     kind: marks
     id: mark_ability_duzhi
-  icon: mark:default-ability
+  icon: mark:mark_ability_duzhi
 - id: marks.mark_emblem_liangye
   target:
     kind: marks
     id: mark_emblem_liangye
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_liangye

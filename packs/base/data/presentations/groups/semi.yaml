@@ -129,12 +129,12 @@
   target:
     kind: marks
     id: mark_ability_sinian
-  icon: mark:default-ability
+  icon: mark:mark_ability_sinian
 - id: marks.mark_emblem_mohuan
   target:
     kind: marks
     id: mark_emblem_mohuan
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_mohuan
 - id: marks.mark_niuqu
   target:
     kind: marks

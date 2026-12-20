@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/89.png
   sha256: d56b1fd6b06889a66899ee29ce974500e9a51298a82e67b5a3d902d0a8a88ba5
+- id: mark:mark_ability_cuimian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1037.png
+  sha256: 7a435417368f431263a5f8228b2022990ad158dc23329a1a0acf028f15344497
+- id: mark:mark_emblem_zimian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300037.png
+  sha256: 2335e8d9a2f71740416d63a76aa2075729f698ced93383196afa03563aba0eaf

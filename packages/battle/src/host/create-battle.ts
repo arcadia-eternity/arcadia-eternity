@@ -4,6 +4,7 @@ import type { ContentCatalog } from '../engine/content/definition-catalog'
 export interface HostBattleInput {
   readonly players: readonly unknown[]
   readonly aiPlayerIds?: readonly string[]
+  readonly actions?: Readonly<Record<string, readonly string[]>>
   readonly controllers?: Readonly<Record<string, string>>
   readonly options?: BattleOptions
 }
@@ -14,6 +15,7 @@ export function createHostBattle(content: ContentCatalog, input: HostBattleInput
   const [first, second] = content.parsePlayers(input.players, {
     aiPlayerIds: input.aiPlayerIds,
     controllers: input.controllers,
+    actions: input.actions,
     individualValueMax: input.options?.individualValueMax,
     enhancementActive: input.options?.enhancementActive === true,
   })

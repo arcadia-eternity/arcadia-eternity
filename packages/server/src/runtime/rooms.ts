@@ -33,6 +33,7 @@ import type {
   RoomEnvironmentRelayFrame,
   ServerSession,
 } from '@arcadia-eternity/protocol'
+import { KnockoutTrace } from './knockout-trace'
 import { createServerBattle, validateServerTeam } from './native'
 import type { SessionRegistry } from './session'
 import { ServerEnvironmentRegistry, EnvironmentError, type EnvironmentLease } from './environments'
@@ -139,6 +140,7 @@ type Room = {
   startedAt?: number
   turn?: number
   battle?: BattleHost
+  knockoutTrace?: KnockoutTrace
   ready: Set<string>
   cleanups: (() => void)[]
   viewCleanups: Map<string, () => void>
@@ -703,6 +705,8 @@ export class RoomRegistry {
     room.viewCleanups.clear()
     const battle = room.battle
     room.battle = undefined
+    room.knockoutTrace?.close()
+    room.knockoutTrace = undefined
     room.animations.clear()
     room.commands.clear()
     room.ready.clear()
@@ -866,9 +870,12 @@ export class RoomRegistry {
       room.info.battleRoomId = nanoid()
       room.info.battleHost = { playerId: session.seatId, sessionId: session.sessionId }
       if (room.battle) {
+        if (rules?.mechanics?.simultaneousSwitchSkills)
+          room.knockoutTrace = new KnockoutTrace(room.info.battleRoomId, room.environment.descriptor.id, a.playerId)
         for (const seat of room.members.keys()) this.attachBattleView(room, seat)
         room.cleanups.push(
           room.battle.BattleEvent(message => {
+            room.knockoutTrace?.message(message, room.turn ?? 0)
             if (message.type === BattleMessageType.TurnStart) room.turn = message.data.turn
             if (message.type === BattleMessageType.BattleEnd)
               this.finish(room, message.data.winner, message.data.reason)
@@ -877,6 +884,7 @@ export class RoomRegistry {
         for (const type of timerEvents)
           room.cleanups.push(
             room.battle.onTimerEvent(type, data => {
+              if (type === 'timerTimeout') room.knockoutTrace?.timeout(data as Events['timerTimeout'])
               if (type === 'animationEnd' && data && 'animationId' in data)
                 room.animations.delete(data.animationId as string)
               for (const seat of room.members.keys())
@@ -1434,32 +1442,43 @@ export class RoomRegistry {
       withRoom(async (room, data) => {
         this.player(room, session)
         if (room.info.status !== 'started') fail('INVALID_STATE')
-        const raw = object(data)
-        const { requestId, expectedTurn, expectedWindow, ...body } = raw
-        const selection = parseWithErrors(PlayerSelectionSchema, body)
-        if (selection.player !== session.seatId) fail('FORBIDDEN_PLAYER')
-        const command = `${session.seatId}:${text(requestId)}`
-        const fingerprint = JSON.stringify({ body, expectedTurn, expectedWindow })
-        if (room.commands.has(command)) {
-          if (room.commands.get(command) !== fingerprint) fail('DUPLICATE_ACTION')
+        const trace = room.knockoutTrace?.request(session.seatId, data)
+        try {
+          const raw = object(data)
+          const { requestId, expectedTurn, expectedWindow, ...body } = raw
+          const selection = parseWithErrors(PlayerSelectionSchema, body)
+          if (selection.player !== session.seatId) fail('FORBIDDEN_PLAYER')
+          const command = `${session.seatId}:${text(requestId)}`
+          const fingerprint = JSON.stringify({ body, expectedTurn, expectedWindow })
+          if (room.commands.has(command)) {
+            if (room.commands.get(command) !== fingerprint) fail('DUPLICATE_ACTION')
+            trace?.finish('retry')
+            return { status: 'ACTION_ACCEPTED' }
+          }
+          const battle = this.battle(room)
+          if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
+          const decision = await battle.getDecision(session.seatId as playerId)
+          trace?.offered(selection as PlayerSelection, decision)
+          if (!this.sessions.authenticate(session.token) || !room.members.has(session.seatId)) fail('INVALID_SESSION')
+          if (
+            !decision.window ||
+            expectedTurn !== decision.turn ||
+            (expectedWindow !== undefined && expectedWindow !== decision.window)
+          )
+            fail('STALE_ACTION')
+          if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
+          await battle.submitAction(selection as PlayerSelection, decision.window)
+          room.commands.set(command, fingerprint)
+          if (room.commands.size > 4096) room.commands.delete(room.commands.keys().next().value!)
+          room.info.lastActivity = Date.now()
+          trace?.finish('accepted')
           return { status: 'ACTION_ACCEPTED' }
+        } catch (error) {
+          trace?.finish(
+            error instanceof RoomError || error instanceof EnvironmentError ? error.code : 'INVALID_REQUEST',
+          )
+          throw error
         }
-        const battle = this.battle(room)
-        if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
-        const decision = await battle.getDecision(session.seatId as playerId)
-        if (!this.sessions.authenticate(session.token) || !room.members.has(session.seatId)) fail('INVALID_SESSION')
-        if (
-          !decision.window ||
-          expectedTurn !== decision.turn ||
-          (expectedWindow !== undefined && expectedWindow !== decision.window)
-        )
-          fail('STALE_ACTION')
-        if (!room.info.players.every(p => room.ready.has(p.playerId))) fail('PLAYERS_NOT_READY')
-        await battle.submitAction(selection as PlayerSelection, decision.window)
-        room.commands.set(command, fingerprint)
-        if (room.commands.size > 4096) room.commands.delete(room.commands.keys().next().value!)
-        room.info.lastActivity = Date.now()
-        return { status: 'ACTION_ACCEPTED' }
       }),
     )
     register(

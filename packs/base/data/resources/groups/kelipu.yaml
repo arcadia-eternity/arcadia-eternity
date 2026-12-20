@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3189.png
   sha256: ae9cb1d896ede725a2287d0ee958411c29ad607ffac7b2872e2ecf2e4d227676
+- id: mark:mark_ability_kelipu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1096.png
+  sha256: 98a3738f54eed35f8673eafaade8206419cce23cd05f6098f3b975374d2772d7
+- id: mark:mark_emblem_kelipu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300096.png
+  sha256: 4f988baa77848ab56443bd33ceed8574a0e997fddc8dc5160499cd7eee41f438

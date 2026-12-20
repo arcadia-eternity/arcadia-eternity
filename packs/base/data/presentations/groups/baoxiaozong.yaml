@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_zongye
-  icon: mark:default-ability
+  icon: mark:mark_ability_zongye
 - id: marks.mark_emblem_meiwei
   target:
     kind: marks
     id: mark_emblem_meiwei
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_meiwei
 - id: marks.mark_xianxinzong
   target:
     kind: marks

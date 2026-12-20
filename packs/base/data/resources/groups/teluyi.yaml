@@ -27,3 +27,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3421.png
   sha256: 1a49be44d17ccb86920e86ee3d0734f5e97724781d82027c431e727ffddd9297
+- id: mark:mark_ability_senlin
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1143.png
+  sha256: 0977b101079890cc2278bd675e46b3d4d2646dfa8e918b01cedef769646d4cce
+- id: mark:mark_emblem_zhufu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300143.png
+  sha256: 82fd3df4bb617859938281aa0d0305e5ace9514a45ad7985099147e849860324

@@ -133,9 +133,9 @@
   target:
     kind: marks
     id: mark_ability_shiguang
-  icon: mark:default-ability
+  icon: mark:mark_ability_shiguang
 - id: marks.mark_emblem_xianzhi
   target:
     kind: marks
     id: mark_emblem_xianzhi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xianzhi

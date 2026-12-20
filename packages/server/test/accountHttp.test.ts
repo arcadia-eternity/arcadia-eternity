@@ -207,6 +207,46 @@ describe('G3 account HTTP integration', () => {
     await loadServerBase()
   }, 60_000)
 
+  it('keeps expedition saves private, rejects stale writes and preserves them over a server restart', async () => {
+    const storage = openStorage({ driver: 'sqlite', filename: ':memory:' })
+    try {
+      await storage.migrate()
+      const { accounts, codes } = services()
+      const directory = new SQLAccountDirectory(storage, 'g3-test-server')
+      const host = await boot({ ...accounts, directory })
+      const alice = await emailLogin(host, codes, 'alice@example.com')
+      const bob = await emailLogin(host, codes, 'bob@example.com')
+      const path = '/account/expedition'
+      const read = (token?: string) => request(host.url, path, 'GET', undefined, token)
+      const put = (revision: number, payload: string) =>
+        request(host.url, path, 'PUT', { revision, payload }, alice.token)
+      expect((await read()).status).toBe(401)
+      const guest = (await (await request(host.url, '/sessions', 'POST', { profile })).json()) as ServerSession
+      expect((await read(guest.token)).status).toBe(403)
+      expect(await (await read(alice.token)).json()).toBeNull()
+      expect((await put(0, 'toy1.YQ==')).status).toBe(400)
+      expect((await put(0, 'lamp1.' + 'a'.repeat(2097152))).status).toBe(413)
+      const payload = 'lamp1.' + 'a'.repeat(65536)
+      const writes = await Promise.all([put(0, payload), put(0, payload)])
+      expect(writes.map(r => r.status).sort()).toEqual([200, 409])
+      expect(await (await read(alice.token)).json()).toMatchObject({ revision: 1, payload })
+      expect(await (await read(bob.token)).json()).toBeNull()
+      expect((await put(1, 'lamp1.YQ==')).status).toBe(200)
+      expect((await put(1, payload)).status).toBe(409)
+      await host.app.stop()
+      const reopened = await boot({ ...accounts, directory })
+      const resumed = await emailLogin(reopened, codes, 'alice@example.com')
+      const response = await request(reopened.url, path, 'GET', undefined, resumed.token)
+      expect(response.status).toBe(200)
+      expect(await response.json()).toMatchObject({ revision: 2, payload: 'lamp1.YQ==' })
+      if (resumed.principal.kind !== 'account') throw Error('Expected account')
+      await directory.deactivate(resumed.principal.accountId)
+      expect((await request(reopened.url, path, 'GET', undefined, resumed.token)).status).toBe(403)
+    } finally {
+      await storage.close()
+    }
+  })
+
   it.each(['same-origin', 'cross-site'])('restores independent GitHub seats with a %s browser cookie', async site => {
     const origin = 'https://game.example'
     const storage = openStorage({ driver: 'sqlite', filename: ':memory:' })

@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/125.png
   sha256: b59fa16ccf88714496b7bc5384b5c2c21402e749015821dfc6ea1b4b781aed47
+- id: mark:mark_ability_huanxiang
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1064.png
+  sha256: 0bed5bbb8d9295471ebfe2c4897081c817104cd4e8a1c8cedba8381691ea1c72
+- id: mark:mark_emblem_huashen
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300064.png
+  sha256: 2d5d2062200d229ecb997620541785fa830868df48a12be33d9c7d4622f7488c

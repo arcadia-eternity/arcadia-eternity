@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_langpu
-  icon: mark:default-ability
+  icon: mark:mark_ability_langpu
 - id: marks.mark_emblem_langpu
   target:
     kind: marks
     id: mark_emblem_langpu
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_langpu
 - id: skills.skill_bingjia
   target:
     kind: skills

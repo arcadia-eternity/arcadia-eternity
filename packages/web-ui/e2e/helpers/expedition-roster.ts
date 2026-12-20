@@ -1,0 +1,236 @@
+import {
+  collect,
+  commitCheckpoint,
+  standardCampaign,
+  roadWindow,
+  type ExpeditionContent,
+  type Journey,
+} from '@arcadia-eternity/expedition'
+import { breaks } from '../../../expedition/src/world/registry'
+import { individualValueSpread } from '@arcadia-eternity/const'
+import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
+import { openExpeditionEnvironment } from '@/features/expedition/environment'
+import { usePlayerStore } from '@/stores/player'
+
+// Only used in a fresh Playwright context. Use the shipped families and real acquisition rules.
+export async function fullCollection() {
+  const store = lampLocalStore(usePlayerStore().id)
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const campaign = standardCampaign(content, 'collection-layout')
+    for (const family of content.families) {
+      if (family.finale || campaign.profile.collection[family.id]) continue
+      campaign.profile = collect(
+        content,
+        campaign.profile,
+        { family: family.id, nature: 'Hardy', ivs: individualValueSpread(24) },
+        'capture',
+      )
+    }
+    await commitCheckpoint(store, content, null, campaign)
+    return Object.keys(campaign.profile.collection).length
+  } finally {
+    await env.close()
+  }
+}
+
+// Fixed checkpoint for presenting the finale without playing through the campaign.
+export async function stageFinale(scanner = false) {
+  const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'voyage-0'
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    if (scanner) c.run.relics.scanner = 1
+    while (c.run.wins < 59) {
+      const road = roadWindow(content, c)
+      c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageOrdinaryReward(merchant = false, bagItems = false) {
+  const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
+    await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'interlude-test'
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    c.run = { ...c.run, path: roadWindow(content, c).offers[0].path }
+    for (let wins = 1; wins < (merchant ? 10 : 8); wins++) {
+      c.run = grow(content, { ...c.run, wins })
+      if (
+        merchant ? !roadWindow(content, c).merchant : continueOrdinaryEncounter(content, c).run.phase.kind !== 'battle'
+      )
+        continue
+      c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (bagItems) {
+        c.run.team[0].ivs = { ...individualValueSpread(30), atk: 23 }
+        const gem = content.rewards.items.find(d => d.gem && d.bind?.mode === 'choice' && d.targets(c.run).length)
+        if (!gem?.bind) throw Error('No skill gem')
+        const targets = gem.targets(c.run)
+        const group = gem.bind.group(targets[0])
+        c.run.phase.offers = {
+          free: ['training.10', gem.id, 'training.iv.high'],
+          shelf: [],
+          sold: [],
+          bound: {},
+          choices: { [gem.id]: targets.filter(t => gem.bind!.group(t) === group) },
+        }
+      }
+      const market = marketWindow(content, c)
+      await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, market.actions.checkpoint.state)
+      return wins
+    }
+    throw new Error(merchant ? 'Expected a visiting merchant' : 'Expected an ordinary wild encounter')
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageMultiLineEvent() {
+  return stageRoadEvent(false)
+}
+
+export async function stageCombatEvent() {
+  return stageRoadEvent(true)
+}
+
+function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
+  const preview = roadWindow(content, c)
+  const action = preview.choose(key)
+  if (!preview.actions.canExecute(action)) return
+  preview.actions.execute(action)
+  return preview.actions.checkpoint.state
+}
+
+async function stageRoadEvent(combat: boolean) {
+  const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    for (let i = 0; i < 60; i++) {
+      const seed = 'dialogue-layout-' + i
+      const campaign = standardCampaign(content, seed)
+      const c = launch(
+        content,
+        campaign,
+        seed,
+        initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+      )
+      for (let wins = 1; wins < breaks[6]; wins++) {
+        c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
+        const road = roadWindow(content, c)
+        const event = road.event
+        if (event?.id !== 'traveller' && event?.id !== 'invasion') continue
+        let label = event.title
+        if (combat) {
+          const option = event.options.find(o => {
+            return previewChoice(content, c, o.key)?.run.phase.kind === 'battle'
+          })
+          if (!option) continue
+          label = option.label
+        }
+        await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+        return label
+      }
+    }
+    throw new Error(combat ? 'Expected a road event with a battle option' : 'Expected a multi-line road event')
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageRouteChoice() {
+  const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    for (let index = 0; index < 30; index++) {
+      const seed = 'route-selection-' + index
+      const campaign = standardCampaign(content, seed)
+      const c = launch(
+        content,
+        campaign,
+        seed,
+        initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+      )
+      while (c.run.wins < breaks[6]) {
+        const road = roadWindow(content, c)
+        if (road.offers.length > 1) {
+          // Camp events hide the fork until the player resolves them.
+          let checkpoint = road.event ? undefined : c
+          for (const option of road.event?.options ?? []) {
+            const next = previewChoice(content, c, option.key)
+            if (!next || next.run.recall || next.run.phase.kind !== 'road' || next.run.wins !== c.run.wins) continue
+            const fork = roadWindow(content, next)
+            if (fork.event || fork.merchant || fork.offers.length < 2) continue
+            checkpoint = next
+            break
+          }
+          if (checkpoint && !road.merchant) {
+            await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, checkpoint)
+            return
+          }
+        }
+        c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
+      }
+    }
+    throw new Error('Expected a route choice')
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageCamp() {
+  const { initialFamilies, launch, roadWindow, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    for (let i = 0; i < 30; i++) {
+      const seed = 'camp-interaction-' + i
+      const campaign = standardCampaign(content, seed)
+      const c = launch(
+        content,
+        campaign,
+        seed,
+        initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+      )
+      c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins: 10 })
+      const lead = c.run.team[0]
+      if (lead.skills.length < 2) continue
+      const [forgotten, ...skills] = lead.skills
+      c.run.team[0] = { ...lead, skills, forgotten: [forgotten] }
+      const { event, merchant } = roadWindow(content, c)
+      if (merchant || event?.id !== 'camp' || !event.options.some(o => o.key.startsWith('recall/'))) continue
+      await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+      return
+    }
+    throw new Error('Expected a camp with a recall option')
+  } finally {
+    await env.close()
+  }
+}

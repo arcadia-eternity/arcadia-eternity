@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3170.png
   sha256: 4c2cdc741c1f59936357709f8b062c3262862b2f9ae5b30b2d0cbc992c21986e
+- id: mark:mark_ability_qiuding
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1091.png
+  sha256: 6abd313ee41e07943c0c1d907b7752d4c08f59c38c72b7ec1b6dffca44433ff9
+- id: mark:mark_emblem_qiuding
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300091.png
+  sha256: 9781ff167b313480de0a21608dbee78a64cdfc74159267d767827428a796df25

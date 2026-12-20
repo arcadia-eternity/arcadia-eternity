@@ -47,3 +47,11 @@
   kind: audio
   source: https://seer2-resource.yuuinih.com/sound/pet/70.mp3
   sha256: 12aece092b045134e59818f94c5c6ae5708d3deb8f492e7cd66575e73d9e48aa
+- id: mark:mark_ability_yinji
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1029.png
+  sha256: a0f3d4f8bef2113532c2ea87ecb8fa439fda22d749f60e2e1e6c22a4ee328cca
+- id: mark:mark_emblem_hongxin
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300029.png
+  sha256: 6933f9f08f5c574a3f6524a0dd99e61bb9ee548ab9e4436345aa857dab2e0e63

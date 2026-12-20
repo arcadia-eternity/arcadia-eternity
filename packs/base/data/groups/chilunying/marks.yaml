@@ -2,6 +2,7 @@
 # @metaType mark
 # @version 1.0.0
 - id: mark_xunjie
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: petAction, bind: owner }
     persistent: false

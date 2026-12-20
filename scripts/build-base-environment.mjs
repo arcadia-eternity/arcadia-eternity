@@ -1,3 +1,4 @@
+import { collectBaseEffectSemantics } from './collect-base-effect-semantics.mjs'
 import { sha256Hex } from '../packages/const/src/sha256.ts'
 import { contentLocaleCollection } from '@arcadia-eternity/schema'
 import { effectDiscoveryPlugin } from '@arcadia-eternity/pack-loader/node'
@@ -5,6 +6,7 @@ import { bundledNotices } from './build-battle-environment.mjs'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
 import { compileSkinProject } from '../packages/content-dev/src/skin-project.ts'
+import { parse } from 'yaml'
 import { rolldown } from 'rolldown'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -78,8 +80,10 @@ export async function buildBaseEnvironmentArtifact() {
     )
     const catalog = official.createOfficialContent(data, identity.registryBuildId)
     const metadata = {
+      officialSkillPresets: data.presets.map(({ species, fields }) => [species, fields.skills]),
       officialEffectIds: catalog.effects.map(effect => effect.id),
       officialEffectMarkRelations: official.collectEffectMarkRelations(catalog.skills),
+      officialEffectSemantics: collectBaseEffectSemantics(catalog, official),
     }
     // Publish a static bridge for npm consumers of the reserved official IDs.
     // Dependency preparation reads JSON and closed effect text, never imports
@@ -122,7 +126,9 @@ export async function buildBaseEnvironmentArtifact() {
       data: { effects: [], marks: [], skills: [], species: [] },
       locales: localeFiles,
     }
+    const { groups, relations } = parse(await readFile(resolve(base, 'content-groups.yaml'), 'utf8'))
     await Promise.all([
+      writeFile(resolve(dir, 'content-groups.json'), JSON.stringify({ groups, relations }) + '\n'),
       writeFile(resolve(base, pkg.arcadiaSkins), JSON.stringify(skins) + '\n'),
       writeFile(resolve(dir, 'content.json'), JSON.stringify({ data }) + '\n'),
       writeFile(resolve(dir, 'presentation.json'), JSON.stringify({ ...presentation, locales }) + '\n'),
@@ -149,7 +155,7 @@ export async function buildBaseEnvironmentArtifact() {
       [
         "import { createContentIndex } from '@arcadia-eternity/battle/engine';",
         ...Object.entries(metadata).map(
-          ([name, value]) => `export const ${name} = Object.freeze(${JSON.stringify(value)});`,
+          ([name, value]) => `export const ${name} = /* @__PURE__ */ Object.freeze(${JSON.stringify(value)});`,
         ),
         'export const createOfficialContentIndex = (data, revision) => createContentIndex(data, revision, { templates: [], effectIds: officialEffectIds });',
         '',
@@ -159,8 +165,10 @@ export async function buildBaseEnvironmentArtifact() {
       resolve(dir, 'metadata.d.ts'),
       [
         "import type { ContentPrototypeData, ContentIndex } from '@arcadia-eternity/battle/engine';",
+        'export declare const officialSkillPresets: readonly (readonly [string, readonly string[]])[];',
         'export declare const officialEffectIds: readonly string[];',
         "export declare const officialEffectMarkRelations: import('@arcadia-eternity/const').EffectMarkRelations;",
+        'export declare const officialEffectSemantics: Readonly<{ operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',
         'export declare const createOfficialContentIndex: (data: ContentPrototypeData, revision: string) => ContentIndex;',
         '',
       ].join('\n'),

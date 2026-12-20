@@ -139,9 +139,9 @@
   target:
     kind: marks
     id: mark_ability_yushui
-  icon: mark:default-ability
+  icon: mark:mark_ability_yushui
 - id: marks.mark_emblem_quanshui
   target:
     kind: marks
     id: mark_emblem_quanshui
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_quanshui

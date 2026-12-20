@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3203.png
   sha256: e124bbc5dd745692344d4988846088ace962246ae7a783f52f3da3d5c5e995ec
+- id: mark:mark_ability_moshi
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1105.png
+  sha256: 67224986de6c36072ac45eaf1890683a6f335cfe86fd0ab9347f6661a4384cfa
+- id: mark:mark_emblem_shifu
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300105.png
+  sha256: 5cc9f2526a144c993b27ee35c6c20c00ea9f02f162037303b765dcb919ac1f6c

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_atongtie
-  icon: mark:default-ability
+  icon: mark:mark_ability_atongtie
 - id: marks.mark_emblem_atongtie
   target:
     kind: marks
     id: mark_emblem_atongtie
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_atongtie
 - id: skills.skill_wajietuji
   target:
     kind: skills

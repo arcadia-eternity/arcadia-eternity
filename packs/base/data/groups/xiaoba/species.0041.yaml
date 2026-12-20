@@ -86,7 +86,7 @@
       hidden: false
     - skill_id: skill_dianshanleiming
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_shandianluoyin
       level: 60
       hidden: true

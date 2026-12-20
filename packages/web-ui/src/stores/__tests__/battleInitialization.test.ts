@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { reactive } from 'vue'
+import { createApp, reactive, ref } from 'vue'
 import {
   BattleMessageType,
   type BattleMessage,
@@ -10,7 +10,7 @@ import {
   type playerId,
   type petId,
 } from '@arcadia-eternity/const'
-import { useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
+import { battleLogPlayerName, useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
 import { diff } from 'jsondiffpatch'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { useBattleStore } from '../battle'
@@ -167,6 +167,25 @@ it('records the local player view once before animations attach and clears it on
   expect(handlers.results[1].value).toHaveBeenCalledOnce()
   expect(history.read().messages).toHaveLength(0)
   expect(store.history.read().messages).toHaveLength(0)
+})
+
+it('uses the current expedition nickname only for the local player, including cached messages', () => {
+  const store = useBattleStore()
+  store.playerId = 'local'
+  const name = ref('本体昵称')
+  const app = createApp({}).provide(battleLogPlayerName, name)
+  const { format } = app.runWithContext(() => useBattleLogFormatter())
+  const message = {
+    battleId: 'fixture',
+    receivedAt: 0,
+    stateDelta: undefined,
+    type: BattleMessageType.ForcedSwitch,
+    data: { player: ['local', 'rival'] as playerId[] },
+  } as const
+  expect(format(message).content).toContain('本体昵称,rival')
+  name.value = '新昵称'
+  expect(format(message).content).toContain('新昵称,rival')
+  expect(useBattleLogFormatter().format(message).content).toContain('local,rival')
 })
 
 it('reads legacy field messages and resolves side mark identities without a pet target', () => {

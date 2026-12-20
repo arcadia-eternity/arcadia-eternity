@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_moumou
-  icon: mark:default-ability
+  icon: mark:mark_ability_moumou
 - id: marks.mark_emblem_moumou
   target:
     kind: marks
     id: mark_emblem_moumou
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_moumou
 - id: skills.skill_jilang
   target:
     kind: skills

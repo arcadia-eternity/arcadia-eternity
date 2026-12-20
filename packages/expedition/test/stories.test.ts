@@ -1,0 +1,720 @@
+import { expect, it } from 'vitest'
+import * as sdk from '@arcadia-eternity/battle/authoring'
+import { battlePolicies, chooseAction, createContentCatalog, GameRng } from '@arcadia-eternity/battle/engine'
+import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
+import { BattleStatus } from '@arcadia-eternity/const'
+import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
+import {
+  addCapsules,
+  canThrowCapsule,
+  captureActionId,
+  checkpointFor,
+  collect,
+  createHatchery,
+  expeditionExtension as ext,
+  journey,
+  journeyBattleInput,
+  launch,
+  marketWindow,
+  captureWindow,
+  observeBattle,
+  prepareExpedition,
+  recordCapture,
+  restore,
+  roadWindow,
+  standardCampaign,
+  starterOptions,
+  type EventContext,
+  type Family,
+  type Journey,
+  type WorldDefinition,
+} from '../src'
+import { discoverHeldItems } from '../src/profile/itemDiscoveries'
+import { standardEvents } from '../src/standard/events'
+import { openSlots } from '../src/world/contracts'
+import { config, data, groups, index } from './base'
+
+const regions = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
+const site = (species: string) => ({ species, location: species })
+const world: WorldDefinition = {
+  revision: 'stories',
+  origins: ['grass'],
+  regions: regions.map((id, i) => ({
+    id,
+    name: id,
+    exits: i < 4 ? [regions[(i + 1) % 4]] : undefined,
+    common: [site('pet_qilu')],
+    uncommon: [site('pet_lanmiao')],
+    leaders: [site('pet_buer')],
+  })),
+  invitations: [],
+  growth: [],
+  budget: 10,
+  startLevel: 8,
+  stories: [
+    {
+      id: 'satan',
+      title: '七宗炼狱',
+      hint: '裂隙',
+      warning: '冥变',
+      rare: [site('pet_leiyi'), site('pet_kaisa')],
+      guards: ['pet_qilu'],
+      guardCount: 1,
+      guardSite: '回廊',
+      final: site('pet_sadan'),
+      moves: ['skill_mingwangmieshi'],
+    },
+  ],
+  chapters: regions.map(() => ({ first: 10, last: 16, trainers: [6], challenge: 20 })),
+  ending: [92, 94, 97, 100],
+  training: { north: 2, south: 1, catchUpGap: 4, recovery: 0.3 },
+}
+const owner = { platform: 'lamp', account: 'stories' } as const
+const catalog = createContentCatalog(ext.extend(data), ext.revision, ext.effects(createCatalog), ({ marks }) => ({
+  nativeExports: createEffects({ sdk, marks, id: k => k }),
+  actions: ext.actions,
+}))
+const families: Family[] = config.families.map(f =>
+  f.id === 'sadan' ? { ...f, finale: { required: ['dilan'], roster: ['xiuxiu'], minimum: 1 } } : f,
+)
+for (const { id, species } of groups as { id: string; species: string[] }[]) {
+  if (families.some(f => f.id === id) || index.getSpecies(species[0]).battleOnly) continue
+  const moves = [
+    ...new Set(
+      species.flatMap(k =>
+        index
+          .getSpecies(k)
+          .learnable_skills.filter(s => s.hidden)
+          .map(s => s.skill_id),
+      ),
+    ),
+  ]
+  families.push({
+    id,
+    starter: species[0],
+    cost: 2,
+    discounts: [],
+    common: moves.slice(0, 2),
+    rare: moves.slice(2, 3),
+    trial: moves.slice(3),
+    ...(['leiyi', 'kaisa'].includes(id) && { recruitFirst: true }),
+  })
+}
+const content = prepareExpedition(
+  { world, config: { ...config, families }, groups, events: standardEvents(new Map()) },
+  data,
+  index.revision,
+  index.effectIds,
+)
+function event(id: string) {
+  const e = content.events.find(e => e.id === id)
+  if (!e) throw Error('Unknown event ' + id)
+  return e
+}
+function sample(id: string, region: string, find: (s: Journey) => boolean = () => true) {
+  const game = { ...content, events: [event(id)] }
+  const campaign = standardCampaign(game, 'profile')
+  const choice = starterOptions(game, campaign.profile, 'dilan').choice
+  for (let i = 0; i < 160; i++) {
+    const c = launch(game, campaign, 'events-' + i, [choice])
+    c.run.path = regions.slice(0, regions.indexOf(region) + 1)
+    c.run.team[0].level = 100
+    c.run.relics = { baton: 1 }
+    c.profile = discoverHeldItems(c.profile, c.run)
+    for (let offset = 2; offset <= 6; offset++) {
+      c.run.wins = Math.min(40, (c.run.path.length - 1) * 10) + offset
+      const window = roadWindow(game, c)
+      if (!window.event) continue
+      if (!find(c)) continue
+      const reload = (j: Journey) =>
+        journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 3, j)))).campaign)
+      function choose(j: Journey, key: string) {
+        const road = roadWindow(game, j)
+        road.actions.execute(road.choose(key))
+        return reload(road.actions.checkpoint.state)
+      }
+      async function win(current: Journey, moves: string[] = []) {
+        const battle = createHostBattle(catalog, journeyBattleInput(game, current))
+        const system = new LocalBattleSystem(battle, catalog)
+        const observer = observeBattle(game, current.run, system)
+        try {
+          await system.ready()
+          for (let n = 0; n < 64; n++) {
+            const actions = await system.waitForPendingDecision()
+            if (battle.status === BattleStatus.Ended) break
+            const action = moves[n]
+              ? actions.selections[0].find(
+                  a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === moves[n],
+                )
+              : chooseAction(battle.playerA, battlePolicies.offensive)
+            if (!action) throw Error('Missing skill ' + moves[n])
+            await system.submitAction(action)
+          }
+          expect(battle.status).toBe(BattleStatus.Ended)
+          const won = reload((await observer.settle(current)).campaign)
+          expect(won.run.wins).toBe(current.run.wins + 1)
+          return won
+        } finally {
+          observer.dispose()
+          await system.cleanup()
+        }
+      }
+      async function travel(j: Journey) {
+        const road = roadWindow(game, j)
+        expect(road.event).toBeUndefined()
+        road.actions.execute(road.proceed(road.offers[0].key))
+        let result = await win(reload(road.actions.checkpoint.state))
+        if (result.run.phase.kind === 'capture') {
+          const capture = captureWindow(game, result)
+          capture.actions.execute(capture.pass())
+          result = reload(capture.actions.checkpoint.state)
+        }
+        const market = marketWindow(game, result)
+        market.actions.execute(market.pass())
+        return reload(market.actions.checkpoint.state)
+      }
+      return { c, game, choose, win, reload, travel }
+    }
+  }
+  throw Error('No encounter in ' + id)
+}
+
+it('varies the pursuit gap across seeds and repeats the same booking on reload', () => {
+  const { c } = sample('grass-defense', 'grass')
+  const draw = (seed: string) =>
+    event('grass-defense')
+      .offer({
+        current: c,
+        content,
+        world: content.world!,
+        region: 'grass',
+        chapter: 0,
+        camp: false,
+        openSlots: [2, 3, 4, 6, 8],
+        rng: new GameRng(seed),
+      })!
+      .options[0].contract!.stages.map(s => s.at)
+  const gaps = new Set<number>()
+  for (let i = 0; i < 64; i++) {
+    const stages = draw(String(i))
+    expect(draw(String(i))).toEqual(stages)
+    expect(stages[0]).toBe(2)
+    gaps.add(stages[1] - stages[0] - 1)
+  }
+  expect(gaps).toEqual(new Set([1, 3, 5]))
+})
+
+it('releases pursuit after saving the rescued partner and keeps a separately earned captain reward', async () => {
+  const { c, game, choose, win, reload, travel } = sample(
+    'grass-defense',
+    'grass',
+    c => openSlots(content.world!, c.run)[2] === c.run.wins + 2,
+  )
+  const start = choose(c, 'rescue')
+  expect(start.run.contract?.stages.map(s => s.roster)).toEqual([['pet_zhongjiadujiao'], ['pet_qingfeng']])
+  const saved = await win(start)
+  expect(saved.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_fengyong' } })
+  expect(saved.profile.collection.fengyong.captured).toBe(1)
+  const join = captureWindow(game, saved)
+  join.actions.execute(join.recruit('append'))
+  const post = marketWindow(game, reload(join.actions.checkpoint.state))
+  post.actions.execute(post.pass())
+  let choice = reload(post.actions.checkpoint.state)
+  const destination = start.run.contract!.stages[1].at
+  expect(destination).toBeGreaterThan(c.run.wins + 1)
+  while (choice.run.wins < destination) choice = await travel(choice)
+  const decline = choose(choice, 'decline')
+  expect(decline.run.contract).toBeUndefined()
+  expect(decline.profile.collection.fengyong.captured).toBe(1)
+  expect(decline.run.team.at(-1)?.species).toBe('pet_fengyong')
+  const pursuit = await win(choose(choice, 'accept'))
+  expect(pursuit.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_qingfeng' } })
+  expect(pursuit.profile.collection.fengyong.captured).toBe(2)
+  expect(pursuit.run.recruited).toEqual(['fengyong'])
+  expect(reload(pursuit)).toEqual(pursuit)
+})
+
+it.each([
+  ['water-source', 'water', 'mouth', 'pet_batu', 'pet_xiaoba'],
+  ['water-source', 'water', 'upstream', 'pet_zidian', 'pet_azi'],
+  ['thunder-rescue', 'bug', 'escape', 'pet_zhongjiadujiao', 'pet_dayandujiao'],
+  ['ray', 'water', 'duel', 'pet_leiyi', 'pet_leiyi'],
+  ['kaiser', 'fire', 'duel', 'pet_kaisa', 'pet_kaisa'],
+  ['melody', 'fire', 'follow', 'pet_xiaoemo', 'pet_lilumu'],
+])('replays %s in %s, branch %s, with the right opponent and reward', async (id, area, key, foe, recruit) => {
+  const { c, choose, win } = sample(id, area)
+  const start = choose(c, key)
+  expect(start.run.phase).toMatchObject({
+    kind: 'battle',
+    encounter: { enemies: expect.arrayContaining([expect.objectContaining({ species: foe })]) },
+  })
+  const done = await win(start)
+  expect(done.run.phase).toMatchObject({ kind: 'recruit', attempt: 0, target: { species: recruit } })
+})
+
+it.each([
+  ['ray', 'water', 'pet_leiyi'],
+  ['kaiser', 'fire', 'pet_kaisa'],
+] as const)('requires winning the %s event before a finale recapture', async (id, area, species) => {
+  const { c, game, choose, win, reload } = sample(id, area)
+  const family = game.forSpecies(species)!
+  function encounter(profile: Journey['profile']) {
+    for (const wins of [56, 57]) {
+      const end = addCapsules({ profile, attempts: c.attempts, run: { ...c.run, path: regions, wins } }, 'master')
+      const road = roadWindow(game, end)
+      if (road.offers[0].stop.roster[0] !== species) continue
+      road.actions.execute(road.proceed(road.offers[0].key))
+      return reload(road.actions.checkpoint.state)
+    }
+    throw Error('Missing finale opponent')
+  }
+
+  const first = encounter(c.profile)
+  expect(first.run.phase.kind).toBe('battle')
+  if (first.run.phase.kind !== 'battle') throw Error('Missing battle')
+  const {
+    enemies: [target],
+    capture,
+  } = first.run.phase.encounter
+  if (!capture) throw Error('Missing finale capture parameters')
+  expect(canThrowCapsule(game, first)).toBe(false)
+  expect(journeyBattleInput(game, first).actions).toBeUndefined()
+  expect(() => recordCapture(game, first, target, 1)).toThrow('Unknown partner')
+  expect(() => recordCapture(game, first, target, 0)).toThrow('Missing event recruitment')
+  const forged: Journey = {
+    ...first,
+    run: {
+      ...first.run,
+      wins: first.run.wins + 1,
+      phase: { kind: 'capture', target, attempt: 0, ...capture },
+    },
+  }
+  expect(() => reload(forged)).toThrow('Unavailable capture')
+
+  expect(choose(c, 'pass').profile).toEqual(c.profile)
+  const invited = choose(c, 'duel')
+  expect(canThrowCapsule(game, invited)).toBe(false)
+  expect(invited.profile.collection[family.id]).toBeUndefined()
+  const won = await win(invited)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', attempt: 0, target: { species } })
+  expect(won.profile.collection[family.id].captured).toBe(1)
+
+  const postBattle = captureWindow(game, reload({ ...forged, profile: won.profile }))
+  postBattle.actions.execute(postBattle.throwBall('master'))
+  expect(reload(postBattle.actions.checkpoint.state).profile.collection[family.id].captured).toBe(2)
+
+  const repeat = encounter(won.profile)
+  expect(repeat.run.phase).toEqual(first.run.phase)
+  expect(canThrowCapsule(game, repeat)).toBe(true)
+  const host = new LocalBattleSystem(createHostBattle(catalog, journeyBattleInput(game, repeat)), catalog)
+  const observer = observeBattle(game, repeat.run, host)
+  try {
+    await host.ready()
+    const decision = await host.waitForPendingDecision()
+    const ball = decision.selections[0].find(
+      action => action.type === 'action' && action.action === captureActionId && action.option === 'master',
+    )
+    if (!ball) throw Error('Missing master capsule')
+    await host.submitAction(ball)
+    const caught = reload((await observer.settle(repeat)).campaign)
+    expect(caught.run.phase).toMatchObject({ kind: 'recruit', attempt: 1, target: { species } })
+    expect(caught.run.capsules.master).toBe(0)
+    expect(caught.profile.collection[family.id].captured).toBe(2)
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})
+
+it('keeps the event recruits out of raw, featured, and candy eggs', () => {
+  const { c, game, reload } = sample('ray', 'water')
+  const hatchery = createHatchery(game)
+  const featured = Array.from({ length: 8 }, (_, day) => hatchery.banner(day))
+  expect(new Set(featured)).toEqual(new Set(['lanmiao', 'maoguai']))
+  const p = {
+    ...c.profile,
+    serial: 2,
+    eggs: [
+      { serial: 0, tier: 'legendary', source: 'moves', remaining: 1 },
+      { serial: 1, tier: 'legendary', source: 'legendary', target: featured[0], remaining: 1 },
+    ] satisfies Journey['profile']['eggs'],
+  }
+  const ready = reload({ ...c, profile: p }).profile
+  const hatched = hatchery.victory(ready).hatched.map(pet => pet.family)
+  expect(hatched).toHaveLength(2)
+  expect(hatched.every(id => featured.includes(id))).toBe(true)
+  for (const family of ['leiyi', 'kaisa']) {
+    const pet = { family, nature: 'Hardy', ivs: c.run.team[0].ivs }
+    expect(() => collect(game, p, pet, 'hatch')).toThrow('Family outside egg pools')
+    const owned = collect(game, p, pet, 'capture')
+    const funded = {
+      ...owned,
+      collection: { ...owned.collection, [family]: { ...owned.collection[family], candy: 10 } },
+    }
+    expect(() => hatchery.exchange.execute(funded, [family])).toThrow()
+    for (const source of ['legendary', 'candy'] as const) {
+      const wrong = { ...funded, eggs: [{ ...ready.eggs[1], target: family, source }] }
+      expect(() => reload({ ...c, profile: wrong })).toThrow('Invalid egg target')
+      expect(() => hatchery.victory(wrong)).toThrow('Egg target outside pool')
+    }
+  }
+})
+
+it('exchanges only a common relic for a pre-disclosed eligible move and restores once', () => {
+  const { game, c, choose, reload } = sample('bazaar', 'ground')
+  const offer = roadWindow(game, c).event!.options.find(o => o.key === 'swap-0')!
+  expect(offer.skill).toBeTruthy()
+  const paid = choose(c, offer.key)
+  expect(paid.run.relics).toEqual({})
+  expect(Object.values(paid.run.team[0].gems).flat()).toEqual([offer.skill])
+  expect(roadWindow(game, reload(paid)).event).toBeUndefined()
+  expect(() => choose(paid, offer.key)).toThrow()
+  expect(c.run.relics).toEqual({ baton: 1 })
+  c.run.relics = { 'treasure-bowl': 1 }
+  expect(roadWindow(game, c).event).toBeUndefined()
+})
+
+it('keeps the Phoenix Cup prize after declining the final and offers the promised recruit after victory', async () => {
+  const { c, game, choose, win } = sample('garden', 'bug', s => {
+    const road = roadWindow({ ...content, events: [event('garden')] }, s)
+    road.actions.execute(road.choose('fruit'))
+    return !!road.actions.checkpoint.state.run.contract
+  })
+  const prize = choose(c, 'fruit')
+  expect(prize.run.wins).toBe(c.run.wins)
+  expect(prize.run.team.at(-1)?.species).toBe('pet_bifu')
+  expect(roadWindow(game, prize).event?.title).toBe('凤凰杯决赛')
+  expect(choose(prize, 'decline').profile).toEqual(prize.profile)
+  const final = await win(choose(prize, 'accept'))
+  expect(final.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_fenni' } })
+})
+
+it('makes the bounty an exclusive choice between hatching and a non-shiny hidden recruit', async () => {
+  const { c, choose, win } = sample('bounty', 'water')
+  const hunt = choose(c, 'egg')
+  const egg = await win(hunt)
+  expect(egg.profile.eggs).toHaveLength(1)
+  expect(egg.run.phase.kind).toBe('reward')
+  const promise = choose(c, 'befriend')
+  const recruit = await win(promise)
+  const target = promise.run.contract!.stages[0]
+  expect(target.roster).toEqual(hunt.run.contract!.stages[0].roster)
+  expect(target.recruitHidden).toBeTruthy()
+  expect(recruit.profile.eggs).toEqual([])
+  expect(recruit.run.phase).toMatchObject({
+    kind: 'recruit',
+    target: { skills: expect.arrayContaining([target.recruitHidden]) },
+  })
+  const f = content.forSpecies(target.recruit!)!
+  expect(recruit.profile.collection[f.id].hidden).toContain(target.recruitHidden)
+  expect(recruit.profile.collection[f.id].shiny).toBeFalsy()
+})
+
+it('offers four gates and both twin orders on a fresh profile without committing a missing second slot', () => {
+  const { c } = sample('ingvar', 'grass')
+  const gate = event('ingvar')
+  const campaign = standardCampaign(content, 'profile')
+  const team = launch(
+    content,
+    campaign,
+    c.run.seed,
+    ['dilan', 'xiuxiu', 'laao'].map(k => starterOptions(content, campaign.profile, k).choice),
+  ).run.team
+  c.run.team = team
+  c.run.lead = team[0].id
+  const seen = new Set<string>()
+  for (let i = 0; i < 80; i++) {
+    const ctx: EventContext = {
+      current: c,
+      content,
+      region: 'grass',
+      chapter: 0,
+      camp: false,
+      rng: new GameRng('gate' + i),
+      openSlots: openSlots(content.world!, c.run),
+      world: content.world!,
+    }
+    const offer = gate.offer(ctx)!
+    const stages = offer.options[0].contract!.stages
+    seen.add(stages[0].recruit!)
+    if (stages.length > 1) {
+      expect(stages[1].optional).toBe(true)
+      expect(new Set(stages.map(s => s.recruit))).toEqual(new Set(['pet_kate', 'pet_kaluo']))
+    }
+    expect(gate.offer({ ...ctx, openSlots: [2] })!.options[0].contract!.stages).toHaveLength(1)
+  }
+  expect(seen).toEqual(new Set(['pet_tangni', 'pet_daerhou', 'pet_chilunying', 'pet_xiaojie', 'pet_kate', 'pet_kaluo']))
+})
+
+it('keeps both independent Twin Gate recruits after resuming a second invitation', async () => {
+  const { c, game, choose, reload, win, travel } = sample('ingvar', 'grass', s => {
+    const road = roadWindow({ ...content, events: [event('ingvar')] }, s)
+    road.actions.execute(road.choose('enter'))
+    return road.actions.checkpoint.state.run.contract?.stages[1]?.at === s.run.wins + 2
+  })
+  function join(s: Journey) {
+    const capture = captureWindow(game, s)
+    capture.actions.execute(capture.recruit('append'))
+    return reload(capture.actions.checkpoint.state)
+  }
+  const first = join(await win(choose(c, 'enter')))
+  const reward = marketWindow(game, first)
+  reward.actions.execute(reward.pass())
+  const next = await travel(reload(reward.actions.checkpoint.state))
+  const decline = choose(next, 'decline')
+  expect(decline.run.team).toEqual(next.run.team)
+  expect(decline.run.team.map(m => m.id)).toEqual(first.run.team.map(m => m.id))
+  expect(decline.run.contract).toBeUndefined()
+  const both = join(await win(choose(next, 'accept')))
+  expect(both.run.wins).toBe(c.run.wins + 3)
+  expect(new Set(both.run.team.slice(1).map(m => m.species))).toEqual(new Set(['pet_kate', 'pet_kaluo']))
+})
+
+it('checks actual skill use for the two-element egg challenge', async () => {
+  const { c, choose, win } = sample('kirin', 'grass', s => {
+    s.run.team[0].skills = ['skill_sashui', 'skill_paida']
+    return true
+  })
+  const start = choose(c, 'awaken')
+  const ordinary = await win(start, ['skill_paida'])
+  expect(ordinary.run.phase.kind).toBe('reward')
+  const matched = await win(start, ['skill_sashui', 'skill_paida'])
+  expect(matched.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_yuandan' } })
+})
+
+it.each([
+  ['phoenix-kitchen', 'fire', 'pet_loulan'],
+  ['phoenix-fishing', 'water', 'pet_ruike'],
+])('awards %s without a final', (id, region, guest) => {
+  const { c, choose } = sample(id, region, s => {
+    const road = roadWindow({ ...content, events: [event(id)] }, s)
+    road.actions.execute(road.choose('fruit'))
+    return !road.actions.checkpoint.state.run.contract
+  })
+  const after = choose(c, 'fruit')
+  expect(after.run.team.at(-1)?.species).toBe(guest)
+  expect(after.run.wins).toBe(c.run.wins + 1)
+})
+
+it('delivers the airfield letter directly or receives the forwarded postcard once after restore', () => {
+  const regions = [...world.regions, { ...world.regions[0], id: 'fly' }]
+  const game = prepareExpedition(
+    {
+      world: { ...world, origins: ['fly'], regions },
+      config: { ...config, families },
+      groups,
+      events: [event('post'), event('postcard')],
+    },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const campaign = standardCampaign(game, 'letter')
+  const s = launch(game, campaign, 'airfield', [starterOptions(game, campaign.profile, 'dilan').choice])
+  s.run.path = ['fly']
+  const checkpoint = (c: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, c)))).campaign)
+  function choose(c: Journey, key: string) {
+    const road = roadWindow(game, c)
+    road.actions.execute(road.choose(key))
+    return checkpoint(road.actions.checkpoint.state)
+  }
+  for (const wins of [2, 3, 4]) {
+    s.run.wins = wins
+    if (roadWindow(game, s).event?.id === 'post') break
+  }
+  expect(roadWindow(game, s).event?.id).toBe('post')
+  expect(choose(s, 'clock').run.scoutedUntil).toBe(20)
+  const sent = choose(s, 'post')
+  expect(sent.run.wins).toBe(s.run.wins + 1)
+  expect(sent.profile).toEqual(s.profile)
+  const camp = checkpoint({ ...sent, run: { ...sent.run, wins: 10 } })
+  expect(roadWindow(game, camp).event?.id).toBe('postcard')
+  const read = choose(camp, 'read')
+  expect(read.run.spentInvites).toContain('postcard')
+  expect(roadWindow(game, read).event).toBeUndefined()
+})
+
+it('keeps the marked teammate across a save and grants the reply once without consuming a battle', () => {
+  const { c, choose } = sample('friendship', 'grass')
+  const marked = choose(c, c.run.lead)
+  expect(marked.run.friendship).toEqual({ at: c.run.wins + 2, member: c.run.lead })
+  const game = { ...content, events: [event('friendship'), event('friendship-response')] }
+  const checkpoint = (s: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, s)))).campaign)
+  const arrive = (wins: number) => roadWindow(game, checkpoint({ ...marked, run: { ...marked.run, wins } }))
+  expect(arrive(c.run.wins + 1).event).toBeUndefined()
+  const road = arrive(c.run.wins + 2)
+  expect(road.event?.id).toBe('friendship-response')
+  road.actions.execute(road.choose('read'))
+  const complete = checkpoint(road.actions.checkpoint.state)
+  expect(complete.run.wins).toBe(c.run.wins + 2)
+  expect(complete.run.friendship).toBeUndefined()
+  expect(complete.run.team[0].evs.hp).toBe(c.run.team[0].evs.hp + 10)
+  expect(roadWindow(game, complete).event).toBeUndefined()
+})
+
+function healthyReserve(game: typeof content, state: Journey) {
+  const campaign = standardCampaign(game, 'profile')
+  return launch(game, campaign, `${state.run.seed}-reserve`, [starterOptions(game, campaign.profile, 'xiuxiu').choice])
+    .run.team[0]
+}
+
+it.each([0, 0.25])('offers flower nectar at the chapter exit after reload with starting HP %s', hp => {
+  const { c, choose } = sample('starlight', 'bug')
+  c.run.team[0].hp = hp
+  if (hp === 0) c.run.team.push(healthyReserve(content, c))
+  const scene = choose(c, 'escort')
+  expect(scene.profile.discoveries).toMatchObject([{ species: 'pet_xingxiaopiao' }])
+  expect(scene.run.wins).toBe(c.run.wins + 1)
+  const pollinated = choose(c, 'pollen')
+  const game = { ...content, events: [event('starlight'), event('starlight-bloom')] }
+  const checkpoint = (s: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, s)))).campaign)
+  expect(pollinated.profile).toEqual(c.profile)
+  const camp = checkpoint({ ...pollinated, run: { ...pollinated.run, wins: 48 } })
+  const road = roadWindow(game, camp)
+  expect(road.event?.id).toBe('starlight-bloom')
+  road.actions.execute(road.choose(c.run.lead))
+  const healed = checkpoint(road.actions.checkpoint.state)
+  expect(healed.run.team[0].hp).toBe(hp + 0.5)
+  expect(healed.run.wins).toBe(48)
+  expect(roadWindow(game, healed).event).toBeUndefined()
+})
+
+it.each([
+  ['ice-mail', 'rescue', 'ice', 'ice-mail-arrival', 'ice'],
+  ['traveller', 'travel', 'grass', 'traveller-arrival', 'traveller'],
+] as const)('carries %s through a saved route choice and settles at most once', (id, key, target, arrival, kind) => {
+  const areas = [
+    { ...world.regions[0], id: 'water', exits: ['grass', 'ice', 'fire'] },
+    { ...world.regions[0], id: 'grass', exits: ['ground'] },
+    { ...world.regions[0], id: 'ice', exits: ['ground'] },
+    { ...world.regions[0], id: 'fire', exits: ['ground'] },
+    { ...world.regions[0], id: 'ground', exits: ['fire', 'grass'] },
+    ...world.regions.slice(4),
+  ]
+  const game = prepareExpedition(
+    {
+      world: { ...world, origins: ['water'], regions: areas },
+      config: { ...config, families },
+      groups,
+      events: [event(id), event(arrival)],
+    },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const campaign = standardCampaign(game, 'route-errand')
+  const c = launch(game, campaign, id, [starterOptions(game, campaign.profile, 'dilan').choice])
+  c.run.path = ['water']
+  c.run.team[0].hp = 0.5
+  const reload = (state: Journey) =>
+    journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, state)))).campaign)
+  for (const at of [2, 3, 4]) {
+    c.run.wins = at
+    if (roadWindow(game, c).event?.id === id) break
+  }
+  const offer = roadWindow(game, c)
+  expect(offer.event?.id).toBe(id)
+  offer.actions.execute(offer.choose(key))
+  const pending = reload(offer.actions.checkpoint.state)
+  expect(pending.run.routeErrand).toEqual({ kind, chapter: 1 })
+  const branch = roadWindow(game, reload({ ...pending, run: { ...pending.run, wins: 10 } }))
+  expect(branch.offers.some(o => o.path.at(-1) !== target)).toBe(true)
+  const chosen = branch.offers.find(o => o.path.at(-1) === target)!
+  branch.actions.execute(branch.proceed(chosen.key))
+  const battle = reload(branch.actions.checkpoint.state)
+  const arrived = reload({ ...battle, run: { ...battle.run, wins: 11, phase: { kind: 'road' } } })
+  if (kind === 'ice') {
+    arrived.run.team[0].hp = 0
+    arrived.run.team.push(healthyReserve(content, arrived))
+  }
+  const result = roadWindow(game, arrived)
+  expect(result.event?.id).toBe(arrival)
+  result.actions.execute(result.choose(kind === 'ice' ? arrived.run.lead : 'join'))
+  const settled = reload(result.actions.checkpoint.state)
+  if (kind === 'ice') expect(settled.run.team[0].hp).toBe(0.25)
+  else expect(settled.run.team.at(-1)?.species).toBe('pet_abao')
+  expect(roadWindow(game, settled).event).toBeUndefined()
+})
+
+it('opens the penitence memory once and preserves its story and reward across saves', () => {
+  const { c, game, choose } = sample('satan-dawn', 'ground')
+  const read = choose(c, 'read')
+  expect(read.profile.tickets.plus).toBe(c.profile.tickets.plus + 1)
+  expect(read.profile.discoveries).toEqual([{ species: 'pet_sadan', source: expect.stringContaining('忏悔魔芯') }])
+  expect(read.run.wins).toBe(c.run.wins + 1)
+  expect(roadWindow(game, read).event).toBeUndefined()
+})
+
+it('allows following the gems to recruit an Yite in place of a wild encounter', () => {
+  const { c, choose } = sample('yite-trail', 'ground')
+  const adopted = choose(c, 'adopt')
+  expect(adopted.run.wins).toBe(c.run.wins + 1)
+  expect(adopted.run.team.at(-1)?.species).toBe('pet_yite')
+  expect(adopted.profile.collection.yite.captured).toBe(1)
+})
+
+it('offers the laboratory on the first visit without a flame contest record', () => {
+  const { c, choose } = sample('yite-research', 'ground')
+  expect(choose(c, 'adopt').run.team.at(-1)?.species).toBe('pet_yite')
+})
+
+it('offers only the selected directed families and stages gem rewards by chapter', () => {
+  const { rewards } = content
+  const gems = rewards.items.filter(d => d.gem)
+  expect(new Set(gems.map(d => d.gem!.family))).toEqual(
+    new Set([
+      'heavy',
+      'haste',
+      'steady',
+      'salvo',
+      'overload',
+      'echo',
+      'breakthrough',
+      'spark',
+      'starlight',
+      'retry',
+      'substitute',
+      'imprint',
+      'mark-retain',
+    ]),
+  )
+  expect(gems.every(d => d.bind?.mode === 'choice')).toBe(true)
+  expect(
+    rewards.items
+      .filter(d => d.partnerGem)
+      .map(d => d.partnerGem!.id)
+      .sort(),
+  ).toEqual(['barrage', 'berserk', 'resolve', 'resonance', 'survival'])
+  expect(rewards.items.some(d => d.id === 'resonator')).toBe(false)
+  const { c } = sample('bazaar', 'ground')
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const counts = Array.from({ length: 6 }, () => [0, 0, 0, 0])
+  for (let i = 0; i < 12; i++) {
+    c.run.seed = 'gem-roll-' + i
+    for (let wins = 1; wins <= 56; wins++) {
+      c.run.wins = wins
+      const phase = marketWindow(content, c).actions.checkpoint.state.run.phase
+      if (phase.kind !== 'reward' || !phase.offers) throw Error('missing offers')
+      const board = phase.offers
+      const stats = counts[[10, 20, 30, 40, 48, 56].findIndex(end => wins <= end)]
+      for (const id of [...board.free, ...board.shelf]) {
+        const item = rewards.item(id)
+        if (item.category !== 'gem') continue
+        expect(wins).toBeGreaterThan(item.partnerGem ? 30 : 20)
+        if (item.gem) expect(board.choices?.[id]?.length).toBeGreaterThan(0)
+        stats[(board.free.includes(id) ? 0 : 2) + Number(!!item.partnerGem)]++
+      }
+    }
+  }
+  expect(counts.slice(0, 2)).toEqual([
+    [0, 0, 0, 0],
+    [0, 0, 0, 0],
+  ])
+  expect(counts[2][2]).toBeGreaterThan(0)
+  expect(counts[3][3]).toBeGreaterThan(0)
+  expect(counts[2][0]).toBeGreaterThan(0)
+  expect(counts[3][1]).toBeGreaterThan(0)
+})

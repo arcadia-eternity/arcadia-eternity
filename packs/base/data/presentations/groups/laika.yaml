@@ -114,12 +114,12 @@
   target:
     kind: marks
     id: mark_ability_yexing_hp_comparison
-  icon: mark:default-ability
+  icon: mark:mark_ability_yexing_hp_comparison
 - id: marks.mark_emblem_xianxue
   target:
     kind: marks
     id: mark_emblem_xianxue
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_xianxue
 - id: species.pet_laika
   target:
     kind: species

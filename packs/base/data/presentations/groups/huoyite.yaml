@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_guore
-  icon: mark:default-ability
+  icon: mark:mark_ability_guore
 - id: marks.mark_emblem_yanbao
   target:
     kind: marks
     id: mark_emblem_yanbao
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_yanbao
 - id: marks.mark_bumiezhihuo
   target:
     kind: marks

@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_heidong
-  icon: mark:default-ability
+  icon: mark:mark_ability_heidong
 - id: marks.mark_emblem_ciyuan
   target:
     kind: marks
     id: mark_emblem_ciyuan
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_ciyuan
 - id: marks.mark_tezhilingyu
   target:
     kind: marks

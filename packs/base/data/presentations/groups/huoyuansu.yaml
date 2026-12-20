@@ -111,9 +111,9 @@
   target:
     kind: marks
     id: mark_ability_lieyan
-  icon: mark:default-ability
+  icon: mark:mark_ability_lieyan
 - id: marks.mark_emblem_dianran
   target:
     kind: marks
     id: mark_emblem_dianran
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_dianran

@@ -31,3 +31,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/96.png
   sha256: ab28b60d18e8985a5cd4674549962010c58d0c5fc08a18f82839cb2d7ca6428f
+- id: mark:mark_ability_guangming
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1044.png
+  sha256: 76c261b955d7d223ee3ab58df2a553206e2a0f7100fe958ff16f746d00cdca1b
+- id: mark:mark_emblem_guangming
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300044.png
+  sha256: 0b0b2514d053f1755547b91d9fae1373e8ee24ddc505e0cf512cca250914ae5a

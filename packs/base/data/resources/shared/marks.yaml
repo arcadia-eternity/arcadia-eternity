@@ -407,3 +407,7 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/global_xingyu.png
   sha256: d59819e91455b12e94802618cce83e1de858af6e68ad8cbe9157e085b40afdec
+- id: mark:mark_emblem_zhongji
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300039.png
+  sha256: e6e34320aa4cc64a1a7e04ffcd5b932ef16cdff360cc62520029e613165237cf

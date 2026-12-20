@@ -47,3 +47,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/82.png
   sha256: 7453529850d5336f914e83ee9f27653e38136d33a1c5aa303cd94c14d9c13ebc
+- id: mark:mark_ability_shahe
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1034.png
+  sha256: 3d71216ead23a22e44564049de9fb6204449527c5a10ddfcb3bd2987aa632bd8
+- id: mark:mark_emblem_shahe
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300034.png
+  sha256: 068c66dcb37dbf6463929d14e68583208a723dd3c86381a2bef0e48894479f3c

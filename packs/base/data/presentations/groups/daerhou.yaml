@@ -124,9 +124,9 @@
   target:
     kind: marks
     id: mark_ability_gaozhan
-  icon: mark:default-ability
+  icon: mark:mark_ability_gaozhan
 - id: marks.mark_emblem_quanzhi
   target:
     kind: marks
     id: mark_emblem_quanzhi
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_quanzhi

@@ -55,3 +55,11 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/markImage/3386.png
   sha256: 82972df0ad8c7841f7582193ede7e55175ff85ff86726cfa60fceb1628743b26
+- id: mark:mark_ability_bingyao
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1136.png
+  sha256: 97737874811c075dcc3926d8215c785a7ea94faa3e2e885d0d57f5ec232bf5ee
+- id: mark:mark_emblem_bingmo
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300136.png
+  sha256: 2a943b4740837997471805b24c1010a5f7773828a9ffad2decda8fa6815d7b69

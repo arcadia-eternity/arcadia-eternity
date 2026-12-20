@@ -26,7 +26,9 @@ Release Please 根据改动路径维护一个发行 PR，客户端和官方内�
 
 基础包只发布内容和推荐方案。默认环境 `@arcadia-eternity/environment-default`、120 资质环境 `@arcadia-eternity/environment-training-120` 和随机对战环境 `@arcadia-eternity/environment-random-battle` 各自发布 npm 归档，单向依赖精确版本的基础包。宿主维护随附名单。常规内容发行使用 `data-pack-base-vX.Y.Z` 协调整批版本，`pack-content` 校验四份独立归档，`publish-content` 先发布基础包，再发布各环境包。
 
-默认、120 资质和随机对战环境在 `arcadiaShippedDependencies` 中锁定黄金十二宫、七宗炼狱、天宫四宿的相同 npm 精确版本。发行时写入 npm `dependencies`。Web、桌面和服务器从 `packages/pack-loader/src/npm/shipped/` 读取与 npm 一致的归档，离线安装时保留 npm 地址和完整性摘要。基础内容包保持独立。
+默认、120 资质和随机对战环境在 `arcadiaShippedDependencies` 中锁定黄金十二宫、七宗炼狱、天宫四宿的相同 npm 精确版本。发行时写入 npm `dependencies`。构建 pack-loader 时，`scripts/prepare-shipped.mjs` 根据 `src/npm/shipped/lock.json` 和远征的 `standard-packages.json` 下载社区包并校验 SHA-512。校验通过的本地缓存可以离线复用。Web、桌面和服务器仍使用内置归档。
+
+更新社区包时只提交版本、来源、摘要和环境配置，不提交 `.tgz`。影灵的幻视由 `packages/expedition/content/phantom/` 的源码和素材生成。修改后在仓库根目录执行 `node packages/pack-loader/scripts/prepare-shipped.mjs --update-phantom`，核对并提交更新后的摘要。
 
 更新补充包时，先验证对应提交的 CI、发行标签和归档中的预构建效果。从 npm `dist.tarball` 下载归档，核对 `dist.integrity` 和发行版 `SHA512SUMS`，替换 `.tgz` 并同步 `lock.json` 中的提交、版本、下载地址及 SHA-512。每个环境的 `recipes[id]` 为 `digestJson({ ...arcadiaEnvironment, packages: { ...dependencies, ...arcadiaShippedDependencies } })`，其中基础包保持 `workspace:*` 占位，执行时单独校验所选基础包的材料摘要。调整入池范围或更换归档都需要重新核准摘要并随宿主发布。`pack-content` 会以完整依赖验证池内引用。
 

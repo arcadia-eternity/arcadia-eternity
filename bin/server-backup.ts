@@ -81,10 +81,17 @@ export function inspectServerBackup(value: unknown): BackupSummary {
   const serverId = string(backup.serverId),
     workspace = object(backup.workspace),
     storage = object(backup.storage)
-  if (workspace.format !== 'arcadia.workspace-snapshot/2' || storage.formatVersion !== 1 || storage.schemaVersion !== 1)
+  if (
+    workspace.format !== 'arcadia.workspace-snapshot/2' ||
+    storage.formatVersion !== 1 ||
+    (storage.schemaVersion !== 1 && storage.schemaVersion !== 2)
+  )
     fail('UNSUPPORTED_SERVER_BACKUP')
   const workspaceId = string(workspace.workspaceId),
-    records = object(storage.records)
+    records = { ...(storage.schemaVersion === 1 ? { expeditionSaves: [] } : {}), ...object(storage.records) } as Record<
+      string,
+      unknown
+    >
   const maps = Object.fromEntries(collections.map(name => [name, uniqueRecords(records[name])])) as Record<
     (typeof collections)[number],
     Map<string, StoredRecord>
@@ -364,6 +371,7 @@ function cloneStorage(snapshot: StorageSnapshot, workspaceId: string) {
     'grants',
     'credentials',
     'sessions',
+    'expeditionSaves',
     'operations',
     'audit',
     'retentions',

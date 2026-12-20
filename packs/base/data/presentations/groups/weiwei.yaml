@@ -115,7 +115,7 @@
   target:
     kind: marks
     id: mark_emblem_pifeng
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_pifeng
 - id: species.pet_weiwei
   target:
     kind: species
@@ -152,4 +152,4 @@
   target:
     kind: marks
     id: mark_ability_meiwei
-  icon: mark:default-ability
+  icon: mark:mark_ability_meiwei

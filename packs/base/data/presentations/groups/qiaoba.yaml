@@ -3,12 +3,12 @@
   target:
     kind: marks
     id: mark_ability_qiaoba
-  icon: mark:default-ability
+  icon: mark:mark_ability_qiaoba
 - id: marks.mark_emblem_qiaoba
   target:
     kind: marks
     id: mark_emblem_qiaoba
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_qiaoba
 - id: skills.skill_chongji
   target:
     kind: skills

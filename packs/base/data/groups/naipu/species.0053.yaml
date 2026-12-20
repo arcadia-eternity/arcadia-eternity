@@ -86,7 +86,7 @@
       hidden: false
     - skill_id: skill_chaoxizanmeishi
       level: 60
-      hidden: true
+      hidden: false
     - skill_id: skill_liudong
       level: 60
       hidden: true

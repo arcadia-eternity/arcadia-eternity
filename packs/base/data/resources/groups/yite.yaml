@@ -15,3 +15,7 @@
   kind: image
   source: https://seer2-resource.yuuinih.com/png/pet/91.png
   sha256: 56e72f650a29c5d74a335b0405ae87d02865acc693eb5a6e25964b3637dfb331
+- id: mark:mark_ability_sucheng
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1039.png
+  sha256: 60803dce477c29d59016e247c6dbb10c7ddf84d64f1bf2da5eadd86821016e33

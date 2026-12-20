@@ -13,6 +13,7 @@
   effect:
     - effect_mark_lanbaoshizhiguang_add_200_fixed_damage
 - id: mark_shahezhili
+  tags: [duration:self-buff, beneficial]
   config:
     durationClock: { kind: petAction, bind: owner }
     duration: 5

@@ -51,3 +51,11 @@
   kind: audio
   source: https://seer2-resource.yuuinih.com/sound/pet/360.mp3
   sha256: d5d28822a3f9116c780d0d539f89d3e1144c201bbbac34de1ed6c0aafae2d3e6
+- id: mark:mark_ability_weishe
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/feature/1181.png
+  sha256: 47ee646815f164ebf651a1583297028d6c3b2c5496de19d73be9670e305abd53
+- id: mark:mark_emblem_leidian
+  kind: image
+  source: https://seer2-resource.yuuinih.com/png/emblem/300181.png
+  sha256: 885df9d19b6be99c89e47706b3134af796fe1f43bbbe375e6b95ff0b03ebaf12

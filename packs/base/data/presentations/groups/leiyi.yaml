@@ -120,9 +120,9 @@
   target:
     kind: marks
     id: mark_ability_leishen
-  icon: mark:default-ability
+  icon: mark:mark_ability_leishen
 - id: marks.mark_emblem_juexing
   target:
     kind: marks
     id: mark_emblem_juexing
-  icon: mark:default-emblem
+  icon: mark:mark_emblem_juexing
