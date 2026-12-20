@@ -16,7 +16,8 @@ export const counters = {
       d.category === 'effort' ||
       d.category === 'chip' ||
       d.category === 'nature' ||
-      (d.category === 'training' && d.id !== 'training.level'),
+      d.category === 'training' ||
+      (d.category === 'experience' && d.id !== 'training.level'),
   },
 }
 export type Counter = keyof typeof counters

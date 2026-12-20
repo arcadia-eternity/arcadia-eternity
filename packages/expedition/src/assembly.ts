@@ -1,4 +1,4 @@
-import { readNatureCatalog } from '@arcadia-eternity/const'
+import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
 import { chipRewards, type ChipLevels } from './standard/chips'
 import {
@@ -8,6 +8,7 @@ import {
   tailwindMark,
   tailwindEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/world/objectives'
+import { chapterFor, scheduledLevel } from './world/schedule'
 import { breaks } from './world/registry'
 import { specialtyItems } from './rewards/counters'
 import { memoryRewards } from './standard/memory'
@@ -77,6 +78,17 @@ export interface ExpeditionPack {
 }
 
 export type ExpeditionSource = ExpeditionPack | ((index: ContentIndex) => ExpeditionPack)
+function experienceWeight(wins: number, team: readonly { level: number }[], world?: WorldDefinition) {
+  if (!team.some(m => m.level < trainingLimits.level)) return 0
+  const phase = [0.8, 1, 1.2, 1.3, 1.5, 1, 0.5][chapterFor(Math.max(0, wins - 1))]
+  const nearCap = team.filter(m => m.level >= trainingLimits.level - 2).length
+  if (nearCap * 3 >= team.length * 2) return phase * 0.5
+  if (!world || !wins) return phase
+  const baseline = scheduledLevel(world, wins)
+  const behind = team.filter(m => baseline - m.level >= 5).length
+  return phase * (behind >= 3 ? 1.5 : behind === 2 ? 1.25 : 1)
+}
+
 export function prepareExpedition(
   source: ExpeditionSource,
   base: ContentPrototypeData,
@@ -100,6 +112,7 @@ export function prepareExpedition(
       revision: standardEconomy.revision + '-journey-11',
       partnerShare: 0.55,
       drawWeight(item, wins, team) {
+        if (item.category === 'experience') return experienceWeight(wins, team, pack.world)
         if (item.drawPool === 'revive') {
           const fainted = Math.min(3, team.filter(m => m.hp === 0).length)
           if (item.id === 'revive') return fainted * (wins <= breaks[2] ? 1.5 : wins <= breaks[4] ? 1 : 0.6)

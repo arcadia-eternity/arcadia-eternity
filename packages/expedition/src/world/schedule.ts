@@ -2,7 +2,7 @@ import { GameRng } from '@arcadia-eternity/battle/engine'
 import { trainerStop } from '../standard/trainers'
 import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
-import { breaks, type Site, type World } from './registry'
+import { breaks, type Site, type World, type WorldDefinition } from './registry'
 
 type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream' | 'themedTrainers' | 'contracts'>
 export interface Stop {
@@ -113,6 +113,18 @@ export function clue(world: World, position: Position, path: string[]) {
   const [target] = schedule(world, { ...position, wins: battle - 1 }, path)
   return { battle, location: target.location, species: target.roster[0] }
 }
+// One-based itinerary slot. Optional event replacements do not change the baseline.
+export function scheduledLevel(spec: WorldDefinition, slot: number) {
+  const chapter = chapterFor(slot - 1)
+  if (chapter === 6) return spec.ending[slot - breaks[6] - 1]
+  const local = slot - breaks[chapter]
+  const length = breaks[chapter + 1] - breaks[chapter]
+  const tuning = spec.chapters[chapter]
+  if (local === length) return tuning.challenge
+  const base = Math.round(tuning.first + ((tuning.last - tuning.first) * (local - 1)) / (length - 2))
+  return base + (local === 5 && !tuning.trainers.includes(local) ? 2 : 0)
+}
+
 export function schedule(world: World, position: Position, path: string[]): Stop[] {
   const { wins, seed } = position
   const chapter = chapterFor(wins)
@@ -122,7 +134,7 @@ export function schedule(world: World, position: Position, path: string[]): Stop
   const local = wins - breaks[chapter] + 1
   const length = breaks[chapter + 1] - breaks[chapter]
   const tuning = world.spec.chapters[chapter]
-  const level = Math.round(tuning.first + ((tuning.last - tuning.first) * (local - 1)) / (length - 2))
+  const level = scheduledLevel(world.spec, wins + 1)
   const rng = (label: string) => stream(seed, path, label)
   const single = (site: Site, level: number): Pick<Stop, 'location' | 'region' | 'roster' | 'id' | 'level'> => ({
     region,
@@ -133,7 +145,7 @@ export function schedule(world: World, position: Position, path: string[]): Stop
   })
   if (local === length) {
     const leader = rng('leader').shuffle([...area.leaders])[0]
-    return [{ ...single(leader, tuning.challenge), kind: 'leader', capture: 0.35 }]
+    return [{ ...single(leader, level), kind: 'leader', capture: 0.35 }]
   }
   if (tuning.trainers.includes(local)) {
     if (position.themedTrainers) return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local))]
@@ -163,12 +175,11 @@ export function schedule(world: World, position: Position, path: string[]): Stop
   const promised = slots.length - 2
   const site =
     target && cursor === promised ? target : pool[(cursor - Number(!!target && cursor > promised)) % pool.length]
-  const wildLevel = level + Number(local === 5) * 2
   const wild: Stop = {
-    ...single(site, wildLevel),
+    ...single(site, level),
     id: site.location,
     kind: 'wild',
-    roster: [world.form(site.species, wildLevel)],
+    roster: [world.form(site.species, level)],
     ordinary: common.includes(site),
     capture: site === target ? 0.25 : 0.45,
   }

@@ -52,7 +52,7 @@ const entries = computed(() => {
       ? 'partner'
       : item.gem
         ? 'gem'
-        : ['training', 'effort', 'chip', 'emblem', 'nature'].includes(item.category)
+        : ['training', 'experience', 'effort', 'chip', 'emblem', 'nature'].includes(item.category)
           ? 'upgrade'
           : 'supply'
     rows.push({

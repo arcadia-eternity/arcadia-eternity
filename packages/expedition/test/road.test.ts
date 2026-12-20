@@ -15,6 +15,7 @@ import {
   standardCampaign,
   starterOptions,
   registerExpedition,
+  prepareExpedition,
   restore,
   roadWindow,
   marketWindow,
@@ -28,7 +29,7 @@ import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, forecast } from '../src/world/schedule'
-import { groups, index, config } from './base'
+import { groups, index, config, data } from './base'
 import { installedTrials } from '../src/standard/trials'
 import { standardProgression } from '../src/standard/pack'
 
@@ -951,4 +952,33 @@ it('preserves progress, evolves on item use and validates the resulting save', (
   expect(() => checkpointFor(game, owner, 2, next)).toThrow(/Experience/)
   expect(experienceAt(59)).toBe(199999)
   expect(experienceAt(100)).toBe(1059860)
+})
+
+it('weights the experience pool by route slot and the needs of all six members', () => {
+  const world = { ...spec, ...standardProgression }
+  const { rewards } = prepareExpedition(
+    { config: { ...config, families: game.families }, groups, world },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const weight = (wins: number, levels: number[], id = 'training.level') =>
+    rewards.drawWeight!(
+      rewards.item(id),
+      wins,
+      levels.map(level => ({ level, hp: 1 })),
+    )
+  const full = (level: number) => Array(6).fill(level)
+  expect(rewards.item('training.level').category).toBe('experience')
+  expect(rewards.item('training.iv.basic').category).toBe('training')
+  expect([1, 10, 11, 20, 21, 30, 31, 40, 41, 48, 49, 56, 57, 59].map(n => weight(n, full(97)))).toEqual([
+    0.8, 0.8, 1, 1, 1.2, 1.2, 1.3, 1.3, 1.5, 1.5, 1, 1, 0.5, 0.5,
+  ])
+  // Slot 52 is a level 97 trainer.
+  expect(weight(52, [92, 93, 93, 93, 93, 93])).toBe(1)
+  expect(weight(52, [92, 92, 93, 93, 93, 93])).toBe(1.25)
+  expect(weight(52, full(92), 'exp.200243')).toBe(1.5)
+  expect(weight(52, [98, 98, 99, 100, 97, 97])).toBe(0.5)
+  expect(weight(52, full(100))).toBe(0)
+  expect(weight(52, full(92), 'training.iv.basic')).toBe(1)
 })

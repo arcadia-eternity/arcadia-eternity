@@ -141,7 +141,7 @@ function trainingReward(
     id,
     title,
     rarity,
-    category: 'training',
+    category: 'experience',
     detail,
     targets: r =>
       r.wins < first || r.wins > last
@@ -179,7 +179,8 @@ export const standardEconomy: Economy = {
   preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
   base: wins => 100 + 10 * (wins - 1),
   weights: {
-    training: 15,
+    training: 7,
+    experience: 8,
     effort: 3,
     relic: 12,
     medicine: 12,

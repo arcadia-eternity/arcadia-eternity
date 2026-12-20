@@ -103,7 +103,7 @@ it('weights healing and revival by team condition and chapter', () => {
     rewards.drawWeight!(
       rewards.item(id),
       wins,
-      health.map(hp => ({ hp })),
+      health.map(hp => ({ hp, level: 50 })),
     )
   for (const id of ['revive', 'revive.full']) {
     expect(rewards.item(id).drawPool).toBe('revive')
