@@ -50,7 +50,9 @@ it('raises team and family IVs independently and caps supreme fruit at 31', () =
     run: { team: [{ id: 'lead', species: 'evolved', ivs }], relics: {} },
     profile: { collection: { base: { best, candy: 2 } } },
   } as unknown as Journey
-  const supreme = standardRewards.item('training.iv.supreme').apply(c, 'lead', standardRewards.benefits(c.run), content)
+  const supreme = standardRewards
+    .item('training.iv.supreme')
+    .apply(c, 'lead/hp', standardRewards.benefits(c.run), content)
   expect(supreme.run.team[0].ivs.hp).toBe(13)
   expect(supreme.profile.collection.base.best.hp).toBe(31)
 
@@ -61,15 +63,21 @@ it('raises team and family IVs independently and caps supreme fruit at 31', () =
     ['supreme', 31],
   ] as const) {
     const fruit = standardRewards.item('training.iv.' + key)
-    expect(fruit.targets(c.run)).toEqual(['lead'])
-    c = fruit.apply(c, 'lead', standardRewards.benefits(c.run), content)
-    expect(c.profile.collection.base).toEqual({
-      best: { ...individualValueSpread(value), atk: 31, hp: Math.max(30, value) },
-      candy: 2,
-    })
-    expect(c.run.team[0].ivs).toEqual({ ...individualValueSpread(value), atk: 31 })
-    expect(fruit.targets(c.run)).toEqual([])
+    expect(fruit.targets(c.run)).toContain('lead/hp')
+    expect(fruit.targets(c.run)).not.toContain('lead/atk')
+    const bonuses = standardRewards.benefits(c.run)
+    expect(() => fruit.apply(c, 'lead', bonuses, content)).toThrow('Invalid aptitude fruit target')
+    c = fruit.apply(c, 'lead/hp', bonuses, content)
+    expect(c.profile.collection.base).toEqual({ best: { ...best, hp: Math.max(30, value) }, candy: 2 })
+    expect(c.run.team[0].ivs).toEqual({ ...ivs, hp: value })
+    expect(fruit.targets(c.run)).not.toContain('lead/hp')
+    expect(fruit.targets(c.run)).toContain('lead/def')
   }
+  const defense = standardRewards
+    .item('training.iv.basic')
+    .apply(c, 'lead/def', standardRewards.benefits(c.run), content)
+  expect(defense.run.team[0].ivs).toEqual({ ...ivs, hp: 31, def: 20 })
+  expect(defense.profile.collection.base.best).toEqual({ ...best, hp: 31, def: 20 })
   expect(best.hp).toBe(30)
   expect(ivs.hp).toBe(12)
 })

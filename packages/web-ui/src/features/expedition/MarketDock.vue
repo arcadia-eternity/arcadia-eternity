@@ -32,7 +32,7 @@ const board = computed(() => {
 const selected = ref('')
 const trainingMemberId = ref('')
 const trainingTarget = ref('')
-const isEffortItem = (key: string) => /^training\.\d+$/.test(key)
+const isStatItem = (key: string) => /^training\.(?:\d+|iv\..+)$/.test(key)
 const selectedArt = computed(() =>
   rewardIcon(selected.value, selected.value ? item(selected.value).gem?.family : undefined),
 )
@@ -105,10 +105,10 @@ function choose(key: string, from: OfferSource) {
     return execute(input)
   }
   const options = targets(key)
-  if (options.length === 1 && !isEffortItem(key) && item(key).category !== 'memory' && !item(key).gem)
+  if (options.length === 1 && !isStatItem(key) && item(key).category !== 'memory' && !item(key).gem)
     execute(action(key, options[0], from))
   else {
-    trainingMemberId.value = isEffortItem(key) ? (options[0]?.split('/')[0] ?? '') : ''
+    trainingMemberId.value = isStatItem(key) ? (options[0]?.split('/')[0] ?? '') : ''
     trainingTarget.value = ''
     selectedSource.value = from
     selected.value = key
@@ -222,24 +222,25 @@ onBeforeUnmount(() => cancelPress())
 
 const training = computed(() => {
   const key = selected.value
-  if (!isEffortItem(key)) return
+  if (!isStatItem(key)) return
   const current = state.value
   const reward = item(key)
   const options = new Set(targets(key).filter(t => available(key, t, selectedSource.value)))
   const member = current.run.team.find(m => m.id === trainingMemberId.value)
   const benefits = props.content.rewards.benefits(current.run)
+  const field = key.startsWith('training.iv.') ? 'ivs' : 'evs'
   const total = member ? Object.values(member.evs).reduce((sum, value) => sum + value, 0) : 0
   const rows = member
     ? statList.map(stat => {
         const target = member.id + '/' + stat
-        const before = member.evs[stat]
+        const before = member[field][stat]
         const after = options.has(target)
-          ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)!.evs[stat]
+          ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)![field][stat]
           : before
         return { target, label: statNames[stat], before, after, gain: after - before }
       })
     : []
-  return { total, rows, choice: rows.find(row => row.target === trainingTarget.value && row.gain > 0) }
+  return { field, total, rows, choice: rows.find(row => row.target === trainingTarget.value && row.gain > 0) }
 })
 function selectTrainingMember(id: string) {
   trainingMemberId.value = id
@@ -310,7 +311,7 @@ const targetOptions = computed(() =>
             {{ member.name }}
           </button>
         </div>
-        <div class="training-total" aria-live="polite">
+        <div v-if="training.field === 'evs'" class="training-total" aria-live="polite">
           总学习力 {{ training.total }} / {{ trainingLimits.effortTotal }}
           <strong v-if="training.choice">+{{ training.choice.gain }}</strong>
         </div>
@@ -328,6 +329,7 @@ const targetOptions = computed(() =>
               >{{ row.before }}<template v-if="row.gain > 0"> → {{ row.after }}</template></span
             >
             <strong v-if="row.gain > 0">+{{ row.gain }}</strong>
+            <small v-else-if="training.field === 'ivs'">已达标</small>
             <small v-else-if="row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal"
               >已满</small
             >

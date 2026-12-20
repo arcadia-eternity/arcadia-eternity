@@ -68,25 +68,30 @@ function effort(amount: number, title: string, rarity: Rarity): Reward {
   }
 }
 function aptitude(key: string, title: string, rarity: Rarity, floor?: number): Reward {
-  function raise(values: Member['ivs']) {
-    const ivs = { ...values }
-    for (const stat of Object.values(StatType)) {
-      ivs[stat] = floor ? Math.max(ivs[stat], floor) : Math.min(31, ivs[stat] + 1)
-    }
-    return ivs
+  const limit = floor ?? 31
+  function raise(values: Member['ivs'], stat: StatType) {
+    return { ...values, [stat]: floor ? Math.max(values[stat], floor) : Math.min(31, values[stat] + 1) }
   }
   return {
     id: 'training.iv.' + key,
     title: title + '资质果实',
-    detail: floor ? '各项资质永久保底 ' + floor : '各项资质永久 +1',
+    detail: floor ? '单项资质永久保底 ' + floor : '单项资质永久 +1',
     category: 'training',
     rarity,
-    targets: r => r.team.filter(m => Object.values(m.ivs).some(value => value < (floor ?? 31))).map(m => m.id),
+    targets: r =>
+      r.team.flatMap(m =>
+        Object.values(StatType)
+          .filter(stat => m.ivs[stat] < limit)
+          .map(stat => m.id + '/' + stat),
+      ),
     apply: (c, target, _, content) => {
       if (!content) throw new Error('Missing expedition content for aptitude fruit')
-      const member = c.run.team.find(m => m.id === target)
-      if (!member) throw new Error('Unknown aptitude fruit target')
-      const next = modify(c, target, m => ({ ...m, ivs: raise(m.ivs) }))
+      const [id, field, extra] = target.split('/')
+      const member = c.run.team.find(m => m.id === id)
+      const stat = Object.values(StatType).find(value => value === field)
+      if (!member || !stat || extra !== undefined || member.ivs[stat] >= limit)
+        throw new Error('Invalid aptitude fruit target')
+      const next = modify(c, id, m => ({ ...m, ivs: raise(m.ivs, stat) }))
       const family = content.forSpecies(member.species)
       const { collection } = c.profile
       if (!family || !collection[family.id]) return next
@@ -95,7 +100,7 @@ function aptitude(key: string, title: string, rarity: Rarity, floor?: number): R
         ...next,
         profile: {
           ...c.profile,
-          collection: { ...collection, [family.id]: { ...record, best: raise(record.best) } },
+          collection: { ...collection, [family.id]: { ...record, best: raise(record.best, stat) } },
         },
       }
     },
