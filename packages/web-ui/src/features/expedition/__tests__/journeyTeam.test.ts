@@ -1,6 +1,7 @@
 import { Category } from '@arcadia-eternity/const'
-import { shallowMount } from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
+import CaptureDock from '../CaptureDock.vue'
 import JourneyTeam from '../JourneyTeam.vue'
 import ExpeditionParty from '../ExpeditionParty.vue'
 
@@ -10,14 +11,26 @@ vi.mock('@arcadia-eternity/expedition', async importOriginal => ({
   learnable: () => ['new', 'ultimate', 'extra'],
   skillTrials: () => [],
 }))
-vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => ({ getNature: () => undefined }) }))
+vi.mock('@/stores/gameData', () => ({
+  useGameDataStore: () => ({ getNature: () => undefined, getSpecies: () => undefined }),
+}))
 vi.mock('@/utils/teamBuildComparison', () => ({ buildStatSteps: () => ({}), statList: [] }))
 vi.mock('@/i18n/environment', () => ({ gameplayName: () => '' }))
 
-function prepare() {
-  const team = ['a', 'b'].map(id => ({ id, skills: ['old', 'locked'], gems: {} }))
-  return shallowMount(JourneyTeam, {
+function prepare(initialMove?: string) {
+  const team = ['a', 'b'].map(id => ({ id, species: id, skills: ['old', 'locked'], gems: {} }))
+  return mount(JourneyTeam, {
+    global: {
+      stubs: {
+        ExpeditionSelection: { template: '<div><slot/></div>' },
+        ExpeditionSkill: true,
+        ExpeditionMemberHeader: true,
+        PartnerArt: true,
+        ExpeditionParty: true,
+      },
+    },
     props: {
+      initialMove,
       current: { run: { team, lead: 'a', relics: {} } },
       content: {
         index: { getSkill: (id: string) => ({ category: id === 'ultimate' ? Category.Climax : 'normal' }) },
@@ -38,7 +51,7 @@ describe('journey team', () => {
   it('only equips a climax move in the dedicated slot', async () => {
     const wrapper = prepare()
     await wrapper.get('button.critical').trigger('click')
-    const candidates = wrapper.findAll('.moves:last-child button')
+    const candidates = wrapper.findAll('.candidates button')
     expect(candidates.map(c => c.element.hasAttribute('disabled'))).toEqual([true, false, true])
     await candidates[1].trigger('click')
     expect(wrapper.emitted('act')).toEqual([[['a', 'ultimate']]])
@@ -48,7 +61,7 @@ describe('journey team', () => {
     expect(wrapper.findAll('.slot:not(.critical)')).toHaveLength(4)
     expect(wrapper.findAll('.slot.critical.empty')).toHaveLength(1)
     const slot = wrapper.get('button.equipped-move')
-    const move = wrapper.get('.moves:last-child button')
+    const move = wrapper.get('.candidates button')
     await (slotFirst ? slot : move).trigger('click')
     expect(wrapper.emitted('act')).toBeUndefined()
     await (slotFirst ? move : slot).trigger('click')
@@ -61,8 +74,56 @@ describe('journey team', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.get('button.equipped-move').attributes('aria-pressed')).toBe('false')
     await wrapper.get('button.empty:not(.critical)').trigger('click')
-    expect(wrapper.get('.moves:last-child button').attributes()).toHaveProperty('disabled')
-    await wrapper.get('.moves:last-child button:last-child').trigger('click')
+    expect(wrapper.get('.candidates button').attributes()).toHaveProperty('disabled')
+    await wrapper.get('.candidates button:last-child').trigger('click')
     expect(wrapper.emitted('act')).toEqual([[['b', 'extra']]])
   })
+})
+
+it('locks the learner and waits for confirmation before replacing a move', async () => {
+  const wrapper = prepare('new')
+  expect(wrapper.getComponent(ExpeditionParty).props('disabled')).toBe(true)
+  expect(wrapper.get('.candidates button').attributes('aria-pressed')).toBe('true')
+  await wrapper.get('button.equipped-move').trigger('click')
+  expect(wrapper.emitted('act')).toBeUndefined()
+  await wrapper.get('.confirm button').trigger('click')
+  expect(wrapper.emitted('act')).toEqual([[['a', 'new', 'old']]])
+})
+it('compares the recruit with a chosen teammate without dismissing anyone before confirmation', async () => {
+  const team = Array.from({ length: 6 }, (_, i) => ({
+    id: String(i),
+    name: 'pet' + i,
+    species: 'p',
+    skills: ['old'],
+    hp: 1,
+  }))
+  const wrapper = mount(CaptureDock, {
+    global: {
+      stubs: {
+        PetIcon: true,
+        ExpeditionSelection: { template: '<div><slot/><slot name="actions"/></div>' },
+        ExpeditionSkill: true,
+        ExpeditionMemberHeader: true,
+        PartnerArt: true,
+        ExpeditionParty: true,
+      },
+    },
+    props: {
+      content: { index: { getSkill: () => ({ category: 'normal' }) } },
+      busy: false,
+      run: { team, lead: '0', phase: { kind: 'recruit', target: { ...team[0], id: 'incoming', name: 'new' } } },
+    } as unknown as InstanceType<typeof CaptureDock>['$props'],
+  })
+  await wrapper.get('.actions button').trigger('click')
+  const party = wrapper.getComponent(ExpeditionParty)
+  expect(party.props('selected')).toBe('')
+  party.vm.$emit('select', '5')
+  await wrapper.vm.$nextTick()
+  expect(wrapper.findAll('.slots')).toHaveLength(2)
+  expect(wrapper.emitted('recruit')).toBeUndefined()
+  await wrapper
+    .findAll('button')
+    .find(b => b.text().includes('换下 pet5'))!
+    .trigger('click')
+  expect(wrapper.emitted('recruit')).toEqual([['5']])
 })

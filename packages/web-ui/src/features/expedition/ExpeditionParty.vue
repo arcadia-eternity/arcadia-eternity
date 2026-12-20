@@ -7,7 +7,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
 import { memberHpLabel } from './memberHp'
 
-defineProps<{ run: Run; selected?: string; disabled?: boolean }>()
+defineProps<{ run: Run; selected?: string; disabled?: boolean; eligible?: string[]; compact?: boolean }>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
 function element(species: string) {
@@ -17,12 +17,12 @@ function element(species: string) {
 </script>
 
 <template>
-  <div class="party-strip" role="group" aria-label="当前队伍">
+  <div class="party-strip" :class="{ compact }" role="group" aria-label="当前队伍">
     <button
       v-for="m in run.team"
       :key="m.id"
       :aria-pressed="selected === m.id"
-      :disabled="disabled"
+      :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"
       @click="emit('select', m.id)"
     >
@@ -99,5 +99,52 @@ function element(species: string) {
   width: 2.5rem;
   height: 2.5rem;
   flex: none;
+}
+
+.compact {
+  container-type: inline-size;
+  justify-content: safe center;
+}
+.compact button {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 13rem;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.4rem 0.1rem;
+  background: linear-gradient(#244d70, #112e49);
+}
+.compact .party-avatar {
+  width: clamp(2rem, 12cqw, 4rem);
+  height: clamp(2rem, 12cqw, 4rem);
+}
+.compact button > span:last-child {
+  width: 94%;
+}
+.compact b,
+.compact small {
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+@container (width < 750px) {
+  .compact:has(button:nth-child(4)) button {
+    position: relative;
+  }
+  .compact:has(button:nth-child(4)) :is(b, small) {
+    font-size: 0;
+    height: 0;
+    gap: 0;
+  }
+  .compact:has(button:nth-child(4)) small > * {
+    display: none;
+  }
+  .compact:has(button:nth-child(4)) b svg {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 1rem;
+    color: #ffe371;
+  }
 }
 </style>

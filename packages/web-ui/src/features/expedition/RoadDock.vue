@@ -192,7 +192,7 @@ function dismissBubble(key: string) {
       <JourneyTeam :content="content" :current="current" :road="road" :initial-member="inspected" @act="manageAction" />
     </ExpeditionSelection>
     <div class="itinerary-body">
-      <ExpeditionParty :run="run" :disabled="recalling" @select="manage" />
+      <ExpeditionParty compact :run="run" :disabled="recalling" @select="manage" />
       <slot />
       <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
         <li v-for="bubble in bubbles" :key="bubble.key" class="notice-bubble">

@@ -2,9 +2,9 @@
 import { computed, ref } from 'vue'
 import { openingMember, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
-import ExpeditionParty from './ExpeditionParty.vue'
+import ExpeditionBag from './ExpeditionBag.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
-import ExpeditionSkill from './ExpeditionSkill.vue'
+import BagSlots from './BagSlots.vue'
 import { skillName } from './labels'
 import ItemTray from './ItemTray.vue'
 import { capsuleChoices, type Capsule, type Run } from '@arcadia-eternity/expedition'
@@ -98,18 +98,17 @@ function supplies() {
           }
         "
       >
-        <div class="selection-grid">
-          <section class="selection-options">
-            <h3>当前队伍 {{ run.team.length }}/6</h3>
-            <ExpeditionParty :run="run" :selected="selected" @select="selected = $event" />
-          </section>
-          <div class="selection-grid">
-            <section v-for="m in outgoing ? [incoming, outgoing] : [incoming]" :key="m.id" class="selection-options">
+        <ExpeditionBag :run="run" :member="incoming" :selected="selected" status="入队" @select="selected = $event">
+          <template #profile
+            ><strong>当前队伍 {{ run.team.length }}/6</strong></template
+          >
+          <div class="comparison">
+            <section v-for="m in outgoing ? [incoming, outgoing] : [incoming]" :key="m.id">
               <ExpeditionMemberHeader :member="m" :status="m.id === incoming.id ? '入队' : '离队'" />
-              <ExpeditionSkill v-for="move in m.skills" :key="move" :content="content" :member="m" :move="move" />
+              <BagSlots :member="m" :content="content" compact />
             </section>
           </div>
-        </div>
+        </ExpeditionBag>
         <template #actions>
           <span v-if="nextLead && nextLead.id !== openingMember(run)?.id">新首发 {{ nextLead.name }}</span>
           <button :disabled="!outgoing || busy" @click="confirm">
@@ -122,6 +121,22 @@ function supplies() {
   </section>
 </template>
 <style scoped>
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+}
+.comparison section {
+  min-width: 0;
+}
+.comparison :deep(.member-header) {
+  padding-top: 0;
+}
+.comparison :deep(.portrait) {
+  height: 2.6rem;
+  width: 2.6rem;
+}
+
 .target {
   grid-row: 1 / -1;
   display: flex;
@@ -156,16 +171,16 @@ h2 {
   flex-wrap: wrap;
   gap: 12px;
 }
-.actions button {
+.actions > button {
   font-size: 18px;
   padding: 12px 24px;
   min-height: 62px;
 }
-.actions button:last-child {
+.actions > button:last-child {
   margin-left: auto;
   color: var(--battle-muted);
 }
-.actions button:not(:last-child) {
+.actions > button:not(:last-child) {
   border-color: var(--battle-cyan);
 }
 @media (max-width: 650px) {

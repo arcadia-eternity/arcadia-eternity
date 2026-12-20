@@ -8,8 +8,10 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { Coin, Present, Refresh } from '@element-plus/icons-vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
-import PetIcon from '@/components/PetIcon.vue'
-import { statList, statNames } from '@/utils/teamBuildComparison'
+import ExpeditionBag from './ExpeditionBag.vue'
+import ExpeditionSelection from './ExpeditionSelection.vue'
+import BagSlots from './BagSlots.vue'
+import { statList } from '@/utils/teamBuildComparison'
 import { trainingLimits } from '@arcadia-eternity/const'
 import CapsuleArt from './CapsuleArt.vue'
 import {
@@ -19,7 +21,7 @@ import {
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
-import { emblemName, rewardName, targetName, skillChanges } from './labels'
+import { emblemName, rewardName, targetName, skillChanges, stats } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
 const market = computed(() => marketWindow(props.content, props.current))
@@ -30,7 +32,7 @@ const board = computed(() => {
   return phase.offers
 })
 const selected = ref('')
-const trainingMemberId = ref('')
+const recipientId = ref('')
 const trainingTarget = ref('')
 const isStatItem = (key: string) => /^training\.(?:\d+|iv\..+)$/.test(key)
 const selectedArt = computed(() =>
@@ -108,7 +110,7 @@ function choose(key: string, from: OfferSource) {
   if (options.length === 1 && !isStatItem(key) && item(key).category !== 'memory' && !item(key).gem)
     execute(action(key, options[0], from))
   else {
-    trainingMemberId.value = isStatItem(key) ? (options[0]?.split('/')[0] ?? '') : ''
+    recipientId.value = recipient(options.find(t => available(key, t, from)) ?? '')?.id ?? state.value.run.team[0].id
     trainingTarget.value = ''
     selectedSource.value = from
     selected.value = key
@@ -226,7 +228,7 @@ const training = computed(() => {
   const current = state.value
   const reward = item(key)
   const options = new Set(targets(key).filter(t => available(key, t, selectedSource.value)))
-  const member = current.run.team.find(m => m.id === trainingMemberId.value)
+  const member = current.run.team.find(m => m.id === recipientId.value)
   const benefits = props.content.rewards.benefits(current.run)
   const field = key.startsWith('training.iv.') ? 'ivs' : 'evs'
   const total = member ? Object.values(member.evs).reduce((sum, value) => sum + value, 0) : 0
@@ -237,13 +239,13 @@ const training = computed(() => {
         const after = options.has(target)
           ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)![field][stat]
           : before
-        return { target, label: statNames[stat], before, after, gain: after - before }
+        return { target, label: stats[stat], before, after, gain: after - before }
       })
     : []
   return { field, total, rows, choice: rows.find(row => row.target === trainingTarget.value && row.gain > 0) }
 })
-function selectTrainingMember(id: string) {
-  trainingMemberId.value = id
+function selectRecipient(id: string) {
+  recipientId.value = id
   trainingTarget.value = ''
 }
 function confirmTraining() {
@@ -259,22 +261,37 @@ const targetOptions = computed(() =>
         const value = m && statList.find(k => field === k)
         return {
           target,
-          species: m ? data.getSpecies(m.species) : undefined,
+          owner: m?.id,
           emblem:
             item(selected.value).category === 'emblem' ? rewardIcon(selected.value, undefined, target) : undefined,
           title: displayTarget(target),
           disabled: !available(selected.value, target, selectedSource.value),
           changes: skillChanges(state.value.run, item(selected.value), target),
-          detail: item(selected.value).gem
-            ? detail(selected.value, target)
-            : value && m
-              ? '学习力 ' + m.evs[value]
-              : m
-                ? '体力 ' + Math.ceil(m.hp * 100) + '%'
-                : '',
+          detail:
+            item(selected.value).gem || item(selected.value).partnerGem
+              ? detail(selected.value, target)
+              : value && m
+                ? '学习力 ' + m.evs[value]
+                : m
+                  ? '体力 ' + Math.ceil(m.hp * 100) + '%'
+                  : '',
         }
       })
     : [],
+)
+const member = computed(() => state.value.run.team.find(m => m.id === recipientId.value) ?? state.value.run.team[0])
+const eligible = computed(() => targetOptions.value.flatMap(row => (row.owner && !row.disabled ? [row.owner] : [])))
+const rows = computed(() => targetOptions.value.filter(row => !row.owner || row.owner === member.value.id))
+const gemTargets = computed(() => new Map(rows.value.map(row => [row.target, row])))
+function gemTarget(move: string) {
+  return gemTargets.value.get(member.value.id + '/' + move)
+}
+function applyGem(move: string) {
+  const row = gemTarget(move)
+  if (row && !row.disabled) execute(action(selected.value, row.target, selectedSource.value))
+}
+const otherTargets = computed(() =>
+  rows.value.filter(row => !item(selected.value).gem || !member.value.skills.some(move => gemTarget(move) === row)),
 )
 </script>
 <template>
@@ -284,78 +301,79 @@ const targetOptions = computed(() =>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
       <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
-    <div v-if="selected" class="exp-options recipients">
-      <div class="selection">
-        <button @click="selected = ''">取消</button><ItemIcon :icon="selectedArt" class="selection-item" /><b>{{
-          name(selected)
-        }}</b
-        ><small v-if="!training">{{ item(selected).detail }}</small>
-        <strong v-if="(training || item(selected).gem) && selectedSource !== 'free'">
-          {{ market.price(state, selected, selectedSource === 'supply') }} 赛尔豆
-        </strong>
-      </div>
-      <div v-if="training" class="training">
-        <div class="training-members" role="group" aria-label="选择精灵">
-          <button
-            v-for="member in state.run.team"
-            :key="member.id"
-            type="button"
-            :aria-pressed="member.id === trainingMemberId"
-            @click="selectTrainingMember(member.id)"
+    <ExpeditionSelection v-if="selected" :title="name(selected)" @close="selected = ''">
+      <ExpeditionBag :run="state.run" :member="member" :eligible="eligible" @select="selectRecipient">
+        <div class="item-summary">
+          <ItemIcon :icon="selectedArt" class="selection-item" />
+          <span>{{ item(selected).detail }}</span>
+          <strong v-if="selectedSource !== 'free'"
+            >{{ market.price(state, selected, selectedSource === 'supply') }} 赛尔豆</strong
           >
-            <PetIcon
-              aria-hidden="true"
-              :id="data.getSpecies(member.species)?.num"
-              :species="data.getSpecies(member.species)"
-            />
-            {{ member.name }}
+        </div>
+        <div v-if="training" class="training">
+          <div v-if="training.field === 'evs'" class="training-total" aria-live="polite">
+            总学习力 {{ training.total }} / {{ trainingLimits.effortTotal }}
+            <strong v-if="training.choice">+{{ training.choice.gain }}</strong>
+          </div>
+          <div class="training-stats" role="group" aria-label="选择属性">
+            <button
+              v-for="row in training.rows"
+              :key="row.target"
+              type="button"
+              :disabled="row.gain <= 0"
+              :aria-pressed="row.target === trainingTarget"
+              @click="trainingTarget = row.target"
+            >
+              <b>{{ row.label }}</b>
+              <span
+                >{{ row.before }}<template v-if="row.gain > 0"> → {{ row.after }}</template></span
+              >
+              <strong v-if="row.gain > 0">+{{ row.gain }}</strong>
+              <small v-else-if="training.field === 'ivs'">已达标</small>
+              <small v-else-if="row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal"
+                >已满</small
+              >
+            </button>
+          </div>
+          <button class="training-confirm" type="button" :disabled="!training.choice" @click="confirmTraining">
+            {{ training.choice ? '使用 · ' + training.choice.label + ' +' + training.choice.gain : '使用道具' }}
           </button>
         </div>
-        <div v-if="training.field === 'evs'" class="training-total" aria-live="polite">
-          总学习力 {{ training.total }} / {{ trainingLimits.effortTotal }}
-          <strong v-if="training.choice">+{{ training.choice.gain }}</strong>
-        </div>
-        <div class="training-stats" role="group" aria-label="选择属性">
-          <button
-            v-for="row in training.rows"
-            :key="row.target"
-            type="button"
-            :disabled="row.gain <= 0"
-            :aria-pressed="row.target === trainingTarget"
-            @click="trainingTarget = row.target"
+        <template v-else>
+          <BagSlots
+            v-if="item(selected).gem"
+            :content="content"
+            :member="member"
+            :active="move => !!gemTarget(move)"
+            :allowed="move => !gemTarget(move)?.disabled"
+            @pick="(_, move) => applyGem(move)"
           >
-            <b>{{ row.label }}</b>
-            <span
-              >{{ row.before }}<template v-if="row.gain > 0"> → {{ row.after }}</template></span
+            <template #default="{ move }">
+              <strong v-if="gemTarget(move)" class="gem-preview">{{ gemTarget(move)?.detail }}</strong>
+              <small v-if="gemTarget(move)?.changes && gemTarget(move)?.changes !== gemTarget(move)?.detail">{{
+                gemTarget(move)?.changes
+              }}</small>
+            </template>
+          </BagSlots>
+          <div v-if="otherTargets.length" class="grid-targets">
+            <button
+              v-for="row in otherTargets"
+              :key="row.target"
+              :disabled="row.disabled"
+              @click="execute(action(selected, row.target, selectedSource))"
             >
-            <strong v-if="row.gain > 0">+{{ row.gain }}</strong>
-            <small v-else-if="training.field === 'ivs'">已达标</small>
-            <small v-else-if="row.before >= trainingLimits.effort || training.total >= trainingLimits.effortTotal"
-              >已满</small
-            >
-          </button>
-        </div>
-        <button class="training-confirm" type="button" :disabled="!training.choice" @click="confirmTraining">
-          {{ training.choice ? '使用 · ' + training.choice.label + ' +' + training.choice.gain : '使用道具' }}
-        </button>
-      </div>
-      <div v-else class="grid-targets">
-        <button
-          v-for="row in targetOptions"
-          :key="row.target"
-          :disabled="row.disabled"
-          @click="execute(action(selected, row.target, selectedSource))"
-        >
-          <ItemIcon v-if="row.emblem" :icon="row.emblem" />
-          <PetIcon v-if="row.species" aria-hidden="true" :species="row.species" :id="row.species.num" />
-          <span
-            >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small>
-            <small v-if="row.changes && row.changes !== row.detail">{{ row.changes }}</small></span
-          >
-        </button>
-      </div>
-    </div>
-    <div v-else class="exp-options spoils">
+              <ItemIcon v-if="row.emblem" :icon="row.emblem" />
+
+              <span
+                >{{ row.title }}<small v-if="row.detail">{{ row.detail }}</small>
+                <small v-if="row.changes && row.changes !== row.detail">{{ row.changes }}</small></span
+              >
+            </button>
+          </div>
+        </template>
+      </ExpeditionBag>
+    </ExpeditionSelection>
+    <div class="exp-options spoils">
       <button
         v-if="!preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
         class="epic"
@@ -454,7 +472,7 @@ const targetOptions = computed(() =>
 .market header strong,
 .market header button,
 .market footer button,
-.selection,
+.item-summary,
 .spoils button,
 .grid-targets button {
   display: flex;
@@ -488,10 +506,16 @@ const targetOptions = computed(() =>
   height: 1.15em;
   flex: none;
 }
-.recipients {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  min-height: 0;
+.gem-preview {
+  display: block;
+  color: #ffdf89;
+  margin-top: 0.5rem;
+}
+.item-summary {
+  margin-bottom: 1rem;
+}
+.item-summary strong {
+  color: #ffdf89;
 }
 .training {
   min-height: 0;
@@ -501,20 +525,6 @@ const targetOptions = computed(() =>
   align-content: start;
   gap: 8px;
   padding: 4px;
-}
-.training-members {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.training-members button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.training-members .pet-icon {
-  width: 1.7em;
-  height: 1.7em;
 }
 .training-total,
 .training-stats button {
@@ -551,7 +561,7 @@ const targetOptions = computed(() =>
   height: 2em;
   object-fit: contain;
 }
-.selection {
+.item-summary {
   flex-wrap: wrap;
   padding: 3px;
 }
@@ -626,11 +636,6 @@ const targetOptions = computed(() =>
 :global(.exp-reward-tooltip) {
   max-width: min(20rem, calc(100vw - 24px));
   overflow-wrap: anywhere;
-}
-.grid-targets button .pet-icon {
-  width: 2.5em;
-  height: 2.5em;
-  flex: none;
 }
 @container (width < 800px) {
   .market .spoils,

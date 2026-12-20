@@ -52,7 +52,7 @@ export async function stageFinale() {
   }
 }
 
-export async function stageOrdinaryReward(merchant = false) {
+export async function stageOrdinaryReward(merchant = false, bagItems = false) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, roadWindow, starterOptions } =
     await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
@@ -75,6 +75,20 @@ export async function stageOrdinaryReward(merchant = false) {
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (bagItems) {
+        c.run.team[0].ivs = { ...individualValueSpread(30), atk: 23 }
+        const gem = content.rewards.items.find(d => d.gem && d.bind?.mode === 'choice' && d.targets(c.run).length)
+        if (!gem?.bind) throw Error('No skill gem')
+        const targets = gem.targets(c.run)
+        const group = gem.bind.group(targets[0])
+        c.run.phase.offers = {
+          free: ['training.10', gem.id, 'training.iv.high'],
+          shelf: [],
+          sold: [],
+          bound: {},
+          choices: { [gem.id]: targets.filter(t => gem.bind!.group(t) === group) },
+        }
+      }
       const market = marketWindow(content, c)
       await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, market.actions.checkpoint.state)
       return wins
