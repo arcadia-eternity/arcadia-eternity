@@ -178,6 +178,13 @@ it('segments only boss HP and keeps the shared meter animation when the panel ch
   bar.unmount()
 })
 
+it('keeps the boss panel without dividers for single-phase leaders', () => {
+  const bar = mount(HealthRageBar, { props: { current: 80, max: 100, reverse: true, bossSegments: 1 } })
+  expect(bar.classes()).toContain('battle-bars--boss')
+  expect(bar.find('.battle-bars__divider').exists()).toBe(false)
+  bar.unmount()
+})
+
 it('uses the short unsegmented player bar only in boss battles', async () => {
   const bar = mount(HealthRageBar, { props: { current: 80, max: 100, bossSegments: 5 } })
   expect(bar.classes()).toContain('battle-bars--fighter')

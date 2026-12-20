@@ -89,6 +89,10 @@ const boss = computed(() => {
   if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
   return bossStatus(departure.run, opponentPet.value, store.battleState.currentTurn, store.opponent.rage)
 })
+const bossSegments = computed(() => {
+  const { phase } = departure.run
+  return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
+})
 const showBossSignal = computed(
   () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
 )
@@ -264,7 +268,7 @@ onBeforeUnmount(() => {
     </Teleport>
   </DefineOutcome>
   <BattlePage
-    :boss-segments="boss?.total"
+    :boss-segments="bossSegments"
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
