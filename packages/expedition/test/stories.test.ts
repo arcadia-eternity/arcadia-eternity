@@ -437,6 +437,9 @@ it('offers four gates and both twin orders on a fresh profile without committing
     }
     const offer = gate.offer(ctx)!
     const stages = offer.options[0].contract!.stages
+    const alternate = offer.options.find(o => o.key === 'flank')!.contract!.stages
+    expect(alternate[0].recruit).not.toBe(stages[0].recruit)
+    expect([stages, alternate].filter(line => line.length > 1 || line[0].roster.length > 1)).toHaveLength(1)
     seen.add(stages[0].recruit!)
     if (stages.length > 1) {
       expect(stages[1].optional).toBe(true)
@@ -953,4 +956,149 @@ it.each([
     if (choice !== 'roll' || results.size === 2) break
   }
   expect(results.size).toBe(choice === 'roll' ? 2 : 1)
+})
+
+it('trades opening rage for one battle of speed against Ray', async () => {
+  const { c, choose, win } = sample('ray', 'water')
+  const rush = choose(c, 'rush')
+  expect(rush.run).toMatchObject({ tailwind: true, nextRageCost: 15 })
+  const done = await win(rush)
+  expect(done.run.tailwind).toBeUndefined()
+  expect(done.run.nextRageCost).toBeUndefined()
+})
+
+it('pays Kaiser’s extra ticket only for the named opener', async () => {
+  const { c, choose, win, game } = sample('kaiser', 'fire')
+  const campaign = standardCampaign(game, 'profile')
+  const team = launch(
+    game,
+    campaign,
+    c.run.seed,
+    ['xiuxiu', 'dilan'].map(k => starterOptions(game, campaign.profile, k).choice),
+  ).run.team
+  c.run.team = team.map(m => ({ ...m, level: 100 }))
+  c.run.lead = team[0].id
+  c.profile = discoverHeldItems(c.profile, c.run)
+  const start = choose(c, 'lead-' + team[1].id)
+  expect(start.run.lead).toBe(team[1].id)
+  const done = await win(start)
+  expect(done.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+  expect((await win(choose(c, 'duel'))).profile.tickets.regular).toBe(c.profile.tickets.regular)
+})
+
+it('takes the shadow route instead of a premium ticket', () => {
+  const { c, choose } = sample('satan-dawn', 'ground')
+  const result = choose(c, 'shadow')
+  expect(result.run).toMatchObject({ scoutedUntil: 40, nextRage: 30 })
+  expect(result.profile.tickets.plus).toBe(c.profile.tickets.plus)
+  expect(result.profile.discoveries?.[0].species).toBe('pet_sadan')
+})
+
+it('spends the ore on exactly one immediate modification or keeps it for the second forge', () => {
+  const { c, choose, game } = sample('imperial-blade', 'fire')
+  const rough = roadWindow(game, c).event!.options.find(o => o.key === 'rough')!
+  const made = choose(c, 'rough')
+  expect(made.run.team).not.toEqual(c.run.team)
+  expect(rough.skill).toBeTruthy()
+  expect(made.run.spentInvites).not.toContain('imperial-blade-ore/ground')
+  const saved = choose(c, 'take')
+  expect(saved.run.team).toEqual(c.run.team)
+  expect(saved.run.spentInvites).toContain('imperial-blade-ore/ground')
+})
+
+function clueContext(region: string): EventContext {
+  const { c } = sample('kaiser', 'fire')
+  c.run.contracts = 1
+  c.run.team[0].hp = 0.25
+  return {
+    current: c,
+    content,
+    region,
+    chapter: 2,
+    camp: false,
+    rng: new GameRng('trace-' + region),
+    openSlots: [0, 1, 2, 4].map(n => c.run.wins + n),
+    world: {
+      ...content.world!,
+      region: () => ({ ...content.world!.region('fire'), id: region, trial: site('pet_buer') }),
+    },
+  }
+}
+
+it('uses the fire move of a conscious teammate or the rescued guide to spare the heat source', () => {
+  const ctx = clueContext('ice')
+  const { current } = ctx
+  const member = current.run.team[0]
+  const thaw = () => event('trace-ice').offer(ctx)!.options[0].apply(current).run.team[0].hp
+  expect(thaw()).toBe(0.25)
+  const moves = member.skills
+  member.skills = ['skill_huohai']
+  expect(thaw()).toBe(0.5)
+  member.hp = 0
+  expect(thaw()).toBe(0)
+  member.skills = moves
+  current.run.routeErrand = { kind: 'ice', chapter: 2 }
+  current.run.wins = 21
+  const arrival = event('ice-mail-arrival')
+  expect(arrival.offer({ ...ctx, region: 'fire' })!.options.some(o => o.key === 'guide')).toBe(false)
+  ctx.current = arrival
+    .offer(ctx)!
+    .options.find(o => o.key === 'guide')!
+    .apply(current)
+  expect(ctx.current.run.scoutedUntil).toBe(30)
+  expect(event('trace-ice').offer(ctx)!.options[0].apply(ctx.current).run.team[0].hp).toBe(0.25)
+})
+
+it('offers a partial fruit with an opening cost and a distinct spring invitation', () => {
+  const ctx = clueContext('water')
+  const { options } = event('trace-water').offer(ctx)!
+  const wade = options.find(o => o.key === 'wade')!
+  expect(wade.apply(ctx.current).run).toMatchObject({ nextRageCost: 15, team: [{ hp: 0.5 }] })
+  expect(wade.contract!.stages[0].detail).toContain('水还没退')
+  expect(options[0].apply(ctx.current).run.team[0].hp).toBe(0.25)
+  expect(options[1].apply(ctx.current).run.team[0].hp).toBe(0.75)
+})
+
+it.each(['bug', 'sand'])('only delays the %s trial to an available later battle', region => {
+  const ctx = clueContext(region)
+  function delayed(slots: number[]) {
+    const options = event('trace-' + region).offer({ ...ctx, openSlots: slots })!.options
+    return region === 'bug'
+      ? options.find(o => o.key === 'reflect')
+      : options.find(o => o.key === 'diary')?.next?.options.find(o => o.key === 'late')
+  }
+  const choice = delayed(ctx.openSlots)!
+  expect(choice.contract!.stages[0]).toMatchObject({
+    at: ctx.openSlots[region === 'bug' ? 3 : 2],
+    optional: true,
+    challenge: true,
+  })
+  expect(choice.detail).toContain('全队倒下则结束远征')
+  expect(delayed(ctx.openSlots.slice(0, region === 'bug' ? 3 : 2))).toBeUndefined()
+  if (region === 'bug') expect(choice.apply(ctx.current).run.tailwind).toBe(true)
+})
+
+it('lets the guide combine scouting with the moon map instead of copying the tracks', () => {
+  const ctx = clueContext('ground')
+  const offer = () => event('trace-ground').offer(ctx)!.options
+  const copy = offer().find(o => o.key === 'copy')!
+  expect(copy.contract).toBeUndefined()
+  expect(copy.apply(ctx.current).run.scoutedUntil).toBe(30)
+  ctx.current.run.storyFlags = ['guide-favor']
+  expect(offer().some(o => o.key === 'copy')).toBe(false)
+  expect(offer()[0].apply(ctx.current).run.scoutedUntil).toBe(30)
+})
+
+it('can spend the reply on the injured writer instead of earning effort', () => {
+  const { c, choose } = sample('friendship', 'grass')
+  const marked = choose(c, c.run.lead)
+  marked.run.wins = marked.run.friendship!.at
+  marked.run.team[0].hp = 0.2
+  const game = { ...content, events: [event('friendship'), event('friendship-response')] }
+  const road = roadWindow(game, marked)
+  road.actions.execute(road.choose('pollen'))
+  const result = road.actions.checkpoint.state
+  expect(result.run.team[0].hp).toBe(0.7)
+  expect(result.run.team[0].evs).toEqual(c.run.team[0].evs)
+  expect(result.run.friendship).toBeUndefined()
 })

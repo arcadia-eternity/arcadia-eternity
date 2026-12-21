@@ -1,6 +1,6 @@
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { Run } from '../run/state'
-import type { RoadEvent } from '../world/events'
+import type { EventOption, RoadEvent } from '../world/events'
 import { pass } from './expeditions'
 import { remember } from './growthEvents'
 import { breaks } from '../world/registry'
@@ -46,30 +46,46 @@ const response: RoadEvent = {
     if (!answered(run)) return
     const target = run.team.find(m => m.id === run.friendship?.member)
     const amount = target ? effort(target) : 0
-    return {
-      title: '荆棘林里的回信',
-      speaker: 'pet_daidaokui',
-      text: '陌生的记号又出现了。这次，它和你留下的记号并排。',
-      options: [
-        {
-          key: 'read',
-          label: '收起回信',
-          detail: amount > 0 ? target!.name + ' · 体力学习力 +' + amount : undefined,
-          apply: c => ({
-            ...c,
-            run: {
-              ...c.run,
-              friendship: undefined,
-              team: c.run.team.map(m =>
-                m.id === target?.id && amount > 0
-                  ? { ...m, evs: { ...m.evs, [StatType.hp]: m.evs[StatType.hp] + amount } }
-                  : m,
-              ),
-            },
-          }),
-        },
-      ],
+    const options: EventOption[] = [
+      {
+        key: 'read',
+        label: '收起回信',
+        detail: amount > 0 ? target!.name + ' · 体力学习力 +' + amount : undefined,
+        apply: c => ({
+          ...c,
+          run: {
+            ...c.run,
+            friendship: undefined,
+            team: c.run.team.map(m =>
+              m.id === target?.id && amount > 0
+                ? { ...m, evs: { ...m.evs, [StatType.hp]: m.evs[StatType.hp] + amount } }
+                : m,
+            ),
+          },
+        }),
+      },
+    ]
+    let text = '两个花粉记号挨在一起。信上画了一条小路，绕过荆棘，一直通到你们脚下。'
+    if (target && target.hp < 1) {
+      text = '「' + target.name + '，你的脚印走到这里就乱了。把花粉抖在伤口上吧，我明天再给你写一封。」'
+      options.push({
+        key: 'pollen',
+        label: '用信上的花粉包扎',
+        detail:
+          target.name + (target.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + (amount > 0 ? ' · 放弃学习力' : ''),
+        apply: c => ({
+          ...c,
+          run: {
+            ...c.run,
+            friendship: undefined,
+            team: c.run.team.map(m => (m.id === target.id ? { ...m, hp: Math.min(1, m.hp + 0.5) } : m)),
+          },
+        }),
+      })
+    } else if (target && run.previousLead === target.id) {
+      text = '「' + target.name + '，刚才你冲在最前面，我看见啦！」信纸背面画着一个大大的背影。'
     }
+    return { title: '荆棘林里的回信', speaker: 'pet_daidaokui', text, options }
   },
 }
 const ladybug = 'pet_xingxiaopiao'

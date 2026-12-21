@@ -1,3 +1,4 @@
+import { upgrade } from './challenges'
 import { redBaitCatch } from './guestStories'
 import { scout } from './series'
 import type { EventOption, RoadEvent, Stage } from '../world/events'
@@ -205,11 +206,11 @@ const dawn: RoadEvent = {
     if (ctx.current.profile.discoveries?.some(n => n.species === 'pet_sadan' && n.source === note)) return
     return {
       title: '冥王七日破晓',
-      text: '裂隙还没消失，一枚忏悔魔芯落在地上。微光里有一道熟悉的身影。',
+      text: '忏悔魔芯里，撒旦背对着初升的太阳。身后是他走过的黑夜，脚下的影子一直伸到群山尽头。魔芯裂了，只够再看一眼。',
       options: [
         {
           key: 'read',
-          label: '查看魔芯中的记忆',
+          label: '看他如何熬过第七夜',
           detail: '登记撒旦异闻 · 优质扭蛋券 ×1',
           apply(c) {
             const next = remember(c, 'pet_sadan', note)
@@ -217,6 +218,15 @@ const dawn: RoadEvent = {
               ...next,
               profile: { ...next.profile, tickets: { ...next.profile.tickets, plus: next.profile.tickets.plus + 1 } },
             }
+          },
+        },
+        {
+          key: 'shadow',
+          label: '沿他的影子看清前路',
+          detail: '登记撒旦异闻 · 侦察本区剩余野生遭遇 · 下一战初怒 +30（不叠加）',
+          apply(c) {
+            const next = scout(remember(c, 'pet_sadan', note), ctx.chapter)
+            return { ...next, run: { ...next.run, nextRage: 30 } }
           },
         },
         pass,
@@ -305,18 +315,37 @@ const imperialBlade: RoadEvent = {
     if (camp || !['ground', 'fire'].includes(region)) return
     const other = region === 'ground' ? 'fire' : 'ground'
     if (current.run.path!.includes(other)) return
+    const [rough] = upgrade(ctx)
+    const forge = other === 'fire' ? '火幻的熔炉' : '地月的锻台'
+    const gem = ctx.content.rewards.items.find(item => item.id === 'aim.spark')
     return {
       title: '帝王之剑 · 第一块矿料',
-      text: '矿料里留着一道接缝。工匠建议带到' + (other === 'fire' ? '火幻的熔炉' : '地月的锻台') + '再淬炼。',
+      text:
+        '工匠拿小锤敲了敲接缝。「整块带去' +
+        forge +
+        '，正好能合一炉。' +
+        (rough ? '要是现在就用，我只能顺着这道缝打。' : '') +
+        '」',
       options: [
         {
           key: 'take',
-          label: '收下矿料',
+          label: '保留整块矿料',
+          detail: '抵达' + forge + '后可为适用招式淬炼' + (gem?.title ?? '宝石'),
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), bladeMaterial + '/' + other] },
           }),
         },
+        ...(rough
+          ? [
+              {
+                ...rough,
+                key: 'rough',
+                label: '当场粗锻 · ' + rough.label,
+                detail: rough.detail + ' · 消耗矿料，放弃合炉',
+              },
+            ]
+          : []),
         pass,
       ],
     }

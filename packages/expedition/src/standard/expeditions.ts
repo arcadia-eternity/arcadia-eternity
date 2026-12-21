@@ -59,7 +59,7 @@ const grass: RoadEvent = {
         optional: true,
         roster: ['pet_qingfeng'],
         recruit: 'pet_qingfeng',
-        detail: '追击巴卢特，胜后招募青蜂',
+        detail: '蜂蛹认出了车头的铃声。循声追击巴卢特，胜后招募青蜂',
       })
     const uniform: EventOption[] = []
     if (knows(ctx.current.run, 'uniform')) {
@@ -180,13 +180,23 @@ const ray: RoadEvent = {
   id: 'ray',
   rare: true,
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
-  offer({ chapter, camp, region, openSlots }) {
+  offer({ chapter, camp, region, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
+    const duel = accept('duel', '等雷声落下再出手', rayDuel(openSlots[0]))
+    const options = [duel]
+    if (!run.tailwind && !run.nextRageCost && openSlots[0] === run.wins)
+      options.push({
+        ...duel,
+        key: 'rush',
+        label: '趁闪电亮起抢跑',
+        detail: '本战首发速度 +1 级，初怒 −15 · 取胜后雷伊同行',
+        apply: c => ({ ...c, run: { ...c.run, tailwind: true, nextRageCost: 15 } }),
+      })
     return {
       title: '天边的落雷',
-      text: '雷光散去，时镜之岛传来一声邀战。',
+      text: '雷伊在沙地上划了一条线。「听见雷声就开打。你要是看见闪电就冲过来……」他退了半步，笑了。「也算。」',
       weight: region === 'fly' ? 6 : 1,
-      options: [accept('duel', '迎战雷伊', rayDuel(openSlots[0])), pass],
+      options: [...options, pass],
     }
   },
 }
@@ -195,25 +205,40 @@ const kaiser: RoadEvent = {
   id: 'kaiser',
   rare: true,
   recruits: [{ species: 'pet_kaisa', source: '蛮神战场 · 凯萨的战书' }],
-  offer({ chapter, camp, region, openSlots }) {
+  offer({ chapter, camp, region, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
+    const duel = accept('duel', '自行安排首发', {
+      at: openSlots[0],
+      title: '凯萨',
+      location: '蛮神战场',
+      roster: ['pet_kaisa'],
+      recruit: 'pet_kaisa',
+      detail: '战胜凯萨后同行',
+    })
+    const options = [duel]
+    const target = run.team.find(m => m.hp > 0 && m.id !== openingMember(run)?.id)
+    if (target)
+      options.push({
+        ...duel,
+        key: 'lead-' + target.id,
+        label: '让' + target.name + '首发',
+        detail: '以指定首发取胜额外获得普通扭蛋券 ×1 · 凯萨同行',
+        apply: c => ({ ...c, run: { ...c.run, lead: target.id } }),
+      })
     return {
       title: '凯萨的战书',
       speaker: 'pet_kaisa',
-      text: '战书的边缘还在燃烧，落款是蛮神战场。',
+      text: target
+        ? '「站在后面的' + target.name + '，刚才一直盯着我的拳头。好眼力！敢不敢第一个上？」'
+        : '「接得住我这一拳，就带我一起走！」战书的边缘还在燃烧。',
       weight: region === 'fire' ? 8 : 1,
-      options: [
-        accept('duel', '应战', {
-          at: openSlots[0],
-          title: '凯萨',
-          location: '蛮神战场',
-          roster: ['pet_kaisa'],
-          recruit: 'pet_kaisa',
-          detail: '战胜凯萨后同行',
-        }),
-        pass,
-      ],
+      options: [...options, pass],
     }
+  },
+  reward(c) {
+    if (!c.run.previousLead || c.run.contract?.choice !== 'lead-' + c.run.previousLead) return c
+    const { profile } = c
+    return { ...c, profile: { ...profile, tickets: { ...profile.tickets, regular: profile.tickets.regular + 1 } } }
   },
 }
 
@@ -316,7 +341,10 @@ const ingvar: RoadEvent = {
     if (camp || !openSlots.length) return
     const healthy = current.run.team.filter(m => m.hp > 0)
     const choices = gates.filter((_, i) => (i >= 4 ? openSlots.length >= 2 : i !== 2 || healthy.length >= 3))
-    const selected = rng.shuffle([...choices])[0]
+    const [selected, ...others] = rng.shuffle([...choices])
+    type Gate = (typeof gates)[number]
+    const difficult = (gate: Gate) => gate === gates[2] || gate === gates[4] || gate === gates[5]
+    const second = others.find(g => difficult(g) !== difficult(selected)) ?? others[0]
     function challenge([location, foe, recruit]: (typeof gates)[number], n: number): Stage {
       const roster = location === '竞技之门' ? [foe, 'pet_luni', 'pet_changbihou'] : [foe]
       return {
@@ -329,14 +357,16 @@ const ingvar: RoadEvent = {
         detail: roster.map(world.name).join('、') + ' · 胜后招募' + world.name(recruit),
       }
     }
-    const stages = [challenge(selected, 0)]
-    if (selected === gates[4] || selected === gates[5])
-      stages.push(challenge(selected === gates[4] ? gates[5] : gates[4], 1))
+    function enter(key: string, gate: Gate) {
+      const stages = [challenge(gate, 0)]
+      if (gate === gates[4] || gate === gates[5]) stages.push(challenge(gate === gates[4] ? gates[5] : gates[4], 1))
+      return accept(key, gate[0], ...stages)
+    }
     return {
       title: '英格瓦要塞',
-      text: '六番队长送来一封烫金战帖。',
+      text: '六番队长把两枚门印推到桌边。「挑一枚。你进门，另一扇就落闸。」',
       weight: 3,
-      options: [accept('enter', selected[0], ...stages), pass],
+      options: [enter('enter', selected), enter('flank', second), pass],
     }
   },
 }
