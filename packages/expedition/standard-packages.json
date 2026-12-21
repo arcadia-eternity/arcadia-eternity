@@ -5,17 +5,17 @@
   "extensions": [
     {
       "name": "@arcadia-eternity/joseph-community",
-      "version": "0.1.8",
-      "integrity": "sha512-Q4hSMrVDQ9UNfPxR5IsZb1zbF3if4PNqD8lRvXbVEyCInIZT6LTk+3c4RKVBwi6Cun6gxBmcML1oRl6XD2jg5Q==",
+      "version": "0.1.9",
+      "integrity": "sha512-YfT1PnQsuZO1FFRi0tVVRWP1uPWs73z8KKfsP5Y8XN9Itvhlg4VBSnjcXuBQaa9x4RncWImFMXJJ8SWS2kPJnw==",
       "namespace": "joseph-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/joseph-community/-/joseph-community-0.1.8.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/joseph-community/-/joseph-community-0.1.9.tgz"
     },
     {
       "name": "@arcadia-eternity/northern-spirit-beasts-community",
-      "version": "0.1.6",
-      "integrity": "sha512-FsFkSObO4+KOB0D2npKrVo2XPFBS88eiKHLhz0aHw8IYLpEIMsHVOCMq0XwIBYT4RNvK9eRlIJG34+qxLfKyeA==",
+      "version": "0.1.7",
+      "integrity": "sha512-afkWhnzhUDvOw3/WwiacPACzfKjI2qrjOWjA8LA0DTC8FsLZVS/ql7supWKI8Br6+A3pYc6FkrwLKHA702oGZQ==",
       "namespace": "northern-spirit-beasts-community",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/northern-spirit-beasts-community/-/northern-spirit-beasts-community-0.1.6.tgz"
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/northern-spirit-beasts-community/-/northern-spirit-beasts-community-0.1.7.tgz"
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",
