@@ -40,7 +40,6 @@ export function nextIntent(state: number, phase: number) {
   if (state === intent.bloodWindow || state === intent.bloodSpent) state = intent.idle
   if (state !== intent.idle && state !== intent.rest) return intent.rest
   if (phase === 3) return intent.first
-  if (phase === 4) return intent.second
   return intent.idle
 }
 export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory {

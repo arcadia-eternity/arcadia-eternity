@@ -58,7 +58,7 @@ const registry = new Map<string, Boss>([
       policy: run => [king, ...resonance(run).map(s => s[0])].join('/'),
       forecast: run => [
         ...resonance(run).map((s, i) => '王魄 ' + (i + 1) + ' · ' + s[1]),
-        '第二段首回合可用血逆 · 第三、四段王魄护体 · 满怒可直接释放震世逆空波',
+        '第二段首回合可用血逆 · 两招王魄全程可用 · 满怒可直接释放震世逆空波',
       ],
       fighter: run => ({
         maxHp: 1150,
@@ -73,7 +73,12 @@ const registry = new Map<string, Boss>([
         if (rage >= 100) hints.push('震世逆空波可用')
         if (state === intent.first || state === intent.second) hints.push('抵挡异常 ×1')
         if (state !== undefined && state >= intent.first && state <= intent.secondSpent) hints.push('保留 30 怒')
-        return { phase, total: 5, title: ['圣斩', '血逆', '王魄 · 壹', '王魄 · 贰', '逆空'][phase - 1], intent: hints.join(' · ') || undefined }
+        return {
+          phase,
+          total: 4,
+          title: ['圣斩', '血逆', '王魄', '逆空'][phase - 1],
+          intent: hints.join(' · ') || undefined,
+        }
       },
     },
   ],
@@ -137,15 +142,15 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
       return 0
     }
     const phase = kingPhase(self.active.currentHp, self.active.maxHp)
-    if (id === wave) return phase === 5 ? 500 : 65
+    if (id === wave) return phase === 4 ? 500 : 65
     if (id === blood) return 45
     if (phase === 1 && id === move('huankongshengzhan')) return 25
-    if ((phase === 3 || phase === 4) && id === soulMoves[phase - 3]) {
+    if (phase === 3 && soulMoves.includes(id)) {
       const state = signal(self.active, king)
       const guarded = state === intent.first || state === intent.second
       return guarded ? 55 : skill.power > 0 ? 20 : 0
     }
-    if (phase === 5 && skill.power > 0) return 10 + skill.priority * 8
+    if (phase === 4 && skill.power > 0) return 10 + skill.priority * 8
     return 0
   })
   return {

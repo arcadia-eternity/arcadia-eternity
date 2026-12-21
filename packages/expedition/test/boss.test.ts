@@ -95,11 +95,11 @@ it('reveals distinct souls at 40 wins and skips intermediate thresholds without 
   const reveal = bossForecast(run)!
   expect(reveal[0].slice(6)).not.toEqual(reveal[1].slice(6))
   expect(bossForecast({ ...run, wins: 59, path: [...run.path, 'wind', 'bug'] })).toEqual(reveal)
-  expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 4, 5])
-  expect(nextIntent(intent.idle, 4)).toBe(intent.second)
+  expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 3, 4])
+  expect(nextIntent(intent.idle, 3)).toBe(intent.first)
   expect(nextIntent(intent.secondSpent, 4)).toBe(intent.rest)
-  expect(nextIntent(intent.rest, 5)).toBe(intent.idle)
-  expect(nextIntent(intent.charging, 5)).toBe(intent.rest)
+  expect(nextIntent(intent.rest, 4)).toBe(intent.idle)
+  expect(nextIntent(intent.charging, 4)).toBe(intent.rest)
 })
 
 it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
@@ -152,8 +152,9 @@ it('guards only one incoming status and retains the rage floor until the end of 
 
 it('changes scoring with each phase and limits blood rage to the opening of phase two', () => {
   const policies: Record<string, BattlePolicy> = bossPolicies
-  const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhexueyi'].join('/')]
+  const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhedizhen'].join('/')]
   const satan = bossPolicies[underworld]
+  let effective = ''
   function pick(policy: BattlePolicy, rage: number, ids: string[], hp = 1000, stack: number = intent.idle, enraged = false) {
     const active = {
       id: 'a',
@@ -171,7 +172,7 @@ it('changes scoring with each phase and limits blood rage to the opening of phas
       actions,
       turn: 1,
       skill: ({ skill }: { skill: string }) => ({
-        id: skill, baseId: skill, power: 90, accuracy: 100, effectiveness: 1, multihit: 1,
+        id: skill, baseId: skill, power: 90, accuracy: 100, effectiveness: skill === effective ? 2 : 1, multihit: 1,
         priority: 0, rage: 20, operations: [], markRelations: [],
       }),
       randomInt: () => 0,
@@ -190,10 +191,17 @@ it('changes scoring with each phase and limits blood rage to the opening of phas
   expect(nextIntent(spent, 2)).toBe(spent)
   expect(pick(kingPolicy, 30, [blood, slash], 700, spent)).toBe(slash)
   const first = 'joseph-community:skill_shengmingtongdao'
-  const second = 'joseph-community:skill_wangzhexueyi'
+  const second = 'joseph-community:skill_wangzhedizhen'
   const pool = [blood, slash, first, second]
-  expect(pick(kingPolicy, 30, pool, 600, nextIntent(spent, 3))).toBe(first)
-  expect(pick(kingPolicy, 30, pool, 400, nextIntent(window, 4))).toBe(second)
+  for (const hp of [600, 400, 201]) {
+    const phase = kingPhase(hp, 1000)
+    expect(phase).toBe(3)
+    for (effective of [first, second]) {
+      expect(pick(kingPolicy, 30, pool, hp, nextIntent(spent, phase))).toBe(effective)
+      expect(pick(kingPolicy, 30, pool, hp, intent.rest)).toBe(effective)
+    }
+  }
+  effective = ''
   expect(pick(kingPolicy, 100, [...pool, wave], 200)).toBe(wave)
   expect(pick(satan, 30, [sins[0][0], sins[6][0]], 800, intent.idle, true)).toBe(sins[6][0])
   expect(pick(satan, 30, [sins[6][0], sins[0][0]])).toBe(sins[0][0])
