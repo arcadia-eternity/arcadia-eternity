@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.2...arcadia-eternity-v7.2.3) (2026-12-21)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** teach trial moves immediately and clear stale unlocks after peaceful events ([69638f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/69638f8a769e3e2ff27aea404283468df0c9019a))
+
 ## [7.2.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.1...arcadia-eternity-v7.2.2) (2026-12-20)
 
 
