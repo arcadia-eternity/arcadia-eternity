@@ -38,6 +38,7 @@ interface Status {
   phase: number
   total: number
   segments?: number
+  trait?: { id: string; active: boolean }
   title: string
   intent?: string
 }

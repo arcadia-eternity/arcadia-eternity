@@ -148,6 +148,11 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         const status = bossStatus(run, await active(1), current.currentTurn, current.players[1].rage)
         assert(status, region + ' phase ' + phase)
         assert.equal(status.phase, phase, region)
+        assert(status.trait)
+        assert(!status.title.includes('决胜阶段'))
+        const conditional = /坚守|疾袭/.test(status.title)
+        assert.equal(status.trait.active, !conditional || phase === 2)
+        if (conditional) assert.match(status.title, phase === 1 ? /50%/ : /已生效/)
         assert(status.intent?.includes('怒'), region + ' ' + status.intent)
         return status
       }
@@ -205,6 +210,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
           if (region === 'grass') {
             const pet = await active(1)
             assert(pet.currentHp > pet.maxHp / 2, 'Restored HP must not rewind the trial')
+            assert.equal(after.trait?.active, true)
           }
           if (region === 'fly')
             assert(

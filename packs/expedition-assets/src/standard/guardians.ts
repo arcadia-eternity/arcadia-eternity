@@ -18,12 +18,29 @@ export const guardianEffectId = 'expedition/guardian-plan' as effectId
 const north = 'northern-spirit-beasts-community:'
 const south = 'southern-soul-beasts-community:'
 // Encounter-only traits are granted by the trial opening, never by species data.
-const traits = {
-  resolve: { id: 'expedition/guardian-resolve', note: '坚守 · 决胜阶段每回合末额外回 15 怒' },
-  pursuit: { id: 'expedition/guardian-pursuit', note: '追势 · 攻击命中后额外回 10 怒，每招一次' },
-  rush: { id: 'expedition/guardian-rush', note: '疾袭 · 决胜阶段攻击先制 +1' },
-  scheme: { id: 'expedition/guardian-scheme', note: '蓄谋 · 使用属性技能后回 20 怒' },
+export const guardianTraitInfo = {
+  resolve: {
+    id: 'expedition/guardian-resolve', name: '坚守', half: true,
+    effect: '每回合末额外恢复 15 点怒气',
+  },
+  pursuit: {
+    id: 'expedition/guardian-pursuit', name: '追势', half: false,
+    effect: '主动攻击命中后额外恢复 10 点怒气，每招一次',
+  },
+  rush: {
+    id: 'expedition/guardian-rush', name: '疾袭', half: true,
+    effect: '主动使用的攻击技能先制 +1',
+  },
+  scheme: {
+    id: 'expedition/guardian-scheme', name: '蓄谋', half: false,
+    effect: '主动使用属性技能后恢复 20 点怒气',
+  },
 } as const
+const traits = guardianTraitInfo
+function traitText(trait: (typeof traits)[keyof typeof traits], activated: boolean) {
+  const condition = !trait.half ? '' : activated ? '已生效' : '体力首次降至 50% 或以下后'
+  return [trait.name, condition, trait.effect].filter(Boolean).join(' · ')
+}
 export const guardianTraits = Object.values(traits).map(trait => trait.id)
 
 interface Perception {
@@ -305,8 +322,9 @@ const trials = new Map(
         return {
           phase: late ? 2 : 1,
           total: 2,
-          title: late ? '试炼 · 决胜' : '试炼',
-          intent: trait.note + ' · ' + (text ? text + relative + ' · ' + cost + ' 怒' : '等待行动'),
+          title: traitText(trait, late),
+          trait: { id: trait.id, active: !trait.half || late },
+          intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
         }
       },
     }
@@ -318,7 +336,7 @@ export function guardianBoss(species: string) {
 }
 export function guardianWarning(species: string) {
   const tactic = trials.get(species)?.tactic
-  return tactic && tactic.warning + ' · ' + traits[tactic.trait].note
+  return tactic && tactic.warning + ' · ' + traitText(traits[tactic.trait], false)
 }
 
 export const guardianPolicy: BattlePolicy = {
