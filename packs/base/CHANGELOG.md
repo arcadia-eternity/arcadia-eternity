@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.1.0...data-pack-base-v7.2.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **expedition:** add legendary skill transfer device for teammate moves ([0d48393](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d483936bca81623054cf39ee10d314506368ef2))
+
 ## [7.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.2...data-pack-base-v7.1.0) (2026-12-21)
 
 
