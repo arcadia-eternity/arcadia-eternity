@@ -83,14 +83,12 @@ export class DetermineSelectionsContext extends Context {
   }
 }
 
-export type PetTurnData = {}
 export class TurnContext extends Context {
   readonly type = 'turn'
   public readonly battle: Battle
   public readonly contexts: Context[] = []
   public contextQueue: Context[] = []
   public readonly appledContexts: Context[] = []
-  public readonly petTurnDataMap: WeakMap<Pet, PetTurnData> = new WeakMap()
 
   constructor(public readonly parent: Battle) {
     super(parent)
@@ -486,7 +484,6 @@ export class RageContext extends Context {
     public reason: 'turn' | 'damage' | 'skill' | 'skillHit' | 'switch' | 'effect',
     public modifiedType: 'setting' | 'add' | 'reduce',
     public value: number,
-    public ignoreRageObtainEfficiency: boolean = false,
     public modified: [number, number] = [0, 0],
   ) {
     super(parent)
@@ -793,7 +790,6 @@ export class HealContext extends Context {
     public readonly source: MarkInstance | SkillInstance,
     public readonly target: Pet,
     public baseHeal: number,
-    public ingoreEffect: boolean = false,
     public modified: [number, number] = [0, 0], // 百分比修正, 固定值修正
   ) {
     super(parent)

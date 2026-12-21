@@ -205,7 +205,6 @@
     ],
     "skills": [
       "shared/skills.yaml",
-      "unassigned/skills.yaml",
       "groups/dilan/skills.yaml",
       "groups/xiuxiu/skills.yaml",
       "groups/laao/skills.yaml",

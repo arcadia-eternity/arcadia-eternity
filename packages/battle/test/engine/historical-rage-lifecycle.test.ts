@@ -110,7 +110,7 @@ it('setting bypasses gain/loss hooks and retains its message even for unavailabl
 })
 it('a discount larger than the requested loss spends zero rage', () => {
   const { battle, a } = fixture()
-  const loss = new RageContext(new TurnContext(battle), a, 'effect', 'reduce', 3, false, [0, -5])
+  const loss = new RageContext(new TurnContext(battle), a, 'effect', 'reduce', 3, [0, -5])
   changeRage(loss)
   expect([a.currentRage, loss.rageChangeResult, loss.rageSpent]).toEqual([40, 0, 0])
 })

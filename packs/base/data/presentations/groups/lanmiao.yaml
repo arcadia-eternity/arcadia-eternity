@@ -107,3 +107,9 @@
     kind: marks
     id: mark_emblem_xingzhi
   icon: mark:mark_emblem_xingzhi
+- id: skills.skill_talangchongji
+  target:
+    kind: skills
+    id: skill_talangchongji
+  sfx: skillSound:03_1_003
+  vfx: skillVfx:03_1_005

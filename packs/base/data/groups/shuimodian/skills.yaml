@@ -158,3 +158,15 @@
   effect:
     - effect_skill_add_mark_mianyiyichang
   tags: []
+- id: skill_talangchongfeng
+  element: Water
+  category: Physical
+  target: opponent
+  power: 85
+  accuracy: 95
+  rage: 15
+  sureHit: false
+  ignoreShield: false
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_10_percent
+  tags: []

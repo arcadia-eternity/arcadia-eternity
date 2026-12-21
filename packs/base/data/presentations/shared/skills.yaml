@@ -185,12 +185,6 @@
     id: skill_weishe
   sfx: skillSound:03_3_003
   vfx: skillVfx:03_3_019
-- id: skills.skill_talangchongji
-  target:
-    kind: skills
-    id: skill_talangchongji
-  sfx: skillSound:03_1_003
-  vfx: skillVfx:03_1_005
 - id: skills.skill_jiangu
   target:
     kind: skills

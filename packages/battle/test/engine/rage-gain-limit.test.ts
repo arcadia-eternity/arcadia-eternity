@@ -103,7 +103,7 @@ it('does not cap another player', () => {
 })
 it('composes limits by minimum and floors the final amount', () => {
   const f = fixture(5)
-  const event = new RageContext(f.turn, f.a, 'effect', 'add', 20, false, [50, 1])
+  const event = new RageContext(f.turn, f.a, 'effect', 'add', 20, [50, 1])
   event.limitGain(2.5)
   changeRage(event)
   expect(event.rageChangeResult).toBe(2)
