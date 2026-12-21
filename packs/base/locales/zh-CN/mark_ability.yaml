@@ -541,3 +541,12 @@ mark_ability_guore:
 mark_ability_yineng:
   name: 异能
   description: 每回合造成伤害增加5点 最多25点
+mark_ability_chongjia:
+  name: 虫甲
+  description: 受到的攻击伤害减少自身特攻值的1/10
+mark_ability_kongling:
+  name: 空灵
+  description: 对手每获得一次不良状态时叠加1层<mark>mark_lingnengxukong</mark>
+mark_ability_tudu:
+  name: 荼毒
+  description: 每次攻击获得造成伤害30%的<mark>mark_xienian</mark> 最多1000点

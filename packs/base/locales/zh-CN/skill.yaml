@@ -7718,3 +7718,147 @@ skill_chaonengzhan:
 skill_shenqikongjian:
   name: 神奇空间
   description: 使环境变为<mark>mark_global_yikongjian</mark>
+skill_tisu_chong:
+  name: 提速
+  description: 强化自身速度1级
+skill_chongnu:
+  name: 虫怒
+  description: 造成伤害＜100点时恢复30点怒气并获得<mark>mark_chongnu</mark>
+skill_shayi:
+  name: 纱翼
+  description: 强化自身特防1级
+skill_qunechongfeng:
+  name: 群蛾冲锋
+  description: 50%附加自身特攻值1/6的伤害
+skill_jingqiangxi:
+  name: 净强袭
+  description: 随机消除对手1种强化
+skill_wuyixuan:
+  name: 舞翼旋
+  description: 必中
+skill_eqiming:
+  name: 蛾凄鸣
+  description: 造成伤害＞100点时获得<mark>mark_eqiming</mark>
+skill_yuhua:
+  name: 羽化
+  description: 强化自身物攻1级并获得<mark>mark_yuhua</mark>
+skill_efeiwu:
+  name: 蛾飞舞
+  description: 造成伤害＜100点时解除自身弱化
+skill_xifuzhili:
+  name: 吸附之力
+  description: 必中 获得3层<mark>mark_xifuzhili</mark>
+skill_xuanyi:
+  name: 旋翼
+  description: 弱化对手特防1级并使对手获得<mark>mark_xuanyi</mark>
+skill_jufengzhichao:
+  name: 聚蜂之巢
+  description: 强化自身双防1级
+skill_yueyixi:
+  name: 月翼袭
+  description: 对火 飞行 冰 暗影 战斗系威力2倍且必中
+skill_baofazhiming:
+  name: 爆发之鸣
+  description: 获得<mark>mark_baofazhiming</mark>
+skill_nianzhao:
+  name: 念爪
+  description: 5%弱化对手特防1级
+skill_lingnengbilei:
+  name: 灵能壁垒
+  description: 强化自身特攻1级
+skill_siweikuaigong:
+  name: 思维快攻
+  description: 先制+1
+skill_wujinzhiyuan:
+  name: 无尽之源
+  description: 45%使对手获得<mark>mark_zhongdu</mark> 30点<mark>mark_liuxie</mark> <mark>mark_tangshang</mark> <mark>mark_shiming</mark>中的1种 消耗<mark>mark_jinnian</mark>时概率提升至100%
+skill_nengyuanfengbao:
+  name: 能源风暴
+  description: 获得5回合<mark>mark_nengyuanfengbao</mark>
+skill_nianfeng:
+  name: 念风
+  description: 35%弱化对手物攻1级
+skill_lingnengchaoxi:
+  name: 灵能潮汐
+  description: 35%弱化对手特攻1级
+skill_shinengyazhi:
+  name: 势能压制
+  description: 对手具有不良状态时必中
+skill_jinnian:
+  name: 尽念
+  description: 获得<mark>mark_jinnian</mark>
+skill_nianlidun:
+  name: 念力盾
+  description: 解除自身弱化并获得5回合<mark>mark_nianlidun</mark>
+skill_jushi:
+  name: 聚势
+  description: 每次使用暴击率增加15% 最多45%
+skill_junengliandan:
+  name: 聚能连弹
+  description: 对手每级强化使连击数+1 最多4次
+skill_qijizhiwu:
+  name: 奇迹之舞
+  description: 必中 15%使对手<mark>mark_hunluan</mark>
+skill_chaonengbilei:
+  name: 超能壁垒
+  description: 强化自身特攻特防1级
+skill_nengyuanchongji:
+  name: 能源冲击
+  description: 获得<mark>mark_nianzhou</mark>
+skill_lingnengyinbao:
+  name: 灵能引爆
+  description: 对手没有不良状态时附加30点固伤
+skill_xukongbaolie:
+  name: 虚空爆裂
+  description: 清空对手的<mark>mark_lingnengxukong</mark> 每层威力提升40点
+skill_shijianwane:
+  name: 世间万恶
+  description: 获得等同于造成伤害的<mark>mark_xienian</mark>
+skill_renxinpoce:
+  name: 人心叵测
+  description: 使对手获得5回合<mark>mark_miwang</mark>
+skill_wusuoshicong:
+  name: 无所适从
+  description: 对手具有<mark>mark_miwang</mark>时70%使对手<mark>mark_hunluan</mark>
+skill_mingbianshifei:
+  name: 明辨是非
+  description: 消耗对手的<mark>mark_miwang</mark>造成自身<mark>mark_xienian</mark>点数的固伤
+skill_huanxiangheimu:
+  name: 幻象黑幕
+  description: 对手具有<mark>mark_miwang</mark>时使其获得5回合<mark>mark_heimu</mark>
+skill_huanxiangbaizhou:
+  name: 幻象白昼
+  description: 清空自身<mark>mark_xienian</mark>并获得<mark>mark_miwang</mark> 缺少邪念时威力减半
+skill_gexiefanzheng:
+  name: 革邪反正
+  description: 反转对手物攻物防强化和弱化 伤害结算后清除对手护盾
+skill_xiaomodunxie:
+  name: 枭魔遁邪
+  description: 具有<mark>mark_xienian</mark>时强化自身物攻物防1级 超过200点时强化2级 超过500点时强化3级
+skill_caomujiebing_xuwei:
+  name: 草木皆兵
+  description: 对手具有<mark>mark_miwang</mark>时使其获得<mark>mark_xuwei</mark>
+skill_zhuzhouweinue:
+  name: 助纣为虐
+  description: 先制+1 获得<mark>mark_zhuzhouweinue</mark>
+skill_benzhendixian:
+  name: 本真底线
+  description: 具有<mark>mark_miwang</mark>时获得2回合<mark>mark_dixian</mark>
+skill_nifoudixian:
+  name: 逆否底线
+  description: 自身每100点<mark>mark_xienian</mark>恢复10点怒气
+skill_shaneshengsiduan:
+  name: 善恶生死断
+  description: 15%使对手<mark>mark_haipa</mark>
+skill_xiafengyouzou:
+  name: 狭缝游走
+  description: 我方存活精灵比对手少2只及以上且具有<mark>mark_xienian</mark>时获得2回合<mark>mark_busi_lianghuihe</mark>
+skill_shihunbenneng:
+  name: 弑魂本能
+  description: 附加双方体力差一半的伤害 最多400点 本回合未受伤时不消耗怒气
+skill_juewangkuhao:
+  name: 绝望哭号
+  description: 消耗对手的<mark>mark_miwang</mark>使对手<mark>mark_haipa</mark>
+skill_xuanpinkongying:
+  name: 玄牝空影
+  description: 消耗1/3的<mark>mark_xienian</mark>恢复消耗前邪念2/3的体力

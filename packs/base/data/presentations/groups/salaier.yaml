@@ -1,0 +1,158 @@
+- id: marks.mark_ability_tudu
+  target:
+    kind: marks
+    id: mark_ability_tudu
+  icon: mark:mark_ability_tudu
+- id: marks.mark_emblem_weishe
+  target:
+    kind: marks
+    id: mark_emblem_weishe
+  icon: mark:mark_emblem_weishe
+- id: marks.mark_xienian
+  target:
+    kind: marks
+    id: mark_xienian
+  icon: mark:mark_xienian
+- id: marks.mark_miwang
+  target:
+    kind: marks
+    id: mark_miwang
+  icon: mark:mark_miwang
+- id: marks.mark_heimu
+  target:
+    kind: marks
+    id: mark_heimu
+  icon: mark:mark_heimu
+- id: marks.mark_xuwei
+  target:
+    kind: marks
+    id: mark_xuwei
+  icon: mark:mark_xuwei
+- id: marks.mark_dixian
+  target:
+    kind: marks
+    id: mark_dixian
+  icon: mark:mark_dixian
+- id: marks.mark_busi_lianghuihe
+  target:
+    kind: marks
+    id: mark_busi_lianghuihe
+  icon: mark:mark_busi_lianghuihe
+- id: marks.mark_zhuzhouweinue
+  target:
+    kind: marks
+    id: mark_zhuzhouweinue
+  icon: mark:mark_zhuzhouweinue
+- id: skills.skill_shijianwane
+  target:
+    kind: skills
+    id: skill_shijianwane
+  sfx: skillSound:13_1_002
+  vfx: skillVfx:13_1_003
+- id: skills.skill_renxinpoce
+  target:
+    kind: skills
+    id: skill_renxinpoce
+  sfx: skillSound:13_2_001
+  vfx: skillVfx:13_2_009
+- id: skills.skill_wusuoshicong
+  target:
+    kind: skills
+    id: skill_wusuoshicong
+  sfx: skillSound:13_3_003
+  vfx: skillVfx:13_3_013
+- id: skills.skill_mingbianshifei
+  target:
+    kind: skills
+    id: skill_mingbianshifei
+  sfx: skillSound:13_3_002
+  vfx: skillVfx:13_3_009
+- id: skills.skill_huanxiangheimu
+  target:
+    kind: skills
+    id: skill_huanxiangheimu
+  sfx: skillSound:13_1_002
+  vfx: skillVfx:13_1_011
+- id: skills.skill_huanxiangbaizhou
+  target:
+    kind: skills
+    id: skill_huanxiangbaizhou
+  sfx: skillSound:13_1_003
+  vfx: skillVfx:13_1_003
+- id: skills.skill_gexiefanzheng
+  target:
+    kind: skills
+    id: skill_gexiefanzheng
+  sfx: skillSound:13_1_002
+  vfx: skillVfx:13_1_003
+- id: skills.skill_xiaomodunxie
+  target:
+    kind: skills
+    id: skill_xiaomodunxie
+  sfx: skillSound:13_1_001
+  vfx: skillVfx:13_1_003
+- id: skills.skill_caomujiebing_xuwei
+  target:
+    kind: skills
+    id: skill_caomujiebing_xuwei
+  sfx: skillSound:13_3_003
+  vfx: skillVfx:13_3_003
+- id: skills.skill_zhuzhouweinue
+  target:
+    kind: skills
+    id: skill_zhuzhouweinue
+  sfx: skillSound:13_1_002
+  vfx: skillVfx:13_1_009
+- id: skills.skill_benzhendixian
+  target:
+    kind: skills
+    id: skill_benzhendixian
+  sfx: skillSound:13_1_002
+  vfx: skillVfx:13_1_003
+- id: skills.skill_nifoudixian
+  target:
+    kind: skills
+    id: skill_nifoudixian
+  sfx: skillSound:13_1_003
+  vfx: skillVfx:13_1_003
+- id: skills.skill_shaneshengsiduan
+  target:
+    kind: skills
+    id: skill_shaneshengsiduan
+  sfx: skillSound:17869
+  vfx: skillVfx:18_1_005
+- id: skills.skill_xiafengyouzou
+  target:
+    kind: skills
+    id: skill_xiafengyouzou
+  sfx: skillSound:13_3_001
+  vfx: skillVfx:13_3_011
+- id: skills.skill_shihunbenneng
+  target:
+    kind: skills
+    id: skill_shihunbenneng
+  sfx: skillSound:13_1_003
+  vfx: skillVfx:13_1_011
+- id: skills.skill_juewangkuhao
+  target:
+    kind: skills
+    id: skill_juewangkuhao
+  sfx: skillSound:13_2_002
+  vfx: skillVfx:13_2_003
+- id: skills.skill_xuanpinkongying
+  target:
+    kind: skills
+    id: skill_xuanpinkongying
+  sfx: skillSound:13_3_001
+  vfx: skillVfx:13_3_003
+- id: species.pet_salaier
+  target:
+    kind: species
+    id: pet_salaier
+  icon: icon:pet_salaier
+  portrait: portrait:pet_salaier
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_salaier
+    fallback: portrait:pet_salaier
+  cry: petSound:num:997

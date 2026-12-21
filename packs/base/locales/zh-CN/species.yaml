@@ -1099,3 +1099,21 @@ pet_huoyite:
 pet_chaoyite:
   name: 超伊特
   description: 超能系伊特是阿卡迪亚星上又一个珍稀的人造生物
+pet_tete:
+  name: 特特
+  description: 特特的诞生在一片阴暗的角落 所以从小就很喜欢光明
+pet_temi:
+  name: 特米
+  description: 特米对光亮的追求已经成为了不可控制的嗜好
+pet_temiti:
+  name: 特米提
+  description: 特米提是虫群氏族的精灵领袖 也是誓死守卫虫族公主的皇家护卫
+pet_fanni:
+  name: 梵尼
+  description: 梵尼是通灵师梵拉的使者 见证着超能氏族的变迁
+pet_fanerni:
+  name: 梵尔尼
+  description: 梵尔尼是通灵师梵拉的使者 守护着超能氏族
+pet_salaier:
+  name: 撒莱尔
+  description: 从黑暗法典中召唤出来的生物 守护黑暗法典并看守通往影灵兽居所的密道
