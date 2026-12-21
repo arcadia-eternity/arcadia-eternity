@@ -16,6 +16,7 @@ interface Story {
   dream?: boolean
   requiresBait?: boolean
   foe?: string
+  squad?: string
   region: string
   species: string[]
   kind: 'catch' | 'duel' | 'gift'
@@ -95,20 +96,22 @@ const stories: Story[] = [
   {
     region: 'fly',
     species: ['pet_fenfen'],
+    squad: 'pet_geleifen',
     kind: 'duel',
     location: '空港',
     title: '葛雷芬兵团',
-    text: '空港正在招募护航员。芬芬把一副护目镜递给了你。',
-    label: '参加护航考核',
+    text: '哨声一响，六只葛蕾芬齐刷刷地收拢双翼。「芬芬，去场边看仔细。能打赢我们六个，你就跟他们去护航。」',
+    label: '挑战六只葛蕾芬',
   },
   {
     region: 'fly',
     species: ['pet_sasa'],
+    squad: 'pet_saber',
     kind: 'duel',
     location: '飞翼氏族主城',
     title: '萨伯尔兵团',
-    text: '萨萨守在队列最前头，等着和新来的搭档过招。',
-    label: '接受入团考核',
+    text: '萨萨刚要出列，六只萨伯尔同时展开翅膀，挡住了城门。「今天由我们六个守门。谁能闯过去，你就跟谁出发。」',
+    label: '挑战六只萨伯尔',
   },
   {
     region: 'fly',
@@ -469,7 +472,13 @@ export const guestStories: RoadEvent = {
       const name = world.name(species)
       const label = story.label + (story.species.length > 1 ? ' · ' + name : '')
       if (kind === 'gift') return join(ctx, species, source(story), species, label, location)
-      const stage = { at, title, location, roster: [story.foe ?? species], recruit: species }
+      const stage = {
+        at,
+        title,
+        location,
+        roster: story.squad ? Array<string>(6).fill(story.squad) : [story.foe ?? species],
+        recruit: species,
+      }
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
       return wildGuest(ctx, species, title, location, label)
     })
@@ -491,7 +500,7 @@ export const guestStories: RoadEvent = {
           }),
         })
     }
-    if (kind === 'duel') return { ...base, text, options: duelChoices(ctx, options) }
+    if (kind === 'duel') return { ...base, text, options: story.squad ? [...options, pass] : duelChoices(ctx, options) }
     const { wounded, tend, follow } = guestAlternatives(ctx)
     if (guest.key === 'pet_gusi')
       return branch(

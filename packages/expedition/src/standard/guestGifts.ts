@@ -180,7 +180,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
           }
         },
       }))
-    if (mentors.length && (!school || run.team.length < 6))
+    if (mentors.length)
       return branch(
         page(
           'mentor',

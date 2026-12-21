@@ -1,4 +1,3 @@
-import { ELEMENT_MAP } from '@arcadia-eternity/const'
 import { openingMember, type Journey } from '../run/state'
 import type { EventContext, EventOption, Stage } from '../world/events'
 import { accept, pass, storySlots } from './expeditions'
@@ -14,7 +13,6 @@ export function guestPrize(c: Journey): Journey {
 export function duelChoices(ctx: EventContext, options: EventOption[]): EventOption[] {
   const {
     current: { run },
-    content,
     world,
   } = ctx
   const [duel, rival] = options
@@ -84,28 +82,6 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       ]
     case 'pet_salan':
       return [duel, wager('等刚铎回来，再比一场', '改战萨兰古尔', undefined, 'pet_salanguer'), pass]
-    case 'pet_fenfen': {
-      const protect = [...healthy].sort((a, b) => a.hp - b.hp || a.level - b.level)[0]
-      if (!spare) return direct
-      return [
-        duel,
-        wager('护送' + protect.name + '通过空港', protect.name + '倒下即战败', { kind: 'protect', member: protect.id }),
-        pass,
-      ]
-    }
-    case 'pet_sasa': {
-      const elements = [...new Set(healthy.flatMap(m => m.skills.map(id => content.index.getSkill(id).element)))].slice(
-        0,
-        2,
-      )
-      if (elements.length < 2) return direct
-      const types = elements.map(e => ELEMENT_MAP[e]?.name ?? e).join('、')
-      return [
-        duel,
-        wager('演示双属性配合', '须用出' + types + '两系招式，缺一则无招募和券', { kind: 'elements', elements }),
-        pass,
-      ]
-    }
     case 'pet_qiuding':
     case 'pet_kala': {
       const [, later] = storySlots(ctx)

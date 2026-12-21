@@ -1,9 +1,8 @@
 import { trainingLimits } from '@arcadia-eternity/const'
 import { page, scout } from './series'
-import { collect } from '../profile/profile'
+import { receiveGift } from '../run/capture'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import type { Journey } from '../run/state'
-import { encounterFor } from '../world/roster'
 
 export const guardianSpecies = 'northern-spirit-beasts-community:pet_mulingshou'
 export const revivalEmblem = 'northern-spirit-beasts-community:mark_emblem_fusu'
@@ -29,38 +28,11 @@ export function join(
   location = origin,
 ): EventOption {
   const { content, current, world, region } = ctx
-  const family = content.forSpecies(species)
-  if (!family || family.finale) throw Error('Unavailable expedition guest')
-  const [guest] = encounterFor(content, current.run, {
-    id: key,
-    kind: 'wild',
-    location,
-    region,
-    roster: [species],
-    level: Math.min(...current.run.team.map(m => m.level)),
-  }).enemies
   return {
     key,
     label,
-    detail: world.name(species) + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 送往收藏'),
-    apply(c) {
-      const profile = collect(
-        content,
-        c.profile,
-        { family: family.id, nature: guest.nature, ivs: guest.ivs },
-        'capture',
-        origin,
-      )
-      return {
-        ...c,
-        profile,
-        run: {
-          ...c.run,
-          recruited: [...new Set([...(c.run.recruited ?? []), family.id])],
-          team: c.run.team.length === 6 ? c.run.team : [...c.run.team, guest],
-        },
-      }
-    },
+    detail: world.name(species) + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 可替换队员或仅收藏'),
+    apply: c => receiveGift(content, c, species, origin, { region, location }),
   }
 }
 
@@ -70,11 +42,7 @@ export function researchOptions(ctx: EventContext): EventOption[] {
     current: { run },
   } = ctx
   const options: EventOption[] = []
-  if (
-    content.forSpecies('pet_yite') &&
-    run.team.length < 6 &&
-    run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_yite')
-  ) {
+  if (content.forSpecies('pet_yite') && run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_yite')) {
     options.push(join(ctx, 'pet_yite', '伊特研究 · 篝火营地', 'assistant', '邀请研究所的伊特'))
   }
   const guardian = run.team.find(m => m.species === guardianSpecies && m.hp > 0)

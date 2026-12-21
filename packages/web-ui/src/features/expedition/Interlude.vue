@@ -57,7 +57,7 @@ function leaveSupply() {
 }
 
 function changeRoad(next: Journey) {
-  if (!marketOpen.value || next.run.phase.kind === 'battle' || next.run.wins !== run.value.wins) {
+  if (!marketOpen.value || next.run.phase.kind !== 'road' || next.run.wins !== run.value.wins) {
     emit('change', next)
     return
   }

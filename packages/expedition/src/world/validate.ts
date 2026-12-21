@@ -1,6 +1,7 @@
 import { validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
+import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
 import { breaks } from './registry'
 import { chapterFor, routeExits, savedStops, schedule } from './schedule'
@@ -48,6 +49,28 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
       throw Error('Encounter does not belong to this route')
   }
   const phase = r.phase
+  // A road gift can arrive at camp, after a peaceful stop or alongside an optional invitation.
+  if (phase.kind === 'recruit' && phase.gift) {
+    const visit = r.visit
+    const family = content.forSpecies(phase.target.species)
+    const event = content.events.find(e => e.id === visit?.id)
+    if (
+      !visit ||
+      !event ||
+      r.wins - visit.wins > 1 ||
+      r.team.length !== 6 ||
+      phase.attempt !== 0 ||
+      phase.hidden ||
+      !family ||
+      family.finale ||
+      !r.recruited?.includes(family.id) ||
+      (event.recruits && !event.recruits.some(item => item.species === phase.target.species))
+    )
+      throw Error('Invalid event gift')
+    const expected = eventPartner(content, { ...r, wins: visit.wins }, phase.target.species, phase.gift)
+    if (JSON.stringify(expected) !== JSON.stringify(phase.target)) throw Error('Invalid event partner')
+    return
+  }
   if (phase.kind === 'capture' || phase.kind === 'recruit') {
     const previous = { ...r, wins: r.wins - 1 }
     const stage = due(previous)

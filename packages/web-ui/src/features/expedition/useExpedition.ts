@@ -193,7 +193,7 @@ export function useExpedition(devStore?: () => SaveStore) {
     if (!next.run) {
       encounter.value = undefined
       if (current?.campaign.run && view.value === 'journey') view.value = 'home'
-    } else if (next.run.phase.kind === 'battle') enterJourney(cp)
+    } else if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
     else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
   }
   async function depart(team: Starter[]) {

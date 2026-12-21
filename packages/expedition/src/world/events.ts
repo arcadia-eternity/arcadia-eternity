@@ -265,7 +265,8 @@ function recordVisit(run: Run, event: Visit, used = event.once): Run {
 
 function resolveOption(content: ExpeditionContent, world: World, state: Journey, event: Visit, o: EventOption) {
   const next = o.apply(state)
-  if (next.run.phase.kind !== state.run.phase.kind || next.run.wins !== state.run.wins)
+  const gift = state.run.phase.kind === 'road' && next.run.phase.kind === 'recruit' && next.run.phase.gift
+  if ((!gift && next.run.phase.kind !== state.run.phase.kind) || next.run.wins !== state.run.wins)
     throw Error('Invalid event transition')
   const run = { ...next.run, visit: { wins: state.run.wins, id: event.id, choice: o.key } }
   if (o.contract) {

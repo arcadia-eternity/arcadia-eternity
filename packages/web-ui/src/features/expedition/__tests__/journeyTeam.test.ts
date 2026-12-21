@@ -104,7 +104,7 @@ it('locks the learner and waits for confirmation before replacing a move', async
   await wrapper.get('.confirm button').trigger('click')
   expect(wrapper.emitted('act')).toEqual([[['a', 'new', 'old']]])
 })
-it('compares the recruit with a chosen teammate without dismissing anyone before confirmation', async () => {
+it.each([false, true])('compares recruits before replacement, event gift %s', async gift => {
   const team = Array.from({ length: 6 }, (_, i) => ({
     id: String(i),
     name: 'pet' + i,
@@ -126,9 +126,19 @@ it('compares the recruit with a chosen teammate without dismissing anyone before
     props: {
       content: { index: { getSkill: () => ({ category: 'normal' }) } },
       busy: false,
-      run: { team, lead: '0', phase: { kind: 'recruit', target: { ...team[0], id: 'incoming', name: 'new' } } },
+      run: {
+        team,
+        lead: '0',
+        phase: {
+          kind: 'recruit',
+          attempt: 0,
+          gift: gift ? { region: 'grass', location: 'salad' } : undefined,
+          target: { ...team[0], id: 'incoming', name: 'new' },
+        },
+      },
     } as unknown as InstanceType<typeof CaptureDock>['$props'],
   })
+  expect(wrapper.get('h2').text()).toBe(gift ? '新伙伴' : '邀战胜利')
   await wrapper.get('.actions button').trigger('click')
   const party = wrapper.getComponent(ExpeditionParty)
   expect(party.props('selected')).toBe('')

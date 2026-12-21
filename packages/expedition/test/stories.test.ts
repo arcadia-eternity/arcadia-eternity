@@ -33,6 +33,7 @@ import { discoverHeldItems } from '../src/profile/itemDiscoveries'
 import { guestReply } from '../src/standard/guestGifts'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
+import { identity } from '../src/run/party'
 import { openSlots } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
 
@@ -1279,11 +1280,88 @@ it('lets the player cut the fishing line without receiving the catch', () => {
   expect(bag.run.capsules.regular).toBe(c.run.capsules.regular + 5)
 })
 
-it('targets the wounded escort and keeps both party members available for the regular duel', () => {
-  const { c, choose } = guestVisit('fly', '葛雷芬兵团', true)
-  c.run.team[1].hp = 0.25
-  expect(choose(c, 'wager').run.contract!.stages[0].objective).toEqual({ kind: 'protect', member: c.run.team[1].id })
-  expect(choose(c, 'pet_fenfen').run.contract!.stages[0].objective).toBeUndefined()
+it.each([
+  ['葛雷芬兵团', 'pet_geleifen', 'pet_fenfen'],
+  ['萨伯尔兵团', 'pet_saber', 'pet_sasa'],
+])('defeats the full %s in one battle and recruits just the rookie', async (title, captain, rookie) => {
+  const branch = { ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region: 'fly' }) }
+  const { c, game, choose, win, reload } = sample(
+    branch.id,
+    'grass',
+    state => roadWindow({ ...content, events: [branch] }, state).event?.title === title,
+    branch,
+  )
+  expect(roadWindow(game, c).event!.options.map(o => o.key)).toEqual([rookie, 'pass'])
+  const battle = choose(c, rookie)
+  expect(battle.run.contract!.stages).toHaveLength(1)
+  expect(battle.run.contract!.stages[0].objective).toBeUndefined()
+  if (battle.run.phase.kind !== 'battle') throw Error('Expected a squad battle')
+  const enemies = battle.run.phase.encounter.enemies.map(m => m.species)
+  expect(enemies).toEqual(Array(6).fill(captain))
+  expect(new Set(battle.run.phase.encounter.enemies.map(m => m.id)).size).toBe(6)
+  const won = await win(battle)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: rookie } })
+  expect(won.profile.tickets.regular).toBe(c.profile.tickets.regular)
+  const capture = captureWindow(game, won)
+  capture.actions.execute(capture.recruit('append'))
+  const done = reload(capture.actions.checkpoint.state)
+  expect(done.run.team.map(m => m.species)).toEqual([won.run.team[0].species, rookie])
+  expect(done.run.phase.kind).toBe('reward')
+})
+
+function fillParty(c: Journey) {
+  c.run.team = Array.from({ length: 6 }, (_, i) => ({
+    ...c.run.team[0],
+    id: i ? identity('reserve', i) : c.run.lead,
+  }))
+}
+
+it('keeps the Phoenix invitation pending through a full-party gift swap', () => {
+  const { c, game, choose, reload } = sample('garden', 'bug', state => {
+    const road = roadWindow({ ...content, events: [event('garden')] }, state)
+    road.actions.execute(road.choose('fruit'))
+    return !!road.actions.checkpoint.state.run.contract
+  })
+  fillParty(c)
+  const prize = choose(c, 'fruit')
+  expect(prize.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_bifu' } })
+  const capture = captureWindow(game, prize)
+  capture.actions.execute(capture.recruit(c.run.team[4].id))
+  const pending = reload(capture.actions.checkpoint.state)
+  expect(pending.run.wins).toBe(c.run.wins)
+  expect(pending.run.team[4].species).toBe('pet_bifu')
+  expect(roadWindow(game, pending).event?.title).toBe('凤凰杯决赛')
+  expect(choose(pending, 'decline').run.phase.kind).toBe('road')
+})
+
+it('returns full-party kitchen gifts to the road after either replacement or collection', () => {
+  const { c, choose, game, reload } = sample('kitchen', 'grass')
+  fillParty(c)
+  const offered = choose(c, 'salad')
+  expect(offered.run.phase).toMatchObject({
+    kind: 'recruit',
+    gift: { location: 'salad' },
+    target: { species: 'pet_binghutun' },
+  })
+  expect(offered.run.team).toEqual(c.run.team)
+  const replacement = captureWindow(game, offered)
+  expect(replacement.actions.canExecute(replacement.recruit('append'))).toBe(false)
+  replacement.actions.execute(replacement.recruit(c.run.lead))
+  const done = reload(replacement.actions.checkpoint.state)
+  expect(done.run.team[0].species).toBe('pet_binghutun')
+  expect(done.run.lead).toBe(done.run.team[0].id)
+  expect(done.run.phase.kind).toBe('road')
+  expect(done.run.wins).toBe(c.run.wins + 1)
+  expect(done.profile.collection[game.forSpecies('pet_binghutun')!.id].captured).toBe(1)
+  const keep = captureWindow(game, offered)
+  keep.actions.execute(keep.recruit('keep'))
+  const kept = reload(keep.actions.checkpoint.state)
+  expect(kept.run.team).toEqual(c.run.team)
+  expect(kept.profile.collection).toEqual(done.profile.collection)
+  expect(kept.run.phase.kind).toBe('road')
+  const invalid = structuredClone(offered)
+  if (invalid.run.phase.kind === 'recruit') invalid.run.phase.target.level--
+  expect(() => reload(invalid)).toThrow('Invalid event partner')
 })
 
 it('keeps the abyss rules mutually exclusive after loading the invitation', () => {
@@ -1353,22 +1431,6 @@ it('pays the extra ticket only after winning the handicapped race with Yinji', a
   expect(bonus.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
   const usual = await win(choose(c, 'pet_yinji'))
   expect(usual.profile.tickets.regular).toBe(c.profile.tickets.regular)
-})
-
-it('a one-hit win misses the two-element commission without losing the expedition', async () => {
-  const branch = { ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region: 'fly' }) }
-  const { c, choose, win } = sample(
-    branch.id,
-    'grass',
-    state => {
-      const offer = roadWindow({ ...content, events: [branch] }, state).event
-      return offer?.title === '萨伯尔兵团' && offer.options.some(o => o.key === 'wager')
-    },
-    branch,
-  )
-  const done = await win(choose(c, 'wager'))
-  expect(done.run.phase.kind).not.toBe('recruit')
-  expect(done.profile.tickets.regular).toBe(c.profile.tickets.regular)
 })
 
 it('resolves both starlight paths at the exit, even with a healthy party or a prior discovery', () => {

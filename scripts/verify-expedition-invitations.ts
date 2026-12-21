@@ -3,6 +3,9 @@ import { individualValueSpread } from '@arcadia-eternity/const'
 import assert from 'node:assert/strict'
 import {
   checkpointFor,
+  captureWindow,
+  recordCapture,
+  joiningMember,
   journey,
   launch,
   marketWindow,
@@ -17,6 +20,8 @@ import {
 import { breaks } from '../packages/expedition/src/world/registry'
 import { eventCursor, grassReward } from '../packages/expedition/src/world/events'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
+import { advanceMember } from '../packages/expedition/src/world/roster'
+import { experienceAt } from '../packages/expedition/src/run/experience'
 import { promisedMember } from '../packages/expedition/src/world/contracts'
 
 // Enumerate actual seeded event choices separately from ordinary wild pools.
@@ -172,18 +177,57 @@ export function verifyInvitations(content: ExpeditionContent) {
               assert.notEqual(key, 'pet_xiaoyuetu')
               const stage = result.run.contract!.stages[0]
               assert.equal(stage.recruit, key)
-              const foe = key === 'pet_naipu' ? 'pet_naiputulong' : key === 'pet_haixiaokui' ? 'pet_haikui' : key
+              const opponents: Record<string, string> = {
+                pet_naipu: 'pet_naiputulong',
+                pet_haixiaokui: 'pet_haikui',
+                pet_fenfen: 'pet_geleifen',
+                pet_sasa: 'pet_saber',
+              }
+              const foe = opponents[key] ?? key
               assert.equal(phase.encounter.enemies[0].species, foe)
               assert.equal(!!phase.encounter.capture, !!stage.wild)
               const promised = promisedMember(content, result.run)
               assert.equal(promised?.species, key)
+              if (key === 'pet_fenfen' || key === 'pet_sasa') {
+                assert.deepEqual(
+                  phase.encounter.enemies.map(m => m.species),
+                  Array(6).fill(foe),
+                )
+                const middle = key === 'pet_fenfen' ? 'pet_leifen' : 'pet_sabo'
+                // Late recruits can cross both thresholds without gaining another level.
+                for (const level of [20, 21, 40, 41, 100]) {
+                  const experience = experienceAt(level)
+                  const grown = advanceMember(content, { ...promised!, level, experience }, experience)
+                  const recruit: ReturnType<typeof joiningMember> = { ...promised!, level, experience }
+                  const pending = recordCapture(
+                    content,
+                    { ...result, run: { ...result.run, wins: wins + 1 } },
+                    recruit,
+                    0,
+                  )
+                  const window = captureWindow(content, pending)
+                  window.actions.execute(window.recruit('append'))
+                  const joined = window.actions.checkpoint.state.run.team.at(-1)!
+                  assert.deepEqual(joined, joiningMember(content, recruit))
+                  assert.equal(joined.species, level < 21 ? key : level < 41 ? middle : foe)
+                  assert.equal(joined.experience, experience)
+                  assert.equal(recruit.species, key)
+                  assert.equal(grown.level, level)
+                  assert.equal(grown.species, level < 21 ? key : level < 41 ? middle : foe)
+                }
+              }
               if (stage.wild) assert.deepEqual(promised, phase.encounter.enemies[0])
             } else {
               assert(result.profile.collection[content.forSpecies(key)!.id], key)
-              assert(
-                result.run.team.some(m => m.species === key),
-                key,
+              const guest = result.run.team.at(-1)!
+              let expected = key
+              for (
+                let edge = world.evolution(expected);
+                edge && guest.level >= edge.level;
+                edge = world.evolution(expected)
               )
+                expected = edge.to
+              assert.equal(guest.species, expected, key)
             }
             guests.delete(key)
           }

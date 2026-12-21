@@ -1,7 +1,9 @@
+import { join } from '../src/standard/growthEvents'
 import { experienceAt, experienceAwards } from '../src/run/experience'
 import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
+  captureWindow,
   continueOrdinaryEncounter,
   checkpointFor,
   readCheckpoint,
@@ -224,6 +226,42 @@ function start() {
   const profile = collect(game, newProfile('collection'), { ...choice, ivs: individualValueSpread(24) }, 'starter')
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
+
+it.each([false, true])('evolves a max-level gift on placement, full party %s', full => {
+  const route = register(spec, [
+    {
+      id: 'gift-test',
+      recruits: [{ species: 'pet_dilan', source: '湖边' }],
+      offer: ctx => ({ title: '湖边', text: '迪兰', options: [join(ctx, 'pet_dilan', '湖边', 'take', '同行')] }),
+    },
+  ])
+  const c = start()
+  c.run.path = exits(route.world!, c.run.seed, []).slice(0, 1)
+  c.run.wins = 2
+  const lead = c.run.team[0]
+  c.run.team = Array.from({ length: full ? 6 : 1 }, (_, i) => ({
+    ...lead,
+    level: 100,
+    experience: experienceAt(100),
+    id: i ? identity('party', i) : lead.id,
+  }))
+  const road = roadWindow(route, c, 'gift-test')
+  road.actions.execute(road.choose('take'))
+  const saved = checkpointFor(route, owner, 1, road.actions.checkpoint.state)
+  let next = journey(restore(route, owner, saved).campaign)
+  if (full) {
+    expect(next.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_dilan' } })
+    const swap = captureWindow(route, next)
+    swap.actions.execute(swap.recruit(lead.id))
+    next = journey(restore(route, owner, checkpointFor(route, owner, 2, swap.actions.checkpoint.state)).campaign)
+    expect(next.run.lead).toBe(next.run.team[0].id)
+  }
+  expect(next.run.team[full ? 0 : 1]).toMatchObject({
+    species: 'pet_dilante',
+    level: 100,
+    ability: index.getSpecies('pet_dilante').ability[0],
+  })
+})
 
 it('derives locked and unlocked guides from acquisition lines and actual gates', () => {
   const c = start()
@@ -1054,7 +1092,7 @@ it('weights the experience pool by route slot and the needs of all six members',
   expect(weight(52, full(92), 'training.iv.basic')).toBe(1)
 })
 
-it('stores the pony after a trial unlock with a full party', async () => {
+it('offers to swap the pony after a trial unlock with a full party', async () => {
   const { guestStories } = await import('../src/standard/guestStories')
   const guests = ['mika', 'yingfei', 'xiaoma', 'xiaoxiang', 'yuemi', 'semi'].map(id => ({
     id,
@@ -1093,6 +1131,14 @@ it('stores the pony after a trial unlock with a full party', async () => {
     const next = journey(restore(route, owner, saved).campaign)
     expect(next.run.peacefulStops).toBe(1)
     expect(next.run.team).toHaveLength(6)
+    expect(next.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_xiaoma' } })
+    const swap = captureWindow(route, next)
+    swap.actions.execute(swap.recruit(team[5].id))
+    const swapped = journey(checkpointFor(route, owner, 2, swap.actions.checkpoint.state).campaign)
+    expect(swapped.run.team[5].species).toBe('pet_xiaoma')
+    expect(swapped.run.lead).toBe(team[0].id)
+    expect(swapped.run.phase.kind).toBe('road')
+    expect(swapped.profile.collection.xiaoma.captured).toBe(1)
     expect(next.profile.collection.xiaoma.captured).toBe(1)
     expect(next.profile.collection.dilan.hidden).toContain(skill)
     return

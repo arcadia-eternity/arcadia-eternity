@@ -3,7 +3,7 @@ import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
-import { researchOptions, growthEvents } from './growthEvents'
+import { join, researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, invasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
@@ -12,10 +12,8 @@ import { letterEvents } from './letters'
 import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
 import { remainingEvents } from './remainingEvents'
-import { collect } from '../profile/profile'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
-import { encounterFor } from '../world/roster'
 import { exits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
 import type { Member, Journey } from '../run/state'
 
@@ -23,47 +21,8 @@ function change(c: Journey, key: string, apply: (member: Member) => Member) {
   const team = c.run.team.map(m => (m.id === key ? apply(m) : m))
   return { ...c, run: { ...c.run, team } }
 }
-function share(
-  { content, current, world, region }: EventContext,
-  key: string,
-  label: string,
-  species: string,
-): EventOption {
-  const family = content.forSpecies(species)
-  if (!family || family.finale) throw Error('Invalid event guest')
-  const name = world.name(species)
-  const level = Math.min(...current.run.team.map(m => m.level))
-  const [guest] = encounterFor(content, current.run, {
-    id: key,
-    kind: 'wild',
-    location: key,
-    region,
-    roster: [species],
-    level,
-  }).enemies
-  return {
-    key,
-    label,
-    detail: name + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 送往收藏'),
-    apply(c) {
-      const profile = collect(
-        content,
-        c.profile,
-        { family: family.id, ivs: guest.ivs, nature: guest.nature },
-        'capture',
-        world.region(region).name + ' · ' + label,
-      )
-      return {
-        ...c,
-        profile,
-        run: {
-          ...c.run,
-          recruited: [...new Set([...(c.run.recruited ?? []), family.id])],
-          team: c.run.team.length < 6 ? [...c.run.team, guest] : c.run.team,
-        },
-      }
-    },
-  }
+function share(ctx: EventContext, key: string, label: string, species: string): EventOption {
+  return join(ctx, species, ctx.world.region(ctx.region).name + ' · ' + label, key, label, key)
 }
 function heal(ctx: EventContext, label: string): EventOption[] {
   return ctx.current.run.team

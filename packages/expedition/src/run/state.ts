@@ -36,7 +36,13 @@ const phase = z.discriminatedUnion('kind', [
     hidden: id.optional(),
     attempt: count,
   }),
-  z.strictObject({ kind: z.literal('recruit'), target: member, attempt: count, hidden: id.optional() }),
+  z.strictObject({
+    kind: z.literal('recruit'),
+    target: member,
+    attempt: count,
+    hidden: id.optional(),
+    gift: z.strictObject({ region: id, location: id }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('reward'),
     round: count,
