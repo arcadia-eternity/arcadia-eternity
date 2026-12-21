@@ -117,6 +117,12 @@ export const runSchema = z
       .optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),
+    storyFlags: z
+      .array(id)
+      .max(56)
+      .refine(keys => new Set(keys).size === keys.length)
+      .optional(),
+    eventPage: z.strictObject({ id, wins: count.max(55), path: z.array(id).min(1).max(4) }).optional(),
     seenEvents: z
       .array(id)
       .max(56)

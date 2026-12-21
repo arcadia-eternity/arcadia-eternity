@@ -723,3 +723,109 @@ it('offers only the selected directed families and stages gem rewards by chapter
   expect(counts[2][0]).toBeGreaterThan(0)
   expect(counts[3][1]).toBeGreaterThan(0)
 })
+
+it('preserves the woven wreath until both teams accept the prize and books one final', () => {
+  const { c, game, choose } = sample('garden', 'bug')
+  const middle = choose(c, 'weave')
+  expect(middle.run.wins).toBe(c.run.wins)
+  expect(middle.run.seenEvents).toEqual(c.run.seenEvents)
+  expect(middle.run.contract).toBeUndefined()
+  const window = roadWindow(game, middle)
+  expect(window.event?.text).toContain('站近点')
+  expect(window.actions.canExecute(window.choose('fruit'))).toBe(false)
+  const prize = choose(middle, 'share')
+  expect(prize.run.eventPage).toBeUndefined()
+  expect(prize.run.storyFlags).toContain('medal-garden')
+  expect(prize.run.seenEvents).toEqual(['garden'])
+  expect(roadWindow(game, prize).event?.title).toBe('凤凰杯决赛')
+})
+
+it('fixes the net result on reload and rejects made-up page paths', () => {
+  const { c, game, choose, reload } = sample('phoenix-fishing', 'water')
+  const net = choose(c, 'net')
+  expect(roadWindow(game, reload(net)).event).toEqual(roadWindow(game, net).event)
+  expect(net.run.wins).toBe(c.run.wins)
+  expect(() => reload({ ...net, run: { ...net.run, eventPage: { ...net.run.eventPage!, path: ['rope'] } } })).toThrow()
+  const key = roadWindow(game, net).event!.options[0].key
+  const done = choose(net, key)
+  expect(done.run.eventPage).toBeUndefined()
+  expect(done.run.seenEvents).toEqual(['phoenix-fishing'])
+  if (key === 'ticket') expect(done.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+  else expect(done.run.contract?.stages[0].recruit).toBe('pet_fenni')
+})
+
+it('splits the stone door loot only once across two restored pages and permits a wild challenge', () => {
+  const { c, game, choose } = sample('stone-door', 'ground')
+  const split = choose(c, 'align')
+  const last = choose(split, 'pick-0')
+  expect(last.run.relics).toEqual(c.run.relics)
+  expect(last.run.wins).toBe(c.run.wins)
+  const total = (j: Journey) => Object.values(j.run.relics).reduce((a, b) => a + b, 0)
+  const greedy = choose(last, 'greed-0')
+  expect(total(greedy)).toBe(total(c) + 2)
+  expect(greedy.run.nextRageCost).toBe(15)
+  expect(greedy.run.wins).toBe(c.run.wins + 1)
+  expect(greedy.run.seenEvents).toEqual(['stone-door'])
+  const guide = choose(last, 'guide-0')
+  expect(total(guide)).toBe(total(c) + 1)
+  expect(guide.run.storyFlags).toContain('guide-favor')
+  expect(roadWindow(game, guide).event).toBeUndefined()
+  expect(choose(c, 'duel').run.phase).toMatchObject({
+    kind: 'battle',
+    encounter: { enemies: [{ species: 'pet_shajita' }] },
+  })
+})
+
+it('uses the uniform to release the captive without repeating a fight', () => {
+  const { c, choose } = sample('grass-defense', 'grass')
+  const free = choose({ ...c, run: { ...c.run, storyFlags: ['uniform'] } }, 'free')
+  expect(free.run.team.at(-1)?.species).toBe('pet_fengyong')
+  expect(free.run.storyFlags).not.toContain('uniform')
+  expect(free.run.phase.kind).toBe('road')
+  expect(free.run.wins).toBe(c.run.wins + 1)
+})
+
+it('links a rescued bottle to the next ordinary water stop without spending a free extra turn', () => {
+  const { c, game, choose } = sample('bottle', 'water', s => openSlots(content.world!, s.run)[1] === s.run.wins + 1)
+  const after = choose(c, 'buoy')
+  const linked = { ...game, events: [event('bottle'), event('phoenix-fishing')] }
+  const road = roadWindow(linked, after)
+  expect(road.event?.id).toBe('phoenix-fishing')
+  expect(road.actions.canExecute(road.proceed(road.offers[0].key))).toBe(false)
+  road.actions.execute(road.choose('rope'))
+  expect(road.actions.checkpoint.state.run.storyFlags).toContain('medal-phoenix-fishing')
+  expect(road.actions.checkpoint.state.run.contract?.stages[0].optional).toBe(true)
+})
+
+it('trades a real common relic for a legal kitchen upgrade and keeps it through the invitation', () => {
+  const { c, game, choose } = sample(
+    'phoenix-kitchen',
+    'fire',
+    s => !!roadWindow({ ...content, events: [event('phoenix-kitchen')] }, s).event?.options.some(o => o.key === 'cook'),
+  )
+  const choice = roadWindow(game, c).event!.options.find(o => o.key === 'cook')!
+  expect(choice.skill).toBeTruthy()
+  const next = choose(c, 'cook')
+  expect(next.run.relics.baton).toBeUndefined()
+  expect(next.run.team[0].gems).not.toEqual(c.run.team[0].gems)
+  expect(next.run.storyFlags).toContain('medal-phoenix-kitchen')
+})
+
+it('pays both individual garden attributes without entering the final', () => {
+  const { c, choose } = sample('garden', 'bug')
+  const next = choose(c, 'solo')
+  expect(next.run.team[0].evs.atk).toBeGreaterThan(c.run.team[0].evs.atk)
+  expect(next.run.team[0].evs.spa).toBeGreaterThan(c.run.team[0].evs.spa)
+  expect(next.run.contract).toBeUndefined()
+})
+
+it('reveals the actual first enemy move on both convoy routes', () => {
+  const { c, game, choose } = sample('water-source', 'water')
+  const scouted = { ...c, run: { ...c.run, storyFlags: ['convoy'] } }
+  const options = roadWindow(game, scouted).event!.options
+  for (const key of ['mouth', 'upstream']) {
+    const phase = choose(scouted, key).run.phase
+    if (phase.kind !== 'battle') throw Error('Missing convoy fight')
+    expect(options.find(o => o.key === key)?.skill).toBe(phase.encounter.enemies[0].skills[0])
+  }
+})

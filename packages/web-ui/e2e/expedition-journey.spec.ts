@@ -524,3 +524,30 @@ test('portrait swipes from party portraits and skill notices scroll the interlud
   await avatar.click()
   await expect(page.getByRole('dialog', { name: '整备队伍' })).toBeVisible()
 })
+
+test('Phoenix Cup restores the shared wreath before the final on mobile', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.setViewportSize({ width: 390, height: 720 })
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageRoadEvent(false, 'garden')
+  })
+  const dialogue = page.getByTestId('expedition-event-dialogue')
+  async function resume() {
+    await page.goto('/expedition')
+    await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  }
+  await resume()
+  await dialogue.getByRole('button', { name: /合编花环/ }).click()
+  await expect(dialogue).toContainText('站近点儿')
+  await page.goto('/local-battle')
+  await resume()
+  await expect(dialogue).toContainText('站近点儿')
+  await dialogue.getByRole('button', { name: /两队一起领奖/ }).click()
+  await expect(dialogue).toContainText('凤凰杯决赛')
+  await dialogue.getByRole('button', { name: /谢绝/ }).click()
+  await expect(dialogue).toBeHidden()
+})

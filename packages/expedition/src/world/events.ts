@@ -15,6 +15,8 @@ import { breaks, type World } from './registry'
 import { chapterFor, schedule, type Stop } from './schedule'
 
 export interface EventOption {
+  // Intermediate choices only navigate. Effects run once, on the terminal choice.
+  next?: { text: string; options: EventOption[]; speaker?: string }
   chip?: { member: string; species: string }
   contract?: Booking
   key: string
@@ -39,6 +41,8 @@ export interface EventContext {
 export interface RoadEvent {
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
+  /** This milestone needs an ordinary wild stop and consumes it on resolution. */
+  replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
   chance?: number
@@ -119,7 +123,7 @@ function eventSlot(world: World, run: Run, chapter: number, rng: GameRng): numbe
   const cursor = breaks[chapter] + rng.nextInt(2, 5)
   return openSlots(world, run, cursor)[0]
 }
-function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
+function drawRoot(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
   const pending = reservation(run)
   const follow =
@@ -158,6 +162,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
       return []
     if (!def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
+    if (def.replacesWild && !openSlot(world, run)) return []
     if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
     const offer = def.offer({
       content,
@@ -170,21 +175,32 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
       rng: new GameRng(identity(seed, def.id)),
     })
     if (!offer?.options.length) return []
-    const options = offer.options.filter(
-      o =>
-        !o.contract ||
-        (!pending &&
-          (!o.contract.once || !run.spentInvites?.includes(o.contract.once)) &&
-          o.contract.stages.every(s => slots.includes(s.at))),
-    )
+    function available(choices: EventOption[], depth: number): EventOption[] {
+      const keys = new Set<string>()
+      return choices.flatMap(o => {
+        const key = id.parse(o.key)
+        if (keys.has(key)) throw Error('Duplicate event choice: ' + def.id)
+        keys.add(key)
+        if (o.next) {
+          if (depth >= 4 || o.contract || def.replacePick) throw Error('Invalid event branch: ' + def.id)
+          if (pending) return []
+          const options = available(o.next.options, depth + 1)
+          return options.length ? [{ ...o, next: { ...o.next, options } }] : []
+        }
+        if (
+          o.contract &&
+          (pending ||
+            (o.contract.once && run.spentInvites?.includes(o.contract.once)) ||
+            !o.contract.stages.every(s => slots.includes(s.at)))
+        )
+          return []
+        return [o]
+      })
+    }
+    const options = available(offer.options, 0)
     if (!options.length) return []
     const weight = offer.weight ?? 1
-    if (
-      !Number.isSafeInteger(weight) ||
-      weight <= 0 ||
-      new Set(offer.options.map(o => id.parse(o.key))).size !== offer.options.length
-    )
-      throw Error('Invalid event: ' + def.id)
+    if (!Number.isSafeInteger(weight) || weight <= 0) throw Error('Invalid event: ' + def.id)
     return [
       {
         ...offer,
@@ -194,7 +210,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
         once: def.once,
         repeatable: def.repeatable,
         replacePick: def.replacePick,
-        milestone: milestones.has(def.id),
+        milestone: milestones.has(def.id) && !def.replacesWild,
         weight: discovery ? weight * (def.rare ? 100 + discovery : 100) : weight,
       },
     ]
@@ -215,6 +231,28 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
   }
   throw Error('Invalid event weights')
 }
+function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
+  const page = current.run.eventPage
+  if (!page) return drawRoot(content, world, current, forcedEvent)
+  const run = current.run
+  if (page.wins !== run.wins || run.phase.kind !== 'road' || run.contract) throw Error('Invalid event page')
+  const root = drawRoot(content, world, current, page.id)
+  if (!root || root.replacePick) throw Error('Missing event page')
+  let offer = root
+  for (const key of page.path) {
+    const next = offer.options.find(o => o.key === key)?.next
+    if (!next) throw Error('Invalid event choice path')
+    offer = { ...offer, ...next }
+  }
+  return offer
+}
+
+export function validateEventPage(content: ExpeditionContent, current: Journey) {
+  if (!current.run.eventPage) return
+  if (!content.world) throw Error('Missing event world')
+  draw(content, content.world, current)
+}
+
 type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'>
 
 function recordVisit(run: Run, event: Visit, used = event.once): Run {
@@ -288,7 +326,14 @@ export function eventActions(
         if (key === 'accept') return engage(state, reservedStop(world, state.run)!)
         return { ...state, run: { ...skip(state.run), visit: { wins: state.run.wins, id: invite.id, choice: key } } }
       }
-      const next = resolveOption(content, world, state, encounter!, options.get(key)!)
+      const option = options.get(key)!
+      if (option.next) {
+        const path = [...(state.run.eventPage?.path ?? []), key]
+        if (path.length > 4 || state.run.contract || option.contract) throw Error('Invalid event transition')
+        return { ...state, run: { ...state.run, eventPage: { id: encounter!.id, wins: state.run.wins, path } } }
+      }
+      const base = state.run.eventPage ? { ...state, run: { ...state.run, eventPage: undefined } } : state
+      const next = resolveOption(content, world, base, encounter!, option)
       const stop = eventBattle(content, world, next.run)
       if (stop && !due(next.run)?.optional) return engage(next, stop)
       // Keep a current optional challenge on this slot until the player answers it.
@@ -324,7 +369,7 @@ export function eventActions(
             detail: invite.stage.location,
           },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
-        ] as Omit<EventOption, 'apply' | 'contract'>[],
+        ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],
       }
     : encounter && {
         speaker: encounter.speaker,
@@ -332,7 +377,7 @@ export function eventActions(
         id: encounter.id,
         title: encounter.title,
         text: encounter.text,
-        options: encounter.options.map(({ apply: _apply, contract: _contract, ...option }) => ({
+        options: encounter.options.map(({ apply: _apply, contract: _contract, next: _next, ...option }) => ({
           ...option,
           detail:
             companionAmbush(content, world, current.run, encounter.id, option, openSlot(world, current.run)) ??

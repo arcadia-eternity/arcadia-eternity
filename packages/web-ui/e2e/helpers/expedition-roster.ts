@@ -139,7 +139,7 @@ function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
   return preview.actions.checkpoint.state
 }
 
-async function stageRoadEvent(combat: boolean) {
+export async function stageRoadEvent(combat: boolean, target?: string) {
   const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -158,7 +158,12 @@ async function stageRoadEvent(combat: boolean) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
         const road = roadWindow(content, c)
         const event = road.event
-        if (event?.id !== 'traveller' && event?.id !== 'invasion') continue
+        if (
+          !event ||
+          road.merchant ||
+          (target ? event.id !== target : event.id !== 'traveller' && event.id !== 'invasion')
+        )
+          continue
         let label = event.title
         if (combat) {
           const option = event.options.find(o => {

@@ -1,3 +1,4 @@
+import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
@@ -137,23 +138,41 @@ const guardian: RoadEvent = {
   followUp: 'trace-grass',
   rare: true,
   allowNoSlot: true,
-  offer({ world, region, camp, openSlots, current }) {
+  offer({ content, world, region, camp, openSlots, current, chapter }) {
     if (camp || region !== 'grass') return
     const trial =
       current.run.contract?.id === 'trace-grass' && current.run.contract.since === current.run.wins
         ? world.region(region).trial
         : undefined
-    const options: EventOption[] = [{ key: 'patrol', label: '交给巡逻队', detail: '沿原路前进', apply: c => c }]
+    const options: EventOption[] = [
+      { key: 'patrol', label: '请酋长守住雕像', detail: '侦察本区剩余野生遭遇', apply: c => scout(c, chapter) },
+    ]
     if (openSlots[0] === current.run.wins)
       options.push({
         key: 'pursue',
         label: '追到异蘑谷',
-        detail: '可能遭遇帝国伏兵 1 次' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
-        apply: c => c,
+        detail: '缴获制服 · 50% 遭遇帝国伏兵' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
+        apply: c => note(c, 'uniform'),
       })
+    if (
+      !current.run.contract &&
+      options.length > 1 &&
+      current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
+    )
+      options.push(
+        page(
+          'dream',
+          '让法拉重现梦境',
+          '多罗：「它过桥的时候，地上连个脚印都没有！」桥洞下，重甲独角和青蜂正等着你们。',
+          [...options],
+          '查看伏兵阵容',
+        ),
+      )
     return {
       title: '真假守护兽',
-      text: '异蘑谷外，巨大的脚印旁落着一枚萨伦帝国的徽章。' + (trial ? '半册日志已收好，原试炼保留。' : ''),
+      text:
+        '多罗：「队长！梦里神兽叫大家过桥！」巴蒂：「胡说，明明只叫咱们过桥，族人留在雕像……」桥对面的神兽，正重复着多罗那半句话。' +
+        (trial ? '半册日志已收好，原试炼保留。' : ''),
       weight: 8,
       options,
     }
@@ -206,8 +225,10 @@ const bottle: RoadEvent = {
     if (escort?.passengers && !escort.reunited) return
     const options: EventOption[] = []
     const guest = content.forSpecies('pet_ruike')
-    if (guest && !run.recruited?.includes(guest.id) && !run.team.some(m => content.forSpecies(m.species) === guest))
-      options.push(share(ctx, 'buoy', '把瓶子系回浮标', 'pet_ruike'))
+    if (guest && !run.recruited?.includes(guest.id) && !run.team.some(m => content.forSpecies(m.species) === guest)) {
+      const buoy = share(ctx, 'buoy', '把瓶子系回浮标', 'pet_ruike')
+      options.push({ ...buoy, apply: c => note(buoy.apply(c), 'buoy-knot') })
+    }
     if (exits(world, run.seed, run.path!, content.rewards.benefits(run).mapRoutes).length)
       options.push({
         key: 'map',
@@ -232,6 +253,10 @@ function heat(id: string, region: string, name: string, place: string, species: 
   const title = '凤凰杯' + name + '赛'
   return {
     id,
+    ...(id === 'phoenix-fishing' && {
+      milestone: (run: Journey['run']) => !!knows(run, 'buoy-knot') && run.path?.at(-1) === 'water',
+      replacesWild: true,
+    }),
     rare: true,
     recruits: [
       { species, source: place + ' · ' + title },
@@ -239,40 +264,15 @@ function heat(id: string, region: string, name: string, place: string, species: 
     ],
     offer(ctx) {
       if (ctx.camp || ctx.region !== region) return
-      const { openSlots } = ctx
-      const options = [share(ctx, 'fruit', activity, species), ...heal(ctx, '分享收成')]
-      const invite = openSlots.length > 0 && ctx.rng.nextInt(0, 1) === 1
-      if (invite) {
-        for (const option of options) {
-          option.contract = {
-            stages: [
-              {
-                at: openSlots[0],
-                optional: true,
-                title: '凤凰杯决赛',
-                location: place,
-                roster: ['pet_fennisidi'],
-                recruit: 'pet_fenni',
-                objective: { kind: 'limit', turns: 10 },
-                detail: '10 回合内战胜芬尼斯蒂，招募芬尼。谢绝仍保留分赛奖励。',
-              },
-            ],
-          }
-        }
-      }
-      return {
-        title,
-        text: place + '的' + name + '赛到了颁奖时刻。' + (invite ? '芬尼斯蒂也送来了决赛战帖。' : ''),
-        weight: 8,
-        options,
-      }
+      if (ctx.openSlots[0] !== ctx.current.run.wins) return
+      return { title, ...contest(ctx, id, place, share(ctx, 'fruit', activity, species)) }
     },
   }
 }
 const contests = [
-  heat('garden', 'bug', '种植', '水仙溪口', 'pet_bifu', '浇灌花圃'),
-  heat('phoenix-fishing', 'water', '钓鱼', '漩涡谷地', 'pet_ruike', '分享鱼获'),
-  heat('phoenix-kitchen', 'fire', '烹饪', '焰之森', 'pet_loulan', '烤鱼出炉'),
+  heat('garden', 'bug', '种植', '水仙溪口', 'pet_bifu', '把花留给没上场的碧芙'),
+  heat('phoenix-fishing', 'water', '钓鱼', '漩涡谷地', 'pet_ruike', '剪线捞瓶'),
+  heat('phoenix-kitchen', 'fire', '烹饪', '焰之森', 'pet_loulan', '给楼兰留个座位'),
 ]
 
 const bazaar: RoadEvent = {
@@ -427,6 +427,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     seahorse,
     bottle,
     ...contests,
+    stoneDoor,
     bazaar,
     forge,
     shelter,

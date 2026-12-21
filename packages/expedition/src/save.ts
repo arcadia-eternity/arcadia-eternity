@@ -1,3 +1,4 @@
+import { validateEventPage } from './world/events'
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
 import { archiveJourney } from './run/history'
 import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
@@ -141,6 +142,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     )
       throw Error('Invalid recall')
     validateRoute(content, run)
+    validateEventPage(content, { ...save.campaign, run })
     content.rewards.benefits(run)
     const phase = run.phase
     if (phase.kind === 'reward' && phase.merchant && !phase.offers) throw Error('Missing merchant stock')

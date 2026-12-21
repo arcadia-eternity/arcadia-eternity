@@ -1,3 +1,4 @@
+import { knows, scout } from './series'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { breaks } from '../world/registry'
 import { firstTrialChapter, schedule } from '../world/schedule'
@@ -135,10 +136,18 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         contract: { stages: [stage] },
         apply: c => (def.price ? { ...c, run: { ...c.run, nextRageCost: def.price } } : c),
       }
+      if (region === 'ground' && knows(run, 'guide-favor')) {
+        track.detail += ' · 吉吉侦察本区'
+        track.apply = c => scout(c, ctx.chapter)
+      }
       return {
-        speaker: site.species,
+        speaker: region === 'ground' ? undefined : site.species,
         title: def.title,
-        text: detail,
+        text:
+          region === 'ground'
+            ? '吉吉导游：「先说好，别告诉别人是我先踢了人家，才弄丢了地图。」他拼上最后两张残图。「一人一半，你先挑！」' +
+              (knows(run, 'guide-favor') ? '吉吉在地图上标好了前路。' : '')
+            : detail,
         options: region === 'grass' ? [track] : [track, ...choices, { key: 'decline', label: '谢绝', apply: c => c }],
       }
     },

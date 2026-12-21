@@ -1,3 +1,7 @@
+import { knows, note, scout } from './series'
+import { reserve, reservedStop } from '../world/contracts'
+import { encounterFor } from '../world/roster'
+import { join } from './growthEvents'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { openingMember, type Journey } from '../run/state'
@@ -27,6 +31,8 @@ export function accept(key: string, label: string, ...stages: Stage[]): EventOpt
 // deliberately separate, including when their species happen to match.
 const grass: RoadEvent = {
   id: 'grass-defense',
+  milestone: run => !!knows(run, 'uniform') && run.path?.at(-1) === 'grass',
+  replacesWild: true,
   recruits: [
     { species: 'pet_fengyong', source: '信奉广场 · 草系保卫战' },
     { species: 'pet_qingfeng', source: '碧玉森林 · 追击巴卢特' },
@@ -55,11 +61,32 @@ const grass: RoadEvent = {
         recruit: 'pet_qingfeng',
         detail: '追击巴卢特，胜后招募青蜂',
       })
+    const uniform: EventOption[] = []
+    if (knows(ctx.current.run, 'uniform')) {
+      const release = join(ctx, 'pet_fengyong', '信奉广场 · 囚车', 'free', '穿制服改名册，免战救出蜂蛹')
+      uniform.push({
+        ...release,
+        detail: release.detail + ' · 消耗制服',
+        apply(c) {
+          const next = release.apply(c)
+          return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== 'uniform') } }
+        },
+      })
+    }
     return {
       title: '草系保卫战',
-      text: '卫兵拦住了信奉广场的出口。蜂蛹还困在栅栏后面！',
+      text: '卫兵递来名册。「三只蜂蛹，签个字。」多罗在车底敲了三下。车里回了四下。巴蒂低声说：「第四下在车头。押车的那只也被锁住了。」',
       weight: 6,
-      options: [accept('rescue', '突破栅栏', ...stages), pass],
+      options: [
+        accept('rescue', '拦车救援', ...stages),
+        ...uniform,
+        {
+          key: 'pass',
+          label: '跟车找到岗哨',
+          detail: '侦察本区 · 记住水源之心的押运记号',
+          apply: (c: Journey) => note(scout(c, ctx.chapter), 'convoy'),
+        },
+      ],
     }
   },
 }
@@ -70,12 +97,14 @@ const water: RoadEvent = {
     { species: 'pet_xiaoba', source: '水源之心 · 萨伦士官' },
     { species: 'pet_azi', source: '水源之心 · 缇娜' },
   ],
-  offer({ camp, region, openSlots }) {
+  offer({ camp, region, openSlots, current, content, world }) {
     if (camp || region !== 'water' || !openSlots.length) return
     const stop = { at: openSlots[0], location: '水源之心' }
     return {
       title: '重夺水源之心',
-      text: '缇娜把守上游，帝国士官正在封锁河口。',
+      text:
+        '缇娜把战书钉在闸上，约你到河口决斗。巴蒂：「墨还没干，纸背怎么就湿透了？」上游传来第二声开闸的钟响。' +
+        (knows(current.run, 'convoy') ? '你认出了押运记号。两路岗哨的位置一清二楚。' : ''),
       weight: 6,
       options: [
         accept('mouth', '夺回河口', {
@@ -93,7 +122,14 @@ const water: RoadEvent = {
           detail: '击败紫电，救出阿紫',
         }),
         pass,
-      ],
+      ].map((o: EventOption) => {
+        const run = current.run
+        if (!knows(run, 'convoy') || !o.contract || openSlots[0] !== run.wins) return o
+        const contract = reserve(run, 'water-source', o.key, o.contract)
+        const stop = reservedStop(world, { ...run, contract })!
+        const enemy = encounterFor(content, run, stop).enemies[0]
+        return { ...o, detail: o.detail + ' · 已探明首个招式', skill: enemy.skills[0] }
+      }),
     }
   },
 }

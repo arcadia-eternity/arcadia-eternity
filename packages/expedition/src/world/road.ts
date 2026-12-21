@@ -131,7 +131,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       const choice = bindings.get(key)!
       return enterBattle({ ...state, run: { ...skip(state.run), path: choice.path } }, choice.encounter)
     },
-    { canExecute: (_, key) => !occupiesSlot && bindings.has(key) },
+    { canExecute: (_, key) => !c.run.eventPage && !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -187,7 +187,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
     forcedEvent,
   )
-  const stalls = forcedEvent ? [] : merchantStalls(content, c)
+  const stalls = forcedEvent || c.run.eventPage ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
@@ -221,6 +221,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     state =>
       state.run.phase.kind !== 'road' ||
       state.run.visit !== c.run.visit ||
+      state.run.eventPage !== c.run.eventPage ||
       state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )
   return {

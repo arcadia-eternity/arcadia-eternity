@@ -307,7 +307,7 @@ function dismissBubble(key: string) {
             show-options-immediately
             class="event"
             aria-label="事件对白"
-            :key="event.id"
+            :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
             :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1))"
             :title="event.title"
             :text="event.text"

@@ -85,6 +85,7 @@ const events = new Map<string, Scenery>([
   ['trace-water', { place: spring }],
   ['trace-fire', { backdrop: 'bg:fire', mood: 'gold' }],
   ['trace-sand', { place: track }],
+  ['stone-door', { place: cavern, species: 'pet_shajita', mood: 'gold' }],
   ['trace-ground', { backdrop: 'bg:ground' }],
   ['trace-ice', { backdrop: 'bg:ice' }],
   ['trace-fly', { backdrop: 'bg:fly' }],
