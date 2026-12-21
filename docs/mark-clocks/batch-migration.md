@@ -24,17 +24,17 @@
 
 破防在基础包只有 `effect_skill_add_mark_opponent_pofang_50` 一个施加入口。它随技能所有者运行，诅咒从 `status` 标签抽取，破防不在该组内。额外调用须提供真实宠物施加者，以确定施加方。目标方的行动窗口不扣破防。目标换场时可保留印记，在后备时暂停扣期。目标仍在场时，施加方的换宠窗口照常扣期，原施加者离场后由己方后续窗口接续。 [同侧施加实战](../../packages/battle/test/engine/official-action-clocks.test.ts)
 
-承伤沿用原按层增幅，单个 50 层实例每次受伤加 50%。碎石突击、猛烈突击、碎裂突击、剧烈突击读取技能实际目标上的共享破防，按剩余窗口 ×20 加威。出招者可以是原施加者或其队友。裂石穿刺与破防特性的存在性检查仍读对方活动位。 [承伤效果](../../packs/base/src/effects/damage-modifiers.generated.effect.ts) · [技能威力读取](../../packs/base/src/effects/skill-power.generated.effect.ts)
+承伤沿用原按层增幅，单个 50 层实例每次受伤加 50%。碎石突击、猛烈突击、碎裂突击、剧烈突击读取技能实际目标上的共享破防，按剩余窗口 ×20 加威。出招者可以是原施加者或其队友。裂石穿刺与破防特性的存在性检查仍读对方活动位。 [承伤效果](../../packs/base/src/effects/shared/damage/damage-modifiers/mark-modifiers.ts#L105) · [技能威力读取](../../packs/base/src/effects/shared/skills/skill-power/added-power.ts#L73)
 
 ### 技能检查完全禁招
 
 以下 11 个印记挂载 `effect_mark_stun`，均为**持有人常规行动窗口 2**。魅惑 `mark_meihuo`、害怕 `mark_haipa`、瘫痪 `mark_tanhuan`、昏迷 `mark_hunmi`、睡眠 `mark_shuimian`、石化 `mark_shihua`、窒息 `mark_zhixi`、冰冻 `mark_bingdong`、逃避 `mark_taobi` 基线为 3。悬空 `mark_xuankong` 和力竭 `mark_lijie` 基线为 1，原 `extend` 可在重施时累加。等待和被禁招均推进排定窗口。伤后解除、暴击解除、纹章清除以及同期持有人出招必中、免伤和组合读点保留。烂醉到期后继仍显式写昏迷 2，按后继持有人常规窗口扣期，烂醉自身的到期触发不移位。
 
-逃避的禁招与免伤共用两个持有人常规行动窗口。两次等待也会使印记到期。末个窗口之后的来袭可正常伤害，回合内先后顺序决定是否还有免伤。原规则允许主动清除，印记随持有人换出移除。 [逃避配置](../../packs/base/data/mark.yaml) · [伤害替换](../../packs/base/src/effects/context-controls.generated.effect.ts) · [快慢双方实战](../../packages/battle/test/engine/official-action-clocks.test.ts)
+逃避的禁招与免伤共用两个持有人常规行动窗口。两次等待也会使印记到期。末个窗口之后的来袭可正常伤害，回合内先后顺序决定是否还有免伤。原规则允许主动清除，印记随持有人换出移除。 [逃避配置](../../packs/base/data/shared/marks.yaml#L139) · [伤害替换](../../packs/base/src/effects/shared/skills/context-controls.effect.ts#L33) · [快慢双方实战](../../packages/battle/test/engine/official-action-clocks.test.ts)
 
 ### 技能检查概率及类别禁招
 
-麻痹 `mark_mabi` 挂载 `effect_mark_40probability_stun`，采用持有人常规行动窗口 5，每次技能检查仍以 40% 概率禁招。沉默 `mark_chenmo` 挂载 `effect_mark_taunt`，采用持有人常规行动窗口 3，仅禁属性技能。禁锢 `mark_jingu` 挂载 `effect_mark_physical_stun`，同样采用持有人常规行动窗口 3，仅禁物攻技能。禁锢、音之网等共用的 `effect_mark_cant_evasion` 在持有人是出招者时给该技能设必中优先级 1。三者均在 `BeforeUseSkillCheck` 检查。等待、未拦截的技能和被拦截的技能均消耗排定的常规窗口。 [禁招源码](../../packs/base/src/effects/skill-disabling.generated.effect.ts) · [必中源码](../../packs/base/src/effects/skill-outcomes.generated.effect.ts#L124) · [麻痹五回合／40%](https://news.7k7k.com/content/20120409/166253.html) · [沉默限属性技](https://news.7k7k.com/content/20120408/166154.html)
+麻痹 `mark_mabi` 挂载 `effect_mark_40probability_stun`，采用持有人常规行动窗口 5，每次技能检查仍以 40% 概率禁招。沉默 `mark_chenmo` 挂载 `effect_mark_taunt`，采用持有人常规行动窗口 3，仅禁属性技能。禁锢 `mark_jingu` 挂载 `effect_mark_physical_stun`，同样采用持有人常规行动窗口 3，仅禁物攻技能。禁锢、音之网等共用的 `effect_mark_cant_evasion` 在持有人是出招者时给该技能设必中优先级 1。三者均在 `BeforeUseSkillCheck` 检查。等待、未拦截的技能和被拦截的技能均消耗排定的常规窗口。 [禁招源码](../../packs/base/src/effects/shared/skills/skill-disabling.effect.ts#L9) · [必中源码](../../packs/base/src/effects/shared/skills/skill-outcomes/passive-hit-and-evasion.ts#L73) · [麻痹五回合／40%](https://news.7k7k.com/content/20120409/166253.html) · [沉默限属性技](https://news.7k7k.com/content/20120408/166154.html)
 
 恐惧 `mark_kongju` 按持有人常规窗口 2，等待也扣期。技能检查仍随机换招，实际失血达到 100 或换出时提前解除。混乱 `mark_hunluan` 改技能目标，属性失效仅使属性技必失。眩晕 `mark_xuanyun` 减速 50，项目早期 `e907d3594` 已采用 5 回合，旧攻略的期限记述与项目不同，当前保留全局 5 和纹章的 6。 [早期眩晕攻略](https://news.4399.com/gonglue/seer2/xinde/201108-11-109185.html)
 
