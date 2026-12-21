@@ -143,6 +143,14 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
   ).toEqual([1, 0.2, 1, 1])
 })
 
+it('prices healing and revival supplies against the same wave income', () => {
+  const run = { wins: 60, relics: {} } as Journey['run']
+  const ids = ['potion', 'potion.large', 'potion.full', 'potion.max', 'revive', 'revive.full', 'revive.party']
+  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), true))).toEqual([
+    328, 786, 1310, 2358, 5240, 7205, 23580,
+  ])
+})
+
 it('unlocks fixed supplies on the 60-stop schedule and accelerates late income', () => {
   const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
   for (const [key, wins] of [

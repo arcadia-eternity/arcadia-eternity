@@ -22,7 +22,7 @@ const healing = {
   potion: {
     title: '初级体力药剂',
     rarity: 'common',
-    supplyPrice: 0.2,
+    supplyPrice: 0.25,
     supplyFrom: 1,
     amount: 20,
     percent: 10,
@@ -33,7 +33,7 @@ const healing = {
   'potion.large': {
     title: '高级体力药剂',
     rarity: 'rare',
-    supplyPrice: 0.45,
+    supplyPrice: 0.6,
     supplyFrom: 7,
     amount: 50,
     percent: 25,
@@ -44,7 +44,7 @@ const healing = {
   'potion.full': {
     title: '超级体力药剂',
     rarity: 'epic',
-    supplyPrice: 0.8,
+    supplyPrice: 1,
     supplyFrom: 25,
     amount: 200,
     percent: 50,
@@ -55,7 +55,7 @@ const healing = {
   'potion.max': {
     title: '全满药剂',
     rarity: 'epic',
-    supplyPrice: 1.5,
+    supplyPrice: 1.8,
     supplyFrom: 34,
     amount: 0,
     percent: 100,
@@ -111,7 +111,7 @@ function revive(full: boolean): Reward {
     category: 'medicine',
     drawPool: 'revive',
     rarity: full ? 'epic' : 'rare',
-    supplyPrice: full ? 2.75 : 2,
+    supplyPrice: full ? 5.5 : 4,
     supplyFrom: full ? 25 : 1,
     targets: r => r.team.filter(m => m.hp === 0).map(m => m.id),
     apply: (c, target) => modify(c, target, m => ({ ...m, hp })),
@@ -315,7 +315,7 @@ export const standardEconomy: Economy = {
       category: 'medicine',
       drawPool: 'revive.party',
       rarity: 'epic',
-      supplyPrice: 10,
+      supplyPrice: 18,
       supplyFrom: 52,
       targets: r => (r.team.some(m => m.hp === 0) ? ['party'] : []),
       apply: c => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.hp === 0 ? { ...m, hp: 1 } : m)) } }),
