@@ -49,6 +49,8 @@
   accuracy: 95
   target: opponent
   sureHit: false
+  effect:
+    - effect_skill_raise_atk_1_stage_10_percent
 - id: skill_zhunqueyiji
   element: Normal
   category: Physical

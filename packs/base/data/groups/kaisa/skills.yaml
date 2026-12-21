@@ -46,6 +46,8 @@
   sureHit: false
   ignoreShield: false
   tags: []
+  effect:
+    - effect_skill_power_4x_if_owner_has_status
 - id: skill_qihequan
   element: Normal
   category: Physical
