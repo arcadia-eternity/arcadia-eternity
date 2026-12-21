@@ -23,6 +23,7 @@
   target:
     kind: marks
     id: mark_zongyebaoguo
+  shieldColor: '#86BF48'
   icon: mark:mark_zongyebaoguo
 - id: marks.mark_huifu_8_percent
   target:

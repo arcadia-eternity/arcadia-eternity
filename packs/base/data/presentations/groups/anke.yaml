@@ -119,6 +119,7 @@
   target:
     kind: marks
     id: mark_kongqihudun
+  shieldColor: '#A5EFE2'
   icon: mark:mark_kongqihudun
 - id: marks.mark_ability_kongqi
   target:

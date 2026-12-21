@@ -135,6 +135,7 @@
   target:
     kind: marks
     id: mark_huoyanpingzhang
+  shieldColor: '#FF7135'
   icon: mark:mark_huoyanpingzhang
 - id: marks.mark_ability_zitai
   target:

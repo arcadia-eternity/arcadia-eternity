@@ -108,6 +108,7 @@
   target:
     kind: marks
     id: mark_yuanqidun
+  shieldColor: '#FF889D'
   icon: mark:mark_yuanqidun
 - id: marks.mark_yihuajiemu
   target:

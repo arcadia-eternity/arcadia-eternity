@@ -23,11 +23,13 @@
   target:
     kind: marks
     id: mark_ciyuanhudun
+  shieldColor: '#8061F5'
   icon: mark:mark_ciyuanhudun
 - id: marks.mark_ciyuanpingzhang
   target:
     kind: marks
     id: mark_ciyuanpingzhang
+  shieldColor: '#C45DF0'
   icon: mark:mark_ciyuanpingzhang
 - id: skills.skill_shikongheidong
   target:

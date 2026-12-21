@@ -89,6 +89,7 @@
   target:
     kind: marks
     id: mark_shandianwaiyi
+  shieldColor: '#FFF04A'
   icon: mark:mark_shandianwaiyi
 - id: marks.mark_ability_zhiming
   target:

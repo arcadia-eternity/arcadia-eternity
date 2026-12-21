@@ -130,6 +130,7 @@
   target:
     kind: marks
     id: mark_xuezhiwaiyi
+  shieldColor: '#D1EBFF'
   icon: mark:mark_xuezhiwaiyi
 - id: marks.mark_bingfengjiyi
   target:
