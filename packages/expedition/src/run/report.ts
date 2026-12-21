@@ -2,15 +2,22 @@ import type { ExpeditionContent } from '../content'
 import { experienceOf } from './experience'
 import { voucher } from '../profile/eggs'
 import type { Acquisition, Profile } from '../profile/profile'
+import { adjustMoves } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
 import type { Journey, Run, Member } from './state'
 
 type Growth = NonNullable<Run['report']>['growth'][number]
 
-export function growthReport(content: ExpeditionContent, prev: Member, m: Member, prior?: Growth): Growth {
+export function growthReport(
+  content: ExpeditionContent,
+  prev: Member,
+  m: Member,
+  prior?: Growth,
+  trialMoves: string[] = [],
+): Growth {
   const old = new Set([...prev.skills, ...ordinaryMoves(content.index, prev.species, prev.level)])
   const learned = ordinaryMoves(content.index, m.species, m.level).filter(k => !old.has(k))
-  const moves = [...new Set([...(prior?.moves ?? []), ...learned])]
+  const moves = [...new Set([...(prior?.moves ?? []), ...learned, ...trialMoves])]
   const from = prior?.from ?? (m.species !== prev.species ? prev.species : undefined)
   const experienceGain = (prior?.experienceGain ?? 0) + experienceOf(m) - experienceOf(prev)
   return {
@@ -24,12 +31,25 @@ export function growthReport(content: ExpeditionContent, prev: Member, m: Member
   }
 }
 
+type TrialMoves = readonly { member: string; skill: string }[]
+
+export function learnTrialMoves(content: ExpeditionContent, team: Member[], learned: TrialMoves) {
+  return team.map(m => {
+    for (const { member, skill } of learned) {
+      if (member !== m.id || m.skills.includes(skill)) continue
+      m = adjustMoves(content.index, m, undefined, skill) ?? m
+    }
+    return m
+  })
+}
+
 export function victoryReport(
   content: ExpeditionContent,
   before: Journey,
   after: Run,
   profile: Profile,
   hatched: Acquisition[],
+  learned: TrialMoves,
 ): NonNullable<Run['report']> {
   const tickets: Partial<Profile['tickets']> = {}
   for (const key of voucher.options) {
@@ -39,8 +59,9 @@ export function victoryReport(
   const growth = after.team.flatMap(m => {
     const prev = before.run.team.find(p => p.id === m.id)!
     const experienceGain = experienceOf(m) - experienceOf(prev)
-    if (!experienceGain && prev.level === m.level && prev.species === m.species) return []
-    return [growthReport(content, prev, m)]
+    const moves = learned.filter(row => row.member === m.id && !prev.skills.includes(row.skill)).map(row => row.skill)
+    if (!moves.length && !experienceGain && prev.level === m.level && prev.species === m.species) return []
+    return [growthReport(content, prev, m, undefined, moves)]
   })
   const items = Object.fromEntries(
     Object.entries(after.relics).flatMap(([key, count]) => {

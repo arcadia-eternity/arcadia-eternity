@@ -394,3 +394,45 @@ it('lets only the member who just learned a skill replace an equipped move for f
   expect(next.run.recall).toBeUndefined()
   expect(roadWindow(content, next).moveOptions(next.run.team[0], incoming)).toEqual({ equip: false, replace: [] })
 })
+
+it.each([false, true])(
+  'offers the trial move to its winner without a level up (occupied climax: %s)',
+  async occupied => {
+    const { settleTrials } = await import('../src/profile/trials')
+    const { learnTrialMoves, victoryReport } = await import('../src/run/report')
+    const c = start()
+    const skill = 'skill_dixiulazhinu'
+    const previous = 'skill_wujindaxuanwo'
+    const member = {
+      ...c.run.team[0],
+      species: 'pet_dilante',
+      level: 60,
+      skills: occupied ? [...normals, previous] : normals,
+    }
+    const other = { ...member, id: 'abcdefghijklmnopqrstu' }
+    c.run.path = roadWindow(content, c).offers[0].path
+    c.run.team = [member, other]
+    const run = { ...c.run, wins: 1 }
+    const trial = settleTrials(content, c.profile, run, member.id, {
+      id: 'duel',
+      kind: 'leader',
+      invitation: true,
+      enemies: [other],
+    })
+    expect(trial.learned).toEqual([{ member: member.id, skill }])
+    run.unlock = trial.unlocked[0]
+    run.team = learnTrialMoves(content, run.team, trial.learned)
+    run.report = victoryReport(content, c, run, trial.profile, [], trial.learned)
+    expect(run.report.growth).toMatchObject([{ member: member.id, moves: [skill], equipped: occupied ? [] : [skill] }])
+    const state = restored({ ...c, run, profile: trial.profile })
+    const road = roadWindow(content, state)
+    expect(road.moveOptions(other, skill)).toEqual({ equip: false, replace: [] })
+    if (occupied) {
+      expect(road.moveOptions(member, skill).replace).toEqual([previous])
+      road.actions.execute(road.replaceNewMove(member.id, skill, previous))
+    }
+    const next = restored(road.actions.checkpoint.state)
+    expect(next.run.team[0].skills).toEqual([...normals, skill])
+    expect(next.run.team[1].skills).toEqual(other.skills)
+  },
+)

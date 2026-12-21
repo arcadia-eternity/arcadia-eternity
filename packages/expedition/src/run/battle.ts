@@ -8,7 +8,7 @@ import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
 import { archiveJourney } from './history'
-import { victoryReport } from './report'
+import { learnTrialMoves, victoryReport } from './report'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
@@ -309,6 +309,8 @@ export function observeBattle(
       const original = settleOriginalTrials(content, rewards.profile, rewarded, facts, true)
       const trial = settleTrials(content, original.profile, rewarded, active, e, facts)
       const unlocked = [...original.unlocked, ...trial.unlocked]
+      const learned = [...original.learned, ...trial.learned]
+      next.team = learnTrialMoves(content, next.team, learned)
       next.unlock = unlocked[0]
       next.trialProgress = trial.progress
       if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
@@ -329,7 +331,7 @@ export function observeBattle(
         profile = discoverHeldItems(earned.profile, earned.run)
         next = earned.run
         if (!stage.wild) {
-          next.report = victoryReport(content, c, next, profile, rewards.hatched)
+          next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
           if (sources.length) next.report.relics = sources
           const promised = completed && promisedMember(content, c.run)
           return {
@@ -341,7 +343,7 @@ export function observeBattle(
         }
       }
       const target = stage?.wild ? promisedMember(content, c.run)! : e.enemies[0]
-      next.report = victoryReport(content, c, next, profile, rewards.hatched)
+      next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
       if (sources.length) next.report.relics = sources
       if (e.invitation)
         return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }
