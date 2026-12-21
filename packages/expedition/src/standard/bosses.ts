@@ -59,7 +59,8 @@ const registry = new Map<string, Boss>([
       policy: run => [king, ...resonance(run).map(s => s[0])].join('/'),
       forecast: run => [
         ...resonance(run).map((s, i) => '王魄 ' + (i + 1) + ' · ' + s[1]),
-        '第二段首回合可用血逆 · 两招王魄全程可用 · 满怒可直接释放震世逆空波',
+        '第二段首回合可用血逆 · 两招王魄全程可用',
+        '体力降至 20% 时回满怒气并清除异常和能力下降，之后攻击先制 +1，回合末额外回 50 怒',
       ],
       fighter: run => ({
         maxHp: 1150,
@@ -67,10 +68,11 @@ const registry = new Map<string, Boss>([
         skills: [move('huankongshengzhan'), move('wangzhexueni'), ...resonance(run).map(s => move(s[0])), wave],
       }),
       status(_run, pet, _turn, rage) {
-        const phase = kingPhase(pet.currentHp, pet.maxHp)
         const state = signal(pet, king)
+        const phase = state === intent.liberated ? 4 : kingPhase(pet.currentHp, pet.maxHp)
         const hints: string[] = []
         if (phase === 2 && state === intent.bloodWindow && rage < 70) hints.push('血逆机会')
+        if (phase === 4) hints.push('攻击先制 +1 · 回合末额外回 50 怒')
         if (rage >= 100) hints.push('震世逆空波可用')
         if (state === intent.first || state === intent.second) hints.push('抵挡异常 ×1')
         if (state !== undefined && state >= intent.first && state <= intent.secondSpent) hints.push('保留 30 怒')
@@ -78,7 +80,7 @@ const registry = new Map<string, Boss>([
           phase,
           total: 4,
           segments: 5,
-          title: ['圣斩', '血逆', '王魄', '逆空'][phase - 1],
+          title: ['圣斩', '血逆', '王魄', '精灵王解放'][phase - 1],
           intent: hints.join(' · ') || undefined,
         }
       },
@@ -90,7 +92,10 @@ const registry = new Map<string, Boss>([
       species: 'pet_sadan',
       policy: () => underworld,
       opening: () => [{ baseId: underworld, stack: intent.idle }],
-      forecast: () => ['狂暴之翼回怒 · 满怒可直接释放冥王灭世', '冥变 · 恢复 30% 体力后猛攻'],
+      forecast: () => [
+        '狂暴之翼回怒 · 满怒可直接释放冥王灭世',
+        '冥变恢复 30% 体力 · 暴走后回合末额外回 30 怒，每招首次命中附加自身已损体力的 5% 伤害',
+      ],
       fighter: () => ({
         maxHp: 1000,
         emblem: 'mark_emblem_mingbian',
@@ -102,7 +107,10 @@ const registry = new Map<string, Boss>([
           phase: transformed ? 2 : 1,
           total: 2,
           title: transformed ? '暴走撒旦' : '七宗炼狱',
-          intent: rage >= 100 ? (transformed ? '六翼瀎天闪可用' : '冥王灭世可用') : undefined,
+          intent: transformed
+            ? (rage >= 100 ? '六翼瀎天闪可用 · ' : '') +
+              '回合末额外回 30 怒 · 首击附伤 ' + Math.floor((pet.maxHp - pet.currentHp) / 20)
+            : rage >= 100 ? '冥王灭世可用' : undefined,
         }
       },
     },
@@ -143,7 +151,7 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
       if (id === sins[6][0] && enraged) return 25
       return 0
     }
-    const phase = kingPhase(self.active.currentHp, self.active.maxHp)
+    const phase = signal(self.active, king) === intent.liberated ? 4 : kingPhase(self.active.currentHp, self.active.maxHp)
     if (id === wave) return phase === 4 ? 500 : 65
     if (id === blood) return 45
     if (phase === 1 && id === move('huankongshengzhan')) return 25

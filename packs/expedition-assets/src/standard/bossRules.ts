@@ -11,6 +11,7 @@ export const intent = {
   rest: 8,
   bloodWindow: 9,
   bloodSpent: 10,
+  liberated: 11,
 } as const
 export const sins = [
   ['skill_kuangbaozhiyi', '狂暴之翼'],

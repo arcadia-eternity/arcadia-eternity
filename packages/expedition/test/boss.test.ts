@@ -103,7 +103,7 @@ it('reveals distinct souls at 40 wins and skips intermediate thresholds without 
 })
 
 it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
-  const { AddMarkContext, addMark, changeRage, EffectContext, EffectTrigger, RageContext, TurnContext } =
+  const { AddMarkContext, addMark, changeRage, DamageContext, EffectContext, EffectTrigger, RageContext, TurnContext, UseSkillContext } =
     await import('@arcadia-eternity/battle/engine')
   const c = setup()
   const input = journeyBattleInput(content, c)
@@ -145,6 +145,27 @@ it('guards only one incoming status and retains the rage floor until the end of 
     expect(drain()).toBe(30)
     battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnEnd)
     expect(drain()).toBe(5)
+
+    const turn = new TurnContext(battle)
+    const enemy = other.activePet
+    const attack = new UseSkillContext(turn, other, enemy, enemy.skills[0].target, enemy.skills[0])
+    const hit = () => battle.applyEffects(new DamageContext(attack, attack.skill, pet, 1), EffectTrigger.OnDamage)
+    pet.currentHp = 201
+    hit()
+    expect(side.currentRage).toBe(5)
+    pet.currentHp = 200
+    hit()
+    expect(side.currentRage).toBe(100)
+    expect(pet.marks.some(m => m.baseId === 'mark_shaoshang' && m.isActive)).toBe(false)
+    expect(drain()).toBe(5)
+    hit()
+    expect(side.currentRage).toBe(5)
+    const counter = new UseSkillContext(turn, side, pet, pet.skills[0].target, pet.skills[0])
+    const priority = counter.priority
+    battle.applyEffects(counter, EffectTrigger.BeforeSort)
+    expect(counter.priority).toBe(priority + 1)
+    battle.applyEffects(turn, EffectTrigger.TurnEnd)
+    expect(side.currentRage).toBe(55)
   } finally {
     await host.cleanup()
   }
