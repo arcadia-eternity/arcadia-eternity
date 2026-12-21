@@ -436,3 +436,72 @@ it.each([false, true])(
     expect(next.run.team[1].skills).toEqual(other.skills)
   },
 )
+
+it.each(['free', 'shop'] as const)(
+  'transfers one equipped hidden move from %s and keeps it local to the learner',
+  source => {
+    const c = start()
+    const key = 'skill-transfer'
+    c.run.path = roadWindow(content, c).offers[0].path
+    c.run.wins = 1
+    const climax = 'skill_wujindaxuanwo'
+    const lead = c.run.team[0]
+    lead.skills = [...normals, climax]
+    const item = content.rewards.item(key)
+    expect(item.rarity).toBe('legendary')
+    expect(item.validTargets!(c, content)).toEqual([])
+    const teacher = createMember(content, 'teacher', { ...lead, skills: [hidden, 'skill_mingwangmieshi'] })
+    c.run.team.push(teacher)
+    c.run.coins = 10000
+    c.run.relics = { 'memory-spores': 2 }
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: source === 'free' ? [key] : [], shelf: source === 'shop' ? [key] : [], bound: {}, sold: [] },
+    }
+    const market = marketWindow(content, c)
+    market.actions.execute(source === 'free' ? market.take(key, lead.id) : market.buy(key, lead.id, source))
+    const panel = recallWindow(content, restored(market.actions.checkpoint.state))
+    expect(panel.choices.map(o => o.move)).toEqual([hidden])
+    expect(panel.actions.canExecute(panel.learn(hidden, null))).toBe(false)
+    expect(panel.actions.canExecute(panel.learn(hidden, climax))).toBe(false)
+    expect(panel.actions.canExecute(panel.learn('skill_mingwangmieshi', climax))).toBe(false)
+    panel.actions.execute(panel.learn(hidden, old))
+    const done = restored(panel.actions.checkpoint.state)
+    expect(done.run.recall).toBeUndefined()
+    expect(done.run.team[1].skills).toEqual(teacher.skills)
+    expect(done.run.team[0].skills).toContain(hidden)
+    expect(done.run.team[0].forgotten).toContain(old)
+    expect(done.profile.collection.dilan.hidden).not.toContain(hidden)
+    const mushroom = content.rewards.item('memory-mushroom')
+    const recall = recallWindow(content, mushroom.apply(done, lead.id, content.rewards.benefits(done.run), content))
+    recall.actions.execute(recall.learn(old, hidden))
+    const changed = restored(recall.actions.checkpoint.state)
+    expect(getRecallChoices(content, changed, lead.id).some(o => o.move === hidden)).toBe(true)
+  },
+)
+
+it('allows repeated transfers into empty slots without copying gems or requiring the teacher to stay', () => {
+  const c = start()
+  const lead = c.run.team[0]
+  lead.skills = [hidden]
+  lead.level = 1
+  const moves = normals.filter(k => !ordinaryMoves(index, lead.species, 1).includes(k)).slice(0, 2)
+  expect(moves).toHaveLength(2)
+  const teacher = createMember(content, 'tutor', { ...lead, skills: moves })
+  teacher.gems = { heavy: [moves[0]] }
+  c.run.team.push(teacher)
+  const item = content.rewards.item('skill-transfer')
+  let state = c
+  for (const move of moves) {
+    const window = recallWindow(content, item.apply(state, lead.id, content.rewards.benefits(state.run), content))
+    window.actions.execute(window.learn(move, null))
+    state = window.actions.checkpoint.state
+  }
+  expect(state.run.team[1].gems).toEqual({ heavy: [moves[0]] })
+  state.run.team.pop()
+  const learner = restored(state).run.team[0]
+  expect(learner.skills).toEqual([hidden, ...moves])
+  expect(learner.gems).toEqual({})
+})

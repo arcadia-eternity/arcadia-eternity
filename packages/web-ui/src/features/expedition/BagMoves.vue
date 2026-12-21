@@ -5,13 +5,13 @@ import type { Member, ExpeditionContent } from '@arcadia-eternity/expedition'
 import BagSlots from './BagSlots.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { skillName } from './labels'
-type Option = { move: string; equip: boolean; replace: readonly string[] }
+type Option = { move: string; equip: boolean; replace: readonly string[]; teachers?: readonly string[] }
 const props = defineProps<{
   content: ExpeditionContent
   member: Member
   options: readonly Option[]
   initialMove?: string
-  confirm?: 'recall' | 'learn'
+  confirm?: 'recall' | 'learn' | 'transfer'
 }>()
 const emit = defineEmits<{ equip: [move: string, old: string] }>()
 const candidate = ref(props.initialMove ?? '')
@@ -38,7 +38,13 @@ const replacing = computed(() => {
   const option = choice.value
   if (!option || !compatible(option)) return undefined
   if (selected.value) return selected.value.move
-  if (option.equip && (props.confirm === 'learn' || (props.confirm === 'recall' && !option.replace.length))) return ''
+  if (
+    option.equip &&
+    (props.confirm === 'transfer' ||
+      props.confirm === 'learn' ||
+      (props.confirm === 'recall' && !option.replace.length))
+  )
+    return ''
   return undefined
 })
 function equip() {
@@ -56,7 +62,7 @@ function equip() {
       @pick="pick"
     />
     <div v-if="options.length" class="moves candidates">
-      <h5>{{ confirm === 'recall' ? '可回忆' : '可装备' }}</h5>
+      <h5>{{ confirm === 'recall' ? '可回忆' : confirm === 'transfer' ? '可传授' : '可装备' }}</h5>
       <button
         v-for="option in options"
         :key="option.move"
@@ -64,6 +70,7 @@ function equip() {
         :disabled="!compatible(option)"
         @click="choose(option.move)"
       >
+        <span v-if="option.teachers">{{ option.teachers.join('、') }} 传授</span>
         <ExpeditionSkill
           large-icon
           :content="content"

@@ -83,14 +83,18 @@ function change(index: ContentIndex, nameOf: (id: string) => string, c: Journey,
     // Ordinary branch moves and the guest-only water move cannot cross. Unlocked
     // family moves stay available. Bindings on removed moves remain dormant.
     const common = ordinaryMoves(index, chip.to, m.level)
-    const retained = new Set([...common, ...(c.profile.collection.yite?.hidden ?? [])])
+    const retained = new Set([...common, ...(m.taught ?? []), ...(c.profile.collection.yite?.hidden ?? [])])
     skills = skills.filter(k => retained.has(k))
     forgotten = forgotten?.filter(k => retained.has(k))
     unequipped = unequipped?.filter(k => retained.has(k))
     if (!skills.some(k => index.getSkill(k).power > 0)) {
       const attack = common.find(k => index.getSkill(k).power > 0)
       if (!attack) throw Error('Missing initial form attack')
+      const previous = skills
       skills = selectLoadout(index, skills, [attack])
+      for (const move of previous) {
+        if (m.taught?.includes(move) && !skills.includes(move)) forgotten = [...(forgotten ?? []), move]
+      }
       forgotten = forgotten?.filter(k => k !== attack)
       unequipped = unequipped?.filter(k => k !== attack)
     }

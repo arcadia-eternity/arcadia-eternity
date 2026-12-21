@@ -14,6 +14,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'training.iv.medium': 'items-200222',
   'training.iv.high': 'items-200223',
   'training.iv.supreme': 'items-200230',
+  'skill-transfer': 'items-skill-transfer',
   potion: item200011,
   'potion.large': item200013,
   'potion.full': item200015,

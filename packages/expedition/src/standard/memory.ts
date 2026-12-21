@@ -1,3 +1,4 @@
+import { Category } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
 import { z } from 'zod'
@@ -27,6 +28,32 @@ export function getRecallChoices(content: ExpeditionContent, c: Journey, key: st
   })
 }
 
+export function transferChoices(content: ExpeditionContent, c: Journey, key: string) {
+  const member = c.run.team.find(m => m.id === key)
+  if (!member) return []
+  const known = new Set([
+    ...member.skills,
+    ...(member.forgotten ?? []),
+    ...(member.unequipped ?? []),
+    ...learnable(content, c, member),
+  ])
+  const sources = new Map<string, string[]>()
+  for (const teacher of c.run.team) {
+    if (teacher.id === key) continue
+    for (const move of teacher.skills) {
+      if (known.has(move) || content.index.getSkill(move).category === Category.Climax) continue
+      sources.set(move, [...(sources.get(move) ?? []), teacher.name])
+    }
+  }
+  return [...sources].flatMap(([move, teachers]) => {
+    const equip = !!adjustMoves(content.index, member, undefined, move)
+    const replace = member.skills.filter(
+      old => content.index.getSkill(old).category !== Category.Climax && adjustMoves(content.index, member, old, move),
+    )
+    return equip || replace.length ? [{ move, equip, replace, teachers }] : []
+  })
+}
+
 export function beginRecall(c: Journey, key: string, remaining: number): Journey {
   if (c.run.recall || remaining < 1 || remaining > 3 || !c.run.team.some(m => m.id === key))
     throw Error('Invalid recall')
@@ -34,6 +61,20 @@ export function beginRecall(c: Journey, key: string, remaining: number): Journey
 }
 export function memoryRewards(index: ContentIndex): Reward[] {
   return [
+    {
+      id: 'skill-transfer',
+      category: 'memory',
+      title: '技能传授器',
+      detail: '选择学习者，习得队友已装备的一招（含隐技，不含必杀）。队友保留原招，不复制宝石，本次远征可回忆。',
+      rarity: 'legendary',
+      targets: r => r.team.map(m => m.id),
+      validTargets: (c, content) => c.run.team.filter(m => transferChoices(content, c, m.id).length).map(m => m.id),
+      apply(c, key, _b, content) {
+        if (c.run.recall || !content || content.index !== index || !transferChoices(content, c, key).length)
+          throw Error('No move to transfer')
+        return { ...c, run: { ...c.run, recall: { member: key, remaining: 1, transfer: true } } }
+      },
+    },
     {
       id: 'memory-mushroom',
       supplyFrom: 25,
@@ -56,7 +97,7 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
   const recall = c.run.recall
   const member = c.run.team.find(m => m.id === recall?.member)
   if (!recall || !member || !['road', 'reward'].includes(c.run.phase.kind)) throw Error('No recall')
-  const choices = getRecallChoices(content, c, member.id)
+  const choices = (recall.transfer ? transferChoices : getRecallChoices)(content, c, member.id)
   function finish(state: Journey): Journey {
     const { recall: _recall, ...run } = state.run
     return { ...state, run }
@@ -67,6 +108,7 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
     z.tuple([id, id.nullable()]),
     (state: Journey, move, old): Journey => {
       const next = adjustMoves(content.index, member, old ?? undefined, move)!
+      if (recall.transfer) next.taught = [...(member.taught ?? []), move]
       const changed = refreshMarket(content, {
         ...state,
         run: { ...state.run, team: state.run.team.map(m => (m.id === next.id ? next : m)) },
@@ -87,7 +129,7 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
         c.run.seed,
         c.run.serial,
         c.run.wins,
-        'recall',
+        recall.transfer ? 'transfer' : 'recall',
         member.id,
         JSON.stringify(member.skills),
       ),

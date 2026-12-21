@@ -111,7 +111,9 @@ export const runSchema = z
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal([1, 2]).optional(),
     slotRules: z.literal(1).optional(),
-    recall: z.strictObject({ member: z.nanoid(), remaining: z.int().min(1).max(3) }).optional(),
+    recall: z
+      .strictObject({ transfer: z.literal(true).optional(), member: z.nanoid(), remaining: z.int().min(1).max(3) })
+      .optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),
     seenEvents: z
