@@ -12,7 +12,7 @@
   ignoreShield: false
   tags: []
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage_5_percent
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
 - id: skill_shuiwenzhenji
   element: Water
   category: Physical

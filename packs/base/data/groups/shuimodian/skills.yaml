@@ -47,7 +47,7 @@
   sureHit: false
   ignoreShield: false
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage
+    - effect_skill_reduce_opponent_spd_1_stage
   tags: []
 - id: skill_shuihuasijian
   element: Water
@@ -59,7 +59,7 @@
   sureHit: false
   ignoreShield: false
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage_10_percent
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
   tags: []
 - id: skill_wuyi
   element: Normal
@@ -83,7 +83,7 @@
   sureHit: false
   ignoreShield: false
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage_15_percent
+    - effect_skill_reduce_opponent_spd_1_stage_15_percent
   tags: []
 - id: skill_xuanzhuanchongfeng
   element: Normal
@@ -131,7 +131,7 @@
   sureHit: false
   ignoreShield: false
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage_20_percent
+    - effect_skill_reduce_opponent_spd_1_stage_20_percent
   tags: []
 - id: skill_nongsuoshuimo
   element: Water
