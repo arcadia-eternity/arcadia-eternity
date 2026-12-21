@@ -39,16 +39,19 @@ export function merchantSlot(r: Run) {
   return r.wins === rng.nextInt(breaks[chapter] + 1, breaks[chapter + 1] - 1)
 }
 
-export function specialtyItems(natures: readonly string[], emblem: Reward): Reward[] {
+export function specialtyItems(
+  natures: readonly { id: string; multipliers: Readonly<Record<string, number>> }[],
+  emblem: Reward,
+): Reward[] {
   // All six members may purchase an emblem, still limited to one offer per member.
   const duplicates = Array.from({ length: 5 }, (_, i) => ({ ...emblem, id: 'emblem.' + (i + 2), counterOnly: true }))
-  const medicines = natures.map((nature): Reward => ({
+  const medicines = natures.map(({ id: nature, multipliers }): Reward => ({
     id: 'nature.' + nature,
     nature,
     category: 'nature',
     title: '性格药剂',
     rarity: 'rare',
-    counterOnly: true,
+    counterOnly: Object.values(multipliers).every(value => value === 1),
     targets: r => r.team.filter(m => m.nature !== nature).map(m => m.id),
     apply: (c, key) => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? { ...m, nature } : m)) } }),
   }))

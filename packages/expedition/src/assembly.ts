@@ -125,7 +125,7 @@ export function prepareExpedition(
         ...gems.rewards(index, relations),
         emblemReward(index),
         ...specialtyItems(
-          readNatureCatalog(base.natures).map(n => n.id),
+          readNatureCatalog(base.natures),
           emblemReward(index),
         ),
         ...memoryRewards(index),

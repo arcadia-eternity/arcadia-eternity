@@ -151,6 +151,8 @@ function roll(
   const recipients = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'partners'))
   const groups = new Map<string, Candidate[]>()
   const result = shelf ? board.shelf : board.free
+  // Limit each regular row separately, including kept offers and partial refills.
+  const hasNature = !specialty && result.some(key => rewards.item(key).category === 'nature')
   const exclude = [...board.free, ...board.shelf]
   const used = new Set(
     exclude.map(key => {
@@ -163,6 +165,7 @@ function roll(
   for (const d of rewards.items) {
     if (
       (!specialty && d.counterOnly) ||
+      (hasNature && d.category === 'nature') ||
       exclude.includes(d.id) ||
       (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
       !accept(d)
@@ -234,6 +237,10 @@ function roll(
         board.bound[item.id] = targets[pick.nextInt(0, targets.length - 1)]
       }
       for (const [key, list] of groups) {
+        if (!specialty && item.category === 'nature' && list[0].item.category === 'nature') {
+          groups.delete(key)
+          continue
+        }
         const left = list.filter(c => c.item.id !== item.id && (!group || drawGroup(c) !== group))
         if (left.length) groups.set(key, left)
         else groups.delete(key)
