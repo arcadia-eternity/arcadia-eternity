@@ -1,3 +1,4 @@
+import { individualValueSpread } from '@arcadia-eternity/const'
 import assert from 'node:assert/strict'
 import {
   captureWindow,
@@ -20,6 +21,7 @@ import { collect } from '../packages/expedition/src/profile/profile'
 import { grow, loadout } from '../packages/expedition/src/world/roster'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { tailwindMark } from '../packages/expedition/src/world/objectives'
+import { guardianController, guardianLevel } from '../packages/expedition/src/standard/bosses'
 import { guardian, guardianTraits } from '../packages/expedition/src/standard/guardians'
 
 export async function verifyGuardianJourney(
@@ -135,7 +137,7 @@ export async function verifyGuardianJourney(
     )
   for (const region of regions.filter(region => !selected?.length || selected.includes(region))) {
     const id = 'trace-' + region
-    const fullTeam = fullTeamRegions.find(key => key === region)
+    const fullTeam = [...fullTeamRegions, 'wind', 'ground', 'psychic'].includes(region)
     const checkpoint = laterCheckpoint(region)
     let c = checkpoint.c
     const { at, chapter } = checkpoint
@@ -165,7 +167,9 @@ export async function verifyGuardianJourney(
       assert.equal(roadWindow(content, declined).event, undefined)
       assert.equal(proceed(declined).run.phase.kind, 'battle')
       if (region !== 'fire') {
-        const option = roadWindow(content, c).event!.options.find(o => o.key !== 'track' && o.key !== 'decline')
+        const option = roadWindow(content, c).event!.options.find(o =>
+          region === 'psychic' ? o.rewardId === 'memory-mushroom' : o.key !== 'track' && o.key !== 'decline',
+        )
         assert(option, 'Missing immediate alternative for ' + region)
         let immediate = choose(c, option.key)
         assert(immediate.run.spentInvites?.includes(id) && !immediate.run.contract)
@@ -222,13 +226,9 @@ export async function verifyGuardianJourney(
     assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
     if (region === 'fire') assert.equal(c.run.nextRageCost, 15)
     if (region === 'bug') assert.equal(at - wins, 2)
-    // Exercise the replacement path with a full team.
-    if (fullTeam) {
-      const reserves = {
-        grass: ['pet_youni', 'pet_duomo', 'pet_xiaochitun'],
-        water: ['pet_xiaoxiaokui', 'pet_xiaoshugen', 'pet_duomo'],
-        fire: ['pet_anke', 'pet_duomo', 'pet_aka'],
-      }[fullTeam]
+    // Exercise both full-party replacement and recruitment into an open slot.
+    {
+      const reserves = ['pet_bingyite', 'pet_dianyite', ...(fullTeam ? ['pet_feiyite'] : [])]
       const { level, nature, ivs } = c.run.team[0]
       for (const species of reserves) {
         const member = createMember(content, c.run.seed + species, {
@@ -244,7 +244,7 @@ export async function verifyGuardianJourney(
         c = { ...c, profile, run: { ...c.run, team: [...c.run.team, member] } }
       }
       c = save(c)
-      assert.equal(c.run.team.length, 6)
+      assert.equal(c.run.team.length, fullTeam ? 6 : 5)
     }
     if (roadWindow(content, c).event?.id === 'false-guardian') {
       c = choose(c, 'patrol')
@@ -282,11 +282,27 @@ export async function verifyGuardianJourney(
     )
     const original = proceed(cancelled)
     assert(original.run.phase.kind === 'battle' && !original.run.phase.encounter.invitation)
-    if (fullTeam) {
-      const leadSpecies = { grass: 'pet_xiaochitun', water: 'pet_duomo', fire: 'pet_dilan' }[fullTeam]
-      const lead = c.run.team.find(m => m.species === leadSpecies)!
+    // Stage a trained challenger for the recruitment and save round trip.
+    // Levels alone cannot outscale an opponent that follows the highest level.
+    const team = c.run.team.map(m => {
+      const base = content.index.getSpecies(m.species).baseStats
+      const evs = individualValueSpread(0)
+      evs[base.atk > base.spa ? 'atk' : 'spa'] = 252
+      evs.spe = 252
+      evs.hp = 6
+      return {
+        ...m,
+        ivs: individualValueSpread(31),
+        evs,
+        ...(region === 'wind' && { hp: 1, skills: loadout(content.index, m.species, m.level, true) }),
+      }
+    })
+    c = save({ ...c, run: { ...c.run, team } })
+    const leads: Record<string, string> = { water: 'pet_xiuluosi', fire: 'pet_laaoye', fly: 'pet_dianyite' }
+    const leader = team.find(m => m.species === (leads[region] ?? 'pet_dilante'))!
+    if (leader.id !== c.run.lead) {
       const lineup = roadWindow(content, c)
-      if (lead.id !== c.run.lead) lineup.actions.execute(lineup.lead(lead.id))
+      lineup.actions.execute(lineup.lead(leader.id))
       c = save(lineup.actions.checkpoint.state)
     }
     const trial = choose(c, 'accept')
@@ -296,7 +312,11 @@ export async function verifyGuardianJourney(
       trial.run.phase.encounter.enemies.map(m => m.species),
       [species],
     )
-    assert(Object.values(journeyBattleInput(content, trial).controllers ?? {}).includes(guardian))
+    assert(
+      Object.values(journeyBattleInput(content, trial).controllers ?? {}).includes(
+        guardianController(species, guardianLevel(trial.run)),
+      ),
+    )
     checkRageCost(trial)
     c = await win(trial)
     assert.equal(c.run.nextRageCost, undefined)
@@ -316,7 +336,11 @@ export async function verifyGuardianJourney(
     assert(!roadWindow(content, resumed).contract)
     const next = proceed(resumed)
     const input = journeyBattleInput(content, next)
-    assert(!input.options?.opening?.pets?.[member.id]?.marks?.some(m => m.baseId === guardian || guardianTraits.some(id => id === m.baseId)))
+    assert(
+      !input.options?.opening?.pets?.[member.id]?.marks?.some(
+        m => m.baseId === guardian || guardianTraits.some(id => id === m.baseId),
+      ),
+    )
     console.log('Guardian recruited and route resumed', region, c.run.wins, species)
   }
 }
