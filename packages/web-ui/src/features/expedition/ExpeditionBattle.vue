@@ -96,6 +96,7 @@ const boss = computed(() => {
 })
 const bossSegments = computed(() => {
   const { phase } = departure.run
+  if (boss.value?.segments) return boss.value.segments
   return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
 })
 const showBossSignal = computed(

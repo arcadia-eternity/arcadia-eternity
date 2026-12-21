@@ -36,6 +36,7 @@ const flash = 'skill_liuyimotianshan'
 interface Status {
   phase: number
   total: number
+  segments?: number
   title: string
   intent?: string
 }
@@ -76,6 +77,7 @@ const registry = new Map<string, Boss>([
         return {
           phase,
           total: 4,
+          segments: 5,
           title: ['圣斩', '血逆', '王魄', '逆空'][phase - 1],
           intent: hints.join(' · ') || undefined,
         }
