@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
+import { Category, BattleMessageType, individualValueSpread } from '@arcadia-eternity/const'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import type { SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import {
@@ -13,23 +13,11 @@ import {
   starterOptions,
   type ExpeditionContent,
 } from '../packages/expedition/src'
-import { guardian, guardianWarning } from '../packages/expedition/src/standard/guardians'
+import { guardian, guardianBoss, guardianWarning } from '../packages/expedition/src/standard/guardians'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
 import { encounterFor } from '../packages/expedition/src/world/roster'
 
-const cases = [
-  ['grass', 'shengmingtongdao', 'jinghua', 'shengmingtongdao'],
-  ['water', 'xuemaijiliu', 'xueyi', 'haitianyise'],
-  ['fire', 'nuyanzhao', 'fenhuotianqu', 'nuyanzhao'],
-  ['sand', 'shabaoquan', 'zhaolingzhaohuan', 'baolishaquan'],
-  ['ground', 'nuyi', 'diyuehujia', 'dixian'],
-  ['ice', 'xuemaidongjie', 'qinlingdongjie', 'hanbingjienan'],
-  ['fly', 'kongzhizhuzai', 'fuchongcaita', 'kongzhizhuzai'],
-  ['wind', 'tafeng', 'qiangjingxi', 'jufengxiao'],
-  ['bug', 'shifuchong', 'shichongfenlie', 'chonghuanshajie'],
-  ['psychic', 'fuhelichang', 'niuqulichang', 'xiangweiwenluan'],
-] as const
 const parasite = 'southern-soul-beasts-community:mark_shifuchong'
 const north = 'northern-spirit-beasts-community:mark_'
 
@@ -105,12 +93,14 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
 }
 
 export async function verifyGuardians(host: SandboxContent, content: ExpeditionContent) {
-  for (const [region, first, late, next] of cases) {
+  const cases = content.world!.spec.regions.filter(r => r.trial && guardianBoss(r.trial.species))
+  assert(cases.length >= 10)
+  for (const { id: region } of cases) {
     const { input, foe, run } = scenario(content, region)
     const opening = input.options!.opening!
     const opponent = Object.keys(input.controllers!)[0]
     const [player] = Object.keys(opening.players!)
-    for (const phase of [1, 2]) {
+    for (const [phase, rage] of [[1, 20], [2, 45], [1, 100]] as const) {
       host.beginSession()
       const start = () => {
         const battle = createHostBattle(host.content, {
@@ -121,7 +111,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
               players: {
                 ...opening.players,
                 [player]: { ...opening.players![player], rage: 100 },
-                [opponent]: { rage: phase === 1 ? 20 : 100 },
+                [opponent]: { rage },
               },
               pets: {
                 ...opening.pets,
@@ -156,7 +146,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         assert(status.intent?.includes('怒'), region + ' ' + status.intent)
         return status
       }
-      const act = async (expected: string, switchOut = false) => {
+      const act = async (switchOut = false) => {
         const moves = (await active(0)).skills!
         const pending = await system.waitForPendingDecision()
         const a = pending.selections[0].find(a =>
@@ -166,6 +156,10 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         )
         assert(a, 'Missing action for ' + region)
         const announced = await view()
+        const enemy = await active(1)
+        const mark = enemy.marks.find(m => m.baseId === guardian)!
+        const expected = guardianBoss(foe.species)!.plannedSkill(mark.stack)
+        assert(expected && enemy.skills!.some(skill => skill.baseId === expected))
         const actions: string[] = []
         const costs: number[] = []
         const off = system.BattleEvent(e => {
@@ -179,7 +173,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
           await system.waitForPendingDecision()
           assert.equal(costs.length, 1)
           assert(announced.intent?.endsWith(' · ' + costs[0] + ' 怒'), region + ' forecast cost')
-          assert.deepEqual(actions, [foe.species.split(':')[0] + ':skill_' + expected], region + ' phase ' + phase)
+          assert.deepEqual(actions, [expected], region + ' phase ' + phase)
         } finally {
           off()
         }
@@ -193,7 +187,14 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         await system.restoreRuntimeSnapshot(snapshot)
         await system.ready()
         assert.deepEqual(await view(), before)
-        await act(phase === 1 ? first : late)
+        const enemy = await active(1)
+        const finishers = enemy.skills!.filter(s => s.category === Category.Climax)
+        assert.equal(finishers.length, 2)
+        if (rage === 100) {
+          const mark = enemy.marks.find(m => m.baseId === guardian)!
+          assert.equal(guardianBoss(foe.species)!.plannedSkill(mark.stack), finishers[0].baseId)
+        }
+        await act()
         if (phase === 2) {
           const after = await view()
           if (region === 'grass') {
@@ -205,7 +206,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
               !(await active(1)).marks.some(m => m.baseId === north + 'shengkong' || m.baseId === north + 'tengfei'),
             )
           if (region === 'bug') assert.match(after.intent!, /5 层 × 30 = 150/)
-          await act(next, region === 'bug')
+          await act(region === 'bug')
           if (region === 'bug') {
             const replacement = await active(0)
             assert.notEqual(replacement.id, run.lead)
@@ -266,13 +267,14 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
           assert.equal(phase.attempt, 0)
           assert.deepEqual(phase.target, foe)
         } else {
-          assert.deepEqual(attacks, ['southern-soul-beasts-community:skill_tafeng'])
+          assert.equal(attacks.length, 1)
+          assert.match(attacks[0], /skill_(tafeng|qiangjingxi|jufengxiao|yizhao)$/)
           assert(
             side.activePet.currentHp * 2 <= side.activePet.stat.maxHp,
             JSON.stringify([side.activePet.currentHp, side.activePet.stat.maxHp, show()]),
           )
           assert.equal(show()?.phase, 2)
-          assert.match(show()!.intent!, /强劲袭/)
+          assert.match(show()!.intent!, /强劲袭|飓风啸/)
         }
       } finally {
         off()

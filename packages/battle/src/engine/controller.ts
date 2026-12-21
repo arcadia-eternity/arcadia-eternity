@@ -41,6 +41,8 @@ export interface DecisionContext {
 }
 
 export interface BattlePolicy {
+  /** Only a trusted controller can opt into encounter slots. Team data cannot set this. */
+  readonly skillSlots?: 'encounter'
   /** A scripted opponent can fight above the training cap. Never read this from a team file. */
   readonly scriptedLevel?: { readonly species: string; readonly level: number }
   decide(context: DecisionContext): DecisionAction

@@ -32,6 +32,7 @@ function resonance(run: Run) {
 }
 const wave = move('zhenshinikongbo')
 const verdict = 'skill_mingwangmieshi'
+const satanMoves = ['skill_shenpan_jiangtefang', ...sins.map(([id]) => id), verdict]
 const flash = 'skill_liuyimotianshan'
 interface Status {
   phase: number
@@ -99,7 +100,7 @@ const registry = new Map<string, Boss>([
       fighter: () => ({
         maxHp: 1000,
         emblem: 'mark_emblem_mingbian',
-        skills: ['skill_shenpan_jiangtefang', sins[0][0], sins[2][0], sins[6][0], verdict],
+        skills: [...satanMoves],
       }),
       status(_run, pet, _turn, rage) {
         const transformed = pet.speciesID === 'pet_baozousadan'
@@ -175,7 +176,7 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
     scriptedLevel: { species: key === king ? 'joseph-community:pet_yuese' : 'pet_sadan', level: 105 },
   }
 }
-export const bossPolicies = {
+const policies: Record<string, BattlePolicy> = {
   [guardian]: guardianPolicy,
   ...Object.fromEntries(
     Object.values(souls).flatMap(([a]) =>
@@ -186,3 +187,8 @@ export const bossPolicies = {
   ),
   [underworld]: policy(underworld),
 }
+
+// Every boss controller inherits the encounter rules, including future registrations.
+export const bossPolicies: Record<string, BattlePolicy> = Object.fromEntries(
+  Object.entries(policies).map(([id, policy]) => [id, { ...policy, skillSlots: 'encounter' as const }]),
+)

@@ -7,7 +7,7 @@ import {
   type petId,
   type speciesId,
 } from '@arcadia-eternity/const'
-import { PetSchema } from '../schema/pet'
+import { EncounterPetSchema, PetSchema } from '../schema/pet'
 import { nanoid } from 'nanoid'
 import { fromZodError } from 'zod-validation-error'
 import { ZodError } from 'zod'
@@ -19,10 +19,11 @@ export class PetParser {
     repository: Pick<PrototypeLookup, 'getSpecies' | 'getSkill' | 'getMark' | 'getNature' | 'getEnhancement'>,
     individualValueMax = 31,
     scriptedLevel?: import('../../controller').BattlePolicy['scriptedLevel'],
+    skillSlots?: import('../../controller').BattlePolicy['skillSlots'],
   ): Pet {
     let validated: ReturnType<typeof PetSchema.parse>
     try {
-      validated = PetSchema.parse(rawData)
+      validated = (skillSlots === 'encounter' ? EncounterPetSchema : PetSchema).parse(rawData)
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error, {

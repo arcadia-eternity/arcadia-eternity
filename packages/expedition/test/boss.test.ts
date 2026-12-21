@@ -2,7 +2,8 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { type BattlePolicy, type DecisionContext, createContentCatalog } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { nextFinisher } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
+import { Category, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { collect, createMember, depart, enterBattle, expeditionExtension, journeyBattleInput, newProfile } from '../src'
 import { bossPolicies, king, bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
@@ -41,6 +42,29 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
+it('only grants expanded moves to the controlled opponent, independent of species', () => {
+  const input = journeyBattleInput(content, setup())
+  const boss = input.players[1] as { id: string; team: { species: string; skills: string[] }[] }
+  const team = boss.team.map(member => ({ ...member, species: 'pet_dilan', level: 50 }))
+  const raw = { ...boss, team, skillSlots: 'encounter' }
+  const options = { individualValueMax: input.options?.individualValueMax }
+  expect(team[0].skills.length).toBeGreaterThan(5)
+  expect(() => catalog.parsePlayers([raw], options)).toThrow()
+  expect(() => catalog.parsePlayers([raw], { ...options, aiPlayerIds: [boss.id] })).toThrow()
+  const [parsed] = catalog.parsePlayers([raw], { ...options, controllers: input.controllers })
+  expect(parsed.team[0].baseSkills.map(s => s.id)).toEqual(team[0].skills)
+})
+
+it('rotates all legal climax moves by loadout order and skips sealed moves', () => {
+  const moves = ['normal', 'a', 'b', 'c']
+  const legal = ['c', 'a', 'b'].map(baseId => ({ baseId, category: Category.Climax }))
+  expect(nextFinisher(moves, 0, legal)).toBe('a')
+  expect(nextFinisher(moves, 2, legal)).toBe('b')
+  expect(nextFinisher(moves, 2, legal.slice(0, 2))).toBe('c')
+  expect(nextFinisher(moves, 4, legal)).toBe('a')
+  expect(nextFinisher(moves, 2, [])).toBeUndefined()
+})
+
 it('keeps the scored move pool after restoring a native decision window', async () => {
   const c = setup()
   const original = structuredClone(c)
@@ -69,7 +93,7 @@ it('keeps the scored move pool after restoring a native decision window', async 
     await host.ready()
     const before = await state()
     expect(before.boundaries).toEqual([4, 3, 2, 1].map(id => ({ id, hp: id * 200, broken: false, stop: false })))
-    expect(before.skills).toContain(sins[0][0])
+    expect(before.skills).toEqual(expect.arrayContaining(sins.map(([id]) => id)))
     expect(before.status?.intent).toBeUndefined()
     const pending = await host.waitForPendingDecision()
     const move = pending.selections[0].find(m => m.type === 'use-skill')!

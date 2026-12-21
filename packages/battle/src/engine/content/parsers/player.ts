@@ -1,6 +1,6 @@
 import { Player } from '../../player'
 import type { BattlePolicy } from '../../controller'
-import { PlayerSchema } from '../schema/player'
+import { PlayerSchema, playerSchemaFor } from '../schema/player'
 import { nanoid } from 'nanoid'
 import { PetParser } from './pet'
 import type { playerId } from '@arcadia-eternity/const'
@@ -16,7 +16,7 @@ export class PlayerParser {
   ): Player {
     let validated: ReturnType<typeof PlayerSchema.parse>
     try {
-      validated = PlayerSchema.parse(rawData)
+      validated = playerSchemaFor(options.controller).parse(rawData)
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error, {
@@ -32,7 +32,13 @@ export class PlayerParser {
 
     const pets = validated.team.map((pet, index) => {
       try {
-        return PetParser.parse(pet, repository, options.individualValueMax, options.controller?.scriptedLevel)
+        return PetParser.parse(
+          pet,
+          repository,
+          options.individualValueMax,
+          options.controller?.scriptedLevel,
+          options.controller?.skillSlots,
+        )
       } catch (e) {
         throw new Error(
           `[PlayerParser] 玩家 '${validated.name}' 的第 ${index + 1} 只精灵解析失败: ${(e as Error).message}`,
