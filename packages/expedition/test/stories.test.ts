@@ -1434,3 +1434,101 @@ it('keeps the promised emblem across both guard battles', async () => {
   const end = await win(reload(road.actions.checkpoint.state))
   expect(end.run.team[0].emblem).toBe(roadWindow(game, c).event!.options.find(o => o.key === 'emblem')!.emblem)
 })
+
+it('breaks the summoner and offers Ray on the very next slot after recruiting the beetle', async () => {
+  const { c, choose, win, game, reload } = sample(
+    'thunder-rescue',
+    'grass',
+    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
+    inRegion('thunder-rescue', 'bug'),
+  )
+  const wire = choose(c, 'wire')
+  expect(wire.run.contract).toBeUndefined()
+  expect(choose(wire, 'escape').run.contract?.stages[0].objective).toEqual({ kind: 'retreat', turns: 3 })
+  const fight = choose(wire, 'break')
+  expect(fight.run.contract?.stages[0].objective).toBeUndefined()
+  const capture = captureWindow(game, await win(fight))
+  capture.actions.execute(capture.recruit('append'))
+  const market = marketWindow(game, reload(capture.actions.checkpoint.state))
+  market.actions.execute(market.pass())
+  const duel = reload(market.actions.checkpoint.state)
+  expect(duel.run.team.at(-1)?.species).toBe('pet_dayandujiao')
+  expect(choose(duel, 'decline').run.contract).toBeUndefined()
+  expect(choose(duel, 'accept').run.phase).toMatchObject({
+    kind: 'battle',
+    encounter: { enemies: [{ species: 'pet_leiyi' }] },
+  })
+})
+
+it('lets a conscious reserve lead the song and makes that singer the protection target', () => {
+  const { c, game, choose } = sample('melody', 'fire')
+  const reserve = healthyReserve(game, c)
+  c.run.team.push(reserve)
+  reserve.hp = 0
+  expect(roadWindow(game, c).event?.options.some(o => o.key === 'echo')).toBe(false)
+  reserve.hp = 1
+  const echo = choose(c, 'echo')
+  expect(echo.run.lead).toBe(c.run.lead)
+  const song = choose(echo, 'sing-' + reserve.id)
+  expect(song.run.lead).toBe(reserve.id)
+  expect(song.run.contract?.stages[0].objective).toEqual({ kind: 'protect', member: reserve.id })
+})
+
+it('follows the bounty signal without collecting a second reward or losing the original choices', () => {
+  const { c, choose, game } = sample('bounty', 'water')
+  const signal = choose(c, 'light')
+  expect(roadWindow(game, signal).event?.options.map(o => o.key)).toEqual(['trail', 'egg', 'befriend', 'pass'])
+  const trail = choose(signal, 'trail')
+  expect(trail.run.scoutedUntil).toBe(20)
+  expect(trail.run.contract).toBeUndefined()
+  expect(trail.profile.eggs).toEqual(c.profile.eggs)
+  expect(trail.run.team).toEqual(c.run.team)
+  expect(roadWindow(game, trail).event?.id).not.toBe('bounty')
+})
+
+it('offers later patrol and ash routes only when another wild slot exists', () => {
+  for (const region of ['grass', 'fire']) {
+    const ctx = clueContext(region)
+    const choices = (slots: number[]) => event('trace-' + region).offer({ ...ctx, openSlots: slots })!.options
+    const options = choices(ctx.openSlots)
+    const later =
+      region === 'grass'
+        ? options.find(o => o.key === 'patrol')
+        : options.find(o => o.key === 'lid')?.next?.options.find(o => o.key === 'ash')
+    expect(later!.contract?.stages[0].at).toBe(ctx.openSlots[2])
+    expect(options[0].contract?.stages[0].at).toBe(ctx.openSlots[1])
+    expect(choices(ctx.openSlots.slice(0, 2)).some(o => o.key === 'patrol' || o.key === 'lid')).toBe(false)
+    if (region === 'fire') {
+      expect(options[0].apply(ctx.current).run.nextRageCost).toBe(15)
+      expect(later!.apply(ctx.current).run.nextRageCost).toBeUndefined()
+    } else expect(later!.apply(ctx.current).run.scoutedUntil).toBe(30)
+  }
+})
+
+it('uses the third feather for a boosted immediate challenge only on a free slot', () => {
+  const ctx = clueContext('fly')
+  const feathers = (openSlots: number[]) =>
+    event('trace-fly')
+      .offer({ ...ctx, openSlots })!
+      .options.find(o => o.key === 'feathers')
+  const dive = feathers(ctx.openSlots)!.next!.options[0]
+  expect(dive.contract!.stages[0]).toMatchObject({ at: ctx.current.run.wins, optional: false, challenge: true })
+  expect(dive.apply(ctx.current).run.tailwind).toBe(true)
+  expect(feathers(ctx.openSlots.slice(1))).toBeUndefined()
+})
+
+it('only combines recall and a psychic invitation for a forgotten move', () => {
+  const ctx = clueContext('psychic')
+  const member = ctx.current.run.team[0]
+  const voice = () =>
+    event('trace-psychic')
+      .offer(ctx)!
+      .options.find(o => o.key === 'voice')
+  member.forgotten = []
+  expect(voice()).toBeUndefined()
+  member.forgotten = member.skills.splice(0, 1)
+  const memory = voice()!.next!.options[0]
+  expect(memory.skill).toBe(member.forgotten[0])
+  expect(memory.apply(ctx.current).run).toMatchObject({ recall: { member: member.id, remaining: 1 }, nextRageCost: 15 })
+  expect(memory.contract?.stages[0].optional).toBe(true)
+})

@@ -151,6 +151,107 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       let text = detail
       const decline: EventOption = { key: 'decline', label: '谢绝', apply: c => c }
       const wounded = run.team.filter(m => m.hp < 1).sort((a, b) => a.hp - b.hp)[0]
+      if (region === 'grass') {
+        text =
+          '「哟呵呵呵！替我站了这么多回岗，今天就把主人留下的半册日志交给你。」夹页上画着一条近路，背面密密麻麻全是巡逻记号。'
+        text += '\n' + detail
+        track.label = '沿近路去祭台'
+        track.detail = '第 ' + (at + 1) + ' 战前可谢绝'
+        const later = ctx.openSlots.find(n => n > at)
+        if (later !== undefined && (run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
+          choices.push({
+            key: 'patrol',
+            label: '先走巡逻线',
+            detail: '侦察本区剩余野生遭遇 · 第 ' + (later + 1) + ' 战前可谢绝',
+            contract: { stages: [{ ...stage, at: later }] },
+            apply: c => scout(c, ctx.chapter),
+          })
+      }
+      if (region === 'fire') {
+        text = '麦铁一把接过神壶。「四十九天才打出这么一把！你拿它烧水？」壶盖一跳，占卜婆婆教你的咒语从壶里传了出来。'
+        const later = ctx.openSlots.find(n => n > at)
+        if (later !== undefined && !run.nextRageCost)
+          choices.unshift(
+            page(
+              'lid',
+              '揭盖听占卜',
+              '「火旺时，借你一口气。火熄时，循灰而去。」麦铁往炉子里瞧了一眼。「急着去就得拿自己的怒气添把火。」',
+              [
+                track,
+                {
+                  key: 'ash',
+                  label: '等炉火熄灭，沿灰烬走',
+                  detail: '不扣初怒 · 第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+                  contract: { stages: [{ ...stage, at: later }] },
+                  apply: c => c,
+                },
+                decline,
+              ],
+              '可延后试炼，保留初怒' + (choices.length ? ' · 放弃本次改造' : ''),
+            ),
+          )
+      }
+      if (region === 'fly') {
+        text = '三根发光的羽毛排在掌心。萨伯尔兵团长摇摇头。「总督去帮刚铎修战锤了。咦，你把它们分开试试？」'
+        if (ctx.openSlots[0] === run.wins && !run.tailwind)
+          choices.push(
+            page(
+              'feathers',
+              '松开手指',
+              '两根羽毛追着战锤的敲击声飞远了。第三根逆着风悬在空中，脚下的云层裂开一道口子。',
+              [
+                {
+                  ...track,
+                  key: 'dive',
+                  label: '随第三根羽毛跃下',
+                  detail: '立即挑战 · 首发速度 +1 级 · ' + detail,
+                  contract: { stages: [{ ...stage, at: run.wins, optional: false }] },
+                  apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+                },
+                track,
+                ...choices,
+                decline,
+              ],
+              '可借顺风立即挑战',
+            ),
+          )
+      }
+      if (region === 'psychic') {
+        text = '梵拉按住胸口。「原魂兽曾和我并肩作战。进去以后，你要是听见我叫你离开……千万别听。」'
+        if (!run.nextRageCost) {
+          const memories = choices.flatMap((option): EventOption[] => {
+            const member = run.team.find(m => m.id === option.key)!
+            const echo = getRecallChoices(ctx.content, ctx.current, member.id).find(m =>
+              member.forgotten?.includes(m.move),
+            )
+            if (!echo) return []
+            return [
+              {
+                ...option,
+                key: 'echo-' + member.id,
+                skill: echo.move,
+                label: member.name + ' · 回忆后进入内心世界',
+                detail: '任选一招回忆 · 下一战初怒 −15 · ' + track.detail,
+                contract: track.contract,
+                apply: c => {
+                  const next = option.apply(c)
+                  return { ...next, run: { ...next.run, nextRageCost: 15 } }
+                },
+              },
+            ]
+          })
+          if (memories.length)
+            choices.unshift(
+              page(
+                'voice',
+                '回应熟悉的招式声',
+                '门后传来练招的声音。「这段记忆不是我的。」梵拉让开一步。「是你的伙伴把它带进来的。」',
+                [...memories, track, decline],
+                '下一战初怒 −15 · 可同时回忆和预约试炼',
+              ),
+            )
+        }
+      }
       if (region === 'ice') {
         const helper = run.team.find(
           m => m.hp > 0 && m.skills.some(id => ctx.content.index.getSkill(id).element === Element.Fire),
@@ -235,10 +336,10 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
           })
       }
       return {
-        speaker: region === 'ground' || region === 'sand' ? undefined : site.species,
+        speaker: ['ground', 'sand', 'grass', 'fire', 'fly', 'psychic'].includes(region) ? undefined : site.species,
         title: def.title,
         text,
-        options: region === 'grass' ? [track] : [track, ...choices, decline],
+        options: region === 'grass' ? [track, ...choices] : [track, ...choices, decline],
       }
     },
   }

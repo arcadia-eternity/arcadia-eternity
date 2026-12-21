@@ -290,12 +290,15 @@ export function grassReward(content: ExpeditionContent, c: Journey) {
   const [option] = offer.options
   return {
     title: offer.title,
-    detail: option.detail ?? offer.text,
-    apply(state: Journey): Journey {
+    detail: offer.text,
+    choices: offer.options.map(({ key, label, detail }) => ({ key, label, detail })),
+    apply(state: Journey, key = option.key): Journey {
       const current = draw(content, world, state)
       if (!current?.replacePick || current.id !== offer.id || state.run.phase.kind !== 'reward')
         throw Error('Stale clue')
-      const next = resolveOption(content, world, state, current, current.options[0])
+      const selected = current.options.find(o => o.key === key)
+      if (!selected) throw Error('Stale clue choice')
+      const next = resolveOption(content, world, state, current, selected)
       return { ...next, run: { ...next.run, forfeitPick: state.run.wins } }
     },
   }

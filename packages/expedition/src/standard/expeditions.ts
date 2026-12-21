@@ -166,12 +166,39 @@ const thunder: RoadEvent = {
         objective: { kind: 'retreat', turns: 3 },
       },
     ]
-    if (openSlots.length > 1) stages.push({ ...rayDuel(openSlots[1]), optional: true })
+    if (openSlots.length > 1) {
+      const duel = rayDuel(openSlots[1])
+      stages.push({ ...duel, optional: true, detail: '第 ' + (duel.at + 1) + ' 战' + duel.detail })
+    }
+    const escape = accept('escape', '掩护大眼独角撤离', ...stages)
+    const options = [escape]
+    const next = ctx.openSlots[1]
+    if (next === openSlots[0] + 1) {
+      const rush = accept(
+        'break',
+        '打碎召唤器，追上雷伊',
+        {
+          ...stages[0],
+          objective: undefined,
+          detail: '击败重甲独角和巴图，救出大眼独角',
+        },
+        { ...rayDuel(next), optional: true, detail: '紧接下一战挑战雷伊，取胜后同行' },
+      )
+      options.push(
+        page(
+          'wire',
+          '顺着独角咬住的电线看去',
+          '巴蒂：「电线另一头接着召唤器！把它砸了，雷伊就自由了。可卫兵都守在那儿……」',
+          [rush, escape, pass],
+          '击败全部卫兵，可在下一战挑战雷伊',
+        ),
+      )
+    }
     return {
       title: '召唤雷伊',
-      text: '一道闪电劈开了牢门。趁卫兵赶来前带独角离开！',
+      text: '萨伦士兵按下开关，雷伊的闪电却劈开了牢门。大眼独角钻出铁栏，死死咬住一根电线，怎么拽也不肯走。',
       weight: 6,
-      options: [accept('escape', '掩护撤离', ...stages), pass],
+      options: [...options, pass],
     }
   },
 }
@@ -375,27 +402,42 @@ const melody: RoadEvent = {
   id: 'melody',
   rare: true,
   recruits: [{ species: 'pet_lilumu', source: '目灵祭台 · 守护歌声' }],
-  offer({ camp, chapter, openSlots, current, world }) {
+  offer({ camp, chapter, openSlots, current }) {
     if (camp || chapter === 0 || openSlots[0] !== current.run.wins) return
     const member = openingMember(current.run)
     if (!member) return
-    return {
-      title: '祭台的歌声',
-      speaker: 'pet_lilumu',
-      text: '上一个氏族听过的旋律又响了起来。利路姆正在目灵祭台吟唱。',
-      weight: 2,
-      options: [
-        accept('follow', '循声前往', {
+    function sing(singer: NonNullable<typeof member>, key: string): EventOption {
+      return {
+        ...accept(key, '让' + singer.name + '接唱', {
           at: openSlots[0],
           title: '祭台的暗影',
           location: '目灵祭台',
           roster: ['pet_xiaoemo'],
           recruit: 'pet_lilumu',
-          detail: '保护' + world.name(member.species) + '存活，战胜小恶魔后招募利路姆',
-          objective: { kind: 'protect', member: member.id },
+          detail: singer.name + '首发，倒下即战败 · 击败小恶魔后招募利路姆',
+          objective: { kind: 'protect', member: singer.id },
         }),
-        pass,
-      ],
+        apply: c => ({ ...c, run: { ...c.run, lead: singer.id } }),
+      }
+    }
+    const options = [sing(member, 'follow')]
+    const echoes = current.run.team.filter(m => m.hp > 0 && m.id !== member.id)
+    if (echoes.length)
+      options.push(
+        page(
+          'echo',
+          '听听队伍里的和声',
+          '利路姆把最后一个音拖得很长。每有一个同伴接上，石阶上的精元就跟着亮一下。小恶魔的影子也跟着转了过来。',
+          [...echoes.map(m => sing(m, 'sing-' + m.id)), ...options, pass],
+          '改选一名队员首发并保护它',
+        ),
+      )
+    return {
+      title: '祭台的歌声',
+      speaker: 'pet_lilumu',
+      text: '歌声一停，祭台上的精元便暗了下去。利路姆朝' + member.name + '眨了眨眼，又唱了一遍刚才那一句。',
+      weight: 2,
+      options: [...options, pass],
     }
   },
 }

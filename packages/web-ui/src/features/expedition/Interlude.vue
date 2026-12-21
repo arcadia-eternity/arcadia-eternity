@@ -32,9 +32,9 @@ watch(
     readingClue.value = false
   },
 )
-function takeClue() {
+function takeClue(key: string) {
   const market = marketWindow(props.content, current.value)
-  const action = market.track()
+  const action = market.readPage(key)
   if (!market.actions.canExecute(action)) return
   market.actions.execute(action)
   readingClue.value = false
@@ -112,7 +112,9 @@ function changeRoad(next: Journey) {
           data-testid="expedition-clue-dialogue"
         >
           <div class="exp-options clue-options">
-            <button type="button" @click="takeClue">用本次奖励换取线索</button>
+            <button v-for="choice in clue.choices" :key="choice.key" type="button" @click="takeClue(choice.key)">
+              {{ choice.label }}<small>消耗本次免费奖励 · {{ choice.detail }}</small>
+            </button>
             <button type="button" @click="readingClue = false">返回补给</button>
           </div>
         </RoadVignette>

@@ -623,13 +623,21 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     },
   })
   const clue = phase(initial.run).merchant ? undefined : grassReward(content, initial)
+  function canRead(c: Journey, key?: string) {
+    if (c.run.recall || !offers(c.run).free.length || !clue || !key) return false
+    return clue.choices.some(o => o.key === key) && !!grassReward(content, c)?.choices.some(o => o.key === key)
+  }
   const track = defineAction(
     'market.track',
     z.tuple([]),
     (c: Journey) => resolveFree(c, grassReward(content, c)!.apply(c)),
-    {
-      canExecute: (c: Journey) => !c.run.recall && offers(c.run).free.length > 0 && !!clue && !!grassReward(content, c),
-    },
+    { canExecute: (c: Journey) => canRead(c, clue?.choices[0].key) },
+  )
+  const readPage = defineAction(
+    'market.readPage',
+    z.tuple([id]),
+    (c: Journey, key: string) => resolveFree(c, grassReward(content, c)!.apply(c, key)),
+    { canExecute: (c: Journey, key: string) => canRead(c, key) },
   )
   function redrawn(c: Journey, key: string) {
     const p = phase(c.run)
@@ -677,13 +685,14 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       sequence: phase(initial.run).sequence,
       state: initial,
     },
-    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, track, redraw],
+    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, track, readPage, redraw],
     s => s.run.phase.kind !== 'reward',
   )
   return {
     actions,
     clue,
     track,
+    readPage,
     redraw,
     take,
     pass,

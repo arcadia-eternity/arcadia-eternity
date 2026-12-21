@@ -6,6 +6,7 @@ import {
   journey,
   launch,
   marketWindow,
+  recallWindow,
   restore,
   roadWindow,
   standardCampaign,
@@ -30,6 +31,12 @@ export function verifyInvitations(content: ExpeditionContent) {
   ])
   const guests = new Set(content.events.find(e => e.id === 'guest-stories')?.recruits?.map(r => r.species))
   assert.equal(guests.size, 53)
+  const routes = new Map([
+    ['trace-fire', ['lid', 'ash']],
+    ['trace-fly', ['feathers', 'dive']],
+    ['trace-psychic', ['voice', 'echo-']],
+  ])
+  let patrol = false
   const leadsSeen = new Set<string>()
   const seen = new Set<string>()
   const doors = new Set<string>()
@@ -52,7 +59,11 @@ export function verifyInvitations(content: ExpeditionContent) {
       restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 0, state)))).campaign,
     )
   }
-  for (let i = 0; i < 4096 && (seen.size < targets.size || doors.size < 2 || guests.size > 0); i++) {
+  for (
+    let i = 0;
+    i < 4096 && (seen.size < targets.size || doors.size < 2 || guests.size > 0 || !patrol || routes.size > 0);
+    i++
+  ) {
     const seed = 'invitation-' + i
     const staged = launch(content, withFala, seed, i % 2 ? [pick, guide] : [pick])
     staged.run.coins = 1000
@@ -95,6 +106,20 @@ export function verifyInvitations(content: ExpeditionContent) {
         const market = marketWindow(content, reward)
         const before = market.actions.checkpoint.state.run.phase
         assert(before.kind === 'reward' && before.offers)
+        if (!patrol && page.choices.some(o => o.key === 'patrol')) {
+          const alt = marketWindow(content, reward)
+          assert(!alt.actions.canExecute(alt.readPage('missing')))
+          alt.actions.execute(alt.readPage('patrol'))
+          const route = restored(alt.actions.checkpoint.state)
+          assert.equal(route.run.scoutedUntil, breaks[chapter + 1])
+          assert.equal(route.run.forfeitPick, wins)
+          assert(route.run.phase.kind === 'reward' && route.run.phase.offers)
+          assert.deepEqual(route.run.phase.offers.free, [])
+          assert.deepEqual(route.run.phase.offers.shelf, before.offers.shelf)
+          assert(!alt.actions.canExecute(alt.track()))
+          assert(!alt.actions.canExecute(alt.readPage('patrol')))
+          patrol = true
+        }
         assert(market.actions.canExecute(market.track()))
         market.actions.execute(market.track())
         const taken = restored(market.actions.checkpoint.state)
@@ -166,6 +191,29 @@ export function verifyInvitations(content: ExpeditionContent) {
         }
         if (!e || !(e.id.startsWith('trace-') || ['purgatory-invitation', 'tree-keeper', 'invasion'].includes(e.id)))
           continue
+        const route = routes.get(e.id)
+        if (route && e.options.some(o => o.key === route[0])) {
+          const alt = roadWindow(content, c)
+          alt.actions.execute(alt.choose(route[0]))
+          const branch = roadWindow(content, restored(alt.actions.checkpoint.state))
+          const option = branch.event!.options.find(o => o.key.startsWith(route[1]))!
+          branch.actions.execute(branch.choose(option.key))
+          const booked = restored(branch.actions.checkpoint.state)
+          assert.equal(booked.run.contract?.id, e.id)
+          if (region === 'fire') {
+            assert.equal(booked.run.nextRageCost, undefined)
+            assert(booked.run.contract!.stages[0].at > wins + 1)
+          } else if (region === 'fly') {
+            assert.equal(booked.run.phase.kind, 'battle')
+            assert.equal(booked.run.tailwind, true)
+          } else {
+            assert.equal(booked.run.nextRageCost, 15)
+            const recall = recallWindow(content, booked)
+            recall.actions.execute(recall.stop())
+            assert.deepEqual(restored(recall.actions.checkpoint.state).run.contract, booked.run.contract)
+          }
+          routes.delete(e.id)
+        }
         const option = e.options.find(o => ['accept', 'track', 'rescue'].includes(o.key))
         assert(option)
         road.actions.execute(road.choose(option.key))
@@ -211,6 +259,8 @@ export function verifyInvitations(content: ExpeditionContent) {
       seen.add(actual)
     }
   }
+  assert(patrol)
+  assert.deepEqual([...routes.keys()], [])
   assert.deepEqual(guests, new Set(), 'Unreached activity partners')
   assert.deepEqual(leadsSeen, new Set(['钓鱼爱好者']))
   console.log('Verified 53 regional activity partners through seeded choices and checkpoint restore')
