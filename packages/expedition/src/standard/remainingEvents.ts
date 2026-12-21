@@ -1,5 +1,5 @@
 import type { EventOption, RoadEvent, Stage } from '../world/events'
-import { exits, schedule } from '../world/schedule'
+import { exits, firstTrialChapter, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
 import { guardianSpecies, join, remember } from './growthEvents'
 import { pass, storySlots } from './expeditions'
@@ -13,6 +13,7 @@ const prophecy: RoadEvent = {
     if (
       ctx.camp ||
       ctx.region !== 'water' ||
+      ctx.chapter + 1 < firstTrialChapter ||
       ctx.chapter >= 3 ||
       run.routeErrand ||
       !ctx.content.forSpecies(guardianSpecies)
@@ -55,7 +56,7 @@ const prophecyArrival: RoadEvent = {
     const site = ctx.world.region(ctx.region).trial
     const at = ctx.openSlots.find(at => at > run.wins)
     const choices: EventOption[] = [pass]
-    if (ctx.region === 'grass' && site?.species === guardianSpecies && at !== undefined) {
+    if (ctx.chapter >= firstTrialChapter && ctx.region === 'grass' && site?.species === guardianSpecies && at !== undefined) {
       choices.unshift({
         key: 'track',
         label: '前往目灵祭台',

@@ -13,7 +13,7 @@ import {
   type TrustedEffectFactory,
 } from '@arcadia-eternity/battle/engine'
 import { Category, CleanStageStrategy, type effectId } from '@arcadia-eternity/const'
-import { guardian, guardianEffect, guardianEffectId } from './guardians'
+import { guardian, guardianEffect, guardianEffectId, guardianTraits } from './guardians'
 import { intent, king, kingPhase, underworld } from './bossRules'
 
 export const bossEffectId = 'expedition/telegraph' as effectId
@@ -27,6 +27,11 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
         config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: Number.MAX_SAFE_INTEGER },
         effect: [guardianEffectId],
       },
+      ...guardianTraits.map(id => ({
+        id,
+        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: 1 },
+        effect: [guardianEffectId],
+      })),
       ...[king, underworld].map(id => ({
         id,
         config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: intent.liberated },

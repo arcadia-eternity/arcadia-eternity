@@ -36,6 +36,9 @@ export function routeExits(world: World, run: Run, path: string[], all: boolean)
     : options
 }
 
+// Chapters are zero based. New regional trials unlock after the first 20 wins.
+export const firstTrialChapter = 2
+
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)
   return (next < 0 ? breaks.length : next) - 1
@@ -141,6 +144,15 @@ export function scheduledLevel(spec: WorldDefinition, slot: number) {
 }
 
 export function schedule(world: World, position: Position, path: string[]): Stop[] {
+  return routeStops(world, position, path, false)
+}
+
+// A pending battle or recruit from an older save must still validate against its original offers.
+export function savedStops(world: World, position: Position, path: string[]): Stop[] {
+  return routeStops(world, position, path, true)
+}
+
+function routeStops(world: World, position: Position, path: string[], restoring: boolean): Stop[] {
   const { wins, seed } = position
   const chapter = chapterFor(wins)
   if (chapter === 6) return [ending(world, position, path)]
@@ -231,7 +243,7 @@ export function schedule(world: World, position: Position, path: string[]): Stop
     ]
   const options = [wild]
   if (!position.contracts && local === length - 1) {
-    const candidates = area.trial ? [area.trial] : []
+    const candidates = area.trial && (restoring || chapter >= firstTrialChapter) ? [area.trial] : []
     if (world.spec.invitations.length) candidates.push(rng('challenge').shuffle([...world.spec.invitations])[0])
     for (const trial of candidates)
       options.push({ ...single(trial, tuning.challenge), kind: 'leader', invitation: true })

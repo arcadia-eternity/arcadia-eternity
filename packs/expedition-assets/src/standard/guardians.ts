@@ -2,6 +2,8 @@ import {
   EffectTrigger,
   MarkInstanceImpl,
   Pet,
+  RageContext,
+  changeRage,
   RemoveMarkContext,
   battlePolicies,
   defineNativeEffect,
@@ -15,6 +17,15 @@ export const guardian = 'expedition/guardian'
 export const guardianEffectId = 'expedition/guardian-plan' as effectId
 const north = 'northern-spirit-beasts-community:'
 const south = 'southern-soul-beasts-community:'
+// Encounter-only traits are granted by the trial opening, never by species data.
+const traits = {
+  resolve: { id: 'expedition/guardian-resolve', note: '坚守 · 决胜阶段每回合末额外回 15 怒' },
+  pursuit: { id: 'expedition/guardian-pursuit', note: '追势 · 攻击命中后额外回 10 怒，每招一次' },
+  rush: { id: 'expedition/guardian-rush', note: '疾袭 · 决胜阶段攻击先制 +1' },
+  scheme: { id: 'expedition/guardian-scheme', note: '蓄谋 · 使用属性技能后回 20 怒' },
+} as const
+export const guardianTraits = Object.values(traits).map(trait => trait.id)
+
 interface Perception {
   late: boolean
   previous: string
@@ -24,6 +35,7 @@ interface Perception {
 }
 type Note = string | ((sample: number) => string)
 interface Tactic {
+  trait: keyof typeof traits
   warning: string
   moves: Record<string, Note>
   sample?: (self: Pet, target: Pet) => number
@@ -45,6 +57,7 @@ const boosted = (p: Pet, threshold = 1) => p.marks.some(m =>
 )
 const tactics: Record<string, Tactic> = {
   [north + 'pet_mulingshou']: {
+    trait: 'resolve',
     warning: '精华回复 ¼ 体力 · 低于 13% 触发目灵',
     sample: self => Math.floor(self.stat.maxHp / 4),
     moves: {
@@ -60,6 +73,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_mailingshou']: {
+    trait: 'resolve',
     warning: '血衣先制护身 · 破盾剩 1 体力时满怒',
     moves: {
       xuemaijiliu: '血脉激流 · 支付 35 体力增威',
@@ -74,6 +88,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_huanlingshou']: {
+    trait: 'pursuit',
     warning: '焚火天躯 · 储存的怒气转为附伤',
     sample: self => count(self, stored),
     moves: {
@@ -89,6 +104,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_zhaolingshou']: {
+    trait: 'pursuit',
     warning: '暴戾沙拳 · 目标每级强化增加 20% 暴击率',
     moves: {
       shabaoquan: '沙暴拳 · 攻击弱化目标回怒',
@@ -105,6 +121,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_yuelingshou']: {
+    trait: 'resolve',
     warning: '地月护甲后地陷 · 下回合封锁攻击',
     moves: {
       nuyi: '奴役 · 下回合降低双攻',
@@ -123,6 +140,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_qinlingshou']: {
+    trait: 'pursuit',
     warning: '沁灵冻结 · 任一强化超过 2 级则必定判冻',
     moves: {
       xuemaidongjie: '血脉冻结 · 阻止治疗',
@@ -139,6 +157,7 @@ const tactics: Record<string, Tactic> = {
     }),
   },
   [north + 'pet_yilingshou']: {
+    trait: 'rush',
     warning: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
     sample: self => count(self, altitude),
     moves: {
@@ -155,6 +174,7 @@ const tactics: Record<string, Tactic> = {
     landAfter: 'fuchongcaita',
   },
   [south + 'pet_tonghunshou']: {
+    trait: 'rush',
     warning: '强劲袭 · 先手暴击率 +75% · 后手飓风啸吸血',
     moves: {
       tafeng: '踏风 · 速度 +1',
@@ -174,6 +194,7 @@ const tactics: Record<string, Tactic> = {
     },
   },
   [south + 'pet_shihunshou']: {
+    trait: 'scheme',
     warning: '蚀虫分裂后引爆 · 蚀附虫每层 30 点',
     sample: (_, target) => count(target, parasites),
     moves: {
@@ -194,6 +215,7 @@ const tactics: Record<string, Tactic> = {
     },
   },
   [south + 'pet_yuanhunshou']: {
+    trait: 'scheme',
     warning: '扭曲力场反转强弱化 · 克制攻击解除',
     sample: fieldSample,
     observation: sample => '力场 ' + Math.floor(sample / 3) + ' 层 · ' + ['速度落后', '同速', '速度领先'][sample % 3],
@@ -266,9 +288,10 @@ const trials = new Map(
     const skills = names.map(name => name.includes(':') ? name : namespace + 'skill_' + name)
     if (!names.length || new Set(skills).size !== names.length) throw Error('Invalid guardian moves: ' + species)
     const { encode, decode } = planCodec(names.length)
+    const trait = traits[tactic.trait]
     const boss = {
       species,
-      opening: () => [{ baseId: guardian, stack: encode(start) }],
+      opening: () => [{ baseId: guardian, stack: encode(start) }, { baseId: trait.id, stack: 1 }],
       fighter: () => ({ skills: [...skills] }),
       policy: () => guardian,
       plannedSkill(stack: number) {
@@ -283,7 +306,7 @@ const trials = new Map(
           phase: late ? 2 : 1,
           total: 2,
           title: late ? '试炼 · 决胜' : '试炼',
-          intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
+          intent: trait.note + ' · ' + (text ? text + relative + ' · ' + cost + ' 怒' : '等待行动'),
         }
       },
     }
@@ -294,7 +317,8 @@ export function guardianBoss(species: string) {
   return trials.get(species)?.boss
 }
 export function guardianWarning(species: string) {
-  return trials.get(species)?.tactic.warning
+  const tactic = trials.get(species)?.tactic
+  return tactic && tactic.warning + ' · ' + traits[tactic.trait].note
 }
 
 export const guardianPolicy: BattlePolicy = {
@@ -314,6 +338,8 @@ export const guardianPolicy: BattlePolicy = {
 export const guardianEffect = defineNativeEffect({
   id: guardianEffectId,
   triggers: [
+    EffectTrigger.BeforeSort,
+    EffectTrigger.TurnEnd,
     EffectTrigger.OnDetermineSelections,
     EffectTrigger.OnDamage,
     EffectTrigger.AfterUseSkillCheck,
@@ -328,6 +354,26 @@ export const guardianEffect = defineNativeEffect({
     const trial = trials.get(self.species.id)
     if (!trial) return
     const { skills, tactic, names, encode, decode } = trial
+    if (source.baseId !== guardian) {
+      const planner = self.marks.find(m => m.baseId === guardian && m.isActive && !m.isSuppressed)
+      if (!planner || source.baseId !== traits[tactic.trait].id || !self.isActive()) return
+      const late = decode(planner.stack).late
+      if (ctx.trigger === EffectTrigger.TurnEnd && late && tactic.trait === 'resolve')
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 15))
+      if (ctx.trigger !== EffectTrigger.BeforeSort && ctx.trigger !== EffectTrigger.SkillUseEnd) return
+      const cast = ctx.parent
+      if (cast.pet !== self || cast.triggered) return
+      const status = cast.category === Category.Status
+      if (ctx.trigger === EffectTrigger.BeforeSort) {
+        if (tactic.trait === 'rush' && late && !status) cast.priority += 1
+      } else if (tactic.trait === 'scheme' && status) {
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 20))
+      } else if (tactic.trait === 'pursuit' && !status && cast.landedHitCount > 0) {
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 10))
+      }
+      return
+    }
+    if (ctx.trigger === EffectTrigger.BeforeSort || ctx.trigger === EffectTrigger.TurnEnd) return
     let plan = decode(source.stack)
     if (ctx.trigger === EffectTrigger.OnDamage) {
       const event = ctx.parent

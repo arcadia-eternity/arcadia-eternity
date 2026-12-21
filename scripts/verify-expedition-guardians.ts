@@ -13,7 +13,7 @@ import {
   starterOptions,
   type ExpeditionContent,
 } from '../packages/expedition/src'
-import { guardian, guardianBoss, guardianWarning } from '../packages/expedition/src/standard/guardians'
+import { guardian, guardianTraits, guardianBoss, guardianWarning } from '../packages/expedition/src/standard/guardians'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
 import { encounterFor } from '../packages/expedition/src/world/roster'
@@ -27,7 +27,7 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
   const world = content.world!
   const campaign = standardCampaign(content, 'guardian')
   const first = starterOptions(content, campaign.profile, 'xiuxiu').choice
-  for (let n = 0; n < 64; n++) {
+  for (let n = 0; n < 512; n++) {
     const seed = 'guardian-' + n
     const c = depart(content, campaign, seed, [first], {
       level: world.spec.startLevel,
@@ -37,7 +37,9 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
     const path: string[] = []
     for (let i = 0; i < 6; i++) {
       const next = exits(world, seed, path)
-      path.push(next.includes(region) ? region : next[0])
+      const choices = i < 2 ? next.filter(key => key !== region) : next
+      if (!choices.length) break
+      path.push(choices.includes(region) ? region : choices[n % choices.length])
       if (path[i] !== region) continue
       const run = c.run
       run.wins = breaks[i + 1] - 2
@@ -84,6 +86,9 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
       assert.equal(input.actions, undefined)
       assert.equal(Object.values(input.controllers!)[0], guardian)
       assert(!input.options?.opening?.pets?.[companion.id]?.marks?.some(m => m.baseId === guardian))
+      const marks = input.options?.opening?.pets?.[foe.id]?.marks ?? []
+      assert.equal(marks.filter(m => guardianTraits.some(id => id === m.baseId)).length, 1)
+      assert(!input.options?.opening?.pets?.[companion.id]?.marks?.some(m => guardianTraits.some(id => id === m.baseId)))
       assert.deepEqual(companion.skills, foe.skills)
       assert.equal(companion.ability, content.index.getSpecies(foe.species).ability[0])
       return { input, foe, run: battle.run, campaign: battle }
@@ -274,7 +279,7 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
             JSON.stringify([side.activePet.currentHp, side.activePet.stat.maxHp, show()]),
           )
           assert.equal(show()?.phase, 2)
-          assert.match(show()!.intent!, /强劲袭|飓风啸/)
+          assert.match(show()!.intent!, /强劲袭|飓风啸|飓风龙卷|瞳神/)
         }
       } finally {
         off()
