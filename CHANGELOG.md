@@ -1,5 +1,24 @@
 # Changelog
 
+## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.4.0...arcadia-eternity-v7.5.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **expedition:** 加入精灵王解放与暴走冥王回怒、首击附伤 ([fccbe8f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fccbe8fbc82a580e15b6ee305966c3b903ee1465))
+* **expedition:** 按十只灵兽的技能结算与印记状态评分，保留双必杀轮换偏好 ([bca6f25](https://github.com/arcadia-eternity/arcadia-eternity/commit/bca6f2535fb636fc8ee6acffef5b0b161b119a49))
+* **expedition:** 按阶段调整终局首领评分，限制血逆的出招窗口 ([05077df](https://github.com/arcadia-eternity/arcadia-eternity/commit/05077df61040e8e466b46a0947f72a497b33ec66))
+* **expedition:** 显示四种试炼印记图标，按实际触发条件提示半血效果 ([cdaa5ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/cdaa5ae8ba031cf6b7912c7e1ee8d97309d76b9a))
+* **expedition:** 由控制器管理 Boss 配招，复用战斗评分并按可用必杀轮换 ([87e7bcc](https://github.com/arcadia-eternity/arcadia-eternity/commit/87e7bccb3f43a5a7f580f279b88f07a1d6839d21))
+* **expedition:** 第三章开放灵兽试炼，新增四种试炼专属行为印记 ([3cccc44](https://github.com/arcadia-eternity/arcadia-eternity/commit/3cccc4443059db8e302673188e591b1682bc45c4))
+* **expedition:** 约瑟与撒旦按战况评分选招，取消必杀蓄力和七罪轮换 ([99e86ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/99e86aec0a5a4d016cf045148edcae85d119d218))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 合并约瑟王魄阶段，两招按相同规则评分 ([5b347c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b347c8e70d8e913849784a5b5b12ec55e609741))
+* **web:** 约瑟四个行为阶段保留五格生命分段 ([bead9a9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bead9a968aa051bcc3430aa3672089cc402d4c32))
+
 ## [7.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.3.0...arcadia-eternity-v7.4.0) (2026-12-21)
 
 
