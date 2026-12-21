@@ -36,6 +36,8 @@ export function memoryRewards(index: ContentIndex): Reward[] {
   return [
     {
       id: 'memory-mushroom',
+      supplyFrom: 25,
+      supplyPrice: 4,
       category: 'memory',
       title: '回忆蘑菇',
       detail: '替换已装备招式，或回忆旧招和已解锁的隐技',

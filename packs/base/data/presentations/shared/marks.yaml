@@ -303,6 +303,7 @@
   target:
     kind: marks
     id: mark_zhifanghudun
+  shieldColor: '#FFB875'
   icon: mark:mark_zhifanghudun
 - id: marks.mark_yinghua
   target:

@@ -120,11 +120,13 @@
   target:
     kind: marks
     id: mark_hanbinghujia
+  shieldColor: '#68D6FF'
   icon: mark:mark_hanbinghujia
 - id: marks.mark_fansheguike
   target:
     kind: marks
     id: mark_fansheguike
+  shieldColor: '#559BBA'
   icon: mark:mark_fansheguike
 - id: marks.mark_ability_binggu
   target:

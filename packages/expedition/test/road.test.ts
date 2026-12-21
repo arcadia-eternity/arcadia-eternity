@@ -4,6 +4,7 @@ import { individualValueSpread } from '@arcadia-eternity/const'
 import {
   continueOrdinaryEncounter,
   checkpointFor,
+  readCheckpoint,
   archiveJourney,
   collectionGuide,
   collect,
@@ -768,7 +769,7 @@ it('chooses between awakening and keeping sand, then preserves one free ordinary
         offers: { shelf: before.run.phase.kind === 'reward' && before.run.phase.offers!.shelf },
       })
       const reloaded = journey(restore(route, owner, checkpointFor(route, owner, 1, used)).campaign)
-      expect(marketWindow(route, reloaded).rerollPrice(reloaded)).toBe(route.rewards.base(wins + 1) * 2)
+      expect(marketWindow(route, reloaded).rerollPrice(reloaded)).toBe(route.rewards.rerollBase(wins + 1))
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 10 } })).toBeGreaterThan(0)
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 11 } })).toBe(0)
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 57 } })).toBeGreaterThan(0)
@@ -1021,11 +1022,12 @@ it('weights the experience pool by route slot and the needs of all six members',
     index.revision,
     index.effectIds,
   )
+  const member = start().run.team[0]
   const weight = (wins: number, levels: number[], id = 'training.level') =>
     rewards.drawWeight!(
       rewards.item(id),
       wins,
-      levels.map(level => ({ level, hp: 1 })),
+      levels.map(level => ({ ...member, level, hp: 1 })),
     )
   const full = (level: number) => Array(6).fill(level)
   expect(rewards.item('training.level').category).toBe('experience')
@@ -1086,4 +1088,25 @@ it('stores the pony after a trial unlock with a full party', async () => {
     return
   }
   throw Error('Missing pony event')
+})
+
+it('keeps the compatible encounter when another slot and an archived team are obsolete', () => {
+  const road = roadWindow(game, start())
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const next = road.actions.checkpoint.state
+  const old = checkpointFor({ ...game, revision: 'old' }, owner, 3, next, {
+    format: 'runtime',
+    version: 1,
+    payload: 'old',
+  })
+  const loaded = readCheckpoint(game, owner, {
+    ...old,
+    parked: [{ run: { serial: 2 } }],
+    campaign: { ...old.campaign, profile: { ...old.campaign.profile, history: [{ serial: 3 }] } },
+  })
+  expect(loaded.losses.sort()).toEqual(['battle', 'history', 'runs'])
+  expect(loaded.save.battle).toBeUndefined()
+  expect(loaded.save.parked).toBeUndefined()
+  expect(loaded.save.campaign).toEqual(old.campaign)
+  expect(journeyBattleInput(game, journey(loaded.save.campaign))).toEqual(journeyBattleInput(game, next))
 })

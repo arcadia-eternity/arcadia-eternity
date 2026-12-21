@@ -24,15 +24,6 @@ const hotActive = targets.fieldMarks.byMarkId(HOT).condition((_, marks) => marks
 
 const opponentBurned = activeOpponentMarks(BURN).condition(checks.exists())
 
-function secondaryHit(percent: number, action: Action) {
-  return {
-    triggers: [EffectTrigger.OnHit] as const,
-    priority: 0,
-    when: conditions.all(conditions.selfUsesSkill, conditions.chance(percent)),
-    apply: action,
-  }
-}
-
 function hotSecondary(percent: number, action: Action) {
   return {
     triggers: [EffectTrigger.OnHit] as const,
@@ -82,15 +73,7 @@ export class KaiseEffects {
       },
       effect_skill_add_mark_opponent_shaoshang_in_field_yanre: hotSecondary(100, burnTarget),
       effect_skill_add_mark_opponent_huomiao_1_in_field_yanre: hotSecondary(100, flameTarget),
-      effect_skill_add_mark_opponent_shaoshang_10_percent_any_element: secondaryHit(
-        10,
-        targets.opponentActive.apply(ops.addMark(burn)),
-      ),
       effect_skill_add_power_30_in_field_yanre: addSkillPower(30, hotActive),
-      effect_skill_add_mark_opponent_shaoshang_15_percent_any_element: secondaryHit(
-        15,
-        targets.opponentActive.apply(ops.addMark(burn)),
-      ),
       effect_skill_add_mark_opponent_hunmi_in_field_yanre: hotSecondary(100, confuseTarget),
     })
   }

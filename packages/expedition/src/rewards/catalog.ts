@@ -47,6 +47,7 @@ export interface Reward {
   readonly counterOnly?: boolean
   readonly nature?: string
   readonly supplyPrice?: number
+  readonly supplyFrom?: number
   readonly partnerGem?: {
     readonly id: string
     readonly validate?: (member: Member) => void
@@ -94,10 +95,12 @@ export interface Relic {
 export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
-  drawWeight?: (item: Reward, wins: number, team: readonly Pick<Member, 'hp' | 'level'>[]) => number
+  drawWeight?: (item: Reward, wins: number, team: readonly Member[]) => number
+  shelfSize?: number
   partnerShare?: number
   preservePick?: (facts: BattleEvidence) => boolean
   initial: number
+  rerollBase?: (wins: number) => number
   base: (wins: number) => number
   weights: Record<string, number>
   tiers: Record<Rarity, { weight: number; price: number }>
@@ -128,7 +131,9 @@ export function registerRewards(config: Economy) {
       tier.weight <= 0 ||
       !Number.isSafeInteger(tier.price) ||
       tier.price <= 0 ||
-      (def.supplyPrice !== undefined && (!Number.isSafeInteger(def.supplyPrice) || def.supplyPrice <= 0))
+      (def.supplyFrom !== undefined &&
+        (!Number.isSafeInteger(def.supplyFrom) || def.supplyFrom < 1 || def.supplyPrice === undefined)) ||
+      (def.supplyPrice !== undefined && (!Number.isSafeInteger(def.supplyPrice * 100) || def.supplyPrice <= 0))
     )
       throw Error('Invalid reward: ' + def.id)
     items.set(def.id, Object.freeze({ ...def }))
@@ -227,6 +232,8 @@ export function registerRewards(config: Economy) {
     return { run: next, bonuses, sources }
   }
   const activeItems = Object.freeze([...items.values()])
+  const supplies = activeItems.filter(d => d.supplyPrice !== undefined)
+  const stocked = (d: Reward, wins: number) => d.supplyPrice !== undefined && wins >= (d.supplyFrom ?? 1)
   for (const saved of config.savedItems ?? []) register(saved)
   function item(key: string) {
     const value = items.get(key)
@@ -236,10 +243,15 @@ export function registerRewards(config: Economy) {
   return Object.freeze({
     revision,
     partnerShare,
+    shelfSize: config.shelfSize ?? 0,
+    stocked,
+    supplies: (wins: number) => supplies.filter(d => stocked(d, wins)).map(d => d.id),
     preservePick: config.preservePick,
     preview: config.preview,
     initial,
     base,
+    rerollBase: config.rerollBase ?? ((wins: number) => 2 * base(wins)),
+    tierWeight: (rarity: Rarity) => tiers[rarity].weight,
     benefits,
     grantRelic(run: Run, id: string) {
       const def = relics.get(id)
@@ -253,13 +265,11 @@ export function registerRewards(config: Economy) {
     findItem: (key: string) => items.get(key),
     relics: Object.freeze([...relics.values()]),
     weight: (d: Reward, b?: Benefits) =>
-      Math.round(
-        weights[d.category] * tiers[d.rarity].weight * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1),
-      ),
-    price: (r: Run, d: Reward, supply: boolean) =>
-      Math.ceil(
-        (base(r.wins) * (supply ? d.supplyPrice! : tiers[d.rarity].price) * (100 - benefits(r).discountPercent)) / 100,
-      ),
+      Math.round(weights[d.category] * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1)),
+    price: (r: Run, d: Reward, supply: boolean) => {
+      const percent = (supply ? d.supplyPrice! : tiers[d.rarity].price) * 100
+      return Math.ceil((base(r.wins) * percent * (100 - benefits(r).discountPercent)) / 10000)
+    },
   })
 }
 export type RewardCatalog = ReturnType<typeof registerRewards>

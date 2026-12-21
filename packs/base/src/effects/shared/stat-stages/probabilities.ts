@@ -55,16 +55,6 @@ export const stageProbabilities = {
     'condition/1/1',
     10,
   ),
-  reduceOpponentAtkStage15Percent: stageProbability(
-    'effect_skill_reduce_opponent_atk_1_stage_15_percent',
-    'condition/1',
-    15,
-  ),
-  reduceOpponentAtkStage20Percent: stageProbability(
-    'effect_skill_reduce_opponent_atk_1_stage_20_percent',
-    'condition/1',
-    20,
-  ),
   reduceOpponentAtkStage30Percent: stageProbability(
     'effect_skill_reduce_opponent_atk_1_stage_30_percent',
     'condition/1',

@@ -1,4 +1,4 @@
-import { checkpointFor, restore, type Checkpoint, type SaveStore } from './save'
+import { checkpointFor, readCheckpoint, type Checkpoint, type SaveStore } from './save'
 import type { ExpeditionContent } from './content'
 import { standardCampaign } from './standard/departure'
 
@@ -117,8 +117,8 @@ export async function migrateToyGuest(
       original.onsuccess = () => {
         try {
           signal.throwIfAborted()
-          const current = restore(content, owner, destination.result)
-          const prior = restore(content, source, original.result)
+          const current = readCheckpoint(content, owner, destination.result).save
+          const prior = readCheckpoint(content, source, original.result).save
           if (
             current.sequence !== account.sequence ||
             prior.sequence !== guest.sequence ||

@@ -5,10 +5,11 @@ import {
   EffectTrigger,
   ops,
   targets,
-  values,
   type Action,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { above } from '../../shared/attributes/number-conditions'
+import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalDamage, physicalOrSpecialDamage, specialDamage } from '../../shared/damage/damage-conditions'
 import { activeOwnerMarks, requireMark, sourceMarkOnNextRound } from '../../shared/marks/mark-queries'
@@ -21,16 +22,8 @@ const WUSHUANGSHI = 'mark_wushuangshi'
 const WUSHUANGLI = 'mark_wushuangli'
 const SHANGHAIZENGJIA = 'mark_shanghaizengjia'
 
-function weightPower(base: number): Action {
-  return contexts.skillUse.apply(
-    ops.addPower(
-      values.choose(
-        targets.ownerPet.condition((_, pets) => (pets[0]?.weight ?? 0) > 100),
-        base,
-        0,
-      ),
-    ),
-  )
+function weightPower(base: number) {
+  return beforeSkillHit(contexts.skillUse.apply(ops.addPower(base)), above(ownerPetValues.weight, 100))
 }
 
 @effectGroup({ id: 'xiaojie' })
@@ -72,7 +65,7 @@ export class XiaojieEffects {
       effect_skill_add_mark_self_shiqieshi_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(shiqieshi, { stack: 1 })),
       ),
-      effect_skill_add_power_65_if_weight_above_100: beforeSkillHit(weightPower(65)),
+      effect_skill_add_power_65_if_weight_above_100: weightPower(65),
       effect_skill_add_mark_self_chenshoushi_if_first: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(chenshoushi, { stack: 1 })),
         conditions.firstSkillThisTurn,
@@ -84,7 +77,7 @@ export class XiaojieEffects {
       effect_skill_add_mark_self_shanghaizengjia_40_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(shanghaizengjia, { stack: 40 })),
       ),
-      effect_skill_add_power_70_if_weight_above_100: beforeSkillHit(weightPower(70)),
+      effect_skill_add_power_70_if_weight_above_100: weightPower(70),
       effect_skill_add_mark_self_wushuangshi_after_check: afterSkillCheck(
         targets.ownerPet.apply(ops.addMark(wushuangshi, { stack: 1 })),
       ),

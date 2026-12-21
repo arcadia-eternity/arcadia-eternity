@@ -1,3 +1,4 @@
+import { createMember } from '../src/run/party'
 import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import { prepareExpedition } from '../src/assembly'
@@ -6,7 +7,7 @@ import type { ExpeditionContent } from '../src/content'
 import { standardRewards } from '../src/rewards/standard'
 import type { Journey } from '../src/run/state'
 
-it('uses original item names and fixed HP recovery for ordinary medicines', () => {
+it('uses original item names and the better of fixed and proportional recovery for ordinary medicines', () => {
   const c = {
     run: {
       team: [
@@ -32,9 +33,10 @@ it('uses original item names and fixed HP recovery for ordinary medicines', () =
   } as unknown as ExpeditionContent
   const bonuses = standardRewards.benefits(c.run)
   const recover = (id: string) => standardRewards.item(id).apply(c, 'lead', bonuses, content).run.team[0].hp
-  expect(recover('potion')).toBeCloseTo(0.27)
-  expect(recover('potion.large')).toBeCloseTo(0.4)
-  expect(recover('potion.full')).toBeCloseTo(0.8)
+  expect(recover('potion')).toBeCloseTo(0.3)
+  expect(recover('potion.large')).toBeCloseTo(0.45)
+  expect(recover('potion.full')).toBeCloseTo(0.7)
+  expect(recover('potion.max')).toBe(1)
   const fruit = standardRewards.item('training.level')
   expect(fruit.title).toBe('升级果')
   expect(fruit.targets(c.run)).toEqual([])
@@ -97,29 +99,65 @@ it('rolls one IV above its current value and shares the roll with the collection
   expect(ivs.hp).toBe(12)
 })
 
-it('weights healing and revival by team condition and chapter', () => {
-  const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
-  const weight = (wins: number, health: number[], id = 'potion') =>
+it('weights medicine by damage and missing HP independent of chapter', () => {
+  const game = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
+  const { rewards } = game
+  const member = createMember(game, 'medicine', {
+    species: 'pet_dilan',
+    name: '迪兰',
+    nature: 'Hardy',
+    level: 100,
+    ivs: individualValueSpread(24),
+    skills: ['skill_paida'],
+  })
+  const weight = (wins: number, health: number[], id = 'potion', level = 100) =>
     rewards.drawWeight!(
       rewards.item(id),
       wins,
-      health.map(hp => ({ hp, level: 50 })),
+      health.map(hp => ({ ...member, hp, level })),
     )
   for (const id of ['revive', 'revive.full']) {
-    expect(rewards.item(id).drawPool).toBe('revive')
     expect(weight(1, [1, 0.5], id)).toBe(0)
     expect(weight(1, [1, 0, 0, 0, 0], id)).toBe(3 * weight(1, [1, 0], id))
   }
-  expect([20, 21, 40, 41].map(n => weight(n, [1, 0], 'revive'))).toEqual([1.5, 1, 1, 0.6])
-  expect([20, 21, 40, 41].map(n => weight(n, [1, 0], 'revive.full'))).toEqual([0.75, 1.5, 1.5, 2.5])
-  expect(weight(1, [0, 1, 0.9])).toBe(0.5)
-  expect(weight(10, [0.875])).toBe(1.5)
-  expect(weight(10, [0.5, 0.5, 0.5, 0.5])).toBe(3.5)
-  expect([11, 20, 21, 30, 31, 40, 41, 55].map(n => weight(n, [0.5]))).toEqual([1.25, 1.25, 1, 1, 0.4, 0.4, 0.15, 0.15])
-  for (const id of ['potion.large', 'potion.full', 'potion.rage']) {
-    expect(weight(1, [0.5], id)).toBe(1)
-    expect(weight(50, [0.5], id)).toBe(1)
+  expect(weight(1, [1, 0], 'revive')).toBe(3 * weight(1, [1, 0], 'revive.full'))
+  expect(weight(1, [0, 1, 0.9])).toBe(0)
+  expect(weight(1, [0.875], 'potion', 1)).toBe(0)
+  expect(weight(10, [0.875])).toBe(1)
+  expect(weight(55, [0.5, 0.5, 0.5, 0.5])).toBe(3)
+  expect(weight(55, [0.8], 'potion.large')).toBe(0)
+  expect(weight(55, [0.6], 'potion.full', 10)).toBe(0)
+  expect(weight(55, [0.6], 'potion.full')).toBe(1)
+  expect(weight(55, [0.6], 'potion.max')).toBe(0)
+  expect(weight(55, [0.4], 'potion.max')).toBeGreaterThan(0)
+  expect(weight(55, [0, 1, 1], 'revive.party')).toBe(0)
+  expect(weight(55, [0, 1, 0, 1], 'revive.party')).toBeGreaterThan(0)
+  const c = { run: { team: [0, 0.2, 0, 1].map(hp => ({ ...member, hp })), relics: {} } } as unknown as Journey
+  expect(
+    rewards
+      .item('revive.party')
+      .apply(c, 'party', rewards.benefits(c.run))
+      .run.team.map(m => m.hp),
+  ).toEqual([1, 0.2, 1, 1])
+})
+
+it('unlocks fixed supplies on the 60-stop schedule and accelerates late income', () => {
+  const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
+  for (const [key, wins] of [
+    ['potion', 1],
+    ['revive', 1],
+    ['potion.large', 7],
+    ['potion.full', 25],
+    ['memory-mushroom', 25],
+    ['revive.full', 25],
+    ['potion.max', 34],
+    ['revive.party', 52],
+  ] as const) {
+    expect(rewards.supplies(wins - 1)).not.toContain(key)
+    expect(rewards.supplies(wins)).toContain(key)
   }
+  expect([1, 10, 20, 40, 60].map(rewards.base)).toEqual([100, 190, 310, 710, 1310])
+  expect([1, 5, 6, 59].map(rewards.rerollBase)).toEqual([150, 150, 250, 1250])
 })
 
 it('offers four effort tiers and stacks amplifiers additively within both caps', () => {

@@ -136,6 +136,7 @@
   target:
     kind: marks
     id: mark_guanghudun
+  shieldColor: '#F5B942'
   icon: mark:mark_guanghudun
 - id: marks.mark_ability_shenguang
   target:

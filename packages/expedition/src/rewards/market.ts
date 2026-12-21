@@ -11,7 +11,7 @@ import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
 import { capsule, type Journey, type Run } from '../run/state'
-import type { Reward, RewardCatalog } from './catalog'
+import type { Rarity, Reward, RewardCatalog } from './catalog'
 
 type Market = Extract<Run['phase'], { kind: 'reward' }>
 function phase(r: Run) {
@@ -159,15 +159,18 @@ function roll(
       return drawGroup({ item, targets, group: item.bind?.group(targets[0]) })
     }),
   )
+  const weights = new Map<Reward, number>()
   for (const d of rewards.items) {
     if (
-      rewards.drawWeight?.(d, r.wins, r.team) === 0 ||
       (!specialty && d.counterOnly) ||
       exclude.includes(d.id) ||
       (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
       !accept(d)
     )
       continue
+    const modifier = rewards.drawWeight?.(d, r.wins, r.team) ?? 1
+    if (modifier === 0) continue
+    weights.set(d, Math.max(1, Math.round(rewards.weight(d, bonuses) * modifier)))
     const pool = candidates(d, current, content).filter(
       c => (!c.group || !used.has(drawGroup(c))) && (!recipient || c.targets[0]?.startsWith(recipient + '/')),
     )
@@ -182,12 +185,31 @@ function roll(
       rewards.item(key).gem ? (locked(board, key) ?? []).map(target => target.split('/')[0]) : [],
     ),
   )
-  const weight = (item: Reward) =>
-    Math.max(1, Math.round(rewards.weight(item, bonuses) * (rewards.drawWeight?.(item, r.wins, r.team) ?? 1)))
+  const weight = (item: Reward) => weights.get(item)!
+  // Only eligible tiers compete. Adding a category cannot dilute another tier.
   while (groups.size && result.length < size) {
-    const total = [...groups.values()].reduce((s, g) => s + weight(g[0].item), 0)
-    let draw: number = rng.nextInt(1, total)
-    for (const g of groups.values()) {
+    const tiers = new Map<Rarity, Candidate[][]>()
+    for (const group of groups.values()) {
+      const tier = group[0].item.rarity
+      const rows = tiers.get(tier) ?? []
+      rows.push(group)
+      tiers.set(tier, rows)
+    }
+    const total = [...tiers.keys()].reduce((sum, tier) => sum + rewards.tierWeight(tier), 0)
+    let ticket: number = rng.nextInt(1, total)
+    let eligible: Candidate[][] = []
+    for (const [tier, rows] of tiers) {
+      ticket -= rewards.tierWeight(tier)
+      if (ticket <= 0) {
+        eligible = rows
+        break
+      }
+    }
+    let draw: number = rng.nextInt(
+      1,
+      eligible.reduce((sum, g) => sum + weight(g[0].item), 0),
+    )
+    for (const g of eligible) {
       draw -= weight(g[0].item)
       if (draw > 0) continue
       // Sample the recipient before the partner trait. A large eligible
@@ -286,7 +308,8 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
       }
     }
   }
-  if (!p.offers) roll(content, c, board, 3 + rewards.benefits(c.run).shelfSlots, true, 0)
+  const shelfSize = rewards.shelfSize + rewards.benefits(c.run).shelfSlots
+  if (!p.offers && shelfSize) roll(content, c, board, shelfSize, true, 0)
   validateBindings(rewards, c.run, board)
   return update(c, { ...p, round, offers: board })
 }
@@ -405,7 +428,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       return false
     if (source === 'free') return board.free.includes(key)
     if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
-    if (source === 'supply' && (phase(c.run).merchant || d.supplyPrice === undefined)) return false
+    if (source === 'supply' && (phase(c.run).merchant || !catalog.stocked(d, c.run.wins))) return false
     return c.run.coins >= price(c, key, source === 'supply')
   }
   function apply(c: Journey, key: string, target: string) {
@@ -498,7 +521,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function rerollPrice(c: Journey) {
     if (regional(c)) return 0
     const p = phase(c.run)
-    return catalog.base(c.run.wins) * 2 ** (p.round + 1)
+    return catalog.rerollBase(c.run.wins) * 2 ** p.round
   }
   function charge(c: Journey, cost: number) {
     const p = phase(c.run)

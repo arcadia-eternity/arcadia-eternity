@@ -85,9 +85,11 @@ export function speciesPresentationSchema<R extends z.ZodType>(reference: R) {
       .optional(),
   })
 }
+export const ShieldColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
 export const ContentPresentationSchema = speciesPresentationSchema(ResourceReferenceSchema).extend({
   sfx: ResourceReferenceSchema.optional(),
   vfx: ResourceReferenceSchema.optional(),
+  shieldColor: ShieldColorSchema.optional(),
   background: ResourceReferenceSchema.optional(),
   music: ResourceReferenceSchema.optional(),
 })
@@ -125,11 +127,16 @@ export const ResourceDefinitionSchema = z.strictObject({
   name: z.string().optional(),
   tags,
 })
-export const PresentationBindingSchema = z.strictObject({
-  id: nonempty,
-  target: z.strictObject({ kind: z.enum(['species', 'skills', 'marks']), id: nonempty }),
-  ...ContentPresentationSchema.shape,
-})
+export const PresentationBindingSchema = z
+  .strictObject({
+    id: nonempty,
+    target: z.strictObject({ kind: z.enum(['species', 'skills', 'marks']), id: nonempty }),
+    ...ContentPresentationSchema.shape,
+  })
+  .refine(binding => binding.shieldColor === undefined || binding.target.kind === 'marks', {
+    path: ['shieldColor'],
+    message: '护盾颜色仅适用于印记表现',
+  })
 export const ResourceDataSetSchema = z.array(ResourceDefinitionSchema)
 export const PresentationDataSetSchema = z.array(PresentationBindingSchema)
 export const PresentationManifestSchema = z.strictObject({
@@ -168,7 +175,7 @@ const mediaSlots = {
 export function mapPresentationResources(
   presentation: ContentPresentation,
   resolve: (reference: ResourceReference, kind: MediaKind) => string,
-): SpeciesPresentation & Pick<ContentPresentation, 'sfx' | 'vfx' | 'background' | 'music'>
+): SpeciesPresentation & Pick<ContentPresentation, 'sfx' | 'vfx' | 'background' | 'music' | 'shieldColor'>
 export function mapPresentationResources(
   presentation: ContentPresentation,
   resolve: (reference: ResourceReference, kind: MediaKind) => ResourceReference,

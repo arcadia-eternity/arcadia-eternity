@@ -1,5 +1,31 @@
 # Changelog
 
+## [7.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.3...arcadia-eternity-v7.3.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **battle:** add HP loss limits, expedition boss segments and shield bars ([aea4d1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4d1edebf2b42b08dbef6b9461411045c2daf9))
+* **battle:** render layered shield colors from mark presentations ([7868739](https://github.com/arcadia-eternity/arcadia-eternity/commit/786873941ac14af06f4ec70f0d041df62b144711))
+* **expedition:** add four rare move gems for power, accuracy, rage cost and refunds ([ef8ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef8ad67efc23833f2113ff25e4d1e54f14534198))
+* **expedition:** rebalance income, rerolls and recovery with a fixed supply shop ([8acca2a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8acca2a3ae5f26848610b7bb462aeae3bac9a44e))
+* **expedition:** sync cloud saves automatically and flag divergent progress ([806c6ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/806c6caa8eebc073989adef2345747efd06d0473))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** correct 水墨飞马's level 28 skill and remove unused SDK members and base effects ([c711afc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c711afc57e73f2c78f64e9494ee54ae87b73c4df))
+* **battle:** hide broken HP dividers immediately ([cbb8096](https://github.com/arcadia-eternity/arcadia-eternity/commit/cbb80969521e82540d8e51214a14bc35cd7bc231))
+* **battle:** use current weight and height for skill bonuses and expedition damage ([06798c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/06798c5246e547342f1670462f26ebe9c7dfb210))
+* **battle:** use current weight for fat shields and weight comparisons ([0fb5801](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fb5801fff0b6ce5585655d977fa2097c2324bed))
+* **expedition:** give Satan five HP segments ([1c87d24](https://github.com/arcadia-eternity/arcadia-eternity/commit/1c87d24f9e4a3f6d4e3f63aa118c6e28aeccbcb8))
+* **expedition:** migrate compatible saves and preserve eggs across content updates ([31b8f62](https://github.com/arcadia-eternity/arcadia-eternity/commit/31b8f62f682cba0ac6d3aaada7d709988344c213))
+
+
+### 📚 Documentation
+
+* **battle:** repair mark clock source links and remove obsolete startup comment ([ad29041](https://github.com/arcadia-eternity/arcadia-eternity/commit/ad290415dde1f265fc962862d9b21c20d9d309b2))
+
 ## [7.2.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.2...arcadia-eternity-v7.2.3) (2026-12-21)
 
 

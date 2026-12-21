@@ -93,7 +93,6 @@ export class LeijinEffects {
         apply: targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
       },
       effect_skill_reduce_opponent_def_1_stage_30_percent: defenseDrop(30),
-      effect_skill_reduce_opponent_def_1_stage_75_percent: defenseDrop(75),
     })
   }
 }

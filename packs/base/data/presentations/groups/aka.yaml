@@ -108,6 +108,7 @@
   target:
     kind: marks
     id: mark_shuiwenpingzhang
+  shieldColor: '#32D5CA'
   icon: mark:mark_shuiwenpingzhang
 - id: marks.mark_ability_chaoshi
   target:

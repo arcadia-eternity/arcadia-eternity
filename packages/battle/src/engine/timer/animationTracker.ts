@@ -187,13 +187,6 @@ export class AnimationTracker {
   }
 
   /**
-   * 获取特定动画信息
-   */
-  public getAnimation(animationId: string): AnimationInfo | undefined {
-    return this.activeAnimations.get(animationId)
-  }
-
-  /**
    * 获取动画的所有者
    */
   public getAnimationOwner(animationId: string): playerId | undefined {

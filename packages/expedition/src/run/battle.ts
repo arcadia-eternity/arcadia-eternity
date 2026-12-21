@@ -106,6 +106,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
           [...team, ...enemies].map(m => [
             m.id,
             {
+              ...(encounter.kind === 'leader' &&
+                m === enemies[0] && { life: { divisions: 2, protectAssignments: true } }),
               hp: m.hp === 0 ? 0 : { ratio: m.hp },
               marks:
                 m.hp === 0
@@ -154,7 +156,10 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
           ...(e.kind === 'final' && { players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } } }),
           pets: {
             ...input.options?.opening?.pets,
-            [target.id]: { marks: boss.opening?.() ?? [] },
+            [target.id]: {
+              life: { divisions: e.kind === 'final' ? 5 : 2, protectAssignments: true },
+              marks: boss.opening?.() ?? [],
+            },
           },
         },
       },

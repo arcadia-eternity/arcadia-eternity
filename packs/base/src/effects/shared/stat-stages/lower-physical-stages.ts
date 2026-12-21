@@ -39,20 +39,6 @@ export function buildLowerPhysicalStages() {
       stageProbabilities.reduceOpponentAtkStage10Percent.chance,
       directSkillUse,
     ),
-    effect_skill_reduce_opponent_atk_1_stage_15_percent: chanceToChangeStage(
-      targets.opponentActive,
-      'atk',
-      -1,
-      stageProbabilities.reduceOpponentAtkStage15Percent.chance,
-      directSkillUse,
-    ),
-    effect_skill_reduce_opponent_atk_1_stage_20_percent: chanceToChangeStage(
-      targets.opponentActive,
-      'atk',
-      -1,
-      stageProbabilities.reduceOpponentAtkStage20Percent.chance,
-      directSkillUse,
-    ),
     effect_skill_reduce_opponent_atk_1_stage_30_percent: chanceToChangeStage(
       targets.opponentActive,
       'atk',

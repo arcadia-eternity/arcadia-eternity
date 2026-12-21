@@ -1,3 +1,4 @@
+import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { growthReport } from '../run/report'
 import { advanceMember } from '../world/roster'
 import { experienceOf, experienceProgress, raiseLevels } from '../run/experience'
@@ -12,33 +13,108 @@ import { registerRewards, type Rarity, type Reward, type Economy } from './catal
 function modify(c: Journey, key: string, change: (m: Member) => Member): Journey {
   return { ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? change(m) : m)) } }
 }
-function medicine(
-  id: string,
-  title: string,
-  rarity: Rarity,
-  supplyPrice: number,
-  amount: number,
-  revive = false,
-): Reward {
+function memberMaxHp(index: ContentIndex, m: Member) {
+  const base = index.getSpecies(m.species).baseStats.hp
+  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
+}
+// Basis for free drops only. The fixed shop uses supplyFrom regardless of damage.
+const healing = {
+  potion: {
+    title: '初级体力药剂',
+    rarity: 'common',
+    supplyPrice: 0.2,
+    supplyFrom: 1,
+    amount: 20,
+    percent: 10,
+    threshold: 0.875,
+    damage: 10,
+    weight: 3,
+  },
+  'potion.large': {
+    title: '高级体力药剂',
+    rarity: 'rare',
+    supplyPrice: 0.45,
+    supplyFrom: 7,
+    amount: 50,
+    percent: 25,
+    threshold: 0.75,
+    damage: 25,
+    weight: 1,
+  },
+  'potion.full': {
+    title: '超级体力药剂',
+    rarity: 'epic',
+    supplyPrice: 0.8,
+    supplyFrom: 25,
+    amount: 200,
+    percent: 50,
+    threshold: 0.625,
+    damage: 100,
+    weight: 3,
+  },
+  'potion.max': {
+    title: '全满药剂',
+    rarity: 'epic',
+    supplyPrice: 1.5,
+    supplyFrom: 34,
+    amount: 0,
+    percent: 100,
+    threshold: 0.5,
+    damage: 100,
+    weight: 1,
+  },
+} as const
+
+export function medicineWeight(index: ContentIndex, item: Reward, team: readonly Member[]) {
+  if (item.drawPool === 'revive' || item.id === 'revive.party') {
+    const fainted = team.filter(m => m.hp === 0).length
+    if (item.id === 'revive.party') return fainted * 2 >= team.length ? 1 : 0
+    return Math.min(3, fainted) * (item.id === 'revive' ? 3 : 1)
+  }
+  if (!Object.hasOwn(healing, item.id)) return 1
+  const { threshold, damage, weight } = healing[item.id as keyof typeof healing]
+  const wounded = team.filter(
+    m => m.hp > 0 && m.hp <= threshold && Math.round((1 - m.hp) * memberMaxHp(index, m)) >= damage,
+  )
+  // Normalize the 3:1 weights against the catalog's medicine category weight.
+  return (Math.min(3, wounded.length) * weight) / 3
+}
+
+function medicine(id: keyof typeof healing): Reward {
+  const { title, rarity, supplyPrice, supplyFrom, amount, percent } = healing[id]
   return {
     id,
     title,
-    detail: revive ? '复活并恢复 ' + amount * 100 + '% 体力' : '恢复 ' + amount + ' 点体力',
-    category: 'medicine',
-    drawPool: revive ? 'revive' : undefined,
     rarity,
     supplyPrice,
-    targets: r => r.team.filter(m => (revive ? m.hp === 0 : m.hp > 0 && m.hp < 1)).map(m => m.id),
+    supplyFrom,
+    detail: percent === 100 ? '恢复全部体力' : '恢复 ' + amount + ' 点或 ' + percent + '% 体力，取较高值',
+    category: 'medicine',
+    drawPool: id,
+    targets: r => r.team.filter(m => m.hp > 0 && m.hp < 1).map(m => m.id),
     apply: (c, target, b, content) =>
       modify(c, target, m => {
-        if (revive) return { ...m, hp: amount }
-        if (!content) throw new Error('Missing expedition content for a fixed-HP medicine')
-        const species = content.index.getSpecies(m.species)
-        const nature = content.index.getNature(m.nature)
-        const maxHp = trainingStat('hp', species.baseStats.hp, m.level, m.ivs.hp, m.evs.hp, nature.multipliers.hp)
-        const heal = Math.round(amount * (1 + b.healPercent / 100))
+        if (percent === 100) return { ...m, hp: 1 }
+        if (!content) throw new Error('Missing expedition content for medicine')
+        const maxHp = memberMaxHp(content.index, m)
+        const heal = Math.round(Math.max(amount, (maxHp * percent) / 100) * (1 + b.healPercent / 100))
         return { ...m, hp: Math.min(1, m.hp + heal / maxHp) }
       }),
+  }
+}
+function revive(full: boolean): Reward {
+  const hp = full ? 1 : 0.5
+  return {
+    id: full ? 'revive.full' : 'revive',
+    title: full ? '高级复活药水' : '初级复活药水',
+    detail: '复活并恢复 ' + hp * 100 + '% 体力',
+    category: 'medicine',
+    drawPool: 'revive',
+    rarity: full ? 'epic' : 'rare',
+    supplyPrice: full ? 2.75 : 2,
+    supplyFrom: full ? 25 : 1,
+    targets: r => r.team.filter(m => m.hp === 0).map(m => m.id),
+    apply: (c, target) => modify(c, target, m => ({ ...m, hp })),
   }
 }
 // Keep the original reward IDs stable for saved offers.
@@ -177,7 +253,9 @@ export const standardEconomy: Economy = {
   revision: 'standard-1',
   initial: 300,
   preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
-  base: wins => 100 + 10 * (wins - 1),
+  // Keep opening income stable. Later income accelerates while rerolls step every five wins.
+  base: wins => 100 + 10 * (wins - 1 + Math.floor(Math.max(0, wins - 10) ** 2 / 40)),
+  rerollBase: wins => 150 + 100 * Math.floor(Math.max(0, wins - 1) / 5),
   weights: {
     training: 7,
     experience: 8,
@@ -213,9 +291,10 @@ export const standardEconomy: Economy = {
     trainingReward('exp.200215', '神秘果实', 'rare', { percent: 99 }),
   ],
   items: [
-    medicine('potion', '初级体力药剂', 'common', 2, 35),
-    medicine('potion.large', '高级体力药剂', 'rare', 4, 100),
-    medicine('potion.full', '超级体力药剂', 'epic', 5, 300),
+    medicine('potion'),
+    medicine('potion.large'),
+    medicine('potion.full'),
+    medicine('potion.max'),
     {
       id: 'potion.rage',
       title: '高级怒气药剂',
@@ -226,8 +305,20 @@ export const standardEconomy: Economy = {
       targets: r => (r.nextRage ? [] : ['party']),
       apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
     },
-    medicine('revive', '初级复活药水', 'rare', 5, 0.5, true),
-    medicine('revive.full', '高级复活药水', 'epic', 8, 1, true),
+    revive(false),
+    revive(true),
+    {
+      id: 'revive.party',
+      title: '群体复活药',
+      detail: '复活所有倒下的队员并恢复其全部体力',
+      category: 'medicine',
+      drawPool: 'revive.party',
+      rarity: 'epic',
+      supplyPrice: 10,
+      supplyFrom: 52,
+      targets: r => (r.team.some(m => m.hp === 0) ? ['party'] : []),
+      apply: c => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.hp === 0 ? { ...m, hp: 1 } : m)) } }),
+    },
     aptitude('basic', '初级', 'common', 20),
     aptitude('medium', '中级', 'rare', 25),
     aptitude('high', '高级', 'epic', 30),

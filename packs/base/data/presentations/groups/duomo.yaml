@@ -126,6 +126,7 @@
   target:
     kind: marks
     id: mark_yinbopingzhang
+  shieldColor: '#9957EB'
   icon: mark:mark_yinbopingzhang
 - id: marks.mark_ability_yinwang
   target:

@@ -199,6 +199,7 @@ export async function prepareServerEnvironment(
     descriptor.environmentVersion,
     descriptor.gameplayRevision,
     descriptor.resourceRevision,
+    descriptor.shieldColors,
     descriptor.runtime,
     descriptor.packages,
     resources,
@@ -299,10 +300,12 @@ function mapDisplay(base: string, descriptor: ServerEnvironmentDescriptor, conte
       ...item,
       presentation: presentation(item),
     })),
-    marks: content.marks.map(item => ({
-      ...item,
-      presentation: presentation(item),
-    })),
+    marks: content.marks.map(item => {
+      const colors = descriptor.shieldColors
+      const color = colors && Object.hasOwn(colors, item.id) ? colors[item.id] : undefined
+      const view = presentation(item)
+      return { ...item, presentation: color ? { ...view, shieldColor: color } : view }
+    }),
   }
   const name = (r: { projectId: string; id: string }) => {
     const ns = descriptor.packages.find(pkg => pkg.projectId === r.projectId)?.namespace

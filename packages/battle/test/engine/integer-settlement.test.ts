@@ -140,7 +140,7 @@ it('settles the combined heal once, then applies the HP cap', () => {
 it('accumulates fractional heal percentages from the initial tuple and successive modifiers', () => {
   const { target, skill, effect, messages } = fixture()
   target.currentHp = 10
-  const restoration = new HealContext(effect, skill, target, 100, false, [-100, 0])
+  const restoration = new HealContext(effect, skill, target, 100, [-100, 0])
   for (let index = 0; index < 10; index++) restoration.addModified(0.1, 0)
   expect(restoration.modified[0]).toBeLessThan(-99)
 
@@ -314,7 +314,7 @@ it('rejects invalid and overflowing arithmetic before committing a combat event'
   expect(target.currentHp).toBe(hp)
 
   const rage = a.currentRage
-  const brokenRage = new RageContext(effect, a, 'effect', 'add', Number.MAX_VALUE, false, [100, 0])
+  const brokenRage = new RageContext(effect, a, 'effect', 'add', Number.MAX_VALUE, [100, 0])
   brokenRage.limitGain(1)
   expect(() => changeRage(brokenRage)).toThrow(/non-finite/i)
   expect(a.currentRage).toBe(rage)

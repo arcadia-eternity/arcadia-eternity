@@ -1,3 +1,4 @@
+import { adjustMoves } from '../packages/expedition/src/world/slots'
 import { beginRecall } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
 import { due } from '../packages/expedition/src/world/contracts'
@@ -437,7 +438,11 @@ async function verifyCommunityLearning(host: SandboxContent, content: Expedition
   assert(!won.profile.originalTrialProgress?.[species]?.[skill])
   assert.equal(won.profile.collection[family].hidden.filter(m => m === skill).length, 1)
   assert.equal(won.run.phase.kind, 'reward')
-  const recall = recallWindow(content, beginRecall(won, actor.id, 1))
+  // A free slot auto-equips the unlocked move. Replace it before testing recall.
+  assert(won.run.team[0].skills.includes(skill))
+  const unequipped = adjustMoves(content.index, won.run.team[0], skill, ns + 'skill_moguang')
+  assert(unequipped && !unequipped.skills.includes(skill))
+  const recall = recallWindow(content, beginRecall({ ...won, run: { ...won.run, team: [unequipped] } }, actor.id, 1))
   recall.actions.execute(recall.learn(skill, null))
   assert(roundTrip(content, recall.actions.checkpoint.state).run.team[0].skills.includes(skill))
   console.log('Verified native community first-turn unlock and recall', skill)

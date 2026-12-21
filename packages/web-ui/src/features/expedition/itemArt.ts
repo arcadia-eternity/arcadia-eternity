@@ -17,9 +17,11 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   potion: item200011,
   'potion.large': item200013,
   'potion.full': item200015,
+  'potion.max': item200015,
   'potion.rage': item200023,
   revive: item200062,
   'revive.full': item200064,
+  'revive.party': item200064,
   'training.level': 'items-200254',
   'training.10': item200213,
   'training.15': item200214,
@@ -68,6 +70,10 @@ const relics: Record<string, ItemIcon> = {
 }
 
 const gems: Record<string, number> = {
+  force: 200819,
+  calibrate: 200812,
+  efficient: 200808,
+  reflux: 200810,
   breakthrough: 200820,
   spark: 200812,
   overload: 200820,

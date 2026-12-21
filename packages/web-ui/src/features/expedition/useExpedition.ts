@@ -4,13 +4,11 @@ import { startupSteps } from './startup'
 import { nanoid } from 'nanoid'
 import {
   commitCheckpoint,
-  discardIncompatibleCheckpoint,
-  incompatibleCheckpointSequence,
+  readCheckpoint,
   launch,
   expeditionSlots,
   expeditionSaveLimit,
   selectExpedition,
-  restore,
   standardCampaign,
   type Campaign,
   type Starter,
@@ -56,7 +54,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   }))
   const busy = ref(false)
   const error = ref('')
-  const incompatible = shallowRef<{ sequence: number }>()
+  const incompatible = shallowRef<ReturnType<typeof readCheckpoint>>()
   const campaign = computed(() => saved.value?.campaign)
   const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
   let lease: AbortController | undefined
@@ -100,16 +98,13 @@ export function useExpedition(devStore?: () => SaveStore) {
       const record = await storage.read()
       signal.throwIfAborted()
       const fresh = () => standardCampaign(env.content, nanoid())
-      const sequence = incompatibleCheckpointSequence(env.content, storage.owner, record)
-      if (sequence !== undefined) {
+      const loaded = record === null ? null : readCheckpoint(env.content, storage.owner, record)
+      if (loaded?.losses.length) {
         saves.value = storage
-        incompatible.value = { sequence }
+        incompatible.value = loaded
         return
       }
-      const cp =
-        record === null
-          ? await commitCheckpoint(storage, env.content, null, fresh())
-          : restore(env.content, storage.owner, record)
+      const cp = loaded?.save ?? (await commitCheckpoint(storage, env.content, null, fresh()))
       signal.throwIfAborted()
       saves.value = storage
       saved.value = cp
@@ -134,18 +129,14 @@ export function useExpedition(devStore?: () => SaveStore) {
     generation++
     void reset()
   })
-  async function discard(expected: { sequence: number }) {
+  async function migrate(expected: ReturnType<typeof readCheckpoint>) {
     const store = saves.value
     const env = environment.value
     if (!store || !env || busy.value || incompatible.value !== expected) return
     busy.value = true
     try {
-      const cp = await discardIncompatibleCheckpoint(
-        store,
-        env.content,
-        expected.sequence,
-        standardCampaign(env.content, nanoid()),
-      )
+      const { save } = expected
+      const cp = await commitCheckpoint(store, env.content, save, save.campaign, save.battle, save.parked)
       if (incompatible.value !== expected) return
       saved.value = cp
       incompatible.value = undefined
@@ -238,7 +229,7 @@ export function useExpedition(devStore?: () => SaveStore) {
     pause,
     reload,
     incompatible,
-    discard,
+    migrate,
     change,
     depart,
   }

@@ -103,6 +103,7 @@
   target:
     kind: marks
     id: mark_shandianshoushu
+  shieldColor: '#FFCF19'
   icon: mark:mark_shandianshoushu
 - id: marks.mark_shandianluoyin
   target:

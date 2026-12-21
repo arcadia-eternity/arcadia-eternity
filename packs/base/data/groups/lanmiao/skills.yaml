@@ -134,3 +134,16 @@
   effect:
     - effect_skill_heal_self_quarter
     - effect_skill_clear_stage
+- id: skill_talangchongji
+  element: Water
+  category: Physical
+  target: opponent
+  power: 120
+  rage: 20
+  accuracy: 95
+  sureHit: false
+  ignoreShield: false
+  tags: []
+  effect:
+    - effect_skill_record_consecutive_attempts
+    - effect_skill_reduce_damage_on_consecutive_hits_10_percent_max_2

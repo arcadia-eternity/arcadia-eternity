@@ -640,8 +640,6 @@ export class Battle extends Context {
     }
   }
 
-  // Legacy generator method removed - use startBattlePhased() instead
-
   public getPendingSwitchPlayer(): Player | undefined {
     // 查找需要强制更换但还没有做出选择的玩家
     return this.switchDecisionPlayers().find(player => !player.selection)

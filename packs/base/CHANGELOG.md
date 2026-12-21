@@ -1,5 +1,20 @@
 # Changelog
 
+## [7.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.2...data-pack-base-v7.1.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **base:** assign distinct colors to shield marks ([2ab05ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/2ab05ff114503e1d1feb6b7e66fa138560ce0e14))
+* **expedition:** add four rare move gems for power, accuracy, rage cost and refunds ([ef8ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef8ad67efc23833f2113ff25e4d1e54f14534198))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** correct 水墨飞马's level 28 skill and remove unused SDK members and base effects ([c711afc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c711afc57e73f2c78f64e9494ee54ae87b73c4df))
+* **battle:** use current weight and height for skill bonuses and expedition damage ([06798c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/06798c5246e547342f1670462f26ebe9c7dfb210))
+* **battle:** use current weight for fat shields and weight comparisons ([0fb5801](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fb5801fff0b6ce5585655d977fa2097c2324bed))
+
 ## [7.0.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.0.1...data-pack-base-v7.0.2) (2026-12-20)
 
 

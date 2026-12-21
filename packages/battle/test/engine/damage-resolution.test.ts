@@ -413,3 +413,36 @@ it('rechecks a vetoed shield after another shield reduces damage, using the same
   ])
   expect(result.hpLoss).toBe(3)
 })
+
+it('commits ordered shield payments before breaking a protected boundary', () => {
+  const { target, mark, hit } = fixture()
+  const first = mark(target, 7, true),
+    inactive = mark(target, 20, true),
+    last = mark(target, 3, true)
+  inactive.isSuppressed = true
+  target.life = { rules: { divisions: 2, stops: [1] }, broken: [] }
+  const hp = target.currentHp
+  const result = hit(hp + 10).result!
+  expect(result.payments.map(p => p.markId)).toEqual([first.id, last.id])
+  expect(inactive.stack).toBe(20)
+  expect(result.shieldAbsorbed).toBe(10)
+  expect(target.currentHp).toBe(Math.floor(hp / 2))
+  expect(target.toMessage(undefined, true).boundaries?.[0].broken).toBe(true)
+  target.currentHp = hp
+  expect(hit(hp).result?.hpLoss).toBe(hp)
+})
+
+it.each([DamageType.Physical, DamageType.Effect])('keeps boundaries independent of shield policy for %s', type => {
+  const { target, use, skill, mark } = fixture()
+  const shield = mark(target, 8, true)
+  target.life = { rules: { divisions: 2 }, broken: [] }
+  const amount = target.currentHp
+  const point = Math.floor(amount / 2)
+  const event = new DamageContext(use, skill, target, amount, type, false, 1, true)
+  dealDamage(event)
+  expect(shield.stack).toBe(8)
+  expect(event.result?.life?.breaks).toEqual([{ id: 1, hp: point, before: point, after: Math.floor(point / 2) }])
+  expect(target.currentHp).toBe(Math.ceil(point / 2))
+  target.restoreBoundaries([1])
+  expect(target.life.broken).toEqual([])
+})

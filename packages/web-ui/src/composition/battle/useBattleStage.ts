@@ -568,7 +568,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
           if (cue) playStrikeRecoil(targetPetSprite.$el, targetSide, cue)
           showDamageMessage(
             targetSide,
-            damageData.damage,
+            damageData.result?.life ? damageData.result.hpLoss : damageData.damage,
             damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
             damageData.isCrit,
             cue ? (cue.finisher ? 'finisher' : 'strike') : react ? 'normal' : 'none',

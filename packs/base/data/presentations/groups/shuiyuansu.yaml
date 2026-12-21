@@ -112,6 +112,7 @@
   target:
     kind: marks
     id: mark_shuiyuanhudun
+  shieldColor: '#378BFF'
   icon: mark:mark_shuiyuanhudun
 - id: marks.mark_ability_buji
   target:

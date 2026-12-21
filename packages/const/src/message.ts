@@ -49,6 +49,7 @@ export interface PetMessage {
   skinId?: string
   element: Element
   level: number
+  boundaries?: { id: number; hp: number; broken: boolean; stop: boolean }[]
   currentHp: number
   maxHp: number
   skills?: SkillMessage[] //skillmessage

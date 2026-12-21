@@ -52,6 +52,8 @@ export interface ServerEnvironmentDescriptor {
   /** Portable digest of gameplay and presentation, independent of the source or logical ID. */
   environmentVersion?: string
   rules?: EnvironmentRules
+  /** Optional mark presentation overrides outside the legacy strict catalog. */
+  shieldColors?: Record<string, string>
   remoteResources?: { projectId: string; id: string; url: string; mime?: string; sha256?: string; tags?: string[] }[]
   resources: {
     projectId: string

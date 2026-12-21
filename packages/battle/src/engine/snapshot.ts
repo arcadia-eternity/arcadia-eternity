@@ -10,6 +10,7 @@ import type { RegisteredBattleAction } from './phase/battleActions'
 import type { BattlePolicy } from './controller'
 import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
+import { lifeState } from './life'
 import { pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
@@ -364,7 +365,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared life attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -1031,8 +1032,10 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
         initializePlayerRelations(object)
         battle.registerListener(object.handleMessage.bind(object))
       } else if (object instanceof Pet || object instanceof MarkInstanceImpl) set(object, { emitter })
-      if (object instanceof Pet) initializePetRelations(object)
-      else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) {
+      if (object instanceof Pet) {
+        if (object.life !== undefined) object.life = lifeState.parse(object.life)
+        initializePetRelations(object)
+      } else if (object instanceof MarkInstanceImpl || object instanceof SkillInstance) {
         initializeOwnerRelations(object)
         if (object instanceof SkillInstance) object.attributeSystem.bindSkill(object)
       }
@@ -1247,7 +1250,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
-      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem'] : [])
+      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life'] : [])
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
       if (node.kind === 'Player') {
         optional.add('controller')
