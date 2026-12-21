@@ -88,7 +88,7 @@
   accuracy: 95
   target: opponent
   effect:
-    - effect_skill_add_mark_mianyiyichang
+    - effect_skill_add_mark_mianyibuliang
 - id: skill_xingguanglieposhan
   element: Bug
   category: Climax

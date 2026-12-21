@@ -4675,7 +4675,7 @@ skill_beihouyiji:
   description: 10%<debuff>弱化对手特防1级</debuff>
 skill_juanfa:
   name: 卷发
-  description: 使自身获得<mark>mark_mianyibuliang</mark>
+  description: 使自身获得<mark>mark_mianyiyichang</mark>
 skill_qiangliyiji:
   name: 强力一击
   description: 10%<buff>强化自身物攻1级</buff>
@@ -5311,7 +5311,7 @@ skill_xuehongyuyi:
   description: 对手体力不满时恢复自身<rage>15点怒气</rage>
 skill_wunian:
   name: 无念
-  description: 使自身获得<mark>mark_mianyibuliang</mark>
+  description: 使自身获得<mark>mark_mianyiyichang</mark>
 skill_cangyixuanxi:
   name: 苍翼旋袭
   description: 先出手时附加<damage>40点伤害</damage>
@@ -6727,7 +6727,7 @@ skill_qixinglianzhu:
   description: <mark>mark_xingban</mark>7颗时附加<damage>自身物防值25%的伤害</damage>
 skill_chongmian:
   name: 虫免
-  description: 使自身获得<mark>mark_mianyiyichang</mark>
+  description: 使自身获得<mark>mark_mianyibuliang</mark>
 skill_xingguanglieposhan:
   name: 星光裂破闪
   description: <guaranteedHit>必中</guaranteedHit> 10%<debuff>弱化对手物防1级</debuff>

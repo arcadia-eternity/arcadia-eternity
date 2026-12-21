@@ -94,12 +94,12 @@ export class InitiativeWindowEffects {
         inWindow,
       ),
       effect_skill_add_mark_self_initiative_window_status_ward: afterSkillCheck(owner.apply(ops.addMark(ward))),
-      effect_mark_block_status_during_initiative_window: {
+      effect_mark_block_exceptional_during_initiative_window: {
         triggers: [EffectTrigger.OnBeforeAddMark],
         when: conditions.all(
           inWindow,
           conditions.ownerReceivesMark,
-          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.tags[0] === 'status')),
+          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.tags.includes('exceptional'))),
         ),
         apply: contexts.addMark.apply(ops.disableContext()),
       },

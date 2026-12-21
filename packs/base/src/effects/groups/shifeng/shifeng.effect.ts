@@ -94,14 +94,14 @@ export class ShifengEffects {
         priority: 0,
         apply: targets.ownerPet.apply(ops.addMark(needleMark, { stack: 3 })),
       },
-      effect_ability_block_abnormal_status_when_fenghuangzhen_depleted: {
+      effect_ability_block_exceptional_when_fenghuangzhen_depleted: {
         triggers: [EffectTrigger.OnBeforeAddMark],
         priority: 0,
         when: conditions.all(
           conditions.ownerReceivesMark,
           ctx => ctx.read(remainingNeedles) === 0,
           contexts.addMark.condition((_, events) =>
-            events.some(({ baseMark }) => baseMark.tags.includes('status') || baseMark.tags.includes('exceptional')),
+            events.some(({ baseMark }) => baseMark.tags.includes('exceptional')),
           ),
         ),
         apply: contexts.addMark.apply(ops.disableContext()),

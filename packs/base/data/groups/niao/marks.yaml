@@ -14,7 +14,7 @@
     keepOnSwitchOut: false
 - id: mark_xukongdun
   effect:
-    - effect_mark_block_status_during_initiative_window
+    - effect_mark_block_exceptional_during_initiative_window
   config:
     duration: 5
     persistent: false
