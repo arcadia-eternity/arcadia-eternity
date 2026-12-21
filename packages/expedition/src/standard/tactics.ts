@@ -43,7 +43,10 @@ function estimate(user: Fighter, foe: Fighter, skill: DecisionSkill) {
   }
 }
 
-export function tactics(style: Style): BattlePolicy {
+export function tactics(
+  style: Style,
+  adjust?: (ctx: DecisionContext, skill: DecisionSkill) => number,
+): BattlePolicy {
   const elite = style === 'finalist' || style === 'champion'
   return {
     decide(ctx) {
@@ -160,6 +163,7 @@ export function tactics(style: Style): BattlePolicy {
           )
         )
           score += bonus
+        score += adjust?.(ctx, skill) ?? 0
         return { action, score }
       })
       const best = Math.max(...ranked.map(r => r.score))

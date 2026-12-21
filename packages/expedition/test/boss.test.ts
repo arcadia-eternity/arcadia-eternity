@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
-import { createContentCatalog } from '@arcadia-eternity/battle/engine'
+import { type BattlePolicy, type DecisionContext, createContentCatalog } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { collect, createMember, depart, enterBattle, expeditionExtension, journeyBattleInput, newProfile } from '../src'
-import { bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
+import { bossPolicies, king, bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
 import { nextIntent } from '../src/standard/bossEffects'
 import { content, data } from './base'
 
@@ -41,7 +41,7 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
-it('keeps the telegraph and the rotating skill after restoring a native decision window', async () => {
+it('keeps the scored move pool after restoring a native decision window', async () => {
   const c = setup()
   const original = structuredClone(c)
   const input = journeyBattleInput(content, c)
@@ -70,14 +70,14 @@ it('keeps the telegraph and the rotating skill after restoring a native decision
     const before = await state()
     expect(before.boundaries).toEqual([4, 3, 2, 1].map(id => ({ id, hp: id * 200, broken: false, stop: false })))
     expect(before.skills).toContain(sins[0][0])
-    expect(before.status?.intent).toBe(sins[0][1])
+    expect(before.status?.intent).toBeUndefined()
     const pending = await host.waitForPendingDecision()
     const move = pending.selections[0].find(m => m.type === 'use-skill')!
     await host.submitAction(move)
     const after = await state()
     expect(after.marks.map(m => m[0])).toContain(underworld)
-    expect(after.skills).toContain(sins[1][0])
-    expect(after.skills).not.toContain(sins[0][0])
+    expect(after.skills).toEqual(before.skills)
+    expect(after.skills).toEqual(expect.arrayContaining([sins[2][0], sins[6][0], 'skill_mingwangmieshi']))
     const snapshot = await host.createRuntimeSnapshot()
     await host.cleanup()
     host = start()
@@ -96,18 +96,15 @@ it('reveals distinct souls at 40 wins and skips intermediate thresholds without 
   expect(reveal[0].slice(6)).not.toEqual(reveal[1].slice(6))
   expect(bossForecast({ ...run, wins: 59, path: [...run.path, 'wind', 'bug'] })).toEqual(reveal)
   expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 4, 5])
-  expect(nextIntent(intent.idle, 4, true)).toBe(intent.second)
-  expect(nextIntent(intent.secondSpent, 4, true)).toBe(intent.rest)
-  expect(nextIntent(intent.rest, 5, true)).toBe(intent.charging)
-  expect(nextIntent(intent.charging, 5, false)).toBe(intent.rest)
-  expect(nextIntent(intent.charging, 5, true)).toBe(intent.ready)
-  expect(nextIntent(intent.ready, 5, true)).toBe(intent.rest)
+  expect(nextIntent(intent.idle, 4)).toBe(intent.second)
+  expect(nextIntent(intent.secondSpent, 4)).toBe(intent.rest)
+  expect(nextIntent(intent.rest, 5)).toBe(intent.idle)
+  expect(nextIntent(intent.charging, 5)).toBe(intent.rest)
 })
 
 it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
   const { AddMarkContext, addMark, changeRage, EffectContext, EffectTrigger, RageContext, TurnContext } =
     await import('@arcadia-eternity/battle/engine')
-  const { king } = await import('../src/standard/bosses')
   const c = setup()
   const input = journeyBattleInput(content, c)
   const target = c.run.phase.kind === 'battle' && c.run.phase.encounter.enemies[0]
@@ -151,4 +148,34 @@ it('guards only one incoming status and retains the rage floor until the end of 
   } finally {
     await host.cleanup()
   }
+})
+
+it('scores burst immediately at full health and builds rage without a scripted turn', () => {
+  const policies: Record<string, BattlePolicy> = bossPolicies
+  const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhexueyi'].join('/')]
+  const satan = bossPolicies[underworld]
+  function pick(policy: BattlePolicy, rage: number, ids: string[]) {
+    const active = { id: 'a', level: 100, element: 'Normal', marks: [], currentHp: 1000, maxHp: 1000 }
+    const actions = ids.map(skill => ({ type: 'use-skill', skill }))
+    const choice = policy.decide({
+      self: { active, team: [active], rage },
+      opponent: { active: { ...active, currentHp: 900 }, rage: 30 },
+      actions,
+      turn: 1,
+      skill: ({ skill }: { skill: string }) => ({
+        id: skill, baseId: skill, power: 90, accuracy: 100, effectiveness: 1, multihit: 1,
+        priority: 0, rage: 20, operations: [], markRelations: [],
+      }),
+      randomInt: () => 0,
+    } as unknown as DecisionContext)
+    return 'skill' in choice ? choice.skill : undefined
+  }
+  const slash = 'joseph-community:skill_huankongshengzhan'
+  const blood = 'joseph-community:skill_wangzhexueni'
+  const wave = 'joseph-community:skill_zhenshinikongbo'
+  expect(pick(kingPolicy, 100, [slash, blood, wave])).toBe(wave)
+  expect(pick(kingPolicy, 30, [slash, blood])).toBe(blood)
+  expect(pick(satan, 30, [sins[6][0], sins[0][0]])).toBe(sins[0][0])
+  for (const id of ['skill_mingwangmieshi', 'skill_liuyimotianshan'])
+    expect(pick(satan, 100, [sins[0][0], id])).toBe(id)
 })

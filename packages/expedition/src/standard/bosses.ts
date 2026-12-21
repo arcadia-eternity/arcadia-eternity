@@ -1,7 +1,8 @@
-import { GameRng, battlePolicies, type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
+import { GameRng, type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
 import type { Run } from '../run/state'
 import { guardian, guardianBoss, guardianPolicy } from './guardians'
+import { tactics } from './tactics'
 import { identity } from '../run/party'
 
 import {
@@ -56,44 +57,22 @@ const registry = new Map<string, Boss>([
       species: 'joseph-community:pet_yuese',
       policy: run => [king, ...resonance(run).map(s => s[0])].join('/'),
       forecast: run => [
-        ...resonance(run).map((s, i) => '第' + (i + 3) + '段 · ' + s[1]),
-        '王魄出招时保留 30 怒，抵挡一次异常',
+        ...resonance(run).map((s, i) => '王魄 ' + (i + 1) + ' · ' + s[1]),
+        '第三、四段王魄护体 · 满怒可直接释放震世逆空波',
       ],
       fighter: run => ({
         maxHp: 1150,
         ability: king,
         skills: [move('huankongshengzhan'), move('wangzhexueni'), ...resonance(run).map(s => move(s[0])), wave],
       }),
-      status(run, pet, _turn, rage) {
+      status(_run, pet, _turn, rage) {
         const phase = kingPhase(pet.currentHp, pet.maxHp)
         const state = signal(pet, king)
-        const soul =
-          state === intent.first || state === intent.firstSpent
-            ? 0
-            : state === intent.second || state === intent.secondSpent
-              ? 1
-              : -1
-        return {
-          phase,
-          total: 5,
-          title: ['圣斩', '血逆', '王魄 · 壹', '王魄 · 贰', '逆空'][phase - 1],
-          intent:
-            soul >= 0
-              ? resonance(run)[soul][1] +
-                ' · 保留 30 怒' +
-                (state === intent.first || state === intent.second ? ' · 抵挡异常 ×1' : '')
-              : state === intent.charging
-                ? '蓄力 · 下回合震世逆空波'
-                : state === intent.ready
-                  ? rage >= 100
-                    ? '震世逆空波 · 先制 +4 · 穿盾 · 无视防御强化'
-                    : '怒气不足 · 取消逆空波'
-                  : phase === 2
-                    ? '王者血逆'
-                    : phase === 1
-                      ? '幻空圣斩'
-                      : undefined,
-        }
+        const hints: string[] = []
+        if (rage >= 100) hints.push('震世逆空波可用')
+        if (state === intent.first || state === intent.second) hints.push('抵挡异常 ×1')
+        if (state !== undefined && state >= intent.first && state <= intent.secondSpent) hints.push('保留 30 怒')
+        return { phase, total: 5, title: '精灵王约瑟', intent: hints.join(' · ') || undefined }
       },
     },
   ],
@@ -103,29 +82,19 @@ const registry = new Map<string, Boss>([
       species: 'pet_sadan',
       policy: () => underworld,
       opening: () => [{ baseId: underworld, stack: intent.idle }],
-      forecast: () => ['狂暴之翼回怒 · 七罪轮换', '冥变 · 变身时恢复 30% 体力'],
+      forecast: () => ['狂暴之翼回怒 · 满怒可直接释放冥王灭世', '冥变 · 变身时恢复 30% 体力'],
       fighter: () => ({
         maxHp: 1000,
         emblem: 'mark_emblem_mingbian',
-        skills: ['skill_shenpan_jiangtefang', sins[0][0], verdict],
+        skills: ['skill_shenpan_jiangtefang', sins[0][0], sins[2][0], sins[6][0], verdict],
       }),
-      status(_run, pet, turn, rage) {
+      status(_run, pet, _turn, rage) {
         const transformed = pet.speciesID === 'pet_baozousadan'
-        const state = signal(pet, underworld)
         return {
           phase: transformed ? 2 : 1,
           total: 2,
           title: transformed ? '暴走撒旦' : '七宗炼狱',
-          intent:
-            state === intent.charging
-              ? '蓄力 · 下回合冥王灭世 · 变身回血 30%'
-              : state === intent.ready
-                ? rage >= 100
-                  ? '冥王灭世'
-                  : '怒气不足 · 取消变身'
-                : transformed && rage >= 100
-                  ? '六翼瀎天闪'
-                  : sins[Math.max(0, turn) % sins.length][1],
+          intent: rage >= 100 ? (transformed ? '六翼瀎天闪可用' : '冥王灭世可用') : undefined,
         }
       },
     },
@@ -153,36 +122,24 @@ export function bossStatus(run: Run, pet: PetMessage, turn: number, rage: number
   if (trial && state) return trial.status(state)
   return finalBoss(run)?.status(run, pet, turn, rage)
 }
-function policy(
-  key: string,
-  ultimate: string,
-  preferred: (pet: Vitals, state: number | undefined, turn: number, rage: number) => string | undefined,
-): BattlePolicy {
+function policy(key: string, soulMoves: string[] = []): BattlePolicy {
   return {
+    ...tactics('champion', ({ self, opponent }, skill) => {
+      const id = skill.baseId
+      const hp = self.active.currentHp / self.active.maxHp
+      const foe = opponent.active
+      // Only legal actions reach scoring. Prefer immediate burst over saving rage.
+      if (id === wave || id === verdict || id === flash) return 500
+      if (id === move('wangzhexueni')) return hp > 0.35 && self.rage < 70 ? 45 : -15
+      if (id === move('huankongshengzhan') && hp > 0.5) return 12
+      if (id === sins[0][0] && self.rage < 100) return 22
+      if (id === sins[2][0] && foe.currentHp === foe.maxHp) return 35
+      const state = signal(self.active, king)
+      const index = state === intent.first || state === intent.firstSpent ? 0
+        : state === intent.second || state === intent.secondSpent ? 1 : -1
+      return id === soulMoves[index] ? 35 : 0
+    }),
     scriptedLevel: { species: key === king ? 'joseph-community:pet_yuese' : 'pet_sadan', level: 105 },
-    decide(ctx) {
-      const { active, rage } = ctx.self
-      const state = signal(active, key)
-      const wanted = state === intent.ready ? ultimate : preferred(active, state, ctx.turn, rage)
-      const choices = ctx.actions.filter(a => ctx.skill(a)?.baseId !== ultimate || state === intent.ready)
-      if (state === intent.charging && key === king) {
-        const wait = choices.find(a => a.type === 'do-nothing')
-        if (wait) return wait
-      }
-      const match = choices.find(a => wanted && ctx.skill(a)?.baseId === wanted)
-      if (match) return match
-      const safe = choices.filter(a => {
-        const skill = ctx.skill(a)
-        return (
-          !skill ||
-          (key === king ? [move('huankongshengzhan'), move('wangzhexueni')].includes(skill.baseId) : skill.rage < 100)
-        )
-      })
-      return battlePolicies.offensive.decide({
-        ...ctx,
-        actions: safe.length ? safe : choices.length ? choices : ctx.actions,
-      })
-    },
   }
 }
 export const bossPolicies = {
@@ -191,23 +148,8 @@ export const bossPolicies = {
     Object.values(souls).flatMap(([a]) =>
       Object.values(souls)
         .filter(([b]) => b !== a)
-        .map(([b]) => [
-          [king, a, b].join('/'),
-          policy(king, wave, (pet, state) => {
-            const phase = kingPhase(pet.currentHp, pet.maxHp)
-            if (state === intent.first || state === intent.firstSpent) return move(a)
-            if (state === intent.second || state === intent.secondSpent) return move(b)
-            if (state === intent.charging) return undefined
-            return move(phase === 2 ? 'wangzhexueni' : 'huankongshengzhan')
-          }),
-        ]),
+        .map(([b]) => [[king, a, b].join('/'), policy(king, [move(a), move(b)])]),
     ),
   ),
-  [underworld]: policy(underworld, verdict, (pet, state, turn, rage) =>
-    pet.speciesID === 'pet_baozousadan' && rage >= 100
-      ? flash
-      : state === intent.charging
-        ? 'skill_shenpan_jiangtefang'
-        : sins[(turn - 1) % sins.length][0],
-  ),
+  [underworld]: policy(underworld),
 }
