@@ -5,7 +5,7 @@ import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
 import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
-import { firstTrialChapter, chapterFor, routeExits, savedStops, schedule } from './schedule'
+import { chapterFor, routeExits, savedStops, schedule } from './schedule'
 import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
@@ -35,7 +35,8 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
       !r.contracts ||
       r.trialBooking ||
       !trial ||
-      chapter < firstTrialChapter ||
+      // Older saves can already have a clue scheduled in the second region.
+      chapter < 1 ||
       trial.region !== path[chapter] ||
       plan.at < r.wins ||
       r.spentInvites?.includes(plan.id) ||

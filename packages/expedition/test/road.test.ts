@@ -391,6 +391,8 @@ it('honors the announced uncommon site even with trainers and makes the invitati
   expect(at(9).map(o => o.invitation)).toEqual([undefined])
   expect(at(10)).toEqual([option.preview])
   const beforeTrial = thirdChapterTrial(c)
+  const second = schedule(world, { ...c.run, wins: 18 }, beforeTrial.run.path.slice(0, 2))
+  expect(second.map(o => o.invitation)).toEqual([undefined])
   const trial = schedule(world, beforeTrial.run, beforeTrial.run.path)
   expect(trial.map(o => o.invitation)).toEqual([undefined, true])
   const saved = checkpointFor(game, owner, 9, beforeTrial)
@@ -916,6 +918,33 @@ it('exposes the selected encounter location before a player picks an option', ()
   expect(roadWindow(route, c, 'site-test').event).toMatchObject({ id: 'site-test', location: '实验室' })
 })
 
+it('honors a second-region clue already scheduled in an older save', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const route = register(
+    spec,
+    standardEvents(new Map()).filter(e => e.trial && north.includes(e.trial.region)),
+  )
+  const c = start()
+  c.run.contracts = 1
+  c.run.path = thirdChapterTrial(c).run.path.slice(0, 2)
+  const [at, battle] = openSlots(route.world!, c.run, 11)
+  const id = 'trace-' + c.run.path[1]
+  c.run.wins = at
+  expect(roadWindow(route, c, id).event?.id).not.toBe(id)
+  c.run.trialPlan = { id, at, battle }
+  const saved = checkpointFor(route, owner, 1, c)
+  const restored = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  const clue = roadWindow(route, restored)
+  expect(clue.event?.id).toBe(id)
+  clue.actions.execute(clue.choose('track'))
+  const booked = clue.actions.checkpoint.state
+  expect(booked.run.trialBooking?.stages[0].at).toBe(battle)
+  booked.run.wins = battle
+  const challenge = roadWindow(route, booked)
+  challenge.actions.execute(challenge.choose('accept'))
+  expect(challenge.actions.checkpoint.state.run.phase.kind).toBe('battle')
+})
+
 it('keeps a marked exit through restore and shares the clue stop with a regular event', async () => {
   const { standardEvents } = await import('../src/standard/events')
   const route = register(spec, [
@@ -928,11 +957,15 @@ it('keeps a marked exit through restore and shares the clue stop with a regular 
   ])
   const c = start()
   c.run.contracts = 1
-  c.run.wins = 10
   c.run.eventPace = { gap: 25, history: [] }
   for (let i = 0; i < 100; i++) {
     c.run.seed = 'marked-' + i
+    c.run.wins = 10
     c.run.path = exits(route.world!, c.run.seed, [])
+    const second = roadWindow(route, c)
+    expect(second.offers.every(o => !o.trial)).toBe(true)
+    c.run.path = second.offers[0].path
+    c.run.wins = 20
     const road = roadWindow(route, c)
     const marked = road.offers.find(o => o.trial)
     if (!marked?.trial) continue
@@ -1007,7 +1040,7 @@ it('boosts eligible rare events without raising the independent clue threshold',
       ).length,
   )
   expect(counts[1]).toBeGreaterThan(counts[0])
-  const path = ['grass', 'fire']
+  const path = ['grass', 'water', 'fire']
   const clues = (radar: number) =>
     Array.from(
       { length: 120 },
@@ -1016,9 +1049,11 @@ it('boosts eligible rare events without raising the independent clue threshold',
   expect(clues(0).some(Boolean)).toBe(true)
   expect(clues(3)).toEqual(clues(0))
   expect(trialChance(c.run, ['grass'], false)).toBe(0)
+  expect(trialChance(c.run, ['grass', 'fire'], true)).toBe(0)
   expect(trialChance(c.run, path, false)).toBe(15)
-  expect(trialChance(c.run, areas, false)).toBe(35)
-  expect(trialChance(c.run, areas, true)).toBe(43.75)
+  expect(trialChance(c.run, areas.slice(0, 4), false)).toBe(20)
+  expect(trialChance(c.run, areas, false)).toBe(30)
+  expect(trialChance(c.run, areas, true)).toBe(37.5)
   expect(trialChance({ ...c.run, spentInvites: ['trace-bug'] }, areas, false)).toBe(15)
   expect(trialPositions([10, 11, 13], 2)).toEqual([{ at: 11, battle: 13 }])
 })

@@ -36,8 +36,8 @@ export function routeExits(world: World, run: Run, path: string[], all: boolean)
     : options
 }
 
-// The opening region has no regional trial.
-export const firstTrialChapter = 1
+// Chapters are zero-based. New regional trials start in the third region.
+export const firstTrialChapter = 2
 
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)

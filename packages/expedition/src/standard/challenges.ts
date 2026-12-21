@@ -126,7 +126,15 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
     contracts: true,
     trial: { region, hint: hints[region], wait: def.wait },
     offer(ctx) {
-      if (ctx.chapter < firstTrialChapter || ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
+      const plan = ctx.current.run.trialPlan
+      const scheduled = plan?.id === 'trace-' + region && plan.at === ctx.current.run.wins
+      if (
+        (ctx.chapter < firstTrialChapter && !scheduled) ||
+        ctx.camp ||
+        !ctx.current.run.contracts ||
+        ctx.region !== region
+      )
+        return
       const site = ctx.world.region(region).trial
       if (!site) return
       const { run } = ctx.current
