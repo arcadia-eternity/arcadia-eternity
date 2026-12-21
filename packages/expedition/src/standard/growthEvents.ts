@@ -7,6 +7,7 @@ import { encounterFor } from '../world/roster'
 
 export const guardianSpecies = 'northern-spirit-beasts-community:pet_mulingshou'
 export const revivalEmblem = 'northern-spirit-beasts-community:mark_emblem_fusu'
+export const yiteMemory = '乌黑矿坑 · 伊特记得昨天'
 const oasis = '黄金之路 · 沙伊特的水脉波'
 const bridge = '朽木桥 · 卡顿啾啾减肥大计'
 export const revivalSource = '目灵兽的赠礼 · 复苏纹章'
@@ -107,6 +108,7 @@ const laboratory: RoadEvent = {
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'ground' || !ctx.content.forSpecies('pet_yite')) return
     const { run } = ctx.current
+    const freed = ctx.current.profile.discoveries?.some(d => d.species === 'pet_yite' && d.source === yiteMemory)
     const chips: EventOption[] = []
     for (const chip of ctx.rng.shuffle(ctx.content.rewards.items.filter(r => r.category === 'chip'))) {
       for (const key of chip.targets(run)) {
@@ -122,6 +124,18 @@ const laboratory: RoadEvent = {
       }
       if (chips.length === 2) break
     }
+    if (freed) {
+      const form = ctx.content.rewards.items.find(i => i.id === 'chip.pet_yite')
+      const owner = form?.targets(run)[0]
+      if (form && owner && !chips.some(o => o.key === form.id + '/' + owner))
+        chips.unshift({
+          key: form.id + '/' + owner,
+          label: run.team.find(m => m.id === owner)!.name + ' · ' + form.title,
+          detail: form.detail,
+          rewardId: form.id,
+          apply: c => form.apply(c, owner, ctx.content.rewards.benefits(c.run)),
+        })
+    }
     chips.push({
       key: 'log',
       label: '读出芯片里的观测记录',
@@ -131,7 +145,9 @@ const laboratory: RoadEvent = {
     return {
       title: '捣蛋鬼奇遇记',
       speaker: 'pet_yite',
-      text: '警报一响，伊特撒了一地芯片。它跑出两步又停下，叼起你的鞋带，拼命往门外拽。',
+      text: freed
+        ? '伊特推来一只断开的项圈。屏幕认出了它的编号，调出最初的模样。它这回还记得你。'
+        : '警报一响，伊特撒了一地芯片。它跑出两步又停下，叼起你的鞋带，拼命往门外拽。',
       weight: 8,
       options: [
         join(ctx, 'pet_yite', '实验禁地 · 捣蛋鬼奇遇记', 'adopt', '追上去，领养伊特'),
@@ -203,35 +219,52 @@ const mirage: RoadEvent = {
   rare: true,
   contracts: true,
   recruits: [{ species: 'pet_shayite', source: oasis }],
-  offer({ camp, content, region, openSlots }) {
+  offer({ camp, content, region, openSlots, chapter }) {
     if (camp || region !== 'sand' || !openSlots.length || !content.forSpecies('pet_shayite')) return
+    const follow: EventOption = {
+      key: 'follow',
+      label: '循着水迹追去',
+      skill: 'skill_shuimaibo',
+      detail: '会水脉波的沙伊特 · 战中或战后可捕捉',
+      contract: {
+        stages: [
+          {
+            at: openSlots[0],
+            wild: true,
+            title: '沙海涟漪',
+            detail: oasis,
+            location: '黄金之路',
+            roster: ['pet_shayite'],
+            moves: ['skill_shuimaibo'],
+            recruit: 'pet_shayite',
+            recruitMoves: ['skill_shuimaibo', 'skill_shabaozhen', 'skill_zhuangji'],
+          },
+        ],
+      },
+      apply: c => c,
+    }
     return {
       title: '沙海涟漪',
-      text: '黄金之路上，沙伊特的脚下涌出一道水脉。',
+      speaker: 'pet_shayite',
+      text: '旅人连滚带爬地冲出沙丘。「财宝我不要了！快跑！」沙伊特从他身后探出头。「你要吗？看，金子在水底发光呢。」',
       weight: 6,
       options: [
-        {
-          key: 'follow',
-          label: '循着水迹追去',
-          skill: 'skill_shuimaibo',
-          detail: '会水脉波的沙伊特 · 战中或战后可捕捉',
-          contract: {
-            stages: [
-              {
-                at: openSlots[0],
-                wild: true,
-                title: '沙海涟漪',
-                detail: oasis,
-                location: '黄金之路',
-                roster: ['pet_shayite'],
-                moves: ['skill_shuimaibo'],
-                recruit: 'pet_shayite',
-                recruitMoves: ['skill_shuimaibo', 'skill_shabaozhen', 'skill_zhuangji'],
-              },
-            ],
-          },
-          apply: c => c,
-        },
+        follow,
+        page(
+          'ripples',
+          '看清水里的倒影',
+          '水面纹丝不动，那串金环却在响。沙伊特用尾巴挡住了水洼。「谁说那是响尾蛇了？我可没说！」',
+          [
+            {
+              key: 'warn',
+              label: '在岔路立块警示牌',
+              detail: '旅人标出本区剩余野生遭遇 · 放弃捕捉',
+              apply: c => scout(c, chapter),
+            },
+            { ...follow, label: '绕开蛇尾，追上沙伊特' },
+          ],
+          '识破骗局后可换取路标或继续捕捉',
+        ),
       ],
     }
   },

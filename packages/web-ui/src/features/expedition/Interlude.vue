@@ -95,6 +95,7 @@ function changeRoad(next: Journey) {
         v-if="!merchantOpen"
         :content="content"
         :current="roadPreview"
+        :busy="busy"
         :recalling="!!run.recall"
         :supply-open="marketOpen"
         @change="changeRoad"

@@ -2,7 +2,7 @@
 import ItemIcon from './ItemIcon.vue'
 import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref, watch, watchPostEffect } from 'vue'
 import {
   newlyLearnedMoves,
   roadWindow,
@@ -22,7 +22,13 @@ import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
-const props = defineProps<{ content: ExpeditionContent; current: Journey; recalling?: boolean; supplyOpen?: boolean }>()
+const props = defineProps<{
+  content: ExpeditionContent
+  current: Journey
+  busy?: boolean
+  recalling?: boolean
+  supplyOpen?: boolean
+}>()
 const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
@@ -59,7 +65,7 @@ const chipOwner = ref('')
 const eventDismissed = ref(false)
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
-const showEvent = computed(() => !props.recalling && !props.supplyOpen && !!event.value && !eventDismissed.value)
+
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
   chipOwner.value = ''
   eventDismissed.value = false
@@ -121,6 +127,35 @@ const skillCards = computed(() =>
     })),
   ),
 )
+// A projected road behind the supply screen is not yet a playable turn.
+const delivery = ref<{ serial: number; wins: number; label: string }>()
+const airDrop = computed(() => {
+  const e = event.value
+  if (
+    e?.id !== 'airdrop' ||
+    forcedEvent?.value ||
+    e.options.length !== 1 ||
+    e.options[0].key !== 'stock' ||
+    skillCards.value.length
+  )
+    return
+  return e.options[0]
+})
+const showEvent = computed(
+  () => !props.recalling && !props.supplyOpen && !!event.value && !eventDismissed.value && !airDrop.value,
+)
+let claimed: typeof road.value | undefined
+watchPostEffect(() => {
+  const parcel = airDrop.value
+  if (!parcel || props.busy || props.recalling || props.supplyOpen || managing.value) return
+  const { serial, wins } = run.value
+  const window = road.value
+  if (claimed === window) return
+  if (act(eventAction(parcel.key))) {
+    claimed = window
+    delivery.value = { serial, wins: wins + 1, label: parcel.label }
+  }
+})
 const dismissedBubbles = ref(new Set<string>())
 const handledSkills = ref(new Set<string>())
 watch([() => run.value.serial, () => run.value.wins], () => {
@@ -135,6 +170,12 @@ const bubbles = computed(() => {
     text?: string
     moves?: typeof skillCards.value
   }[] = []
+  if (
+    delivery.value?.serial === run.value.serial &&
+    delivery.value.wins === run.value.wins &&
+    run.value.visit?.id === 'airdrop'
+  )
+    rows.push({ key: 'airdrop', title: '克里普特送来空投', text: delivery.value.label })
   for (const member of run.value.team) {
     const learned = skillCards.value.filter(card => card.member.id === member.id)
     const moves = learned.filter(card => !handledSkills.value.has(member.id + '/' + card.move))

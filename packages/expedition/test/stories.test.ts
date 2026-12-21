@@ -916,6 +916,9 @@ it('offers fire fishing only after learning to bait and keeps the souvenir route
   expect(encounter.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_huohuazai' }] } })
   expect(encounter.run.spentInvites).not.toContain('fire-fishing-bait')
   const bait = choose(fire(trained), 'take')
+  const sent = choose(bait, 'send')
+  expect(sent.profile.tickets.regular).toBe(bait.profile.tickets.regular + 1)
+  expect(sent.profile.discoveries).toEqual(bait.profile.discoveries)
   expect(choose(bait, 'record').profile.discoveries?.some(d => d.species === 'pet_mika')).toBe(true)
 })
 
@@ -1327,4 +1330,107 @@ it('resolves both starlight paths at the exit, even with a healthy party or a pr
   expect(nectar.run.nextRage).toBe(30)
   expect(nectar.run.tailwind).toBeUndefined()
   expect(nectar.run.team).toEqual(c.run.team)
+})
+
+function inRegion(id: string, region: string) {
+  const original = event(id)
+  return { ...original, offer: (ctx: EventContext) => original.offer({ ...ctx, region }) }
+}
+
+it('resumes the double bill against the hammer immediately after the bird and recruits Mogu', async () => {
+  const id = 'track-champions'
+  const { c, game, choose, win, reload } = sample(
+    id,
+    'grass',
+    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
+    inRegion(id, 'sand'),
+  )
+  const first = choose(c, 'partner')
+  expect(first.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_shahuangniao' }] } })
+  const market = marketWindow(game, await win(first))
+  market.actions.execute(market.pass())
+  const road = roadWindow(game, reload(market.actions.checkpoint.state))
+  expect(road.event).toBeUndefined()
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const second = reload(road.actions.checkpoint.state)
+  expect(second.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_juchuimogu' }] } })
+  const capture = captureWindow(game, await win(second))
+  capture.actions.execute(capture.recruit('append'))
+  expect(reload(capture.actions.checkpoint.state).run.team.at(-1)?.species).toBe('pet_mogu')
+})
+
+it('keeps booked slots clear and schedules the exit guard before the bird', () => {
+  const ctx = clueContext('sand')
+  const at = ctx.current.run.wins
+  const options = event('track-champions').offer({ ...ctx, openSlots: [at, at + 2] })!.options
+  expect(options.find(o => o.key === 'partner')?.contract?.stages).toMatchObject([
+    { at, roster: ['pet_shahuangniao', 'pet_juchuimogu'] },
+  ])
+  expect(options.find(o => o.key === 'emblem')?.contract?.stages).toMatchObject([
+    { at, roster: ['pet_juchuimogu'] },
+    { at: at + 2, roster: ['pet_shahuangniao'] },
+  ])
+})
+
+it('trades a longer first stand for five extra turns in the optional final', () => {
+  const { c, choose } = sample('determination', 'grass', undefined, inRegion('determination', 'psychic'))
+  const shore = choose(c, 'shore')
+  expect(shore.run.contract).toBeUndefined()
+  for (const [key, a, b] of [
+    ['challenge', 3, 10],
+    ['persist', 5, 15],
+  ] as const)
+    expect(choose(shore, key).run.contract?.stages).toMatchObject([
+      { objective: { turns: a } },
+      { optional: true, objective: { turns: b } },
+    ])
+})
+
+it('can warn the travelers or still pursue the water move after spotting the trick', () => {
+  const { c, choose } = sample('sand-shock', 'grass', undefined, inRegion('sand-shock', 'sand'))
+  const clue = choose(c, 'ripples')
+  expect(choose(clue, 'warn').run.scoutedUntil).toBe(10)
+  expect(choose(clue, 'follow').run.contract?.stages[0].recruitMoves).toContain('skill_shuimaibo')
+})
+
+it('recognizes the broken collar at the lab without adopting Yite', () => {
+  const { c, choose } = sample('yite-trail', 'ground')
+  const freed = choose(choose(c, 'diamond'), 'collar')
+  expect(freed.run.team).toEqual(c.run.team)
+  const ctx = clueContext('ground')
+  expect(event('yite-research').offer({ ...ctx, current: freed })?.text).toContain('断开的项圈')
+})
+
+it.each([
+  ['ground', 'aim.heavy'],
+  ['fire', 'aim.reflux'],
+])('tempers the saved ore in %s', (region, gem) => {
+  const ctx = clueContext(region)
+  const { run } = ctx.current
+  run.wins = 32
+  run.team[0].skills = ['skill_sashui', 'skill_paida', 'skill_haixiaolianji']
+  run.spentInvites = ['imperial-blade-ore/' + region]
+  const options = event('imperial-blade-finish')
+    .offer(ctx)!
+    .options.flatMap(o => o.next?.options ?? [o])
+  expect(options.map(o => o.rewardId)).toContain('aim.spark')
+  const choice = options.find(o => o.rewardId === gem)!
+  expect(choice.apply(ctx.current).run.team).not.toEqual(run.team)
+})
+
+it('keeps the promised emblem across both guard battles', async () => {
+  const id = 'track-champions'
+  const { c, game, choose, win, reload } = sample(
+    id,
+    'grass',
+    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
+    inRegion(id, 'sand'),
+  )
+  const guarded = choose(c, 'emblem')
+  const market = marketWindow(game, await win(guarded))
+  market.actions.execute(market.pass())
+  const road = roadWindow(game, reload(market.actions.checkpoint.state))
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const end = await win(reload(road.actions.checkpoint.state))
+  expect(end.run.team[0].emblem).toBe(roadWindow(game, c).event!.options.find(o => o.key === 'emblem')!.emblem)
 })

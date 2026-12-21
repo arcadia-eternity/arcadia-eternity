@@ -52,7 +52,7 @@ const airdrop: RoadEvent = {
     if (!n) return
     return {
       title: '空投补给',
-      text: '克里普特从云层上方捎回一个补给箱。',
+      text: '克里普特钻出云层，翅膀下还夹着勘探队的补给箱。',
       options: [
         {
           key: 'stock',
