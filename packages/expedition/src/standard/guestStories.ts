@@ -1,5 +1,6 @@
 import type { Profile } from '../profile/profile'
-import type { RoadEvent } from '../world/events'
+import { page, scout } from './series'
+import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { accept, pass } from './expeditions'
@@ -465,19 +466,124 @@ export const guestStories: RoadEvent = {
       if (kind === 'gift') return join(ctx, species, source(story), species, label, location)
       const stage = { at, title, location, roster: [story.foe ?? species], recruit: species }
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
-      const run = { ...current.run, wins: at }
-      const level = schedule(world, run, run.path!)[0].level
-      const moves = loadout(content.index, species, level, !!run.slotRules)
-      return accept(species, label, {
-        ...stage,
-        wild: true,
-        moves,
-        recruitMoves: moves,
-        detail: name + ' · 战中或战后可捕捉',
-      })
+      return wildGuest(ctx, species, title, location, label)
     })
-    return { title, text, location: story.location, weight: 6, options: [...options, pass] }
+    const base = { title, location: story.location, weight: 6 }
+    const [guest] = options
+    if (guest.key === 'pet_xiaoma') {
+      const moon = rng.nextInt(0, 1) === 1
+      const clue = moon
+        ? '小马画了一道弯弯的白边，又在旁边点了几颗星星。「猜猜我画的是什么？」'
+        : '小马画了一个尖尖的橙色三角，顶上添了两片绿叶。「猜猜我画的是什么？」'
+      const correct: EventOption = {
+        ...guest,
+        label: moon ? '一弯月亮' : '一根胡萝卜',
+        detail: '猜中同行并侦察本区 · 猜错可补画',
+        apply: c => scout(guest.apply(c), ctx.chapter),
+      }
+      const retry = page(
+        'redraw',
+        moon ? '一根香蕉' : '一顶帽子',
+        moon ? '小马把画布举到夜空下。白边和月牙正好重合！' : '小马伸长脖子咬了一口画布。原来是它的晚饭！',
+        [
+          { ...guest, label: '补完画，邀请小马' },
+          {
+            key: 'sketch',
+            label: '请它画下沿途足迹',
+            detail: '侦察本区剩余野生遭遇 · 放弃招募',
+            apply: c => scout(c, ctx.chapter),
+          },
+        ],
+        correct.detail,
+      )
+      return { ...base, text: clue, options: moon ? [correct, retry, pass] : [retry, correct, pass] }
+    }
+    if (guest.key === 'pet_anyuetu') {
+      const moon = rng.nextInt(0, 1) === 1
+      const bonus: EventOption = {
+        ...guest,
+        label: '循月光追上去',
+        detail: guest.detail + ' · 首发速度 +1 级',
+        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+      }
+      const ticket: EventOption = {
+        key: 'ticket',
+        label: '收下月兔的赌注',
+        detail: '普通扭蛋券 ×1 · 放弃捕捉',
+        apply: c => ({
+          ...c,
+          profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+        }),
+      }
+      return {
+        ...base,
+        text: '暗月兔把一张扭蛋券压在骰子底下。「现在追，还是再掷一次？」月光正好照亮它的脚印。',
+        options: [
+          guest,
+          page(
+            'roll',
+            '再掷一次',
+            moon ? '月面朝上。月光把脚印一直铺到你脚下。' : '云面朝上。脚印消失了，骰子底下还压着那张券。',
+            [moon ? bonus : ticket],
+            '50% 加速捕捉战 · 50% 只获普通扭蛋券',
+          ),
+          pass,
+        ],
+      }
+    }
+    if (guest.key === 'pet_dudu')
+      return {
+        ...base,
+        text,
+        options: [
+          guest,
+          page(
+            'wait',
+            '假装没看见',
+            '试管架后探出一颗脑袋。「换你躲了！脚步轻一点，趁我数到三之前跑出去！」',
+            [
+              { ...guest, label: '带嘟嘟一起找' },
+              {
+                key: 'seek',
+                label: '踮脚溜出实验室',
+                detail: '下一战首发速度 +1 级 · 放弃招募',
+                apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              },
+            ],
+            '听听嘟嘟的提议',
+          ),
+          pass,
+        ],
+      }
+    return { ...base, text, options: [...options, pass] }
   },
+}
+
+function wildGuest(ctx: EventContext, species: string, title: string, location: string, label: string) {
+  const at = ctx.openSlots[0]
+  const run = { ...ctx.current.run, wins: at }
+  const level = schedule(ctx.world, run, run.path!)[0].level
+  const moves = loadout(ctx.content.index, species, level, !!run.slotRules)
+  return accept(species, label, {
+    at,
+    title,
+    location,
+    roster: [species],
+    recruit: species,
+    wild: true,
+    moves,
+    recruitMoves: moves,
+    detail: ctx.world.name(species) + ' · 战中或战后可捕捉',
+  })
+}
+export function redBaitCatch(ctx: EventContext) {
+  if (
+    !hasBait(ctx.current.profile) ||
+    !ctx.content.forSpecies(fishingPartner) ||
+    ctx.openSlots[0] !== ctx.current.run.wins
+  )
+    return
+  return wildGuest(ctx, fishingPartner, '赤链山脉垂钓', '赤链山脉', '换上赤色小鱼')
 }
 
 const fishingTitle = '钓鱼爱好者'
@@ -488,18 +594,24 @@ function hasBait(profile: Profile) {
 
 export const fishingLesson: RoadEvent = {
   id: 'quest-leads',
-  offer({ camp, region, current, content }) {
+  offer({ camp, region, current, content, chapter }) {
     if (camp || region !== 'grass' || !content.forSpecies(fishingPartner) || hasBait(current.profile)) return
     return {
       title: fishingTitle,
-      text: '水仙溪口的钓手把鱼竿递给你。赤色小鱼爱往浅滩里钻。',
+      text: '「看，红尾巴钻进浅滩了。」钓手把鱼竿递给你。「拿它去赤链山脉，咬钩的家伙会喷火。要是想钓金鱼小米，得换另一种饵。」',
       weight: 8,
       options: [
         {
           key: 'complete',
           label: '钓起赤色小鱼留作鱼饵',
-          detail: '解锁后续 · 火幻 · 赤链山脉垂钓',
+          detail: '永久解锁火幻垂钓 · 可捕捉火花仔',
           apply: c => remember(c, fishingPartner, fishingTitle),
+        },
+        {
+          key: 'release',
+          label: '放回浅滩，跟着鱼群探路',
+          detail: '侦察本区 · 本次不解锁垂钓',
+          apply: c => scout(c, chapter),
         },
         pass,
       ],

@@ -1,3 +1,5 @@
+import { trainingLimits } from '@arcadia-eternity/const'
+import { page, scout } from './series'
 import { collect } from '../profile/profile'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import type { Journey } from '../run/state'
@@ -104,11 +106,43 @@ const laboratory: RoadEvent = {
   recruits: [{ species: 'pet_yite', source: '地月 · 实验禁地' }],
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'ground' || !ctx.content.forSpecies('pet_yite')) return
+    const { run } = ctx.current
+    const chips: EventOption[] = []
+    for (const chip of ctx.rng.shuffle(ctx.content.rewards.items.filter(r => r.category === 'chip'))) {
+      for (const key of chip.targets(run)) {
+        const owner = run.team.find(m => m.id === key)!
+        chips.push({
+          key: chip.id + '/' + key,
+          label: owner.name + ' · ' + chip.title,
+          detail: chip.detail,
+          rewardId: chip.id,
+          apply: c => chip.apply(c, key, ctx.content.rewards.benefits(c.run)),
+        })
+        if (chips.length === 2) break
+      }
+      if (chips.length === 2) break
+    }
+    chips.push({
+      key: 'log',
+      label: '读出芯片里的观测记录',
+      detail: '侦察本区剩余野生遭遇',
+      apply: c => scout(c, ctx.chapter),
+    })
     return {
       title: '捣蛋鬼奇遇记',
-      text: '几只伊特抱着研究所的芯片从门后钻出来。',
+      speaker: 'pet_yite',
+      text: '警报一响，伊特撒了一地芯片。它跑出两步又停下，叼起你的鞋带，拼命往门外拽。',
       weight: 8,
-      options: [join(ctx, 'pet_yite', '实验禁地 · 捣蛋鬼奇遇记', 'adopt', '领养伊特')],
+      options: [
+        join(ctx, 'pet_yite', '实验禁地 · 捣蛋鬼奇遇记', 'adopt', '追上去，领养伊特'),
+        page(
+          'chips',
+          '留下检查芯片',
+          '屏幕上亮起一行字：「断电前仅能读取一枚。」门外的脚步声渐渐远了。',
+          chips,
+          chips.length > 1 ? '使用一枚适配芯片或读取观测记录' : '读取观测记录 · 侦察本区',
+        ),
+      ],
     }
   },
 }
@@ -119,11 +153,48 @@ const diet: RoadEvent = {
     const species = 'pet_kadunjiujiu_171'
     if (ctx.camp || ctx.region !== 'grass' || !ctx.content.forSpecies(species)) return
     const guest = join(ctx, species, bridge, 'jog', '陪它跑完最后一圈')
+    const runners: EventOption[] = ctx.current.run.team.flatMap(m => {
+      const room = trainingLimits.effortTotal - Object.values(m.evs).reduce((sum, n) => sum + n, 0)
+      const gain = Math.min(20, room, trainingLimits.effort - m.evs.spe)
+      if (!m.hp || gain <= 0) return []
+      return [
+        {
+          key: 'race-' + m.id,
+          label: m.name + ' · 冲过终点',
+          detail: '速度学习力 +' + gain + ' · 放弃招募',
+          apply: (c: Journey) =>
+            remember(
+              {
+                ...c,
+                run: {
+                  ...c.run,
+                  team: c.run.team.map(t => (t.id === m.id ? { ...t, evs: { ...t.evs, spe: t.evs.spe + gain } } : t)),
+                },
+              },
+              species,
+              bridge,
+            ),
+        },
+      ]
+    })
     return {
       title: '减肥大计',
-      text: '朽木桥上，卡顿啾啾把最后一块蛋糕推到了一边。',
+      text: '朽木桥的终点线上摆着一块蛋糕。卡顿啾啾把它往后推了一米。「再远一点。你们谁肯陪我跑？」',
       weight: 4,
-      options: [{ ...guest, apply: c => remember(guest.apply(c), species, bridge) }],
+      options: [
+        { ...guest, apply: c => remember(guest.apply(c), species, bridge) },
+        ...(runners.length
+          ? [
+              page(
+                'race',
+                '让队员领跑',
+                '「你们尽管冲！明天我就照这个速度练。」卡顿啾啾举起秒表。',
+                runners,
+                '选一名队员提升速度学习力，卡顿啾啾留下训练',
+              ),
+            ]
+          : []),
+      ],
     }
   },
 }

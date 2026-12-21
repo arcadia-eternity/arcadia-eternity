@@ -1,3 +1,4 @@
+import { page } from './series'
 import type { RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
@@ -26,7 +27,7 @@ const post: RoadEvent = {
         {
           key: 'post',
           label: '请羽冠之岛的邮差转交',
-          detail: '下一处营地收到回信',
+          detail: '下一处营地凭双邮戳进入邮务亭，选一份补给',
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), postmark] },
@@ -48,8 +49,33 @@ const postcard: RoadEvent = {
     if (world.region(current.run.path![chapter]).id !== 'fly') return
     return {
       title: '盖了两枚邮戳的回信',
-      text: '信从羽冠之岛寄出，在时镜之岛盖了第二枚邮戳。安吉在钟面旁画了一枚小小的对勾。',
-      options: [{ key: 'read', label: '收起明信片', apply: c => c }],
+      text: '把两枚邮戳对着火光一照，钟楼背后浮出一道小门。安吉在旁边画了个箭头：「邮差换班前，敲两下。」',
+      options: [
+        page(
+          'knock',
+          '敲两下门',
+          '邮差推开小窗。「安吉留了两个包裹，你挑一个，另一个我带给下一班船。」',
+          [
+            {
+              key: 'wind',
+              label: '取走风羽',
+              detail: '下一战首发速度 +1 级',
+              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+            },
+            {
+              key: 'letter-ticket',
+              label: '拆开信封',
+              detail: '普通扭蛋券 ×1',
+              apply: c => ({
+                ...c,
+                profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+              }),
+            },
+          ],
+          '邮务亭 · 风羽或普通扭蛋券',
+        ),
+        { key: 'read', label: '收起明信片，给下一班船留两份', detail: '放弃补给', apply: c => c },
+      ],
     }
   },
 }

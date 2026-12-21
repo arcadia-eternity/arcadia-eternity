@@ -30,6 +30,7 @@ import {
   type WorldDefinition,
 } from '../src'
 import { discoverHeldItems } from '../src/profile/itemDiscoveries'
+import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
 import { openSlots } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
@@ -530,6 +531,13 @@ it('delivers the airfield letter directly or receives the forwarded postcard onc
   expect(sent.profile).toEqual(s.profile)
   const camp = checkpoint({ ...sent, run: { ...sent.run, wins: 10 } })
   expect(roadWindow(game, camp).event?.id).toBe('postcard')
+  const booth = choose(camp, 'knock')
+  expect(booth.run.wins).toBe(10)
+  expect(booth.run.seenEvents).not.toContain('postcard')
+  const ticket = choose(booth, 'letter-ticket')
+  expect(ticket.profile.tickets.regular).toBe(camp.profile.tickets.regular + 1)
+  expect(choose(booth, 'wind').run.tailwind).toBe(true)
+  expect(roadWindow(game, ticket).event).toBeUndefined()
   const read = choose(camp, 'read')
   expect(read.run.spentInvites).toContain('postcard')
   expect(roadWindow(game, read).event).toBeUndefined()
@@ -840,4 +848,109 @@ it('reveals the actual first enemy move on both convoy routes', () => {
     if (phase.kind !== 'battle') throw Error('Missing convoy fight')
     expect(options.find(o => o.key === key)?.skill).toBe(phase.encounter.enemies[0].skills[0])
   }
+})
+
+it('offers a laboratory scan without granting the guest or rerolling after restore', () => {
+  const { c, choose } = sample('yite-research', 'ground')
+  const chips = choose(c, 'chips')
+  expect(chips.run.wins).toBe(c.run.wins)
+  const end = choose(chips, 'log')
+  expect(end.run.scoutedUntil).toBe(40)
+  expect(end.run.team).toHaveLength(c.run.team.length)
+  expect(end.run.wins).toBe(c.run.wins + 1)
+})
+
+it('lets a runner train instead of taking the bridge recruit', () => {
+  const { c, choose } = sample('wooden-bridge', 'grass')
+  const race = choose(c, 'race')
+  const runner = c.run.team[0]
+  const trained = choose(race, 'race-' + runner.id)
+  expect(trained.run.team[0].evs.spe).toBe(runner.evs.spe + 20)
+  expect(trained.run.team).toHaveLength(c.run.team.length)
+  expect(choose(c, 'jog').run.team.at(-1)?.species).toBe('pet_kadunjiujiu_171')
+})
+
+it('offers fire fishing only after learning to bait and keeps the souvenir route separate', () => {
+  const { c } = sample('wooden-bridge', 'grass')
+  const game = prepareExpedition(
+    {
+      config: { ...config, families },
+      groups,
+      world: {
+        ...world,
+        regions: world.regions.map(area =>
+          area.id === 'fire' ? { ...area, common: [{ species: 'pet_qilu', location: '赤链山脉' }] } : area,
+        ),
+      },
+      events: [fishingLesson, event('fire-bait'), event('fire-fishing')],
+    },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const choose = (state: Journey, key: string) => {
+    const road = roadWindow(game, state)
+    road.actions.execute(road.choose(key))
+    return journey(
+      restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, road.actions.checkpoint.state))))
+        .campaign,
+    )
+  }
+  const trained = choose(c, 'complete')
+  const released = choose(c, 'release')
+  expect(released.profile.discoveries).toEqual(c.profile.discoveries)
+  function fire(j: Journey) {
+    const state = { ...j, run: { ...j.run, path: ['grass', 'water', 'fire'] } }
+    for (let i = 22; i <= 26; i++) {
+      state.run.wins = i
+      if (roadWindow(game, state).event?.id === 'fire-bait') return state
+    }
+    throw Error('Missing fire bait')
+  }
+  expect(roadWindow(game, fire(released)).event?.options.some(o => o.key === 'pet_huohuazai')).toBe(false)
+  const encounter = choose(fire(trained), 'pet_huohuazai')
+  expect(encounter.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_huohuazai' }] } })
+  expect(encounter.run.spentInvites).not.toContain('fire-fishing-bait')
+  const bait = choose(fire(trained), 'take')
+  expect(choose(bait, 'record').profile.discoveries?.some(d => d.species === 'pet_mika')).toBe(true)
+})
+
+it.each([
+  ['psychic', '我画你猜', 'redraw'],
+  ['shadow', '月下的骰子', 'roll'],
+  ['ground', '爱上捉迷藏', 'wait'],
+])('replays the %s guest choice on restore', (region, title, choice) => {
+  const game = {
+    ...content,
+    events: [{ ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region }) }],
+  }
+  const campaign = standardCampaign(game, 'guests')
+  const pick = starterOptions(game, campaign.profile, 'dilan').choice
+  const results = new Set<string>()
+  for (let i = 0; i < 160; i++) {
+    const c = launch(game, campaign, 'guest-dialogue-' + i, [pick])
+    c.run.path = ['grass']
+    c.run.wins = openSlots(game.world!, c.run, 2)[0]
+    const start = roadWindow(game, c, 'guest-stories')
+    if (start.event?.title !== title) continue
+    start.actions.execute(start.choose(choice))
+    const middle = start.actions.checkpoint.state
+    const restored = journey(
+      restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, middle)))).campaign,
+    )
+    const next = roadWindow(game, restored)
+    expect(next.event).toEqual(roadWindow(game, middle).event)
+    expect(restored.run.wins).toBe(c.run.wins)
+    const key = next.event!.options[0].key
+    next.actions.execute(next.choose(key))
+    const end = next.actions.checkpoint.state
+    expect(end.run.seenEvents).toEqual(['guest-stories'])
+    if (choice === 'roll') {
+      if (key === 'ticket') expect(end.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+      else expect(end.run).toMatchObject({ tailwind: true, phase: { kind: 'battle' } })
+    } else expect(end.run.team.at(-1)?.species).toBe(choice === 'wait' ? 'pet_dudu' : 'pet_xiaoma')
+    results.add(key)
+    if (choice !== 'roll' || results.size === 2) break
+  }
+  expect(results.size).toBe(choice === 'roll' ? 2 : 1)
 })

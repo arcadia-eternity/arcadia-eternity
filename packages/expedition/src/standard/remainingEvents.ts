@@ -1,3 +1,5 @@
+import { redBaitCatch } from './guestStories'
+import { scout } from './series'
 import type { EventOption, RoadEvent, Stage } from '../world/events'
 import { exits, firstTrialChapter, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -56,7 +58,12 @@ const prophecyArrival: RoadEvent = {
     const site = ctx.world.region(ctx.region).trial
     const at = ctx.openSlots.find(at => at > run.wins)
     const choices: EventOption[] = [pass]
-    if (ctx.chapter >= firstTrialChapter && ctx.region === 'grass' && site?.species === guardianSpecies && at !== undefined) {
+    if (
+      ctx.chapter >= firstTrialChapter &&
+      ctx.region === 'grass' &&
+      site?.species === guardianSpecies &&
+      at !== undefined
+    ) {
       choices.unshift({
         key: 'track',
         label: '前往目灵祭台',
@@ -232,19 +239,30 @@ const bait: RoadEvent = {
       )
     )
       return
+    const red = redBaitCatch(ctx)
     return {
       title: '辛勤鱼饵',
-      text: '渔夫收起渔网，留下一包鱼饵。他说赤链山脉的金鱼小米最喜欢这个味道。',
+      text: '渔夫往钩上撒了一撮金粉。「只剩一根线。钓金鱼小米就把它留在这里，过山时记得回来收竿。」',
       options: [
         {
           key: 'take',
-          label: '收下鱼饵',
-          detail: '经过赤链山脉后可钓到金鱼小米',
+          label: '挂上金粉饵',
+          detail: '经过赤链山脉后收画 · 登记米咔异闻',
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), baitFlag] },
           }),
         },
+        ...(red
+          ? [red]
+          : [
+              {
+                key: 'water',
+                label: '把鱼饵撒向上游',
+                detail: '沿鱼群侦察本区剩余野生遭遇',
+                apply: (c: typeof ctx.current) => scout(c, ctx.chapter),
+              },
+            ]),
         pass,
       ],
     }
