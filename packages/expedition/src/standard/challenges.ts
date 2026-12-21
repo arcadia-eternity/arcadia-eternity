@@ -45,6 +45,19 @@ export function upgrade({ content, current, rng }: EventContext): EventOption[] 
   }
   return []
 }
+const hints: Record<string, string> = {
+  grass: '长腿的稻草人把半册日志藏到背后。「哟呵呵呵，又来替我站岗啦？」',
+  water: '洛水切开净化果实，水源之心露出了石阶。',
+  fire: '麦铁花了四十九天打成的神壶不见了。炉灰里，壶盖还在响。',
+  sand: '汪总管叫你去实验禁地找一本日记。「等等！下去记得开灯！」',
+  ground: '吉吉举起地图，月光下，车辙旁浮出了一弯月纹。',
+  ice: '冰沁神殿里，冰雕胸口那扇小门透出了光。',
+  fly: '萨伯尔兵团捡到三根发光的羽毛，有一根逆风飞向空岛。',
+  wind: '流离街的雷达上，瞳之门的钥匙亮了起来。',
+  bug: '匹喏曹听见石像里有东西在响。是失散的蚀之珠！',
+  psychic: '梵拉请求你进入他的内心，找回昔日并肩作战的伙伴。',
+}
+
 const clues: Record<
   string,
   {
@@ -111,9 +124,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
     id: 'trace-' + region,
     once: 'trace-' + region,
     contracts: true,
-    rare: true,
-    replacePick: region === 'grass',
-    chance: 10,
+    trial: { region, hint: hints[region], wait: def.wait },
     offer(ctx) {
       if (ctx.chapter < firstTrialChapter || ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
       const site = ctx.world.region(region).trial
@@ -319,6 +330,9 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             },
           })
       }
+      if (region === 'wind') {
+        text = '时间的齿轮咬住空间的轮轴，雷达上的光点停了。钥匙在屏幕上转了半圈，整条流离街都眨了一下眼。'
+      }
       if (region === 'bug') {
         text = '镜子裂成两半。一半照着你，一半照着树洞深处。两片往一起凑，裂缝里就渗出一滴药露。'
         stage.detail = '镜面合拢，蚀之珠映出' + name + '。' + detail
@@ -339,7 +353,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         speaker: ['ground', 'sand', 'grass', 'fire', 'fly', 'psychic'].includes(region) ? undefined : site.species,
         title: def.title,
         text,
-        options: region === 'grass' ? [track, ...choices] : [track, ...choices, decline],
+        options: [track, ...choices, decline],
       }
     },
   }

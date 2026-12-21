@@ -107,13 +107,12 @@ const sandBottle: RoadEvent = {
 }
 const guardian: RoadEvent = {
   id: 'false-guardian',
-  followUp: 'trace-grass',
   rare: true,
   allowNoSlot: true,
   offer({ content, world, region, camp, openSlots, current, chapter }) {
     if (camp || region !== 'grass') return
     const trial =
-      current.run.contract?.id === 'trace-grass' && current.run.contract.since === current.run.wins
+      current.run.trialBooking?.id === 'trace-grass' && current.run.trialBooking.since === current.run.wins
         ? world.region(region).trial
         : undefined
     const options: EventOption[] = [

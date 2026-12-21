@@ -5,7 +5,6 @@ import {
   initialFamilies,
   journeyBattleInput,
   launch,
-  marketWindow,
   recallWindow,
   roadWindow,
   standardCampaign,
@@ -13,9 +12,8 @@ import {
   type ExpeditionContent,
   type Journey,
 } from '../packages/expedition/src'
-import { openSlots } from '../packages/expedition/src/world/contracts'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
-import { trialCursor, grassReward } from '../packages/expedition/src/world/events'
+import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
 import { createMember } from '../packages/expedition/src/run/party'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { grow, loadout } from '../packages/expedition/src/world/roster'
@@ -81,12 +79,16 @@ export async function verifyGuardianJourney(
         path.push(exit)
         if (exit !== region) continue
         const base = launch(content, party, seed, starters)
-        const wins = trialCursor(world, { ...base.run, path }, chapter)
-        if (wins === undefined) break
-        const position = { ...base.run, wins, path }
-        const wait = region === 'bug' ? 2 : 1
-        const at = openSlots(world, position).find(n => n >= wins + wait)
-        if (at === undefined || (region === 'bug' && at !== wins + 2)) break
+        const trialPlan = regionalTrial(content, base.run, path)?.plan
+        if (!trialPlan) break
+        const { at: wins, battle: at } = trialPlan
+        const position = {
+          ...base.run,
+          wins,
+          path,
+          trialPlan,
+          eventPace: { gap: 0, history: Array.from({ length: Math.round(wins / 6) }, () => 'story' as const) },
+        }
         const cursor: Journey = { ...base, run: position }
         let grown = base.run
         for (let n = 1; n <= wins; n++) grown = grow(content, { ...grown, wins: n })
@@ -101,10 +103,7 @@ export async function verifyGuardianJourney(
           hp: index === 0 ? 0.7 : 1,
         }))
         const c: Journey = { ...cursor, run: { ...position, team, coins: 1000 } }
-        if (region === 'grass') {
-          c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-          if (!grassReward(content, c)) break
-        } else if (roadWindow(content, c).event?.id !== 'trace-' + region) break
+        if (roadWindow(content, c).event?.id !== 'trace-' + region) break
         if (region === 'psychic') {
           const member = c.run.team[0]
           const [forgotten, ...remaining] = member.skills
@@ -144,35 +143,25 @@ export async function verifyGuardianJourney(
     assert(chapter >= 2 && at >= breaks[2])
     const wins = c.run.wins
     console.log('Guardian route', region, c.run.seed, 'clue after', wins, 'challenge at', at + 1)
-    if (region === 'grass') {
-      const market = marketWindow(content, c)
-      assert(market.clue?.title.includes('半册日志'))
-      assert(!shop(c).run.contract, 'Free reward should not track the clue')
-      const before = market.actions.checkpoint.state.run.phase
-      assert(before.kind === 'reward' && before.offers)
-      const shelf = before.offers.shelf
-      market.actions.execute(market.track())
-      c = save(market.actions.checkpoint.state)
-      assert(c.run.phase.kind === 'reward' && c.run.phase.offers)
-      assert.deepEqual(c.run.phase.offers.free, [])
-      assert.deepEqual(c.run.phase.offers.shelf, shelf)
-      const resumed = marketWindow(content, c)
-      assert(!resumed.actions.canExecute(resumed.track()))
-      c = save(shop(c))
-    } else {
+    {
       assert.equal(roadWindow(content, c).event?.id, id)
       const declined = choose(c, 'decline')
-      assert(!declined.run.contract && !declined.run.nextRageCost)
+      assert(!declined.run.trialBooking && !declined.run.nextRageCost)
       assert(declined.run.spentInvites?.includes(id))
-      assert.equal(roadWindow(content, declined).event, undefined)
+      assert.notEqual(roadWindow(content, declined).event?.id, id)
+      assert.deepEqual(declined.run.eventPace, c.run.eventPace)
+      assert.deepEqual(
+        roadWindow(content, declined).event,
+        roadWindow(content, { ...c, run: { ...c.run, trialPlan: undefined } }).event,
+      )
       assert.equal(proceed(declined).run.phase.kind, 'battle')
-      if (region !== 'fire') {
+      if (region !== 'fire' && region !== 'grass') {
         const option = roadWindow(content, c).event!.options.find(o =>
           region === 'psychic' ? o.rewardId === 'memory-mushroom' : o.key !== 'track' && o.key !== 'decline',
         )
         assert(option, 'Missing immediate alternative for ' + region)
         let immediate = choose(c, option.key)
-        assert(immediate.run.spentInvites?.includes(id) && !immediate.run.contract)
+        assert(immediate.run.spentInvites?.includes(id) && !immediate.run.trialBooking)
         if (['water', 'ground', 'ice', 'bug'].includes(region)) {
           const before = c.run.team.find(m => m.id === option.key)!
           const after = immediate.run.team.find(m => m.id === option.key)!
@@ -212,7 +201,8 @@ export async function verifyGuardianJourney(
         }
       }
       const tracked = choose(c, 'track')
-      assert.equal(tracked.run.wins - wins, (tracked.run.peacefulStops ?? 0) - (c.run.peacefulStops ?? 0))
+      assert.equal(tracked.run.wins, wins)
+      assert.deepEqual(tracked.run.eventPace, c.run.eventPace)
       if (region === 'sand') {
         assert.equal(tracked.run.coins, c.run.coins)
         assert.deepEqual(tracked.run.team, c.run.team)
@@ -221,8 +211,8 @@ export async function verifyGuardianJourney(
       c = tracked
     }
     const species = world.region(region).trial!.species
-    assert.equal(c.run.contract?.id, id)
-    assert.equal(c.run.contract.stages[0].at, at)
+    assert.equal(c.run.trialBooking?.id, id)
+    assert.equal(c.run.trialBooking.stages[0].at, at)
     assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
     if (region === 'fire') assert.equal(c.run.nextRageCost, 15)
     if (region === 'bug') assert.equal(at - wins, 2)
@@ -275,7 +265,7 @@ export async function verifyGuardianJourney(
     assert.equal(road.event?.speaker, species)
     const cancelled = choose(c, 'decline')
     assert.deepEqual(cancelled.run.team, c.run.team)
-    assert(!cancelled.run.contract && !roadWindow(content, cancelled).event)
+    assert(!cancelled.run.trialBooking && !roadWindow(content, cancelled).event)
     assert.deepEqual(
       roadWindow(content, cancelled).offers[0].stop,
       schedule(world, cancelled.run, cancelled.run.path!)[0],
@@ -294,17 +284,35 @@ export async function verifyGuardianJourney(
         ...m,
         ivs: individualValueSpread(31),
         evs,
-        ...(region === 'wind' && { hp: 1, skills: loadout(content.index, m.species, m.level, true) }),
+        hp: 1,
+        skills: loadout(content.index, m.species, m.level, true),
       }
     })
     c = save({ ...c, run: { ...c.run, team } })
-    const leads: Record<string, string> = { water: 'pet_xiuluosi', fire: 'pet_laaoye', fly: 'pet_dianyite' }
+    const leads: Record<string, string> = {
+      grass: 'pet_xiuluosi',
+      water: 'pet_xiuluosi',
+      fire: 'pet_dilante',
+      sand: 'pet_laaoye',
+      bug: 'pet_xiuluosi',
+      fly: 'pet_dianyite',
+    }
     const leader = team.find(m => m.species === (leads[region] ?? 'pet_dilante'))!
     if (leader.id !== c.run.lead) {
       const lineup = roadWindow(content, c)
       lineup.actions.execute(lineup.lead(leader.id))
       c = save(lineup.actions.checkpoint.state)
     }
+    // Train the party for the stacking debuffs in the claw and mirror trials.
+    if (['sand', 'bug'].includes(region))
+      c = save({
+        ...c,
+        run: {
+          ...c.run,
+          nextRage: 30,
+          team: c.run.team.map(m => ({ ...m, partnerGems: { survival: 1, berserk: 1 } })),
+        },
+      })
     const trial = choose(c, 'accept')
     assert.deepEqual(trial.run.team, c.run.team)
     assert(trial.run.phase.kind === 'battle')

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import ExpeditionImage from './ExpeditionImage.vue'
-
 import ItemIcon from './ItemIcon.vue'
 import VictoryNews from './VictoryNews.vue'
 import { rewardIcon } from './itemArt'
@@ -23,7 +21,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges, stats } from './labels'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
-const emit = defineEmits<{ change: [next: Journey]; openClue: [] }>()
+const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => marketWindow(props.content, props.current))
 const state = computed(() => market.value.actions.checkpoint.state)
 const board = computed(() => {
@@ -394,15 +392,6 @@ const otherTargets = computed(() =>
       </ExpeditionBag>
     </ExpeditionSelection>
     <div class="exp-options spoils">
-      <button
-        v-if="!preserving && !repainting && market.clue && market.actions.canExecute(market.track())"
-        class="epic"
-        @click="emit('openClue')"
-      >
-        <ExpeditionImage asset="oracle" class="art" alt="" /><span
-          ><em>用本次奖励换取线索</em><b>{{ market.clue.title }}</b></span
-        >
-      </button>
       <el-tooltip
         v-for="r in rewards"
         :key="rewardId(r)"

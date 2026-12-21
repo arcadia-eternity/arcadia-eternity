@@ -1,10 +1,11 @@
-import { validateContract, due, promisedMember } from './contracts'
+import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
 import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
+import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
-import { chapterFor, routeExits, savedStops, schedule } from './schedule'
+import { firstTrialChapter, chapterFor, routeExits, savedStops, schedule } from './schedule'
 import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
@@ -26,6 +27,25 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   )
     throw Error('Invalid path')
   if (r.recruited) for (const family of r.recruited) content.family(family)
+  const plan = r.trialPlan
+  if (plan) {
+    const chapter = path.length - 1
+    const trial = content.events.find(e => e.id === plan.id)?.trial
+    if (
+      !r.contracts ||
+      r.trialBooking ||
+      !trial ||
+      chapter < firstTrialChapter ||
+      trial.region !== path[chapter] ||
+      plan.at < r.wins ||
+      r.spentInvites?.includes(plan.id) ||
+      r.contract?.stages.some(s => s.at === plan.battle) ||
+      !trialPositions(openSlots(world, r, breaks[chapter] + 1), trial.wait).some(
+        p => p.at === plan.at && p.battle === plan.battle,
+      )
+    )
+      throw Error('Invalid regional trial plan')
+  }
   validateContract(content, world, r)
   const ordinary = (wins: number, species: string) => {
     if (!wins || wins > r.wins || wins > 56) return false

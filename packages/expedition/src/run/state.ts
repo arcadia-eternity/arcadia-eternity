@@ -123,6 +123,8 @@ export const runSchema = z
       .optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),
+    trialPlan: z.strictObject({ id, at: count.max(55), battle: count.max(55) }).optional(),
+    trialBooking: contract.optional(),
     storyFlags: z
       .array(id)
       .max(56)

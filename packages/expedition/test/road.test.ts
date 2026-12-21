@@ -25,9 +25,9 @@ import {
   type WorldDefinition,
   type RoadEvent,
 } from '../src'
-import { GameRng } from '@arcadia-eternity/battle/engine'
+import { regionalTrial, trialChance, trialPositions } from '../src/world/regionalTrial'
 import { identity } from '../src/run/party'
-import { openSlots } from '../src/world/contracts'
+import { openSlots, reserve } from '../src/world/contracts'
 import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
@@ -916,11 +916,79 @@ it('exposes the selected encounter location before a player picks an option', ()
   expect(roadWindow(route, c, 'site-test').event).toMatchObject({ id: 'site-test', location: '实验室' })
 })
 
+it('keeps a marked exit through restore and shares the clue stop with a regular event', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const route = register(spec, [
+    ...standardEvents(new Map()).filter(e => e.trial && north.includes(e.trial.region)),
+    {
+      id: 'ordinary',
+      offer: ({ camp }) =>
+        camp ? undefined : { title: '路人', text: '借过', options: [{ key: 'go', label: '走', apply: c => c }] },
+    },
+  ])
+  const c = start()
+  c.run.contracts = 1
+  c.run.wins = 10
+  c.run.eventPace = { gap: 25, history: [] }
+  for (let i = 0; i < 100; i++) {
+    c.run.seed = 'marked-' + i
+    c.run.path = exits(route.world!, c.run.seed, [])
+    const road = roadWindow(route, c)
+    const marked = road.offers.find(o => o.trial)
+    if (!marked?.trial) continue
+    expect(marked.trial.hint).toBeTruthy()
+    road.actions.execute(road.proceed(marked.key))
+    const entered = road.actions.checkpoint.state
+    const saved = checkpointFor(route, owner, 1, entered)
+    const next = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+    const plan = marked.trial.plan
+    expect(next.run.trialPlan).toEqual(plan)
+    next.run.phase = { kind: 'road' }
+    next.run.wins = plan.at
+    const clue = roadWindow(route, next)
+    expect(clue.event?.id).toBe(plan.id)
+    expect(clue.actions.canExecute(clue.proceed(clue.offers[0].key))).toBe(false)
+    const task = reserve(next.run, 'ordinary', 'go', {
+      stages: [{ at: plan.at, title: '约战', detail: '切磋', location: '路口', roster: ['pet_qilu'], optional: true }],
+    })
+    const parallel = roadWindow(route, { ...next, run: { ...next.run, contract: task } })
+    expect(parallel.event?.id).toBe(plan.id)
+    parallel.actions.execute(parallel.choose('track'))
+    const both = parallel.actions.checkpoint.state
+    expect(both.run.contract).toEqual(task)
+    expect(both.run.trialBooking?.stages[0].at).toBe(plan.battle)
+    const due = roadWindow(route, journey(restore(route, owner, checkpointFor(route, owner, 2, both)).campaign))
+    expect(due.event?.id).toBe('ordinary')
+    due.actions.execute(due.choose('decline'))
+    expect(due.actions.checkpoint.state.run.trialBooking).toEqual(both.run.trialBooking)
+    const decline = roadWindow(route, next)
+    decline.actions.execute(decline.choose('decline'))
+    const passed = decline.actions.checkpoint.state
+    expect(passed.run.spentInvites).toContain(plan.id)
+    expect(passed.run.trialPlan).toBeUndefined()
+    expect(passed.run.eventPace).toEqual(c.run.eventPace)
+    expect(roadWindow(route, passed).event?.id).toBe('ordinary')
+    clue.actions.execute(clue.choose('track'))
+    const booked = clue.actions.checkpoint.state
+    expect(booked.run.wins).toBe(plan.at)
+    expect(booked.run.trialBooking?.stages[0].at).toBe(plan.battle)
+    expect(booked.run.eventPace).toEqual(c.run.eventPace)
+    expect(roadWindow(route, booked).event?.id).toBe('ordinary')
+    booked.run.wins = plan.battle
+    const challenge = roadWindow(route, booked)
+    expect(challenge.contract?.arrived).toBe(true)
+    challenge.actions.execute(challenge.choose('decline'))
+    expect(roadWindow(route, challenge.actions.checkpoint.state).event?.id).toBe('ordinary')
+    return
+  }
+  throw Error('No marked exit')
+})
+
 it('boosts eligible rare events without raising the independent clue threshold', () => {
   const option = { key: 'leave', label: '离开', apply: (state: ReturnType<typeof start>) => state }
   const offer = (title: string) => ({ title, text: title, options: [option] })
   const events: RoadEvent[] = [
-    { id: 'trace-test', rare: true, chance: 10, offer: ctx => (ctx.camp ? undefined : offer('线索')) },
+    { id: 'trace-fire', trial: { region: 'fire', hint: '神壶' }, offer: () => offer('线索') },
     { id: 'rare-test', rare: true, offer: () => offer('稀有') },
     { id: 'common-test', offer: () => offer('普通') },
   ]
@@ -939,15 +1007,20 @@ it('boosts eligible rare events without raising the independent clue threshold',
       ).length,
   )
   expect(counts[1]).toBeGreaterThan(counts[0])
-  const boundary = Array.from({ length: 96 }, (_, i) => 'trace-' + i).find(seed => {
-    const event = identity(seed, 'event', 0, origin(seed)[0])
-    const draw = new GameRng(identity(event, 'trace-test', 'trace')).nextInt(1, 10000)
-    return draw > 1000 && draw <= 1750
-  })!
-  expect(boundary).toBeDefined()
-  const scheduled = new GameRng(identity(boundary, 'event', 0, origin(boundary)[0])).nextInt(2, 5)
-  expect(road(boundary, scheduled, 0).event?.id).not.toBe('trace-test')
-  expect(road(boundary, scheduled, 3).event?.id).not.toBe('trace-test')
+  const path = ['grass', 'fire']
+  const clues = (radar: number) =>
+    Array.from(
+      { length: 120 },
+      (_, i) => regionalTrial(route, { ...c.run, contracts: 1, seed: 'trace-' + i, relics: { radar } }, path)?.plan,
+    )
+  expect(clues(0).some(Boolean)).toBe(true)
+  expect(clues(3)).toEqual(clues(0))
+  expect(trialChance(c.run, ['grass'], false)).toBe(0)
+  expect(trialChance(c.run, path, false)).toBe(15)
+  expect(trialChance(c.run, areas, false)).toBe(35)
+  expect(trialChance(c.run, areas, true)).toBe(43.75)
+  expect(trialChance({ ...c.run, spentInvites: ['trace-bug'] }, areas, false)).toBe(15)
+  expect(trialPositions([10, 11, 13], 2)).toEqual([{ at: 11, battle: 13 }])
 })
 
 it('keeps standard encounters close to a starter growing without items', () => {

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { launch, standardCampaign, starterOptions, type ExpeditionContent, type Run } from '../packages/expedition/src'
 import { drawStory } from '../packages/expedition/src/run/party'
+import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
+import { roadWindow } from '../packages/expedition/src/world/road'
 import { eventActions } from '../packages/expedition/src/world/events'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
@@ -29,6 +31,7 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
       path,
       team: base.run.team.map(m => ({ ...m, hp: 0.7 })),
     }
+    let trials = 0
     const hits = new Set<number>()
     const guests = new Set<string>()
     let last = -1,
@@ -37,10 +40,20 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
     for (let chapter = 0; chapter < 6; chapter++) {
       const region = exits(world, seed, path)[0]
       path.push(region)
+      run.trialPlan = regionalTrial(content, run, path)?.plan
 
       const start = hits.size
       for (let wins = breaks[chapter] + 1; wins < breaks[chapter + 1]; wins++) {
         run = { ...run, wins }
+        if (run.trialPlan?.at === wins) {
+          const road = roadWindow(content, { ...base, run })
+          assert.equal(road.event?.id, run.trialPlan.id)
+          road.actions.execute(road.choose('decline'))
+          run = road.actions.checkpoint.state.run
+          trials++
+          add('trial/' + region)
+          add('trials')
+        }
         const a = eventActions(content, world, { ...base, run }, () => {
           throw Error('Preview only')
         })
@@ -49,10 +62,7 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
         if (run.eventPace !== previous.eventPace) eligible++
         const id = a.event?.id ?? (run.seenEvents !== previous.seenEvents ? run.seenEvents?.at(-1) : undefined)
         if (!id) continue
-        if (id.startsWith('trace-')) {
-          add('trials')
-          continue
-        }
+        assert(!id.startsWith('trace-'))
         hits.add(wins)
         longest = Math.max(longest, wins - last - 1)
         last = wins
@@ -68,6 +78,7 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
     }
     assert.equal(run.eventPace!.history.length, hits.size)
     for (const group of run.eventPace!.history) add('group/' + group)
+    add('trialsPerRun/' + trials)
     add('eligible/' + eligible)
     add('total', hits.size)
     add('count/' + hits.size)

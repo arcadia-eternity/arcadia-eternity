@@ -25,7 +25,7 @@ export function restoreEventPace(content: ExpeditionContent, run: Run) {
       if (reply) run.seenEvents = run.seenEvents?.map(key => (key === id ? 'reply/' + reply.split('/')[0] : key))
     }
     const event = content.events.find(e => e.id === id)
-    if (event && !event.chance && !event.milestone && !event.repeatable) pace.history.push(event.group ?? 'story')
+    if (event && !event.trial && !event.milestone && !event.repeatable) pace.history.push(event.group ?? 'story')
   }
   run.eventPace = pace
 }

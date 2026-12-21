@@ -1,6 +1,7 @@
 import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
 import { initialEventPace } from './eventPacing'
+import { regionalTrial } from './regionalTrial'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
@@ -84,6 +85,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
+      const trial = path.length > c.run.path!.length ? regionalTrial(content, c.run, path) : undefined
       const area = chapter < 6 ? world.region(path[chapter]) : undefined
       const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
       const enemy = bonuses.scan && stop.kind === 'wild' ? encounterFor(content, c.run, stop).enemies[0] : undefined
@@ -113,6 +115,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       return {
         key,
         path,
+        trial,
         stop,
         scouted,
         preview,
@@ -124,16 +127,18 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     }),
   )
   const bindings = new Map(
-    offers.map(o => [o.key, { path: [...o.path], encounter: encounterFor(content, c.run, o.stop) }]),
+    offers.map(o => [o.key, { path: [...o.path], trial: o.trial, encounter: encounterFor(content, c.run, o.stop) }]),
   )
   const proceed = defineAction(
     'road.proceed',
     z.tuple([id]),
     (state: Journey, key) => {
       const choice = bindings.get(key)!
-      return enterBattle({ ...state, run: { ...skip(state.run), path: choice.path } }, choice.encounter)
+      const run = { ...skip(state.run), path: choice.path }
+      if (choice.path.length > state.run.path!.length) run.trialPlan = choice.trial?.plan
+      return enterBattle({ ...state, run }, choice.encounter)
     },
-    { canExecute: (_, key) => !c.run.eventPage && !occupiesSlot && bindings.has(key) },
+    { canExecute: (_, key) => !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -142,8 +147,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       ...state,
       run: {
         ...state.run,
-        contract: undefined,
-        visit: { wins: state.run.wins, id: contract!.id, choice: 'decline' },
+        ...(contract!.trial
+          ? { trialBooking: undefined }
+          : {
+              contract: undefined,
+              visit: { wins: state.run.wins, id: contract!.id, choice: 'decline' },
+            }),
       },
     }),
     { canExecute: state => state.run === c.run && contract?.stage.optional === true && !contract.arrived },
@@ -182,7 +191,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         : [],
     }
   }
-  const { choose, event, skip, occupiesSlot } = eventActions(
+  const { choose, event, skip, occupiesSlot, trialPrompt } = eventActions(
     content,
     world,
     c,
@@ -223,6 +232,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     state =>
       state.run.phase.kind !== 'road' ||
       state.run.visit !== c.run.visit ||
+      state.run.seenEvents !== c.run.seenEvents ||
+      state.run.trialBooking !== c.run.trialBooking ||
       state.run.eventPage !== c.run.eventPage ||
       state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )

@@ -36,8 +36,8 @@ export function routeExits(world: World, run: Run, path: string[], all: boolean)
     : options
 }
 
-// Chapters are zero based. New regional trials unlock after the first 20 wins.
-export const firstTrialChapter = 2
+// The opening region has no regional trial.
+export const firstTrialChapter = 1
 
 export function chapterFor(wins: number) {
   const next = breaks.findIndex(start => start > wins)

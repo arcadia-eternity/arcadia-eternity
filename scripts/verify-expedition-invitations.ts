@@ -8,7 +8,6 @@ import {
   joiningMember,
   journey,
   launch,
-  marketWindow,
   recallWindow,
   restore,
   roadWindow,
@@ -18,11 +17,11 @@ import {
   type Journey,
 } from '../packages/expedition/src'
 import { breaks } from '../packages/expedition/src/world/registry'
-import { trialCursor, grassReward } from '../packages/expedition/src/world/events'
+import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
-import { promisedMember } from '../packages/expedition/src/world/contracts'
+import { openSlots, promisedMember } from '../packages/expedition/src/world/contracts'
 
 // Enumerate actual seeded event choices separately from ordinary wild pools.
 // Stage the same legal starter with a wound and a forgotten move so both
@@ -81,9 +80,10 @@ export function verifyInvitations(content: ExpeditionContent) {
       const options = exits(world, seed, path)
       const region = options[i % options.length]
       path.push(region)
-      const wins = trialCursor(world, { ...staged.run, path }, chapter)
+      const trialPlan = regionalTrial(content, staged.run, path)?.plan
+      const wins = trialPlan?.at ?? openSlots(world, { ...staged.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
-      const c = { ...staged, run: { ...staged.run, path: [...path], wins } }
+      const c = { ...staged, run: { ...staged.run, path: [...path], wins, trialPlan } }
       const road = roadWindow(content, c)
       if (road.event?.id === 'quest-leads') {
         const title = road.event.title
@@ -97,48 +97,28 @@ export function verifyInvitations(content: ExpeditionContent) {
         leadsSeen.add(title)
         continue
       }
-      const reward: Journey = { ...c, run: { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } } }
-      const page = region === 'grass' ? grassReward(content, reward) : undefined
-      if (chapter < 2) {
-        assert(!page && !road.event?.id.startsWith('trace-'))
+      if (chapter < 1) {
+        assert(!road.event?.id.startsWith('trace-'))
         const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
         const trial = world.region(region).trial
         if (trial)
           assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
       }
       let selected: Journey
-      if (page) {
-        const market = marketWindow(content, reward)
-        const before = market.actions.checkpoint.state.run.phase
-        assert(before.kind === 'reward' && before.offers)
-        if (!patrol && page.choices.some(o => o.key === 'patrol')) {
-          const alt = marketWindow(content, reward)
-          assert(!alt.actions.canExecute(alt.readPage('missing')))
-          alt.actions.execute(alt.readPage('patrol'))
+      if (road.event?.id === 'trace-grass') {
+        if (!patrol && road.event.options.some(o => o.key === 'patrol')) {
+          const alt = roadWindow(content, c)
+          alt.actions.execute(alt.choose('patrol'))
           const route = restored(alt.actions.checkpoint.state)
           assert.equal(route.run.scoutedUntil, breaks[chapter + 1])
-          assert.equal(route.run.forfeitPick, wins)
-          assert(route.run.phase.kind === 'reward' && route.run.phase.offers)
-          assert.deepEqual(route.run.phase.offers.free, [])
-          assert.deepEqual(route.run.phase.offers.shelf, before.offers.shelf)
-          assert(!alt.actions.canExecute(alt.track()))
-          assert(!alt.actions.canExecute(alt.readPage('patrol')))
+          assert.equal(route.run.forfeitPick, undefined)
+          assert(route.run.trialBooking!.stages[0].at > trialPlan!.battle)
           patrol = true
         }
-        assert(market.actions.canExecute(market.track()))
-        market.actions.execute(market.track())
-        const taken = restored(market.actions.checkpoint.state)
-        assert.equal(taken.run.forfeitPick, wins)
-        assert(taken.run.phase.kind === 'reward' && taken.run.phase.offers)
-        assert.deepEqual(taken.run.phase.offers.free, [])
-        assert.deepEqual(taken.run.phase.offers.shelf, before.offers.shelf)
-        const resumed = marketWindow(content, taken)
-        assert(!resumed.actions.canExecute(resumed.track()))
-        const supply = resumed.buy('potion', taken.run.team[0].id, 'supply')
-        assert(resumed.actions.canExecute(supply))
-        resumed.actions.execute(supply)
-        resumed.actions.execute(resumed.pass())
-        selected = restored(resumed.actions.checkpoint.state)
+        road.actions.execute(road.choose('track'))
+        selected = restored(road.actions.checkpoint.state)
+        assert.equal(selected.run.wins, wins)
+        assert.equal(selected.run.forfeitPick, undefined)
       } else {
         const e = road.event
         if (e?.id === 'guest-stories') {
@@ -243,10 +223,10 @@ export function verifyInvitations(content: ExpeditionContent) {
           const option = branch.event!.options.find(o => o.key.startsWith(route[1]))!
           branch.actions.execute(branch.choose(option.key))
           const booked = restored(branch.actions.checkpoint.state)
-          assert.equal(booked.run.contract?.id, e.id)
+          assert.equal(booked.run.trialBooking?.id, e.id)
           if (region === 'fire') {
             assert.equal(booked.run.nextRageCost, undefined)
-            assert(booked.run.contract!.stages[0].at > wins + 1)
+            assert(booked.run.trialBooking!.stages[0].at > wins + 1)
           } else if (region === 'fly') {
             assert.equal(booked.run.phase.kind, 'battle')
             assert.equal(booked.run.tailwind, true)
@@ -254,7 +234,7 @@ export function verifyInvitations(content: ExpeditionContent) {
             assert.equal(booked.run.nextRageCost, 15)
             const recall = recallWindow(content, booked)
             recall.actions.execute(recall.stop())
-            assert.deepEqual(restored(recall.actions.checkpoint.state).run.contract, booked.run.contract)
+            assert.deepEqual(restored(recall.actions.checkpoint.state).run.trialBooking, booked.run.trialBooking)
           }
           routes.delete(e.id)
         }
@@ -264,14 +244,14 @@ export function verifyInvitations(content: ExpeditionContent) {
         selected = road.actions.checkpoint.state
         if (e.id === 'purgatory-invitation') doors.add(e.title)
       }
-      const stages = selected.run.contract!.stages
+      const stages = (selected.run.trialBooking ?? selected.run.contract)!.stages
       const target = stages.at(-1)!
       assert(target.recruit)
       if (seen.has(target.recruit)) continue
       const cursor = restored(selected)
       assert(target.at < breaks[chapter + 1] - 1)
-      if (region === 'fire' && cursor.run.contract?.id === 'trace-fire') assert.equal(cursor.run.nextRageCost, 15)
-      if (region === 'bug' && cursor.run.contract?.id === 'trace-bug') assert(target.at >= wins + 2)
+      if (region === 'fire' && cursor.run.trialBooking?.id === 'trace-fire') assert.equal(cursor.run.nextRageCost, 15)
+      if (region === 'bug' && cursor.run.trialBooking?.id === 'trace-bug') assert(target.at >= wins + 2)
       let action = cursor
       if (cursor.run.wins !== target.at || cursor.run.phase.kind === 'road') {
         const arrival: Journey = { ...cursor, run: { ...cursor.run, wins: target.at, phase: { kind: 'road' } } }
@@ -335,7 +315,7 @@ function verifySharedPurgatoryProgress(content: ExpeditionContent, restored: (st
       const options = exits(world, seed, path)
       const region = options[(i + chapter) % options.length]
       path.push(region)
-      const wins = trialCursor(world, { ...base.run, path }, chapter)
+      const wins = openSlots(world, { ...base.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
       const candidate = {
         ...base,
@@ -389,7 +369,7 @@ function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) =
     const c = launch(content, start, seed, [pick])
     c.run.path = path
     c.run.team[0].hp = 0.25
-    const wins = trialCursor(world, c.run, 1)
+    const wins = openSlots(world, c.run, breaks[1] + 2)[0]
     if (wins === undefined) continue
     c.run.wins = wins
     const id = 'prophecy-fragments'

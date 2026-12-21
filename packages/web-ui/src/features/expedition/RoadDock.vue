@@ -334,6 +334,7 @@ function dismissBubble(key: string) {
           <small v-if="reveal"
             >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
           >
+          <small v-if="o.trial" class="trial-hint">{{ o.trial.hint }}</small>
           <small v-if="reveal && o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
         </button>
       </div>
@@ -419,6 +420,7 @@ function dismissBubble(key: string) {
                 >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
               ></small
             >
+            <small v-if="offer.trial && road.offers.length === 1" class="trial-hint">{{ offer.trial.hint }}</small>
             <small v-if="offer.scout">{{ offer.scout }}</small>
             <small v-if="offer.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
             <small v-if="offer.scouted?.length"
@@ -495,6 +497,11 @@ function dismissBubble(key: string) {
   align-items: center;
   gap: 0.5em;
   min-height: 44px;
+}
+.trial-hint {
+  color: #ffdf92;
+  white-space: normal;
+  line-height: 1.4;
 }
 .route-cards {
   display: grid;
