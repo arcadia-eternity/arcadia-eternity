@@ -290,6 +290,16 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
+    if (e.loaners) {
+      const result = roundTrip(content, await fight(host, content, c))
+      assert.equal(result.run.wins, c.run.wins)
+      assert.deepEqual(result.run.team, c.run.team)
+      assert.deepEqual(result.profile, c.profile)
+      const road = roadWindow(content, result)
+      road.actions.execute(road.choose(result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
+      c = roundTrip(content, road.actions.checkpoint.state)
+      continue
+    }
     const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
     if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
     trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)

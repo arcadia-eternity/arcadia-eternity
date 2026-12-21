@@ -61,8 +61,16 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   }
   if (r.visit && (r.visit.wins > r.wins || !content.events.some(e => e.id === r.visit?.id)))
     throw Error('Invalid event visit')
+  const visit = r.visit
+  const match = visit && visit.wins === r.wins ? content.events.find(e => e.id === visit.id)?.friendly : undefined
+  const friendly = match && match.choice === visit?.choice && r.seenEvents?.includes(visit.id) ? match : undefined
+  if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
+    if (r.phase.encounter.loaners || friendly) {
+      if (!friendly || saved !== JSON.stringify(friendly.build(content, r))) throw Error('Invalid friendly roster')
+      return
+    }
     const battle = eventBattle(content, world, r)
     const stops = battle ? [battle] : savedStops(world, r, path)
     if (!stops.some(s => JSON.stringify(encounterFor(content, r, s)) === saved))

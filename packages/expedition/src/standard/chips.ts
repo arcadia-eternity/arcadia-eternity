@@ -6,7 +6,7 @@ import { selectLoadout } from '../world/slots'
 
 // ItemConfig 200301–305, 200308–312, 200331–333, 200352, 200360,
 // 200368, 206541, 206547, 206556. Only explicit family branches are eligible.
-const yiteStones = new Map([
+export const yiteStones: ReadonlyMap<string, string> = new Map([
   ['pet_fengyite', '飓风'],
   ['pet_dianyite', '闪电'],
   ['pet_bingyite', '冰霜'],

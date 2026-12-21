@@ -62,6 +62,7 @@ const events = new Map<string, Scenery>([
   ['quest-leads', { place: spring, actor: fisher }],
   ['fire-bait', { backdrop: 'bg:fire' }],
   ['fire-fishing', { backdrop: 'bg:fire' }],
+  ['yite-brawl', { place: plaza, species: 'pet_zhanyite' }],
   ['yite-research', { backdrop: 'bg:laboratory', species: 'pet_yite' }],
   ['wooden-bridge', { place: lake, species: 'pet_kadunjiujiu_171' }],
   ['sand-shock', { place: track, species: 'pet_shayite' }],

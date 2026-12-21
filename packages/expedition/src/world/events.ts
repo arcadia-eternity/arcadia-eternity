@@ -11,7 +11,7 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
-import type { Journey, Run } from '../run/state'
+import { enterBattle, type Journey, type Run, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import type { RegionalTrial } from './regionalTrial'
 import { chapterFor, schedule, type Stop } from './schedule'
@@ -20,6 +20,7 @@ export interface EventOption {
   // Intermediate choices only navigate. Effects run once, on the terminal choice.
   next?: { text: string; options: EventOption[]; speaker?: string }
   chip?: { member: string; species: string }
+  disabled?: boolean
   contract?: Booking
   key: string
   label: string
@@ -48,6 +49,8 @@ export interface RoadEvent {
   replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
+  // The match replaces neither the scheduled opponent nor the expedition party.
+  friendly?: { choice: string; build: (content: ExpeditionContent, run: Run) => Encounter }
   trial?: RegionalTrial
   contracts?: boolean
   once?: string
@@ -118,13 +121,14 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
 function drawRoot(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
   const pending = reservation(run)
+  const result = run.visit?.wins === run.wins && run.visit.result ? run.visit.id : undefined
   const plan = run.trialPlan
   const trial = forcedEvent
     ? content.events.find(e => e.id === forcedEvent && e.trial)?.id
     : plan?.at === run.wins && !run.spentInvites?.includes(plan.id)
       ? plan.id
       : undefined
-  if (!trial && ((pending && (!pending.trial || pending.arrived)) || run.visit?.wins === run.wins)) return
+  if (!result && !trial && ((pending && (!pending.trial || pending.arrived)) || run.visit?.wins === run.wins)) return
   if (!run.wins || run.wins > breaks[6]) return
   const next = chapterFor(run.wins)
   const camp = breaks[next] === run.wins
@@ -144,7 +148,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
           .map(def => def.id)
       : [],
   )
-  if (!forcedEvent && !scheduled && !trial && !milestones.size) return
+  if (!result && !forcedEvent && !scheduled && !trial && !milestones.size) return
   const luck = content.companions.benefits(run).lucky ? 25 : 0
   // Radar improves the weighted pool of eligible events. Trace rolls have their own gate.
   const discovery = content.rewards.benefits(run).discovery + luck
@@ -157,9 +161,9 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         trial ? !run.contract?.stages.some(stage => stage.at === at) : at !== protectedAt,
       )
   const pool = content.events.flatMap(def => {
-    const requested = forcedEvent ?? trial
+    const requested = result ?? forcedEvent ?? trial
     if (requested ? def.id !== requested : def.trial || (!scheduled && !milestones.has(def.id))) return []
-    if (!def.repeatable && run.seenEvents?.includes(def.id)) return []
+    if (!result && !def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
     if (!eligible && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
     const offer = def.offer({
@@ -202,16 +206,17 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         options,
         id: def.id,
         group: def.group ?? 'story',
-        ordinary: !camp && !def.trial && !milestones.has(def.id),
+        friendly: def.friendly,
+        ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
         trial: !!def.trial,
         once: def.once,
-        repeatable: def.repeatable,
+        repeatable: !!result || def.repeatable,
         milestone: !!def.trial || (milestones.has(def.id) && !def.replacesWild),
         weight: def.rare ? 100 + discovery : 100,
       },
     ]
   })
-  if (forcedEvent || trial) return pool[0]
+  if (result || forcedEvent || trial) return pool[0]
   const milestone = pool.find(offer => milestones.has(offer.id))
   if (milestone) return milestone
   if (!pool.length) return
@@ -295,7 +300,7 @@ export function eventActions(
     }
     return run
   }
-  const options = new Map(encounter?.options.map(o => [o.key, o]))
+  const options = new Map(encounter?.options.filter(o => !o.disabled).map(o => [o.key, o]))
   const choose = defineAction(
     'road.event',
     z.tuple([id]),
@@ -313,6 +318,11 @@ export function eventActions(
       }
       const base = state.run.eventPage ? { ...state, run: { ...state.run, eventPage: undefined } } : state
       const next = resolveOption(content, world, base, encounter!, option)
+      if (encounter!.friendly) {
+        if (!state.run.visit?.result && key === encounter!.friendly.choice)
+          return enterBattle(next, encounter!.friendly.build(content, next.run))
+        return next
+      }
       if (encounter!.trial && next.run.trialBooking?.stages[0].at !== next.run.wins) return next
       const stop = eventBattle(content, world, next.run)
       if (stop && !due(next.run)?.optional) return engage(next, stop)

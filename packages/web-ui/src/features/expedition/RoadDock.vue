@@ -369,7 +369,8 @@ function dismissBubble(key: string) {
             </template>
             <div :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
-                <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" /> 返回营地选项
+                <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
+                {{ event.id === 'camp' ? '返回营地选项' : '返回奖品选项' }}
               </button>
               <template v-else>
                 <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">

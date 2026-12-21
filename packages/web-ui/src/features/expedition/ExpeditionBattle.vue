@@ -91,6 +91,10 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const friendlyName =
+  departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
+    ? departure.run.phase.encounter.id
+    : undefined
 const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
@@ -310,10 +314,11 @@ onBeforeUnmount(() => {
     </template>
     <template #progress>
       <div ref="progress" class="expedition-progress">
-        <span
+        <span v-if="friendlyName">{{ friendlyName }}</span>
+        <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
-        <progress aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+        <progress v-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
       </div>
     </template>
     <template #commands="{ tab, actions, submit, close }">

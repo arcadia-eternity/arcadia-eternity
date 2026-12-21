@@ -1710,3 +1710,108 @@ it('only combines recall and a psychic invitation for a forgotten move', () => {
   expect(memory.apply(ctx.current).run).toMatchObject({ recall: { member: member.id, remaining: 1 }, nextRageCost: 15 })
   expect(memory.contract?.stages[0].optional).toBe(true)
 })
+
+it.each([true, false])('settles the borrowed Yite team without spending a route stop (won %s)', async won => {
+  const { game, c, choose, reload } = sample('yite-brawl', 'grass')
+  c.run.team[0].hp = 0.45
+  c.run.nextRage = 30
+  c.run.tailwind = true
+  const pass = choose(c, 'pass')
+  expect(pass.run.wins).toBe(c.run.wins)
+  expect(roadWindow(game, pass).event).toBeUndefined()
+  const entered = choose(c, 'play')
+  const input = journeyBattleInput(game, entered)
+  if (entered.run.phase.kind !== 'battle') throw Error()
+  const { loaners, enemies } = entered.run.phase.encounter
+  expect([loaners?.length, enemies.length]).toEqual([3, 3])
+  expect(input.options?.opening).toBeUndefined()
+  expect(entered.run.team).toEqual(c.run.team)
+  expect(entered.run.eventPace?.history).toEqual(['challenge'])
+  const members = [...loaners!, ...enemies]
+  expect(new Set(members.map(m => m.species)).size).toBe(6)
+  expect(members.every(m => m.level === 60 && m.species.endsWith('yite'))).toBe(true)
+  expect(journeyBattleInput(game, reload(entered))).toEqual(input)
+  const forged = structuredClone(entered)
+  if (forged.run.phase.kind !== 'battle') throw Error()
+  forged.run.phase.encounter.loaners![0].level++
+  expect(() => reload(forged)).toThrow('Invalid friendly roster')
+  const battle = createHostBattle(catalog, { ...input, controllers: {} })
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, entered.run, system)
+  try {
+    await system.ready()
+    await system.waitForPendingDecision()
+    const players = (await system.getState(undefined, true)).players
+    await system.submitAction({ type: 'surrender', player: players[won ? 1 : 0].id })
+    const settled = reload((await observer.settle(entered)).campaign)
+    expect(observer.checkpoint()).toEqual([])
+    expect(settled.profile).toEqual(entered.profile)
+    expect(settled.run).toEqual({
+      ...entered.run,
+      phase: { kind: 'road' },
+      visit: { ...entered.run.visit, result: won ? 'won' : 'lost' },
+    })
+    const road = roadWindow(game, settled)
+    expect(road.actions.canExecute(road.proceed(road.offers[0].key))).toBe(false)
+    expect(road.actions.canExecute(road.choose('chips'))).toBe(false)
+    if (won) {
+      expect(road.event?.options.map(o => o.key)).toEqual(['adopt', 'chips', 'tickets'])
+      expect(choose(settled, 'adopt').run.team.at(-1)?.species).toBe('pet_yite')
+      const full = structuredClone(settled)
+      while (full.run.team.length < 6)
+        full.run.team.push({ ...full.run.team[0], id: identity('spare', full.run.team.length) })
+      const swap = choose(full, 'adopt')
+      expect(swap.run.phase.kind).toBe('recruit')
+      const recruit = captureWindow(game, swap)
+      recruit.actions.execute(recruit.recruit(full.run.team[1].id))
+      const replaced = reload(recruit.actions.checkpoint.state)
+      expect(replaced.run.team[1].species).toBe('pet_yite')
+      expect(replaced.run.wins).toBe(c.run.wins)
+    } else expect(road.event?.options.map(o => o.key)).toEqual(['leave'])
+    const after = choose(settled, won ? 'tickets' : 'leave')
+    expect(after.profile.tickets.regular).toBe(c.profile.tickets.regular + (won ? 3 : 0))
+    expect(after.run.eventPace).toEqual(entered.run.eventPace)
+    const next = roadWindow(game, after)
+    expect(next.event).toBeUndefined()
+    expect(next.actions.canExecute(next.choose('tickets'))).toBe(false)
+    next.actions.execute(next.proceed(next.offers[0].key))
+    expect(reload(next.actions.checkpoint.state).run.phase.kind).toBe('battle')
+  } finally {
+    observer.dispose()
+    await system.cleanup()
+  }
+})
+
+it('only enables the medal chip for an eligible unevolved Yite', async () => {
+  const { chipRewards } = await import('../src/standard/chips')
+  const { game, c, choose } = sample('yite-brawl', 'water')
+  const chips = chipRewards(index, id => id, new Map([['pet_zhanyite', { from: 'pet_yite', level: 24 }]]))
+  const route = { ...game, rewards: { ...game.rewards, items: [...game.rewards.items, ...chips] } }
+  const entry = choose(c, 'play')
+  const result: Journey = {
+    ...entry,
+    run: { ...entry.run, phase: { kind: 'road' }, visit: { ...entry.run.visit!, result: 'won' } },
+  }
+  const disabled = (j: Journey) => {
+    const road = roadWindow(route, j)
+    expect(road.event?.options.find(o => o.key === 'chips')?.disabled).toBe(true)
+    expect(road.actions.canExecute(road.choose('chips'))).toBe(false)
+  }
+  disabled(result)
+  const withYite = choose(result, 'adopt')
+  const member = withYite.run.team.at(-1)!
+  member.level = 23
+  delete member.experience
+  const party = { ...result, profile: withYite.profile, run: { ...result.run, team: withYite.run.team } }
+  disabled(party)
+  member.level = 24
+  const offer = roadWindow(route, party)
+  offer.actions.execute(offer.choose('chips'))
+  const saved = checkpointFor(route, owner, 4, offer.actions.checkpoint.state)
+  const menu = roadWindow(route, journey(saved.campaign))
+  menu.actions.execute(menu.choose('chip.pet_zhanyite/' + member.id))
+  const evolved = menu.actions.checkpoint.state
+  expect(evolved.run.team.at(-1)).toMatchObject({ id: member.id, species: 'pet_zhanyite' })
+  expect(evolved.profile.tickets).toEqual(party.profile.tickets)
+  expect(roadWindow(route, evolved).event).toBeUndefined()
+})
