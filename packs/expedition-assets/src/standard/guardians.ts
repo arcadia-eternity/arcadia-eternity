@@ -58,7 +58,6 @@ interface Tactic {
   sample?: (self: Pet, target: Pet) => number
   observation?: (sample: number) => string
   weights?: (input: Perception) => Record<string, number>
-  oldSize?: number
   landAfter?: string
 }
 const count = (pet: Pet, key: string) =>
@@ -304,7 +303,6 @@ const tactics: Record<string, Tactic> = {
   },
   [south + 'pet_yuanhunshou']: {
     trait: 'scheme',
-    oldSize: 6,
     warning: '扭曲力场反转强弱化 · 克制攻击解除',
     sample: fieldSample,
     observation: sample => '力场 ' + Math.floor(sample / 3) + ' 层 · ' + ['速度落后', '同速', '速度领先'][sample % 3],
@@ -356,28 +354,24 @@ const start: Plan = { late: false, previous: 0, selected: 0, cost: 0, sample: 0,
 
 // Old saves used radix six. New plans derive the radix from the encounter, not player slots.
 const version = 2 ** 36
-function planCodec(size: number, oldSize: number) {
-  // Only the field guardian gained slots. Old snapshots keep the original slot order.
-  const expanded = 2 ** 42
-  const prefix = size === oldSize ? version : expanded
+function planCodec(size: number) {
   const radix = size + 1
   return {
     encode(p: Plan) {
       const moves = p.previous + radix * (p.selected + radix * (p.cost + 101 * p.sample))
-      const value = prefix + Number(p.late) + 2 * (p.lastFinisher + radix * moves)
+      const value = version + Number(p.late) + 2 * (p.lastFinisher + radix * moves)
       if (!Number.isSafeInteger(value)) throw Error('Guardian plan overflow')
       return value
     },
     decode(n: number): Plan {
       const legacy = n < version
-      const old = n < prefix
-      const fields = n - (legacy ? 1 : old ? version : prefix)
-      const base = legacy ? 6 : old ? oldSize + 1 : radix
-      const moves = Math.floor(fields / (legacy ? 2 : 2 * base))
+      const fields = legacy ? n - 1 : n - version
+      const base = legacy ? 6 : radix
+      const moves = Math.floor(fields / (legacy ? 2 : 2 * radix))
       const rest = Math.floor(moves / (base * base))
       return {
         late: fields % 2 === 1,
-        lastFinisher: legacy ? 0 : Math.floor(fields / 2) % base,
+        lastFinisher: legacy ? 0 : Math.floor(fields / 2) % radix,
         previous: moves % base,
         selected: Math.floor(moves / base) % base,
         cost: rest % 101,
@@ -393,7 +387,7 @@ const trials = new Map(
     const names = Object.keys(tactic.moves)
     const skills = names.map(name => name.includes(':') ? name : namespace + 'skill_' + name)
     if (!names.length || new Set(skills).size !== names.length) throw Error('Invalid guardian moves: ' + species)
-    const { encode, decode } = planCodec(names.length, tactic.oldSize ?? names.length)
+    const { encode, decode } = planCodec(names.length)
     const trait = traits[tactic.trait]
     const boss = {
       species,
