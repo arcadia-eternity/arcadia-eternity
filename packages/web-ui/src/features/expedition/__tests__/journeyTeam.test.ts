@@ -12,13 +12,19 @@ vi.mock('@arcadia-eternity/expedition', async importOriginal => ({
   skillTrials: () => [{ skill: 'hidden', hint: '同一战依次使用伊特领域 → 风之领域后击倒对手 · 1/3' }],
 }))
 vi.mock('@/stores/gameData', () => ({
-  useGameDataStore: () => ({ getNature: () => undefined, getSpecies: () => undefined }),
+  useGameDataStore: () => ({
+    getNature: () => ({ multipliers: { atk: 1.1, def: 0.9, spe: 1 } }),
+    getSpecies: () => undefined,
+  }),
 }))
-vi.mock('@/utils/teamBuildComparison', () => ({ buildStatSteps: () => ({}), statList: [] }))
+vi.mock('@/utils/teamBuildComparison', () => ({
+  buildStatSteps: () => ({ atk: { total: 110 }, def: { total: 90 }, spe: { total: 80 } }),
+  statList: ['atk', 'def', 'spe'],
+}))
 vi.mock('@/i18n/environment', () => ({ gameplayName: () => '' }))
 
 function prepare(initialMove?: string) {
-  const team = ['a', 'b'].map(id => ({ id, species: id, skills: ['old', 'locked'], gems: {} }))
+  const team = ['a', 'b'].map(id => ({ id, species: id, skills: ['old', 'locked'], gems: {}, ivs: {}, evs: {} }))
   return mount(JourneyTeam, {
     global: {
       stubs: {
@@ -48,6 +54,12 @@ function prepare(initialMove?: string) {
   })
 }
 describe('journey team', () => {
+  it('marks nature changes on final stats and shows their percentages', () => {
+    const table = prepare().get('table')
+    expect(table.findAll('.boost').map(cell => cell.text())).toEqual(['110↑', '+10%'])
+    expect(table.findAll('.penalty').map(cell => cell.text())).toEqual(['90↓', '-10%'])
+    expect(table.get('tbody tr td:last-child').text()).toBe('80')
+  })
   it('shows the trial and progress inside preparation', () => {
     expect(prepare().get('[aria-label="隐藏技能学习方式"]').text()).toContain('伊特领域 → 风之领域后击倒对手 · 1/3')
   })

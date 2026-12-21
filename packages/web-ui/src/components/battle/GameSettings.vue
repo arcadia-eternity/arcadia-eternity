@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
 import { Setting, Close } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -45,7 +46,13 @@ const channels = [
         />
       </div>
       <label class="row"
-        >精灵表现<select v-model="settings.battleRenderer">
+        >性格译名<select v-model="natureTranslation">
+          <option value="seer2">赛尔号 2</option>
+          <option value="pokemon">宝可梦</option>
+        </select></label
+      >
+      <label class="row">
+        精灵表现<select v-model="settings.battleRenderer">
           <option value="swf">动态模型</option>
           <option value="image">纯图片战斗</option>
         </select></label

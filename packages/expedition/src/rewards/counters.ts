@@ -50,7 +50,7 @@ export function specialtyItems(
     nature,
     category: 'nature',
     title: '性格药剂',
-    rarity: 'rare',
+    rarity: Object.values(multipliers).filter(value => value > 1).length >= 2 ? 'legendary' : 'rare',
     counterOnly: Object.values(multipliers).every(value => value === 1),
     targets: r => r.team.filter(m => m.nature !== nature).map(m => m.id),
     apply: (c, key) => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? { ...m, nature } : m)) } }),

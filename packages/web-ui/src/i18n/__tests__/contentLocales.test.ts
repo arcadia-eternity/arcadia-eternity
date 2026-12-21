@@ -9,7 +9,7 @@ import i18next from 'i18next'
 import I18NextVue from 'i18next-vue'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { buildDisplayCatalog, buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
-import { environmentName, gameplayName, parameterGroupLabel } from '../environment'
+import { environmentName, gameplayName, natureTranslation, parameterGroupLabel } from '../environment'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
 import { descriptionValues, formatRichDescription } from '../richDescription'
 import { setServerContentText } from '../serverContent'
@@ -210,6 +210,15 @@ it('resolves the shipped environment labels from locales with gameplay-only cata
       expect(row).not.toHaveProperty('name')
       expect(gameplayName(kind, row.id)).not.toBe(row.id)
     }
+  }
+  expect(gameplayName('nature', 'Modest')).toBe('保守')
+  expect(gameplayName('nature', 'Jolly')).toBe('开朗')
+  try {
+    natureTranslation.value = 'pokemon'
+    expect(gameplayName('nature', 'Modest')).toBe('内敛')
+    expect(gameplayName('nature', 'Jolly')).toBe('爽朗')
+  } finally {
+    natureTranslation.value = 'seer2'
   }
   expect(gameplayName('nature', 'base:nature-25')).toBe('孤傲')
   expect(gameplayName('enhancement', 'base:evolve-1')).toBe('神化一星')
