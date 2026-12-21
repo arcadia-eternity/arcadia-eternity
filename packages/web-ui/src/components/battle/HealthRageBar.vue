@@ -3,7 +3,7 @@ import { computed, onMounted, onScopeDispose, ref, useId, useTemplateRef, watch,
 import { useMediaQuery, useMutationObserver } from '@vueuse/core'
 import ModifiedValue from './ModifiedValue.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
-import type { AttributeModifierInfo } from '@arcadia-eternity/const'
+import type { PetMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
 import { analyzeModifierType } from '@/utils/modifierStyles'
 const props = withDefaults(
   defineProps<{
@@ -11,6 +11,8 @@ const props = withDefaults(
     max: number
     rage?: number
     maxRage?: number
+    boundaries?: PetMessage['boundaries']
+    shield?: number
     bossSegments?: number
     reverse?: boolean
     currentHpModifierInfo?: AttributeModifierInfo<number>
@@ -148,6 +150,40 @@ function panelFill(track: { width: number; height: number; bevel: number }, frac
   return `M0 0H${length - Math.max(0, edge)}l${edge} ${height}H0Z`
 }
 
+const fixed = computed(() => !!props.boundaries || !!(props.reverse && props.bossSegments))
+const dividers = computed(
+  () =>
+    props.boundaries ??
+    Array.from({ length: props.reverse ? (props.bossSegments ?? 1) - 1 : 0 }, (_, i) => ({
+      id: i,
+      hp: (props.max * (i + 1)) / (props.bossSegments ?? 1),
+      broken: false,
+      stop: false,
+    })),
+)
+const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + (props.shield ?? 0)))
+const fraction = useMeterTimeline(computed(() => (39 * props.current) / capacity.value))
+const ice = useMeterTimeline(computed(() => 39 * Math.min(1, (props.shield ?? 0) / capacity.value)))
+// Only transitions on a mounted bar flash. Restored broken ticks start dim.
+watch(
+  () => props.boundaries?.map(({ id, broken }) => ({ id, broken })),
+  (next, prev) => {
+    if (jump.value || !prev) return
+    for (const point of next ?? []) {
+      if (point.broken && prev.some(p => p.id === point.id && !p.broken))
+        root.value
+          ?.querySelector(`[data-boundary="${point.id}"]`)
+          ?.animate?.([{ background: '#fff', opacity: 1, boxShadow: '0 0 9px #fff' }, { opacity: 0.25 }], 350)
+    }
+  },
+)
+watch(
+  () => props.shield,
+  (next, prev) => {
+    if (!jump.value && prev && !next)
+      root.value?.querySelector('.shield')?.animate?.([{ filter: 'brightness(2)' }, { filter: 'brightness(1)' }], 180)
+  },
+)
 const meters = computed(() =>
   (
     [
@@ -184,15 +220,27 @@ const meters = computed(() =>
     ] as const
   ).map(meter => {
     const position = Math.min(meter.frame, emptyFrame - 1)
-    const scale = meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38
+    const scale =
+      meter.kind === 'hp' && (fixed.value || ice.value > 0 || props.shield)
+        ? meter.fullScale * (fraction.value / 39)
+        : meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38
     const track = props.bossSegments ? panelTracks[props.reverse ? 'boss' : 'fighter'][meter.kind] : undefined
+    const joined = meter.kind === 'hp' && ice.value > 0 && !track
+    const geometry = track ?? { width: meter.width, height: meter.height, bevel: -10 }
+    const end = Math.min(1, ((fixed.value ? 0 : fraction.value) + ice.value) / 39)
     return {
+      joined,
+      outline: track ? panelFill(track, 1) : 'M0 3 8 0H304L306 4 296 18H0Z',
+      shieldShape: panelFill(
+        fixed.value ? { ...geometry, height: 5, bevel: Math.sign(geometry.bevel) * 3 } : geometry,
+        end,
+      ),
       ...meter,
       width: track?.width ?? meter.width,
       height: track?.height ?? meter.height,
-      shape: track ? panelFill(track, scale / meter.fullScale) : meter.shape,
+      shape: track || joined ? panelFill(geometry, scale / meter.fullScale) : meter.shape,
       empty: meter.frame >= emptyFrame,
-      transform: track ? undefined : `scale(${scale} 1)`,
+      transform: track || joined ? undefined : `scale(${scale} 1)`,
       colors: meter.frame >= emptyFrame ? [] : fillColors(position, meter.kind),
     }
   }),
@@ -236,22 +284,51 @@ const meters = computed(() =>
               <stop offset="1" :stop-color="meter.colors[0]" />
             </linearGradient>
           </defs>
+          <defs v-if="meter.kind === 'hp' && ice > 0">
+            <linearGradient :id="gradientId + '-ice'" x2="0" y2="1">
+              <stop stop-color="#f4ffff" />
+              <stop offset=".28" stop-color="#b2f6ff" />
+              <stop offset=".72" stop-color="#68d6ff" />
+              <stop offset="1" stop-color="#3796da" />
+            </linearGradient>
+            <clipPath :id="gradientId + '-outline'">
+              <path :d="meter.outline" />
+            </clipPath>
+          </defs>
+          <path
+            v-if="meter.kind === 'hp' && ice > 0 && !fixed"
+            class="shield"
+            :clip-path="'url(#' + gradientId + '-outline)'"
+            :d="meter.shieldShape"
+            :fill="'url(#' + gradientId + '-ice)'"
+          />
           <path
             v-if="!meter.empty"
             class="battle-bars__fill"
             :d="meter.shape"
             :fill="`url(#${gradientId}-${meter.kind})`"
             :transform="meter.transform"
+            :clip-path="meter.joined ? 'url(#' + gradientId + '-outline)' : undefined"
+          />
+          <path
+            v-if="meter.kind === 'hp' && ice > 0 && fixed"
+            class="shield"
+            :clip-path="'url(#' + gradientId + '-outline)'"
+            :d="meter.shieldShape"
+            :fill="'url(#' + gradientId + '-ice)'"
           />
         </svg>
-        <template v-if="reverse && bossSegments && meter.kind === 'hp'">
+        <template v-if="meter.kind === 'hp'">
           <i
-            v-for="point in bossSegments - 1"
-            :key="point"
+            v-for="point in dividers"
+            :key="point.id"
+            :data-boundary="point.id"
             class="battle-bars__divider"
+            :class="{ broken: point.broken, locked: point.stop }"
             aria-hidden="true"
-            :style="{ right: `${(100 * point) / bossSegments}%` }"
+            :style="{ [reverse ? 'right' : 'left']: (100 * point.hp) / max + '%' }"
           />
+          <b v-if="shield && meter.width >= 306" class="capacity"><BattleBarNumber :value="shield" kind="hp" /></b>
         </template>
         <span class="battle-bars__value">
           <ModifiedValue :value="meter.current" :attribute-info="meter.currentInfo" size="sm" inline>
@@ -365,5 +442,45 @@ const meters = computed(() =>
   width: 2px;
   background: #10182ca6;
   box-shadow: 1px 0 #ffffff70;
+}
+.capacity {
+  color: #d9faff;
+  position: absolute;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%) scale(0.92);
+  transform-origin: right;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  filter: drop-shadow(0 1px 1px #10233d);
+}
+.capacity::before {
+  content: '';
+  width: 11px;
+  height: 13px;
+  background: linear-gradient(110deg, #f2ffff 48%, #75ddff 50%);
+  clip-path: polygon(50% 0, 100% 16%, 90% 70%, 50% 100%, 10% 70%, 0 16%);
+}
+.battle-bars__divider {
+  transform: translateX(-50%) skewX(-27deg);
+}
+.battle-bars--reverse .battle-bars__divider {
+  transform: translateX(50%) skewX(27deg);
+}
+.battle-bars__divider.locked {
+  background: #ffd166;
+  width: 4px;
+}
+.battle-bars__divider.broken {
+  opacity: 0.25;
+  background: #182238;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battle-bars__divider {
+    transition:
+      opacity 0.35s,
+      background 0.35s;
+  }
 }
 </style>

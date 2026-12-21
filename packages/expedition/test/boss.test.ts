@@ -57,6 +57,7 @@ it('keeps the telegraph and the rotating skill after restoring a native decision
     const s = await host.getState(undefined, true)
     const p = s.players[1]
     const pet = p.team![0]
+    expect(pet.boundaries).toEqual([{ id: 1, hp: Math.floor(pet.maxHp / 2), broken: false, stop: false }])
     return {
       turn: s.currentTurn,
       marks: pet.marks.map(m => [m.baseId, m.stack]),

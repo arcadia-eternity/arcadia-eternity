@@ -172,7 +172,7 @@ export function useBattleLogFormatter() {
           DAMAGE_TYPE_MAP[data.damageType.charAt(0).toUpperCase() + data.damageType.slice(1)] ??
           data.damageType ??
           '未知'
-        content = `${getPetName(data.target as petId)} 受到 ${data.damage} 点 ${damageTypeLabel}伤害`
+        content = `${getPetName(data.target as petId)} 受到 ${msg.data.result?.life ? msg.data.result.hpLoss : data.damage} 点 ${damageTypeLabel}伤害`
         if (data.isCrit) content += ' (暴击)'
         if (data.effectiveness > 1) content += ' 效果拔群！'
         if (data.effectiveness < 1) content += ' 效果不佳...'

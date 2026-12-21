@@ -1,3 +1,4 @@
+import { resolveLife } from '../life'
 import { removeMark } from './RemoveMarkPhase'
 import { BattleMessageType, EffectTrigger, type DamageResult, type DamagePayment } from '@arcadia-eternity/const'
 import {
@@ -236,7 +237,10 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     const status =
       this.failure === 'disabled' ? 'cancelled' : this.failure ? 'failed' : this.heal ? 'replaced' : 'committed'
     const dealtDamage = status === 'committed' ? proposal.remaining! : 0
-    const hpLoss = Math.min(hpBefore, dealtDamage)
+    const state = event.target.life
+    const life =
+      state && status === 'committed' ? resolveLife(state, event.target.stat.maxHp, hpBefore, dealtDamage) : undefined
+    const hpLoss = life?.loss ?? Math.min(hpBefore, dealtDamage)
     if (hpLoss > this.hpLossBudget) throw new RangeError('Total skill HP loss must be a safe integer')
     const hpAfter = !this.failure && this.heal ? this.heal.hp : hpBefore - hpLoss
     const result: DamageResult = freezeDamageRecord({
@@ -255,6 +259,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       hpBefore,
       hpAfter,
       hpLoss,
+      ...(life && { life: Object.freeze(life) }),
       trace: Object.freeze([...proposal.trace]),
       payments: Object.freeze(
         this.failure
@@ -266,6 +271,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
     })
     if (!this.failure) {
       for (const [mark, amount] of this.debits) debitMarkStacks(mark, amount)
+      if (state && life) state.broken.push(...life.breaks.map(p => p.id))
       event.target.currentHp = hpAfter
     } else {
       proposal.payments.length = 0
@@ -367,6 +373,16 @@ export class DamagePhase extends ContextPhase<DamageContext> {
 export function setEffectHp(source: EffectContext<EffectTrigger>, target: Pet, hp: number): void {
   if (!target.isAlive) return
   const wasPositive = target.currentHp > 0
+  if (target.life?.rules.protectAssignments && hp < target.currentHp) {
+    const result = resolveLife(
+      target.life,
+      target.stat.maxHp,
+      target.currentHp,
+      target.currentHp - Math.max(0, Math.floor(hp)),
+    )
+    target.life.broken.push(...result.breaks.map(p => p.id))
+    hp = target.currentHp - result.loss
+  }
   target.currentHp = hp
   if (wasPositive && target.currentHp <= 0) {
     const killer = source.source.owner instanceof Pet ? source.source.owner : undefined

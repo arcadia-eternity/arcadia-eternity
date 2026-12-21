@@ -271,6 +271,8 @@ const petStatsInfo = computed(() => {
 
       <HealthRageBar
         :boss-segments="bossSegments"
+        :boundaries="activePet.boundaries"
+        :shield="activePet.marks.reduce((sum, m) => sum + (m.isActive && m.config.isShield ? m.stack : 0), 0)"
         :key="activePet.id"
         :current="activePet.currentHp"
         :max="activePet.maxHp"

@@ -1,3 +1,4 @@
+import { boundaries, type LifeState } from './life'
 import { petSkin } from './pet-appearance'
 import { initializePetRelations } from './values/relations'
 import {
@@ -58,6 +59,12 @@ export class Pet implements OwnedEntity, Instance {
   public skills: SkillInstance[] = []
 
   private _base: Species
+  declare life?: LifeState
+
+  restoreBoundaries(ids?: readonly number[]) {
+    if (this.life) this.life.broken = ids ? this.life.broken.filter(id => !ids.includes(id)) : []
+  }
+
   public appeared: boolean = false
 
   // Attribute system for managing stats and currentHp
@@ -386,6 +393,7 @@ export class Pet implements OwnedEntity, Instance {
       speciesID: shouldShowDetails ? this.species.id : ('' as speciesId),
       element: shouldShowDetails ? this.element : Element.Normal,
       level: shouldShowDetails ? this.level : 0,
+      ...(shouldShowDetails && this.life && { boundaries: boundaries(this.life, this.stat.maxHp) }),
       currentHp: shouldShowDetails ? this.currentHp : 0,
       maxHp: shouldShowDetails ? this.stat.maxHp : 0,
       marks: shouldShowDetails ? this.marks.map(m => m.toMessage.call(m)) : [],

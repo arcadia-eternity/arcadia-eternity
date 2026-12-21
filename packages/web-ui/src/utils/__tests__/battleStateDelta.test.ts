@@ -22,3 +22,16 @@ it('previews only a revealed reserve without advancing the live battle or changi
   applyBattleStateDelta(state, message.stateDelta)
   expect(state).toEqual(after)
 })
+
+it('replays authoritative HP and marks without interpreting life rules or subtracting damage', () => {
+  const before = { players: [{ team: [{ currentHp: 100, marks: [{ stack: 8 }] }] }] }
+  const after = {
+    players: [{ team: [{ currentHp: 25, marks: [], boundaries: [{ id: 1, hp: 50, broken: true, stop: false }] }] }],
+  }
+  const message = JSON.parse(JSON.stringify({ data: { damage: 100, hpLoss: 75 }, stateDelta: diff(before, after) }))
+  for (let i = 0; i < 2; i++) {
+    const state = structuredClone(before) as unknown as BattleState
+    applyBattleStateDelta(state, message.stateDelta)
+    expect(state).toEqual(after)
+  }
+})

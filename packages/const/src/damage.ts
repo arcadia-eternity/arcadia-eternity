@@ -67,6 +67,11 @@ export interface DamageResult {
   readonly dealtDamage: number
   readonly hpBefore: number
   readonly hpAfter: number
+  readonly life?: {
+    readonly limited: number
+    readonly overkill: number
+    readonly breaks: readonly { id: number; hp: number; before: number; after: number }[]
+  }
   readonly hpLoss: number
   readonly trace: readonly DamageTraceEntry[]
   readonly payments: readonly DamagePayment[]

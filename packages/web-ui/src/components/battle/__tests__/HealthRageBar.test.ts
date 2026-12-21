@@ -221,3 +221,15 @@ it.each([
   if (!reverse) expect(bar.get(`${hp} .battle-bars__fill`).attributes('d')).toBe('M0 0H239l7 11H0Z')
   bar.unmount()
 })
+
+it('shows full HP and ice on one scale and preserves fixed authoritative ticks', async () => {
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, shield: 100 } })
+  expect(bar.get('.shield').attributes('d')).toBe('M0 0H306l-10 18H0Z')
+  const fill = bar.get(hp + ' .battle-bars__fill')
+  expect(fill.attributes('d')).toBe('M0 0H153l-10 18H0Z')
+  expect(fill.attributes('clip-path')).toBe(bar.get('.shield').attributes('clip-path'))
+  await bar.setProps({ reverse: true, bossSegments: 5, boundaries: [{ id: 2, hp: 31, broken: true, stop: false }] })
+  expect(bar.findAll('.battle-bars__divider')).toHaveLength(1)
+  expect(bar.get('.broken').attributes('style')).toContain('right: 31%')
+  bar.unmount()
+})

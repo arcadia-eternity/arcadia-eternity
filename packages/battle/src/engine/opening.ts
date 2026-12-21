@@ -1,4 +1,5 @@
 import { EffectTrigger, type markId } from '@arcadia-eternity/const'
+import { lifeRules } from './life'
 import { z } from 'zod'
 import type { Battle } from './battle'
 import { AddMarkContext, EffectContext } from './context'
@@ -19,6 +20,7 @@ const initialMark = z.strictObject({
 const marks = z.array(initialMark).max(64).optional()
 const playerOpening = z.strictObject({ rage: z.int().nonnegative().optional(), activePet: identity.optional(), marks })
 const petOpening = z.strictObject({
+  life: lifeRules.optional(),
   hp: z.union([z.int().nonnegative(), z.strictObject({ ratio: z.number().positive().max(1) })]).optional(),
   marks,
 })
@@ -109,6 +111,8 @@ export function installOpening(battle: Battle) {
       for (const pet of player.team) pet.appeared = pet === starter
     }
     for (const pet of player.team) {
+      const rules = plan.input.pets?.[pet.id]?.life
+      if (rules) pet.life = { rules, broken: [] }
       const hp = plan.input.pets?.[pet.id]?.hp
       if (hp !== undefined) {
         pet.currentHp = typeof hp === 'number' ? hp : Math.max(1, Math.round(pet.stat.maxHp * hp.ratio))
