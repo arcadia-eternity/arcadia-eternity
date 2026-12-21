@@ -243,6 +243,7 @@ export function settleOriginalTrials(
 ) {
   let profile = initial
   const unlocked: NonNullable<Run['unlock']>[] = []
+  const learned: { member: string; skill: string }[] = []
   const progress = { ...initial.originalTrialProgress }
   const countedBattles = new Set<string>()
   for (const row of facts) {
@@ -275,6 +276,7 @@ export function settleOriginalTrials(
             ...profile,
             collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
           }
+          learned.push({ member: member.id, skill })
           unlocked.push({ family, skill, wins: run.wins })
           break
         }
@@ -295,7 +297,7 @@ export function settleOriginalTrials(
     const { originalTrialProgress: _, ...rest } = profile
     profile = Object.keys(progress).length ? { ...rest, originalTrialProgress: progress } : rest
   }
-  return { profile, unlocked }
+  return { profile, learned, unlocked }
 }
 
 export function validateOriginalTrials(content: ExpeditionContent, profile: Profile) {
@@ -334,6 +336,7 @@ export function settleTrials(
 ) {
   let profile = initial
   const unlocked: NonNullable<Run['unlock']>[] = []
+  const learned: { member: string; skill: string }[] = []
   const progress: NonNullable<Run['trialProgress']> = {}
   const team = run.team.filter(m => m.id === active || facts.some(row => row.member === m.id))
   for (const m of team) {
@@ -353,6 +356,7 @@ export function settleTrials(
         ...profile,
         collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
       }
+      learned.push({ member: m.id, skill })
       unlocked.push({ family, skill, wins: run.wins })
     }
   }
@@ -369,7 +373,7 @@ export function settleTrials(
       if (!Object.keys(record).length) delete progress[member.id]
     }
   }
-  return { profile, unlocked, progress: Object.keys(progress).length ? progress : undefined }
+  return { profile, learned, unlocked, progress: Object.keys(progress).length ? progress : undefined }
 }
 
 export function achieveTrial(...args: Parameters<typeof settleTrials>) {

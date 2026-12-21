@@ -685,15 +685,19 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
     events,
   )
   const c = start()
+  const skill = 'skill_dixiulazhinu'
+  c.profile.collection.dilan.hidden.push(skill)
   const outcomes = new Set<string>()
   for (let i = 0; i < 160 && outcomes.size < 3; i++) {
     const seed = 'ambush-' + i
     const path = exits(route.world!, seed, [])
     if (path[0] !== 'grass') continue
     for (let wins = 2; wins <= 5; wins++) {
-      const state = { ...c, run: { ...c.run, seed, path, wins } }
+      const unlock = { family: 'dilan', skill, wins }
+      const state = { ...c, run: { ...c.run, seed, path, wins, unlock } }
       const safe = roadWindow(route, state)
       if (!safe.event) continue
+      checkpointFor(route, owner, 0, state)
       expect(safe.offers[0].stop.ordinary).toBe(true)
       expect(safe.actions.canExecute(safe.proceed(safe.offers[0].key))).toBe(false)
       safe.actions.execute(safe.choose('patrol'))
@@ -1036,4 +1040,50 @@ it('weights the experience pool by route slot and the needs of all six members',
   expect(weight(52, [98, 98, 99, 100, 97, 97])).toBe(0.5)
   expect(weight(52, full(100))).toBe(0)
   expect(weight(52, full(92), 'training.iv.basic')).toBe(1)
+})
+
+it('stores the pony after a trial unlock with a full party', async () => {
+  const { guestStories } = await import('../src/standard/guestStories')
+  const guests = ['mika', 'yingfei', 'xiaoma', 'xiaoxiang', 'yuemi', 'semi'].map(id => ({
+    id,
+    starter: 'pet_' + id,
+    cost: 2,
+    discounts: [],
+    common: [],
+    rare: [],
+    trial: [],
+  }))
+  const route = registerExpedition(
+    index,
+    groups,
+    { ...config, families: [...game.families, ...guests] },
+    undefined,
+    spec,
+    undefined,
+    [{ id: guestStories.id, offer: ctx => guestStories.offer({ ...ctx, region: 'psychic' }) }],
+  )
+  const c = start()
+  const skill = 'skill_dixiulazhinu'
+  c.profile.collection.dilan.hidden.push(skill)
+  const team = Array.from({ length: 6 }, (_, i) => ({
+    ...c.run.team[0],
+    id: i ? identity('party', i) : c.run.team[0].id,
+  }))
+  for (let i = 0; i < 100; i++) {
+    const seed = 'pony-' + i
+    const path = exits(route.world!, seed, [])
+    const run = { ...c.run, seed, path, team, wins: 2, unlock: { family: 'dilan', skill, wins: 2 } }
+    const road = roadWindow(route, { ...c, run }, guestStories.id)
+    if (road.event?.title !== '我画你猜') continue
+    checkpointFor(route, owner, 0, { ...c, run })
+    road.actions.execute(road.choose('pet_xiaoma'))
+    const saved = checkpointFor(route, owner, 1, road.actions.checkpoint.state)
+    const next = journey(restore(route, owner, saved).campaign)
+    expect(next.run.peacefulStops).toBe(1)
+    expect(next.run.team).toHaveLength(6)
+    expect(next.profile.collection.xiaoma.captured).toBe(1)
+    expect(next.profile.collection.dilan.hidden).toContain(skill)
+    return
+  }
+  throw Error('Missing pony event')
 })

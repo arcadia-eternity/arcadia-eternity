@@ -300,6 +300,8 @@ export function eventActions(
           wins: next.run.wins + 1,
           peacefulStops: (next.run.peacefulStops ?? 0) + 1,
           report: undefined,
+          unlock: undefined,
+          otherUnlocks: undefined,
         }),
       }
     },
