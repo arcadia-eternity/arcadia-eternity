@@ -7,11 +7,17 @@ import { toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expe
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { inspectSlot } from './cloud'
+import { inspectSync } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
 
-const props = defineProps<{ content: ExpeditionContent; local: Checkpoint; store: SaveStore }>()
-const emit = defineEmits<{ restored: [save: Checkpoint] }>()
+const props = defineProps<{
+  content: ExpeditionContent
+  local: Checkpoint
+  store: SaveStore
+  status: string
+  disabled: boolean
+}>()
+const emit = defineEmits<{ restored: [save: Checkpoint]; manual: [active: boolean] }>()
 const toy = import.meta.env.MODE === 'expedition-toy'
 const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
@@ -20,11 +26,12 @@ const message = ref('')
 const refresh = inject(recheckToyAccount, undefined)
 const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
 const action = ref<'upload' | 'download' | 'migrate'>()
-const slot = shallowRef<Awaited<ReturnType<typeof inspectSlot>>>()
+const slot = shallowRef<Awaited<ReturnType<typeof inspectSync>>>()
 let controller: AbortController | undefined
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
   controller?.abort()
+  emit('manual', false)
   guest.value = undefined
   dialog.value?.close()
   action.value = undefined
@@ -47,6 +54,7 @@ function rejectChangedUser() {
 }
 
 async function open() {
+  emit('manual', true)
   dialog.value?.showModal()
   controller = new AbortController()
   const { signal } = controller
@@ -74,7 +82,7 @@ async function open() {
       }
     }
     const remote = auth ? lampCloud(auth, signal) : await toyCloud(sdk!, signal)
-    const next = await inspectSlot(props.content, props.store, props.local, remote)
+    const next = await inspectSync(props.content, props.store, props.local, remote)
     if (!signal.aborted) slot.value = next
   } catch (error) {
     if (!signal.aborted) message.value = feedback(error)
@@ -138,11 +146,14 @@ async function confirm() {
     v-if="toy || auth?.isAccount"
     type="button"
     aria-label="云存档"
+    :disabled="disabled"
+    :title="status || '云存档'"
     class="camp-exit cloud-open"
     :class="{ 'camp-cloud': !toy }"
     @click="open"
   >
     <Cloudy aria-hidden="true" />
+    <b v-if="status" class="sync-status">!</b>
   </button>
   <dialog ref="dialog" aria-label="云存档" @cancel.prevent="!busy && close()">
     <h2>云存档</h2>
@@ -156,12 +167,14 @@ async function confirm() {
     </template>
     <p v-else-if="message" role="status">{{ message }}</p>
     <template v-else-if="slot">
+      <p v-if="slot.decision === 'conflict'">请选择要保留的存档</p>
+      <p v-else-if="slot.decision === 'unbound' || (!toy && !slot.remote)">首次上传后自动同步</p>
       <section v-for="(row, i) in rows" :key="i">
-        <b>{{ i ? '云端' : '本机' }}</b>
+        <b>{{ i ? '云端' : '本机' }}{{ i && slot.remote ? ' v' + slot.revision : '' }}</b>
         <template v-if="row">
           <span
-            >{{ Object.keys(row.campaign.profile.collection).length }} 种 ·
-            {{ row.campaign.profile.clears }} 次通关</span
+            >{{ Object.keys(row.campaign.profile.collection).length }} 种 · {{ row.campaign.profile.eggs.length }} 个蛋
+            · {{ row.campaign.profile.clears }} 次通关</span
           >
           <span>{{ expeditionSlots(row).length }} 个探索存档</span>
           <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>
@@ -192,6 +205,12 @@ async function confirm() {
   width: 44px;
   height: 44px;
   min-width: 44px;
+}
+.sync-status {
+  position: absolute;
+  top: 0;
+  right: 0;
+  color: #ffd568;
 }
 .cloud-open svg {
   width: 24px;

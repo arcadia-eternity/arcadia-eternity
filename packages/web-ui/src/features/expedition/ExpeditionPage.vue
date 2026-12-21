@@ -15,6 +15,7 @@ import ExpeditionBattle from './ExpeditionBattle.vue'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
 import ArchiveButton from './ArchiveButton.vue'
+import { useCloudSync } from './useCloudSync'
 import CloudArchive from './CloudArchive.vue'
 import Interlude from './Interlude.vue'
 import { useExpedition } from './useExpedition'
@@ -33,6 +34,7 @@ const debug =
 provide(expeditionDeveloperMode, debug)
 const expedition = useExpedition(debug ? createDevSaveStore : undefined)
 if (debug) useExpeditionConsole(expedition)
+const { manual, status: syncStatus } = useCloudSync(expedition, debug)
 
 const {
   view,
@@ -164,7 +166,16 @@ async function confirmAbandon(serial: number) {
     <div v-else-if="view === 'home'" class="voyage-home">
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <MediaPreloadIndicator v-else persistent class="camp-preload" />
-      <CloudArchive v-if="!debug" :content="content" :local="saved" :store="saves" @restored="saved = $event" />
+      <CloudArchive
+        v-if="!debug"
+        :status="syncStatus"
+        :disabled="busy"
+        @manual="manual = $event"
+        :content="content"
+        :local="saved"
+        :store="saves"
+        @restored="saved = $event"
+      />
       <div class="camp-tools">
         <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><GameSettings />
       </div>

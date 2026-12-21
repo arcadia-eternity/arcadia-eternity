@@ -9,6 +9,7 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
+import { inspectSync } from '../cloudSync'
 import { inspectSlot } from '../cloud'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
 
@@ -381,5 +382,94 @@ it('downloads eggs from an older cloud revision without rewriting the remote rec
   expect(downloaded.revision).toEqual(content.revision)
   expect(downloaded.campaign.profile.eggs).toHaveLength(25)
   expect(downloaded.campaign.profile).toEqual(profile)
+  expect(slot.write).toHaveBeenCalledTimes(1)
+})
+
+function syncMetadata() {
+  const data = new Map<string, string>()
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value)
+    },
+  }
+}
+
+it('syncs one-sided changes but keeps both branches after offline play and detects same-version replacement', async () => {
+  const a = await device('alice', 'toy', 'first')
+  const b = await device('alice', 'toy', 'second')
+  const left = syncMetadata()
+  const right = syncMetadata()
+  let record: { revision: number; payload: string; updatedAt: number } | null = null
+  const slot = {
+    owner: a.store.owner,
+    check: () => {},
+    read: async () => record,
+    write: vi.fn(async (_prior: unknown, payload: string) => {
+      record = { revision: (record?.revision ?? 0) + 1, updatedAt: 1, payload }
+    }),
+  }
+  const inspect = (d: typeof a) => inspectSync(content, d.store, d.local, slot, d === a ? left : right)
+  async function play(d: typeof a) {
+    d.local = await commitCheckpoint(d.store, content, d.local, {
+      ...d.local.campaign,
+      attempts: d.local.campaign.attempts + 1,
+    })
+  }
+  expect((await inspect(a)).decision).toBe('idle')
+  await play(a)
+  const first = await inspect(a)
+  expect(first.decision).toBe('upload')
+  await first.upload()
+  const v1 = (await slot.read())!
+  const fresh = await inspect(b)
+  expect(fresh.decision).toBe('download')
+  b.local = await fresh.download()
+  expect((await inspect(b)).decision).toBe('idle')
+  await play(a)
+  await (await inspect(a)).upload()
+  const v2 = (await slot.read())!
+  expect(v2.revision).toBe(2)
+  const newer = await inspect(b)
+  expect(newer.decision).toBe('download')
+  await expect(
+    newer.download(() => {
+      throw Error('left home')
+    }),
+  ).rejects.toThrow('left home')
+  expect(await b.store.read()).toEqual(b.local)
+  b.local = await newer.download()
+  record = { ...v2, payload: v1.payload }
+  expect((await inspect(b)).decision).toBe('conflict')
+  record = v2
+  await play(a)
+  await play(b)
+  await play(b)
+  await (await inspect(a)).upload()
+  expect((await inspect(b)).decision).toBe('conflict')
+  expect(await b.store.read()).toEqual(b.local)
+  expect(slot.write).toHaveBeenCalledTimes(3)
+  b.local = await (await inspect(b)).download()
+  expect((await inspect(b)).decision).toBe('idle')
+  expect(b.local.campaign).toEqual(a.local.campaign)
+  record = null
+  expect((await inspect(b)).decision).toBe('conflict')
+})
+
+it('requires a first Lamp upload and blocks automatic rebinding when the server account changes', async () => {
+  const d = await device('local', 'lamp')
+  d.local = await commitCheckpoint(d.store, content, d.local, { ...d.local.campaign, attempts: 1 })
+  const storage = syncMetadata()
+  const slot = {
+    owner: { platform: 'lamp' as const, account: 'alice' },
+    check: () => {},
+    read: async () => null,
+    write: vi.fn(async () => {}),
+  }
+  const initial = await inspectSync(content, d.store, d.local, slot, storage)
+  expect(initial.decision).toBe('unbound')
+  await initial.upload()
+  slot.owner.account = 'bob'
+  expect((await inspectSync(content, d.store, d.local, slot, storage)).decision).toBe('conflict')
   expect(slot.write).toHaveBeenCalledTimes(1)
 })
