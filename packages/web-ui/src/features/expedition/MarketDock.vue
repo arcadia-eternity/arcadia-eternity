@@ -236,15 +236,16 @@ const training = computed(() => {
     ? statList.map(stat => {
         const target = member.id + '/' + stat
         const before = member[field][stat]
-        if (reward.ivFloor && options.has(target)) {
-          const low = Math.max(before + 1, reward.ivFloor)
+        if (reward.ivGain && options.has(target)) {
+          const low = Math.min(31, before + reward.ivGain[0])
+          const high = Math.min(31, before + reward.ivGain[1])
           return {
             target,
             label: stats[stat],
             before,
-            after: low === 31 ? '31' : low + '～31',
+            after: low === high ? String(low) : low + '～' + high,
             gain: low - before,
-            random: true,
+            random: low !== high,
           }
         }
         const after = options.has(target)
