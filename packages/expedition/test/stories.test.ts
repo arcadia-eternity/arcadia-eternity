@@ -666,6 +666,10 @@ it('offers only the selected directed families and stages gem rewards by chapter
   const gems = rewards.items.filter(d => d.gem)
   expect(new Set(gems.map(d => d.gem!.family))).toEqual(
     new Set([
+      'force',
+      'calibrate',
+      'efficient',
+      'reflux',
       'heavy',
       'haste',
       'steady',
