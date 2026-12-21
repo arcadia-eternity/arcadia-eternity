@@ -1,12 +1,18 @@
 // @vitest-environment node
 import { sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
-import { commitCheckpoint, newProfile, type Checkpoint, type SaveStore } from '@arcadia-eternity/expedition'
+import {
+  createHatchery,
+  commitCheckpoint,
+  newProfile,
+  type Checkpoint,
+  type SaveStore,
+} from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
 import { inspectSlot } from '../cloud'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
 
-async function device(account: string, platform: 'toy' | 'lamp' = 'toy', seed = account) {
+async function device(account: string, platform: 'toy' | 'lamp' = 'toy', seed = account, game = content) {
   let current: Checkpoint | undefined
   const store: SaveStore = {
     owner: { platform, account },
@@ -17,7 +23,7 @@ async function device(account: string, platform: 'toy' | 'lamp' = 'toy', seed = 
       return true
     },
   }
-  const local = await commitCheckpoint(store, content, null, { profile: newProfile(seed), run: null, attempts: 0 })
+  const local = await commitCheckpoint(store, game, null, { profile: newProfile(seed), run: null, attempts: 0 })
   return { store, local }
 }
 
@@ -346,4 +352,34 @@ it('publishes the new local sequence even if network access ends at the instant 
   expect(saved.sequence).toBe(target.local.sequence + 1)
   expect(saved.campaign).toEqual(source.local.campaign)
   expect(await target.store.read()).toEqual(saved)
+})
+
+it('downloads eggs from an older cloud revision without rewriting the remote record', async () => {
+  const previous = { ...content, revision: 'old' }
+  const a = await device('alice', 'toy', 'old-device', previous)
+  const b = await device('alice')
+  const p = newProfile('eggs')
+  const profile = createHatchery(previous).draw.execute({ ...p, tickets: { ...p.tickets, gold: 1 } }, [
+    'moves',
+    'gold',
+    12,
+  ])
+  const old = await commitCheckpoint(a.store, previous, a.local, { profile, attempts: 0, run: null })
+  let record: { revision: number; updatedAt: number; payload: string } | null = null
+  const slot = {
+    owner: a.store.owner,
+    check: () => {},
+    read: async () => record,
+    write: vi.fn(async (_prior: unknown, payload: string) => {
+      record = { revision: 1, updatedAt: 1, payload }
+    }),
+  }
+  await (await inspectSlot(previous, a.store, old, slot)).upload()
+  const current = await inspectSlot(content, b.store, b.local, slot)
+  expect(current.losses).toEqual([])
+  const downloaded = await current.download()
+  expect(downloaded.revision).toEqual(content.revision)
+  expect(downloaded.campaign.profile.eggs).toHaveLength(25)
+  expect(downloaded.campaign.profile).toEqual(profile)
+  expect(slot.write).toHaveBeenCalledTimes(1)
 })

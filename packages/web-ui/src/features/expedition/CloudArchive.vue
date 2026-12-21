@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
-import { expeditionSlots, restore } from '@arcadia-eternity/expedition'
+import { migrationWarning } from './migration'
+import { expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
 import { toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
@@ -17,7 +18,7 @@ const dialog = ref<HTMLDialogElement>()
 const busy = ref(false)
 const message = ref('')
 const refresh = inject(recheckToyAccount, undefined)
-const guest = shallowRef<Checkpoint>()
+const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
 const action = ref<'upload' | 'download' | 'migrate'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSlot>>>()
 let controller: AbortController | undefined
@@ -62,8 +63,9 @@ async function open() {
         signal.throwIfAborted()
         if (record) {
           try {
-            const save = restore(props.content, store.owner, record)
-            if (save.campaign.attempts || save.campaign.profile.serial) guest.value = save
+            const loaded = readCheckpoint(props.content, store.owner, record)
+            const { save } = loaded
+            if (save.campaign.attempts || save.campaign.profile.serial) guest.value = loaded
           } catch {
             // A corrupt or incompatible guest record must not disable the account slot.
             guest.value = undefined
@@ -104,7 +106,7 @@ async function confirm() {
     if (action.value === 'migrate' && guest.value) {
       const sdk = toySDK()
       if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
-      const saved = await migrateToyGuest(props.content, props.local, guest.value, nanoid(), signal)
+      const saved = await migrateToyGuest(props.content, props.local, guest.value.save, nanoid(), signal)
       signal.throwIfAborted()
       emit('restored', saved)
       guest.value = undefined
@@ -146,7 +148,7 @@ async function confirm() {
     <h2>云存档</h2>
     <p v-if="busy" role="status">同步中…</p>
     <template v-else-if="guest && action === 'migrate'">
-      <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。</p>
+      <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。{{ migrationWarning(guest.losses) }}</p>
       <footer>
         <button @click="action = undefined">取消</button>
         <button @click="confirm">确认迁移</button>
@@ -166,7 +168,7 @@ async function confirm() {
         </template>
         <span v-else>暂无存档</span>
       </section>
-      <p v-if="action === 'download'">将覆盖本机的收藏、履历和所有探索存档。</p>
+      <p v-if="action === 'download'">将覆盖本机的收藏、履历和所有探索存档。{{ migrationWarning(slot.losses) }}</p>
       <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和所有探索存档。</p>
       <footer v-if="action">
         <button @click="action = undefined">取消</button>

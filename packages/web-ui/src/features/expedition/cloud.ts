@@ -1,5 +1,6 @@
 import {
   restore,
+  readCheckpoint,
   commitCheckpoint,
   type Checkpoint,
   type ExpeditionContent,
@@ -74,7 +75,7 @@ async function decode(content: ExpeditionContent, owner: Owner, payload: string)
   } finally {
     await reader.cancel()
   }
-  return restore(content, owner, JSON.parse(await new Blob(chunks).text()))
+  return readCheckpoint(content, owner, JSON.parse(await new Blob(chunks).text()))
 }
 
 // Only the active platform can rebind its own verified checkpoint to the current device.
@@ -84,15 +85,17 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
   const source = restore(content, store.owner, local)
   if (store.owner.platform === 'toy' && slot.owner.account !== store.owner.account) throw Error('Wrong save owner')
   const record = await slot.read()
-  const remote = record && (await decode(content, slot.owner, record.payload))
+  const loaded = record && (await decode(content, slot.owner, record.payload))
+  const remote = loaded?.save ?? null
   await slot.check()
   return {
+    losses: loaded?.losses ?? [],
     remote,
     updatedAt: record?.updatedAt,
     async upload() {
       const payload = await encode({ ...source, owner: slot.owner })
       const checkLocal = async () => {
-        const latest = restore(content, store.owner, await store.read())
+        const latest = readCheckpoint(content, store.owner, await store.read()).save
         if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
       }
       await checkLocal()

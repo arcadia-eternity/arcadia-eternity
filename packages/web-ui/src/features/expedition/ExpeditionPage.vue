@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
@@ -50,7 +51,7 @@ const {
   pause,
   reload,
   incompatible,
-  discard,
+  migrate,
   change,
   depart,
 } = expedition
@@ -81,19 +82,19 @@ const { url: backdrop } = useMediaImage(() => {
   if (roadArt.value) return expeditionArt(roadArt.value)
   return battleScene(mediaEnvironment(), 'background', 'bg:grass')
 })
-async function confirmDiscard() {
+async function confirmMigration() {
   const expected = incompatible.value
   if (!expected || busy.value) return
   try {
-    await ElMessageBox.confirm('旧存档的图鉴、远征记录和所有探索进度将永久删除。', '删除旧存档', {
-      confirmButtonText: '删除旧存档',
+    await ElMessageBox.confirm(migrationWarning(expected.losses) + '精灵蛋和图鉴将保留。', '迁移存档', {
+      confirmButtonText: '迁移存档',
       cancelButtonText: '取消',
       type: 'warning',
     })
   } catch {
     return
   }
-  await discard(expected)
+  await migrate(expected)
 }
 async function confirmAbandon(serial: number) {
   const expected = saved.value
@@ -132,8 +133,8 @@ async function confirmAbandon(serial: number) {
       </h1>
       <ul class="expedition-slots" aria-label="探索存档">
         <li>
-          <span>旧存档 · 版本不匹配</span>
-          <button :disabled="busy" @click="confirmDiscard">删除旧存档</button>
+          <span>旧存档 · 部分进度需要迁移</span>
+          <button :disabled="busy" @click="confirmMigration">迁移存档</button>
         </li>
       </ul>
     </div>

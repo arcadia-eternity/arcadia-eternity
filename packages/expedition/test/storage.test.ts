@@ -3,6 +3,8 @@ import { IDBFactory } from 'fake-indexeddb'
 import { lampLocalStore, toyLocalStore, migrateToyGuest, toyGuest } from '../src/browser'
 import {
   commitCheckpoint,
+  createHatchery,
+  readCheckpoint,
   newProfile,
   restore,
   incompatibleCheckpointSequence,
@@ -99,4 +101,39 @@ it('replaces an incompatible save only on explicit deletion and refuses to overw
   const next = restore(content, store.owner, await store.read())
   expect(next).toMatchObject({ sequence: latest.sequence + 1, revision: content.revision, campaign: fresh })
   expect(incompatibleCheckpointSequence(content, store.owner, next)).toBeUndefined()
+})
+
+it('imports old eggs without changing storage and isolates incompatible slots', async () => {
+  const store = toyLocalStore('alice', new IDBFactory())
+  const previous = { ...content, revision: 'previous-release' }
+  const p = newProfile('existing')
+  const profile = createHatchery(previous).draw.execute({ ...p, tickets: { ...p.tickets, gold: 1 } }, [
+    'moves',
+    'gold',
+    12,
+  ])
+  const first = await commitCheckpoint(store, previous, null, { profile, attempts: 2, run: null })
+  const migrated = readCheckpoint(content, store.owner, first)
+  expect(migrated.save.campaign.profile).toEqual(profile)
+  expect(migrated.save.campaign.profile.eggs).toHaveLength(25)
+  expect(migrated.save.revision).toBe(content.revision)
+  expect(migrated.losses).toEqual([])
+  const broken = { ...first, parked: [{ run: { serial: 1 } }] }
+  const partial = readCheckpoint(content, store.owner, broken)
+  expect(partial.losses).toEqual(['runs'])
+  expect(partial.save.campaign).toEqual(first.campaign)
+  expect(() => readCheckpoint(content, store.owner, { ...broken, revision: content.revision })).toThrow()
+  expect(() => readCheckpoint(content, { ...store.owner, account: 'other' }, first)).toThrow('Wrong save owner')
+  expect(() =>
+    readCheckpoint(content, store.owner, {
+      ...first,
+      campaign: { ...first.campaign, profile: { ...profile, serial: 0 } },
+    }),
+  ).toThrow()
+  expect(await store.read()).toEqual(first)
+  const updated = await commitCheckpoint(store, content, migrated.save, migrated.save.campaign)
+  expect(updated.sequence).toBe(first.sequence + 1)
+  await expect(commitCheckpoint(store, content, partial.save, partial.save.campaign)).rejects.toThrow(
+    'Stale expedition save',
+  )
 })

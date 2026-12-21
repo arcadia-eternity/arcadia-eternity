@@ -283,3 +283,79 @@ export function selectExpedition(save: Checkpoint, serial: number | null) {
     parked: slots.filter(slot => slot !== selected),
   }
 }
+
+// Only the storage boundary accepts older content. Keep restore strict for live
+// sessions and validate every retained record against the current content.
+const legacyCheckpoint = checkpoint.extend({
+  campaign: campaignSchema.extend({
+    profile: z.looseObject({ history: z.array(z.unknown()).default([]) }),
+    run: z.unknown().nullable(),
+  }),
+  parked: z
+    .array(savedRun.extend({ run: z.unknown() }))
+    .min(1)
+    .max(expeditionSaveLimit)
+    .optional(),
+})
+type MigrationLoss = 'runs' | 'history' | 'battle'
+export function readCheckpoint(
+  content: ExpeditionContent,
+  scope: Owner,
+  input: unknown,
+): {
+  save: Checkpoint
+  losses: MigrationLoss[]
+} {
+  if (incompatibleCheckpointSequence(content, scope, input) === undefined)
+    return { save: restore(content, scope, input), losses: [] }
+
+  const old = legacyCheckpoint.parse(input)
+  const { profile, attempts, run } = old.campaign
+  const losses = new Set<MigrationLoss>()
+  const base = { ...old, revision: content.revision, battle: undefined, parked: undefined }
+  const readProfile = (history: unknown[]) =>
+    restore(content, scope, {
+      ...base,
+      campaign: { profile: { ...profile, history }, attempts, run: null },
+    }).campaign
+  let campaign: Campaign
+  try {
+    campaign = readProfile(profile.history)
+  } catch {
+    // Never reset a collection, egg or currency to repair an archived team.
+    readProfile([])
+    campaign = readProfile(
+      profile.history.filter(record => {
+        try {
+          readProfile([record])
+          return true
+        } catch {
+          losses.add('history')
+          return false
+        }
+      }),
+    )
+  }
+
+  // Runtime snapshots are tied to the old engine. Restart the encounter
+  // from its pre-battle run state without replaying completed encounters.
+  const retain = (candidate: unknown, battle?: Checkpoint['battle']) => {
+    try {
+      const valid = runSchema.parse(candidate)
+      restore(content, scope, { ...base, campaign: { ...campaign, run: valid }, battle })
+      if (battle) losses.add('battle')
+      return valid
+    } catch {
+      losses.add('runs')
+      return null
+    }
+  }
+  if (!run && old.battle) throw Error('Orphan battle snapshot')
+  const active = run === null ? null : retain(run, old.battle)
+  const parked = (old.parked ?? []).flatMap(slot => {
+    const valid = retain(slot.run, slot.battle)
+    return valid ? [{ run: valid }] : []
+  })
+  const save = checkpointFor(content, scope, old.sequence, { ...campaign, run: active }, undefined, parked)
+  return { save, losses: [...losses] }
+}
