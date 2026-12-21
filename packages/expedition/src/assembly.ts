@@ -116,8 +116,6 @@ export function prepareExpedition(
         if (item.category === 'medicine') return medicineWeight(index, item, team)
         if (item.category !== 'gem') return 1
         if (wins <= breaks[item.partnerGem ? 3 : 2]) return 0
-        if (wins <= breaks[3]) return 0.5
-        if (wins <= breaks[4]) return 0.75
         return wins > breaks[5] && ['legendary', 'mythic'].includes(item.rarity) ? 2 : 1
       },
       preview: (member, skill) => gems.preview(index, member, skill),
