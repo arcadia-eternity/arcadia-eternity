@@ -1,41 +1,57 @@
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { Run } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
-import { knows, note, scout } from './series'
+import { knows, note, page, scout } from './series'
 import { pass } from './expeditions'
 import { remember } from './growthEvents'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 
+const greenMark = 'friendship-green'
 const friendship: RoadEvent = {
   id: 'friendship',
   once: 'friendship',
   offer({ camp, content, current, region }) {
     if (camp || region !== 'grass' || current.run.wins > 52 || !content.forSpecies('pet_daidaokui')) return
-    const options = current.run.team
-      .filter(m => effort(m) > 0)
-      .map(m => ({
-        key: m.id,
-        label: m.name + ' · 留下记号',
-        detail: '两战后收到回信，最多获得 10 点体力学习力',
-        apply: (c: typeof current) => ({
-          ...c,
-          run: { ...c.run, friendship: { at: c.run.wins + 2, member: m.id } },
-        }),
-      }))
+    function marks(stat: StatType.hp | StatType.spe): EventOption[] {
+      const green = stat === StatType.spe
+      return current.run.team
+        .filter(m => effort(m, stat) > 0)
+        .map(m => ({
+          key: green ? 'green-' + m.id : m.id,
+          label: m.name + (green ? ' · 画一片绿叶' : ' · 盖一枚红手印'),
+          detail: '两战后收到回信 · ' + (green ? '速度' : '体力') + '学习力最多 +' + effort(m, stat),
+          apply: c => {
+            const marked = { ...c, run: { ...c.run, friendship: { at: c.run.wins + 2, member: m.id } } }
+            return green ? note(marked, greenMark) : marked
+          },
+        }))
+    }
+    const options = marks(StatType.hp)
+    const leaves = marks(StatType.spe)
+    if (leaves.length)
+      options.push(
+        page(
+          'mix',
+          '把黄花粉和蓝花粉调在一起',
+          '「绿的！跟我小时候躲过的那片叶子一样！」呆呆葵画了一片叶子，旁边空出半块树皮。「这里留给它。」',
+          [...leaves, pass],
+          '改画绿叶，两战后可得速度学习力',
+        ),
+      )
     if (!options.length) return
     return {
       speaker: 'pet_daidaokui',
       title: '不曾见面的友谊',
-      text: '呆呆葵用花粉在树根上画下今天的记号。隔着一排荆棘，有谁也画了一个。',
+      text: '「小时候我怕走荆棘林，每走一趟，就在这里留个记号。有一天，旁边多了一个。」呆呆葵摊开三包花粉。「我还没见过它呢。今天换个颜色好不好？」',
       options: [...options, pass],
     }
   },
 }
 
-function effort(m: Run['team'][number]) {
+function effort(m: Run['team'][number], stat: StatType.hp | StatType.spe) {
   const capacity = trainingLimits.effortTotal - Object.values(m.evs).reduce((a, b) => a + b, 0)
-  return Math.min(10, capacity, trainingLimits.effort - m.evs[StatType.hp])
+  return Math.min(10, capacity, trainingLimits.effort - m.evs[stat])
 }
 
 const answered = (run: Run) => !!run.friendship && run.wins >= run.friendship.at
@@ -46,21 +62,21 @@ const response: RoadEvent = {
     const { run } = current
     if (!answered(run)) return
     const target = run.team.find(m => m.id === run.friendship?.member)
-    const amount = target ? effort(target) : 0
+    const green = knows(run, greenMark)
+    const stat = green ? StatType.spe : StatType.hp
+    const amount = target ? effort(target, stat) : 0
     const options: EventOption[] = [
       {
         key: 'read',
         label: '收起回信',
-        detail: amount > 0 ? target!.name + ' · 体力学习力 +' + amount : undefined,
+        detail: amount > 0 ? target!.name + (green ? ' · 速度学习力 +' : ' · 体力学习力 +') + amount : undefined,
         apply: c => ({
           ...c,
           run: {
             ...c.run,
             friendship: undefined,
             team: c.run.team.map(m =>
-              m.id === target?.id && amount > 0
-                ? { ...m, evs: { ...m.evs, [StatType.hp]: m.evs[StatType.hp] + amount } }
-                : m,
+              m.id === target?.id && amount > 0 ? { ...m, evs: { ...m.evs, [stat]: m.evs[stat] + amount } } : m,
             ),
           },
         }),
@@ -86,6 +102,10 @@ const response: RoadEvent = {
     } else if (target && run.previousLead === target.id) {
       text = '「' + target.name + '，刚才你冲在最前面，我看见啦！」信纸背面画着一个大大的背影。'
     }
+    if (green)
+      text =
+        '那片绿叶旁边多了一片小的。两片叶子共用一根茎。' +
+        (target && (target.hp < 1 || run.previousLead === target.id) ? text : '「你看，它也会调绿色了！」')
     return { title: '荆棘林里的回信', speaker: 'pet_daidaokui', text, options }
   },
 }

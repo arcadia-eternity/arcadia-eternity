@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { battlePolicies, chooseAction, createContentCatalog, GameRng } from '@arcadia-eternity/battle/engine'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
-import { BattleStatus } from '@arcadia-eternity/const'
+import { BattleStatus, trainingLimits } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
   addCapsules,
@@ -566,6 +566,32 @@ it('keeps the marked teammate across a save and grants the reply once without co
   expect(roadWindow(game, complete).event).toBeUndefined()
 })
 
+it('saves the mixed pollen for the chosen writer and caps speed when the letter arrives', () => {
+  const { c, choose, game } = sample('friendship', 'grass')
+  const reserve = healthyReserve(game, c)
+  c.run.team.push(reserve)
+  const mix = choose(c, 'mix')
+  expect(mix.run.friendship).toBeUndefined()
+  expect(mix.run.wins).toBe(c.run.wins)
+  const marked = choose(mix, 'green-' + reserve.id)
+  expect(marked.run.friendship?.member).toBe(reserve.id)
+  marked.run.team[1].evs.spe = trainingLimits.effort - 3
+  marked.run.wins = marked.run.friendship!.at
+  const both = { ...game, events: [event('friendship'), event('friendship-response')] }
+  const reply = roadWindow(both, marked)
+  expect(reply.event?.text).toContain('绿叶')
+  expect(reply.event?.options[0].detail).toContain('速度学习力 +3')
+  reply.actions.execute(reply.choose('read'))
+  const saved = journey(
+    restore(both, owner, JSON.parse(JSON.stringify(checkpointFor(both, owner, 1, reply.actions.checkpoint.state))))
+      .campaign,
+  )
+  expect(saved.run.team[1].evs.spe).toBe(trainingLimits.effort)
+  expect(saved.run.team[1].evs.hp).toBe(reserve.evs.hp)
+  expect(saved.run.team[0].evs).toEqual(c.run.team[0].evs)
+  expect(roadWindow(both, saved).event).toBeUndefined()
+})
+
 function healthyReserve(game: typeof content, state: Journey) {
   const campaign = standardCampaign(game, 'profile')
   return launch(game, campaign, `${state.run.seed}-reserve`, [starterOptions(game, campaign.profile, 'xiuxiu').choice])
@@ -629,6 +655,30 @@ it.each([
   }
   const offer = roadWindow(game, c)
   expect(offer.event?.id).toBe(id)
+  function choose(state: Journey, key: string) {
+    const road = roadWindow(game, state)
+    road.actions.execute(road.choose(key))
+    return reload(road.actions.checkpoint.state)
+  }
+  function arrive(state: Journey, destination: string) {
+    const road = roadWindow(game, reload({ ...state, run: { ...state.run, wins: 10 } }))
+    road.actions.execute(road.proceed(road.offers.find(o => o.path.at(-1) === destination)!.key))
+    const start = reload(road.actions.checkpoint.state)
+    return reload({ ...start, run: { ...start.run, wins: 11, phase: { kind: 'road' } } })
+  }
+  if (id === 'ice-mail') {
+    const pearl = choose(c, 'pearl')
+    expect(pearl.run.routeErrand).toBeUndefined()
+    expect(pearl.run.team[0].hp).toBe(0.5)
+    const warm = choose(pearl, 'warm-' + c.run.lead)
+    expect(warm.run.team[0].hp).toBe(1)
+    expect(warm.run.routeErrand).toEqual({ kind: 'ice', chapter: 1 })
+    const north = arrive(warm, 'ice')
+    north.run.team[0].hp = 0.25
+    expect(roadWindow(game, north).event?.id).not.toBe(arrival)
+    const kept = arrive(choose(pearl, 'rescue'), 'ice')
+    expect(choose(kept, 'guide').run.storyFlags).toContain('ice-guide')
+  }
   if (id === 'traveller') {
     const inspect = roadWindow(game, c)
     inspect.actions.execute(inspect.choose('chart'))
@@ -653,6 +703,24 @@ it.each([
   if (kind === 'ice') {
     arrived.run.team[0].hp = 0
     arrived.run.team.push(healthyReserve(content, arrived))
+  }
+  if (kind === 'traveller') {
+    const stall = choose(arrived, 'peddle')
+    expect(stall.run.wins).toBe(arrived.run.wins)
+    const sold = choose(stall, 'sell')
+    expect(sold.run.coins).toBe(arrived.run.coins + 300)
+    expect(sold.run.team).toEqual(arrived.run.team)
+    expect(sold.profile.discoveries).toEqual(arrived.profile.discoveries)
+    expect(roadWindow(game, sold).event).toBeUndefined()
+    const gift = choose(stall, 'gift')
+    expect(gift.profile.discoveries?.some(d => d.source.includes('阿宝亲手做的挂件'))).toBe(true)
+    expect(gift.run.coins).toBe(arrived.run.coins)
+    const detour = arrive(pending, branch.offers.find(o => o.path.at(-1) !== 'grass')!.path.at(-1)!)
+    expect(roadWindow(game, detour).event?.options.map(o => o.key)).toEqual(['sell', 'ferry'])
+    expect(choose(detour, 'sell').run.coins).toBe(detour.run.coins + 150)
+    const ferry = choose(detour, 'ferry')
+    expect(ferry.run.tailwind).toBe(true)
+    expect(ferry.run.coins).toBe(detour.run.coins)
   }
   const result = roadWindow(game, arrived)
   expect(result.event?.id).toBe(arrival)
