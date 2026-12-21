@@ -54,7 +54,7 @@ export function buildSkillsXToZ(resolved: ReadonlyMap<string, BaseMark>) {
       targets.ownerPet,
       resolved.get('mark_zhifanghudun')!,
       {
-        stack: ownerPetValues.weight,
+        stack: ownerPetValues.weight.map(weight => Math.floor(weight)),
       },
     ),
     effect_skill_add_mark_zhongzinengliang: markOnHit(targets.ownerPet, resolved.get('mark_zhongzinengliang')!, {
