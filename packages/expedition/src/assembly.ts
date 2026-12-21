@@ -30,7 +30,7 @@ import { defineSkillGems, gemMark } from '@arcadia-eternity/expedition-assets/ba
 import { standardPartnerGems } from '@arcadia-eternity/expedition-assets/battle/standard/partnerGems'
 import { standardGems } from '@arcadia-eternity/expedition-assets/battle/standard/gems'
 import { registerRewards, type RewardCatalog } from './rewards/catalog'
-import { standardEconomy } from './rewards/standard'
+import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
 export const internalPetMarks = Object.freeze([
@@ -113,18 +113,7 @@ export function prepareExpedition(
       partnerShare: 0.55,
       drawWeight(item, wins, team) {
         if (item.category === 'experience') return experienceWeight(wins, team, pack.world)
-        if (item.drawPool === 'revive') {
-          const fainted = Math.min(3, team.filter(m => m.hp === 0).length)
-          if (item.id === 'revive') return fainted * (wins <= breaks[2] ? 1.5 : wins <= breaks[4] ? 1 : 0.6)
-          return fainted * (wins <= breaks[2] ? 0.75 : wins <= breaks[4] ? 1.5 : 2.5)
-        }
-        if (item.id === 'potion') {
-          if (wins > breaks[4]) return 0.15
-          if (wins > breaks[3]) return 0.4
-          if (wins > breaks[2]) return 1
-          const wounded = Math.min(3, team.filter(m => m.hp > 0 && m.hp <= 0.875).length)
-          return 0.5 + wounded * (wins <= breaks[1] ? 1 : 0.75)
-        }
+        if (item.category === 'medicine') return medicineWeight(index, item, team)
         if (item.category !== 'gem') return 1
         if (wins <= breaks[item.partnerGem ? 3 : 2]) return 0
         if (wins <= breaks[3]) return 0.5

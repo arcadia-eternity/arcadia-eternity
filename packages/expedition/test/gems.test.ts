@@ -39,7 +39,13 @@ const index = createContentIndex(expanded, 'gems.test', { effectIds: [...officia
 const catalog = createContentCatalog(expanded, index.revision, gems.effects(createCatalog), ({ marks }) => ({
   nativeExports: createEffects({ sdk, marks, id: k => k }),
 }))
-const rest = registerRewards({ ...standardEconomy, revision: 'gem-test', items: gems.rewards(index), relics: [] })
+const rest = registerRewards({
+  ...standardEconomy,
+  shelfSize: 3,
+  revision: 'gem-test',
+  items: gems.rewards(index),
+  relics: [],
+})
 const content = registerExpedition(index, groups, config, rest)
 const base = {
   name: '迪兰',
@@ -512,7 +518,7 @@ it('copies a directed gem once to a different legal member on purchase', () => {
       }),
     )
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-  c.run.relics = { duplicator: 3 }
+  c.run.relics = { duplicator: 3, extension: 2 }
   for (let i = 0; i < 128; i++) {
     c.run.seed = 'promotion-' + i
     const state = marketWindow(game, c).actions.checkpoint.state

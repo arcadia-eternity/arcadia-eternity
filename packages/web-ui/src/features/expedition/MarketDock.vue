@@ -51,14 +51,14 @@ const canRedraw = computed(() => board.value.free.some(k => market.value.actions
 const canPreserve = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.preserve(key))),
 )
-const supplies = props.content.rewards.items.filter(d => d.supplyPrice !== undefined).map(d => d.id)
+const supplies = computed(() => (merchant.value ? [] : props.content.rewards.supplies(state.value.run.wins)))
 type OfferSource = 'free' | 'shop' | 'supply'
 const items = computed(() => [
   ...(board.value.resolvedFree?.map(row => row.key) ?? board.value.free).map(key => ({ key, source: 'free' as const })),
-  ...[...new Set([...board.value.shelf, ...(merchant.value ? [] : supplies)])].map(key => ({
-    key,
-    source: !merchant.value && supplies.includes(key) ? ('supply' as const) : ('shop' as const),
-  })),
+  ...board.value.shelf.map(key => ({ key, source: 'shop' as const })),
+  ...supplies.value
+    .filter(key => !board.value.shelf.includes(key) || board.value.sold.includes(key))
+    .map(key => ({ key, source: 'supply' as const })),
 ])
 const selectedSource = ref<OfferSource>('free')
 function targets(key: string) {
@@ -162,7 +162,7 @@ const rewards = computed(() =>
               ? '已领取'
               : '未选取'
             : ''
-          : board.value.sold.includes(key)
+          : from === 'shop' && board.value.sold.includes(key)
             ? '售罄'
             : market.value.price(state.value, key, from === 'supply') + ' 赛尔豆',
     }

@@ -223,7 +223,7 @@ it('amplifies medicine but never the recovery from revival', () => {
   const species = content.index.getSpecies(lead.species)
   const maxHp = trainingStat('hp', species.baseStats.hp, lead.level, lead.ivs.hp, lead.evs.hp, 1)
   const use = (key: string) => content.rewards.item(key).apply(c, c.run.lead, benefits, content).run.team[0].hp
-  expect(use('potion')).toBeCloseTo(0.1 + 56 / maxHp)
+  expect(use('potion')).toBeCloseTo(0.1 + 32 / maxHp)
   expect(use('potion.large')).toBe(1)
   const fallen = createMember(content, 'fallen', {
     species: 'pet_xiuxiu',

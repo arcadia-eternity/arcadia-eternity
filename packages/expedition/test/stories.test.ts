@@ -690,6 +690,7 @@ it('offers only the selected directed families and stages gem rewards by chapter
   ).toEqual(['barrage', 'berserk', 'resolve', 'resonance', 'survival'])
   expect(rewards.items.some(d => d.id === 'resonator')).toBe(false)
   const { c } = sample('bazaar', 'ground')
+  c.run.relics.extension = 2
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
   const counts = Array.from({ length: 6 }, () => [0, 0, 0, 0])
   for (let i = 0; i < 12; i++) {
