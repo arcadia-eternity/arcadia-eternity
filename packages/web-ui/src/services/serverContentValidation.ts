@@ -20,6 +20,7 @@ import {
   LocalizedPackageNameSchema,
   SpeciesSchema,
   SkillSchema,
+  ShieldColorSchema,
   MarkConfigSchema,
   MarkSchema,
 } from '@arcadia-eternity/schema'
@@ -123,6 +124,15 @@ export function validateEnvironmentDescriptor(value: unknown): asserts value is 
   const descriptor = value as ServerEnvironmentDescriptor
   if (descriptor?.protocolVersion !== PROTOCOL_VERSION || descriptor?.runtime?.kind !== 'native-v4')
     throw new Error('服务器环境协议不兼容')
+  const colors = descriptor.shieldColors
+  if (
+    colors !== undefined &&
+    (!colors ||
+      typeof colors !== 'object' ||
+      Array.isArray(colors) ||
+      Object.entries(colors).some(([id, color]) => !identifier(id) || !ShieldColorSchema.safeParse(color).success))
+  )
+    invalid()
   if (descriptor.environmentId !== undefined && !identifier(descriptor.environmentId)) invalid()
   if (
     descriptor.previousEnvironmentIds !== undefined &&

@@ -121,10 +121,27 @@ export class ServerEnvironmentRegistry {
   private publish(environment: Environment) {
     if (this.closed) throw new EnvironmentError('SERVER_STOPPED')
     const { content, ...entry } = environment
-    const catalogJson = JSON.stringify(content)
+    // Older clients validate nested presentation records strictly, but ignore optional descriptor fields.
+    const shieldColors = new Map<string, string>()
+    for (const mark of content.marks) {
+      if (mark.presentation?.shieldColor) shieldColors.set(mark.id, mark.presentation.shieldColor)
+    }
+    if (shieldColors.size) entry.descriptor = { ...entry.descriptor, shieldColors: Object.fromEntries(shieldColors) }
+    const catalogJson = JSON.stringify(
+      shieldColors.size
+        ? {
+            ...content,
+            marks: content.marks.map(mark => {
+              if (!mark.presentation?.shieldColor) return mark
+              const { shieldColor: _color, ...presentation } = mark.presentation
+              return { ...mark, presentation }
+            }),
+          }
+        : content,
+    )
     if (
       Buffer.byteLength(catalogJson) > 16 * 1024 * 1024 ||
-      Buffer.byteLength(JSON.stringify(environment.descriptor)) > 16 * 1024 * 1024
+      Buffer.byteLength(JSON.stringify(entry.descriptor)) > 16 * 1024 * 1024
     )
       throw new EnvironmentError('PUBLIC_CATALOG_TOO_LARGE')
     const { resources, remoteResources } = entry.descriptor

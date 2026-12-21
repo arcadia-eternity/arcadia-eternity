@@ -323,3 +323,14 @@ it('rejects a previous-protocol server before loading its presentation catalog',
   ).rejects.toThrow()
   expect(request).not.toHaveBeenCalled()
 })
+
+it('joins shield colors from descriptor without changing the legacy mark payload', async () => {
+  const legacy = { ...content, marks: [{ id: 'sample:guard', tags: [] }] }
+  const result = await prepareServerEnvironment(
+    'https://shield.test',
+    { ...descriptor, shieldColors: { 'sample:guard': '#F5B942' } },
+    fake(bytes, legacy),
+  )
+  expect(result.content.marks[0].presentation?.shieldColor).toBe('#F5B942')
+  expect(() => validateEnvironmentDescriptor({ ...descriptor, shieldColors: { 'sample:guard': 'url(bad)' } })).toThrow()
+})

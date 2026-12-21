@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onScopeDispose, ref, useId, useTemplateRef, watch, type Ref } from 'vue'
 import { useMediaQuery, useMutationObserver } from '@vueuse/core'
+import type { ShieldLayer } from './shieldLayers'
 import ModifiedValue from './ModifiedValue.vue'
 import BattleBarNumber from './BattleBarNumber.vue'
 import type { PetMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
@@ -12,7 +13,7 @@ const props = withDefaults(
     rage?: number
     maxRage?: number
     boundaries?: PetMessage['boundaries']
-    shield?: number
+    shields?: readonly ShieldLayer[]
     bossSegments?: number
     reverse?: boolean
     currentHpModifierInfo?: AttributeModifierInfo<number>
@@ -161,9 +162,10 @@ const dividers = computed(
       stop: false,
     })),
 )
-const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + (props.shield ?? 0)))
+const shield = computed(() => props.shields?.reduce((sum, layer) => sum + layer.amount, 0) ?? 0)
+const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + shield.value))
 const fraction = useMeterTimeline(computed(() => (39 * props.current) / capacity.value))
-const ice = useMeterTimeline(computed(() => 39 * Math.min(1, (props.shield ?? 0) / capacity.value)))
+const ice = useMeterTimeline(computed(() => 39 * Math.min(1, shield.value / capacity.value)))
 // Only transitions on a mounted bar flash. Restored broken ticks start dim.
 watch(
   () => props.boundaries?.map(({ id, broken }) => ({ id, broken })),
@@ -178,12 +180,30 @@ watch(
   },
 )
 watch(
-  () => props.shield,
+  () => shield.value,
   (next, prev) => {
     if (!jump.value && prev && !next)
       root.value?.querySelector('.shield')?.animate?.([{ filter: 'brightness(2)' }, { filter: 'brightness(1)' }], 180)
   },
 )
+// Paint cumulative silhouettes outside-in, so adjacent bevels overlap without transparent seams.
+const bands = computed<{ ratio: number; colors: string[]; id: string }[]>(previous => {
+  if (!shield.value) return previous ?? []
+  let remaining = shield.value
+  return (props.shields ?? []).map(({ amount, color }, index) => {
+    const ratio = remaining / shield.value
+    remaining -= amount
+    const colors = color
+      ? [
+          `color-mix(in srgb, ${color}, white 76%)`,
+          `color-mix(in srgb, ${color}, white 38%)`,
+          color,
+          `color-mix(in srgb, ${color}, black 24%)`,
+        ]
+      : ['#f4ffff', '#b2f6ff', '#68d6ff', '#3796da']
+    return { ratio, colors, id: gradientId + '-shield-' + index }
+  })
+})
 const meters = computed(() =>
   (
     [
@@ -221,20 +241,27 @@ const meters = computed(() =>
   ).map(meter => {
     const position = Math.min(meter.frame, emptyFrame - 1)
     const scale =
-      meter.kind === 'hp' && (fixed.value || ice.value > 0 || props.shield)
+      meter.kind === 'hp' && (fixed.value || ice.value > 0 || shield.value)
         ? meter.fullScale * (fraction.value / 39)
         : meter.fullScale - ((meter.fullScale - meter.lastScale) * (position - 1)) / 38
     const track = props.bossSegments ? panelTracks[props.reverse ? 'boss' : 'fighter'][meter.kind] : undefined
     const joined = meter.kind === 'hp' && ice.value > 0 && !track
     const geometry = track ?? { width: meter.width, height: meter.height, bevel: -10 }
-    const end = Math.min(1, ((fixed.value ? 0 : fraction.value) + ice.value) / 39)
+    const shieldTrack = fixed.value ? { ...geometry, height: 5, bevel: Math.sign(geometry.bevel) * 3 } : geometry
+    const layers =
+      meter.kind === 'hp' && ice.value > 0
+        ? bands.value.map(band => ({
+            ...band,
+            shape: panelFill(
+              shieldTrack,
+              Math.min(1, ((fixed.value ? 0 : fraction.value) + ice.value * band.ratio) / 39),
+            ),
+          }))
+        : []
     return {
       joined,
       outline: track ? panelFill(track, 1) : 'M0 3 8 0H304L306 4 296 18H0Z',
-      shieldShape: panelFill(
-        fixed.value ? { ...geometry, height: 5, bevel: Math.sign(geometry.bevel) * 3 } : geometry,
-        end,
-      ),
+      layers,
       ...meter,
       width: track?.width ?? meter.width,
       height: track?.height ?? meter.height,
@@ -285,22 +312,20 @@ const meters = computed(() =>
             </linearGradient>
           </defs>
           <defs v-if="meter.kind === 'hp' && ice > 0">
-            <linearGradient :id="gradientId + '-ice'" x2="0" y2="1">
-              <stop stop-color="#f4ffff" />
-              <stop offset=".28" stop-color="#b2f6ff" />
-              <stop offset=".72" stop-color="#68d6ff" />
-              <stop offset="1" stop-color="#3796da" />
+            <linearGradient v-for="layer in meter.layers" :key="layer.id" :id="layer.id" x2="0" y2="1">
+              <stop v-for="(offset, i) in [0, 0.28, 0.72, 1]" :key="i" :offset="offset" :stop-color="layer.colors[i]" />
             </linearGradient>
             <clipPath :id="gradientId + '-outline'">
               <path :d="meter.outline" />
             </clipPath>
           </defs>
           <path
-            v-if="meter.kind === 'hp' && ice > 0 && !fixed"
+            v-for="layer in !fixed ? meter.layers : []"
+            :key="layer.id"
             class="shield"
             :clip-path="'url(#' + gradientId + '-outline)'"
-            :d="meter.shieldShape"
-            :fill="'url(#' + gradientId + '-ice)'"
+            :d="layer.shape"
+            :fill="'url(#' + layer.id + ')'"
           />
           <path
             v-if="!meter.empty"
@@ -311,11 +336,12 @@ const meters = computed(() =>
             :clip-path="meter.joined ? 'url(#' + gradientId + '-outline)' : undefined"
           />
           <path
-            v-if="meter.kind === 'hp' && ice > 0 && fixed"
+            v-for="layer in fixed ? meter.layers : []"
+            :key="layer.id"
             class="shield"
             :clip-path="'url(#' + gradientId + '-outline)'"
-            :d="meter.shieldShape"
-            :fill="'url(#' + gradientId + '-ice)'"
+            :d="layer.shape"
+            :fill="'url(#' + layer.id + ')'"
           />
         </svg>
         <template v-if="meter.kind === 'hp'">

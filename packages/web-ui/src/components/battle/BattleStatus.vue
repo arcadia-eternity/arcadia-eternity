@@ -6,6 +6,7 @@ import fighterChrome from '@/assets/battle/fighter-panel.svg'
 import bossChrome from '@/assets/battle/spt-panel.svg'
 import allyChrome from '@/assets/battle/ally-status.svg'
 import statusChrome from '@/assets/battle/status-chrome.svg'
+import { shieldLayers } from './shieldLayers'
 import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
 import Mark from './Mark.vue'
@@ -32,6 +33,9 @@ const activePet = computed(() => {
   return battleStore.getPetById(props.player.activePet)
 })
 
+const shields = computed(() =>
+  shieldLayers(activePet.value?.marks ?? [], id => gameDataStore.getMark(id)?.presentation?.shieldColor),
+)
 const statsOpen = ref(false)
 watch(
   () => props.player.activePet,
@@ -272,7 +276,7 @@ const petStatsInfo = computed(() => {
       <HealthRageBar
         :boss-segments="bossSegments"
         :boundaries="activePet.boundaries"
-        :shield="activePet.marks.reduce((sum, m) => sum + (m.isActive && m.config.isShield ? m.stack : 0), 0)"
+        :shields="shields"
         :key="activePet.id"
         :current="activePet.currentHp"
         :max="activePet.maxHp"

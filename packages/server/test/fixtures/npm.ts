@@ -62,7 +62,7 @@ export async function createNpmFixture(
               battle: { renderer: options.renderer ?? 'seer2-swf', source: 'animation', fallback: 'icon' },
               skills: { strike: { action: 'attack' } },
             },
-            { id: 'mark-display', target: { kind: 'marks', id: 'slow' }, icon: 'icon' },
+            { id: 'mark-display', target: { kind: 'marks', id: 'slow' }, icon: 'icon', shieldColor: '#F5B942' },
           ],
           defaultLocale: 'zh-CN',
           resources: [

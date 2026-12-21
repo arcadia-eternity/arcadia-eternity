@@ -19,3 +19,15 @@ const life = {
 每段独立计算。dealtDamage 是替代后的伤害，hpLoss 是实际损失。启用规则时两者之差为 life.limited 加 life.overkill。前者包含衰减及限制，后者仅计余量超过生命的部分。已有 preventedDamage 包含 shieldAbsorbed，不可重复相加。
 
 内容效果在提交后的 OnDamage 通过 contexts.damageResult 读取 life?.breaks。每段只有一次受伤通知，按高到低遍历每个击破记录。before 和 after 是跨点时衰减前后的余量。直接赋值及处决在 protectAssignments 开启时仅对下降量应用规则，不合成伤害、消耗盾或触发受伤反应。变身和训练调试仍使用各自的生命更新路径。
+
+## 护盾颜色
+
+在 `data/presentations/` 的印记表现记录中填写六位十六进制颜色，与 `icon` 同级。已有表现记录时直接补充字段。
+
+```yaml
+- id: marks.guard
+  target: { kind: marks, id: guard }
+  shieldColor: '#F5B942'
+```
+
+只显示生效中的数值盾。未指定颜色时使用冰蓝色。按结算顺序从外向内排列，相邻同色合并，数字显示总容量。颜色不改变吸收规则。

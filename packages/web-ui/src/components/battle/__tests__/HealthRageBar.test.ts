@@ -223,7 +223,7 @@ it.each([
 })
 
 it('shows full HP and ice on one scale and preserves fixed authoritative ticks', async () => {
-  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, shield: 100 } })
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, shields: [{ amount: 100 }] } })
   expect(bar.get('.shield').attributes('d')).toBe('M0 0H306l-10 18H0Z')
   const fill = bar.get(hp + ' .battle-bars__fill')
   expect(fill.attributes('d')).toBe('M0 0H153l-10 18H0Z')
@@ -231,5 +231,19 @@ it('shows full HP and ice on one scale and preserves fixed authoritative ticks',
   await bar.setProps({ reverse: true, bossSegments: 5, boundaries: [{ id: 2, hp: 31, broken: true, stop: false }] })
   expect(bar.findAll('.battle-bars__divider')).toHaveLength(1)
   expect(bar.get('.broken').attributes('style')).toContain('right: 31%')
+  bar.unmount()
+})
+
+it('paints shields outside-in with parallel bevels, including the mirrored boss overlay', async () => {
+  const shields = [
+    { amount: 25, color: '#ee9933' },
+    { amount: 25, color: '#935be8' },
+  ]
+  const bar = mount(HealthRageBar, { props: { current: 50, max: 100, shields, reverse: true } })
+  const paths = () => bar.findAll('.shield').map(p => p.attributes('d'))
+  expect(paths()).toEqual(['M0 0H306l-10 18H0Z', 'M0 0H229.5l-10 18H0Z'])
+  expect(bar.findAll('linearGradient[id*="-shield-"]')[0].findAll('stop')[2].attributes('stop-color')).toBe('#ee9933')
+  await bar.setProps({ bossSegments: 5 })
+  expect(paths()).toEqual(['M0 0H330l-3 5H0Z', 'M0 0H165l-3 5H0Z'])
   bar.unmount()
 })

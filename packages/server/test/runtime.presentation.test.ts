@@ -22,6 +22,8 @@ it('publishes remote URLs without downloading and streams package files without 
       },
     ])
     const content = app.environments.content(first.id)
+    expect(first.shieldColors).toEqual({ 'example-slow:slow': '#F5B942' })
+    expect(content.marks.find(mark => mark.id === 'example-slow:slow')?.presentation).toEqual({ icon: 'icon' })
     expect(content.species.find(pet => pet.id === 'example-slow:pet')?.presentation?.battle?.renderer).toBe('seer2-swf')
     expect(content.locales?.bundles.en.species['example-slow:pet']).toEqual({ name: 'Display pet' })
     expect(content.locales?.defaultLocale).toBe('zh-CN')
