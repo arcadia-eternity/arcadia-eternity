@@ -37,6 +37,13 @@ const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead
 const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
 const items = ref(false)
 const values = computed(() => buildStatSteps(member.value, data))
+const natureEffects = computed(() => {
+  const multipliers = data.getNature(member.value.nature)?.multipliers
+  return statList.map(stat => {
+    const percent = Math.round(((multipliers?.[stat] ?? 1) - 1) * 10000) / 100
+    return { stat, percent, tone: percent > 0 ? 'boost' : percent < 0 ? 'penalty' : undefined }
+  })
+})
 const moves = computed(() => learnable(props.content, props.current, member.value))
 const trials = computed(() =>
   skillTrials(props.content, props.current.profile, member.value, props.current.run, skillName),
@@ -104,7 +111,15 @@ function equip(move: string, old: string) {
         <tbody>
           <tr>
             <th>能力值</th>
-            <td v-for="stat in statList" :key="stat">{{ values[stat]?.total ?? '—' }}</td>
+            <td v-for="{ stat, percent, tone } in natureEffects" :key="stat" :class="tone">
+              {{ values[stat]?.total ?? '—' }}<span v-if="percent">{{ percent > 0 ? '↑' : '↓' }}</span>
+            </td>
+          </tr>
+          <tr>
+            <th>性格</th>
+            <td v-for="{ stat, percent, tone } in natureEffects" :key="stat" :class="tone">
+              {{ percent ? (percent > 0 ? '+' : '') + percent + '%' : '—' }}
+            </td>
           </tr>
           <tr>
             <th>资质</th>
@@ -198,6 +213,12 @@ table {
   border-radius: 10px;
   line-height: 2;
   margin-top: 0.8rem;
+}
+.boost {
+  color: #70efac;
+}
+.penalty {
+  color: #ff9292;
 }
 thead,
 tbody tr:last-child {
