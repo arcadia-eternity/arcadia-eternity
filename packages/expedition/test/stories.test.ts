@@ -30,6 +30,7 @@ import {
   type WorldDefinition,
 } from '../src'
 import { discoverHeldItems } from '../src/profile/itemDiscoveries'
+import { guestReply } from '../src/standard/guestGifts'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
 import { openSlots } from '../src/world/contracts'
@@ -112,8 +113,8 @@ function event(id: string) {
   if (!e) throw Error('Unknown event ' + id)
   return e
 }
-function sample(id: string, region: string, find: (s: Journey) => boolean = () => true) {
-  const game = { ...content, events: [event(id)] }
+function sample(id: string, region: string, find: (s: Journey) => boolean = () => true, definition = event(id)) {
+  const game = { ...content, events: [definition] }
   const campaign = standardCampaign(game, 'profile')
   const choice = starterOptions(game, campaign.profile, 'dilan').choice
   for (let i = 0; i < 160; i++) {
@@ -1101,4 +1102,200 @@ it('can spend the reply on the injured writer instead of earning effort', () => 
   expect(result.run.team[0].hp).toBe(0.7)
   expect(result.run.team[0].evs).toEqual(c.run.team[0].evs)
   expect(result.run.friendship).toBeUndefined()
+})
+
+function guestVisit(region: string, title: string, pair = false) {
+  const game = {
+    ...content,
+    events: [guestReply, { ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region }) }],
+  }
+  const campaign = standardCampaign(game, 'guests')
+  const picks = (pair ? ['dilan', 'xiuxiu'] : ['dilan']).map(k => starterOptions(game, campaign.profile, k).choice)
+  for (let i = 0; i < 160; i++) {
+    const c = launch(game, campaign, 'guest-route-' + i, picks)
+    c.run.path = ['grass']
+    c.run.wins = openSlots(game.world!, c.run, 2)[0]
+    if (openSlots(game.world!, c.run).length < 4) continue
+    if (roadWindow(game, c, 'guest-stories').event?.title !== title) continue
+    function choose(state: Journey, key: string) {
+      const road = roadWindow(game, state, state === c ? 'guest-stories' : undefined)
+      road.actions.execute(road.choose(key))
+      return journey(
+        restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, road.actions.checkpoint.state))))
+          .campaign,
+      )
+    }
+    return { game, c, choose }
+  }
+  throw Error('Missing guest: ' + title)
+}
+
+it('offers capsule practice without a guaranteed recruit', () => {
+  const { c, choose } = guestVisit('ground', '精灵胶囊')
+  const practice = choose(c, 'practice')
+  expect(practice.run.capsules.regular).toBe(c.run.capsules.regular + 2)
+  expect(practice.run.contract!.stages[0].wild).toBe(true)
+  expect(practice.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_jiujiu' }] } })
+  expect(choose(c, 'pet_jiujiu').run.contract!.stages[0].wild).toBeUndefined()
+})
+
+it('reserves the barrier defense with the same promised recruit as the duel', () => {
+  const { c, choose } = guestVisit('water', '水脉守卫战')
+  const guard = choose(c, 'guard')
+  expect(guard.run.contract!.stages[0]).toMatchObject({
+    objective: { kind: 'retreat', turns: 3 },
+    recruit: 'pet_naipu',
+    roster: ['pet_haikui', 'pet_haixiaokui'],
+  })
+  expect(choose(c, 'pet_naipu').run.contract!.stages[0].roster).toEqual(['pet_naiputulong'])
+})
+
+it.each([
+  ['三八双雄表演赛', 'pet_qiuding', 'pet_badu'],
+  ['精灵王争霸赛', 'pet_kala', 'pet_pala'],
+])('keeps either order and a skippable rematch in %s', (title, a, b) => {
+  const { c, choose } = guestVisit('fly', title)
+  const page = choose(c, 'double')
+  expect(page.run.wins).toBe(c.run.wins)
+  expect(page.run.seenEvents).toBeUndefined()
+  for (const [key, first, last] of [
+    ['double-0', a, b],
+    ['double-1', b, a],
+  ]) {
+    const start = choose(page, key)
+    const stages = start.run.contract!.stages
+    expect(stages.map(s => s.recruit)).toEqual([first, last])
+    expect(stages[1].optional).toBe(true)
+    expect(stages[1].at).toBeGreaterThan(c.run.wins + 1)
+    expect(start.run.seenEvents).toEqual(['guest-stories'])
+  }
+})
+
+it.each([
+  ['ground', '酒鬼胖胖'],
+  ['shadow', '万圣夜的脚步'],
+])('can decline the delayed catch for %s', (region, title) => {
+  const { c, game, choose } = guestVisit(region, title)
+  const wait = choose(c, 'wait')
+  const stage = wait.run.contract!.stages[0]
+  expect(stage).toMatchObject({ wild: true, optional: true })
+  expect(stage.at).toBeGreaterThan(c.run.wins + 1)
+  const arrived = { ...wait, run: { ...wait.run, wins: stage.at } }
+  expect(roadWindow(game, arrived).event?.id).toBe('guest-stories')
+  expect(choose(arrived, 'decline').run.contract).toBeUndefined()
+  expect(choose(arrived, 'accept').run.phase.kind).toBe('battle')
+})
+
+it('keeps the angry monkey’s promise and grants only the chosen training effect', () => {
+  const { c, choose } = guestVisit('bug', '愤怒的小猴')
+  const promise = choose(c, 'promise')
+  expect(promise.run.team).toEqual(c.run.team)
+  const laps = choose(promise, 'laps')
+  const bag = choose(promise, 'pet_bajiaohou')
+  expect(laps.run.tailwind).toBe(true)
+  expect(laps.run.nextRage).toBeUndefined()
+  expect(bag.run.nextRage).toBe(30)
+  expect(bag.run.tailwind).toBeUndefined()
+  for (const result of [laps, bag])
+    expect(result.run.team.map(m => m.species)).toEqual([c.run.team[0].species, 'pet_bajiaohou'])
+})
+
+it('lets the player cut the fishing line without receiving the catch', () => {
+  const { c, choose } = guestVisit('water', '钓鱼大赛')
+  const bag = choose(choose(c, 'circle'), 'bag')
+  expect(bag.run.contract).toBeUndefined()
+  expect(bag.run.team).toEqual(c.run.team)
+  expect(bag.run.capsules.regular).toBe(c.run.capsules.regular + 5)
+})
+
+it('targets the wounded escort and keeps both party members available for the regular duel', () => {
+  const { c, choose } = guestVisit('fly', '葛雷芬兵团', true)
+  c.run.team[1].hp = 0.25
+  expect(choose(c, 'wager').run.contract!.stages[0].objective).toEqual({ kind: 'protect', member: c.run.team[1].id })
+  expect(choose(c, 'pet_fenfen').run.contract!.stages[0].objective).toBeUndefined()
+})
+
+it('keeps the abyss rules mutually exclusive after loading the invitation', () => {
+  const { c, choose } = guestVisit('shadow', '深渊派对')
+  const rules = choose(c, 'rules')
+  expect(choose(rules, 'black').run.contract!.stages[0].objective).toEqual({ kind: 'retreat', turns: 4 })
+  expect(choose(rules, 'wager').run.contract!.stages[0].objective).toEqual({ kind: 'limit', turns: 4 })
+})
+
+it.each([
+  ['pet_yuemi', 'pet_semi', 'wind'],
+  ['pet_semi', 'pet_yuemi', 'ticket'],
+])('delivers the other runner’s letter after choosing %s', (first, runner, key) => {
+  const { c, choose, game } = guestVisit('psychic', '两封回信')
+  const sent = choose(c, first)
+  expect(sent.run.team.at(-1)?.species).toBe(first)
+  expect(roadWindow(game, sent).event).toBeUndefined()
+  const arrived = { ...sent, run: { ...sent.run, wins: 11, path: ['grass', 'water'] } }
+  expect(roadWindow(game, arrived).event).toMatchObject({ id: 'guest-reply', speaker: runner })
+  const result = choose(arrived, key)
+  expect(result.run.wins).toBe(11)
+  expect(result.run.tailwind).toBe(key === 'wind' ? true : undefined)
+  expect(result.profile.tickets.regular).toBe(c.profile.tickets.regular + Number(key === 'ticket'))
+  expect(roadWindow(game, result).event).toBeUndefined()
+})
+
+it('checks the actual next opener before replying to a wish', () => {
+  const { c, choose, game } = guestVisit('wind', '十万心愿', true)
+  const sent = choose(c, 'wish')
+  const after = { ...sent, run: { ...sent.run, wins: sent.run.wins + 1, previousLead: c.run.lead } }
+  expect(roadWindow(game, after).event).toBeUndefined()
+  after.run.previousLead = c.run.team[1].id
+  expect(choose(after, 'ticket').profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+})
+
+it('ties the school introduction to a living opener without replacing the new guest', () => {
+  const { c, choose } = guestVisit('psychic', '新学期礼物', true)
+  const mentor = c.run.team[1]
+  const result = choose(choose(c, 'mentor'), mentor.id)
+  expect(result.run.lead).toBe(mentor.id)
+  expect(result.run.tailwind).toBe(true)
+  expect(result.run.team.at(-1)?.species).toBe('pet_yingfei')
+})
+
+it('keeps four different race rules and recruits on the dragon circuit', () => {
+  const { c, choose } = guestVisit('fire', '龙鳞火圈')
+  const [free, charge, hold, race] = ['pet_masha', 'pet_lanbo', 'pet_shajie', 'pet_lafa'].map(k => choose(c, k).run)
+  expect(free.contract!.stages[0].objective).toBeUndefined()
+  expect(charge.nextRage).toBe(30)
+  expect(hold.contract!.stages[0].objective).toEqual({ kind: 'retreat', turns: 4 })
+  expect(race.contract!.stages[0].objective).toEqual({ kind: 'limit', turns: 6 })
+  for (const run of [free, charge, hold, race]) expect(run.contract!.stages[0].recruit).toBe(run.contract!.choice)
+})
+
+it('pays the extra ticket only after winning the handicapped race with Yinji', async () => {
+  const { c, choose, win } = sample(
+    guestStories.id,
+    'grass',
+    state => roadWindow({ ...content, events: [guestStories] }, state).event?.title === '第101次挑战',
+    guestStories,
+  )
+  const wager = choose(c, 'wager')
+  expect(wager.run.nextRageCost).toBe(15)
+  expect(wager.profile.tickets.regular).toBe(c.profile.tickets.regular)
+  const bonus = await win(wager)
+  expect(bonus.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_yinji' } })
+  expect(bonus.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+  const usual = await win(choose(c, 'pet_yinji'))
+  expect(usual.profile.tickets.regular).toBe(c.profile.tickets.regular)
+})
+
+it('a one-hit win misses the two-element commission without losing the expedition', async () => {
+  const branch = { ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region: 'fly' }) }
+  const { c, choose, win } = sample(
+    branch.id,
+    'grass',
+    state => {
+      const offer = roadWindow({ ...content, events: [branch] }, state).event
+      return offer?.title === '萨伯尔兵团' && offer.options.some(o => o.key === 'wager')
+    },
+    branch,
+  )
+  const done = await win(choose(c, 'wager'))
+  expect(done.run.phase.kind).not.toBe('recruit')
+  expect(done.profile.tickets.regular).toBe(c.profile.tickets.regular)
 })

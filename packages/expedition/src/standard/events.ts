@@ -1,3 +1,4 @@
+import { guestReply } from './guestGifts'
 import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
@@ -442,6 +443,6 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...remainingEvents,
     ...growthEvents,
     campEvent(chipLevels),
-    ...(families ? [fishingLesson, guestStories] : []),
+    ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]
 }

@@ -1,3 +1,7 @@
+import { giftChoices, guestAlternatives } from './guestGifts'
+import { addCapsules, capsuleSupply } from '../run/capture'
+import { Element } from '@arcadia-eternity/const'
+import { duelChoices, guestPrize } from './guestDuels'
 import type { Profile } from '../profile/profile'
 import { page, scout } from './series'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
@@ -27,7 +31,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '实验室',
     title: '精灵胶囊',
-    text: '伊娃博士放好演示用的胶囊。啾啾已经站上训练台，等你完成实战课。',
+    text: '伊娃博士拦住你掏胶囊的手。「别急。先把体力压低，才更容易捉住它。啾啾，陪我们练一次！」',
     label: '参加对战练习',
   },
   {
@@ -36,7 +40,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '荆棘小道',
     title: '暗夜的诅咒',
-    text: '入夜，晓晓和月月终于见到了彼此。博士把夜明珠放进容器，还差深幽沼泽的一点荧光。',
+    text: '晓晓把夜明珠放进合体容器。天快亮了，再过一会儿，它和月月就又看不见彼此了。博士说还差一点荧光。',
     label: '采来荧光，帮晓晓和月月合体',
   },
   {
@@ -56,8 +60,8 @@ const stories: Story[] = [
     kind: 'duel',
     location: '脉流之瀑',
     title: '水脉守卫战',
-    text: '耐普图隆守着瀑布下的入口，正等下一位守卫来接班。',
-    label: '迎战耐普图隆',
+    text: '瀑布底下，结界只剩薄薄一层。耐普图隆腾不出手。「那两个孩子沾了污水。帮我拦一会儿，等我净化水源！」',
+    label: '直接接受耐普图隆的试炼',
   },
   {
     region: 'grass',
@@ -85,8 +89,8 @@ const stories: Story[] = [
     kind: 'duel',
     location: '旋云之冠',
     title: '最强训练师之战',
-    text: '一串脚印在山顶突然断了，羽毛却逆风飘向崖边。',
-    label: '追到崖边',
+    text: '萨兰古尔把小伙伴推上前。「你们总爱比谁的精灵厉害。等刚铎回来，我也上场，咱们比比谁更会指挥？」',
+    label: '先和萨兰切磋',
   },
   {
     region: 'fly',
@@ -167,7 +171,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '幻影崖',
     title: '第101次挑战',
-    text: '石壁上刻满一百道划痕，因吉仍守在起点。',
+    text: '石壁上刻满一百道划痕。你刚摆好架势，因吉就伸出一根指头。「这回……能让我先跑一步吗？」',
     label: '陪它再战一次',
   },
   {
@@ -185,7 +189,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '时空裂隙',
     title: '穿越时空',
-    text: '米咔从裂隙跌进了过去的训练场，想借一场切磋校准时间。',
+    text: '米咔从裂隙里摔出来，扑了个空。「咦？刚才站在最前面的，明明就在这儿呀！」',
     label: '陪米咔切磋',
   },
   {
@@ -194,7 +198,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '火焰山',
     title: '火焰山激斗',
-    text: '熔岩把山道分成两半，凯瑟在对岸向你招手。',
+    text: '玛里趴在护栏上数火神奖章。「还差一枚！」凯瑟在对岸举起最后一枚，脚下的熔岩已经漫上赛道。',
     label: '接受挑战',
   },
   {
@@ -221,7 +225,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '冰脊山脉',
     title: '坚强的真正含义',
-    text: '冰沁酋长醒了。战后的山谷里，詹姆还在一遍遍呼唤失散的伙伴。',
+    text: '冰沁酋长说，琳达把族人托付给了那尊雕像。山谷里，詹姆喊哑了嗓子，仍在等失散的伙伴答应一声。',
     label: '陪詹姆搜寻幸存者',
   },
   {
@@ -257,7 +261,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '神龙火圈',
     title: '龙鳞火圈',
-    text: '火圈依次燃起。挑一位赛手，在最后一圈决胜。',
+    text: '水面、雷云、沙地、风口，四道火圈一齐亮起。裁判挥旗：「挑一道，按守圈人的规矩来！」',
     label: '挑战',
   },
   {
@@ -275,7 +279,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '赛场外',
     title: '打爆吉祥物',
-    text: '吉祥物从看台上跳下来，把拳套丢给了你。',
+    text: '熊吉把拳套丢给你，指了指记分牌。「上回那家伙用了三回合。你想破纪录，还是陪我热热身？」',
     label: '和熊吉对练',
   },
   {
@@ -284,7 +288,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '新兵营',
     title: '新兵招募令',
-    text: '比丘在招募令的末尾按了一枚爪印。',
+    text: '比丘把绿色邮帽摆正，往招募令上按了枚爪印。「报到之前，能陪我送第一封信吗？」',
     label: '签下搭档契约',
   },
   {
@@ -302,7 +306,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '多茨莫商店',
     title: '橡皮神君',
-    text: '货架上的价签全被擦空了，小橡悄悄递来一支笔。',
+    text: '货架上的价签全被擦空了，小橡递来半截铅笔。「小马说，补好一张就付工钱。你想要胶囊，还是赛尔豆？」',
     label: '帮小橡补好价签',
   },
   {
@@ -365,7 +369,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '精灵训练营',
     title: '愤怒的小猴',
-    text: '芭蕉猴挂在单杠上，倒着数完最后十下。',
+    text: '「我就爱发火，怎么啦！」芭蕉猴把香蕉皮扔到你脚边。你转身要走，它又一把拽住了你的背包。',
     label: '收留芭蕉猴',
   },
   {
@@ -374,7 +378,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '拜访日',
     title: '两封回信',
-    text: '约咪和瑟咪各写了一封信，想亲手送到老朋友家。',
+    text: '约咪和瑟咪把两封信摆在起跑线上。「你陪一个走，另一个抄小路。咱们比比谁先到！」',
     label: '陪它送信',
   },
   {
@@ -392,7 +396,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '水系主城',
     title: '爱丽斯的挑战',
-    text: '爱丽斯在喷泉边画出一条界线。',
+    text: '爱丽斯把名牌立在喷泉边。「换人随你。可这块牌子的主人一倒下，我就收走它。」',
     label: '越线应战',
   },
   {
@@ -419,7 +423,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '农场',
     title: '农场里的怪声',
-    text: '谷仓里传来两声喷嚏，长短各一声。',
+    text: '谷仓传来一长一短两声喷嚏。草堆里睁开一只大眼睛，横梁上飘下一团毛。',
     label: '邀请同行',
   },
   {
@@ -445,6 +449,7 @@ const source = (story: Story) =>
 // A single regional roll keeps large groups from crowding out other road events.
 export const guestStories: RoadEvent = {
   id: 'guest-stories',
+  reward: guestPrize,
   contracts: true,
   recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
   offer(ctx) {
@@ -470,6 +475,128 @@ export const guestStories: RoadEvent = {
     })
     const base = { title, location: story.location, weight: 6 }
     const [guest] = options
+    const { run } = current
+    const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
+    if (guest.key === 'pet_jiujiu') {
+      const practice = wildGuest(ctx, guest.key, title, location, '练习压低体力再捕捉')
+      const amount = Math.min(2, 99 - run.capsules.regular)
+      if (amount > 0)
+        return branch({
+          ...practice,
+          key: 'practice',
+          detail: '领取普通胶囊 ×' + amount + ' · 改为捕捉战，胜后不保证招募',
+          apply: c => ({
+            ...c,
+            run: { ...c.run, capsules: { ...c.run.capsules, regular: c.run.capsules.regular + amount } },
+          }),
+        })
+    }
+    if (kind === 'duel') return { ...base, text, options: duelChoices(ctx, options) }
+    const { wounded, tend, follow } = guestAlternatives(ctx)
+    if (guest.key === 'pet_gusi')
+      return branch(
+        page(
+          'wake',
+          '轻轻叫醒小小葵',
+          '小小葵翻了个身。荆棘松开了，叶子背后蜷着一只古斯。法拉压低声音。「快选，天要亮了。」',
+          [
+            { ...guest, label: '追进古斯的梦里' },
+            ...(wounded ? [tend('rest', '让同伴在叶子下补一觉')] : [follow('trail', '记下荆棘间的小路')]),
+          ],
+          '看清荆棘下藏着什么，再决定是否捕捉',
+        ),
+      )
+    if (guest.key === 'pet_hema') {
+      const flier = run.team.find(
+        m => m.hp > 0 && m.skills.some(id => content.index.getSkill(id).element === Element.Flying),
+      )
+      if (flier)
+        return branch({
+          ...guest,
+          key: 'teach',
+          label: '让' + flier.name + '示范飞行',
+          detail: guest.detail + ' · 本战首发速度 +1 级',
+          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        })
+      return branch(follow('watch', '陪乌达从云上看清前路'))
+    }
+    if (guest.key === 'pet_pangpang' || guest.key === 'pet_abu') {
+      const later = openSlots.find(n => n >= at + 2)
+      if (later !== undefined) {
+        const barrel = guest.key === 'pet_pangpang'
+        return branch(
+          accept('wait', barrel ? '把果汁桶搬到下一处歇脚点' : '提着灯走，等它自己现身', {
+            ...wildGuest(ctx, guest.key, title, location, guest.label, later).contract!.stages[0],
+            optional: true,
+            title: barrel ? '空了一半的果汁桶' : '第四条街的脚步',
+            detail:
+              (barrel ? '桶盖终于被顶开了。' : '南瓜灯熄了，脚步还在。') +
+              guest.detail +
+              ' · 第 ' +
+              (later + 1) +
+              ' 战可谢绝',
+          }),
+        )
+      }
+    }
+    if (guest.key === 'pet_huohuazai' && content.forSpecies('pet_mika')) {
+      return branch({
+        key: 'portrait',
+        label: '松线等金鱼小米跃出水面',
+        detail: '收下纪念画，登记米咔异闻 · 放弃捕捉',
+        apply: c => remember(c, 'pet_mika', '赤链山脉 · 金鱼小米与劳动节米咔'),
+      })
+    }
+    if (guest.key === 'pet_qiaoba' && !run.tailwind)
+      return branch({
+        key: 'sled',
+        label: '把雪橇的滑板装回去',
+        detail: '下一战首发速度 +1 级 · 放弃捕捉',
+        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+      })
+    if (guest.key === 'pet_mimi' && !run.nextRageCost) {
+      const feed = join(ctx, guest.key, source(story), 'feed', '留一袋干粮给米米', location)
+      return branch({
+        ...feed,
+        detail: feed.detail + ' · 下一战初怒 −15',
+        apply: c => {
+          const next = feed.apply(c)
+          return { ...next, run: { ...next.run, nextRageCost: 15 } }
+        },
+      })
+    }
+    if (guest.key === 'pet_moumou' && run.capsules.regular < 99)
+      return branch(
+        page(
+          'circle',
+          '再等一圈',
+          '第四圈只转了一半。浮标突然逆着水流往岸边跑，线另一头还缠着一个胶囊袋。',
+          [
+            { ...guest, label: '松开袋口，收线捕捉' },
+            {
+              key: 'bag',
+              label: '剪线捞起胶囊袋',
+              detail: '普通胶囊 ×' + Math.min(99 - run.capsules.regular, capsuleSupply.regular.amount) + ' · 放弃捕捉',
+              apply: c => addCapsules(c, 'regular'),
+            },
+          ],
+          '看清水下的东西再收线',
+        ),
+      )
+    if (guest.key === 'pet_xiuxiu_344') return branch(follow('thread', '不碰绒球，沿彩线找巢'))
+    if (guest.key === 'pet_yide' && content.forSpecies('pet_yite')) {
+      const known = run.team.some(m => content.forSpecies(m.species)?.id === content.forSpecies('pet_yite')!.id)
+      const other = wildGuest(ctx, 'pet_yite', title, location, known ? '让队里的伊特辨认叫声' : '跟着叫声找伊特')
+      return branch({
+        ...other,
+        detail: other.detail + (known ? ' · 本战首发速度 +1 级' : ''),
+        apply: c => (known ? { ...c, run: { ...c.run, tailwind: true } } : c),
+      })
+    }
+    if (kind === 'gift') {
+      const choices = giftChoices(ctx, options)
+      if (choices) return { ...base, text, options: choices }
+    }
     if (guest.key === 'pet_xiaoma') {
       const moon = rng.nextInt(0, 1) === 1
       const clue = moon
@@ -559,8 +686,14 @@ export const guestStories: RoadEvent = {
   },
 }
 
-function wildGuest(ctx: EventContext, species: string, title: string, location: string, label: string) {
-  const at = ctx.openSlots[0]
+function wildGuest(
+  ctx: EventContext,
+  species: string,
+  title: string,
+  location: string,
+  label: string,
+  at = ctx.openSlots[0],
+) {
   const run = { ...ctx.current.run, wins: at }
   const level = schedule(ctx.world, run, run.path!)[0].level
   const moves = loadout(ctx.content.index, species, level, !!run.slotRules)
