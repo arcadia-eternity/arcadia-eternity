@@ -433,7 +433,10 @@ const otherTargets = computed(() =>
               <ItemIcon v-else :icon="r.art" class="art item-icon" />
             </span>
             <span class="reward-copy">
-              <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
+              <em
+                >{{ rarity[r.rarity] }}{{ board.refined?.includes(r.key) ? ' · 精炼 ↑' : ''
+                }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em
+              >
               <b>{{ r.name }}</b>
               <small v-if="r.target">{{ r.target }}</small>
               <strong v-if="r.price">{{ r.price }}</strong>

@@ -69,11 +69,11 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'duplicator',
-    label: '魔能复制器 · 为队友复制招式宝石的概率 +10%',
+    label: '魔能精炼器 · 奖励和商店刷新时，宝石升一档的概率每层 +30%，最高升至神话',
     rarity: 'legendary',
     limit: 3,
     contribute: (b, n) => {
-      b.duplicate += 10 * n
+      b.gemRefinePercent += 30 * n
     },
   },
   {
