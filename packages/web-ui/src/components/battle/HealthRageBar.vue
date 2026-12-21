@@ -154,11 +154,10 @@ function panelFill(track: { width: number; height: number; bevel: number }, frac
 const fixed = computed(() => !!props.boundaries || !!(props.reverse && props.bossSegments))
 const dividers = computed(
   () =>
-    props.boundaries ??
+    props.boundaries?.filter(point => !point.broken) ??
     Array.from({ length: props.reverse ? (props.bossSegments ?? 1) - 1 : 0 }, (_, i) => ({
       id: i,
       hp: (props.max * (i + 1)) / (props.bossSegments ?? 1),
-      broken: false,
       stop: false,
     })),
 )
@@ -166,19 +165,6 @@ const shield = computed(() => props.shields?.reduce((sum, layer) => sum + layer.
 const capacity = computed(() => Math.max(1, props.max, fixed.value ? 0 : props.current + shield.value))
 const fraction = useMeterTimeline(computed(() => (39 * props.current) / capacity.value))
 const ice = useMeterTimeline(computed(() => 39 * Math.min(1, shield.value / capacity.value)))
-// Only transitions on a mounted bar flash. Restored broken ticks start dim.
-watch(
-  () => props.boundaries?.map(({ id, broken }) => ({ id, broken })),
-  (next, prev) => {
-    if (jump.value || !prev) return
-    for (const point of next ?? []) {
-      if (point.broken && prev.some(p => p.id === point.id && !p.broken))
-        root.value
-          ?.querySelector(`[data-boundary="${point.id}"]`)
-          ?.animate?.([{ background: '#fff', opacity: 1, boxShadow: '0 0 9px #fff' }, { opacity: 0.25 }], 350)
-    }
-  },
-)
 watch(
   () => shield.value,
   (next, prev) => {
@@ -350,7 +336,7 @@ const meters = computed(() =>
             :key="point.id"
             :data-boundary="point.id"
             class="battle-bars__divider"
-            :class="{ broken: point.broken, locked: point.stop }"
+            :class="{ locked: point.stop }"
             aria-hidden="true"
             :style="{ [reverse ? 'right' : 'left']: (100 * point.hp) / max + '%' }"
           />
@@ -497,16 +483,5 @@ const meters = computed(() =>
 .battle-bars__divider.locked {
   background: #ffd166;
   width: 4px;
-}
-.battle-bars__divider.broken {
-  opacity: 0.25;
-  background: #182238;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .battle-bars__divider {
-    transition:
-      opacity 0.35s,
-      background 0.35s;
-  }
 }
 </style>
