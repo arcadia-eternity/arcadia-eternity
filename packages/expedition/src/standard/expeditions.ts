@@ -1,4 +1,4 @@
-import { knows, note, scout } from './series'
+import { knows, note, page, scout } from './series'
 import { reserve, reservedStop } from '../world/contracts'
 import { encounterFor } from '../world/roster'
 import { join } from './growthEvents'
@@ -259,14 +259,35 @@ export const invasion: RoadEvent = {
       ),
       recruit: phantom,
       optional: true,
-      detail: '追踪影灵的幻视，战胜后招募。影钩 0/16 · 命中它时 +1，4 钩可夺取强化。追踪后换入每钩受 50 点伤害',
+      detail:
+        '影灵兽钻进了树根。追踪并战胜它可招募。影钩 0/16 · 命中它时 +1，4 钩可夺取强化。追踪后换入每钩受 50 点伤害',
     }
+    const pursue = accept('rescue', '循影救援', rescue, chase)
+    const sever = accept('sever', '斩断影线，只救湖畔', rescue)
     return {
       title: '影灵兽入侵',
       speaker: target[1],
-      text: '野生精灵的影子里冒出倒钩。微光湖畔的守护者正在求救。',
+      text: '「别让倒钩碰到湖水！」守护者的影子裂成两半，一半在岸上挣扎，另一半正沿着树根滑向水面。',
       weight: 3,
-      options: [accept('rescue', '赶赴能源之树', rescue, chase), pass],
+      options: [
+        pursue,
+        page(
+          'hooks',
+          '查看树根上的倒钩',
+          '倒钩把两道影子串在一起。斩断它，岸上的守护者就能挣脱束缚，可你也会失去追踪影灵兽的线索。',
+          [
+            {
+              ...sever,
+              detail:
+                rescue.detail + ' · ' + (ctx.current.run.nextRage ? '保留初怒加成' : '本战初怒 +30') + ' · 放弃追踪',
+              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+            },
+            pursue,
+          ],
+          '选择是否切断追踪线索',
+        ),
+        pass,
+      ],
     }
   },
   reward(c, step) {

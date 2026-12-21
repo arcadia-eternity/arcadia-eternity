@@ -112,6 +112,16 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       if (available[0] !== i || !available.some(at => at >= i + 2)) continue
       const actions = roadWindow(route, c)
       if (actions.event?.id !== 'invasion') continue
+      const inspect = roadWindow(route, c)
+      inspect.actions.execute(inspect.choose('hooks'))
+      const page = restored(route, inspect.actions.checkpoint.state)
+      assert.equal(page.run.wins, i)
+      const hooks = roadWindow(route, page)
+      hooks.actions.execute(hooks.choose('sever'))
+      const severed = restored(route, hooks.actions.checkpoint.state)
+      assert.equal(severed.run.contract?.stages.length, 1)
+      assert.equal(severed.run.nextRage, 30)
+      assert.equal(severed.run.phase.kind, 'battle')
       const refusal = roadWindow(route, c)
       refusal.actions.execute(refusal.choose('pass'))
       const safe = restored(route, refusal.actions.checkpoint.state)

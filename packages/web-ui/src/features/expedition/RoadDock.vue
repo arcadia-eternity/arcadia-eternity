@@ -15,7 +15,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Close, Present, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene, eventDialogue, storyCue, objectiveText, journeyBackdrop } from './roadScene'
+import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
@@ -311,7 +311,6 @@ function dismissBubble(key: string) {
             :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1))"
             :title="event.title"
             :text="event.text"
-            :lines="eventDialogue(event.id, contract?.id === event.id && contract.arrived)"
             :speaker-name="event.speaker ? world.name(event.speaker) : undefined"
             data-testid="expedition-event-dialogue"
           >

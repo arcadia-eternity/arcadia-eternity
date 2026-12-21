@@ -1,7 +1,8 @@
-import type { EventContext, RoadEvent } from '../world/events'
+import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import { exits, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
 import { join, remember } from './growthEvents'
+import { page, scout } from './series'
 import { pass } from './expeditions'
 
 function canTravel({ camp, current: { run }, region, chapter, world }: EventContext, target: string) {
@@ -84,17 +85,33 @@ const traveller: RoadEvent = {
   rare: true,
   offer(ctx) {
     if (!canTravel(ctx, 'grass') || !ctx.content.forSpecies('pet_abao')) return
+    const travel: EventOption = {
+      key: 'travel',
+      label: '答应带阿宝去草目',
+      detail: '下次选区可去草目 · 到访后可邀请阿宝同行',
+      apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'traveller', chapter: c.run.path!.length } } }),
+    }
     return {
       title: '阿宝的旅行计划',
       speaker: 'pet_abao',
-      text: '阿宝把湿透的图纸摊开，指着水仙溪口。他想去那里找齐制作挂件的材料。',
+      text: '阿宝把湿透的图纸摊在船头。「去水仙溪口还来得及吗？挂件就差一块能刻字的石片了。」纸背隐约透出一条虚线。',
       options: [
-        {
-          key: 'travel',
-          label: '答应带阿宝去草目',
-          detail: '下次选区可去草目 · 到访后可邀请阿宝同行',
-          apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'traveller', chapter: c.run.path!.length } } }),
-        },
+        travel,
+        page(
+          'chart',
+          '翻过图纸，看看虚线',
+          '「那是我沿河滩找石片走过的路。小脚印是我画的，这一路我可认得不少精灵！」阿宝把铅笔递给你。',
+          [
+            {
+              key: 'copy',
+              label: '抄下足迹，送阿宝去码头',
+              detail: '侦察本区剩余野生遭遇 · 不约定同行',
+              apply: c => scout(c, ctx.chapter),
+            },
+            travel,
+          ],
+          '查看阿宝的河滩记录',
+        ),
         pass,
       ],
     }

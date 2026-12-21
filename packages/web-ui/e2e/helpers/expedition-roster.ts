@@ -124,7 +124,7 @@ export async function stageOrdinaryReward({ merchant = false, bagItems = false, 
 }
 
 export async function stageMultiLineEvent() {
-  return stageRoadEvent(false)
+  return stageRoadEvent(false, 'traveller')
 }
 
 export async function stageCombatEvent() {

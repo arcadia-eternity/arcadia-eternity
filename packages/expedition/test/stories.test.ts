@@ -617,6 +617,18 @@ it.each([
   }
   const offer = roadWindow(game, c)
   expect(offer.event?.id).toBe(id)
+  if (id === 'traveller') {
+    const inspect = roadWindow(game, c)
+    inspect.actions.execute(inspect.choose('chart'))
+    const page = reload(inspect.actions.checkpoint.state)
+    expect(page.run.wins).toBe(c.run.wins)
+    const chart = roadWindow(game, page)
+    chart.actions.execute(chart.choose('copy'))
+    const mapped = reload(chart.actions.checkpoint.state)
+    expect(mapped.run.scoutedUntil).toBe(10)
+    expect(mapped.run.routeErrand).toBeUndefined()
+    expect(mapped.run.wins).toBe(c.run.wins + 1)
+  }
   offer.actions.execute(offer.choose(key))
   const pending = reload(offer.actions.checkpoint.state)
   expect(pending.run.routeErrand).toEqual({ kind, chapter: 1 })

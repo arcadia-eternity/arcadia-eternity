@@ -321,7 +321,10 @@ test('road events open automatically with immediately available options', async 
   await expect(fullscreen.getByTestId('expedition-event-dialogue')).toBeVisible()
   expect(await fullscreen.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 720 })
   await expect(dialogue.locator('.exp-options')).toBeVisible()
-  await dialogue.getByRole('button', { name: '下一句' }).click()
+  await dialogue.getByRole('button', { name: /翻过图纸/ }).click()
+  await expect(dialogue).toContainText('小脚印')
+  await expect(dialogue.getByRole('button', { name: /抄下足迹/ })).toBeEnabled()
+  await expect(dialogue.getByRole('button', { name: /答应带阿宝/ })).toBeEnabled()
   await expect(dialogue.locator('.exp-options')).toBeVisible()
 })
 
