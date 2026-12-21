@@ -105,7 +105,10 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
     const opening = input.options!.opening!
     const opponent = Object.keys(input.controllers!)[0]
     const [player] = Object.keys(opening.players!)
-    for (const [phase, rage] of [[1, 20], [2, 45], [1, 100]] as const) {
+    const openings: Array<[1 | 2, number, number?]> = [[1, 20], [2, 45], [1, 100]]
+    if (foe.species.endsWith(':pet_huanlingshou')) openings.push([1, 100, 100])
+    if (foe.species.endsWith(':pet_yuanhunshou')) openings.push([1, 45, 1], [1, 45, 4])
+    for (const [phase, rage, stacks] of openings) {
       host.beginSession()
       const start = () => {
         const battle = createHostBattle(host.content, {
@@ -125,6 +128,10 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
                   hp: { ratio: phase === 1 ? 1 : 0.45 },
                   marks: [
                     ...opening.pets![foe.id].marks!,
+                    ...(stacks ? [{
+                      baseId: rage === 100 ? north + 'chucunnuqi' : 'southern-soul-beasts-community:mark_fuhelichang',
+                      stack: stacks,
+                    }] : []),
                     ...(phase === 2 && region === 'fly'
                       ? [{ baseId: north + 'shengkong', stack: 2 }, { baseId: north + 'tengfei' }]
                       : []),
@@ -200,10 +207,18 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         const enemy = await active(1)
         const finishers = enemy.skills!.filter(s => s.category === Category.Climax)
         assert.equal(finishers.length, 2)
+        const mark = enemy.marks.find(m => m.baseId === guardian)!
+        const move = guardianBoss(foe.species)!.plannedSkill(mark.stack)
+        assert(move)
         if (rage === 100) {
-          const mark = enemy.marks.find(m => m.baseId === guardian)!
-          assert.equal(guardianBoss(foe.species)!.plannedSkill(mark.stack), finishers[0].baseId)
+          assert(finishers.some(skill => skill.baseId === move), region + ' full rage: ' + move)
+          if (foe.species.endsWith(':pet_huanlingshou'))
+            assert(move.endsWith(stacks ? 'skill_fenhuotianqu' : 'skill_shenhuan'), move)
         }
+        if (stacks && rage === 45)
+          assert(move.endsWith(stacks === 1 ? 'skill_cichangli' : 'skill_dianchangli'), move)
+        if (phase === 2 && region === 'bug') assert(move.endsWith('skill_shichongfenlie'))
+        if (phase === 2 && region === 'fly') assert(move.endsWith('skill_fuchongcaita'))
         await act()
         if (phase === 2) {
           const after = await view()

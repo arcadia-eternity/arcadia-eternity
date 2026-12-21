@@ -23,7 +23,13 @@ interface ScoredMove {
 }
 
 // Opponent stats are private. Estimate neutral defense from level and visible stages.
-export function scoreMove(user: Combatant, foe: Defender, skill: ScoredMove, effectiveness: number) {
+export function scoreMove(
+  user: Combatant,
+  foe: Defender,
+  skill: ScoredMove,
+  effectiveness: number,
+  modifiers: { power?: number; flat?: number; multiplier?: number; floor?: number } = {},
+) {
   const physical =
     skill.category === Category.Physical ||
     (skill.category === Category.Climax && (user.stats?.atk ?? 0) > (user.stats?.spa ?? 0))
@@ -33,15 +39,17 @@ export function scoreMove(user: Combatant, foe: Defender, skill: ScoredMove, eff
   const factor = 1 + Math.min(6, Math.abs(stage?.stack ?? 0)) / 2
   const defense = (foe.level * 2 + 5) * (stage?.baseId.endsWith('_down') ? 1 / factor : factor)
   const damage =
-    (((0.4 * foe.level + 2) * skill.power * offense) / defense / 50 + 2) *
+    (((0.4 * foe.level + 2) * (skill.power + (modifiers.power ?? 0)) * offense) / defense / 50 + 2) *
     effectiveness *
     (skill.element === user.element ? 1.5 : 1)
   const hits = typeof skill.multihit === 'number' ? skill.multihit : (skill.multihit[0] + skill.multihit[1]) / 2
   const minimumHits = typeof skill.multihit === 'number' ? skill.multihit : skill.multihit[0]
   const accuracy = skill.sureHit ? 1 : Math.min(1, skill.accuracy / 100)
   const attack = skill.power > 0 && skill.target !== 'self'
-  const expected = damage * hits * accuracy * 0.925
-  const lethal = damage * minimumHits * 0.85 >= foe.currentHp && accuracy >= 0.75
+  const roll = (factor: number) => Math.max(modifiers.floor ?? 0,
+    damage * factor * (modifiers.multiplier ?? 1) + (modifiers.flat ?? 0))
+  const expected = roll(0.925) * hits * accuracy
+  const lethal = roll(0.85) * minimumHits >= foe.currentHp && accuracy >= 0.75
   let score = attack ? 10 + 100 * Math.min(1, expected / Math.max(1, foe.currentHp)) : 3
   if (attack && lethal) score += 300 + skill.priority * 12 - skill.rage * 0.35
   return { score, attack, lethal }
