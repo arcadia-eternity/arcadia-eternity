@@ -304,6 +304,9 @@
 - id: expedition-items-200215
   kind: image
   source: assets/items/200215.webp
+- id: expedition-items-skill-transfer
+  kind: image
+  source: assets/items/skill-transfer.webp
 - id: expedition-items-200221
   kind: image
   source: assets/items/200221.webp

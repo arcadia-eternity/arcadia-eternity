@@ -24,7 +24,7 @@ export interface Benefits {
   revivals: number
   relayRage: number
   openingRage: number
-  duplicate: number
+  gemRefinePercent: number
   discovery: number
   healPercent: number
   switchRefund: number
@@ -36,7 +36,7 @@ export interface Benefits {
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export interface Reward {
-  readonly ivFloor?: number
+  readonly ivGain?: readonly [number, number]
   /** Regional preference within one category and tier, never a new category roll. */
   readonly favored?: (run: Run) => boolean
   readonly id: string
@@ -191,7 +191,7 @@ export function registerRewards(config: Economy) {
       revivals: 0,
       relayRage: 0,
       openingRage: 0,
-      duplicate: 0,
+      gemRefinePercent: 0,
       discovery: 0,
       healPercent: 0,
       switchRefund: 0,

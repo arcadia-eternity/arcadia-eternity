@@ -585,65 +585,67 @@ it('pays each lethal hit once even at one HP and restores the remaining survival
   }
 })
 
-it('copies a directed gem once to a different legal member on purchase', () => {
-  const rewards = registerRewards({
-    ...standardEconomy,
-    items: gems.rewards(index).filter(d => d.bind?.mode === 'choice'),
-  })
-  const game = registerExpedition(index, groups, config, rewards)
+const refinerOnly = standardEconomy.relics.filter(r => r.id === 'duplicator').map(r => ({ ...r, fixedOnly: true }))
+it.each(['free', 'shelf'] as const)('refines both gem kinds one tier on the %s and persists the actual offer', row => {
+  for (const partner of [true, false]) {
+    const c = party()
+    c.run.wins = 1
+    c.run.coins = 5000
+    c.run.team[0].skills = ['skill_paida', 'skill_shuipao', 'skill_ruodiangongji']
+    c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+    if (row === 'shelf') c.run.forfeitPick = 1
+    const choices = combinedRewards.items.filter(d => (partner ? d.partnerGem : d.gem) && d.targets(c.run).length)
+    const items = choices.slice(0, 3).map((d, i) => ({ ...d, rarity: (['rare', 'epic', 'legendary'] as const)[i] }))
+    expect(items.length).toBeGreaterThanOrEqual(2)
+    const rewards = registerRewards({ ...standardEconomy, relics: refinerOnly, shelfSize: 1, items })
+    const game = registerExpedition(index, groups, config, rewards)
+    for (const n of [1, 2, 3]) expect(rewards.benefits({ relics: { duplicator: n } }).gemRefinePercent).toBe(30 * n)
+    let upgraded = false
+    for (let i = 0; i < 64; i++) {
+      c.run.seed = 'refine-' + i
+      c.run.relics = {}
+      const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
+      if (before[row][0] !== items[0].id) continue
+      c.run.relics = { duplicator: 3 }
+      const panel = marketWindow(game, c)
+      const dealt = panel.actions.checkpoint.state
+      const board = boardOf(dealt)
+      const key = board[row][0]
+      if (!board.refined?.includes(key)) continue
+      expect(key).toBe(items[1].id)
+      const saved = checkpointFor(game, scope, 1, dealt)
+      const restored = journey(restore(game, scope, JSON.parse(JSON.stringify(saved))).campaign)
+      expect(boardOf(restored)).toEqual(board)
+      const target = board.choices?.[key]?.[0] ?? board.bound[key]
+      panel.actions.execute(row === 'free' ? panel.take(key, target) : panel.buy(key, target, 'shop'))
+      const next = panel.actions.checkpoint.state
+      expect(next.run.coins).toBe(row === 'free' ? 5000 : 5000 - standardEconomy.tiers.epic.price * 100)
+      expect(next.run.team[0]).toEqual(items[1].apply(dealt, target, rewards.benefits(dealt.run), game).run.team[0])
+      upgraded = true
+      break
+    }
+    expect(upgraded).toBe(true)
+  }
+})
+
+it('keeps gems when the next tier is missing or already at mythic', () => {
   const c = party()
   c.run.wins = 1
-  c.run.coins = 5000
-  c.run.team[0].skills = ['skill_paida', 'skill_shuipao']
-  for (const n of [1, 2])
-    c.run.team.push(
-      createMember(game, 'other-' + n, {
-        species: 'pet_dilan',
-        name: '迪兰',
-        level: 15,
-        skills: ['skill_paida', 'skill_shuipao'],
-        nature: 'Hardy',
-        ivs: base.ivs,
-      }),
-    )
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-  c.run.relics = { duplicator: 3, extension: 2 }
-  for (let i = 0; i < 128; i++) {
-    c.run.seed = 'promotion-' + i
-    const state = marketWindow(game, c).actions.checkpoint.state
-    const board = boardOf(state)
-    for (const key of board.shelf) {
-      const options = board.choices?.[key]
-      if (!options) continue
-      const reward = rewards.item(key)
-      expect(reward.bind?.mode).toBe('choice')
-      expect(options).toHaveLength(2)
-      expect(new Set(options.map(t => t.split('/')[0])).size).toBe(1)
-      const buy = (source: Journey) => {
-        const market = marketWindow(game, source)
-        const price = market.price(source, key, false)
-        expect(price).toBe(standardEconomy.tiers[reward.rarity].price * 100)
-        market.actions.execute(market.buy(key, options[1], 'shop'))
-        const next = market.actions.checkpoint.state
-        expect(next.run.coins).toBe(5000 - price)
-        expect(boardOf(next).sold).toEqual([key])
-        expect(market.actions.canExecute(market.buy(key, options[1], 'shop'))).toBe(false)
-        return next
-      }
-      const next = buy(state)
-      const recipients = next.run.team.filter(m => m.gems[reward.gem!.id])
-      if (recipients.length < 2) continue
-      expect(recipients).toHaveLength(2)
-      expect(recipients.find(m => options[1].startsWith(m.id + '/'))!.gems[reward.gem!.id]).toEqual([
-        options[1].split('/')[1],
-      ])
-      const saved = checkpointFor(game, scope, 1, state)
-      expect(buy(journey(restore(game, scope, JSON.parse(JSON.stringify(saved))).campaign))).toEqual(next)
-      expect(c.run.team.every(m => !Object.keys(m.gems).length)).toBe(true)
-      return
-    }
-  }
-  throw Error('Missing directed copy')
+  const items = ['aim.heavy', 'aim.echo'].map((key, i) => ({
+    ...rest.item(key),
+    rarity: i ? ('mythic' as const) : ('rare' as const),
+  }))
+  const game = registerExpedition(
+    index,
+    groups,
+    config,
+    registerRewards({ ...standardEconomy, relics: refinerOnly, items }),
+  )
+  const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
+  expect(before.free).toHaveLength(2)
+  c.run.relics = { duplicator: 3 }
+  expect(boardOf(marketWindow(game, c).actions.checkpoint.state)).toEqual(before)
 })
 
 it('rejects a restored echo offer forged for a move that leaves the target at one HP', () => {

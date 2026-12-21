@@ -456,18 +456,18 @@ it('does not charge for invalid targets, renew stock by rerolling or use discoun
   const market = marketWindow(content, c)
   const key = c.run.team[0].id
   const before = market.actions.checkpoint
-  expect(market.price(c, 'potion', true)).toBe(14)
+  expect(market.price(c, 'potion', true)).toBe(18)
   expect(() => market.actions.execute(market.buy('potion', 'missing', 'supply'))).toThrow()
   expect(market.actions.checkpoint).toEqual(before)
   market.actions.execute(market.buy('potion', key, 'supply'))
   const paid = market.actions.checkpoint.state
   expect(paid.run.team[0].hp).toBe(1)
-  expect(paid.run.coins).toBe(386)
+  expect(paid.run.coins).toBe(382)
   expect(() => market.actions.execute(market.buy('potion', key, 'supply'))).toThrow()
   expect(market.rerollPrice(paid)).toBe(150)
   market.actions.execute(market.reroll())
   expect(reward(market.actions.checkpoint.state).shelf).toEqual(reward(before.state).shelf)
-  expect(market.actions.checkpoint.state.run.coins).toBe(236)
+  expect(market.actions.checkpoint.state.run.coins).toBe(232)
 })
 it('enforces shop unlocks on purchase and restocks fixed medicines without a reroll', () => {
   const c = fresh('supply')
@@ -480,7 +480,7 @@ it('enforces shop unlocks on purchase and restocks fixed medicines without a rer
   const purchase = market.buy('potion', c.run.lead, 'supply')
   market.actions.execute(purchase)
   market.actions.execute(purchase)
-  expect(market.actions.checkpoint.state.run.coins).toBe(4940)
+  expect(market.actions.checkpoint.state.run.coins).toBe(4924)
   const unlocked = marketWindow(content, { ...c, run: { ...c.run, wins: 7 } })
   expect(unlocked.actions.canExecute(unlocked.buy('potion.large', c.run.lead, 'supply'))).toBe(true)
 })
@@ -551,7 +551,7 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
     round: 0,
     offers: {
       free: ['training.10', 'training.15', 'training.40', 'capsule.master'],
-      shelf: ['revive', 'potion.full'],
+      shelf: ['revive', 'potion.full', 'training.iv.supreme'],
       sold: ['revive'],
       bound: {},
     },

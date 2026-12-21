@@ -1,7 +1,7 @@
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
 import { archiveJourney } from './run/history'
-import { assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
-import { getRecallChoices } from './standard/memory'
+import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
+import { getRecallChoices, transferChoices } from './standard/memory'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
@@ -135,7 +135,9 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       run.recall &&
       (!['road', 'reward'].includes(run.phase.kind) ||
         run.recall.remaining > 1 + content.rewards.benefits(run).extraRecall ||
-        !getRecallChoices(content, { ...save.campaign, run }, run.recall.member).length)
+        (run.recall.transfer
+          ? run.recall.remaining !== 1 || !transferChoices(content, { ...save.campaign, run }, run.recall.member).length
+          : !getRecallChoices(content, { ...save.campaign, run }, run.recall.member).length))
     )
       throw Error('Invalid recall')
     validateRoute(content, run)
@@ -175,6 +177,8 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       const pool = [...m.skills, ...(m.forgotten ?? []), ...(m.unequipped ?? [])]
       if (new Set(pool).size !== pool.length) throw Error('Invalid move history')
       for (const k of pool) content.index.getSkill(k)
+      if (m.taught?.some(k => !pool.includes(k) || content.index.getSkill(k).category === Category.Climax))
+        throw Error('Invalid transferred move')
       const f = content.forSpecies(m.species)
       if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
     }

@@ -1,5 +1,19 @@
 # Changelog
 
+## [7.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.3.0...arcadia-eternity-v7.4.0) (2026-12-21)
+
+
+### ✨ Features
+
+* **expedition:** add legendary skill transfer device for teammate moves ([0d48393](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d483936bca81623054cf39ee10d314506368ef2))
+* **expedition:** raise aptitude fruit tiers and roll additive IV gains ([e75d46d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e75d46da9a0fdbf3fc4d8680a8368c1c7b7f2d11))
+* **expedition:** replace gem duplication with tier refinement ([192090a](https://github.com/arcadia-eternity/arcadia-eternity/commit/192090a7065d1b21c9337211b992213958a07e68))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** offer nature potions in regular rewards and shops ([#432](https://github.com/arcadia-eternity/arcadia-eternity/issues/432)) ([f5ffee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f5ffee0510047f7f5078a50abecfb6413309ee2e))
+
 ## [7.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.3...arcadia-eternity-v7.3.0) (2026-12-21)
 
 

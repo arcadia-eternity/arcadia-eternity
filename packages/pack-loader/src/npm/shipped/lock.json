@@ -1,17 +1,17 @@
 {
   "recipes": {
-    "builtin-server": "2e6bb8d8968c1d98bc9679f859e076de5444db130a0d5ae901ad068e6cb46056",
-    "training-120": "fb3f4f62cc9d160099979fed507c0384477a62a57f9d71fd5e3367989a07a888",
-    "random-battle": "de47e3e749deb58f221c6a82989fb68e995a989770292211b44fea90f0193e06"
+    "builtin-server": "48b19cbd66dba93205c06c70d939ad3d23550ef33a1e2e0efb46d27c69f7e5bd",
+    "training-120": "8ee457b4adf7a2b38dba3840da8f6d04eb268ec2f649a56ed9b1e406298a73e2",
+    "random-battle": "600a96ab9ecae36530059299aa237e77ecf07c40bda95cf1e0b0625b35179e29"
   },
   "packages": [
     {
       "name": "@arcadia-eternity/golden-zodiac-community",
       "namespace": "golden-zodiac-community",
-      "version": "0.1.9",
-      "commit": "34ebaad163cf0980018582db37493fc678f0fae2",
-      "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.9.tgz",
-      "integrity": "sha512-aqAQVSikPTf6g0nYWuMPrMFU2rqJ8cnmt1htf94eQzV+YP2hMlw3pRSkEbJLKBp9E4TFdq+xYSdT58JxWhCffA=="
+      "version": "0.1.10",
+      "commit": "6981e7d6c0782b2c167291549c2524cc823a79c0",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.10.tgz",
+      "integrity": "sha512-oo1NSWj1+OmCC/LuyQWzEj9ZVFygNa9B8nj/tjuJ5EchF+j0PwjIfG7IUyFO9BDoSG8iKqn1aWZ7tS1tjObMNQ=="
     },
     {
       "name": "@arcadia-eternity/seven-purgatories-community",

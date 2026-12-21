@@ -8,6 +8,11 @@ import ExpeditionSelection from './ExpeditionSelection.vue'
 const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
 const panel = computed(() => recallWindow(props.content, props.current))
+const transfer = computed(() => props.current.run.recall?.transfer)
+const title = computed(
+  () =>
+    panel.value.member.name + (transfer.value ? ' · 学习队友招式' : ' · 回忆招式（' + panel.value.remaining + ' 次）'),
+)
 const open = ref(true)
 function closeEditor() {
   open.value = false
@@ -22,20 +27,16 @@ function apply(action: Parameters<typeof panel.value.actions.execute>[0]) {
 </script>
 
 <template>
-  <section class="exp-dock recall-dock" aria-label="回忆招式">
-    <button type="button" @click="open = true">{{ panel.member.name }} · 回忆招式（{{ panel.remaining }} 次）</button>
-    <button type="button" @click="apply(panel.stop())">结束回忆</button>
-    <ExpeditionSelection
-      v-if="open"
-      :title="panel.member.name + ' · 回忆 ' + panel.remaining + ' 次'"
-      @close="closeEditor"
-    >
+  <section class="exp-dock recall-dock" :aria-label="title">
+    <button type="button" @click="open = true">{{ title }}</button>
+    <button type="button" @click="apply(panel.stop())">{{ transfer ? '放弃传授（消耗道具）' : '结束回忆' }}</button>
+    <ExpeditionSelection v-if="open" :title="title" @close="closeEditor">
       <ExpeditionBag :run="current.run" :member="panel.member" locked>
         <BagMoves
           :content="content"
           :member="panel.member"
           :options="panel.choices"
-          confirm="recall"
+          :confirm="transfer ? 'transfer' : 'recall'"
           @equip="(move, old) => apply(panel.learn(move, old || null))"
         />
       </ExpeditionBag>

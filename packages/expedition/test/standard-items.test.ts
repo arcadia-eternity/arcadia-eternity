@@ -64,13 +64,15 @@ it('rolls one IV above its current value and shares the roll with the collection
   expect(supreme.run.team[0].ivs.hp).toBe(31)
   expect(supreme.profile.collection.base.best.hp).toBe(31)
 
-  for (const [key, value] of [
-    ['basic', 20],
-    ['medium', 25],
-    ['high', 30],
-    ['supreme', 31],
+  for (const [key, rarity, min, max] of [
+    ['basic', 'rare', 3, 5],
+    ['medium', 'epic', 6, 10],
+    ['high', 'legendary', 12, 18],
+    ['supreme', 'mythic', 31, 31],
   ] as const) {
     const fruit = standardRewards.item('training.iv.' + key)
+    expect(fruit.rarity).toBe(rarity)
+    expect(fruit.ivGain).toEqual([min, max])
     expect(fruit.targets(c.run)).toContain('lead/hp')
     expect(fruit.targets(c.run)).not.toContain('lead/atk')
     const bonuses = standardRewards.benefits(c.run)
@@ -88,8 +90,8 @@ it('rolls one IV above its current value and shares the roll with the collection
       const hp = fruit.apply(state, 'lead/hp', bonuses, content)
       expect(hp.profile.collection.base.best.hp).toBe(Math.max(30, hp.run.team[0].ivs.hp))
     }
-    expect(Math.min(...rolls)).toBe(value)
-    expect(Math.max(...rolls)).toBe(31)
+    expect(Math.min(...rolls)).toBe(Math.min(31, ivs.def + min))
+    expect(Math.max(...rolls)).toBe(Math.min(31, ivs.def + max))
     const nearMax = { ...c, run: { ...c.run, team: [{ ...c.run.team[0], ivs: { ...ivs, hp: 30 } }] } }
     const capped = fruit.apply(nearMax, 'lead/hp', bonuses, content)
     expect(capped.run.team[0].ivs.hp).toBe(31)
@@ -139,6 +141,14 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
       .apply(c, 'party', rewards.benefits(c.run))
       .run.team.map(m => m.hp),
   ).toEqual([1, 0.2, 1, 1])
+})
+
+it('prices healing and revival supplies against the same wave income', () => {
+  const run = { wins: 60, relics: {} } as Journey['run']
+  const ids = ['potion', 'potion.large', 'potion.full', 'potion.max', 'revive', 'revive.full', 'revive.party']
+  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), true))).toEqual([
+    328, 786, 1310, 2358, 5240, 7205, 23580,
+  ])
 })
 
 it('unlocks fixed supplies on the 60-stop schedule and accelerates late income', () => {

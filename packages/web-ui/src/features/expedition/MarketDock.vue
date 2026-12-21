@@ -236,15 +236,16 @@ const training = computed(() => {
     ? statList.map(stat => {
         const target = member.id + '/' + stat
         const before = member[field][stat]
-        if (reward.ivFloor && options.has(target)) {
-          const low = Math.max(before + 1, reward.ivFloor)
+        if (reward.ivGain && options.has(target)) {
+          const low = Math.min(31, before + reward.ivGain[0])
+          const high = Math.min(31, before + reward.ivGain[1])
           return {
             target,
             label: stats[stat],
             before,
-            after: low === 31 ? '31' : low + '～31',
+            after: low === high ? String(low) : low + '～' + high,
             gain: low - before,
-            random: true,
+            random: low !== high,
           }
         }
         const after = options.has(target)
@@ -433,7 +434,10 @@ const otherTargets = computed(() =>
               <ItemIcon v-else :icon="r.art" class="art item-icon" />
             </span>
             <span class="reward-copy">
-              <em>{{ rarity[r.rarity] }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em>
+              <em
+                >{{ rarity[r.rarity] }}{{ board.refined?.includes(r.key) ? ' · 精炼 ↑' : ''
+                }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em
+              >
               <b>{{ r.name }}</b>
               <small v-if="r.target">{{ r.target }}</small>
               <strong v-if="r.price">{{ r.price }}</strong>

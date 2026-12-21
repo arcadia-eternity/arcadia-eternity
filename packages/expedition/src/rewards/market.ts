@@ -78,6 +78,14 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
   const keys = [...board.free, ...board.shelf]
   const p = phase(run)
   if (
+    board.refined &&
+    (new Set(board.refined).size !== board.refined.length ||
+      board.refined.some(
+        k => !keys.includes(k) || catalog.item(k).category !== 'gem' || catalog.item(k).rarity === 'common',
+      ))
+  )
+    throw Error('Invalid refined gem')
+  if (
     board.treasure &&
     (run.treasureWin !== run.wins ||
       p.round > 0 ||
@@ -131,6 +139,13 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
   }
 }
 
+const nextTier: Partial<Record<Rarity, Rarity>> = {
+  common: 'rare',
+  rare: 'epic',
+  epic: 'legendary',
+  legendary: 'mythic',
+}
+
 // Preserve category/rarity weights, then draw a recipient, then a single move if required.
 function roll(
   content: ExpeditionContent,
@@ -151,6 +166,8 @@ function roll(
   const recipients = new GameRng(identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'partners'))
   const groups = new Map<string, Candidate[]>()
   const result = shelf ? board.shelf : board.free
+  // Limit each regular row separately, including kept offers and partial refills.
+  const hasNature = !specialty && result.some(key => rewards.item(key).category === 'nature')
   const exclude = [...board.free, ...board.shelf]
   const used = new Set(
     exclude.map(key => {
@@ -163,6 +180,7 @@ function roll(
   for (const d of rewards.items) {
     if (
       (!specialty && d.counterOnly) ||
+      (hasNature && d.category === 'nature') ||
       exclude.includes(d.id) ||
       (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
       !accept(d)
@@ -223,7 +241,31 @@ function roll(
         const owner = members[recipients.nextInt(0, members.length - 1)]
         pool = partners.filter(c => c.targets[0] === owner)
       }
-      const chosen = pickVariant(pool, rng, current.run)
+      let chosen = pickVariant(pool, rng, current.run)
+      const higher = nextTier[chosen.item.rarity]
+      if (bonuses.gemRefinePercent && higher && (chosen.item.gem || chosen.item.partnerGem)) {
+        // Use a separate stream so a failed refinement never shifts subsequent draws.
+        const refine = new GameRng(
+          identity(r.seed, r.wins, shelf ? 'shelf' : 'free', round, 'refine', result.length, chosen.item.id),
+        )
+        if (refine.nextInt(1, 100) <= bonuses.gemRefinePercent) {
+          const upgrades = (tiers.get(higher) ?? [])
+            .flat()
+            .filter(c => (chosen.item.partnerGem ? !!c.item.partnerGem : !!c.item.gem))
+          if (upgrades.length) {
+            const members = [...new Set(upgrades.map(c => c.targets[0].split('/')[0]))]
+            const fresh = diversify && chosen.item.gem ? members.filter(id => !owners.has(id)) : []
+            const eligibleOwners = fresh.length ? fresh : members
+            const owner = eligibleOwners[refine.nextInt(0, eligibleOwners.length - 1)]
+            chosen = pickVariant(
+              upgrades.filter(c => c.targets[0].split('/')[0] === owner),
+              refine,
+              current.run,
+            )
+            ;(board.refined ??= []).push(chosen.item.id)
+          }
+        }
+      }
       const { item, targets } = chosen
       const group = drawGroup(chosen)
       if (item.gem) owners.add(targets[0].split('/')[0])
@@ -234,6 +276,10 @@ function roll(
         board.bound[item.id] = targets[pick.nextInt(0, targets.length - 1)]
       }
       for (const [key, list] of groups) {
+        if (!specialty && item.category === 'nature' && list[0].item.category === 'nature') {
+          groups.delete(key)
+          continue
+        }
         const left = list.filter(c => c.item.id !== item.id && (!group || drawGroup(c) !== group))
         if (left.length) groups.set(key, left)
         else groups.delete(key)
@@ -245,6 +291,7 @@ function roll(
 const lockedRates = { common: 0.5, rare: 1, epic: 2, legendary: 4, mythic: 8 }
 
 function copyOffer(board: Board, previous: Board, key: string) {
+  if (previous.refined?.includes(key)) (board.refined ??= []).push(key)
   if (Object.hasOwn(previous.bound, key)) board.bound[key] = previous.bound[key]
   if (previous.choices?.[key]) (board.choices ??= {})[key] = previous.choices[key]
 }
@@ -263,8 +310,7 @@ function qualityDeal(content: ExpeditionContent, c: Journey) {
   for (const [i, key] of ordinary.entries()) {
     const tier = catalog.item(key).rarity
     board.free.splice(i, 1)
-    delete board.bound[key]
-    if (board.choices) delete board.choices[key]
+    forget(board, key)
     roll(content, c, board, ordinary.length, false, p.round + 1, d => d.rarity === tier && !old.free.includes(d.id))
     if (board.free.length === ordinary.length) {
       const replacement = board.free.pop()!
@@ -320,6 +366,7 @@ function removeTreasure(board: Board) {
   }
 }
 function forget(board: Board, key: string) {
+  if (board.refined) board.refined = board.refined.filter(k => k !== key)
   if (board.treasure === key) delete board.treasure
   delete board.bound[key]
   if (board.choices) delete board.choices[key]
@@ -435,24 +482,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const d = catalog.item(key)
     const benefits = catalog.benefits(c.run)
     const applied = d.apply(c, target, benefits, content)
-    const earned = { ...applied, profile: discoverExpeditionItems(applied.profile, [key]) }
-    if (!d.gem || !benefits.duplicate) return earned
-    const rng = new GameRng(identity(c.run.seed, c.run.wins, phase(c.run).sequence, key, target, 'duplicate'))
-    if (rng.nextInt(1, 100) > benefits.duplicate) return earned
-    const owner = target.split('/')[0]
-    const alternatives = catalog.items.flatMap(other =>
-      other.gem?.family === d.gem!.family &&
-      other.bind?.mode === d.bind?.mode &&
-      catalog.drawWeight?.(other, c.run.wins, c.run.team) !== 0
-        ? candidates(other, earned, content).filter(p => p.targets[0].split('/')[0] !== owner)
-        : [],
-    )
-    if (!alternatives.length) return earned
-    const copy = pickVariant(alternatives, rng, earned.run)
-    const destination = copy.targets[rng.nextInt(0, copy.targets.length - 1)]
-    // Apply the leaf definition directly. A copy cannot purchase another card.
-    const copied = copy.item.apply(earned, destination, benefits, content)
-    return { ...copied, profile: discoverExpeditionItems(copied.profile, [copy.item.id]) }
+    return { ...applied, profile: discoverExpeditionItems(applied.profile, [key]) }
   }
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.

@@ -54,6 +54,7 @@ function fighter({
   experience: _experience,
   blessing: _blessing,
   autoLearn: _autoLearn,
+  taught: _taught,
   forgotten: _forgotten,
   unequipped: _unequipped,
   gems: _gems,
