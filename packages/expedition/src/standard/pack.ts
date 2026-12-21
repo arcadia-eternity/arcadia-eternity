@@ -11,7 +11,7 @@ import { naturalGrowth } from './chips'
 import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
-import { habitats, type Site } from './habitats'
+import { habitats, resolveHabitats, type Site } from './habitats'
 import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
@@ -156,7 +156,8 @@ export function standardPack(source: StandardSources) {
       return group
     }
     const site = ([n, location]: Site) => ({ location, species: species(n) })
-    const regions = habitats.map(h => ({
+    const resolved = resolveHabitats(byNumber)
+    const regions = resolved.map(h => ({
       id: h.id,
       name: h.name,
       exits: h.exits ? [...h.exits] : undefined,
@@ -172,7 +173,7 @@ export function standardPack(source: StandardSources) {
         .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
         .map(({ from, to, level }) => ({ from, to, level })),
     )
-    const northern = habitats.filter(r => r.exits)
+    const northern = resolved.filter(r => r.exits)
     const roster = [
       ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
     ]
@@ -183,9 +184,9 @@ export function standardPack(source: StandardSources) {
         { required: sins.map(([n]) => family(n)), roster: sins.map(([n]) => family(n)), minimum: sins.length },
       ],
     ])
-    const leaders = new Set(habitats.flatMap(r => r.leaders.map(([n]) => family(n))))
-    const rare = new Set(habitats.flatMap(r => r.uncommon.map(([n]) => family(n))))
-    const trials = new Set(habitats.flatMap(h => (h.trial ? [family(h.trial[0])] : [])))
+    const leaders = new Set(resolved.flatMap(r => r.leaders.map(([n]) => family(n))))
+    const rare = new Set(resolved.flatMap(r => r.uncommon.map(([n]) => family(n))))
+    const trials = new Set(resolved.flatMap(h => (h.trial ? [family(h.trial[0])] : [])))
     const invited = new Set([...guardians, ...sins].map(([n]) => family(n)))
     invited.add(family(2561))
     const legendary = new Set([90, 234, 349].map(family))

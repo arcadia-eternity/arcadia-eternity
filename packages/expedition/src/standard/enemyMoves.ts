@@ -5,6 +5,7 @@ import { requiredMarks } from './moveRequirements'
 import { fits } from '../world/slots'
 import type { Stop } from '../world/schedule'
 import { localTrainers } from './trainers'
+import { leaderMoves } from './tactics'
 
 const presets = new Map<string, (readonly string[])[]>()
 for (const [species, moves] of officialSkillPresets) {
@@ -114,7 +115,7 @@ export function enemyMoves(
       take(c)
       if (selected.length) break
     }
-  const preferred = signature ? [signature] : opening
+  const preferred = signature ? [signature] : stop.kind === 'leader' ? (leaderMoves[species] ?? []) : opening
   for (const id of preferred) take(pool.find(c => c.id === id))
   // Reserve one complete resource cycle before filling independent slots.
   const payoff = pool.find(c => [...c.consumes].some(k => pool.some(s => s.adds.has(k) && s.move.rage <= 20)))

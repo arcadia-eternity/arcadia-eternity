@@ -9,6 +9,7 @@ export interface Habitat {
   common: readonly Site[]
   uncommon: readonly Site[]
   leaders: readonly Site[]
+  spt?: Site
   trial?: Site
 }
 
@@ -186,6 +187,7 @@ export const habitats: readonly Habitat[] = [
       [203, '虫穴地牢'],
     ],
     uncommon: [],
+    spt: [401, '后花园'],
     leaders: [[414, '后花园']],
     trial: [740, '虫林仙境'],
   },
@@ -201,6 +203,7 @@ export const habitats: readonly Habitat[] = [
       [295, '灵能通径'],
       [62, '灵能通径'],
     ],
+    spt: [895, '超能广场'],
     leaders: [[430, '超能广场']],
     trial: [741, '能量之源'],
   },
@@ -216,6 +219,11 @@ export const habitats: readonly Habitat[] = [
       [281, '影月林'],
       [283, '暗影主城'],
     ],
+    spt: [997, '影子密室'],
     leaders: [[433, '影子密室']],
   },
 ]
+
+export function resolveHabitats(baseSpecies: ReadonlyMap<number, string>): Habitat[] {
+  return habitats.map(h => (h.spt && baseSpecies.has(h.spt[0]) ? { ...h, leaders: [h.spt] } : h))
+}

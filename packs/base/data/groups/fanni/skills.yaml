@@ -1,0 +1,155 @@
+- id: skill_nianzhao
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 35
+  rage: 0
+  accuracy: 100
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_5_percent
+- id: skill_lingnengbilei
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 10
+  accuracy: 100
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_siweikuaigong
+  element: Psychic
+  category: Physical
+  target: opponent
+  power: 75
+  rage: 15
+  accuracy: 95
+  priority: 1
+- id: skill_wujinzhiyuan
+  element: Psychic
+  category: Status
+  target: opponent
+  power: 0
+  rage: 20
+  accuracy: 100
+  effect:
+    - effect_skill_random_status_45_percent_or_consume_jinnian
+- id: skill_nengyuanfengbao
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 20
+  accuracy: 100
+  effect:
+    - effect_skill_add_mark_self_nengyuanfengbao
+- id: skill_nianfeng
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 80
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_atk_1_stage_35_percent
+- id: skill_lingnengchaoxi
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 85
+  rage: 25
+  accuracy: 95
+  effect:
+    - effect_skill_reduce_opponent_spa_1_stage_35_percent
+- id: skill_shinengyazhi
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 100
+  rage: 25
+  accuracy: 95
+  effect:
+    - effect_skill_sure_hit_against_status
+- id: skill_jinnian
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 15
+  accuracy: 100
+  effect:
+    - effect_skill_add_mark_self_jinnian
+- id: skill_nianlidun
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 25
+  accuracy: 100
+  effect:
+    - effect_skill_clear_self_negative_stage
+    - effect_skill_add_mark_self_nianlidun
+- id: skill_jushi
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 100
+  rage: 25
+  accuracy: 95
+  effect:
+    - effect_skill_add_crit_15_per_use_max_45
+- id: skill_junengliandan
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 40
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_hit_per_target_boost_max_4
+- id: skill_qijizhiwu
+  element: Psychic
+  category: Climax
+  target: opponent
+  power: 170
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  effect:
+    - effect_skill_confuse_target_15_percent
+- id: skill_chaonengbilei
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 20
+  accuracy: 100
+  effect:
+    - effect_skill_raise_spa_1_stage
+    - effect_skill_raise_spd_1_stage
+- id: skill_nengyuanchongji
+  element: Psychic
+  category: Status
+  target: self
+  power: 0
+  rage: 15
+  accuracy: 100
+  effect:
+    - effect_skill_add_mark_self_nianzhou
+- id: skill_lingnengyinbao
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 80
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_30_damage_against_no_status
+- id: skill_xukongbaolie
+  element: Psychic
+  category: Special
+  target: opponent
+  power: 40
+  rage: 25
+  accuracy: 95
+  effect:
+    - effect_skill_consume_lingnengxukong_for_40_power_per_stack

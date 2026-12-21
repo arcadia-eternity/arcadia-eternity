@@ -67,6 +67,7 @@ const additions = [
   ['ailu', ['pet_ailu', 'pet_ailudake']],
   ['kate', ['pet_kate', 'pet_kateluo']],
   ['kaluo', ['pet_kaluo', 'pet_kaluote']],
+  ['tete', ['pet_tete', 'pet_temi', 'pet_temiti']],
 ] as const
 function allHidden(species: readonly string[]) {
   return species.flatMap(s =>
@@ -711,4 +712,30 @@ it('does not count a failed cast when resuming a legacy evidence row', () => {
     settleOriginalTrials(content, c.profile, sent.run, watch.snapshot(), false).profile.originalTrialProgress
       ?.pet_fengyite,
   ).toBeUndefined()
+})
+
+it('月翼袭只累计自身属性微弱的击倒 第30次解锁', () => {
+  const c = start()
+  const m = fighter('pet_temiti', ['skill_wuyixuan'])
+  const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [enemy] })
+  const initial = { ...c.profile, originalTrialProgress: { pet_temiti: { skill_yueyixi: 29 } } }
+  for (const element of ['Grass', 'Water', 'Fire']) {
+    const observer = observeEvidence(sent.run)
+    const players = [
+      [m.id, 'Bug'],
+      [enemy.id, element],
+    ].map(([id, element]) => ({
+      activePet: id,
+      team: [{ id, element, marks: [], currentHp: 1, maxHp: 1 }],
+    }))
+    observer.observe({
+      battleId: 'affinity',
+      turn: 1,
+      type: BattleMessageType.PetDefeated,
+      data: { pet: enemy.id as petId, killer: m.id as petId },
+      stateDelta: diff({}, { players }),
+    })
+    const result = settleOriginalTrials(content, initial, sent.run, observer.snapshot(), true)
+    expect(result.profile.collection.tete.hidden.includes('skill_yueyixi')).toBe(element === 'Fire')
+  }
 })

@@ -516,6 +516,36 @@ it.each([false, true])(
   },
 )
 
+it.each([
+  ['pet_temiti', 'skill_yuhua', 'skill_wuyixuan'],
+  ['pet_fanerni', 'skill_wujinzhiyuan', 'skill_nianfeng'],
+  ['pet_salaier', 'skill_shijianwane', 'skill_xiaomodunxie'],
+])('prefers the signature opener for %s against a healthy opponent', async (species, first, other) => {
+  const c = journey()
+  c.run.themedTrainers = 2
+  const leader = companion(species)
+  leader.skills = [other, first]
+  const encounter = { kind: 'leader' as const, id: species, enemies: [leader] }
+  const input = battleInput(enterBattle(c, encounter).run, route)
+  const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const moves: string[] = []
+  host.BattleEvent(
+    m => {
+      if (m.type === BattleMessageType.SkillUse && m.data.user === leader.id) moves.push(m.data.baseSkill)
+    },
+    { showAll: true },
+  )
+  try {
+    await host.ready()
+    const pending = await host.waitForPendingDecision()
+    await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+    await host.waitForPendingDecision()
+    expect(moves).toEqual([first])
+  } finally {
+    await host.cleanup()
+  }
+})
+
 it('keeps a usable opener across standard habitat forms and level breakpoints', () => {
   const { run } = journey()
   const pool = new Set(regions.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(s => s.species)))

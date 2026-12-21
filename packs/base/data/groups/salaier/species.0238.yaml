@@ -1,0 +1,75 @@
+- id: pet_salaier
+  num: 997
+  element: Shadow
+  baseStats:
+    hp: 180
+    atk: 190
+    spa: 170
+    def: 165
+    spd: 160
+    spe: 155
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 80
+    - 85
+  weightRange:
+    - 61
+    - 66
+  learnable_skills:
+    - skill_id: skill_shijianwane
+      level: 1
+      hidden: false
+    - skill_id: skill_renxinpoce
+      level: 5
+      hidden: false
+    - skill_id: skill_wusuoshicong
+      level: 10
+      hidden: false
+    - skill_id: skill_mingbianshifei
+      level: 15
+      hidden: false
+    - skill_id: skill_huanxiangheimu
+      level: 20
+      hidden: false
+    - skill_id: skill_huanxiangbaizhou
+      level: 25
+      hidden: false
+    - skill_id: skill_gexiefanzheng
+      level: 30
+      hidden: false
+    - skill_id: skill_xiaomodunxie
+      level: 35
+      hidden: false
+    - skill_id: skill_caomujiebing_xuwei
+      level: 40
+      hidden: false
+    - skill_id: skill_zhuzhouweinue
+      level: 45
+      hidden: false
+    - skill_id: skill_benzhendixian
+      level: 50
+      hidden: false
+    - skill_id: skill_nifoudixian
+      level: 55
+      hidden: false
+    - skill_id: skill_shaneshengsiduan
+      level: 60
+      hidden: false
+    - skill_id: skill_xiafengyouzou
+      level: 60
+      hidden: true
+    - skill_id: skill_shihunbenneng
+      level: 60
+      hidden: true
+    - skill_id: skill_juewangkuhao
+      level: 60
+      hidden: true
+    - skill_id: skill_xuanpinkongying
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_tudu
+  emblem:
+    - mark_emblem_weishe

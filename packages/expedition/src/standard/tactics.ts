@@ -7,6 +7,11 @@ import type { Encounter } from '../run/state'
 type Fighter = DecisionContext['self']['active']
 type Style = NonNullable<Encounter['trainer']> | 'wild' | 'leader' | 'champion'
 export const tacticsId = (style: Style) => 'expedition/tactics/' + style
+export const leaderMoves: Readonly<Record<string, readonly string[]>> = {
+  pet_temiti: ['skill_yuhua', 'skill_eqiming'],
+  pet_fanerni: ['skill_wujinzhiyuan', 'skill_shinengyazhi'],
+  pet_salaier: ['skill_shijianwane', 'skill_xiaomodunxie'],
+}
 const has = (pet: Fighter, id: string) => pet.marks.some(m => m.isActive && m.baseId === id)
 const health = (p: Fighter) => p.currentHp / Math.max(1, p.maxHp)
 const affinity = (p: Fighter, foe: Fighter) => elementMultiplier(ELEMENT_CHART, p.element, foe.element)
@@ -21,10 +26,7 @@ function matchup(p: Fighter, foe: Fighter) {
   return health(p) * 35 + Math.max(coverage, affinity(p, foe)) * 25 - affinity(foe, p) * 30
 }
 
-export function tactics(
-  style: Style,
-  adjust?: (ctx: DecisionContext, skill: DecisionSkill) => number,
-): BattlePolicy {
+export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: DecisionSkill) => number): BattlePolicy {
   const elite = style === 'finalist' || style === 'champion'
   return {
     decide(ctx) {
@@ -77,6 +79,8 @@ export function tactics(
         if (style === 'local' && current.id === ctx.self.team[0].id && slot === ctx.turn - 1 && ctx.turn <= 2)
           score += 45
         if (style === 'collector' && ctx.turn === 1 && slot === 0) score += 45
+        // Prefer the opening pair when affordable. A finishing blow still outranks setup.
+        if (style === 'leader' && leaderMoves[user.speciesID]?.[ctx.turn - 1] === skill.baseId) score += 100
         const bonus = style === 'wild' || style === 'novice' ? 16 : 42
         const side = (target?: string) => (target === 'skillTarget' || target === 'hitTarget' ? skill.target : target)
         let setup = false,

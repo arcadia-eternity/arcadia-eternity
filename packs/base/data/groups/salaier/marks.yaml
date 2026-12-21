@@ -1,0 +1,112 @@
+- id: mark_ability_tudu
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: false
+    keepOnSwitchOut: true
+  tags:
+    - ability
+  effect:
+    - effect_ability_gain_xienian_from_strike_damage
+- id: mark_emblem_weishe
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: false
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  tags:
+    - emblem
+- id: mark_xienian
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1000
+    stackable: true
+    stackStrategy: stack
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_raise_spe_by_1_per_stack
+- id: mark_miwang
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 10
+    defaultStacks: 0
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_lose_30_atk_per_received_strike_max_300
+    - effect_mark_count_received_strikes
+    - effect_mark_remove_xuwei_on_destroy
+- id: mark_heimu
+  config:
+    duration: 5
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_disable_voluntary_switch
+- id: mark_xuwei
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_limit_attacks_to_one_hit
+- id: mark_dixian
+  config:
+    duration: 2
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_evade
+- id: mark_busi_lianghuihe
+  config:
+    duration: 2
+    persistent: false
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+    durationClock:
+      kind: globalRound
+  effect:
+    - effect_mark_survive_lethal_damage
+- id: mark_zhuzhouweinue
+  config:
+    duration: -1
+    persistent: true
+    maxStacks: 1
+    stackable: true
+    stackStrategy: refresh
+    destroyable: true
+    keepOnSwitchOut: false
+  effect:
+    - effect_mark_pass_half_xienian_on_voluntary_switch

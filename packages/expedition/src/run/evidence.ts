@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { patch } from 'jsondiffpatch'
 import {
   BattleMessageType as Event,
+  ELEMENT_CHART,
+  elementMultiplier,
   type BattleMessage,
   type DamageOrigin,
   type BattleState,
@@ -237,7 +239,10 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         const flags: string[] = []
         const enemy = opponents.find(e => e.id === pet)
         if (enemy) flags.push(enemy.gender, enemy.species)
-        if (findPet(pet)?.element === 'Fire') flags.push('Fire')
+        const defending = findPet(pet)?.element
+        if (defending === 'Fire') flags.push('Fire')
+        if (attacker && defending && elementMultiplier(ELEMENT_CHART, attacker.element, defending) < 1)
+          flags.push('resisted')
         if (lowered(target)) flags.push('foeDown')
         if (row.bombs?.includes(pet)) flags.push('bomb')
         if (raised(target)) flags.push('foeUp')
