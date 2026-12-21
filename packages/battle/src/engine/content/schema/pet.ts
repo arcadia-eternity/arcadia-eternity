@@ -46,3 +46,6 @@ export const PetSchema = z.object({
   ability: z.string().optional(),
   emblem: z.string().optional(),
 })
+
+// Only selected by the battle host for a trusted encounter controller.
+export const EncounterPetSchema = PetSchema.extend({ skills: z.array(z.string()) })

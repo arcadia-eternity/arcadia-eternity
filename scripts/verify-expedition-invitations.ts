@@ -83,6 +83,12 @@ export function verifyInvitations(content: ExpeditionContent) {
       }
       const reward: Journey = { ...c, run: { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } } }
       const page = region === 'grass' ? grassReward(content, reward) : undefined
+      if (chapter < 2) {
+        assert(!page && !road.event?.id.startsWith('trace-'))
+        const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
+        const trial = world.region(region).trial
+        if (trial) assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
+      }
       let selected: Journey
       if (page) {
         const market = marketWindow(content, reward)

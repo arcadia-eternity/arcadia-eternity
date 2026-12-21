@@ -15,7 +15,7 @@ import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
 import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
-import { guardian, guardianEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
+import { guardian, guardianEffectId, guardianTraits } from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
 import { bossPolicies, king, underworld } from './standard/bosses'
 import {
   extendBosses,
@@ -38,6 +38,7 @@ export const internalPetMarks = Object.freeze([
   underworld,
   gemMark,
   guardian,
+  ...guardianTraits,
   relicMark,
   tailwindMark,
   ...trialCounters.markIds,
@@ -55,7 +56,7 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.3',
+  revision: 'expedition.gems.4',
   actions: captureExtension.actions,
   policies: { ...bossPolicies, ...trainerPolicies },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),

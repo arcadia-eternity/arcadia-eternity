@@ -2,18 +2,47 @@ import {
   EffectTrigger,
   MarkInstanceImpl,
   Pet,
+  RageContext,
+  changeRage,
   RemoveMarkContext,
   battlePolicies,
   defineNativeEffect,
   removeMark,
   type BattlePolicy,
 } from '@arcadia-eternity/battle/engine'
-import type { effectId } from '@arcadia-eternity/const'
+import { Category, ELEMENT_CHART, elementMultiplier, type effectId } from '@arcadia-eternity/const'
+import { nextFinisher, scoreMove } from './scoring'
 
 export const guardian = 'expedition/guardian'
 export const guardianEffectId = 'expedition/guardian-plan' as effectId
 const north = 'northern-spirit-beasts-community:'
 const south = 'southern-soul-beasts-community:'
+// Encounter-only traits are granted by the trial opening, never by species data.
+export const guardianTraitInfo = {
+  resolve: {
+    id: 'expedition/guardian-resolve', name: '坚守', half: true,
+    effect: '每回合末额外恢复 15 点怒气',
+  },
+  pursuit: {
+    id: 'expedition/guardian-pursuit', name: '追势', half: false,
+    effect: '主动攻击命中后额外恢复 10 点怒气，每招一次',
+  },
+  rush: {
+    id: 'expedition/guardian-rush', name: '疾袭', half: true,
+    effect: '主动使用的攻击技能先制 +1',
+  },
+  scheme: {
+    id: 'expedition/guardian-scheme', name: '蓄谋', half: false,
+    effect: '主动使用属性技能后恢复 20 点怒气',
+  },
+} as const
+const traits = guardianTraitInfo
+function traitText(trait: (typeof traits)[keyof typeof traits], activated: boolean) {
+  const condition = !trait.half ? '' : activated ? '已生效' : '体力首次降至 50% 或以下后'
+  return [trait.name, condition, trait.effect].filter(Boolean).join(' · ')
+}
+export const guardianTraits = Object.values(traits).map(trait => trait.id)
+
 interface Perception {
   late: boolean
   previous: string
@@ -23,12 +52,12 @@ interface Perception {
 }
 type Note = string | ((sample: number) => string)
 interface Tactic {
+  trait: keyof typeof traits
   warning: string
   moves: Record<string, Note>
   sample?: (self: Pet, target: Pet) => number
   observation?: (sample: number) => string
-  // Ordered preferences. Each is filtered through the engine's legal selections.
-  choose: (input: Perception) => string[]
+  weights?: (input: Perception) => Record<string, number>
   landAfter?: string
 }
 const count = (pet: Pet, key: string) =>
@@ -40,31 +69,78 @@ const field = south + 'mark_fuhelichang'
 const stored = north + 'mark_chucunnuqi'
 const fieldSample = (self: Pet, target: Pet) =>
   count(self, field) * 3 + 1 + Math.sign(self.actualStat.spe - target.actualStat.spe)
+const paralysisResists = new Set<string>(['Bug', 'Electric', 'Ground', 'Psychic', 'Light', 'Trait', 'ElfKing', 'Ancient'])
+const statusImmune = (p: Pet) =>
+  count(p, 'mark_mianyiyichang') || count(p, south + 'mark_ability_shenyuan') || count(p, north + 'mark_shuangling')
+const healingBlocked = (p: Pet) => count(p, north + 'mark_xuemaidongjie') > 0
+const stageCount = (p: Pet, direction: 'up' | 'down') => p.marks.reduce((sum, m) =>
+  m.isActive && !m.isSuppressed && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_' + direction)
+    ? sum + m.stack : sum, 0)
+const boosted = (p: Pet, threshold = 1) => p.marks.some(m =>
+  m.isActive && !m.isSuppressed && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_up') && m.stack >= threshold,
+)
+// Mirror deterministic bonuses only. Proc chances are tactical preferences, never guaranteed KOs.
+function estimate(name: string, self: Pet, target: Pet, rage: number) {
+  switch (name) {
+    case 'shengmingtongdao': return { flat: Math.min(100, Math.floor(target.currentHp * 0.13)) }
+    case 'xuemaijiliu': return { power: self.currentHp > 35 ? 50 : 0 }
+    case 'huankonghuo': return { power: rage > 50 ? 50 : 0 }
+    case 'fenhuotianqu': return { flat: count(self, stored) }
+    case 'dizhen': return { multiplier: stageCount(target, 'down') ? 1.5 : 1 }
+    case 'fuchongcaita': return { power: 20 * count(self, altitude) }
+    case 'shenmu': case 'shenmai': case 'shenhuan': case 'shenzhao': case 'shenyue':
+    case 'shenqin': case 'shenyi': case 'tongshen': case 'shishen': case 'yuanshen':
+      return { floor: 200 }
+    default: return {}
+  }
+}
 const tactics: Record<string, Tactic> = {
   [north + 'pet_mulingshou']: {
-    warning: '精华回复 ¼ 体力 · 低于 13% 触发目灵',
+    trait: 'resolve',
+    warning: '精华回复 ¼ 体力 · 受伤后存活且低于 13% 触发目灵',
     sample: self => Math.floor(self.stat.maxHp / 4),
     moves: {
-      shengmingtongdao: '生命通道 · 吸取当前体力 13%',
-      jinghua: amount => '精华 · 常速回复约 ' + amount + ' · 低于 13% 另触发目灵',
+      shengmingtongdao: '生命通道 · 吸取目标当前体力 13%，上限 100',
+      jinghua: amount => '精华 · 回复约 ' + amount,
       tida: '踢打 · 可能降低物防',
+      tiancaojianglin: '天草降临',
+      shenmu: '神目 · 伤害下限 200',
     },
-    choose: ({ late, previous }) => (late && !previous ? ['jinghua', 'tida'] : ['shengmingtongdao', 'tida']),
+    weights: ({ late, self, target, previous }) => {
+      const missing = self.stat.maxHp - self.currentHp
+      const drain = Math.min(100, Math.floor(target.currentHp * 0.13))
+      const blocked = healingBlocked(self)
+      return {
+        jinghua: !blocked && late && missing * 2 >= self.stat.maxHp && previous !== 'jinghua' ? 140 : -150,
+        shengmingtongdao: 12 + (blocked ? 0 : Math.min(missing, drain) / 2),
+        tiancaojianglin: !blocked && missing > 0 ? Math.min(70, Math.min(missing, self.currentHp / 2)) : -32,
+      }
+    },
   },
   [north + 'pet_mailingshou']: {
+    trait: 'resolve',
     warning: '血衣先制护身 · 破盾剩 1 体力时满怒',
     moves: {
       xuemaijiliu: '血脉激流 · 支付 35 体力增威',
       xueyi: '血衣 · 先制 +1 · 破盾后仅剩 1 体力并回满怒气',
-      haitianyise: '海天一色 · 必中',
+      haitianyise: '海天一色 · 必中，免疫异常 3 回合',
       paiji: '拍击 · 可能降低特攻',
+      shenmai: '神脉 · 伤害下限 200',
     },
-    choose({ late, previous, self }) {
-      if (late && !previous && self.currentHp > 1) return ['xueyi', 'paiji']
-      return [...(late ? ['haitianyise'] : []), ...(self.currentHp > 35 ? ['xuemaijiliu'] : []), 'paiji']
+    weights: ({ late, self, previous, rage }) => {
+      const shield = count(self, north + 'mark_xueyi')
+      // Blood armor snapshots HP. Paying HP before casting also shrinks the shield.
+      const protect = self.currentHp > 1 && !shield && previous !== 'xueyi'
+      return {
+        xueyi: protect && (late || rage < 100) ? 135 : -160,
+        xuemaijiliu: self.currentHp <= 35 ? -12 : shield || late ? 35 : 0,
+        haitianyise: self.currentHp === 1 || count(self, 'mark_mianyiyichang') ? -48 : 12,
+        shenmai: self.currentHp === 1 ? 85 : 0,
+      }
     },
   },
   [north + 'pet_huanlingshou']: {
+    trait: 'pursuit',
     warning: '焚火天躯 · 储存的怒气转为附伤',
     sample: self => count(self, stored),
     moves: {
@@ -72,91 +148,136 @@ const tactics: Record<string, Tactic> = {
       huankonghuo: '幻空火 · 怒气超过 50 时威力 +50',
       fenhuotianqu: n => '焚火天躯 · 储怒附伤 ' + n,
       tupo: '突破 · 可能降低物防',
+      shenhuan: '神幻 · 伤害下限 200',
     },
-    choose: ({ late, rage }) => [late ? 'fenhuotianqu' : rage > 50 ? 'huankonghuo' : 'nuyanzhao', 'nuyanzhao', 'tupo'],
+    weights: ({ self, rage, late }) => {
+      // Overflow is captured before payment, then spent to refill lost rage.
+      const reserve = count(self, stored)
+      return {
+        nuyanzhao: rage <= 50 || (late && rage < 80) ? 52 : 4,
+        huankonghuo: rage > 50 ? 32 : -10,
+        fenhuotianqu: reserve ? Math.min(90, reserve) : -28,
+      }
+    },
   },
   [north + 'pet_zhaolingshou']: {
+    trait: 'pursuit',
     warning: '暴戾沙拳 · 目标每级强化增加 20% 暴击率',
     moves: {
       shabaoquan: '沙暴拳 · 攻击弱化目标回怒',
       zhaolingzhaohuan: '爪灵召唤 · 双攻 +1',
       baolishaquan: '暴戾沙拳 · 目标每级强化使暴击率 +20%',
       zhongquan: '重拳 · 可能降低速度',
+      shapubaimuzang: '沙瀑百墓葬',
+      shenzhao: '神爪 · 伤害下限 200',
     },
-    choose: ({ late, previous }) =>
-      late
-        ? [previous === 'zhaolingzhaohuan' ? 'baolishaquan' : 'zhaolingzhaohuan', 'zhongquan']
-        : ['shabaoquan', 'zhongquan'],
+    weights: ({ late, previous, self, target, rage }) => {
+      const stages = stageCount(target, 'up')
+      const burst = count(self, north + 'mark_songzang')
+      const train = !burst && !stages && !stageCount(target, 'down') && previous !== 'zhaolingzhaohuan'
+      return {
+        zhaolingzhaohuan: train && count(self, 'stat_stage_atk_up') < (late ? 2 : 1) ? 85 : -140,
+        baolishaquan: 12 + Math.min(5, stages) * 17 + (burst ? 36 : 0),
+        shabaoquan: stageCount(target, 'down') && rage < 85 ? 55 : 0,
+        shapubaimuzang: burst ? -55 : 12,
+      }
+    },
   },
   [north + 'pet_yuelingshou']: {
-    warning: '地月护甲后地陷 · 下回合封锁攻击',
+    trait: 'resolve',
+    warning: '奴役后地震 · 地陷不连用时封锁下回合攻击',
     moves: {
       nuyi: '奴役 · 下回合降低双攻',
       dizhen: '地震 · 对弱化目标伤害 +50%',
       diyuehujia: '地月护甲 · 每回合吸收伤害',
       dixian: '地陷 · 下回合封锁攻击',
       yingjiao: '硬角 · 可能降低特攻',
+      shanbengdilie: '山崩地裂',
+      shenyue: '神月 · 伤害下限 200',
     },
-    choose: ({ late, previous, self }) => [
-      late && !previous
-        ? 'diyuehujia'
-        : late && previous === 'diyuehujia'
-          ? 'dixian'
-          : previous === 'nuyi'
-            ? 'dizhen'
-            : late && !count(self, north + 'mark_diyuehujia') && previous === 'dizhen'
-              ? 'diyuehujia'
-              : 'nuyi',
-      'yingjiao',
-    ],
+    weights: ({ late, previous, self, target }) => {
+      const weak = stageCount(target, 'down') > 0
+      const armored = count(self, north + 'mark_diyuehujia')
+      const locked = count(target, north + 'mark_dixian')
+      return {
+        diyuehujia: !armored && previous !== 'diyuehujia' && !weak ? (late ? 115 : 82) : -130,
+        dixian: previous === 'dixian' || locked ? -65 : late && !weak ? 66 : 12,
+        dizhen: weak ? 85 : 0,
+        nuyi: weak || count(target, north + 'mark_nuyi') ? -30 : locked || previous === 'dixian' ? 75 : 39,
+        shanbengdilie: locked || count(self, north + 'mark_yuelinghujia') ? -40 : late ? 38 : 8,
+      }
+    },
   },
   [north + 'pet_qinlingshou']: {
+    trait: 'pursuit',
     warning: '沁灵冻结 · 任一强化超过 2 级则必定判冻',
     moves: {
       xuemaidongjie: '血脉冻结 · 阻止治疗',
       qinlingdongjie: '沁灵冻结 · 先制 +1 · 强化超过 2 级必定判冻',
       hanbingjienan: '寒冰劫难 · 冰冻目标必定被暴击',
       pusha: '扑杀 · 可能降低物防',
+      tianhandidong: '天寒地冻',
+      shenqin: '神沁 · 伤害下限 200',
     },
-    choose: ({ late, previous }) => [
-      !late ? 'xuemaidongjie' : previous === 'qinlingdongjie' ? 'hanbingjienan' : 'qinlingdongjie',
-      'pusha',
-    ],
+    weights: ({ late, target, previous }) => {
+      const frozen = count(target, 'mark_bingdong')
+      const blocked = frozen || statusImmune(target) || count(target, north + 'mark_ability_lingqin')
+      return {
+        hanbingjienan: frozen ? 145 : -18,
+        qinlingdongjie: blocked ? -50 : boosted(target, 3) ? 98 : late && previous !== 'qinlingdongjie' ? 44 : 8,
+        xuemaidongjie: healingBlocked(target) ? -20 : 28,
+        tianhandidong: frozen || count(target, north + 'mark_tianhandidong') ? -55 : 10,
+      }
+    },
   },
   [north + 'pet_yilingshou']: {
+    trait: 'rush',
     warning: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
     sample: self => count(self, altitude),
     moves: {
       kongzhizhuzai: '空之主宰 · 腾飞后受击升空',
       fuchongcaita: n => '俯冲踩踏 · 升空 ' + n + ' 层 · 威力 +' + 20 * n + ' · 出招后落地',
       jianjiao: '尖角 · 可能降低特防',
+      qicaishenghongbo: '七彩圣虹波',
+      shenyi: '神翼 · 伤害下限 200',
     },
-    choose: ({ late, self }) => [
-      late && (count(self, altitude) || count(self, flight)) ? 'fuchongcaita' : 'kongzhizhuzai',
-      'jianjiao',
-    ],
+    weights: ({ late, self, target }) => {
+      const layers = count(self, altitude)
+      const flying = count(self, flight)
+      // A dive removes both marks. Retain evasion until the dive pays off.
+      return {
+        kongzhizhuzai: flying ? 4 : 60,
+        fuchongcaita: layers >= (late ? 2 : 3) ? 94 : -55,
+        qicaishenghongbo: count(target, 'mark_chenmo') ? -45 : 8,
+      }
+    },
     landAfter: 'fuchongcaita',
   },
   [south + 'pet_tonghunshou']: {
+    trait: 'rush',
     warning: '强劲袭 · 先手暴击率 +75% · 后手飓风啸吸血',
     moves: {
       tafeng: '踏风 · 速度 +1',
       qiangjingxi: '强劲袭 · 先手暴击率 +75%',
       jufengxiao: '飓风啸 · 后手吸取伤害的 25%',
       yizhao: '翼爪 · 可能降低物防',
+      jufenglongjuan: '飓风龙卷',
+      tongshen: '瞳神 · 伤害下限 200',
     },
-    choose: ({ late, previous }) => [
-      late
-        ? previous === 'qiangjingxi'
-          ? 'jufengxiao'
-          : 'qiangjingxi'
-        : previous === 'tafeng'
-          ? 'jufengxiao'
-          : 'tafeng',
-      'yizhao',
-    ],
+    weights: ({ self, target, previous, late }) => {
+      // Rush changes attack priority, not the displayed speed or status moves.
+      const first = late || self.actualStat.spe > target.actualStat.spe
+      const canHeal = self.currentHp < self.stat.maxHp && !healingBlocked(self)
+      return {
+        tafeng: !first && !canHeal && previous !== 'tafeng' && count(self, 'stat_stage_spe_up') < 2 ? 95 : -120,
+        qiangjingxi: first ? 65 : 0,
+        jufengxiao: first ? -20 : canHeal ? 60 : 24,
+        jufenglongjuan: count(target, south + 'mark_ganlie') || count(target, 'mark_ganlie') ? -48 : 16,
+      }
+    },
   },
   [south + 'pet_shihunshou']: {
+    trait: 'scheme',
     warning: '蚀虫分裂后引爆 · 蚀附虫每层 30 点',
     sample: (_, target) => count(target, parasites),
     moves: {
@@ -164,39 +285,56 @@ const tactics: Record<string, Tactic> = {
       shichongfenlie: n => '蚀虫分裂 · ' + n + ' 层翻倍 · 命中另加 1 层',
       chonghuanshajie: n => '虫唤杀劫 · 当前目标 ' + n + ' 层 × 30 = ' + n * 30,
       zheji: '蛰击 · 魂蚀追加 1 层',
+      shihunchongqun: '蚀魂虫群',
+      shishen: '蚀神 · 伤害下限 200',
     },
-    choose: ({ late, previous, target }) => [
-      !count(target, parasites)
-        ? 'shifuchong'
-        : late && previous !== 'shichongfenlie'
-          ? 'shichongfenlie'
-          : 'chonghuanshajie',
-      'zheji',
-    ],
+    weights: ({ target, late, rage }) => {
+      const n = count(target, parasites)
+      const lethal = n * 30 >= target.currentHp
+      // BeforeHit doubles existing stacks, then the attack ability adds one (cap 20).
+      const split = n > 0 && n < (late ? 5 : 8) && (rage >= 20 || n < 4)
+      return {
+        shifuchong: n || rage === 100 ? -160 : 90,
+        shichongfenlie: split ? (rage === 100 ? 34 : 92) : -20,
+        chonghuanshajie: !n ? -200 : lethal ? 650 : split ? -55 : 155,
+        shihunchongqun: count(target, 'mark_zhongdu') ? -45 : 6,
+      }
+    },
   },
   [south + 'pet_yuanhunshou']: {
+    trait: 'scheme',
     warning: '扭曲力场反转强弱化 · 克制攻击解除',
     sample: fieldSample,
     observation: sample => '力场 ' + Math.floor(sample / 3) + ' 层 · ' + ['速度落后', '同速', '速度领先'][sample % 3],
     moves: {
       fuhelichang: '复合力场 · 每回合 1～4 层加速',
       niuqulichang: '扭曲力场 · 强弱化反转 · 克制攻击解除',
-      xiangweiwenluan: '相位紊乱 · 转移扭曲力场',
+      xiangweiwenluan: '相位紊乱 · 转移自身扭曲力场，麻痹目标追加混乱',
       yinianquan: '意念拳 · 吸收物防强化',
+      qusuhundun: '曲速混沌',
+      yuanshen: '原神 · 伤害下限 200',
+      dianchangli: '电场力 · 麻痹回合数为力场层数的两倍',
+      cichangli: '磁场力 · 麻痹回合数为 8 减去力场层数的两倍',
     },
-    choose: ({ late, self, target, previous }) => [
-      !late
-        ? count(self, field)
-          ? 'yinianquan'
-          : 'fuhelichang'
-        : // The native mark passes to the opponent on a non-damaging action.
-          // Both positions permit the follow-up; a type-advantaged hit removes it.
-          previous === 'niuqulichang' &&
-            (count(self, south + 'mark_niuqulichang') || count(target, south + 'mark_niuqulichang'))
-          ? 'xiangweiwenluan'
-          : 'niuqulichang',
-      'yinianquan',
-    ],
+    weights: ({ self, target, previous, late, rage }) => {
+      const ownWarp = count(self, south + 'mark_niuqulichang')
+      const theirWarp = count(target, south + 'mark_niuqulichang')
+      const strength = count(self, field)
+      const numb = count(target, 'mark_mabi')
+      const canInflict = !statusImmune(target) && !count(self, south + 'mark_hunluanlichang')
+      const paralyze = canInflict && !paralysisResists.has(target.element) && !numb && strength > 0
+      const combo = canInflict && numb && !count(target, 'mark_hunluan')
+      return {
+        fuhelichang: rage < 100 && !strength && previous !== 'fuhelichang' && !ownWarp ? 95 : -140,
+        niuqulichang: !ownWarp && !theirWarp && previous !== 'niuqulichang' &&
+          (stageCount(self, 'down') || (late && !paralyze && !combo)) ? 90 : -140,
+        dianchangli: paralyze && strength >= 2 ? 78 : 0,
+        cichangli: paralyze && strength === 1 ? 78 : 0,
+        xiangweiwenluan: combo ? 120 : ownWarp && stageCount(target, 'up') ? 65 : -8,
+        yinianquan: count(target, 'stat_stage_def_up') && !ownWarp ? 58 : 0,
+        qusuhundun: count(target, south + 'mark_hunluanlichang') ? -45 : 6,
+      }
+    },
   },
 }
 
@@ -210,33 +348,55 @@ interface Plan {
   selected: number
   cost: number
   sample: number
+  lastFinisher: number
 }
-const start: Plan = { late: false, previous: 0, selected: 0, cost: 0, sample: 0 }
-function encode(p: Plan) {
-  return 1 + Number(p.late) + 2 * (p.previous + 6 * (p.selected + 6 * (p.cost + 101 * p.sample)))
-}
-function decode(n: number): Plan {
-  const fields = n - 1
+const start: Plan = { late: false, previous: 0, selected: 0, cost: 0, sample: 0, lastFinisher: 0 }
+
+// Old saves used radix six. New plans derive the radix from the encounter, not player slots.
+const version = 2 ** 36
+function planCodec(size: number) {
+  const radix = size + 1
   return {
-    late: fields % 2 === 1,
-    previous: Math.floor(fields / 2) % 6,
-    selected: Math.floor(fields / 12) % 6,
-    cost: Math.floor(fields / 72) % 101,
-    sample: Math.floor(fields / 7272),
+    encode(p: Plan) {
+      const moves = p.previous + radix * (p.selected + radix * (p.cost + 101 * p.sample))
+      const value = version + Number(p.late) + 2 * (p.lastFinisher + radix * moves)
+      if (!Number.isSafeInteger(value)) throw Error('Guardian plan overflow')
+      return value
+    },
+    decode(n: number): Plan {
+      const legacy = n < version
+      const fields = legacy ? n - 1 : n - version
+      const base = legacy ? 6 : radix
+      const moves = Math.floor(fields / (legacy ? 2 : 2 * radix))
+      const rest = Math.floor(moves / (base * base))
+      return {
+        late: fields % 2 === 1,
+        lastFinisher: legacy ? 0 : Math.floor(fields / 2) % radix,
+        previous: moves % base,
+        selected: Math.floor(moves / base) % base,
+        cost: rest % 101,
+        sample: Math.floor(rest / 101),
+      }
+    },
   }
 }
 
 const trials = new Map(
   Object.entries(tactics).map(([species, tactic]) => {
-    const namespace = species.split(':')[0]
+    const namespace = species.slice(0, species.lastIndexOf(':') + 1)
     const names = Object.keys(tactic.moves)
-    const skills = names.map(name => namespace + ':skill_' + name)
-    if (!names.length || names.length > 5) throw Error('Invalid guardian moves: ' + species)
+    const skills = names.map(name => name.includes(':') ? name : namespace + 'skill_' + name)
+    if (!names.length || new Set(skills).size !== names.length) throw Error('Invalid guardian moves: ' + species)
+    const { encode, decode } = planCodec(names.length)
+    const trait = traits[tactic.trait]
     const boss = {
       species,
-      opening: () => [{ baseId: guardian, stack: encode(start) }],
+      opening: () => [{ baseId: guardian, stack: encode(start) }, { baseId: trait.id, stack: 1 }],
       fighter: () => ({ skills: [...skills] }),
       policy: () => guardian,
+      plannedSkill(stack: number) {
+        return skills[decode(stack).selected - 1]
+      },
       status(stack: number) {
         const { late, selected, sample, cost } = decode(stack)
         const note = tactic.moves[names[selected - 1]]
@@ -245,19 +405,21 @@ const trials = new Map(
         return {
           phase: late ? 2 : 1,
           total: 2,
-          title: late ? '试炼 · 决胜' : '试炼',
+          title: traitText(trait, late),
+          trait: { id: trait.id, active: !trait.half || late },
           intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
         }
       },
     }
-    return [species, { tactic, boss, names, skills }] as const
+    return [species, { tactic, boss, names, skills, encode, decode }] as const
   }),
 )
 export function guardianBoss(species: string) {
   return trials.get(species)?.boss
 }
 export function guardianWarning(species: string) {
-  return trials.get(species)?.tactic.warning
+  const tactic = trials.get(species)?.tactic
+  return tactic && tactic.warning + ' · ' + traitText(traits[tactic.trait], false)
 }
 
 export const guardianPolicy: BattlePolicy = {
@@ -266,11 +428,9 @@ export const guardianPolicy: BattlePolicy = {
     const trial = trials.get(pet.speciesID)
     const mark = pet.marks.find(m => m.baseId === guardian)
     if (ctx.window === 'turn' && trial && mark) {
-      const choice = trial.skills[decode(mark.stack).selected - 1]
+      const choice = trial.boss.plannedSkill(mark.stack)
       const action = ctx.actions.find(a => a.type === 'use-skill' && ctx.skill(a)?.baseId === choice)
       if (action) return action
-      const wait = ctx.actions.find(a => a.type === 'do-nothing')
-      if (wait) return wait
     }
     return battlePolicies.offensive.decide(ctx)
   },
@@ -279,6 +439,8 @@ export const guardianPolicy: BattlePolicy = {
 export const guardianEffect = defineNativeEffect({
   id: guardianEffectId,
   triggers: [
+    EffectTrigger.BeforeSort,
+    EffectTrigger.TurnEnd,
     EffectTrigger.OnDetermineSelections,
     EffectTrigger.OnDamage,
     EffectTrigger.AfterUseSkillCheck,
@@ -292,7 +454,27 @@ export const guardianEffect = defineNativeEffect({
     if (!self.owner || self.currentHp <= 0) return
     const trial = trials.get(self.species.id)
     if (!trial) return
-    const { skills, tactic, names } = trial
+    const { skills, tactic, names, encode, decode } = trial
+    if (source.baseId !== guardian) {
+      const planner = self.marks.find(m => m.baseId === guardian && m.isActive && !m.isSuppressed)
+      if (!planner || source.baseId !== traits[tactic.trait].id || !self.isActive()) return
+      const late = decode(planner.stack).late
+      if (ctx.trigger === EffectTrigger.TurnEnd && late && tactic.trait === 'resolve')
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 15))
+      if (ctx.trigger !== EffectTrigger.BeforeSort && ctx.trigger !== EffectTrigger.SkillUseEnd) return
+      const cast = ctx.parent
+      if (cast.pet !== self || cast.triggered) return
+      const status = cast.category === Category.Status
+      if (ctx.trigger === EffectTrigger.BeforeSort) {
+        if (tactic.trait === 'rush' && late && !status) cast.priority += 1
+      } else if (tactic.trait === 'scheme' && status) {
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 20))
+      } else if (tactic.trait === 'pursuit' && !status && cast.landedHitCount > 0) {
+        changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 10))
+      }
+      return
+    }
+    if (ctx.trigger === EffectTrigger.BeforeSort || ctx.trigger === EffectTrigger.TurnEnd) return
     let plan = decode(source.stack)
     if (ctx.trigger === EffectTrigger.OnDamage) {
       const event = ctx.parent
@@ -304,28 +486,48 @@ export const guardianEffect = defineNativeEffect({
         event.result.hpAfter > 0 &&
         event.result.hpAfter * 2 <= self.stat.maxHp
       )
-        source.stack = encode({ ...start, late: true })
+        source.stack = encode({ ...plan, late: true })
       return
     }
     if (ctx.trigger === EffectTrigger.OnDetermineSelections) {
       const options = ctx.parent
       if (options.player !== self.owner || !self.isActive()) return
-      if (!plan.late && self.currentHp * 2 <= self.stat.maxHp) plan = { ...start, late: true }
+      if (!plan.late && self.currentHp * 2 <= self.stat.maxHp) plan = { ...plan, late: true }
       const target = ctx.battle.getOpponent(self.owner).activePet
+      const rage = self.owner.currentRage
       const available = options.options
         .filter(o => !options.disabledOptions.includes(o))
         .flatMap(o => (o.type === 'use-skill' ? [ctx.battle.getSkillByID(o.skill)] : []))
-      const preferred = tactic.choose({
+        .filter(skill => skill.rage <= rage)
+      const weights: Record<string, number> = tactic.weights?.({
         late: plan.late,
         previous: names[plan.previous - 1] ?? '',
         self,
         target,
-        rage: self.owner.currentRage,
-      })
-      const skill = preferred.map(key => available.find(s => s.baseId === skills[names.indexOf(key)])).find(Boolean)
+        rage,
+      }) ?? {}
+      const user = { level: self.level, element: self.element, stats: self.actualStat }
+      const chart = ctx.battle.elementMultipliers ?? ELEMENT_CHART
+      // The encounter's move order defines the rotation. Skip unavailable finishers.
+      const preferred = nextFinisher(skills, plan.lastFinisher, available)
+      let skill: (typeof available)[number] | undefined
+      let best = -Infinity
+      for (const candidate of available) {
+        const name = names[skills.indexOf(candidate.baseId)]
+        if (!name) continue
+        const effectiveness = elementMultiplier(chart, candidate.element, target.element)
+        const finisher = candidate.category === Category.Climax
+        const base = scoreMove(user, target, candidate, effectiveness, estimate(name, self, target, rage))
+        // Rotation breaks close calls. A prepared combo or lethal hit can outrank it.
+        const rotation = finisher && plan.lastFinisher > 0 && candidate.baseId === preferred ? 22 : 0
+        const bonus = (weights[name] ?? 0) + (finisher ? 55 : 0) + rotation
+        const score = base.score + bonus - (effectiveness === 0 && base.attack ? 2000 : 0)
+        if (score > best) {
+          best = score
+          skill = candidate
+        }
+      }
       if (!skill) {
-        // A sealed move never authorizes an unannounced finisher.
-        options.disable(o => o.type === 'use-skill')
         source.stack = encode({ ...plan, selected: 0, cost: 0, sample: 0 })
         return
       }
@@ -341,10 +543,13 @@ export const guardianEffect = defineNativeEffect({
     if (parent.pet !== self || parent.triggered) return
     const slot = skills.indexOf(parent.skill.baseId)
     if (ctx.trigger === EffectTrigger.AfterUseSkillCheck) {
-      // The last slot is a low-cost filler. Interrupted or unaffordable moves
-      // never consume the one-off action reserved for the next phase.
-      if (slot >= 0 && slot + 1 === plan.selected && slot < skills.length - 1)
-        source.stack = encode({ ...plan, previous: slot + 1 })
+      if (slot >= 0) {
+        source.stack = encode({
+          ...plan,
+          previous: slot + 1,
+          lastFinisher: parent.skill.category === Category.Climax ? slot + 1 : plan.lastFinisher,
+        })
+      }
     } else if (tactic.landAfter && names[slot] === tactic.landAfter) {
       for (const mark of [...self.marks])
         if (mark.baseId === altitude || mark.baseId === flight) removeMark(new RemoveMarkContext(ctx, mark))

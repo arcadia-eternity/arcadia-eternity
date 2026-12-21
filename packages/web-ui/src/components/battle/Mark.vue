@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, useId } from 'vue'
+import { computed, inject, ref, useId } from 'vue'
 import ContentDescription from '@/components/ContentDescription'
+import { battleMarkPresentation } from './markVisibility'
 import Tooltip from './Tooltip.vue'
 import ResourceImage from '../ResourceImage.vue'
 import type { MarkMessage } from '@arcadia-eternity/const'
@@ -24,6 +25,8 @@ const props = withDefaults(
   {},
 )
 
+const present = inject(battleMarkPresentation, undefined)
+const custom = computed(() => present?.(props.mark.baseId))
 const rootEl = ref<HTMLElement | null>(null)
 const showTooltip = ref(false)
 const stackText = computed(() => `${props.mark.stack}`)
@@ -32,7 +35,7 @@ const image = computed(() => {
   return resolveMarkIconUrl(markData.value, resourceStore.getMarkImage)
 })
 const name = computed(() =>
-  i18next.t(`${props.mark.baseId}.name`, {
+  custom.value?.name ?? i18next.t(`${props.mark.baseId}.name`, {
     ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
   }),
 )
@@ -65,7 +68,7 @@ const durationRule = computed(() =>
 )
 const durationDescriptionId = useId()
 const durationDescription = computed(() =>
-  durationRule.value ? `${durationText.value}。${durationRule.value}` : durationText.value,
+  custom.value ? custom.value.description : durationRule.value ? `${durationText.value}。${durationRule.value}` : durationText.value,
 )
 </script>
 
@@ -83,7 +86,15 @@ const durationDescription = computed(() =>
           class="battle-mark__trigger relative transition-transform duration-200 ease-in-out hover:-translate-y-0.5"
           :class="`z-[${Z_INDEX.MARK}]`"
         >
+          <img
+            v-if="custom"
+            :src="custom.icon"
+            :alt="custom.name"
+            class="battle-mark__icon object-contain pointer-events-none"
+            :class="{ 'opacity-50': !custom.active }"
+          />
           <ResourceImage
+            v-else
             :src="image"
             class="battle-mark__icon object-contain transition-opacity duration-200 ease-in-out pointer-events-none"
             :alt="name"
@@ -97,14 +108,16 @@ const durationDescription = computed(() =>
       </template>
 
       <h3 class="text-lg font-bold mb-2">{{ name }}</h3>
+      <p v-if="custom" class="text-sm text-gray-200 leading-relaxed mb-3">{{ custom.description }}</p>
       <ContentDescription
+        v-else
         namespace="mark"
         :content-id="mark.baseId"
         :fallback="description"
         :context="{ mark }"
         class="text-sm text-gray-200 leading-relaxed mb-3 prose prose-invert max-w-none"
       />
-      <div class="text-xs text-gray-400 mt-2">{{ durationText }}</div>
+      <div class="text-xs text-gray-400 mt-2">{{ custom ? '仅本场试炼有效' : durationText }}</div>
       <div v-if="durationRule" class="mt-1 text-xs text-gray-300">{{ durationRule }}</div>
     </Tooltip>
   </div>

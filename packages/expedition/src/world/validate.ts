@@ -3,7 +3,7 @@ import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
 import { drawStory } from '../run/party'
 import { breaks } from './registry'
-import { chapterFor, routeExits, schedule } from './schedule'
+import { chapterFor, routeExits, savedStops, schedule } from './schedule'
 import { eventBattle } from './events'
 import { encounterFor } from './roster'
 
@@ -43,7 +43,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
     const battle = eventBattle(content, world, r)
-    const stops = battle ? [battle] : schedule(world, r, path)
+    const stops = battle ? [battle] : savedStops(world, r, path)
     if (!stops.some(s => JSON.stringify(encounterFor(content, r, s)) === saved))
       throw Error('Encounter does not belong to this route')
   }
@@ -62,7 +62,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
         throw Error('Invalid reserved recruit')
       return
     }
-    const valid = schedule(world, previous, path).some(stop => {
+    const valid = savedStops(world, previous, path).some(stop => {
       if (!stop.capture && !(stop.invitation && phase.kind === 'recruit')) return false
       const expected = encounterFor(content, previous, stop)
       if (phase.kind === 'capture' && phase.hidden !== expected.capture?.hidden) return false

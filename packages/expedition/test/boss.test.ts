@@ -1,11 +1,12 @@
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
-import { createContentCatalog } from '@arcadia-eternity/battle/engine'
+import { type BattlePolicy, type DecisionContext, createContentCatalog } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { nextFinisher } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
+import { Category, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { collect, createMember, depart, enterBattle, expeditionExtension, journeyBattleInput, newProfile } from '../src'
-import { bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
+import { bossPolicies, king, bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
 import { nextIntent } from '../src/standard/bossEffects'
 import { content, data } from './base'
 
@@ -41,7 +42,30 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
-it('keeps the telegraph and the rotating skill after restoring a native decision window', async () => {
+it('only grants expanded moves to the controlled opponent, independent of species', () => {
+  const input = journeyBattleInput(content, setup())
+  const boss = input.players[1] as { id: string; team: { species: string; skills: string[] }[] }
+  const team = boss.team.map(member => ({ ...member, species: 'pet_dilan', level: 50 }))
+  const raw = { ...boss, team, skillSlots: 'encounter' }
+  const options = { individualValueMax: input.options?.individualValueMax }
+  expect(team[0].skills.length).toBeGreaterThan(5)
+  expect(() => catalog.parsePlayers([raw], options)).toThrow()
+  expect(() => catalog.parsePlayers([raw], { ...options, aiPlayerIds: [boss.id] })).toThrow()
+  const [parsed] = catalog.parsePlayers([raw], { ...options, controllers: input.controllers })
+  expect(parsed.team[0].baseSkills.map(s => s.id)).toEqual(team[0].skills)
+})
+
+it('rotates all legal climax moves by loadout order and skips sealed moves', () => {
+  const moves = ['normal', 'a', 'b', 'c']
+  const legal = ['c', 'a', 'b'].map(baseId => ({ baseId, category: Category.Climax }))
+  expect(nextFinisher(moves, 0, legal)).toBe('a')
+  expect(nextFinisher(moves, 2, legal)).toBe('b')
+  expect(nextFinisher(moves, 2, legal.slice(0, 2))).toBe('c')
+  expect(nextFinisher(moves, 4, legal)).toBe('a')
+  expect(nextFinisher(moves, 2, [])).toBeUndefined()
+})
+
+it('keeps the scored move pool after restoring a native decision window', async () => {
   const c = setup()
   const original = structuredClone(c)
   const input = journeyBattleInput(content, c)
@@ -69,15 +93,15 @@ it('keeps the telegraph and the rotating skill after restoring a native decision
     await host.ready()
     const before = await state()
     expect(before.boundaries).toEqual([4, 3, 2, 1].map(id => ({ id, hp: id * 200, broken: false, stop: false })))
-    expect(before.skills).toContain(sins[0][0])
-    expect(before.status?.intent).toBe(sins[0][1])
+    expect(before.skills).toEqual(expect.arrayContaining(sins.map(([id]) => id)))
+    expect(before.status?.intent).toBeUndefined()
     const pending = await host.waitForPendingDecision()
     const move = pending.selections[0].find(m => m.type === 'use-skill')!
     await host.submitAction(move)
     const after = await state()
     expect(after.marks.map(m => m[0])).toContain(underworld)
-    expect(after.skills).toContain(sins[1][0])
-    expect(after.skills).not.toContain(sins[0][0])
+    expect(after.skills).toEqual(before.skills)
+    expect(after.skills).toEqual(expect.arrayContaining([sins[2][0], sins[6][0], 'skill_mingwangmieshi']))
     const snapshot = await host.createRuntimeSnapshot()
     await host.cleanup()
     host = start()
@@ -95,19 +119,16 @@ it('reveals distinct souls at 40 wins and skips intermediate thresholds without 
   const reveal = bossForecast(run)!
   expect(reveal[0].slice(6)).not.toEqual(reveal[1].slice(6))
   expect(bossForecast({ ...run, wins: 59, path: [...run.path, 'wind', 'bug'] })).toEqual(reveal)
-  expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 4, 5])
-  expect(nextIntent(intent.idle, 4, true)).toBe(intent.second)
-  expect(nextIntent(intent.secondSpent, 4, true)).toBe(intent.rest)
-  expect(nextIntent(intent.rest, 5, true)).toBe(intent.charging)
-  expect(nextIntent(intent.charging, 5, false)).toBe(intent.rest)
-  expect(nextIntent(intent.charging, 5, true)).toBe(intent.ready)
-  expect(nextIntent(intent.ready, 5, true)).toBe(intent.rest)
+  expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 3, 4])
+  expect(nextIntent(intent.idle, 3)).toBe(intent.first)
+  expect(nextIntent(intent.secondSpent, 4)).toBe(intent.rest)
+  expect(nextIntent(intent.rest, 4)).toBe(intent.idle)
+  expect(nextIntent(intent.charging, 4)).toBe(intent.rest)
 })
 
 it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
-  const { AddMarkContext, addMark, changeRage, EffectContext, EffectTrigger, RageContext, TurnContext } =
+  const { AddMarkContext, addMark, changeRage, DamageContext, EffectContext, EffectTrigger, RageContext, TurnContext, UseSkillContext } =
     await import('@arcadia-eternity/battle/engine')
-  const { king } = await import('../src/standard/bosses')
   const c = setup()
   const input = journeyBattleInput(content, c)
   const target = c.run.phase.kind === 'battle' && c.run.phase.encounter.enemies[0]
@@ -148,7 +169,87 @@ it('guards only one incoming status and retains the rage floor until the end of 
     expect(drain()).toBe(30)
     battle.applyEffects(new TurnContext(battle), EffectTrigger.TurnEnd)
     expect(drain()).toBe(5)
+
+    const turn = new TurnContext(battle)
+    const enemy = other.activePet
+    const attack = new UseSkillContext(turn, other, enemy, enemy.skills[0].target, enemy.skills[0])
+    const hit = () => battle.applyEffects(new DamageContext(attack, attack.skill, pet, 1), EffectTrigger.OnDamage)
+    pet.currentHp = 201
+    hit()
+    expect(side.currentRage).toBe(5)
+    pet.currentHp = 200
+    hit()
+    expect(side.currentRage).toBe(100)
+    expect(pet.marks.some(m => m.baseId === 'mark_shaoshang' && m.isActive)).toBe(false)
+    expect(drain()).toBe(5)
+    hit()
+    expect(side.currentRage).toBe(5)
+    const counter = new UseSkillContext(turn, side, pet, pet.skills[0].target, pet.skills[0])
+    const priority = counter.priority
+    battle.applyEffects(counter, EffectTrigger.BeforeSort)
+    expect(counter.priority).toBe(priority + 1)
+    battle.applyEffects(turn, EffectTrigger.TurnEnd)
+    expect(side.currentRage).toBe(55)
   } finally {
     await host.cleanup()
   }
+})
+
+it('changes scoring with each phase and limits blood rage to the opening of phase two', () => {
+  const policies: Record<string, BattlePolicy> = bossPolicies
+  const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhedizhen'].join('/')]
+  const satan = bossPolicies[underworld]
+  let effective = ''
+  function pick(policy: BattlePolicy, rage: number, ids: string[], hp = 1000, stack: number = intent.idle, enraged = false) {
+    const active = {
+      id: 'a',
+      level: 100,
+      element: 'Normal',
+      marks: [{ baseId: king, stack }],
+      currentHp: hp,
+      maxHp: 1000,
+      speciesID: policy === kingPolicy ? 'joseph-community:pet_yuese' : enraged ? 'pet_baozousadan' : 'pet_sadan',
+    }
+    const actions = ids.map(skill => ({ type: 'use-skill', skill }))
+    const choice = policy.decide({
+      self: { active, team: [active], rage },
+      opponent: { active: { ...active, currentHp: 900 }, rage: 30 },
+      actions,
+      turn: 1,
+      skill: ({ skill }: { skill: string }) => ({
+        id: skill, baseId: skill, power: 90, accuracy: 100, effectiveness: skill === effective ? 2 : 1, multihit: 1,
+        priority: 0, rage: 20, operations: [], markRelations: [],
+      }),
+      randomInt: () => 0,
+    } as unknown as DecisionContext)
+    return 'skill' in choice ? choice.skill : undefined
+  }
+  const slash = 'joseph-community:skill_huankongshengzhan'
+  const blood = 'joseph-community:skill_wangzhexueni'
+  const wave = 'joseph-community:skill_zhenshinikongbo'
+  expect(pick(kingPolicy, 100, [slash, blood, wave])).toBe(wave)
+  expect(pick(kingPolicy, 30, [blood, slash])).toBe(slash)
+  const window = nextIntent(intent.idle, 2)
+  expect(pick(kingPolicy, 30, [slash, blood], 800, window)).toBe(blood)
+  expect(pick(kingPolicy, 70, [blood, slash], 800, window)).toBe(slash)
+  const spent = nextIntent(window, 2)
+  expect(nextIntent(spent, 2)).toBe(spent)
+  expect(pick(kingPolicy, 30, [blood, slash], 700, spent)).toBe(slash)
+  const first = 'joseph-community:skill_shengmingtongdao'
+  const second = 'joseph-community:skill_wangzhedizhen'
+  const pool = [blood, slash, first, second]
+  for (const hp of [600, 400, 201]) {
+    const phase = kingPhase(hp, 1000)
+    expect(phase).toBe(3)
+    for (effective of [first, second]) {
+      expect(pick(kingPolicy, 30, pool, hp, nextIntent(spent, phase))).toBe(effective)
+      expect(pick(kingPolicy, 30, pool, hp, intent.rest)).toBe(effective)
+    }
+  }
+  effective = ''
+  expect(pick(kingPolicy, 100, [...pool, wave], 200)).toBe(wave)
+  expect(pick(satan, 30, [sins[0][0], sins[6][0]], 800, intent.idle, true)).toBe(sins[6][0])
+  expect(pick(satan, 30, [sins[6][0], sins[0][0]])).toBe(sins[0][0])
+  for (const id of ['skill_mingwangmieshi', 'skill_liuyimotianshan'])
+    expect(pick(satan, 100, [sins[0][0], id])).toBe(id)
 })

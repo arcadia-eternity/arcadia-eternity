@@ -14,13 +14,13 @@ import {
 } from '../packages/expedition/src'
 import { openSlots } from '../packages/expedition/src/world/contracts'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
-import { eventCursor } from '../packages/expedition/src/world/events'
+import { eventCursor, grassReward } from '../packages/expedition/src/world/events'
 import { createMember } from '../packages/expedition/src/run/party'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { grow, loadout } from '../packages/expedition/src/world/roster'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { tailwindMark } from '../packages/expedition/src/world/objectives'
-import { guardian } from '../packages/expedition/src/standard/guardians'
+import { guardian, guardianTraits } from '../packages/expedition/src/standard/guardians'
 
 export async function verifyGuardianJourney(
   content: ExpeditionContent,
@@ -66,14 +66,15 @@ export async function verifyGuardianJourney(
     capture.actions.execute(capture.pass())
     return save(capture.actions.checkpoint.state)
   }
-  // Only the entry checkpoint is staged for the seven later regions.
+  // Only the entry checkpoint is staged after unlocking the trials.
   // The real event pool, action windows and native host own every step after it.
   function laterCheckpoint(region: string) {
-    for (let i = 0; i < 2048; i++) {
+    for (let i = 0; i < 8192; i++) {
       const seed = 'guardian-later-' + i
       const path: string[] = []
       for (let chapter = 0; chapter < 6; chapter++) {
-        const choices = exits(world, seed, path)
+        const choices = exits(world, seed, path).filter(id => chapter >= 2 || id !== region)
+        if (!choices.length) break
         const exit = choices.includes(region) ? region : choices[i % choices.length]
         path.push(exit)
         if (exit !== region) continue
@@ -84,8 +85,7 @@ export async function verifyGuardianJourney(
         const wait = region === 'bug' ? 2 : 1
         const at = openSlots(world, position).find(n => n >= wins + wait)
         if (at === undefined || (region === 'bug' && at !== wins + 2)) break
-        const cursor = { ...base, run: position }
-        if (roadWindow(content, cursor).event?.id !== 'trace-' + region) break
+        const cursor: Journey = { ...base, run: position }
         let grown = base.run
         for (let n = 1; n <= wins; n++) grown = grow(content, { ...grown, wins: n })
         // The offensive test policy lost the fly challenge with the natural
@@ -98,7 +98,11 @@ export async function verifyGuardianJourney(
           experience: margin ? undefined : m.experience,
           hp: index === 0 ? 0.7 : 1,
         }))
-        const c = { ...cursor, run: { ...position, team, coins: 1000 } }
+        const c: Journey = { ...cursor, run: { ...position, team, coins: 1000 } }
+        if (region === 'grass') {
+          c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
+          if (!grassReward(content, c)) break
+        } else if (roadWindow(content, c).event?.id !== 'trace-' + region) break
         if (region === 'psychic') {
           const member = c.run.team[0]
           const [forgotten, ...remaining] = member.skills
@@ -113,14 +117,9 @@ export async function verifyGuardianJourney(
     throw Error('No seeded checkpoint for ' + region)
   }
 
-  // The water seed leaves a wounded survivor after ordinary battles.
-  const openings = [
-    ['grass', 'guardian-road-10'],
-    ['water', 'guardian-road-36'],
-    ['fire', 'guardian-road-87'],
-  ] as const
+  const fullTeamRegions = ['grass', 'water', 'fire'] as const
   const regions = [
-    ...(coverage === 'all' ? openings.map(([region]) => region) : []),
+    ...(coverage === 'all' ? fullTeamRegions : []),
     'sand',
     'ground',
     'ice',
@@ -136,29 +135,11 @@ export async function verifyGuardianJourney(
     )
   for (const region of regions.filter(region => !selected?.length || selected.includes(region))) {
     const id = 'trace-' + region
-    const opening = openings.find(([key]) => key === region)
-    let c: Journey
-    let at: number
-    let chapter = 0
-    if (opening) {
-      const seed = opening[1]
-      c = launch(content, party, seed, starters)
-      const wins = eventCursor(world, { ...c.run, path: [region] }, 0)
-      assert(wins !== undefined)
-      while (c.run.wins < wins) {
-        c = passCapture(await win(outfit(c)))
-        if (c.run.wins !== wins) c = save(shop(c))
-      }
-      assert.deepEqual(c.run.path, [region])
-      const slot = openSlots(world, c.run).find(n => n > wins)
-      assert(slot !== undefined)
-      at = slot
-    } else {
-      const checkpoint = laterCheckpoint(region)
-      c = checkpoint.c
-      at = checkpoint.at
-      chapter = checkpoint.chapter
-    }
+    const fullTeam = fullTeamRegions.find(key => key === region)
+    const checkpoint = laterCheckpoint(region)
+    let c = checkpoint.c
+    const { at, chapter } = checkpoint
+    assert(chapter >= 2 && at >= breaks[2])
     const wins = c.run.wins
     console.log('Guardian route', region, c.run.seed, 'clue after', wins, 'challenge at', at + 1)
     if (region === 'grass') {
@@ -177,7 +158,6 @@ export async function verifyGuardianJourney(
       assert(!resumed.actions.canExecute(resumed.track()))
       c = save(shop(c))
     } else {
-      if (opening) c = save(shop(c))
       assert.equal(roadWindow(content, c).event?.id, id)
       const declined = choose(c, 'decline')
       assert(!declined.run.contract && !declined.run.nextRageCost)
@@ -242,14 +222,13 @@ export async function verifyGuardianJourney(
     assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
     if (region === 'fire') assert.equal(c.run.nextRageCost, 15)
     if (region === 'bug') assert.equal(at - wins, 2)
-    // The opening trio has not evolved yet. Stage three same-level reserves
-    // for the trial while retaining the seeded route, damage and supplies.
-    if (opening) {
+    // Exercise the replacement path with a full team.
+    if (fullTeam) {
       const reserves = {
         grass: ['pet_youni', 'pet_duomo', 'pet_xiaochitun'],
         water: ['pet_xiaoxiaokui', 'pet_xiaoshugen', 'pet_duomo'],
         fire: ['pet_anke', 'pet_duomo', 'pet_aka'],
-      }[opening[0]]
+      }[fullTeam]
       const { level, nature, ivs } = c.run.team[0]
       for (const species of reserves) {
         const member = createMember(content, c.run.seed + species, {
@@ -303,8 +282,8 @@ export async function verifyGuardianJourney(
     )
     const original = proceed(cancelled)
     assert(original.run.phase.kind === 'battle' && !original.run.phase.encounter.invitation)
-    if (opening) {
-      const leadSpecies = { grass: 'pet_xiaochitun', water: 'pet_duomo', fire: 'pet_dilan' }[opening[0]]
+    if (fullTeam) {
+      const leadSpecies = { grass: 'pet_xiaochitun', water: 'pet_duomo', fire: 'pet_dilan' }[fullTeam]
       const lead = c.run.team.find(m => m.species === leadSpecies)!
       const lineup = roadWindow(content, c)
       if (lead.id !== c.run.lead) lineup.actions.execute(lineup.lead(lead.id))
@@ -328,7 +307,7 @@ export async function verifyGuardianJourney(
     assert(c.run.phase.kind === 'recruit')
     assert.equal(c.run.phase.target.species, species)
     const recruitment = captureWindow(content, c)
-    recruitment.actions.execute(recruitment.recruit(opening ? c.run.team.at(-1)!.id : 'append'))
+    recruitment.actions.execute(recruitment.recruit(fullTeam ? c.run.team.at(-1)!.id : 'append'))
     c = save(recruitment.actions.checkpoint.state)
     const member = c.run.team.find(m => m.species === species)
     assert(member)
@@ -337,7 +316,7 @@ export async function verifyGuardianJourney(
     assert(!roadWindow(content, resumed).contract)
     const next = proceed(resumed)
     const input = journeyBattleInput(content, next)
-    assert(!input.options?.opening?.pets?.[member.id]?.marks?.some(m => m.baseId === guardian))
+    assert(!input.options?.opening?.pets?.[member.id]?.marks?.some(m => m.baseId === guardian || guardianTraits.some(id => id === m.baseId)))
     console.log('Guardian recruited and route resumed', region, c.run.wins, species)
   }
 }

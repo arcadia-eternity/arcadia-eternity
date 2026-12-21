@@ -1,5 +1,6 @@
 import type { BattlePolicy, DecisionContext, DecisionSkill } from '@arcadia-eternity/battle/engine'
-import { Category, ELEMENT_CHART, elementMultiplier } from '@arcadia-eternity/const'
+import { scoreMove } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
+import { ELEMENT_CHART, elementMultiplier } from '@arcadia-eternity/const'
 import { marksReady, requiredMarks } from './moveRequirements'
 import type { Encounter } from '../run/state'
 
@@ -20,30 +21,10 @@ function matchup(p: Fighter, foe: Fighter) {
   return health(p) * 35 + Math.max(coverage, affinity(p, foe)) * 25 - affinity(foe, p) * 30
 }
 
-// Opponent stats are private. Estimate neutral defense from level and visible stages.
-function estimate(user: Fighter, foe: Fighter, skill: DecisionSkill) {
-  const physical =
-    skill.category === Category.Physical ||
-    (skill.category === Category.Climax && (user.stats?.atk ?? 0) > (user.stats?.spa ?? 0))
-  const offense = user.stats?.[physical ? 'atk' : 'spa'] ?? user.level * 2 + 5
-  const stat = physical ? 'def' : 'spd'
-  const stage = foe.marks.find(m => m.isActive && m.baseId.startsWith('stat_stage_' + stat + '_'))
-  const factor = 1 + Math.min(6, Math.abs(stage?.stack ?? 0)) / 2
-  const defense = (foe.level * 2 + 5) * (stage?.baseId.endsWith('_down') ? 1 / factor : factor)
-  const damage =
-    (((0.4 * foe.level + 2) * skill.power * offense) / defense / 50 + 2) *
-    skill.effectiveness *
-    (skill.element === user.element ? 1.5 : 1)
-  const hits = typeof skill.multihit === 'number' ? skill.multihit : (skill.multihit[0] + skill.multihit[1]) / 2
-  const minimumHits = typeof skill.multihit === 'number' ? skill.multihit : skill.multihit[0]
-  const accuracy = skill.sureHit ? 1 : Math.min(1, skill.accuracy / 100)
-  return {
-    expected: damage * hits * accuracy * 0.925,
-    lethal: damage * minimumHits * 0.85 >= foe.currentHp && accuracy >= 0.75,
-  }
-}
-
-export function tactics(style: Style): BattlePolicy {
+export function tactics(
+  style: Style,
+  adjust?: (ctx: DecisionContext, skill: DecisionSkill) => number,
+): BattlePolicy {
   const elite = style === 'finalist' || style === 'champion'
   return {
     decide(ctx) {
@@ -89,10 +70,8 @@ export function tactics(style: Style): BattlePolicy {
           )
             return { action, score: -200 }
         }
-        const attack = skill.power > 0 && skill.target !== 'self'
-        const { expected, lethal } = estimate(user, foe, skill)
-        let score = attack ? 10 + 100 * Math.min(1, expected / Math.max(1, foe.currentHp)) : 3
-        if (attack && lethal) score += 300 + skill.priority * 12 - skill.rage * 0.35
+        const { attack, lethal, score: base } = scoreMove(user, foe, skill, skill.effectiveness)
+        let score = base
         if (action.type === 'switch-skill') score += matchup(user, foe) * 0.4
         const slot = user.skills?.findIndex(s => s.id === skill.id)
         if (style === 'local' && current.id === ctx.self.team[0].id && slot === ctx.turn - 1 && ctx.turn <= 2)
@@ -160,6 +139,7 @@ export function tactics(style: Style): BattlePolicy {
           )
         )
           score += bonus
+        score += adjust?.(ctx, skill) ?? 0
         return { action, score }
       })
       const best = Math.max(...ranked.map(r => r.score))

@@ -144,7 +144,7 @@
   ignoreShield: false
   effect:
     - effect_skill_reduce_opponent_def_1_stage
-    - effect_skill_reduce_opponent_spa_1_stage
+    - effect_skill_reduce_opponent_spd_1_stage
   tags: []
 - id: skill_chunjingzhixin
   element: Water

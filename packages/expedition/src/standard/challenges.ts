@@ -1,6 +1,6 @@
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { breaks } from '../world/registry'
-import { schedule } from '../world/schedule'
+import { firstTrialChapter, schedule } from '../world/schedule'
 import { guardianWarning } from './guardians'
 import { getRecallChoices } from './memory'
 
@@ -106,7 +106,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
     replacePick: region === 'grass',
     chance: 10,
     offer(ctx) {
-      if (ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
+      if (ctx.chapter < firstTrialChapter || ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
       const site = ctx.world.region(region).trial
       if (!site) return
       const { run } = ctx.current

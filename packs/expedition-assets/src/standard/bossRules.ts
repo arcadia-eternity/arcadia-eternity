@@ -9,6 +9,9 @@ export const intent = {
   second: 6,
   secondSpent: 7,
   rest: 8,
+  bloodWindow: 9,
+  bloodSpent: 10,
+  liberated: 11,
 } as const
 export const sins = [
   ['skill_kuangbaozhiyi', '狂暴之翼'],
@@ -20,5 +23,7 @@ export const sins = [
   ['skill_aomanzhiyi', '傲慢之翼'],
 ] as const
 export function kingPhase(hp: number, max: number) {
-  return Math.max(1, Math.min(5, 6 - Math.ceil((5 * hp) / max)))
+  // Five life divisions, but both middle divisions share one scoring phase.
+  const remaining = 5 * hp
+  return remaining > 4 * max ? 1 : remaining > 3 * max ? 2 : remaining > max ? 3 : 4
 }

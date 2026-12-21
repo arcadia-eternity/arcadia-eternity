@@ -2,7 +2,11 @@
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
-import { hiddenBattleMarks } from '@/components/battle/markVisibility'
+import resolveIcon from './guardian-marks/resolve.webp'
+import pursuitIcon from './guardian-marks/pursuit.webp'
+import rushIcon from './guardian-marks/rush.webp'
+import schemeIcon from './guardian-marks/scheme.webp'
+import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
@@ -10,6 +14,7 @@ import {
   bossStatus,
   expeditionBackground,
   internalPetMarks,
+  guardianTraitInfo,
   capsuleChoices,
   captureActionId,
   inventory,
@@ -42,7 +47,17 @@ import type { ExpeditionEnvironment } from './environment'
 
 // Mount once per encounter. A restored capture resumes the decision without replaying a win.
 defineOptions({ inheritAttrs: false })
-provide(hiddenBattleMarks, new Set(internalPetMarks))
+const traitIcons = {
+  resolve: resolveIcon,
+  pursuit: pursuitIcon,
+  rush: rushIcon,
+  scheme: schemeIcon,
+} satisfies Record<keyof typeof guardianTraitInfo, string>
+const trialMarks = (Object.keys(guardianTraitInfo) as (keyof typeof guardianTraitInfo)[]).map(key => ({
+  ...guardianTraitInfo[key],
+  icon: traitIcons[key],
+}))
+provide(hiddenBattleMarks, new Set(internalPetMarks.filter(id => !trialMarks.some(mark => mark.id === id))))
 const props = defineProps<{
   environment: ExpeditionEnvironment
   initial: Checkpoint
@@ -94,8 +109,19 @@ const boss = computed(() => {
   if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
   return bossStatus(departure.run, opponentPet.value, store.battleState.currentTurn, store.opponent.rage)
 })
+provide(battleMarkPresentation, id => {
+  const mark = trialMarks.find(m => m.id === id)
+  if (!mark) return
+  const state = boss.value?.trait
+  const active = !mark.half || (state?.id === id && state.active)
+  const condition = mark.half
+    ? (active ? '已生效。' : '尚未生效。') + '体力首次降至 50% 或以下后，' + mark.effect + '。回血后仍然有效。'
+    : mark.effect + '。'
+  return { name: mark.name, icon: mark.icon, description: condition, active }
+})
 const bossSegments = computed(() => {
   const { phase } = departure.run
+  if (boss.value?.segments) return boss.value.segments
   return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
 })
 const showBossSignal = computed(
@@ -318,7 +344,8 @@ onBeforeUnmount(() => {
         '--hud-height': view.scale * (44 + hudHeight) + 'px',
       }"
     >
-      <b>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
+      <b v-if="boss.trait">{{ boss.title }}</b>
+      <b v-else>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
       <span v-if="boss.intent">{{ boss.intent }}</span>
     </aside>
   </Teleport>

@@ -44,7 +44,7 @@ import { SpeciesParser } from './parsers/species'
 import { PlayerParser } from './parsers/player'
 import { MarkSchema } from './schema/mark'
 import { SkillSchema } from './schema/skill'
-import { PlayerSchema } from './schema/player'
+import { playerSchemaFor } from './schema/player'
 import { SpeciesSchema } from './schema/species'
 
 /** Serializable metadata shared by file adapters, editors and trusted content packages. */
@@ -301,19 +301,20 @@ export function createContentCatalog(
         individualValueMax?: number
       } = {},
     ): Player[] {
-      const players = raw.map(value => PlayerSchema.parse(value))
+      const controllers = new Map<string, BattlePolicy>()
+      for (const id of options.aiPlayerIds ?? []) controllers.set(id, catalog.resolvePolicy('default'))
+      for (const [id, key] of Object.entries(options.controllers ?? {})) controllers.set(id, catalog.resolvePolicy(key))
+      const players = raw.map(value => {
+        const id = value && typeof value === 'object' && 'id' in value ? value.id : undefined
+        return playerSchemaFor(typeof id === 'string' ? controllers.get(id) : undefined).parse(value)
+      })
       const actions = new Map<string, ReadonlyMap<string, RegisteredBattleAction>>()
       for (const [id, keys] of Object.entries(options.actions ?? {})) {
         if (!players.some(player => player.id === id)) throw new Error(`Unknown action player: ${id}`)
         actions.set(id, catalog.resolveActions(keys))
       }
-      const controllers = new Map<string, BattlePolicy>()
-      const assign = (id: string, key: string) => {
+      for (const id of controllers.keys())
         if (!players.some(player => player.id === id)) throw new Error(`Unknown AI player: ${id}`)
-        controllers.set(id, catalog.resolvePolicy(key))
-      }
-      for (const id of options.aiPlayerIds ?? []) assign(id, 'default')
-      for (const [id, key] of Object.entries(options.controllers ?? {})) assign(id, key)
       for (const player of players)
         for (const pet of player.team) {
           // PlayerSchema.parse produced a battle-local copy. A disabled stage is saved training history only.
