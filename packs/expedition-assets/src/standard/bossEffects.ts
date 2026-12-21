@@ -25,7 +25,7 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
       },
       ...[king, underworld].map(id => ({
         id,
-        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: intent.rest },
+        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: intent.bloodSpent },
         tags: id === king ? ['ability'] : [],
         effect: [bossEffectId],
       })),
@@ -34,6 +34,10 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
 }
 // Legacy charging and ready stacks expire like any other spent state.
 export function nextIntent(state: number, phase: number) {
+  // One decision window, even if the king stays in phase two after using his ultimate.
+  if (phase === 2)
+    return state === intent.bloodWindow || state === intent.bloodSpent ? intent.bloodSpent : intent.bloodWindow
+  if (state === intent.bloodWindow || state === intent.bloodSpent) state = intent.idle
   if (state !== intent.idle && state !== intent.rest) return intent.rest
   if (phase === 3) return intent.first
   if (phase === 4) return intent.second

@@ -58,7 +58,7 @@ const registry = new Map<string, Boss>([
       policy: run => [king, ...resonance(run).map(s => s[0])].join('/'),
       forecast: run => [
         ...resonance(run).map((s, i) => '王魄 ' + (i + 1) + ' · ' + s[1]),
-        '第三、四段王魄护体 · 满怒可直接释放震世逆空波',
+        '第二段首回合可用血逆 · 第三、四段王魄护体 · 满怒可直接释放震世逆空波',
       ],
       fighter: run => ({
         maxHp: 1150,
@@ -69,10 +69,11 @@ const registry = new Map<string, Boss>([
         const phase = kingPhase(pet.currentHp, pet.maxHp)
         const state = signal(pet, king)
         const hints: string[] = []
+        if (phase === 2 && state === intent.bloodWindow && rage < 70) hints.push('血逆机会')
         if (rage >= 100) hints.push('震世逆空波可用')
         if (state === intent.first || state === intent.second) hints.push('抵挡异常 ×1')
         if (state !== undefined && state >= intent.first && state <= intent.secondSpent) hints.push('保留 30 怒')
-        return { phase, total: 5, title: '精灵王约瑟', intent: hints.join(' · ') || undefined }
+        return { phase, total: 5, title: ['圣斩', '血逆', '王魄 · 壹', '王魄 · 贰', '逆空'][phase - 1], intent: hints.join(' · ') || undefined }
       },
     },
   ],
@@ -82,7 +83,7 @@ const registry = new Map<string, Boss>([
       species: 'pet_sadan',
       policy: () => underworld,
       opening: () => [{ baseId: underworld, stack: intent.idle }],
-      forecast: () => ['狂暴之翼回怒 · 满怒可直接释放冥王灭世', '冥变 · 变身时恢复 30% 体力'],
+      forecast: () => ['狂暴之翼回怒 · 满怒可直接释放冥王灭世', '冥变 · 恢复 30% 体力后猛攻'],
       fighter: () => ({
         maxHp: 1000,
         emblem: 'mark_emblem_mingbian',
@@ -123,22 +124,39 @@ export function bossStatus(run: Run, pet: PetMessage, turn: number, rage: number
   return finalBoss(run)?.status(run, pet, turn, rage)
 }
 function policy(key: string, soulMoves: string[] = []): BattlePolicy {
-  return {
-    ...tactics('champion', ({ self, opponent }, skill) => {
-      const id = skill.baseId
-      const hp = self.active.currentHp / self.active.maxHp
-      const foe = opponent.active
-      // Only legal actions reach scoring. Prefer immediate burst over saving rage.
-      if (id === wave || id === verdict || id === flash) return 500
-      if (id === move('wangzhexueni')) return hp > 0.35 && self.rage < 70 ? 45 : -15
-      if (id === move('huankongshengzhan') && hp > 0.5) return 12
-      if (id === sins[0][0] && self.rage < 100) return 22
+  const blood = move('wangzhexueni')
+  const ranked = tactics('champion', ({ self, opponent }, skill) => {
+    const id = skill.baseId
+    const foe = opponent.active
+    if (key === underworld) {
+      const enraged = self.active.speciesID === 'pet_baozousadan'
+      if (id === verdict || id === flash) return 500
       if (id === sins[2][0] && foe.currentHp === foe.maxHp) return 35
+      if (id === sins[0][0] && !enraged) return 22
+      if (id === sins[6][0] && enraged) return 25
+      return 0
+    }
+    const phase = kingPhase(self.active.currentHp, self.active.maxHp)
+    if (id === wave) return phase === 5 ? 500 : 65
+    if (id === blood) return 45
+    if (phase === 1 && id === move('huankongshengzhan')) return 25
+    if ((phase === 3 || phase === 4) && id === soulMoves[phase - 3]) {
       const state = signal(self.active, king)
-      const index = state === intent.first || state === intent.firstSpent ? 0
-        : state === intent.second || state === intent.secondSpent ? 1 : -1
-      return id === soulMoves[index] ? 35 : 0
-    }),
+      const guarded = state === intent.first || state === intent.second
+      return guarded ? 55 : skill.power > 0 ? 20 : 0
+    }
+    if (phase === 5 && skill.power > 0) return 10 + skill.priority * 8
+    return 0
+  })
+  return {
+    decide(ctx) {
+      if (key !== king) return ranked.decide(ctx)
+      const { active, rage } = ctx.self
+      if (kingPhase(active.currentHp, active.maxHp) === 2 && signal(active, king) === intent.bloodWindow && rage < 70)
+        return ranked.decide(ctx)
+      const actions = ctx.actions.filter(action => ctx.skill(action)?.baseId !== blood)
+      return ranked.decide(actions.length ? { ...ctx, actions } : ctx)
+    },
     scriptedLevel: { species: key === king ? 'joseph-community:pet_yuese' : 'pet_sadan', level: 105 },
   }
 }

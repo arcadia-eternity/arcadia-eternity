@@ -9,6 +9,8 @@ export const intent = {
   second: 6,
   secondSpent: 7,
   rest: 8,
+  bloodWindow: 9,
+  bloodSpent: 10,
 } as const
 export const sins = [
   ['skill_kuangbaozhiyi', '狂暴之翼'],

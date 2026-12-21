@@ -150,12 +150,20 @@ it('guards only one incoming status and retains the rage floor until the end of 
   }
 })
 
-it('scores burst immediately at full health and builds rage without a scripted turn', () => {
+it('changes scoring with each phase and limits blood rage to the opening of phase two', () => {
   const policies: Record<string, BattlePolicy> = bossPolicies
   const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhexueyi'].join('/')]
   const satan = bossPolicies[underworld]
-  function pick(policy: BattlePolicy, rage: number, ids: string[]) {
-    const active = { id: 'a', level: 100, element: 'Normal', marks: [], currentHp: 1000, maxHp: 1000 }
+  function pick(policy: BattlePolicy, rage: number, ids: string[], hp = 1000, stack: number = intent.idle, enraged = false) {
+    const active = {
+      id: 'a',
+      level: 100,
+      element: 'Normal',
+      marks: [{ baseId: king, stack }],
+      currentHp: hp,
+      maxHp: 1000,
+      speciesID: policy === kingPolicy ? 'joseph-community:pet_yuese' : enraged ? 'pet_baozousadan' : 'pet_sadan',
+    }
     const actions = ids.map(skill => ({ type: 'use-skill', skill }))
     const choice = policy.decide({
       self: { active, team: [active], rage },
@@ -174,7 +182,20 @@ it('scores burst immediately at full health and builds rage without a scripted t
   const blood = 'joseph-community:skill_wangzhexueni'
   const wave = 'joseph-community:skill_zhenshinikongbo'
   expect(pick(kingPolicy, 100, [slash, blood, wave])).toBe(wave)
-  expect(pick(kingPolicy, 30, [slash, blood])).toBe(blood)
+  expect(pick(kingPolicy, 30, [blood, slash])).toBe(slash)
+  const window = nextIntent(intent.idle, 2)
+  expect(pick(kingPolicy, 30, [slash, blood], 800, window)).toBe(blood)
+  expect(pick(kingPolicy, 70, [blood, slash], 800, window)).toBe(slash)
+  const spent = nextIntent(window, 2)
+  expect(nextIntent(spent, 2)).toBe(spent)
+  expect(pick(kingPolicy, 30, [blood, slash], 700, spent)).toBe(slash)
+  const first = 'joseph-community:skill_shengmingtongdao'
+  const second = 'joseph-community:skill_wangzhexueyi'
+  const pool = [blood, slash, first, second]
+  expect(pick(kingPolicy, 30, pool, 600, nextIntent(spent, 3))).toBe(first)
+  expect(pick(kingPolicy, 30, pool, 400, nextIntent(window, 4))).toBe(second)
+  expect(pick(kingPolicy, 100, [...pool, wave], 200)).toBe(wave)
+  expect(pick(satan, 30, [sins[0][0], sins[6][0]], 800, intent.idle, true)).toBe(sins[6][0])
   expect(pick(satan, 30, [sins[6][0], sins[0][0]])).toBe(sins[0][0])
   for (const id of ['skill_mingwangmieshi', 'skill_liuyimotianshan'])
     expect(pick(satan, 100, [sins[0][0], id])).toBe(id)
