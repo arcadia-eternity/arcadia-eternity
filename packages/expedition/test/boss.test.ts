@@ -57,8 +57,8 @@ it('keeps the telegraph and the rotating skill after restoring a native decision
     const s = await host.getState(undefined, true)
     const p = s.players[1]
     const pet = p.team![0]
-    expect(pet.boundaries).toEqual([{ id: 1, hp: Math.floor(pet.maxHp / 2), broken: false, stop: false }])
     return {
+      boundaries: pet.boundaries,
       turn: s.currentTurn,
       marks: pet.marks.map(m => [m.baseId, m.stack]),
       skills: pet.skills!.map(s => s.baseId),
@@ -68,6 +68,7 @@ it('keeps the telegraph and the rotating skill after restoring a native decision
   try {
     await host.ready()
     const before = await state()
+    expect(before.boundaries).toEqual([4, 3, 2, 1].map(id => ({ id, hp: id * 200, broken: false, stop: false })))
     expect(before.skills).toContain(sins[0][0])
     expect(before.status?.intent).toBe(sins[0][1])
     const pending = await host.waitForPendingDecision()

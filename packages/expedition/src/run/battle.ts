@@ -157,7 +157,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
           pets: {
             ...input.options?.opening?.pets,
             [target.id]: {
-              life: { divisions: e.kind === 'final' && run.story === 'joseph' ? 5 : 2, protectAssignments: true },
+              life: { divisions: e.kind === 'final' ? 5 : 2, protectAssignments: true },
               marks: boss.opening?.() ?? [],
             },
           },
