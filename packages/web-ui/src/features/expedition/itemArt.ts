@@ -70,6 +70,10 @@ const relics: Record<string, ItemIcon> = {
 }
 
 const gems: Record<string, number> = {
+  force: 200819,
+  calibrate: 200812,
+  efficient: 200808,
+  reflux: 200810,
   breakthrough: 200820,
   spark: 200812,
   overload: 200820,

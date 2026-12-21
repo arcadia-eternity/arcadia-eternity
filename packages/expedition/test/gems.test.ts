@@ -264,6 +264,94 @@ it('rejects conflicting pairs when saving a current run and keeps allowed upgrad
   expect(restored.run.team[0].gems).toEqual(member.gems)
 })
 
+it('offers rare gems across attacks and support moves without wasting capped upgrades', () => {
+  const c = party()
+  const m = c.run.team[0]
+  m.skills = ['skill_shuipao', 'skill_tuoli', 'skill_ruohuadaji']
+  const targets = (id: string) => {
+    const item = rest.item('aim.' + id)
+    expect(item.rarity).toBe('rare')
+    return item.targets(c.run).map(t => t.split('/')[1])
+  }
+  expect(targets('force')).toEqual(['skill_shuipao', 'skill_ruohuadaji'])
+  expect(targets('calibrate')).toEqual(['skill_tuoli', 'skill_ruohuadaji'])
+  expect(targets('efficient')).toEqual(['skill_tuoli', 'skill_ruohuadaji'])
+  expect(targets('reflux')).toEqual(['skill_shuipao'])
+  m.gems = { efficient: ['skill_tuoli'] }
+  expect(targets('efficient')).toEqual(['skill_ruohuadaji'])
+  expect(rest.item('aim.calibrate').gem!.preview(m, 'skill_tuoli', true)).toMatchObject({ accuracy: 100, rage: 5 })
+})
+
+it('applies accuracy, cost, ordered hit-count hooks and one refund per cast after native restore', async () => {
+  const c = party()
+  const skill = 'skill_feiyesushe'
+  const member = createMember(content, 'volley', {
+    name: '拉奥叶',
+    species: 'pet_laaoye',
+    level: 25,
+    nature: base.nature,
+    ivs: base.ivs,
+    skills: [skill, 'skill_paida'],
+  })
+  member.gems = Object.fromEntries(['calibrate', 'steady', 'salvo', 'reflux', 'efficient'].map(key => [key, [skill]]))
+  c.run.team = [member]
+  c.run.lead = member.id
+  const foe = createMember(content, 'defender', {
+    species: 'pet_xiuxiu',
+    name: '休咻',
+    level: 90,
+    skills: ['skill_qili'],
+    nature: base.nature,
+    ivs: base.ivs,
+  })
+  const input = battleInput(enterBattle(c, { id: 'six-hits', kind: 'trainer', enemies: [foe] }).run)
+  const start = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const original = start()
+  const resume = start()
+  async function play(host: LocalBattleSystem) {
+    const pending = await host.waitForPendingDecision()
+    const action = pending.selections[0].find(a => a.type === 'use-skill')
+    if (!action) throw Error('No attack')
+    const player = (await host.getState(undefined, true)).players[0]
+    const move = player.team![0].skills![0]
+    expect(move).toMatchObject({ baseId: skill, accuracy: 100, rage: 10 })
+    expect(move).toMatchObject(rest.item('aim.calibrate').gem!.preview(member, skill))
+    const hits: number[] = []
+    const effects: number[] = []
+    const off = host.BattleEvent(event => {
+      if (event.type === BattleMessageType.SkillUseEnd && event.data.user === member.id)
+        hits.push(event.data.landedHitCount!)
+      if (
+        event.type === BattleMessageType.RageChange &&
+        event.data.player === player.id &&
+        event.data.reason === 'effect'
+      )
+        effects.push(event.data.after - event.data.before)
+    })
+    try {
+      await host.submitAction(action)
+      await host.waitForPendingDecision()
+      expect(hits).toEqual([6])
+      expect(effects).toEqual([10])
+    } finally {
+      off()
+    }
+  }
+  try {
+    await original.ready()
+    await original.waitForPendingDecision()
+    const snapshot = await original.createRuntimeSnapshot()
+    await play(original)
+    await original.cleanup()
+    await resume.restoreRuntimeSnapshot(snapshot)
+    await resume.ready()
+    await play(resume)
+  } finally {
+    await original.cleanup()
+    await resume.cleanup()
+  }
+})
+
 const stacked = defineSkillGems(standardGems(data.marks), standardPartnerGems)
 const combinedCatalog = createContentCatalog(
   stacked.extend(data),
@@ -361,6 +449,7 @@ it('rejects power gem offers and saved bindings for fixed-damage moves', () => {
   member.skills = ['skill_xiangyuqie']
   const board = boardOf(marketWindow(content, c).actions.checkpoint.state)
   const keys = [...board.free, ...board.shelf]
+  expect(keys).not.toContain('aim.force')
   expect(keys).not.toContain('aim.heavy')
   expect(keys.length).toBeGreaterThan(0)
   for (const key of keys) expect(rest.item(key).targets(c.run)).toEqual([member.id + '/skill_xiangyuqie'])

@@ -311,12 +311,12 @@ it('disables a missed overload before the next selection without suppressing ano
   expect(choices.disabledOptions).toEqual([options[0]])
 })
 
-it('exposes thirteen distinct combat upgrades regardless of the number of resource variants', () => {
+it('exposes seventeen distinct combat upgrades regardless of the number of resource variants', () => {
   const names = new Set(standardGems(data.marks).map(g => g.name.split('·')[0]))
   expect([...names].sort()).toEqual(
-    '星辉 重击 极速 破势 连发 火种 加印 残留 再试 定数 异构 过载 回响'.split(' ').sort(),
+    '加力 校准 省力 回流 星辉 重击 极速 破势 连发 火种 加印 残留 再试 定数 异构 过载 回响'.split(' ').sort(),
   )
-  expect(new Set(standardGems(data.marks).map(g => g.family ?? g.id)).size).toBe(13)
+  expect(new Set(standardGems(data.marks).map(g => g.family ?? g.id)).size).toBe(17)
 })
 
 it.each([
