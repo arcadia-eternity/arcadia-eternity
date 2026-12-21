@@ -12,7 +12,7 @@ function petValues(target: Selector<Pet>) {
     stat: (stat: CombatStat) => target.first().attribute(stat),
     statWithoutStages: (stat: CombatStat) => target.first().attribute(stat, { ignoreStageStrategy: 'all' }),
     level: target.select(pet => pet.level).first(),
-    height: target.select(pet => pet.height).first(),
+    height: target.first().attribute('height'),
     weight: target.first().attribute('weight'),
     hasGender: (gender: 'Male' | 'Female' | 'NoGender' | 'Fusion') =>
       target.condition((_, pets) => pets.some(pet => pet.gender === gender)),

@@ -49,7 +49,7 @@ export class Fall {
   static damage(ctx: Frame<T.OnBeforeCalculateDamage>, c: Content) {
     const self = ctx.read(targets.ownerPet.first())
     if (self && conditions.selfUsesSkill(ctx) && ctx.parent.origin.trigger !== 'effect' && hooks(c, self) < 7)
-      ops.modifyDamage({ percent: 0, delta: Math.floor(ctx.parent.target.weight ?? 0) })(ctx, [ctx.parent])
+      ops.modifyDamage({ percent: 0, delta: Math.floor(ctx.parent.target.stat.weight) })(ctx, [ctx.parent])
   }
   @on(T.SkillUseEnd)
   static count(ctx: Frame<T.SkillUseEnd>) {

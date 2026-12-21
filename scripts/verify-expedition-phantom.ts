@@ -84,8 +84,27 @@ export async function verifyPhantom(host: SandboxContent, content: ExpeditionCon
     }
     return { self, target, system, hooks, play, battle }
   }
+  async function fallDamage(weight: number) {
+    const p = await setup(['yunluo'])
+    const damage: number[] = []
+    const off = p.system.BattleEvent(e => {
+      if (e.type === BattleMessageType.Damage && e.data.target === p.target.id) damage.push(e.data.damage)
+    })
+    try {
+      p.target.attributeSystem.updateBaseValue('weight', weight)
+      assert.equal(p.target.stat.weight, weight)
+      assert(p.hooks() < 7)
+      await p.play('yunluo')
+      assert.equal(damage.length, 1)
+      return damage[0]
+    } finally {
+      off()
+      await p.system.cleanup()
+    }
+  }
   host.beginSession()
   try {
+    assert.equal((await fallDamage(91.25)) - (await fallDamage(40.75)), 51, '陨落 should add floored current weight')
     for (const move of species.learnable_skills) {
       const key = move.skill_id.slice((ns + 'skill_').length)
       const p = await setup([key], 9, 0.45)

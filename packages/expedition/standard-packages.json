@@ -35,7 +35,7 @@
       "name": "@arcadia-eternity/expedition-phantom",
       "version": "1.0.1",
       "namespace": "expedition-phantom",
-      "integrity": "sha512-+6BuyEyL4D53AWDrpM7QEmSpWDEXOZuCwYI5PAG8Ag4tFh3Gl5R6GSQ3dQvMrtiYW0pbekiG6aTFo3ui7EieRg==",
+      "integrity": "sha512-MpeGlOxYn4DHEenV+H8V6sZNUL1qp6oH0ekP0wryvSFkmV8+JYjfoRmTEugqsxP4dQh1QdL5RvGx6s90TXg5ew==",
       "resolved": "file:expedition-phantom.tgz"
     }
   ],
