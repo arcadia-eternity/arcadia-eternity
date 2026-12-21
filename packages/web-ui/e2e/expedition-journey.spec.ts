@@ -123,31 +123,35 @@ test('scanner reveals the finale opponent before battle', async ({ page }) => {
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
   await expect(page.locator('.path-choice .path-opponent')).toBeVisible()
-  await expect(page.locator('.path-details')).toContainText('Lv.')
+  await expect(page.locator('.path-details')).toContainText('Lv.105')
   await expect(page.locator('.itinerary .warning')).toContainText('约瑟')
 })
 
-test('renders the finale scenery and battle warning from a fixed checkpoint', async ({ page }) => {
-  test.setTimeout(90_000)
-  if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
-  await page.goto('/local-battle')
-  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
-  await page.evaluate(async () => {
-    const path = '/e2e/helpers/expedition-roster.ts'
-    await (await import(path)).stageFinale()
+for (const story of ['joseph', 'satan'] as const)
+  test('renders the finale scenery and battle warning from a fixed checkpoint ' + story, async ({ page }) => {
+    test.setTimeout(90_000)
+    if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+    await page.evaluate(async story => {
+      const path = '/e2e/helpers/expedition-roster.ts'
+      await (await import(path)).stageFinale(false, story)
+    }, story)
+    await page.getByRole('button', { name: '远征', exact: true }).click()
+    await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
+    await expect(page.locator('.itinerary .warning, .finale small, .path-opponent')).toHaveCount(0)
+    const finale = page.locator('.itinerary .vignette')
+    await expect(finale).toContainText(story === 'joseph' ? '星阵在树冠展开' : '大门轰然合拢')
+    await expect(finale).not.toContainText('约瑟')
+    await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
+    await page.getByRole('button', { name: '下一战', exact: true }).click()
+    await expect(page.locator('.boss-signal')).toContainText(story === 'joseph' ? '精灵王' : '七宗炼狱', {
+      timeout: 45_000,
+    })
+    await expect(page.locator('.boss-signal')).toContainText(/预告 · [一-龥]+/)
+    await expect(page.locator('.boss-signal')).toBeInViewport()
+    await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
   })
-  await page.goto('/expedition')
-  await page.getByRole('button', { name: /继续远征.*59 \/ 60/ }).click({ timeout: 45_000 })
-  await expect(page.locator('.itinerary .warning, .finale small, .path-opponent')).toHaveCount(0)
-  const finale = page.locator('.itinerary .vignette')
-  await expect(finale).toContainText('两枚王魄归位')
-  await expect(finale).not.toContainText('约瑟')
-  await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
-  await page.getByRole('button', { name: '下一战', exact: true }).click()
-  await expect(page.locator('.boss-signal')).toContainText('幻空圣斩', { timeout: 45_000 })
-  await expect(page.locator('.boss-signal')).toBeInViewport()
-  await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
-})
 
 test('visits the merchant as a road event after supplies', async ({ page }) => {
   test.setTimeout(90_000)

@@ -65,6 +65,7 @@ export function makeScenario(
   timerConfig?: Partial<TimerConfig>,
   leadSkill?: BaseSkill,
   combineMultihitPower = false,
+  reserveSetup = false,
 ) {
   const counters = { created: 0, expired: 0, destroyed: 0, ticked: 0, hits: 0 }
   const debuff = new BaseMark(
@@ -195,7 +196,7 @@ export function makeScenario(
   }
   const a = new Player('A', 'A' as playerId, [
     pet('A/lead', good, [leadSkill ?? setup]),
-    pet('A/reserve', good, [strike]),
+    pet('A/reserve', good, reserveSetup ? [setup, strike] : [strike]),
   ])
   if (ai) a.controller = defaultPolicy
   const b = new Player('B', 'B' as playerId, [pet('B/lead', weak, [tap]), pet('B/reserve', weak, [tap])])

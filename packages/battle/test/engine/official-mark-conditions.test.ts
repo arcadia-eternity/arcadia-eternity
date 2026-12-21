@@ -11,6 +11,25 @@ import { expect, it, vi } from 'vitest'
 import { addStatStage } from '../../src/engine/phase/AddMarkPhase'
 import { officialMark, petBattle } from './original-pet-battle'
 
+it('原客户端 3000 段的这些专属印记不参与随机不良状态抽取', () => {
+  for (const id of [
+    'mark_emeng',
+    'mark_qiangliliuxie',
+    'mark_weibeishiyue',
+    'mark_anzhiguhuo',
+    'mark_bomushike',
+    'mark_fangsongjingti',
+    'mark_jingxiaguodu',
+    'mark_shenzhixinxing',
+    'mark_maoshengzhihuan',
+    'mark_shuizhichengchi',
+    'mark_bumiezhihuo',
+  ]) {
+    expect(officialMark(id).tags, id).not.toContain('status')
+  }
+  expect(officialMark('mark_qiangliliuxie').tags).toContain('duration:damage-over-time')
+})
+
 it.each([
   { holder: 'self', hit: true, healed: false },
   { holder: 'opponent', hit: true, healed: true },

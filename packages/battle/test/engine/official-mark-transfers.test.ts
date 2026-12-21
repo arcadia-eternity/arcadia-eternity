@@ -85,9 +85,27 @@ it.each([0, 1])('追击 transfers the speed penalty to a reserve with %i existin
   expect(reserve.actualStat.spe).toBe(reserveSpeed)
 })
 
+it('分身术只转移不良状态，噩梦的命中惩罚留在原持有者身上', () => {
+  const { battle, owner, opponent, use } = petBattle('pet_laao', ['skill_fenshenshu'])
+  const source = owner.activePet
+  const target = opponent.activePet
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, source.skills[0]!)
+  const accuracy = source.actualStat.accuracy
+  const targetAccuracy = target.actualStat.accuracy
+  addMark(new AddMarkContext(event, source, officialMark('mark_emeng')))
+  addMark(new AddMarkContext(event, source, officialMark('mark_zhongdu')))
+  expect(source.actualStat.accuracy).toBe(accuracy - 10)
+  use('skill_fenshenshu')
+  expect(source.marks.map(m => m.baseId)).toContain('mark_emeng')
+  expect(source.marks.map(m => m.baseId)).not.toContain('mark_zhongdu')
+  expect(target.marks.map(m => m.baseId)).toContain('mark_zhongdu')
+  expect(target.marks.map(m => m.baseId)).not.toContain('mark_emeng')
+  expect(source.actualStat.accuracy).toBe(accuracy - 10)
+  expect(target.actualStat.accuracy).toBe(targetAccuracy)
+})
+
 it.each([
   ['mark_nishui', 'accuracy'],
-  ['mark_emeng', 'accuracy'],
   ['mark_shiming', 'accuracy'],
   ['mark_exin', 'accuracy'],
   ['mark_shaoshang', 'atk'],

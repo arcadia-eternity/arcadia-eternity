@@ -212,6 +212,15 @@
     - effect_mark_require_non_water_target
     - effect_mark_turn_damage
     - effect_mark_reduce_accuracy_10
+- id: mark_ganlie
+  config: *status_config_turn_3
+  tags:
+    - status
+    - duration:damage-over-time
+  effect:
+    - effect_mark_require_non_wind_target
+    - effect_mark_reduce_accuracy_10
+    - effect_mark_lose_13_percent_max_hp_at_turn_end
 - id: mark_shaoshang
   config: *status_config_turn_3
   tags:
@@ -769,8 +778,6 @@
     stackStrategy: refresh
     destroyable: true
     keepOnSwitchOut: false
-  tags:
-    - status
 - id: mark_global_wufeng
   config:
     duration: 5
@@ -812,7 +819,6 @@
     durationClock:
       kind: globalRound
   tags:
-    - status
     - duration:damage-over-time
 - id: mark_emblem_zhongji
   config:

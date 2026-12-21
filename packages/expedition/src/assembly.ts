@@ -21,6 +21,12 @@ import {
   guardianEffectId,
   guardianTraits,
 } from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
+import {
+  awakening,
+  liberation,
+  plannerId,
+  finaleEffectId,
+} from '@arcadia-eternity/expedition-assets/battle/standard/finale'
 import { bossPolicies, king, underworld } from './standard/bosses'
 import {
   extendBosses,
@@ -39,6 +45,8 @@ import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
 export const internalPetMarks = Object.freeze([
+  awakening,
+  liberation,
   king,
   underworld,
   gemMark,
@@ -57,7 +65,11 @@ const layers = [
   combatRelics,
   trialCounters,
   { extend: extendObjectives, effects: objectiveEffects, effectIds: [objectiveEffectId, tailwindEffectId] },
-  { extend: extendBosses, effects: bossEffects, effectIds: [bossEffectId, guardianEffectId, breakEffectId] },
+  {
+    extend: extendBosses,
+    effects: bossEffects,
+    effectIds: [plannerId, finaleEffectId, bossEffectId, guardianEffectId, breakEffectId],
+  },
 ]
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.

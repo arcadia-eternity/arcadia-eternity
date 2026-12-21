@@ -18,6 +18,7 @@ import type { BattlePolicy } from './controller'
 import type { MarkInstance } from './mark'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
+import { isOfflineSimulation } from './simulation'
 import * as jsondiffpatch from 'jsondiffpatch'
 import type { Emitter } from 'mitt'
 import { initializePlayerRelations } from './values/relations'
@@ -121,6 +122,7 @@ export class Player {
   }
 
   public handleMessage(message: BattleMessage) {
+    if (!this.messageCallbacks.length && isOfflineSimulation(this.battle!)) return
     // Player应该始终从自己的视角获取battle状态
     const currentState = this.battle!.toMessage(this.id, false) // 不显示隐藏信息，只显示自己视角
 

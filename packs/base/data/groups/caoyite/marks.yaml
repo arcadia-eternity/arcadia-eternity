@@ -30,8 +30,6 @@
     maxStacks: 1
     destroyable: true
     keepOnSwitchOut: false
-  tags:
-    - status
   effect:
     - effect_mark_heal_50_on_attack_hit
     - effect_mark_heal_50_every_third_turn

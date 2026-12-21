@@ -122,6 +122,11 @@ export function buildMarkVitalActions() {
       when: conditions.ownerIsActive,
       apply: actions.sequence(targets.ownerPet.apply(ops.dealDamage(100, { credit: 'markApplier' }))),
     },
+    effect_mark_lose_13_percent_max_hp_at_turn_end: {
+      triggers: [EffectTrigger.TurnEnd],
+      when: conditions.ownerIsActive,
+      apply: targets.ownerPet.apply(ops.dealDamage(ownerPetValues.maxHpTimes(0.13), { credit: 'markApplier' })),
+    },
     effect_mark_turn_damage: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,

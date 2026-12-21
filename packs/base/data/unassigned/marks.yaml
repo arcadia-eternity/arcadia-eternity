@@ -10,9 +10,6 @@
   tags: [status]
   effect:
     - effect_mark_lose_35_hp_at_turn_end_at_or_below_half_hp
-- id: mark_ganlie
-  effect:
-    - effect_mark_require_non_wind_target
 - id: mark_shashi
 - id: mark_xingshi
 - id: mark_shixue

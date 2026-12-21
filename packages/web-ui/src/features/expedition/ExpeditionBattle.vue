@@ -124,6 +124,10 @@ const bossSegments = computed(() => {
   if (boss.value?.segments) return boss.value.segments
   return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
 })
+// Do not present the previous cast as an upcoming attack during playback or a forced switch.
+const forecastSkill = computed(() =>
+  store.availableActions.some(a => a.type === 'use-skill' || a.type === 'do-nothing') ? boss.value?.skill : undefined,
+)
 const showBossSignal = computed(
   () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
 )
@@ -346,6 +350,7 @@ onBeforeUnmount(() => {
     >
       <b v-if="boss.trait">{{ boss.title }}</b>
       <b v-else>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
+      <span v-if="forecastSkill">预告 · {{ skillName(forecastSkill) }}{{ boss.intent ? ' · ' : '' }}</span>
       <span v-if="boss.intent">{{ boss.intent }}</span>
     </aside>
   </Teleport>

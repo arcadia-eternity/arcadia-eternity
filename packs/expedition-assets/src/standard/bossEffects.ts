@@ -1,3 +1,4 @@
+import { planner, plannerId, finaleEffect, finaleEffectId, finaleMarks } from './finale'
 import { guardianBreak, guardianBreakCapacity, breakEffectId, breakEffect } from './guardianBreaks'
 import {
   AddMarkContext,
@@ -23,6 +24,7 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
     ...data,
     marks: [
       ...data.marks,
+      ...finaleMarks,
       {
         id: guardian,
         config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: Number.MAX_SAFE_INTEGER },
@@ -67,8 +69,16 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
   return marks => {
     const original = parent(marks)
     const effects = new Map(original.effects)
-    if (effects.has(breakEffectId) || effects.has(bossEffectId) || effects.has(guardianEffectId))
+    if (
+      effects.has(plannerId) ||
+      effects.has(finaleEffectId) ||
+      effects.has(breakEffectId) ||
+      effects.has(bossEffectId) ||
+      effects.has(guardianEffectId)
+    )
       throw Error('Duplicate boss effect')
+    effects.set(plannerId, planner)
+    effects.set(finaleEffectId, finaleEffect)
     effects.set(breakEffectId, breakEffect(marks))
     effects.set(guardianEffectId, guardianEffect)
     effects.set(

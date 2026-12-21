@@ -31,8 +31,6 @@
     destroyable: true
     keepOnSwitchOut: false
     transferOnSwitch: true
-  tags:
-    - status
   effect:
     - effect_mark_heal_opponent_80_on_faint
 - id: mark_shenzhilingyu

@@ -24,6 +24,13 @@ const guarding = activeOwnerMarks(guard).condition((_, marks) => marks.length > 
 const canGuard = conditions.all(
   conditions.ownerIsActive,
   conditions.not(guarding),
+  // OnAnyMarkAdded runs before the new guard is visible in the owner's marks.
+  conditions.not(
+    contexts.addMark.condition((ctx, events) => {
+      const owner = ctx.read(targets.ownerPet.first())
+      return events.some(event => event.target === owner && event.baseMark.id === guard)
+    }),
+  ),
   activeOwnerMarks(suppression).condition((_, marks) => marks.length === 0),
   conditions.any(
     targets.opponentActive.condition((_, pets) => pets.some(pet => hasPositiveStage(pet))),

@@ -2,6 +2,12 @@ import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { type BattlePolicy, type DecisionContext, createContentCatalog } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
+import {
+  liberation,
+  awakening,
+  finalePlan,
+  finalFighter,
+} from '@arcadia-eternity/expedition-assets/battle/standard/finale'
 import { nextFinisher } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
 import { Category, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
@@ -84,7 +90,15 @@ it('keeps the scored move pool after restoring a native decision window', async 
     team: [{ emblem: 'mark_emblem_mingbian', ability: 'mark_ability_shuangming' }],
   })
   expect(input.actions).toBeUndefined()
-  const start = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const casts: string[] = []
+  const start = () => {
+    const battle = createHostBattle(catalog, input)
+    battle.registerListener(message => {
+      if (message.type === 'SKILL_USE' && message.data.user === battle.playerB.activePet.id)
+        casts.push(message.data.baseSkill)
+    })
+    return new LocalBattleSystem(battle, catalog)
+  }
   let host = start()
   const state = async () => {
     await host.waitForPendingDecision()
@@ -92,6 +106,9 @@ it('keeps the scored move pool after restoring a native decision window', async 
     const p = s.players[1]
     const pet = p.team![0]
     return {
+      level: pet.level,
+      hp: pet.maxHp,
+      cost: pet.skills!.find(s => s.baseId === 'skill_mingwangmieshi')?.rage,
       boundaries: pet.boundaries,
       turn: s.currentTurn,
       marks: pet.marks.map(m => [m.baseId, m.stack]),
@@ -104,11 +121,16 @@ it('keeps the scored move pool after restoring a native decision window', async 
     const before = await state()
     expect(before.boundaries).toEqual([4, 3, 2, 1].map(id => ({ id, hp: id * 200, broken: false, stop: false })))
     expect(before.skills).toEqual(expect.arrayContaining(sins.map(([id]) => id)))
-    expect(before.status?.intent).toBeUndefined()
+    expect(before).toMatchObject({ level: 105, hp: 1000, cost: 0 })
+    expect(content.index.getSkill('skill_mingwangmieshi').rage).toBe(100)
+    expect(before.status?.intent).toBe('半血后变身')
+    expect(before.status?.skill).toBeTruthy()
+    expect(before.skills).toContain('skill_liuyimotianshan')
     const pending = await host.waitForPendingDecision()
     const move = pending.selections[0].find(m => m.type === 'use-skill')!
     await host.submitAction(move)
     const after = await state()
+    expect(casts).toEqual([before.status?.skill])
     expect(after.marks.map(m => m[0])).toContain(underworld)
     expect(after.skills).toEqual(before.skills)
     expect(after.skills).toEqual(expect.arrayContaining([sins[2][0], sins[6][0], 'skill_mingwangmieshi']))
@@ -122,12 +144,14 @@ it('keeps the scored move pool after restoring a native decision window', async 
     await host.cleanup()
   }
 })
-it('reveals distinct souls at 40 wins and skips intermediate thresholds without double turns', () => {
+it('reveals fixed thresholds at 40 wins and preserves legacy snapshot transitions', () => {
   const run = { ...setup().run, story: 'joseph', path: ['grass', 'water', 'ground', 'sand'], wins: 39 }
   expect(bossForecast(run)).toBeUndefined()
   run.wins++
   const reveal = bossForecast(run)!
-  expect(reveal[0].slice(6)).not.toEqual(reveal[1].slice(6))
+  expect(reveal[0]).toContain('65%')
+  expect(reveal[1]).toContain('30%')
+  expect(reveal.join('')).not.toContain('王魄')
   expect(bossForecast({ ...run, wins: 59, path: [...run.path, 'wind', 'bug'] })).toEqual(reveal)
   expect([100, 80, 60, 40, 20].map(h => kingPhase(h, 100))).toEqual([1, 2, 3, 3, 4])
   expect(nextIntent(intent.idle, 3)).toBe(intent.first)
@@ -296,4 +320,137 @@ it('keeps pre-expansion guardian forecasts readable across both save formats', (
   expect(boss.plannedSkill(legacy)).toBe('southern-soul-beasts-community:skill_yizhao')
   expect(boss.plannedSkill(rotation)).toBe('southern-soul-beasts-community:skill_tongshen')
   expect(boss.status(rotation)).toMatchObject({ phase: 2, intent: '瞳神 · 伤害下限 200 · 100 怒' })
+})
+
+it('pins both finale spreads and keeps the transformation independent of rage after crossing half health', async () => {
+  const { TurnContext, EffectTrigger, UseSkillContext, DamageContext, DetermineSelectionsContext } =
+    await import('@arcadia-eternity/battle/engine')
+  expect(finalFighter(250, liberation)).toMatchObject({
+    nature: 'Hardy',
+    maxHp: 1150,
+    ivs: { hp: 31, atk: 16, def: 31, spa: 16, spd: 31, spe: 16 },
+    evs: { hp: 252 },
+  })
+  const input = journeyBattleInput(content, setup())
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const side = battle.playerB,
+      pet = side.activePet,
+      enemy = battle.playerA.activePet
+    const mark = pet.marks.find(m => m.baseId === awakening)!
+    const turn = new TurnContext(battle)
+    const hit = new UseSkillContext(turn, battle.playerA, enemy, enemy.skills[0].target, enemy.skills[0])
+    const damage = () => battle.applyEffects(new DamageContext(hit, hit.skill, pet, 1), EffectTrigger.OnDamage)
+    side.currentRage = 0
+    pet.currentHp = 501
+    damage()
+    expect(finalePlan(awakening, mark.stack).stage).toBe(1)
+    pet.currentHp = 500
+    damage()
+    pet.currentHp = 710
+    battle.applyEffects(
+      new DetermineSelectionsContext(battle, side, side.getSelectionCandidates()),
+      EffectTrigger.OnDetermineSelections,
+    )
+    expect(finalePlan(awakening, mark.stack)).toEqual({ stage: 2, skill: 'skill_mingwangmieshi' })
+    expect(side.currentRage).toBe(0)
+    const sealed = new DetermineSelectionsContext(battle, side, side.getSelectionCandidates())
+    sealed.disable(o => o.type === 'use-skill' && battle.getSkillByID(o.skill).baseId === 'skill_mingwangmieshi')
+    battle.applyEffects(sealed, EffectTrigger.OnDetermineSelections)
+    expect(finalePlan(awakening, mark.stack)).toEqual({ stage: 2, skill: 'skill_shenpan_jiangtefang' })
+    sealed.disable(o => o.type === 'use-skill' && battle.getSkillByID(o.skill).baseId === 'skill_shenpan_jiangtefang')
+    battle.applyEffects(sealed, EffectTrigger.OnDetermineSelections)
+    expect(finalePlan(awakening, mark.stack)).toEqual({ stage: 2, skill: undefined })
+    side.currentRage = 100
+    battle.applyEffects(
+      new DetermineSelectionsContext(battle, side, side.getSelectionCandidates()),
+      EffectTrigger.OnDetermineSelections,
+    )
+    expect(finalePlan(awakening, mark.stack).skill).toBe('skill_mingwangmieshi')
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('liberates once across both thresholds, removes dispellable marks and keeps the rage floor', async () => {
+  const {
+    TurnContext,
+    EffectTrigger,
+    UseSkillContext,
+    DamageContext,
+    EffectContext,
+    AddMarkContext,
+    addMark,
+    changeRage,
+    RageContext,
+  } = await import('@arcadia-eternity/battle/engine')
+  const c = setup()
+  const input = journeyBattleInput(content, c)
+  if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
+  const target = c.run.phase.encounter.enemies[0]
+  // Use a base-pack carrier to test the encounter ability without the community pack.
+  const battle = createHostBattle(catalog, {
+    ...input,
+    controllers: undefined,
+    options: { ...input.options, opening: undefined },
+    players: [
+      input.players[0],
+      { name: '试炼', id: '012345678901234567890', team: [{ ...target, ability: liberation, maxHp: 1150 }] },
+    ],
+  })
+  const host = new LocalBattleSystem(battle, catalog)
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const side = battle.playerB,
+      pet = side.activePet,
+      enemy = battle.playerA.activePet
+    const turn = new TurnContext(battle)
+    const ctx = new EffectContext(turn, EffectTrigger.TurnStart, enemy.skills[0])
+    const attack = new UseSkillContext(turn, battle.playerA, enemy, enemy.skills[0].target, enemy.skills[0])
+    const hit = () => battle.applyEffects(new DamageContext(attack, attack.skill, pet, 1), EffectTrigger.OnDamage)
+    const mark = pet.marks.find(m => m.baseId === liberation)!
+    const apply = (id: string) =>
+      addMark(new AddMarkContext(ctx, pet, catalog.getMark(id as import('@arcadia-eternity/const').baseMarkId), 1))
+    const drain = () => changeRage(new RageContext(ctx, side, 'effect', 'reduce', 100))
+    side.currentRage = 70
+    drain()
+    expect(side.currentRage).toBe(30)
+    apply('mark_shaoshang')
+    apply('mark_ruodianjihao')
+    expect(pet.marks.some(m => m.baseId === 'mark_shaoshang')).toBe(true)
+    const { CreateStatStageMark, StatTypeWithoutHp } = await import('@arcadia-eternity/battle/engine')
+    addMark(new AddMarkContext(ctx, pet, CreateStatStageMark(StatTypeWithoutHp.def, 2), 2))
+    addMark(new AddMarkContext(ctx, pet, CreateStatStageMark(StatTypeWithoutHp.spa, -1), -1))
+    const stages = () => pet.marks.filter(m => m.isActive && m.tags.includes('statStage'))
+    expect(stages()).toHaveLength(2)
+    pet.currentHp = 345
+    hit()
+    expect(mark.isActive).toBe(true)
+    expect(finalePlan(liberation, mark.stack).stage).toBe(3)
+    expect(stages()).toHaveLength(0)
+    expect(side.currentRage).toBe(100)
+    expect(
+      pet.marks.filter(m => m.isActive && ['mark_shaoshang', 'mark_ruodianjihao'].includes(m.baseId)),
+    ).toHaveLength(0)
+    drain()
+    apply('mark_ruodianjihao')
+    pet.currentHp = 800
+    hit()
+    pet.currentHp = 300
+    hit()
+    expect(pet.marks.some(m => m.isActive && m.baseId === 'mark_ruodianjihao')).toBe(true)
+    expect(side.currentRage).toBe(30)
+    const counter = new UseSkillContext(turn, side, pet, pet.skills[0].target, pet.skills[0])
+    const priority = counter.priority
+    battle.applyEffects(counter, EffectTrigger.BeforeSort)
+    expect(counter.priority).toBe(priority + 1)
+    battle.applyEffects(turn, EffectTrigger.TurnEnd)
+    expect(side.currentRage).toBe(50)
+  } finally {
+    await host.cleanup()
+  }
 })

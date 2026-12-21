@@ -65,6 +65,8 @@
     "verify:battle-waiting-snapshots": "node scripts/verify-waiting-snapshots.mjs --browser",
     "verify:battle-behaviors": "node scripts/verify-behavior-uses.mjs --browser",
     "verify:battle-hosts": "node scripts/verify-battle-hosts.mjs --browser",
+    "battle:teams": "tsx scripts/battle-solver/teams.ts",
+    "battle:solve": "tsx scripts/battle-solver/cli.ts",
     "battle:demo": "tsx packages/battle/test/engine/run-battle.ts",
     "content:inventory": "node scripts/content-structure.mjs inventory --pack packs/base/pack.json --groups packs/base/content-groups.yaml",
     "test:content-structure": "node --test scripts/content-structure.test.mjs",

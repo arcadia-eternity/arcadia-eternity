@@ -36,13 +36,13 @@ export async function fullCollection() {
 }
 
 // Fixed checkpoint for presenting the finale without playing through the campaign.
-export async function stageFinale(scanner = false) {
+export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = 'joseph') {
   const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    const seed = 'voyage-0'
+    const seed = story === 'satan' ? 'voyage-1' : 'voyage-0'
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,

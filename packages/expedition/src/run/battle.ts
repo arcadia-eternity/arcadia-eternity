@@ -148,7 +148,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
     const spec =
       'divisions' in boss
         ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
-        : boss.fighter(run)
+        : boss.fighter(content.index.getSpecies(target.species).baseStats.hp)
     for (const skill of spec.skills) content.index.getSkill(skill)
     return {
       ...input,
