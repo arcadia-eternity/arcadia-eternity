@@ -1,6 +1,7 @@
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { Run } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
+import { knows, note, scout } from './series'
 import { pass } from './expeditions'
 import { remember } from './growthEvents'
 import { breaks } from '../world/registry'
@@ -95,21 +96,27 @@ const starlight: RoadEvent = {
   once: 'starlight',
   offer({ camp, content, region, current }) {
     if (camp || region !== 'bug' || !content.forSpecies(ladybug)) return
-    const note = '后花园 · 星小瓢把掉队的同伴接回瓢群，叶间的光点拼成了一幅星图。'
+    const record = '后花园 · 星小瓢把掉队的同伴接回瓢群，叶间的光点拼成了一幅星图。'
     return {
       speaker: ladybug,
       title: '后花园的星斑',
-      text: '花粉落在叶尖，排成一条金线。另一头有个光点，一闪一闪，却没有跟上瓢群。',
+      text: '星小瓢背上亮着三颗星斑。它在最后一朵花上打了个滚，第四颗还是暗的。远处的瓢群快飞出花园了。',
       options: [
         {
           key: 'pollen',
           label: '循着花粉授粉',
-          detail: '出花园时可为一名伤员恢复一半最大体力',
+          detail: '出口收取花蜜 · 治疗一名队员或为下一战积攒怒气',
           apply: c => ({ ...c, run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), pollen] } }),
         },
-        ...(!current.profile.discoveries?.some(n => n.species === ladybug && n.source === note)
-          ? [{ key: 'escort', label: '送掉队的小瓢回去', apply: (c: typeof current) => remember(c, ladybug, note) }]
-          : []),
+        {
+          key: 'escort',
+          label: '托起叶片，送它追上瓢群',
+          detail:
+            (current.profile.discoveries?.some(n => n.species === ladybug && n.source === record)
+              ? ''
+              : '登记星小瓢异闻 · ') + '出口跟随星光，下一战首发速度 +1 级',
+          apply: c => note(remember(c, ladybug, record), 'starlight-escort'),
+        },
         pass,
       ],
     }
@@ -118,14 +125,41 @@ const starlight: RoadEvent = {
 const bloom: RoadEvent = {
   id: 'starlight-bloom',
   once: 'starlight-bloom',
-  milestone: run => breaks.slice(1).some(n => n === run.wins) && !!run.spentInvites?.includes(pollen),
+  milestone: run =>
+    breaks.slice(1).some(n => n === run.wins) &&
+    (!!run.spentInvites?.includes(pollen) || !!knows(run, 'starlight-escort')),
   offer({ current, camp }) {
     const { run } = current
-    if (!camp || !run.spentInvites?.includes(pollen) || run.path?.[chapterFor(run.wins) - 1] !== 'bug') return
+    const next = chapterFor(run.wins)
+    if (!camp || run.path?.[next - 1] !== 'bug') return
+    if (knows(run, 'starlight-escort')) {
+      const options: EventOption[] = [
+        {
+          key: 'fly',
+          label: '跟着它冲出花园',
+          detail: '下一战首发速度 +1 级',
+          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        },
+      ]
+      if (next < breaks.length - 1 && (run.scoutedUntil ?? 0) < breaks[next + 1])
+        options.push({
+          key: 'chart',
+          label: '把瓢群排出的星图描下来',
+          detail: '预览下一区各条航线的野生遭遇 · 放弃加速',
+          apply: c => scout(c, next),
+        })
+      return {
+        title: '第四颗星斑',
+        speaker: ladybug,
+        text: '一大片光点停在出口，中央恰好空了一小块。掉队的星小瓢飞进去，背上第四颗星斑亮了。整幅星图这才动起来。',
+        options,
+      }
+    }
+    if (!run.spentInvites?.includes(pollen)) return
     return {
       title: '出口的花开了',
       speaker: ladybug,
-      text: '最后一朵花在出口绽开。星小瓢推来一片盛着花蜜的叶子。',
+      text: '你碰过的花一朵接一朵地开到了出口。星小瓢捧来一滴花蜜，金灿灿的，正好装满一只空瓶。',
       options: [
         ...run.team
           .filter(m => m.hp < 1)
@@ -144,6 +178,16 @@ const bloom: RoadEvent = {
               },
             }),
           })),
+        ...(!run.nextRage
+          ? [
+              {
+                key: 'nectar',
+                label: '把花蜜酿成出发前的甜饮',
+                detail: '下一战初怒 +30 · 不再分食',
+                apply: (c: typeof current) => ({ ...c, run: { ...c.run, nextRage: 30 as const } }),
+              },
+            ]
+          : []),
         pass,
       ],
     }

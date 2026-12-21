@@ -1,6 +1,7 @@
 import { upgrade } from './challenges'
 import { redBaitCatch } from './guestStories'
-import { scout } from './series'
+import { knows, note, page, scout } from './series'
+import { guardianWarning } from './guardians'
 import type { EventOption, RoadEvent, Stage } from '../world/events'
 import { exits, firstTrialChapter, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -23,25 +24,44 @@ const prophecy: RoadEvent = {
     )
       return
     if (!exits(ctx.world, run.seed, run.path!, true).includes('grass')) return
+    const restore: EventOption = {
+      key: 'restore',
+      label: '留下「治好我的身体」',
+      detail: '下一区可选草目试炼 · 或为一名伤员恢复 50% 体力',
+      apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'prophecy', chapter: ctx.chapter + 1 } } }),
+    }
+    const trade: EventOption = {
+      key: 'trade',
+      label: '用残页换一张扭蛋券',
+      detail: '普通扭蛋券 ×1',
+      apply: c => ({
+        ...c,
+        profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+      }),
+    }
     return {
       title: '目灵兽预言残页',
-      text: '水脉的残页拼出了半座祭台。把它带回草目，预言才会出现下一行。',
+      text: '占卜婆婆捞起一页约瑟日志。「艾德华求目灵兽治好他的身体。瞧，他把这行字划掉了。」水渍下还有一行更深的笔迹。',
       options: [
-        {
-          key: 'restore',
-          label: '带回草目补全预言',
-          detail: '下次选区可前往草目 · 抵达后可挑战目灵兽',
-          apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'prophecy', chapter: ctx.chapter + 1 } } }),
-        },
-        {
-          key: 'trade',
-          label: '换取补给',
-          detail: '普通扭蛋券 ×1',
-          apply: c => ({
-            ...c,
-            profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
-          }),
-        },
+        restore,
+        page(
+          'ink',
+          '迎着光看第二行',
+          '「再给我力量，好让他们也像拥戴哥哥那样拥戴我。」婆婆把纸翻了个面。「两行字叠在一起，拓下来只能留一行。你要哪句？」',
+          [
+            restore,
+            {
+              key: 'power',
+              label: '拓下「给我力量」',
+              detail: '下一区可选草目试炼 · 或使下一战初怒 +30（不叠加）',
+              apply: c => note(restore.apply(c), 'prophecy-power'),
+            },
+            trade,
+            pass,
+          ],
+          '另一行可换取初怒，仍可前往草目',
+        ),
+        trade,
         pass,
       ],
     }
@@ -58,16 +78,20 @@ const prophecyArrival: RoadEvent = {
     if (run.routeErrand?.kind !== 'prophecy' || run.wins !== breaks[run.routeErrand.chapter] + 1) return
     const site = ctx.world.region(ctx.region).trial
     const at = ctx.openSlots.find(at => at > run.wins)
-    const choices: EventOption[] = [pass]
-    if (
-      ctx.chapter >= firstTrialChapter &&
-      ctx.region === 'grass' &&
-      site?.species === guardianSpecies &&
-      at !== undefined
-    ) {
-      choices.unshift({
+    const power = knows(run, 'prophecy-power')
+    const choices: EventOption[] = []
+    const grass = ctx.region === 'grass'
+    const claimed = run.spentInvites?.includes('trace-grass')
+    const canTrack =
+      ctx.chapter >= firstTrialChapter && grass && site?.species === guardianSpecies && at !== undefined && !claimed
+    if (canTrack) {
+      const detail = [guardianWarning(guardianSpecies), '全队倒下则结束远征', '胜利后全队复活并回满体力，可招募目灵兽']
+        .filter(Boolean)
+        .join(' · ')
+      choices.push({
         key: 'track',
-        label: '前往目灵祭台',
+        label: '把残页嵌回目灵祭台',
+        detail: '第 ' + (at + 1) + ' 战前可谢绝 · ' + detail,
         apply: c => c,
         contract: {
           once: 'trace-grass',
@@ -80,16 +104,47 @@ const prophecyArrival: RoadEvent = {
               challenge: true,
               optional: true,
               recruit: guardianSpecies,
-              detail: '胜利后全队复活并回满体力，可招募目灵兽',
+              detail,
             },
           ],
         },
       })
-      if (run.spentInvites?.includes('trace-grass')) choices.shift()
     }
+    const cost = canTrack ? ' · 放弃这次试炼邀请' : ''
+    if (power && !run.nextRage)
+      choices.push({
+        key: 'rage',
+        label: '念出求取力量的愿望',
+        detail: '下一战初怒 +30' + cost,
+        apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+      })
+    if (!power)
+      for (const member of run.team.filter(m => m.hp < 1))
+        choices.push({
+          key: member.id,
+          label: '替' + member.name + '许下康复的愿望',
+          detail: (member.hp ? '恢复 50% 体力' : '复活至 50% 体力') + cost,
+          apply: c => ({
+            ...c,
+            run: {
+              ...c.run,
+              team: c.run.team.map(m => (m.id === member.id ? { ...m, hp: Math.min(1, m.hp + 0.5) } : m)),
+            },
+          }),
+        })
+    const place = canTrack
+      ? '祭台上正好缺了这一角。'
+      : !grass
+        ? '草目已经远了。隔着纸，仍能摸到艾德华用力写下的字迹。'
+        : claimed
+          ? '祭台上的日志已经补齐了。'
+          : '通往祭台的路封住了。'
+    choices.push({ ...pass, label: '把残页夹回日志' })
     return {
       title: '残页的归处',
-      text: choices.length > 1 ? '两张残页在祭台图样上合拢了。' : '暂时无法循着残页找到祭台。',
+      text:
+        place +
+        (power ? '「给我力量。」纸上的墨迹像脉搏一样跳动。' : '「治好我的身体。」被划掉的那一行，又慢慢浮了出来。'),
       options: choices,
     }
   },

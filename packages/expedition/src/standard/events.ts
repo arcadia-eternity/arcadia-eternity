@@ -203,13 +203,46 @@ const seahorse: RoadEvent = {
         ...c,
         run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), key] },
       })
+    const escort: EventOption = {
+      key: 'escort',
+      label: '吹一声，沿岸慢慢找',
+      detail: '锁定水脉 · 五兄弟团聚后可打捞八音盒',
+      apply: remember(seahorseEscort),
+    }
+    const guide: EventOption = {
+      key: 'guide',
+      label: '把哨子交给向导',
+      detail: '自由选路 · 下次扎营收到合照',
+      apply: remember(seahorseGuide),
+    }
+    const options = [escort]
+    if (!run.tailwind)
+      options.push(
+        page(
+          'whistle',
+          '听听芦苇丛里的回音',
+          '一声长哨，岸边就有小尾巴拍水。两声短哨，五道水纹齐刷刷指向急流。多罗按住帽子。「走这边可捞不着水底的东西啦！」',
+          [
+            {
+              key: 'rapids',
+              label: '吹两声，走急流',
+              detail: '锁定水脉 · 首战首发速度 +1 级 · 错过八音盒',
+              apply(c) {
+                const next = note(escort.apply(c), 'seahorse-rapids')
+                return { ...next, run: { ...next.run, tailwind: true } }
+              },
+            },
+            escort,
+            guide,
+          ],
+          '可走急流，换取首战速度',
+        ),
+      )
+    options.push(guide)
     return {
       title: '迷途的小海马',
-      text: '草丛里传来断断续续的哨声。小海马指向水脉的狂暴漩涡。',
-      options: [
-        { key: 'escort', label: '护送五兄弟去水脉', apply: remember(seahorseEscort) },
-        { key: 'guide', label: '托付当地向导', detail: '自由选路 · 下次扎营收到合照', apply: remember(seahorseGuide) },
-      ],
+      text: '水仙草界，一只小海马把通讯哨塞到多罗手里。「我留下来陪它！」多罗马上把哨子递给你。「队长，另外五个就拜托你了！」',
+      options,
     }
   },
 }
@@ -240,11 +273,36 @@ const bottle: RoadEvent = {
           run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
         }),
       })
+    const rapids = knows(run, 'seahorse-rapids')
+    if (escort?.reunited && !rapids) {
+      options.push(
+        page(
+          'music',
+          '捞起瓶底挂着的八音盒',
+          '瑞克克抱紧瓶子。「主人还差一个愿望。安德想让兰德听一听这支曲子。」最小的海马顶了顶发条，水底亮起一串气泡。',
+          [
+            {
+              key: 'play',
+              label: '把曲子送给兰德',
+              detail: '普通扭蛋券 ×1 · 把瓶子和海图留给瑞克克',
+              apply: c => ({
+                ...c,
+                profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+              }),
+            },
+            ...options,
+          ],
+          '听听瓶中最后一个愿望，可改领普通扭蛋券',
+        ),
+      )
+    }
     return {
       title: '漩涡谷地的许愿瓶',
       text:
-        (escort?.reunited ? '五兄弟从狂暴漩涡带回了遗失的瓶子。' : '一只许愿瓶漂到了岸边。') +
-        '海图背面的涂鸦指向瑞克常去的钓点。',
+        (escort?.reunited
+          ? '五兄弟从狂暴漩涡带回了遗失的瓶子。多罗揉着眼睛。「我没哭！' +
+            (rapids ? '急流溅的！」' : '是它们拍水拍的！」瓶底还系着一个小盒子。')
+          : '一只许愿瓶漂到了岸边。') + '海图背面的涂鸦指向瑞克常去的钓点。',
       weight: 8,
       options,
     }

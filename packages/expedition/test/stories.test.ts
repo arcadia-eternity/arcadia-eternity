@@ -1299,3 +1299,32 @@ it('a one-hit win misses the two-element commission without losing the expeditio
   expect(done.run.phase.kind).not.toBe('recruit')
   expect(done.profile.tickets.regular).toBe(c.profile.tickets.regular)
 })
+
+it('resolves both starlight paths at the exit, even with a healthy party or a prior discovery', () => {
+  const { c, choose } = sample('starlight', 'bug')
+  const game = { ...content, events: [event('starlight'), event('starlight-bloom')] }
+  function exit(marked: Journey, key: string) {
+    const arrived = { ...marked, run: { ...marked.run, wins: 48 } }
+    const restoreVisit = (state: Journey) =>
+      journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, state)))).campaign)
+    const route = roadWindow(game, restoreVisit(arrived))
+    expect(route.event?.id).toBe('starlight-bloom')
+    route.actions.execute(route.choose(key))
+    const result = restoreVisit(route.actions.checkpoint.state)
+    expect(result.run.wins).toBe(48)
+    expect(roadWindow(game, result).event).toBeUndefined()
+    return result
+  }
+  const first = choose(c, 'escort')
+  const escorted = choose({ ...c, profile: first.profile }, 'escort')
+  expect(escorted.profile.discoveries).toEqual(first.profile.discoveries)
+  expect(exit(escorted, 'fly').run.tailwind).toBe(true)
+  const chart = exit(escorted, 'chart')
+  expect(chart.run.tailwind).toBeUndefined()
+  expect(chart.run.scoutedUntil).toBe(56)
+  expect(roadWindow(game, chart).offers.every(o => o.scouted)).toBe(true)
+  const nectar = exit(choose(c, 'pollen'), 'nectar')
+  expect(nectar.run.nextRage).toBe(30)
+  expect(nectar.run.tailwind).toBeUndefined()
+  expect(nectar.run.team).toEqual(c.run.team)
+})

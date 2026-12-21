@@ -87,7 +87,8 @@ export function verifyInvitations(content: ExpeditionContent) {
         assert(!page && !road.event?.id.startsWith('trace-'))
         const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
         const trial = world.region(region).trial
-        if (trial) assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
+        if (trial)
+          assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
       }
       let selected: Journey
       if (page) {
@@ -214,6 +215,7 @@ export function verifyInvitations(content: ExpeditionContent) {
   assert.deepEqual(leadsSeen, new Set(['钓鱼爱好者']))
   console.log('Verified 53 regional activity partners through seeded choices and checkpoint restore')
   assert.deepEqual(doors, new Set(['地月 · 炼狱入口', '约瑟之钥']))
+  verifyProphecy(content, restored)
   verifySharedPurgatoryProgress(content, restored)
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
@@ -269,4 +271,72 @@ function verifySharedPurgatoryProgress(content: ExpeditionContent, restored: (st
     }
   }
   assert.deepEqual(tested, new Set(['地月 · 炼狱入口', '约瑟之钥']))
+}
+
+// Use the shipped guardian and legal exits. Force only the initial event draw.
+function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) => Journey) {
+  const world = content.world!
+  const start = standardCampaign(content, 'prophecy')
+  const pick = starterOptions(content, start.profile, 'dilan').choice
+  function choose(c: Journey, key: string, forced?: string) {
+    const road = roadWindow(content, c, forced)
+    road.actions.execute(road.choose(key))
+    return restored(road.actions.checkpoint.state)
+  }
+  for (let i = 0; i < 256; i++) {
+    const seed = 'prophecy-' + i
+    const path = ['fire', 'water']
+    if (
+      !exits(world, seed, []).includes('fire') ||
+      !exits(world, seed, ['fire']).includes('water') ||
+      !exits(world, seed, path, true).includes('grass')
+    )
+      continue
+    const c = launch(content, start, seed, [pick])
+    c.run.path = path
+    c.run.team[0].hp = 0.25
+    const wins = eventCursor(world, c.run, 1)
+    if (wins === undefined) continue
+    c.run.wins = wins
+    const id = 'prophecy-fragments'
+    const page = choose(c, 'ink', id)
+    assert.equal(page.run.wins, wins)
+    assert(!page.run.routeErrand)
+    const power = choose(page, 'power')
+    const cure = choose(c, 'restore', id)
+    assert.equal(power.run.wins, wins + 1)
+    assert.equal(cure.run.wins, wins + 1)
+    assert(!choose(c, 'trade', id).run.routeErrand)
+    function arrival(state: Journey, grass: boolean) {
+      const road = roadWindow(content, restored({ ...state, run: { ...state.run, wins: 20 } }))
+      const target = road.offers.find(o => (o.path.at(-1) === 'grass') === grass)!
+      road.actions.execute(road.proceed(target.key))
+      const entered = restored(road.actions.checkpoint.state)
+      const arrived = restored({ ...entered, run: { ...entered.run, wins: 21, phase: { kind: 'road' } } })
+      assert.equal(roadWindow(content, arrived).event?.id, 'prophecy-arrival')
+      return arrived
+    }
+    const altar = arrival(power, true)
+    const trial = choose(altar, 'track')
+    assert(trial.run.spentInvites?.includes('trace-grass'))
+    assert.equal(trial.run.contract?.stages[0].recruit, world.region('grass').trial!.species)
+    assert(trial.run.contract?.stages[0].optional)
+    assert(!trial.run.nextRage)
+    const strong = choose(altar, 'rage')
+    assert(!strong.run.contract)
+    assert.equal(strong.run.nextRage, 30)
+    assert.equal(strong.run.wins, 21)
+    assert(!roadWindow(content, strong).event)
+    const claimed = restored({
+      ...altar,
+      run: { ...altar.run, spentInvites: [...(altar.run.spentInvites ?? []), 'trace-grass'] },
+    })
+    assert(!roadWindow(content, claimed).event!.options.some(o => o.key === 'track'))
+    const detour = arrival(cure, false)
+    assert(!roadWindow(content, detour).event!.options.some(o => ['track', 'rage'].includes(o.key)))
+    assert.equal(choose(detour, detour.run.team[0].id).run.team[0].hp, 0.75)
+    console.log('Verified both prophecy wishes, shared trial and detour')
+    return
+  }
+  throw Error('Missing fire-water-grass journey')
 }
