@@ -1,5 +1,6 @@
 import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
+import { initialEventPace } from './eventPacing'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
@@ -34,6 +35,7 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     run: {
       ...journey.run,
       wildMoves: 1 as const,
+      eventPace: initialEventPace(),
       slotRules: 1 as const,
       ...(spec.revision === 'standard-route-1' && { themedTrainers: 2 as const, openingPool: 1 as const }),
       ...(content.events.some(e => e.contracts) && { contracts: 1 as const }),

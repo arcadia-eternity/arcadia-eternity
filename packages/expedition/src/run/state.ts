@@ -129,6 +129,12 @@ export const runSchema = z
       .refine(keys => new Set(keys).size === keys.length)
       .optional(),
     eventPage: z.strictObject({ id, wins: count.max(55), path: z.array(id).min(1).max(4) }).optional(),
+    eventPace: z
+      .strictObject({
+        gap: count.max(58),
+        history: z.array(z.enum(['story', 'guest', 'challenge', 'service'])).max(56),
+      })
+      .optional(),
     seenEvents: z
       .array(id)
       .max(56)

@@ -1,5 +1,6 @@
 import { Element } from '@arcadia-eternity/const'
 import { addCapsules, capsuleSupply } from '../run/capture'
+import type { Run } from '../run/state'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import { chapterFor } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -206,23 +207,26 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
   }
 }
 
+function pendingReply(run: Run) {
+  const wish = 'wish/' + run.wins + '/' + run.previousLead
+  if (!run.seenEvents?.includes('reply/wish') && run.storyFlags?.includes(wish)) return wish
+  if (!run.seenEvents?.includes('reply/relay'))
+    return run.storyFlags?.find(flag => flag.startsWith('relay/' + chapterFor(run.wins) + '/'))
+}
+
 export const guestReply: RoadEvent = {
   id: 'guest-reply',
-  once: 'guest-reply',
-  milestone: run =>
-    !!run.storyFlags?.some(
-      flag =>
-        flag.startsWith('relay/' + chapterFor(run.wins) + '/') || flag === 'wish/' + run.wins + '/' + run.previousLead,
-    ),
-  offer({ current: { run }, camp, chapter }) {
+  repeatable: true,
+  milestone: run => !!pendingReply(run),
+  offer({ current: { run }, camp }) {
     if (camp) return
-    const marker = run.storyFlags?.find(flag => flag.startsWith('relay/') || flag.startsWith('wish/'))
+    const marker = pendingReply(run)
     if (!marker) return
-    const [kind, at, who] = marker.split('/')
+    const [kind, , who] = marker.split('/')
     const wish = kind === 'wish'
-    if (wish ? run.wins !== Number(at) || run.previousLead !== who : chapter !== Number(at)) return
     const wind = who === 'pet_semi'
     return {
+      seenKey: 'reply/' + kind,
       title: wish ? '许愿台的回信' : '跑得更快的那封信',
       speaker: wish ? 'pet_leike' : who,
       text: wish

@@ -149,7 +149,7 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
       options.push(finalist({ key: 'fire', label: '替楼兰斯挡风，守住灶火', apply: c => c }))
   }
   options.push(finalist(guest, false))
-  return { text, speaker, options, weight: 8 }
+  return { text, speaker, options }
 }
 
 export const stoneDoor: RoadEvent = {
@@ -252,7 +252,6 @@ export const stoneDoor: RoadEvent = {
     return {
       speaker: species,
       title: '砂吉塔的石门',
-      weight: 6,
       text: '砂吉塔：「就算知道要把宝石排成一条线，也休想知道我把它们吞到哪儿去了！」吉吉导游：「你肚子里最左边那颗，好像还歪着。」砂吉塔低头去看。',
       options,
     }

@@ -140,7 +140,8 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
       c.run.team[0].level = 1
       c.run.team[0].hp = 0.001
     }
-    for (let wins = 2; wins <= 5; wins++) {
+    // The immediate and delayed fixtures both need contiguous wild stops before trainer six.
+    for (let wins = 2; wins <= 3 - delay; wins++) {
       c.run.wins = wins
       const road = roadWindow(content, c)
       if (!road.event) continue

@@ -1,3 +1,4 @@
+import { restoreEventPace } from './world/eventPacing'
 import { validateEventPage } from './world/events'
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
 import { archiveJourney } from './run/history'
@@ -97,6 +98,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     content.rewards.benefits(record)
   }
   for (const { run, battle } of slots) {
+    restoreEventPace(content, run)
     if (battle && run.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
     if (profile.history.some(record => record.serial === run.serial) && !['cleared', 'failed'].includes(run.phase.kind))
       throw Error('Already archived expedition')

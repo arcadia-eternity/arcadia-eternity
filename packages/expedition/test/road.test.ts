@@ -27,7 +27,8 @@ import {
 } from '../src'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../src/run/party'
-import { eventCursor } from '../src/world/events'
+import { openSlots } from '../src/world/contracts'
+import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
@@ -92,6 +93,15 @@ async function campRewards() {
   })
 }
 
+it('increases the chance after misses, cools down, and corrects for route progress', () => {
+  const pace = initialEventPace()
+  expect(eventChance(pace, 1)).toBe(5)
+  expect(eventChance({ ...pace, gap: pace.gap + 1 }, 1)).toBe(10)
+  expect(eventChance({ gap: 0, history: ['guest'] }, 45)).toBe(0)
+  expect(eventChance({ ...pace, history: ['story'] }, 10)).toBeLessThan(eventChance(pace, 10))
+  expect(eventChance(pace, 55)).toBe(100)
+})
+
 it('removes a resolved random event across chapters and restores while retaining camp', async () => {
   const { standardEvents } = await import('../src/standard/events')
   const route = registerExpedition(
@@ -106,12 +116,20 @@ it('removes a resolved random event across chapters and restores while retaining
   const c = start()
   c.run.path = roadWindow(route, c).offers[0].path
   c.run.team[0].hp = 0.5
-  c.run.wins = eventCursor(route.world!, c.run, 0)!
+  c.run.wins = openSlots(route.world!, c.run, 1).find(
+    wins => roadWindow(route, { ...c, run: { ...c.run, wins } }).event?.id === 'shelter',
+  )!
   const first = roadWindow(route, c)
   expect(first.event?.id).toBe('shelter')
   first.actions.execute(first.choose(first.event!.options[0].key))
   const saved = checkpointFor(route, owner, 1, first.actions.checkpoint.state)
   const loaded = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  expect(loaded.run.eventPace).toEqual({ gap: 0, history: ['service'] })
+  const old = structuredClone(saved)
+  delete old.campaign.run!.eventPace
+  const upgraded = journey(restore(route, owner, old).campaign)
+  expect(upgraded.run.eventPace).toEqual({ ...initialEventPace(), history: ['service'] })
+  expect(restore(route, owner, checkpointFor(route, owner, 2, upgraded)).campaign).toEqual(upgraded)
   loaded.run.wins = 10
   const camp = roadWindow(route, loaded)
   expect(camp.event?.id).toBe('camp')
@@ -119,7 +137,10 @@ it('removes a resolved random event across chapters and restores while retaining
   const after = camp.actions.checkpoint.state
   const path = camp.offers[0].path
   const run = { ...after.run, path, team: after.run.team.map(m => ({ ...m, hp: 0.5 })) }
-  run.wins = eventCursor(route.world!, run, 1)!
+  run.eventPace = { gap: 3, history: ['service'] }
+  run.wins = openSlots(route.world!, run, 11).find(
+    wins => roadWindow(route, { ...after, run: { ...run, wins, seenEvents: undefined } }).event?.id === 'shelter',
+  )!
   expect(roadWindow(route, { ...after, run }).event).toBeUndefined()
   expect(roadWindow(route, { ...after, run: { ...run, seenEvents: undefined } }).event?.id).toBe('shelter')
   expect(roadWindow(route, { ...after, run: { ...run, wins: 20 } }).event?.id).toBe('camp')

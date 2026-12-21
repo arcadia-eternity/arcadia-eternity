@@ -6,6 +6,7 @@ import { addCapsules, capsuleSupply } from '../run/capture'
 // and never creates a second inventory or a permanent stat bonus.
 const kiln: RoadEvent = {
   id: 'fire-kiln',
+  group: 'service',
   offer({ camp, region, content, current }) {
     if (camp || region !== 'fire') return
     const { run } = current
@@ -46,6 +47,7 @@ const kiln: RoadEvent = {
 }
 const airdrop: RoadEvent = {
   id: 'airdrop',
+  group: 'service',
   offer({ camp, content, current }) {
     if (camp || !content.companions.benefits(current.run).supply) return
     const n = Math.min(99 - current.run.capsules.regular, capsuleSupply.regular.amount)

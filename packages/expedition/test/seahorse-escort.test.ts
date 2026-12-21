@@ -22,7 +22,7 @@ import {
   type WorldDefinition,
 } from '../src'
 import { standardEvents } from '../src/standard/events'
-import { eventCursor } from '../src/world/events'
+import { openSlots } from '../src/world/contracts'
 import { encounterFor } from '../src/world/roster'
 import { exits, schedule } from '../src/world/schedule'
 import { config, data, groups, index } from './base'
@@ -88,12 +88,6 @@ function startIn(region: string, allowWater = true) {
     if (exits(world, seed, [])[0] !== region) continue
     if (region === 'grass' && exits(world, seed, [region]).includes('water') !== allowWater) continue
     const current = launch(game, campaign, seed, [starterOptions(game, campaign.profile, 'dilan').choice])
-    if (
-      region === 'grass' &&
-      allowWater &&
-      (eventCursor(world, { ...current.run, path: [region, 'water'] }, 1) ?? Infinity) >= 14
-    )
-      continue
     return {
       ...current,
       run: { ...current.run, path: [region], team: current.run.team.map(m => ({ ...m, level: 100 })) },
@@ -220,7 +214,9 @@ it('keeps the guide route free and shows the photo at the next camp after restor
 
 it('keeps the ordinary bottle on a direct water route and scouts the next route options', () => {
   const start = startIn('water')
-  const wins = eventCursor(world, start.run, 0)
+  const wins = openSlots(world, start.run, 1).find(
+    wins => roadWindow(game, { ...start, run: { ...start.run, wins } }).event?.id === 'bottle',
+  )
   if (wins === undefined) throw Error('Missing water event slot')
   const water = reload({ ...start, run: { ...start.run, wins } })
   expect(roadWindow(game, water).event).toMatchObject({ id: 'bottle', text: expect.stringContaining('漂到了岸边') })

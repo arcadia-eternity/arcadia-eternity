@@ -525,7 +525,7 @@ it('delivers the airfield letter directly or receives the forwarded postcard onc
     road.actions.execute(road.choose(key))
     return checkpoint(road.actions.checkpoint.state)
   }
-  for (const wins of [2, 3, 4]) {
+  for (const wins of openSlots(game.world!, s.run, 1)) {
     s.run.wins = wins
     if (roadWindow(game, s).event?.id === 'post') break
   }
@@ -650,7 +650,7 @@ it.each([
   c.run.team[0].hp = 0.5
   const reload = (state: Journey) =>
     journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, state)))).campaign)
-  for (const at of [2, 3, 4]) {
+  for (const at of openSlots(game.world!, c.run, 1)) {
     c.run.wins = at
     if (roadWindow(game, c).event?.id === id) break
   }
@@ -973,7 +973,10 @@ it('offers fire fishing only after learning to bait and keeps the souvenir route
   const released = choose(c, 'release')
   expect(released.profile.discoveries).toEqual(c.profile.discoveries)
   function fire(j: Journey) {
-    const state = { ...j, run: { ...j.run, path: ['grass', 'water', 'fire'] } }
+    const state = {
+      ...j,
+      run: { ...j.run, path: ['grass', 'water', 'fire'], eventPace: { ...j.run.eventPace!, gap: 6 } },
+    }
     for (let i = 22; i <= 26; i++) {
       state.run.wins = i
       if (roadWindow(game, state).event?.id === 'fire-bait') return state
@@ -1020,7 +1023,9 @@ it.each([
     const key = next.event!.options[0].key
     next.actions.execute(next.choose(key))
     const end = next.actions.checkpoint.state
-    expect(end.run.seenEvents).toEqual(['guest-stories'])
+    expect(end.run.seenEvents).toEqual([
+      'guest/' + (choice === 'roll' ? 'pet_anyuetu' : choice === 'wait' ? 'pet_dudu' : 'pet_xiaoma'),
+    ])
     if (choice === 'roll') {
       if (key === 'ticket') expect(end.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
       else expect(end.run).toMatchObject({ tailwind: true, phase: { kind: 'battle' } })
@@ -1202,6 +1207,46 @@ function guestVisit(region: string, title: string, pair = false) {
   throw Error('Missing guest: ' + title)
 }
 
+it.each(['shelter', 'kitchen'])('keeps %s in the same draw and offers a ticket only at full health', id => {
+  const { game, c, choose } = sample(id, 'grass')
+  c.run.team.push(healthyReserve(game, c))
+  const full = roadWindow(game, c).event!
+  expect(full.id).toBe(id)
+  expect(full.options.map(o => o.key)).toEqual(id === 'kitchen' ? ['salad', 'cake', 'ticket'] : ['ticket'])
+  const paid = choose(c, 'ticket')
+  expect(paid.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+  expect(paid.run.coins).toBe(c.run.coins)
+  expect(paid.run.team).toEqual(c.run.team)
+  expect(paid.run.wins).toBe(c.run.wins + 1)
+  expect(paid.run.seenEvents).toContain(id)
+  for (const hp of [0.5, 0]) {
+    const hurt = structuredClone(c)
+    hurt.run.team[0].hp = hp
+    const road = roadWindow(game, hurt)
+    expect(road.event?.id).toBe(id)
+    expect(road.actions.canExecute(road.choose('ticket'))).toBe(false)
+    const healed = choose(hurt, 'heal-' + hurt.run.team[0].id)
+    expect(healed.run.team[0].hp).toBe(1)
+    expect(healed.profile.tickets).toEqual(hurt.profile.tickets)
+  }
+})
+
+it('records the individual guest after passing, then offers another story from the same region', () => {
+  const { game, c, choose } = guestVisit('ground', '大胃王复出')
+  const after = choose(c, 'pass')
+  expect(after.run.seenEvents).toEqual(['guest/pet_mimi'])
+  expect(after.run.eventPace).toEqual({ gap: 0, history: ['guest'] })
+  const [next] = openSlots(game.world!, after.run)
+  const at = { ...after, run: { ...after.run, wins: next } }
+  const cooling = roadWindow(game, at)
+  expect(cooling.event).toBeUndefined()
+  const other = roadWindow(game, at, 'guest-stories').event
+  expect(other?.id).toBe('guest-stories')
+  expect(other?.title).not.toBe('大胃王复出')
+  cooling.actions.execute(cooling.proceed(cooling.offers[0].key))
+  expect(cooling.actions.checkpoint.state.run.eventPace).toEqual({ gap: 1, history: ['guest'] })
+})
+
 it('offers capsule practice without a guaranteed recruit', () => {
   const { c, choose } = guestVisit('ground', '精灵胶囊')
   const practice = choose(c, 'practice')
@@ -1239,7 +1284,7 @@ it.each([
     expect(stages.map(s => s.recruit)).toEqual([first, last])
     expect(stages[1].optional).toBe(true)
     expect(stages[1].at).toBeGreaterThan(c.run.wins + 1)
-    expect(start.run.seenEvents).toEqual(['guest-stories'])
+    expect(start.run.seenEvents).toEqual(['guest/' + a])
   }
 })
 
@@ -1393,6 +1438,9 @@ it('checks the actual next opener before replying to a wish', () => {
   const sent = choose(c, 'wish')
   const after = { ...sent, run: { ...sent.run, wins: sent.run.wins + 1, previousLead: c.run.lead } }
   expect(roadWindow(game, after).event).toBeUndefined()
+  // An earlier relay in this chapter must not hide the time-sensitive wish.
+  after.run.storyFlags = ['relay/0/pet_semi', ...after.run.storyFlags!]
+  after.run.seenEvents = [...after.run.seenEvents!, 'reply/relay']
   after.run.previousLead = c.run.team[1].id
   expect(choose(after, 'ticket').profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
 })

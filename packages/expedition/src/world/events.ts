@@ -1,3 +1,4 @@
+import { eventChance, initialEventPace, pickEvent, type EventGroup } from './eventPacing'
 import { regionRecovery } from './roster'
 import { companionAmbush } from '../run/companions'
 import { due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
@@ -12,7 +13,7 @@ import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDisco
 import { identity } from '../run/party'
 import type { Journey, Run } from '../run/state'
 import { breaks, type World } from './registry'
-import { chapterFor, schedule, type Stop } from './schedule'
+import { chapterFor, firstTrialChapter, schedule, type Stop } from './schedule'
 
 export interface EventOption {
   // Intermediate choices only navigate. Effects run once, on the terminal choice.
@@ -41,6 +42,7 @@ export interface EventContext {
 export interface RoadEvent {
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
+  group?: EventGroup
   /** This milestone needs an ordinary wild stop and consumes it on resolution. */
   replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
@@ -69,7 +71,7 @@ export interface RoadEvent {
         title: string
         text: string
         options: EventOption[]
-        weight?: number
+        seenKey?: string
         speaker?: string
         location?: string
       }
@@ -116,12 +118,10 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
     kind: 'trainer',
   }
 }
-export function eventCursor(world: World, run: Run, chapter: number) {
-  return eventSlot(world, run, chapter, new GameRng(identity(run.seed, 'event', chapter, run.path![chapter])))
-}
-function eventSlot(world: World, run: Run, chapter: number, rng: GameRng): number | undefined {
-  const cursor = breaks[chapter] + rng.nextInt(2, 5)
-  return openSlots(world, run, cursor)[0]
+// One independent regional trial roll per chapter. Ordinary events roll at every eligible stop.
+export function trialCursor(world: World, run: Run, chapter: number) {
+  const rng = new GameRng(identity(run.seed, 'event', chapter, run.path![chapter]))
+  return openSlots(world, run, breaks[chapter] + rng.nextInt(2, 5))[0]
 }
 function drawRoot(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
@@ -135,10 +135,15 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
   const next = chapterFor(run.wins)
   const camp = breaks[next] === run.wins
   const chapter = next - Number(camp)
-  const region = run.path![chapter]
+  const region = run.path?.[chapter]
+  if (!region) return
   const seed = identity(run.seed, 'event', chapter, region)
-  const rng = new GameRng(seed)
-  const scheduled = camp || run.wins === eventSlot(world, run, chapter, rng)
+  const pace = run.eventPace ?? initialEventPace()
+  const eligible = !camp && !!openSlot(world, run)
+  const slotRng = new GameRng(identity(seed, 'slot', run.wins))
+  const scheduled =
+    camp || (run.phase.kind === 'road' && eligible && slotRng.nextInt(1, 100) <= eventChance(pace, run.wins))
+  const trialSlot = eligible && chapter >= firstTrialChapter && run.wins === trialCursor(world, run, chapter)
   const milestones = new Set(
     run.phase.kind === 'road'
       ? content.events
@@ -146,13 +151,14 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
           .map(def => def.id)
       : [],
   )
-  if (!forcedEvent && !scheduled && !milestones.size) return
+  if (!forcedEvent && !scheduled && !trialSlot && !milestones.size) return
   const luck = content.companions.benefits(run).lucky ? 25 : 0
   // Radar improves the weighted pool of eligible events. Trace rolls have their own gate.
   const discovery = content.rewards.benefits(run).discovery + luck
   const slots = camp ? [] : openSlots(world, run)
   const pool = content.events.flatMap(def => {
-    if (forcedEvent ? def.id !== forcedEvent : !scheduled && !milestones.has(def.id)) return []
+    const dueNow = milestones.has(def.id) || (def.chance ? trialSlot : scheduled)
+    if (forcedEvent ? def.id !== forcedEvent : !dueNow) return []
     if (follow && def.followUp !== follow) return []
     if (
       !forcedEvent &&
@@ -162,8 +168,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
       return []
     if (!def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
-    if (def.replacesWild && !openSlot(world, run)) return []
-    if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
+    if (!eligible && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
     const offer = def.offer({
       content,
       world,
@@ -174,7 +179,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
       camp,
       rng: new GameRng(identity(seed, def.id)),
     })
-    if (!offer?.options.length) return []
+    if (!offer?.options.length || (offer.seenKey && run.seenEvents?.includes(offer.seenKey))) return []
     function available(choices: EventOption[], depth: number): EventOption[] {
       const keys = new Set<string>()
       return choices.flatMap(o => {
@@ -199,19 +204,19 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
     }
     const options = available(offer.options, 0)
     if (!options.length) return []
-    const weight = offer.weight ?? 1
-    if (!Number.isSafeInteger(weight) || weight <= 0) throw Error('Invalid event: ' + def.id)
     return [
       {
         ...offer,
         options,
         id: def.id,
+        group: def.group ?? 'story',
+        ordinary: !camp && !def.chance && !milestones.has(def.id),
         priority: def.chance !== undefined,
         once: def.once,
         repeatable: def.repeatable,
         replacePick: def.replacePick,
         milestone: milestones.has(def.id) && !def.replacesWild,
-        weight: discovery ? weight * (def.rare ? 100 + discovery : 100) : weight,
+        weight: def.rare ? 100 + discovery : 100,
       },
     ]
   })
@@ -221,15 +226,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
   const guaranteed = pool.find(x => x.priority)
   if (guaranteed) return guaranteed
   if (!pool.length) return
-  let roll: number = rng.nextInt(
-    1,
-    pool.reduce((n, o) => n + o.weight, 0),
-  )
-  for (const candidate of pool) {
-    roll -= candidate.weight
-    if (roll <= 0) return candidate
-  }
-  throw Error('Invalid event weights')
+  return pickEvent(pace, pool, slotRng)
 }
 function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const page = current.run.eventPage
@@ -253,12 +250,13 @@ export function validateEventPage(content: ExpeditionContent, current: Journey) 
   draw(content, content.world, current)
 }
 
-type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'>
+type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'> & { seenKey?: string; ordinary: boolean; group: EventGroup }
 
 function recordVisit(run: Run, event: Visit, used = event.once): Run {
   return {
     ...run,
-    ...(!event.repeatable && { seenEvents: [...(run.seenEvents ?? []), event.id] }),
+    ...(event.ordinary && { eventPace: { gap: 0, history: [...(run.eventPace?.history ?? []), event.group] } }),
+    ...((event.seenKey || !event.repeatable) && { seenEvents: [...(run.seenEvents ?? []), event.seenKey ?? event.id] }),
     ...(used && { spentInvites: [...(run.spentInvites ?? []), used] }),
   }
 }
@@ -319,7 +317,12 @@ export function eventActions(
   const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
     if (invite) return { ...run, contract: undefined }
-    return offer ? recordVisit(run, offer) : run
+    if (offer) return recordVisit(run, offer)
+    if (!pending && run.visit?.wins !== run.wins && openSlot(world, run)) {
+      const pace = run.eventPace ?? initialEventPace()
+      return { ...run, eventPace: { ...pace, gap: pace.gap + 1 } }
+    }
+    return run
   }
   const options = new Map(encounter?.options.map(o => [o.key, o]))
   const choose = defineAction(

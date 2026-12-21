@@ -356,6 +356,7 @@ const sinWarnings: Record<string, string> = {
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
+  group: 'challenge',
   contracts: true,
   once: 'seven-sins',
   reward(c, _index, stage) {
@@ -412,7 +413,6 @@ const purgatory: RoadEvent = {
       speaker: site.species,
       title: region === 'ground' ? '地月 · 炼狱入口' : '约瑟之钥',
       text: detail,
-      weight: region === 'ground' ? 6 : 1,
       options: [
         { key: 'accept', label: '使用约瑟之钥 · 挑战' + title, contract: { stages: [stage] }, apply: c => c },
         ...box,
@@ -425,6 +425,7 @@ const purgatory: RoadEvent = {
 // guardian from the scripted four-member gate on the Joseph route.
 const keeper: RoadEvent = {
   id: 'tree-keeper',
+  group: 'challenge',
   once: 'tree-keeper',
   rare: true,
   offer({ world, camp, current, openSlots, rng }) {
@@ -438,7 +439,6 @@ const keeper: RoadEvent = {
       title: '能源之树的邀约',
       speaker: site.species,
       text: detail,
-      weight: 2,
       options: [
         {
           key: 'accept',

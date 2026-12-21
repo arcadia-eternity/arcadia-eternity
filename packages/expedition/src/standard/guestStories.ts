@@ -452,6 +452,8 @@ const source = (story: Story) =>
 // A single regional roll keeps large groups from crowding out other road events.
 export const guestStories: RoadEvent = {
   id: 'guest-stories',
+  group: 'guest',
+  repeatable: true,
   reward: guestPrize,
   contracts: true,
   recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
@@ -461,7 +463,11 @@ export const guestStories: RoadEvent = {
     if (camp || at === undefined) return
     const hasFala = current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
     const local = stories.filter(
-      s => s.region === region && (!s.dream || hasFala) && (!s.requiresBait || hasBait(current.profile)),
+      s =>
+        !current.run.seenEvents?.includes('guest/' + s.species[0]) &&
+        s.region === region &&
+        (!s.dream || hasFala) &&
+        (!s.requiresBait || hasBait(current.profile)),
     )
     const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
     const story = rng.shuffle(unseen.length ? unseen : local)[0]
@@ -482,7 +488,7 @@ export const guestStories: RoadEvent = {
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
       return wildGuest(ctx, species, title, location, label)
     })
-    const base = { title, location: story.location, weight: 6 }
+    const base = { title, location: story.location, seenKey: 'guest/' + story.species[0] }
     const [guest] = options
     const { run } = current
     const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
@@ -741,7 +747,6 @@ export const fishingLesson: RoadEvent = {
     return {
       title: fishingTitle,
       text: '「看，红尾巴钻进浅滩了。」钓手把鱼竿递给你。「拿它去赤链山脉，咬钩的家伙会喷火。要是想钓金鱼小米，得换另一种饵。」',
-      weight: 8,
       options: [
         {
           key: 'complete',

@@ -18,7 +18,7 @@ import {
   type Journey,
 } from '../packages/expedition/src'
 import { breaks } from '../packages/expedition/src/world/registry'
-import { eventCursor, grassReward } from '../packages/expedition/src/world/events'
+import { trialCursor, grassReward } from '../packages/expedition/src/world/events'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
@@ -81,7 +81,7 @@ export function verifyInvitations(content: ExpeditionContent) {
       const options = exits(world, seed, path)
       const region = options[i % options.length]
       path.push(region)
-      const wins = eventCursor(world, { ...staged.run, path }, chapter)
+      const wins = trialCursor(world, { ...staged.run, path }, chapter)
       if (wins === undefined) continue
       const c = { ...staged, run: { ...staged.run, path: [...path], wins } }
       const road = roadWindow(content, c)
@@ -335,7 +335,7 @@ function verifySharedPurgatoryProgress(content: ExpeditionContent, restored: (st
       const options = exits(world, seed, path)
       const region = options[(i + chapter) % options.length]
       path.push(region)
-      const wins = eventCursor(world, { ...base.run, path }, chapter)
+      const wins = trialCursor(world, { ...base.run, path }, chapter)
       if (wins === undefined) continue
       const candidate = {
         ...base,
@@ -389,7 +389,7 @@ function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) =
     const c = launch(content, start, seed, [pick])
     c.run.path = path
     c.run.team[0].hp = 0.25
-    const wins = eventCursor(world, c.run, 1)
+    const wins = trialCursor(world, c.run, 1)
     if (wins === undefined) continue
     c.run.wins = wins
     const id = 'prophecy-fragments'

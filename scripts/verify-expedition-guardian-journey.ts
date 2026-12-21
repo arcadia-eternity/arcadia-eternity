@@ -15,7 +15,7 @@ import {
 } from '../packages/expedition/src'
 import { openSlots } from '../packages/expedition/src/world/contracts'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
-import { eventCursor, grassReward } from '../packages/expedition/src/world/events'
+import { trialCursor, grassReward } from '../packages/expedition/src/world/events'
 import { createMember } from '../packages/expedition/src/run/party'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { grow, loadout } from '../packages/expedition/src/world/roster'
@@ -81,7 +81,7 @@ export async function verifyGuardianJourney(
         path.push(exit)
         if (exit !== region) continue
         const base = launch(content, party, seed, starters)
-        const wins = eventCursor(world, { ...base.run, path }, chapter)
+        const wins = trialCursor(world, { ...base.run, path }, chapter)
         if (wins === undefined) break
         const position = { ...base.run, wins, path }
         const wait = region === 'bug' ? 2 : 1

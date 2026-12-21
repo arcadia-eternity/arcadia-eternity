@@ -76,7 +76,6 @@ const grass: RoadEvent = {
     return {
       title: '草系保卫战',
       text: '卫兵递来名册。「三只蜂蛹，签个字。」多罗在车底敲了三下。车里回了四下。巴蒂低声说：「第四下在车头。押车的那只也被锁住了。」',
-      weight: 6,
       options: [
         accept('rescue', '拦车救援', ...stages),
         ...uniform,
@@ -105,7 +104,6 @@ const water: RoadEvent = {
       text:
         '缇娜把战书钉在闸上，约你到河口决斗。巴蒂：「墨还没干，纸背怎么就湿透了？」上游传来第二声开闸的钟响。' +
         (knows(current.run, 'convoy') ? '你认出了押运记号。两路岗哨的位置一清二楚。' : ''),
-      weight: 6,
       options: [
         accept('mouth', '夺回河口', {
           ...stop,
@@ -146,6 +144,7 @@ function rayDuel(at: number): Stage {
 }
 const thunder: RoadEvent = {
   id: 'thunder-rescue',
+  group: 'challenge',
   rare: true,
   recruits: [
     { species: 'pet_dayandujiao', source: '召唤雷伊 · 解救独角' },
@@ -197,7 +196,6 @@ const thunder: RoadEvent = {
     return {
       title: '召唤雷伊',
       text: '萨伦士兵按下开关，雷伊的闪电却劈开了牢门。大眼独角钻出铁栏，死死咬住一根电线，怎么拽也不肯走。',
-      weight: 6,
       options: [...options, pass],
     }
   },
@@ -205,9 +203,10 @@ const thunder: RoadEvent = {
 
 const ray: RoadEvent = {
   id: 'ray',
+  group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
-  offer({ chapter, camp, region, openSlots, current: { run } }) {
+  offer({ chapter, camp, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
     const duel = accept('duel', '等雷声落下再出手', rayDuel(openSlots[0]))
     const options = [duel]
@@ -222,7 +221,6 @@ const ray: RoadEvent = {
     return {
       title: '天边的落雷',
       text: '雷伊在沙地上划了一条线。「听见雷声就开打。你要是看见闪电就冲过来……」他退了半步，笑了。「也算。」',
-      weight: region === 'fly' ? 6 : 1,
       options: [...options, pass],
     }
   },
@@ -230,9 +228,10 @@ const ray: RoadEvent = {
 
 const kaiser: RoadEvent = {
   id: 'kaiser',
+  group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_kaisa', source: '蛮神战场 · 凯萨的战书' }],
-  offer({ chapter, camp, region, openSlots, current: { run } }) {
+  offer({ chapter, camp, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
     const duel = accept('duel', '自行安排首发', {
       at: openSlots[0],
@@ -258,7 +257,6 @@ const kaiser: RoadEvent = {
       text: target
         ? '「站在后面的' + target.name + '，刚才一直盯着我的拳头。好眼力！敢不敢第一个上？」'
         : '「接得住我这一拳，就带我一起走！」战书的边缘还在燃烧。',
-      weight: region === 'fire' ? 8 : 1,
       options: [...options, pass],
     }
   },
@@ -280,6 +278,7 @@ function met({ current: { run }, content }: EventContext, species: string) {
 export const phantom = 'expedition-phantom:pet_yinglingdehuanshi'
 export const invasion: RoadEvent = {
   id: 'invasion',
+  group: 'challenge',
   invitationLabel: '追踪影灵兽',
   contracts: true,
   rare: true,
@@ -320,7 +319,6 @@ export const invasion: RoadEvent = {
       title: '影灵兽入侵',
       speaker: target[1],
       text: '「别让倒钩碰到湖水！」守护者的影子裂成两半，一半在岸上挣扎，另一半正沿着树根滑向水面。',
-      weight: 3,
       options: [
         pursue,
         page(
@@ -359,6 +357,7 @@ const gates = [
 ] as const
 const ingvar: RoadEvent = {
   id: 'ingvar',
+  group: 'challenge',
   once: 'ingvar',
   rare: true,
   recruits: gates.map(([gate, , species]) => ({ species, source: '英格瓦要塞 · ' + gate })),
@@ -392,7 +391,6 @@ const ingvar: RoadEvent = {
     return {
       title: '英格瓦要塞',
       text: '六番队长把两枚门印推到桌边。「挑一枚。你进门，另一扇就落闸。」',
-      weight: 3,
       options: [enter('enter', selected), enter('flank', second), pass],
     }
   },
@@ -400,6 +398,7 @@ const ingvar: RoadEvent = {
 
 const melody: RoadEvent = {
   id: 'melody',
+  group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_lilumu', source: '目灵祭台 · 守护歌声' }],
   offer({ camp, chapter, openSlots, current }) {
@@ -436,7 +435,6 @@ const melody: RoadEvent = {
       title: '祭台的歌声',
       speaker: 'pet_lilumu',
       text: '歌声一停，祭台上的精元便暗了下去。利路姆朝' + member.name + '眨了眨眼，又唱了一遍刚才那一句。',
-      weight: 2,
       options: [...options, pass],
     }
   },

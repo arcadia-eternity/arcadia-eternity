@@ -1,3 +1,4 @@
+import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
 import { beginRecall } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
@@ -79,6 +80,7 @@ const { values, positionals } = parseArgs({
     'guardian-journey-only': { type: 'boolean' },
     'phantom-only': { type: 'boolean' },
     'experience-only': { type: 'boolean', default: false },
+    'event-samples': { type: 'string' },
     'trial-input': { type: 'string' },
     'schedules-only': { type: 'boolean', default: false },
     'targeted-only': { type: 'boolean' },
@@ -666,6 +668,7 @@ async function main(root: string) {
       env.content.effectIds,
       env.authoring?.effectMarkRelations,
     )
+    if (values['event-samples'] !== undefined) return sampleEvents(content, Number(values['event-samples']))
     if (values['trial-input']) {
       const locale = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN']
       await writeFile(

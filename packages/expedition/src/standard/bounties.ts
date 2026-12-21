@@ -18,6 +18,7 @@ const leads = [
 
 const bounty: RoadEvent = {
   id: 'bounty',
+  group: 'challenge',
   rare: true,
   recruits: leads.map(l => ({ species: l.species, source: l.location + ' · 赏金猎人金' })),
   offer({ content, camp, world, region, rng, openSlots, current, chapter }) {
@@ -96,7 +97,6 @@ const bounty: RoadEvent = {
         name +
         '。认准了，普通的可不算数。」纸上的光点一闪一闪，跟远处的亮光一模一样。' +
         (full ? '「你的孵化器都满了，蛋可没地方搁。」' : ''),
-      weight: 4,
       options: [...options, pass],
     }
   },
@@ -119,6 +119,7 @@ const bounty: RoadEvent = {
 
 const kirin: RoadEvent = {
   id: 'kirin',
+  group: 'challenge',
   once: 'kirin',
   rare: true,
   recruits: [{ species: 'pet_yuandan', source: '赏金猎人营地 · 元蛋传奇' }],
@@ -136,7 +137,6 @@ const kirin: RoadEvent = {
     return {
       title: '元蛋传奇',
       text: '金的元蛋在两种不同的招式下闪过微光。',
-      weight: 2,
       options: [
         accept('awaken', '唤醒元蛋', {
           at: openSlots[0],

@@ -116,7 +116,6 @@ const laboratory: RoadEvent = {
       text: freed
         ? '伊特推来一只断开的项圈。屏幕认出了它的编号，调出最初的模样。它这回还记得你。'
         : '警报一响，伊特撒了一地芯片。它跑出两步又停下，叼起你的鞋带，拼命往门外拽。',
-      weight: 8,
       options: [
         join(ctx, 'pet_yite', '实验禁地 · 捣蛋鬼奇遇记', 'adopt', '追上去，领养伊特'),
         page(
@@ -164,7 +163,6 @@ const diet: RoadEvent = {
     return {
       title: '减肥大计',
       text: '朽木桥的终点线上摆着一块蛋糕。卡顿啾啾把它往后推了一米。「再远一点。你们谁肯陪我跑？」',
-      weight: 4,
       options: [
         { ...guest, apply: c => remember(guest.apply(c), species, bridge) },
         ...(runners.length
@@ -215,7 +213,6 @@ const mirage: RoadEvent = {
       title: '沙海涟漪',
       speaker: 'pet_shayite',
       text: '旅人连滚带爬地冲出沙丘。「财宝我不要了！快跑！」沙伊特从他身后探出头。「你要吗？看，金子在水底发光呢。」',
-      weight: 6,
       options: [
         follow,
         page(

@@ -24,29 +24,41 @@ function change(c: Journey, key: string, apply: (member: Member) => Member) {
 function share(ctx: EventContext, key: string, label: string, species: string): EventOption {
   return join(ctx, species, ctx.world.region(ctx.region).name + ' · ' + label, key, label, key)
 }
-function heal(ctx: EventContext, label: string): EventOption[] {
-  return ctx.current.run.team
-    .filter(m => m.hp < 1)
-    .map(m => ({
-      key: 'heal-' + m.id,
-      label: label + ' · ' + m.name,
-      detail: m.hp === 0 ? '复活至 100% 体力' : Math.ceil(m.hp * 100) + '% → 100%',
-      apply: c => change(c, m.id, m => ({ ...m, hp: 1 })),
-    }))
+function heal(patients: Member[], label: string, fallback: string): EventOption[] {
+  if (!patients.length)
+    return [
+      {
+        key: 'ticket',
+        label: fallback,
+        detail: '普通扭蛋券 ×1',
+        apply: c => ({
+          ...c,
+          profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+        }),
+      },
+    ]
+  return patients.map(m => ({
+    key: 'heal-' + m.id,
+    label: label + ' · ' + m.name,
+    detail: m.hp === 0 ? '复活至 100% 体力' : Math.ceil(m.hp * 100) + '% → 100%',
+    apply: c => change(c, m.id, m => ({ ...m, hp: 1 })),
+  }))
 }
 const kitchen: RoadEvent = {
   id: 'kitchen',
   recruits: ['pet_binghutun', 'pet_nuoji'].map(species => ({ species, source: '草目 · 七味小厨' })),
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'grass') return
+    const patients = ctx.current.run.team.filter(m => m.hp < 1)
     return {
       title: '七味小厨',
-      text: '灶台边有一串湿脚印，墙角传来鼾声。只剩一份食材。',
-      weight: 8,
+      text: patients.length
+        ? '灶台边有一串湿脚印，墙角传来鼾声。只剩一份食材。'
+        : '「免费热汤，喝完就能回满体力！」你们齐刷刷打了个饱嗝。厨师把碗往自己面前挪了挪。「那……我出张扭蛋券，你们煮给我喝？」',
       options: [
         share(ctx, 'salad', '做冷盘', 'pet_binghutun'),
         share(ctx, 'cake', '烤饼', 'pet_nuoji'),
-        ...heal(ctx, '煮汤'),
+        ...heal(patients, '煮汤', '给厨师煮碗汤'),
       ],
     }
   },
@@ -90,7 +102,7 @@ const sandBottle: RoadEvent = {
       })
     }
     if (options.length === 1) options.push(share(ctx, 'guest', '收集六颗温暖之心，唤醒鲁鲁', 'pet_lulu'))
-    return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', weight: 8, options }
+    return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', options }
   },
 }
 const guardian: RoadEvent = {
@@ -133,7 +145,6 @@ const guardian: RoadEvent = {
       text:
         '多罗：「队长！梦里神兽叫大家过桥！」巴蒂：「胡说，明明只叫咱们过桥，族人留在雕像……」桥对面的神兽，正重复着多罗那半句话。' +
         (trial ? '半册日志已收好，原试炼保留。' : ''),
-      weight: 8,
       options,
     }
   },
@@ -262,7 +273,6 @@ const bottle: RoadEvent = {
           ? '五兄弟从狂暴漩涡带回了遗失的瓶子。多罗揉着眼睛。「我没哭！' +
             (rapids ? '急流溅的！」' : '是它们拍水拍的！」瓶底还系着一个小盒子。')
           : '一只许愿瓶漂到了岸边。') + '海图背面的涂鸦指向瑞克常去的钓点。',
-      weight: 8,
       options,
     }
   },
@@ -295,6 +305,7 @@ const contests = [
 
 const bazaar: RoadEvent = {
   id: 'bazaar',
+  group: 'service',
   offer({ camp, region, current, content, rng }) {
     if (camp || region !== 'ground' || current.run.wins <= breaks[2]) return
     const { run } = current
@@ -330,13 +341,13 @@ const bazaar: RoadEvent = {
         title: '地下黑市',
         text: '交出一件遗物换取改造。失去 ' + tender.title,
         options: [...swaps, pass],
-        weight: 8,
       }
     }
   },
 }
 const forge: RoadEvent = {
   id: 'forge',
+  group: 'service',
   offer({ content, current, camp, region, rng }) {
     if (camp || current.run.wins <= breaks[2]) return
     const run = current.run
@@ -369,9 +380,17 @@ const forge: RoadEvent = {
 }
 const shelter: RoadEvent = {
   id: 'shelter',
+  group: 'service',
   offer(ctx) {
     if (ctx.camp) return
-    return { title: '林间泉眼', text: '泉眼里还剩一捧清水。', options: heal(ctx, '饮水') }
+    const patients = ctx.current.run.team.filter(m => m.hp < 1)
+    return {
+      title: '林间泉眼',
+      text: patients.length
+        ? '泉眼里还剩一捧清水。'
+        : '泉边立着块牌子：「免费回满体力。」下面有人刻了一行字：「这牌子就不能往前挪两步，立在药店门口吗？」底下跟着三十七个「同问」。',
+      options: heal(patients, '饮水', '刻下第三十八个「同问」'),
+    }
   },
 }
 function campEvent(chipLevels: ChipLevels): RoadEvent {
