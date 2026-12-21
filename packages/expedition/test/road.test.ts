@@ -209,7 +209,9 @@ it('continues only common wild fights and uses exactly the manual road transitio
   expect(auto).toEqual(manual.actions.checkpoint.state)
   expect(auto.run.phase.kind).toBe('battle')
   expect(restore(game, owner, checkpointFor(game, owner, 1, auto)).campaign).toEqual(auto)
-  for (const state of [c, next(3), next(7), next(8), next(9), next(10), auto]) {
+  const beforeTrial = thirdChapterTrial(c)
+  expect(continueOrdinaryEncounter(game, next(8)).run.phase.kind).toBe('battle')
+  for (const state of [c, next(3), next(7), beforeTrial, next(9), next(10), auto]) {
     expect(continueOrdinaryEncounter(game, state)).toBe(state)
   }
 })
@@ -313,6 +315,12 @@ it('binds route offers to the seed and checks the actual encounter before resume
   expect(() => checkpointFor(game, owner, 1, { ...next, run: { ...next.run, story: 'another' } })).toThrow(/Story/)
 })
 
+function thirdChapterTrial(c: ReturnType<typeof start>) {
+  const path: string[] = []
+  for (let i = 0; i < 3; i++) path.push(exits(world, c.run.seed, path)[0])
+  return { ...c, run: { ...c.run, path, wins: 28 } }
+}
+
 it('honors the announced uncommon site even with trainers and makes the invitation optional', () => {
   const c = start()
   const [option] = roadWindow(game, c).offers
@@ -321,12 +329,14 @@ it('honors the announced uncommon site even with trainers and makes the invitati
   expect(at(3)[0].roster).not.toEqual(at(5)[0].roster)
   expect(option.clue).toEqual({ battle: 8, location: 'pet_lanmiao', species: 'pet_lanmiao' })
   expect(at(8)[0].roster).toEqual([option.clue!.species])
-  expect(at(9).map(o => o.invitation)).toEqual([undefined, true])
+  expect(at(9).map(o => o.invitation)).toEqual([undefined])
   expect(at(10)).toEqual([option.preview])
-  const beforeTrial = { ...c, run: { ...c.run, path: option.path, wins: 8 } }
+  const beforeTrial = thirdChapterTrial(c)
+  const trial = schedule(world, beforeTrial.run, beforeTrial.run.path)
+  expect(trial.map(o => o.invitation)).toEqual([undefined, true])
   const saved = checkpointFor(game, owner, 9, beforeTrial)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
-  expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(at(9))
+  expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(trial)
 })
 
 it('always yields four distinct northern regions and two southern ones with a stable finale', () => {

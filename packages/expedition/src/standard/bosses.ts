@@ -1,5 +1,7 @@
 import { GameRng, type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
+import { reactions } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
+import type { Stop } from '../world/schedule'
 import type { Run } from '../run/state'
 import { guardian, guardianBoss, guardianPolicy } from './guardians'
 import { tactics } from './tactics'
@@ -111,8 +113,11 @@ const registry = new Map<string, Boss>([
           title: transformed ? '暴走撒旦' : '七宗炼狱',
           intent: transformed
             ? (rage >= 100 ? '六翼瀎天闪可用 · ' : '') +
-              '回合末额外回 30 怒 · 首击附伤 ' + Math.floor((pet.maxHp - pet.currentHp) / 20)
-            : rage >= 100 ? '冥王灭世可用' : undefined,
+              '回合末额外回 30 怒 · 首击附伤 ' +
+              Math.floor((pet.maxHp - pet.currentHp) / 20)
+            : rage >= 100
+              ? '冥王灭世可用'
+              : undefined,
         }
       },
     },
@@ -128,6 +133,19 @@ export function finalBoss(run: Run) {
   if (run.phase.kind !== 'battle' || run.phase.encounter.kind !== 'final') return
   const boss = registry.get(run.story)
   if (boss && boss.species === run.phase.encounter.enemies[0].species) return boss
+}
+type PartyLevels = { team: readonly { level: number }[] }
+export function guardianLevel(run: PartyLevels) {
+  return Math.max(...run.team.map(m => m.level)) + 5
+}
+export function encounterLevel(
+  run: PartyLevels,
+  stop: Pick<Stop, 'invitation' | 'level' | 'kind'> & { roster: readonly string[] },
+) {
+  return stop.kind === 'leader' && stop.invitation && guardianBoss(stop.roster[0]) ? guardianLevel(run) : stop.level
+}
+export function guardianController(species: string, level: number) {
+  return level <= 100 ? guardian : [guardian, species, level].join('/')
 }
 export function invitedGuardian(run: Run) {
   if (run.phase.kind !== 'battle') return
@@ -153,7 +171,8 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
       if (id === sins[6][0] && enraged) return 25
       return 0
     }
-    const phase = signal(self.active, king) === intent.liberated ? 4 : kingPhase(self.active.currentHp, self.active.maxHp)
+    const phase =
+      signal(self.active, king) === intent.liberated ? 4 : kingPhase(self.active.currentHp, self.active.maxHp)
     if (id === wave) return phase === 4 ? 500 : 65
     if (id === blood) return 45
     if (phase === 1 && id === move('huankongshengzhan')) return 25
@@ -179,6 +198,15 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
 }
 const policies: Record<string, BattlePolicy> = {
   [guardian]: guardianPolicy,
+  // Only scripted foes may exceed the training cap. Keep player inputs capped.
+  ...Object.fromEntries(
+    Object.keys(reactions).flatMap(species =>
+      [101, 102, 103, 104, 105].map(level => [
+        guardianController(species, level),
+        { ...guardianPolicy, scriptedLevel: { species, level } },
+      ]),
+    ),
+  ),
   ...Object.fromEntries(
     Object.values(souls).flatMap(([a]) =>
       Object.values(souls)

@@ -1,7 +1,7 @@
 import { due, resolveContract, promisedMember } from '../world/contracts'
 import { objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
-import { finalBoss, invitedGuardian } from '../standard/bosses'
+import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
 import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
@@ -143,8 +143,12 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   if (boss) {
     const target = e.enemies[0]
     const opponent = identity(ticket(run), 'rival')
-    const policy = boss.policy(run)
-    const spec = boss.fighter(run)
+    const level = guardianLevel(run)
+    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy(run)
+    const spec =
+      'divisions' in boss
+        ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
+        : boss.fighter(run)
     for (const skill of spec.skills) content.index.getSkill(skill)
     return {
       ...input,
@@ -154,11 +158,11 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
         ...input.options,
         opening: {
           ...input.options?.opening,
-          ...(e.kind === 'final' && { players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } } }),
+          players: { ...input.options?.opening?.players, [opponent]: { rage: e.kind === 'final' ? 30 : 20 } },
           pets: {
             ...input.options?.opening?.pets,
             [target.id]: {
-              life: { divisions: e.kind === 'final' ? 5 : 2, protectAssignments: true },
+              life: { divisions: 'divisions' in boss ? boss.divisions : 5, protectAssignments: true },
               marks: boss.opening?.() ?? [],
             },
           },

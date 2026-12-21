@@ -6,7 +6,17 @@ import { nextFinisher } from '@arcadia-eternity/expedition-assets/battle/standar
 import { Category, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import { collect, createMember, depart, enterBattle, expeditionExtension, journeyBattleInput, newProfile } from '../src'
-import { bossPolicies, king, bossForecast, bossStatus, intent, kingPhase, sins, underworld } from '../src/standard/bosses'
+import {
+  bossPolicies,
+  king,
+  bossForecast,
+  bossStatus,
+  intent,
+  kingPhase,
+  sins,
+  underworld,
+} from '../src/standard/bosses'
+import { guardianBoss } from '../src/standard/guardians'
 import { nextIntent } from '../src/standard/bossEffects'
 import { content, data } from './base'
 
@@ -127,8 +137,17 @@ it('reveals distinct souls at 40 wins and skips intermediate thresholds without 
 })
 
 it('guards only one incoming status and retains the rage floor until the end of that soul turn', async () => {
-  const { AddMarkContext, addMark, changeRage, DamageContext, EffectContext, EffectTrigger, RageContext, TurnContext, UseSkillContext } =
-    await import('@arcadia-eternity/battle/engine')
+  const {
+    AddMarkContext,
+    addMark,
+    changeRage,
+    DamageContext,
+    EffectContext,
+    EffectTrigger,
+    RageContext,
+    TurnContext,
+    UseSkillContext,
+  } = await import('@arcadia-eternity/battle/engine')
   const c = setup()
   const input = journeyBattleInput(content, c)
   const target = c.run.phase.kind === 'battle' && c.run.phase.encounter.enemies[0]
@@ -200,7 +219,14 @@ it('changes scoring with each phase and limits blood rage to the opening of phas
   const kingPolicy = policies[[king, 'shengmingtongdao', 'wangzhedizhen'].join('/')]
   const satan = bossPolicies[underworld]
   let effective = ''
-  function pick(policy: BattlePolicy, rage: number, ids: string[], hp = 1000, stack: number = intent.idle, enraged = false) {
+  function pick(
+    policy: BattlePolicy,
+    rage: number,
+    ids: string[],
+    hp = 1000,
+    stack: number = intent.idle,
+    enraged = false,
+  ) {
     const active = {
       id: 'a',
       level: 100,
@@ -217,8 +243,16 @@ it('changes scoring with each phase and limits blood rage to the opening of phas
       actions,
       turn: 1,
       skill: ({ skill }: { skill: string }) => ({
-        id: skill, baseId: skill, power: 90, accuracy: 100, effectiveness: skill === effective ? 2 : 1, multihit: 1,
-        priority: 0, rage: 20, operations: [], markRelations: [],
+        id: skill,
+        baseId: skill,
+        power: 90,
+        accuracy: 100,
+        effectiveness: skill === effective ? 2 : 1,
+        multihit: 1,
+        priority: 0,
+        rage: 20,
+        operations: [],
+        markRelations: [],
       }),
       randomInt: () => 0,
     } as unknown as DecisionContext)
@@ -252,4 +286,14 @@ it('changes scoring with each phase and limits blood rage to the opening of phas
   expect(pick(satan, 30, [sins[6][0], sins[0][0]])).toBe(sins[0][0])
   for (const id of ['skill_mingwangmieshi', 'skill_liuyimotianshan'])
     expect(pick(satan, 100, [sins[0][0], id])).toBe(id)
+})
+
+it('keeps pre-expansion guardian forecasts readable across both save formats', () => {
+  const boss = guardianBoss('southern-soul-beasts-community:pet_tonghunshou')!
+  // Legacy base six, slot four. Rotation saves used seven for the six-move wind pool.
+  const legacy = 1 + 2 * (1 + 6 * (4 + 6 * 0))
+  const rotation = 2 ** 36 + 1 + 2 * (5 + 7 * (2 + 7 * (6 + 7 * 100)))
+  expect(boss.plannedSkill(legacy)).toBe('southern-soul-beasts-community:skill_yizhao')
+  expect(boss.plannedSkill(rotation)).toBe('southern-soul-beasts-community:skill_tongshen')
+  expect(boss.status(rotation)).toMatchObject({ phase: 2, intent: '瞳神 · 伤害下限 200 · 100 怒' })
 })

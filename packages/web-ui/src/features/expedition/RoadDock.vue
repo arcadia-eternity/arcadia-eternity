@@ -4,6 +4,7 @@ import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, inject, ref, watch } from 'vue'
 import {
+  encounterLevel,
   newlyLearnedMoves,
   roadWindow,
   standardLength,
@@ -289,7 +290,9 @@ function dismissBubble(key: string) {
           @click="selectedRoute = o.key"
         >
           <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
-          <small v-if="reveal">{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
+          <small v-if="reveal"
+            >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
+          >
           <small v-if="reveal && o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
         </button>
       </div>
@@ -360,7 +363,7 @@ function dismissBubble(key: string) {
             <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
-              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ offer.stop.level }}</b
+              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ encounterLevel(run, offer.stop) }}</b
             >
             <small
               v-if="
