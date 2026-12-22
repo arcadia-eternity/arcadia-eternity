@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.6.0...content-sdk-v7.6.1) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* 更新官方环境和远征社区包，按摘要保留历史配方归档 ([#442](https://github.com/arcadia-eternity/arcadia-eternity/issues/442)) ([b55d473](https://github.com/arcadia-eternity/arcadia-eternity/commit/b55d4737859fec5ec26f8eeaef75551c557534db))
+
 ## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.5.0...content-sdk-v7.6.0) (2026-12-22)
 
 
