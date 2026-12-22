@@ -58,9 +58,9 @@ jobs:
           BASE: ${{ steps.release.outputs['packs/base--tag_name'] }}
           DEFAULT: ${{ steps.release.outputs['packs/environment-default--tag_name'] }}
           TRAINING: ${{ steps.release.outputs['packs/environment-training-120--tag_name'] }}
-          RANDOM: ${{ steps.release.outputs['packs/environment-random-battle--tag_name'] }}
+          RANDOM_BATTLE_TAG: ${{ steps.release.outputs['packs/environment-random-battle--tag_name'] }}
         run: |
-          tags=$(jq -cn '[$ENV.RETRY, $ENV.SDK, $ENV.BASE, $ENV.DEFAULT, $ENV.TRAINING, $ENV.RANDOM] | map(select(length > 0))')
+          tags=$(jq -cn '[$ENV.RETRY, $ENV.SDK, $ENV.BASE, $ENV.DEFAULT, $ENV.TRAINING, $ENV.RANDOM_BATTLE_TAG] | map(select(length > 0))')
           echo "npm_tags=$tags" >> "$GITHUB_OUTPUT"
 
   # Dispatch once for a joint release. An npm retry must not upload another preview.
