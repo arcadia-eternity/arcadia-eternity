@@ -33,7 +33,7 @@ export function buildSkillsPToS(resolved: ReadonlyMap<string, BaseMark>) {
       targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentHp * 8 < pet.stat.maxHp)),
     ),
     effect_skill_add_mark_shanbi_if_first: onSkillHit(
-      targets.ownerPet.apply(ops.addMark(resolved.get('mark_shanbi')!)),
+      targets.ownerPet.apply(ops.addMark(resolved.get('mark_shanbi')!, { stack: 1 })),
       conditions.firstSkillThisTurn,
     ),
     effect_skill_add_mark_shanbiwugong_if_shabaolingyu: onSkillHit(
