@@ -1,2321 +1,2081 @@
 # Changelog
 
-## [7.6.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.2...arcadia-eternity-v7.6.3) (2026-12-22)
-
-
-### 🐛 Bug Fixes
-
-* 三个官方环境锁定基础包 7.4.1 并记录发版检查步骤 ([#450](https://github.com/arcadia-eternity/arcadia-eternity/issues/450)) ([c2041fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/c2041fe6f919af978982fb683f52fd6453dcf61a))
-
 ## [7.6.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.1...arcadia-eternity-v7.6.2) (2026-12-22)
 
-
 ### 🐛 Bug Fixes
 
-* **expedition:** 在整备队伍弹窗内显示技能印记详情 ([9e25fdd](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e25fdd4859b58bff25147cc87b57cbe22cd522f))
+- **expedition:** 在整备队伍弹窗内显示技能印记详情 ([9e25fdd](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e25fdd4859b58bff25147cc87b57cbe22cd522f))
 
 ## [7.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.0...arcadia-eternity-v7.6.1) (2026-12-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** 重试后台缓存因同源连续失败而跳过的资源 ([5a16374](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a16374c0c92f0a06dd66480affaf8b3297dc9af))
+- **web:** 重试后台缓存因同源连续失败而跳过的资源 ([5a16374](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a16374c0c92f0a06dd66480affaf8b3297dc9af))
 
 ## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.5.0...arcadia-eternity-v7.6.0) (2026-12-22)
 
-
 ### ✨ Features
 
-* **battle-solver:** 为玩家策略加入基于承伤记录的行动收益判断 ([44bde75](https://github.com/arcadia-eternity/arcadia-eternity/commit/44bde75f6f8c09eba6353986a1fda512f53bb73c))
-* **expedition:** 串联小海马护送、后花园星斑和预言残页的选择与后续 ([b28e49d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b28e49d6ffca601134b8e2c7b128c804ee50e9c5))
-* **expedition:** 串联花粉回信、冰沁热源与阿宝挂件的旅途选择 ([4570297](https://github.com/arcadia-eternity/arcadia-eternity/commit/4570297e3a5a2c0a5f73c591f969d5b4f430238b))
-* **expedition:** 串联荆棘林与水仙溪口的友情事件并加入传说遗物花粉记号 ([6936051](https://github.com/arcadia-eternity/arcadia-eternity/commit/6936051fd2962c06b6ba13ccba5824e49b82dca0))
-* **expedition:** 为飞翼信件、成长奇遇、垂钓和客串故事加入分支选择 ([5e2847f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5e2847f19c0076d97ef9e459a22d9a4311f3a19d))
-* **expedition:** 加入伊特大乱斗与临时队伍友谊赛结算 ([b3f8f8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b3f8f8da2836f9e838326888452101a8b63520eb))
-* **expedition:** 动态抽取沿途事件并为满血队伍提供扭蛋券 ([0de4773](https://github.com/arcadia-eternity/arcadia-eternity/commit/0de4773e16a049a19c3256c87ef63c7a7f055862))
-* **expedition:** 在基础包加入特米提、撒莱尔和梵尔尼并接入地区首领战 ([e14801f](https://github.com/arcadia-eternity/arcadia-eternity/commit/e14801fe62995f4d25973cf2a8d26e41c5808e77))
-* **expedition:** 将法拉入梦移至夜间营地并补齐梦境场景 ([3a4b758](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a4b75811479e03af2bd099a41684f740c1b4134))
-* **expedition:** 扩展三八双雄连战、湖畔试炼与旅途奇遇并自动领取空投 ([364699c](https://github.com/arcadia-eternity/arcadia-eternity/commit/364699c5412e986e64e58319957ed66e176405c9))
-* **expedition:** 扩展客串故事的对战、捕捉与同行分支 ([4ca19f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ca19f092cd61e7a5d796f8b527f6ec5cd834872))
-* **expedition:** 扩展战书、地区试炼与旅途回信的分支选择 ([7c3b8ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c3b8ffc800162b8294cc3dc951abd657fd1fcee))
-* **expedition:** 扩展雷伊救援、祭台歌声、赏金悬赏和四地试炼分支 ([60bc3b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/60bc3b89aac7b6779b72b0ba410fbbc167e4a241))
-* **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([cd73e81](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd73e81251c4f12045cbf11dfab3095df2bbc762))
-* **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([d26984b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d26984b2d3c1142f8c759e52d6611261aa671aa9))
-* **expedition:** 支持多阶段事件存档并接入凤凰杯、萨伦帝国和地月寻宝 ([b76571f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b76571f7ebc44c546298946a05580a581f692b00))
-* **expedition:** 独立安排灵兽与魂兽邀战并在选路时展示地区线索 ([e1f2b8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1f2b8da50eb55f397b8c007506afc9ff596f2e7))
-* **expedition:** 补齐行程地图与事件多人立绘并加入月下骰子再掷选择 ([71e06b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/71e06b67e88fe75294e0cc8403403cf28e4bc820))
-* **expedition:** 让阿宝的图纸和影灵兽倒钩触发可选剧情分支 ([73e6ac5](https://github.com/arcadia-eternity/arcadia-eternity/commit/73e6ac5f1718c35bdc480aa205944b038ca8746d))
-* **expedition:** 重做两支兵团的六人挑战并统一伙伴入队、换人与自然进化 ([afd74c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/afd74c6d64a685b9f1512b4490bb80e25c3114c9))
-* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([d37bbe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/d37bbe0f1a842bc1547880845c198adea7d23547))
-* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([2d77665](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d77665e30df4755d29d93e7e5f0de42c3ab96ba))
-* **expedition:** 重构十只灵兽邀战的场地机制与主动选招并移除疾袭 ([e85c0db](https://github.com/arcadia-eternity/arcadia-eternity/commit/e85c0dbec69747155b5997d19793c8c4f039ad93))
-* **expedition:** 重构撒旦与约瑟终局战并加入原生战斗求解器 ([7229e6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7229e6d6eab9e5182ee77ed6e8950fc575b40f1f))
-* 独立发行客户端、SDK 和官方内容并校验正式组合 ([#435](https://github.com/arcadia-eternity/arcadia-eternity/issues/435)) ([4f704e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f704e625054bfbffbd4e432fd750003ee2081ac))
-
+- **battle-solver:** 为玩家策略加入基于承伤记录的行动收益判断 ([44bde75](https://github.com/arcadia-eternity/arcadia-eternity/commit/44bde75f6f8c09eba6353986a1fda512f53bb73c))
+- **expedition:** 串联小海马护送、后花园星斑和预言残页的选择与后续 ([b28e49d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b28e49d6ffca601134b8e2c7b128c804ee50e9c5))
+- **expedition:** 串联花粉回信、冰沁热源与阿宝挂件的旅途选择 ([4570297](https://github.com/arcadia-eternity/arcadia-eternity/commit/4570297e3a5a2c0a5f73c591f969d5b4f430238b))
+- **expedition:** 串联荆棘林与水仙溪口的友情事件并加入传说遗物花粉记号 ([6936051](https://github.com/arcadia-eternity/arcadia-eternity/commit/6936051fd2962c06b6ba13ccba5824e49b82dca0))
+- **expedition:** 为飞翼信件、成长奇遇、垂钓和客串故事加入分支选择 ([5e2847f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5e2847f19c0076d97ef9e459a22d9a4311f3a19d))
+- **expedition:** 加入伊特大乱斗与临时队伍友谊赛结算 ([b3f8f8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b3f8f8da2836f9e838326888452101a8b63520eb))
+- **expedition:** 动态抽取沿途事件并为满血队伍提供扭蛋券 ([0de4773](https://github.com/arcadia-eternity/arcadia-eternity/commit/0de4773e16a049a19c3256c87ef63c7a7f055862))
+- **expedition:** 在基础包加入特米提、撒莱尔和梵尔尼并接入地区首领战 ([e14801f](https://github.com/arcadia-eternity/arcadia-eternity/commit/e14801fe62995f4d25973cf2a8d26e41c5808e77))
+- **expedition:** 将法拉入梦移至夜间营地并补齐梦境场景 ([3a4b758](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a4b75811479e03af2bd099a41684f740c1b4134))
+- **expedition:** 扩展三八双雄连战、湖畔试炼与旅途奇遇并自动领取空投 ([364699c](https://github.com/arcadia-eternity/arcadia-eternity/commit/364699c5412e986e64e58319957ed66e176405c9))
+- **expedition:** 扩展客串故事的对战、捕捉与同行分支 ([4ca19f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ca19f092cd61e7a5d796f8b527f6ec5cd834872))
+- **expedition:** 扩展战书、地区试炼与旅途回信的分支选择 ([7c3b8ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c3b8ffc800162b8294cc3dc951abd657fd1fcee))
+- **expedition:** 扩展雷伊救援、祭台歌声、赏金悬赏和四地试炼分支 ([60bc3b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/60bc3b89aac7b6779b72b0ba410fbbc167e4a241))
+- **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([cd73e81](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd73e81251c4f12045cbf11dfab3095df2bbc762))
+- **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([d26984b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d26984b2d3c1142f8c759e52d6611261aa671aa9))
+- **expedition:** 支持多阶段事件存档并接入凤凰杯、萨伦帝国和地月寻宝 ([b76571f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b76571f7ebc44c546298946a05580a581f692b00))
+- **expedition:** 独立安排灵兽与魂兽邀战并在选路时展示地区线索 ([e1f2b8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1f2b8da50eb55f397b8c007506afc9ff596f2e7))
+- **expedition:** 补齐行程地图与事件多人立绘并加入月下骰子再掷选择 ([71e06b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/71e06b67e88fe75294e0cc8403403cf28e4bc820))
+- **expedition:** 让阿宝的图纸和影灵兽倒钩触发可选剧情分支 ([73e6ac5](https://github.com/arcadia-eternity/arcadia-eternity/commit/73e6ac5f1718c35bdc480aa205944b038ca8746d))
+- **expedition:** 重做两支兵团的六人挑战并统一伙伴入队、换人与自然进化 ([afd74c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/afd74c6d64a685b9f1512b4490bb80e25c3114c9))
+- **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([d37bbe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/d37bbe0f1a842bc1547880845c198adea7d23547))
+- **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([2d77665](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d77665e30df4755d29d93e7e5f0de42c3ab96ba))
+- **expedition:** 重构十只灵兽邀战的场地机制与主动选招并移除疾袭 ([e85c0db](https://github.com/arcadia-eternity/arcadia-eternity/commit/e85c0dbec69747155b5997d19793c8c4f039ad93))
+- **expedition:** 重构撒旦与约瑟终局战并加入原生战斗求解器 ([7229e6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7229e6d6eab9e5182ee77ed6e8950fc575b40f1f))
+- 独立发行客户端、SDK 和官方内容并校验正式组合 ([#435](https://github.com/arcadia-eternity/arcadia-eternity/issues/435)) ([4f704e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f704e625054bfbffbd4e432fd750003ee2081ac))
 
 ### 🐛 Bug Fixes
 
-* Clarify full-party event companion options ([1409dc8](https://github.com/arcadia-eternity/arcadia-eternity/commit/1409dc8a41facfdb1aa16a63f9621a8893ff9512))
-* **expedition:** 为客串回信补齐缺少地区时的默认背景 ([fe420da](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe420da36af9f852fbac9d69a048e7301f4be4ea))
-* **expedition:** 从第三章起开放灵兽邀战并兼容已有线索 ([93adab5](https://github.com/arcadia-eternity/arcadia-eternity/commit/93adab56cea84be83a46f5d9a1713046139f75eb))
-* 客户端和服务端随附官方基础包与三个环境 7.4.0 ([#445](https://github.com/arcadia-eternity/arcadia-eternity/issues/445)) ([8c79f89](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c79f89124f7d32817f27d8c86f775c0fea04fbf))
-* 更新官方环境和远征社区包，按摘要保留历史配方归档 ([#442](https://github.com/arcadia-eternity/arcadia-eternity/issues/442)) ([b55d473](https://github.com/arcadia-eternity/arcadia-eternity/commit/b55d4737859fec5ec26f8eeaef75551c557534db))
+- Clarify full-party event companion options ([1409dc8](https://github.com/arcadia-eternity/arcadia-eternity/commit/1409dc8a41facfdb1aa16a63f9621a8893ff9512))
+- **expedition:** 为客串回信补齐缺少地区时的默认背景 ([fe420da](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe420da36af9f852fbac9d69a048e7301f4be4ea))
+- **expedition:** 从第三章起开放灵兽邀战并兼容已有线索 ([93adab5](https://github.com/arcadia-eternity/arcadia-eternity/commit/93adab56cea84be83a46f5d9a1713046139f75eb))
+- 客户端和服务端随附官方基础包与三个环境 7.4.0 ([#445](https://github.com/arcadia-eternity/arcadia-eternity/issues/445)) ([8c79f89](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c79f89124f7d32817f27d8c86f775c0fea04fbf))
+- 更新官方环境和远征社区包，按摘要保留历史配方归档 ([#442](https://github.com/arcadia-eternity/arcadia-eternity/issues/442)) ([b55d473](https://github.com/arcadia-eternity/arcadia-eternity/commit/b55d4737859fec5ec26f8eeaef75551c557534db))
 
 ## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.4.0...arcadia-eternity-v7.5.0) (2026-12-21)
 
-
 ### ✨ Features
 
-* **expedition:** 加入精灵王解放与暴走冥王回怒、首击附伤 ([fccbe8f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fccbe8fbc82a580e15b6ee305966c3b903ee1465))
-* **expedition:** 按十只灵兽的技能结算与印记状态评分，保留双必杀轮换偏好 ([bca6f25](https://github.com/arcadia-eternity/arcadia-eternity/commit/bca6f2535fb636fc8ee6acffef5b0b161b119a49))
-* **expedition:** 按阶段调整终局首领评分，限制血逆的出招窗口 ([05077df](https://github.com/arcadia-eternity/arcadia-eternity/commit/05077df61040e8e466b46a0947f72a497b33ec66))
-* **expedition:** 显示四种试炼印记图标，按实际触发条件提示半血效果 ([cdaa5ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/cdaa5ae8ba031cf6b7912c7e1ee8d97309d76b9a))
-* **expedition:** 由控制器管理 Boss 配招，复用战斗评分并按可用必杀轮换 ([87e7bcc](https://github.com/arcadia-eternity/arcadia-eternity/commit/87e7bccb3f43a5a7f580f279b88f07a1d6839d21))
-* **expedition:** 第三章开放灵兽试炼，新增四种试炼专属行为印记 ([3cccc44](https://github.com/arcadia-eternity/arcadia-eternity/commit/3cccc4443059db8e302673188e591b1682bc45c4))
-* **expedition:** 约瑟与撒旦按战况评分选招，取消必杀蓄力和七罪轮换 ([99e86ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/99e86aec0a5a4d016cf045148edcae85d119d218))
-
+- **expedition:** 加入精灵王解放与暴走冥王回怒、首击附伤 ([fccbe8f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fccbe8fbc82a580e15b6ee305966c3b903ee1465))
+- **expedition:** 按十只灵兽的技能结算与印记状态评分，保留双必杀轮换偏好 ([bca6f25](https://github.com/arcadia-eternity/arcadia-eternity/commit/bca6f2535fb636fc8ee6acffef5b0b161b119a49))
+- **expedition:** 按阶段调整终局首领评分，限制血逆的出招窗口 ([05077df](https://github.com/arcadia-eternity/arcadia-eternity/commit/05077df61040e8e466b46a0947f72a497b33ec66))
+- **expedition:** 显示四种试炼印记图标，按实际触发条件提示半血效果 ([cdaa5ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/cdaa5ae8ba031cf6b7912c7e1ee8d97309d76b9a))
+- **expedition:** 由控制器管理 Boss 配招，复用战斗评分并按可用必杀轮换 ([87e7bcc](https://github.com/arcadia-eternity/arcadia-eternity/commit/87e7bccb3f43a5a7f580f279b88f07a1d6839d21))
+- **expedition:** 第三章开放灵兽试炼，新增四种试炼专属行为印记 ([3cccc44](https://github.com/arcadia-eternity/arcadia-eternity/commit/3cccc4443059db8e302673188e591b1682bc45c4))
+- **expedition:** 约瑟与撒旦按战况评分选招，取消必杀蓄力和七罪轮换 ([99e86ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/99e86aec0a5a4d016cf045148edcae85d119d218))
 
 ### 🐛 Bug Fixes
 
-* **expedition:** 合并约瑟王魄阶段，两招按相同规则评分 ([5b347c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b347c8e70d8e913849784a5b5b12ec55e609741))
-* **web:** 约瑟四个行为阶段保留五格生命分段 ([bead9a9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bead9a968aa051bcc3430aa3672089cc402d4c32))
+- **expedition:** 合并约瑟王魄阶段，两招按相同规则评分 ([5b347c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b347c8e70d8e913849784a5b5b12ec55e609741))
+- **web:** 约瑟四个行为阶段保留五格生命分段 ([bead9a9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bead9a968aa051bcc3430aa3672089cc402d4c32))
 
 ## [7.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.3.0...arcadia-eternity-v7.4.0) (2026-12-21)
 
-
 ### ✨ Features
 
-* **expedition:** add legendary skill transfer device for teammate moves ([0d48393](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d483936bca81623054cf39ee10d314506368ef2))
-* **expedition:** raise aptitude fruit tiers and roll additive IV gains ([e75d46d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e75d46da9a0fdbf3fc4d8680a8368c1c7b7f2d11))
-* **expedition:** replace gem duplication with tier refinement ([192090a](https://github.com/arcadia-eternity/arcadia-eternity/commit/192090a7065d1b21c9337211b992213958a07e68))
-
+- **expedition:** add legendary skill transfer device for teammate moves ([0d48393](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d483936bca81623054cf39ee10d314506368ef2))
+- **expedition:** raise aptitude fruit tiers and roll additive IV gains ([e75d46d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e75d46da9a0fdbf3fc4d8680a8368c1c7b7f2d11))
+- **expedition:** replace gem duplication with tier refinement ([192090a](https://github.com/arcadia-eternity/arcadia-eternity/commit/192090a7065d1b21c9337211b992213958a07e68))
 
 ### 🐛 Bug Fixes
 
-* **expedition:** offer nature potions in regular rewards and shops ([#432](https://github.com/arcadia-eternity/arcadia-eternity/issues/432)) ([f5ffee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f5ffee0510047f7f5078a50abecfb6413309ee2e))
+- **expedition:** offer nature potions in regular rewards and shops ([#432](https://github.com/arcadia-eternity/arcadia-eternity/issues/432)) ([f5ffee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f5ffee0510047f7f5078a50abecfb6413309ee2e))
 
 ## [7.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.3...arcadia-eternity-v7.3.0) (2026-12-21)
 
-
 ### ✨ Features
 
-* **battle:** add HP loss limits, expedition boss segments and shield bars ([aea4d1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4d1edebf2b42b08dbef6b9461411045c2daf9))
-* **battle:** render layered shield colors from mark presentations ([7868739](https://github.com/arcadia-eternity/arcadia-eternity/commit/786873941ac14af06f4ec70f0d041df62b144711))
-* **expedition:** add four rare move gems for power, accuracy, rage cost and refunds ([ef8ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef8ad67efc23833f2113ff25e4d1e54f14534198))
-* **expedition:** rebalance income, rerolls and recovery with a fixed supply shop ([8acca2a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8acca2a3ae5f26848610b7bb462aeae3bac9a44e))
-* **expedition:** sync cloud saves automatically and flag divergent progress ([806c6ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/806c6caa8eebc073989adef2345747efd06d0473))
-
+- **battle:** add HP loss limits, expedition boss segments and shield bars ([aea4d1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4d1edebf2b42b08dbef6b9461411045c2daf9))
+- **battle:** render layered shield colors from mark presentations ([7868739](https://github.com/arcadia-eternity/arcadia-eternity/commit/786873941ac14af06f4ec70f0d041df62b144711))
+- **expedition:** add four rare move gems for power, accuracy, rage cost and refunds ([ef8ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef8ad67efc23833f2113ff25e4d1e54f14534198))
+- **expedition:** rebalance income, rerolls and recovery with a fixed supply shop ([8acca2a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8acca2a3ae5f26848610b7bb462aeae3bac9a44e))
+- **expedition:** sync cloud saves automatically and flag divergent progress ([806c6ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/806c6caa8eebc073989adef2345747efd06d0473))
 
 ### 🐛 Bug Fixes
 
-* **battle:** correct 水墨飞马's level 28 skill and remove unused SDK members and base effects ([c711afc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c711afc57e73f2c78f64e9494ee54ae87b73c4df))
-* **battle:** hide broken HP dividers immediately ([cbb8096](https://github.com/arcadia-eternity/arcadia-eternity/commit/cbb80969521e82540d8e51214a14bc35cd7bc231))
-* **battle:** use current weight and height for skill bonuses and expedition damage ([06798c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/06798c5246e547342f1670462f26ebe9c7dfb210))
-* **battle:** use current weight for fat shields and weight comparisons ([0fb5801](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fb5801fff0b6ce5585655d977fa2097c2324bed))
-* **expedition:** give Satan five HP segments ([1c87d24](https://github.com/arcadia-eternity/arcadia-eternity/commit/1c87d24f9e4a3f6d4e3f63aa118c6e28aeccbcb8))
-* **expedition:** migrate compatible saves and preserve eggs across content updates ([31b8f62](https://github.com/arcadia-eternity/arcadia-eternity/commit/31b8f62f682cba0ac6d3aaada7d709988344c213))
-
+- **battle:** correct 水墨飞马's level 28 skill and remove unused SDK members and base effects ([c711afc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c711afc57e73f2c78f64e9494ee54ae87b73c4df))
+- **battle:** hide broken HP dividers immediately ([cbb8096](https://github.com/arcadia-eternity/arcadia-eternity/commit/cbb80969521e82540d8e51214a14bc35cd7bc231))
+- **battle:** use current weight and height for skill bonuses and expedition damage ([06798c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/06798c5246e547342f1670462f26ebe9c7dfb210))
+- **battle:** use current weight for fat shields and weight comparisons ([0fb5801](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fb5801fff0b6ce5585655d977fa2097c2324bed))
+- **expedition:** give Satan five HP segments ([1c87d24](https://github.com/arcadia-eternity/arcadia-eternity/commit/1c87d24f9e4a3f6d4e3f63aa118c6e28aeccbcb8))
+- **expedition:** migrate compatible saves and preserve eggs across content updates ([31b8f62](https://github.com/arcadia-eternity/arcadia-eternity/commit/31b8f62f682cba0ac6d3aaada7d709988344c213))
 
 ### 📚 Documentation
 
-* **battle:** repair mark clock source links and remove obsolete startup comment ([ad29041](https://github.com/arcadia-eternity/arcadia-eternity/commit/ad290415dde1f265fc962862d9b21c20d9d309b2))
+- **battle:** repair mark clock source links and remove obsolete startup comment ([ad29041](https://github.com/arcadia-eternity/arcadia-eternity/commit/ad290415dde1f265fc962862d9b21c20d9d309b2))
 
 ## [7.2.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.2...arcadia-eternity-v7.2.3) (2026-12-21)
 
-
 ### 🐛 Bug Fixes
 
-* **expedition:** teach trial moves immediately and clear stale unlocks after peaceful events ([69638f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/69638f8a769e3e2ff27aea404283468df0c9019a))
+- **expedition:** teach trial moves immediately and clear stale unlocks after peaceful events ([69638f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/69638f8a769e3e2ff27aea404283468df0c9019a))
 
 ## [7.2.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.1...arcadia-eternity-v7.2.2) (2026-12-20)
 
-
 ### 🐛 Bug Fixes
 
-* **web-ui:** align four-skill portrait battles and restore expedition scrolling ([f54bb2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/f54bb2c69652ff899b755193bfbda6f344b8c214))
+- **web-ui:** align four-skill portrait battles and restore expedition scrolling ([f54bb2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/f54bb2c69652ff899b755193bfbda6f344b8c214))
 
 ## [7.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.2.0...arcadia-eternity-v7.2.1) (2026-12-20)
 
-
 ### 🐛 Bug Fixes
 
-* **web-ui:** keep portrait skill callouts and damage clear of battle status panels ([84e7496](https://github.com/arcadia-eternity/arcadia-eternity/commit/84e749672f87e146706dea3c1796ddbb7ffa1ae4))
+- **web-ui:** keep portrait skill callouts and damage clear of battle status panels ([84e7496](https://github.com/arcadia-eternity/arcadia-eternity/commit/84e749672f87e146706dea3c1796ddbb7ffa1ae4))
 
 ## [7.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.1.0...arcadia-eternity-v7.2.0) (2026-12-20)
 
-
 ### ✨ Features
 
-* **expedition:** show client version on the title screen ([a5e7c98](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e7c987e3168e189fe8d3dc178eb774c527c13a))
-* **web-ui:** support portrait battles and compact battle summaries ([5ced911](https://github.com/arcadia-eternity/arcadia-eternity/commit/5ced911b057970dc7b46ef565f557096c3e1aec5))
-
+- **expedition:** show client version on the title screen ([a5e7c98](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e7c987e3168e189fe8d3dc178eb774c527c13a))
+- **web-ui:** support portrait battles and compact battle summaries ([5ced911](https://github.com/arcadia-eternity/arcadia-eternity/commit/5ced911b057970dc7b46ef565f557096c3e1aec5))
 
 ### 🐛 Bug Fixes
 
-* **ci:** forward the Toy session token to automatic release review ([85fb746](https://github.com/arcadia-eternity/arcadia-eternity/commit/85fb7462c98c5b56bf33c6e1ea853a801549bddd))
-* **expedition:** restore effect tooltips in skill descriptions ([ee7a0d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee7a0d0f463b748a6fa01c812ce23d6d2e319bac))
-* **expedition:** use Toy container controls for landscape fullscreen in battle ([0e182ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e182eff26b8a67d370cdaa10acdae8214ee9423))
+- **ci:** forward the Toy session token to automatic release review ([85fb746](https://github.com/arcadia-eternity/arcadia-eternity/commit/85fb7462c98c5b56bf33c6e1ea853a801549bddd))
+- **expedition:** restore effect tooltips in skill descriptions ([ee7a0d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee7a0d0f463b748a6fa01c812ce23d6d2e319bac))
+- **expedition:** use Toy container controls for landscape fullscreen in battle ([0e182ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e182eff26b8a67d370cdaa10acdae8214ee9423))
 
 ## [7.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.0.1...arcadia-eternity-v7.1.0) (2026-12-20)
 
-
 ### ✨ Features
 
-* **ci:** automatically submit BiliToy previews for release review ([8945c04](https://github.com/arcadia-eternity/arcadia-eternity/commit/8945c0410a80dba0e1a5286a87caf47c372d4dfa))
-
+- **ci:** automatically submit BiliToy previews for release review ([8945c04](https://github.com/arcadia-eternity/arcadia-eternity/commit/8945c0410a80dba0e1a5286a87caf47c372d4dfa))
 
 ### 🐛 Bug Fixes
 
-* **ci:** avoid false Toy submission failures when parsing review status ([82c6b6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/82c6b6df789bedbae766bb43d01542486f82e528))
-* **content:** decouple engine compatibility from application releases ([a697b6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/a697b6ecfd48f243e87b93db24b2760d59e721c7))
-* **expedition:** delay high-stat encounters and improve reserve growth ([d908c19](https://github.com/arcadia-eternity/arcadia-eternity/commit/d908c19c9d29c381d6bf58f5763cc21bfe3d9082))
+- **ci:** avoid false Toy submission failures when parsing review status ([82c6b6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/82c6b6df789bedbae766bb43d01542486f82e528))
+- **content:** decouple engine compatibility from application releases ([a697b6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/a697b6ecfd48f243e87b93db24b2760d59e721c7))
+- **expedition:** delay high-stat encounters and improve reserve growth ([d908c19](https://github.com/arcadia-eternity/arcadia-eternity/commit/d908c19c9d29c381d6bf58f5763cc21bfe3d9082))
 
 ## [7.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.0.0...arcadia-eternity-v7.0.1) (2026-12-20)
 
-
 ### 🐛 Bug Fixes
 
-* **content:** restore Arcadia 7 compatibility for official environments and bundled packs ([e5e6421](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5e64215bc9cae5f4e5108c27f62b7be22a68d71))
+- **content:** restore Arcadia 7 compatibility for official environments and bundled packs ([e5e6421](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5e64215bc9cae5f4e5108c27f62b7be22a68d71))
 
 ## [7.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.4...arcadia-eternity-v7.0.0) (2026-12-20)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **pack-loader:** Packs no longer ship pack-lock.yaml. The loader no longer accepts enforceLockfile or exposes PackManager.verify or PackManager.resolve.
+- **pack-loader:** Packs no longer ship pack-lock.yaml. The loader no longer accepts enforceLockfile or exposes PackManager.verify or PackManager.resolve.
 
 ### ✨ Features
 
-* add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
-* **base:** add Maoguai and the grass and fire Yite evolutions ([ee2e726](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee2e726940db206a4f7241a9eae9d6bf5cc9829d))
-* **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
-* **base:** complete the random battle roster and recommended builds ([d140c66](https://github.com/arcadia-eternity/arcadia-eternity/commit/d140c66b2ab7e037d65106409ae9e4e9ff15027c))
-* **base:** recreate Seer 2 pets from entries 200 through 300 ([a436198](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4361988d7e8c313e979dadb4249126e12958cb4))
-* **base:** ship the random battle community roster in default and training environments ([5a592ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a592ac5816b983321553aa750ba25fd6181f3ff))
-* **base:** use dedicated ability and emblem icons ([f000932](https://github.com/arcadia-eternity/arcadia-eternity/commit/f000932c4237003c99a26e38b6165f7b454c448a))
-* **battle:** add Chaoyite and three random battle builds ([4f4981d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f4981df2e656c2b0f151a678f9b127357d35368))
-* **battle:** add original mechanics to the 120 IV environment ([3626446](https://github.com/arcadia-eternity/arcadia-eternity/commit/36264466ab75a04dbd236316481cc0e3f683f69a))
-* **battle:** add percentage healing and damage reflection and refine stat stage matching ([ff4b3d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ff4b3d1ffd50e928896140164f4dcb7db07fcd39))
-* **battle:** align control and damage marks with action windows ([7ac1347](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ac13474c6552b135c97ed300dc457d497d73877))
-* **battle:** allow surrender during team selection, playback and pending decisions ([df8b878](https://github.com/arcadia-eternity/arcadia-eternity/commit/df8b8781a1ccf7e073af9d653431c73c08682efa))
-* **battle:** apply continuous modifiers to matching skills and mark switch rules ([b0ccc3e](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0ccc3e18075981aa02854c075d84ec402dc1ae1))
-* **battle:** apply scoped event modifiers to marks, healing and damage ([c0e1fa4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c0e1fa44b3698f8b385f2fbaae77065cb5225ac8))
-* **battle:** balance random teams by defensive coverage and preset synergy ([af9c062](https://github.com/arcadia-eternity/arcadia-eternity/commit/af9c062d7e6707d9458bafd4a7c2bba0d94e0a05))
-* **battle:** complete base effect operation metadata and apply experience modifiers ([08b997f](https://github.com/arcadia-eternity/arcadia-eternity/commit/08b997f4fc25ce3458f521d88430e5f9116d04b8))
-* **battle:** derive skill mark relations from selectors and effect declarations ([1150a58](https://github.com/arcadia-eternity/arcadia-eternity/commit/1150a58e9677f41b802f0192b648c0ce67ce5a27))
-* **battle:** expose skill parameters and tune mark gains and costs by mark ID ([dcbff95](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcbff95bf3e0d8b81ab2421a4799d078e32a8c1e))
-* **battle:** filter effect parameters and modifiers by operation ([24a4c53](https://github.com/arcadia-eternity/arcadia-eternity/commit/24a4c534b0cd0b8e8f1e4e05a565e4e9f7d4c5d3))
-* **battle:** infer effect parameters and roles from numeric inputs ([362f818](https://github.com/arcadia-eternity/arcadia-eternity/commit/362f818ee188cc2ff7e9e14debf5a86a7860e94b))
-* **battle:** let effects declare a direct victory with ops.win() ([3a3d1d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a3d1d38967d1e7bdd50104e4751593be5c994f0))
-* **battle:** let effects restrict player selections ([72347d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/72347d3578caaa72df5d56a80fee67b6a221ba13))
-* **battle:** lock switches and skill choices together after a knockout ([f18b1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f18b1a4c584ae757d822a56d5e7b1a6da2f6b13d))
-* **battle:** match skill mark relations by category and complete base pack coverage ([22244ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/22244adeb48355a71696699e86ed26d627dc6629))
-* **battle:** match skill parameter modifiers by mark relation and role ([0650ee8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0650ee87c9d4cde712d767b485e9e0a58f67f42c))
-* **battle:** query authored operations on skills and marks and match modifiers ([38d8e46](https://github.com/arcadia-eternity/arcadia-eternity/commit/38d8e46267ffba9c3e169d80e811c0323c1169de))
-* **battle:** resolve multihit strikes independently and align random battles with 120 rules ([e783a64](https://github.com/arcadia-eternity/arcadia-eternity/commit/e783a64fc95255ea9bdc7fdd742f281d62846229))
-* **battle:** restore Satan and its battle-only berserk form ([1811540](https://github.com/arcadia-eternity/arcadia-eternity/commit/1811540e9b0d86e476e2b128a36b5104bf36b904))
-* **battle:** scope effect parameters to skill instances and track mark appliers ([df6a31b](https://github.com/arcadia-eternity/arcadia-eternity/commit/df6a31bd48746f2989bdea7b6a5f7b6b08d85c8e))
-* **battle:** scope registered turn actions and catalog extensions to their host ([2cec608](https://github.com/arcadia-eternity/arcadia-eternity/commit/2cec608b6b96fefcffa28368c75b0476f34c2058))
-* **battle:** settle discrete combat values as integers ([fc3ec61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc3ec6133780de51dc054f0284cf07e5b66086ae))
-* **battle:** settle mark costs and summarize skill damage ([88467db](https://github.com/arcadia-eternity/arcadia-eternity/commit/88467dbc2daaea5a1e88083d19b7ef50d4d4dff4))
-* **battle:** settle mark durations on logical action windows ([c654e96](https://github.com/arcadia-eternity/arcadia-eternity/commit/c654e96e2ab951c44f9c5887f543e555c1c41d5a))
-* **battle:** share host assembly and bind local native execution to built-in effect factories ([37092f2](https://github.com/arcadia-eternity/arcadia-eternity/commit/37092f29a4c939af10e5aefd7f3d6b03fa894702))
-* **battle:** share permanent skill replacement and accept host-owned decision policies ([dacf8d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/dacf8d576eb9b1edd6c65dda34af33c53d00e743))
-* **battle:** share player actions across hosts and support registered turn choices ([55cc675](https://github.com/arcadia-eternity/arcadia-eternity/commit/55cc675881c952691dd55198d256765ff8984283))
-* **battle:** ship an independent random battle environment and team build recommendations ([65635d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/65635d0c5333ccd6d40134b0c3592c54a8c6fe09))
-* **battle:** support follow-up skill casts for Forecast ([aed0d0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/aed0d0a02ad315ac3059e5ece5a7710303da7681))
-* **battle:** support player marks and configurable battle openings ([a47c9f7](https://github.com/arcadia-eternity/arcadia-eternity/commit/a47c9f7ad7e46732a843604252781b9204794b19))
-* **battle:** support typed message subscriptions and optional battle history ([df1ae16](https://github.com/arcadia-eternity/arcadia-eternity/commit/df1ae1671c591430641cdab27700867f062b479c))
-* **battle:** track mark transfers and require operator relation registration ([64a37c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/64a37c9d2e8d0075a26d1a3b8cb09137a34ca100))
-* **battle:** unify skill and mark parameter modifiers and enforce numeric bounds ([e2171f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2171f85894eebf23a8c008c083dd6d10cbc0810))
-* **battle:** validate actions across live and replayed decision windows ([05b007f](https://github.com/arcadia-eternity/arcadia-eternity/commit/05b007f398acc26390363ef0da0dde1db7fb7798))
-* **battle:** validate damage prevention and signed stat stages ([ca363be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca363be1e5ba3fab84924c5d59569282334b3810))
-* **content-dev:** bump published patch versions on manual releases ([5466ae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/5466ae515fca85b43413aac74d38dd9170b2007e))
-* **content:** bundle three verified community releases with the official random battle environment ([82dc6d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/82dc6d83407b04b9b383bc18c81347922a2fbe2c))
-* **content:** derive skill mark hints from effect parameters for local and public catalogs ([5daba08](https://github.com/arcadia-eternity/arcadia-eternity/commit/5daba08f81e434a22aa54bf6bed04da1fa3d86cc))
-* **content:** install official environments from external packages ([b01b755](https://github.com/arcadia-eternity/arcadia-eternity/commit/b01b755ed8f10d7e98e5a310174b285af56467cf))
-* **content:** preview environment and package updates and show installation progress ([7e1f950](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1f95044701a9f0cfd75a71e3bfe20232a41520))
-* **content:** unify base package updates ([e07d132](https://github.com/arcadia-eternity/arcadia-eternity/commit/e07d13257d6771efcd46517c98f0f59721c12c9d))
-* **desktop:** prefer Cloudflare R2 for desktop releases ([0e79cbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e79cbb3c724a2c142972fc65abe8f628fadf809))
-* **desktop:** ship macOS installers as DMG images ([09d9343](https://github.com/arcadia-eternity/arcadia-eternity/commit/09d9343d396ff1ee120391dfedb05fd8f17d1a9e))
-* **desktop:** ship offline media and share cached resources ([ec8f1b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec8f1b853b03e669ebda08191e0379cf141b7966))
-* **desktop:** update selected workshop dependencies from personal environments ([b84d2fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b84d2fd522cc0438e59e315a77e33df59391f798))
-* detect Spine and SWF Unity bundles and align Seer 1 battle animations ([665cd11](https://github.com/arcadia-eternity/arcadia-eternity/commit/665cd11f578f7e91a2f69e26fba271d86e9f4192))
-* **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
-* enforce integer contracts for TypeScript battle content ([5a509a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a509a6059ebf8c811bf794fc24acd9cd1e58d60))
-* **environment:** refresh published fingerprints after deployments ([a470c42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a470c42263502e3cf81edffd05a9b558aa70b673))
-* **environment:** restrict species participation by content package ([f6a80d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6a80d6f79982d7b740581073a2c071549f8b6e2))
-* **expedition:** add a development console ([7247f63](https://github.com/arcadia-eternity/arcadia-eternity/commit/7247f632bd8bf1d840da564ebd83be6d07dbbcdf))
-* **expedition:** add artwork for rewards and road choices ([fe26259](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe26259ce4a8c130e9273be29e4895f62ab380e9))
-* **expedition:** add continuous region music, encounter themes and UI sounds ([342901c](https://github.com/arcadia-eternity/arcadia-eternity/commit/342901cc0ac9fe77f01b54d02fc3f262f122f174))
-* **expedition:** add dedicated artwork for the emblem sensor ([489054d](https://github.com/arcadia-eternity/arcadia-eternity/commit/489054d63e3b96fd749376ce4fcaf4e6f127fe28))
-* **expedition:** add regional recruitment events for egg-exclusive partners ([2df38ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/2df38badfeefd9a622da12cb5d422995f49f12d1))
-* **expedition:** add the item archive and original chip artwork ([ace6987](https://github.com/arcadia-eternity/arcadia-eternity/commit/ace698729df5b35fb8fe7dd8c36b82a4ba7aaaa1))
-* **expedition:** arrange team preparation around four moves and a climax slot ([17b5e84](https://github.com/arcadia-eternity/arcadia-eternity/commit/17b5e84a5e1d937e147a416734bb4bbe67d3957d))
-* **expedition:** award shared battle and capture experience and raise final bosses to level 105 ([4217b3c](https://github.com/arcadia-eternity/arcadia-eternity/commit/4217b3cb1d89440772eb1bc5c6a75fa534eb8739))
-* **expedition:** back off on Toy quotas and verify real Electron battle restoration ([e5fc6b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5fc6b05359ddb7528e5e0169c73293ac6adf8f5))
-* **expedition:** bind directed gem choices and resolve move upgrades in native battle phases ([89bccb8](https://github.com/arcadia-eternity/arcadia-eternity/commit/89bccb8d7b37b682934732f546c02d81967bd0c6))
-* **expedition:** bind skill gems to their owners through native opening marks ([a623ffe](https://github.com/arcadia-eternity/arcadia-eternity/commit/a623ffeefbe6fee3beea6d35ba009afe388d12aa))
-* **expedition:** bind standard battles and direct SWF playback to verified release artifacts ([a77126a](https://github.com/arcadia-eternity/arcadia-eternity/commit/a77126a8ba86102364e13249dbd5e555b85d26dd))
-* **expedition:** boost effort fruit gains and give them a separate reward pool ([af84aa4](https://github.com/arcadia-eternity/arcadia-eternity/commit/af84aa46826f5762095109e5fb8c42363b01b687))
-* **expedition:** complete road events and refine journey rewards ([ad2cbfc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ad2cbfcf09061b3d2123d46c1c404e6e65787280))
-* **expedition:** compose relic bonuses and persist weighted reward and shop decisions ([144b1d2](https://github.com/arcadia-eternity/arcadia-eternity/commit/144b1d2c750115cd28ed52739bb12d525453523d))
-* **expedition:** expand rewards and add flexible market rerolls ([b0e4503](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0e4503b51aaaac40868dcc09cc0fd5f3ae624b4))
-* **expedition:** expand road events and close commission lifecycle ([9671336](https://github.com/arcadia-eternity/arcadia-eternity/commit/967133657b22e5af82aa4b83fa7babd2ea1b910c))
-* **expedition:** generate and verify seeded 60-battle journeys through both finales ([9015750](https://github.com/arcadia-eternity/arcadia-eternity/commit/9015750252adb3eafdd3fb4f79ab4e316dcc4997))
-* **expedition:** hide enemy previews unless the team has the scanner relic ([723f0fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/723f0fa0a6b6f51688950c0428df0ca4d4c10086))
-* **expedition:** improve between-battle team preparation ([7ee510f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee510f8b770bfd6e2c354fb8765ca7ecba12e45))
-* **expedition:** improve egg draws and show incubation progress by remaining wins ([cce9ea7](https://github.com/arcadia-eternity/arcadia-eternity/commit/cce9ea7a7300c2c42d67c70db3f95fa097ed5ec5))
-* **expedition:** improve recovery between battles ([915ea62](https://github.com/arcadia-eternity/arcadia-eternity/commit/915ea62ab2238665385a1757ad713c34f94538f1))
-* **expedition:** integrate build rewards, guardian challenges and story events ([e64335a](https://github.com/arcadia-eternity/arcadia-eternity/commit/e64335ab1834594532330316b4800c823af0168c))
-* **expedition:** launch and resume standard journeys in the native battle client ([8a7d26d](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a7d26dfcf0ff17367659a950c57ee6f4540b49f))
-* **expedition:** let players continue ordinary encounters without skipping decisions ([fb8c9b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb8c9b0d79802cd54a6df14cfd2dc8c57d9724ba))
-* **expedition:** mark previously captured opponents in battle ([f78ace4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f78ace4eaea7eb527c4b5c57bee66cc21df54df8))
-* **expedition:** move specialty stalls into a road event ([8a03477](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a034770747574c214c6e801fc3fa799fef6a7b5))
-* **expedition:** package the native journey for Toy with isolated local saves ([d3cec46](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3cec46a9ed726f3a7fc82f266818f3d5a499566))
-* **expedition:** persist native combat evidence and apply expedition relics and finishing bonuses ([ea43b7b](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea43b7b30cf7b13cd95b1ba0a7271753e6e872f6))
-* **expedition:** present road events as fullscreen dialogue ([8c43c13](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c43c1330a3cb4944c23b85136a3d58576d31cd1))
-* **expedition:** preserve and show victory growth, hatches and ticket grants ([de30049](https://github.com/arcadia-eternity/arcadia-eternity/commit/de30049867d167e69524ad892789244a0fbb874a))
-* **expedition:** preserve final builds and derive a collection guide from the installed world ([32e1042](https://github.com/arcadia-eternity/arcadia-eternity/commit/32e1042953f5914bada70c588ac8f76d34973fc0))
-* **expedition:** preserve reward tiers on reroll and carry single-use supplies into native battles ([1ba095d](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ba095dc22bdd398299c3d253c3eff0db7a72f96))
-* **expedition:** project threshold abilities in the standard effect catalog ([710d0d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/710d0d54199968b424b74d412f84c7a971e827a1))
-* **expedition:** refresh artwork for ten relics ([23a7f35](https://github.com/arcadia-eternity/arcadia-eternity/commit/23a7f35d230190d7294bdd363f174d072ebaecb5))
-* **expedition:** register skill synergies and partner reactions through authored effects ([b1e3f35](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1e3f35fadb319bce3dd3fe6717df0d43fb80c85))
-* **expedition:** register starter families and implement the persistent egg hatchery ([2796a92](https://github.com/arcadia-eternity/arcadia-eternity/commit/2796a9281a84d3d9a2916aac85023a9a2391b686))
-* **expedition:** replace home team preview with a save selection menu ([f73c5c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f73c5c80503f6e9a2a87b15f86a9d231de769310))
-* **expedition:** resolve camp encounters, companion growth and telegraphed finales ([28d3199](https://github.com/arcadia-eternity/arcadia-eternity/commit/28d3199d50bb96f416cc0ecb700bdd22cc340acf))
-* **expedition:** resolve fullscreen events in battle slots ([ab7ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab7ad67050db19d08fcfe472a4c8a16954268f93))
-* **expedition:** resolve medicine and capture as turn actions with one shared inventory ([17c068b](https://github.com/arcadia-eternity/arcadia-eternity/commit/17c068b5f2d666b851d321d432591b79465ef493))
-* **expedition:** resolve optional guardian ambushes in unreserved wild encounters ([8464a38](https://github.com/arcadia-eternity/arcadia-eternity/commit/8464a38ad85dc0b8db91d59e87e3a524348ec57b))
-* **expedition:** resolve special skill trials from confirmed combat evidence ([7e1b65e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1b65e6f667452152549393bd91c091d5b923b4))
-* **expedition:** resolve the sand bottle event and persist seasonal reroll use ([8e3b305](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e3b305bcb657330bb4dfb52103162a809dce735))
-* **expedition:** restore original hidden skill unlock conditions ([f07abcf](https://github.com/arcadia-eternity/arcadia-eternity/commit/f07abcf77bf71c33449839a8539ce10b39524ac1))
-* **expedition:** resume interrupted battles from the pre-battle save ([87e5291](https://github.com/arcadia-eternity/arcadia-eternity/commit/87e52919da5960feb174bbb6de20367ac5879555))
-* **expedition:** roll single-stat IV boosts for aptitude fruits and machine eggs ([ebfea67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ebfea671d2e3bd27818795ac2111875a0c135ff8))
-* **expedition:** scale enemy teams and plan moves around mark prerequisites ([1c71a8e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1c71a8e439651b1188b9938778acc8a47548fd82))
-* **expedition:** scale potion and revive rewards by team health and chapter ([fcfe7aa](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcfe7aadb09d325a05697c794c97d464c546b387))
-* **expedition:** settle native battles into resumable runs and post-victory capture windows ([d5a7b5e](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5a7b5e56bb80ef8c9478f2e31b59f4131168f16))
-* **expedition:** show end-of-run results in the archive layout ([7ee2431](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee2431af60720dcfdd031ec8d84c26734bb08b3))
-* **expedition:** show matching emblem icons for bound rewards ([c47fbe3](https://github.com/arcadia-eternity/arcadia-eternity/commit/c47fbe335053d693038f8cd015e51efad8f836b6))
-* **expedition:** show startup progress as loading tasks complete ([299d47f](https://github.com/arcadia-eternity/arcadia-eternity/commit/299d47f317e6d74e12dd9ebba58f1cd87dd8ac07))
-* **expedition:** show the original client capsule sprite in the native item tray ([85e5d94](https://github.com/arcadia-eternity/arcadia-eternity/commit/85e5d9402012d1738a9b58719a1e5303f5278a3d))
-* **expedition:** show track titles and live spectrum at story milestones ([cb3dadc](https://github.com/arcadia-eternity/arcadia-eternity/commit/cb3dadc65028a7efd89d3ba80c85c8e00126f32a))
-* **expedition:** stack partner gems across native casts and reward choices ([ae209cc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ae209cc15df5025a93d52b376084a0b8b54720f3))
-* **expedition:** support multiple exploration saves ([b07fc34](https://github.com/arcadia-eternity/arcadia-eternity/commit/b07fc3478cabe675e03217199f3a764a1048949c))
-* **expedition:** sync account saves within Lamp or Toy with explicit conflict checks ([1cc1191](https://github.com/arcadia-eternity/arcadia-eternity/commit/1cc1191b20a4c7f71442d205f2df462fd3c3b266))
-* **expedition:** trim gem pool and introduce directed skill gems from chapter three ([8ecd4bb](https://github.com/arcadia-eternity/arcadia-eternity/commit/8ecd4bb422cc69081a82440b6219bfb6646d1d6c))
-* **expedition:** unify between-battle choices and restore original supplies ([b6863f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b6863f5faeacec139cce1369de6cc5e25b8c5b4a))
-* **expedition:** unify party, skill and item selection in the expedition bag ([8c4107a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c4107a8c287208a7110d29ba21f528d2e219cdf))
-* **expedition:** use boss health bars for SPT and elite encounters ([e839975](https://github.com/arcadia-eternity/arcadia-eternity/commit/e839975a24141c640fba0a2775d62d2be8e043de))
-* **expedition:** use client item artwork and add aptitude and effort fruits ([107304b](https://github.com/arcadia-eternity/arcadia-eternity/commit/107304b62a4936221819c45479adf4170ad97beb))
-* **expedition:** weight experience rewards by chapter and team levels ([3c07104](https://github.com/arcadia-eternity/arcadia-eternity/commit/3c07104f232db2437efbd55f3a45b3483219057f))
-* manage official environments as packages ([00cac10](https://github.com/arcadia-eternity/arcadia-eternity/commit/00cac10e453c2e8cdd16c136721f8b1cc970f7ae))
-* migrate shipped web environments to the browser workspace ([9f7dbb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f7dbb0d8ce63af8f159f84e076f3f925510c751))
-* **monitoring:** add Grafana server overview dashboard ([af774fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/af774fe5d0a3dc63eedba1c58918ea70b9b98452))
-* **packs:** lock switch and move choices together in the official 120 IV environment ([ef95a17](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef95a17e3b60b839d244fec7d1bbd1aeaa7d28a6))
-* **server:** export runtime metrics to Grafana Cloud ([002ad4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ad4a6e04bfbd85fa057452d251a297046dfce))
-* share personal environments through private rooms ([ccb32dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ccb32dca37de55ab7cd6196bcb1ce980bce7f08e))
-* ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
-* support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
-* **ugc:** unify environment editing and publishing and move the package library to environments ([0a6e2b7](https://github.com/arcadia-eternity/arcadia-eternity/commit/0a6e2b7d5029966d5b75dee00e50cdb0beb3de7f))
-* unify species and skin animations and redesign the team builder ([4fe349f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fe349fd65dd2f4912c839ebd7578fe1b088bdc2))
-* unify workshop environment updates ([a2aabe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a2aabe0397c717dd61ade681229e987d72525955))
-* **web-ui:** add dedicated boss battle panels and segmented boss HP bars ([f2666e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f2666e6398151f399a30ef7ea561a213abee6839))
-* **web-ui:** improve matchmaking and training presets ([6b06df5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b06df5a1a2261984d7db8e19bc51e229cca97a6))
-* **web-ui:** manage environments installed in the browser ([283fbda](https://github.com/arcadia-eternity/arcadia-eternity/commit/283fbda1b8cfc74b1e851bc2fda99d3433b32fee))
-* **web-ui:** preload expedition Toy resources and show progress on the home screen ([d3eda6b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3eda6b5559d63dc177a425af4d9d9a3cb2b3e62))
-* **web-ui:** preview animated models and skins in the species dex ([67d2133](https://github.com/arcadia-eternity/arcadia-eternity/commit/67d21330a9d60a2473b103f51636eb01fdf09ffd))
-* **web-ui:** redesign dex browsing and enrich species details ([d2d0698](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2d06980a8764d8204740ef059e2c78cbb6eaece))
-* **web-ui:** redesign the turn and global mark display and show expedition progress ([669405e](https://github.com/arcadia-eternity/arcadia-eternity/commit/669405e8d653bc1b366b4a5ab6c9881857050cef))
-* **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
-* **web-ui:** share the environment workspace with browser installations ([454090f](https://github.com/arcadia-eternity/arcadia-eternity/commit/454090fe77b9988e9122c03d03e1b1eadc23873d))
-* **web-ui:** update Arcadia Eternity and Expedition logos ([370f6f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/370f6f4b427db010563c6f6661802a5cf1493ae8))
-* **web:** browse collection sources and archived builds from camp and the road ([04f1809](https://github.com/arcadia-eternity/arcadia-eternity/commit/04f1809513c8184545cbdbfb25634c8d458492d4))
-* **web:** integrate expedition scenes, responsive camp controls and durable turn prompts ([af6cc27](https://github.com/arcadia-eternity/arcadia-eternity/commit/af6cc27d7a2b96c2b93ffc0b80ae3280858e7a27))
-* **web:** make expedition camp and large starter rosters full screen ([5752e30](https://github.com/arcadia-eternity/arcadia-eternity/commit/5752e3033a0f37df1328f6cf973349cb589a347b))
-* **web:** match from the lobby using server-configured environment preferences ([fc2657b](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc2657bb8367ab961d602c889cab565571a8b699))
-* **web:** pace multihit feedback and play one skill sound per cast ([693ed74](https://github.com/arcadia-eternity/arcadia-eternity/commit/693ed7493c23eee50733e611d5451ef68ceb6ed5))
-* **web:** play build-pinned SWF locally with verified Ruffle dependencies ([c3697ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/c3697edde46a854d07b67f6001ba36085044a6fe))
-* **web:** share battle command styling and resume expedition capsule throws in place ([725bcdc](https://github.com/arcadia-eternity/arcadia-eternity/commit/725bcdc82f4fbcb89ce33a9d6d935cc8ed57e840))
-* **web:** share game settings across expedition and battle controls ([9b44960](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b44960a14eb0ae082cc882b5c692c9c6a41f549))
-* **web:** support environment transfers and a browser content package library ([52f9f93](https://github.com/arcadia-eternity/arcadia-eternity/commit/52f9f937610640e331e62785938e423df515b822))
-* **web:** switch servers in place and clarify lobby, matchmaking and account status ([07ac478](https://github.com/arcadia-eternity/arcadia-eternity/commit/07ac478c7e8f91c476dce729137d40c4dc0fafcc))
-* **workshop:** detect local Git and guide desktop users through setup ([2a3461a](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a3461aee893d32f5f7686d39bf280dc879579b7))
-* **workshop:** install and run workshop environments in the browser ([23fa7a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/23fa7a88cabc89a70a06cbcad8f8c4703eedb731))
-* **workshop:** install content packs into selected environments ([8af071f](https://github.com/arcadia-eternity/arcadia-eternity/commit/8af071f3b6e8bc185e86aa5faac7f16beb38f48e))
-* **workshop:** let players switch between mirrors and direct sources ([35322c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/35322c5783ef340dc752852735d1ec2991ecf9c2))
-* **workshop:** replace browser WebContainer installer with UPM ([519cc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/519cc37afff1c7026cfffbcab4f53bb02c24ce05))
-* **workshop:** resolve npm dependencies in an isolated installer popup ([a4544a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4544a126fffcfac7ce9c908b79c87f2ac40544e))
-* **workshop:** support package mirrors and resolve Git releases without the GitHub API ([8c5aa9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c5aa9e339e339830183fb8cf32d2fda7733b995))
-
+- add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
+- **base:** add Maoguai and the grass and fire Yite evolutions ([ee2e726](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee2e726940db206a4f7241a9eae9d6bf5cc9829d))
+- **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
+- **base:** complete the random battle roster and recommended builds ([d140c66](https://github.com/arcadia-eternity/arcadia-eternity/commit/d140c66b2ab7e037d65106409ae9e4e9ff15027c))
+- **base:** recreate Seer 2 pets from entries 200 through 300 ([a436198](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4361988d7e8c313e979dadb4249126e12958cb4))
+- **base:** ship the random battle community roster in default and training environments ([5a592ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a592ac5816b983321553aa750ba25fd6181f3ff))
+- **base:** use dedicated ability and emblem icons ([f000932](https://github.com/arcadia-eternity/arcadia-eternity/commit/f000932c4237003c99a26e38b6165f7b454c448a))
+- **battle:** add Chaoyite and three random battle builds ([4f4981d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f4981df2e656c2b0f151a678f9b127357d35368))
+- **battle:** add original mechanics to the 120 IV environment ([3626446](https://github.com/arcadia-eternity/arcadia-eternity/commit/36264466ab75a04dbd236316481cc0e3f683f69a))
+- **battle:** add percentage healing and damage reflection and refine stat stage matching ([ff4b3d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ff4b3d1ffd50e928896140164f4dcb7db07fcd39))
+- **battle:** align control and damage marks with action windows ([7ac1347](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ac13474c6552b135c97ed300dc457d497d73877))
+- **battle:** allow surrender during team selection, playback and pending decisions ([df8b878](https://github.com/arcadia-eternity/arcadia-eternity/commit/df8b8781a1ccf7e073af9d653431c73c08682efa))
+- **battle:** apply continuous modifiers to matching skills and mark switch rules ([b0ccc3e](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0ccc3e18075981aa02854c075d84ec402dc1ae1))
+- **battle:** apply scoped event modifiers to marks, healing and damage ([c0e1fa4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c0e1fa44b3698f8b385f2fbaae77065cb5225ac8))
+- **battle:** balance random teams by defensive coverage and preset synergy ([af9c062](https://github.com/arcadia-eternity/arcadia-eternity/commit/af9c062d7e6707d9458bafd4a7c2bba0d94e0a05))
+- **battle:** complete base effect operation metadata and apply experience modifiers ([08b997f](https://github.com/arcadia-eternity/arcadia-eternity/commit/08b997f4fc25ce3458f521d88430e5f9116d04b8))
+- **battle:** derive skill mark relations from selectors and effect declarations ([1150a58](https://github.com/arcadia-eternity/arcadia-eternity/commit/1150a58e9677f41b802f0192b648c0ce67ce5a27))
+- **battle:** expose skill parameters and tune mark gains and costs by mark ID ([dcbff95](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcbff95bf3e0d8b81ab2421a4799d078e32a8c1e))
+- **battle:** filter effect parameters and modifiers by operation ([24a4c53](https://github.com/arcadia-eternity/arcadia-eternity/commit/24a4c534b0cd0b8e8f1e4e05a565e4e9f7d4c5d3))
+- **battle:** infer effect parameters and roles from numeric inputs ([362f818](https://github.com/arcadia-eternity/arcadia-eternity/commit/362f818ee188cc2ff7e9e14debf5a86a7860e94b))
+- **battle:** let effects declare a direct victory with ops.win() ([3a3d1d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a3d1d38967d1e7bdd50104e4751593be5c994f0))
+- **battle:** let effects restrict player selections ([72347d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/72347d3578caaa72df5d56a80fee67b6a221ba13))
+- **battle:** lock switches and skill choices together after a knockout ([f18b1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f18b1a4c584ae757d822a56d5e7b1a6da2f6b13d))
+- **battle:** match skill mark relations by category and complete base pack coverage ([22244ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/22244adeb48355a71696699e86ed26d627dc6629))
+- **battle:** match skill parameter modifiers by mark relation and role ([0650ee8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0650ee87c9d4cde712d767b485e9e0a58f67f42c))
+- **battle:** query authored operations on skills and marks and match modifiers ([38d8e46](https://github.com/arcadia-eternity/arcadia-eternity/commit/38d8e46267ffba9c3e169d80e811c0323c1169de))
+- **battle:** resolve multihit strikes independently and align random battles with 120 rules ([e783a64](https://github.com/arcadia-eternity/arcadia-eternity/commit/e783a64fc95255ea9bdc7fdd742f281d62846229))
+- **battle:** restore Satan and its battle-only berserk form ([1811540](https://github.com/arcadia-eternity/arcadia-eternity/commit/1811540e9b0d86e476e2b128a36b5104bf36b904))
+- **battle:** scope effect parameters to skill instances and track mark appliers ([df6a31b](https://github.com/arcadia-eternity/arcadia-eternity/commit/df6a31bd48746f2989bdea7b6a5f7b6b08d85c8e))
+- **battle:** scope registered turn actions and catalog extensions to their host ([2cec608](https://github.com/arcadia-eternity/arcadia-eternity/commit/2cec608b6b96fefcffa28368c75b0476f34c2058))
+- **battle:** settle discrete combat values as integers ([fc3ec61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc3ec6133780de51dc054f0284cf07e5b66086ae))
+- **battle:** settle mark costs and summarize skill damage ([88467db](https://github.com/arcadia-eternity/arcadia-eternity/commit/88467dbc2daaea5a1e88083d19b7ef50d4d4dff4))
+- **battle:** settle mark durations on logical action windows ([c654e96](https://github.com/arcadia-eternity/arcadia-eternity/commit/c654e96e2ab951c44f9c5887f543e555c1c41d5a))
+- **battle:** share host assembly and bind local native execution to built-in effect factories ([37092f2](https://github.com/arcadia-eternity/arcadia-eternity/commit/37092f29a4c939af10e5aefd7f3d6b03fa894702))
+- **battle:** share permanent skill replacement and accept host-owned decision policies ([dacf8d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/dacf8d576eb9b1edd6c65dda34af33c53d00e743))
+- **battle:** share player actions across hosts and support registered turn choices ([55cc675](https://github.com/arcadia-eternity/arcadia-eternity/commit/55cc675881c952691dd55198d256765ff8984283))
+- **battle:** ship an independent random battle environment and team build recommendations ([65635d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/65635d0c5333ccd6d40134b0c3592c54a8c6fe09))
+- **battle:** support follow-up skill casts for Forecast ([aed0d0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/aed0d0a02ad315ac3059e5ece5a7710303da7681))
+- **battle:** support player marks and configurable battle openings ([a47c9f7](https://github.com/arcadia-eternity/arcadia-eternity/commit/a47c9f7ad7e46732a843604252781b9204794b19))
+- **battle:** support typed message subscriptions and optional battle history ([df1ae16](https://github.com/arcadia-eternity/arcadia-eternity/commit/df1ae1671c591430641cdab27700867f062b479c))
+- **battle:** track mark transfers and require operator relation registration ([64a37c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/64a37c9d2e8d0075a26d1a3b8cb09137a34ca100))
+- **battle:** unify skill and mark parameter modifiers and enforce numeric bounds ([e2171f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2171f85894eebf23a8c008c083dd6d10cbc0810))
+- **battle:** validate actions across live and replayed decision windows ([05b007f](https://github.com/arcadia-eternity/arcadia-eternity/commit/05b007f398acc26390363ef0da0dde1db7fb7798))
+- **battle:** validate damage prevention and signed stat stages ([ca363be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca363be1e5ba3fab84924c5d59569282334b3810))
+- **content-dev:** bump published patch versions on manual releases ([5466ae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/5466ae515fca85b43413aac74d38dd9170b2007e))
+- **content:** bundle three verified community releases with the official random battle environment ([82dc6d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/82dc6d83407b04b9b383bc18c81347922a2fbe2c))
+- **content:** derive skill mark hints from effect parameters for local and public catalogs ([5daba08](https://github.com/arcadia-eternity/arcadia-eternity/commit/5daba08f81e434a22aa54bf6bed04da1fa3d86cc))
+- **content:** install official environments from external packages ([b01b755](https://github.com/arcadia-eternity/arcadia-eternity/commit/b01b755ed8f10d7e98e5a310174b285af56467cf))
+- **content:** preview environment and package updates and show installation progress ([7e1f950](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1f95044701a9f0cfd75a71e3bfe20232a41520))
+- **content:** unify base package updates ([e07d132](https://github.com/arcadia-eternity/arcadia-eternity/commit/e07d13257d6771efcd46517c98f0f59721c12c9d))
+- **desktop:** prefer Cloudflare R2 for desktop releases ([0e79cbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e79cbb3c724a2c142972fc65abe8f628fadf809))
+- **desktop:** ship macOS installers as DMG images ([09d9343](https://github.com/arcadia-eternity/arcadia-eternity/commit/09d9343d396ff1ee120391dfedb05fd8f17d1a9e))
+- **desktop:** ship offline media and share cached resources ([ec8f1b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec8f1b853b03e669ebda08191e0379cf141b7966))
+- **desktop:** update selected workshop dependencies from personal environments ([b84d2fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b84d2fd522cc0438e59e315a77e33df59391f798))
+- detect Spine and SWF Unity bundles and align Seer 1 battle animations ([665cd11](https://github.com/arcadia-eternity/arcadia-eternity/commit/665cd11f578f7e91a2f69e26fba271d86e9f4192))
+- **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
+- enforce integer contracts for TypeScript battle content ([5a509a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a509a6059ebf8c811bf794fc24acd9cd1e58d60))
+- **environment:** refresh published fingerprints after deployments ([a470c42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a470c42263502e3cf81edffd05a9b558aa70b673))
+- **environment:** restrict species participation by content package ([f6a80d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6a80d6f79982d7b740581073a2c071549f8b6e2))
+- **expedition:** add a development console ([7247f63](https://github.com/arcadia-eternity/arcadia-eternity/commit/7247f632bd8bf1d840da564ebd83be6d07dbbcdf))
+- **expedition:** add artwork for rewards and road choices ([fe26259](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe26259ce4a8c130e9273be29e4895f62ab380e9))
+- **expedition:** add continuous region music, encounter themes and UI sounds ([342901c](https://github.com/arcadia-eternity/arcadia-eternity/commit/342901cc0ac9fe77f01b54d02fc3f262f122f174))
+- **expedition:** add dedicated artwork for the emblem sensor ([489054d](https://github.com/arcadia-eternity/arcadia-eternity/commit/489054d63e3b96fd749376ce4fcaf4e6f127fe28))
+- **expedition:** add regional recruitment events for egg-exclusive partners ([2df38ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/2df38badfeefd9a622da12cb5d422995f49f12d1))
+- **expedition:** add the item archive and original chip artwork ([ace6987](https://github.com/arcadia-eternity/arcadia-eternity/commit/ace698729df5b35fb8fe7dd8c36b82a4ba7aaaa1))
+- **expedition:** arrange team preparation around four moves and a climax slot ([17b5e84](https://github.com/arcadia-eternity/arcadia-eternity/commit/17b5e84a5e1d937e147a416734bb4bbe67d3957d))
+- **expedition:** award shared battle and capture experience and raise final bosses to level 105 ([4217b3c](https://github.com/arcadia-eternity/arcadia-eternity/commit/4217b3cb1d89440772eb1bc5c6a75fa534eb8739))
+- **expedition:** back off on Toy quotas and verify real Electron battle restoration ([e5fc6b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5fc6b05359ddb7528e5e0169c73293ac6adf8f5))
+- **expedition:** bind directed gem choices and resolve move upgrades in native battle phases ([89bccb8](https://github.com/arcadia-eternity/arcadia-eternity/commit/89bccb8d7b37b682934732f546c02d81967bd0c6))
+- **expedition:** bind skill gems to their owners through native opening marks ([a623ffe](https://github.com/arcadia-eternity/arcadia-eternity/commit/a623ffeefbe6fee3beea6d35ba009afe388d12aa))
+- **expedition:** bind standard battles and direct SWF playback to verified release artifacts ([a77126a](https://github.com/arcadia-eternity/arcadia-eternity/commit/a77126a8ba86102364e13249dbd5e555b85d26dd))
+- **expedition:** boost effort fruit gains and give them a separate reward pool ([af84aa4](https://github.com/arcadia-eternity/arcadia-eternity/commit/af84aa46826f5762095109e5fb8c42363b01b687))
+- **expedition:** complete road events and refine journey rewards ([ad2cbfc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ad2cbfcf09061b3d2123d46c1c404e6e65787280))
+- **expedition:** compose relic bonuses and persist weighted reward and shop decisions ([144b1d2](https://github.com/arcadia-eternity/arcadia-eternity/commit/144b1d2c750115cd28ed52739bb12d525453523d))
+- **expedition:** expand rewards and add flexible market rerolls ([b0e4503](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0e4503b51aaaac40868dcc09cc0fd5f3ae624b4))
+- **expedition:** expand road events and close commission lifecycle ([9671336](https://github.com/arcadia-eternity/arcadia-eternity/commit/967133657b22e5af82aa4b83fa7babd2ea1b910c))
+- **expedition:** generate and verify seeded 60-battle journeys through both finales ([9015750](https://github.com/arcadia-eternity/arcadia-eternity/commit/9015750252adb3eafdd3fb4f79ab4e316dcc4997))
+- **expedition:** hide enemy previews unless the team has the scanner relic ([723f0fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/723f0fa0a6b6f51688950c0428df0ca4d4c10086))
+- **expedition:** improve between-battle team preparation ([7ee510f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee510f8b770bfd6e2c354fb8765ca7ecba12e45))
+- **expedition:** improve egg draws and show incubation progress by remaining wins ([cce9ea7](https://github.com/arcadia-eternity/arcadia-eternity/commit/cce9ea7a7300c2c42d67c70db3f95fa097ed5ec5))
+- **expedition:** improve recovery between battles ([915ea62](https://github.com/arcadia-eternity/arcadia-eternity/commit/915ea62ab2238665385a1757ad713c34f94538f1))
+- **expedition:** integrate build rewards, guardian challenges and story events ([e64335a](https://github.com/arcadia-eternity/arcadia-eternity/commit/e64335ab1834594532330316b4800c823af0168c))
+- **expedition:** launch and resume standard journeys in the native battle client ([8a7d26d](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a7d26dfcf0ff17367659a950c57ee6f4540b49f))
+- **expedition:** let players continue ordinary encounters without skipping decisions ([fb8c9b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb8c9b0d79802cd54a6df14cfd2dc8c57d9724ba))
+- **expedition:** mark previously captured opponents in battle ([f78ace4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f78ace4eaea7eb527c4b5c57bee66cc21df54df8))
+- **expedition:** move specialty stalls into a road event ([8a03477](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a034770747574c214c6e801fc3fa799fef6a7b5))
+- **expedition:** package the native journey for Toy with isolated local saves ([d3cec46](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3cec46a9ed726f3a7fc82f266818f3d5a499566))
+- **expedition:** persist native combat evidence and apply expedition relics and finishing bonuses ([ea43b7b](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea43b7b30cf7b13cd95b1ba0a7271753e6e872f6))
+- **expedition:** present road events as fullscreen dialogue ([8c43c13](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c43c1330a3cb4944c23b85136a3d58576d31cd1))
+- **expedition:** preserve and show victory growth, hatches and ticket grants ([de30049](https://github.com/arcadia-eternity/arcadia-eternity/commit/de30049867d167e69524ad892789244a0fbb874a))
+- **expedition:** preserve final builds and derive a collection guide from the installed world ([32e1042](https://github.com/arcadia-eternity/arcadia-eternity/commit/32e1042953f5914bada70c588ac8f76d34973fc0))
+- **expedition:** preserve reward tiers on reroll and carry single-use supplies into native battles ([1ba095d](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ba095dc22bdd398299c3d253c3eff0db7a72f96))
+- **expedition:** project threshold abilities in the standard effect catalog ([710d0d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/710d0d54199968b424b74d412f84c7a971e827a1))
+- **expedition:** refresh artwork for ten relics ([23a7f35](https://github.com/arcadia-eternity/arcadia-eternity/commit/23a7f35d230190d7294bdd363f174d072ebaecb5))
+- **expedition:** register skill synergies and partner reactions through authored effects ([b1e3f35](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1e3f35fadb319bce3dd3fe6717df0d43fb80c85))
+- **expedition:** register starter families and implement the persistent egg hatchery ([2796a92](https://github.com/arcadia-eternity/arcadia-eternity/commit/2796a9281a84d3d9a2916aac85023a9a2391b686))
+- **expedition:** replace home team preview with a save selection menu ([f73c5c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f73c5c80503f6e9a2a87b15f86a9d231de769310))
+- **expedition:** resolve camp encounters, companion growth and telegraphed finales ([28d3199](https://github.com/arcadia-eternity/arcadia-eternity/commit/28d3199d50bb96f416cc0ecb700bdd22cc340acf))
+- **expedition:** resolve fullscreen events in battle slots ([ab7ad67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab7ad67050db19d08fcfe472a4c8a16954268f93))
+- **expedition:** resolve medicine and capture as turn actions with one shared inventory ([17c068b](https://github.com/arcadia-eternity/arcadia-eternity/commit/17c068b5f2d666b851d321d432591b79465ef493))
+- **expedition:** resolve optional guardian ambushes in unreserved wild encounters ([8464a38](https://github.com/arcadia-eternity/arcadia-eternity/commit/8464a38ad85dc0b8db91d59e87e3a524348ec57b))
+- **expedition:** resolve special skill trials from confirmed combat evidence ([7e1b65e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1b65e6f667452152549393bd91c091d5b923b4))
+- **expedition:** resolve the sand bottle event and persist seasonal reroll use ([8e3b305](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e3b305bcb657330bb4dfb52103162a809dce735))
+- **expedition:** restore original hidden skill unlock conditions ([f07abcf](https://github.com/arcadia-eternity/arcadia-eternity/commit/f07abcf77bf71c33449839a8539ce10b39524ac1))
+- **expedition:** resume interrupted battles from the pre-battle save ([87e5291](https://github.com/arcadia-eternity/arcadia-eternity/commit/87e52919da5960feb174bbb6de20367ac5879555))
+- **expedition:** roll single-stat IV boosts for aptitude fruits and machine eggs ([ebfea67](https://github.com/arcadia-eternity/arcadia-eternity/commit/ebfea671d2e3bd27818795ac2111875a0c135ff8))
+- **expedition:** scale enemy teams and plan moves around mark prerequisites ([1c71a8e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1c71a8e439651b1188b9938778acc8a47548fd82))
+- **expedition:** scale potion and revive rewards by team health and chapter ([fcfe7aa](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcfe7aadb09d325a05697c794c97d464c546b387))
+- **expedition:** settle native battles into resumable runs and post-victory capture windows ([d5a7b5e](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5a7b5e56bb80ef8c9478f2e31b59f4131168f16))
+- **expedition:** show end-of-run results in the archive layout ([7ee2431](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee2431af60720dcfdd031ec8d84c26734bb08b3))
+- **expedition:** show matching emblem icons for bound rewards ([c47fbe3](https://github.com/arcadia-eternity/arcadia-eternity/commit/c47fbe335053d693038f8cd015e51efad8f836b6))
+- **expedition:** show startup progress as loading tasks complete ([299d47f](https://github.com/arcadia-eternity/arcadia-eternity/commit/299d47f317e6d74e12dd9ebba58f1cd87dd8ac07))
+- **expedition:** show the original client capsule sprite in the native item tray ([85e5d94](https://github.com/arcadia-eternity/arcadia-eternity/commit/85e5d9402012d1738a9b58719a1e5303f5278a3d))
+- **expedition:** show track titles and live spectrum at story milestones ([cb3dadc](https://github.com/arcadia-eternity/arcadia-eternity/commit/cb3dadc65028a7efd89d3ba80c85c8e00126f32a))
+- **expedition:** stack partner gems across native casts and reward choices ([ae209cc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ae209cc15df5025a93d52b376084a0b8b54720f3))
+- **expedition:** support multiple exploration saves ([b07fc34](https://github.com/arcadia-eternity/arcadia-eternity/commit/b07fc3478cabe675e03217199f3a764a1048949c))
+- **expedition:** sync account saves within Lamp or Toy with explicit conflict checks ([1cc1191](https://github.com/arcadia-eternity/arcadia-eternity/commit/1cc1191b20a4c7f71442d205f2df462fd3c3b266))
+- **expedition:** trim gem pool and introduce directed skill gems from chapter three ([8ecd4bb](https://github.com/arcadia-eternity/arcadia-eternity/commit/8ecd4bb422cc69081a82440b6219bfb6646d1d6c))
+- **expedition:** unify between-battle choices and restore original supplies ([b6863f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b6863f5faeacec139cce1369de6cc5e25b8c5b4a))
+- **expedition:** unify party, skill and item selection in the expedition bag ([8c4107a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c4107a8c287208a7110d29ba21f528d2e219cdf))
+- **expedition:** use boss health bars for SPT and elite encounters ([e839975](https://github.com/arcadia-eternity/arcadia-eternity/commit/e839975a24141c640fba0a2775d62d2be8e043de))
+- **expedition:** use client item artwork and add aptitude and effort fruits ([107304b](https://github.com/arcadia-eternity/arcadia-eternity/commit/107304b62a4936221819c45479adf4170ad97beb))
+- **expedition:** weight experience rewards by chapter and team levels ([3c07104](https://github.com/arcadia-eternity/arcadia-eternity/commit/3c07104f232db2437efbd55f3a45b3483219057f))
+- manage official environments as packages ([00cac10](https://github.com/arcadia-eternity/arcadia-eternity/commit/00cac10e453c2e8cdd16c136721f8b1cc970f7ae))
+- migrate shipped web environments to the browser workspace ([9f7dbb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f7dbb0d8ce63af8f159f84e076f3f925510c751))
+- **monitoring:** add Grafana server overview dashboard ([af774fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/af774fe5d0a3dc63eedba1c58918ea70b9b98452))
+- **packs:** lock switch and move choices together in the official 120 IV environment ([ef95a17](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef95a17e3b60b839d244fec7d1bbd1aeaa7d28a6))
+- **server:** export runtime metrics to Grafana Cloud ([002ad4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ad4a6e04bfbd85fa057452d251a297046dfce))
+- share personal environments through private rooms ([ccb32dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ccb32dca37de55ab7cd6196bcb1ce980bce7f08e))
+- ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
+- support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
+- **ugc:** unify environment editing and publishing and move the package library to environments ([0a6e2b7](https://github.com/arcadia-eternity/arcadia-eternity/commit/0a6e2b7d5029966d5b75dee00e50cdb0beb3de7f))
+- unify species and skin animations and redesign the team builder ([4fe349f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fe349fd65dd2f4912c839ebd7578fe1b088bdc2))
+- unify workshop environment updates ([a2aabe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a2aabe0397c717dd61ade681229e987d72525955))
+- **web-ui:** add dedicated boss battle panels and segmented boss HP bars ([f2666e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f2666e6398151f399a30ef7ea561a213abee6839))
+- **web-ui:** improve matchmaking and training presets ([6b06df5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b06df5a1a2261984d7db8e19bc51e229cca97a6))
+- **web-ui:** manage environments installed in the browser ([283fbda](https://github.com/arcadia-eternity/arcadia-eternity/commit/283fbda1b8cfc74b1e851bc2fda99d3433b32fee))
+- **web-ui:** preload expedition Toy resources and show progress on the home screen ([d3eda6b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3eda6b5559d63dc177a425af4d9d9a3cb2b3e62))
+- **web-ui:** preview animated models and skins in the species dex ([67d2133](https://github.com/arcadia-eternity/arcadia-eternity/commit/67d21330a9d60a2473b103f51636eb01fdf09ffd))
+- **web-ui:** redesign dex browsing and enrich species details ([d2d0698](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2d06980a8764d8204740ef059e2c78cbb6eaece))
+- **web-ui:** redesign the turn and global mark display and show expedition progress ([669405e](https://github.com/arcadia-eternity/arcadia-eternity/commit/669405e8d653bc1b366b4a5ab6c9881857050cef))
+- **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
+- **web-ui:** share the environment workspace with browser installations ([454090f](https://github.com/arcadia-eternity/arcadia-eternity/commit/454090fe77b9988e9122c03d03e1b1eadc23873d))
+- **web-ui:** update Arcadia Eternity and Expedition logos ([370f6f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/370f6f4b427db010563c6f6661802a5cf1493ae8))
+- **web:** browse collection sources and archived builds from camp and the road ([04f1809](https://github.com/arcadia-eternity/arcadia-eternity/commit/04f1809513c8184545cbdbfb25634c8d458492d4))
+- **web:** integrate expedition scenes, responsive camp controls and durable turn prompts ([af6cc27](https://github.com/arcadia-eternity/arcadia-eternity/commit/af6cc27d7a2b96c2b93ffc0b80ae3280858e7a27))
+- **web:** make expedition camp and large starter rosters full screen ([5752e30](https://github.com/arcadia-eternity/arcadia-eternity/commit/5752e3033a0f37df1328f6cf973349cb589a347b))
+- **web:** match from the lobby using server-configured environment preferences ([fc2657b](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc2657bb8367ab961d602c889cab565571a8b699))
+- **web:** pace multihit feedback and play one skill sound per cast ([693ed74](https://github.com/arcadia-eternity/arcadia-eternity/commit/693ed7493c23eee50733e611d5451ef68ceb6ed5))
+- **web:** play build-pinned SWF locally with verified Ruffle dependencies ([c3697ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/c3697edde46a854d07b67f6001ba36085044a6fe))
+- **web:** share battle command styling and resume expedition capsule throws in place ([725bcdc](https://github.com/arcadia-eternity/arcadia-eternity/commit/725bcdc82f4fbcb89ce33a9d6d935cc8ed57e840))
+- **web:** share game settings across expedition and battle controls ([9b44960](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b44960a14eb0ae082cc882b5c692c9c6a41f549))
+- **web:** support environment transfers and a browser content package library ([52f9f93](https://github.com/arcadia-eternity/arcadia-eternity/commit/52f9f937610640e331e62785938e423df515b822))
+- **web:** switch servers in place and clarify lobby, matchmaking and account status ([07ac478](https://github.com/arcadia-eternity/arcadia-eternity/commit/07ac478c7e8f91c476dce729137d40c4dc0fafcc))
+- **workshop:** detect local Git and guide desktop users through setup ([2a3461a](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a3461aee893d32f5f7686d39bf280dc879579b7))
+- **workshop:** install and run workshop environments in the browser ([23fa7a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/23fa7a88cabc89a70a06cbcad8f8c4703eedb731))
+- **workshop:** install content packs into selected environments ([8af071f](https://github.com/arcadia-eternity/arcadia-eternity/commit/8af071f3b6e8bc185e86aa5faac7f16beb38f48e))
+- **workshop:** let players switch between mirrors and direct sources ([35322c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/35322c5783ef340dc752852735d1ec2991ecf9c2))
+- **workshop:** replace browser WebContainer installer with UPM ([519cc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/519cc37afff1c7026cfffbcab4f53bb02c24ce05))
+- **workshop:** resolve npm dependencies in an isolated installer popup ([a4544a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4544a126fffcfac7ce9c908b79c87f2ac40544e))
+- **workshop:** support package mirrors and resolve Git releases without the GitHub API ([8c5aa9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c5aa9e339e339830183fb8cf32d2fda7733b995))
 
 ### 🐛 Bug Fixes
 
-* **auth:** restore web logins across tabs on paired cross-site deployments ([34a2e5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/34a2e5d19fca2573d96f40d234ee4b55b9efbed6))
-* avoid workspace update authorization deadlocks ([850d44f](https://github.com/arcadia-eternity/arcadia-eternity/commit/850d44fd8038dc597a8f9726909a17afdd3cbe3e))
-* **base:** align battle descriptions with repair-server text and implemented effects ([14ca5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/14ca5fdac5fadbadae0d7691c0cce33b250ed0b5))
-* **base:** align judgment and poison healing reductions with descriptions ([2cf2f9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/2cf2f9fd1c9cea42a760626095f08ec2cb59c943))
-* **base:** apply flow marks before resolving the triggering hit ([cc03b88](https://github.com/arcadia-eternity/arcadia-eternity/commit/cc03b889d3771e973ac28d6a309531895a51351b))
-* **base:** bind weakness speed penalty to the creating mark ([42cf5fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/42cf5fab96488aea61c57fac7c41aa9cc4d74bb3))
-* **base:** consolidate shared skill variants ([925d922](https://github.com/arcadia-eternity/arcadia-eternity/commit/925d922f87116ce5617b7328fe7e3b7c902bacfe))
-* **base:** correct conditional mark ownership and sleep-triggered fear ([ecfb91f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecfb91f25756ecb185f374da3c820df61fc5341c))
-* **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
-* **base:** keep 奥黛丽 and 赫本 on separate acquisition lines ([75cb342](https://github.com/arcadia-eternity/arcadia-eternity/commit/75cb342220da1519c7da04ad8e3ee27782c4ec1e))
-* **base:** link specific marks in battle descriptions and reserve markName for generic terms ([0b0fab8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0b0fab86bf1da87dfda5e2f3605d13d5a663112f))
-* **base:** move weakness and status modifiers with transferred marks ([d5ce188](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5ce1885600bc8351b68275c2d3b533d31f5a6fc))
-* **base:** pin official community packs from npm across all shipped environments ([9e0314f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e0314ffecac7eabed707659219aca2bc2b41138))
-* **base:** preserve prerequisite marks and accumulated stacks across switches ([6aa048a](https://github.com/arcadia-eternity/arcadia-eternity/commit/6aa048a966b344fa476a2fd9646d5dfc17893bfe))
-* **base:** remove unused mark application helper after modifier migration ([42dae6c](https://github.com/arcadia-eternity/arcadia-eternity/commit/42dae6ca879ad53423829405890723706a3932bd))
-* **base:** restore mark icons and descriptions and remove unused marks ([997526c](https://github.com/arcadia-eternity/arcadia-eternity/commit/997526c04524dd43ad971315ea309595d2073fca))
-* **base:** scale secondary effect chances across multihit strikes ([91a8d4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/91a8d4f37fbe722f0f0c9e440c733c720422b4b3))
-* **base:** share abnormal immunity for 使命之火 and extend it with 针灸纹章 ([b77152d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b77152d03ff050e6a0b7e44515546c272ea62651))
-* **base:** ship golden zodiac 0.1.6 and record the seven purgatories release commit ([9355518](https://github.com/arcadia-eternity/arcadia-eternity/commit/9355518a6f9fcd7455a7ede1c627402878e2dc06))
-* **base:** unify rich text and mark references in Chinese battle descriptions ([9ad3a0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ad3a0d791ddd3950655e3e03dc566c9d4d6fa10))
-* **base:** update all three shipped environments to 6.13.2 and share expedition packs ([720d150](https://github.com/arcadia-eternity/arcadia-eternity/commit/720d15026dab8e9d847ad273ad5ab87123b467c6))
-* **battle:** assemble pinned modules from the verified environment snapshot ([465776a](https://github.com/arcadia-eternity/arcadia-eternity/commit/465776a914816bcc606fae65ad8fda83bc663524))
-* **battle:** award heart bonus to the transferred mark ([552fae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/552fae547a1f39d73808db5378ae688b713398d9))
-* **battle:** choose AI moves within projected rage after a knockout ([f7b15f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7b15f86c2604f6edec421b4eee04d97e276220a))
-* **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
-* **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
-* **battle:** export selection context for the author SDK reference ([b2b2db5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2b2db5db850d2bcb9fece66e441708e477d5ccf))
-* **battle:** fit health and rage bars to boss battle panels ([7fb4481](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fb448164ea420eab00b893ab7ab09ee289a9325))
-* **battle:** ignore stat stages in effect formulas while preserving mark bonuses ([f8395a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f8395a1d9782195d535277f6899f24cb50bb383f))
-* **battle:** increase shared worker session capacity ([fe49373](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe4937390cc2210c1da7f8161808e2f26c0d919b))
-* **battle:** keep selection window helpers within the native pack boundary ([39133ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/39133ed6cb9d19e565226585c225c144dfbf1c67))
-* **battle:** prepare the local effect sandbox before enabling battle start ([876c4ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/876c4ee64215b2cf5d218f040234a9504f459dd3))
-* **battle:** preserve stacking and enforce mark exclusivity on transfer ([28d8543](https://github.com/arcadia-eternity/arcadia-eternity/commit/28d8543c9800d1ccf501007d521cbf1d701352e4))
-* **battle:** recover ordered view updates and share spectator projections ([167281d](https://github.com/arcadia-eternity/arcadia-eternity/commit/167281dc806b4af9c7627dff0e1b54912a85cc4c))
-* **battle:** release unused prewarm leases without terminating shared workers ([ab81eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab81eae35aff13321ba54b1015eaf6b3be174bcb))
-* **battle:** separate default mark stacks from stack limits ([15528da](https://github.com/arcadia-eternity/arcadia-eternity/commit/15528da244ec005026dfa2c0901c11f5807b22cc))
-* **battle:** separate skill recipients from hit targets and effect owners ([5b977a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b977a7e8b94c8060071941803083aec13a4a7cf))
-* **battle:** settle grouped modifiers with exact decimal arithmetic ([0f3a7d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f3a7d4525ab3bbeef35cf8d06b11730f63946c4))
-* **battle:** share environment workers across sessions ([95e1104](https://github.com/arcadia-eternity/arcadia-eternity/commit/95e1104532b6cc7e02a2b13d28a6f218178aada8))
-* bound Unity decoding and preserve optional skins across installs, rooms and playback ([c100d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/c100d310a5232a4ede6199abcccddb2f74e1bec1))
-* **ci:** parallelize regression checks and decouple desktop packaging ([49481b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49481b078d70a65ad5e46d2f021f240e03c207c8))
-* **ci:** register the offline Electron builder as a Knip entry ([a5e59e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e59e3e203bd1e32a6d63f129a7d406a19e3b75))
-* **ci:** scope SDK validation and decouple regression checks from pack data ([0fa50b3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fa50b3d44b8bac5d729bfc85907dd023f51c093))
-* **ci:** stabilize environment release regression checks ([5421ac4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5421ac462880ae2b5f55c08f74f28c929fba0648))
-* **ci:** stabilize workshop startup and test current environment rules ([f9eda31](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9eda3148032c49c823145e73b36589dbc97a392))
-* **ci:** track expedition build entries and remove unused effect re-exports ([773ea34](https://github.com/arcadia-eternity/arcadia-eternity/commit/773ea34512374161909a59ba5a88c64b08642394))
-* **client:** use the stable official battle server domain on web and desktop ([8f23e8b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f23e8b0672bbba4e947741b89c9f58873cb661f))
-* complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
-* **content:** align shipped random battle preparation across web, CLI and server ([0da6265](https://github.com/arcadia-eternity/arcadia-eternity/commit/0da62656a0600ba1b553968d9fbe3c7a1ca9e25b))
-* **content:** equip random battle emblems and upgrade bundled community packs ([80ce070](https://github.com/arcadia-eternity/arcadia-eternity/commit/80ce07053173db82306ec7bd66a26d38addef740))
-* **content:** guarantee climax hits and update bundled battle and expedition packs ([b5b0673](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5b0673b5a1e6b4a687a8844f573d7758a6dac9f))
-* **content:** recover workspace ownership after Linux reuses a PID on reboot ([07f9140](https://github.com/arcadia-eternity/arcadia-eternity/commit/07f914064d5586019f5d688102d1292c9a8c735b))
-* **content:** ship Golden Zodiac 0.1.5 in random battles ([55f1e8e](https://github.com/arcadia-eternity/arcadia-eternity/commit/55f1e8eaad8fe0498ff6a7b194f26dbf868473d1))
-* **desktop:** ad-hoc sign macOS apps and verify the distributed bundle ([895ea24](https://github.com/arcadia-eternity/arcadia-eternity/commit/895ea24ed29deefdc73337c9cada2ac7872a3d55))
-* **desktop:** bundle main process dependencies and verify release startup ([60cd08e](https://github.com/arcadia-eternity/arcadia-eternity/commit/60cd08eb1edc9d0b90737d2db04805db500f9a25))
-* **desktop:** include workshop runtime module in packaged apps ([d6dee89](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6dee8904e800f2c5d7aa7cf2a2f7df7c358b122))
-* **desktop:** restore platform- and variant-aware client updates ([283ea0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/283ea0c13f68398c0d1c1a563080b1681eee864e))
-* **desktop:** reuse identical content packages on reinstall ([0d960c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d960c3a3219d93ae78ede31aac32bd8ba59c1e0))
-* **desktop:** share differential updates with offline media installs ([e8cccdf](https://github.com/arcadia-eternity/arcadia-eternity/commit/e8cccdf84c67b5aa6950194967bc0dff24f29fef))
-* **docs:** fail on unresolved SDK imports and restore stat stage references ([3a15e1b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a15e1b96925b1fc639bbbee0b22e6670af58a7e))
-* **docs:** resolve schema exports and build creator docs in CI ([01d3802](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d38020665242e665fff24b81cc0aaab467e4b6))
-* **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
-* **expedition:** allow discarding incompatible saves ([0f43811](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f4381144eadaec44ea428720439b5a89cb9753c))
-* **expedition:** apply gems when selecting a move ([e216700](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2167005ae67880ecfa06b13a8d9f854e731fdf9))
-* **expedition:** build workspace dependencies before packaging Toy ([5547ceb](https://github.com/arcadia-eternity/arcadia-eternity/commit/5547ceb801db8d9e45b4b3c6974956e42c7a8190))
-* **expedition:** complete initial relic behavior and coverage ([8eac822](https://github.com/arcadia-eternity/arcadia-eternity/commit/8eac82228ebcca634253aa7e992d4be9d6d30484))
-* **expedition:** contain reward layout and reveal details on demand ([e4543ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4543ce5115071d7e394b2258dcdf9d6ff708313))
-* **expedition:** delay early encounters and randomize gaps between linked battles ([df6d63a](https://github.com/arcadia-eternity/arcadia-eternity/commit/df6d63a877628c5d961fcd5ab246f0f699468fe3))
-* **expedition:** dismiss resolved skill notifications ([f55fcc3](https://github.com/arcadia-eternity/arcadia-eternity/commit/f55fcc30f63d0656b2d987cc658915135559193a))
-* **expedition:** fill empty climax slots after missed level unlocks ([2ca745d](https://github.com/arcadia-eternity/arcadia-eternity/commit/2ca745d156e42b7e11eebfe867be0f5f74c1ed70))
-* **expedition:** fix the phantom icon ([3b2c85a](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b2c85a4713b8fad3c5b3566bb3044cefc9c2bb1))
-* **expedition:** fully restore teams between regions and trigger homebells at midpoints ([edde2a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/edde2a8a9832304d34ac2e98c00c3162f6ea202a))
-* **expedition:** grant family moves on non-egg recruits and verify collection routes ([7019bfc](https://github.com/arcadia-eternity/arcadia-eternity/commit/7019bfc9578e42f270c276facdaf6104dc1659ac))
-* **expedition:** group skill gems and describe partner gems in the archive ([3789652](https://github.com/arcadia-eternity/arcadia-eternity/commit/3789652ce62f1914f8e3fea625398d01aa73c3a2))
-* **expedition:** hide site navigation during battles ([077a544](https://github.com/arcadia-eternity/arcadia-eternity/commit/077a544a23f04ac0ca5456c107530aba3f8f9886))
-* **expedition:** increase basic potion healing to 35 HP ([f527054](https://github.com/arcadia-eternity/arcadia-eternity/commit/f527054a623d96b4aec7a020615cc15ad4fc3db0))
-* **expedition:** isolate Toy accounts and guard concurrent archive transfers ([889cff0](https://github.com/arcadia-eternity/arcadia-eternity/commit/889cff08ff404cb667dbb0f22373da52bc6d6f19))
-* **expedition:** keep camp recall interactive ([6bfd6e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/6bfd6e46a6688e65f4c1d54c80143cdb6bd6179e))
-* **expedition:** keep fainted pets in the battle roster ([35517dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/35517dd97a60281527fb74a6414e4331b417743b))
-* **expedition:** keep medicines out of battle and restrict turn commands to capsule throws ([e4fc992](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4fc9920662b68ccaddadaf31ce74c62c7f9d713))
-* **expedition:** keep the road backdrop visible while battles load ([25a57fb](https://github.com/arcadia-eternity/arcadia-eternity/commit/25a57fbb38f82a7c70090daa37b47805e770709b))
-* **expedition:** let allies equip newly learned moves ([757283f](https://github.com/arcadia-eternity/arcadia-eternity/commit/757283fa01be88b9bb4943dea588cd7bc229e159))
-* **expedition:** let players choose the recall recipient ([9f4a932](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f4a93270e0bce726b74343d59d8d869feef2ec5))
-* **expedition:** limit aptitude fruits to one selected stat ([060890d](https://github.com/arcadia-eternity/arcadia-eternity/commit/060890dcd86b2aa53fc9ea8008e01d0c28f10d6a))
-* **expedition:** limit post-battle capture and skip KO on catches ([028499a](https://github.com/arcadia-eternity/arcadia-eternity/commit/028499a63776e2e7d59ce67ff1a46983fea239bc))
-* **expedition:** match guest dialogue backgrounds to encounter locations ([49bdee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49bdee0a52f1adec2458a9097ffe3ed6ee007e7c))
-* **expedition:** max out the selected IV with supreme aptitude fruit ([d2a082e](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2a082e68bcc36433f7103c5bb3d4cc25632753a))
-* **expedition:** omit cleared contracts and blessings across checkpoint restores ([7e571e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e571e4334ff5ab4f4cf1d9bc41bab7ba0388691))
-* **expedition:** open road events without extra clicks ([5733b44](https://github.com/arcadia-eternity/arcadia-eternity/commit/5733b44addfafc2e690447856ccdfa9a51475d34))
-* **expedition:** persist aptitude fruit gains in the family collection ([8305432](https://github.com/arcadia-eternity/arcadia-eternity/commit/83054323909fe16f62af0fa89075ef2d921b7071))
-* **expedition:** pin Seven Purgatories 0.1.7 and load compiled evolution metadata ([3df013f](https://github.com/arcadia-eternity/arcadia-eternity/commit/3df013f808694f1399f270c1761f296aaac9ac4c))
-* **expedition:** preserve the selected lead between battles ([2685664](https://github.com/arcadia-eternity/arcadia-eternity/commit/2685664c573f5e0843a443cb65a5071dc531195c))
-* **expedition:** prevent repeat events and limit merchant visits to three random chapters ([954ac57](https://github.com/arcadia-eternity/arcadia-eternity/commit/954ac57539b4ec15c4900fd958fbed4142dc2413))
-* **expedition:** preview and confirm effort item use ([727f360](https://github.com/arcadia-eternity/arcadia-eternity/commit/727f360eeb4e84c35408af07d188f2d80b99c896))
-* **expedition:** recruit directly when the party has room ([1623879](https://github.com/arcadia-eternity/arcadia-eternity/commit/1623879e90e5853348204a57d6b4b2baa9a700c8))
-* **expedition:** redesign the flywheel chip icon ([8a57960](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a579608c987129f6776a4cc7b50364af6e12ce7))
-* **expedition:** restore missing encounter backgrounds ([91e3545](https://github.com/arcadia-eternity/arcadia-eternity/commit/91e35451aaec8ec22926defda63057ce206e993a))
-* **expedition:** retain the northern spirit sound using the verified original variant ([a9a0185](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9a0185a7454e908899386165065641acd8fdfc2))
-* **expedition:** return directly from notification skill editor ([3022560](https://github.com/arcadia-eternity/arcadia-eternity/commit/302256080d83d69dc0662e7c2c9d2a78589f0b06))
-* **expedition:** reuse base pack battle music and remove duplicate MP3s ([c721569](https://github.com/arcadia-eternity/arcadia-eternity/commit/c721569228146b8435467afd5a800c74979126ef))
-* **expedition:** show actual HP during preparation ([c4f9e7e](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4f9e7e02558b9e3978fd2093f1098f132ae65b3))
-* **expedition:** show dismissible growth notifications ([325c573](https://github.com/arcadia-eternity/arcadia-eternity/commit/325c573272cf7c43c3a5230f49bab10670335eae))
-* **expedition:** show hidden skill unlock conditions ([4c050fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/4c050faaa8bec34e63193542099258daf8ebf6ee))
-* **expedition:** show shared relics at team level ([e36cc95](https://github.com/arcadia-eternity/arcadia-eternity/commit/e36cc952db07a5af8ed338b1c898c27e797cdac5))
-* **expedition:** skip the battle loading screen ([5cef57c](https://github.com/arcadia-eternity/arcadia-eternity/commit/5cef57c406574d3abdb7d103ca1510eb38b6f8ff))
-* **expedition:** teach hidden moves through form-specific trials without level gates ([6f344f1](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f344f199cdbcda0d7211232f5ce03bf334a66b0))
-* **expedition:** update level fruit and nature potion artwork ([bc6e2ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc6e2ec795fb7c84be083c69f3c67fd8a9b45f04))
-* **expedition:** use original pack evolution levels and restore the party after guardian victories ([57d4deb](https://github.com/arcadia-eternity/arcadia-eternity/commit/57d4debe362212159184c18163a04920fd4b6e18))
-* **expedition:** use player and BiliToy nicknames in battle logs ([06c3589](https://github.com/arcadia-eternity/arcadia-eternity/commit/06c35896b0acddc1fc1997df23cb869ada95a7a3))
-* **expedition:** use the five supplied capsule item icons throughout the journey ([0705049](https://github.com/arcadia-eternity/arcadia-eternity/commit/0705049c7aa4312ec1a89e6a3a88f2f1dc783454))
-* honor Flash timeline hit flags and source frame rates ([2c7e712](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c7e712589b4dd6c94dbb2d00705482bdd56183a))
-* keep externally installed environments read-only ([bcf9eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcf9eae43b35b23ae31c00f5e6366bfa4349c2b7))
-* load bundled environment manifests from the desktop runtime ([2103759](https://github.com/arcadia-eternity/arcadia-eternity/commit/21037594d53194678cfc31fae5403c66be9a082a))
-* make package update checks manual ([1bee36e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bee36e4f18fb9178ff9d6d883575bf1b4bda8a6))
-* **matchmaking:** acknowledge queue before starting battle ([5b2a0a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b2a0a7ed8cb0902d936b8c1314b9ff1e572bfcd))
-* **matchmaking:** expire stalled battle startup ([65099a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/65099a789db3016db49d13289f3681bddaf75a10))
-* mirror pinned official resource assets ([196abb2](https://github.com/arcadia-eternity/arcadia-eternity/commit/196abb29e5a6feb4e13896dd60d51090d3fe01e7))
-* **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
-* preserve AI and private room battle flows ([3672d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/3672d54efb9a9f4209e50ab05c26ccaf4d39bb1d))
-* preserve management state during session recovery ([5430820](https://github.com/arcadia-eternity/arcadia-eternity/commit/5430820e74102a6af97a3c5c7fb131b0795dfa21))
-* publish the Flash cross-domain policy at the Fly website root ([ea79984](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea79984648103ee2844a29e96635434968a513dd))
-* refresh official environments before package updates ([1939bb3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1939bb34b5c200c90b48628a4169fa7d3b7f7dc4))
-* release official environment packages with the base pack ([4125a19](https://github.com/arcadia-eternity/arcadia-eternity/commit/4125a19c9ae6727a261d6e796adf7904f549eb6a))
-* **release:** align official pack ranges with the client major ([ea13ca6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea13ca60ccad0f6f17773187cef851633378d87e))
-* repair CI environment workflows ([b063ca9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b063ca9bce5a8bf838c9e92ad4ce621b0ffb71c0))
-* resolve shipped environment packages from releases ([fdc123d](https://github.com/arcadia-eternity/arcadia-eternity/commit/fdc123dc390ce001153d4964abdebf20cd0916ab))
-* restore environment regression checks ([9c12c2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c12c2c5a06a4e590d10b2c824868024e20c3596))
-* serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
-* **server:** bound connection and metrics shutdown and finish workspace cleanup ([36e6577](https://github.com/arcadia-eternity/arcadia-eternity/commit/36e6577cfbdb653263a297c3ceb18dd5872ed4f2))
-* **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
-* unify environment editing and dependency updates ([9b76ff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b76ff8b1be7ef920e611056a15ddd98e71a7d96))
-* **web-ui:** accept large environment catalogs and load Toy music from the resource CDN ([ef126b1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef126b1eaa5152b02c2ac554982018b5f53ac8df))
-* **web-ui:** clarify mark timers and keep short marks bright ([1a57840](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a5784044b4cd61350742d60f03c950858820f30))
-* **web-ui:** clear pending actions between battles and isolate worker reuse test ([5d9d08f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d9d08f60665de675ec134615ddd66d546b883ae))
-* **web-ui:** keep long replay logs within the battle dock ([a996e82](https://github.com/arcadia-eternity/arcadia-eternity/commit/a996e822f8e6c24118ca37e08be8f5356f31573b))
-* **web-ui:** keep selected names visible in author preview ([3d5307d](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d5307dd26e88239d0914a4c93a722277bf7df30))
-* **web-ui:** keep turn actions locked until battle playback finishes ([f160a49](https://github.com/arcadia-eternity/arcadia-eternity/commit/f160a49c9567b51eaec858acd57776f3e2d3384c))
-* **web-ui:** release a skill wait when its cast is replaced ([eb04470](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb044704a7e582e1570b753fdeaa38f470421946))
-* **web-ui:** return author preview battles to team setup ([ec9f255](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec9f255ddd5c33d2f3bb86b5e70969b15fee3801))
-* **web-ui:** serve expedition Toy archives and assets with allowed binary suffixes ([dcf2c7a](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcf2c7a451cb4b9631b0e600fb55d2c5e5b06116))
-* **web-ui:** skip absorb reactions on defeated pets ([a923982](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9239821dbe793b5260cddb12adf2e5fafb3b70e))
-* **web-ui:** wait for the active skill animation before recasting ([2f7a011](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f7a0117227ca0adee5a960baff6fc1712e2da50))
-* **web:** defer reserve portraits during local battle startup ([b510a03](https://github.com/arcadia-eternity/arcadia-eternity/commit/b510a03f74c0b484de4c46324f5fabf08461681f))
-* **web:** disable skills that exceed projected rage after switching ([41b7923](https://github.com/arcadia-eternity/arcadia-eternity/commit/41b7923a8c475424c108f702d6ac01710a84d580))
-* **web:** dismiss touch previews and keep battle controls clear ([39b1775](https://github.com/arcadia-eternity/arcadia-eternity/commit/39b1775c12cf0b270b8a69ffa5f37e5fc2899d29))
-* **web:** exclude the legacy pet player from client bundles ([5dd168d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dd168de20e0ed1824462f6e0aeee79c210c570a))
-* **web:** prepare incoming battle animations before pets slide in ([6931243](https://github.com/arcadia-eternity/arcadia-eternity/commit/6931243383ac701786f302be027930c56fb999b8))
-* **web:** recover player and management sessions across server restarts ([5de7c39](https://github.com/arcadia-eternity/arcadia-eternity/commit/5de7c399ce08175bc7ca48c1fe9c1ec80c56c29c))
-* **web:** refresh copied environment dependencies ([d6c0cb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6c0cb94807a6720de4e5976f2098a601c4815c9))
-* **web:** retry rate-limited room environment relay frames ([db544e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/db544e4d2c8d6b675b2e063fa8e777d9b552d06a))
-* **web:** unify room environment selection by version ([bbec8d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbec8d7e90847be22fa886bd97190df018abc233))
-* **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
-* **workshop:** follow source changes when updating environment dependencies ([f9e6a59](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9e6a59b6c333b10825d91053ed40be977960421))
-* **workshop:** support nested OPFS cache keys ([01d0851](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d085199c912a948602fe78f0b50ade24d62c9c))
-
+- **auth:** restore web logins across tabs on paired cross-site deployments ([34a2e5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/34a2e5d19fca2573d96f40d234ee4b55b9efbed6))
+- avoid workspace update authorization deadlocks ([850d44f](https://github.com/arcadia-eternity/arcadia-eternity/commit/850d44fd8038dc597a8f9726909a17afdd3cbe3e))
+- **base:** align battle descriptions with repair-server text and implemented effects ([14ca5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/14ca5fdac5fadbadae0d7691c0cce33b250ed0b5))
+- **base:** align judgment and poison healing reductions with descriptions ([2cf2f9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/2cf2f9fd1c9cea42a760626095f08ec2cb59c943))
+- **base:** apply flow marks before resolving the triggering hit ([cc03b88](https://github.com/arcadia-eternity/arcadia-eternity/commit/cc03b889d3771e973ac28d6a309531895a51351b))
+- **base:** bind weakness speed penalty to the creating mark ([42cf5fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/42cf5fab96488aea61c57fac7c41aa9cc4d74bb3))
+- **base:** consolidate shared skill variants ([925d922](https://github.com/arcadia-eternity/arcadia-eternity/commit/925d922f87116ce5617b7328fe7e3b7c902bacfe))
+- **base:** correct conditional mark ownership and sleep-triggered fear ([ecfb91f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecfb91f25756ecb185f374da3c820df61fc5341c))
+- **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
+- **base:** keep 奥黛丽 and 赫本 on separate acquisition lines ([75cb342](https://github.com/arcadia-eternity/arcadia-eternity/commit/75cb342220da1519c7da04ad8e3ee27782c4ec1e))
+- **base:** link specific marks in battle descriptions and reserve markName for generic terms ([0b0fab8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0b0fab86bf1da87dfda5e2f3605d13d5a663112f))
+- **base:** move weakness and status modifiers with transferred marks ([d5ce188](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5ce1885600bc8351b68275c2d3b533d31f5a6fc))
+- **base:** pin official community packs from npm across all shipped environments ([9e0314f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e0314ffecac7eabed707659219aca2bc2b41138))
+- **base:** preserve prerequisite marks and accumulated stacks across switches ([6aa048a](https://github.com/arcadia-eternity/arcadia-eternity/commit/6aa048a966b344fa476a2fd9646d5dfc17893bfe))
+- **base:** remove unused mark application helper after modifier migration ([42dae6c](https://github.com/arcadia-eternity/arcadia-eternity/commit/42dae6ca879ad53423829405890723706a3932bd))
+- **base:** restore mark icons and descriptions and remove unused marks ([997526c](https://github.com/arcadia-eternity/arcadia-eternity/commit/997526c04524dd43ad971315ea309595d2073fca))
+- **base:** scale secondary effect chances across multihit strikes ([91a8d4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/91a8d4f37fbe722f0f0c9e440c733c720422b4b3))
+- **base:** share abnormal immunity for 使命之火 and extend it with 针灸纹章 ([b77152d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b77152d03ff050e6a0b7e44515546c272ea62651))
+- **base:** ship golden zodiac 0.1.6 and record the seven purgatories release commit ([9355518](https://github.com/arcadia-eternity/arcadia-eternity/commit/9355518a6f9fcd7455a7ede1c627402878e2dc06))
+- **base:** unify rich text and mark references in Chinese battle descriptions ([9ad3a0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ad3a0d791ddd3950655e3e03dc566c9d4d6fa10))
+- **base:** update all three shipped environments to 6.13.2 and share expedition packs ([720d150](https://github.com/arcadia-eternity/arcadia-eternity/commit/720d15026dab8e9d847ad273ad5ab87123b467c6))
+- **battle:** assemble pinned modules from the verified environment snapshot ([465776a](https://github.com/arcadia-eternity/arcadia-eternity/commit/465776a914816bcc606fae65ad8fda83bc663524))
+- **battle:** award heart bonus to the transferred mark ([552fae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/552fae547a1f39d73808db5378ae688b713398d9))
+- **battle:** choose AI moves within projected rage after a knockout ([f7b15f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7b15f86c2604f6edec421b4eee04d97e276220a))
+- **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
+- **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
+- **battle:** export selection context for the author SDK reference ([b2b2db5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2b2db5db850d2bcb9fece66e441708e477d5ccf))
+- **battle:** fit health and rage bars to boss battle panels ([7fb4481](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fb448164ea420eab00b893ab7ab09ee289a9325))
+- **battle:** ignore stat stages in effect formulas while preserving mark bonuses ([f8395a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f8395a1d9782195d535277f6899f24cb50bb383f))
+- **battle:** increase shared worker session capacity ([fe49373](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe4937390cc2210c1da7f8161808e2f26c0d919b))
+- **battle:** keep selection window helpers within the native pack boundary ([39133ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/39133ed6cb9d19e565226585c225c144dfbf1c67))
+- **battle:** prepare the local effect sandbox before enabling battle start ([876c4ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/876c4ee64215b2cf5d218f040234a9504f459dd3))
+- **battle:** preserve stacking and enforce mark exclusivity on transfer ([28d8543](https://github.com/arcadia-eternity/arcadia-eternity/commit/28d8543c9800d1ccf501007d521cbf1d701352e4))
+- **battle:** recover ordered view updates and share spectator projections ([167281d](https://github.com/arcadia-eternity/arcadia-eternity/commit/167281dc806b4af9c7627dff0e1b54912a85cc4c))
+- **battle:** release unused prewarm leases without terminating shared workers ([ab81eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab81eae35aff13321ba54b1015eaf6b3be174bcb))
+- **battle:** separate default mark stacks from stack limits ([15528da](https://github.com/arcadia-eternity/arcadia-eternity/commit/15528da244ec005026dfa2c0901c11f5807b22cc))
+- **battle:** separate skill recipients from hit targets and effect owners ([5b977a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b977a7e8b94c8060071941803083aec13a4a7cf))
+- **battle:** settle grouped modifiers with exact decimal arithmetic ([0f3a7d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f3a7d4525ab3bbeef35cf8d06b11730f63946c4))
+- **battle:** share environment workers across sessions ([95e1104](https://github.com/arcadia-eternity/arcadia-eternity/commit/95e1104532b6cc7e02a2b13d28a6f218178aada8))
+- bound Unity decoding and preserve optional skins across installs, rooms and playback ([c100d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/c100d310a5232a4ede6199abcccddb2f74e1bec1))
+- **ci:** parallelize regression checks and decouple desktop packaging ([49481b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49481b078d70a65ad5e46d2f021f240e03c207c8))
+- **ci:** register the offline Electron builder as a Knip entry ([a5e59e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e59e3e203bd1e32a6d63f129a7d406a19e3b75))
+- **ci:** scope SDK validation and decouple regression checks from pack data ([0fa50b3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0fa50b3d44b8bac5d729bfc85907dd023f51c093))
+- **ci:** stabilize environment release regression checks ([5421ac4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5421ac462880ae2b5f55c08f74f28c929fba0648))
+- **ci:** stabilize workshop startup and test current environment rules ([f9eda31](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9eda3148032c49c823145e73b36589dbc97a392))
+- **ci:** track expedition build entries and remove unused effect re-exports ([773ea34](https://github.com/arcadia-eternity/arcadia-eternity/commit/773ea34512374161909a59ba5a88c64b08642394))
+- **client:** use the stable official battle server domain on web and desktop ([8f23e8b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f23e8b0672bbba4e947741b89c9f58873cb661f))
+- complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
+- **content:** align shipped random battle preparation across web, CLI and server ([0da6265](https://github.com/arcadia-eternity/arcadia-eternity/commit/0da62656a0600ba1b553968d9fbe3c7a1ca9e25b))
+- **content:** equip random battle emblems and upgrade bundled community packs ([80ce070](https://github.com/arcadia-eternity/arcadia-eternity/commit/80ce07053173db82306ec7bd66a26d38addef740))
+- **content:** guarantee climax hits and update bundled battle and expedition packs ([b5b0673](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5b0673b5a1e6b4a687a8844f573d7758a6dac9f))
+- **content:** recover workspace ownership after Linux reuses a PID on reboot ([07f9140](https://github.com/arcadia-eternity/arcadia-eternity/commit/07f914064d5586019f5d688102d1292c9a8c735b))
+- **content:** ship Golden Zodiac 0.1.5 in random battles ([55f1e8e](https://github.com/arcadia-eternity/arcadia-eternity/commit/55f1e8eaad8fe0498ff6a7b194f26dbf868473d1))
+- **desktop:** ad-hoc sign macOS apps and verify the distributed bundle ([895ea24](https://github.com/arcadia-eternity/arcadia-eternity/commit/895ea24ed29deefdc73337c9cada2ac7872a3d55))
+- **desktop:** bundle main process dependencies and verify release startup ([60cd08e](https://github.com/arcadia-eternity/arcadia-eternity/commit/60cd08eb1edc9d0b90737d2db04805db500f9a25))
+- **desktop:** include workshop runtime module in packaged apps ([d6dee89](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6dee8904e800f2c5d7aa7cf2a2f7df7c358b122))
+- **desktop:** restore platform- and variant-aware client updates ([283ea0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/283ea0c13f68398c0d1c1a563080b1681eee864e))
+- **desktop:** reuse identical content packages on reinstall ([0d960c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d960c3a3219d93ae78ede31aac32bd8ba59c1e0))
+- **desktop:** share differential updates with offline media installs ([e8cccdf](https://github.com/arcadia-eternity/arcadia-eternity/commit/e8cccdf84c67b5aa6950194967bc0dff24f29fef))
+- **docs:** fail on unresolved SDK imports and restore stat stage references ([3a15e1b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a15e1b96925b1fc639bbbee0b22e6670af58a7e))
+- **docs:** resolve schema exports and build creator docs in CI ([01d3802](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d38020665242e665fff24b81cc0aaab467e4b6))
+- **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
+- **expedition:** allow discarding incompatible saves ([0f43811](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f4381144eadaec44ea428720439b5a89cb9753c))
+- **expedition:** apply gems when selecting a move ([e216700](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2167005ae67880ecfa06b13a8d9f854e731fdf9))
+- **expedition:** build workspace dependencies before packaging Toy ([5547ceb](https://github.com/arcadia-eternity/arcadia-eternity/commit/5547ceb801db8d9e45b4b3c6974956e42c7a8190))
+- **expedition:** complete initial relic behavior and coverage ([8eac822](https://github.com/arcadia-eternity/arcadia-eternity/commit/8eac82228ebcca634253aa7e992d4be9d6d30484))
+- **expedition:** contain reward layout and reveal details on demand ([e4543ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4543ce5115071d7e394b2258dcdf9d6ff708313))
+- **expedition:** delay early encounters and randomize gaps between linked battles ([df6d63a](https://github.com/arcadia-eternity/arcadia-eternity/commit/df6d63a877628c5d961fcd5ab246f0f699468fe3))
+- **expedition:** dismiss resolved skill notifications ([f55fcc3](https://github.com/arcadia-eternity/arcadia-eternity/commit/f55fcc30f63d0656b2d987cc658915135559193a))
+- **expedition:** fill empty climax slots after missed level unlocks ([2ca745d](https://github.com/arcadia-eternity/arcadia-eternity/commit/2ca745d156e42b7e11eebfe867be0f5f74c1ed70))
+- **expedition:** fix the phantom icon ([3b2c85a](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b2c85a4713b8fad3c5b3566bb3044cefc9c2bb1))
+- **expedition:** fully restore teams between regions and trigger homebells at midpoints ([edde2a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/edde2a8a9832304d34ac2e98c00c3162f6ea202a))
+- **expedition:** grant family moves on non-egg recruits and verify collection routes ([7019bfc](https://github.com/arcadia-eternity/arcadia-eternity/commit/7019bfc9578e42f270c276facdaf6104dc1659ac))
+- **expedition:** group skill gems and describe partner gems in the archive ([3789652](https://github.com/arcadia-eternity/arcadia-eternity/commit/3789652ce62f1914f8e3fea625398d01aa73c3a2))
+- **expedition:** hide site navigation during battles ([077a544](https://github.com/arcadia-eternity/arcadia-eternity/commit/077a544a23f04ac0ca5456c107530aba3f8f9886))
+- **expedition:** increase basic potion healing to 35 HP ([f527054](https://github.com/arcadia-eternity/arcadia-eternity/commit/f527054a623d96b4aec7a020615cc15ad4fc3db0))
+- **expedition:** isolate Toy accounts and guard concurrent archive transfers ([889cff0](https://github.com/arcadia-eternity/arcadia-eternity/commit/889cff08ff404cb667dbb0f22373da52bc6d6f19))
+- **expedition:** keep camp recall interactive ([6bfd6e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/6bfd6e46a6688e65f4c1d54c80143cdb6bd6179e))
+- **expedition:** keep fainted pets in the battle roster ([35517dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/35517dd97a60281527fb74a6414e4331b417743b))
+- **expedition:** keep medicines out of battle and restrict turn commands to capsule throws ([e4fc992](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4fc9920662b68ccaddadaf31ce74c62c7f9d713))
+- **expedition:** keep the road backdrop visible while battles load ([25a57fb](https://github.com/arcadia-eternity/arcadia-eternity/commit/25a57fbb38f82a7c70090daa37b47805e770709b))
+- **expedition:** let allies equip newly learned moves ([757283f](https://github.com/arcadia-eternity/arcadia-eternity/commit/757283fa01be88b9bb4943dea588cd7bc229e159))
+- **expedition:** let players choose the recall recipient ([9f4a932](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f4a93270e0bce726b74343d59d8d869feef2ec5))
+- **expedition:** limit aptitude fruits to one selected stat ([060890d](https://github.com/arcadia-eternity/arcadia-eternity/commit/060890dcd86b2aa53fc9ea8008e01d0c28f10d6a))
+- **expedition:** limit post-battle capture and skip KO on catches ([028499a](https://github.com/arcadia-eternity/arcadia-eternity/commit/028499a63776e2e7d59ce67ff1a46983fea239bc))
+- **expedition:** match guest dialogue backgrounds to encounter locations ([49bdee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49bdee0a52f1adec2458a9097ffe3ed6ee007e7c))
+- **expedition:** max out the selected IV with supreme aptitude fruit ([d2a082e](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2a082e68bcc36433f7103c5bb3d4cc25632753a))
+- **expedition:** omit cleared contracts and blessings across checkpoint restores ([7e571e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e571e4334ff5ab4f4cf1d9bc41bab7ba0388691))
+- **expedition:** open road events without extra clicks ([5733b44](https://github.com/arcadia-eternity/arcadia-eternity/commit/5733b44addfafc2e690447856ccdfa9a51475d34))
+- **expedition:** persist aptitude fruit gains in the family collection ([8305432](https://github.com/arcadia-eternity/arcadia-eternity/commit/83054323909fe16f62af0fa89075ef2d921b7071))
+- **expedition:** pin Seven Purgatories 0.1.7 and load compiled evolution metadata ([3df013f](https://github.com/arcadia-eternity/arcadia-eternity/commit/3df013f808694f1399f270c1761f296aaac9ac4c))
+- **expedition:** preserve the selected lead between battles ([2685664](https://github.com/arcadia-eternity/arcadia-eternity/commit/2685664c573f5e0843a443cb65a5071dc531195c))
+- **expedition:** prevent repeat events and limit merchant visits to three random chapters ([954ac57](https://github.com/arcadia-eternity/arcadia-eternity/commit/954ac57539b4ec15c4900fd958fbed4142dc2413))
+- **expedition:** preview and confirm effort item use ([727f360](https://github.com/arcadia-eternity/arcadia-eternity/commit/727f360eeb4e84c35408af07d188f2d80b99c896))
+- **expedition:** recruit directly when the party has room ([1623879](https://github.com/arcadia-eternity/arcadia-eternity/commit/1623879e90e5853348204a57d6b4b2baa9a700c8))
+- **expedition:** redesign the flywheel chip icon ([8a57960](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a579608c987129f6776a4cc7b50364af6e12ce7))
+- **expedition:** restore missing encounter backgrounds ([91e3545](https://github.com/arcadia-eternity/arcadia-eternity/commit/91e35451aaec8ec22926defda63057ce206e993a))
+- **expedition:** retain the northern spirit sound using the verified original variant ([a9a0185](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9a0185a7454e908899386165065641acd8fdfc2))
+- **expedition:** return directly from notification skill editor ([3022560](https://github.com/arcadia-eternity/arcadia-eternity/commit/302256080d83d69dc0662e7c2c9d2a78589f0b06))
+- **expedition:** reuse base pack battle music and remove duplicate MP3s ([c721569](https://github.com/arcadia-eternity/arcadia-eternity/commit/c721569228146b8435467afd5a800c74979126ef))
+- **expedition:** show actual HP during preparation ([c4f9e7e](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4f9e7e02558b9e3978fd2093f1098f132ae65b3))
+- **expedition:** show dismissible growth notifications ([325c573](https://github.com/arcadia-eternity/arcadia-eternity/commit/325c573272cf7c43c3a5230f49bab10670335eae))
+- **expedition:** show hidden skill unlock conditions ([4c050fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/4c050faaa8bec34e63193542099258daf8ebf6ee))
+- **expedition:** show shared relics at team level ([e36cc95](https://github.com/arcadia-eternity/arcadia-eternity/commit/e36cc952db07a5af8ed338b1c898c27e797cdac5))
+- **expedition:** skip the battle loading screen ([5cef57c](https://github.com/arcadia-eternity/arcadia-eternity/commit/5cef57c406574d3abdb7d103ca1510eb38b6f8ff))
+- **expedition:** teach hidden moves through form-specific trials without level gates ([6f344f1](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f344f199cdbcda0d7211232f5ce03bf334a66b0))
+- **expedition:** update level fruit and nature potion artwork ([bc6e2ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc6e2ec795fb7c84be083c69f3c67fd8a9b45f04))
+- **expedition:** use original pack evolution levels and restore the party after guardian victories ([57d4deb](https://github.com/arcadia-eternity/arcadia-eternity/commit/57d4debe362212159184c18163a04920fd4b6e18))
+- **expedition:** use player and BiliToy nicknames in battle logs ([06c3589](https://github.com/arcadia-eternity/arcadia-eternity/commit/06c35896b0acddc1fc1997df23cb869ada95a7a3))
+- **expedition:** use the five supplied capsule item icons throughout the journey ([0705049](https://github.com/arcadia-eternity/arcadia-eternity/commit/0705049c7aa4312ec1a89e6a3a88f2f1dc783454))
+- honor Flash timeline hit flags and source frame rates ([2c7e712](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c7e712589b4dd6c94dbb2d00705482bdd56183a))
+- keep externally installed environments read-only ([bcf9eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcf9eae43b35b23ae31c00f5e6366bfa4349c2b7))
+- load bundled environment manifests from the desktop runtime ([2103759](https://github.com/arcadia-eternity/arcadia-eternity/commit/21037594d53194678cfc31fae5403c66be9a082a))
+- make package update checks manual ([1bee36e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bee36e4f18fb9178ff9d6d883575bf1b4bda8a6))
+- **matchmaking:** acknowledge queue before starting battle ([5b2a0a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b2a0a7ed8cb0902d936b8c1314b9ff1e572bfcd))
+- **matchmaking:** expire stalled battle startup ([65099a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/65099a789db3016db49d13289f3681bddaf75a10))
+- mirror pinned official resource assets ([196abb2](https://github.com/arcadia-eternity/arcadia-eternity/commit/196abb29e5a6feb4e13896dd60d51090d3fe01e7))
+- **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
+- preserve AI and private room battle flows ([3672d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/3672d54efb9a9f4209e50ab05c26ccaf4d39bb1d))
+- preserve management state during session recovery ([5430820](https://github.com/arcadia-eternity/arcadia-eternity/commit/5430820e74102a6af97a3c5c7fb131b0795dfa21))
+- publish the Flash cross-domain policy at the Fly website root ([ea79984](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea79984648103ee2844a29e96635434968a513dd))
+- refresh official environments before package updates ([1939bb3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1939bb34b5c200c90b48628a4169fa7d3b7f7dc4))
+- release official environment packages with the base pack ([4125a19](https://github.com/arcadia-eternity/arcadia-eternity/commit/4125a19c9ae6727a261d6e796adf7904f549eb6a))
+- **release:** align official pack ranges with the client major ([ea13ca6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea13ca60ccad0f6f17773187cef851633378d87e))
+- repair CI environment workflows ([b063ca9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b063ca9bce5a8bf838c9e92ad4ce621b0ffb71c0))
+- resolve shipped environment packages from releases ([fdc123d](https://github.com/arcadia-eternity/arcadia-eternity/commit/fdc123dc390ce001153d4964abdebf20cd0916ab))
+- restore environment regression checks ([9c12c2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c12c2c5a06a4e590d10b2c824868024e20c3596))
+- serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
+- **server:** bound connection and metrics shutdown and finish workspace cleanup ([36e6577](https://github.com/arcadia-eternity/arcadia-eternity/commit/36e6577cfbdb653263a297c3ceb18dd5872ed4f2))
+- **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
+- unify environment editing and dependency updates ([9b76ff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b76ff8b1be7ef920e611056a15ddd98e71a7d96))
+- **web-ui:** accept large environment catalogs and load Toy music from the resource CDN ([ef126b1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef126b1eaa5152b02c2ac554982018b5f53ac8df))
+- **web-ui:** clarify mark timers and keep short marks bright ([1a57840](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a5784044b4cd61350742d60f03c950858820f30))
+- **web-ui:** clear pending actions between battles and isolate worker reuse test ([5d9d08f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d9d08f60665de675ec134615ddd66d546b883ae))
+- **web-ui:** keep long replay logs within the battle dock ([a996e82](https://github.com/arcadia-eternity/arcadia-eternity/commit/a996e822f8e6c24118ca37e08be8f5356f31573b))
+- **web-ui:** keep selected names visible in author preview ([3d5307d](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d5307dd26e88239d0914a4c93a722277bf7df30))
+- **web-ui:** keep turn actions locked until battle playback finishes ([f160a49](https://github.com/arcadia-eternity/arcadia-eternity/commit/f160a49c9567b51eaec858acd57776f3e2d3384c))
+- **web-ui:** release a skill wait when its cast is replaced ([eb04470](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb044704a7e582e1570b753fdeaa38f470421946))
+- **web-ui:** return author preview battles to team setup ([ec9f255](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec9f255ddd5c33d2f3bb86b5e70969b15fee3801))
+- **web-ui:** serve expedition Toy archives and assets with allowed binary suffixes ([dcf2c7a](https://github.com/arcadia-eternity/arcadia-eternity/commit/dcf2c7a451cb4b9631b0e600fb55d2c5e5b06116))
+- **web-ui:** skip absorb reactions on defeated pets ([a923982](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9239821dbe793b5260cddb12adf2e5fafb3b70e))
+- **web-ui:** wait for the active skill animation before recasting ([2f7a011](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f7a0117227ca0adee5a960baff6fc1712e2da50))
+- **web:** defer reserve portraits during local battle startup ([b510a03](https://github.com/arcadia-eternity/arcadia-eternity/commit/b510a03f74c0b484de4c46324f5fabf08461681f))
+- **web:** disable skills that exceed projected rage after switching ([41b7923](https://github.com/arcadia-eternity/arcadia-eternity/commit/41b7923a8c475424c108f702d6ac01710a84d580))
+- **web:** dismiss touch previews and keep battle controls clear ([39b1775](https://github.com/arcadia-eternity/arcadia-eternity/commit/39b1775c12cf0b270b8a69ffa5f37e5fc2899d29))
+- **web:** exclude the legacy pet player from client bundles ([5dd168d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dd168de20e0ed1824462f6e0aeee79c210c570a))
+- **web:** prepare incoming battle animations before pets slide in ([6931243](https://github.com/arcadia-eternity/arcadia-eternity/commit/6931243383ac701786f302be027930c56fb999b8))
+- **web:** recover player and management sessions across server restarts ([5de7c39](https://github.com/arcadia-eternity/arcadia-eternity/commit/5de7c399ce08175bc7ca48c1fe9c1ec80c56c29c))
+- **web:** refresh copied environment dependencies ([d6c0cb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6c0cb94807a6720de4e5976f2098a601c4815c9))
+- **web:** retry rate-limited room environment relay frames ([db544e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/db544e4d2c8d6b675b2e063fa8e777d9b552d06a))
+- **web:** unify room environment selection by version ([bbec8d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbec8d7e90847be22fa886bd97190df018abc233))
+- **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
+- **workshop:** follow source changes when updating environment dependencies ([f9e6a59](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9e6a59b6c333b10825d91053ed40be977960421))
+- **workshop:** support nested OPFS cache keys ([01d0851](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d085199c912a948602fe78f0b50ade24d62c9c))
 
 ### ⚡ Performance Improvements
 
-* **battle:** exclude unused QuickJS WASM variants from client builds ([e6e5ee8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e6e5ee8c36ca86b6254ca1799fbcb231cd31d5a5))
-* **server:** run trusted official package effects natively in battle workers ([c30adaa](https://github.com/arcadia-eternity/arcadia-eternity/commit/c30adaaa7d7a5fb9eb7c269edaa7415a5e085de6))
-* **server:** validate identical official environment dependencies once per base selection ([5d1d7c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d1d7c2bfc77c1acfcc3cd43bee49c479c40f0f2))
-* smooth battle playback, preload mark icons and streamline desktop startup ([94eb120](https://github.com/arcadia-eternity/arcadia-eternity/commit/94eb120be2e97e6a290a979b1dc1933be26b257b))
-* streamline environment delivery, client startup and battle media loading ([b2aae17](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2aae17d7578f668db66afd4c28893bb7862dd99))
-* **web-ui:** prefer hardware WebGPU for transparent SWF playback ([061cfe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/061cfe04c3aae579033e82baaece7c80511ef67e))
-* **web-ui:** serve bundled archives as binary assets and share battle worker code ([d9d52e8](https://github.com/arcadia-eternity/arcadia-eternity/commit/d9d52e8a9cb2a14e05eecd4d356774240f931229))
-* **web-ui:** split desktop routes and trim offline stores and expedition metadata ([48aa572](https://github.com/arcadia-eternity/arcadia-eternity/commit/48aa572bc6aecc5de9d9e744d7a94ca19c78d409))
-* **web-ui:** trim Git diff grammars and exclude online routes from static builds ([3cf29ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/3cf29ceae98e910a142bd13e678fa7844b996e48))
-* **web:** adapt media preloading to network quality and player activity ([574c527](https://github.com/arcadia-eternity/arcadia-eternity/commit/574c527ce17514c2e0a24136032c86c8242698e5))
-* **web:** limit memory retained by disk-backed media downloads ([bc2273f](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc2273f073908ca88fd77e85c0c2ec231d0ea0ef))
-* **web:** reduce image, audio and animation memory use across clients ([aecb2d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/aecb2d34f41b60461aaafcbd5533fbc6861fb816))
-* **web:** warm local team media from disk even when offline ([037e7f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/037e7f5416f7dcadd8561f74daf2d1022ca57eee))
-
+- **battle:** exclude unused QuickJS WASM variants from client builds ([e6e5ee8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e6e5ee8c36ca86b6254ca1799fbcb231cd31d5a5))
+- **server:** run trusted official package effects natively in battle workers ([c30adaa](https://github.com/arcadia-eternity/arcadia-eternity/commit/c30adaaa7d7a5fb9eb7c269edaa7415a5e085de6))
+- **server:** validate identical official environment dependencies once per base selection ([5d1d7c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d1d7c2bfc77c1acfcc3cd43bee49c479c40f0f2))
+- smooth battle playback, preload mark icons and streamline desktop startup ([94eb120](https://github.com/arcadia-eternity/arcadia-eternity/commit/94eb120be2e97e6a290a979b1dc1933be26b257b))
+- streamline environment delivery, client startup and battle media loading ([b2aae17](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2aae17d7578f668db66afd4c28893bb7862dd99))
+- **web-ui:** prefer hardware WebGPU for transparent SWF playback ([061cfe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/061cfe04c3aae579033e82baaece7c80511ef67e))
+- **web-ui:** serve bundled archives as binary assets and share battle worker code ([d9d52e8](https://github.com/arcadia-eternity/arcadia-eternity/commit/d9d52e8a9cb2a14e05eecd4d356774240f931229))
+- **web-ui:** split desktop routes and trim offline stores and expedition metadata ([48aa572](https://github.com/arcadia-eternity/arcadia-eternity/commit/48aa572bc6aecc5de9d9e744d7a94ca19c78d409))
+- **web-ui:** trim Git diff grammars and exclude online routes from static builds ([3cf29ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/3cf29ceae98e910a142bd13e678fa7844b996e48))
+- **web:** adapt media preloading to network quality and player activity ([574c527](https://github.com/arcadia-eternity/arcadia-eternity/commit/574c527ce17514c2e0a24136032c86c8242698e5))
+- **web:** limit memory retained by disk-backed media downloads ([bc2273f](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc2273f073908ca88fd77e85c0c2ec231d0ea0ef))
+- **web:** reduce image, audio and animation memory use across clients ([aecb2d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/aecb2d34f41b60461aaafcbd5533fbc6861fb816))
+- **web:** warm local team media from disk even when offline ([037e7f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/037e7f5416f7dcadd8561f74daf2d1022ca57eee))
 
 ### 📚 Documentation
 
-* **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
-* **content-dev:** clarify stat stage handling in the Seer 2 recreation skill ([bc01f17](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc01f17019319c6acf75563f6451a19391a8fb38))
-* **expedition:** record release coverage and wire the existing checks into CI ([37ebe67](https://github.com/arcadia-eternity/arcadia-eternity/commit/37ebe67813b288623350b5f59ee9fd80d329896f))
-* **expedition:** track individual release requirements and independent review findings ([3567f62](https://github.com/arcadia-eternity/arcadia-eternity/commit/3567f62d2c4b9fb8ce12bc21319888b11a9e4d33))
-* remove obsolete mark prerequisites index ([d7c9d1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7c9d1ca96445b17e031e0685c4bb8a7751435e5))
-* **skill:** capture battle modifier and turn order lessons ([bdba501](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdba50143d0a2eb57f1054a63cc69dd53a590c4a))
-
+- **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
+- **content-dev:** clarify stat stage handling in the Seer 2 recreation skill ([bc01f17](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc01f17019319c6acf75563f6451a19391a8fb38))
+- **expedition:** record release coverage and wire the existing checks into CI ([37ebe67](https://github.com/arcadia-eternity/arcadia-eternity/commit/37ebe67813b288623350b5f59ee9fd80d329896f))
+- **expedition:** track individual release requirements and independent review findings ([3567f62](https://github.com/arcadia-eternity/arcadia-eternity/commit/3567f62d2c4b9fb8ce12bc21319888b11a9e4d33))
+- remove obsolete mark prerequisites index ([d7c9d1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7c9d1ca96445b17e031e0685c4bb8a7751435e5))
+- **skill:** capture battle modifier and turn order lessons ([bdba501](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdba50143d0a2eb57f1054a63cc69dd53a590c4a))
 
 ### ♻️ Code Refactoring
 
-* **base:** apply emblem bonuses to skill instances and distinguish mark recipients from appliers ([4ff544c](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ff544ca36ff2a8caf272d5642fd423511606470))
-* **base:** keep consecutive flying history on the ability instance ([dac1eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/dac1eb6bc65372ab04927dfed1061af9e88f2041))
-* **base:** organize content by species family and share media resources ([839760e](https://github.com/arcadia-eternity/arcadia-eternity/commit/839760ee214c9e539cd8bdd0dc0bf03ef4ea074c))
-* **base:** organize effects by series and share battle mechanics ([6a0bbd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/6a0bbd7f48cbef1abf9314a1a8cc47703bea7d0c))
-* **battle:** delegate player decisions to composable battle policies ([076609e](https://github.com/arcadia-eternity/arcadia-eternity/commit/076609ee46ae300d887894dc91e8b48b078ef4fd))
-* **battle:** keep previous miss history on skill instances ([aae9e97](https://github.com/arcadia-eternity/arcadia-eternity/commit/aae9e974cf1c4abf2bde8b38c6c4c6c14fa7c707))
-* **battle:** share action windows across turn and switch decisions ([a070b42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a070b428f3c540f7c9ba575b8b207e3a44ca5b88))
-* **battle:** share attribute, config, modifier and state primitives outside combat ([4b80d26](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b80d268b4d3ec8a2997f0b733da44dee8b2ebc8))
-* **battle:** share phase execution and lifecycle across hosts ([8e4ed14](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e4ed1446e160e1048b9f035683f32895626a359))
-* **battle:** store consecutive skill uses on skill instances ([aca93dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/aca93dcac4aad96de468eaa9f386f0dd5d909a52))
-* **battle:** use action windows for team selection ([fbc5ba6](https://github.com/arcadia-eternity/arcadia-eternity/commit/fbc5ba66fe7081224f4f424841527a9a59bda241))
-* **battle:** use policy objects and isolate decision RNG per seat ([45aa7f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/45aa7f6c5e6364fbe0986a3af3eb32e1f69d6f1a))
-* centralize official environment updates ([7bb9c3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bb9c3f000097d934e0d1c8e39dd0c05cb61ca0e))
-* **expedition:** assemble host mechanics and the read-only index from one definition ([3f3cce0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3f3cce01ddc5263e055e3f711b7ae259d06a5ac0))
-* **expedition:** derive gem eligibility from native effect metadata ([4eb3458](https://github.com/arcadia-eternity/arcadia-eternity/commit/4eb34586db78aa5640e7f4612875912b2f0f939c))
-* **expedition:** package dedicated media and battle effects ([a08ba69](https://github.com/arcadia-eternity/arcadia-eternity/commit/a08ba693f616c103b36fb89f76375467b0b20e95))
-* **pack-loader:** remove pack-lock.yaml support ([0854369](https://github.com/arcadia-eternity/arcadia-eternity/commit/0854369cdcbf5a3a2be8e2ffd7cb8a7029865de4))
-* **protocol:** centralize online version and environment routes ([b4ef7fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4ef7fd73594ced59f4ba1c7d28c259ad73bbb17))
-* replace TypeBox with Zod across the workspace ([c6833d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6833d4e7b95f6320f52d2b225ad5f764157f8c9))
-* **web:** load effect metadata from environments ([c93a3e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c93a3e766454475a9bf087b4594704c4ce82ecdd))
-* **web:** split battle page lifecycles and expose a post-battle slot ([9bb9960](https://github.com/arcadia-eternity/arcadia-eternity/commit/9bb9960c3fe9acdd20ed0726da2ef584d79f2b7a))
-* **workshop:** remove standalone browser installer page ([f79ef13](https://github.com/arcadia-eternity/arcadia-eternity/commit/f79ef13223252a13d2dd02a2f4cf8ed43872f9e7))
-* **workshop:** share lock graph reader ([fb45b78](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb45b784d3fe4d8f3bcf9e0f2245fb5fdb047ab0))
+- **base:** apply emblem bonuses to skill instances and distinguish mark recipients from appliers ([4ff544c](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ff544ca36ff2a8caf272d5642fd423511606470))
+- **base:** keep consecutive flying history on the ability instance ([dac1eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/dac1eb6bc65372ab04927dfed1061af9e88f2041))
+- **base:** organize content by species family and share media resources ([839760e](https://github.com/arcadia-eternity/arcadia-eternity/commit/839760ee214c9e539cd8bdd0dc0bf03ef4ea074c))
+- **base:** organize effects by series and share battle mechanics ([6a0bbd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/6a0bbd7f48cbef1abf9314a1a8cc47703bea7d0c))
+- **battle:** delegate player decisions to composable battle policies ([076609e](https://github.com/arcadia-eternity/arcadia-eternity/commit/076609ee46ae300d887894dc91e8b48b078ef4fd))
+- **battle:** keep previous miss history on skill instances ([aae9e97](https://github.com/arcadia-eternity/arcadia-eternity/commit/aae9e974cf1c4abf2bde8b38c6c4c6c14fa7c707))
+- **battle:** share action windows across turn and switch decisions ([a070b42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a070b428f3c540f7c9ba575b8b207e3a44ca5b88))
+- **battle:** share attribute, config, modifier and state primitives outside combat ([4b80d26](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b80d268b4d3ec8a2997f0b733da44dee8b2ebc8))
+- **battle:** share phase execution and lifecycle across hosts ([8e4ed14](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e4ed1446e160e1048b9f035683f32895626a359))
+- **battle:** store consecutive skill uses on skill instances ([aca93dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/aca93dcac4aad96de468eaa9f386f0dd5d909a52))
+- **battle:** use action windows for team selection ([fbc5ba6](https://github.com/arcadia-eternity/arcadia-eternity/commit/fbc5ba66fe7081224f4f424841527a9a59bda241))
+- **battle:** use policy objects and isolate decision RNG per seat ([45aa7f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/45aa7f6c5e6364fbe0986a3af3eb32e1f69d6f1a))
+- centralize official environment updates ([7bb9c3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bb9c3f000097d934e0d1c8e39dd0c05cb61ca0e))
+- **expedition:** assemble host mechanics and the read-only index from one definition ([3f3cce0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3f3cce01ddc5263e055e3f711b7ae259d06a5ac0))
+- **expedition:** derive gem eligibility from native effect metadata ([4eb3458](https://github.com/arcadia-eternity/arcadia-eternity/commit/4eb34586db78aa5640e7f4612875912b2f0f939c))
+- **expedition:** package dedicated media and battle effects ([a08ba69](https://github.com/arcadia-eternity/arcadia-eternity/commit/a08ba693f616c103b36fb89f76375467b0b20e95))
+- **pack-loader:** remove pack-lock.yaml support ([0854369](https://github.com/arcadia-eternity/arcadia-eternity/commit/0854369cdcbf5a3a2be8e2ffd7cb8a7029865de4))
+- **protocol:** centralize online version and environment routes ([b4ef7fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4ef7fd73594ced59f4ba1c7d28c259ad73bbb17))
+- replace TypeBox with Zod across the workspace ([c6833d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6833d4e7b95f6320f52d2b225ad5f764157f8c9))
+- **web:** load effect metadata from environments ([c93a3e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c93a3e766454475a9bf087b4594704c4ce82ecdd))
+- **web:** split battle page lifecycles and expose a post-battle slot ([9bb9960](https://github.com/arcadia-eternity/arcadia-eternity/commit/9bb9960c3fe9acdd20ed0726da2ef584d79f2b7a))
+- **workshop:** remove standalone browser installer page ([f79ef13](https://github.com/arcadia-eternity/arcadia-eternity/commit/f79ef13223252a13d2dd02a2f4cf8ed43872f9e7))
+- **workshop:** share lock graph reader ([fb45b78](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb45b784d3fe4d8f3bcf9e0f2245fb5fdb047ab0))
 
 ## [6.30.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.3...arcadia-eternity-v6.30.4) (2026-12-18)
 
-
 ### 🐛 Bug Fixes
 
-* **web-ui:** release a skill wait when its cast is replaced ([90ca454](https://github.com/arcadia-eternity/arcadia-eternity/commit/90ca454d4c7e162a62617d95eca40390906f38bd))
+- **web-ui:** release a skill wait when its cast is replaced ([90ca454](https://github.com/arcadia-eternity/arcadia-eternity/commit/90ca454d4c7e162a62617d95eca40390906f38bd))
 
 ## [6.30.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.2...arcadia-eternity-v6.30.3) (2026-12-17)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** align judgment and poison healing reductions with descriptions ([a831ad5](https://github.com/arcadia-eternity/arcadia-eternity/commit/a831ad5e5f93a91de911e4afde76d8b60ef71914))
-* **base:** correct conditional mark ownership and sleep-triggered fear ([9c67401](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c674016bad39dd9e5ea99dc0cff9cfa962d6433))
-
+- **base:** align judgment and poison healing reductions with descriptions ([a831ad5](https://github.com/arcadia-eternity/arcadia-eternity/commit/a831ad5e5f93a91de911e4afde76d8b60ef71914))
+- **base:** correct conditional mark ownership and sleep-triggered fear ([9c67401](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c674016bad39dd9e5ea99dc0cff9cfa962d6433))
 
 ### ⚡ Performance Improvements
 
-* **server:** run trusted official package effects natively in battle workers ([e708910](https://github.com/arcadia-eternity/arcadia-eternity/commit/e708910f99a1de37051761c7e8130f7483ccab3c))
+- **server:** run trusted official package effects natively in battle workers ([e708910](https://github.com/arcadia-eternity/arcadia-eternity/commit/e708910f99a1de37051761c7e8130f7483ccab3c))
 
 ## [6.30.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.1...arcadia-eternity-v6.30.2) (2026-12-17)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** keep selection window helpers within the native pack boundary ([f62f5f9](https://github.com/arcadia-eternity/arcadia-eternity/commit/f62f5f97d296962975e4a796d92c2b9f139a6da6))
-* **client:** use the stable official battle server domain on web and desktop ([4d667e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d667e6b599909aa91ddd8bcd8fc72cf0f49e0ed))
+- **battle:** keep selection window helpers within the native pack boundary ([f62f5f9](https://github.com/arcadia-eternity/arcadia-eternity/commit/f62f5f97d296962975e4a796d92c2b9f139a6da6))
+- **client:** use the stable official battle server domain on web and desktop ([4d667e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d667e6b599909aa91ddd8bcd8fc72cf0f49e0ed))
 
 ## [6.30.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.30.0...arcadia-eternity-v6.30.1) (2026-12-16)
 
-
 ### 🐛 Bug Fixes
 
-* **workshop:** follow source changes when updating environment dependencies ([6f60807](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f6080736ec91755f169450621cd2e94c46ab21d))
+- **workshop:** follow source changes when updating environment dependencies ([6f60807](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f6080736ec91755f169450621cd2e94c46ab21d))
 
 ## [6.30.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.29.0...arcadia-eternity-v6.30.0) (2026-12-16)
 
-
 ### ✨ Features
 
-* **base:** ship the random battle community roster in default and training environments ([59a5122](https://github.com/arcadia-eternity/arcadia-eternity/commit/59a51225e6d96c6df80e7583e6f6405e7d111e9b))
-
+- **base:** ship the random battle community roster in default and training environments ([59a5122](https://github.com/arcadia-eternity/arcadia-eternity/commit/59a51225e6d96c6df80e7583e6f6405e7d111e9b))
 
 ### 🐛 Bug Fixes
 
-* **base:** pin official community packs from npm across all shipped environments ([7120f0e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7120f0e0bd15ed4009ba5999bf36f31ccd6c5e49))
-* **base:** preserve prerequisite marks and accumulated stacks across switches ([fef92bf](https://github.com/arcadia-eternity/arcadia-eternity/commit/fef92bf738104f5df2fdaf1c4fed052f880a8e6c))
-* **base:** ship golden zodiac 0.1.6 and record the seven purgatories release commit ([3feb450](https://github.com/arcadia-eternity/arcadia-eternity/commit/3feb450f278a97ff7b038f6d4b040544730f2744))
-
+- **base:** pin official community packs from npm across all shipped environments ([7120f0e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7120f0e0bd15ed4009ba5999bf36f31ccd6c5e49))
+- **base:** preserve prerequisite marks and accumulated stacks across switches ([fef92bf](https://github.com/arcadia-eternity/arcadia-eternity/commit/fef92bf738104f5df2fdaf1c4fed052f880a8e6c))
+- **base:** ship golden zodiac 0.1.6 and record the seven purgatories release commit ([3feb450](https://github.com/arcadia-eternity/arcadia-eternity/commit/3feb450f278a97ff7b038f6d4b040544730f2744))
 
 ### ⚡ Performance Improvements
 
-* **server:** validate identical official environment dependencies once per base selection ([8adf793](https://github.com/arcadia-eternity/arcadia-eternity/commit/8adf7932e397ed7545abee6192cf8907fef9e597))
+- **server:** validate identical official environment dependencies once per base selection ([8adf793](https://github.com/arcadia-eternity/arcadia-eternity/commit/8adf7932e397ed7545abee6192cf8907fef9e597))
 
 ## [6.29.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.28.1...arcadia-eternity-v6.29.0) (2026-12-16)
 
-
 ### ✨ Features
 
-* **battle:** add percentage healing and damage reflection and refine stat stage matching ([2950be5](https://github.com/arcadia-eternity/arcadia-eternity/commit/2950be5ff04de550668e5d602a8a044eae189f1f))
-* **battle:** apply continuous modifiers to matching skills and mark switch rules ([d968044](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96804486b983d0251cf57f38f0ad4b5fd61794a))
-* **battle:** apply scoped event modifiers to marks, healing and damage ([3325082](https://github.com/arcadia-eternity/arcadia-eternity/commit/3325082d28dea0e18007890d1fdb710bc7d49da1))
-* **battle:** complete base effect operation metadata and apply experience modifiers ([9750534](https://github.com/arcadia-eternity/arcadia-eternity/commit/9750534917c0a72606b82efac62c4224ff353b93))
-* **battle:** derive skill mark relations from selectors and effect declarations ([1867bff](https://github.com/arcadia-eternity/arcadia-eternity/commit/1867bff9057f78f916a40d0993cfbd3e2709e20b))
-* **battle:** expose skill parameters and tune mark gains and costs by mark ID ([d5654d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5654d4408777656ffc587b0892d9271f4025b4b))
-* **battle:** filter effect parameters and modifiers by operation ([e71acc9](https://github.com/arcadia-eternity/arcadia-eternity/commit/e71acc9b39fdc677702eaa974d1a29838b8dcd87))
-* **battle:** infer effect parameters and roles from numeric inputs ([b31c44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b31c44afeefb767d181cec9d4d84da96dbee8843))
-* **battle:** let effects declare a direct victory with ops.win() ([2815d61](https://github.com/arcadia-eternity/arcadia-eternity/commit/2815d61ecf6b3a12aec0b2530545e3195ba65059))
-* **battle:** match skill mark relations by category and complete base pack coverage ([42d352a](https://github.com/arcadia-eternity/arcadia-eternity/commit/42d352af08e4203b7b20ec4ba23ba6cd566fa07b))
-* **battle:** match skill parameter modifiers by mark relation and role ([b88048a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88048acd773e99b33f607388c5d618bbc2d655d))
-* **battle:** query authored operations on skills and marks and match modifiers ([bfefc23](https://github.com/arcadia-eternity/arcadia-eternity/commit/bfefc23ec5c5af6e6b0701d943ec18af736b0c2d))
-* **battle:** scope effect parameters to skill instances and track mark appliers ([3ae42d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3ae42d092a5ddfacea693ba3f0678316318bc2db))
-* **battle:** support player marks and configurable battle openings ([1a1f04b](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a1f04b9234c244cd4d498f29865c61569f1ac93))
-* **battle:** support typed message subscriptions and optional battle history ([12357b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/12357b6a2aa9642f7c9f3fa17d8e3d84cf842262))
-* **battle:** track mark transfers and require operator relation registration ([50537ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/50537aeeb80b15dfe6bd9b9939186daaea608472))
-* **battle:** unify skill and mark parameter modifiers and enforce numeric bounds ([ee19b92](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee19b921a7a4b24caa694f79a0a2a939d3fe6763))
-* **content:** derive skill mark hints from effect parameters for local and public catalogs ([f91a2f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f91a2f88a84357cd5f4bc73a06e6f5cd217a755a))
-
+- **battle:** add percentage healing and damage reflection and refine stat stage matching ([2950be5](https://github.com/arcadia-eternity/arcadia-eternity/commit/2950be5ff04de550668e5d602a8a044eae189f1f))
+- **battle:** apply continuous modifiers to matching skills and mark switch rules ([d968044](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96804486b983d0251cf57f38f0ad4b5fd61794a))
+- **battle:** apply scoped event modifiers to marks, healing and damage ([3325082](https://github.com/arcadia-eternity/arcadia-eternity/commit/3325082d28dea0e18007890d1fdb710bc7d49da1))
+- **battle:** complete base effect operation metadata and apply experience modifiers ([9750534](https://github.com/arcadia-eternity/arcadia-eternity/commit/9750534917c0a72606b82efac62c4224ff353b93))
+- **battle:** derive skill mark relations from selectors and effect declarations ([1867bff](https://github.com/arcadia-eternity/arcadia-eternity/commit/1867bff9057f78f916a40d0993cfbd3e2709e20b))
+- **battle:** expose skill parameters and tune mark gains and costs by mark ID ([d5654d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/d5654d4408777656ffc587b0892d9271f4025b4b))
+- **battle:** filter effect parameters and modifiers by operation ([e71acc9](https://github.com/arcadia-eternity/arcadia-eternity/commit/e71acc9b39fdc677702eaa974d1a29838b8dcd87))
+- **battle:** infer effect parameters and roles from numeric inputs ([b31c44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b31c44afeefb767d181cec9d4d84da96dbee8843))
+- **battle:** let effects declare a direct victory with ops.win() ([2815d61](https://github.com/arcadia-eternity/arcadia-eternity/commit/2815d61ecf6b3a12aec0b2530545e3195ba65059))
+- **battle:** match skill mark relations by category and complete base pack coverage ([42d352a](https://github.com/arcadia-eternity/arcadia-eternity/commit/42d352af08e4203b7b20ec4ba23ba6cd566fa07b))
+- **battle:** match skill parameter modifiers by mark relation and role ([b88048a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88048acd773e99b33f607388c5d618bbc2d655d))
+- **battle:** query authored operations on skills and marks and match modifiers ([bfefc23](https://github.com/arcadia-eternity/arcadia-eternity/commit/bfefc23ec5c5af6e6b0701d943ec18af736b0c2d))
+- **battle:** scope effect parameters to skill instances and track mark appliers ([3ae42d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3ae42d092a5ddfacea693ba3f0678316318bc2db))
+- **battle:** support player marks and configurable battle openings ([1a1f04b](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a1f04b9234c244cd4d498f29865c61569f1ac93))
+- **battle:** support typed message subscriptions and optional battle history ([12357b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/12357b6a2aa9642f7c9f3fa17d8e3d84cf842262))
+- **battle:** track mark transfers and require operator relation registration ([50537ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/50537aeeb80b15dfe6bd9b9939186daaea608472))
+- **battle:** unify skill and mark parameter modifiers and enforce numeric bounds ([ee19b92](https://github.com/arcadia-eternity/arcadia-eternity/commit/ee19b921a7a4b24caa694f79a0a2a939d3fe6763))
+- **content:** derive skill mark hints from effect parameters for local and public catalogs ([f91a2f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f91a2f88a84357cd5f4bc73a06e6f5cd217a755a))
 
 ### 🐛 Bug Fixes
 
-* **base:** bind weakness speed penalty to the creating mark ([7454818](https://github.com/arcadia-eternity/arcadia-eternity/commit/745481888930f97933e75b2a9dc9edfc41db2ee7))
-* **base:** move weakness and status modifiers with transferred marks ([68a739e](https://github.com/arcadia-eternity/arcadia-eternity/commit/68a739ec599b7942d3adec187cb3a7290990dc7a))
-* **base:** remove unused mark application helper after modifier migration ([623a44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/623a44a453c25d5f9a024a43c7cf822a9868053e))
-* **battle:** preserve stacking and enforce mark exclusivity on transfer ([601e45e](https://github.com/arcadia-eternity/arcadia-eternity/commit/601e45ec8217cb96da61da74ccc2631388aa58b7))
-* publish the Flash cross-domain policy at the Fly website root ([571e860](https://github.com/arcadia-eternity/arcadia-eternity/commit/571e860ecb987e75dd4a40382177cbb719c0732d))
-
+- **base:** bind weakness speed penalty to the creating mark ([7454818](https://github.com/arcadia-eternity/arcadia-eternity/commit/745481888930f97933e75b2a9dc9edfc41db2ee7))
+- **base:** move weakness and status modifiers with transferred marks ([68a739e](https://github.com/arcadia-eternity/arcadia-eternity/commit/68a739ec599b7942d3adec187cb3a7290990dc7a))
+- **base:** remove unused mark application helper after modifier migration ([623a44a](https://github.com/arcadia-eternity/arcadia-eternity/commit/623a44a453c25d5f9a024a43c7cf822a9868053e))
+- **battle:** preserve stacking and enforce mark exclusivity on transfer ([601e45e](https://github.com/arcadia-eternity/arcadia-eternity/commit/601e45ec8217cb96da61da74ccc2631388aa58b7))
+- publish the Flash cross-domain policy at the Fly website root ([571e860](https://github.com/arcadia-eternity/arcadia-eternity/commit/571e860ecb987e75dd4a40382177cbb719c0732d))
 
 ### ♻️ Code Refactoring
 
-* **base:** apply emblem bonuses to skill instances and distinguish mark recipients from appliers ([7fbb5fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fbb5fe582c3a9f23e3a406713a307f85c4c96fe))
-* **battle:** delegate player decisions to composable battle policies ([c4d93bc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4d93bc1dcbe817ee9d34da3a3a3616f05a67986))
-* **battle:** share attribute, config, modifier and state primitives outside combat ([cbce692](https://github.com/arcadia-eternity/arcadia-eternity/commit/cbce692ffe713ca6b0f2ec49ef643f54b9347401))
-* **battle:** use policy objects and isolate decision RNG per seat ([61897f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/61897f5bb54acaf86444840cb107ceb2c59d40dc))
+- **base:** apply emblem bonuses to skill instances and distinguish mark recipients from appliers ([7fbb5fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fbb5fe582c3a9f23e3a406713a307f85c4c96fe))
+- **battle:** delegate player decisions to composable battle policies ([c4d93bc](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4d93bc1dcbe817ee9d34da3a3a3616f05a67986))
+- **battle:** share attribute, config, modifier and state primitives outside combat ([cbce692](https://github.com/arcadia-eternity/arcadia-eternity/commit/cbce692ffe713ca6b0f2ec49ef643f54b9347401))
+- **battle:** use policy objects and isolate decision RNG per seat ([61897f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/61897f5bb54acaf86444840cb107ceb2c59d40dc))
 
 ## [6.28.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.28.0...arcadia-eternity-v6.28.1) (2026-12-14)
 
-
 ### ⚡ Performance Improvements
 
-* **web-ui:** prefer hardware WebGPU for transparent SWF playback ([b88ecb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88ecb089c1bb31d8604b24bf2858a31feca07e6))
+- **web-ui:** prefer hardware WebGPU for transparent SWF playback ([b88ecb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/b88ecb089c1bb31d8604b24bf2858a31feca07e6))
 
 ## [6.28.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.27.0...arcadia-eternity-v6.28.0) (2026-12-14)
 
-
 ### ✨ Features
 
-* **battle:** add Chaoyite and three random battle builds ([403353a](https://github.com/arcadia-eternity/arcadia-eternity/commit/403353a66cc69eeb214ee647080e3800b735a1f9))
-
+- **battle:** add Chaoyite and three random battle builds ([403353a](https://github.com/arcadia-eternity/arcadia-eternity/commit/403353a66cc69eeb214ee647080e3800b735a1f9))
 
 ### 🐛 Bug Fixes
 
-* **auth:** restore web logins across tabs on paired cross-site deployments ([dbdce40](https://github.com/arcadia-eternity/arcadia-eternity/commit/dbdce406c7d3b6474593c025b4b616e2d651276a))
+- **auth:** restore web logins across tabs on paired cross-site deployments ([dbdce40](https://github.com/arcadia-eternity/arcadia-eternity/commit/dbdce406c7d3b6474593c025b4b616e2d651276a))
 
 ## [6.27.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.5...arcadia-eternity-v6.27.0) (2026-12-14)
 
-
 ### ✨ Features
 
-* **battle:** balance random teams by defensive coverage and preset synergy ([58d9885](https://github.com/arcadia-eternity/arcadia-eternity/commit/58d9885691cb78be8e99bd9ffe185af978027074))
-* **ugc:** unify environment editing and publishing and move the package library to environments ([61474a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/61474a4f2a4c68ec72a795860b48125dd4b23d33))
+- **battle:** balance random teams by defensive coverage and preset synergy ([58d9885](https://github.com/arcadia-eternity/arcadia-eternity/commit/58d9885691cb78be8e99bd9ffe185af978027074))
+- **ugc:** unify environment editing and publishing and move the package library to environments ([61474a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/61474a4f2a4c68ec72a795860b48125dd4b23d33))
 
 ## [6.26.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.4...arcadia-eternity-v6.26.5) (2026-12-13)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** prepare incoming battle animations before pets slide in ([392c971](https://github.com/arcadia-eternity/arcadia-eternity/commit/392c97143b4b744fdeb74c0d22e0d9ffb3e4f835))
+- **web:** prepare incoming battle animations before pets slide in ([392c971](https://github.com/arcadia-eternity/arcadia-eternity/commit/392c97143b4b744fdeb74c0d22e0d9ffb3e4f835))
 
 ## [6.26.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.3...arcadia-eternity-v6.26.4) (2026-12-13)
 
-
 ### ⚡ Performance Improvements
 
-* smooth battle playback, preload mark icons and streamline desktop startup ([6b12da5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b12da5edb3d9cb095fb23ee8885adc98bfa8ee1))
-* streamline environment delivery, client startup and battle media loading ([f3b37fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3b37fa0b8d646c951e71b353cfb86e743093955))
-* **web:** adapt media preloading to network quality and player activity ([6ced5e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ced5e3ec93eeb18586277aee9c006b499092c9b))
-* **web:** limit memory retained by disk-backed media downloads ([dd62554](https://github.com/arcadia-eternity/arcadia-eternity/commit/dd6255447b245d9b1bbac535a89c4b7b78f6992e))
-* **web:** reduce image, audio and animation memory use across clients ([5dc7af4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dc7af49b865a7108a5bc2bc2daa6b48988e278a))
-* **web:** warm local team media from disk even when offline ([b10db70](https://github.com/arcadia-eternity/arcadia-eternity/commit/b10db70346fc19c51c1f5e8db8af9f15e9772a4c))
+- smooth battle playback, preload mark icons and streamline desktop startup ([6b12da5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b12da5edb3d9cb095fb23ee8885adc98bfa8ee1))
+- streamline environment delivery, client startup and battle media loading ([f3b37fa](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3b37fa0b8d646c951e71b353cfb86e743093955))
+- **web:** adapt media preloading to network quality and player activity ([6ced5e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ced5e3ec93eeb18586277aee9c006b499092c9b))
+- **web:** limit memory retained by disk-backed media downloads ([dd62554](https://github.com/arcadia-eternity/arcadia-eternity/commit/dd6255447b245d9b1bbac535a89c4b7b78f6992e))
+- **web:** reduce image, audio and animation memory use across clients ([5dc7af4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5dc7af49b865a7108a5bc2bc2daa6b48988e278a))
+- **web:** warm local team media from disk even when offline ([b10db70](https://github.com/arcadia-eternity/arcadia-eternity/commit/b10db70346fc19c51c1f5e8db8af9f15e9772a4c))
 
 ## [6.26.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.2...arcadia-eternity-v6.26.3) (2026-12-13)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** scale secondary effect chances across multihit strikes ([4b09172](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b09172f764c1aa600828d2b82b3f17525327a56))
-* **content:** recover workspace ownership after Linux reuses a PID on reboot ([5c1159a](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c1159a71e802122afd963d07439fc953cdab053))
-* **content:** ship Golden Zodiac 0.1.5 in random battles ([7adb116](https://github.com/arcadia-eternity/arcadia-eternity/commit/7adb116c684ca0096b3571229f32c9da0a3d9101))
-* **server:** bound connection and metrics shutdown and finish workspace cleanup ([8f8de82](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f8de82ea649376d47ef5a08fa1701fa973265e7))
+- **base:** scale secondary effect chances across multihit strikes ([4b09172](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b09172f764c1aa600828d2b82b3f17525327a56))
+- **content:** recover workspace ownership after Linux reuses a PID on reboot ([5c1159a](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c1159a71e802122afd963d07439fc953cdab053))
+- **content:** ship Golden Zodiac 0.1.5 in random battles ([7adb116](https://github.com/arcadia-eternity/arcadia-eternity/commit/7adb116c684ca0096b3571229f32c9da0a3d9101))
+- **server:** bound connection and metrics shutdown and finish workspace cleanup ([8f8de82](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f8de82ea649376d47ef5a08fa1701fa973265e7))
 
 ## [6.26.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.1...arcadia-eternity-v6.26.2) (2026-12-13)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** exclude the legacy pet player from client bundles ([18f1cef](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1cef78f69e02703b7d47891a1c97ab7d69c8a))
+- **web:** exclude the legacy pet player from client bundles ([18f1cef](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1cef78f69e02703b7d47891a1c97ab7d69c8a))
 
 ## [6.26.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.26.0...arcadia-eternity-v6.26.1) (2026-12-12)
 
-
 ### 🐛 Bug Fixes
 
-* **content:** equip random battle emblems and upgrade bundled community packs ([8cffc9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8cffc9e4874cb65d6fe6d3aa104cbe5d42caa7ca))
+- **content:** equip random battle emblems and upgrade bundled community packs ([8cffc9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8cffc9e4874cb65d6fe6d3aa104cbe5d42caa7ca))
 
 ## [6.26.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.25.0...arcadia-eternity-v6.26.0) (2026-12-12)
 
-
 ### ✨ Features
 
-* **base:** add Maoguai and the grass and fire Yite evolutions ([b5ce6eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5ce6eb24b0d64cb6b1650246b56d780fbd31bc7))
-* **battle:** resolve multihit strikes independently and align random battles with 120 rules ([5a19baf](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a19bafa5c1fbde26f2f9809c4d72be930f0d346))
-* **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
-* **web:** match from the lobby using server-configured environment preferences ([68b2265](https://github.com/arcadia-eternity/arcadia-eternity/commit/68b2265c19690a8bf2ba7eb758bd57c06b046a7a))
-* **web:** pace multihit feedback and play one skill sound per cast ([2e4d5c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e4d5c81fe751af9280b2d54dabb19a933d1d785))
-
+- **base:** add Maoguai and the grass and fire Yite evolutions ([b5ce6eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5ce6eb24b0d64cb6b1650246b56d780fbd31bc7))
+- **battle:** resolve multihit strikes independently and align random battles with 120 rules ([5a19baf](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a19bafa5c1fbde26f2f9809c4d72be930f0d346))
+- **content:** bundle three verified community releases with the official random battle environment ([d454751](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4547519cd74ec051f8049ec3ffd1685c028a2a7))
+- **web:** match from the lobby using server-configured environment preferences ([68b2265](https://github.com/arcadia-eternity/arcadia-eternity/commit/68b2265c19690a8bf2ba7eb758bd57c06b046a7a))
+- **web:** pace multihit feedback and play one skill sound per cast ([2e4d5c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e4d5c81fe751af9280b2d54dabb19a933d1d785))
 
 ### 🐛 Bug Fixes
 
-* **base:** apply flow marks before resolving the triggering hit ([b848043](https://github.com/arcadia-eternity/arcadia-eternity/commit/b848043bdd6a368f96c3adcc4903e582290a0947))
-* **content:** align shipped random battle preparation across web, CLI and server ([1ac9f3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ac9f3fbece29838f5280e928a77e542df816a3f))
-* **web:** defer reserve portraits during local battle startup ([0029e5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/0029e5d9db32f0a3b07396fd244647b9972306a2))
-* **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
+- **base:** apply flow marks before resolving the triggering hit ([b848043](https://github.com/arcadia-eternity/arcadia-eternity/commit/b848043bdd6a368f96c3adcc4903e582290a0947))
+- **content:** align shipped random battle preparation across web, CLI and server ([1ac9f3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/1ac9f3fbece29838f5280e928a77e542df816a3f))
+- **web:** defer reserve portraits during local battle startup ([0029e5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/0029e5d9db32f0a3b07396fd244647b9972306a2))
+- **web:** validate published presets in peer environments and refresh browser fixtures ([37860df](https://github.com/arcadia-eternity/arcadia-eternity/commit/37860df15b1c462894f8341941a6234f24f39958))
 
 ## [6.25.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.24.0...arcadia-eternity-v6.25.0) (2026-12-12)
 
-
 ### ✨ Features
 
-* **base:** complete the random battle roster and recommended builds ([d140c66](https://github.com/arcadia-eternity/arcadia-eternity/commit/d140c66b2ab7e037d65106409ae9e4e9ff15027c))
-* **battle:** ship an independent random battle environment and team build recommendations ([65635d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/65635d0c5333ccd6d40134b0c3592c54a8c6fe09))
-* **web:** switch servers in place and clarify lobby, matchmaking and account status ([07ac478](https://github.com/arcadia-eternity/arcadia-eternity/commit/07ac478c7e8f91c476dce729137d40c4dc0fafcc))
-
+- **base:** complete the random battle roster and recommended builds ([d140c66](https://github.com/arcadia-eternity/arcadia-eternity/commit/d140c66b2ab7e037d65106409ae9e4e9ff15027c))
+- **battle:** ship an independent random battle environment and team build recommendations ([65635d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/65635d0c5333ccd6d40134b0c3592c54a8c6fe09))
+- **web:** switch servers in place and clarify lobby, matchmaking and account status ([07ac478](https://github.com/arcadia-eternity/arcadia-eternity/commit/07ac478c7e8f91c476dce729137d40c4dc0fafcc))
 
 ### 🐛 Bug Fixes
 
-* **battle:** ignore stat stages in effect formulas while preserving mark bonuses ([f8395a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f8395a1d9782195d535277f6899f24cb50bb383f))
-* **web:** dismiss touch previews and keep battle controls clear ([39b1775](https://github.com/arcadia-eternity/arcadia-eternity/commit/39b1775c12cf0b270b8a69ffa5f37e5fc2899d29))
-* **web:** recover player and management sessions across server restarts ([5de7c39](https://github.com/arcadia-eternity/arcadia-eternity/commit/5de7c399ce08175bc7ca48c1fe9c1ec80c56c29c))
-
+- **battle:** ignore stat stages in effect formulas while preserving mark bonuses ([f8395a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f8395a1d9782195d535277f6899f24cb50bb383f))
+- **web:** dismiss touch previews and keep battle controls clear ([39b1775](https://github.com/arcadia-eternity/arcadia-eternity/commit/39b1775c12cf0b270b8a69ffa5f37e5fc2899d29))
+- **web:** recover player and management sessions across server restarts ([5de7c39](https://github.com/arcadia-eternity/arcadia-eternity/commit/5de7c399ce08175bc7ca48c1fe9c1ec80c56c29c))
 
 ### 📚 Documentation
 
-* **content-dev:** clarify stat stage handling in the Seer 2 recreation skill ([bc01f17](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc01f17019319c6acf75563f6451a19391a8fb38))
+- **content-dev:** clarify stat stage handling in the Seer 2 recreation skill ([bc01f17](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc01f17019319c6acf75563f6451a19391a8fb38))
 
 ## [6.24.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.23.0...arcadia-eternity-v6.24.0) (2026-12-12)
 
-
 ### ✨ Features
 
-* **web:** support environment transfers and a browser content package library ([52f9f93](https://github.com/arcadia-eternity/arcadia-eternity/commit/52f9f937610640e331e62785938e423df515b822))
+- **web:** support environment transfers and a browser content package library ([52f9f93](https://github.com/arcadia-eternity/arcadia-eternity/commit/52f9f937610640e331e62785938e423df515b822))
 
 ## [6.23.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.22.0...arcadia-eternity-v6.23.0) (2026-12-12)
 
-
 ### ✨ Features
 
-* **content:** preview environment and package updates and show installation progress ([7e1f950](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1f95044701a9f0cfd75a71e3bfe20232a41520))
+- **content:** preview environment and package updates and show installation progress ([7e1f950](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e1f95044701a9f0cfd75a71e3bfe20232a41520))
 
 ## [6.22.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.2...arcadia-eternity-v6.22.0) (2026-12-11)
 
-
 ### ✨ Features
 
-* **desktop:** prefer Cloudflare R2 for desktop releases ([0e79cbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e79cbb3c724a2c142972fc65abe8f628fadf809))
-
+- **desktop:** prefer Cloudflare R2 for desktop releases ([0e79cbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e79cbb3c724a2c142972fc65abe8f628fadf809))
 
 ### 🐛 Bug Fixes
 
-* **desktop:** share differential updates with offline media installs ([e8cccdf](https://github.com/arcadia-eternity/arcadia-eternity/commit/e8cccdf84c67b5aa6950194967bc0dff24f29fef))
+- **desktop:** share differential updates with offline media installs ([e8cccdf](https://github.com/arcadia-eternity/arcadia-eternity/commit/e8cccdf84c67b5aa6950194967bc0dff24f29fef))
 
 ## [6.21.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.1...arcadia-eternity-v6.21.2) (2026-12-11)
 
-
 ### 🐛 Bug Fixes
 
-* **desktop:** restore platform- and variant-aware client updates ([283ea0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/283ea0c13f68398c0d1c1a563080b1681eee864e))
+- **desktop:** restore platform- and variant-aware client updates ([283ea0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/283ea0c13f68398c0d1c1a563080b1681eee864e))
 
 ## [6.21.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.21.0...arcadia-eternity-v6.21.1) (2026-12-11)
 
-
 ### 🐛 Bug Fixes
 
-* **ci:** stabilize environment release regression checks ([5421ac4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5421ac462880ae2b5f55c08f74f28c929fba0648))
-* **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
-* **web:** refresh copied environment dependencies ([d6c0cb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6c0cb94807a6720de4e5976f2098a601c4815c9))
+- **ci:** stabilize environment release regression checks ([5421ac4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5421ac462880ae2b5f55c08f74f28c929fba0648))
+- **packs:** allow environments to use compatible base versions ([6e931ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e931ca8cb60abd95b5ad1e2694a214f1ca1ed25))
+- **web:** refresh copied environment dependencies ([d6c0cb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6c0cb94807a6720de4e5976f2098a601c4815c9))
 
 ## [6.21.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.3...arcadia-eternity-v6.21.0) (2026-12-11)
 
-
 ### ✨ Features
 
-* **desktop:** ship offline media and share cached resources ([ec8f1b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec8f1b853b03e669ebda08191e0379cf141b7966))
-* **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
-
+- **desktop:** ship offline media and share cached resources ([ec8f1b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec8f1b853b03e669ebda08191e0379cf141b7966))
+- **dex:** browse installed environments and packages ([75be313](https://github.com/arcadia-eternity/arcadia-eternity/commit/75be313bd2351d9b24c13897b61754f0afafde7b))
 
 ### 🐛 Bug Fixes
 
-* **ci:** register the offline Electron builder as a Knip entry ([a5e59e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e59e3e203bd1e32a6d63f129a7d406a19e3b75))
+- **ci:** register the offline Electron builder as a Knip entry ([a5e59e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5e59e3e203bd1e32a6d63f129a7d406a19e3b75))
 
 ## [6.20.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.2...arcadia-eternity-v6.20.3) (2026-12-10)
 
-
 ### 🐛 Bug Fixes
 
-* **matchmaking:** acknowledge queue before starting battle ([5b2a0a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b2a0a7ed8cb0902d936b8c1314b9ff1e572bfcd))
-* restore environment regression checks ([9c12c2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c12c2c5a06a4e590d10b2c824868024e20c3596))
-* unify environment editing and dependency updates ([9b76ff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b76ff8b1be7ef920e611056a15ddd98e71a7d96))
+- **matchmaking:** acknowledge queue before starting battle ([5b2a0a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b2a0a7ed8cb0902d936b8c1314b9ff1e572bfcd))
+- restore environment regression checks ([9c12c2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c12c2c5a06a4e590d10b2c824868024e20c3596))
+- unify environment editing and dependency updates ([9b76ff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b76ff8b1be7ef920e611056a15ddd98e71a7d96))
 
 ## [6.20.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.1...arcadia-eternity-v6.20.2) (2026-12-10)
 
-
 ### 🐛 Bug Fixes
 
-* complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
-* keep externally installed environments read-only ([bcf9eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcf9eae43b35b23ae31c00f5e6366bfa4349c2b7))
+- complete mark descriptions and reuse the accuracy boost mark ([182e071](https://github.com/arcadia-eternity/arcadia-eternity/commit/182e071ae080f8679041d868a8aed86996c6c5a4))
+- keep externally installed environments read-only ([bcf9eae](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcf9eae43b35b23ae31c00f5e6366bfa4349c2b7))
 
 ## [6.20.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.20.0...arcadia-eternity-v6.20.1) (2026-12-10)
 
-
 ### 🐛 Bug Fixes
 
-* release official environment packages with the base pack ([4125a19](https://github.com/arcadia-eternity/arcadia-eternity/commit/4125a19c9ae6727a261d6e796adf7904f549eb6a))
+- release official environment packages with the base pack ([4125a19](https://github.com/arcadia-eternity/arcadia-eternity/commit/4125a19c9ae6727a261d6e796adf7904f549eb6a))
 
 ## [6.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.1...arcadia-eternity-v6.20.0) (2026-12-10)
 
-
 ### ✨ Features
 
-* add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
-
+- add Seer 2 roster packs and effects ([d96dfc5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d96dfc5b19ae6a3c976fbd56ccbb237f25dfcc58))
 
 ### 🐛 Bug Fixes
 
-* mirror pinned official resource assets ([196abb2](https://github.com/arcadia-eternity/arcadia-eternity/commit/196abb29e5a6feb4e13896dd60d51090d3fe01e7))
+- mirror pinned official resource assets ([196abb2](https://github.com/arcadia-eternity/arcadia-eternity/commit/196abb29e5a6feb4e13896dd60d51090d3fe01e7))
 
 ## [6.19.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.19.0...arcadia-eternity-v6.19.1) (2026-12-10)
 
-
 ### 🐛 Bug Fixes
 
-* load bundled environment manifests from the desktop runtime ([2103759](https://github.com/arcadia-eternity/arcadia-eternity/commit/21037594d53194678cfc31fae5403c66be9a082a))
-* preserve management state during session recovery ([5430820](https://github.com/arcadia-eternity/arcadia-eternity/commit/5430820e74102a6af97a3c5c7fb131b0795dfa21))
+- load bundled environment manifests from the desktop runtime ([2103759](https://github.com/arcadia-eternity/arcadia-eternity/commit/21037594d53194678cfc31fae5403c66be9a082a))
+- preserve management state during session recovery ([5430820](https://github.com/arcadia-eternity/arcadia-eternity/commit/5430820e74102a6af97a3c5c7fb131b0795dfa21))
 
 ## [6.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.18.0...arcadia-eternity-v6.19.0) (2026-12-10)
 
-
 ### ✨ Features
 
-* migrate shipped web environments to the browser workspace ([9f7dbb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f7dbb0d8ce63af8f159f84e076f3f925510c751))
+- migrate shipped web environments to the browser workspace ([9f7dbb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9f7dbb0d8ce63af8f159f84e076f3f925510c751))
 
 ## [6.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.17.0...arcadia-eternity-v6.18.0) (2026-12-10)
 
-
 ### ✨ Features
 
-* unify workshop environment updates ([a2aabe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a2aabe0397c717dd61ade681229e987d72525955))
+- unify workshop environment updates ([a2aabe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a2aabe0397c717dd61ade681229e987d72525955))
 
 ## [6.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.16.0...arcadia-eternity-v6.17.0) (2026-12-09)
 
-
 ### ✨ Features
 
-* **content:** install official environments from external packages ([b01b755](https://github.com/arcadia-eternity/arcadia-eternity/commit/b01b755ed8f10d7e98e5a310174b285af56467cf))
-* **content:** unify base package updates ([e07d132](https://github.com/arcadia-eternity/arcadia-eternity/commit/e07d13257d6771efcd46517c98f0f59721c12c9d))
-* manage official environments as packages ([00cac10](https://github.com/arcadia-eternity/arcadia-eternity/commit/00cac10e453c2e8cdd16c136721f8b1cc970f7ae))
-
+- **content:** install official environments from external packages ([b01b755](https://github.com/arcadia-eternity/arcadia-eternity/commit/b01b755ed8f10d7e98e5a310174b285af56467cf))
+- **content:** unify base package updates ([e07d132](https://github.com/arcadia-eternity/arcadia-eternity/commit/e07d13257d6771efcd46517c98f0f59721c12c9d))
+- manage official environments as packages ([00cac10](https://github.com/arcadia-eternity/arcadia-eternity/commit/00cac10e453c2e8cdd16c136721f8b1cc970f7ae))
 
 ### 🐛 Bug Fixes
 
-* avoid workspace update authorization deadlocks ([850d44f](https://github.com/arcadia-eternity/arcadia-eternity/commit/850d44fd8038dc597a8f9726909a17afdd3cbe3e))
-* make package update checks manual ([1bee36e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bee36e4f18fb9178ff9d6d883575bf1b4bda8a6))
-* refresh official environments before package updates ([1939bb3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1939bb34b5c200c90b48628a4169fa7d3b7f7dc4))
-* repair CI environment workflows ([b063ca9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b063ca9bce5a8bf838c9e92ad4ce621b0ffb71c0))
-* resolve shipped environment packages from releases ([fdc123d](https://github.com/arcadia-eternity/arcadia-eternity/commit/fdc123dc390ce001153d4964abdebf20cd0916ab))
-
+- avoid workspace update authorization deadlocks ([850d44f](https://github.com/arcadia-eternity/arcadia-eternity/commit/850d44fd8038dc597a8f9726909a17afdd3cbe3e))
+- make package update checks manual ([1bee36e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bee36e4f18fb9178ff9d6d883575bf1b4bda8a6))
+- refresh official environments before package updates ([1939bb3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1939bb34b5c200c90b48628a4169fa7d3b7f7dc4))
+- repair CI environment workflows ([b063ca9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b063ca9bce5a8bf838c9e92ad4ce621b0ffb71c0))
+- resolve shipped environment packages from releases ([fdc123d](https://github.com/arcadia-eternity/arcadia-eternity/commit/fdc123dc390ce001153d4964abdebf20cd0916ab))
 
 ### ♻️ Code Refactoring
 
-* centralize official environment updates ([7bb9c3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bb9c3f000097d934e0d1c8e39dd0c05cb61ca0e))
-* **web:** load effect metadata from environments ([c93a3e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c93a3e766454475a9bf087b4594704c4ce82ecdd))
+- centralize official environment updates ([7bb9c3f](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bb9c3f000097d934e0d1c8e39dd0c05cb61ca0e))
+- **web:** load effect metadata from environments ([c93a3e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c93a3e766454475a9bf087b4594704c4ce82ecdd))
 
 ## [6.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.15.0...arcadia-eternity-v6.16.0) (2026-12-09)
 
-
 ### ✨ Features
 
-* **workshop:** let players switch between mirrors and direct sources ([35322c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/35322c5783ef340dc752852735d1ec2991ecf9c2))
-* **workshop:** replace browser WebContainer installer with UPM ([519cc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/519cc37afff1c7026cfffbcab4f53bb02c24ce05))
-* **workshop:** support package mirrors and resolve Git releases without the GitHub API ([8c5aa9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c5aa9e339e339830183fb8cf32d2fda7733b995))
-
+- **workshop:** let players switch between mirrors and direct sources ([35322c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/35322c5783ef340dc752852735d1ec2991ecf9c2))
+- **workshop:** replace browser WebContainer installer with UPM ([519cc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/519cc37afff1c7026cfffbcab4f53bb02c24ce05))
+- **workshop:** support package mirrors and resolve Git releases without the GitHub API ([8c5aa9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c5aa9e339e339830183fb8cf32d2fda7733b995))
 
 ### 🐛 Bug Fixes
 
-* **ci:** stabilize workshop startup and test current environment rules ([f9eda31](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9eda3148032c49c823145e73b36589dbc97a392))
-* **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
-* **workshop:** support nested OPFS cache keys ([01d0851](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d085199c912a948602fe78f0b50ade24d62c9c))
-
+- **ci:** stabilize workshop startup and test current environment rules ([f9eda31](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9eda3148032c49c823145e73b36589dbc97a392))
+- **environment:** remove base evasion from 120 ([fcce35f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fcce35fd770d7dceb9a91de3809bdd5e3f61e065))
+- **workshop:** support nested OPFS cache keys ([01d0851](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d085199c912a948602fe78f0b50ade24d62c9c))
 
 ### ♻️ Code Refactoring
 
-* **workshop:** remove standalone browser installer page ([f79ef13](https://github.com/arcadia-eternity/arcadia-eternity/commit/f79ef13223252a13d2dd02a2f4cf8ed43872f9e7))
-* **workshop:** share lock graph reader ([fb45b78](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb45b784d3fe4d8f3bcf9e0f2245fb5fdb047ab0))
+- **workshop:** remove standalone browser installer page ([f79ef13](https://github.com/arcadia-eternity/arcadia-eternity/commit/f79ef13223252a13d2dd02a2f4cf8ed43872f9e7))
+- **workshop:** share lock graph reader ([fb45b78](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb45b784d3fe4d8f3bcf9e0f2245fb5fdb047ab0))
 
 ## [6.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.14.0...arcadia-eternity-v6.15.0) (2026-12-08)
 
-
 ### ✨ Features
 
-* **monitoring:** add Grafana server overview dashboard ([af774fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/af774fe5d0a3dc63eedba1c58918ea70b9b98452))
-* **web-ui:** improve matchmaking and training presets ([6b06df5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b06df5a1a2261984d7db8e19bc51e229cca97a6))
+- **monitoring:** add Grafana server overview dashboard ([af774fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/af774fe5d0a3dc63eedba1c58918ea70b9b98452))
+- **web-ui:** improve matchmaking and training presets ([6b06df5](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b06df5a1a2261984d7db8e19bc51e229cca97a6))
 
 ## [6.14.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.13.1...arcadia-eternity-v6.14.0) (2026-12-08)
 
-
 ### ✨ Features
 
-* **server:** export runtime metrics to Grafana Cloud ([002ad4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ad4a6e04bfbd85fa057452d251a297046dfce))
+- **server:** export runtime metrics to Grafana Cloud ([002ad4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ad4a6e04bfbd85fa057452d251a297046dfce))
 
 ## [6.13.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.13.0...arcadia-eternity-v6.13.1) (2026-12-07)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** increase shared worker session capacity ([fe49373](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe4937390cc2210c1da7f8161808e2f26c0d919b))
-* **battle:** share environment workers across sessions ([95e1104](https://github.com/arcadia-eternity/arcadia-eternity/commit/95e1104532b6cc7e02a2b13d28a6f218178aada8))
-* preserve AI and private room battle flows ([3672d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/3672d54efb9a9f4209e50ab05c26ccaf4d39bb1d))
+- **battle:** increase shared worker session capacity ([fe49373](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe4937390cc2210c1da7f8161808e2f26c0d919b))
+- **battle:** share environment workers across sessions ([95e1104](https://github.com/arcadia-eternity/arcadia-eternity/commit/95e1104532b6cc7e02a2b13d28a6f218178aada8))
+- preserve AI and private room battle flows ([3672d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/3672d54efb9a9f4209e50ab05c26ccaf4d39bb1d))
 
 ## [6.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.12.0...arcadia-eternity-v6.13.0) (2026-12-07)
 
-
 ### ✨ Features
 
-* **battle:** allow surrender during team selection, playback and pending decisions ([df8b878](https://github.com/arcadia-eternity/arcadia-eternity/commit/df8b8781a1ccf7e073af9d653431c73c08682efa))
-
+- **battle:** allow surrender during team selection, playback and pending decisions ([df8b878](https://github.com/arcadia-eternity/arcadia-eternity/commit/df8b8781a1ccf7e073af9d653431c73c08682efa))
 
 ### 🐛 Bug Fixes
 
-* **matchmaking:** expire stalled battle startup ([65099a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/65099a789db3016db49d13289f3681bddaf75a10))
-
+- **matchmaking:** expire stalled battle startup ([65099a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/65099a789db3016db49d13289f3681bddaf75a10))
 
 ### 📚 Documentation
 
-* remove obsolete mark prerequisites index ([d7c9d1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7c9d1ca96445b17e031e0685c4bb8a7751435e5))
+- remove obsolete mark prerequisites index ([d7c9d1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7c9d1ca96445b17e031e0685c4bb8a7751435e5))
 
 ## [6.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.1...arcadia-eternity-v6.12.0) (2026-12-06)
 
-
 ### ✨ Features
 
-* **web-ui:** preview animated models and skins in the species dex ([67d2133](https://github.com/arcadia-eternity/arcadia-eternity/commit/67d21330a9d60a2473b103f51636eb01fdf09ffd))
+- **web-ui:** preview animated models and skins in the species dex ([67d2133](https://github.com/arcadia-eternity/arcadia-eternity/commit/67d21330a9d60a2473b103f51636eb01fdf09ffd))
 
 ## [6.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.11.0...arcadia-eternity-v6.11.1) (2026-12-06)
 
-
 ### 🐛 Bug Fixes
 
-* **docs:** fail on unresolved SDK imports and restore stat stage references ([3a15e1b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a15e1b96925b1fc639bbbee0b22e6670af58a7e))
-* **docs:** resolve schema exports and build creator docs in CI ([01d3802](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d38020665242e665fff24b81cc0aaab467e4b6))
-* **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
+- **docs:** fail on unresolved SDK imports and restore stat stage references ([3a15e1b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a15e1b96925b1fc639bbbee0b22e6670af58a7e))
+- **docs:** resolve schema exports and build creator docs in CI ([01d3802](https://github.com/arcadia-eternity/arcadia-eternity/commit/01d38020665242e665fff24b81cc0aaab467e4b6))
+- **skins:** correct Seer 1 portraits, wire special moves and add five Ray skins ([0d008a5](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d008a59a52f54f86d807306a0264b1b3c4ef16f))
 
 ## [6.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.2...arcadia-eternity-v6.11.0) (2026-12-06)
 
-
 ### ✨ Features
 
-* detect Spine and SWF Unity bundles and align Seer 1 battle animations ([665cd11](https://github.com/arcadia-eternity/arcadia-eternity/commit/665cd11f578f7e91a2f69e26fba271d86e9f4192))
-* ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
-* support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
-* unify species and skin animations and redesign the team builder ([4fe349f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fe349fd65dd2f4912c839ebd7578fe1b088bdc2))
-
+- detect Spine and SWF Unity bundles and align Seer 1 battle animations ([665cd11](https://github.com/arcadia-eternity/arcadia-eternity/commit/665cd11f578f7e91a2f69e26fba271d86e9f4192))
+- ship 269 official skins with grouped YAML declarations and shared media caching ([87d3bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/87d3bb193b2cdc288f37b157ad758f513bd9abbc))
+- support form-specific skins and shared appearances across transformations ([a080796](https://github.com/arcadia-eternity/arcadia-eternity/commit/a080796d4aedeb2fdeab59c79592eeedb15024e9))
+- unify species and skin animations and redesign the team builder ([4fe349f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fe349fd65dd2f4912c839ebd7578fe1b088bdc2))
 
 ### 🐛 Bug Fixes
 
-* bound Unity decoding and preserve optional skins across installs, rooms and playback ([c100d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/c100d310a5232a4ede6199abcccddb2f74e1bec1))
-* honor Flash timeline hit flags and source frame rates ([2c7e712](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c7e712589b4dd6c94dbb2d00705482bdd56183a))
-* serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
+- bound Unity decoding and preserve optional skins across installs, rooms and playback ([c100d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/c100d310a5232a4ede6199abcccddb2f74e1bec1))
+- honor Flash timeline hit flags and source frame rates ([2c7e712](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c7e712589b4dd6c94dbb2d00705482bdd56183a))
+- serve pinned Seer 1 skin assets through jsDelivr ([4d0f52d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d0f52da2fe719e5dd6d9615335731d99b94a973))
 
 ## [6.10.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.1...arcadia-eternity-v6.10.2) (2026-12-06)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** restore mark icons and descriptions and remove unused marks ([997526c](https://github.com/arcadia-eternity/arcadia-eternity/commit/997526c04524dd43ad971315ea309595d2073fca))
-* **base:** share abnormal immunity for 使命之火 and extend it with 针灸纹章 ([b77152d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b77152d03ff050e6a0b7e44515546c272ea62651))
+- **base:** restore mark icons and descriptions and remove unused marks ([997526c](https://github.com/arcadia-eternity/arcadia-eternity/commit/997526c04524dd43ad971315ea309595d2073fca))
+- **base:** share abnormal immunity for 使命之火 and extend it with 针灸纹章 ([b77152d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b77152d03ff050e6a0b7e44515546c272ea62651))
 
 ## [6.10.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.10.0...arcadia-eternity-v6.10.1) (2026-12-06)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** choose AI moves within projected rage after a knockout ([f7b15f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7b15f86c2604f6edec421b4eee04d97e276220a))
+- **battle:** choose AI moves within projected rage after a knockout ([f7b15f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7b15f86c2604f6edec421b4eee04d97e276220a))
 
 ## [6.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.9.0...arcadia-eternity-v6.10.0) (2026-12-06)
 
-
 ### ✨ Features
 
-* **battle:** restore Satan and its battle-only berserk form ([1811540](https://github.com/arcadia-eternity/arcadia-eternity/commit/1811540e9b0d86e476e2b128a36b5104bf36b904))
-
+- **battle:** restore Satan and its battle-only berserk form ([1811540](https://github.com/arcadia-eternity/arcadia-eternity/commit/1811540e9b0d86e476e2b128a36b5104bf36b904))
 
 ### 🐛 Bug Fixes
 
-* **base:** link specific marks in battle descriptions and reserve markName for generic terms ([0b0fab8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0b0fab86bf1da87dfda5e2f3605d13d5a663112f))
-* **base:** unify rich text and mark references in Chinese battle descriptions ([9ad3a0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ad3a0d791ddd3950655e3e03dc566c9d4d6fa10))
+- **base:** link specific marks in battle descriptions and reserve markName for generic terms ([0b0fab8](https://github.com/arcadia-eternity/arcadia-eternity/commit/0b0fab86bf1da87dfda5e2f3605d13d5a663112f))
+- **base:** unify rich text and mark references in Chinese battle descriptions ([9ad3a0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ad3a0d791ddd3950655e3e03dc566c9d4d6fa10))
 
 ## [6.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.8.0...arcadia-eternity-v6.9.0) (2026-12-06)
 
-
 ### ✨ Features
 
-* **battle:** add original mechanics to the 120 IV environment ([3626446](https://github.com/arcadia-eternity/arcadia-eternity/commit/36264466ab75a04dbd236316481cc0e3f683f69a))
-* **packs:** lock switch and move choices together in the official 120 IV environment ([ef95a17](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef95a17e3b60b839d244fec7d1bbd1aeaa7d28a6))
-
+- **battle:** add original mechanics to the 120 IV environment ([3626446](https://github.com/arcadia-eternity/arcadia-eternity/commit/36264466ab75a04dbd236316481cc0e3f683f69a))
+- **packs:** lock switch and move choices together in the official 120 IV environment ([ef95a17](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef95a17e3b60b839d244fec7d1bbd1aeaa7d28a6))
 
 ### 🐛 Bug Fixes
 
-* **battle:** separate skill recipients from hit targets and effect owners ([5b977a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b977a7e8b94c8060071941803083aec13a4a7cf))
+- **battle:** separate skill recipients from hit targets and effect owners ([5b977a7](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b977a7e8b94c8060071941803083aec13a4a7cf))
 
 ## [6.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.1...arcadia-eternity-v6.8.0) (2026-12-06)
 
-
 ### ✨ Features
 
-* **battle:** lock switches and skill choices together after a knockout ([f18b1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f18b1a4c584ae757d822a56d5e7b1a6da2f6b13d))
-* **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
+- **battle:** lock switches and skill choices together after a knockout ([f18b1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/f18b1a4c584ae757d822a56d5e7b1a6da2f6b13d))
+- **web-ui:** save finished battles as local reports ([97deffd](https://github.com/arcadia-eternity/arcadia-eternity/commit/97deffdbd2819ca66e4435703e0d256a3fd499e3))
 
 ## [6.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.7.0...arcadia-eternity-v6.7.1) (2026-12-03)
 
-
 ### 🐛 Bug Fixes
 
-* **web-ui:** keep turn actions locked until battle playback finishes ([f160a49](https://github.com/arcadia-eternity/arcadia-eternity/commit/f160a49c9567b51eaec858acd57776f3e2d3384c))
+- **web-ui:** keep turn actions locked until battle playback finishes ([f160a49](https://github.com/arcadia-eternity/arcadia-eternity/commit/f160a49c9567b51eaec858acd57776f3e2d3384c))
 
 ## [6.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.6.0...arcadia-eternity-v6.7.0) (2026-12-03)
 
-
 ### ✨ Features
 
-* share personal environments through private rooms ([ccb32dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ccb32dca37de55ab7cd6196bcb1ce980bce7f08e))
-
+- share personal environments through private rooms ([ccb32dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ccb32dca37de55ab7cd6196bcb1ce980bce7f08e))
 
 ### 🐛 Bug Fixes
 
-* **web:** retry rate-limited room environment relay frames ([db544e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/db544e4d2c8d6b675b2e063fa8e777d9b552d06a))
-* **web:** unify room environment selection by version ([bbec8d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbec8d7e90847be22fa886bd97190df018abc233))
-
+- **web:** retry rate-limited room environment relay frames ([db544e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/db544e4d2c8d6b675b2e063fa8e777d9b552d06a))
+- **web:** unify room environment selection by version ([bbec8d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbec8d7e90847be22fa886bd97190df018abc233))
 
 ### 📚 Documentation
 
-* **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
+- **authoring:** guide effect reuse in content packs ([1201aca](https://github.com/arcadia-eternity/arcadia-eternity/commit/1201aca398304314af3c9dcc1b7d0e7b7627ce98))
 
 ## [6.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.5.0...arcadia-eternity-v6.6.0) (2026-12-02)
 
-
 ### ✨ Features
 
-* **web-ui:** share the environment workspace with browser installations ([454090f](https://github.com/arcadia-eternity/arcadia-eternity/commit/454090fe77b9988e9122c03d03e1b1eadc23873d))
+- **web-ui:** share the environment workspace with browser installations ([454090f](https://github.com/arcadia-eternity/arcadia-eternity/commit/454090fe77b9988e9122c03d03e1b1eadc23873d))
 
 ## [6.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.4.0...arcadia-eternity-v6.5.0) (2026-12-02)
 
-
 ### ✨ Features
 
-* **environment:** refresh published fingerprints after deployments ([a470c42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a470c42263502e3cf81edffd05a9b558aa70b673))
-* **web-ui:** manage environments installed in the browser ([283fbda](https://github.com/arcadia-eternity/arcadia-eternity/commit/283fbda1b8cfc74b1e851bc2fda99d3433b32fee))
+- **environment:** refresh published fingerprints after deployments ([a470c42](https://github.com/arcadia-eternity/arcadia-eternity/commit/a470c42263502e3cf81edffd05a9b558aa70b673))
+- **web-ui:** manage environments installed in the browser ([283fbda](https://github.com/arcadia-eternity/arcadia-eternity/commit/283fbda1b8cfc74b1e851bc2fda99d3433b32fee))
 
 ## [6.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.3.0...arcadia-eternity-v6.4.0) (2026-12-02)
 
-
 ### ✨ Features
 
-* **content-dev:** bump published patch versions on manual releases ([5466ae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/5466ae515fca85b43413aac74d38dd9170b2007e))
-* **environment:** restrict species participation by content package ([f6a80d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6a80d6f79982d7b740581073a2c071549f8b6e2))
-* **web-ui:** redesign dex browsing and enrich species details ([d2d0698](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2d06980a8764d8204740ef059e2c78cbb6eaece))
-* **workshop:** install and run workshop environments in the browser ([23fa7a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/23fa7a88cabc89a70a06cbcad8f8c4703eedb731))
-* **workshop:** install content packs into selected environments ([8af071f](https://github.com/arcadia-eternity/arcadia-eternity/commit/8af071f3b6e8bc185e86aa5faac7f16beb38f48e))
-* **workshop:** resolve npm dependencies in an isolated installer popup ([a4544a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4544a126fffcfac7ce9c908b79c87f2ac40544e))
-
+- **content-dev:** bump published patch versions on manual releases ([5466ae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/5466ae515fca85b43413aac74d38dd9170b2007e))
+- **environment:** restrict species participation by content package ([f6a80d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6a80d6f79982d7b740581073a2c071549f8b6e2))
+- **web-ui:** redesign dex browsing and enrich species details ([d2d0698](https://github.com/arcadia-eternity/arcadia-eternity/commit/d2d06980a8764d8204740ef059e2c78cbb6eaece))
+- **workshop:** install and run workshop environments in the browser ([23fa7a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/23fa7a88cabc89a70a06cbcad8f8c4703eedb731))
+- **workshop:** install content packs into selected environments ([8af071f](https://github.com/arcadia-eternity/arcadia-eternity/commit/8af071f3b6e8bc185e86aa5faac7f16beb38f48e))
+- **workshop:** resolve npm dependencies in an isolated installer popup ([a4544a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4544a126fffcfac7ce9c908b79c87f2ac40544e))
 
 ### 🐛 Bug Fixes
 
-* **desktop:** reuse identical content packages on reinstall ([0d960c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d960c3a3219d93ae78ede31aac32bd8ba59c1e0))
-* **web-ui:** keep selected names visible in author preview ([3d5307d](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d5307dd26e88239d0914a4c93a722277bf7df30))
-* **web-ui:** return author preview battles to team setup ([ec9f255](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec9f255ddd5c33d2f3bb86b5e70969b15fee3801))
+- **desktop:** reuse identical content packages on reinstall ([0d960c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d960c3a3219d93ae78ede31aac32bd8ba59c1e0))
+- **web-ui:** keep selected names visible in author preview ([3d5307d](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d5307dd26e88239d0914a4c93a722277bf7df30))
+- **web-ui:** return author preview battles to team setup ([ec9f255](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec9f255ddd5c33d2f3bb86b5e70969b15fee3801))
 
 ## [6.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.2.0...arcadia-eternity-v6.3.0) (2026-12-02)
 
-
 ### ✨ Features
 
-* **base:** recreate Seer 2 pets from entries 200 through 300 ([a436198](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4361988d7e8c313e979dadb4249126e12958cb4))
-* **battle:** support follow-up skill casts for Forecast ([aed0d0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/aed0d0a02ad315ac3059e5ece5a7710303da7681))
-
+- **base:** recreate Seer 2 pets from entries 200 through 300 ([a436198](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4361988d7e8c313e979dadb4249126e12958cb4))
+- **battle:** support follow-up skill casts for Forecast ([aed0d0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/aed0d0a02ad315ac3059e5ece5a7710303da7681))
 
 ### 🐛 Bug Fixes
 
-* **base:** align battle descriptions with repair-server text and implemented effects ([14ca5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/14ca5fdac5fadbadae0d7691c0cce33b250ed0b5))
-* **base:** consolidate shared skill variants ([925d922](https://github.com/arcadia-eternity/arcadia-eternity/commit/925d922f87116ce5617b7328fe7e3b7c902bacfe))
-* **web-ui:** wait for the active skill animation before recasting ([2f7a011](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f7a0117227ca0adee5a960baff6fc1712e2da50))
-
+- **base:** align battle descriptions with repair-server text and implemented effects ([14ca5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/14ca5fdac5fadbadae0d7691c0cce33b250ed0b5))
+- **base:** consolidate shared skill variants ([925d922](https://github.com/arcadia-eternity/arcadia-eternity/commit/925d922f87116ce5617b7328fe7e3b7c902bacfe))
+- **web-ui:** wait for the active skill animation before recasting ([2f7a011](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f7a0117227ca0adee5a960baff6fc1712e2da50))
 
 ### ♻️ Code Refactoring
 
-* **base:** keep consecutive flying history on the ability instance ([dac1eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/dac1eb6bc65372ab04927dfed1061af9e88f2041))
-* **base:** organize content by species family and share media resources ([839760e](https://github.com/arcadia-eternity/arcadia-eternity/commit/839760ee214c9e539cd8bdd0dc0bf03ef4ea074c))
-* **base:** organize effects by series and share battle mechanics ([6a0bbd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/6a0bbd7f48cbef1abf9314a1a8cc47703bea7d0c))
-* **battle:** keep previous miss history on skill instances ([aae9e97](https://github.com/arcadia-eternity/arcadia-eternity/commit/aae9e974cf1c4abf2bde8b38c6c4c6c14fa7c707))
-* **battle:** store consecutive skill uses on skill instances ([aca93dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/aca93dcac4aad96de468eaa9f386f0dd5d909a52))
+- **base:** keep consecutive flying history on the ability instance ([dac1eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/dac1eb6bc65372ab04927dfed1061af9e88f2041))
+- **base:** organize content by species family and share media resources ([839760e](https://github.com/arcadia-eternity/arcadia-eternity/commit/839760ee214c9e539cd8bdd0dc0bf03ef4ea074c))
+- **base:** organize effects by series and share battle mechanics ([6a0bbd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/6a0bbd7f48cbef1abf9314a1a8cc47703bea7d0c))
+- **battle:** keep previous miss history on skill instances ([aae9e97](https://github.com/arcadia-eternity/arcadia-eternity/commit/aae9e974cf1c4abf2bde8b38c6c4c6c14fa7c707))
+- **battle:** store consecutive skill uses on skill instances ([aca93dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/aca93dcac4aad96de468eaa9f386f0dd5d909a52))
 
 ## [6.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.1.0...arcadia-eternity-v6.2.0) (2026-12-01)
 
-
 ### ✨ Features
 
-* **desktop:** update selected workshop dependencies from personal environments ([b84d2fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b84d2fd522cc0438e59e315a77e33df59391f798))
-
+- **desktop:** update selected workshop dependencies from personal environments ([b84d2fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b84d2fd522cc0438e59e315a77e33df59391f798))
 
 ### 🐛 Bug Fixes
 
-* **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
-
+- **battle:** enforce mark recipient rules on application and transfer ([33377e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/33377e0bd3407be772c44f2255b13332b8919810))
 
 ### ♻️ Code Refactoring
 
-* **protocol:** centralize online version and environment routes ([b4ef7fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4ef7fd73594ced59f4ba1c7d28c259ad73bbb17))
+- **protocol:** centralize online version and environment routes ([b4ef7fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4ef7fd73594ced59f4ba1c7d28c259ad73bbb17))
 
 ## [6.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v6.0.0...arcadia-eternity-v6.1.0) (2026-12-01)
 
-
 ### ✨ Features
 
-* **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
-* **battle:** let effects restrict player selections ([72347d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/72347d3578caaa72df5d56a80fee67b6a221ba13))
-
+- **base:** add skill and switch selection restrictions ([788bf83](https://github.com/arcadia-eternity/arcadia-eternity/commit/788bf836bb78ab7b9a122528e2e276583c9c2ee5))
+- **battle:** let effects restrict player selections ([72347d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/72347d3578caaa72df5d56a80fee67b6a221ba13))
 
 ### 🐛 Bug Fixes
 
-* **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
-* **battle:** export selection context for the author SDK reference ([b2b2db5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2b2db5db850d2bcb9fece66e441708e477d5ccf))
-* **web-ui:** clarify mark timers and keep short marks bright ([1a57840](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a5784044b4cd61350742d60f03c950858820f30))
+- **base:** keep experimental selection restrictions in battle fixtures ([9c92c4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c92c4f4178ba55a862ef246c86888c52d1675e4))
+- **battle:** export selection context for the author SDK reference ([b2b2db5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2b2db5db850d2bcb9fece66e441708e477d5ccf))
+- **web-ui:** clarify mark timers and keep short marks bright ([1a57840](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a5784044b4cd61350742d60f03c950858820f30))
 
 ## [6.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.9.0...arcadia-eternity-v6.0.0) (2026-12-01)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **pack-loader:** Packs no longer ship pack-lock.yaml. The loader no longer accepts enforceLockfile or exposes PackManager.verify or PackManager.resolve.
+- **pack-loader:** Packs no longer ship pack-lock.yaml. The loader no longer accepts enforceLockfile or exposes PackManager.verify or PackManager.resolve.
 
 ### ✨ Features
 
-* **battle:** align control and damage marks with action windows ([7ac1347](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ac13474c6552b135c97ed300dc457d497d73877))
-* **battle:** settle discrete combat values as integers ([fc3ec61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc3ec6133780de51dc054f0284cf07e5b66086ae))
-* **battle:** settle mark durations on logical action windows ([c654e96](https://github.com/arcadia-eternity/arcadia-eternity/commit/c654e96e2ab951c44f9c5887f543e555c1c41d5a))
-* **battle:** validate damage prevention and signed stat stages ([ca363be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca363be1e5ba3fab84924c5d59569282334b3810))
-* enforce integer contracts for TypeScript battle content ([5a509a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a509a6059ebf8c811bf794fc24acd9cd1e58d60))
-
+- **battle:** align control and damage marks with action windows ([7ac1347](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ac13474c6552b135c97ed300dc457d497d73877))
+- **battle:** settle discrete combat values as integers ([fc3ec61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc3ec6133780de51dc054f0284cf07e5b66086ae))
+- **battle:** settle mark durations on logical action windows ([c654e96](https://github.com/arcadia-eternity/arcadia-eternity/commit/c654e96e2ab951c44f9c5887f543e555c1c41d5a))
+- **battle:** validate damage prevention and signed stat stages ([ca363be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca363be1e5ba3fab84924c5d59569282334b3810))
+- enforce integer contracts for TypeScript battle content ([5a509a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a509a6059ebf8c811bf794fc24acd9cd1e58d60))
 
 ### 🐛 Bug Fixes
 
-* **battle:** award heart bonus to the transferred mark ([552fae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/552fae547a1f39d73808db5378ae688b713398d9))
-* **battle:** separate default mark stacks from stack limits ([15528da](https://github.com/arcadia-eternity/arcadia-eternity/commit/15528da244ec005026dfa2c0901c11f5807b22cc))
-* **battle:** settle grouped modifiers with exact decimal arithmetic ([0f3a7d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f3a7d4525ab3bbeef35cf8d06b11730f63946c4))
-* **ci:** parallelize regression checks and decouple desktop packaging ([49481b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49481b078d70a65ad5e46d2f021f240e03c207c8))
-* **release:** align official pack ranges with the client major ([ea13ca6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea13ca60ccad0f6f17773187cef851633378d87e))
-
+- **battle:** award heart bonus to the transferred mark ([552fae5](https://github.com/arcadia-eternity/arcadia-eternity/commit/552fae547a1f39d73808db5378ae688b713398d9))
+- **battle:** separate default mark stacks from stack limits ([15528da](https://github.com/arcadia-eternity/arcadia-eternity/commit/15528da244ec005026dfa2c0901c11f5807b22cc))
+- **battle:** settle grouped modifiers with exact decimal arithmetic ([0f3a7d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f3a7d4525ab3bbeef35cf8d06b11730f63946c4))
+- **ci:** parallelize regression checks and decouple desktop packaging ([49481b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/49481b078d70a65ad5e46d2f021f240e03c207c8))
+- **release:** align official pack ranges with the client major ([ea13ca6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea13ca60ccad0f6f17773187cef851633378d87e))
 
 ### ♻️ Code Refactoring
 
-* **pack-loader:** remove pack-lock.yaml support ([0854369](https://github.com/arcadia-eternity/arcadia-eternity/commit/0854369cdcbf5a3a2be8e2ffd7cb8a7029865de4))
-* replace TypeBox with Zod across the workspace ([c6833d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6833d4e7b95f6320f52d2b225ad5f764157f8c9))
+- **pack-loader:** remove pack-lock.yaml support ([0854369](https://github.com/arcadia-eternity/arcadia-eternity/commit/0854369cdcbf5a3a2be8e2ffd7cb8a7029865de4))
+- replace TypeBox with Zod across the workspace ([c6833d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6833d4e7b95f6320f52d2b225ad5f764157f8c9))
 
 ## [5.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.1...arcadia-eternity-v5.9.0) (2026-12-01)
 
-
 ### ✨ Features
 
-* **battle:** settle mark costs and summarize skill damage ([88467db](https://github.com/arcadia-eternity/arcadia-eternity/commit/88467dbc2daaea5a1e88083d19b7ef50d4d4dff4))
-
+- **battle:** settle mark costs and summarize skill damage ([88467db](https://github.com/arcadia-eternity/arcadia-eternity/commit/88467dbc2daaea5a1e88083d19b7ef50d4d4dff4))
 
 ### 🐛 Bug Fixes
 
-* **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
-* **battle:** prepare the local effect sandbox before enabling battle start ([876c4ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/876c4ee64215b2cf5d218f040234a9504f459dd3))
-* **battle:** recover ordered view updates and share spectator projections ([167281d](https://github.com/arcadia-eternity/arcadia-eternity/commit/167281dc806b4af9c7627dff0e1b54912a85cc4c))
-* **web-ui:** clear pending actions between battles and isolate worker reuse test ([5d9d08f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d9d08f60665de675ec134615ddd66d546b883ae))
-* **web-ui:** keep long replay logs within the battle dock ([a996e82](https://github.com/arcadia-eternity/arcadia-eternity/commit/a996e822f8e6c24118ca37e08be8f5356f31573b))
-* **web-ui:** skip absorb reactions on defeated pets ([a923982](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9239821dbe793b5260cddb12adf2e5fafb3b70e))
-
+- **battle:** correct skill order and settle bonuses in the original event ([78dba21](https://github.com/arcadia-eternity/arcadia-eternity/commit/78dba21a2899eee63e8cc996b21d094569699b55))
+- **battle:** prepare the local effect sandbox before enabling battle start ([876c4ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/876c4ee64215b2cf5d218f040234a9504f459dd3))
+- **battle:** recover ordered view updates and share spectator projections ([167281d](https://github.com/arcadia-eternity/arcadia-eternity/commit/167281dc806b4af9c7627dff0e1b54912a85cc4c))
+- **web-ui:** clear pending actions between battles and isolate worker reuse test ([5d9d08f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d9d08f60665de675ec134615ddd66d546b883ae))
+- **web-ui:** keep long replay logs within the battle dock ([a996e82](https://github.com/arcadia-eternity/arcadia-eternity/commit/a996e822f8e6c24118ca37e08be8f5356f31573b))
+- **web-ui:** skip absorb reactions on defeated pets ([a923982](https://github.com/arcadia-eternity/arcadia-eternity/commit/a9239821dbe793b5260cddb12adf2e5fafb3b70e))
 
 ### 📚 Documentation
 
-* **skill:** capture battle modifier and turn order lessons ([bdba501](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdba50143d0a2eb57f1054a63cc69dd53a590c4a))
+- **skill:** capture battle modifier and turn order lessons ([bdba501](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdba50143d0a2eb57f1054a63cc69dd53a590c4a))
 
 ## [5.8.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.8.0...arcadia-eternity-v5.8.1) (2026-11-30)
 
-
 ### 🐛 Bug Fixes
 
-* **desktop:** ad-hoc sign macOS apps and verify the distributed bundle ([895ea24](https://github.com/arcadia-eternity/arcadia-eternity/commit/895ea24ed29deefdc73337c9cada2ac7872a3d55))
+- **desktop:** ad-hoc sign macOS apps and verify the distributed bundle ([895ea24](https://github.com/arcadia-eternity/arcadia-eternity/commit/895ea24ed29deefdc73337c9cada2ac7872a3d55))
 
 ## [5.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.7.0...arcadia-eternity-v5.8.0) (2026-11-30)
 
-
 ### ✨ Features
 
-* **desktop:** ship macOS installers as DMG images ([09d9343](https://github.com/arcadia-eternity/arcadia-eternity/commit/09d9343d396ff1ee120391dfedb05fd8f17d1a9e))
-* **workshop:** detect local Git and guide desktop users through setup ([2a3461a](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a3461aee893d32f5f7686d39bf280dc879579b7))
-
+- **desktop:** ship macOS installers as DMG images ([09d9343](https://github.com/arcadia-eternity/arcadia-eternity/commit/09d9343d396ff1ee120391dfedb05fd8f17d1a9e))
+- **workshop:** detect local Git and guide desktop users through setup ([2a3461a](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a3461aee893d32f5f7686d39bf280dc879579b7))
 
 ### 🐛 Bug Fixes
 
-* **desktop:** bundle main process dependencies and verify release startup ([60cd08e](https://github.com/arcadia-eternity/arcadia-eternity/commit/60cd08eb1edc9d0b90737d2db04805db500f9a25))
-* **desktop:** include workshop runtime module in packaged apps ([d6dee89](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6dee8904e800f2c5d7aa7cf2a2f7df7c358b122))
+- **desktop:** bundle main process dependencies and verify release startup ([60cd08e](https://github.com/arcadia-eternity/arcadia-eternity/commit/60cd08eb1edc9d0b90737d2db04805db500f9a25))
+- **desktop:** include workshop runtime module in packaged apps ([d6dee89](https://github.com/arcadia-eternity/arcadia-eternity/commit/d6dee8904e800f2c5d7aa7cf2a2f7df7c358b122))
 
 ## [5.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.6.0...arcadia-eternity-v5.7.0) (2026-11-30)
 
-
 ### ✨ Features
 
-* **content-dev:** support grouped Workshop declarations and author workflows ([#364](https://github.com/arcadia-eternity/arcadia-eternity/issues/364)) ([3afe6a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/3afe6a609ffa75175d1525e3948d816e232f62b6))
-* **workshop:** add release-owned project covers ([#362](https://github.com/arcadia-eternity/arcadia-eternity/issues/362)) ([0d5b120](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d5b120317749433c53124ad693e567aef1a7d36))
+- **content-dev:** support grouped Workshop declarations and author workflows ([#364](https://github.com/arcadia-eternity/arcadia-eternity/issues/364)) ([3afe6a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/3afe6a609ffa75175d1525e3948d816e232f62b6))
+- **workshop:** add release-owned project covers ([#362](https://github.com/arcadia-eternity/arcadia-eternity/issues/362)) ([0d5b120](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d5b120317749433c53124ad693e567aef1a7d36))
 
 ## [5.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.2...arcadia-eternity-v5.6.0) (2026-11-30)
 
-
 ### ✨ Features
 
-* **workshop:** add project submission from the CLI and desktop workbench ([e05bc71](https://github.com/arcadia-eternity/arcadia-eternity/commit/e05bc7166032342e1d60ff094b854d2bc58f72e4))
-* **workshop:** prefill editable submission issue titles ([0efd47c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0efd47cb55c7c8105a12a6c919fc07209f726110))
+- **workshop:** add project submission from the CLI and desktop workbench ([e05bc71](https://github.com/arcadia-eternity/arcadia-eternity/commit/e05bc7166032342e1d60ff094b854d2bc58f72e4))
+- **workshop:** prefill editable submission issue titles ([0efd47c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0efd47cb55c7c8105a12a6c919fc07209f726110))
 
 ## [5.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.1...arcadia-eternity-v5.5.2) (2026-11-29)
 
-
 ### 🐛 Bug Fixes
 
-* **content-dev:** handle missing local release ref in shallow CI clones ([#357](https://github.com/arcadia-eternity/arcadia-eternity/issues/357)) ([c457bbf](https://github.com/arcadia-eternity/arcadia-eternity/commit/c457bbf7e2db4a8c984f8837532fd7dd5bd1b8e8))
+- **content-dev:** handle missing local release ref in shallow CI clones ([#357](https://github.com/arcadia-eternity/arcadia-eternity/issues/357)) ([c457bbf](https://github.com/arcadia-eternity/arcadia-eternity/commit/c457bbf7e2db4a8c984f8837532fd7dd5bd1b8e8))
 
 ## [5.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.5.0...arcadia-eternity-v5.5.1) (2026-11-29)
 
-
 ### 🐛 Bug Fixes
 
-* **workshop:** harden git acquisition, offline preparation, and custom registry verification ([#355](https://github.com/arcadia-eternity/arcadia-eternity/issues/355)) ([bce1f4c](https://github.com/arcadia-eternity/arcadia-eternity/commit/bce1f4c4b3bc859de58804457489c25a9936ef13))
+- **workshop:** harden git acquisition, offline preparation, and custom registry verification ([#355](https://github.com/arcadia-eternity/arcadia-eternity/issues/355)) ([bce1f4c](https://github.com/arcadia-eternity/arcadia-eternity/commit/bce1f4c4b3bc859de58804457489c25a9936ef13))
 
 ## [5.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.4.1...arcadia-eternity-v5.5.0) (2026-11-29)
 
-
 ### ✨ Features
 
-* **workshop:** Git release branches, plain index and installs across desktop, CLI and server ([#353](https://github.com/arcadia-eternity/arcadia-eternity/issues/353)) ([7c97c05](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c97c0546febd17513ae452153433087db61de23))
+- **workshop:** Git release branches, plain index and installs across desktop, CLI and server ([#353](https://github.com/arcadia-eternity/arcadia-eternity/issues/353)) ([7c97c05](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c97c0546febd17513ae452153433087db61de23))
 
 ## [5.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.4.0...arcadia-eternity-v5.4.1) (2026-11-28)
 
-
 ### 🐛 Bug Fixes
 
-* **content:** never reuse a published workshop snapshot version ([#351](https://github.com/arcadia-eternity/arcadia-eternity/issues/351)) ([a51f4f3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a51f4f34385bfb6e629acea8c30d277ef5c77a0e))
+- **content:** never reuse a published workshop snapshot version ([#351](https://github.com/arcadia-eternity/arcadia-eternity/issues/351)) ([a51f4f3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a51f4f34385bfb6e629acea8c30d277ef5c77a0e))
 
 ## [5.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.3.0...arcadia-eternity-v5.4.0) (2026-11-27)
 
-
 ### ✨ Features
 
-* **workshop:** add signed registry protocol and registry tooling ([#350](https://github.com/arcadia-eternity/arcadia-eternity/issues/350)) ([b950f9d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b950f9d9d154017dc8080e2be569371c7f0e7e1f))
-
+- **workshop:** add signed registry protocol and registry tooling ([#350](https://github.com/arcadia-eternity/arcadia-eternity/issues/350)) ([b950f9d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b950f9d9d154017dc8080e2be569371c7f0e7e1f))
 
 ### 🐛 Bug Fixes
 
-* **web-ui:** center the battle loader tip on its strip ([c4a941a](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4a941a93d224c8babf8fb772d289cd95a163434))
+- **web-ui:** center the battle loader tip on its strip ([c4a941a](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4a941a93d224c8babf8fb772d289cd95a163434))
 
 ## [5.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.2.0...arcadia-eternity-v5.3.0) (2026-11-27)
 
-
 ### ✨ Features
 
-* **web-ui:** restore the original skill cards and smooth longer HUD meters ([2f3d74b](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f3d74b8f33c395a87d19ff57eeebc0e8fdbf9ee))
+- **web-ui:** restore the original skill cards and smooth longer HUD meters ([2f3d74b](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f3d74b8f33c395a87d19ff57eeebc0e8fdbf9ee))
 
 ## [5.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.1.0...arcadia-eternity-v5.2.0) (2026-11-27)
 
-
 ### ✨ Features
 
-* **web-ui:** flash the loader on completion and play pets' own entrances ([23d886b](https://github.com/arcadia-eternity/arcadia-eternity/commit/23d886bca9aaaa94a2a341a7466c7a03b9138ab3))
-* **web-ui:** keep the battle log visible and add a turn-grouped detail window ([c4c7d56](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4c7d5613b7d315fc461a12e008fa2a0829ba2d9))
-* **web-ui:** restore the original Seer 2 battle loader, HUD and skill dock ([da96f13](https://github.com/arcadia-eternity/arcadia-eternity/commit/da96f13c7398697c7d6846ce9616c3f0a318f3ef))
+- **web-ui:** flash the loader on completion and play pets' own entrances ([23d886b](https://github.com/arcadia-eternity/arcadia-eternity/commit/23d886bca9aaaa94a2a341a7466c7a03b9138ab3))
+- **web-ui:** keep the battle log visible and add a turn-grouped detail window ([c4c7d56](https://github.com/arcadia-eternity/arcadia-eternity/commit/c4c7d5613b7d315fc461a12e008fa2a0829ba2d9))
+- **web-ui:** restore the original Seer 2 battle loader, HUD and skill dock ([da96f13](https://github.com/arcadia-eternity/arcadia-eternity/commit/da96f13c7398697c7d6846ce9616c3f0a318f3ef))
 
 ## [5.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.0.3...arcadia-eternity-v5.1.0) (2026-11-26)
 
-
 ### ✨ Features
 
-* play original skill VFX at the attacker's hit ([704b835](https://github.com/arcadia-eternity/arcadia-eternity/commit/704b835325397f9a4421aefdffdd6f4b25fdacc5))
-
+- play original skill VFX at the attacker's hit ([704b835](https://github.com/arcadia-eternity/arcadia-eternity/commit/704b835325397f9a4421aefdffdd6f4b25fdacc5))
 
 ### 🐛 Bug Fixes
 
-* **web:** prioritize battle-critical media and stop pet SWFs blocking battle entry ([18c2b26](https://github.com/arcadia-eternity/arcadia-eternity/commit/18c2b26d25ea369ecad57f0edbfd2008698f0de9))
-* **web:** release desktop SWF instances through a single idempotent dispose ([f991625](https://github.com/arcadia-eternity/arcadia-eternity/commit/f991625e710f4d01d1f0bb2c39669c837d973e35))
+- **web:** prioritize battle-critical media and stop pet SWFs blocking battle entry ([18c2b26](https://github.com/arcadia-eternity/arcadia-eternity/commit/18c2b26d25ea369ecad57f0edbfd2008698f0de9))
+- **web:** release desktop SWF instances through a single idempotent dispose ([f991625](https://github.com/arcadia-eternity/arcadia-eternity/commit/f991625e710f4d01d1f0bb2c39669c837d973e35))
 
 ## [5.0.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.0.2...arcadia-eternity-v5.0.3) (2026-11-24)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** apply fengwen to poison damage ([426b60a](https://github.com/arcadia-eternity/arcadia-eternity/commit/426b60a43729d16b47f7f6aaa7a45cfff1061d95))
-* **base:** correct restored pet and emblem effects ([eeb7dd0](https://github.com/arcadia-eternity/arcadia-eternity/commit/eeb7dd0d4db748e52bd1b89a12f078796833f5f0))
-
+- **base:** apply fengwen to poison damage ([426b60a](https://github.com/arcadia-eternity/arcadia-eternity/commit/426b60a43729d16b47f7f6aaa7a45cfff1061d95))
+- **base:** correct restored pet and emblem effects ([eeb7dd0](https://github.com/arcadia-eternity/arcadia-eternity/commit/eeb7dd0d4db748e52bd1b89a12f078796833f5f0))
 
 ### 📚 Documentation
 
-* **skill:** preserve authored text and verify recreated effects ([69f1026](https://github.com/arcadia-eternity/arcadia-eternity/commit/69f10262768de78c57aade94cb3b1253c1c69c6e))
+- **skill:** preserve authored text and verify recreated effects ([69f1026](https://github.com/arcadia-eternity/arcadia-eternity/commit/69f10262768de78c57aade94cb3b1253c1c69c6e))
 
 ## [5.0.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.0.1...arcadia-eternity-v5.0.2) (2026-11-24)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** bind missing mark icons ([0f6356f](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f6356fa426b20737f761abd3a5abbb5d172d683))
+- **base:** bind missing mark icons ([0f6356f](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f6356fa426b20737f761abd3a5abbb5d172d683))
 
 ## [5.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v5.0.0...arcadia-eternity-v5.0.1) (2026-11-24)
 
-
 ### 🐛 Bug Fixes
 
-* align bundled content with Arcadia 5 ([45336d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/45336d5b9e0b67c28bf4f26b0a7a84da1c576541))
+- align bundled content with Arcadia 5 ([45336d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/45336d5b9e0b67c28bf4f26b0a7a84da1c576541))
 
 ## [5.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.19.1...arcadia-eternity-v5.0.0) (2026-11-24)
 
-
 ### ⚠ BREAKING CHANGES
 
-* **battle:** route native effect mutations through ops
-* **battle:** expose phase operations in the native effect SDK
+- **battle:** route native effect mutations through ops
+- **battle:** expose phase operations in the native effect SDK
 
 ### ♻️ Code Refactoring
 
-* **base:** share pet effect logic across families ([263154e](https://github.com/arcadia-eternity/arcadia-eternity/commit/263154ef7fa0b40c97e762c1469e4e564f0d3002))
-* **battle:** expose phase operations in the native effect SDK ([43d18b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/43d18b0a8d18439d037bf23bd30b258e1e6a48d9))
-* **battle:** move entity mutations into battle phases ([beb1e19](https://github.com/arcadia-eternity/arcadia-eternity/commit/beb1e198e91e926e1c782d2f22376324b0e32e95))
-* **battle:** resolve state changes in their owning phases ([4c2fa6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4c2fa6da745bc208b462a4ba41debbaf3985e1ae))
-* **battle:** route native effect mutations through ops ([f3e23d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3e23d6ca709a9b87c9e8b0a6e90cb88f29f0f6a))
-* **battle:** simplify phase execution and remove redundant interfaces ([c375f02](https://github.com/arcadia-eternity/arcadia-eternity/commit/c375f021bcca1e01b817c0ad55c53955931fb40c))
-* **desktop:** migrate Electron runtime and tests to TypeScript ([007bc41](https://github.com/arcadia-eternity/arcadia-eternity/commit/007bc41bcf1f10f864a321c3d6cc17e41c30e703))
-* share desktop, content and transport logic ([39f478f](https://github.com/arcadia-eternity/arcadia-eternity/commit/39f478f5e499c84f0dac5c109ad8c0d5007e915b))
+- **base:** share pet effect logic across families ([263154e](https://github.com/arcadia-eternity/arcadia-eternity/commit/263154ef7fa0b40c97e762c1469e4e564f0d3002))
+- **battle:** expose phase operations in the native effect SDK ([43d18b0](https://github.com/arcadia-eternity/arcadia-eternity/commit/43d18b0a8d18439d037bf23bd30b258e1e6a48d9))
+- **battle:** move entity mutations into battle phases ([beb1e19](https://github.com/arcadia-eternity/arcadia-eternity/commit/beb1e198e91e926e1c782d2f22376324b0e32e95))
+- **battle:** resolve state changes in their owning phases ([4c2fa6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4c2fa6da745bc208b462a4ba41debbaf3985e1ae))
+- **battle:** route native effect mutations through ops ([f3e23d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3e23d6ca709a9b87c9e8b0a6e90cb88f29f0f6a))
+- **battle:** simplify phase execution and remove redundant interfaces ([c375f02](https://github.com/arcadia-eternity/arcadia-eternity/commit/c375f021bcca1e01b817c0ad55c53955931fb40c))
+- **desktop:** migrate Electron runtime and tests to TypeScript ([007bc41](https://github.com/arcadia-eternity/arcadia-eternity/commit/007bc41bcf1f10f864a321c3d6cc17e41c30e703))
+- share desktop, content and transport logic ([39f478f](https://github.com/arcadia-eternity/arcadia-eternity/commit/39f478f5e499c84f0dac5c109ad8c0d5007e915b))
 
 ## [4.19.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.19.0...arcadia-eternity-v4.19.1) (2026-11-24)
 
-
 ### 🐛 Bug Fixes
 
-* **desktop:** remove unused project entry binding ([ca3ccb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca3ccb940953f213b123706b2a2ef5c4287b9a4b))
-* **desktop:** reuse client environments for local hosting ([a82f72a](https://github.com/arcadia-eternity/arcadia-eternity/commit/a82f72a810d12f074fb5c03184e1399b662c7f13))
+- **desktop:** remove unused project entry binding ([ca3ccb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca3ccb940953f213b123706b2a2ef5c4287b9a4b))
+- **desktop:** reuse client environments for local hosting ([a82f72a](https://github.com/arcadia-eternity/arcadia-eternity/commit/a82f72a810d12f074fb5c03184e1399b662c7f13))
 
 ## [4.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.18.0...arcadia-eternity-v4.19.0) (2026-11-24)
 
-
 ### ✨ Features
 
-* **web-ui:** show environment fingerprints and package previews ([981c33c](https://github.com/arcadia-eternity/arcadia-eternity/commit/981c33c14948a38b3f901b7171c22db9c19e6e38))
-
+- **web-ui:** show environment fingerprints and package previews ([981c33c](https://github.com/arcadia-eternity/arcadia-eternity/commit/981c33c14948a38b3f901b7171c22db9c19e6e38))
 
 ### 🐛 Bug Fixes
 
-* **desktop:** skip legacy official content caches on startup ([7fd1128](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fd1128382294ca03f1fd8f2974990e58acdfb97))
-
+- **desktop:** skip legacy official content caches on startup ([7fd1128](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fd1128382294ca03f1fd8f2974990e58acdfb97))
 
 ### ♻️ Code Refactoring
 
-* **content:** load official environments from package manifests ([1d0f595](https://github.com/arcadia-eternity/arcadia-eternity/commit/1d0f595d8aca78a09216f44170ef657eb18fab32))
+- **content:** load official environments from package manifests ([1d0f595](https://github.com/arcadia-eternity/arcadia-eternity/commit/1d0f595d8aca78a09216f44170ef657eb18fab32))
 
 ## [4.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.17.1...arcadia-eternity-v4.18.0) (2026-11-24)
 
-
 ### ✨ Features
 
-* **web-ui:** make UGC creation and AI onboarding discoverable ([e6794f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e6794f86bf453b25294dae5d5935fc38469ff046))
-* **web-ui:** show sources in the environment picker ([a365d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/a365d316b65288c5dabb120a36fd767be4964a96))
-
+- **web-ui:** make UGC creation and AI onboarding discoverable ([e6794f8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e6794f86bf453b25294dae5d5935fc38469ff046))
+- **web-ui:** show sources in the environment picker ([a365d31](https://github.com/arcadia-eternity/arcadia-eternity/commit/a365d316b65288c5dabb120a36fd767be4964a96))
 
 ### 🐛 Bug Fixes
 
-* **base:** reuse shared skills and resolve stat changes before damage ([6d831fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/6d831feeecd7c5af1321dbbbd9b5c46654ee0f40))
-* **battle:** preserve sprite readiness across equivalent catalogs ([d72027f](https://github.com/arcadia-eternity/arcadia-eternity/commit/d72027f4522a796fa3a9855c49dfe590cf784b31))
-* **battle:** raise Effect sandbox budgets ([4454e24](https://github.com/arcadia-eternity/arcadia-eternity/commit/4454e2459d56bab453fb37025e43e62e19abf8c4))
-* **battle:** restore local training panel controls ([26db2db](https://github.com/arcadia-eternity/arcadia-eternity/commit/26db2dba77135e668b5b0aae3330d702e985767f))
-* **ci:** cover slow P2P startup and static environment selection ([54b7d86](https://github.com/arcadia-eternity/arcadia-eternity/commit/54b7d8609dcac278d8dd1b30a90b6b5f4b5b979d))
-* **ci:** restore battle regression checks ([897f1be](https://github.com/arcadia-eternity/arcadia-eternity/commit/897f1be970fe6fd7888c89201faf7aaf0de9fc54))
-* **environments:** merge sources only for identical prepared versions ([ef02e9d](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef02e9ddd0ad08206f5144a22a6b3e104ed17b82))
-* **web-ui:** preserve local battles and retain environments with remaining sources ([e909a35](https://github.com/arcadia-eternity/arcadia-eternity/commit/e909a358633353784478e1f69e4350ce9d22b8d8))
+- **base:** reuse shared skills and resolve stat changes before damage ([6d831fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/6d831feeecd7c5af1321dbbbd9b5c46654ee0f40))
+- **battle:** preserve sprite readiness across equivalent catalogs ([d72027f](https://github.com/arcadia-eternity/arcadia-eternity/commit/d72027f4522a796fa3a9855c49dfe590cf784b31))
+- **battle:** raise Effect sandbox budgets ([4454e24](https://github.com/arcadia-eternity/arcadia-eternity/commit/4454e2459d56bab453fb37025e43e62e19abf8c4))
+- **battle:** restore local training panel controls ([26db2db](https://github.com/arcadia-eternity/arcadia-eternity/commit/26db2dba77135e668b5b0aae3330d702e985767f))
+- **ci:** cover slow P2P startup and static environment selection ([54b7d86](https://github.com/arcadia-eternity/arcadia-eternity/commit/54b7d8609dcac278d8dd1b30a90b6b5f4b5b979d))
+- **ci:** restore battle regression checks ([897f1be](https://github.com/arcadia-eternity/arcadia-eternity/commit/897f1be970fe6fd7888c89201faf7aaf0de9fc54))
+- **environments:** merge sources only for identical prepared versions ([ef02e9d](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef02e9ddd0ad08206f5144a22a6b3e104ed17b82))
+- **web-ui:** preserve local battles and retain environments with remaining sources ([e909a35](https://github.com/arcadia-eternity/arcadia-eternity/commit/e909a358633353784478e1f69e4350ce9d22b8d8))
 
 ## [4.17.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.17.0...arcadia-eternity-v4.17.1) (2026-11-23)
 
-
 ### 🐛 Bug Fixes
 
-* **base:** correct mark lifetimes and battle triggers ([f823e5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f823e5beca1e7055e58f9b50924fc118b47842eb))
-* **battle:** reduce effect selector overhead and allow for browser delays ([354426f](https://github.com/arcadia-eternity/arcadia-eternity/commit/354426fdffe885eb3059d17733324447d5ea57f4))
-* **release:** group client and official content in one release PR ([30f4d26](https://github.com/arcadia-eternity/arcadia-eternity/commit/30f4d26cf41a698fff47cb1196fad6c5de2be546))
+- **base:** correct mark lifetimes and battle triggers ([f823e5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f823e5beca1e7055e58f9b50924fc118b47842eb))
+- **battle:** reduce effect selector overhead and allow for browser delays ([354426f](https://github.com/arcadia-eternity/arcadia-eternity/commit/354426fdffe885eb3059d17733324447d5ea57f4))
+- **release:** group client and official content in one release PR ([30f4d26](https://github.com/arcadia-eternity/arcadia-eternity/commit/30f4d26cf41a698fff47cb1196fad6c5de2be546))
 
 ## [4.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.16.3...arcadia-eternity-v4.17.0) (2026-11-23)
 
-
 ### ✨ Features
 
-* **base:** restore 27 original pet families and wire their battle effects ([14754cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/14754cbb032103beb6eb60053ef5eb74a73c5568))
-
+- **base:** restore 27 original pet families and wire their battle effects ([14754cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/14754cbb032103beb6eb60053ef5eb74a73c5568))
 
 ### 🐛 Bug Fixes
 
-* **creator:** open creator documentation from the game lobby on its custom domain ([f4a321b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4a321b88d54e99a7f530eee3de4b2407865a56f))
-* **web-ui:** keep heavy-hit background pans visible on square scenery ([93048cd](https://github.com/arcadia-eternity/arcadia-eternity/commit/93048cd1f4a85d5e2990a4ba0a85858564b50fdd))
-
+- **creator:** open creator documentation from the game lobby on its custom domain ([f4a321b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4a321b88d54e99a7f530eee3de4b2407865a56f))
+- **web-ui:** keep heavy-hit background pans visible on square scenery ([93048cd](https://github.com/arcadia-eternity/arcadia-eternity/commit/93048cd1f4a85d5e2990a4ba0a85858564b50fdd))
 
 ### 📚 Documentation
 
-* **creator:** keep legacy Pages links available alongside the custom domain ([2245803](https://github.com/arcadia-eternity/arcadia-eternity/commit/2245803ced9ff77e730730ca115897daacf90ee3))
+- **creator:** keep legacy Pages links available alongside the custom domain ([2245803](https://github.com/arcadia-eternity/arcadia-eternity/commit/2245803ced9ff77e730730ca115897daacf90ee3))
 
 ## [4.16.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.16.2...arcadia-eternity-v4.16.3) (2026-11-23)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** report overkill damage separately from HP loss ([395ea76](https://github.com/arcadia-eternity/arcadia-eternity/commit/395ea76cf9994c624b8f2bc5641476ceb70932d1))
-* **web:** keep battle stats open after a touch ([a7adf95](https://github.com/arcadia-eternity/arcadia-eternity/commit/a7adf95112d7fa06ee44229944ee00afe05c4c49))
+- **battle:** report overkill damage separately from HP loss ([395ea76](https://github.com/arcadia-eternity/arcadia-eternity/commit/395ea76cf9994c624b8f2bc5641476ceb70932d1))
+- **web:** keep battle stats open after a touch ([a7adf95](https://github.com/arcadia-eternity/arcadia-eternity/commit/a7adf95112d7fa06ee44229944ee00afe05c4c49))
 
 ## [4.16.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.16.1...arcadia-eternity-v4.16.2) (2026-11-23)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** open active pet stats toward the battlefield ([1242b02](https://github.com/arcadia-eternity/arcadia-eternity/commit/1242b022ab39d737ce76374dc908341ae0d4d732))
-* **web:** preserve local battle setup across rematches ([841142b](https://github.com/arcadia-eternity/arcadia-eternity/commit/841142b7d4c70ddb2e020fd3513bc848392df213))
-* **web:** restore mobile battle tooltips and fullscreen prompt ([01a7c26](https://github.com/arcadia-eternity/arcadia-eternity/commit/01a7c264a0534f176a6e16bef9bfecab0829d5fd))
+- **web:** open active pet stats toward the battlefield ([1242b02](https://github.com/arcadia-eternity/arcadia-eternity/commit/1242b022ab39d737ce76374dc908341ae0d4d732))
+- **web:** preserve local battle setup across rematches ([841142b](https://github.com/arcadia-eternity/arcadia-eternity/commit/841142b7d4c70ddb2e020fd3513bc848392df213))
+- **web:** restore mobile battle tooltips and fullscreen prompt ([01a7c26](https://github.com/arcadia-eternity/arcadia-eternity/commit/01a7c264a0534f176a6e16bef9bfecab0829d5fd))
 
 ## [4.16.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.16.0...arcadia-eternity-v4.16.1) (2026-11-23)
 
-
 ### 🐛 Bug Fixes
 
-* **creator:** link MCP handbook queries to the documentation site ([fb8f8d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb8f8d0c449c831b4214cf8060cb933a972f3fcd))
-* **docker:** include creator handbook in SDK build context ([a8539f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/a8539f61e9319d600c5c161e36f5b8406754bcb6))
-* **sdk:** read template examples with Windows line endings ([cd7e175](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd7e175dd5b327ada88364ff4d53d30eb597ed77))
+- **creator:** link MCP handbook queries to the documentation site ([fb8f8d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb8f8d0c449c831b4214cf8060cb933a972f3fcd))
+- **docker:** include creator handbook in SDK build context ([a8539f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/a8539f61e9319d600c5c161e36f5b8406754bcb6))
+- **sdk:** read template examples with Windows line endings ([cd7e175](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd7e175dd5b327ada88364ff4d53d30eb597ed77))
 
 ## [4.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.7...arcadia-eternity-v4.16.0) (2026-11-23)
 
-
 ### ✨ Features
 
-* **creator:** connect frost strike docs, MCP references, and workbench ([f463b0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/f463b0dba6b829d61c1dfe69eafacf54aa302ed5))
-* **creator:** index the public effect SDK for docs and MCP ([f9ff4ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9ff4ea06f1dd9864f142a25c50a65d5ff7ca572))
-
+- **creator:** connect frost strike docs, MCP references, and workbench ([f463b0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/f463b0dba6b829d61c1dfe69eafacf54aa302ed5))
+- **creator:** index the public effect SDK for docs and MCP ([f9ff4ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9ff4ea06f1dd9864f142a25c50a65d5ff7ca572))
 
 ### 🐛 Bug Fixes
 
-* **docs:** group SDK operations by whole words ([f516c2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f516c2bf25ffc2d0df5655a33bb6a9db72c256eb))
-* **docs:** tokenize Chinese creator handbook searches ([585d171](https://github.com/arcadia-eternity/arcadia-eternity/commit/585d1711497bb6207ad33037720103d8d74fb29d))
-
+- **docs:** group SDK operations by whole words ([f516c2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/f516c2bf25ffc2d0df5655a33bb6a9db72c256eb))
+- **docs:** tokenize Chinese creator handbook searches ([585d171](https://github.com/arcadia-eternity/arcadia-eternity/commit/585d1711497bb6207ad33037720103d8d74fb29d))
 
 ### 📚 Documentation
 
-* **creator:** organize author handbook from first battle through release ([e5199ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5199ec6ff91a28477868bb7759bfb30d7fa6cfc))
-* **creator:** record the standalone Pages install and build ([7ee8597](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee8597e7e09774bd4a3e5ec597132d1b2e841aa))
-* **creator:** separate tutorial courses and SDK reference navigation ([5695177](https://github.com/arcadia-eternity/arcadia-eternity/commit/5695177ed198b18a6860b16463fd2d42db6e6136))
+- **creator:** organize author handbook from first battle through release ([e5199ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5199ec6ff91a28477868bb7759bfb30d7fa6cfc))
+- **creator:** record the standalone Pages install and build ([7ee8597](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ee8597e7e09774bd4a3e5ec597132d1b2e841aa))
+- **creator:** separate tutorial courses and SDK reference navigation ([5695177](https://github.com/arcadia-eternity/arcadia-eternity/commit/5695177ed198b18a6860b16463fd2d42db6e6136))
 
 ## [4.15.7](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.6...arcadia-eternity-v4.15.7) (2026-11-23)
 
-
 ### ♻️ Code Refactoring
 
-* **battle:** remove unused phase scheduling and dependency tracking ([d348940](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3489408247e684d89dbc10c19720ad0931f3ac5))
-* **battle:** resolve damage events and mark-held delayed strikes ([#328](https://github.com/arcadia-eternity/arcadia-eternity/issues/328)) ([180e66b](https://github.com/arcadia-eternity/arcadia-eternity/commit/180e66bf1b1153c0b1694ed13ce0a34bb31a533e))
+- **battle:** remove unused phase scheduling and dependency tracking ([d348940](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3489408247e684d89dbc10c19720ad0931f3ac5))
+- **battle:** resolve damage events and mark-held delayed strikes ([#328](https://github.com/arcadia-eternity/arcadia-eternity/issues/328)) ([180e66b](https://github.com/arcadia-eternity/arcadia-eternity/commit/180e66bf1b1153c0b1694ed13ce0a34bb31a533e))
 
 ## [4.15.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.5...arcadia-eternity-v4.15.6) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** honor the selected environment in local battles ([960ab0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/960ab0d0bac5313b50c901cc1caad31ea3829f47))
+- **web:** honor the selected environment in local battles ([960ab0d](https://github.com/arcadia-eternity/arcadia-eternity/commit/960ab0d0bac5313b50c901cc1caad31ea3829f47))
 
 ## [4.15.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.4...arcadia-eternity-v4.15.5) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** let Ruffle finish cold startup on slow connections ([7f90c76](https://github.com/arcadia-eternity/arcadia-eternity/commit/7f90c7610a7ee1edf0ee6bb809a60dcb00879b73))
+- **web:** let Ruffle finish cold startup on slow connections ([7f90c76](https://github.com/arcadia-eternity/arcadia-eternity/commit/7f90c7610a7ee1edf0ee6bb809a60dcb00879b73))
 
 ## [4.15.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.3...arcadia-eternity-v4.15.4) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** activate switched-in pet animations before entry ([b76352c](https://github.com/arcadia-eternity/arcadia-eternity/commit/b76352c7777ea32577bd8cb0a12af07a33ad78e7))
+- **web:** activate switched-in pet animations before entry ([b76352c](https://github.com/arcadia-eternity/arcadia-eternity/commit/b76352c7777ea32577bd8cb0a12af07a33ad78e7))
 
 ## [4.15.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.2...arcadia-eternity-v4.15.3) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** preload active environment media across the app lifecycle ([3873bb8](https://github.com/arcadia-eternity/arcadia-eternity/commit/3873bb88563c995590994d32c984fc1c4cf11e1c))
+- **web:** preload active environment media across the app lifecycle ([3873bb8](https://github.com/arcadia-eternity/arcadia-eternity/commit/3873bb88563c995590994d32c984fc1c4cf11e1c))
 
 ## [4.15.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.1...arcadia-eternity-v4.15.2) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** keep browser battles responsive after delayed actions ([6240c34](https://github.com/arcadia-eternity/arcadia-eternity/commit/6240c3486ef9c407182f9dd8c1c9594c174d3cf5))
-* **web:** avoid Ruffle script URL warnings on battle entry ([2c03bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c03bb15b338f8fde5696af4cf548d0e8e7a86ef))
+- **battle:** keep browser battles responsive after delayed actions ([6240c34](https://github.com/arcadia-eternity/arcadia-eternity/commit/6240c3486ef9c407182f9dd8c1c9594c174d3cf5))
+- **web:** avoid Ruffle script URL warnings on battle entry ([2c03bb1](https://github.com/arcadia-eternity/arcadia-eternity/commit/2c03bb15b338f8fde5696af4cf548d0e8e7a86ef))
 
 ## [4.15.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.15.0...arcadia-eternity-v4.15.1) (2026-11-22)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** wait for battle media before entering combat ([717d8ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/717d8ec331d23e804f05e32251c31f8a121f95fb))
+- **web:** wait for battle media before entering combat ([717d8ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/717d8ec331d23e804f05e32251c31f8a121f95fb))
 
 ## [4.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.14.0...arcadia-eternity-v4.15.0) (2026-11-22)
 
-
 ### ✨ Features
 
-* **media:** persist verified assets and preload only missing objects ([6876b52](https://github.com/arcadia-eternity/arcadia-eternity/commit/6876b52ebd5f3810f6d473d70d801a5d34843c4e))
-* **media:** preload environment assets and share battle resource reads ([c21d1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c21d1a4b24ce372a004a2cdbfc6d1e750db8903c))
-* **media:** share validated asset reads across preload, playback, and previews ([caa9848](https://github.com/arcadia-eternity/arcadia-eternity/commit/caa984806b4f151d6c5d18e378a95ce91fda0892))
-
+- **media:** persist verified assets and preload only missing objects ([6876b52](https://github.com/arcadia-eternity/arcadia-eternity/commit/6876b52ebd5f3810f6d473d70d801a5d34843c4e))
+- **media:** preload environment assets and share battle resource reads ([c21d1a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c21d1a4b24ce372a004a2cdbfc6d1e750db8903c))
+- **media:** share validated asset reads across preload, playback, and previews ([caa9848](https://github.com/arcadia-eternity/arcadia-eternity/commit/caa984806b4f151d6c5d18e378a95ce91fda0892))
 
 ### 🐛 Bug Fixes
 
-* **auth:** remember web account logins across tabs and deployments ([8ea1cf1](https://github.com/arcadia-eternity/arcadia-eternity/commit/8ea1cf18de4700288075dc35cc988dd790ee7ff6))
-* **media:** keep player dependencies out of environment preparation ([f95e7ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/f95e7ef32187958a8b9d0b0901c1ace8094df734))
-* **release:** isolate client and content release manifests ([#318](https://github.com/arcadia-eternity/arcadia-eternity/issues/318)) ([590b968](https://github.com/arcadia-eternity/arcadia-eternity/commit/590b96808847b4add0f80ca7b20fee238670bb64))
-* **rooms:** select P2P environments and support spectating server hosts ([83a42a0](https://github.com/arcadia-eternity/arcadia-eternity/commit/83a42a04934b173398297a6fa7d87321ea8c03b0))
+- **auth:** remember web account logins across tabs and deployments ([8ea1cf1](https://github.com/arcadia-eternity/arcadia-eternity/commit/8ea1cf18de4700288075dc35cc988dd790ee7ff6))
+- **media:** keep player dependencies out of environment preparation ([f95e7ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/f95e7ef32187958a8b9d0b0901c1ace8094df734))
+- **release:** isolate client and content release manifests ([#318](https://github.com/arcadia-eternity/arcadia-eternity/issues/318)) ([590b968](https://github.com/arcadia-eternity/arcadia-eternity/commit/590b96808847b4add0f80ca7b20fee238670bb64))
+- **rooms:** select P2P environments and support spectating server hosts ([83a42a0](https://github.com/arcadia-eternity/arcadia-eternity/commit/83a42a04934b173398297a6fa7d87321ea8c03b0))
 
 ## [4.14.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.13.0...arcadia-eternity-v4.14.0) (2026-11-22)
 
-
 ### ✨ Features
 
-* **authoring:** create, install and debug content packs and environments ([f968edb](https://github.com/arcadia-eternity/arcadia-eternity/commit/f968edbe8b5c60d390fc3ee8852eaee970dcda60))
-* **desktop:** expose battle and server commands through the bundled CLI ([ef5dd19](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef5dd1954ecd93df82a6dcaf0e710986e160dc27))
-* **desktop:** expose the bundled author CLI and player library to terminal agents ([6fdfcc6](https://github.com/arcadia-eternity/arcadia-eternity/commit/6fdfcc6fe89d88c6a99f5e41c44df9c612d9dadb))
-
+- **authoring:** create, install and debug content packs and environments ([f968edb](https://github.com/arcadia-eternity/arcadia-eternity/commit/f968edbe8b5c60d390fc3ee8852eaee970dcda60))
+- **desktop:** expose battle and server commands through the bundled CLI ([ef5dd19](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef5dd1954ecd93df82a6dcaf0e710986e160dc27))
+- **desktop:** expose the bundled author CLI and player library to terminal agents ([6fdfcc6](https://github.com/arcadia-eternity/arcadia-eternity/commit/6fdfcc6fe89d88c6a99f5e41c44df9c612d9dadb))
 
 ### 🐛 Bug Fixes
 
-* **content:** ship official environments as standalone npm packages ([c117029](https://github.com/arcadia-eternity/arcadia-eternity/commit/c117029e7f69a7c3ebebb337eb253dedaed75946))
-* **desktop:** offer copyable bundled CLI commands without PATH setup ([6c37967](https://github.com/arcadia-eternity/arcadia-eternity/commit/6c37967744a962b10d1b856c8b7107bf0d9d50fe))
-* **web:** make the desktop preview bridge type visible to unused-code checks ([031b53e](https://github.com/arcadia-eternity/arcadia-eternity/commit/031b53ee758290d7fd0d2e955ab23d45cfaa1777))
+- **content:** ship official environments as standalone npm packages ([c117029](https://github.com/arcadia-eternity/arcadia-eternity/commit/c117029e7f69a7c3ebebb337eb253dedaed75946))
+- **desktop:** offer copyable bundled CLI commands without PATH setup ([6c37967](https://github.com/arcadia-eternity/arcadia-eternity/commit/6c37967744a962b10d1b856c8b7107bf0d9d50fe))
+- **web:** make the desktop preview bridge type visible to unused-code checks ([031b53e](https://github.com/arcadia-eternity/arcadia-eternity/commit/031b53ee758290d7fd0d2e955ab23d45cfaa1777))
 
 ## [4.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.12.0...arcadia-eternity-v4.13.0) (2026-11-21)
 
-
 ### ✨ Features
 
-* **desktop:** automatically update the official base and environments ([f635ae0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f635ae090e0f64c730e95582d29d1237790f6717))
-* **server:** automatically update official environments without restarting ([c708a05](https://github.com/arcadia-eternity/arcadia-eternity/commit/c708a05e9b012f7bf065d9998ce23c0a865398ea))
-
+- **desktop:** automatically update the official base and environments ([f635ae0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f635ae090e0f64c730e95582d29d1237790f6717))
+- **server:** automatically update official environments without restarting ([c708a05](https://github.com/arcadia-eternity/arcadia-eternity/commit/c708a05e9b012f7bf065d9998ce23c0a865398ea))
 
 ### 🐛 Bug Fixes
 
-* **desktop:** isolate the release icon tool from the ESM workspace ([e7dbd53](https://github.com/arcadia-eternity/arcadia-eternity/commit/e7dbd53d1ac005db35837d7d8cf7bf708d8c1b37))
+- **desktop:** isolate the release icon tool from the ESM workspace ([e7dbd53](https://github.com/arcadia-eternity/arcadia-eternity/commit/e7dbd53d1ac005db35837d7d8cf7bf708d8c1b37))
 
 ## [4.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.11.1...arcadia-eternity-v4.12.0) (2026-11-21)
 
-
 ### ✨ Features
 
-* **base:** release official environment presets with their base pack ([03ffe1f](https://github.com/arcadia-eternity/arcadia-eternity/commit/03ffe1f7db8a6955048256342b1cf0daee927d3e))
-* **desktop:** use the web logo as the Electron app icon ([f35f2d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f35f2d0100ad7beed46ec0a68c8afbb7fb4c878c))
-* **updates:** release and update the official base pack independently ([6ee1c77](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ee1c772703bb41bad71dd5f6de4878319a127ce))
-
+- **base:** release official environment presets with their base pack ([03ffe1f](https://github.com/arcadia-eternity/arcadia-eternity/commit/03ffe1f7db8a6955048256342b1cf0daee927d3e))
+- **desktop:** use the web logo as the Electron app icon ([f35f2d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/f35f2d0100ad7beed46ec0a68c8afbb7fb4c878c))
+- **updates:** release and update the official base pack independently ([6ee1c77](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ee1c772703bb41bad71dd5f6de4878319a127ce))
 
 ### 🐛 Bug Fixes
 
-* **base:** watch the environment catalog and build staged base releases ([283a48e](https://github.com/arcadia-eternity/arcadia-eternity/commit/283a48e002310a800fedb8751a5bfebd69d3887c))
-* **updates:** reproduce official archives and test client upgrades in CI ([a3508ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3508ee454739bbc2aaddf59c57c34b4cdebfbb7))
+- **base:** watch the environment catalog and build staged base releases ([283a48e](https://github.com/arcadia-eternity/arcadia-eternity/commit/283a48e002310a800fedb8751a5bfebd69d3887c))
+- **updates:** reproduce official archives and test client upgrades in CI ([a3508ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3508ee454739bbc2aaddf59c57c34b4cdebfbb7))
 
 ## [4.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.11.0...arcadia-eternity-v4.11.1) (2026-11-21)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** match client downloads to desktop releases and device architecture ([f63b42a](https://github.com/arcadia-eternity/arcadia-eternity/commit/f63b42ad936538b2043a1868bd6b720678943ef0))
+- **web:** match client downloads to desktop releases and device architecture ([f63b42a](https://github.com/arcadia-eternity/arcadia-eternity/commit/f63b42ad936538b2043a1868bd6b720678943ef0))
 
 ## [4.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.10.0...arcadia-eternity-v4.11.0) (2026-11-20)
 
-
 ### ✨ Features
 
-* **environments:** configure battle timers and team selection with standalone rules ([fb152ab](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb152ab1d846a8a87af2610ce2749483d879df86))
-
+- **environments:** configure battle timers and team selection with standalone rules ([fb152ab](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb152ab1d846a8a87af2610ce2749483d879df86))
 
 ### 🐛 Bug Fixes
 
-* **environments:** refresh shipped rules before loading installed builtins ([745014b](https://github.com/arcadia-eternity/arcadia-eternity/commit/745014bf0785ec4d223cedfbaca614b15771ddc7))
+- **environments:** refresh shipped rules before loading installed builtins ([745014b](https://github.com/arcadia-eternity/arcadia-eternity/commit/745014bf0785ec4d223cedfbaca614b15771ddc7))
 
 ## [4.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.9.1...arcadia-eternity-v4.10.0) (2026-11-20)
 
-
 ### ✨ Features
 
-* **environments:** unify the environment page and protect the base package ([5bec5fc](https://github.com/arcadia-eternity/arcadia-eternity/commit/5bec5fc6dd73115bc3695c917aab0e2109da332b))
-
+- **environments:** unify the environment page and protect the base package ([5bec5fc](https://github.com/arcadia-eternity/arcadia-eternity/commit/5bec5fc6dd73115bc3695c917aab0e2109da332b))
 
 ### 🐛 Bug Fixes
 
-* **web:** align rows in the environment list ([fb34d4e](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb34d4e46fbf52431f75c2f98ef8709a03e55d10))
+- **web:** align rows in the environment list ([fb34d4e](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb34d4e46fbf52431f75c2f98ef8709a03e55d10))
 
 ## [4.9.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.9.0...arcadia-eternity-v4.9.1) (2026-11-20)
 
-
 ### 🐛 Bug Fixes
 
-* use shipped environment IDs across workspaces ([26ad5bd](https://github.com/arcadia-eternity/arcadia-eternity/commit/26ad5bd0d81ad89cae7582d2c9e56ff1360a95cb))
+- use shipped environment IDs across workspaces ([26ad5bd](https://github.com/arcadia-eternity/arcadia-eternity/commit/26ad5bd0d81ad89cae7582d2c9e56ff1360a95cb))
 
 ## [4.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.8.3...arcadia-eternity-v4.9.0) (2026-11-20)
 
-
 ### ✨ Features
 
-* **team:** preserve missing species and moves in their slots ([7457a55](https://github.com/arcadia-eternity/arcadia-eternity/commit/7457a55064afcf306bbdee092fe5fe0c1bc62c70))
-* **team:** scale individual values across environments ([e2d0fca](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2d0fcae05f9f575db7f29b7c931a96a7b1ed98c))
-* **web:** unify environments across sources by ID ([5616c4d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5616c4d71ff1213197a22ffab371ea0dc0a172ea))
+- **team:** preserve missing species and moves in their slots ([7457a55](https://github.com/arcadia-eternity/arcadia-eternity/commit/7457a55064afcf306bbdee092fe5fe0c1bc62c70))
+- **team:** scale individual values across environments ([e2d0fca](https://github.com/arcadia-eternity/arcadia-eternity/commit/e2d0fcae05f9f575db7f29b7c931a96a7b1ed98c))
+- **web:** unify environments across sources by ID ([5616c4d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5616c4d71ff1213197a22ffab371ea0dc0a172ea))
 
 ## [4.8.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.8.2...arcadia-eternity-v4.8.3) (2026-11-20)
 
-
 ### 🐛 Bug Fixes
 
-* **team:** enable enhancement for all max-level pets in the 120 environment ([237deee](https://github.com/arcadia-eternity/arcadia-eternity/commit/237deee6a85515e976697415d8984cea1e34a385))
+- **team:** enable enhancement for all max-level pets in the 120 environment ([237deee](https://github.com/arcadia-eternity/arcadia-eternity/commit/237deee6a85515e976697415d8984cea1e34a385))
 
 ## [4.8.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.8.1...arcadia-eternity-v4.8.2) (2026-11-20)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** ship every built-in environment in the team editor ([5f6fc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/5f6fc37665611a382c7e447a14b8d254265c1a1a))
+- **web:** ship every built-in environment in the team editor ([5f6fc37](https://github.com/arcadia-eternity/arcadia-eternity/commit/5f6fc37665611a382c7e447a14b8d254265c1a1a))
 
 ## [4.8.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.8.0...arcadia-eternity-v4.8.1) (2026-11-20)
 
-
 ### 🐛 Bug Fixes
 
-* **content:** publish distribution-defined built-in environments ([fa3a7a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa3a7a41c0471862a546d0b7a70449984896aa66))
+- **content:** publish distribution-defined built-in environments ([fa3a7a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa3a7a41c0471862a546d0b7a70449984896aa66))
 
 ## [4.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.7.1...arcadia-eternity-v4.8.0) (2026-11-20)
 
-
 ### ✨ Features
 
-* **content:** add packages to local environments from package details ([cc3b5ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/cc3b5ba084f342f04ae21337c81f4ced5e8721b6))
-* **content:** ship the 120 training environment ([bda6799](https://github.com/arcadia-eternity/arcadia-eternity/commit/bda6799c4d1b66da00c75e5b9b15e1f53466482e))
+- **content:** add packages to local environments from package details ([cc3b5ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/cc3b5ba084f342f04ae21337c81f4ced5e8721b6))
+- **content:** ship the 120 training environment ([bda6799](https://github.com/arcadia-eternity/arcadia-eternity/commit/bda6799c4d1b66da00c75e5b9b15e1f53466482e))
 
 ## [4.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.7.0...arcadia-eternity-v4.7.1) (2026-11-20)
 
-
 ### 🐛 Bug Fixes
 
-* **authoring:** keep browsed packages and desktop metadata out of project lists ([7fd47cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fd47cbbd763a3ece3b44245f78afd164a9d2491))
-* **release:** publish compiled environment rules in the base pack ([fa5869f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa5869fc871beb3c8ffec622891db90ab90c51c3))
+- **authoring:** keep browsed packages and desktop metadata out of project lists ([7fd47cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/7fd47cbbd763a3ece3b44245f78afd164a9d2491))
+- **release:** publish compiled environment rules in the base pack ([fa5869f](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa5869fc871beb3c8ffec622891db90ab90c51c3))
 
 ## [4.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.6.0...arcadia-eternity-v4.7.0) (2026-11-20)
 
-
 ### ✨ Features
 
-* **authoring:** add Git and release skills for content packs ([c05352f](https://github.com/arcadia-eternity/arcadia-eternity/commit/c05352f5db4c20f8fe90df986cef88815de6d2fd))
-* **authoring:** discover effect declarations for skill and mark references ([7c75a04](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c75a042ae20047890cd7af9ffd5ccdf4ad6e20b))
-* **authoring:** make AI assistant setup the project landing page ([aa947d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/aa947d8decb8fbdb9f01716a35cfc160d2f08de5))
-* **authoring:** separate Git sync and release workspaces with GitHub App support ([0e0289c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e0289cf6e78f68745defc8804d5006d4c7ae4a3))
-* **authoring:** show a shareable install link after release ([4d23c9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d23c9fcd1082270bca304e64ed8febdd4417539))
-* **authoring:** suggest AI tasks and simplify the content pack name prompt ([1749ce4](https://github.com/arcadia-eternity/arcadia-eternity/commit/1749ce410011c7de03842fa104b763145a543aa9))
-* **content:** integrate creator Git workspaces and verified package releases ([0f8785b](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f8785b1885513048f0acf49719ac5631d0bd0ac))
-* **desktop:** host all ready client environments in one click ([a5f53a9](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5f53a9d16a15fad1e8232bd2ba4d6e9887cab74))
-* implement versioned battle environments and shared team members ([5613af8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5613af8d4a94a93d23f5b3e0eee0a2da47e2d384))
-* **ugc:** configure package sources at startup and remove reference queries ([1fcdeee](https://github.com/arcadia-eternity/arcadia-eternity/commit/1fcdeee6a7fb43ceebba14557f0c90b671845ed1))
-* **ugc:** share environments and manage Arcadia compatibility ranges ([54fae2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/54fae2c7d8a4e786793f844708d8aace39d26ddf))
-* **ugc:** support cross-pack references and require current builds ([693a821](https://github.com/arcadia-eternity/arcadia-eternity/commit/693a821787e29df71bb97a842cfb0e8a47b36699))
-* **ugc:** unify environment export and check missing dependencies on import ([a30fea1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a30fea177ffe24b6aa6ab698abaa0bc9a9aa21cb))
-* **web:** improve form UX and environment editing ([b11a8ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/b11a8efb6487057c8f7746ff65f0c566bdabbcea))
-
+- **authoring:** add Git and release skills for content packs ([c05352f](https://github.com/arcadia-eternity/arcadia-eternity/commit/c05352f5db4c20f8fe90df986cef88815de6d2fd))
+- **authoring:** discover effect declarations for skill and mark references ([7c75a04](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c75a042ae20047890cd7af9ffd5ccdf4ad6e20b))
+- **authoring:** make AI assistant setup the project landing page ([aa947d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/aa947d8decb8fbdb9f01716a35cfc160d2f08de5))
+- **authoring:** separate Git sync and release workspaces with GitHub App support ([0e0289c](https://github.com/arcadia-eternity/arcadia-eternity/commit/0e0289cf6e78f68745defc8804d5006d4c7ae4a3))
+- **authoring:** show a shareable install link after release ([4d23c9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d23c9fcd1082270bca304e64ed8febdd4417539))
+- **authoring:** suggest AI tasks and simplify the content pack name prompt ([1749ce4](https://github.com/arcadia-eternity/arcadia-eternity/commit/1749ce410011c7de03842fa104b763145a543aa9))
+- **content:** integrate creator Git workspaces and verified package releases ([0f8785b](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f8785b1885513048f0acf49719ac5631d0bd0ac))
+- **desktop:** host all ready client environments in one click ([a5f53a9](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5f53a9d16a15fad1e8232bd2ba4d6e9887cab74))
+- implement versioned battle environments and shared team members ([5613af8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5613af8d4a94a93d23f5b3e0eee0a2da47e2d384))
+- **ugc:** configure package sources at startup and remove reference queries ([1fcdeee](https://github.com/arcadia-eternity/arcadia-eternity/commit/1fcdeee6a7fb43ceebba14557f0c90b671845ed1))
+- **ugc:** share environments and manage Arcadia compatibility ranges ([54fae2c](https://github.com/arcadia-eternity/arcadia-eternity/commit/54fae2c7d8a4e786793f844708d8aace39d26ddf))
+- **ugc:** support cross-pack references and require current builds ([693a821](https://github.com/arcadia-eternity/arcadia-eternity/commit/693a821787e29df71bb97a842cfb0e8a47b36699))
+- **ugc:** unify environment export and check missing dependencies on import ([a30fea1](https://github.com/arcadia-eternity/arcadia-eternity/commit/a30fea177ffe24b6aa6ab698abaa0bc9a9aa21cb))
+- **web:** improve form UX and environment editing ([b11a8ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/b11a8efb6487057c8f7746ff65f0c566bdabbcea))
 
 ### 🐛 Bug Fixes
 
-* align strict CLI battle fixture with the species learnset and drop unused type export ([33ba1c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/33ba1c5af2072412e60c10c8eb2cb406fb92d4a9))
-* **authoring:** create and bind a repository on first GitHub sync ([14a8fad](https://github.com/arcadia-eternity/arcadia-eternity/commit/14a8fad9a2b9e27c541b7bbf57e62a8aa396e8b8))
-* **authoring:** migrate project registrations missing the published flag ([52563eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/52563ebdfdf14b3bb3b23b30a2e2e5a170fa9b8a))
-* **authoring:** separate project switching, settings and external tools ([ec65821](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec65821c89a7276ddd27b395692eb8fa5843a589))
-* **desktop:** connect after hosting and support LAN clients over HTTP ([eb74d7f](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb74d7f53b8de20b35887b18c23fe968e78919c9))
-* **desktop:** share the read-only default environment with local servers ([6eef4da](https://github.com/arcadia-eternity/arcadia-eternity/commit/6eef4da10fbae5dd65c5e9dba64d0cee5ef5fb5e))
-* **environment:** align editor previews with effective battle rules ([ecc8d9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecc8d9fca40d275701a4fd1be3d851a4c22899b2))
-* **environment:** preserve pet stages when enhancements are disabled ([887e611](https://github.com/arcadia-eternity/arcadia-eternity/commit/887e611f2142c7766d4a1d1f8b2ce044ce3fe10f))
-* **environment:** unify rule composition and team admission across hosts ([7bd44c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bd44c294751500b21df4f63cf22a0344f73867f))
-* **matchmaking:** open hosted queues by default and show availability ([c3202e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c3202e7fa0c130d2d2c3ee7a6cc27aba6581dcc4))
-* **ugc:** complete environment handoff and allow added assets ([73f80ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/73f80ae5f6465a76776b38611a9526da5992fb2f))
-* **web:** preserve shared team drafts and clarify environment feedback ([fd5e7df](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd5e7df500cf4e7f24af26218bbca361abc7c83a))
-* **web:** preserve skill parameter group input handlers after formatting ([6f9f7a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f9f7a1ff3758731ed0686c1ea8584dfa0cf5e7d))
-* **web:** streamline inherited moves and environment editing ([fe68f61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe68f6142b4ad95f3c4ce0ce99dddb4b40afecd8))
-* **web:** unify local and hosted environments on one page ([f4bbe39](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4bbe3962fcf5db920788604f782d4b85e4c530a))
-
+- align strict CLI battle fixture with the species learnset and drop unused type export ([33ba1c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/33ba1c5af2072412e60c10c8eb2cb406fb92d4a9))
+- **authoring:** create and bind a repository on first GitHub sync ([14a8fad](https://github.com/arcadia-eternity/arcadia-eternity/commit/14a8fad9a2b9e27c541b7bbf57e62a8aa396e8b8))
+- **authoring:** migrate project registrations missing the published flag ([52563eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/52563ebdfdf14b3bb3b23b30a2e2e5a170fa9b8a))
+- **authoring:** separate project switching, settings and external tools ([ec65821](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec65821c89a7276ddd27b395692eb8fa5843a589))
+- **desktop:** connect after hosting and support LAN clients over HTTP ([eb74d7f](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb74d7f53b8de20b35887b18c23fe968e78919c9))
+- **desktop:** share the read-only default environment with local servers ([6eef4da](https://github.com/arcadia-eternity/arcadia-eternity/commit/6eef4da10fbae5dd65c5e9dba64d0cee5ef5fb5e))
+- **environment:** align editor previews with effective battle rules ([ecc8d9f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecc8d9fca40d275701a4fd1be3d851a4c22899b2))
+- **environment:** preserve pet stages when enhancements are disabled ([887e611](https://github.com/arcadia-eternity/arcadia-eternity/commit/887e611f2142c7766d4a1d1f8b2ce044ce3fe10f))
+- **environment:** unify rule composition and team admission across hosts ([7bd44c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/7bd44c294751500b21df4f63cf22a0344f73867f))
+- **matchmaking:** open hosted queues by default and show availability ([c3202e7](https://github.com/arcadia-eternity/arcadia-eternity/commit/c3202e7fa0c130d2d2c3ee7a6cc27aba6581dcc4))
+- **ugc:** complete environment handoff and allow added assets ([73f80ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/73f80ae5f6465a76776b38611a9526da5992fb2f))
+- **web:** preserve shared team drafts and clarify environment feedback ([fd5e7df](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd5e7df500cf4e7f24af26218bbca361abc7c83a))
+- **web:** preserve skill parameter group input handlers after formatting ([6f9f7a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f9f7a1ff3758731ed0686c1ea8584dfa0cf5e7d))
+- **web:** streamline inherited moves and environment editing ([fe68f61](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe68f6142b4ad95f3c4ce0ce99dddb4b40afecd8))
+- **web:** unify local and hosted environments on one page ([f4bbe39](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4bbe3962fcf5db920788604f782d4b85e4c530a))
 
 ### ♻️ Code Refactoring
 
-* **base:** separate environment rules from localized display data ([d8d9031](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8d90310a939b9139e6f8b973f110febb54ffa7d))
-* **web:** give local packages and authoring a dedicated page ([3904184](https://github.com/arcadia-eternity/arcadia-eternity/commit/39041840194084d79def2970d3646519226d3a33))
-* **web:** group local packages and authoring on the environment page ([65665a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/65665a62ef19d173ca584786b50028b234f40a37))
-* **web:** separate creation and environment navigation ([bcccbf7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcccbf750447a639c087f3a2e6e23a7a0b7feb97))
-* **web:** streamline team editing and environment switching ([93ef942](https://github.com/arcadia-eternity/arcadia-eternity/commit/93ef94279b5c3fe763338f7a7dcf3e461a13925e))
+- **base:** separate environment rules from localized display data ([d8d9031](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8d90310a939b9139e6f8b973f110febb54ffa7d))
+- **web:** give local packages and authoring a dedicated page ([3904184](https://github.com/arcadia-eternity/arcadia-eternity/commit/39041840194084d79def2970d3646519226d3a33))
+- **web:** group local packages and authoring on the environment page ([65665a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/65665a62ef19d173ca584786b50028b234f40a37))
+- **web:** separate creation and environment navigation ([bcccbf7](https://github.com/arcadia-eternity/arcadia-eternity/commit/bcccbf750447a639c087f3a2e6e23a7a0b7feb97))
+- **web:** streamline team editing and environment switching ([93ef942](https://github.com/arcadia-eternity/arcadia-eternity/commit/93ef94279b5c3fe763338f7a7dcf3e461a13925e))
 
 ## [4.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.5.3...arcadia-eternity-v4.6.0) (2026-11-17)
 
-
 ### ✨ Features
 
-* **web:** unify content and environment management ([fa062d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa062d3502833774f1667a4d1c1166b2a3a8bbfe))
-
+- **web:** unify content and environment management ([fa062d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/fa062d3502833774f1667a4d1c1166b2a3a8bbfe))
 
 ### 🐛 Bug Fixes
 
-* **web:** select local content through named environments ([97f9510](https://github.com/arcadia-eternity/arcadia-eternity/commit/97f951007afe751af54f83ef41e0975f9d809567))
-
+- **web:** select local content through named environments ([97f9510](https://github.com/arcadia-eternity/arcadia-eternity/commit/97f951007afe751af54f83ef41e0975f9d809567))
 
 ### ♻️ Code Refactoring
 
-* **content:** separate UGC projects from environment dependencies ([c8eaf48](https://github.com/arcadia-eternity/arcadia-eternity/commit/c8eaf48d640630d6f1b4d3cd3b5cdf94112a053f))
-* **content:** unify environment package add and remove operations ([8d8a222](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d8a22227307e13b400f577f6f2e3d35dccd8e72))
+- **content:** separate UGC projects from environment dependencies ([c8eaf48](https://github.com/arcadia-eternity/arcadia-eternity/commit/c8eaf48d640630d6f1b4d3cd3b5cdf94112a053f))
+- **content:** unify environment package add and remove operations ([8d8a222](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d8a22227307e13b400f577f6f2e3d35dccd8e72))
 
 ## [4.5.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.5.2...arcadia-eternity-v4.5.3) (2026-11-16)
 
-
 ### 🐛 Bug Fixes
 
-* prevent deletion of builtin environments ([5519fbd](https://github.com/arcadia-eternity/arcadia-eternity/commit/5519fbdc75d072c89c21c5b476a91567f01ef2dd))
+- prevent deletion of builtin environments ([5519fbd](https://github.com/arcadia-eternity/arcadia-eternity/commit/5519fbdc75d072c89c21c5b476a91567f01ef2dd))
 
 ## [4.5.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.5.1...arcadia-eternity-v4.5.2) (2026-11-16)
 
-
 ### 🐛 Bug Fixes
 
-* **management:** prevent duplicate server environments ([a851df3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a851df380dcf66e08a1a0c474c7932886d64f297))
+- **management:** prevent duplicate server environments ([a851df3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a851df380dcf66e08a1a0c474c7932886d64f297))
 
 ## [4.5.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.5.0...arcadia-eternity-v4.5.1) (2026-11-16)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** add complete administrator preset and editable grants ([99666a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/99666a2a9dd5bd884265351a698aee21e531c20f))
+- **web:** add complete administrator preset and editable grants ([99666a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/99666a2a9dd5bd884265351a698aee21e531c20f))
 
 ## [4.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.4.2...arcadia-eternity-v4.5.0) (2026-11-16)
 
-
 ### ✨ Features
 
-* **profile:** add offline recovery and acceptance coverage ([8f809dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f809dc5da9b8269f5840f4b718b919d1886fea1))
-
+- **profile:** add offline recovery and acceptance coverage ([8f809dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f809dc5da9b8269f5840f4b718b919d1886fea1))
 
 ### 🐛 Bug Fixes
 
-* **profile:** preserve starter teams and update CI persistence checks ([ecf4bfb](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecf4bfb2106958b82ce73cd93b9f451422d42283))
-* refresh environment acceptance selectors and knip entries ([24a6443](https://github.com/arcadia-eternity/arcadia-eternity/commit/24a6443f8c976e0b9a7730083f1272ccc45ffb57))
-
+- **profile:** preserve starter teams and update CI persistence checks ([ecf4bfb](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecf4bfb2106958b82ce73cd93b9f451422d42283))
+- refresh environment acceptance selectors and knip entries ([24a6443](https://github.com/arcadia-eternity/arcadia-eternity/commit/24a6443f8c976e0b9a7730083f1272ccc45ffb57))
 
 ### 📚 Documentation
 
-* move content loading boundaries out of README ([9bcbc50](https://github.com/arcadia-eternity/arcadia-eternity/commit/9bcbc50583e19eaec0c49ba49bb3ff758d76358f))
-
+- move content loading boundaries out of README ([9bcbc50](https://github.com/arcadia-eternity/arcadia-eternity/commit/9bcbc50583e19eaec0c49ba49bb3ff758d76358f))
 
 ### ♻️ Code Refactoring
 
-* **content:** replace environment snapshots with persistent npm projects ([0c22445](https://github.com/arcadia-eternity/arcadia-eternity/commit/0c22445e906816a51785a08785083e29daaff8ef))
+- **content:** replace environment snapshots with persistent npm projects ([0c22445](https://github.com/arcadia-eternity/arcadia-eternity/commit/0c22445e906816a51785a08785083e29daaff8ef))
 
 ## [4.4.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.4.1...arcadia-eternity-v4.4.2) (2026-11-11)
 
-
 ### 🐛 Bug Fixes
 
-* **deps:** keep Vitest out of the production server graph ([d82a367](https://github.com/arcadia-eternity/arcadia-eternity/commit/d82a36771c0254b7846d47bc9a6e7b3bca7da5e2))
-* **desktop:** derive the pinned npm from the workspace ([1799b37](https://github.com/arcadia-eternity/arcadia-eternity/commit/1799b373314495b2b14c9151eb5bc197a2f3c62d))
-* **desktop:** resolve packaged base manifests ([22a0782](https://github.com/arcadia-eternity/arcadia-eternity/commit/22a0782df3963eb83d60a99d2e07ecb7794b7093))
-* **desktop:** stage prebuilt SQLite for Electron ([55fa984](https://github.com/arcadia-eternity/arcadia-eternity/commit/55fa984516b018c33ca7ade1cc3a70dbb5252c41))
-* **desktop:** support npm 12 package receipts ([0abdec7](https://github.com/arcadia-eternity/arcadia-eternity/commit/0abdec7088f4290348c929dc7829165e9698ba71))
+- **deps:** keep Vitest out of the production server graph ([d82a367](https://github.com/arcadia-eternity/arcadia-eternity/commit/d82a36771c0254b7846d47bc9a6e7b3bca7da5e2))
+- **desktop:** derive the pinned npm from the workspace ([1799b37](https://github.com/arcadia-eternity/arcadia-eternity/commit/1799b373314495b2b14c9151eb5bc197a2f3c62d))
+- **desktop:** resolve packaged base manifests ([22a0782](https://github.com/arcadia-eternity/arcadia-eternity/commit/22a0782df3963eb83d60a99d2e07ecb7794b7093))
+- **desktop:** stage prebuilt SQLite for Electron ([55fa984](https://github.com/arcadia-eternity/arcadia-eternity/commit/55fa984516b018c33ca7ade1cc3a70dbb5252c41))
+- **desktop:** support npm 12 package receipts ([0abdec7](https://github.com/arcadia-eternity/arcadia-eternity/commit/0abdec7088f4290348c929dc7829165e9698ba71))
 
 ## [4.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.4.0...arcadia-eternity-v4.4.1) (2026-11-11)
 
-
 ### 🐛 Bug Fixes
 
-* **server:** refresh stale builtin content on startup ([28a364b](https://github.com/arcadia-eternity/arcadia-eternity/commit/28a364b2f85e52d0159523ac8736520579378465))
-
+- **server:** refresh stale builtin content on startup ([28a364b](https://github.com/arcadia-eternity/arcadia-eternity/commit/28a364b2f85e52d0159523ac8736520579378465))
 
 ### ♻️ Code Refactoring
 
-* **content-sdk:** derive document types from schemas ([af43994](https://github.com/arcadia-eternity/arcadia-eternity/commit/af439948fab4093b87acc9826336eaee21ff7ad0))
+- **content-sdk:** derive document types from schemas ([af43994](https://github.com/arcadia-eternity/arcadia-eternity/commit/af439948fab4093b87acc9826336eaee21ff7ad0))
 
 ## [4.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.3.4...arcadia-eternity-v4.4.0) (2026-11-11)
 
-
 ### ✨ Features
 
-* **content:** publish compiled read-only npm packs ([ecf99dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecf99dcbfec5e121f39b5a83923f320923113f1a))
-
+- **content:** publish compiled read-only npm packs ([ecf99dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/ecf99dcbfec5e121f39b5a83923f320923113f1a))
 
 ### 🐛 Bug Fixes
 
-* **base:** remove bundled Bingchuantun images ([28c053d](https://github.com/arcadia-eternity/arcadia-eternity/commit/28c053db23718e53c687c888ae3773f583d6f95e))
-* **ci:** support tsgo bridge in Docker and content SDK ([23f8689](https://github.com/arcadia-eternity/arcadia-eternity/commit/23f8689a692752cb528b5d129f6ec8ea53da5b69))
-* **content-sdk:** prune unused migration exports ([20d6260](https://github.com/arcadia-eternity/arcadia-eternity/commit/20d62600eb3287d3da02dde0ece4ce71f82dfb72))
-* **pack-loader:** separate source and published pack entries ([5843e61](https://github.com/arcadia-eternity/arcadia-eternity/commit/5843e61e5fcf57763f95d20f01e629a775954048))
-* **server:** skip base asset copy when the pack ships none ([2798db2](https://github.com/arcadia-eternity/arcadia-eternity/commit/2798db214f884703c2759adbe6ef08c1ebd9b3e2))
-* **web-ui:** read desktop resources from the prepared content session ([1355ae6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1355ae6867f5190234adeac4408221e84b7bc63a))
-
+- **base:** remove bundled Bingchuantun images ([28c053d](https://github.com/arcadia-eternity/arcadia-eternity/commit/28c053db23718e53c687c888ae3773f583d6f95e))
+- **ci:** support tsgo bridge in Docker and content SDK ([23f8689](https://github.com/arcadia-eternity/arcadia-eternity/commit/23f8689a692752cb528b5d129f6ec8ea53da5b69))
+- **content-sdk:** prune unused migration exports ([20d6260](https://github.com/arcadia-eternity/arcadia-eternity/commit/20d62600eb3287d3da02dde0ece4ce71f82dfb72))
+- **pack-loader:** separate source and published pack entries ([5843e61](https://github.com/arcadia-eternity/arcadia-eternity/commit/5843e61e5fcf57763f95d20f01e629a775954048))
+- **server:** skip base asset copy when the pack ships none ([2798db2](https://github.com/arcadia-eternity/arcadia-eternity/commit/2798db214f884703c2759adbe6ef08c1ebd9b3e2))
+- **web-ui:** read desktop resources from the prepared content session ([1355ae6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1355ae6867f5190234adeac4408221e84b7bc63a))
 
 ### 📚 Documentation
 
-* clarify editable workspace package read path ([d162329](https://github.com/arcadia-eternity/arcadia-eternity/commit/d1623295c4e7b626ecb314b330b00f9f79181972))
-* document base and UGC content read paths ([54d5557](https://github.com/arcadia-eternity/arcadia-eternity/commit/54d55579709e26263656401c970ccc1ac9ac8dd7))
-
+- clarify editable workspace package read path ([d162329](https://github.com/arcadia-eternity/arcadia-eternity/commit/d1623295c4e7b626ecb314b330b00f9f79181972))
+- document base and UGC content read paths ([54d5557](https://github.com/arcadia-eternity/arcadia-eternity/commit/54d55579709e26263656401c970ccc1ac9ac8dd7))
 
 ### ♻️ Code Refactoring
 
-* **content-sdk:** enforce strict TypeScript and lint rules ([307eebf](https://github.com/arcadia-eternity/arcadia-eternity/commit/307eebfc68d3d14a55b8dc810c20e99bdb14b284))
-* **content-sdk:** migrate implementation to TypeScript ([0ba41d9](https://github.com/arcadia-eternity/arcadia-eternity/commit/0ba41d979e4b43e47f2480c280fb79708dedb89b))
-* remove legacy creator workspace and templates ([b59b788](https://github.com/arcadia-eternity/arcadia-eternity/commit/b59b788d8ce7d8c8acb544523c35e3c0e9d8a1ea))
-* remove unused desktop pack template generators ([78704d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/78704d7679d0653d3093da20f3e460426fe432df))
-* **web-ui:** remove legacy desktop packs workspace ([aedf2cf](https://github.com/arcadia-eternity/arcadia-eternity/commit/aedf2cf86fe2c7685839e434ff8737d7835eac5e))
+- **content-sdk:** enforce strict TypeScript and lint rules ([307eebf](https://github.com/arcadia-eternity/arcadia-eternity/commit/307eebfc68d3d14a55b8dc810c20e99bdb14b284))
+- **content-sdk:** migrate implementation to TypeScript ([0ba41d9](https://github.com/arcadia-eternity/arcadia-eternity/commit/0ba41d979e4b43e47f2480c280fb79708dedb89b))
+- remove legacy creator workspace and templates ([b59b788](https://github.com/arcadia-eternity/arcadia-eternity/commit/b59b788d8ce7d8c8acb544523c35e3c0e9d8a1ea))
+- remove unused desktop pack template generators ([78704d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/78704d7679d0653d3093da20f3e460426fe432df))
+- **web-ui:** remove legacy desktop packs workspace ([aedf2cf](https://github.com/arcadia-eternity/arcadia-eternity/commit/aedf2cf86fe2c7685839e434ff8737d7835eac5e))
 
 ## [4.3.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.3.3...arcadia-eternity-v4.3.4) (2026-11-10)
 
-
 ### 🐛 Bug Fixes
 
-* restore effect checks for desktop release and headless CI ([34d6d1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/34d6d1eb0cced792145ab47229cbe23cc6d41a2a))
+- restore effect checks for desktop release and headless CI ([34d6d1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/34d6d1eb0cced792145ab47229cbe23cc6d41a2a))
 
 ## [4.3.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.3.2...arcadia-eternity-v4.3.3) (2026-11-10)
 
-
 ### ♻️ Code Refactoring
 
-* **battle:** move effect group authoring into the SDK ([7560044](https://github.com/arcadia-eternity/arcadia-eternity/commit/756004450f1f9d100dd00ffbf544052092fdc656))
-* load effects through SDK decorators ([413b6db](https://github.com/arcadia-eternity/arcadia-eternity/commit/413b6db8ce8204cd9db202288d751cd2a3ce4480))
+- **battle:** move effect group authoring into the SDK ([7560044](https://github.com/arcadia-eternity/arcadia-eternity/commit/756004450f1f9d100dd00ffbf544052092fdc656))
+- load effects through SDK decorators ([413b6db](https://github.com/arcadia-eternity/arcadia-eternity/commit/413b6db8ce8204cd9db202288d751cd2a3ce4480))
 
 ## [4.3.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.3.1...arcadia-eternity-v4.3.2) (2026-11-09)
 
-
 ### 🐛 Bug Fixes
 
-* **web:** align browser acceptance with concise UI ([6c11773](https://github.com/arcadia-eternity/arcadia-eternity/commit/6c11773e6635651ea68aa3744df994354c47d5d0))
-
+- **web:** align browser acceptance with concise UI ([6c11773](https://github.com/arcadia-eternity/arcadia-eternity/commit/6c11773e6635651ea68aa3744df994354c47d5d0))
 
 ### 📚 Documentation
 
-* add concise UI microcopy guidance ([06ae7c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/06ae7c35ff74860834868e2bc9b8b4dc3e4ca846))
-
+- add concise UI microcopy guidance ([06ae7c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/06ae7c35ff74860834868e2bc9b8b4dc3e4ca846))
 
 ### ♻️ Code Refactoring
 
-* **web:** simplify UI copy and update creator tests ([b189564](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1895641b6f808ac20e12288674b73e0ba3eb990))
+- **web:** simplify UI copy and update creator tests ([b189564](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1895641b6f808ac20e12288674b73e0ba3eb990))
 
 ## [4.3.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.3.0...arcadia-eternity-v4.3.1) (2026-11-08)
 
-
 ### ♻️ Code Refactoring
 
-* **web:** rebuild management console with Element Plus ([5ce71c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5ce71c8a03c5af454bc22a32cbb99a583bf7d94f))
+- **web:** rebuild management console with Element Plus ([5ce71c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/5ce71c8a03c5af454bc22a32cbb99a583bf7d94f))
 
 ## [4.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.2.0...arcadia-eternity-v4.3.0) (2026-11-08)
 
-
 ### ✨ Features
 
-* **web:** make matchmaking easier to find ([f3ee232](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3ee2327d664b063362c4791057fccf9a3e7ba49))
+- **web:** make matchmaking easier to find ([f3ee232](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3ee2327d664b063362c4791057fccf9a3e7ba49))
 
 ## [4.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.1.3...arcadia-eternity-v4.2.0) (2026-11-08)
 
-
 ### ✨ Features
 
-* **ugc:** publish the unified content SDK to npm ([#283](https://github.com/arcadia-eternity/arcadia-eternity/issues/283)) ([485ea3e](https://github.com/arcadia-eternity/arcadia-eternity/commit/485ea3e3f550771b4f6cafc22be065448bcf31d3))
-* **web:** keep matchmaking active across pages ([ced5106](https://github.com/arcadia-eternity/arcadia-eternity/commit/ced5106e6c15855f384af8da926eca384cee17fe))
-
+- **ugc:** publish the unified content SDK to npm ([#283](https://github.com/arcadia-eternity/arcadia-eternity/issues/283)) ([485ea3e](https://github.com/arcadia-eternity/arcadia-eternity/commit/485ea3e3f550771b4f6cafc22be065448bcf31d3))
+- **web:** keep matchmaking active across pages ([ced5106](https://github.com/arcadia-eternity/arcadia-eternity/commit/ced5106e6c15855f384af8da926eca384cee17fe))
 
 ### 🐛 Bug Fixes
 
-* **web:** contain management console scrolling ([eb927dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb927dc390fe4dba9dcfb891dbfd1b614f25bfe0))
+- **web:** contain management console scrolling ([eb927dc](https://github.com/arcadia-eternity/arcadia-eternity/commit/eb927dc390fe4dba9dcfb891dbfd1b614f25bfe0))
 
 ## [4.1.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.1.2...arcadia-eternity-v4.1.3) (2026-11-08)
 
-
 ### 🐛 Bug Fixes
 
-* preserve account logins across server restarts ([e907f90](https://github.com/arcadia-eternity/arcadia-eternity/commit/e907f90b5323b822f59ae9c63e473c11b6291fac))
-* retain site navigation in management and explain incompatible environments ([75e5f3c](https://github.com/arcadia-eternity/arcadia-eternity/commit/75e5f3cc994576a7b319a91fdc4319247dddde8a))
-* stop requiring matching engine build hashes for saved content ([3a10aa0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a10aa0d5fd5a4cb702cf636ec86ad0d40a978c7))
+- preserve account logins across server restarts ([e907f90](https://github.com/arcadia-eternity/arcadia-eternity/commit/e907f90b5323b822f59ae9c63e473c11b6291fac))
+- retain site navigation in management and explain incompatible environments ([75e5f3c](https://github.com/arcadia-eternity/arcadia-eternity/commit/75e5f3cc994576a7b319a91fdc4319247dddde8a))
+- stop requiring matching engine build hashes for saved content ([3a10aa0](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a10aa0d5fd5a4cb702cf636ec86ad0d40a978c7))
 
 ## [4.1.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.1.1...arcadia-eternity-v4.1.2) (2026-11-08)
 
-
 ### 🐛 Bug Fixes
 
-* keep Electron CI installer in its owning workspace ([4a83db6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4a83db646d012b8c0e76acc6037293617009906f))
-* use verified mirror downloads for desktop CI ([cd4f309](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd4f309cca0437d92d657b7032ae981a54a88378))
+- keep Electron CI installer in its owning workspace ([4a83db6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4a83db646d012b8c0e76acc6037293617009906f))
+- use verified mirror downloads for desktop CI ([cd4f309](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd4f309cca0437d92d657b7032ae981a54a88378))
 
 ## [4.1.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.1.0...arcadia-eternity-v4.1.1) (2026-11-08)
 
-
 ### 🐛 Bug Fixes
 
-* avoid management probes during anonymous offline play ([9998827](https://github.com/arcadia-eternity/arcadia-eternity/commit/9998827bfc347df316ea13308652adb302e8434a))
-* rebuild SQLite in its owning workspace package ([fd3a577](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd3a5774cfbd5ec4c9092c5793d85376c97649fc))
-* serialize SQLite native build in production image ([f3d0f19](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3d0f1930509dbefa018eab23744f7907c3d54fd))
-* stabilize server image and SQLite CI builds ([4d6e32d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d6e32d81a70d8ec739bb62879f77a3a302b81eb))
+- avoid management probes during anonymous offline play ([9998827](https://github.com/arcadia-eternity/arcadia-eternity/commit/9998827bfc347df316ea13308652adb302e8434a))
+- rebuild SQLite in its owning workspace package ([fd3a577](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd3a5774cfbd5ec4c9092c5793d85376c97649fc))
+- serialize SQLite native build in production image ([f3d0f19](https://github.com/arcadia-eternity/arcadia-eternity/commit/f3d0f1930509dbefa018eab23744f7907c3d54fd))
+- stabilize server image and SQLite CI builds ([4d6e32d](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d6e32d81a70d8ec739bb62879f77a3a302b81eb))
 
 ## [4.1.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.0.1...arcadia-eternity-v4.1.0) (2026-11-08)
 
-
 ### ✨ Features
 
-* streamline management access and add passkey sign-in ([236b5a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/236b5a895f721ece442f84e844f7aba471b99f1e))
-
+- streamline management access and add passkey sign-in ([236b5a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/236b5a895f721ece442f84e844f7aba471b99f1e))
 
 ### 🐛 Bug Fixes
 
-* align injected effect SDK types with sandbox capabilities ([52b5ee9](https://github.com/arcadia-eternity/arcadia-eternity/commit/52b5ee9a905b3f20df0f85b362950e074badf47a))
-
+- align injected effect SDK types with sandbox capabilities ([52b5ee9](https://github.com/arcadia-eternity/arcadia-eternity/commit/52b5ee9a905b3f20df0f85b362950e074badf47a))
 
 ### ♻️ Code Refactoring
 
-* normalize package layout and monorepo checks ([c6540e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6540e0a5357d2aeab64489a2cf9dbb0011bb355))
+- normalize package layout and monorepo checks ([c6540e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6540e0a5357d2aeab64489a2cf9dbb0011bb355))
 
 ## [4.0.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v4.0.0...arcadia-eternity-v4.0.1) (2026-11-08)
 
-
 ### 🐛 Bug Fixes
 
-* **server:** make management TLS and cookie policies configurable ([6cf3868](https://github.com/arcadia-eternity/arcadia-eternity/commit/6cf38687c71e910ea58c35543788ffefc33c65ba))
+- **server:** make management TLS and cookie policies configurable ([6cf3868](https://github.com/arcadia-eternity/arcadia-eternity/commit/6cf38687c71e910ea58c35543788ffefc33c65ba))
 
 ## [4.0.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.4.2...arcadia-eternity-v4.0.0) (2026-11-07)
 
-
 ### ✨ Features
 
-* add versioned project teams and shared battle environments ([b65f4c4](https://github.com/arcadia-eternity/arcadia-eternity/commit/b65f4c4cf4d8404ce36b671bbc2fa12bcc5c8e65))
-* **auth:** integrate Better Auth verification providers ([#238](https://github.com/arcadia-eternity/arcadia-eternity/issues/238)) ([b674011](https://github.com/arcadia-eternity/arcadia-eternity/commit/b674011b5ad14349e1b1ba92ca923b3c09f040f4))
-* **authoring:** separate resources and presentation in object workspace ([7d89e3a](https://github.com/arcadia-eternity/arcadia-eternity/commit/7d89e3a1e6bf8c58ee7fa54d4b32e97649cb4ffd))
-* **authoring:** unify package workspace and expose live MCP context ([3258bcc](https://github.com/arcadia-eternity/arcadia-eternity/commit/3258bccc563db7f45c749fd282247dd4a00b89dc))
-* **base:** recreate Kadundudu with heart mark synergy ([92babe7](https://github.com/arcadia-eternity/arcadia-eternity/commit/92babe7b8cb4fc0fdbfd06de17fbcaabd65ca874))
-* **battle:** expose native APIs through the effect SDK ([21baa8a](https://github.com/arcadia-eternity/arcadia-eternity/commit/21baa8a78b3f06a9736fe5965ea03cb7616b69bb))
-* **battle:** integrate TypeScript effects and native V4 hosts ([#230](https://github.com/arcadia-eternity/arcadia-eternity/issues/230)) ([7cb5f67](https://github.com/arcadia-eternity/arcadia-eternity/commit/7cb5f670a9354f1fd778cff5cb828154d6e60da6))
-* **battle:** restore switch and team-selection wait checkpoints ([#231](https://github.com/arcadia-eternity/arcadia-eternity/issues/231)) ([d7b84eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7b84ebaa20031be679e85071c55772ac92da9b3))
-* **cli:** add offline simulation, replay and validation commands ([#232](https://github.com/arcadia-eternity/arcadia-eternity/issues/232)) ([c09d044](https://github.com/arcadia-eternity/arcadia-eternity/commit/c09d044d45b45160a16bc8e13609435496f28b31))
-* configure battle worker capacity and cancellable admission queues ([8c1b511](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c1b511ca7317cbcf6af4b0d307c1a5a9592fe9c))
-* **content-dev:** centralize content pack author tooling ([8d8aaa6](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d8aaa6972c681b126864a9464afbcd5a8002e96))
-* **content-dev:** expand MCP authoring and sync live project views ([5474c81](https://github.com/arcadia-eternity/arcadia-eternity/commit/5474c81d5cfca077481e3f18d556429cc4f773ea))
-* **desktop:** build local preview with incomplete notices ([3b71393](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b71393851796ab912227a1a86f7fd774e3486d0))
-* **desktop:** use managed content in local battles ([061efec](https://github.com/arcadia-eternity/arcadia-eternity/commit/061efecefe8ab4173a15eb952e724aeac4ab2f0e))
-* **i18n:** standardize mark colors and document description conventions ([df56a5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/df56a5b292ec656e89bdfc9a00fc8aef6867b22b))
-* integrate Bingchuantun and ship recreation skill with author SDK ([f4e68eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4e68eb7fa016906f72ff656e3dace1d48e9c4a3))
-* **matchmaking:** restore ordinary server battles ([#247](https://github.com/arcadia-eternity/arcadia-eternity/issues/247)) ([08a621d](https://github.com/arcadia-eternity/arcadia-eternity/commit/08a621d20c2e9b08094b5d1dfcbb335ce1e850b3))
-* recreate Paladin in native base content ([e535020](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5350208134c96fd0050f9969224af04caa98d26))
-* **sandbox:** run TypeScript effects with Arena and Comlink ([#218](https://github.com/arcadia-eternity/arcadia-eternity/issues/218)) ([473a819](https://github.com/arcadia-eternity/arcadia-eternity/commit/473a819d373a369cbf2772f94876639d0be5806f))
-* **server:** configure default automatic client connection ([83dd9f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/83dd9f426216dc68f011c2b1c09fe019be1e2ac0))
-* **server:** single-process runtime and G3 account recovery ([#235](https://github.com/arcadia-eternity/arcadia-eternity/issues/235)) ([148ca3b](https://github.com/arcadia-eternity/arcadia-eternity/commit/148ca3b22650fc85087bb1f67d9f58c66a7d1b24))
-* streamline project battle setup and team editing UX ([996eec9](https://github.com/arcadia-eternity/arcadia-eternity/commit/996eec997b6771e635aab8a7505ae26d342ad0bb))
-* **ugc:** add isolated team-configurable debug windows ([675de98](https://github.com/arcadia-eternity/arcadia-eternity/commit/675de987de80e299220023783fe99b46a948a353))
-* **ugc:** add local content package manager and preserve missing team content ([a5a5eb7](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5a5eb79be267515884189047ffbd2c301c70794))
-* **ugc:** add source-backed authoring workbench and tooling ([002ac5f](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ac5fc06e72e1cd63c9308941c48c75bc1036e))
-* **ugc:** add uncached media and localized rich descriptions ([41f4831](https://github.com/arcadia-eternity/arcadia-eternity/commit/41f4831e1cfcb3f1b4b99489de4625f8f138d9a3))
-* **ugc:** automatically reconcile local content selections without restarting rooms ([93499ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/93499bab8500aeccbc6432c5f9d0a0a5196d3541))
-* **ugc:** connect source candidates to full battle previews ([#223](https://github.com/arcadia-eternity/arcadia-eternity/issues/223), [#244](https://github.com/arcadia-eternity/arcadia-eternity/issues/244)) ([3dbe385](https://github.com/arcadia-eternity/arcadia-eternity/commit/3dbe3853d4c42d9dcb9fd2e78f31125ffa42f53b))
-* **ugc:** edit local development workspace with revision checks ([41fda13](https://github.com/arcadia-eternity/arcadia-eternity/commit/41fda13974d57e05440369e536effb63c4678f14))
-* **ugc:** export projects and stage desktop runtime ([7db092d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7db092d72640dadf7bfe5c6381049b93ed781cca))
-* **ugc:** load approved npm content with native effect SDK ([f95c110](https://github.com/arcadia-eternity/arcadia-eternity/commit/f95c11076a9a34fe377cc326d3db512890797149))
-* **ugc:** prepare isolated development preview candidates ([ed6f7b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/ed6f7b949b3c4baea489b3d66702160b8cb0c6e9))
-* **ugc:** release author SDK and base content through GitHub Packages ([8f0a386](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f0a38654c558f56bd9a0f052afc24709e5267a6))
-* **ugc:** select references from server environments ([be2d8f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/be2d8f62bd8e4aa1d197c00a0d8a324c15394978))
-* **ugc:** serve approved environments to rooms and creators ([33e7ef3](https://github.com/arcadia-eternity/arcadia-eternity/commit/33e7ef34e07688bf5887edff4622cfe522961011))
-* **ugc:** stage local author SDK packages ([4dbc10f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4dbc10f5ea9388e1a93ca73a037c5358f032506b))
-* **ugc:** trusted effect templates and namespaced local works ([#245](https://github.com/arcadia-eternity/arcadia-eternity/issues/245)) ([3e3eafc](https://github.com/arcadia-eternity/arcadia-eternity/commit/3e3eafc8e2c713a9eb7b4f4a8bdadb09b9bb8edd))
-* unify environment dependency lifecycle and installation tasks ([39dc62b](https://github.com/arcadia-eternity/arcadia-eternity/commit/39dc62beac55cc6785396f91d5e94db56099aed3))
-* **web-ui:** make automatic server connection configurable ([b4eccbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4eccbc2398814aa32802e505bff5913ab3aff5e))
-* **web:** deliver standalone static AI battles ([#239](https://github.com/arcadia-eternity/arcadia-eternity/issues/239)) ([8a394dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a394dd40ab47f7fa8aabcdd700feeaa2dcfac58))
-* 统一服务器与内容工作区管理、持久化和私人环境约战 ([#275](https://github.com/arcadia-eternity/arcadia-eternity/issues/275)) ([073f9c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/073f9c87670ca17c40b733e9e58ae6c0ad86659a))
-
+- add versioned project teams and shared battle environments ([b65f4c4](https://github.com/arcadia-eternity/arcadia-eternity/commit/b65f4c4cf4d8404ce36b671bbc2fa12bcc5c8e65))
+- **auth:** integrate Better Auth verification providers ([#238](https://github.com/arcadia-eternity/arcadia-eternity/issues/238)) ([b674011](https://github.com/arcadia-eternity/arcadia-eternity/commit/b674011b5ad14349e1b1ba92ca923b3c09f040f4))
+- **authoring:** separate resources and presentation in object workspace ([7d89e3a](https://github.com/arcadia-eternity/arcadia-eternity/commit/7d89e3a1e6bf8c58ee7fa54d4b32e97649cb4ffd))
+- **authoring:** unify package workspace and expose live MCP context ([3258bcc](https://github.com/arcadia-eternity/arcadia-eternity/commit/3258bccc563db7f45c749fd282247dd4a00b89dc))
+- **base:** recreate Kadundudu with heart mark synergy ([92babe7](https://github.com/arcadia-eternity/arcadia-eternity/commit/92babe7b8cb4fc0fdbfd06de17fbcaabd65ca874))
+- **battle:** expose native APIs through the effect SDK ([21baa8a](https://github.com/arcadia-eternity/arcadia-eternity/commit/21baa8a78b3f06a9736fe5965ea03cb7616b69bb))
+- **battle:** integrate TypeScript effects and native V4 hosts ([#230](https://github.com/arcadia-eternity/arcadia-eternity/issues/230)) ([7cb5f67](https://github.com/arcadia-eternity/arcadia-eternity/commit/7cb5f670a9354f1fd778cff5cb828154d6e60da6))
+- **battle:** restore switch and team-selection wait checkpoints ([#231](https://github.com/arcadia-eternity/arcadia-eternity/issues/231)) ([d7b84eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/d7b84ebaa20031be679e85071c55772ac92da9b3))
+- **cli:** add offline simulation, replay and validation commands ([#232](https://github.com/arcadia-eternity/arcadia-eternity/issues/232)) ([c09d044](https://github.com/arcadia-eternity/arcadia-eternity/commit/c09d044d45b45160a16bc8e13609435496f28b31))
+- configure battle worker capacity and cancellable admission queues ([8c1b511](https://github.com/arcadia-eternity/arcadia-eternity/commit/8c1b511ca7317cbcf6af4b0d307c1a5a9592fe9c))
+- **content-dev:** centralize content pack author tooling ([8d8aaa6](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d8aaa6972c681b126864a9464afbcd5a8002e96))
+- **content-dev:** expand MCP authoring and sync live project views ([5474c81](https://github.com/arcadia-eternity/arcadia-eternity/commit/5474c81d5cfca077481e3f18d556429cc4f773ea))
+- **desktop:** build local preview with incomplete notices ([3b71393](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b71393851796ab912227a1a86f7fd774e3486d0))
+- **desktop:** use managed content in local battles ([061efec](https://github.com/arcadia-eternity/arcadia-eternity/commit/061efecefe8ab4173a15eb952e724aeac4ab2f0e))
+- **i18n:** standardize mark colors and document description conventions ([df56a5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/df56a5b292ec656e89bdfc9a00fc8aef6867b22b))
+- integrate Bingchuantun and ship recreation skill with author SDK ([f4e68eb](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4e68eb7fa016906f72ff656e3dace1d48e9c4a3))
+- **matchmaking:** restore ordinary server battles ([#247](https://github.com/arcadia-eternity/arcadia-eternity/issues/247)) ([08a621d](https://github.com/arcadia-eternity/arcadia-eternity/commit/08a621d20c2e9b08094b5d1dfcbb335ce1e850b3))
+- recreate Paladin in native base content ([e535020](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5350208134c96fd0050f9969224af04caa98d26))
+- **sandbox:** run TypeScript effects with Arena and Comlink ([#218](https://github.com/arcadia-eternity/arcadia-eternity/issues/218)) ([473a819](https://github.com/arcadia-eternity/arcadia-eternity/commit/473a819d373a369cbf2772f94876639d0be5806f))
+- **server:** configure default automatic client connection ([83dd9f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/83dd9f426216dc68f011c2b1c09fe019be1e2ac0))
+- **server:** single-process runtime and G3 account recovery ([#235](https://github.com/arcadia-eternity/arcadia-eternity/issues/235)) ([148ca3b](https://github.com/arcadia-eternity/arcadia-eternity/commit/148ca3b22650fc85087bb1f67d9f58c66a7d1b24))
+- streamline project battle setup and team editing UX ([996eec9](https://github.com/arcadia-eternity/arcadia-eternity/commit/996eec997b6771e635aab8a7505ae26d342ad0bb))
+- **ugc:** add isolated team-configurable debug windows ([675de98](https://github.com/arcadia-eternity/arcadia-eternity/commit/675de987de80e299220023783fe99b46a948a353))
+- **ugc:** add local content package manager and preserve missing team content ([a5a5eb7](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5a5eb79be267515884189047ffbd2c301c70794))
+- **ugc:** add source-backed authoring workbench and tooling ([002ac5f](https://github.com/arcadia-eternity/arcadia-eternity/commit/002ac5fc06e72e1cd63c9308941c48c75bc1036e))
+- **ugc:** add uncached media and localized rich descriptions ([41f4831](https://github.com/arcadia-eternity/arcadia-eternity/commit/41f4831e1cfcb3f1b4b99489de4625f8f138d9a3))
+- **ugc:** automatically reconcile local content selections without restarting rooms ([93499ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/93499bab8500aeccbc6432c5f9d0a0a5196d3541))
+- **ugc:** connect source candidates to full battle previews ([#223](https://github.com/arcadia-eternity/arcadia-eternity/issues/223), [#244](https://github.com/arcadia-eternity/arcadia-eternity/issues/244)) ([3dbe385](https://github.com/arcadia-eternity/arcadia-eternity/commit/3dbe3853d4c42d9dcb9fd2e78f31125ffa42f53b))
+- **ugc:** edit local development workspace with revision checks ([41fda13](https://github.com/arcadia-eternity/arcadia-eternity/commit/41fda13974d57e05440369e536effb63c4678f14))
+- **ugc:** export projects and stage desktop runtime ([7db092d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7db092d72640dadf7bfe5c6381049b93ed781cca))
+- **ugc:** load approved npm content with native effect SDK ([f95c110](https://github.com/arcadia-eternity/arcadia-eternity/commit/f95c11076a9a34fe377cc326d3db512890797149))
+- **ugc:** prepare isolated development preview candidates ([ed6f7b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/ed6f7b949b3c4baea489b3d66702160b8cb0c6e9))
+- **ugc:** release author SDK and base content through GitHub Packages ([8f0a386](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f0a38654c558f56bd9a0f052afc24709e5267a6))
+- **ugc:** select references from server environments ([be2d8f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/be2d8f62bd8e4aa1d197c00a0d8a324c15394978))
+- **ugc:** serve approved environments to rooms and creators ([33e7ef3](https://github.com/arcadia-eternity/arcadia-eternity/commit/33e7ef34e07688bf5887edff4622cfe522961011))
+- **ugc:** stage local author SDK packages ([4dbc10f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4dbc10f5ea9388e1a93ca73a037c5358f032506b))
+- **ugc:** trusted effect templates and namespaced local works ([#245](https://github.com/arcadia-eternity/arcadia-eternity/issues/245)) ([3e3eafc](https://github.com/arcadia-eternity/arcadia-eternity/commit/3e3eafc8e2c713a9eb7b4f4a8bdadb09b9bb8edd))
+- unify environment dependency lifecycle and installation tasks ([39dc62b](https://github.com/arcadia-eternity/arcadia-eternity/commit/39dc62beac55cc6785396f91d5e94db56099aed3))
+- **web-ui:** make automatic server connection configurable ([b4eccbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4eccbc2398814aa32802e505bff5913ab3aff5e))
+- **web:** deliver standalone static AI battles ([#239](https://github.com/arcadia-eternity/arcadia-eternity/issues/239)) ([8a394dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a394dd40ab47f7fa8aabcdd700feeaa2dcfac58))
+- 统一服务器与内容工作区管理、持久化和私人环境约战 ([#275](https://github.com/arcadia-eternity/arcadia-eternity/issues/275)) ([073f9c8](https://github.com/arcadia-eternity/arcadia-eternity/commit/073f9c87670ca17c40b733e9e58ae6c0ad86659a))
 
 ### 🐛 Bug Fixes
 
-* allow captured named previews in browser clients ([71dfa33](https://github.com/arcadia-eternity/arcadia-eternity/commit/71dfa338205ea2d792342b9c14793b7e4c1783cb))
-* **authoring:** index catalog lookups and guard detached desktop logs ([d3817c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3817c543af94e73ef695e9f20a90899b08269cd))
-* **base:** include Dudu and Pala pre-evolutions ([e61a822](https://github.com/arcadia-eternity/arcadia-eternity/commit/e61a822f862c384456d3a08298aa2dda4a5cc27b))
-* **build:** regenerate sandbox artifacts in base watch mode ([5d93581](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d93581356e7831a5de3cefb8ef7720757833bee))
-* **ci:** stabilize installed Electron identity checks ([777de71](https://github.com/arcadia-eternity/arcadia-eternity/commit/777de7129236dbe9c7ea0ef7b7f6210c4f0ba008))
-* **ci:** wait for app bootstrap and budget full worker regressions ([bd1d028](https://github.com/arcadia-eternity/arcadia-eternity/commit/bd1d028b6f798e708f645e5ed73f05283fa075b2))
-* **content:** show published server packages outside rooms ([c6f7626](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6f7626bfa6de9d8c93515004dbdf4d8f0b9570d))
-* **creator:** read bundled base from the installed npm environment ([8a2c765](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a2c765f86a81b5769c0f0c9da341ed48c18b539))
-* **desktop:** allow local builds with pending notices ([a3cc4a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3cc4a66cd4933e633c8aa41057d93c2657ae157))
-* **desktop:** recognize exact third-party license notices ([380df07](https://github.com/arcadia-eternity/arcadia-eternity/commit/380df07f1f69dc09021090a9a9a0c62cda4b3541))
-* **desktop:** resolve the shipped catalog in relocated runtimes ([b522866](https://github.com/arcadia-eternity/arcadia-eternity/commit/b52286604d71f42ad2521f0a90f69cca96733c80))
-* **host:** isolate initial checkpoint fingerprint data ([1f5c4c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/1f5c4c979fd23537584735df9729fa088af92cbb))
-* **i18n:** migrate content descriptions and add CI coverage ([6aadb4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/6aadb4a2278565b657b9e90ec9918c5c55a6beae))
-* integrate official V4 rollout fixes ([265627c](https://github.com/arcadia-eternity/arcadia-eternity/commit/265627c62053a42d322f1c4ce98aa04818bb14a9))
-* keep built-in pet media portable and scope locale assertions ([71b46ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/71b46ac97d58ac2d84848d73bc995bb363f47ce3))
-* **p2p:** correct signal test types and remove obsolete battle tests ([b927b34](https://github.com/arcadia-eternity/arcadia-eternity/commit/b927b340ac71fc923f3063d9823fbec82b72a245))
-* **pack-loader:** preserve local npm sources in captured environments ([98c3749](https://github.com/arcadia-eternity/arcadia-eternity/commit/98c37491b795192fa0ddc939f72591c7b33fef40))
-* preserve author workflows across environment and team changes ([121b93b](https://github.com/arcadia-eternity/arcadia-eternity/commit/121b93b8c9e3fc2e447fb302b49d993502a1d934))
-* **release:** pin V4 builds to the release tag ([a116be2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a116be21b1ac555bd6d5d87ee69239e6a23f8362))
-* resolve desktop environment actions from packaged runtime ([2f8a351](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f8a351382ebf71535e5f16f9b8a54a24613840d))
-* **sandbox:** pin checkpoints and preserve SDK capabilities in production builds ([1d4927a](https://github.com/arcadia-eternity/arcadia-eternity/commit/1d4927aedb09142e64e77366bf087020cd567d38))
-* **sandbox:** preserve offline CLI and preview replacement capacity ([64896da](https://github.com/arcadia-eternity/arcadia-eternity/commit/64896da5f4143bd576ecf5d88a49cab11c98e046))
-* **sandbox:** restore UGC checkpoints and replay through native host contracts ([c67e8a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c67e8a454136a8b15999155f67b23725ed216145))
-* **ugc:** isolate room initialization and preserve display metadata ([989d10f](https://github.com/arcadia-eternity/arcadia-eternity/commit/989d10f18ed293100f0b45170812abc9a24e7452))
-* **ugc:** preserve previews and share cancellation across author sessions ([3b44786](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b44786c0c0880d9e4811bb54fa7163257776f3f))
-* **ugc:** replace the run page with an editor output panel ([49eb0c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/49eb0c5e5545316b0ea9ba0b8ab45c16c80d9df3))
-* **ugc:** show latest output and keep a single desktop preview ([9e2a9d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e2a9d04388f289ac00895c97f61f2832ff58f7b))
-* **ugc:** tolerate concurrent author task history cleanup ([21ead88](https://github.com/arcadia-eternity/arcadia-eternity/commit/21ead887229b4522e929ca7ab2bf0394df1004c4))
-* **ugc:** unify the debug launch action ([00b4eb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/00b4eb058f5400d055be282c7235e7f834310451))
-* unify creator trials with managed local battle sessions ([e5bd829](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5bd829743b3bc2b2522cc1ab1745ae6135b07e9))
-* **web-ui:** preserve modifier value types through battle displays ([5b8c1b4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b8c1b43db100ebca40aed01157880275cd4827e))
-* **web-ui:** prevent blank team editor during startup and navigation ([c250c5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/c250c5b6dd978b5e79cd17502bd6b80b5dd2c541))
-* **web-ui:** reuse development workspace project type ([9adab4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9adab4f414ed3077ae494d3615d8351b10ce2878))
-* **web-ui:** suppress battle tooltips while overlays are active ([555ced3](https://github.com/arcadia-eternity/arcadia-eternity/commit/555ced38ca9643c728a12283e75cdcf7b68688fe))
-* **web:** open the content workspace from creator navigation ([18d52ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/18d52ce4e2e6972603c91e0b22f785a2b9217dab))
-* **web:** resolve declared official media in static builds ([217f8ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/217f8edf5a8ea5b6bd485662c25d0e150d3f8449))
-
+- allow captured named previews in browser clients ([71dfa33](https://github.com/arcadia-eternity/arcadia-eternity/commit/71dfa338205ea2d792342b9c14793b7e4c1783cb))
+- **authoring:** index catalog lookups and guard detached desktop logs ([d3817c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/d3817c543af94e73ef695e9f20a90899b08269cd))
+- **base:** include Dudu and Pala pre-evolutions ([e61a822](https://github.com/arcadia-eternity/arcadia-eternity/commit/e61a822f862c384456d3a08298aa2dda4a5cc27b))
+- **build:** regenerate sandbox artifacts in base watch mode ([5d93581](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d93581356e7831a5de3cefb8ef7720757833bee))
+- **ci:** stabilize installed Electron identity checks ([777de71](https://github.com/arcadia-eternity/arcadia-eternity/commit/777de7129236dbe9c7ea0ef7b7f6210c4f0ba008))
+- **ci:** wait for app bootstrap and budget full worker regressions ([bd1d028](https://github.com/arcadia-eternity/arcadia-eternity/commit/bd1d028b6f798e708f645e5ed73f05283fa075b2))
+- **content:** show published server packages outside rooms ([c6f7626](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6f7626bfa6de9d8c93515004dbdf4d8f0b9570d))
+- **creator:** read bundled base from the installed npm environment ([8a2c765](https://github.com/arcadia-eternity/arcadia-eternity/commit/8a2c765f86a81b5769c0f0c9da341ed48c18b539))
+- **desktop:** allow local builds with pending notices ([a3cc4a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3cc4a66cd4933e633c8aa41057d93c2657ae157))
+- **desktop:** recognize exact third-party license notices ([380df07](https://github.com/arcadia-eternity/arcadia-eternity/commit/380df07f1f69dc09021090a9a9a0c62cda4b3541))
+- **desktop:** resolve the shipped catalog in relocated runtimes ([b522866](https://github.com/arcadia-eternity/arcadia-eternity/commit/b52286604d71f42ad2521f0a90f69cca96733c80))
+- **host:** isolate initial checkpoint fingerprint data ([1f5c4c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/1f5c4c979fd23537584735df9729fa088af92cbb))
+- **i18n:** migrate content descriptions and add CI coverage ([6aadb4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/6aadb4a2278565b657b9e90ec9918c5c55a6beae))
+- integrate official V4 rollout fixes ([265627c](https://github.com/arcadia-eternity/arcadia-eternity/commit/265627c62053a42d322f1c4ce98aa04818bb14a9))
+- keep built-in pet media portable and scope locale assertions ([71b46ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/71b46ac97d58ac2d84848d73bc995bb363f47ce3))
+- **p2p:** correct signal test types and remove obsolete battle tests ([b927b34](https://github.com/arcadia-eternity/arcadia-eternity/commit/b927b340ac71fc923f3063d9823fbec82b72a245))
+- **pack-loader:** preserve local npm sources in captured environments ([98c3749](https://github.com/arcadia-eternity/arcadia-eternity/commit/98c37491b795192fa0ddc939f72591c7b33fef40))
+- preserve author workflows across environment and team changes ([121b93b](https://github.com/arcadia-eternity/arcadia-eternity/commit/121b93b8c9e3fc2e447fb302b49d993502a1d934))
+- **release:** pin V4 builds to the release tag ([a116be2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a116be21b1ac555bd6d5d87ee69239e6a23f8362))
+- resolve desktop environment actions from packaged runtime ([2f8a351](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f8a351382ebf71535e5f16f9b8a54a24613840d))
+- **sandbox:** pin checkpoints and preserve SDK capabilities in production builds ([1d4927a](https://github.com/arcadia-eternity/arcadia-eternity/commit/1d4927aedb09142e64e77366bf087020cd567d38))
+- **sandbox:** preserve offline CLI and preview replacement capacity ([64896da](https://github.com/arcadia-eternity/arcadia-eternity/commit/64896da5f4143bd576ecf5d88a49cab11c98e046))
+- **sandbox:** restore UGC checkpoints and replay through native host contracts ([c67e8a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/c67e8a454136a8b15999155f67b23725ed216145))
+- **ugc:** isolate room initialization and preserve display metadata ([989d10f](https://github.com/arcadia-eternity/arcadia-eternity/commit/989d10f18ed293100f0b45170812abc9a24e7452))
+- **ugc:** preserve previews and share cancellation across author sessions ([3b44786](https://github.com/arcadia-eternity/arcadia-eternity/commit/3b44786c0c0880d9e4811bb54fa7163257776f3f))
+- **ugc:** replace the run page with an editor output panel ([49eb0c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/49eb0c5e5545316b0ea9ba0b8ab45c16c80d9df3))
+- **ugc:** show latest output and keep a single desktop preview ([9e2a9d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e2a9d04388f289ac00895c97f61f2832ff58f7b))
+- **ugc:** tolerate concurrent author task history cleanup ([21ead88](https://github.com/arcadia-eternity/arcadia-eternity/commit/21ead887229b4522e929ca7ab2bf0394df1004c4))
+- **ugc:** unify the debug launch action ([00b4eb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/00b4eb058f5400d055be282c7235e7f834310451))
+- unify creator trials with managed local battle sessions ([e5bd829](https://github.com/arcadia-eternity/arcadia-eternity/commit/e5bd829743b3bc2b2522cc1ab1745ae6135b07e9))
+- **web-ui:** preserve modifier value types through battle displays ([5b8c1b4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5b8c1b43db100ebca40aed01157880275cd4827e))
+- **web-ui:** prevent blank team editor during startup and navigation ([c250c5b](https://github.com/arcadia-eternity/arcadia-eternity/commit/c250c5b6dd978b5e79cd17502bd6b80b5dd2c541))
+- **web-ui:** reuse development workspace project type ([9adab4f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9adab4f414ed3077ae494d3615d8351b10ce2878))
+- **web-ui:** suppress battle tooltips while overlays are active ([555ced3](https://github.com/arcadia-eternity/arcadia-eternity/commit/555ced38ca9643c728a12283e75cdcf7b68688fe))
+- **web:** open the content workspace from creator navigation ([18d52ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/18d52ce4e2e6972603c91e0b22f785a2b9217dab))
+- **web:** resolve declared official media in static builds ([217f8ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/217f8edf5a8ea5b6bd485662c25d0e150d3f8449))
 
 ### ⚡ Performance Improvements
 
-* **battle:** reuse effect runtimes across server battles ([dfff5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/dfff5fd295f932071eb6adaefde4a0b3e6667b90))
-* **test:** speed up v4 battle regressions and scope CI checks ([#236](https://github.com/arcadia-eternity/arcadia-eternity/issues/236)) ([6f38392](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f383928b5b24303567205ce9ed34bb5a3ec8a3c))
-* **web:** compile base content for web distribution ([a1b83fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/a1b83fecdce1f5dc1509ba6ae09602a657761f64))
-
+- **battle:** reuse effect runtimes across server battles ([dfff5fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/dfff5fd295f932071eb6adaefde4a0b3e6667b90))
+- **test:** speed up v4 battle regressions and scope CI checks ([#236](https://github.com/arcadia-eternity/arcadia-eternity/issues/236)) ([6f38392](https://github.com/arcadia-eternity/arcadia-eternity/commit/6f383928b5b24303567205ce9ed34bb5a3ec8a3c))
+- **web:** compile base content for web distribution ([a1b83fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/a1b83fecdce1f5dc1509ba6ae09602a657761f64))
 
 ### 📚 Documentation
 
-* consolidate agent guidance in AGENTS.md ([c6b9aad](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6b9aad1f8aeb79811c8298fe0a083856b3e6164))
-* **ugc:** record source candidate preview acceptance ([1cd9a34](https://github.com/arcadia-eternity/arcadia-eternity/commit/1cd9a34804b1a812c4a6f59de2e6a3aecbc0ef9e))
-* **v4:** remove obsolete guides and align current contracts ([d8865ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8865ac26b7a46390a6e31be41adff3f96619b3e))
-
+- consolidate agent guidance in AGENTS.md ([c6b9aad](https://github.com/arcadia-eternity/arcadia-eternity/commit/c6b9aad1f8aeb79811c8298fe0a083856b3e6164))
+- **ugc:** record source candidate preview acceptance ([1cd9a34](https://github.com/arcadia-eternity/arcadia-eternity/commit/1cd9a34804b1a812c4a6f59de2e6a3aecbc0ef9e))
+- **v4:** remove obsolete guides and align current contracts ([d8865ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8865ac26b7a46390a6e31be41adff3f96619b3e))
 
 ### ♻️ Code Refactoring
 
-* **battle:** align authored effect terminology with native effects ([7e49ab5](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e49ab5b4784dd5066decaa8e8d5341c29b82f35))
-* **battle:** directly port complete original V1 engine for v4 ([#229](https://github.com/arcadia-eternity/arcadia-eternity/issues/229)) ([4f09282](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f0928225a3f80cbafa2c7f497740c77718438c1))
-* **content-dev:** simplify MCP image delivery ([829890d](https://github.com/arcadia-eternity/arcadia-eternity/commit/829890dbfa5b2b09af32fbcd9d4d330729883496))
-* **content:** load default environments from npm dependencies ([33a7bc1](https://github.com/arcadia-eternity/arcadia-eternity/commit/33a7bc1435c04dad6c7351e6cb2b7263eed3e066))
-* **content:** unify package environment delivery ([a624668](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6246683b6e7a28072d0e98d8fe1657650800f0f))
-* **effects:** migrate remaining official effects to authoring SDK ([ef66791](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef667913251f157f7cda3e1467651db7d1a4dd61))
-* **i18n:** remove legacy rendering and orphaned translations ([b69a1ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/b69a1add6afeffa42f5449dbdd1ec27d353253ed))
-* remove author preview compatibility paths and fix desktop rename ([b60095d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b60095df3fc16bd1db7c0f14a0366c43ae3683fe))
-* remove completed migration audits and hash verification ([84785a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/84785a13de24e03cb255b29e89fd88bdb83558d6))
-* remove legacy v2 battle and editor ([0a110f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/0a110f6f65ee396537b7322156575254401867c9))
-* remove retired DSL and unused legacy clients ([f1785ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/f1785ea6a934b813f058e4ec39aaafc8cfd8ea14))
-* **sandbox:** prepare content without validation VMs ([5eed031](https://github.com/arcadia-eternity/arcadia-eternity/commit/5eed0318ea335c4c38b895f56a4f5b92d2b6e15f))
-* **sandbox:** prepare effect modules in hosts ([b2d5880](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2d5880e45c6d879df84497b4a03f712ca330528))
-* **ugc:** allow local code edits without digest admission ([1498f04](https://github.com/arcadia-eternity/arcadia-eternity/commit/1498f04be7692c36520b71864e07cb7bd1b47467))
-* **ugc:** remove duplicate export manifests and obsolete compatibility paths ([44de0b7](https://github.com/arcadia-eternity/arcadia-eternity/commit/44de0b7a9d0adf7b36065be04d3e2fe76f667057))
-* **ugc:** remove the data rule authoring runtime ([#246](https://github.com/arcadia-eternity/arcadia-eternity/issues/246)) ([0796213](https://github.com/arcadia-eternity/arcadia-eternity/commit/0796213a1fc346dfbd3a7a6ad9070ba1be547c16))
-* **ui:** remove redundant content manager hints ([7105ca1](https://github.com/arcadia-eternity/arcadia-eternity/commit/7105ca1cc10768dc743ccad9b6d623531ade3163))
+- **battle:** align authored effect terminology with native effects ([7e49ab5](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e49ab5b4784dd5066decaa8e8d5341c29b82f35))
+- **battle:** directly port complete original V1 engine for v4 ([#229](https://github.com/arcadia-eternity/arcadia-eternity/issues/229)) ([4f09282](https://github.com/arcadia-eternity/arcadia-eternity/commit/4f0928225a3f80cbafa2c7f497740c77718438c1))
+- **content-dev:** simplify MCP image delivery ([829890d](https://github.com/arcadia-eternity/arcadia-eternity/commit/829890dbfa5b2b09af32fbcd9d4d330729883496))
+- **content:** load default environments from npm dependencies ([33a7bc1](https://github.com/arcadia-eternity/arcadia-eternity/commit/33a7bc1435c04dad6c7351e6cb2b7263eed3e066))
+- **content:** unify package environment delivery ([a624668](https://github.com/arcadia-eternity/arcadia-eternity/commit/a6246683b6e7a28072d0e98d8fe1657650800f0f))
+- **effects:** migrate remaining official effects to authoring SDK ([ef66791](https://github.com/arcadia-eternity/arcadia-eternity/commit/ef667913251f157f7cda3e1467651db7d1a4dd61))
+- **i18n:** remove legacy rendering and orphaned translations ([b69a1ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/b69a1add6afeffa42f5449dbdd1ec27d353253ed))
+- remove author preview compatibility paths and fix desktop rename ([b60095d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b60095df3fc16bd1db7c0f14a0366c43ae3683fe))
+- remove completed migration audits and hash verification ([84785a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/84785a13de24e03cb255b29e89fd88bdb83558d6))
+- remove legacy v2 battle and editor ([0a110f6](https://github.com/arcadia-eternity/arcadia-eternity/commit/0a110f6f65ee396537b7322156575254401867c9))
+- remove retired DSL and unused legacy clients ([f1785ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/f1785ea6a934b813f058e4ec39aaafc8cfd8ea14))
+- **sandbox:** prepare content without validation VMs ([5eed031](https://github.com/arcadia-eternity/arcadia-eternity/commit/5eed0318ea335c4c38b895f56a4f5b92d2b6e15f))
+- **sandbox:** prepare effect modules in hosts ([b2d5880](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2d5880e45c6d879df84497b4a03f712ca330528))
+- **ugc:** allow local code edits without digest admission ([1498f04](https://github.com/arcadia-eternity/arcadia-eternity/commit/1498f04be7692c36520b71864e07cb7bd1b47467))
+- **ugc:** remove duplicate export manifests and obsolete compatibility paths ([44de0b7](https://github.com/arcadia-eternity/arcadia-eternity/commit/44de0b7a9d0adf7b36065be04d3e2fe76f667057))
+- **ugc:** remove the data rule authoring runtime ([#246](https://github.com/arcadia-eternity/arcadia-eternity/issues/246)) ([0796213](https://github.com/arcadia-eternity/arcadia-eternity/commit/0796213a1fc346dfbd3a7a6ad9070ba1be547c16))
+- **ui:** remove redundant content manager hints ([7105ca1](https://github.com/arcadia-eternity/arcadia-eternity/commit/7105ca1cc10768dc743ccad9b6d623531ade3163))
 
 ## [3.4.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.4.1...arcadia-eternity-v3.4.2) (2026-10-08)
 
-
 ### 🐛 Bug Fixes
 
-* **web-ui:** fill mark bar across two rows before collapsing ([99998f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/99998f49bb2e8fe9e9eac67a15b84a6c95af44a5))
+- **web-ui:** fill mark bar across two rows before collapsing ([99998f4](https://github.com/arcadia-eternity/arcadia-eternity/commit/99998f49bb2e8fe9e9eac67a15b84a6c95af44a5))
 
 ## [3.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.4.0...arcadia-eternity-v3.4.1) (2026-10-08)
 
-
 ### 🐛 Bug Fixes
 
-* **battle:** complete mark stack consumption lifecycle ([6eba7a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/6eba7a6bedf9d0b514fb75e45a6bfd27c9406c1f))
-* **web-ui:** balance damage frame size and pop animation ([f23c254](https://github.com/arcadia-eternity/arcadia-eternity/commit/f23c254a448e1815779395f5c86cb2bd859c3d48))
-* **web-ui:** enlarge damage graphics and restore pop scaling ([9a2ff3a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a2ff3add6c481a1b12dee0dad1aa59c1657e0eb))
-* **web-ui:** fence animation recovery and support image battles ([83ba3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/83ba3e3b98e6830df0fde2eb0b0028e5266d040e))
-* **web-ui:** restore damage flight animation above pets ([1be6024](https://github.com/arcadia-eternity/arcadia-eternity/commit/1be602488327531db6252309c55cb8d82fe6f4ee))
-* **web-ui:** wait for battle resources and renderer callbacks ([61ff881](https://github.com/arcadia-eternity/arcadia-eternity/commit/61ff881e95bd9e53e34b16929574cfddd25d4ea1))
+- **battle:** complete mark stack consumption lifecycle ([6eba7a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/6eba7a6bedf9d0b514fb75e45a6bfd27c9406c1f))
+- **web-ui:** balance damage frame size and pop animation ([f23c254](https://github.com/arcadia-eternity/arcadia-eternity/commit/f23c254a448e1815779395f5c86cb2bd859c3d48))
+- **web-ui:** enlarge damage graphics and restore pop scaling ([9a2ff3a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a2ff3add6c481a1b12dee0dad1aa59c1657e0eb))
+- **web-ui:** fence animation recovery and support image battles ([83ba3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/83ba3e3b98e6830df0fde2eb0b0028e5266d040e))
+- **web-ui:** restore damage flight animation above pets ([1be6024](https://github.com/arcadia-eternity/arcadia-eternity/commit/1be602488327531db6252309c55cb8d82fe6f4ee))
+- **web-ui:** wait for battle resources and renderer callbacks ([61ff881](https://github.com/arcadia-eternity/arcadia-eternity/commit/61ff881e95bd9e53e34b16929574cfddd25d4ea1))
 
 ## [3.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.3.0...arcadia-eternity-v3.4.0) (2026-10-07)
 
-
 ### ✨ Features
 
-* **web-ui:** redesign battle visuals with unified canvas scaling ([f6bffd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6bffd74260c3013748268f6ba6df7b282418f9b))
-* **web-ui:** restore reference skill chrome and blue climax effects ([a69a708](https://github.com/arcadia-eternity/arcadia-eternity/commit/a69a70836b02396675449d25002a3f327510b03d))
-
+- **web-ui:** redesign battle visuals with unified canvas scaling ([f6bffd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/f6bffd74260c3013748268f6ba6df7b282418f9b))
+- **web-ui:** restore reference skill chrome and blue climax effects ([a69a708](https://github.com/arcadia-eternity/arcadia-eternity/commit/a69a70836b02396675449d25002a3f327510b03d))
 
 ### 🐛 Bug Fixes
 
-* **deps:** update vulnerable dependencies ([4d18da6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d18da627c465665de4152785edd41fc0a184521))
-* narrow unknown values and restore CI builds ([1e66f79](https://github.com/arcadia-eternity/arcadia-eternity/commit/1e66f7975464ac7157830425c3830a39a00155af))
-* **web-ui:** restore bar numerals and synchronize health feedback ([3f290d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/3f290d1a1d4de2ebfb68520eb0f3d7623cc46f82))
-* **web-ui:** restore battle feedback and scaled effect layout ([b85417f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b85417fee0b92942c13ae91078ba797bd91687b5))
-* **web-ui:** restore battle impact motion and constrain log layout ([6e9cd0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e9cd0cb270be81fa8c937adc163ef18a9a2907b))
-* **web-ui:** smooth background recoil and preserve edge feedback ([3691179](https://github.com/arcadia-eternity/arcadia-eternity/commit/36911791ca6d8de847ac2338b2f8918657ad22c5))
-* **web-ui:** unify roster and mark sizing and portal detail placement ([1bce98c](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bce98c94012c187614bbe60e89096aec6a28c38))
-* **web-ui:** validate Ruffle runtime readiness and retry failed loads ([ba1e5e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ba1e5e1617d0fb0545c96169e2dd08b3c11ec9e2))
+- **deps:** update vulnerable dependencies ([4d18da6](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d18da627c465665de4152785edd41fc0a184521))
+- narrow unknown values and restore CI builds ([1e66f79](https://github.com/arcadia-eternity/arcadia-eternity/commit/1e66f7975464ac7157830425c3830a39a00155af))
+- **web-ui:** restore bar numerals and synchronize health feedback ([3f290d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/3f290d1a1d4de2ebfb68520eb0f3d7623cc46f82))
+- **web-ui:** restore battle feedback and scaled effect layout ([b85417f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b85417fee0b92942c13ae91078ba797bd91687b5))
+- **web-ui:** restore battle impact motion and constrain log layout ([6e9cd0c](https://github.com/arcadia-eternity/arcadia-eternity/commit/6e9cd0cb270be81fa8c937adc163ef18a9a2907b))
+- **web-ui:** smooth background recoil and preserve edge feedback ([3691179](https://github.com/arcadia-eternity/arcadia-eternity/commit/36911791ca6d8de847ac2338b2f8918657ad22c5))
+- **web-ui:** unify roster and mark sizing and portal detail placement ([1bce98c](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bce98c94012c187614bbe60e89096aec6a28c38))
+- **web-ui:** validate Ruffle runtime readiness and retry failed loads ([ba1e5e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/ba1e5e1617d0fb0545c96169e2dd08b3c11ec9e2))
 
 ## [3.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.8...arcadia-eternity-v3.3.0) (2026-10-07)
 
-
 ### ✨ Features
 
-* add inferValueStates to SelectorValidator, enable selectorValue type checking ([8209fbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/8209fbbf3bddeedc074652b2bc839e6b3f890f83))
-* **effect-editor:** implement optional value support with YAML serialization filtering ([faded89](https://github.com/arcadia-eternity/arcadia-eternity/commit/faded89c46c3495d4b9650636935131005e545fb))
-* **effect-editor:** pass nullable/clearable to optional operator fields ([ac74126](https://github.com/arcadia-eternity/arcadia-eternity/commit/ac741261345098278c2ec3994b3cf2d6258dcd60))
-* **schema:** add requiredFields to effect typing metadata ([e7c735c](https://github.com/arcadia-eternity/arcadia-eternity/commit/e7c735c84318f767ce0109f124b914aa9fb3d8de))
-* **web-ui:** add debounce and throttle to data editor undo/redo ([624ffbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/624ffbc455bd1797d79b53a163056869cb159c9a))
-* **web-ui:** add enum dropdown/autocomplete for evaluator values with context-aware ConditionNode ([719aff3](https://github.com/arcadia-eternity/arcadia-eternity/commit/719aff3e884ddbd0eab8ee15e3e243d56f9c31d2))
-* **web-ui:** add evaluator/operator type constraints and context-aware extractor autocomplete ([a4782c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4782c2609712f559d1b51fd169a068e5ebb94f9))
-* **web-ui:** add extractor autocomplete with multi-level path suggestions in selector pipeline ([fda2eed](https://github.com/arcadia-eternity/arcadia-eternity/commit/fda2eed9c27bd832a959c6db1f7707b4ae2272ad))
-* **web-ui:** add fieldRule type-matching validation for selector pipeline output ([52cd883](https://github.com/arcadia-eternity/arcadia-eternity/commit/52cd883028fbbdb7edbeebe978cb6fc754ae094a))
-* **web-ui:** add selector type hints and tighten operator constraints ([0af75ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/0af75ad1069b26f05ad50357bda7b4ad6fada9ad))
-* **web-ui:** add string enum constraint system for effect editor value fields ([b8fe412](https://github.com/arcadia-eternity/arcadia-eternity/commit/b8fe412f0ba0047fea2f394a23e15d54f6890a75))
-* **web-ui:** wire stringEnumOptions through evaluator value slots ([d119fd1](https://github.com/arcadia-eternity/arcadia-eternity/commit/d119fd1d42180da90dce376db94565d2ca7d5dc9))
-
+- add inferValueStates to SelectorValidator, enable selectorValue type checking ([8209fbb](https://github.com/arcadia-eternity/arcadia-eternity/commit/8209fbbf3bddeedc074652b2bc839e6b3f890f83))
+- **effect-editor:** implement optional value support with YAML serialization filtering ([faded89](https://github.com/arcadia-eternity/arcadia-eternity/commit/faded89c46c3495d4b9650636935131005e545fb))
+- **effect-editor:** pass nullable/clearable to optional operator fields ([ac74126](https://github.com/arcadia-eternity/arcadia-eternity/commit/ac741261345098278c2ec3994b3cf2d6258dcd60))
+- **schema:** add requiredFields to effect typing metadata ([e7c735c](https://github.com/arcadia-eternity/arcadia-eternity/commit/e7c735c84318f767ce0109f124b914aa9fb3d8de))
+- **web-ui:** add debounce and throttle to data editor undo/redo ([624ffbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/624ffbc455bd1797d79b53a163056869cb159c9a))
+- **web-ui:** add enum dropdown/autocomplete for evaluator values with context-aware ConditionNode ([719aff3](https://github.com/arcadia-eternity/arcadia-eternity/commit/719aff3e884ddbd0eab8ee15e3e243d56f9c31d2))
+- **web-ui:** add evaluator/operator type constraints and context-aware extractor autocomplete ([a4782c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/a4782c2609712f559d1b51fd169a068e5ebb94f9))
+- **web-ui:** add extractor autocomplete with multi-level path suggestions in selector pipeline ([fda2eed](https://github.com/arcadia-eternity/arcadia-eternity/commit/fda2eed9c27bd832a959c6db1f7707b4ae2272ad))
+- **web-ui:** add fieldRule type-matching validation for selector pipeline output ([52cd883](https://github.com/arcadia-eternity/arcadia-eternity/commit/52cd883028fbbdb7edbeebe978cb6fc754ae094a))
+- **web-ui:** add selector type hints and tighten operator constraints ([0af75ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/0af75ad1069b26f05ad50357bda7b4ad6fada9ad))
+- **web-ui:** add string enum constraint system for effect editor value fields ([b8fe412](https://github.com/arcadia-eternity/arcadia-eternity/commit/b8fe412f0ba0047fea2f394a23e15d54f6890a75))
+- **web-ui:** wire stringEnumOptions through evaluator value slots ([d119fd1](https://github.com/arcadia-eternity/arcadia-eternity/commit/d119fd1d42180da90dce376db94565d2ca7d5dc9))
 
 ### 🐛 Bug Fixes
 
-* add delete file button to file management dropdown ([284c288](https://github.com/arcadia-eternity/arcadia-eternity/commit/284c288cc14579f35e229197a088a530db709387))
-* **battle:** fire OnStack and OnBeforeConsumeStack triggers missing after refactor ([22826bf](https://github.com/arcadia-eternity/arcadia-eternity/commit/22826bfeb40731943bfa01d342c0fd9825944fbe))
-* **battle:** singlify extractor attributes to system files and fix arg rendering for object-form extractors ([515c0d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/515c0d7e24e5becc28643f2644f57aab57b5ca33))
-* **battle:** tighten enum value types from [string,...string[]] to concrete enum arrays ([9914c61](https://github.com/arcadia-eternity/arcadia-eternity/commit/9914c619646a9777c8dd3c290f181f8d46058243))
-* **ci:** migrate pnpm overrides to pnpm-workspace.yaml, pin pnpm@10 in Dockerfile ([86da3d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/86da3d35e1cfdecabe435d941011d288b176f8fc))
-* **data-editor:** multi-file search for doDelete and doBatchDelete ([474c54d](https://github.com/arcadia-eternity/arcadia-eternity/commit/474c54d534a99b46b3a06b0a485c5508ded6e216))
-* **data-editor:** search all effect files when saving (not just effect_skill.yaml) ([5aeadac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5aeadac7a18a86c7b7b3aaa3f27cc6b407e2e732))
-* **data-editor:** task 4 - add logging, remove effects skip, isBase for delete ([318c0d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/318c0d1e13cfb3d40e1981f73b2c0d16a6f9987c))
-* **data-editor:** wave 1 - pack ID folder fix, enabledPacks init, effect YAML test ([ea2a893](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea2a893ec451ab0cce911e8850d06ea198a14226))
-* **effect-editor:** add anyOf evaluator support for baseMarkId fields ([0d49fea](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d49fea357aa3b36d626211bc97b83b86414a966))
-* **effect-editor:** add clear button to all DslNode kinds for unified optional support ([7079d84](https://github.com/arcadia-eternity/arcadia-eternity/commit/7079d84624229eef6e1b5a4491aa87884a9bce65))
-* **effect-editor:** ensure recursive optional value fields work ([e23c6a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e23c6a82bf14236e03cdd0dc36bb24e8d6dfe54c))
-* **effect-editor:** fix conditional operator condition kind and falseOperator nullable ([939ddd4](https://github.com/arcadia-eternity/arcadia-eternity/commit/939ddd46433b23640cf1e375f35e600bbe28d18e))
-* **effect-editor:** handle undefined modelValue in ValueEditor ([af9cff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/af9cff8d5df8af902d7f470ac3b370aa2d695722))
-* enforce stringEnum validation and derive UI options from manifest ([3af61b4](https://github.com/arcadia-eternity/arcadia-eternity/commit/3af61b439c8e0a613a3273a1521567d6493bb579))
-* file filter basename comparison + immediate watch on recordSourceFiles sync ([b49d21a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b49d21a6d8db0ca3eeffdd899ec163e98f73b857))
-* read manifest's data[kind] file list, iterate all files searching for the record, upsert in the correct file. ([5aeadac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5aeadac7a18a86c7b7b3aaa3f27cc6b407e2e732))
-* replace pseudo-enums and string literals with engine-backed const enums ([390ecd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/390ecd7028d8b42c6b5fd719d688c05b2c5edc57))
-* **schema:** allow scalar(undefined) for conditional falseOperator constraint ([fd81897](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd81897dc4d4d00ae91d96024dbc9a3ee2b78545))
-* source file editable + separate create target from filter ([09c8163](https://github.com/arcadia-eternity/arcadia-eternity/commit/09c81638c14fb73a6c354d0f81cbb6e5ae1c60de))
-* Support string-enum metadata and field typing ([63c385f](https://github.com/arcadia-eternity/arcadia-eternity/commit/63c385f3fd5f654816a8c01c24bbd1f54e0d43cc))
-* sync recordSourceFiles on load + add file selector dropdown ([468cd65](https://github.com/arcadia-eternity/arcadia-eternity/commit/468cd65b5ed7de648b00f93071542e318f3e48fc))
-* unify effect validation - eliminate duplicate selector typing logic ([7e5ff7e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e5ff7e37d6f78188f51af04d998f2995c99f50b))
-* **web-ui:** add #condition slots to all ValueEditors and fix [object Object] fallback ([7c9a223](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c9a22359b897d27dba05b5f80b573d070b9db0c))
-* **web-ui:** add missing DslNode import in ValueEditor.vue ([7d0dae7](https://github.com/arcadia-eternity/arcadia-eternity/commit/7d0dae7a494db7c36f27b773545a9c6728d51fed))
-* **web-ui:** animation state machine with recovery, and DamageType enum case fix ([230fc9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/230fc9e402f336bdd0e7799c04db85d86061b497))
-* **web-ui:** detect structural fieldRules to avoid wrong evaluator type warnings ([90aa1ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/90aa1efa613268d9b28825079bf97751f1ad8471))
-* **web-ui:** evaluator now correctly narrows value types via pipeline fieldRule ([37498c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/37498c2a8839f50c06b368cd4989b749d678260c))
-* **web-ui:** fix OperatorEditor slot forwarding — use h()+useSlots() with reactive model prop ([8bc0ba4](https://github.com/arcadia-eternity/arcadia-eternity/commit/8bc0ba45521247a71844039d06470bd84d291039))
-* **web-ui:** fix Volar type errors in OperatorFieldRenderer and PipelineCard ([4d50dc1](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d50dc15f069a5471fb1cd0f058d7d888ab2de2e))
-* **web-ui:** make slot forwarding reactive with ref+onBeforeUpdate ([13bdccd](https://github.com/arcadia-eternity/arcadia-eternity/commit/13bdccd99cd93b6718486697a72b1189bdc90df6))
-* **web-ui:** narrow slot prop casts in PipelineCard/SelectorBuilder, fix ValueEditor defaults ([7858541](https://github.com/arcadia-eternity/arcadia-eternity/commit/7858541b933b266249218009a1852bc011c33d63))
-* **web-ui:** narrow SlotSelectorValue emit type to Value, fix SlotConditionChain handler contravariance ([1b37707](https://github.com/arcadia-eternity/arcadia-eternity/commit/1b3770702e81a438917a8dba7f4a6e33ef3b1fb9))
-* **web-ui:** pass parentSlots directly — remove buildForwardedSlots wrapper ([fe18df4](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe18df4dd06bbe4da3259866e5edd84ef5c12cbc))
-* **web-ui:** propagate target selector pipeline type to evaluate evaluator ([25ab54b](https://github.com/arcadia-eternity/arcadia-eternity/commit/25ab54b7bd45fe9115da594dfcf8deea57f124e8))
-* **web-ui:** remove duplicate renderOperatorFieldWithConfig ([c117cc8](https://github.com/arcadia-eternity/arcadia-eternity/commit/c117cc8321ea49844f8420aaab39190d1f699d5c))
-* **web-ui:** resolve Element Plus components in PipelineCard h() — import ElSelect/ElOption/ElInput instead of string tags ([041e035](https://github.com/arcadia-eternity/arcadia-eternity/commit/041e03526a837f01684ad644360b3ebd2dfb503f))
-* **web-ui:** restore defineEmits/defineSlots in EvaluatorEditor and fix vue-tsc errors ([504f22d](https://github.com/arcadia-eternity/arcadia-eternity/commit/504f22df98a0acfb20bb41282e3dd064605acf45))
-* **web-ui:** show bare-string extractor value in select step input ([9a6f79a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a6f79a9838ec617df6b3a26986f20b2114773b8))
-* **web-ui:** use camelCase fieldHint prop in h() calls, not kebab-case ([9083c79](https://github.com/arcadia-eternity/arcadia-eternity/commit/9083c79c53d2ced5dcba1c4709e36cebb5ce28d0))
-
+- add delete file button to file management dropdown ([284c288](https://github.com/arcadia-eternity/arcadia-eternity/commit/284c288cc14579f35e229197a088a530db709387))
+- **battle:** fire OnStack and OnBeforeConsumeStack triggers missing after refactor ([22826bf](https://github.com/arcadia-eternity/arcadia-eternity/commit/22826bfeb40731943bfa01d342c0fd9825944fbe))
+- **battle:** singlify extractor attributes to system files and fix arg rendering for object-form extractors ([515c0d7](https://github.com/arcadia-eternity/arcadia-eternity/commit/515c0d7e24e5becc28643f2644f57aab57b5ca33))
+- **battle:** tighten enum value types from [string,...string[]] to concrete enum arrays ([9914c61](https://github.com/arcadia-eternity/arcadia-eternity/commit/9914c619646a9777c8dd3c290f181f8d46058243))
+- **ci:** migrate pnpm overrides to pnpm-workspace.yaml, pin pnpm@10 in Dockerfile ([86da3d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/86da3d35e1cfdecabe435d941011d288b176f8fc))
+- **data-editor:** multi-file search for doDelete and doBatchDelete ([474c54d](https://github.com/arcadia-eternity/arcadia-eternity/commit/474c54d534a99b46b3a06b0a485c5508ded6e216))
+- **data-editor:** search all effect files when saving (not just effect_skill.yaml) ([5aeadac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5aeadac7a18a86c7b7b3aaa3f27cc6b407e2e732))
+- **data-editor:** task 4 - add logging, remove effects skip, isBase for delete ([318c0d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/318c0d1e13cfb3d40e1981f73b2c0d16a6f9987c))
+- **data-editor:** wave 1 - pack ID folder fix, enabledPacks init, effect YAML test ([ea2a893](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea2a893ec451ab0cce911e8850d06ea198a14226))
+- **effect-editor:** add anyOf evaluator support for baseMarkId fields ([0d49fea](https://github.com/arcadia-eternity/arcadia-eternity/commit/0d49fea357aa3b36d626211bc97b83b86414a966))
+- **effect-editor:** add clear button to all DslNode kinds for unified optional support ([7079d84](https://github.com/arcadia-eternity/arcadia-eternity/commit/7079d84624229eef6e1b5a4491aa87884a9bce65))
+- **effect-editor:** ensure recursive optional value fields work ([e23c6a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e23c6a82bf14236e03cdd0dc36bb24e8d6dfe54c))
+- **effect-editor:** fix conditional operator condition kind and falseOperator nullable ([939ddd4](https://github.com/arcadia-eternity/arcadia-eternity/commit/939ddd46433b23640cf1e375f35e600bbe28d18e))
+- **effect-editor:** handle undefined modelValue in ValueEditor ([af9cff8](https://github.com/arcadia-eternity/arcadia-eternity/commit/af9cff8d5df8af902d7f470ac3b370aa2d695722))
+- enforce stringEnum validation and derive UI options from manifest ([3af61b4](https://github.com/arcadia-eternity/arcadia-eternity/commit/3af61b439c8e0a613a3273a1521567d6493bb579))
+- file filter basename comparison + immediate watch on recordSourceFiles sync ([b49d21a](https://github.com/arcadia-eternity/arcadia-eternity/commit/b49d21a6d8db0ca3eeffdd899ec163e98f73b857))
+- read manifest's data[kind] file list, iterate all files searching for the record, upsert in the correct file. ([5aeadac](https://github.com/arcadia-eternity/arcadia-eternity/commit/5aeadac7a18a86c7b7b3aaa3f27cc6b407e2e732))
+- replace pseudo-enums and string literals with engine-backed const enums ([390ecd7](https://github.com/arcadia-eternity/arcadia-eternity/commit/390ecd7028d8b42c6b5fd719d688c05b2c5edc57))
+- **schema:** allow scalar(undefined) for conditional falseOperator constraint ([fd81897](https://github.com/arcadia-eternity/arcadia-eternity/commit/fd81897dc4d4d00ae91d96024dbc9a3ee2b78545))
+- source file editable + separate create target from filter ([09c8163](https://github.com/arcadia-eternity/arcadia-eternity/commit/09c81638c14fb73a6c354d0f81cbb6e5ae1c60de))
+- Support string-enum metadata and field typing ([63c385f](https://github.com/arcadia-eternity/arcadia-eternity/commit/63c385f3fd5f654816a8c01c24bbd1f54e0d43cc))
+- sync recordSourceFiles on load + add file selector dropdown ([468cd65](https://github.com/arcadia-eternity/arcadia-eternity/commit/468cd65b5ed7de648b00f93071542e318f3e48fc))
+- unify effect validation - eliminate duplicate selector typing logic ([7e5ff7e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e5ff7e37d6f78188f51af04d998f2995c99f50b))
+- **web-ui:** add #condition slots to all ValueEditors and fix [object Object] fallback ([7c9a223](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c9a22359b897d27dba05b5f80b573d070b9db0c))
+- **web-ui:** add missing DslNode import in ValueEditor.vue ([7d0dae7](https://github.com/arcadia-eternity/arcadia-eternity/commit/7d0dae7a494db7c36f27b773545a9c6728d51fed))
+- **web-ui:** animation state machine with recovery, and DamageType enum case fix ([230fc9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/230fc9e402f336bdd0e7799c04db85d86061b497))
+- **web-ui:** detect structural fieldRules to avoid wrong evaluator type warnings ([90aa1ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/90aa1efa613268d9b28825079bf97751f1ad8471))
+- **web-ui:** evaluator now correctly narrows value types via pipeline fieldRule ([37498c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/37498c2a8839f50c06b368cd4989b749d678260c))
+- **web-ui:** fix OperatorEditor slot forwarding — use h()+useSlots() with reactive model prop ([8bc0ba4](https://github.com/arcadia-eternity/arcadia-eternity/commit/8bc0ba45521247a71844039d06470bd84d291039))
+- **web-ui:** fix Volar type errors in OperatorFieldRenderer and PipelineCard ([4d50dc1](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d50dc15f069a5471fb1cd0f058d7d888ab2de2e))
+- **web-ui:** make slot forwarding reactive with ref+onBeforeUpdate ([13bdccd](https://github.com/arcadia-eternity/arcadia-eternity/commit/13bdccd99cd93b6718486697a72b1189bdc90df6))
+- **web-ui:** narrow slot prop casts in PipelineCard/SelectorBuilder, fix ValueEditor defaults ([7858541](https://github.com/arcadia-eternity/arcadia-eternity/commit/7858541b933b266249218009a1852bc011c33d63))
+- **web-ui:** narrow SlotSelectorValue emit type to Value, fix SlotConditionChain handler contravariance ([1b37707](https://github.com/arcadia-eternity/arcadia-eternity/commit/1b3770702e81a438917a8dba7f4a6e33ef3b1fb9))
+- **web-ui:** pass parentSlots directly — remove buildForwardedSlots wrapper ([fe18df4](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe18df4dd06bbe4da3259866e5edd84ef5c12cbc))
+- **web-ui:** propagate target selector pipeline type to evaluate evaluator ([25ab54b](https://github.com/arcadia-eternity/arcadia-eternity/commit/25ab54b7bd45fe9115da594dfcf8deea57f124e8))
+- **web-ui:** remove duplicate renderOperatorFieldWithConfig ([c117cc8](https://github.com/arcadia-eternity/arcadia-eternity/commit/c117cc8321ea49844f8420aaab39190d1f699d5c))
+- **web-ui:** resolve Element Plus components in PipelineCard h() — import ElSelect/ElOption/ElInput instead of string tags ([041e035](https://github.com/arcadia-eternity/arcadia-eternity/commit/041e03526a837f01684ad644360b3ebd2dfb503f))
+- **web-ui:** restore defineEmits/defineSlots in EvaluatorEditor and fix vue-tsc errors ([504f22d](https://github.com/arcadia-eternity/arcadia-eternity/commit/504f22df98a0acfb20bb41282e3dd064605acf45))
+- **web-ui:** show bare-string extractor value in select step input ([9a6f79a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a6f79a9838ec617df6b3a26986f20b2114773b8))
+- **web-ui:** use camelCase fieldHint prop in h() calls, not kebab-case ([9083c79](https://github.com/arcadia-eternity/arcadia-eternity/commit/9083c79c53d2ced5dcba1c4709e36cebb5ce28d0))
 
 ### ♻️ Code Refactoring
 
-* **effect-editor:** use discriminated union for DslNode kind/modelValue type safety ([17cc3c7](https://github.com/arcadia-eternity/arcadia-eternity/commit/17cc3c7c6673dec50b7cc86a49d94c203916367c))
-* unify selector type warnings, eliminate code duplication ([b3161c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/b3161c36ebf1c6dd3af5ba888741656f41fa0300))
-* **web-ui:** consolidate SelectorBuilder and PipelineCard into SelectorEditor + StepBodyContent ([269a73d](https://github.com/arcadia-eternity/arcadia-eternity/commit/269a73d5be08dc2f85dd150ac78adb3297980b72))
-* **web-ui:** convert PipelineCard template to h() render function ([b07b855](https://github.com/arcadia-eternity/arcadia-eternity/commit/b07b8550dd38cf2c73f74ba4dbf56acba6f0209a))
-* **web-ui:** eliminate ~600 lines of effect-editor code duplication ([c651c82](https://github.com/arcadia-eternity/arcadia-eternity/commit/c651c828a71d00f65d8c5988c44cc2f16ef1e542))
-* **web-ui:** eliminate hardcoded configs, hard branches, and duplicate code in entity-properties ([ea56ddb](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea56ddb74246d7f453b86fe8974aebaa758fec04))
-* **web-ui:** extract PipelineCard step-body to functional component with h() ([2f63117](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f631173b2739178c3ee146edcd0f46daadee6a7))
-* **web-ui:** migrate useEffectValidation to v2, delete old effect-editor/ ([db92b60](https://github.com/arcadia-eternity/arcadia-eternity/commit/db92b609688086f6bbb581dd64c4a4f8ea90c1a9))
-* **web-ui:** organize effect-editor components into domain-based subdirectories ([d8563b3](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8563b3b211d4c613a8017059cf2ccc2be63c8a5))
-* **web-ui:** remove as-unknown casts, use proper types instead ([77dcd51](https://github.com/arcadia-eternity/arcadia-eternity/commit/77dcd51dea00eedea0a19bdbd872e570837d6696))
+- **effect-editor:** use discriminated union for DslNode kind/modelValue type safety ([17cc3c7](https://github.com/arcadia-eternity/arcadia-eternity/commit/17cc3c7c6673dec50b7cc86a49d94c203916367c))
+- unify selector type warnings, eliminate code duplication ([b3161c3](https://github.com/arcadia-eternity/arcadia-eternity/commit/b3161c36ebf1c6dd3af5ba888741656f41fa0300))
+- **web-ui:** consolidate SelectorBuilder and PipelineCard into SelectorEditor + StepBodyContent ([269a73d](https://github.com/arcadia-eternity/arcadia-eternity/commit/269a73d5be08dc2f85dd150ac78adb3297980b72))
+- **web-ui:** convert PipelineCard template to h() render function ([b07b855](https://github.com/arcadia-eternity/arcadia-eternity/commit/b07b8550dd38cf2c73f74ba4dbf56acba6f0209a))
+- **web-ui:** eliminate ~600 lines of effect-editor code duplication ([c651c82](https://github.com/arcadia-eternity/arcadia-eternity/commit/c651c828a71d00f65d8c5988c44cc2f16ef1e542))
+- **web-ui:** eliminate hardcoded configs, hard branches, and duplicate code in entity-properties ([ea56ddb](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea56ddb74246d7f453b86fe8974aebaa758fec04))
+- **web-ui:** extract PipelineCard step-body to functional component with h() ([2f63117](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f631173b2739178c3ee146edcd0f46daadee6a7))
+- **web-ui:** migrate useEffectValidation to v2, delete old effect-editor/ ([db92b60](https://github.com/arcadia-eternity/arcadia-eternity/commit/db92b609688086f6bbb581dd64c4a4f8ea90c1a9))
+- **web-ui:** organize effect-editor components into domain-based subdirectories ([d8563b3](https://github.com/arcadia-eternity/arcadia-eternity/commit/d8563b3b211d4c613a8017059cf2ccc2be63c8a5))
+- **web-ui:** remove as-unknown casts, use proper types instead ([77dcd51](https://github.com/arcadia-eternity/arcadia-eternity/commit/77dcd51dea00eedea0a19bdbd872e570837d6696))
 
 ## [3.2.8](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.7...arcadia-eternity-v3.2.8) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* **rules:** apply same dynamic provider resolution to GenderRestrictionRule ([306fd1f](https://github.com/arcadia-eternity/arcadia-eternity/commit/306fd1f7db4feb86f986d18f397038fc5ad4f8b6))
+- **rules:** apply same dynamic provider resolution to GenderRestrictionRule ([306fd1f](https://github.com/arcadia-eternity/arcadia-eternity/commit/306fd1f7db4feb86f986d18f397038fc5ad4f8b6))
 
 ## [3.2.7](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.6...arcadia-eternity-v3.2.7) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* restore server species validation by plumbing learnable_skills through data pipeline ([339be83](https://github.com/arcadia-eternity/arcadia-eternity/commit/339be83d86a84af090ce277d270c44119b02f2ca))
+- restore server species validation by plumbing learnable_skills through data pipeline ([339be83](https://github.com/arcadia-eternity/arcadia-eternity/commit/339be83d86a84af090ce277d270c44119b02f2ca))
 
 ## [3.2.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.5...arcadia-eternity-v3.2.6) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* **rules:** resolve species data provider dynamically instead of at construction time ([7c4e314](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c4e3148d3d44720ed39e95552a0d9a6e60272bd))
+- **rules:** resolve species data provider dynamically instead of at construction time ([7c4e314](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c4e3148d3d44720ed39e95552a0d9a6e60272bd))
 
 ## [3.2.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.4...arcadia-eternity-v3.2.5) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* prevent stack overflow in player getter caused by Pinia 3 state spread ([5250380](https://github.com/arcadia-eternity/arcadia-eternity/commit/52503801c8794961563882853b8b53e85175c55a))
+- prevent stack overflow in player getter caused by Pinia 3 state spread ([5250380](https://github.com/arcadia-eternity/arcadia-eternity/commit/52503801c8794961563882853b8b53e85175c55a))
 
 ## [3.2.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.3...arcadia-eternity-v3.2.4) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* remove unused PeerJS ExpressPeerServer to resolve socket.io WebSocket upgrade conflict ([c70076f](https://github.com/arcadia-eternity/arcadia-eternity/commit/c70076f77dc8c0a9dd2a5e3b4800a66cf773ef87))
+- remove unused PeerJS ExpressPeerServer to resolve socket.io WebSocket upgrade conflict ([c70076f](https://github.com/arcadia-eternity/arcadia-eternity/commit/c70076f77dc8c0a9dd2a5e3b4800a66cf773ef87))
 
 ## [3.2.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.2...arcadia-eternity-v3.2.3) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* remove path-to-regexp override to fix Express 4 compatibility ([698d98a](https://github.com/arcadia-eternity/arcadia-eternity/commit/698d98abc4f6d8c519025ca1a24d793273b89ae0))
+- remove path-to-regexp override to fix Express 4 compatibility ([698d98a](https://github.com/arcadia-eternity/arcadia-eternity/commit/698d98abc4f6d8c519025ca1a24d793273b89ae0))
 
 ## [3.2.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.1...arcadia-eternity-v3.2.2) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* add @oxc-project/runtime as production dependency to fix Fly.io deployment crash ([18337e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/18337e19a2cd2a58a72341219dd6c139b1f82b91))
+- add @oxc-project/runtime as production dependency to fix Fly.io deployment crash ([18337e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/18337e19a2cd2a58a72341219dd6c139b1f82b91))
 
 ## [3.2.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.2.0...arcadia-eternity-v3.2.1) (2026-05-05)
 
-
 ### 🐛 Bug Fixes
 
-* regenerate stale pack-lock.yaml, add pre-commit auto-regeneration ([e89a876](https://github.com/arcadia-eternity/arcadia-eternity/commit/e89a876cb9655eeeb628ba232ffa181eda1412b8))
+- regenerate stale pack-lock.yaml, add pre-commit auto-regeneration ([e89a876](https://github.com/arcadia-eternity/arcadia-eternity/commit/e89a876cb9655eeeb628ba232ffa181eda1412b8))
 
 ## [3.2.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.1.4...arcadia-eternity-v3.2.0) (2026-05-05)
 
-
 ### ✨ Features
 
-* Add UI metadata and inline editors ([8e4eaaa](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e4eaaab8b566116888aaaa34ee137c0068a36ca))
-* add VS Code extension and pack editor workbench ([cab7f0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/cab7f0a90affd72763e8473c72b8f8491f08bf4c))
-* **data-editor:** add × clear button to all nullable field types ([60c0b97](https://github.com/arcadia-eternity/arcadia-eternity/commit/60c0b97720e038881214d59178c45b5d89fa7eac))
-* **data-editor:** add number-or-tuple editor for multihit union type ([493937f](https://github.com/arcadia-eternity/arcadia-eternity/commit/493937fde1c317a841220abd330485f5dd1101bb))
-* **data-editor:** add species pet icon column to DataTable ([bfe9932](https://github.com/arcadia-eternity/arcadia-eternity/commit/bfe9932469fa6cc13abb9a59f84196b7babcaa78))
-* **data-editor:** add visual effect editor with DSL-driven tree form ([247565a](https://github.com/arcadia-eternity/arcadia-eternity/commit/247565af1992c8cae3afbfa442f84ca83064b2f8))
-* **data-editor:** new Directus-style data editor with rich field editors ([ab953c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab953c62d60da12753638a5fec7e3f9d18991270))
-* **data-editor:** nullable fields support clear + default value display ([b06d52c](https://github.com/arcadia-eternity/arcadia-eternity/commit/b06d52c08d565b702d01cbce788ffecf0247d801))
-* move connection status to nav bar ([79ca5db](https://github.com/arcadia-eternity/arcadia-eternity/commit/79ca5dbc1b9fadfab12054cae150e6f15745abbf))
-* separate local build (with checks) from production build ([e847341](https://github.com/arcadia-eternity/arcadia-eternity/commit/e847341b1455ff4210678bae9e99a1a983670521))
-
+- Add UI metadata and inline editors ([8e4eaaa](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e4eaaab8b566116888aaaa34ee137c0068a36ca))
+- add VS Code extension and pack editor workbench ([cab7f0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/cab7f0a90affd72763e8473c72b8f8491f08bf4c))
+- **data-editor:** add × clear button to all nullable field types ([60c0b97](https://github.com/arcadia-eternity/arcadia-eternity/commit/60c0b97720e038881214d59178c45b5d89fa7eac))
+- **data-editor:** add number-or-tuple editor for multihit union type ([493937f](https://github.com/arcadia-eternity/arcadia-eternity/commit/493937fde1c317a841220abd330485f5dd1101bb))
+- **data-editor:** add species pet icon column to DataTable ([bfe9932](https://github.com/arcadia-eternity/arcadia-eternity/commit/bfe9932469fa6cc13abb9a59f84196b7babcaa78))
+- **data-editor:** add visual effect editor with DSL-driven tree form ([247565a](https://github.com/arcadia-eternity/arcadia-eternity/commit/247565af1992c8cae3afbfa442f84ca83064b2f8))
+- **data-editor:** new Directus-style data editor with rich field editors ([ab953c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab953c62d60da12753638a5fec7e3f9d18991270))
+- **data-editor:** nullable fields support clear + default value display ([b06d52c](https://github.com/arcadia-eternity/arcadia-eternity/commit/b06d52c08d565b702d01cbce788ffecf0247d801))
+- move connection status to nav bar ([79ca5db](https://github.com/arcadia-eternity/arcadia-eternity/commit/79ca5dbc1b9fadfab12054cae150e6f15745abbf))
+- separate local build (with checks) from production build ([e847341](https://github.com/arcadia-eternity/arcadia-eternity/commit/e847341b1455ff4210678bae9e99a1a983670521))
 
 ### 🐛 Bug Fixes
 
-* 6 any remaining (Socket.IO EventsMap constraint) + 31 pre-existing build errors ([c571957](https://github.com/arcadia-eternity/arcadia-eternity/commit/c571957a8bcf588ce593c5ced8696c4621eb66ce))
-* add tsconfigRootDir to ESLint parserOptions, configure VS Code ESLint workingDirectories ([d64c6a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/d64c6a2b574f86524a51fd1fa8068772b4aec07e))
-* align icons and text inline in nav bar tags ([4d297b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d297b8a17ec35a020da39a6046ac3f6b80ba7e8))
-* build 0, ESLint 0, any 0 — EventsMap from [@socket](https://github.com/socket).io/component-emitter, all interface mismatches resolved ([10d64a3](https://github.com/arcadia-eternity/arcadia-eternity/commit/10d64a32297e5ee38652406ec3fc5c2990b2b990))
-* build 32→8 — all fixable errors resolved, 8 pre-existing interface/contravariance remain ([2bfc989](https://github.com/arcadia-eternity/arcadia-eternity/commit/2bfc9899506ec0e4f5892d6fc783b38143f51fbd))
-* build 49→28 — import paths, JWTPayload fields, CrossInstanceAction optional fields, Record&lt;string,unknown&gt; for health info ([f948894](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9488942c093836d28886d90f76fe37562fdc961))
-* build 49→31, ESLint 6 any (Socket.IO EventsMap not exported) ([cad7e79](https://github.com/arcadia-eternity/arcadia-eternity/commit/cad7e79884a1bfb528179fd2c3e462b10c5e8a15))
-* build errors reduced 86→60, all type-narrowing issues from unknown/EventsMap changes ([5cde15d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5cde15d3a100be343e109a7a19e7cfaf6416d9e8))
-* correct rolldown external filter for resolved absolute paths ([510c265](https://github.com/arcadia-eternity/arcadia-eternity/commit/510c265d3158cabc9169304998b7e383549c5f44))
-* **data-editor:** prevent page scrollbar by using h-full instead of h-screen ([1b2b7ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/1b2b7ec93259bed887046d2c6737b854d6da6cc6))
-* **data-editor:** reliable save persistence via IPC-based data loading ([9574dae](https://github.com/arcadia-eternity/arcadia-eternity/commit/9574dae4035569b6dc6222e01fa7331d7dc6c1de))
-* **data-editor:** skill power/accuracy/rage/priority fields showing 0 ([0720ef6](https://github.com/arcadia-eternity/arcadia-eternity/commit/0720ef611af13d0323b909a59c37c0860b6d2703))
-* eliminate all ESLint errors across entire project (~1200→0) ([9da36ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/9da36cacc9b0ae12d0b8f93387eae8d725fd2bdc))
-* ESLint 0, any 0 — import EventsMap from socket.io/dist/typed-events ([1fea283](https://github.com/arcadia-eternity/arcadia-eternity/commit/1fea283488d4870bd6fc0fc95e0455e4eb146ce8))
-* ESLint 0, build 0, any 0 — projectService+tsconfigRootDir, web-ui excluded (batch-mode known issue) ([d4704d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4704d3a2464322c5945c69d22c3693e071cd82c))
-* ESLint 0, no-explicit-any 0, Record&lt;string,unknown&gt;→specific types (CrossInstanceAction, ForwardActionData, HttpErrorLike, LoadDistribution) ([4014ec8](https://github.com/arcadia-eternity/arcadia-eternity/commit/4014ec8d257e0c093064a61b882f37e790b2a583))
-* improve web-ui init flow — quiet console, shorten warmup timeout, hide disconnect until ready ([d54ed2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d54ed2b277efec5c9b0ee35fc2736fe1836bdc63))
-* inline rolldown configs, remove shared helper broken by .dockerignore ([3a9848b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a9848b9dcf76aaf953284ddc90ac30be22c1d81))
-* keep build fast for Docker, add separate check script ([a49dfb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a49dfb0788caa74e66f64e6e133c3c1c3f68d14c))
-* make prepare script production-safe (husky is devDependency) ([d0d502d](https://github.com/arcadia-eternity/arcadia-eternity/commit/d0d502d408c21c86abc86eaedf9ebec841330339))
-* Record&lt;string,unknown&gt;→HttpErrorLike,CrossInstanceAction,ForwardActionData; remaining fixes to authService, clusterManager, debug-battle-report ([d961bea](https://github.com/arcadia-eternity/arcadia-eternity/commit/d961beaa8a7d8f3caee150d8b45f07c7a2cc1a8d))
-* remove battleE2e test code leaked into production ([33f400e](https://github.com/arcadia-eternity/arcadia-eternity/commit/33f400e3ddb796bd3d554273b5ca35080818d41b))
-* remove erroneously committed .d.ts files from battle src/ ([58903a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/58903a43d4eb09bd55e618217eec68f03ca0f2e4))
-* reorder build to build packages before typecheck ([2e7222f](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e7222f67b340376ba05d0c51abb2f367542a351))
-* restore ESLint fixes + manual build corrections ([b915ac5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b915ac504a5a2b95cb05a53730cfcf43fde2f156))
-* revert server to stable state (b915ac50), keep rules+web-ui clean ([b0c0960](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0c0960bb49bee909535b18206eae2b46c93b829))
-* **rules:** 111 → 0 ESLint errors — all types cleaned ([c7e5691](https://github.com/arcadia-eternity/arcadia-eternity/commit/c7e569164a73302ef52e208957de10c87a6925ab))
-* **rules:** 45→8 no-explicit-any resolved, 2 misc + 6 require remaining ([715e098](https://github.com/arcadia-eternity/arcadia-eternity/commit/715e0981d04f2ff3b142a7e656ae177ce1f38ea8))
-* **rules:** Record&lt;string,any&gt;→Record&lt;string,unknown&gt;, fix TeamBuilderIntegration/SkillAvailabilityRule build errors ([2e5206e](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e5206e4a95fd8fa89920ef26bf423b02f08acef))
-* **rules:** remove 58 no-unused-vars errors (111→53) ([65cdb41](https://github.com/arcadia-eternity/arcadia-eternity/commit/65cdb412f16d651b5cde7e268920ec863e442f4b))
-* **rules:** replace Record&lt;string, unknown&gt; with actual types ([688f92c](https://github.com/arcadia-eternity/arcadia-eternity/commit/688f92cb058fb45e82b85eec340936d4f08aff13))
-* **server:** 10 mechanical errors fixed ([dd79e05](https://github.com/arcadia-eternity/arcadia-eternity/commit/dd79e05d8ed24a0b446c999898193b7314d24a87))
-* **server:** 238 no-explicit-any removed — RPC, clusterBattleServer, privateRoomHandlers, container, interfaces ([8d3b71a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d3b71a74feb9502d8182f0b71a5778e4ee289cc))
-* **server:** 459 no-explicit-any removed — types, auth, redis, routes, monitoring, matching ([abe8ee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/abe8ee035ed937ede7ff0bc5d041e26afd0ac73c))
-* **server:** 476→0 no-explicit-any — all ESLint rules clean, 86 build narrowing errors remaining ([933e4e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/933e4e051a29e3ba8742f47707e4653875f14e96))
-* **server:** 476→29 no-explicit-any — all interface types defined, remaining 29 are Socket.IO/Redis infra constraints ([ba8743f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ba8743f57a2b496a86928e4e2c70eb71eec65657))
-* use --ignore-scripts in Docker deps stage instead of hacky prepare script ([e4aa6b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4aa6b87879acdbfc76b3b7d4fa564e630c7eed3))
-* VS Code ESLint — useFlatConfig, explicit working directory, tsconfigRootDir ([f27dbab](https://github.com/arcadia-eternity/arcadia-eternity/commit/f27dbab47b73934e06aa4e2c370ce00159d1952f))
-
+- 6 any remaining (Socket.IO EventsMap constraint) + 31 pre-existing build errors ([c571957](https://github.com/arcadia-eternity/arcadia-eternity/commit/c571957a8bcf588ce593c5ced8696c4621eb66ce))
+- add tsconfigRootDir to ESLint parserOptions, configure VS Code ESLint workingDirectories ([d64c6a2](https://github.com/arcadia-eternity/arcadia-eternity/commit/d64c6a2b574f86524a51fd1fa8068772b4aec07e))
+- align icons and text inline in nav bar tags ([4d297b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d297b8a17ec35a020da39a6046ac3f6b80ba7e8))
+- build 0, ESLint 0, any 0 — EventsMap from [@socket](https://github.com/socket).io/component-emitter, all interface mismatches resolved ([10d64a3](https://github.com/arcadia-eternity/arcadia-eternity/commit/10d64a32297e5ee38652406ec3fc5c2990b2b990))
+- build 32→8 — all fixable errors resolved, 8 pre-existing interface/contravariance remain ([2bfc989](https://github.com/arcadia-eternity/arcadia-eternity/commit/2bfc9899506ec0e4f5892d6fc783b38143f51fbd))
+- build 49→28 — import paths, JWTPayload fields, CrossInstanceAction optional fields, Record&lt;string,unknown&gt; for health info ([f948894](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9488942c093836d28886d90f76fe37562fdc961))
+- build 49→31, ESLint 6 any (Socket.IO EventsMap not exported) ([cad7e79](https://github.com/arcadia-eternity/arcadia-eternity/commit/cad7e79884a1bfb528179fd2c3e462b10c5e8a15))
+- build errors reduced 86→60, all type-narrowing issues from unknown/EventsMap changes ([5cde15d](https://github.com/arcadia-eternity/arcadia-eternity/commit/5cde15d3a100be343e109a7a19e7cfaf6416d9e8))
+- correct rolldown external filter for resolved absolute paths ([510c265](https://github.com/arcadia-eternity/arcadia-eternity/commit/510c265d3158cabc9169304998b7e383549c5f44))
+- **data-editor:** prevent page scrollbar by using h-full instead of h-screen ([1b2b7ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/1b2b7ec93259bed887046d2c6737b854d6da6cc6))
+- **data-editor:** reliable save persistence via IPC-based data loading ([9574dae](https://github.com/arcadia-eternity/arcadia-eternity/commit/9574dae4035569b6dc6222e01fa7331d7dc6c1de))
+- **data-editor:** skill power/accuracy/rage/priority fields showing 0 ([0720ef6](https://github.com/arcadia-eternity/arcadia-eternity/commit/0720ef611af13d0323b909a59c37c0860b6d2703))
+- eliminate all ESLint errors across entire project (~1200→0) ([9da36ca](https://github.com/arcadia-eternity/arcadia-eternity/commit/9da36cacc9b0ae12d0b8f93387eae8d725fd2bdc))
+- ESLint 0, any 0 — import EventsMap from socket.io/dist/typed-events ([1fea283](https://github.com/arcadia-eternity/arcadia-eternity/commit/1fea283488d4870bd6fc0fc95e0455e4eb146ce8))
+- ESLint 0, build 0, any 0 — projectService+tsconfigRootDir, web-ui excluded (batch-mode known issue) ([d4704d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/d4704d3a2464322c5945c69d22c3693e071cd82c))
+- ESLint 0, no-explicit-any 0, Record&lt;string,unknown&gt;→specific types (CrossInstanceAction, ForwardActionData, HttpErrorLike, LoadDistribution) ([4014ec8](https://github.com/arcadia-eternity/arcadia-eternity/commit/4014ec8d257e0c093064a61b882f37e790b2a583))
+- improve web-ui init flow — quiet console, shorten warmup timeout, hide disconnect until ready ([d54ed2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d54ed2b277efec5c9b0ee35fc2736fe1836bdc63))
+- inline rolldown configs, remove shared helper broken by .dockerignore ([3a9848b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a9848b9dcf76aaf953284ddc90ac30be22c1d81))
+- keep build fast for Docker, add separate check script ([a49dfb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a49dfb0788caa74e66f64e6e133c3c1c3f68d14c))
+- make prepare script production-safe (husky is devDependency) ([d0d502d](https://github.com/arcadia-eternity/arcadia-eternity/commit/d0d502d408c21c86abc86eaedf9ebec841330339))
+- Record&lt;string,unknown&gt;→HttpErrorLike,CrossInstanceAction,ForwardActionData; remaining fixes to authService, clusterManager, debug-battle-report ([d961bea](https://github.com/arcadia-eternity/arcadia-eternity/commit/d961beaa8a7d8f3caee150d8b45f07c7a2cc1a8d))
+- remove battleE2e test code leaked into production ([33f400e](https://github.com/arcadia-eternity/arcadia-eternity/commit/33f400e3ddb796bd3d554273b5ca35080818d41b))
+- remove erroneously committed .d.ts files from battle src/ ([58903a4](https://github.com/arcadia-eternity/arcadia-eternity/commit/58903a43d4eb09bd55e618217eec68f03ca0f2e4))
+- reorder build to build packages before typecheck ([2e7222f](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e7222f67b340376ba05d0c51abb2f367542a351))
+- restore ESLint fixes + manual build corrections ([b915ac5](https://github.com/arcadia-eternity/arcadia-eternity/commit/b915ac504a5a2b95cb05a53730cfcf43fde2f156))
+- revert server to stable state (b915ac50), keep rules+web-ui clean ([b0c0960](https://github.com/arcadia-eternity/arcadia-eternity/commit/b0c0960bb49bee909535b18206eae2b46c93b829))
+- **rules:** 111 → 0 ESLint errors — all types cleaned ([c7e5691](https://github.com/arcadia-eternity/arcadia-eternity/commit/c7e569164a73302ef52e208957de10c87a6925ab))
+- **rules:** 45→8 no-explicit-any resolved, 2 misc + 6 require remaining ([715e098](https://github.com/arcadia-eternity/arcadia-eternity/commit/715e0981d04f2ff3b142a7e656ae177ce1f38ea8))
+- **rules:** Record&lt;string,any&gt;→Record&lt;string,unknown&gt;, fix TeamBuilderIntegration/SkillAvailabilityRule build errors ([2e5206e](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e5206e4a95fd8fa89920ef26bf423b02f08acef))
+- **rules:** remove 58 no-unused-vars errors (111→53) ([65cdb41](https://github.com/arcadia-eternity/arcadia-eternity/commit/65cdb412f16d651b5cde7e268920ec863e442f4b))
+- **rules:** replace Record&lt;string, unknown&gt; with actual types ([688f92c](https://github.com/arcadia-eternity/arcadia-eternity/commit/688f92cb058fb45e82b85eec340936d4f08aff13))
+- **server:** 10 mechanical errors fixed ([dd79e05](https://github.com/arcadia-eternity/arcadia-eternity/commit/dd79e05d8ed24a0b446c999898193b7314d24a87))
+- **server:** 238 no-explicit-any removed — RPC, clusterBattleServer, privateRoomHandlers, container, interfaces ([8d3b71a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8d3b71a74feb9502d8182f0b71a5778e4ee289cc))
+- **server:** 459 no-explicit-any removed — types, auth, redis, routes, monitoring, matching ([abe8ee0](https://github.com/arcadia-eternity/arcadia-eternity/commit/abe8ee035ed937ede7ff0bc5d041e26afd0ac73c))
+- **server:** 476→0 no-explicit-any — all ESLint rules clean, 86 build narrowing errors remaining ([933e4e0](https://github.com/arcadia-eternity/arcadia-eternity/commit/933e4e051a29e3ba8742f47707e4653875f14e96))
+- **server:** 476→29 no-explicit-any — all interface types defined, remaining 29 are Socket.IO/Redis infra constraints ([ba8743f](https://github.com/arcadia-eternity/arcadia-eternity/commit/ba8743f57a2b496a86928e4e2c70eb71eec65657))
+- use --ignore-scripts in Docker deps stage instead of hacky prepare script ([e4aa6b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4aa6b87879acdbfc76b3b7d4fa564e630c7eed3))
+- VS Code ESLint — useFlatConfig, explicit working directory, tsconfigRootDir ([f27dbab](https://github.com/arcadia-eternity/arcadia-eternity/commit/f27dbab47b73934e06aa4e2c370ce00159d1952f))
 
 ### 📚 Documentation
 
-* data editor save & load architecture design ([98325a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/98325a88c54c5b98eb9f6083278c8cd1efcb5ec6))
-
+- data editor save & load architecture design ([98325a8](https://github.com/arcadia-eternity/arcadia-eternity/commit/98325a88c54c5b98eb9f6083278c8cd1efcb5ec6))
 
 ### ♻️ Code Refactoring
 
-* **data-editor:** decouple from game-specific hardcoding with GameConfig system ([fb99adf](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb99adf7bf69357a81b220eacbef754239d78f71))
+- **data-editor:** decouple from game-specific hardcoding with GameConfig system ([fb99adf](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb99adf7bf69357a81b220eacbef754239d78f71))
 
 ## [3.1.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v3.1.3...arcadia-eternity-v3.1.4) (2026-03-17)
 
