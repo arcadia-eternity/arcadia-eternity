@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.0...arcadia-eternity-v7.6.1) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* **web:** 重试后台缓存因同源连续失败而跳过的资源 ([5a16374](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a16374c0c92f0a06dd66480affaf8b3297dc9af))
+
 ## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.5.0...arcadia-eternity-v7.6.0) (2026-12-22)
 
 
