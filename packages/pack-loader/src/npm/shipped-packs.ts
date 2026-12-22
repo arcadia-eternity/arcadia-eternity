@@ -2,7 +2,8 @@ import { sha512 } from '@noble/hashes/sha2.js'
 import { gunzipSync } from 'fflate/browser'
 import { unpackTar } from 'modern-tar'
 import semver from 'semver'
-import { validatePackagePath } from './manifest'
+import { validatePackagePath, checkArcadiaVersion } from './manifest'
+import { validatePrebuiltEffectModule } from './validate-effect'
 import { digestJson } from '../works/model'
 import lock from './shipped/lock.json' with { type: 'json' }
 
@@ -18,33 +19,138 @@ const archives: Record<string, () => Promise<{ default: string }>> = {
   'celestial-guardians-community': () => import('./shipped/celestial-guardians.tgz'),
 }
 
-export function matchesShippedPacks(dependencies: Record<string, string>) {
+type Approval = { digest: string; packages: BundledPin[] }
+declare const __OFFICIAL_APPROVALS__: { approvals: Approval[]; additional: Record<string, string> }
+const bundled =
+  typeof __OFFICIAL_APPROVALS__ === 'undefined'
+    ? { approvals: [], additional: {} as Record<string, string> }
+    : __OFFICIAL_APPROVALS__
+const approved: Approval[] = [
+  ...bundled.approvals,
+  ...Object.values(lock.recipes).map(digest => ({ digest, packages: pins })),
+]
+const downloaded = new Map<string, Uint8Array>()
+
+function samePins(dependencies: Record<string, string>, selection: BundledPin[]) {
   return (
-    Object.keys(dependencies).length === pins.length + 1 &&
+    Object.keys(dependencies).length === selection.length + 1 &&
     Object.hasOwn(dependencies, base) &&
-    pins.every(pin => dependencies[pin.name] === pin.version)
+    selection.every(pin => dependencies[pin.name] === pin.version)
   )
 }
 
+export function matchesShippedPacks(dependencies: Record<string, string>) {
+  return approved.some(entry => samePins(dependencies, entry.packages))
+}
+
+async function fetchBytes(url: string, limit: number, signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(20000)
+  const response = await fetch(url, {
+    redirect: 'error',
+    signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+  })
+  if (!response.ok || !response.body) throw Error('OFFICIAL_RELEASE_UNAVAILABLE')
+  const reader = response.body.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > limit) {
+      await reader.cancel()
+      throw Error('OFFICIAL_RELEASE_TOO_LARGE')
+    }
+    parts.push(value)
+  }
+  const bytes = new Uint8Array(size)
+  let offset = 0
+  for (const part of parts) {
+    bytes.set(part, offset)
+    offset += part.length
+  }
+  return bytes
+}
+
+// Only an exact release under an official npm identity can extend the built-in trust list.
+// Never accept an approval document, URL or registry supplied by an installed project.
+export async function loadOfficialApproval(name: string, version: string, signal?: AbortSignal) {
+  if (
+    !['environment-default', 'environment-training-120', 'environment-random-battle'].some(
+      slug => name === '@arcadia-eternity/' + slug,
+    ) ||
+    !/^\d+\.\d+\.\d+$/.test(version)
+  )
+    throw Error('INVALID_OFFICIAL_RELEASE')
+  const url = 'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + version
+  const manifest = JSON.parse(new TextDecoder().decode(await fetchBytes(url, 2 * 1024 * 1024, signal)))
+  const approval: Approval = manifest.arcadiaApproval
+  const dependencies = manifest.dependencies
+  if (
+    manifest.name !== name ||
+    manifest.version !== version ||
+    manifest.deprecated ||
+    !semver.valid(dependencies?.[base]) ||
+    !Array.isArray(approval?.packages) ||
+    approval.packages.length !== pins.length ||
+    !samePins(dependencies, approval.packages) ||
+    !pins.every(pin => approval.packages.some(p => p.name === pin.name && p.namespace === pin.namespace)) ||
+    approval.digest !==
+      (await digestJson({ ...manifest.arcadiaEnvironment, packages: { ...dependencies, [base]: 'workspace:*' } }))
+  )
+    throw Error('INVALID_OFFICIAL_RELEASE')
+  checkArcadiaVersion(name, manifest.engines)
+  if (approved.some(entry => entry.digest === approval.digest)) return
+  const pending = new Map<string, Uint8Array>()
+  await Promise.all(
+    approval.packages.map(async pin => {
+      if (
+        !/^\d+\.\d+\.\d+$/.test(pin.version) ||
+        pin.resolved !==
+          'https://registry.npmjs.org/' + pin.name + '/-/' + pin.namespace + '-' + pin.version + '.tgz' ||
+        !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pin.integrity)
+      )
+        throw Error('INVALID_OFFICIAL_RELEASE')
+      if (
+        pins.some(item => item.integrity === pin.integrity) ||
+        downloaded.has(pin.integrity) ||
+        bundled.additional[pin.integrity]
+      )
+        return
+      pending.set(pin.integrity, await fetchBytes(pin.resolved, 32 * 1024 * 1024, signal))
+    }),
+  )
+  const reader = createBundledPackReader(embeddedArchive)
+  for (const pin of approval.packages) {
+    const bytes = pending.get(pin.integrity)
+    const [pack] = await (bytes ? createBundledPackReader(async () => bytes) : reader).readBundledPacks([pin])
+    if (!pack || !semver.satisfies(dependencies[base], pack.dependencies[base]!)) throw Error('SHIPPED_BASE_MISMATCH')
+    const decoder = new TextDecoder()
+    const pkg = JSON.parse(decoder.decode(pack.files.get('package.json')))
+    validatePrebuiltEffectModule(JSON.parse(decoder.decode(pack.files.get(pkg.arcadia.effectArtifact))), pin.name)
+  }
+  signal?.throwIfAborted()
+  for (const [hash, bytes] of pending) downloaded.set(hash, bytes)
+  approved.push(approval)
+}
+
 export function canUpgradeShippedPacks(installed: readonly { name: string; version: string; resolved?: string }[]) {
-  return (
-    installed.length === pins.length &&
-    pins.every(pin => {
-      const prior = installed.find(pkg => pkg.name === pin.name)
-      if (!prior || semver.valid(prior.version) !== prior.version || semver.gt(prior.version, pin.version)) return false
-      const legacy = `https://github.com/arcadia-eternity/${pin.namespace}-pack/releases/download/v${prior.version}/arcadia-eternity-${pin.namespace}-${prior.version}.tgz`
-      return prior.resolved === legacy || prior.resolved === pin.resolved.replaceAll(pin.version, prior.version)
-    })
+  return approved.some(
+    ({ packages }) =>
+      installed.length === packages.length &&
+      packages.every(pin => {
+        const prior = installed.find(pkg => pkg.name === pin.name)
+        if (!prior || semver.valid(prior.version) !== prior.version || semver.gt(prior.version, pin.version))
+          return false
+        const legacy = `https://github.com/arcadia-eternity/${pin.namespace}-pack/releases/download/v${prior.version}/arcadia-eternity-${pin.namespace}-${prior.version}.tgz`
+        return prior.resolved === legacy || prior.resolved === pin.resolved.replaceAll(pin.version, prior.version)
+      }),
   )
 }
 
 export async function matchesShippedRecipe(document: { packages: Record<string, string> }) {
-  return (
-    matchesShippedPacks(document.packages) &&
-    Object.values(lock.recipes).includes(
-      await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } }),
-    )
-  )
+  const digest = await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } })
+  return approved.some(entry => entry.digest === digest && samePins(document.packages, entry.packages))
 }
 
 type BundledPin = { name: string; version: string; integrity: string; namespace: string; resolved: string }
@@ -53,13 +159,19 @@ type BundledPin = { name: string; version: string; integrity: string; namespace:
 // embedded archives. Both paths verify the exact same pins before unpacking.
 export function createBundledPackReader(load: (namespace: string) => Promise<Uint8Array>) {
   async function readShippedPacks(dependencies: Record<string, string>) {
-    if (!matchesShippedPacks(dependencies)) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
-    return readBundledPacks(pins)
+    const entry = approved.find(item => samePins(dependencies, item.packages))
+    if (!entry) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
+    return readBundledPacks(entry.packages)
   }
   async function readBundledPacks<T extends BundledPin>(packs: readonly T[]) {
     return Promise.all(
       packs.map(async pin => {
-        const bytes = await load(pin.namespace)
+        const encoded = bundled.additional[pin.integrity]
+        const bytes =
+          downloaded.get(pin.integrity) ??
+          (typeof encoded === 'string'
+            ? Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
+            : await load(pin.namespace))
         if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)
           throw Error('SHIPPED_INTEGRITY_MISMATCH: ' + pin.name)
         const files = new Map<string, Uint8Array>()
@@ -80,6 +192,7 @@ export function createBundledPackReader(load: (namespace: string) => Promise<Uin
           !manifest.dependencies[base]
         )
           throw Error('SHIPPED_MANIFEST_INVALID: ' + pin.name)
+        checkArcadiaVersion(pin.name, manifest.engines)
         return { ...pin, files, dependencies: manifest.dependencies as Record<string, string> }
       }),
     )

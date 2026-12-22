@@ -23,7 +23,7 @@ async function save(file, bytes) {
   }
 }
 
-async function prepare(pin) {
+async function prepare(pin, suffix = '') {
   const { namespace, name, version, resolved, integrity } = pin
   const slug = namespace.replace(/-community$/, '')
   if (
@@ -33,7 +33,7 @@ async function prepare(pin) {
     resolved !== `https://registry.npmjs.org/${name}/-/${namespace}-${version}.tgz`
   )
     throw Error('Unexpected bundled package source: ' + name)
-  const file = new URL(slug + '.tgz', root)
+  const file = new URL(slug + suffix + '.tgz', root)
   const cached = await readFile(file).catch(error => {
     if (error.code !== 'ENOENT') throw error
   })
@@ -75,7 +75,7 @@ if (digest(phantom) !== pin.integrity)
   throw Error('Phantom sources changed. Review them and run prepare-shipped.mjs --update-phantom')
 await save(new URL('expedition-phantom.tgz', root), phantom)
 const base = JSON.parse(await readFile(new URL('../../../packs/base/package.json', import.meta.url), 'utf8'))
-async function checkCompatibility(pin, bytes) {
+async function checkCompatibility(pin, bytes, baseVersion = base.version) {
   const files = await unpackTar(gunzipSync(bytes), { strict: true })
   const entry = files.find(file => file.header.name === 'package/package.json')
   if (!entry?.data) throw Error('Missing bundled manifest: ' + pin.name)
@@ -84,7 +84,7 @@ async function checkCompatibility(pin, bytes) {
     throw Error('Unexpected bundled package: ' + pin.name)
   for (const [name, version, range] of [
     ['Arcadia engine', loader.arcadiaEngineVersion, manifest.engines?.arcadia],
-    [base.name, base.version, manifest.dependencies?.[base.name]],
+    [base.name, baseVersion, manifest.dependencies?.[base.name]],
   ]) {
     if (!range || !semver.satisfies(version, range))
       throw Error(`${pin.name}@${pin.version} requires ${name} ${range}, found ${version}`)
@@ -92,3 +92,45 @@ async function checkCompatibility(pin, bytes) {
 }
 await checkCompatibility(pin, phantom)
 await Promise.all([...pins.values()].map(async item => checkCompatibility(item, await prepare(item))))
+
+// A recipe may adopt a new community release while expedition and other recipes retain older bytes.
+const approvals = []
+const additional = {}
+for (const name of ['default', 'training-120', 'random-battle']) {
+  const file = new URL('../../../packs/environment-' + name + '/package.json', import.meta.url)
+  const manifest = await readFile(file, 'utf8').then(JSON.parse, error => {
+    if (error.code === 'ENOENT' && name === 'random-battle') return
+    throw error
+  })
+  if (!manifest?.arcadiaApproval) continue
+  const { arcadiaApproval: approval, arcadiaBaseVersion: version, arcadiaShippedDependencies: dependencies } = manifest
+  const canonical = value =>
+    Array.isArray(value)
+      ? value.map(canonical)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.keys(value)
+              .sort()
+              .map(key => [key, canonical(value[key])]),
+          )
+        : value
+  const recipe = { ...manifest.arcadiaEnvironment, packages: { ...manifest.dependencies, ...dependencies } }
+  if (
+    createHash('sha256')
+      .update(JSON.stringify(canonical(recipe)))
+      .digest('hex') !== approval.digest ||
+    approval.packages.length !== Object.keys(dependencies).length ||
+    new Set(approval.packages.map(p => p.name)).size !== approval.packages.length
+  )
+    throw Error('Review the official recipe: ' + name)
+  for (const pin of approval.packages) {
+    if (dependencies[pin.name] !== pin.version) throw Error('Incorrect official pin: ' + pin.name)
+    const existing = pins.get(pin.namespace)
+    const bundled = existing?.integrity === pin.integrity
+    const bytes = await prepare(pin, bundled ? '' : '-' + pin.version)
+    await checkCompatibility(pin, bytes, version)
+    if (!bundled) additional[pin.integrity] = Buffer.from(bytes).toString('base64')
+  }
+  approvals.push(approval)
+}
+await save(new URL('approved.json', root), JSON.stringify({ approvals, additional }))

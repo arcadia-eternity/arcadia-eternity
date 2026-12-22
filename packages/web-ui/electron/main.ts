@@ -400,6 +400,10 @@ function getContentLibrary() {
       clientVersion: app.isPackaged ? app.getVersion() : require('../package.json').version,
       engineVersion: runtimeRequire('@arcadia-eternity/pack-loader/package.json').arcadiaEngineVersion,
       find: async (...args) => {
+        if (args[0] === '@arcadia-eternity/data-pack-base') {
+          const { findChannelBaseUpdate } = await loadRuntimeModule('@arcadia-eternity/content-sdk/registry-releases')
+          return findChannelBaseUpdate(args[1], process.env.ARCADIA_RELEASE_CHANNEL, args[3], args[4])
+        }
         const { findPackageUpdate } = await loadPackageUpdates()
         return findPackageUpdate(...args)
       },
@@ -652,15 +656,13 @@ async function refreshDesktopEnvironments(workspace: OwnedContentWorkspace) {
       const baseManifest = JSON.parse(
         await fs.readFile(path.join(library.officialPackageRoot!, 'package.json'), 'utf8'),
       )
-      const { fetchOfficialEnvironmentCatalog } = await loadRuntimeModule(
-        '@arcadia-eternity/content-sdk/registry-releases',
-      )
+      const { fetchChannelCatalog } = await loadRuntimeModule('@arcadia-eternity/content-sdk/registry-releases')
       const signal = AbortSignal.timeout(12_000)
-      catalog = await fetchOfficialEnvironmentCatalog(
+      catalog = await fetchChannelCatalog(
         baseManifest.version,
         'https://registry.npmjs.org/',
         signal,
-        catalog.packages,
+        process.env.ARCADIA_RELEASE_CHANNEL,
       )
     } catch (error) {
       console.warn('Using shipped official environments because the update check failed', error)

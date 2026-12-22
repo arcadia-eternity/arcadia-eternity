@@ -28,7 +28,7 @@ jobs:
           NPM_TAG: ${{ inputs.npm_tag }}
           VERIFIED_RUN: ${{ inputs.verified_run_id }}
         run: |
-          [[ -z "$NPM_TAG" || "$NPM_TAG" =~ ^(data-pack-base|arcadia-eternity)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ -z "$NPM_TAG" || "$NPM_TAG" =~ ^(data-pack-base|content-sdk|environment-default|environment-training-120|environment-random-battle)-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           [[ -z "$VERIFIED_RUN" || ( -n "$NPM_TAG" && "$VERIFIED_RUN" =~ ^[0-9]+$ ) ]] || exit 1
 
   release:
@@ -38,10 +38,10 @@ jobs:
       group: release-please-${{ inputs.npm_tag || github.ref }}
       cancel-in-progress: false
     outputs:
-      sdk_tag: ${{ startsWith(inputs.npm_tag, 'arcadia-eternity-v') && inputs.npm_tag || steps.tags.outputs.client }}
-      base_tag: ${{ startsWith(inputs.npm_tag, 'data-pack-base-v') && inputs.npm_tag || steps.tags.outputs.content }}
-      client_release: ${{ steps.tags.outputs.client }}
-      version: ${{ steps.tags.outputs.version }}
+      npm_tags: ${{ steps.tags.outputs.npm_tags }}
+      base_tag: ${{ steps.release.outputs['packs/base--tag_name'] }}
+      client_release: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       - name: Run release-please
         if: inputs.npm_tag == ''
@@ -50,18 +50,18 @@ jobs:
         with:
           config-file: .github/release-please-config.json
           manifest-file: .release-please-manifest.json
-      - uses: actions/checkout@v7.0.1
-        if: steps.release.outputs.releases_created == 'true'
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Resolve both tags of a joint release, including a partially retried release
-        if: steps.release.outputs.releases_created == 'true'
+      - name: Select independent npm releases
         id: tags
         env:
-          CLIENT_TAG: ${{ steps.release.outputs.tag_name }}
-          CONTENT_TAG: ${{ steps.release.outputs['packs--tag_name'] }}
-        run: node scripts/resolve-release-tags.mjs
+          RETRY: ${{ inputs.npm_tag }}
+          SDK: ${{ steps.release.outputs['packages--tag_name'] }}
+          BASE: ${{ steps.release.outputs['packs/base--tag_name'] }}
+          DEFAULT: ${{ steps.release.outputs['packs/environment-default--tag_name'] }}
+          TRAINING: ${{ steps.release.outputs['packs/environment-training-120--tag_name'] }}
+          RANDOM: ${{ steps.release.outputs['packs/environment-random-battle--tag_name'] }}
+        run: |
+          tags=$(jq -cn '[$ENV.RETRY, $ENV.SDK, $ENV.BASE, $ENV.DEFAULT, $ENV.TRAINING, $ENV.RANDOM] | map(select(length > 0))')
+          echo "npm_tags=$tags" >> "$GITHUB_OUTPUT"
 
   # Dispatch once for a joint release. An npm retry must not upload another preview.
   preview-expedition:
@@ -82,32 +82,32 @@ jobs:
           TAG: ${{ needs.release.outputs.client_release || needs.release.outputs.base_tag }}
         run: gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG" -F auto_submit=true
 
-  publish-content:
-    needs: [release, publish-sdk]
-    if: >-
-      !cancelled() && needs.release.outputs.base_tag != '' &&
-      (needs.release.outputs.sdk_tag == '' || needs.publish-sdk.result == 'success')
+  publish-npm:
+    needs: release
+    if: needs.release.outputs.npm_tags != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.release.outputs.npm_tags) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/publish-packages.yaml
     with:
-      tag: ${{ needs.release.outputs.base_tag }}
-      tested_sdk_commit: ${{ needs.publish-sdk.outputs.tested_commit || '' }}
+      tag: ${{ matrix.tag }}
       verified_run_id: ${{ inputs.verified_run_id }}
 
-  publish-sdk:
-    needs: release
-    if: needs.release.outputs.sdk_tag != ''
+  review-content:
+    needs: [release, publish-npm]
+    if: contains(needs.release.outputs.npm_tags, 'data-pack-base-v') || contains(needs.release.outputs.npm_tags, 'environment-')
+    runs-on: ubuntu-latest
     permissions:
-      actions: read
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/publish-packages.yaml
-    with:
-      tag: ${{ needs.release.outputs.sdk_tag }}
-      verified_run_id: ${{ inputs.verified_run_id }}
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run environment-updates.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # 当创建release时，自动合并到production分支
   merge-to-production:

@@ -42,3 +42,5 @@ packages/web-ui/.eslintrc-auto-import.json
 # npm archives are build outputs
 *.tgz
 !/packages/expedition/content/phantom/media/fight.swf
+
+/packages/pack-loader/src/npm/shipped/approved.json

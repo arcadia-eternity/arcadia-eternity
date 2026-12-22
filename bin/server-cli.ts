@@ -3,7 +3,7 @@ import { Command, CommanderError, InvalidArgumentError, Option } from 'commander
 import nodemailer from 'nodemailer'
 import { SQLAccountDirectory, type DurableStorage } from '@arcadia-eternity/database'
 import { ContentWorkspace, synchronizeShippedEnvironments } from '@arcadia-eternity/content-sdk/management-workspace'
-import { fetchOfficialEnvironmentCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
+import { fetchChannelCatalog } from '@arcadia-eternity/content-sdk/registry-releases'
 import {
   ManagedProjects,
   startAutomaticContentUpdates,
@@ -460,11 +460,11 @@ export async function runServerCli(args: string[]): Promise<number> {
             const updateSignal = signal
               ? AbortSignal.any([signal, AbortSignal.timeout(12_000)])
               : AbortSignal.timeout(12_000)
-            catalog = await fetchOfficialEnvironmentCatalog(
+            catalog = await fetchChannelCatalog(
               baseManifest.version,
               registry,
               updateSignal,
-              catalog.packages,
+              process.env.ARCADIA_RELEASE_CHANNEL,
             )
           } catch (error) {
             signal?.throwIfAborted()

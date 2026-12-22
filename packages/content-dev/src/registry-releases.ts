@@ -1,5 +1,8 @@
+import { sha256Hex } from '@arcadia-eternity/const'
+import { channelName, channelUrl, recipeIdentity, releaseChannels, type ChannelRelease } from './release-channels.ts'
 import semver from 'semver'
-import { matchesShippedRecipe } from '@arcadia-eternity/pack-loader/browser-install'
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
+import { loadOfficialApproval, matchesShippedRecipe } from '@arcadia-eternity/pack-loader/browser-install'
 import { matchesWorkshopSource } from '@arcadia-eternity/pack-loader/workshop'
 import { isRecord } from './types.ts'
 import { officialBasePackage, officialEnvironmentPackages } from './official-environment-packages.ts'
@@ -8,6 +11,7 @@ import { environmentManifestDocument, type EnvironmentDocumentV2 } from './debug
 export { officialBasePackage as officialPackage } from './official-environment-packages.ts'
 
 export interface PackageUpdate {
+  release?: ChannelRelease
   name: string
   version: string
   range: string
@@ -238,8 +242,7 @@ function officialRecipeVersions(baseVersion: string, selection: unknown) {
       !Object.hasOwn(officialEnvironmentPackages, id) ||
       versions.has(id) ||
       typeof version !== 'string' ||
-      semver.valid(version) !== version ||
-      (id !== 'random-battle' && version !== baseVersion)
+      semver.valid(version) !== version
     )
       throw new Error('OFFICIAL_ENVIRONMENT_LIST_INVALID')
     versions.set(id, version)
@@ -249,17 +252,107 @@ function officialRecipeVersions(baseVersion: string, selection: unknown) {
   return versions
 }
 
-export function fetchOfficialEnvironmentCatalog(
+// Search the history: latest may already target a different base or engine.
+export function selectRecipeVersion(metadata: unknown, name: string, baseVersion: string, current?: string) {
+  if (
+    !isRecord(metadata) ||
+    metadata.name !== name ||
+    !isRecord(metadata.versions) ||
+    !isRecord(metadata['dist-tags']) ||
+    typeof metadata['dist-tags'].latest !== 'string' ||
+    !semver.valid(metadata['dist-tags'].latest)
+  )
+    return current
+  const latest = metadata['dist-tags'].latest
+  for (const [version, pkg] of Object.entries(metadata.versions)
+    .filter(
+      ([v]) =>
+        semver.valid(v) === v && !semver.prerelease(v) && semver.lte(v, latest) && (!current || semver.gt(v, current)),
+    )
+    .sort(([a], [b]) => semver.rcompare(a, b))) {
+    if (
+      isRecord(pkg) &&
+      pkg.name === name &&
+      pkg.version === version &&
+      !pkg.deprecated &&
+      isRecord(pkg.dependencies) &&
+      pkg.dependencies[officialBasePackage] === baseVersion &&
+      isRecord(pkg.engines) &&
+      typeof pkg.engines.arcadia === 'string' &&
+      semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia)
+    )
+      return version
+  }
+  return current
+}
+
+export async function discoverOfficialRecipes(
   baseVersion: string,
   registry = 'https://registry.npmjs.org/',
   signal?: AbortSignal,
   selection?: unknown,
 ) {
-  return officialEnvironmentCatalog(
-    baseVersion,
-    (name, version) => fetchOfficialEnvironmentPackage(name, version, registry, signal),
-    selection,
+  const installed = selection === undefined ? undefined : officialRecipeVersions(baseVersion, selection)
+  const manifests = new Map<string, unknown>()
+  const selected = await Promise.all(
+    Object.entries(officialEnvironmentPackages)
+      .filter(([id]) => !installed || installed.has(id))
+      .map(async ([id, name]) => {
+        const current = installed?.get(id)
+        const url = registry.replace(/\/?$/, '/') + encodeURIComponent(name)
+        let version = current ?? baseVersion
+        try {
+          const metadata = await registryJson(url, 'application/json', signal)
+          version = selectRecipeVersion(metadata, name, baseVersion, current) ?? version
+        } catch {
+          signal?.throwIfAborted()
+        }
+        const read = async (v: string) => {
+          const pkg = await fetchOfficialEnvironmentPackage(name, v, registry, signal)
+          if (
+            !isRecord(pkg) ||
+            pkg.name !== name ||
+            pkg.version !== v ||
+            pkg.deprecated ||
+            (pkg.engines !== undefined &&
+              (!isRecord(pkg.engines) ||
+                typeof pkg.engines.arcadia !== 'string' ||
+                !semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia)))
+          )
+            throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+          if (pkg.arcadiaApproval) {
+            if (!isRecord(pkg.dependencies) || pkg.dependencies[officialBasePackage] !== baseVersion)
+              throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+            const doc = environmentManifestDocument(pkg)
+            if (doc.id !== id || doc.sources.length) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+            if (!(await matchesShippedRecipe(doc))) {
+              await loadOfficialApproval(name, v, signal)
+              if (!(await matchesShippedRecipe(doc))) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+            }
+          }
+          return pkg
+        }
+        try {
+          manifests.set(name, await read(version))
+        } catch (error) {
+          if (!current || current === version || signal?.aborted) throw error
+          version = current
+          manifests.set(name, await read(current))
+        }
+        return { id, version }
+      }),
   )
+  return { selected, read: async (name: string) => manifests.get(name) }
+}
+
+export async function fetchOfficialEnvironmentCatalog(
+  baseVersion: string,
+  registry = 'https://registry.npmjs.org/',
+  signal?: AbortSignal,
+  selection?: unknown,
+) {
+  const { selected, read } = await discoverOfficialRecipes(baseVersion, registry, signal, selection)
+  return officialEnvironmentCatalog(baseVersion, read, selected)
 }
 
 export function fetchOfficialEnvironmentPackage(
@@ -274,4 +367,88 @@ export function fetchOfficialEnvironmentPackage(
     'application/json',
     signal,
   )
+}
+
+export async function readReleaseChannel(requested?: string, signal?: AbortSignal) {
+  const name = channelName.parse(requested)
+  const catalog = releaseChannels.parse(await registryJson(channelUrl, 'application/json', signal))
+  const release = catalog[name]
+  if (!semver.satisfies(loader.arcadiaEngineVersion, release.engine)) throw Error('INCOMPATIBLE_RELEASE_CHANNEL')
+  return release
+}
+
+export async function findChannelBaseUpdate(
+  current: string,
+  requested?: string,
+  signal?: AbortSignal,
+  registry = 'https://registry.npmjs.org/',
+) {
+  const release = await readReleaseChannel(requested, signal)
+  const { version, integrity } = release.base
+  if (!semver.gt(version, current)) return null
+  const name = officialBasePackage
+  const metadata = await registryJson(
+    registry.replace(/\/?$/, '/') + encodeURIComponent(name),
+    'application/vnd.npm.install-v1+json',
+    signal,
+  )
+  if (!isRecord(metadata) || metadata.name !== name || !isRecord(metadata.versions))
+    throw Error('INVALID_OFFICIAL_PACKAGE')
+  // Only the exact channel pin is eligible, even when the registry moves its latest tag.
+  const update = selectPackageUpdate(
+    { name, versions: { [version]: metadata.versions[version] }, 'dist-tags': { latest: version } },
+    name,
+    current,
+    loader.arcadiaEngineVersion,
+    registry,
+  )
+  if (!update || update.integrity !== integrity) throw Error('CHANNEL_BASE_MISMATCH')
+  return { ...update, release }
+}
+
+export async function channelRecipes(
+  release: ChannelRelease,
+  baseVersion: string,
+  registry = 'https://registry.npmjs.org/',
+  signal?: AbortSignal,
+) {
+  if (release.base.version !== baseVersion) throw Error('CHANNEL_BASE_MISMATCH')
+  const selected = Object.entries(release.environments).map(([id, pin]) => ({ id, version: pin.version }))
+  const read = async (name: string, version: string) => {
+    const id = Object.entries(officialEnvironmentPackages).find(([, pkg]) => pkg === name)?.[0]
+    if (!id || !Object.hasOwn(release.environments, id)) throw Error('OFFICIAL_ENVIRONMENT_LIST_INVALID')
+    const pin = release.environments[id as keyof ChannelRelease['environments']]
+    const pkg = await fetchOfficialEnvironmentPackage(name, version, registry, signal)
+    if (
+      !isRecord(pkg) ||
+      pkg.name !== name ||
+      pkg.version !== pin.version ||
+      pkg.deprecated ||
+      !isRecord(pkg.dist) ||
+      pkg.dist.integrity !== pin.integrity ||
+      !isRecord(pkg.dependencies) ||
+      pkg.dependencies[officialBasePackage] !== baseVersion ||
+      !isRecord(pkg.engines) ||
+      typeof pkg.engines.arcadia !== 'string' ||
+      !semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia) ||
+      sha256Hex(recipeIdentity(pkg)) !== pin.digest
+    )
+      throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+    const doc = environmentManifestDocument(pkg)
+    if (doc.id !== id || doc.sources.length) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+    if (!(await matchesShippedRecipe(doc))) await loadOfficialApproval(name, version, signal)
+    return pkg
+  }
+  return { selected, read }
+}
+
+export async function fetchChannelCatalog(
+  baseVersion: string,
+  registry?: string,
+  signal?: AbortSignal,
+  requested?: string,
+) {
+  const release = await readReleaseChannel(requested, signal)
+  const { read, selected } = await channelRecipes(release, baseVersion, registry, signal)
+  return officialEnvironmentCatalog(baseVersion, read, selected)
 }

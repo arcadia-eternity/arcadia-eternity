@@ -18,36 +18,33 @@ const readSource = path => readFile(new URL(`../${path}`, import.meta.url), 'utf
 test('release configuration assigns Arcadia ranges, SDK pins and content versions to their owners', async () => {
   const config = JSON.parse(await readSource('.github/release-please-config.json'))
   const client = config.packages['.']
-  const content = config.packages.packs
-  const contentManifests = [
-    'base/package.json',
-    ...environmentDirectories.map(directory => `${directory}/package.json`),
-  ]
-  const managedManifests = [slow, ...contentManifests.map(path => `packs/${path}`)]
-  assert.ok(client['exclude-paths'].includes('packs/**'))
-  assert.deepEqual(
-    client['extra-files'].filter(({ path }) => managedManifests.includes(path.replace(/^\//, ''))),
-    [
-      {
-        type: 'json',
-        path: slow,
-        jsonpath: "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]",
-      },
-    ],
-  )
-  assert.deepEqual(
-    content['extra-files'].filter(({ path }) =>
-      managedManifests.includes(path.startsWith('/') ? path.slice(1) : `packs/${path}`),
+  const sdk = config.packages.packages
+  assert.equal(config['separate-pull-requests'], true)
+  assert.equal(sdk.component, 'content-sdk')
+  assert.deepEqual(client['extra-files'], [
+    { type: 'json', path: 'packages/web-ui/package.json', jsonpath: '$.version' },
+  ])
+  for (const directory of ['base', ...environmentDirectories]) {
+    const path = 'packs/' + directory
+    assert.ok(client['exclude-paths'].includes(path))
+    assert.deepEqual(config.packages[path]['extra-files'], [
+      { type: 'json', path: 'package.json', jsonpath: '$.version' },
+    ])
+  }
+  assert.ok(sdk['exclude-paths'].includes('packages/web-ui'))
+  assert.ok(client['exclude-paths'].includes('packages/pack-loader'))
+  assert.ok(
+    sdk['extra-files'].some(
+      f => f.path === '/' + slow && f.jsonpath === "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]",
     ),
-    contentManifests.map(path => ({ type: 'json', path, jsonpath: '$.version' })),
   )
 })
 
 test('release automation leaves content compatibility declarations alone', async () => {
   const config = JSON.parse(await readSource('.github/release-please-config.json'))
   assert.deepEqual(
-    config.packages['.']['extra-files'].filter(entry => entry.path === loader),
-    [{ type: 'json', path: loader, jsonpath: '$.version' }],
+    config.packages.packages['extra-files'].filter(entry => entry.path === '/' + loader),
+    [{ type: 'json', path: '/' + loader, jsonpath: '$.version' }],
   )
   for (const path of [loader, base, slow, ...environmentDirectories.map(name => `packs/${name}/package.json`)]) {
     assert.doesNotMatch(await readSource(path), /x-release-please-/)

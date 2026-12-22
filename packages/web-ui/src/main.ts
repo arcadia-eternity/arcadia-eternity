@@ -72,7 +72,7 @@ async function bootstrap() {
     import.meta.env.PROD &&
     import.meta.env.VITE_BROWSER_ONLY !== '1' &&
     !window.arcadiaAuthorPreview &&
-    isDesktop &&
+    (isDesktop || (import.meta.env.VITE_WEB_INSTALLATION === '1' && import.meta.env.MODE !== 'expedition-toy')) &&
     !window.arcadiaDesktop?.bundledOfficialMedia
   ) {
     const [{ startAutomaticContentUpdates }, { updateOfficialEnvironments }] = await Promise.all([

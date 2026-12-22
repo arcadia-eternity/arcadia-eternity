@@ -1,0 +1,6 @@
+{
+  "packs/base": "data-pack-base-v7.3.0",
+  "packs/environment-default": "data-pack-base-v7.3.0",
+  "packs/environment-training-120": "data-pack-base-v7.3.0",
+  "packs/environment-random-battle": "data-pack-base-v7.3.0"
+}

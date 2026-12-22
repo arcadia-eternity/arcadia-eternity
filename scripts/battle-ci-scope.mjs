@@ -186,21 +186,43 @@ function releaseMetadataOnly(paths, { before, after }, cwd) {
   const read = (sha, path) => JSON.parse(git(['show', `${sha}:${path}`], cwd))
   const oldVersions = read(before, releaseManifest)
   const versions = read(after, releaseManifest)
-  const changed = ['.', 'packs'].filter(key => versions[key] !== oldVersions[key])
+  const legacy = Object.hasOwn(versions, 'packs')
+  const owners = legacy
+    ? ['.', 'packs']
+    : ['.', 'packages', ...[...contentManifests].map(path => path.slice(0, -'/package.json'.length))]
+  const changed = owners.filter(key => versions[key] !== oldVersions[key])
   if (
     !changed.length ||
-    ![oldVersions, versions].every(value => isDeepStrictEqual(Object.keys(value).sort(), ['.', 'packs']))
+    ![oldVersions, versions].every(value => isDeepStrictEqual(Object.keys(value).sort(), [...owners].sort()))
   )
     return false
   for (const key of changed) {
     if (!isVersionBump(oldVersions[key], versions[key])) return false
-    if (!paths.includes(key === '.' ? 'package.json' : 'packs/base/package.json')) return false
+    const path =
+      key === '.'
+        ? 'package.json'
+        : key === 'packages'
+          ? 'packages/content-dev/package.json'
+          : key === 'packs'
+            ? 'packs/base/package.json'
+            : key + '/package.json'
+    if (!paths.includes(path)) return false
   }
   for (const path of paths) {
-    if (path === releaseManifest || path === 'CHANGELOG.md' || path === 'packs/base/CHANGELOG.md') continue
+    if (
+      path === releaseManifest ||
+      changed.some(key => path === (key === '.' ? '' : key === 'packs' ? 'packs/base/' : key + '/') + 'CHANGELOG.md')
+    )
+      continue
     const example = path === 'examples/ugc/slow/package.json'
     const template = path === 'packages/content-dev/template/package.json'
-    const key = contentManifests.has(path) ? 'packs' : '.'
+    const key = contentManifests.has(path)
+      ? legacy
+        ? 'packs'
+        : path.slice(0, -'/package.json'.length)
+      : legacy || path === 'package.json' || path === 'packages/web-ui/package.json'
+        ? '.'
+        : 'packages'
     if (!changed.includes(key) || !(example || template || clientManifests.has(path) || contentManifests.has(path)))
       return false
     const expected = read(before, path)
