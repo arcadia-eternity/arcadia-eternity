@@ -15,7 +15,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  duplicate:
+    if: github.event_name == 'push' && !github.event.forced && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      skip: ${{ steps.check.outputs.should_skip }}
+    steps:
+      - id: check
+        uses: fkirc/skip-duplicate-actions@68d9818f695f5790eaca026a4c1531c4985ccc4b # v5.3.3
+        continue-on-error: true
+        with:
+          skip_after_successful_duplicate: 'true'
+          concurrent_skipping: 'never'
+
   creator-docs:
+    needs: duplicate
+    if: &run-baseline ${{ !cancelled() && (needs.duplicate.result != 'success' || needs.duplicate.outputs.skip != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -34,6 +53,8 @@ jobs:
         run: npm run build
 
   code-quality:
+    needs: duplicate
+    if: *run-baseline
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -63,6 +84,8 @@ jobs:
           if-no-files-found: error
 
   changes:
+    needs: duplicate
+    if: *run-baseline
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
