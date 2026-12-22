@@ -178,7 +178,7 @@ test('a copied lock and matching package version cannot approve modified shipped
   )
   const localBase = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
   const document = environmentManifestDocument(resolveOfficialWorkspaceManifest(source, localBase.version))
-  const name = Object.keys(source.arcadiaShippedDependencies)[0]
+  const name = Object.keys(source.dependencies).find(name => name !== '@arcadia-eternity/data-pack-base')
   await withShippedEnvironmentProject(
     root,
     async directory => {
@@ -214,8 +214,15 @@ test('official source recipes resolve to the same rules and exact base dependenc
     assert.ok(await matchesShippedRecipe(document))
     assert.equal(await matchesShippedRecipe({ ...document, id: 'copy' }), false)
     assert.equal(await matchesShippedRecipe({ ...document, rules: { schemaVersion: 2 } }), false)
-    assert.deepEqual(document.packages, { [base]: source.arcadiaBaseVersion, ...source.arcadiaShippedDependencies })
-    const independent = { ...source, version: '92.0.0', arcadiaBaseVersion: '91.0.0' }
+    assert.deepEqual(document.packages, {
+      ...source.dependencies,
+      [base]: source.dependencies[base].slice('workspace:'.length),
+    })
+    const independent = {
+      ...source,
+      version: '92.0.0',
+      dependencies: { ...source.dependencies, [base]: 'workspace:91.0.0' },
+    }
     assert.equal(environmentProjectDocument(independent).packages[base], '91.0.0')
     const local = resolveOfficialWorkspaceManifest(independent, '93.0.0')
     assert.equal(environmentManifestDocument(local).packages[base], '93.0.0')

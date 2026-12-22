@@ -4,7 +4,7 @@ import { unpackTar } from 'modern-tar'
 import semver from 'semver'
 import { validatePackagePath, checkArcadiaVersion } from './manifest'
 import { validatePrebuiltEffectModule } from './validate-effect'
-import { digestJson } from '../works/model'
+import { canonical, digestJson } from '../works/model'
 import lock from './shipped/lock.json' with { type: 'json' }
 
 const pins = lock.packages
@@ -19,16 +19,13 @@ const archives: Record<string, () => Promise<{ default: string }>> = {
   'celestial-guardians-community': () => import('./shipped/celestial-guardians.tgz'),
 }
 
-type Approval = { digest: string; packages: BundledPin[] }
+type Approval = { environment: unknown; packages: BundledPin[] }
 declare const __OFFICIAL_APPROVALS__: { approvals: Approval[]; additional: Record<string, string> }
 const bundled =
   typeof __OFFICIAL_APPROVALS__ === 'undefined'
     ? { approvals: [], additional: {} as Record<string, string> }
     : __OFFICIAL_APPROVALS__
-const approved: Approval[] = [
-  ...bundled.approvals,
-  ...Object.values(lock.recipes).map(digest => ({ digest, packages: pins })),
-]
+const approved: Approval[] = [...bundled.approvals, { environment: undefined, packages: pins }]
 const downloaded = new Map<string, Uint8Array>()
 
 function samePins(dependencies: Record<string, string>, selection: BundledPin[]) {
@@ -84,23 +81,35 @@ export async function loadOfficialApproval(name: string, version: string, signal
     throw Error('INVALID_OFFICIAL_RELEASE')
   const url = 'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + version
   const manifest = JSON.parse(new TextDecoder().decode(await fetchBytes(url, 2 * 1024 * 1024, signal)))
-  const approval: Approval = manifest.arcadiaApproval
   const dependencies = manifest.dependencies
   if (
     manifest.name !== name ||
     manifest.version !== version ||
     manifest.deprecated ||
     !semver.valid(dependencies?.[base]) ||
-    !Array.isArray(approval?.packages) ||
-    approval.packages.length !== pins.length ||
-    !samePins(dependencies, approval.packages) ||
-    !pins.every(pin => approval.packages.some(p => p.name === pin.name && p.namespace === pin.namespace)) ||
-    approval.digest !==
-      (await digestJson({ ...manifest.arcadiaEnvironment, packages: { ...dependencies, [base]: 'workspace:*' } }))
+    !manifest.arcadiaEnvironment ||
+    Object.keys(dependencies).length !== pins.length + 1 ||
+    !pins.every(pin => /^\d+\.\d+\.\d+$/.test(dependencies[pin.name]))
   )
     throw Error('INVALID_OFFICIAL_RELEASE')
   checkArcadiaVersion(name, manifest.engines)
-  if (approved.some(entry => entry.digest === approval.digest)) return
+  if (await matchesShippedRecipe({ ...manifest.arcadiaEnvironment, packages: dependencies })) return
+
+  const packages = await Promise.all(
+    pins.map(async ({ name, namespace }) => {
+      const version = dependencies[name]
+      for (const entry of approved) {
+        const existing = entry.packages.find(pin => pin.name === name && pin.version === version)
+        if (existing) return existing
+      }
+      const url = 'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + version
+      const pkg = JSON.parse(new TextDecoder().decode(await fetchBytes(url, 2 * 1024 * 1024, signal)))
+      if (pkg.name !== name || pkg.version !== version || pkg.deprecated || !pkg.dist)
+        throw Error('INVALID_OFFICIAL_RELEASE')
+      return { name, namespace, version, resolved: pkg.dist.tarball, integrity: pkg.dist.integrity }
+    }),
+  )
+  const approval: Approval = { environment: manifest.arcadiaEnvironment, packages }
   const pending = new Map<string, Uint8Array>()
   await Promise.all(
     approval.packages.map(async pin => {
@@ -149,8 +158,20 @@ export function canUpgradeShippedPacks(installed: readonly { name: string; versi
 }
 
 export async function matchesShippedRecipe(document: { packages: Record<string, string> }) {
-  const digest = await digestJson({ ...document, packages: { ...document.packages, [base]: 'workspace:*' } })
-  return approved.some(entry => entry.digest === digest && samePins(document.packages, entry.packages))
+  const { packages, ...environment } = document
+  if (
+    approved.some(
+      entry =>
+        entry.environment &&
+        samePins(packages, entry.packages) &&
+        canonical(entry.environment) === canonical(environment),
+    )
+  )
+    return true
+  // The old offline baseline has only fingerprints, no rule documents.
+  if (!samePins(packages, pins)) return false
+  const legacy = await digestJson({ ...document, packages: { ...packages, [base]: 'workspace:*' } })
+  return Object.values(lock.recipes).includes(legacy)
 }
 
 type BundledPin = { name: string; version: string; integrity: string; namespace: string; resolved: string }

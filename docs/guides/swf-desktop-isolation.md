@@ -26,7 +26,7 @@ Runtime files are loaded from the pinned local Ruffle distribution and replace c
 
 The host permits two players per owner. Main-frame document navigation/reload, owner crash/destruction, explicit disposal, and player failures release the renderer, session, listeners, and frame state. Hash navigation and child-frame navigation do not destroy active players. A host-side heartbeat watchdog detects blocked player JavaScript; it checks actual renderer process ownership before forcibly terminating a process, avoiding a shared-process crash. An acknowledgement deadline also prevents a stalled frame channel from freezing silently.
 
-Development resolves the fixed page from `public/swf-player.html` and runtime from `node_modules/@ruffle-rs/ruffle`; built clients use `dist/swf-player.html` and `dist/ruffle`. Import `swf-host.ts` before Electron readiness to register its scheme, then register its IPC after readiness. The two trusted game preloads use the same bounded protocol. No battle wire message was added.
+Development resolves the fixed page from `src/services/swf/swf-player.html` and runtime from `node_modules/@ruffle-rs/ruffle`; built clients use `dist/swf-player.html` and `dist/ruffle`. Import `swf-host.ts` before Electron readiness to register its scheme, then register its IPC after readiness. The two trusted game preloads use the same bounded protocol. No battle wire message was added.
 
 ## Validation evidence
 

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
+  baseVersion,
   bundledSources,
   assertOfficialContentPackage,
   officialContentDirectories,
@@ -64,6 +65,7 @@ async function checkRanges(directory, baseCommit) {
       const file = 'packages/' + path + '/package.json'
       assert.equal((await readJson(file)).version, candidate.packages, file + ': SDK version mismatch')
     }
+    const candidates = {}
     for (const path of officialContentDirectories()) {
       const file = path + '/package.json'
       const pkg = await readJson(file)
@@ -79,15 +81,20 @@ async function checkRanges(directory, baseCommit) {
           '',
           'Release tag already exists: ' + ref,
         )
+        candidates[ref.slice('refs/tags/'.length)] = pkg
         if (path !== baseDirectory) {
-          const source = 'refs/tags/' + officialContentTag(pkg.arcadiaBaseVersion) + ':' + baseManifest
-          const pin = readGitJson(directory, source)
-          assertOfficialContentPackage(pin, baseDirectory, pkg.arcadiaBaseVersion, source)
+          const source = 'refs/tags/' + officialContentTag(baseVersion(pkg)) + ':' + baseManifest
+          const pin = candidates[officialContentTag(baseVersion(pkg))] ?? readGitJson(directory, source)
+          assertOfficialContentPackage(pin, baseDirectory, baseVersion(pkg), source)
           assertArcadiaEngineRange(version, pin.engines?.arcadia, source)
         }
       }
     }
-    for (const { manifest, ref } of bundledSources(await readJson('packs/bundled-releases.json'), directory))
+    for (const { manifest, ref } of bundledSources(
+      await readJson('packs/bundled-releases.json'),
+      directory,
+      candidates,
+    ))
       assertArcadiaEngineRange(version, manifest.engines?.arcadia, ref)
     return
   }

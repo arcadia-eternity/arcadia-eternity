@@ -20,6 +20,11 @@ const record = z.strictObject({
   bombs: z.array(z.nanoid()).optional(),
   history: z.array(id).optional(),
   gains: z.record(id, count).optional(),
+  peak: count.optional(),
+  taken: count.optional(),
+  healed: count.optional(),
+  crits: count.optional(),
+  knockouts: count.optional(),
   damage: count.optional(),
   largest: count.optional(),
   light: count.optional(),
@@ -152,10 +157,17 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         }
         break
       }
+      case Event.Heal: {
+        const row = rows.find(r => r.member === message.data.target)
+        if (row && message.data.actualAmount) row.healed = (row.healed ?? 0) + message.data.actualAmount
+        break
+      }
       case Event.Damage: {
         const { result, target } = message.data
         if (!result) break
         const amount = Math.max(0, result.hpBefore - result.hpAfter)
+        const recipient = rows.find(r => r.member === target)
+        if (recipient) recipient.taken = (recipient.taken ?? 0) + amount
         const owner = result.origin.petId
         if (
           owner === target &&
@@ -169,6 +181,8 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         if (foes.has(target)) {
           const source = owner && member(owner)
           if (source) {
+            source.peak = Math.max(source.peak ?? 0, amount)
+            if (message.data.isCrit) source.crits = (source.crits ?? 0) + 1
             source.shieldDamage += result.shieldAbsorbed
             source.damage = (source.damage ?? 0) + amount
           }
@@ -198,6 +212,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         pending.delete(pet)
         if (!foes.has(pet)) {
           const victim = rows.find(r => r.member === pet)
+          if (victim) victim.knockouts = (victim.knockouts ?? 0) + 1
           if (victim && killer && foes.has(killer)) {
             const falls = (victim.falls ??= [])
             falls.push('lost')

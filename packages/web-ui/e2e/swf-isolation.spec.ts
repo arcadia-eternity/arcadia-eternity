@@ -1,6 +1,6 @@
 import { expect, test } from 'playwright/test'
 import { readFileSync } from 'node:fs'
-const playerDocument = readFileSync(new URL('../public/swf-player.html', import.meta.url), 'utf8')
+const playerDocument = readFileSync(new URL('../src/services/swf/swf-player.html', import.meta.url), 'utf8')
 test('compromised player cannot read parent capabilities or make requests', async ({ page }) => {
   const probes: string[] = []
   await page.route('**/swf-boundary-harness', route =>

@@ -1,3 +1,4 @@
+import { battleStatistics } from './statistics'
 import { due, resolveContract, promisedMember } from '../world/contracts'
 import { objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
@@ -270,6 +271,19 @@ export function observeBattle(
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
       const facts = evidence.snapshot()
+      carried.statistics = battleStatistics(
+        carried,
+        c.run.phase.encounter,
+        facts,
+        state.currentTurn,
+        winner === identity(key, 'player'),
+        state.players.find(p => p.id === identity(key, 'rival'))?.activePet,
+      )
+      const used =
+        Object.values(c.run.capsules).reduce((a, b) => a + b, 0) -
+        Object.values(carried.capsules).reduce((a, b) => a + b, 0)
+      if (used) carried.statistics.throws = (carried.statistics.throws ?? 0) + used
+      if (captured) carried.statistics.captures = (carried.statistics.captures ?? 0) + 1
       if (winner !== identity(key, 'player')) {
         const original = settleOriginalTrials(content, c.profile, carried, facts, false)
         const failed: Run = { ...carried, phase: { kind: 'failed' }, unlock: original.unlocked[0] }

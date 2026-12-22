@@ -1,3 +1,4 @@
+import { statistics } from '../run/statistics'
 import type { ExpeditionContent } from '../content'
 import { individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
@@ -20,6 +21,7 @@ const entry = z.strictObject({
 })
 export const historyRecord = z
   .strictObject({
+    statistics: statistics.optional(),
     serial: count,
     seed: id,
     story: id,
@@ -36,6 +38,8 @@ export const historyRecord = z
 export const profileSchema = z
   .strictObject({
     seed: id,
+    playMs: count.optional(),
+    abandoned: count.optional(),
     history: z
       .array(historyRecord)
       .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))

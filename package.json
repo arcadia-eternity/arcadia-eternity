@@ -2,7 +2,7 @@
   "license": "MIT",
   "name": "arcadia-eternity",
   "private": true,
-  "version": "7.6.3",
+  "version": "7.7.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -75,6 +75,7 @@
     "build:server": "pnpm --filter @arcadia-eternity/server... --if-present build",
     "test:content-dev": "pnpm --filter @arcadia-eternity/content-sdk test:run",
     "build:web-distribution": "pnpm --filter @arcadia-eternity/web-ui build-only && node scripts/stage-paired-website.mjs",
+    "release": "node scripts/release.mjs",
     "release:status": "node scripts/release-control.mjs status",
     "release:check": "node scripts/release-control.mjs check",
     "release:plan": "node scripts/release-control.mjs plan",

@@ -22,7 +22,7 @@ test('the host selects environment packages independently of base metadata and r
   const read = async (pkg, selected) => {
     const path = new URL(`../../../packs/${pkg.split('/')[1]}/package.json`, import.meta.url)
     const source = JSON.parse(await readFile(path, 'utf8'))
-    return { ...source, version: selected, dependencies: { [name]: version, ...source.arcadiaShippedDependencies } }
+    return { ...source, version: selected, dependencies: { ...source.dependencies, [name]: version } }
   }
   const legacy = ['builtin-server', 'training-120']
   const selection = [...legacy, { id: 'random-battle', version: '8.0.2' }]
@@ -402,7 +402,7 @@ test('each official recipe selects its own compatible release and persists the s
     const release = {
       ...source,
       version: expected[index],
-      dependencies: { [base]: version, ...source.arcadiaShippedDependencies },
+      dependencies: { ...source.dependencies, [base]: version },
     }
     const url = 'https://registry.npmjs.org/' + encodeURIComponent(name)
     responses.set(url, {
@@ -433,20 +433,14 @@ test('a new recipe needs approval from the official namespace even when using a 
   const { loadOfficialApproval } = await import('@arcadia-eternity/pack-loader/browser-install')
   const base = '@arcadia-eternity/data-pack-base'
   const responses = new Map()
-  const { canonical } = await import('@arcadia-eternity/pack-loader/native')
   for (const suffix of ['default', 'training-120']) {
     const recipe = JSON.parse(
       await readFile(new URL('../../../packs/environment-' + suffix + '/package.json', import.meta.url), 'utf8'),
     )
-    recipe.dependencies = { [base]: '7.3.0', ...recipe.arcadiaShippedDependencies }
+    recipe.dependencies = { ...recipe.dependencies, [base]: '7.3.0' }
     recipe.version = '7.6.1'
     if (suffix === 'default') {
       recipe.arcadiaEnvironment.name = '独立环境测试'
-      recipe.arcadiaApproval.digest = createHash('sha256')
-        .update(
-          canonical({ ...recipe.arcadiaEnvironment, packages: { ...recipe.dependencies, [base]: 'workspace:*' } }),
-        )
-        .digest('hex')
     }
     responses.set(encodeURIComponent(recipe.name) + '/7.6.1', recipe)
   }
@@ -473,15 +467,19 @@ test('a new recipe needs approval from the official namespace even when using a 
 test('a corrupt community archive cannot authorize a new environment or replace bundled pins', async t => {
   const { loadOfficialApproval } = await import('@arcadia-eternity/pack-loader/browser-install')
   const { matchesShippedRecipe, readShippedPacks } = await import('@arcadia-eternity/pack-loader/node')
-  const { canonical } = await import('@arcadia-eternity/pack-loader/native')
   const recipe = JSON.parse(
     await readFile(new URL('../../../packs/environment-default/package.json', import.meta.url), 'utf8'),
   )
   const root = await mkdtemp(join(tmpdir(), 'approved-recipe-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const base = '@arcadia-eternity/data-pack-base'
-  const previous = { [base]: recipe.arcadiaBaseVersion, ...recipe.arcadiaShippedDependencies }
-  const pin = recipe.arcadiaApproval.packages[0]
+  const previous = { ...recipe.dependencies, [base]: recipe.dependencies[base].slice(10) }
+  const name = Object.keys(previous).find(name => name !== base)
+  const pin = {
+    name,
+    version: previous[name],
+    resolved: 'https://registry.npmjs.org/' + name + '/-/' + name.split('/')[1] + '-' + previous[name] + '.tgz',
+  }
   const [pack] = await readShippedPacks(previous)
   const version = '0.999.9'
   const manifest = JSON.parse(new TextDecoder().decode(pack.files.get('package.json')))
@@ -503,12 +501,11 @@ test('a corrupt community archive cannot authorize a new environment or replace 
   recipe.version = '7.999.1'
   recipe.dependencies = { ...previous, [pin.name]: version }
   const document = { ...recipe.arcadiaEnvironment, packages: recipe.dependencies }
-  recipe.arcadiaApproval.digest = createHash('sha256')
-    .update(canonical({ ...document, packages: { ...recipe.dependencies, [base]: 'workspace:*' } }))
-    .digest('hex')
   let damaged = true
   t.mock.method(globalThis, 'fetch', async url => {
     if (url === pin.resolved) return new Response(damaged ? bytes.subarray(1) : bytes)
+    if (url === 'https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + version)
+      return Response.json({ name, version, dist: { tarball: pin.resolved, integrity: pin.integrity } })
     assert.equal(url, 'https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + recipe.version)
     return Response.json(recipe)
   })

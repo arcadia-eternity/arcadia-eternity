@@ -32,9 +32,38 @@ jobs:
           skip_after_successful_duplicate: 'true'
           concurrent_skipping: 'never'
 
-  creator-docs:
+  changes:
     needs: duplicate
-    if: &run-baseline ${{ !cancelled() && (needs.duplicate.result != 'success' || needs.duplicate.outputs.skip != 'true') }}
+    if: ${{ !cancelled() && (needs.duplicate.result != 'success' || needs.duplicate.outputs.skip != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      profile: ${{ steps.scope.outputs.profile }}
+      headless: ${{ steps.scope.outputs.headless }}
+      server: ${{ steps.scope.outputs.server }}
+      browser: ${{ steps.scope.outputs.browser }}
+      cli: ${{ steps.scope.outputs.cli }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Check battle CI path selection
+        run: node --test scripts/battle-ci-scope.test.mjs scripts/release-batch.test.mjs
+      - name: Select affected battle checks
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+        run: node scripts/battle-ci-scope.mjs
+
+  creator-docs:
+    needs: [duplicate, changes]
+    if: &build-workspace ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.profile != 'metadata' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
@@ -53,8 +82,8 @@ jobs:
         run: npm run build
 
   code-quality:
-    needs: duplicate
-    if: *run-baseline
+    needs: [duplicate, changes]
+    if: *build-workspace
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -82,35 +111,6 @@ jobs:
           retention-days: 1
           overwrite: true
           if-no-files-found: error
-
-  changes:
-    needs: duplicate
-    if: *run-baseline
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: read
-      actions: read
-    outputs:
-      profile: ${{ steps.scope.outputs.profile }}
-      headless: ${{ steps.scope.outputs.headless }}
-      server: ${{ steps.scope.outputs.server }}
-      browser: ${{ steps.scope.outputs.browser }}
-      cli: ${{ steps.scope.outputs.cli }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: '24'
-      - name: Check battle CI path selection
-        run: node --test scripts/battle-ci-scope.test.mjs
-      - name: Select affected battle checks
-        id: scope
-        env:
-          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
-        run: node scripts/battle-ci-scope.mjs
 
   # Keep these checks present on every PR; workflow-level paths can leave required checks pending.
   # If scope detection fails, run all jobs so a filtering error cannot remove test coverage.

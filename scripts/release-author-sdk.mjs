@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { sha256Hex } from '../packages/const/src/sha256.ts'
+import { baseVersion, communityDependencies, officialContentDirectories } from './stage-released-base.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
@@ -8,7 +9,6 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
-import { officialContentDirectories } from './stage-released-base.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const registry = 'https://registry.npmjs.org'
@@ -51,18 +51,12 @@ if (combined || environment) {
   const recipes = environment ? ['packs/' + environment] : officialContentDirectories().slice(1)
   for (const path of recipes) {
     const directory = path.slice('packs/'.length)
-    const { arcadiaBaseVersion, arcadiaShippedDependencies, ...manifest } = JSON.parse(
-      await readFile(join(root, path, 'package.json'), 'utf8'),
-    )
+    const manifest = JSON.parse(await readFile(join(root, path, 'package.json'), 'utf8'))
     assert.equal(manifest.name, '@arcadia-eternity/' + directory)
-    assert.deepEqual(manifest.dependencies, { [basePackage.manifest.name]: 'workspace:*' })
-    assert.ok(arcadiaShippedDependencies, `Missing shipped dependencies: ${directory}`)
-    assert.match(arcadiaBaseVersion, /^\d+\.\d+\.\d+$/)
     assert.equal(
       manifest.arcadiaEnvironment.id,
       directory === 'environment-default' ? 'builtin-server' : directory.slice('environment-'.length),
     )
-    assert.ok(manifest.arcadiaApproval?.digest, 'Missing reviewed recipe: ' + directory)
     packageNames.add(manifest.name)
     packages.push({
       presetId: manifest.arcadiaEnvironment.id,
@@ -73,8 +67,8 @@ if (combined || environment) {
         publishConfig: basePackage.manifest.publishConfig,
         engines: manifest.engines ?? basePackage.manifest.engines,
         dependencies: {
-          ...arcadiaShippedDependencies,
-          [basePackage.manifest.name]: arcadiaBaseVersion,
+          ...communityDependencies(manifest),
+          [basePackage.manifest.name]: baseVersion(manifest),
         },
       },
     })
@@ -210,7 +204,11 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
     try {
       const pin = manifest.dependencies[basePackage.manifest.name]
       const archive = archiveName(basePackage.manifest.name, pin)
-      run('npm', ['pack', basePackage.manifest.name + '@' + pin, '--ignore-scripts', '--registry', registry], temp)
+      if (process.env.RELEASE_BASE_ARCHIVE && environment) {
+        assert.equal(pin, basePackage.manifest.version)
+        await copyFile(process.env.RELEASE_BASE_ARCHIVE, join(temp, archive))
+      } else
+        run('npm', ['pack', basePackage.manifest.name + '@' + pin, '--ignore-scripts', '--registry', registry], temp)
       run('tar', ['-xzf', archive], temp)
       const directory = join(temp, 'package')
       const base = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))

@@ -1,7 +1,27 @@
 // Client builds use the approved offline selection, independent of the latest npm releases.
+import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+
+export const baseName = '@arcadia-eternity/data-pack-base'
+export function baseVersion(pkg) {
+  const spec = pkg.dependencies[baseName]
+  // Older release tags recorded the exact pin separately.
+  const version = spec === 'workspace:*' ? pkg.arcadiaBaseVersion : spec?.replace(/^workspace:/, '')
+  assert.match(version, /^\d+\.\d+\.\d+$/, pkg.name + ' needs an exact base version')
+  return version
+}
+
+export function communityDependencies(pkg) {
+  const deps = { ...pkg.dependencies, ...pkg.arcadiaShippedDependencies }
+  delete deps[baseName]
+  for (const [name, version] of Object.entries(deps)) {
+    assert.match(name, /^@arcadia-eternity\/[a-z0-9-]+-community$/)
+    assert.match(version, /^\d+\.\d+\.\d+$/)
+  }
+  return deps
+}
 
 export function officialContentDirectories(ref, cwd) {
   const directories = ['packs/base', 'packs/environment-default', 'packs/environment-training-120']
@@ -43,7 +63,7 @@ function applyClientBuildTools(base) {
     writeFileSync(manifest, JSON.stringify({ ...base, scripts }, null, 2) + '\n')
 }
 
-export function bundledSources(selection, cwd = process.cwd()) {
+export function bundledSources(selection, cwd = process.cwd(), candidates = {}) {
   const directories = officialContentDirectories()
   if (Object.keys(selection).length !== directories.length) throw Error('Invalid bundled release selection')
   return directories.map(directory => {
@@ -60,12 +80,9 @@ export function bundledSources(selection, cwd = process.cwd()) {
       throw Error('Invalid bundled release for ' + directory)
     const ref = 'refs/tags/' + tag
     const source = ref + ':' + directory + '/package.json'
-    const manifest = JSON.parse(execFileSync('git', ['show', source], { cwd, encoding: 'utf8' }))
+    const manifest = candidates[tag] ?? JSON.parse(execFileSync('git', ['show', source], { cwd, encoding: 'utf8' }))
     assertOfficialContentPackage(manifest, directory, version, source)
-    if (
-      name !== 'base' &&
-      selection['packs/base'] !== officialContentTag(legacy ? version : manifest.arcadiaBaseVersion)
-    )
+    if (name !== 'base' && selection['packs/base'] !== officialContentTag(legacy ? version : baseVersion(manifest)))
       throw Error('Incompatible bundled base for ' + directory)
     return { directory, ref, manifest }
   })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import './archive.css'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, Trophy } from '@element-plus/icons-vue'
 import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
@@ -41,7 +42,6 @@ onMounted(() => dialog.value?.showModal())
   </Teleport>
 </template>
 
-<style src="./archive.css"></style>
 <style scoped>
 .expedition-result header h1 {
   display: flex;

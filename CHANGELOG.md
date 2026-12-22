@@ -1,5 +1,24 @@
 # Changelog
 
+## [7.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.3...arcadia-eternity-v7.7.0) (2026-12-22)
+
+
+### ✨ Features
+
+* 新增远征统计、游玩计时和单局评分，将历程移入统计页 ([76e14b7](https://github.com/arcadia-eternity/arcadia-eternity/commit/76e14b71a70f439d34be5c5256c47ac6db779e34))
+
+
+### 🐛 Bug Fixes
+
+* 修复 Vite 从 public 导入 SWF 播放器页面的警告 ([b87d287](https://github.com/arcadia-eternity/arcadia-eternity/commit/b87d28780db08aac12c1fc851eb5b02d01d5e17b))
+* 同批发行基础包和环境，按 dependencies 选版并同步 stable ([eef046b](https://github.com/arcadia-eternity/arcadia-eternity/commit/eef046bd33ca90912d36ff69e8351cd00a2f7e10))
+* 等待训练面板允许调节怒气后再验证撒旦变身皮肤 ([9466fd9](https://github.com/arcadia-eternity/arcadia-eternity/commit/9466fd9059d67d278afd4f7671a0baca1325d7af))
+
+
+### 📚 Documentation
+
+* 简化发版指引并说明同批选版流程 ([37be1e4](https://github.com/arcadia-eternity/arcadia-eternity/commit/37be1e47cfaf367869f4a301bf16d1af554101dd))
+
 ## [7.6.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.2...arcadia-eternity-v7.6.3) (2026-12-22)
 
 

@@ -33,6 +33,8 @@ catalog:
 linkWorkspacePackages: true
 minimumReleaseAgeExclude:
   - seer2-pet-animator@0.0.39
+  - '@arcadia-eternity/celestial-guardians-community@0.1.11'
+  - '@arcadia-eternity/seven-purgatories-community@0.1.9'
 # electron-builder loads the CJS signer. Bound binary probes and skip pnpm symlink aliases.
 patchedDependencies:
   '@arkntools/unity-js@5.3.0': packages/web-ui/patches/unity-js-limits.patch
@@ -41,6 +43,10 @@ patchedDependencies:
   '@electron/osx-sign@1.3.3': packages/web-ui/patches/electron-osx-sign.patch
   quickjs-emscripten-sync@1.11.0: packages/battle/patches/quickjs-emscripten-sync@1.11.0.patch
 overrides:
+  # Community content is prepared against the workspace base, including unreleased versions.
+  '@arcadia-eternity/golden-zodiac-community>@arcadia-eternity/data-pack-base': 'workspace:*'
+  '@arcadia-eternity/seven-purgatories-community>@arcadia-eternity/data-pack-base': 'workspace:*'
+  '@arcadia-eternity/celestial-guardians-community>@arcadia-eternity/data-pack-base': 'workspace:*'
   # Keep the classic TypeScript API surface while running type checks on tsgo.
   typescript: 'npm:typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2'
   # WebAuthn ASN.1 decorators and parsers must share the same schema registry.

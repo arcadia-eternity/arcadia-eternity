@@ -251,22 +251,18 @@ it('applies opening health ratios while retaining fainted members, and leaves eg
     await system.submitAction({ type: 'surrender', player: player.id })
     const result = await watch.settle(sent)
     expect(result.campaign.run.phase.kind).toBe('failed')
-    expect(result.campaign.profile).toEqual({
-      ...sent.profile,
-      history: [
-        {
-          serial: 0,
-          seed: 'carry',
-          story: sent.run.story,
-          path: [],
-          cleared: false,
-          wins: 0,
-          team: result.campaign.run.team,
-          starters: ['dilan', 'xiuxiu'],
-          relics: {},
-        },
-      ],
-    })
+    const { history, ...unchanged } = result.campaign.profile
+    expect({ ...unchanged, history: sent.profile.history }).toEqual(sent.profile)
+    expect(history).toHaveLength(1)
+    const [record] = history
+    for (const field of ['serial', 'seed', 'story', 'wins', 'starters', 'relics', 'team'] as const)
+      expect(record[field]).toEqual(result.campaign.run[field])
+    expect(record.path).toEqual(sent.run.path ?? [])
+    expect(record.cleared).toBe(false)
+    expect(record.statistics?.battles).toBe(1)
+    expect(record.statistics?.turns).toBe(0)
+    expect(Object.keys(record.statistics!.fighters!)).toEqual([active.id])
+    expect(record.statistics!.fighters![active.id].damage).toBe(0)
     expect(result.campaign.profile.history[0].team).not.toBe(result.campaign.run.team)
     expect(result.campaign.run.team[0].hp).toBe(0)
     const again = depart(content, result.campaign, 'new', [start], rules)

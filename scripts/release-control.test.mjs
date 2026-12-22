@@ -6,7 +6,7 @@ import { suggest, proposedVersions, checkRevision, inspectRelease, snapshot } fr
 import { releaseChannels } from '../packages/content-dev/src/release-channels.ts'
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
-const checked = read('releases/channels.json')
+const checked = read('releases/stable.json')
 test('channels reject unknown keys, incomplete sets and unpinned releases', () => {
   releaseChannels.parse(checked)
   for (const change of [
@@ -38,15 +38,15 @@ test('automated proposals wait for all consumers and never downgrade', () => {
   const manifests = Object.fromEntries(
     Object.entries(stable.environments).map(([id, p]) => [
       id,
-      { version: p.version, arcadiaBaseVersion: stable.base.version },
+      { version: p.version, dependencies: { '@arcadia-eternity/data-pack-base': stable.base.version } },
     ]),
   )
   const first = manifests['builtin-server']
   first.version = '90.0.0'
   assert.equal(proposedVersions(stable, manifests)['builtin-server'], first.version)
-  first.arcadiaBaseVersion = '90.0.0'
+  first.dependencies['@arcadia-eternity/data-pack-base'] = '90.0.0'
   assert.equal(proposedVersions(stable, manifests), null)
-  for (const m of Object.values(manifests)) m.arcadiaBaseVersion = '90.0.0'
+  for (const m of Object.values(manifests)) m.dependencies['@arcadia-eternity/data-pack-base'] = '90.0.0'
   assert.equal(proposedVersions(stable, manifests), null)
   for (const m of Object.values(manifests)) m.version = '90.0.0'
   assert.equal(proposedVersions(stable, manifests).base, '90.0.0')
@@ -65,7 +65,12 @@ test('plan separates the client, propagates a base update and flags partial SDK 
 
 test('an exact proposal verifies the full graph and rejects a changed dependency or recipe', async () => {
   const base = '@arcadia-eternity/data-pack-base'
-  const versions = { base: '7.3.0', 'builtin-server': '7.4.0', 'training-120': '7.5.0', 'random-battle': '7.6.0' }
+  const versions = {
+    base: '7.3.0',
+    'builtin-server': read('packs/environment-default/package.json').version,
+    'training-120': '7.5.0',
+    'random-battle': '7.6.0',
+  }
   const metadata = {}
   function add(name, version, fields = {}) {
     metadata[name] = {
@@ -81,17 +86,14 @@ test('an exact proposal verifies the full graph and rejects a changed dependency
   }
   add(base, versions.base)
   for (const suffix of ['default', 'training-120', 'random-battle']) {
-    const { name, arcadiaEnvironment, arcadiaApproval, arcadiaShippedDependencies } = read(
-      'packs/environment-' + suffix + '/package.json',
-    )
+    const { name, arcadiaEnvironment, dependencies } = read('packs/environment-' + suffix + '/package.json')
     add(name, versions[arcadiaEnvironment.id], {
       arcadiaEnvironment,
-      arcadiaApproval,
-      dependencies: { [base]: versions.base, ...arcadiaShippedDependencies },
+      dependencies: { ...dependencies, [base]: versions.base },
     })
-    for (const pin of arcadiaApproval.packages) {
-      add(pin.name, pin.version, { dependencies: { [base]: '^7' } })
-      metadata[pin.name].dist.integrity = pin.integrity
+    for (const [name, version] of Object.entries(dependencies)) {
+      if (name === base) continue
+      add(name, version, { dependencies: { [base]: '^7' } })
     }
   }
   const get = async (name, version) => {
@@ -101,7 +103,7 @@ test('an exact proposal verifies the full graph and rejects a changed dependency
   const plan = await snapshot(versions, 2, '^7', get)
   await inspectRelease(plan, get)
   const pkg = metadata['@arcadia-eternity/environment-default']
-  const dep = metadata[pkg.arcadiaApproval.packages[0].name]
+  const dep = metadata[Object.keys(pkg.dependencies).find(n => n !== base)]
   dep.dependencies[base] = '^8'
   await assert.rejects(inspectRelease(plan, get), /不支持基础包/)
   dep.dependencies[base] = '^7'

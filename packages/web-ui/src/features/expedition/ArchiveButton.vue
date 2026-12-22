@@ -1,13 +1,21 @@
 <script setup lang="ts">
+import './archive.css'
 import { archiveMusic } from './voyageAudio'
 import { ref, nextTick, inject, watchEffect } from 'vue'
 import type { ExpeditionContent, Profile, Run } from '@arcadia-eternity/expedition'
-import { Collection, ArrowLeft } from '@element-plus/icons-vue'
+import StatisticsPage from './StatisticsPage.vue'
+import { Histogram, Collection, ArrowLeft } from '@element-plus/icons-vue'
 import ArchiveGuide from './ArchiveGuide.vue'
-import ArchiveRecords from './ArchiveRecords.vue'
 import ArchiveItems from './ArchiveItems.vue'
 import { expeditionDeveloperMode } from './expeditionConsole'
-defineProps<{ content: ExpeditionContent; profile: Profile; run?: Run | null; compact?: boolean }>()
+const props = defineProps<{
+  statistics?: boolean
+  attempts?: number
+  content: ExpeditionContent
+  profile: Profile
+  run?: Run | null
+  compact?: boolean
+}>()
 const visible = ref(false)
 const reviewing = inject(archiveMusic, undefined)
 watchEffect(cleanup => {
@@ -17,7 +25,7 @@ watchEffect(cleanup => {
     reviewing.value = false
   })
 })
-const tab = ref<'species' | 'items' | 'history'>('species')
+const tab = ref<'species' | 'items'>('species')
 const developerMode = inject(expeditionDeveloperMode, false)
 const dialog = ref<HTMLDialogElement>()
 async function open() {
@@ -32,36 +40,46 @@ async function open() {
     class="archive-open"
     :class="{ compact, 'camp-guide': !compact }"
     aria-haspopup="dialog"
-    aria-label="远征图鉴"
+    :aria-label="statistics ? '远征统计' : '远征图鉴'"
     @click="open"
   >
-    <Collection aria-hidden="true" /><span v-if="!compact">图鉴与历程</span>
+    <Histogram v-if="statistics" aria-hidden="true" /><Collection v-else aria-hidden="true" /><span v-if="!compact">{{
+      statistics ? '远征统计' : '远征图鉴'
+    }}</span>
   </button>
   <Teleport to="body">
     <dialog
       v-if="visible"
       ref="dialog"
       class="battle-theme field-book"
-      aria-label="远征图鉴与历程"
+      :aria-label="statistics ? '远征统计' : '远征图鉴'"
       @close="visible = false"
     >
-      <header>
-        <button aria-label="关闭图鉴" @click="dialog?.close()"><ArrowLeft />返回</button>
-        <nav aria-label="远征记录">
-          <button :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
-          <button :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
-          <button :aria-pressed="tab === 'history'" @click="tab = 'history'">远征历程</button>
-        </nav>
-      </header>
-      <ArchiveGuide v-show="tab === 'species'" :profile="profile" :content="content" />
-      <ArchiveItems
-        v-if="tab === 'items'"
-        :profile="profile"
-        :content="content"
+      <StatisticsPage
+        v-if="statistics"
+        :profile="props.profile"
         :run="run"
-        :developer-mode="developerMode"
+        :attempts="attempts"
+        :content="content"
+        @close="dialog?.close()"
       />
-      <ArchiveRecords v-if="tab === 'history'" :profile="profile" :content="content" />
+      <template v-else>
+        <header>
+          <button aria-label="关闭图鉴" @click="dialog?.close()"><ArrowLeft />返回</button>
+          <nav aria-label="远征记录">
+            <button :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
+            <button :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
+          </nav>
+        </header>
+        <ArchiveGuide v-show="tab === 'species'" :profile="profile" :content="content" />
+        <ArchiveItems
+          v-if="tab === 'items'"
+          :profile="profile"
+          :content="content"
+          :run="run"
+          :developer-mode="developerMode"
+        />
+      </template>
     </dialog>
   </Teleport>
 </template>
@@ -81,4 +99,3 @@ async function open() {
   height: 1.2em;
 }
 </style>
-<style src="./archive.css"></style>

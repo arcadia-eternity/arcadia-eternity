@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-default-v7.4.1...environment-default-v7.4.2) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* 同批发行基础包和环境，按 dependencies 选版并同步 stable ([eef046b](https://github.com/arcadia-eternity/arcadia-eternity/commit/eef046bd33ca90912d36ff69e8351cd00a2f7e10))
+
 ## [7.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-default-v7.4.0...environment-default-v7.4.1) (2026-12-22)
 
 

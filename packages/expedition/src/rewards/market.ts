@@ -482,9 +482,20 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const applied = d.apply(c, target, benefits, content)
     return { ...applied, profile: discoverExpeditionItems(applied.profile, [key]) }
   }
+  // Count the final free choices once, when the player accepts or skips them.
+  function choices(run: Run, keys: string[], picked?: string): Run {
+    if (!keys.length) return run
+    const choices = structuredClone(run.statistics?.choices ?? {})
+    for (const key of keys) {
+      const row = (choices[key] ??= { shown: 0, picked: 0 })
+      row.shown++
+      if (key === picked) row.picked++
+    }
+    return { ...run, statistics: { ...run.statistics, choices } }
+  }
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
-    const run = { ...c.run }
+    const run = { ...choices(c.run, phase(c.run).offers?.free ?? []) }
     if (run.contract && !run.contract.stages.some(s => s.at >= run.wins)) delete run.contract
     if (run.trialBooking && !run.trialBooking.stages.some(s => s.at >= run.wins)) delete run.trialBooking
     return {
@@ -499,6 +510,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function resolveFree(c: Journey, next: Journey, picked?: { key: string; target: string }) {
     const p = phase(c.run)
     const board = structuredClone(offers(c.run))
+    next = { ...next, run: choices(next.run, board.free, picked?.key) }
     board.resolvedFree = board.free.map(key => {
       const options = targets(c, key)
       const claimed = picked?.key === key
@@ -536,7 +548,12 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       const p = phase(c.run)
       const board = offers(c.run)
       const coins = c.run.coins - price(c, key, source === 'supply')
-      const next = apply({ ...c, run: { ...c.run, coins } }, key, target)
+      const statistics = {
+        ...c.run.statistics,
+        purchases: (c.run.statistics?.purchases ?? 0) + 1,
+        spent: (c.run.statistics?.spent ?? 0) + c.run.coins - coins,
+      }
+      const next = apply({ ...c, run: { ...c.run, coins, statistics } }, key, target)
       const sold = source === 'shop' ? [...board.sold, key] : board.sold
       return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: { ...board, sold } }))
     },
@@ -556,7 +573,15 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const p = phase(c.run)
     const rng = new GameRng(identity(c.run.seed, c.run.wins, p.round, 'refund'))
     const refund = rng.nextInt(1, 100) <= catalog.benefits(c.run).refundPercent
-    return { ...c, run: { ...c.run, coins: c.run.coins - (refund ? 0 : cost) } }
+    const paid = refund ? 0 : cost
+    return {
+      ...c,
+      run: {
+        ...c.run,
+        coins: c.run.coins - paid,
+        statistics: { ...c.run.statistics, spent: (c.run.statistics?.spent ?? 0) + paid },
+      },
+    }
   }
   function qualityPrice(c: Journey) {
     return qualityDeal(content, c)?.cost
@@ -610,6 +635,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     const next = free
       ? { ...c, run: { ...c.run, regionalReroll: { ...c.run.regionalReroll!, usedAt: c.run.wins } } }
       : charge(c, rerollPrice(c))
+    next.run.statistics = { ...next.run.statistics, refreshes: (next.run.statistics?.refreshes ?? 0) + 1 }
     return deal(content, update(next, { ...p, sequence: p.sequence + 1 }), free ? 'regional' : 'paid', keep)
   }
   const reroll = defineAction('market.reroll', z.tuple([]), (c: Journey) => rerollBoard(c), {

@@ -1,5 +1,4 @@
-import { sha256Hex } from '@arcadia-eternity/const'
-import { channelName, channelUrl, recipeIdentity, releaseChannels, type ChannelRelease } from './release-channels.ts'
+import { channelName, channelUrl, releaseChannels, type ChannelRelease } from './release-channels.ts'
 import semver from 'semver'
 import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { loadOfficialApproval, matchesShippedRecipe } from '@arcadia-eternity/pack-loader/browser-install'
@@ -320,8 +319,8 @@ export async function discoverOfficialRecipes(
                 !semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia)))
           )
             throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-          if (pkg.arcadiaApproval) {
-            if (!isRecord(pkg.dependencies) || pkg.dependencies[officialBasePackage] !== baseVersion)
+          if (isRecord(pkg.dependencies) && Object.keys(pkg.dependencies).length > 1) {
+            if (pkg.dependencies[officialBasePackage] !== baseVersion)
               throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
             const doc = environmentManifestDocument(pkg)
             if (doc.id !== id || doc.sources.length) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
@@ -384,25 +383,20 @@ export async function findChannelBaseUpdate(
   registry = 'https://registry.npmjs.org/',
 ) {
   const release = await readReleaseChannel(requested, signal)
-  const { version, integrity } = release.base
+  const { version } = release.base
   if (!semver.gt(version, current)) return null
   const name = officialBasePackage
-  const metadata = await registryJson(
-    registry.replace(/\/?$/, '/') + encodeURIComponent(name),
-    'application/vnd.npm.install-v1+json',
-    signal,
-  )
-  if (!isRecord(metadata) || metadata.name !== name || !isRecord(metadata.versions))
-    throw Error('INVALID_OFFICIAL_PACKAGE')
-  // Only the exact channel pin is eligible, even when the registry moves its latest tag.
+  // A download mirror may supply bytes, but cannot choose the package or its integrity.
+  const pkg = await fetchOfficialEnvironmentPackage(name, version, undefined, signal)
+  if (!isRecord(pkg) || pkg.name !== name || pkg.version !== version) throw Error('CHANNEL_BASE_MISMATCH')
   const update = selectPackageUpdate(
-    { name, versions: { [version]: metadata.versions[version] }, 'dist-tags': { latest: version } },
+    { name, versions: { [version]: pkg }, 'dist-tags': { latest: version } },
     name,
     current,
     loader.arcadiaEngineVersion,
     registry,
   )
-  if (!update || update.integrity !== integrity) throw Error('CHANNEL_BASE_MISMATCH')
+  if (!update) throw Error('CHANNEL_BASE_MISMATCH')
   return { ...update, release }
 }
 
@@ -425,18 +419,21 @@ export async function channelRecipes(
       pkg.version !== pin.version ||
       pkg.deprecated ||
       !isRecord(pkg.dist) ||
-      pkg.dist.integrity !== pin.integrity ||
+      typeof pkg.dist.integrity !== 'string' ||
+      !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pkg.dist.integrity) ||
       !isRecord(pkg.dependencies) ||
       pkg.dependencies[officialBasePackage] !== baseVersion ||
       !isRecord(pkg.engines) ||
       typeof pkg.engines.arcadia !== 'string' ||
-      !semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia) ||
-      sha256Hex(recipeIdentity(pkg)) !== pin.digest
+      !semver.satisfies(loader.arcadiaEngineVersion, pkg.engines.arcadia)
     )
       throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
     const doc = environmentManifestDocument(pkg)
     if (doc.id !== id || doc.sources.length) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
-    if (!(await matchesShippedRecipe(doc))) await loadOfficialApproval(name, version, signal)
+    if (!(await matchesShippedRecipe(doc))) {
+      await loadOfficialApproval(name, version, signal)
+      if (!(await matchesShippedRecipe(doc))) throw Error('OFFICIAL_ENVIRONMENT_PACKAGE_MISMATCH: ' + name)
+    }
     return pkg
   }
   return { selected, read }

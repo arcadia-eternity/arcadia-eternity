@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { duration, date } from './statistics'
 import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import GameSettings from '@/components/battle/GameSettings.vue'
@@ -177,7 +178,13 @@ async function confirmAbandon(serial: number) {
         @restored="saved = $event"
       />
       <div class="camp-tools">
-        <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><GameSettings />
+        <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><ArchiveButton
+          statistics
+          :attempts="campaign.attempts"
+          :content="content"
+          :profile="campaign.profile"
+          :run="campaign.run"
+        /><GameSettings />
       </div>
       <h1>
         <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
@@ -187,7 +194,13 @@ async function confirmAbandon(serial: number) {
         <ul v-if="slots.length" class="expedition-slots" aria-label="探索存档">
           <li v-for="{ run } in slots" :key="run.serial">
             <button class="resume" :disabled="busy" @click="resume(run.serial)">
-              <span>远征 {{ run.serial + 1 }}</span>
+              <span
+                >远征 {{ run.serial + 1
+                }}<small class="slot-time"
+                  >{{ duration(run.statistics?.elapsed) }}
+                  <template v-if="run.statistics?.updated"> · {{ date(run.statistics.updated) }}</template></small
+                ></span
+              >
               {{ ['cleared', 'failed'].includes(run.phase.kind) ? '查看结算' : '继续远征' }}
               <small>{{ run.wins }} / {{ standardLength }}</small>
               <ArrowRightBold aria-hidden="true" />
@@ -356,7 +369,7 @@ async function confirmAbandon(serial: number) {
   top: max(12px, 3cqh);
   right: max(12px, 3cqw);
 }
-@container (width < 470px) {
+@container (width < 650px) {
   .camp-tools :deep(.camp-guide span) {
     display: none;
   }
@@ -443,6 +456,11 @@ async function confirmAbandon(serial: number) {
   min-height: 58px;
   position: relative;
   overflow: hidden;
+}
+.slot-time {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
 }
 .resume small {
   color: var(--battle-cyan);
