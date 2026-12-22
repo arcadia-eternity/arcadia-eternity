@@ -1,6 +1,10 @@
 import { type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
-import { reactions } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
+import {
+  reactions,
+  fieldNotice,
+  guardianBreak,
+} from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import type { Stop } from '../world/schedule'
 import type { Run } from '../run/state'
 import { guardian, guardianBoss, guardianPolicy } from './guardians'
@@ -39,6 +43,7 @@ const flash = 'skill_liuyimotianshan'
 interface Status {
   phase: number
   total: number
+  field?: string
   segments?: number
   trait?: { id: string; active: boolean }
   title: string
@@ -179,10 +184,31 @@ export function invitedGuardian(run: Run) {
   const e = run.phase.encounter
   return e.kind === 'leader' && e.invitation ? guardianBoss(e.enemies[0].species) : undefined
 }
-export function bossStatus(run: Run, pet: PetMessage, turn: number, rage: number): Status | undefined {
+export function bossStatus(
+  run: Run,
+  pet: PetMessage,
+  turn: number,
+  rage: number,
+  target?: PetMessage,
+): Status | undefined {
   const trial = invitedGuardian(run)
   const state = trial && signal(pet, guardian)
-  if (trial && state) return trial.status(state)
+  if (trial && state) {
+    const { kind, divisions } = reactions[trial.species]
+    const info = trial.status(state)
+    const notice = fieldNotice(kind, turn + 1, signal(pet, guardianBreak) ?? 1, pet.maxHp)
+    const shield = signal(pet, 'northern-spirit-beasts-community:mark_xueyi')
+    const warped = signal(pet, 'southern-soul-beasts-community:mark_niuqulichang')
+    const worms = kind === 'bug' && target && signal(target, 'southern-soul-beasts-community:mark_shifuchong')
+    const field = worms
+      ? notice + ' · 当前 ' + worms + ' 层，爆发 ' + worms * 30
+      : shield
+        ? '血衣 ' + shield + ' · ' + notice
+        : warped
+          ? '扭曲中 · 克制攻击解除'
+          : notice
+    return { ...info, field, segments: divisions }
+  }
   return finalBoss(run)?.status(run, pet, turn, rage)
 }
 // Preserve controller keys and scoring for battles saved before the finale redesign.

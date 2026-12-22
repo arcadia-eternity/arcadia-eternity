@@ -122,6 +122,8 @@ export interface TriggeredSkillCast {
 
 export class UseSkillContext extends Context {
   readonly type = 'use-skill'
+  /** A reaction has already spent this scheduled action before its dispatch. */
+  replacedByReaction = false
   triggeredBy?: UseSkillContext
   public readonly battle: Battle
   private readonly logger = createChildLogger('UseSkillContext')

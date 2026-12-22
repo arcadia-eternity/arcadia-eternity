@@ -291,6 +291,7 @@ export async function verifyGuardianJourney(
     c = save({ ...c, run: { ...c.run, team } })
     const leads: Record<string, string> = {
       grass: 'pet_xiuluosi',
+      ice: 'pet_xiuluosi',
       water: 'pet_xiuluosi',
       fire: 'pet_dilante',
       sand: 'pet_laaoye',
@@ -303,8 +304,8 @@ export async function verifyGuardianJourney(
       lineup.actions.execute(lineup.lead(leader.id))
       c = save(lineup.actions.checkpoint.state)
     }
-    // Train the party for the stacking debuffs in the claw and mirror trials.
-    if (['sand', 'bug'].includes(region))
+    // Train the party for sustained damage against healing and stacking debuffs.
+    if (['grass', 'sand', 'bug'].includes(region))
       c = save({
         ...c,
         run: {

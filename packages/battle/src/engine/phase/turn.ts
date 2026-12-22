@@ -91,7 +91,8 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
         if (phase) {
           context.contextQueue.pop()
           if (phase.event instanceof RegisteredActionContext) context.appledContexts.push(phase.event)
-          battle.phaseManager.run(phase)
+          if (!(phase.event instanceof UseSkillContext && phase.event.replacedByReaction))
+            battle.phaseManager.run(phase)
         }
         if (!battle.victor) updateActionMarks(context, boundary)
       })

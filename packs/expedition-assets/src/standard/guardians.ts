@@ -1,4 +1,12 @@
-import { guardianBreak, needsFirstMove, reactions } from './guardianBreaks'
+import {
+  guardianBreak,
+  needsFirstMove,
+  reactions,
+  recentlyFrozen,
+  tideTurn,
+  freezeTurn,
+  frostTurn,
+} from './guardianBreaks'
 import {
   EffectTrigger,
   MarkInstanceImpl,
@@ -32,12 +40,6 @@ export const guardianTraitInfo = {
     half: false,
     effect: '主动攻击命中后额外恢复 10 点怒气，每招一次',
   },
-  rush: {
-    id: 'expedition/guardian-rush',
-    name: '疾袭',
-    half: true,
-    effect: '主动使用的攻击技能先制 +1',
-  },
   scheme: {
     id: 'expedition/guardian-scheme',
     name: '蓄谋',
@@ -50,9 +52,11 @@ function traitText(trait: (typeof traits)[keyof typeof traits], activated: boole
   const condition = !trait.half ? '' : activated ? '已生效' : '体力首次降至 50% 或以下后'
   return [trait.name, condition, trait.effect].filter(Boolean).join(' · ')
 }
-export const guardianTraits = Object.values(traits).map(trait => trait.id)
+// Retain the inert mark definition for snapshots that already reference it.
+export const guardianTraits = [...Object.values(traits).map(trait => trait.id), 'expedition/guardian-rush']
 
 interface Perception {
+  turn: number
   late: boolean
   previous: string
   self: Pet
@@ -61,7 +65,7 @@ interface Perception {
 }
 type Note = string | ((sample: number) => string)
 interface Tactic {
-  trait: keyof typeof traits
+  trait?: keyof typeof traits
   warning: string
   // Preserve the original slot order for plans in existing saves.
   moves: Record<string, Note>
@@ -195,13 +199,16 @@ const tactics: Record<string, Tactic> = {
     weights: ({ late, self, target, previous, rage }) => {
       const missing = self.stat.maxHp - self.currentHp
       const drain = Math.min(100, Math.floor(target.currentHp * 0.13))
-      const blocked = healingBlocked(self)
+      const blocked =
+        healingBlocked(self) ||
+        self.marks.some(m => m.isActive && !m.isSuppressed && m.baseId.endsWith('mark_anyingjisheng'))
+      const scale = blocked ? 0 : count(self, 'mark_shadu') ? 0.5 : 1
       return {
         shengminghongliu: rage === 100 || count(target, north + 'mark_hongliu') ? -55 : missing === 0 ? 70 : 32,
         boduo: rage === 100 || count(target, north + 'mark_wuli') ? -40 : previous === 'shengminghongliu' ? 80 : 20,
-        jinghua: !blocked && late && missing * 2 >= self.stat.maxHp && previous !== 'jinghua' ? 140 : -150,
-        shengmingtongdao: 12 + (blocked ? 0 : Math.min(missing, drain) / 2),
-        tiancaojianglin: !blocked && missing > 0 ? Math.min(70, Math.min(missing, self.currentHp / 2)) : -32,
+        jinghua: !blocked && late && missing * 2 >= self.stat.maxHp && previous !== 'jinghua' ? 140 * scale : -150,
+        shengmingtongdao: 12 + Math.min(missing, drain * scale) / 2,
+        tiancaojianglin: !blocked && missing > 0 ? Math.min(70, Math.min(missing, (self.currentHp * scale) / 2)) : -32,
       }
     },
   },
@@ -215,20 +222,35 @@ const tactics: Record<string, Tactic> = {
       paiji: '拍击 · 可能降低特攻',
       shenmai: '神脉 · 伤害下限 200',
     },
-    additions: { xueyong: '血涌 · 施加溺水', penyong: '喷涌 · 溺水时连击两次' },
-    weights: ({ late, self, target, previous, rage }) => {
+    additions: {
+      xueyong: '血涌 · 施加溺水',
+      penyong: '喷涌 · 溺水时连击两次',
+      xuemaikuangtao: '血脉狂涛',
+      feixue: '沸血',
+      xuemaikuosan: '血脉扩散',
+      xuemaixijing: '血脉洗净',
+    },
+    weights: ({ self, target, previous, rage, turn }) => {
       const drowning = count(target, 'mark_nishui')
       const canDrown = target.element !== 'Water' && !immune(target, 'status')
       const shield = count(self, north + 'mark_xueyi')
-      // Blood armor snapshots HP. Paying HP before casting also shrinks the shield.
       const protect = self.currentHp > 1 && !shield && previous !== 'xueyi'
+      const safe = shield > self.stat.maxHp * 0.42
+      const tide = tideTurn(turn)
       return {
-        xueyong: shield && canDrown && !drowning && previous !== 'xueyong' && rage < 100 ? 128 : -150,
-        penyong: drowning ? 115 : -24,
-        xueyi: protect && (late || rage < 100) ? 135 : -160,
-        xuemaijiliu: self.currentHp <= 35 ? -12 : shield || late ? 35 : 0,
-        haitianyise: self.currentHp === 1 || count(self, 'mark_mianyiyichang') ? -48 : 12,
-        shenmai: self.currentHp === 1 ? 85 : 0,
+        xueyi: protect ? 5000 : -5000,
+        xueyong:
+          canDrown && !drowning && !tide && safe && target.currentHp > 150 && previous !== 'xueyong' && rage < 100
+            ? 110
+            : -500,
+        penyong: drowning ? 125 : -15,
+        xuemaijiliu: self.currentHp > 35 ? 28 : 0,
+        xuemaikuosan: self.currentHp > 45 ? 36 : -50,
+        xuemaikuangtao: self.currentHp > 55 ? 73 : -35,
+        feixue: self.currentHp > 65 ? 45 : -45,
+        xuemaixijing: boosted(target, 2) && safe && previous !== 'xuemaixijing' ? 200 : -500,
+        shenmai: self.currentHp === 1 ? 5000 : target.currentHp <= 200 ? 160 : 20,
+        haitianyise: 25,
       }
     },
   },
@@ -327,34 +349,16 @@ const tactics: Record<string, Tactic> = {
       tianhandidong: '天寒地冻',
       shenqin: '神沁 · 伤害下限 200',
     },
-    additions: { hanfengcigu: '寒风刺骨 · 施加冻伤', hanbingzhui: '寒冰锥 · 冻伤时附伤 100' },
-    weights: ({ late, self, target, previous, rage }) => {
-      const frozen = count(target, 'mark_bingdong')
-      const blocked = frozen || immune(target, 'exceptional') || count(target, north + 'mark_ability_lingqin')
-      return {
-        hanfengcigu:
-          !frozen &&
-          !count(target, frostbite) &&
-          target.element !== 'Ice' &&
-          !immune(target, 'status') &&
-          previous !== 'hanfengcigu' &&
-          rage < 100
-            ? 75
-            : -130,
-        hanbingzhui: count(target, frostbite) ? 120 : -20,
-        // A faster target consumes its final frozen action before the critical check.
-        hanbingjienan:
-          frozen && (self.actualStat.spe > target.actualStat.spe || count(target, north + 'mark_tianhandidong'))
-            ? 145
-            : -90,
-        qinlingdongjie: blocked ? -50 : boosted(target, 3) ? 98 : late && previous !== 'qinlingdongjie' ? 44 : 8,
-        xuemaidongjie: healingBlocked(target) ? -20 : 28,
-        tianhandidong: frozen || count(target, north + 'mark_tianhandidong') ? -55 : 10,
-      }
+    additions: {
+      hanfengcigu: '寒风刺骨 · 施加冻伤',
+      hanbingzhui: '寒冰锥 · 冻伤时附伤 100',
+      qinlingjuexing: '沁灵觉醒',
+      qinlingzhixi: '沁灵之息',
+      hanbingxueci: '寒冰血刺',
+      qinlingzhiying: '沁灵之影',
     },
   },
   [north + 'pet_yilingshou']: {
-    trait: 'rush',
     warning: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
     sample: self => count(self, altitude),
     moves: {
@@ -380,7 +384,6 @@ const tactics: Record<string, Tactic> = {
     landAfter: 'fuchongcaita',
   },
   [south + 'pet_tonghunshou']: {
-    trait: 'rush',
     warning: '逆流风衔接顺势强袭 · 瞳神伤害下限 200',
     moves: {
       tafeng: '踏风 · 速度 +1',
@@ -397,10 +400,9 @@ const tactics: Record<string, Tactic> = {
       tongli: '瞳力 · 降低双防',
     },
     weights: ({ self, target, previous, late, rage }) => {
-      // Rush changes attack priority, not the displayed speed or status moves.
       const ice = target.element === 'Ice'
       const marked = count(target, reverseWind)
-      const first = late || self.actualStat.spe > target.actualStat.spe
+      const first = self.actualStat.spe > target.actualStat.spe
       const canHeal = self.currentHp < self.stat.maxHp && !healingBlocked(self)
       return {
         tongshen: ice && Math.floor(target.stat.maxHp * 0.13) < 200 ? 24 : 0,
@@ -545,17 +547,19 @@ const trials = new Map(
     if (!expected || expected >= radix || new Set(skills).size !== expected)
       throw Error('Invalid guardian moves: ' + species)
     const { encode, decode } = planCodec(originalSize)
-    const trait = traits[tactic.trait]
+    const trait = tactic.trait && traits[tactic.trait]
+    // Preserve old plan indices, but retire these moves from newly created encounters.
+    const equipped = skills.filter((_, i) => !['pusha', 'hanfengcigu', 'fuhelichang'].includes(names[i]))
     const boss = {
       species,
       divisions: reactions[species].divisions,
       opening: () => [
         { baseId: guardian, stack: encode(start) },
-        { baseId: trait.id, stack: 1 },
+        ...(trait ? [{ baseId: trait.id, stack: 1 }] : []),
         { baseId: guardianBreak, stack: 1 },
       ],
       fighter: (baseHp: number, level: number, chapter: number) => ({
-        skills: [...skills],
+        skills: [...equipped],
         level: Math.min(level, 100),
         ...reactions[species].training(baseHp, level, chapter),
       }),
@@ -570,8 +574,8 @@ const trials = new Map(
         return {
           phase: late ? 2 : 1,
           total: 2,
-          title: traitText(trait, late),
-          trait: { id: trait.id, active: !trait.half || late },
+          title: trait ? traitText(trait, late) : tactic.warning,
+          trait: trait && { id: trait.id, active: !trait.half || late },
           intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
         }
       },
@@ -584,7 +588,7 @@ export function guardianBoss(species: string) {
 }
 export function guardianWarning(species: string) {
   const tactic = trials.get(species)?.tactic
-  return tactic && tactic.warning + ' · ' + traitText(traits[tactic.trait], false)
+  return tactic && tactic.warning + (tactic.trait ? ' · ' + traitText(traits[tactic.trait], false) : '')
 }
 
 export const guardianPolicy: BattlePolicy = {
@@ -604,7 +608,6 @@ export const guardianPolicy: BattlePolicy = {
 export const guardianEffect = defineNativeEffect({
   id: guardianEffectId,
   triggers: [
-    EffectTrigger.BeforeSort,
     EffectTrigger.TurnEnd,
     EffectTrigger.OnDetermineSelections,
     EffectTrigger.OnDamage,
@@ -622,24 +625,22 @@ export const guardianEffect = defineNativeEffect({
     const { skills, tactic, names, encode, decode } = trial
     if (source.baseId !== guardian) {
       const planner = self.marks.find(m => m.baseId === guardian && m.isActive && !m.isSuppressed)
-      if (!planner || source.baseId !== traits[tactic.trait].id || !self.isActive()) return
+      if (!planner || !tactic.trait || source.baseId !== traits[tactic.trait].id || !self.isActive()) return
       const late = decode(planner.stack).late
       if (ctx.trigger === EffectTrigger.TurnEnd && late && tactic.trait === 'resolve')
         changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 15))
-      if (ctx.trigger !== EffectTrigger.BeforeSort && ctx.trigger !== EffectTrigger.SkillUseEnd) return
+      if (ctx.trigger !== EffectTrigger.SkillUseEnd) return
       const cast = ctx.parent
       if (cast.pet !== self || cast.triggered) return
       const status = cast.category === Category.Status
-      if (ctx.trigger === EffectTrigger.BeforeSort) {
-        if (tactic.trait === 'rush' && late && !status) cast.priority += 1
-      } else if (tactic.trait === 'scheme' && status) {
+      if (tactic.trait === 'scheme' && status) {
         changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 20))
       } else if (tactic.trait === 'pursuit' && !status && cast.landedHitCount > 0) {
         changeRage(new RageContext(ctx, self.owner, 'effect', 'add', 10))
       }
       return
     }
-    if (ctx.trigger === EffectTrigger.BeforeSort || ctx.trigger === EffectTrigger.TurnEnd) return
+    if (ctx.trigger === EffectTrigger.TurnEnd) return
     let plan = decode(source.stack)
     if (ctx.trigger === EffectTrigger.OnDamage) {
       const event = ctx.parent
@@ -670,6 +671,7 @@ export const guardianEffect = defineNativeEffect({
       const spare = needsFirstMove(self, target) && available.some(s => !control(s.baseId))
       const weights: Record<string, number> =
         tactic.weights?.({
+          turn: ctx.battle.currentTurn + 1,
           late: plan.late,
           previous: names[plan.previous - 1] ?? '',
           self,
@@ -685,7 +687,7 @@ export const guardianEffect = defineNativeEffect({
       for (const candidate of available) {
         if (spare && control(candidate.baseId)) continue
         const name = names[skills.indexOf(candidate.baseId)]
-        if (!name) continue
+        if (!name || (name === 'fuhelichang' && self.marks.some(m => m.baseId === field && m.isActive))) continue
         const effectiveness = elementMultiplier(chart, candidate.element, target.element)
         const finisher = candidate.category === Category.Climax
         const base = scoreMove(user, target, candidate, effectiveness, estimate(name, self, target, rage))
@@ -693,7 +695,61 @@ export const guardianEffect = defineNativeEffect({
         const rotation = finisher && plan.lastFinisher > 0 && candidate.baseId === preferred ? 22 : 0
         const bonus = (weights[name] ?? 0) + (finisher ? 55 : 0) + rotation
         const ineffective = effectiveness === 0 && base.attack && !usefulAgainstImmunity(name, self, target, weights)
-        const score = base.score + bonus - (ineffective ? 2000 : 0)
+        let score = base.score + bonus - (ineffective ? 2000 : 0)
+        if (reactions[self.species.id].kind === 'ice') {
+          const turn = ctx.battle.currentTurn + 1
+          const shock = freezeTurn(turn)
+          const edge = shock || frostTurn(turn)
+          const frozen =
+            target.marks.find(m => m.baseId === 'mark_bingdong' && m.isActive && !m.isSuppressed)?.duration || 0
+          if (name === 'qinlingdongjie' && (frozen || recentlyFrozen(count(self, guardianBreak), turn - 1))) continue
+          const frost = count(target, frostbite),
+            fast = self.actualStat.spe > target.actualStat.spe
+          const ratio = self.currentHp / self.stat.maxHp
+          const danger = ratio < 0.38
+          const free = frozen > 1 || (!!frozen && fast)
+          const weak = stageCount(self, 'down')
+          const atk = count(self, 'stat_stage_atk_up')
+          const blood = count(target, bleeding)
+          const hurt = self.stat.maxHp - self.currentHp
+          const vsIce = target.element === 'Ice'
+          const ready = free && frozen === 1
+          const isCrit = free && name === 'hanbingjienan'
+          const hit = isCrit ? scoreMove(user, target, candidate, effectiveness, { multiplier: 2 }) : base
+          score = hit.score
+          if (finisher) score += 80
+          if (name === 'hanbingxueci') score += blood && hurt >= 40 ? 111 : !blood ? 45 : 12
+          if (name === 'hanbingzhui') score += frost ? 46 : -38
+          if (name === 'qinlingzhixi') score += weak && hurt >= self.stat.maxHp * 0.06 ? 92 : -85
+          if (name === 'qinlingzhiying')
+            score +=
+              !fast && !vsIce && ratio > 0.3
+                ? frost
+                  ? 92
+                  : 55
+                : !vsIce && !frost && !edge && target.currentHp > 170
+                  ? 32
+                  : -55
+          if (name === 'xuemaidongjie') score += !healingBlocked(target) && target.currentHp > 200 ? 10 : 0
+          if (name === 'qinlingdongjie')
+            score +=
+              immune(target, 'exceptional') || shock ? -60 : boosted(target, 3) ? 130 : !fast ? 62 : danger ? 40 : 0
+          if (name === 'hanbingjienan') score += isCrit ? (hit.lethal ? 165 : ready ? 85 : -45) : -30
+          if (name === 'qinlingjuexing') {
+            const risk = ratio > 0.62 && target.currentHp > 145
+            const opening = turn === 1
+            const room = free || (risk && (opening || shock || (fast && rage < 65)))
+            score =
+              rage === 100 || atk >= 2 || !room || danger
+                ? -800
+                : (free && frozen === 2) || (risk && atk === 0 && (opening || shock))
+                  ? 150
+                  : 0
+          }
+          if (hit.lethal && fast && candidate.rage < 100) score += 65
+          if (name === 'qinlingdongjie' && !fast && hit.lethal) score += 150
+          if (ineffective) score = -3000
+        }
         if (score > best) {
           best = score
           skill = candidate

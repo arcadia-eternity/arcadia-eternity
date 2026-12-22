@@ -18,6 +18,7 @@ import { breaks } from '../packages/expedition/src/world/registry'
 import { exits, schedule } from '../packages/expedition/src/world/schedule'
 import { encounterFor } from '../packages/expedition/src/world/roster'
 
+import { fieldNotice, guardianBreak, recentlyFrozen } from '../packs/expedition-assets/src/standard/guardianBreaks'
 const parasite = 'southern-soul-beasts-community:mark_shifuchong'
 const north = 'northern-spirit-beasts-community:mark_'
 
@@ -90,7 +91,10 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
       assert.equal(Object.values(input.controllers!)[0], [guardian, species, 105].join('/'))
       assert(!input.options?.opening?.pets?.[companion.id]?.marks?.some(m => m.baseId === guardian))
       const marks = input.options?.opening?.pets?.[foe.id]?.marks ?? []
-      assert.equal(marks.filter(m => guardianTraits.some(id => id === m.baseId)).length, 1)
+      assert.equal(
+        marks.filter(m => guardianTraits.some(id => id === m.baseId)).length,
+        ['fly', 'wind'].includes(region) ? 0 : 1,
+      )
       assert(
         !input.options?.opening?.pets?.[companion.id]?.marks?.some(m => guardianTraits.some(id => id === m.baseId)),
       )
@@ -115,6 +119,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
       [2, 45],
       [1, 100],
     ]
+    if (region === 'water') openings.push([2, 100])
     if (foe.species.endsWith(':pet_huanlingshou')) openings.push([1, 100, 100])
     if (foe.species.endsWith(':pet_yuanhunshou')) openings.push([1, 45, 1], [1, 45, 4])
     for (const [phase, rage, stacks] of openings) {
@@ -139,7 +144,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
                 ...opening.pets,
                 [run.lead]: { marks: phase === 2 && region === 'bug' ? [{ baseId: parasite, stack: 2 }] : [] },
                 [foe.id]: {
-                  hp: { ratio: phase === 1 ? 1 : 0.45 },
+                  hp: region === 'water' && phase === 2 && rage === 100 ? 1 : { ratio: phase === 1 ? 1 : 0.45 },
                   marks: [
                     ...opening.pets![foe.id].marks!,
                     ...(stacks
@@ -174,10 +179,13 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         const status = bossStatus(run, await active(1), current.currentTurn, current.players[1].rage)
         assert(status, region + ' phase ' + phase)
         assert.equal(status.phase, phase, region)
-        assert(status.trait)
+        assert(status.field)
+        assert.equal(status.segments, guardianBoss(foe.species)!.divisions)
+        assert.equal(!!status.trait, !['fly', 'wind'].includes(region))
+        assert(!status.title.includes('疾袭'))
         assert(!status.title.includes('决胜阶段'))
-        const conditional = /坚守|疾袭/.test(status.title)
-        assert.equal(status.trait.active, !conditional || phase === 2)
+        const conditional = /坚守/.test(status.title)
+        if (status.trait) assert.equal(status.trait.active, !conditional || phase === 2)
         if (conditional) assert.match(status.title, phase === 1 ? /50%/ : /已生效/)
         assert(status.intent?.includes('怒'), region + ' ' + status.intent)
         return status
@@ -237,7 +245,9 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         const mark = enemy.marks.find(m => m.baseId === guardian)!
         const move = guardianBoss(foe.species)!.plannedSkill(mark.stack)
         assert(move)
-        if (rage === 100) {
+        if (rage === 100 && region === 'water')
+          assert.equal(move, 'northern-spirit-beasts-community:skill_' + (phase === 1 ? 'xueyi' : 'shenmai'))
+        else if (rage === 100) {
           assert(
             finishers.some(skill => skill.baseId === move),
             region + ' full rage: ' + move,
@@ -293,7 +303,7 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
     host.beginSession()
     const { input, foe, run, campaign } = scenario(content, lethal ? 'grass' : 'wind', true)
     const opening = input.options!.opening!
-    // Keep the challenger alive through the counter and the next turn.
+    // Keep the challenger alive through the crossing and the next turn.
     const [challenger] = input.players
     if (!lethal) {
       assert(challenger && typeof challenger === 'object' && 'team' in challenger && Array.isArray(challenger.team))
@@ -346,7 +356,7 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
           assert.equal(normal.length, 1, attacks.join(','))
           assert.deepEqual(
             attacks.filter(id => id !== normal[0]).map(id => id.split('skill_')[1]),
-            ['shunshiqiangxi'],
+            [],
           )
           // Hurricane can heal the guardian back above half after the crossing hit.
           assert.equal(damageHp.length, 1)
@@ -402,12 +412,19 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
 async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
   const cases = [
     ['grass', 'shengminghongliu boduo', 'hongliu wuli'],
+    ['water', 'xueyi xueyong', 'xueyi', 'pet_xiuluosi', 'break'],
     ['water', 'xueyi xueyong penyong', 'xueyi nishui'],
+    ['fire', 'nuyanzhao', 'chucunnuqi', 'pet_bingyite', 'burst'],
     ['fire', 'nuyanzhao fenhuotianqu', 'chucunnuqi'],
     ['sand', 'lingzhaofazhou shabaoquan', 'fazhou'],
     ['ground', 'nuyi dizhen', 'nuyi'],
     ['ground', 'nuyi juedituxi', 'nuyi qiangliliuxie', 'pet_feiyite'],
-    ['ice', 'hanfengcigu hanbingzhui', 'dongshang', 'pet_xiuluosi'],
+    [
+      'ice',
+      'qinlingjuexing hanbingxueci qinlingzhiying qinlingdongjie hanbingjienan shenqin qinlingjuexing hanbingjienan hanbingxueci qinlingdongjie hanbingjienan shenqin qinlingdongjie hanbingjienan shenqin hanbingzhui',
+      'qiangliliuxie bingdong dongshang',
+      'pet_xiuluosi',
+    ],
     ['fly', 'kongzhizhuzai wucailingbo wucailingbo fuchongcaita', 'tengfei shengkong'],
     ['wind', 'niliufeng shunshiqiangxi kuangfengchao', 'niliufeng'],
     [
@@ -418,7 +435,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
       'skill_lizhua',
     ],
     ['bug', 'xuejichong shichongfenlie chonghuanshajie', 'shifuchong'],
-    ['psychic', 'fuhelichang dianchangli xiangweiwenluan', 'fuhelichang mabi hunluan'],
+    ['psychic', 'dianchangli dianchangli xiangweiwenluan gaoyachang yinianquan', 'fuhelichang mabi hunluan'],
   ]
   for (const [region, chain, marks, species = 'pet_bingyite', attack] of cases) {
     const { foe, campaign } = scenario(content, region, true)
@@ -428,22 +445,33 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
       level: foe.level,
       nature: 'Hardy',
       ivs: individualValueSpread(20),
-      skills: ['skill_qili', 'skill_lizhua'],
+      skills: ['skill_qili', attack === 'break' ? 'skill_yanggong' : 'skill_lizhua'],
     })
-    const run = { ...campaign.run, team: [lead], lead: lead.id }
+    const run = { ...campaign.run, team: region === 'bug' ? [lead, campaign.run.team[1]] : [lead], lead: lead.id }
     host.beginSession()
-    const battle = createHostBattle(host.content, journeyBattleInput(content, { ...campaign, run }))
+    const input = journeyBattleInput(content, { ...campaign, run })
+    // Give the target enough HP for a full field cycle outside immediate KO range.
+    if (['water', 'ice', 'psychic', 'bug', 'fire'].includes(region)) {
+      const side = input.players[0]
+      assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
+      side.team[0].maxHp = region === 'ice' ? 15000 : 5000
+    }
+    const battle = createHostBattle(host.content, input)
     const system = new LocalBattleSystem(battle, host.content)
     const applied = new Set<string>()
     const actions: string[] = []
     const hits: number[] = []
-    let bloodShield = 0
+    let bloodShield = 0,
+      critical = false
     const off = system.BattleEvent(e => {
       if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id) actions.push(e.data.baseSkill)
       if (e.type === BattleMessageType.MarkUpdate && e.data.target === foe.id && e.data.mark.baseId === north + 'xueyi')
         bloodShield = e.data.mark.stack
       if (e.type === BattleMessageType.MarkApply) applied.add(e.data.baseMarkId.split('mark_').at(-1)!)
-      if (e.type === BattleMessageType.Damage && e.data.target === lead.id) hits.push(e.data.damage)
+      if (e.type === BattleMessageType.Damage && e.data.target === lead.id) {
+        hits.push(e.data.damage)
+        critical ||= !!e.data.isCrit
+      }
     })
     try {
       await system.ready()
@@ -453,7 +481,18 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
         const plan = pet.marks.find(m => m.baseId === guardian)!
         const expected = guardianBoss(foe.species)!.plannedSkill(plan.stack)
         assert(expected?.endsWith('skill_' + name), region + ' expected ' + name + ', got ' + expected)
-        const move = attack ?? (region === 'fly' ? 'skill_lizhua' : 'skill_qili')
+        // Isolate a first, nonlethal shield break before the guardian acts.
+        const breaking = attack === 'break' && name !== 'xueyi'
+        if (breaking) pet.marks.find(m => m.baseId === north + 'xueyi')!.stack = 1
+        if (attack === 'burst') pet.marks.find(m => m.baseId === guardianBreak)!.stack += 50
+        const move =
+          attack === 'burst'
+            ? 'skill_qili'
+            : attack === 'break'
+              ? breaking
+                ? 'skill_yanggong'
+                : 'skill_qili'
+              : (attack ?? (region === 'fly' ? 'skill_lizhua' : 'skill_qili'))
         const action = pending.selections[0].find(
           a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === move,
         )
@@ -462,7 +501,35 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
         actions.length = hits.length = 0
         await system.submitAction(action)
         await system.waitForPendingDecision()
-        assert.deepEqual(actions, [expected])
+        assert.deepEqual(actions, breaking ? ['northern-spirit-beasts-community:skill_xuemaipenzhang'] : [expected])
+        if (attack === 'burst') {
+          // The faster guardian spends the burst before the slower challenger adds 10 heat.
+          const cast = battle.playerB.activePet.marks.find(m => m.baseId === guardianBreak)!
+          assert.equal(fieldNotice('fire', battle.currentTurn, cast.stack, pet.stat.maxHp), '炎爆 10/100')
+          assert(critical)
+        } else if (region === 'fire')
+          assert.equal(
+            fieldNotice(
+              'fire',
+              battle.currentTurn,
+              pet.marks.find(m => m.baseId === guardianBreak)!.stack,
+              pet.stat.maxHp,
+            ),
+            name === 'nuyanzhao' ? '炎爆 60/100' : '炎爆 70/100',
+          )
+        if (region === 'psychic') {
+          const field = pet.marks.find(m => m.baseId.endsWith(':mark_fuhelichang'))!
+          assert(field.config.persistent && field.stack >= 0 && field.stack <= 4)
+        }
+        if (region === 'ice' && [11, 16].includes(battle.currentTurn)) {
+          const history = pet.marks.find(m => m.baseId === guardianBreak)!
+          // The turn-ten freeze cost the challenger its action. Skip the next field freeze only.
+          assert.equal(recentlyFrozen(history.stack, battle.currentTurn), battle.currentTurn === 11)
+          assert.equal(
+            battle.playerA.activePet.marks.some(m => m.baseId === 'mark_bingdong' && m.isActive),
+            battle.currentTurn === 16,
+          )
+        }
         if (name === 'xueyi') {
           const expectedShield = Math.floor(pet.currentHp * 2.5)
           assert.equal(pet.marks.find(m => m.baseId === north + 'xueyi')?.stack, expectedShield)
@@ -476,6 +543,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
         if (name === 'chonghuanshajie') assert.deepEqual(hits, [330])
         if (name === 'hanbingzhui') assert(hits[0] >= 100)
       }
+      if (region === 'bug') assert.equal(battle.playerA.team[1].marks.find(m => m.baseId === parasite)?.stack, 2)
       for (const mark of marks.split(' ')) assert(applied.has(mark), region + ' missing ' + mark)
     } finally {
       off()
