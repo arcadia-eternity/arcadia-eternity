@@ -79,7 +79,7 @@ export async function preloadMedia(
     background = false,
     teamUrls,
     failedUrls,
-    pausedOrigins,
+    skippedUrls,
     waitForIdle,
     priority = save || background ? 'background' : 'critical',
   }: {
@@ -88,7 +88,7 @@ export async function preloadMedia(
     background?: boolean
     teamUrls?: ReadonlySet<string>
     failedUrls?: Set<string>
-    pausedOrigins?: Set<string>
+    skippedUrls?: Set<string>
     waitForIdle?: () => Promise<void>
     priority?: MediaPriority
   } = {},
@@ -112,6 +112,7 @@ export async function preloadMedia(
   const items = [...unique.values()]
   save?.(0, items.length, 0)
   if (!items.length || signal.aborted) return 0
+  const pausedOrigins = skippedUrls && new Set<string>()
   const failures = new Map<string, number>()
   const batch = startMediaPreload(label, items.length, signal, save, index => {
     const url = items[index]!.url
@@ -172,8 +173,10 @@ export async function preloadMedia(
       const index = next++
       const url = items[index]!.url
       if (waiting && !waiting.delete(url)) continue
-      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) batch.skip()
-      else await processItem(index)
+      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) {
+        skippedUrls?.add(url)
+        batch.skip()
+      } else await processItem(index)
     }
   }
   if (waiting) environment.promote = promote
@@ -322,21 +325,20 @@ function preloadEnvironment(
   waitForIdle?: () => Promise<void>,
 ) {
   let pending = assets
-  const pausedOrigins = new Set<string>()
   return withPreloadBackoff(signal, async () => {
+    const skippedUrls = new Set<string>()
     const failedUrls = new Set<string>()
     await preloadMedia(pending, environment, signal, {
       label,
       background: true,
       teamUrls,
       failedUrls,
-      pausedOrigins,
+      skippedUrls,
       waitForIdle,
     })
-    pending = pending.filter(asset => {
-      if (!failedUrls.has(asset.url)) return false
-      return !pausedOrigins.has(mediaOrigin(asset.url, environment) ?? '')
-    })
+    // Try untouched URLs first so six permanently broken files cannot starve the rest of the origin.
+    const skipped = pending.filter(asset => skippedUrls.has(asset.url))
+    pending = [...skipped, ...pending.filter(asset => failedUrls.has(asset.url))]
     return pending.length
   })
 }
