@@ -75,6 +75,10 @@
     "build:server": "pnpm --filter @arcadia-eternity/server... --if-present build",
     "test:content-dev": "pnpm --filter @arcadia-eternity/content-sdk test:run",
     "build:web-distribution": "pnpm --filter @arcadia-eternity/web-ui build-only && node scripts/stage-paired-website.mjs",
+    "release:status": "node scripts/release-control.mjs status",
+    "release:check": "node scripts/release-control.mjs check",
+    "release:plan": "node scripts/release-control.mjs plan",
+    "release:channel": "node scripts/release-control.mjs channel",
     "pack:ugc": "node scripts/release-author-sdk.mjs pack"
   },
   "dependencies": {

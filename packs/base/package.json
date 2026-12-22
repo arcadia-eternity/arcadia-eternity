@@ -11,6 +11,7 @@
       "en": "Base Pack"
     }
   },
+  "arcadiaSdkRange": "^7.5.0",
   "arcadiaEternityPack": "dist/pack.json",
   "arcadiaSkins": "skins.json",
   "arcadia": {

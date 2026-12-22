@@ -11,10 +11,40 @@
   "engines": {
     "arcadia": "^7.0.0"
   },
+  "arcadiaBaseVersion": "7.3.0",
   "arcadiaShippedDependencies": {
     "@arcadia-eternity/golden-zodiac-community": "0.1.10",
     "@arcadia-eternity/seven-purgatories-community": "0.1.8",
     "@arcadia-eternity/celestial-guardians-community": "0.1.10"
+  },
+  "arcadiaApproval": {
+    "digest": "600a96ab9ecae36530059299aa237e77ecf07c40bda95cf1e0b0625b35179e29",
+    "packages": [
+      {
+        "name": "@arcadia-eternity/golden-zodiac-community",
+        "namespace": "golden-zodiac-community",
+        "version": "0.1.10",
+        "commit": "6981e7d6c0782b2c167291549c2524cc823a79c0",
+        "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.10.tgz",
+        "integrity": "sha512-oo1NSWj1+OmCC/LuyQWzEj9ZVFygNa9B8nj/tjuJ5EchF+j0PwjIfG7IUyFO9BDoSG8iKqn1aWZ7tS1tjObMNQ=="
+      },
+      {
+        "name": "@arcadia-eternity/seven-purgatories-community",
+        "namespace": "seven-purgatories-community",
+        "version": "0.1.8",
+        "commit": "16586d216c4897c8be058eb34a68eef2c835aed7",
+        "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.8.tgz",
+        "integrity": "sha512-sDx94IaKwSzkCM9NvhVn5p7nT+Gn5XHyAZe49r3TeqPHjnzC9xna9yUQYbrC+Gr1VIfilqn8fWWd8zTZsH0Wsg=="
+      },
+      {
+        "name": "@arcadia-eternity/celestial-guardians-community",
+        "namespace": "celestial-guardians-community",
+        "version": "0.1.10",
+        "commit": "7972bcce544ddcd56d667d1b0e2a228c9da24927",
+        "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.10.tgz",
+        "integrity": "sha512-ZUtOLJKi9eqz7XmpBUUrbZub0RcVG/F7+B18SLgZIXT3QyMdvgbhgTpXgvvxSyn2d3K5ABaeJf1CrLCnf20LRQ=="
+      }
+    ]
   },
   "arcadiaEnvironment": {
     "schemaVersion": 2,

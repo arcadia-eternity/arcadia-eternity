@@ -131,3 +131,41 @@ test('tagged content builds with the client toolchain after the compiler and bun
     scripts: { ...released.scripts, ...scripts },
   })
 })
+
+test('client stages independent tags without substituting newer workspace content', t => {
+  const cwd = mkdtempSync(join(tmpdir(), 'independent-releases-'))
+  t.after(() => rmSync(cwd, { recursive: true, force: true }))
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' })
+  git('init', '--quiet')
+  git('config', 'user.name', 'Release test')
+  git('config', 'user.email', 'release@example.test')
+  const selection = {}
+  const expected = {}
+  writeFileSync(join(cwd, manifestPath), JSON.stringify({ '.': '9.1.0', packages: '8.2.0', 'packs/base': '7.9.0' }))
+  for (const [index, [dir, name]] of contentPackages.entries()) {
+    const path = 'packs/' + dir
+    mkdirSync(join(cwd, path), { recursive: true })
+    const version = '7.' + (4 + index) + '.0'
+    const pkg = { name: '@arcadia-eternity/' + name, version, ...(index && { arcadiaBaseVersion: '7.4.0' }) }
+    const tag = name + '-v' + version
+    selection[path] = tag
+    expected[path] = pkg
+    writeFileSync(join(cwd, path, 'package.json'), JSON.stringify(pkg))
+    git('add', '.')
+    git('commit', '-qm', tag)
+    git('tag', tag)
+    writeFileSync(join(cwd, path, 'package.json'), '{}')
+  }
+  const file = join(cwd, 'packs/bundled-releases.json')
+  const stage = () =>
+    execFileSync(process.execPath, [fileURLToPath(new URL('./stage-released-base.mjs', import.meta.url))], {
+      cwd,
+      stdio: 'pipe',
+    })
+  writeFileSync(file, JSON.stringify({ ...selection, 'packs/base': 'data-pack-base-v7.3.0' }))
+  assert.throws(stage)
+  writeFileSync(file, JSON.stringify(selection))
+  stage()
+  for (const [path, pkg] of Object.entries(expected))
+    assert.deepEqual(JSON.parse(readFileSync(join(cwd, path, 'package.json'))), pkg)
+})

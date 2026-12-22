@@ -22,14 +22,16 @@ async function officialBaseRelease(root: string) {
 }
 
 async function bundledSelection(resolve: (specifier: string) => string) {
-  const random = officialEnvironmentPackages['random-battle']
-  try {
-    const manifest = JSON.parse(await readFile(resolve(random + '/package.json'), 'utf8'))
-    return ['builtin-server', 'training-120', { id: 'random-battle', version: manifest.version }]
-  } catch (error) {
-    if (errorCode(error) !== 'ENOENT') throw error
-    return ['builtin-server', 'training-120']
+  const selection = []
+  for (const [id, name] of Object.entries(officialEnvironmentPackages)) {
+    try {
+      const manifest = JSON.parse(await readFile(resolve(name + '/package.json'), 'utf8'))
+      selection.push({ id, version: manifest.version })
+    } catch (error) {
+      if (id !== 'random-battle' || errorCode(error) !== 'ENOENT') throw error
+    }
   }
+  return selection
 }
 
 function bundledManifestReader(resolve: (specifier: string) => string, baseVersion: string) {

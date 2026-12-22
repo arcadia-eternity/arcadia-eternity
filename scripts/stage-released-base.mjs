@@ -1,4 +1,4 @@
-// A client release commit can already contain edits waiting for the next data release PR.
+// Client builds use the approved offline selection, independent of the latest npm releases.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
@@ -43,8 +43,51 @@ function applyClientBuildTools(base) {
     writeFileSync(manifest, JSON.stringify({ ...base, scripts }, null, 2) + '\n')
 }
 
+export function bundledSources(selection, cwd = process.cwd()) {
+  const directories = officialContentDirectories()
+  if (Object.keys(selection).length !== directories.length) throw Error('Invalid bundled release selection')
+  return directories.map(directory => {
+    const tag = selection[directory]
+    const name = directory.slice('packs/'.length)
+    const [component, version] = typeof tag === 'string' ? tag.split('-v') : []
+    const legacy = tag === 'data-pack-base-v7.3.0'
+    if (
+      !legacy &&
+      (component !== (name === 'base' ? 'data-pack-base' : name) ||
+        !/^\d+\.\d+\.\d+$/.test(version) ||
+        tag !== component + '-v' + version)
+    )
+      throw Error('Invalid bundled release for ' + directory)
+    const ref = 'refs/tags/' + tag
+    const source = ref + ':' + directory + '/package.json'
+    const manifest = JSON.parse(execFileSync('git', ['show', source], { cwd, encoding: 'utf8' }))
+    assertOfficialContentPackage(manifest, directory, version, source)
+    if (
+      name !== 'base' &&
+      selection['packs/base'] !== officialContentTag(legacy ? version : manifest.arcadiaBaseVersion)
+    )
+      throw Error('Incompatible bundled base for ' + directory)
+    return { directory, ref, manifest }
+  })
+}
+
+function stageSelection() {
+  const sources = bundledSources(JSON.parse(readFileSync('packs/bundled-releases.json', 'utf8')))
+  for (const { directory, ref } of sources) {
+    execFileSync('git', ['restore', '--source=' + ref, '--worktree', '--', directory], { stdio: 'inherit' })
+    console.log('Bundling ' + directory + ' from ' + ref)
+    if (process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'Bundled ' + directory + ' from `' + ref + '`\n')
+  }
+  applyClientBuildTools(sources[0].manifest)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { packs: version } = JSON.parse(readFileSync('.release-please-manifest.json', 'utf8'))
+  if (version === undefined) {
+    stageSelection()
+    process.exit(0)
+  }
   const tag = officialContentTag(version)
   const ref = 'refs/tags/' + tag
   const base = JSON.parse(execFileSync('git', ['show', ref + ':packs/base/package.json'], { encoding: 'utf8' }))

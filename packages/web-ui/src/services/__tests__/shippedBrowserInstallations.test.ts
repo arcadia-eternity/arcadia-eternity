@@ -37,6 +37,11 @@ it.each([
   const next = { id, name, version: '6.9.1' }
   expect(newerShippedRecipe({ ...info, packages: info.packages.slice(0, 2) }, [next])).toEqual(next)
   expect(newerShippedRecipe(info, [next])).toEqual(next)
+  const rollback = { ...next, version: '6.8.0' }
+  expect(newerShippedRecipe(info, [rollback])).toBeUndefined()
+  expect(newerShippedRecipe(info, [rollback], version)).toEqual(rollback)
+  expect(newerShippedRecipe(info, [rollback], '7.0.0')).toBeUndefined()
+  expect(newerShippedRecipe({ ...info, id: 'copy' }, [rollback], version)).toBeUndefined()
   const npm = info.packages.map(pkg =>
     pkg.name.endsWith('-community')
       ? {

@@ -10,33 +10,59 @@
 | [生产镜像](../.github/workflows/build-production-image.yml)                 | 构建和推送生产 Docker 镜像                                                   |
 | [客户端打包](../.github/workflows/package-desktop.yml)                      | 手动选择分支或标签，在 Actions 运行页下载四个原生目标的安装包                |
 | [桌面发行](../.github/workflows/release.yaml)                               | 调用客户端打包工作流，将验证过的安装包与差分更新清单上传到 GitHub Release    |
-| [包发布](../.github/workflows/publish-packages.yaml)                        | 由 Release Please 调用，按标签向 npm 发布创作 SDK 或三个官方内容包           |
+| [包发布](../.github/workflows/publish-packages.yaml)                        | 由 Release Please 调用，按标签向 npm 发布创作 SDK、基础包或单个环境          |
 | [开发镜像](../.github/workflows/build-docker.yaml)                          | 在 Actions 中手动运行 Build and Push Docker Image 构建开发镜像               |
 | [开发通知](../.github/workflows/deploy-development.yml)                     | 镜像就绪通知与手动部署提示                                                   |
 | [官服部署](../.github/workflows/deploy-production.yml)                      | 按镜像摘要更新[官服](../ops/production/README.md)，检查公网 API              |
 
 ## 客户端和官方内容发版
 
-Release Please 根据改动路径维护一个发行 PR，客户端和官方内容分别计算版本。只有一方有待发改动时，合并 PR 只发布这一方。两边都有待发改动时，合并一次就会在同一提交上创建两个标签，客户端标签就绪后，工作流将该标签合入 `production` 并触发桌面客户端和生产镜像构建。npm 发布与生产分支合并并行，依次发布 SDK 和三个内容包。[发行版本清单](../.release-please-manifest.json)
+[发行版本清单](../.release-please-manifest.json) 分别记录六条发行线。Release Please 按改动路径生成独立 PR。合并其中一个 PR 只发布该组件。多个 npm 任务可以并行，失败后按标签单独重试。只有客户端标签会触发生产分支合并、桌面安装包和生产镜像构建。
 
-| 要发布的内容 | 触发发行 PR 的例子                                                        | 合并发行 PR 后                                                                                                  |
-| ------------ | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| 客户端       | 在桌面端提交 `fix(desktop): 修复退出时更新`                               | 创建 `arcadia-eternity-vX.Y.Z`，发布桌面安装包、差分清单、同版 SDK 和生产镜像                                   |
-| 官方基础包   | 在 `packs/base/` 提交 `fix(base): 修正技能威力` 或 `feat(base): 添加精灵` | 更新基础包版本和 changelog，创建 `data-pack-base-vX.Y.Z` 并发布 `@arcadia-eternity/data-pack-base@X.Y.Z` 到 npm |
+| 组件           | 版本来源                                                                           | 标签                               |
+| -------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| 客户端和服务端 | 根目录和 web-ui                                                                    | `arcadia-eternity-vX.Y.Z`          |
+| 创作 SDK       | packages 下的 const、schema、protocol、interface、battle、pack-loader、content-dev | `content-sdk-vX.Y.Z`               |
+| 基础包         | packs/base                                                                         | `data-pack-base-vX.Y.Z`            |
+| 默认环境       | packs/environment-default                                                          | `environment-default-vX.Y.Z`       |
+| 120 资质环境   | packs/environment-training-120                                                     | `environment-training-120-vX.Y.Z`  |
+| 随机对战       | packs/environment-random-battle                                                    | `environment-random-battle-vX.Y.Z` |
 
-基础包只发布内容和推荐方案。默认环境 `@arcadia-eternity/environment-default`、120 资质环境 `@arcadia-eternity/environment-training-120` 和随机对战环境 `@arcadia-eternity/environment-random-battle` 各自发布 npm 归档，单向依赖精确版本的基础包。宿主维护随附名单。常规内容发行使用 `data-pack-base-vX.Y.Z` 协调整批版本，`pack-content` 校验四份独立归档，`publish-content` 先发布基础包，再发布各环境包。
+### 环境选版
 
-默认、120 资质和随机对战环境在 `arcadiaShippedDependencies` 中锁定黄金十二宫、七宗炼狱、天宫四宿的相同 npm 精确版本。发行时写入 npm `dependencies`。构建 pack-loader 时，`scripts/prepare-shipped.mjs` 根据 `src/npm/shipped/lock.json` 和远征的 `standard-packages.json` 下载社区包并校验 SHA-512。校验通过的本地缓存可以离线复用。Web、桌面和服务器仍使用内置归档。
+- 基础包发布时将 battle 和 const 的工作区引用转换为 `arcadiaSdkRange`。使用新 API 时先确认对应 SDK 已上线，再调整最低版本。内容运行能力仍由 `engines.arcadia` 声明。
+- 每个环境在自己的 package.json 里用 `arcadiaBaseVersion` 锁定已发布基础包，用 `arcadiaShippedDependencies` 锁定社区包。工作区开发可使用本地基础包。独立打包时会下载锁定的 npm 基础包并验证环境规则、预构建效果和完整依赖。
+- `arcadiaApproval` 保存该环境的社区包来源、提交、SHA-512 和配方摘要。摘要覆盖环境声明和全部依赖，基础包使用 `workspace:*` 占位，实际基础包版本及材料另行校验。更新规则后重新核对摘要。旧版宿主的 lock.json 保留为离线兼容基线。远征仍由 standard-packages.json 单独管理。
+- [社区包检查](../.github/workflows/environment-updates.yml) 每日及手动检查三个环境，按环境生成草稿 PR。检查 npm 兼容范围、GitHub 发行标签和 SHA512SUMS，下载后复核 SHA-512，再对已发布基础包试装。合并前复核上游 CI 和效果变更。手动检查可运行 `node scripts/update-environment-pins.mjs environment-default`，它会改写对应清单。只提交清单，不提交归档。
+- 桌面、服务器和启用网页安装的客户端按当前基础包和引擎版本读取所选渠道的精确环境版本。新配方必须经官方 npm 环境包核准，镜像和本地项目不能自行授予权限。新下载的核准材料在当前进程内复用。离线启动仍需可用的内置组合。
+- [离线组合](../packs/bundled-releases.json) 独立指定客户端和生产服务器随附的四个标签。迁移时沿用旧的 7.3.0 联合标签。升级离线组合时选用已发布的标签，三个环境必须都支持组合中的同一个基础包。可以单独更换环境标签。更新线上环境无需改这份文件。
 
-更新社区包时只提交版本、来源、摘要和环境配置，不提交 `.tgz`。影灵的幻视由 `packages/expedition/content/phantom/` 的源码和素材生成。修改后在仓库根目录执行 `node packages/pack-loader/scripts/prepare-shipped.mjs --update-phantom`，核对并提交更新后的摘要。
+### 发行状态和内容渠道
 
-更新补充包时，先验证对应提交的 CI、发行标签和归档中的预构建效果。从 npm `dist.tarball` 下载归档，核对 `dist.integrity` 和发行版 `SHA512SUMS`，替换 `.tgz` 并同步 `lock.json` 中的提交、版本、下载地址及 SHA-512。每个环境的 `recipes[id]` 为 `digestJson({ ...arcadiaEnvironment, packages: { ...dependencies, ...arcadiaShippedDependencies } })`，其中基础包保持 `workspace:*` 占位，执行时单独校验所选基础包的材料摘要。调整入池范围或更换归档都需要重新核准摘要并随宿主发布。`pack-content` 会以完整依赖验证池内引用。
+- `pnpm release:status` 对照六条发行线的工作区版本、本地 Git 基准、npm 最新版、本地渠道和 main 渠道。客户端不查 npm。源码差异包含未忽略的新文件，仅供判断变更范围。缺少基准标签时先检查本地标签是否齐全。
+- `pnpm release:plan` 按 SDK、基础包、可并行的三个环境列出建议，客户端独立列出。建议版本按对应路径从基准标签以来的提交估算，破坏性变更升主版本，feat 升次版本，其他变更按补丁估算。未提交的改动无法推断提交类型。最终版本以 Release Please 的 PR 为准。两个查询都支持 `--json`。远征继续单独选版。
+- `pnpm release:check` 联网只读检查 SDK 七包统一版本、基础包要求、工作区配方、社区包锁定值以及 stable 的 npm 元数据和完整性声明。下载归档时还会校验实际字节。
 
-`node scripts/release-author-sdk.mjs pack-base /tmp/base` 只打包基础包。`RANDOM_BATTLE_VERSION=X.Y.Z node scripts/release-author-sdk.mjs pack-random /tmp/random` 可单独打包平衡修订，必须在已有对应正式内容的提交上构建，另选未使用的版本。独立归档仍锁定构建时的基础包版本。`publish-random` 校验 `environment-random-battle-vX.Y.Z` 标签。当前自动化只处理常规整批发行，独立打包不会更改宿主已选版本。
+[正式清单](../releases/channels.json) 只维护 stable。候选组合在 PR 里验证，合并到 main 后生效，无需部署预览服务。旧的 preview 配置在没有独立 preview 数据时读取 stable。桌面安装包更新渠道独立管理。
 
-创作 SDK、基础包和各环境包须分别配置 npm 对 `arcadia-eternity/arcadia-eternity` 的 `release-please.yml` 的信任。自动发布和手动重试均从这个工作流进入。客户端单独发版时使用清单里已发布的内容标签。[npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers/)
+基础包或环境通过 Release Please 完成 npm 发布后，触发[依赖检查](../.github/workflows/environment-updates.yml)，每天也会复查。基础包升级时，对兼容的环境分别试装并提出依赖更新草稿 PR。三个环境锁定同一基础包且对应版本都已发布后，自动提出正式清单草稿 PR。同一基础包下可以单独更新环境。请审核差异和工作流记录后再合并。自动化需要仓库允许 GitHub Actions 创建 PR。
 
-GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHub 的公开桌面更新入口继续指向客户端。如果部分包已发布，优先在原 Actions run 中重跑失败任务。手动重试时，在 “Release Please” 的 `npm_tag` 填相同标签和首轮归档所在的 `verified_run_id`。工作流校验来源仓库、发行工作流、标签提交和归档哈希，再补发缺失的包。
+以下命令默认只预览。第一条按仓库记录的已发布版本选版，第二条示范手动选版。可重复使用 `--set` 同时指定 `base`、`builtin-server`、`training-120`、`random-battle`。
+
+```sh
+pnpm release:channel stable --published
+pnpm release:channel stable --set training-120=7.3.1
+```
+
+加 `--write` 只更新本地清单。回退时手动选择已验证的旧版本组合，保持修订号递增。每个清单 PR 相对 main 增加一次修订号。
+
+支持该机制的宿主从 main 读取清单。清单缺失、校验失败或当前基础包与选版不符时，不会改用 npm latest。离线启动依赖内置或已安装的内容。切换渠道不会自动降级已安装的基础包，跨基础包回退仍需单独处理。
+
+### 验证和重试
+
+运行 `pnpm test:prepare` 后，用 `RELEASE_TAG=environment-default-v7.3.0 node scripts/release-author-sdk.mjs pack-release /tmp/recipe` 在本地验证指定组件。替换为清单中的实际版本。该命令只打包，不创建标签。CI 另用 `pack-content` 对工作区的四个归档做可重复构建检查。
+
+各 npm 包须配置对 `arcadia-eternity/arcadia-eternity` 的 `release-please.yml` 的[受信任发布](https://docs.npmjs.com/trusted-publishers/)。失败时优先重跑原任务，或在 Release Please 的 `npm_tag` 和 `verified_run_id` 填入同一组件的标签和归档任务编号。工作流核对来源、提交和归档摘要。旧联合发行请重跑原工作流。
 
 独立打包时，在 Actions 中选择 **Package Desktop Client → Run workflow**。安装包使用所选提交的客户端版本和内容，保存在该次运行的 Artifacts 中。
 
@@ -60,13 +86,13 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 桌面客户端的环境页提供独立的「导入资源缓存」「导出资源缓存」入口。缓存包按 SHA-256 保存资源，安装后所有引用相同哈希的环境和内容包都能复用。导出环境时选中「附带已缓存的资源」，或在已安装内容包详情中选择「导出内容包和缓存资源」，可将清单引用且已缓存的资源一同打入 `.tar` 文件。接收者可以从对应的环境或内容包导入入口打开该文件。
 
-正式桌面发行和生产服务端构建从该次提交的版本清单选择内容标签，分别暂存基础包和该标签包含的官方环境包。旧版两环境标签不混入工作区中的随机环境。日常开发使用工作区源码。
+正式桌面发行和生产服务端构建按该次提交的离线组合逐个暂存基础包和环境。旧版两环境标签不混入工作区中的随机环境。日常开发使用工作区源码。
 
 ### 内容引擎兼容版本
 
 [`packages/pack-loader/package.json`](../packages/pack-loader/package.json) 的 `arcadiaEngineVersion` 是内容引擎版本的唯一来源。内容包和环境包通过 `engines.arcadia` 声明支持的引擎范围。运行 `arcadia-content commands --json` 可查看已安装 SDK 的 `sdkVersion` 和 `engineVersion`。
 
-- 应用和 SDK 发版时，Release Please 更新包版本与 SDK 依赖，保留引擎版本和兼容范围。例如应用从 7.x 升至 8.0.0，引擎仍为 7.0.1，声明 `^7.0.0` 的包继续兼容。
+- 客户端和 SDK 各自更新版本，只有 SDK 发行会同步示例和模板的 SDK 依赖。引擎版本和兼容范围保持不变。例如应用从 7.x 升至 8.0.0，引擎仍为 7.0.1，声明 `^7.0.0` 的包继续兼容。
 - 只有内容运行能力变化时才手动更新引擎版本。向后兼容的新增能力提升次版本，使用新能力的包提高最低要求。破坏兼容性的变更提升主版本，并验证官方环境、基础包、随附社区包和 Slow 示例。
 - 基础包依赖按 npm 版本范围独立解析。若基础包本身升级主版本，依赖旧主版本的包仍须核对兼容性。效果 API 使用 `arcadia.sdkApi`，联机协议使用 `PROTOCOL_VERSION`。
 
@@ -74,6 +100,6 @@ GitHub 为基础包保留发行草稿，玩家通过 npm 收到稳定版，GitHu
 
 发行清单中的客户端或内容版本相对 PR 基准提交变化时，检查还会验证生产构建选用的基础包。内容版本保持原值时，从已有 `data-pack-base-vX.Y.Z` 标签读取基础包信息，标签缺失或其范围不兼容会阻止合并。内容版本更新时，要求新版本的标签尚未创建，并校验合并提交中的基础包版本和兼容范围。可在本地合并提交上运行 `node scripts/check-arcadia-engine-ranges.mjs . <PR 基准提交 SHA>` 复查。发行时仍会从实际基础包归档读取并检查其范围。
 
-正式版桌面客户端会在后台下载兼容的官方基础包并更新两个官方预设，玩家也可以在内容包详情手动检查。独立服也会自动检查并热更新官方预设，固定版本和回滚见[服务端运行指南](guides/server-runtime.md#独立更新官方基础包)。
+桌面客户端可在内容包详情手动检查官方基础包。独立服按渠道刷新兼容的官方预设，固定版本和回滚见[服务端运行指南](guides/server-runtime.md#独立更新官方基础包)。
 
 桌面当前使用 Electron。开发预览可使用网页包的 `build:desktop:preview`；正式发布入口要求完整 notices，详见[桌面宿主](guides/desktop-ugc-host.md)。本地开发物料和未签名预览分别记录验收结果。

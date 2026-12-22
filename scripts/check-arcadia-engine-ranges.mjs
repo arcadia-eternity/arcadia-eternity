@@ -4,7 +4,12 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertOfficialContentPackage, officialContentDirectories, officialContentTag } from './stage-released-base.mjs'
+import {
+  bundledSources,
+  assertOfficialContentPackage,
+  officialContentDirectories,
+  officialContentTag,
+} from './stage-released-base.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const requireFromSdk = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))
@@ -53,6 +58,39 @@ async function checkRanges(directory, baseCommit) {
   if (baseCommit === undefined) return
   const published = readGitJson(directory, `${baseCommit}:${releaseManifest}`)
   const candidate = await readJson(releaseManifest)
+  if (candidate['packs/base']) {
+    assert.equal(clientVersion, candidate['.'], 'Client version disagrees with manifest')
+    for (const path of ['battle', 'const', 'schema', 'interface', 'protocol', 'pack-loader', 'content-dev']) {
+      const file = 'packages/' + path + '/package.json'
+      assert.equal((await readJson(file)).version, candidate.packages, file + ': SDK version mismatch')
+    }
+    for (const path of officialContentDirectories()) {
+      const file = path + '/package.json'
+      const pkg = await readJson(file)
+      assertOfficialContentPackage(pkg, path, candidate[path], file)
+      assertArcadiaEngineRange(version, pkg.engines?.arcadia, file)
+      if (published[path] !== undefined && candidate[path] !== published[path]) {
+        const ref = 'refs/tags/' + pkg.name.split('/')[1] + '-v' + candidate[path]
+        assert.equal(
+          execFileSync('git', ['for-each-ref', '--format=%(refname)', ref], {
+            cwd: directory,
+            encoding: 'utf8',
+          }).trim(),
+          '',
+          'Release tag already exists: ' + ref,
+        )
+        if (path !== baseDirectory) {
+          const source = 'refs/tags/' + officialContentTag(pkg.arcadiaBaseVersion) + ':' + baseManifest
+          const pin = readGitJson(directory, source)
+          assertOfficialContentPackage(pin, baseDirectory, pkg.arcadiaBaseVersion, source)
+          assertArcadiaEngineRange(version, pin.engines?.arcadia, source)
+        }
+      }
+    }
+    for (const { manifest, ref } of bundledSources(await readJson('packs/bundled-releases.json'), directory))
+      assertArcadiaEngineRange(version, manifest.engines?.arcadia, ref)
+    return
+  }
   const contentChanged = candidate.packs !== published.packs
   if (!contentChanged && candidate['.'] === published['.']) return
 

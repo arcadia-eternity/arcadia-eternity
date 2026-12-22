@@ -1,0 +1,126 @@
+name: Review official environment updates
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [environment-default, environment-training-120, environment-random-battle]
+    concurrency: review-${{ matrix.environment }}
+    env:
+      RECIPE: ${{ matrix.environment }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.28.10
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: pnpm --filter @arcadia-eternity/pack-loader... run build
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/update-environment-pins.mjs "$RECIPE"
+          if ! git diff --quiet -- "packs/$RECIPE/package.json"; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.plan.outputs.changed == 'true'
+        run: |
+          pnpm --filter @arcadia-eternity/content-sdk... run build
+          export RELEASE_TAG="$RECIPE-v$(node -p "require('./packs/$RECIPE/package.json').version")"
+          node scripts/release-author-sdk.mjs pack-release
+      - if: steps.plan.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: reviewed-${{ matrix.environment }}
+          path: packs/${{ matrix.environment }}/package.json
+          if-no-files-found: error
+
+  propose:
+    needs: review
+    if: ${{ !cancelled() && needs.review.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: reviewed-*
+          path: ${{ runner.temp }}/recipes
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for recipe in environment-default environment-training-120 environment-random-battle; do
+            file="$RUNNER_TEMP/recipes/reviewed-$recipe/package.json"
+            [[ -f "$file" ]] || continue
+            branch="automation/$recipe-$(git hash-object "$file")"
+            [[ -z "$(gh pr list --head "$branch" --state all --json number --jq '.[].number')" ]] || continue
+            git switch -c "$branch" "$GITHUB_SHA"
+            cp "$file" "packs/$recipe/package.json"
+            git add "packs/$recipe/package.json"
+            git commit -m "fix($recipe): 更新基础包和社区依赖"
+            git push origin "$branch"
+            gh pr create --draft --base main --head "$branch" --title "fix($recipe): 更新基础包和社区依赖" \
+              --body "已校验社区包发布摘要及环境组合。请复核变更和上游 CI。验证记录见 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done
+
+  stable:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    concurrency: propose-stable
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.28.10
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: pnpm --filter @arcadia-eternity/content-sdk install --prod --frozen-lockfile --ignore-scripts
+      - run: |
+          node scripts/release-control.mjs channel stable --published --write
+          if ! git diff --quiet -- releases/channels.json; then
+            node scripts/release-control.mjs check --before "$GITHUB_SHA"
+          fi
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          file=releases/channels.json
+          if git diff --quiet -- "$file"; then exit 0; fi
+          branch="automation/stable-$(git hash-object "$file")"
+          existing=$(gh pr list --head "$branch" --state all --json number --jq '.[].number')
+          if [[ -n "$existing" ]]; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git add "$file"
+          git commit -m "chore: 更新正式内容清单"
+          git push origin "$branch"
+          gh pr create --draft --base main --head "$branch" --title "chore: 更新正式内容清单" \
+            --body "请核对已发布的基础包与三个环境版本。合并后正式客户端将读取新组合。检查记录见 $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

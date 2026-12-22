@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { acquireSource } from './managed-sources.ts'
 import { errorCode } from './types.ts'
 
-import { fetchOfficialEnvironmentPackage, officialPackage, type PackageUpdate } from './registry-releases.ts'
+import { channelRecipes, discoverOfficialRecipes, officialPackage, type PackageUpdate } from './registry-releases.ts'
 export {
   officialPackage,
   selectPackageUpdate,
@@ -60,10 +60,11 @@ async function acquireOfficial(candidate: PackageUpdate, destination: string, si
   return directory
 }
 
-function stageHostEnvironments(candidate: PackageUpdate, destination: string, signal: AbortSignal) {
-  return stageOfficialEnvironmentPackages(candidate.version, destination, (name, version) =>
-    fetchOfficialEnvironmentPackage(name, version, candidate.registry, signal),
-  )
+async function stageHostEnvironments(candidate: PackageUpdate, destination: string, signal: AbortSignal) {
+  const { selected, read } = candidate.release
+    ? await channelRecipes(candidate.release, candidate.version, candidate.registry, signal)
+    : await discoverOfficialRecipes(candidate.version, candidate.registry, signal)
+  return stageOfficialEnvironmentPackages(candidate.version, destination, read, selected)
 }
 
 export async function withOfficialUpdateDirectory<T>(

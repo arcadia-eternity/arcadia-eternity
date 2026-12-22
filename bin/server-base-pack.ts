@@ -1,3 +1,4 @@
+import { findChannelBaseUpdate } from '@arcadia-eternity/content-sdk/registry-releases'
 import { Command, CommanderError } from 'commander'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -121,7 +122,7 @@ export async function updateRunningServerBase(
   activate: (directory: string, signal?: AbortSignal) => Promise<void>,
   signal: AbortSignal,
 ) {
-  const candidate = await findPackageUpdate(officialPackage, current.version, host.arcadiaEngineVersion, signal)
+  const candidate = await findChannelBaseUpdate(current.version, process.env.ARCADIA_RELEASE_CHANNEL, signal)
   if (!candidate) return current
   let activating = false
   try {
@@ -157,7 +158,7 @@ export async function runServerBasePackCli(args: string[]) {
     if (process.env.ARCADIA_OFFLINE_CONTENT === '1') throw new Error('Offline content mode is enabled')
     const dataDirectory = resolve(program.opts<{ dataDir: string }>().dataDir)
     const current = await serverBase(dataDirectory)
-    const candidate = await findPackageUpdate(officialPackage, current.version, host.arcadiaEngineVersion)
+    const candidate = await findChannelBaseUpdate(current.version, process.env.ARCADIA_RELEASE_CHANNEL)
     if (action === 'update' && candidate)
       await installServerBaseUpdate(store(dataDirectory), candidate, host.arcadiaEngineVersion, validateBase)
     const installedVersion = action === 'update' && candidate ? candidate.version : current.version
