@@ -139,8 +139,8 @@
   },
   "skip-github-release": false,
   "skip-github-pull-request": false,
-  "separate-pull-requests": true,
-  "always-update": true,
+  "separate-pull-requests": false,
+  "always-update": false,
   "include-v-in-tag": true,
   "changelog-sections": [
     {
