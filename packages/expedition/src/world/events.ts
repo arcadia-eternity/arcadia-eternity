@@ -18,7 +18,8 @@ import { chapterFor, schedule, type Stop } from './schedule'
 
 export interface EventOption {
   // Intermediate choices only navigate. Effects run once, on the terminal choice.
-  next?: { text: string; options: EventOption[]; speaker?: string }
+  next?: { text: string; options: EventOption[]; speaker?: string; title?: string; location?: string }
+  returnToRoot?: boolean
   chip?: { member: string; species: string }
   disabled?: boolean
   contract?: Booking
@@ -129,7 +130,14 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
     : plan?.at === run.wins && !run.spentInvites?.includes(plan.id)
       ? plan.id
       : undefined
-  if (!result && !trial && ((pending && (!pending.trial || pending.arrived)) || run.visit?.wins === run.wins)) return
+  if (!result && !trial && pending && (!pending.trial || pending.arrived)) return
+  if (!result && !trial && run.visit?.wins === run.wins) {
+    // A story at the border can precede the night's camp, but camp settles only once.
+    if (run.visit.id === 'camp' || !breaks.slice(1, 6).some(n => n === run.wins) || !content.companions.dream(run))
+      return
+    if (!['grass', 'water'].includes(run.path?.at(-1) ?? '')) return
+    forcedEvent = 'camp'
+  }
   if (!run.wins || run.wins > breaks[6]) return
   const next = chapterFor(run.wins)
   const camp = breaks[next] === run.wins
@@ -312,10 +320,23 @@ export function eventActions(
         return { ...state, run: { ...skip(state.run), visit: { wins: state.run.wins, id: invite.id, choice: key } } }
       }
       const option = options.get(key)!
+      if (option.returnToRoot && state.run.eventPage) return { ...state, run: { ...state.run, eventPage: undefined } }
       if (option.next) {
         const path = [...(state.run.eventPage?.path ?? []), key]
         if (path.length > 4 || option.contract) throw Error('Invalid event transition')
-        return { ...state, run: { ...state.run, eventPage: { id: encounter!.id, wins: state.run.wins, path } } }
+        return {
+          ...state,
+          run: {
+            ...state.run,
+            eventPage: {
+              id: encounter!.id,
+              ...(encounter!.id === 'guest-stories' &&
+                (!state.run.eventPage || state.run.eventPage.campDreams) && { campDreams: true as const }),
+              wins: state.run.wins,
+              path,
+            },
+          },
+        }
       }
       const base = state.run.eventPage ? { ...state, run: { ...state.run, eventPage: undefined } } : state
       const next = resolveOption(content, world, base, encounter!, option)

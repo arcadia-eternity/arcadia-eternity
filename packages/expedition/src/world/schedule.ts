@@ -243,7 +243,12 @@ function routeStops(world: World, position: Position, path: string[], restoring:
       {
         ...wild,
         ordinary: false,
-        location: '精灵梦境',
+        location:
+          position.dream.source === 'camp'
+            ? position.dream.species === 'pet_gusi'
+              ? '小小葵的梦境'
+              : '乌达的梦境'
+            : '精灵梦境',
         id: world.name(position.dream.species),
         roster: [position.dream.species],
       },

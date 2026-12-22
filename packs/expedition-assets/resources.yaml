@@ -515,6 +515,9 @@
 - id: expedition-map-133
   kind: image
   source: assets/maps/133.webp
+- id: expedition-map-139
+  kind: image
+  source: assets/maps/139.webp
 - id: expedition-map-141
   kind: image
   source: assets/maps/141.webp
@@ -560,6 +563,9 @@
 - id: expedition-map-220
   kind: image
   source: assets/maps/220.webp
+- id: expedition-map-223
+  kind: image
+  source: assets/maps/223.webp
 - id: expedition-map-240
   kind: image
   source: assets/maps/240.webp

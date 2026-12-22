@@ -132,7 +132,14 @@ export const runSchema = z
       .max(56)
       .refine(keys => new Set(keys).size === keys.length)
       .optional(),
-    eventPage: z.strictObject({ id, wins: count.max(55), path: z.array(id).min(1).max(4) }).optional(),
+    eventPage: z
+      .strictObject({
+        id,
+        campDreams: z.literal(true).optional(),
+        wins: count.max(55),
+        path: z.array(id).min(1).max(4),
+      })
+      .optional(),
     eventPace: z
       .strictObject({
         gap: count.max(58),
@@ -167,7 +174,9 @@ export const runSchema = z
       .strictObject({ wins: count.max(56), id, choice: id, result: z.enum(['won', 'lost']).optional() })
       .optional(),
     missed: z.strictObject({ wins: count.max(56), species: id }).optional(),
-    dream: z.strictObject({ wins: count.max(48), species: id, source: count.max(48) }).optional(),
+    dream: z
+      .strictObject({ wins: count.max(48), species: id, source: z.union([count.max(48), z.literal('camp')]) })
+      .optional(),
     team,
     lead: z.nanoid(),
     coins: count,

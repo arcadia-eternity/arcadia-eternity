@@ -1,3 +1,4 @@
+import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
 import { guestReply } from './guestGifts'
 import { contest, stoneDoor, knows, note, scout, page } from './series'
@@ -399,22 +400,10 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
     id: 'camp',
     repeatable: true,
     offer(ctx) {
-      const { content, current, world, camp, chapter } = ctx
+      const { content, current, world, camp } = ctx
       if (!camp) return
       const { run } = current
-      const options: EventOption[] = []
-      const missed = run.missed
-      if (content.companions.dream(run) && chapter < 5 && missed && missed.wins > breaks[chapter]) {
-        options.push({
-          key: 'dream',
-          label: '入梦 · ' + world.name(missed.species),
-          detail: '替换下一场普通野战',
-          apply: c => ({
-            ...c,
-            run: { ...c.run, dream: { wins: run.wins, species: missed.species, source: missed.wins } },
-          }),
-        })
-      }
+      const options = campDreams(ctx)
       options.push(...researchOptions(ctx))
       for (const m of run.team) {
         if (getRecallChoices(content, current, m.id).length)

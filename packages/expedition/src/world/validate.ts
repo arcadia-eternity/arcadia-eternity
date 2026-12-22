@@ -57,8 +57,13 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (r.dream) {
     const { wins, species, source } = r.dream
     const chapter = breaks.findIndex(n => n === wins)
-    if (chapter < 1 || wins > r.wins || source <= breaks[chapter - 1] || source > wins || !ordinary(source, species))
-      throw Error('Invalid dream encounter')
+    const region = path[chapter - 1]
+    const valid =
+      source === 'camp'
+        ? ((region === 'grass' && species === 'pet_gusi') || (region === 'water' && species === 'pet_hema')) &&
+          !!content.forSpecies(species)
+        : source > breaks[chapter - 1] && source <= wins && ordinary(source, species)
+    if (chapter < 1 || wins > r.wins || !valid) throw Error('Invalid dream encounter')
   }
   if (r.visit && (r.visit.wins > r.wins || !content.events.some(e => e.id === r.visit?.id)))
     throw Error('Invalid event visit')

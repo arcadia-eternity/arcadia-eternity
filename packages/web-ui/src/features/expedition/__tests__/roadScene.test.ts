@@ -235,3 +235,14 @@ it('pairs the guide with Shajita and changes the second partner when following t
     cast: ['pet_yite', 'pet_anyite'],
   })
 })
+
+it.each([
+  ['小小葵的梦境', 'map-139', 'pet_xiaoxiaokui', 'pet_gusi'],
+  ['乌达的梦境', 'map-223', 'pet_wuda', 'pet_hema'],
+])('shows the guide and both dream partners in %s', (location, place, sleeper, partner) => {
+  expect(eventScene('camp', 'pet_fana', location, 'grass', 'night')).toMatchObject({
+    place,
+    cast: ['pet_fana', sleeper, partner],
+  })
+  expect(journeyBackdrop('fire', location)).toBe(place)
+})

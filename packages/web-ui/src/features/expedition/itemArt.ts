@@ -207,6 +207,7 @@ export function eventOptionIcon(
   if (key.startsWith('heal-')) return rewardIcon('potion')
   if (key.startsWith('revive/')) return rewardIcon('revive.full')
   if (key.startsWith('recall/')) return optionIcons.recall
+  if (event === 'camp' && key === 'night') return optionIcons.dream
   if (event === 'airdrop') return { asset: 'capsules-200001' }
   if (event === 'fire-bait' && key === 'take') return original(400601)
   if (event === 'prophecy-fragments' && key === 'restore') return { asset: 'oracle' }

@@ -78,6 +78,8 @@ const maps = {
   朽木桥: 'map-122',
   异蘑小径: 'map-123',
   荆棘林: 'map-131',
+  小小葵的梦境: 'map-139',
+  乌达的梦境: 'map-223',
   荆棘小道: 'map-132',
   深幽沼泽: 'map-133',
   幻影崖: 'map-141',
@@ -313,6 +315,10 @@ export function eventScene(id: string, speaker?: string, location?: string, regi
   const place = location ? backdropByLocation.get(location) : undefined
   const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
   const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)
+  if (id === 'camp' && page === 'night' && speaker) {
+    if (location === '小小葵的梦境') return { ...art, cast: [speaker, 'pet_xiaoxiaokui', 'pet_gusi'] }
+    if (location === '乌达的梦境') return { ...art, cast: [speaker, 'pet_wuda', 'pet_hema'] }
+  }
   if (id === 'yite-trail' && speaker === 'pet_anyite')
     return {
       ...art,

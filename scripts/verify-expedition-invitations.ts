@@ -80,6 +80,40 @@ export function verifyInvitations(content: ExpeditionContent) {
       const options = exits(world, seed, path)
       const region = options[i % options.length]
       path.push(region)
+      const dream = region === 'grass' ? 'pet_gusi' : region === 'water' ? 'pet_hema' : undefined
+      if (dream && guests.has(dream) && staged.run.team[1]?.species === 'pet_fala') {
+        const camp = { ...staged, run: { ...staged.run, path: [...path], wins: breaks[chapter + 1] } }
+        const choose = (state: Journey, key: string) => {
+          const window = roadWindow(content, state)
+          window.actions.execute(window.choose(key))
+          return restored(window.actions.checkpoint.state)
+        }
+        for (const profile of [starter.profile, withFala.profile]) {
+          const without = { ...camp, profile, run: { ...camp.run, team: camp.run.team.slice(0, 1) } }
+          assert(!roadWindow(content, without, 'camp').event?.options.some(o => o.key === 'night'))
+        }
+        const atCamp = roadWindow(content, camp).event?.id === 'seahorse' ? choose(camp, 'guide') : camp
+        const scene = choose(atCamp, 'night')
+        assert.equal(roadWindow(content, scene).event?.title, dream === 'pet_gusi' ? '小小葵的梦境' : '乌达的梦境')
+        assert.deepEqual(choose(scene, 'back').run, restored(atCamp).run)
+        const alternative = choose(scene, dream === 'pet_gusi' ? 'rest' : 'watch')
+        assert.equal(alternative.run.dream, undefined)
+        assert.equal(roadWindow(content, alternative).event, undefined)
+        if (dream === 'pet_gusi') assert.equal(alternative.run.team[0].hp, 1)
+        else assert.equal(alternative.run.scoutedUntil, breaks[chapter + 2])
+        const selected = choose(scene, dream)
+        const next = roadWindow(content, selected)
+        assert(!next.event && next.offers.length)
+        for (const offer of next.offers) {
+          assert.deepEqual(offer.stop.roster, [dream])
+          const window = roadWindow(content, selected)
+          window.actions.execute(window.proceed(offer.key))
+          const { phase } = restored(window.actions.checkpoint.state).run
+          assert(phase.kind === 'battle' && phase.encounter.capture)
+          assert.equal(phase.encounter.enemies[0].species, dream)
+        }
+        guests.delete(dream)
+      }
       const trialPlan = regionalTrial(content, staged.run, path)?.plan
       const wins = trialPlan?.at ?? openSlots(world, { ...staged.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
@@ -124,16 +158,7 @@ export function verifyInvitations(content: ExpeditionContent) {
         if (e?.id === 'guest-stories') {
           for (const { key } of e.options) {
             if (!guests.has(key)) continue
-            if (key === 'pet_gusi' || key === 'pet_hema') {
-              assert.equal(c.run.team[1]?.species, 'pet_fala')
-              assert.equal(e.title, key === 'pet_gusi' ? '小小葵的梦境' : '乌达的梦境')
-              for (const profile of [starter.profile, withFala.profile]) {
-                const without = { ...c, profile, run: { ...c.run, team: c.run.team.slice(0, 1) } }
-                const other = roadWindow(content, without)
-                assert.notEqual(other.event?.title, e.title)
-                assert(!other.event?.options.some(o => o.key === key))
-              }
-            }
+            assert(key !== 'pet_gusi' && key !== 'pet_hema')
             if (key === 'pet_zhanmu') assert.equal(e.title, '坚强的真正含义')
             if (key === 'pet_huohuazai') {
               const source = '钓鱼爱好者'

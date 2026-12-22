@@ -16,7 +16,18 @@ import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
 // a named resource, letting the host handle missing art in a custom environment.
-export function expeditionBackground(run: Pick<Run, 'phase' | 'story'> & Partial<Pick<Run, 'wins' | 'path'>>) {
+export function expeditionBackground(
+  run: Pick<Run, 'phase' | 'story'> & Partial<Pick<Run, 'wins' | 'path' | 'dream'>>,
+) {
+  const { dream, wins, phase } = run
+  if (
+    dream?.source === 'camp' &&
+    wins !== undefined &&
+    ((phase.kind === 'battle' && wins === dream.wins) ||
+      ((phase.kind === 'capture' || (phase.kind === 'recruit' && !phase.gift)) && wins === dream.wins + 1))
+  ) {
+    return dream.species === 'pet_gusi' ? 'bg:grass' : 'bg:water'
+  }
   let region: string | undefined
   if (run.phase.kind === 'battle') region = run.phase.encounter.region
   else if ((run.phase.kind === 'capture' || run.phase.kind === 'recruit') && run.wins) {

@@ -29,6 +29,9 @@ it('restores the previous chapter scene at a boundary and the final story for a 
   const phase = { kind: 'capture' as const, target, attempt: 1, baseChance: 0.5 }
   const run = { phase, story: 'joseph', wins: 40, path: ['grass', 'water', 'fire', 'sand'] }
   expect(expeditionBackground(run)).toBe('bg:desert')
+  const dream = { source: 'camp' as const, species: 'pet_hema', wins: 30 }
+  expect(expeditionBackground({ ...run, dream, wins: 31 })).toBe('bg:water')
+  expect(expeditionBackground({ ...run, dream, wins: 32 })).toBe('bg:desert')
   expect(expeditionBackground({ ...run, wins: 60 })).toBe('bg:universe')
   expect(expeditionBackground({ ...run, wins: 60, story: 'satan' })).toBe('bg:ingvar')
 })

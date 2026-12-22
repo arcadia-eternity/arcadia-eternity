@@ -446,7 +446,7 @@ const source = (story: Story) =>
     story.location,
     story.title +
       (story.requiresBait ? '（先完成草目钓鱼爱好者）' : '') +
-      (story.dream ? '（需法拉或其进化形态在队）' : ''),
+      (story.dream ? '（夜间营地，需法拉或其进化形态在队）' : ''),
   ].join(' · ')
 
 // A single regional roll keeps large groups from crowding out other road events.
@@ -461,12 +461,16 @@ export const guestStories: RoadEvent = {
     const { region, camp, world, current, content, rng, openSlots } = ctx
     const at = openSlots[0]
     if (camp || at === undefined) return
-    const hasFala = current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
+    // Reconstruct a saved guest dialogue using the original draw pool. New dreams start at camp.
+    const legacyDream =
+      current.run.eventPage?.id === 'guest-stories' &&
+      !current.run.eventPage.campDreams &&
+      current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
     const local = stories.filter(
       s =>
         !current.run.seenEvents?.includes('guest/' + s.species[0]) &&
         s.region === region &&
-        (!s.dream || hasFala) &&
+        (!s.dream || legacyDream) &&
         (!s.requiresBait || hasBait(current.profile)),
     )
     const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
