@@ -6,7 +6,7 @@ import { zipSync } from 'fflate'
 import { OFFICIAL_WORKSHOP_SITES, type WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
 import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
 import type { Release } from '../src/services/webInstallationStore'
-import { inc } from 'semver'
+import { inc, rcompare } from 'semver'
 import { readFile } from 'node:fs/promises'
 import { exportMediaCache, withMediaArchive } from '../electron/media-cache-archive'
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
@@ -57,6 +57,13 @@ async function routeWorkshopIndex(page: Page, projects: WorkshopProject[]) {
         },
       }),
     )
+}
+
+function websiteUpgrade(release: Release) {
+  const recipe = release.packages?.find(pkg => pkg.id === release.defaultEnvironment)
+  if (!recipe) throw new Error('Missing default recipe')
+  const versions = [release.version, ...release.packages!.map(pkg => pkg.version)]
+  return { old: recipe.version, next: inc(versions.sort(rcompare)[0]!, 'patch')! }
 }
 
 async function routeShippedDefaultRecipe(page: Page) {
@@ -764,8 +771,7 @@ test('updates workspace environments from a newer website release without contac
   test.setTimeout(180_000)
   const id = 'workshop:builtin-server'
   const trainingId = 'workshop:training-120'
-  const { version: old } = await routeShippedDefaultRecipe(page)
-  const next = inc(old, 'patch')!
+  const { old, next } = websiteUpgrade(await routeShippedDefaultRecipe(page))
   const shipped = await patchOfficialContent(page, () => {}, undefined, next)
   await page.unroute('**/official-content/release.json')
 
@@ -887,8 +893,7 @@ test('updates the shipped default through both workspace and workshop while pres
   const addonVersion = '1.0.0'
   const id = 'workshop:builtin-server'
   const registry = 'https://registry.npmjs.org/'
-  const { version: old } = await (await page.request.get('/official-content/release.json')).json()
-  const next = inc(old, 'patch')!
+  const { old, next } = websiteUpgrade(await (await page.request.get('/official-content/release.json')).json())
   const newer = inc(next, 'patch')!
   const { archive: baseArchive, release } = await patchOfficialContent(page, () => {}, undefined, next)
   await page.unroute('**/official-content/release.json')
