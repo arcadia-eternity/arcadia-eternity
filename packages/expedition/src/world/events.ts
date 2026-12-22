@@ -1,3 +1,4 @@
+import { eventChance, initialEventPace, pickEvent, type EventGroup } from './eventPacing'
 import { regionRecovery } from './roster'
 import { companionAmbush } from '../run/companions'
 import { due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
@@ -10,12 +11,17 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
-import type { Journey, Run } from '../run/state'
+import { enterBattle, type Journey, type Run, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
+import type { RegionalTrial } from './regionalTrial'
 import { chapterFor, schedule, type Stop } from './schedule'
 
 export interface EventOption {
+  // Intermediate choices only navigate. Effects run once, on the terminal choice.
+  next?: { text: string; options: EventOption[]; speaker?: string; title?: string; location?: string }
+  returnToRoot?: boolean
   chip?: { member: string; species: string }
+  disabled?: boolean
   contract?: Booking
   key: string
   label: string
@@ -39,16 +45,19 @@ export interface EventContext {
 export interface RoadEvent {
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
+  group?: EventGroup
+  /** This milestone needs an ordinary wild stop and consumes it on resolution. */
+  replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
-  chance?: number
+  // The match replaces neither the scheduled opponent nor the expedition party.
+  friendly?: { choice: string; build: (content: ExpeditionContent, run: Run) => Encounter }
+  trial?: RegionalTrial
   contracts?: boolean
   once?: string
   reward?: (c: Journey, stage: number, def: Stage, content: ExpeditionContent) => Journey
   invitationLabel?: string
   allowNoSlot?: boolean
-  replacePick?: boolean
-  followUp?: string
   rare?: boolean
   id: string
   // A selected option can replace only the current unreserved wild slot.
@@ -65,7 +74,8 @@ export interface RoadEvent {
         title: string
         text: string
         options: EventOption[]
-        weight?: number
+        seenKey?: string
+        cast?: readonly string[]
         speaker?: string
         location?: string
       }
@@ -75,8 +85,6 @@ export interface RoadEvent {
 export function registerEvents(events: readonly RoadEvent[]) {
   const keys = new Set<string>()
   for (const event of events) {
-    if (event.chance !== undefined && (!Number.isSafeInteger(event.chance) || event.chance < 1 || event.chance > 100))
-      throw Error('Invalid event chance: ' + event.id)
     if (keys.has(id.parse(event.id))) throw Error('Duplicate event: ' + event.id)
     keys.add(event.id)
   }
@@ -112,29 +120,36 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
     kind: 'trainer',
   }
 }
-export function eventCursor(world: World, run: Run, chapter: number) {
-  return eventSlot(world, run, chapter, new GameRng(identity(run.seed, 'event', chapter, run.path![chapter])))
-}
-function eventSlot(world: World, run: Run, chapter: number, rng: GameRng): number | undefined {
-  const cursor = breaks[chapter] + rng.nextInt(2, 5)
-  return openSlots(world, run, cursor)[0]
-}
-function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
+function drawRoot(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const { run } = current
   const pending = reservation(run)
-  const follow =
-    pending && pending.remaining > 0 && run.visit?.wins === run.wins && run.visit.id === pending.id
-      ? pending.id
+  const result = run.visit?.wins === run.wins && run.visit.result ? run.visit.id : undefined
+  const plan = run.trialPlan
+  const trial = forcedEvent
+    ? content.events.find(e => e.id === forcedEvent && e.trial)?.id
+    : plan?.at === run.wins && !run.spentInvites?.includes(plan.id)
+      ? plan.id
       : undefined
-  if (!follow && (pending || run.visit?.wins === run.wins)) return
+  if (!result && !trial && pending && (!pending.trial || pending.arrived)) return
+  if (!result && !trial && run.visit?.wins === run.wins) {
+    // A story at the border can precede the night's camp, but camp settles only once.
+    if (run.visit.id === 'camp' || !breaks.slice(1, 6).some(n => n === run.wins) || !content.companions.dream(run))
+      return
+    if (!['grass', 'water'].includes(run.path?.at(-1) ?? '')) return
+    forcedEvent = 'camp'
+  }
   if (!run.wins || run.wins > breaks[6]) return
   const next = chapterFor(run.wins)
   const camp = breaks[next] === run.wins
   const chapter = next - Number(camp)
-  const region = run.path![chapter]
+  const region = run.path?.[chapter]
+  if (!region) return
   const seed = identity(run.seed, 'event', chapter, region)
-  const rng = new GameRng(seed)
-  const scheduled = camp || run.wins === eventSlot(world, run, chapter, rng)
+  const pace = run.eventPace ?? initialEventPace()
+  const eligible = !camp && !!openSlot(world, run)
+  const slotRng = new GameRng(identity(seed, 'slot', run.wins))
+  const scheduled =
+    camp || (run.phase.kind === 'road' && eligible && slotRng.nextInt(1, 100) <= eventChance(pace, run.wins))
   const milestones = new Set(
     run.phase.kind === 'road'
       ? content.events
@@ -142,23 +157,24 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
           .map(def => def.id)
       : [],
   )
-  if (!forcedEvent && !scheduled && !milestones.size) return
+  if (!result && !forcedEvent && !scheduled && !trial && !milestones.size) return
   const luck = content.companions.benefits(run).lucky ? 25 : 0
   // Radar improves the weighted pool of eligible events. Trace rolls have their own gate.
   const discovery = content.rewards.benefits(run).discovery + luck
-  const slots = camp ? [] : openSlots(world, run)
+  // A planned trial protects one future battle, not the intervening road.
+  // Both kinds of booking may coexist, but cannot claim the same slot.
+  const protectedAt = run.trialBooking?.stages[0].at ?? (plan && run.wins < plan.at ? plan.battle : undefined)
+  const slots = camp
+    ? []
+    : openSlots(world, run).filter(at =>
+        trial ? !run.contract?.stages.some(stage => stage.at === at) : at !== protectedAt,
+      )
   const pool = content.events.flatMap(def => {
-    if (forcedEvent ? def.id !== forcedEvent : !scheduled && !milestones.has(def.id)) return []
-    if (follow && def.followUp !== follow) return []
-    if (
-      !forcedEvent &&
-      def.chance &&
-      new GameRng(identity(seed, def.id, 'trace')).nextInt(1, 10000) > def.chance * (100 + luck)
-    )
-      return []
-    if (!def.repeatable && run.seenEvents?.includes(def.id)) return []
+    const requested = result ?? forcedEvent ?? trial
+    if (requested ? def.id !== requested : def.trial || (!scheduled && !milestones.has(def.id))) return []
+    if (!result && !def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
-    if (def.ambush && !def.allowNoSlot && !openSlot(world, run)) return []
+    if (!eligible && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
     const offer = def.offer({
       content,
       world,
@@ -169,69 +185,100 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
       camp,
       rng: new GameRng(identity(seed, def.id)),
     })
-    if (!offer?.options.length) return []
-    const options = offer.options.filter(
-      o =>
-        !o.contract ||
-        (!pending &&
-          (!o.contract.once || !run.spentInvites?.includes(o.contract.once)) &&
-          o.contract.stages.every(s => slots.includes(s.at))),
-    )
+    if (!offer?.options.length || (offer.seenKey && run.seenEvents?.includes(offer.seenKey))) return []
+    function available(choices: EventOption[], depth: number): EventOption[] {
+      const keys = new Set<string>()
+      return choices.flatMap(o => {
+        const key = id.parse(o.key)
+        if (keys.has(key)) throw Error('Duplicate event choice: ' + def.id)
+        keys.add(key)
+        if (o.next) {
+          if (depth >= 4 || o.contract) throw Error('Invalid event branch: ' + def.id)
+
+          const options = available(o.next.options, depth + 1)
+          return options.length ? [{ ...o, next: { ...o.next, options } }] : []
+        }
+        if (
+          o.contract &&
+          ((o.contract.once && run.spentInvites?.includes(o.contract.once)) ||
+            !o.contract.stages.every(s => slots.includes(s.at)))
+        )
+          return []
+        return [o]
+      })
+    }
+    const options = available(offer.options, 0)
     if (!options.length) return []
-    const weight = offer.weight ?? 1
-    if (
-      !Number.isSafeInteger(weight) ||
-      weight <= 0 ||
-      new Set(offer.options.map(o => id.parse(o.key))).size !== offer.options.length
-    )
-      throw Error('Invalid event: ' + def.id)
     return [
       {
         ...offer,
         options,
         id: def.id,
-        priority: def.chance !== undefined,
+        group: def.group ?? 'story',
+        friendly: def.friendly,
+        ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
+        trial: !!def.trial,
         once: def.once,
-        repeatable: def.repeatable,
-        replacePick: def.replacePick,
-        milestone: milestones.has(def.id),
-        weight: discovery ? weight * (def.rare ? 100 + discovery : 100) : weight,
+        repeatable: !!result || def.repeatable,
+        milestone: !!def.trial || (milestones.has(def.id) && !def.replacesWild),
+        weight: def.rare ? 100 + discovery : 100,
       },
     ]
   })
-  if (forcedEvent) return pool[0]
+  if (result || forcedEvent || trial) return pool[0]
   const milestone = pool.find(offer => milestones.has(offer.id))
   if (milestone) return milestone
-  const guaranteed = pool.find(x => x.priority)
-  if (guaranteed) return guaranteed
   if (!pool.length) return
-  let roll: number = rng.nextInt(
-    1,
-    pool.reduce((n, o) => n + o.weight, 0),
-  )
-  for (const candidate of pool) {
-    roll -= candidate.weight
-    if (roll <= 0) return candidate
-  }
-  throw Error('Invalid event weights')
+  return pickEvent(pace, pool, slotRng)
 }
-type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'>
+function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
+  const page = current.run.eventPage
+  if (!page) return drawRoot(content, world, current, forcedEvent)
+  const run = current.run
+  if (page.wins !== run.wins || run.phase.kind !== 'road') throw Error('Invalid event page')
+  const root = drawRoot(content, world, current, page.id)
+  if (!root) throw Error('Missing event page')
+  let offer = root
+  for (const key of page.path) {
+    const next = offer.options.find(o => o.key === key)?.next
+    if (!next) throw Error('Invalid event choice path')
+    offer = { ...offer, ...next }
+  }
+  return offer
+}
+
+export function validateEventPage(content: ExpeditionContent, current: Journey) {
+  if (!current.run.eventPage) return
+  if (!content.world) throw Error('Missing event world')
+  draw(content, content.world, current)
+}
+
+type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'> & {
+  seenKey?: string
+  ordinary: boolean
+  group: EventGroup
+  trial: boolean
+}
 
 function recordVisit(run: Run, event: Visit, used = event.once): Run {
   return {
     ...run,
-    ...(!event.repeatable && { seenEvents: [...(run.seenEvents ?? []), event.id] }),
+    ...(event.ordinary && { eventPace: { gap: 0, history: [...(run.eventPace?.history ?? []), event.group] } }),
+    ...((event.seenKey || !event.repeatable) && { seenEvents: [...(run.seenEvents ?? []), event.seenKey ?? event.id] }),
     ...(used && { spentInvites: [...(run.spentInvites ?? []), used] }),
   }
 }
 
 function resolveOption(content: ExpeditionContent, world: World, state: Journey, event: Visit, o: EventOption) {
   const next = o.apply(state)
-  if (next.run.phase.kind !== state.run.phase.kind || next.run.wins !== state.run.wins)
+  const gift = state.run.phase.kind === 'road' && next.run.phase.kind === 'recruit' && next.run.phase.gift
+  if ((!gift && next.run.phase.kind !== state.run.phase.kind) || next.run.wins !== state.run.wins)
     throw Error('Invalid event transition')
-  const run = { ...next.run, visit: { wins: state.run.wins, id: event.id, choice: o.key } }
+  const run = { ...next.run }
+  if (event.trial || (o.contract?.once && o.contract.once === run.trialPlan?.id)) delete run.trialPlan
+  if (!event.trial) run.visit = { wins: state.run.wins, id: event.id, choice: o.key }
   if (o.contract) {
-    run.contract = reserve(run, event.id, o.key, o.contract)
+    run[event.trial ? 'trialBooking' : 'contract'] = reserve(run, event.id, o.key, o.contract)
     validateContract(content, world, run)
   }
   const profile = discoverHeldItems(next.profile, run)
@@ -239,27 +286,6 @@ function resolveOption(content: ExpeditionContent, world: World, state: Journey,
     ...next,
     run: recordVisit(run, event, o.contract?.once),
     profile: o.rewardId ? discoverExpeditionItems(profile, [o.rewardId]) : profile,
-  }
-}
-
-// The torn page is a competing reward. Buying supplies cannot turn it into
-// an additional draw, or close the shop when a player selects it.
-export function grassReward(content: ExpeditionContent, c: Journey) {
-  const world = content.world
-  if (!world || c.run.phase.kind !== 'reward') return
-  const offer = draw(content, world, c)
-  if (!offer?.replacePick) return
-  const [option] = offer.options
-  return {
-    title: offer.title,
-    detail: option.detail ?? offer.text,
-    apply(state: Journey): Journey {
-      const current = draw(content, world, state)
-      if (!current?.replacePick || current.id !== offer.id || state.run.phase.kind !== 'reward')
-        throw Error('Stale clue')
-      const next = resolveOption(content, world, state, current, current.options[0])
-      return { ...next, run: { ...next.run, forfeitPick: state.run.wins } }
-    },
   }
 }
 
@@ -271,24 +297,55 @@ export function eventActions(
   forcedEvent?: string,
 ) {
   const pending = reservation(current.run)
-  const invite = pending?.arrived && pending.stage.optional ? pending : undefined
-  const offer = draw(content, world, current, forcedEvent)
-  const encounter = offer?.replacePick && !forcedEvent ? undefined : offer
+  const encounter = draw(content, world, current, forcedEvent)
+  const invite = !encounter && pending?.arrived && pending.stage.optional ? pending : undefined
   const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
-    if (invite) return { ...run, contract: undefined }
-    return offer ? recordVisit(run, offer) : run
+    if (invite) return invite.trial ? { ...run, trialBooking: undefined } : { ...run, contract: undefined }
+    if (encounter) return recordVisit(run, encounter)
+    if ((!pending || pending.trial) && run.visit?.wins !== run.wins && openSlot(world, run)) {
+      const pace = run.eventPace ?? initialEventPace()
+      return { ...run, eventPace: { ...pace, gap: pace.gap + 1 } }
+    }
+    return run
   }
-  const options = new Map(encounter?.options.map(o => [o.key, o]))
+  const options = new Map(encounter?.options.filter(o => !o.disabled).map(o => [o.key, o]))
   const choose = defineAction(
     'road.event',
     z.tuple([id]),
     (state: Journey, key): Journey => {
       if (invite) {
         if (key === 'accept') return engage(state, reservedStop(world, state.run)!)
+        if (invite.trial) return { ...state, run: skip(state.run) }
         return { ...state, run: { ...skip(state.run), visit: { wins: state.run.wins, id: invite.id, choice: key } } }
       }
-      const next = resolveOption(content, world, state, encounter!, options.get(key)!)
+      const option = options.get(key)!
+      if (option.returnToRoot && state.run.eventPage) return { ...state, run: { ...state.run, eventPage: undefined } }
+      if (option.next) {
+        const path = [...(state.run.eventPage?.path ?? []), key]
+        if (path.length > 4 || option.contract) throw Error('Invalid event transition')
+        return {
+          ...state,
+          run: {
+            ...state.run,
+            eventPage: {
+              id: encounter!.id,
+              ...(encounter!.id === 'guest-stories' &&
+                (!state.run.eventPage || state.run.eventPage.campDreams) && { campDreams: true as const }),
+              wins: state.run.wins,
+              path,
+            },
+          },
+        }
+      }
+      const base = state.run.eventPage ? { ...state, run: { ...state.run, eventPage: undefined } } : state
+      const next = resolveOption(content, world, base, encounter!, option)
+      if (encounter!.friendly) {
+        if (!state.run.visit?.result && key === encounter!.friendly.choice)
+          return enterBattle(next, encounter!.friendly.build(content, next.run))
+        return next
+      }
+      if (encounter!.trial && next.run.trialBooking?.stages[0].at !== next.run.wins) return next
       const stop = eventBattle(content, world, next.run)
       if (stop && !due(next.run)?.optional) return engage(next, stop)
       // Keep a current optional challenge on this slot until the player answers it.
@@ -312,6 +369,7 @@ export function eventActions(
   )
   const event = invite
     ? {
+        cast: undefined,
         speaker: invite.stage.roster[0],
         location: invite.stage.location,
         id: invite.id,
@@ -324,20 +382,21 @@ export function eventActions(
             detail: invite.stage.location,
           },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
-        ] as Omit<EventOption, 'apply' | 'contract'>[],
+        ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],
       }
     : encounter && {
+        cast: encounter.cast,
         speaker: encounter.speaker,
         location: encounter.location,
         id: encounter.id,
         title: encounter.title,
         text: encounter.text,
-        options: encounter.options.map(({ apply: _apply, contract: _contract, ...option }) => ({
+        options: encounter.options.map(({ apply: _apply, contract: _contract, next: _next, ...option }) => ({
           ...option,
           detail:
             companionAmbush(content, world, current.run, encounter.id, option, openSlot(world, current.run)) ??
             option.detail,
         })),
       }
-  return { choose, event, skip, occupiesSlot }
+  return { choose, event, skip, occupiesSlot, trialPrompt: encounter?.trial }
 }

@@ -1,7 +1,7 @@
 import { due, resolveContract, promisedMember } from '../world/contracts'
 import { objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
-import { finalBoss, invitedGuardian } from '../standard/bosses'
+import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
 import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
@@ -23,27 +23,9 @@ import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
-import {
-  afterCapture,
-  encounter,
-  openingMember,
-  standardLength,
-  type Journey,
-  type Encounter,
-  type Member,
-  type Run,
-} from './state'
+import { afterCapture, openingMember, standardLength, type Journey, type Member, type Run } from './state'
 
-export function enterBattle(c: Journey, input: Encounter): Journey {
-  const e = encounter.parse(input)
-  if (c.run.phase.kind !== 'road' || (e.kind === 'final') !== (c.run.wins === standardLength - 1))
-    throw Error('Unexpected encounter')
-  if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
-  const ids = new Set(c.run.team.map(m => m.id))
-  if (e.enemies.some(m => ids.has(m.id))) throw Error('Duplicate participant')
-  const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run
-  return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
-}
+export { enterBattle } from './state'
 function ticket(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No battle to settle')
   return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
@@ -67,6 +49,18 @@ function fighter({
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
+  const match = run.phase.encounter
+  if (match.loaners) {
+    const opponent = identity(key, 'rival')
+    return {
+      players: [
+        { id: identity(key, 'player'), name: '远征队', team: match.loaners.map(fighter) },
+        { id: opponent, name: match.id, team: match.enemies.map(fighter) },
+      ],
+      controllers: { [opponent]: 'offensive' },
+      options: { rngSeed: identity(key, 'friendly'), timerConfig: { enabled: false } },
+    }
+  }
   const bonuses = content?.rewards.benefits(run)
   const lead = openingMember(run)?.id
   if (!lead) throw Error('No survivors')
@@ -143,8 +137,12 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   if (boss) {
     const target = e.enemies[0]
     const opponent = identity(ticket(run), 'rival')
-    const policy = boss.policy(run)
-    const spec = boss.fighter(run)
+    const level = guardianLevel(run)
+    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy(run)
+    const spec =
+      'divisions' in boss
+        ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
+        : boss.fighter(content.index.getSpecies(target.species).baseStats.hp)
     for (const skill of spec.skills) content.index.getSkill(skill)
     return {
       ...input,
@@ -154,11 +152,11 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
         ...input.options,
         opening: {
           ...input.options?.opening,
-          ...(e.kind === 'final' && { players: { ...input.options?.opening?.players, [opponent]: { rage: 30 } } }),
+          players: { ...input.options?.opening?.players, [opponent]: { rage: e.kind === 'final' ? 30 : 20 } },
           pets: {
             ...input.options?.opening?.pets,
             [target.id]: {
-              life: { divisions: e.kind === 'final' ? 5 : 2, protectAssignments: true },
+              life: { divisions: 'divisions' in boss ? boss.divisions : 5, protectAssignments: true },
               marks: boss.opening?.() ?? [],
             },
           },
@@ -238,7 +236,8 @@ export function observeBattle(
   const hatchery = createHatchery(content)
   let winner: string | null | undefined
   let settled = false
-  const evidence = observeEvidence(run, content)
+  const friendly = run.phase.kind === 'battle' && !!run.phase.encounter.loaners
+  const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content)
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
@@ -256,6 +255,19 @@ export function observeBattle(
       if (winner === undefined) throw Error('Missing battle end')
       if (settled) throw Error('Stale battle result')
       settled = true
+      const loaners = c.run.phase.encounter.loaners
+      if (loaners) {
+        const visit = c.run.visit
+        if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
+        // Validate the host result against the borrowed roster. Nothing carries back.
+        carry({ ...c.run, team: loaners, lead: loaners[0].id }, key, state, winner)
+        const run: Run = {
+          ...c.run,
+          phase: { kind: 'road' },
+          visit: { ...visit, result: winner === identity(key, 'player') ? 'won' : 'lost' },
+        }
+        return { campaign: { ...c, run }, hatched: [] }
+      }
       const { run: carried, captured } = carry(c.run, key, state, winner)
       const facts = evidence.snapshot()
       if (winner !== identity(key, 'player')) {

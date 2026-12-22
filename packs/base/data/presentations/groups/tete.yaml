@@ -1,0 +1,158 @@
+- id: marks.mark_ability_chongjia
+  target:
+    kind: marks
+    id: mark_ability_chongjia
+  icon: mark:mark_ability_chongjia
+- id: marks.mark_emblem_eci
+  target:
+    kind: marks
+    id: mark_emblem_eci
+  icon: mark:mark_emblem_eci
+- id: marks.mark_chongnu
+  target:
+    kind: marks
+    id: mark_chongnu
+  icon: mark:mark_chongnu
+- id: marks.mark_eqiming
+  target:
+    kind: marks
+    id: mark_eqiming
+  icon: mark:mark_eqiming
+- id: marks.mark_xifuzhili
+  target:
+    kind: marks
+    id: mark_xifuzhili
+  icon: mark:mark_xifuzhili
+- id: marks.mark_baofazhiming
+  target:
+    kind: marks
+    id: mark_baofazhiming
+  icon: mark:mark_baofazhiming
+- id: marks.mark_yuhua
+  target:
+    kind: marks
+    id: mark_yuhua
+  icon: mark:mark_yuhua
+- id: marks.mark_xuanyi
+  target:
+    kind: marks
+    id: mark_xuanyi
+  icon: mark:mark_xuanyi
+- id: skills.skill_tisu_chong
+  target:
+    kind: skills
+    id: skill_tisu_chong
+  sfx: skillSound:06_3_001
+  vfx: skillVfx:06_3_015
+- id: skills.skill_chongnu
+  target:
+    kind: skills
+    id: skill_chongnu
+  sfx: skillSound:06_2_002
+  vfx: skillVfx:06_2_011
+- id: skills.skill_shayi
+  target:
+    kind: skills
+    id: skill_shayi
+  sfx: skillSound:06_3_003
+  vfx: skillVfx:06_3_015
+- id: skills.skill_qunechongfeng
+  target:
+    kind: skills
+    id: skill_qunechongfeng
+  sfx: skillSound:06_1_002
+  vfx: skillVfx:06_1_008
+- id: skills.skill_jingqiangxi
+  target:
+    kind: skills
+    id: skill_jingqiangxi
+  sfx: skillSound:06_2_003
+  vfx: skillVfx:06_2_011
+- id: skills.skill_wuyixuan
+  target:
+    kind: skills
+    id: skill_wuyixuan
+  sfx: skillSound:06_1_002
+  vfx: skillVfx:06_1_008
+- id: skills.skill_eqiming
+  target:
+    kind: skills
+    id: skill_eqiming
+  sfx: skillSound:06_2_002
+  vfx: skillVfx:06_2_011
+- id: skills.skill_yuhua
+  target:
+    kind: skills
+    id: skill_yuhua
+  # 原声 06_4_001 缺失，沿用同特效的纱翼音效。
+  sfx: skillSound:06_3_003
+  vfx: skillVfx:06_3_015
+- id: skills.skill_efeiwu
+  target:
+    kind: skills
+    id: skill_efeiwu
+  sfx: skillSound:06_1_003
+  vfx: skillVfx:06_1_008
+- id: skills.skill_xifuzhili
+  target:
+    kind: skills
+    id: skill_xifuzhili
+  sfx: skillSound:12688
+  vfx: skillVfx:04_2_002
+- id: skills.skill_xuanyi
+  target:
+    kind: skills
+    id: skill_xuanyi
+  sfx: skillSound:06_3_002
+  vfx: skillVfx:06_3_015
+- id: skills.skill_jufengzhichao
+  target:
+    kind: skills
+    id: skill_jufengzhichao
+  sfx: skillSound:06_3_003
+  vfx: skillVfx:06_3_015
+- id: skills.skill_yueyixi
+  target:
+    kind: skills
+    id: skill_yueyixi
+  sfx: skillSound:06_2_002
+  vfx: skillVfx:06_2_011
+- id: skills.skill_baofazhiming
+  target:
+    kind: skills
+    id: skill_baofazhiming
+  sfx: skillSound:06_3_001
+  vfx: skillVfx:06_3_015
+- id: species.pet_tete
+  target:
+    kind: species
+    id: pet_tete
+  icon: icon:pet_tete
+  portrait: portrait:pet_tete
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_tete
+    fallback: portrait:pet_tete
+  cry: petSound:num:399
+- id: species.pet_temi
+  target:
+    kind: species
+    id: pet_temi
+  icon: icon:pet_temi
+  portrait: portrait:pet_temi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_temi
+    fallback: portrait:pet_temi
+  cry: petSound:num:400
+- id: species.pet_temiti
+  target:
+    kind: species
+    id: pet_temiti
+  icon: icon:pet_temiti
+  portrait: portrait:pet_temiti
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_temiti
+    fallback: portrait:pet_temiti
+  cry: petSound:num:401

@@ -1,3 +1,4 @@
+import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
 import { beginRecall } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
@@ -68,6 +69,7 @@ import {
 
 import { exits, schedule, chapterFor } from '../packages/expedition/src/world/schedule'
 import { encounterFor, grow } from '../packages/expedition/src/world/roster'
+import { treasureEligible } from '../packages/expedition/src/standard/treasure'
 
 setGlobalLogger({ debug() {}, info() {}, warn: console.warn, error: console.error })
 const { values, positionals } = parseArgs({
@@ -78,6 +80,7 @@ const { values, positionals } = parseArgs({
     'guardian-journey-only': { type: 'boolean' },
     'phantom-only': { type: 'boolean' },
     'experience-only': { type: 'boolean', default: false },
+    'event-samples': { type: 'string' },
     'trial-input': { type: 'string' },
     'schedules-only': { type: 'boolean', default: false },
     'targeted-only': { type: 'boolean' },
@@ -287,6 +290,16 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
+    if (e.loaners) {
+      const result = roundTrip(content, await fight(host, content, c))
+      assert.equal(result.run.wins, c.run.wins)
+      assert.deepEqual(result.run.team, c.run.team)
+      assert.deepEqual(result.profile, c.profile)
+      const road = roadWindow(content, result)
+      road.actions.execute(road.choose(result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
+      c = roundTrip(content, road.actions.checkpoint.state)
+      continue
+    }
     const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
     if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
     trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
@@ -522,6 +535,12 @@ function checkSchedules(
   const rare = new Set<string>()
   const encounters = new Set<string>()
   const wild = new Set<string>()
+  const seenLeaders = new Set<string>()
+  const southernLeaders = new Map([
+    ['bug', ['pet_temiti', 'skill_yuhua', 'skill_eqiming']],
+    ['psychic', ['pet_fanerni', 'skill_wujinzhiyuan', 'skill_shinengyazhi']],
+    ['shadow', ['pet_salaier', 'skill_shijianwane', 'skill_xiaomodunxie']],
+  ])
   const opponents = new Map<string, ReturnType<typeof encounterFor>>()
   const stories = world.spec.stories.map(s => s.id)
   for (let i = 0; i < 128; i++) {
@@ -548,6 +567,17 @@ function checkSchedules(
       }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
+        const expected = stop.kind === 'leader' && southernLeaders.get(stop.region)
+        if (expected) {
+          const [species, ...moves] = expected
+          assert.deepEqual(
+            e.enemies.map(m => m.species),
+            [species],
+          )
+          assert(e.capture && moves.every(id => e.enemies[0].skills.includes(id)), species)
+          assert(treasureEligible(content, e, wins + 1), species)
+          seenLeaders.add(stop.region)
+        }
         if (battles.length === wins) battles.push(e)
         for (const enemy of e.enemies) {
           opponents.set(content.index.getSpecies(enemy.species).element, e)
@@ -568,6 +598,7 @@ function checkSchedules(
   full.summarize()
   verifyTrialRoutes(content, opponents, relations)
   assert.deepEqual(visited, new Set(world.spec.regions.map(r => r.id)))
+  assert.deepEqual(seenLeaders, new Set(southernLeaders.keys()))
   assert(rare.has('pet_aodaili') && rare.has('pet_heben'))
   const guide = collectionGuide(content, standardCampaign(content, 'guide').profile)
   assert.equal(guide.length, content.families.length)
@@ -647,6 +678,7 @@ async function main(root: string) {
       env.content.effectIds,
       env.authoring?.effectMarkRelations,
     )
+    if (values['event-samples'] !== undefined) return sampleEvents(content, Number(values['event-samples']))
     if (values['trial-input']) {
       const locale = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN']
       await writeFile(

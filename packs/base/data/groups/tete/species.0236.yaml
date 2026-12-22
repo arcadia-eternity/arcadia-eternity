@@ -1,0 +1,165 @@
+- id: pet_tete
+  num: 399
+  element: Bug
+  baseStats:
+    hp: 80
+    atk: 121
+    spa: 118
+    def: 108
+    spd: 108
+    spe: 110
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 10
+    - 12
+  weightRange:
+    - 5
+    - 10
+  learnable_skills:
+    - skill_id: skill_chongding
+      level: 1
+      hidden: false
+    - skill_id: skill_jiaotu
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu_chong
+      level: 10
+      hidden: false
+    - skill_id: skill_chongnu
+      level: 15
+      hidden: false
+    - skill_id: skill_shayi
+      level: 20
+      hidden: false
+  ability:
+    - mark_ability_chongjia
+  emblem:
+    - mark_emblem_eci
+- id: pet_temi
+  num: 400
+  element: Bug
+  baseStats:
+    hp: 120
+    atk: 151
+    spa: 148
+    def: 133
+    spd: 133
+    spe: 135
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 28
+    - 34
+  weightRange:
+    - 19
+    - 24
+  learnable_skills:
+    - skill_id: skill_chongding
+      level: 1
+      hidden: false
+    - skill_id: skill_jiaotu
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu_chong
+      level: 10
+      hidden: false
+    - skill_id: skill_chongnu
+      level: 15
+      hidden: false
+    - skill_id: skill_shayi
+      level: 20
+      hidden: false
+    - skill_id: skill_quanliyiji
+      level: 25
+      hidden: false
+    - skill_id: skill_qunechongfeng
+      level: 30
+      hidden: false
+    - skill_id: skill_jingqiangxi
+      level: 35
+      hidden: false
+    - skill_id: skill_wuyixuan
+      level: 40
+      hidden: false
+  ability:
+    - mark_ability_chongjia
+  emblem:
+    - mark_emblem_eci
+- id: pet_temiti
+  num: 401
+  element: Bug
+  baseStats:
+    hp: 180
+    atk: 181
+    spa: 178
+    def: 158
+    spd: 158
+    spe: 160
+  genderRatio:
+    - 10
+    - 0
+  heightRange:
+    - 61
+    - 66
+  weightRange:
+    - 58
+    - 63
+  learnable_skills:
+    - skill_id: skill_chongding
+      level: 1
+      hidden: false
+    - skill_id: skill_jiaotu
+      level: 5
+      hidden: false
+    - skill_id: skill_tisu_chong
+      level: 10
+      hidden: false
+    - skill_id: skill_chongnu
+      level: 15
+      hidden: false
+    - skill_id: skill_shayi
+      level: 20
+      hidden: false
+    - skill_id: skill_quanliyiji
+      level: 25
+      hidden: false
+    - skill_id: skill_qunechongfeng
+      level: 30
+      hidden: false
+    - skill_id: skill_jingqiangxi
+      level: 35
+      hidden: false
+    - skill_id: skill_wuyixuan
+      level: 40
+      hidden: false
+    - skill_id: skill_eqiming
+      level: 45
+      hidden: false
+    - skill_id: skill_yuhua
+      level: 50
+      hidden: false
+    - skill_id: skill_efeiwu
+      level: 55
+      hidden: false
+    - skill_id: skill_xifuzhili
+      level: 60
+      hidden: false
+    - skill_id: skill_xuanyi
+      level: 60
+      hidden: true
+    - skill_id: skill_jufengzhichao
+      level: 60
+      hidden: true
+    - skill_id: skill_yueyixi
+      level: 60
+      hidden: true
+    - skill_id: skill_baofazhiming
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_chongjia
+  emblem:
+    - mark_emblem_eci

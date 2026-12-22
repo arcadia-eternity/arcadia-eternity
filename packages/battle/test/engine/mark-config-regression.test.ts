@@ -1088,6 +1088,32 @@ it('诅咒对水系抽到溺水时不附加异常，也不重抽', () => {
   expect(opponent.activePet.marks.filter(mark => mark.tags.includes('status'))).toHaveLength(0)
 })
 
+it.each(['pet_xiuxiu', 'pet_aoluo'])('基础包干裂对 %s 按回合扣血、降低命中，风系免疫', species => {
+  const { battle, owner, use } = petBattle(species, ['skill_qili'])
+  const pet = owner.activePet
+  const accuracy = pet.actualStat.accuracy
+  const hp = pet.currentHp
+  const mark = officialMark('mark_ganlie')
+  expect(mark.tags).toContain('status')
+  const event = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, pet.skills[0]!)
+  addMark(new AddMarkContext(event, pet, mark))
+  const immune = species === 'pet_aoluo'
+  expect(hasMark(owner, mark.id)).toBe(!immune)
+  expect(pet.actualStat.accuracy).toBe(accuracy - (immune ? 0 : 10))
+  const loss = immune ? 0 : Math.floor((pet.stat.maxHp * 13) / 100)
+  for (let turn = 1; turn <= 4; turn++) {
+    if (turn === 2) {
+      use('skill_qili')
+      expect(pet.currentHp).toBe(hp - loss)
+    }
+    waitTurn(battle)
+    expect(pet.currentHp).toBe(hp - Math.min(turn, 3) * loss)
+    expect(pet.actualStat.accuracy).toBe(accuracy - (!immune && turn < 3 ? 10 : 0))
+  }
+  expect(hasMark(owner, mark.id)).toBe(false)
+  expect(pet.actualStat.accuracy).toBe(accuracy)
+})
+
 it('uses the explicit 60 stacks of Bleed from skill_lirenshabao', () => {
   const { battle, opponent, use } = petBattle('pet_ailudake', ['skill_lirenshabao'])
   use('skill_lirenshabao', undefined, false)

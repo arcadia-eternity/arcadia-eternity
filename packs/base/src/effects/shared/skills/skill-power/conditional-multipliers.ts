@@ -17,6 +17,10 @@ import { afterOpponentSkill } from '../skill-queries'
 
 export function buildConditionalMultipliers() {
   return defineEffects({
+    effect_skill_power_4x_if_owner_has_status: multiplySkillPower(
+      4,
+      targets.ownerMarks.byMark({ tag: 'status' }).condition(checks.exists()),
+    ),
     effect_skill_power_2x_if_height_above_100: multiplySkillPower(2, above(ownerPetValues.height, 100)),
     effect_skill_power_2x_if_height_gt_opponent: multiplySkillPower(
       2,

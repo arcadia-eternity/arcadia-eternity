@@ -54,7 +54,7 @@
 - id: mark_jiejie
   effect:
     - effect_mark_immune_stage_debuff
-    - effect_mark_immune_status_if_has_xiangjiao
+    - effect_mark_immune_exceptional_if_has_xiangjiao
   config:
     duration: 3
     durationClock:

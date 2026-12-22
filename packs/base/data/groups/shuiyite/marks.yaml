@@ -30,8 +30,6 @@
     maxStacks: 1
     destroyable: true
     keepOnSwitchOut: true
-  tags:
-    - status
   effect:
     - effect_mark_increase_critical_damage_taken_50
 - id: mark_shuizhilingyu

@@ -52,12 +52,21 @@ it('allows only content-addressed bundled archives through the desktop protocol'
   expect(request).toHaveBeenCalledTimes(1)
 })
 
-it('shares the verified Seven Purgatories archive between expedition and shipped environments', async () => {
+it('loads the exact Seven Purgatories archive for expedition and each official recipe', async () => {
   const pin = recipe.extensions.find(row => row.namespace === 'seven-purgatories-community')!
   const shipped = (await import('../../../../pack-loader/src/npm/shipped/lock.json')).default
-  expect(shipped.packages.find(row => row.namespace === pin.namespace)).toMatchObject(pin)
+  const current = (await import('../../../../../packs/environment-default/package.json')).default
+  const versions = [shipped.packages, current.arcadiaApproval.packages]
+  for (const pins of versions) {
+    const selection = pins.find(row => row.namespace === pin.namespace)!
+    const [archive] = await readEmbedded([selection])
+    const manifest = JSON.parse(new TextDecoder().decode(archive!.files.get('package.json')))
+    expect(manifest.version).toBe(selection.version)
+    expect(manifest.name).toBe(pin.name)
+  }
   const archives = (await readEmbeddedArchives()).filter(row => row.namespace.startsWith(pin.namespace))
   expect(archives).toHaveLength(1)
+  expect('sha512-' + createHash('sha512').update(archives[0]!.bytes).digest('base64')).toBe(pin.integrity)
   const [pack] = await readEmbedded([pin])
   const groups = JSON.parse(new TextDecoder().decode(pack!.files.get('dist/content-groups.json')))
   expect(groups.relations).toHaveLength(14)

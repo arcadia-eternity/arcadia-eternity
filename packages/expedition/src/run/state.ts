@@ -19,9 +19,11 @@ export const encounter = z
     invitation: z.boolean().optional(),
     trainer: z.enum(trainerRoles).optional(),
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
+    loaners: team.optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
   })
+  .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
@@ -36,7 +38,13 @@ const phase = z.discriminatedUnion('kind', [
     hidden: id.optional(),
     attempt: count,
   }),
-  z.strictObject({ kind: z.literal('recruit'), target: member, attempt: count, hidden: id.optional() }),
+  z.strictObject({
+    kind: z.literal('recruit'),
+    target: member,
+    attempt: count,
+    hidden: id.optional(),
+    gift: z.strictObject({ region: id, location: id }).optional(),
+  }),
   z.strictObject({
     kind: z.literal('reward'),
     round: count,
@@ -117,6 +125,27 @@ export const runSchema = z
       .optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),
+    trialPlan: z.strictObject({ id, at: count.max(55), battle: count.max(55) }).optional(),
+    trialBooking: contract.optional(),
+    storyFlags: z
+      .array(id)
+      .max(56)
+      .refine(keys => new Set(keys).size === keys.length)
+      .optional(),
+    eventPage: z
+      .strictObject({
+        id,
+        campDreams: z.literal(true).optional(),
+        wins: count.max(55),
+        path: z.array(id).min(1).max(4),
+      })
+      .optional(),
+    eventPace: z
+      .strictObject({
+        gap: count.max(58),
+        history: z.array(z.enum(['story', 'guest', 'challenge', 'service'])).max(56),
+      })
+      .optional(),
     seenEvents: z
       .array(id)
       .max(56)
@@ -141,9 +170,13 @@ export const runSchema = z
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
     merchantVisitedAt: count.max(56).optional(),
-    visit: z.strictObject({ wins: count.max(56), id, choice: id }).optional(),
+    visit: z
+      .strictObject({ wins: count.max(56), id, choice: id, result: z.enum(['won', 'lost']).optional() })
+      .optional(),
     missed: z.strictObject({ wins: count.max(56), species: id }).optional(),
-    dream: z.strictObject({ wins: count.max(48), species: id, source: count.max(48) }).optional(),
+    dream: z
+      .strictObject({ wins: count.max(48), species: id, source: z.union([count.max(48), z.literal('camp')]) })
+      .optional(),
     team,
     lead: z.nanoid(),
     coins: count,
@@ -185,6 +218,16 @@ export function openingMember(run: Run): Member | undefined {
 export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
 export type Campaign = z.infer<typeof campaignSchema>
 export type Journey = Campaign & { run: Run }
+export function enterBattle(c: Journey, input: Encounter): Journey {
+  const e = encounter.parse(input)
+  if (c.run.phase.kind !== 'road' || (e.kind === 'final') !== (c.run.wins === standardLength - 1))
+    throw Error('Unexpected encounter')
+  if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
+  const ids = new Set(c.run.team.map(m => m.id))
+  if (e.enemies.some(m => ids.has(m.id))) throw Error('Duplicate participant')
+  const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run
+  return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
+}
 export function journey(c: Campaign): Journey {
   if (!c.run) throw Error('No current expedition')
   return { ...c, run: c.run }

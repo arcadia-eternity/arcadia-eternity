@@ -30,7 +30,23 @@ export function reserve(run: Run, id: string, choice: string, booking: Booking) 
 }
 
 export function validateContract(content: ExpeditionContent, world: World, run: Run) {
-  const record = run.contract
+  validateBooking(content, world, run, run.contract)
+  const trial = run.trialBooking
+  if (!trial) return
+  const [stage] = trial.stages
+  const region = run.path?.[chapterFor(trial.since)]
+  if (
+    !region ||
+    !content.events.some(e => e.id === trial.id && e.trial?.region === region) ||
+    trial.stages.length !== 1 ||
+    !stage.challenge ||
+    stage.recruit !== world.region(region).trial?.species ||
+    run.contract?.stages.some(s => s.at === stage.at)
+  )
+    throw Error('Invalid regional trial')
+  validateBooking(content, world, run, trial)
+}
+function validateBooking(content: ExpeditionContent, world: World, run: Run, record: Run['contract']) {
   if (!record) return
   const { digest, ...data } = record
   if (!content.events.some(e => e.id === record.id) || record.since > run.wins || fingerprint(run, data) !== digest)
@@ -68,13 +84,23 @@ export function validateContract(content: ExpeditionContent, world: World, run: 
   }
 }
 export function due(run: Run) {
-  return run.contract?.stages.find(s => s.at === run.wins)
+  return run.trialBooking?.stages.find(s => s.at === run.wins) ?? run.contract?.stages.find(s => s.at === run.wins)
 }
 export function reservation(run: Run) {
-  const record = run.contract
+  const regular = upcoming(run, run.contract)
+  const trial = upcoming(run, run.trialBooking)
+  return trial && (!regular || trial.remaining < regular.remaining) ? trial : regular
+}
+function upcoming(run: Run, record: Run['contract']) {
   const pending = record?.stages.find(s => s.at >= run.wins)
   if (!record || !pending) return
-  return { id: record.id, stage: pending, arrived: pending.at === run.wins, remaining: pending.at - run.wins }
+  return {
+    trial: record === run.trialBooking,
+    id: record.id,
+    stage: pending,
+    arrived: pending.at === run.wins,
+    remaining: pending.at - run.wins,
+  }
 }
 
 export function reservedStop(world: World, run: Run): Stop | undefined {
@@ -105,7 +131,7 @@ export function promisedMember(content: ExpeditionContent, run: Run) {
 }
 export function resolveContract(content: ExpeditionContent, prior: Run, current: Journey) {
   const s = due(prior)
-  const p = prior.contract
+  const p = reservation(prior)?.trial ? prior.trialBooking : prior.contract
   if (!s || !p) return current
   const reward = content.events.find(e => e.id === p.id)?.reward
   const next = reward?.(current, p.stages.indexOf(s), s, content) ?? current

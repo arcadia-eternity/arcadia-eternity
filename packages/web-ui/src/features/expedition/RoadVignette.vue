@@ -12,6 +12,7 @@ import { usePreferredReducedMotion } from '@vueuse/core'
 const settings = useGameSettingStore()
 const props = defineProps<{
   scene: Scenery
+  cast?: readonly string[]
   title: string
   text: string
   speakerName?: string
@@ -20,6 +21,15 @@ const props = defineProps<{
   fullscreen?: boolean
   showOptionsImmediately?: boolean
 }>()
+const cast = computed(() => props.cast ?? props.scene.cast ?? (props.scene.species ? [props.scene.species] : []))
+const actors = computed(() => [...(props.scene.companions ?? []), ...(props.scene.actor ? [props.scene.actor] : [])])
+const ensemble = computed(() => actors.value.length + cast.value.length > 1)
+function portraitStyle(id: string, index: number) {
+  const layout = props.scene.portraits?.[id]
+  const left = layout?.facing ? layout.facing === 'left' : index >= (actors.value.length + cast.value.length) / 2
+  // Mirror the slot, keeping the package's source-direction correction on the image.
+  return { scale: left ? '-1 1' : '1', height: (layout?.scale ?? 1) * 100 + '%' }
+}
 const line = ref(0)
 const panel = ref<HTMLElement>()
 onMounted(() => {
@@ -56,13 +66,35 @@ const { url: aura } = useMediaImage(
     :aria-label="interactive ? title : undefined"
     :class="[
       scene.mood,
-      { fullscreen, illustrated: scene.actor || scene.species, animated: settings.battleMotion === 'standard' },
+      {
+        fullscreen,
+        ensemble,
+        illustrated: actors.length || cast.length,
+        animated: settings.battleMotion === 'standard',
+      },
     ]"
   >
     <img v-if="url" class="setting" :src="url" alt="" />
     <span v-if="aura" class="radiance" :style="{ backgroundImage: 'url(' + aura + ')' }" aria-hidden="true" />
-    <ExpeditionImage v-if="scene.actor" class="speaker" :asset="scene.actor" alt="" />
-    <PartnerArt v-else-if="scene.species" class="speaker" :species="scene.species" />
+    <div v-if="ensemble" class="portraits">
+      <ExpeditionImage
+        v-for="(actor, index) in actors"
+        :style="portraitStyle(actor, index)"
+        :key="actor"
+        class="speaker"
+        :asset="actor"
+        alt=""
+      />
+      <PartnerArt
+        v-for="(species, index) in cast"
+        :style="portraitStyle(species, actors.length + index)"
+        :key="species"
+        class="speaker"
+        :species="species"
+      />
+    </div>
+    <ExpeditionImage v-else-if="actors.length" class="speaker" :asset="actors[0]" alt="" />
+    <PartnerArt v-else-if="cast.length" class="speaker" :species="cast[0]" />
     <div class="dialogue">
       <ExpeditionImage v-if="scene.prop" class="relic" :asset="scene.prop" alt="" />
       <div class="dialogue-copy">
@@ -192,6 +224,9 @@ h3 {
   .animated .speaker {
     animation: enter 0.37s ease-out;
   }
+  .animated .portraits .speaker {
+    animation-name: appear;
+  }
   .animated .setting {
     animation: pan 2.6s ease-out;
   }
@@ -205,6 +240,11 @@ h3 {
     background: linear-gradient(110deg, transparent 50%, #e5fbff);
     opacity: 0;
     animation: bolt 0.5s ease-out;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 @keyframes enter {
@@ -295,6 +335,43 @@ h3 {
   width: min(64%, 580px);
   top: 0;
   right: 4%;
+}
+.portraits {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 2%;
+  width: 100%;
+  min-height: 120px;
+  padding-inline: 4%;
+}
+.portraits .speaker {
+  position: static;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  object-position: bottom;
+}
+.portraits .partner-art {
+  display: flex;
+}
+.portraits :deep(.partner-art img) {
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  object-position: bottom;
+}
+.ensemble.vignette {
+  display: grid;
+  grid-template-rows: minmax(120px, 1fr) auto;
+  align-items: stretch;
+}
+.ensemble .dialogue {
+  width: 100%;
+}
+.ensemble .portraits {
+  height: 100%;
+  contain: size;
 }
 .fullscreen .dialogue {
   width: 100%;

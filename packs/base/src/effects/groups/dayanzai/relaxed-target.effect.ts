@@ -20,7 +20,7 @@ import { chanceToMarkOnHit, markFactor, markOnHit } from '../../shared/marks/app
 import { opponentHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { consecutiveUses } from '../../shared/skills/consecutive-uses'
 import { addSkillPower } from '../../shared/skills/power'
-import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 import { nonStatusSkillUse, skillCategory } from '../../shared/skills/skill-queries'
 
 const uses = defineEffectState({ id: 'base:periodic-skill-hit-count', type: 'number', default: 0 })
@@ -40,11 +40,28 @@ function boostPartner(species: string, stat: 'def' | 'spd') {
   }
 }
 
-function everyHit(period: number, apply: Action): Action {
-  return actions.sequence(
-    ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % period),
-    actions.choose(ctx => ctx.getEffectState(uses) === 0, apply),
-  )
+// Count a paid or free cast once, before accuracy rolls. Resolve the bonus only on its normal hit event.
+function everyUse(
+  period: number,
+  trigger:
+    EffectTrigger.BeforeHit | EffectTrigger.OnHit | EffectTrigger.OnDamage | EffectTrigger.OnBeforeCalculateDamage,
+  apply: Action,
+) {
+  return {
+    triggers: [EffectTrigger.AfterUseSkillCheck, trigger] as const,
+    when: conditions.selfUsesSkill,
+    apply: actions.choose(
+      ctx => ctx.trigger === EffectTrigger.AfterUseSkillCheck,
+      ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % period),
+      actions.choose(
+        ctx =>
+          ctx.getEffectState(uses) === 0 &&
+          ((ctx.trigger !== EffectTrigger.OnDamage && ctx.trigger !== EffectTrigger.OnBeforeCalculateDamage) ||
+            nonEffectStrikeDamage(ctx)),
+        apply,
+      ),
+    ),
+  }
 }
 
 @effectGroup({ id: 'relaxed-target-and-periodic-hits' })
@@ -102,22 +119,21 @@ export class RelaxedTarget {
           return count > 0 && count % 3 === 0
         },
       ),
-      effect_skill_lower_spd_every_third_use: beforeSkillHit(
-        everyHit(3, targets.skillTarget.apply(ops.changeStatStage('spd', -1))),
+      effect_skill_lower_spd_every_third_use: everyUse(
+        3,
+        EffectTrigger.BeforeHit,
+        targets.skillTarget.apply(ops.changeStatStage('spd', -1)),
       ),
-      effect_skill_lower_def_every_third_use: beforeSkillHit(
-        everyHit(3, targets.skillTarget.apply(ops.changeStatStage('def', -1))),
+      effect_skill_lower_def_every_third_use: everyUse(
+        3,
+        EffectTrigger.BeforeHit,
+        targets.skillTarget.apply(ops.changeStatStage('def', -1)),
       ),
-      effect_skill_add_50_damage_every_second_use: {
-        triggers: [EffectTrigger.OnBeforeCalculateDamage, EffectTrigger.OnHit],
-        when: ctx =>
-          conditions.selfUsesSkill(ctx) && (ctx.trigger === EffectTrigger.OnHit || nonEffectStrikeDamage(ctx)),
-        apply: actions.choose<EffectTrigger.OnBeforeCalculateDamage | EffectTrigger.OnHit>(
-          ctx => ctx.trigger === EffectTrigger.OnHit,
-          ctx => ctx.ops.setEffectState(uses, (ctx.getEffectState(uses) + 1) % 2),
-          actions.choose(ctx => ctx.getEffectState(uses) === 1, changeDamageAmount(50)),
-        ),
-      },
+      effect_skill_add_50_damage_every_second_use: everyUse(
+        2,
+        EffectTrigger.OnBeforeCalculateDamage,
+        changeDamageAmount(50),
+      ),
       effect_skill_raise_priority_1_every_third_use: {
         triggers: [EffectTrigger.BeforeSort, EffectTrigger.OnSkillAttempt],
         when: conditions.selfUsesSkill,
@@ -135,25 +151,37 @@ export class RelaxedTarget {
         when: conditions.all(conditions.selfUsesSkill, conditions.chance(15)),
         apply: contexts.skillUse.property('priority').apply(ops.add(1)),
       },
-      effect_skill_drain_quarter_every_second_use: {
-        triggers: [EffectTrigger.OnDamage],
-        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: everyHit(2, owner.apply(ops.lifesteal(25))),
-      },
+      effect_skill_drain_quarter_every_second_use: everyUse(2, EffectTrigger.OnDamage, owner.apply(ops.lifesteal(25))),
       effect_skill_add_40_damage_if_frightened: skillDamageBonus(40, frightened),
       effect_skill_add_40_damage_if_relaxed: skillDamageBonus(40, hasRelaxed),
       effect_skill_gain_15_crit_if_relaxed: afterSkillCheck(contexts.skillUse.apply(ops.addCritRate(15)), hasRelaxed),
-      effect_skill_raise_atk_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('atk', 1)))),
-      effect_skill_raise_spd_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('spd', 1)))),
-      effect_skill_raise_def_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('def', 1)))),
+      effect_skill_raise_atk_every_second_use: everyUse(
+        2,
+        EffectTrigger.BeforeHit,
+        owner.apply(ops.changeStatStage('atk', 1)),
+      ),
+      effect_skill_raise_spd_every_second_use: everyUse(
+        2,
+        EffectTrigger.BeforeHit,
+        owner.apply(ops.changeStatStage('spd', 1)),
+      ),
+      effect_skill_raise_def_every_second_use: everyUse(
+        2,
+        EffectTrigger.BeforeHit,
+        owner.apply(ops.changeStatStage('def', 1)),
+      ),
       effect_skill_sure_hit_if_relaxed: afterSkillCheck(sureHit, hasRelaxed),
       effect_skill_add_mark_opponent_shihua_5_percent: chanceToMarkOnHit(targets.skillTarget, stone, 5),
       effect_skill_gain_10_crit_if_frightened: afterSkillCheck(
         contexts.skillUse.apply(ops.addCritRate(10)),
         frightened,
       ),
-      effect_skill_raise_spa_every_second_use: beforeSkillHit(everyHit(2, owner.apply(ops.changeStatStage('spa', 1)))),
-      effect_skill_heal_34_percent_every_third_use: onSkillHit(everyHit(3, owner.apply(ops.healByMaxHp(34)))),
+      effect_skill_raise_spa_every_second_use: everyUse(
+        2,
+        EffectTrigger.BeforeHit,
+        owner.apply(ops.changeStatStage('spa', 1)),
+      ),
+      effect_skill_heal_34_percent_every_third_use: everyUse(3, EffectTrigger.OnHit, owner.apply(ops.healByMaxHp(34))),
     })
   }
 }

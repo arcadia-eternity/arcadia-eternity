@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { openingMember, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import { joiningMember, openingMember, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
 import ExpeditionBag from './ExpeditionBag.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
@@ -17,7 +17,9 @@ const hasVacancy = computed(() => props.run.team.length < 6)
 const selecting = ref(false)
 const selected = ref('')
 const outgoing = computed(() => props.run.team.find(m => m.id === selected.value))
-const incoming = computed(() => (props.run.phase.kind === 'recruit' ? props.run.phase.target : undefined))
+const incoming = computed(() =>
+  props.run.phase.kind === 'recruit' ? joiningMember(props.content, props.run.phase.target) : undefined,
+)
 const nextLead = computed(() => {
   if (!incoming.value || !selected.value) return
   const { run } = props
@@ -59,11 +61,11 @@ function supplies() {
     <div class="target">
       <PetIcon
         class="portrait"
-        :id="data.getSpecies(run.phase.target.species)?.num"
-        :species="data.getSpecies(run.phase.target.species)"
+        :id="data.getSpecies((incoming ?? run.phase.target).species)?.num"
+        :species="data.getSpecies((incoming ?? run.phase.target).species)"
       />
       <div>
-        {{ run.phase.target.name }}<small>Lv.{{ run.phase.target.level }}</small>
+        {{ (incoming ?? run.phase.target).name }}<small>Lv.{{ run.phase.target.level }}</small>
         <small v-if="run.phase.hidden"
           >{{ run.phase.kind === 'recruit' ? '解锁隐技' : '隐技' }} · {{ skillName(run.phase.hidden) }}</small
         >
@@ -72,9 +74,11 @@ function supplies() {
     <h2>
       {{
         run.phase.kind === 'recruit'
-          ? run.phase.attempt === 0
-            ? '邀战胜利'
-            : '捕捉成功'
+          ? run.phase.gift
+            ? '新伙伴'
+            : run.phase.attempt === 0
+              ? '邀战胜利'
+              : '捕捉成功'
           : run.phase.attempt
             ? '捕捉失败'
             : '捕捉'

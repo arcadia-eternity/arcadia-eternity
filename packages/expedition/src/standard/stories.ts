@@ -35,7 +35,7 @@ export const stories: readonly Scenario[] = [
     id: 'joseph',
     background: 'bg:universe',
     title: '精灵王的试炼',
-    hint: '氏族王魄与能源之树产生了共鸣。',
+    hint: '能源之树上浮现出星阵。',
     warning: '约瑟的震世逆空波能穿透护盾。',
     rare: [
       [90, '微光湖畔'],

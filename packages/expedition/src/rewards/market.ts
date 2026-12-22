@@ -5,8 +5,6 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
 import { counters, merchantSlot, visitingMerchant, type Counter } from './counters'
-import { reservation } from '../world/contracts'
-import { grassReward } from '../world/events'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
@@ -487,7 +485,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function leave(c: Journey): Journey {
     // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
     const run = { ...c.run }
-    if (run.contract && !reservation(run)) delete run.contract
+    if (run.contract && !run.contract.stages.some(s => s.at >= run.wins)) delete run.contract
+    if (run.trialBooking && !run.trialBooking.stages.some(s => s.at >= run.wins)) delete run.trialBooking
     return {
       ...c,
       run: {
@@ -622,15 +621,6 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       return canReroll(c) && key !== board.treasure && board.free.includes(key) && board.free.length > 1
     },
   })
-  const clue = phase(initial.run).merchant ? undefined : grassReward(content, initial)
-  const track = defineAction(
-    'market.track',
-    z.tuple([]),
-    (c: Journey) => resolveFree(c, grassReward(content, c)!.apply(c)),
-    {
-      canExecute: (c: Journey) => !c.run.recall && offers(c.run).free.length > 0 && !!clue && !!grassReward(content, c),
-    },
-  )
   function redrawn(c: Journey, key: string) {
     const p = phase(c.run)
     if (p.redrawUsed || c.run.recall || !content.companions.benefits(c.run).redraw) return
@@ -677,13 +667,11 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       sequence: phase(initial.run).sequence,
       state: initial,
     },
-    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, track, redraw],
+    [take, pass, buy, reroll, keepAndReroll, lockQuality, preserve, redraw],
     s => s.run.phase.kind !== 'reward',
   )
   return {
     actions,
-    clue,
-    track,
     redraw,
     take,
     pass,

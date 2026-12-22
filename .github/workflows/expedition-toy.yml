@@ -4,6 +4,7 @@ run-name: Toy preview · ${{ inputs.release_tag || github.ref_name }} · ${{ git
 on:
   push:
     branches: [main, codex/expedition-release]
+    paths-ignore: [releases/**]
   workflow_dispatch:
     inputs:
       release_tag:

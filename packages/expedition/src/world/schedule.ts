@@ -29,6 +29,13 @@ export function exits(world: World, seed: string, path: string[], all = false) {
 }
 export function routeExits(world: World, run: Run, path: string[], all: boolean) {
   const options = exits(world, run.seed, path, all)
+  if (
+    path.at(-1) === 'grass' &&
+    run.storyFlags?.includes('friendship-pollen') &&
+    !options.includes('water') &&
+    exits(world, run.seed, path, true).includes('water')
+  )
+    options.push('water')
   if (run.routeErrand?.chapter !== path.length) return options
   const target = run.routeErrand.kind === 'ice' ? 'ice' : 'grass'
   return !options.includes(target) && exits(world, run.seed, path, true).includes(target)
@@ -36,7 +43,7 @@ export function routeExits(world: World, run: Run, path: string[], all: boolean)
     : options
 }
 
-// Chapters are zero based. New regional trials unlock after the first 20 wins.
+// Chapters are zero-based. New regional trials start in the third region.
 export const firstTrialChapter = 2
 
 export function chapterFor(wins: number) {
@@ -236,7 +243,12 @@ function routeStops(world: World, position: Position, path: string[], restoring:
       {
         ...wild,
         ordinary: false,
-        location: '精灵梦境',
+        location:
+          position.dream.source === 'camp'
+            ? position.dream.species === 'pet_gusi'
+              ? '小小葵的梦境'
+              : '乌达的梦境'
+            : '精灵梦境',
         id: world.name(position.dream.species),
         roster: [position.dream.species],
       },

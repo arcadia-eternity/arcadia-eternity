@@ -147,6 +147,9 @@ export async function updateOfficialEnvironments(signal: AbortSignal) {
     } finally {
       done()
     }
+  } else {
+    const { refreshBrowserRecipes } = await import('@/services/browserWorkshopLibrary')
+    await refreshBrowserRecipes(signal)
   }
   signal.throwIfAborted()
 }

@@ -197,8 +197,18 @@ export function regionRecovery(content: ExpeditionContent, run: Run): Run {
 // Level-up items and battles use exactly the same evolution and move rules.
 export function advanceMember(content: ExpeditionContent | undefined, m: Member, total: number): Member {
   const updated = withExperience(m, total)
-  const world = content?.world
-  if (!content || !world) return updated
+  return content?.world ? applyGrowth(content, m, updated) : updated
+}
+
+// Keep the encounter and collection target intact until a party slot is chosen.
+export function joiningMember(content: ExpeditionContent, target: Member): Member {
+  const next = content.world?.evolution(target.species)
+  if (!next || target.level < next.level) return target
+  return applyGrowth(content, target, { ...target })
+}
+
+function applyGrowth(content: ExpeditionContent, m: Member, updated: Member): Member {
+  const world = content.world!
   const { level } = updated
   let species = m.species
   let next = world.evolution(species)

@@ -31,3 +31,21 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/check-arcadia-engine-ranges.mjs . "${PR_BASE_SHA:?}"
+      - name: Validate channel changes against published packages
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/release-control.test.mjs
+          if ! git diff --quiet "$PR_BASE_SHA" HEAD -- releases/channels.json; then
+            node scripts/release-control.mjs check --before "$PR_BASE_SHA"
+          fi
+      - name: Summarize the proposed release order
+        continue-on-error: true
+        run: |
+          node scripts/release-control.mjs plan > "$RUNNER_TEMP/release-plan.txt"
+          {
+            echo '### 建议发行顺序'
+            echo '~~~'
+            cat "$RUNNER_TEMP/release-plan.txt"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"

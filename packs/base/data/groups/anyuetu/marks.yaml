@@ -41,8 +41,6 @@
     maxStacks: 1
     destroyable: true
     keepOnSwitchOut: false
-  tags:
-    - status
   effect:
     - effect_mark_lose_100_hp_on_next_status_skill
 - id: mark_anzhiguhuo
@@ -56,8 +54,6 @@
     keepOnSwitchOut: false
     durationClock:
       kind: globalRound
-  tags:
-    - status
   effect:
     - effect_mark_prevent_owner_healing
 - id: mark_xinlingsanman
@@ -82,8 +78,6 @@
     maxStacks: 1
     destroyable: true
     keepOnSwitchOut: false
-  tags:
-    - status
   effect:
     - effect_mark_halve_next_outgoing_attack
 - id: mark_xinlingfenli

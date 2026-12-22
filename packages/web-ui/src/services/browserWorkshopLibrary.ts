@@ -153,7 +153,12 @@ export function deleteBrowserPackage(id: string) {
 
 let initialization: Promise<void> | undefined
 
-async function initializeBrowserWorkspace() {
+export async function refreshBrowserRecipes(signal: AbortSignal) {
+  await ensureBrowserWorkspace()
+  await initializeBrowserWorkspace(signal)
+}
+
+async function initializeBrowserWorkspace(refresh?: AbortSignal) {
   const { hasPreparedWebEnvironment } = await import('./preparedWebEnvironment')
   if (!hasPreparedWebEnvironment()) return
   const db = await openLibrary()
@@ -166,18 +171,31 @@ async function initializeBrowserWorkspace() {
     })
     const { readWebInstallation, usesWebInstallation } = await import('./webInstallation')
     if (imported.length && !usesWebInstallation) return
-    const shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
+    let shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
+    if (refresh) {
+      if (!shipped?.packages) return
+      const { fetchChannelCatalog } = await import('@arcadia-eternity/content-sdk/registry-releases')
+      const recipes = await fetchChannelCatalog(
+        shipped.version,
+        undefined,
+        refresh,
+        import.meta.env.VITE_ARCADIA_RELEASE_CHANNEL,
+      )
+      refresh.throwIfAborted()
+      shipped = { ...shipped, ...recipes }
+    }
     const { newerShippedRecipe, shippedBrowserInstallations, updateShippedInstallation } =
       await import('./shippedBrowserInstallations')
     const existing: BrowserEnvironmentInfo[] = await transact('readonly', tx => tx.objectStore('environments').getAll())
     const updates = existing.flatMap(info => {
-      const receipt = newerShippedRecipe(info, shipped?.packages ?? [])
+      const receipt = newerShippedRecipe(info, shipped?.packages ?? [], refresh ? shipped?.version : undefined)
       return receipt ? [{ info, recipe: receipt.name }] : []
     })
     const missing = !imported.length || shipped?.environments?.some(doc => !imported.includes('workshop:' + doc.id))
     if (!missing && !updates.length) return
     report = automaticInstallation({ stage: 'preparing', name: '官方环境' })
     const installations = await shippedBrowserInstallations(shipped)
+    refresh?.throwIfAborted()
     if (missing) await importMissingShippedEnvironments(db, installations)
     for (const [index, { info, recipe }] of updates.entries()) {
       report({ stage: 'committing', name: info.name, completed: index, total: updates.length })

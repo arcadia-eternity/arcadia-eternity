@@ -1,5 +1,6 @@
 export { contentDependencies } from './src/npm/content-dependencies'
 export {
+  loadOfficialApproval,
   createBundledPackReader,
   canUpgradeShippedPacks,
   matchesShippedPacks,

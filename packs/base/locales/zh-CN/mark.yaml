@@ -1803,3 +1803,57 @@ mark_chaozhilingyu:
 mark_chaonenglingyu:
   name: 超能领域
   description: 自身攻击技能威力增加20点 对手攻击技能威力减少20点
+mark_chongnu:
+  name: 虫怒
+  description: 下一个技能威力增加30
+mark_eqiming:
+  name: 蛾凄鸣
+  description: 下一个非必杀技不消耗怒气
+mark_xifuzhili:
+  name: 吸附之力
+  description: 每次攻击回复造成伤害的1/4 消耗1层
+mark_baofazhiming:
+  name: 爆发之鸣
+  description: 下一个技能暴击率增加100%
+mark_yuhua:
+  name: 羽化
+  description: 特攻值提升50点
+mark_xuanyi:
+  name: 旋翼
+  description: 物防值减少50点
+mark_jinnian:
+  name: 尽念
+  description: 下一次无尽之源必使对手获得不良状态
+mark_nianzhou:
+  name: 念咒
+  description: 下一个攻击技能伤害提升50%
+mark_lingnengxukong:
+  name: 灵能虚空
+  description: 每层使虚空爆裂威力提升40点
+mark_nengyuanfengbao:
+  name: 能源风暴
+  description: 受到攻击伤害时65%弱化对手物攻或特攻1级
+mark_nianlidun:
+  name: 念力盾
+  description: 能力不能被弱化
+mark_xienian:
+  name: 邪念
+  description: 每点提升1点速度值 最多1000点
+mark_miwang:
+  name: 迷惘
+  description: 每次受到攻击伤害时物攻值减少30点 最多300点
+mark_heimu:
+  name: 黑幕
+  description: 无法主动换场
+mark_xuwei:
+  name: 虚伪
+  description: 攻击技能仅可连击1次 持续到<mark>mark_miwang</mark>消失
+mark_dixian:
+  name: 底线
+  description: 闪避所有攻击
+mark_busi_lianghuihe:
+  name: 不死
+  description: 体力至少为1点
+mark_zhuzhouweinue:
+  name: 助纣为虐
+  description: 主动换场时下一只精灵继承50%的<mark>mark_xienian</mark>

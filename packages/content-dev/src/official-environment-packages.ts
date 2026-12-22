@@ -25,7 +25,7 @@ export function resolveOfficialWorkspaceManifest(manifest: unknown, baseVersion?
     dependencies: {
       ...manifest.dependencies,
       ...(isRecord(manifest.arcadiaShippedDependencies) && manifest.arcadiaShippedDependencies),
-      [officialBasePackage]: baseVersion ?? manifest.version,
+      [officialBasePackage]: baseVersion ?? manifest.arcadiaBaseVersion ?? manifest.version,
     },
   }
 }

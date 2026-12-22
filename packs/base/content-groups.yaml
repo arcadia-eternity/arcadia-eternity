@@ -727,6 +727,18 @@ groups:
   - id: maoguai
     species:
       - pet_maoguai
+  - id: tete
+    species:
+      - pet_tete
+      - pet_temi
+      - pet_temiti
+  - id: fanni
+    species:
+      - pet_fanni
+      - pet_fanerni
+  - id: salaier
+    species:
+      - pet_salaier
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -1591,3 +1603,15 @@ relations:
     to: pet_baoxinzong
     kind: evolution
     level: 29
+  - from: pet_tete
+    to: pet_temi
+    kind: evolution
+    level: 25
+  - from: pet_temi
+    to: pet_temiti
+    kind: evolution
+    level: 45
+  - from: pet_fanni
+    to: pet_fanerni
+    kind: evolution
+    level: 30

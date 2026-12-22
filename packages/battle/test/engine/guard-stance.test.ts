@@ -12,6 +12,8 @@ import {
   SkillInstance,
   SkillPhase,
   StackStrategy,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
   UseSkillContext,
   addMark,
@@ -69,6 +71,27 @@ function fixture() {
   }
   return { battle, a, b, subject, caster, turn, raise, marks, effects }
 }
+
+it('grants guard exactly once when switching in against an already boosted opponent', async () => {
+  const { battle, a, subject, raise } = fixture()
+  const switchTo = (pet: typeof subject) => {
+    const phase = new SwitchPetPhase(new SwitchPetContext(new TurnContext(battle), a, pet))
+    phase.initialize()
+    expect(phase.execute().success).toBe(true)
+  }
+  const guards = () => subject.marks.filter(mark => mark.baseId === 'mark_kaiping' && mark.isActive)
+  try {
+    switchTo(a.team[1]!)
+    raise('atk')
+    expect(guards()).toHaveLength(0)
+    switchTo(subject)
+    expect(guards()).toHaveLength(1)
+    raise('spa')
+    expect(guards()).toHaveLength(1)
+  } finally {
+    await battle.cleanup()
+  }
+})
 
 it('gains persistent guard from an opposing positive stage and reduces only direct strikes', async () => {
   const { battle, b, subject, caster, turn, raise } = fixture()

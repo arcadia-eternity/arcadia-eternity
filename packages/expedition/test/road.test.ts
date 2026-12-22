@@ -1,7 +1,9 @@
+import { join } from '../src/standard/growthEvents'
 import { experienceAt, experienceAwards } from '../src/run/experience'
 import { expect, it } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
+  captureWindow,
   continueOrdinaryEncounter,
   checkpointFor,
   readCheckpoint,
@@ -23,9 +25,10 @@ import {
   type WorldDefinition,
   type RoadEvent,
 } from '../src'
-import { GameRng } from '@arcadia-eternity/battle/engine'
+import { regionalTrial, trialChance, trialPositions } from '../src/world/regionalTrial'
 import { identity } from '../src/run/party'
-import { eventCursor } from '../src/world/events'
+import { openSlots, reserve } from '../src/world/contracts'
+import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
 import { encounterFor, grow } from '../src/world/roster'
@@ -90,6 +93,15 @@ async function campRewards() {
   })
 }
 
+it('increases the chance after misses, cools down, and corrects for route progress', () => {
+  const pace = initialEventPace()
+  expect(eventChance(pace, 1)).toBe(5)
+  expect(eventChance({ ...pace, gap: pace.gap + 1 }, 1)).toBe(10)
+  expect(eventChance({ gap: 0, history: ['guest'] }, 45)).toBe(0)
+  expect(eventChance({ ...pace, history: ['story'] }, 10)).toBeLessThan(eventChance(pace, 10))
+  expect(eventChance(pace, 55)).toBe(100)
+})
+
 it('removes a resolved random event across chapters and restores while retaining camp', async () => {
   const { standardEvents } = await import('../src/standard/events')
   const route = registerExpedition(
@@ -104,12 +116,20 @@ it('removes a resolved random event across chapters and restores while retaining
   const c = start()
   c.run.path = roadWindow(route, c).offers[0].path
   c.run.team[0].hp = 0.5
-  c.run.wins = eventCursor(route.world!, c.run, 0)!
+  c.run.wins = openSlots(route.world!, c.run, 1).find(
+    wins => roadWindow(route, { ...c, run: { ...c.run, wins } }).event?.id === 'shelter',
+  )!
   const first = roadWindow(route, c)
   expect(first.event?.id).toBe('shelter')
   first.actions.execute(first.choose(first.event!.options[0].key))
   const saved = checkpointFor(route, owner, 1, first.actions.checkpoint.state)
   const loaded = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  expect(loaded.run.eventPace).toEqual({ gap: 0, history: ['service'] })
+  const old = structuredClone(saved)
+  delete old.campaign.run!.eventPace
+  const upgraded = journey(restore(route, owner, old).campaign)
+  expect(upgraded.run.eventPace).toEqual({ ...initialEventPace(), history: ['service'] })
+  expect(restore(route, owner, checkpointFor(route, owner, 2, upgraded)).campaign).toEqual(upgraded)
   loaded.run.wins = 10
   const camp = roadWindow(route, loaded)
   expect(camp.event?.id).toBe('camp')
@@ -117,7 +137,10 @@ it('removes a resolved random event across chapters and restores while retaining
   const after = camp.actions.checkpoint.state
   const path = camp.offers[0].path
   const run = { ...after.run, path, team: after.run.team.map(m => ({ ...m, hp: 0.5 })) }
-  run.wins = eventCursor(route.world!, run, 1)!
+  run.eventPace = { gap: 3, history: ['service'] }
+  run.wins = openSlots(route.world!, run, 11).find(
+    wins => roadWindow(route, { ...after, run: { ...run, wins, seenEvents: undefined } }).event?.id === 'shelter',
+  )!
   expect(roadWindow(route, { ...after, run }).event).toBeUndefined()
   expect(roadWindow(route, { ...after, run: { ...run, seenEvents: undefined } }).event?.id).toBe('shelter')
   expect(roadWindow(route, { ...after, run: { ...run, wins: 20 } }).event?.id).toBe('camp')
@@ -209,7 +232,9 @@ it('continues only common wild fights and uses exactly the manual road transitio
   expect(auto).toEqual(manual.actions.checkpoint.state)
   expect(auto.run.phase.kind).toBe('battle')
   expect(restore(game, owner, checkpointFor(game, owner, 1, auto)).campaign).toEqual(auto)
-  for (const state of [c, next(3), next(7), next(8), next(9), next(10), auto]) {
+  const beforeTrial = thirdChapterTrial(c)
+  expect(continueOrdinaryEncounter(game, next(8)).run.phase.kind).toBe('battle')
+  for (const state of [c, next(3), next(7), beforeTrial, next(9), next(10), auto]) {
     expect(continueOrdinaryEncounter(game, state)).toBe(state)
   }
 })
@@ -222,6 +247,42 @@ function start() {
   const profile = collect(game, newProfile('collection'), { ...choice, ivs: individualValueSpread(24) }, 'starter')
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
+
+it.each([false, true])('evolves a max-level gift on placement, full party %s', full => {
+  const route = register(spec, [
+    {
+      id: 'gift-test',
+      recruits: [{ species: 'pet_dilan', source: '湖边' }],
+      offer: ctx => ({ title: '湖边', text: '迪兰', options: [join(ctx, 'pet_dilan', '湖边', 'take', '同行')] }),
+    },
+  ])
+  const c = start()
+  c.run.path = exits(route.world!, c.run.seed, []).slice(0, 1)
+  c.run.wins = 2
+  const lead = c.run.team[0]
+  c.run.team = Array.from({ length: full ? 6 : 1 }, (_, i) => ({
+    ...lead,
+    level: 100,
+    experience: experienceAt(100),
+    id: i ? identity('party', i) : lead.id,
+  }))
+  const road = roadWindow(route, c, 'gift-test')
+  road.actions.execute(road.choose('take'))
+  const saved = checkpointFor(route, owner, 1, road.actions.checkpoint.state)
+  let next = journey(restore(route, owner, saved).campaign)
+  if (full) {
+    expect(next.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_dilan' } })
+    const swap = captureWindow(route, next)
+    swap.actions.execute(swap.recruit(lead.id))
+    next = journey(restore(route, owner, checkpointFor(route, owner, 2, swap.actions.checkpoint.state)).campaign)
+    expect(next.run.lead).toBe(next.run.team[0].id)
+  }
+  expect(next.run.team[full ? 0 : 1]).toMatchObject({
+    species: 'pet_dilante',
+    level: 100,
+    ability: index.getSpecies('pet_dilante').ability[0],
+  })
+})
 
 it('derives locked and unlocked guides from acquisition lines and actual gates', () => {
   const c = start()
@@ -313,6 +374,12 @@ it('binds route offers to the seed and checks the actual encounter before resume
   expect(() => checkpointFor(game, owner, 1, { ...next, run: { ...next.run, story: 'another' } })).toThrow(/Story/)
 })
 
+function thirdChapterTrial(c: ReturnType<typeof start>) {
+  const path: string[] = []
+  for (let i = 0; i < 3; i++) path.push(exits(world, c.run.seed, path)[0])
+  return { ...c, run: { ...c.run, path, wins: 28 } }
+}
+
 it('honors the announced uncommon site even with trainers and makes the invitation optional', () => {
   const c = start()
   const [option] = roadWindow(game, c).offers
@@ -321,12 +388,16 @@ it('honors the announced uncommon site even with trainers and makes the invitati
   expect(at(3)[0].roster).not.toEqual(at(5)[0].roster)
   expect(option.clue).toEqual({ battle: 8, location: 'pet_lanmiao', species: 'pet_lanmiao' })
   expect(at(8)[0].roster).toEqual([option.clue!.species])
-  expect(at(9).map(o => o.invitation)).toEqual([undefined, true])
+  expect(at(9).map(o => o.invitation)).toEqual([undefined])
   expect(at(10)).toEqual([option.preview])
-  const beforeTrial = { ...c, run: { ...c.run, path: option.path, wins: 8 } }
+  const beforeTrial = thirdChapterTrial(c)
+  const second = schedule(world, { ...c.run, wins: 18 }, beforeTrial.run.path.slice(0, 2))
+  expect(second.map(o => o.invitation)).toEqual([undefined])
+  const trial = schedule(world, beforeTrial.run, beforeTrial.run.path)
+  expect(trial.map(o => o.invitation)).toEqual([undefined, true])
   const saved = checkpointFor(game, owner, 9, beforeTrial)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
-  expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(at(9))
+  expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(trial)
 })
 
 it('always yields four distinct northern regions and two southern ones with a stable finale', () => {
@@ -847,11 +918,110 @@ it('exposes the selected encounter location before a player picks an option', ()
   expect(roadWindow(route, c, 'site-test').event).toMatchObject({ id: 'site-test', location: '实验室' })
 })
 
+it('honors a second-region clue already scheduled in an older save', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const route = register(
+    spec,
+    standardEvents(new Map()).filter(e => e.trial && north.includes(e.trial.region)),
+  )
+  const c = start()
+  c.run.contracts = 1
+  c.run.path = thirdChapterTrial(c).run.path.slice(0, 2)
+  const [at, battle] = openSlots(route.world!, c.run, 11)
+  const id = 'trace-' + c.run.path[1]
+  c.run.wins = at
+  expect(roadWindow(route, c, id).event?.id).not.toBe(id)
+  c.run.trialPlan = { id, at, battle }
+  const saved = checkpointFor(route, owner, 1, c)
+  const restored = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  const clue = roadWindow(route, restored)
+  expect(clue.event?.id).toBe(id)
+  clue.actions.execute(clue.choose('track'))
+  const booked = clue.actions.checkpoint.state
+  expect(booked.run.trialBooking?.stages[0].at).toBe(battle)
+  booked.run.wins = battle
+  const challenge = roadWindow(route, booked)
+  challenge.actions.execute(challenge.choose('accept'))
+  expect(challenge.actions.checkpoint.state.run.phase.kind).toBe('battle')
+})
+
+it('keeps a marked exit through restore and shares the clue stop with a regular event', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const route = register(spec, [
+    ...standardEvents(new Map()).filter(e => e.trial && north.includes(e.trial.region)),
+    {
+      id: 'ordinary',
+      offer: ({ camp }) =>
+        camp ? undefined : { title: '路人', text: '借过', options: [{ key: 'go', label: '走', apply: c => c }] },
+    },
+  ])
+  const c = start()
+  c.run.contracts = 1
+  c.run.eventPace = { gap: 25, history: [] }
+  for (let i = 0; i < 100; i++) {
+    c.run.seed = 'marked-' + i
+    c.run.wins = 10
+    c.run.path = exits(route.world!, c.run.seed, [])
+    const second = roadWindow(route, c)
+    expect(second.offers.every(o => !o.trial)).toBe(true)
+    c.run.path = second.offers[0].path
+    c.run.wins = 20
+    const road = roadWindow(route, c)
+    const marked = road.offers.find(o => o.trial)
+    if (!marked?.trial) continue
+    expect(marked.trial.hint).toBeTruthy()
+    road.actions.execute(road.proceed(marked.key))
+    const entered = road.actions.checkpoint.state
+    const saved = checkpointFor(route, owner, 1, entered)
+    const next = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
+    const plan = marked.trial.plan
+    expect(next.run.trialPlan).toEqual(plan)
+    next.run.phase = { kind: 'road' }
+    next.run.wins = plan.at
+    const clue = roadWindow(route, next)
+    expect(clue.event?.id).toBe(plan.id)
+    expect(clue.actions.canExecute(clue.proceed(clue.offers[0].key))).toBe(false)
+    const task = reserve(next.run, 'ordinary', 'go', {
+      stages: [{ at: plan.at, title: '约战', detail: '切磋', location: '路口', roster: ['pet_qilu'], optional: true }],
+    })
+    const parallel = roadWindow(route, { ...next, run: { ...next.run, contract: task } })
+    expect(parallel.event?.id).toBe(plan.id)
+    parallel.actions.execute(parallel.choose('track'))
+    const both = parallel.actions.checkpoint.state
+    expect(both.run.contract).toEqual(task)
+    expect(both.run.trialBooking?.stages[0].at).toBe(plan.battle)
+    const due = roadWindow(route, journey(restore(route, owner, checkpointFor(route, owner, 2, both)).campaign))
+    expect(due.event?.id).toBe('ordinary')
+    due.actions.execute(due.choose('decline'))
+    expect(due.actions.checkpoint.state.run.trialBooking).toEqual(both.run.trialBooking)
+    const decline = roadWindow(route, next)
+    decline.actions.execute(decline.choose('decline'))
+    const passed = decline.actions.checkpoint.state
+    expect(passed.run.spentInvites).toContain(plan.id)
+    expect(passed.run.trialPlan).toBeUndefined()
+    expect(passed.run.eventPace).toEqual(c.run.eventPace)
+    expect(roadWindow(route, passed).event?.id).toBe('ordinary')
+    clue.actions.execute(clue.choose('track'))
+    const booked = clue.actions.checkpoint.state
+    expect(booked.run.wins).toBe(plan.at)
+    expect(booked.run.trialBooking?.stages[0].at).toBe(plan.battle)
+    expect(booked.run.eventPace).toEqual(c.run.eventPace)
+    expect(roadWindow(route, booked).event?.id).toBe('ordinary')
+    booked.run.wins = plan.battle
+    const challenge = roadWindow(route, booked)
+    expect(challenge.contract?.arrived).toBe(true)
+    challenge.actions.execute(challenge.choose('decline'))
+    expect(roadWindow(route, challenge.actions.checkpoint.state).event?.id).toBe('ordinary')
+    return
+  }
+  throw Error('No marked exit')
+})
+
 it('boosts eligible rare events without raising the independent clue threshold', () => {
   const option = { key: 'leave', label: '离开', apply: (state: ReturnType<typeof start>) => state }
   const offer = (title: string) => ({ title, text: title, options: [option] })
   const events: RoadEvent[] = [
-    { id: 'trace-test', rare: true, chance: 10, offer: ctx => (ctx.camp ? undefined : offer('线索')) },
+    { id: 'trace-fire', trial: { region: 'fire', hint: '神壶' }, offer: () => offer('线索') },
     { id: 'rare-test', rare: true, offer: () => offer('稀有') },
     { id: 'common-test', offer: () => offer('普通') },
   ]
@@ -870,15 +1040,22 @@ it('boosts eligible rare events without raising the independent clue threshold',
       ).length,
   )
   expect(counts[1]).toBeGreaterThan(counts[0])
-  const boundary = Array.from({ length: 96 }, (_, i) => 'trace-' + i).find(seed => {
-    const event = identity(seed, 'event', 0, origin(seed)[0])
-    const draw = new GameRng(identity(event, 'trace-test', 'trace')).nextInt(1, 10000)
-    return draw > 1000 && draw <= 1750
-  })!
-  expect(boundary).toBeDefined()
-  const scheduled = new GameRng(identity(boundary, 'event', 0, origin(boundary)[0])).nextInt(2, 5)
-  expect(road(boundary, scheduled, 0).event?.id).not.toBe('trace-test')
-  expect(road(boundary, scheduled, 3).event?.id).not.toBe('trace-test')
+  const path = ['grass', 'water', 'fire']
+  const clues = (radar: number) =>
+    Array.from(
+      { length: 120 },
+      (_, i) => regionalTrial(route, { ...c.run, contracts: 1, seed: 'trace-' + i, relics: { radar } }, path)?.plan,
+    )
+  expect(clues(0).some(Boolean)).toBe(true)
+  expect(clues(3)).toEqual(clues(0))
+  expect(trialChance(c.run, ['grass'], false)).toBe(0)
+  expect(trialChance(c.run, ['grass', 'fire'], true)).toBe(0)
+  expect(trialChance(c.run, path, false)).toBe(15)
+  expect(trialChance(c.run, areas.slice(0, 4), false)).toBe(20)
+  expect(trialChance(c.run, areas, false)).toBe(30)
+  expect(trialChance(c.run, areas, true)).toBe(37.5)
+  expect(trialChance({ ...c.run, spentInvites: ['trace-bug'] }, areas, false)).toBe(15)
+  expect(trialPositions([10, 11, 13], 2)).toEqual([{ at: 11, battle: 13 }])
 })
 
 it('keeps standard encounters close to a starter growing without items', () => {
@@ -1044,7 +1221,7 @@ it('weights the experience pool by route slot and the needs of all six members',
   expect(weight(52, full(92), 'training.iv.basic')).toBe(1)
 })
 
-it('stores the pony after a trial unlock with a full party', async () => {
+it('offers to swap the pony after a trial unlock with a full party', async () => {
   const { guestStories } = await import('../src/standard/guestStories')
   const guests = ['mika', 'yingfei', 'xiaoma', 'xiaoxiang', 'yuemi', 'semi'].map(id => ({
     id,
@@ -1083,6 +1260,14 @@ it('stores the pony after a trial unlock with a full party', async () => {
     const next = journey(restore(route, owner, saved).campaign)
     expect(next.run.peacefulStops).toBe(1)
     expect(next.run.team).toHaveLength(6)
+    expect(next.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_xiaoma' } })
+    const swap = captureWindow(route, next)
+    swap.actions.execute(swap.recruit(team[5].id))
+    const swapped = journey(checkpointFor(route, owner, 2, swap.actions.checkpoint.state).campaign)
+    expect(swapped.run.team[5].species).toBe('pet_xiaoma')
+    expect(swapped.run.lead).toBe(team[0].id)
+    expect(swapped.run.phase.kind).toBe('road')
+    expect(swapped.profile.collection.xiaoma.captured).toBe(1)
     expect(next.profile.collection.xiaoma.captured).toBe(1)
     expect(next.profile.collection.dilan.hidden).toContain(skill)
     return

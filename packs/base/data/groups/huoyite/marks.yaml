@@ -30,8 +30,6 @@
     maxStacks: 1
     destroyable: true
     keepOnSwitchOut: false
-  tags:
-    - status
   effect:
     - effect_mark_burn_eligible_switch_in_on_voluntary_exit
 - id: mark_huozhilingyu

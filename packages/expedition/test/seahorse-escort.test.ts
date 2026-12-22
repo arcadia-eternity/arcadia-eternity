@@ -22,7 +22,7 @@ import {
   type WorldDefinition,
 } from '../src'
 import { standardEvents } from '../src/standard/events'
-import { eventCursor } from '../src/world/events'
+import { openSlots } from '../src/world/contracts'
 import { encounterFor } from '../src/world/roster'
 import { exits, schedule } from '../src/world/schedule'
 import { config, data, groups, index } from './base'
@@ -88,12 +88,6 @@ function startIn(region: string, allowWater = true) {
     if (exits(world, seed, [])[0] !== region) continue
     if (region === 'grass' && exits(world, seed, [region]).includes('water') !== allowWater) continue
     const current = launch(game, campaign, seed, [starterOptions(game, campaign.profile, 'dilan').choice])
-    if (
-      region === 'grass' &&
-      allowWater &&
-      (eventCursor(world, { ...current.run, path: [region, 'water'] }, 1) ?? Infinity) >= 14
-    )
-      continue
     return {
       ...current,
       run: { ...current.run, path: [region], team: current.run.team.map(m => ({ ...m, level: 100 })) },
@@ -167,7 +161,8 @@ it('locks only the selected water route and resumes all five passengers through 
   const start = startIn('grass')
   const grass = reload({ ...start, run: { ...start.run, wins: 10 } })
   const original = roadWindow(game, grass)
-  expect(original.event?.id).toBe('seahorse')
+  expect(original.event).toMatchObject({ id: 'seahorse', location: '水仙草界' })
+  expect(original.event?.text).toContain('维拉')
   expect(original.offers).toHaveLength(2)
   const unattended = original.offers.find(o => o.stop.region !== 'water')!
   let current = choose(grass, 'escort')
@@ -220,7 +215,9 @@ it('keeps the guide route free and shows the photo at the next camp after restor
 
 it('keeps the ordinary bottle on a direct water route and scouts the next route options', () => {
   const start = startIn('water')
-  const wins = eventCursor(world, start.run, 0)
+  const wins = openSlots(world, start.run, 1).find(
+    wins => roadWindow(game, { ...start, run: { ...start.run, wins } }).event?.id === 'bottle',
+  )
   if (wins === undefined) throw Error('Missing water event slot')
   const water = reload({ ...start, run: { ...start.run, wins } })
   expect(roadWindow(game, water).event).toMatchObject({ id: 'bottle', text: expect.stringContaining('漂到了岸边') })
@@ -248,4 +245,28 @@ it('does not offer an escort when water is absent from the seeded exits', () => 
   const road = roadWindow(game, reload({ ...start, run: { ...start.run, wins: 10 } }))
   expect(road.offers.map(o => o.stop.region)).not.toContain('water')
   expect(road.event).toBeUndefined()
+})
+
+it('keeps the whistle choice through reunion and trades the music box for immediate speed', async () => {
+  const start = startIn('grass')
+  const grass = reload({ ...start, run: { ...start.run, wins: 10 } })
+  const whistle = choose(grass, 'whistle')
+  expect(roadWindow(game, whistle).event?.location).toBe('水仙草界')
+  expect(roadWindow(game, whistle).event?.options.map(o => o.key)).toEqual(['rapids', 'escort', 'guide'])
+  expect(roadWindow(game, whistle).passengers).toBeUndefined()
+  const slow = choose(whistle, 'escort')
+  let fast = choose(whistle, 'rapids')
+  expect(fast.run.tailwind).toBe(true)
+  expect(roadWindow(game, fast).offers.map(o => o.stop.region)).toEqual(['water'])
+  for (let i = 0; i < 4; i++) fast = await win(proceed(fast, 'water'))
+  expect(fast.run.tailwind).toBeUndefined()
+  expect(roadWindow(game, fast).event?.options.map(o => o.key)).not.toContain('music')
+  const reunion = reload({ ...slow, run: { ...slow.run, path: ['grass', 'water'], wins: 14 } })
+  const music = choose(reunion, 'music')
+  expect(music.profile.tickets).toEqual(slow.profile.tickets)
+  const result = choose(music, 'play')
+  expect(result.profile.tickets.regular).toBe(slow.profile.tickets.regular + 1)
+  expect(result.run.team).toEqual(slow.run.team)
+  expect(roadWindow(game, result).event).toBeUndefined()
+  expect(choose(music, 'buoy').profile.tickets).toEqual(slow.profile.tickets)
 })

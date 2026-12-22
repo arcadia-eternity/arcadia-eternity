@@ -1,9 +1,23 @@
 {
-  "bootstrap-sha": "abebb2ba6c9b239015b80a35a6c9499d315a9b67",
+  "bootstrap-sha": "fd63d9759bfa00f78479f1f3136ff9b9f23c66f1",
   "packages": {
     ".": {
       "release-type": "node",
-      "exclude-paths": ["packs", "packs/**"],
+      "exclude-paths": [
+        "releases",
+        "packs/base",
+        "packs/environment-default",
+        "packs/environment-training-120",
+        "packs/environment-random-battle",
+        "examples/ugc/slow",
+        "packages/const",
+        "packages/schema",
+        "packages/protocol",
+        "packages/interface",
+        "packages/battle",
+        "packages/pack-loader",
+        "packages/content-dev"
+      ],
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": true,
       "draft": false,
@@ -13,87 +27,119 @@
           "type": "json",
           "path": "packages/web-ui/package.json",
           "jsonpath": "$.version"
-        },
+        }
+      ]
+    },
+    "packages": {
+      "release-type": "simple",
+      "component": "content-sdk",
+      "extra-files": [
         {
           "type": "json",
-          "path": "packages/const/package.json",
+          "path": "/packages/const/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/schema/package.json",
+          "path": "/packages/schema/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/protocol/package.json",
+          "path": "/packages/protocol/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/interface/package.json",
+          "path": "/packages/interface/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/battle/package.json",
+          "path": "/packages/battle/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/pack-loader/package.json",
+          "path": "/packages/pack-loader/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/content-dev/package.json",
+          "path": "/packages/content-dev/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "packages/content-dev/template/package.json",
+          "path": "/packages/content-dev/template/package.json",
           "jsonpath": "$.devDependencies['@arcadia-eternity/content-sdk']"
         },
         {
           "type": "json",
-          "path": "examples/ugc/slow/package.json",
+          "path": "/examples/ugc/slow/package.json",
           "jsonpath": "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]"
         }
+      ],
+      "exclude-paths": [
+        "packages/cli",
+        "packages/client",
+        "packages/console",
+        "packages/database",
+        "packages/expedition",
+        "packages/local-profile",
+        "packages/p2p-transport",
+        "packages/server",
+        "packages/web-ui"
       ]
     },
-    "packs": {
+    "packs/base": {
       "release-type": "simple",
-      "changelog-path": "base/CHANGELOG.md",
+      "component": "data-pack-base",
       "extra-files": [
         {
           "type": "json",
-          "path": "base/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "environment-default/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "environment-training-120/package.json",
-          "jsonpath": "$.version"
-        },
-        {
-          "type": "json",
-          "path": "environment-random-battle/package.json",
+          "path": "package.json",
           "jsonpath": "$.version"
         }
-      ],
-      "component": "data-pack-base",
-      "draft": false,
-      "force-tag-creation": true
+      ]
+    },
+    "packs/environment-default": {
+      "release-type": "simple",
+      "component": "environment-default",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "package.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
+    "packs/environment-training-120": {
+      "release-type": "simple",
+      "component": "environment-training-120",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "package.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    },
+    "packs/environment-random-battle": {
+      "release-type": "simple",
+      "component": "environment-random-battle",
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "package.json",
+          "jsonpath": "$.version"
+        }
+      ]
     }
   },
   "skip-github-release": false,
   "skip-github-pull-request": false,
-  "separate-pull-requests": false,
+  "separate-pull-requests": true,
   "always-update": true,
   "include-v-in-tag": true,
   "changelog-sections": [

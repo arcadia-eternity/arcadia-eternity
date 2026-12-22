@@ -5,6 +5,8 @@ import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/ho
 import type { SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import {
   captureWindow,
+  joiningMember,
+  experienceAt,
   checkpointFor,
   collect,
   journey,
@@ -100,18 +102,28 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
   assert.equal(route.events.length, 1)
   const reached = new Set<string>()
   for (let n = 0; n < 128 && reached.size < 2; n++) {
-    const c = launch(route, profile, 'energy-tree-' + n, starters.slice(0, 1))
+    const c = launch(route, profile, 'energy-tree-' + n, starters)
     if (reached.has(c.run.story)) continue
     c.run.path = exits(world, c.run.seed, [])
     while (c.run.path.length < 3) c.run.path.push(exits(world, c.run.seed, c.run.path)[0])
-    // Use the real ordinary-slot schedule, with only a test-team level advantage.
-    c.run.team[0].level = 100
+    // A rescue can immediately precede a trainer. Use a full starter party for the pursuit.
+    c.run.team = c.run.team.map(m => joiningMember(route, { ...m, level: 100, experience: experienceAt(100) }))
     for (let i = 22; i <= 26; i++) {
       c.run.wins = i
       const available = openSlots(world, c.run)
       if (available[0] !== i || !available.some(at => at >= i + 2)) continue
       const actions = roadWindow(route, c)
       if (actions.event?.id !== 'invasion') continue
+      const inspect = roadWindow(route, c)
+      inspect.actions.execute(inspect.choose('hooks'))
+      const page = restored(route, inspect.actions.checkpoint.state)
+      assert.equal(page.run.wins, i)
+      const hooks = roadWindow(route, page)
+      hooks.actions.execute(hooks.choose('sever'))
+      const severed = restored(route, hooks.actions.checkpoint.state)
+      assert.equal(severed.run.contract?.stages.length, 1)
+      assert.equal(severed.run.nextRage, 30)
+      assert.equal(severed.run.phase.kind, 'battle')
       const refusal = roadWindow(route, c)
       refusal.actions.execute(refusal.choose('pass'))
       const safe = restored(route, refusal.actions.checkpoint.state)

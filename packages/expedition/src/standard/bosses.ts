@@ -1,9 +1,22 @@
-import { GameRng, type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
+import { type BattlePolicy, type InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
+import {
+  reactions,
+  fieldNotice,
+  guardianBreak,
+} from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
+import type { Stop } from '../world/schedule'
 import type { Run } from '../run/state'
 import { guardian, guardianBoss, guardianPolicy } from './guardians'
 import { tactics } from './tactics'
-import { identity } from '../run/party'
+import {
+  awakening,
+  liberation,
+  finalFighter,
+  finaleLevel,
+  finalePlan,
+  finalePolicy,
+} from '@arcadia-eternity/expedition-assets/battle/standard/finale'
 
 import {
   intent,
@@ -13,33 +26,28 @@ import {
   underworld,
 } from '@arcadia-eternity/expedition-assets/battle/standard/bossRules'
 export { intent, king, kingPhase, sins, underworld }
-const souls: Record<string, [string, string]> = {
-  grass: ['shengmingtongdao', '草目 · 生命通道'],
-  water: ['wangzhexueyi', '水脉 · 王者血衣'],
-  fire: ['fenlingtianqu', '火幻 · 焚灵天躯'],
-  sand: ['baolihuangquan', '沙爪 · 暴戾皇拳'],
-  ground: ['wangzhedizhen', '地月 · 王者地震'],
-  ice: ['wangzhelunxian', '冰沁 · 王者沦陷'],
-  fly: ['lingyikongbu', '飞翼 · 灵翼空步'],
-}
+// The pair is part of a persisted controller key in earlier journeys.
+const legacySouls = [
+  'shengmingtongdao',
+  'wangzhexueyi',
+  'fenlingtianqu',
+  'baolihuangquan',
+  'wangzhedizhen',
+  'wangzhelunxian',
+  'lingyikongbu',
+]
 const move = (suffix: string) => 'joseph-community:skill_' + suffix
-function resonance(run: Run) {
-  const path = run.path?.slice(0, 4) ?? []
-  return new GameRng(identity(run.seed, 'resonance', ...path))
-    .shuffle(path)
-    .slice(0, 2)
-    .map(k => souls[k])
-}
 const wave = move('zhenshinikongbo')
 const verdict = 'skill_mingwangmieshi'
-const satanMoves = ['skill_shenpan_jiangtefang', ...sins.map(([id]) => id), verdict]
 const flash = 'skill_liuyimotianshan'
 interface Status {
   phase: number
   total: number
+  field?: string
   segments?: number
   trait?: { id: string; active: boolean }
   title: string
+  skill?: string
   intent?: string
 }
 type Vitals = Pick<PetMessage, 'speciesID' | 'currentHp' | 'maxHp'> & {
@@ -50,7 +58,7 @@ type Boss = {
   opening?: () => InitialMark[]
   policy: (run: Run) => string
   forecast: (run: Run) => string[]
-  fighter: (run: Run) => { maxHp: number; skills: string[]; ability?: string; emblem?: string }
+  fighter: (baseHp: number) => { maxHp: number; skills: string[]; ability?: string; emblem?: string }
   status: (run: Run, pet: Vitals, turn: number, rage: number) => Status
 }
 const registry = new Map<string, Boss>([
@@ -58,18 +66,27 @@ const registry = new Map<string, Boss>([
     'joseph',
     {
       species: 'joseph-community:pet_yuese',
-      policy: run => [king, ...resonance(run).map(s => s[0])].join('/'),
-      forecast: run => [
-        ...resonance(run).map((s, i) => '王魄 ' + (i + 1) + ' · ' + s[1]),
-        '第二段首回合可用血逆 · 两招王魄全程可用',
-        '体力降至 20% 时回满怒气并清除异常和能力下降，之后攻击先制 +1，回合末额外回 50 怒',
+      policy: () => liberation,
+      forecast: () => [
+        '保留 30 怒 · 体力降至 65% 后可捕获灵魂',
+        '体力降至 30% 时解放，清除可驱散印记和能力等级，回满怒气，攻击先制 +1，回合末额外回 20 怒',
       ],
-      fighter: run => ({
-        maxHp: 1150,
-        ability: king,
-        skills: [move('huankongshengzhan'), move('wangzhexueni'), ...resonance(run).map(s => move(s[0])), wave],
-      }),
+      fighter: hp => finalFighter(hp, liberation),
       status(_run, pet, _turn, rage) {
+        const stack = signal(pet, liberation)
+        if (stack) {
+          const { stage, skill } = finalePlan(liberation, stack)
+          const sand = pet.marks.some(m => m.baseId.endsWith(':mark_shapo'))
+          return {
+            phase: stage,
+            total: 3,
+            segments: 5,
+            skill,
+            title: ['精灵王', '捕获灵魂', '精灵王解放'][stage - 1],
+            intent: sand ? '沙魄 · 必中必暴' : stage === 3 ? '攻击先制 +1 · 回合末额外回 20 怒' : '保留 30 怒',
+          }
+        }
+        // Already running battles can still contain the original resonance tracker.
         const state = signal(pet, king)
         const phase = state === intent.liberated ? 4 : kingPhase(pet.currentHp, pet.maxHp)
         const hints: string[] = []
@@ -92,18 +109,34 @@ const registry = new Map<string, Boss>([
     'satan',
     {
       species: 'pet_sadan',
-      policy: () => underworld,
-      opening: () => [{ baseId: underworld, stack: intent.idle }],
-      forecast: () => [
-        '狂暴之翼回怒 · 满怒可直接释放冥王灭世',
-        '冥变恢复 30% 体力 · 暴走后回合末额外回 30 怒，每招首次命中附加自身已损体力的 5% 伤害',
+      policy: () => awakening,
+      opening: () => [
+        { baseId: underworld, stack: 1 },
+        { baseId: awakening, stack: 1 },
       ],
-      fighter: () => ({
-        maxHp: 1000,
-        emblem: 'mark_emblem_mingbian',
-        skills: [...satanMoves],
-      }),
+      forecast: () => [
+        '体力首次降至 50% 后，下一次主动施放冥王灭世，不消耗怒气',
+        '冥变恢复 30% 体力 · 暴走后回合末额外回 30 怒，体力低于 25% 可用炼狱浩劫',
+      ],
+      fighter: hp => finalFighter(hp, awakening),
       status(_run, pet, _turn, rage) {
+        const stack = signal(pet, awakening)
+        if (stack) {
+          const { skill, stage } = finalePlan(awakening, stack)
+          const transformed = pet.speciesID === 'pet_baozousadan'
+          return {
+            phase: transformed ? 2 : 1,
+            total: 2,
+            segments: 5,
+            skill,
+            title: transformed ? '暴走撒旦' : '七宗炼狱',
+            intent: transformed
+              ? '首击附伤 ' + Math.floor((pet.maxHp - pet.currentHp) / 20)
+              : stage === 2
+                ? '变身不耗怒气'
+                : '半血后变身',
+          }
+        }
         const transformed = pet.speciesID === 'pet_baozousadan'
         return {
           phase: transformed ? 2 : 1,
@@ -111,8 +144,11 @@ const registry = new Map<string, Boss>([
           title: transformed ? '暴走撒旦' : '七宗炼狱',
           intent: transformed
             ? (rage >= 100 ? '六翼瀎天闪可用 · ' : '') +
-              '回合末额外回 30 怒 · 首击附伤 ' + Math.floor((pet.maxHp - pet.currentHp) / 20)
-            : rage >= 100 ? '冥王灭世可用' : undefined,
+              '回合末额外回 30 怒 · 首击附伤 ' +
+              Math.floor((pet.maxHp - pet.currentHp) / 20)
+            : rage >= 100
+              ? '冥王灭世可用'
+              : undefined,
         }
       },
     },
@@ -129,18 +165,54 @@ export function finalBoss(run: Run) {
   const boss = registry.get(run.story)
   if (boss && boss.species === run.phase.encounter.enemies[0].species) return boss
 }
+type PartyLevels = { team: readonly { level: number }[] }
+export function guardianLevel(run: PartyLevels) {
+  return Math.max(...run.team.map(m => m.level)) + 5
+}
+export function encounterLevel(
+  run: PartyLevels,
+  stop: Pick<Stop, 'invitation' | 'level' | 'kind'> & { roster: readonly string[] },
+) {
+  if (stop.kind === 'final' && [...registry.values()].some(b => b.species === stop.roster[0])) return finaleLevel
+  return stop.kind === 'leader' && stop.invitation && guardianBoss(stop.roster[0]) ? guardianLevel(run) : stop.level
+}
+export function guardianController(species: string, level: number) {
+  return level <= 100 ? guardian : [guardian, species, level].join('/')
+}
 export function invitedGuardian(run: Run) {
   if (run.phase.kind !== 'battle') return
   const e = run.phase.encounter
   return e.kind === 'leader' && e.invitation ? guardianBoss(e.enemies[0].species) : undefined
 }
-export function bossStatus(run: Run, pet: PetMessage, turn: number, rage: number): Status | undefined {
+export function bossStatus(
+  run: Run,
+  pet: PetMessage,
+  turn: number,
+  rage: number,
+  target?: PetMessage,
+): Status | undefined {
   const trial = invitedGuardian(run)
   const state = trial && signal(pet, guardian)
-  if (trial && state) return trial.status(state)
+  if (trial && state) {
+    const { kind, divisions } = reactions[trial.species]
+    const info = trial.status(state)
+    const notice = fieldNotice(kind, turn + 1, signal(pet, guardianBreak) ?? 1, pet.maxHp)
+    const shield = signal(pet, 'northern-spirit-beasts-community:mark_xueyi')
+    const warped = signal(pet, 'southern-soul-beasts-community:mark_niuqulichang')
+    const worms = kind === 'bug' && target && signal(target, 'southern-soul-beasts-community:mark_shifuchong')
+    const field = worms
+      ? notice + ' · 当前 ' + worms + ' 层，爆发 ' + worms * 30
+      : shield
+        ? '血衣 ' + shield + ' · ' + notice
+        : warped
+          ? '扭曲中 · 克制攻击解除'
+          : notice
+    return { ...info, field, segments: divisions }
+  }
   return finalBoss(run)?.status(run, pet, turn, rage)
 }
-function policy(key: string, soulMoves: string[] = []): BattlePolicy {
+// Preserve controller keys and scoring for battles saved before the finale redesign.
+function legacyPolicy(key: string, soulMoves: string[] = []): BattlePolicy {
   const blood = move('wangzhexueni')
   const ranked = tactics('champion', ({ self, opponent }, skill) => {
     const id = skill.baseId
@@ -153,7 +225,8 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
       if (id === sins[6][0] && enraged) return 25
       return 0
     }
-    const phase = signal(self.active, king) === intent.liberated ? 4 : kingPhase(self.active.currentHp, self.active.maxHp)
+    const phase =
+      signal(self.active, king) === intent.liberated ? 4 : kingPhase(self.active.currentHp, self.active.maxHp)
     if (id === wave) return phase === 4 ? 500 : 65
     if (id === blood) return 45
     if (phase === 1 && id === move('huankongshengzhan')) return 25
@@ -179,14 +252,23 @@ function policy(key: string, soulMoves: string[] = []): BattlePolicy {
 }
 const policies: Record<string, BattlePolicy> = {
   [guardian]: guardianPolicy,
+  // Only scripted foes may exceed the training cap. Keep player inputs capped.
   ...Object.fromEntries(
-    Object.values(souls).flatMap(([a]) =>
-      Object.values(souls)
-        .filter(([b]) => b !== a)
-        .map(([b]) => [[king, a, b].join('/'), policy(king, [move(a), move(b)])]),
+    Object.keys(reactions).flatMap(species =>
+      [101, 102, 103, 104, 105].map(level => [
+        guardianController(species, level),
+        { ...guardianPolicy, scriptedLevel: { species, level } },
+      ]),
     ),
   ),
-  [underworld]: policy(underworld),
+  ...Object.fromEntries(
+    legacySouls.flatMap(a =>
+      legacySouls.filter(b => b !== a).map(b => [[king, a, b].join('/'), legacyPolicy(king, [move(a), move(b)])]),
+    ),
+  ),
+  [underworld]: legacyPolicy(underworld),
+  [awakening]: finalePolicy(awakening),
+  [liberation]: finalePolicy(liberation),
 }
 
 // Every boss controller inherits the encounter rules, including future registrations.

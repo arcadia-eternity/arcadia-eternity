@@ -193,3 +193,12 @@ it('offers four effort tiers and stacks amplifiers additively within both caps',
   stats.atk = 205
   for (const fruit of fruits) expect(fruit.targets(c.run)).toEqual([])
 })
+
+it('reserves legendary nature medicines for dual boosts', () => {
+  const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
+  expect(rewards.item('nature.Modest').rarity).toBe('rare')
+  expect(rewards.item('nature.Hardy').rarity).toBe('rare')
+  for (let id = 25; id <= 34; id++) {
+    expect(rewards.item('nature.base:nature-' + id).rarity).toBe('legendary')
+  }
+})

@@ -10,7 +10,7 @@ export const standardCompanions: readonly Companion[] = [
   },
   {
     ability: 'mark_ability_yingyan',
-    hint: '稀有事件权重 +25%',
+    hint: '稀有事件权重、地区试炼出现率 +25%',
     species: ['pet_chilunying', 'pet_daimuchilunying'],
     grant: { lucky: true },
   },

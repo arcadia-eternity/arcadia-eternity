@@ -1,7 +1,11 @@
+import { campDreams } from './dreams'
+import { yiteBrawl } from './yiteBrawl'
+import { guestReply } from './guestGifts'
+import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
-import { researchOptions, growthEvents } from './growthEvents'
+import { join, researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, invasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
@@ -10,10 +14,8 @@ import { letterEvents } from './letters'
 import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
 import { remainingEvents } from './remainingEvents'
-import { collect } from '../profile/profile'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
-import { encounterFor } from '../world/roster'
 import { exits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
 import type { Member, Journey } from '../run/state'
 
@@ -21,71 +23,44 @@ function change(c: Journey, key: string, apply: (member: Member) => Member) {
   const team = c.run.team.map(m => (m.id === key ? apply(m) : m))
   return { ...c, run: { ...c.run, team } }
 }
-function share(
-  { content, current, world, region }: EventContext,
-  key: string,
-  label: string,
-  species: string,
-): EventOption {
-  const family = content.forSpecies(species)
-  if (!family || family.finale) throw Error('Invalid event guest')
-  const name = world.name(species)
-  const level = Math.min(...current.run.team.map(m => m.level))
-  const [guest] = encounterFor(content, current.run, {
-    id: key,
-    kind: 'wild',
-    location: key,
-    region,
-    roster: [species],
-    level,
-  }).enemies
-  return {
-    key,
-    label,
-    detail: name + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 送往收藏'),
-    apply(c) {
-      const profile = collect(
-        content,
-        c.profile,
-        { family: family.id, ivs: guest.ivs, nature: guest.nature },
-        'capture',
-        world.region(region).name + ' · ' + label,
-      )
-      return {
-        ...c,
-        profile,
-        run: {
-          ...c.run,
-          recruited: [...new Set([...(c.run.recruited ?? []), family.id])],
-          team: c.run.team.length < 6 ? [...c.run.team, guest] : c.run.team,
-        },
-      }
-    },
-  }
+function share(ctx: EventContext, key: string, label: string, species: string): EventOption {
+  return join(ctx, species, ctx.world.region(ctx.region).name + ' · ' + label, key, label, key)
 }
-function heal(ctx: EventContext, label: string): EventOption[] {
-  return ctx.current.run.team
-    .filter(m => m.hp < 1)
-    .map(m => ({
-      key: 'heal-' + m.id,
-      label: label + ' · ' + m.name,
-      detail: m.hp === 0 ? '复活至 100% 体力' : Math.ceil(m.hp * 100) + '% → 100%',
-      apply: c => change(c, m.id, m => ({ ...m, hp: 1 })),
-    }))
+function heal(patients: Member[], label: string, fallback: string): EventOption[] {
+  if (!patients.length)
+    return [
+      {
+        key: 'ticket',
+        label: fallback,
+        detail: '普通扭蛋券 ×1',
+        apply: c => ({
+          ...c,
+          profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+        }),
+      },
+    ]
+  return patients.map(m => ({
+    key: 'heal-' + m.id,
+    label: label + ' · ' + m.name,
+    detail: m.hp === 0 ? '复活至 100% 体力' : Math.ceil(m.hp * 100) + '% → 100%',
+    apply: c => change(c, m.id, m => ({ ...m, hp: 1 })),
+  }))
 }
 const kitchen: RoadEvent = {
   id: 'kitchen',
   recruits: ['pet_binghutun', 'pet_nuoji'].map(species => ({ species, source: '草目 · 七味小厨' })),
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'grass') return
+    const patients = ctx.current.run.team.filter(m => m.hp < 1)
     return {
       title: '七味小厨',
-      text: '灶台边有一串湿脚印，墙角传来鼾声。只剩一份食材。',
-      weight: 8,
+      text: patients.length
+        ? '灶台边有一串湿脚印，墙角传来鼾声。只剩一份食材。'
+        : '「免费热汤，喝完就能回满体力！」你们齐刷刷打了个饱嗝。厨师把碗往自己面前挪了挪。「那……我出张扭蛋券，你们煮给我喝？」',
       options: [
         share(ctx, 'salad', '做冷盘', 'pet_binghutun'),
         share(ctx, 'cake', '烤饼', 'pet_nuoji'),
-        ...heal(ctx, '煮汤'),
+        ...heal(patients, '煮汤', '给厨师煮碗汤'),
       ],
     }
   },
@@ -129,32 +104,48 @@ const sandBottle: RoadEvent = {
       })
     }
     if (options.length === 1) options.push(share(ctx, 'guest', '收集六颗温暖之心，唤醒鲁鲁', 'pet_lulu'))
-    return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', weight: 8, options }
+    return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', options }
   },
 }
 const guardian: RoadEvent = {
   id: 'false-guardian',
-  followUp: 'trace-grass',
   rare: true,
   allowNoSlot: true,
-  offer({ world, region, camp, openSlots, current }) {
+  offer({ content, world, region, camp, openSlots, current, chapter }) {
     if (camp || region !== 'grass') return
     const trial =
-      current.run.contract?.id === 'trace-grass' && current.run.contract.since === current.run.wins
+      current.run.trialBooking?.id === 'trace-grass' && current.run.trialBooking.since === current.run.wins
         ? world.region(region).trial
         : undefined
-    const options: EventOption[] = [{ key: 'patrol', label: '交给巡逻队', detail: '沿原路前进', apply: c => c }]
+    const options: EventOption[] = [
+      { key: 'patrol', label: '请酋长守住雕像', detail: '侦察本区剩余野生遭遇', apply: c => scout(c, chapter) },
+    ]
     if (openSlots[0] === current.run.wins)
       options.push({
         key: 'pursue',
         label: '追到异蘑谷',
-        detail: '可能遭遇帝国伏兵 1 次' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
-        apply: c => c,
+        detail: '缴获制服 · 50% 遭遇帝国伏兵' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
+        apply: c => note(c, 'uniform'),
       })
+    if (
+      !current.run.contract &&
+      options.length > 1 &&
+      current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
+    )
+      options.push(
+        page(
+          'dream',
+          '让法拉重现梦境',
+          '多罗：「它过桥的时候，地上连个脚印都没有！」桥洞下，重甲独角和青蜂正等着你们。',
+          [...options],
+          '查看伏兵阵容',
+        ),
+      )
     return {
       title: '真假守护兽',
-      text: '异蘑谷外，巨大的脚印旁落着一枚萨伦帝国的徽章。' + (trial ? '半册日志已收好，原试炼保留。' : ''),
-      weight: 8,
+      text:
+        '多罗：「队长！梦里神兽叫大家过桥！」巴蒂：「胡说，明明只叫咱们过桥，族人留在雕像……」桥对面的神兽，正重复着多罗那半句话。' +
+        (trial ? '半册日志已收好，原试炼保留。' : ''),
       options,
     }
   },
@@ -183,13 +174,47 @@ const seahorse: RoadEvent = {
         ...c,
         run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), key] },
       })
+    const escort: EventOption = {
+      key: 'escort',
+      label: '吹一声，沿岸慢慢找',
+      detail: '锁定水脉 · 五兄弟团聚后可打捞八音盒',
+      apply: remember(seahorseEscort),
+    }
+    const guide: EventOption = {
+      key: 'guide',
+      label: '把哨子交给向导',
+      detail: '自由选路 · 下次扎营收到合照',
+      apply: remember(seahorseGuide),
+    }
+    const options = [escort]
+    if (!run.tailwind)
+      options.push(
+        page(
+          'whistle',
+          '听听芦苇丛里的回音',
+          '一声长哨，岸边就有小尾巴拍水。两声短哨，五道水纹齐刷刷指向急流。多罗按住帽子。「走这边可捞不着水底的东西啦！」',
+          [
+            {
+              key: 'rapids',
+              label: '吹两声，走急流',
+              detail: '锁定水脉 · 首战首发速度 +1 级 · 错过八音盒',
+              apply(c) {
+                const next = note(escort.apply(c), 'seahorse-rapids')
+                return { ...next, run: { ...next.run, tailwind: true } }
+              },
+            },
+            escort,
+            guide,
+          ],
+          '可走急流，换取首战速度',
+        ),
+      )
+    options.push(guide)
     return {
       title: '迷途的小海马',
-      text: '草丛里传来断断续续的哨声。小海马指向水脉的狂暴漩涡。',
-      options: [
-        { key: 'escort', label: '护送五兄弟去水脉', apply: remember(seahorseEscort) },
-        { key: 'guide', label: '托付当地向导', detail: '自由选路 · 下次扎营收到合照', apply: remember(seahorseGuide) },
-      ],
+      location: '水仙草界',
+      text: '维拉指着芦苇丛。「这小家伙一直在哭，我听不懂它说什么。」小海马把通讯哨塞到多罗手里。多罗赶紧递给你。「我留下来陪它！队长，另外五个就拜托你了！」',
+      options,
     }
   },
 }
@@ -206,8 +231,10 @@ const bottle: RoadEvent = {
     if (escort?.passengers && !escort.reunited) return
     const options: EventOption[] = []
     const guest = content.forSpecies('pet_ruike')
-    if (guest && !run.recruited?.includes(guest.id) && !run.team.some(m => content.forSpecies(m.species) === guest))
-      options.push(share(ctx, 'buoy', '把瓶子系回浮标', 'pet_ruike'))
+    if (guest && !run.recruited?.includes(guest.id) && !run.team.some(m => content.forSpecies(m.species) === guest)) {
+      const buoy = share(ctx, 'buoy', '把瓶子系回浮标', 'pet_ruike')
+      options.push({ ...buoy, apply: c => note(buoy.apply(c), 'buoy-knot') })
+    }
     if (exits(world, run.seed, run.path!, content.rewards.benefits(run).mapRoutes).length)
       options.push({
         key: 'map',
@@ -218,12 +245,36 @@ const bottle: RoadEvent = {
           run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
         }),
       })
+    const rapids = knows(run, 'seahorse-rapids')
+    if (escort?.reunited && !rapids) {
+      options.push(
+        page(
+          'music',
+          '捞起瓶底挂着的八音盒',
+          '瑞克克抱紧瓶子。「主人还差一个愿望。安德想让兰德听一听这支曲子。」最小的海马顶了顶发条，水底亮起一串气泡。',
+          [
+            {
+              key: 'play',
+              label: '把曲子送给兰德',
+              detail: '普通扭蛋券 ×1 · 把瓶子和海图留给瑞克克',
+              apply: c => ({
+                ...c,
+                profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+              }),
+            },
+            ...options,
+          ],
+          '听听瓶中最后一个愿望，可改领普通扭蛋券',
+        ),
+      )
+    }
     return {
       title: '漩涡谷地的许愿瓶',
       text:
-        (escort?.reunited ? '五兄弟从狂暴漩涡带回了遗失的瓶子。' : '一只许愿瓶漂到了岸边。') +
-        '海图背面的涂鸦指向瑞克常去的钓点。',
-      weight: 8,
+        (escort?.reunited
+          ? '五兄弟从狂暴漩涡带回了遗失的瓶子。多罗揉着眼睛。「我没哭！' +
+            (rapids ? '急流溅的！」' : '是它们拍水拍的！」瓶底还系着一个小盒子。')
+          : '一只许愿瓶漂到了岸边。') + '海图背面的涂鸦指向瑞克常去的钓点。',
       options,
     }
   },
@@ -232,6 +283,10 @@ function heat(id: string, region: string, name: string, place: string, species: 
   const title = '凤凰杯' + name + '赛'
   return {
     id,
+    ...(id === 'phoenix-fishing' && {
+      milestone: (run: Journey['run']) => !!knows(run, 'buoy-knot') && run.path?.at(-1) === 'water',
+      replacesWild: true,
+    }),
     rare: true,
     recruits: [
       { species, source: place + ' · ' + title },
@@ -239,44 +294,20 @@ function heat(id: string, region: string, name: string, place: string, species: 
     ],
     offer(ctx) {
       if (ctx.camp || ctx.region !== region) return
-      const { openSlots } = ctx
-      const options = [share(ctx, 'fruit', activity, species), ...heal(ctx, '分享收成')]
-      const invite = openSlots.length > 0 && ctx.rng.nextInt(0, 1) === 1
-      if (invite) {
-        for (const option of options) {
-          option.contract = {
-            stages: [
-              {
-                at: openSlots[0],
-                optional: true,
-                title: '凤凰杯决赛',
-                location: place,
-                roster: ['pet_fennisidi'],
-                recruit: 'pet_fenni',
-                objective: { kind: 'limit', turns: 10 },
-                detail: '10 回合内战胜芬尼斯蒂，招募芬尼。谢绝仍保留分赛奖励。',
-              },
-            ],
-          }
-        }
-      }
-      return {
-        title,
-        text: place + '的' + name + '赛到了颁奖时刻。' + (invite ? '芬尼斯蒂也送来了决赛战帖。' : ''),
-        weight: 8,
-        options,
-      }
+      if (ctx.openSlots[0] !== ctx.current.run.wins) return
+      return { title, ...contest(ctx, id, place, share(ctx, 'fruit', activity, species)) }
     },
   }
 }
 const contests = [
-  heat('garden', 'bug', '种植', '水仙溪口', 'pet_bifu', '浇灌花圃'),
-  heat('phoenix-fishing', 'water', '钓鱼', '漩涡谷地', 'pet_ruike', '分享鱼获'),
-  heat('phoenix-kitchen', 'fire', '烹饪', '焰之森', 'pet_loulan', '烤鱼出炉'),
+  heat('garden', 'bug', '种植', '水仙溪口', 'pet_bifu', '把花留给没上场的碧芙'),
+  heat('phoenix-fishing', 'water', '钓鱼', '漩涡谷地', 'pet_ruike', '剪线捞瓶'),
+  heat('phoenix-kitchen', 'fire', '烹饪', '焰之森', 'pet_loulan', '给楼兰留个座位'),
 ]
 
 const bazaar: RoadEvent = {
   id: 'bazaar',
+  group: 'service',
   offer({ camp, region, current, content, rng }) {
     if (camp || region !== 'ground' || current.run.wins <= breaks[2]) return
     const { run } = current
@@ -312,13 +343,13 @@ const bazaar: RoadEvent = {
         title: '地下黑市',
         text: '交出一件遗物换取改造。失去 ' + tender.title,
         options: [...swaps, pass],
-        weight: 8,
       }
     }
   },
 }
 const forge: RoadEvent = {
   id: 'forge',
+  group: 'service',
   offer({ content, current, camp, region, rng }) {
     if (camp || current.run.wins <= breaks[2]) return
     const run = current.run
@@ -351,9 +382,17 @@ const forge: RoadEvent = {
 }
 const shelter: RoadEvent = {
   id: 'shelter',
+  group: 'service',
   offer(ctx) {
     if (ctx.camp) return
-    return { title: '林间泉眼', text: '泉眼里还剩一捧清水。', options: heal(ctx, '饮水') }
+    const patients = ctx.current.run.team.filter(m => m.hp < 1)
+    return {
+      title: '林间泉眼',
+      text: patients.length
+        ? '泉眼里还剩一捧清水。'
+        : '泉边立着块牌子：「免费回满体力。」下面有人刻了一行字：「这牌子就不能往前挪两步，立在药店门口吗？」底下跟着三十七个「同问」。',
+      options: heal(patients, '饮水', '刻下第三十八个「同问」'),
+    }
   },
 }
 function campEvent(chipLevels: ChipLevels): RoadEvent {
@@ -361,22 +400,10 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
     id: 'camp',
     repeatable: true,
     offer(ctx) {
-      const { content, current, world, camp, chapter } = ctx
+      const { content, current, world, camp } = ctx
       if (!camp) return
       const { run } = current
-      const options: EventOption[] = []
-      const missed = run.missed
-      if (content.companions.dream(run) && chapter < 5 && missed && missed.wins > breaks[chapter]) {
-        options.push({
-          key: 'dream',
-          label: '入梦 · ' + world.name(missed.species),
-          detail: '替换下一场普通野战',
-          apply: c => ({
-            ...c,
-            run: { ...c.run, dream: { wins: run.wins, species: missed.species, source: missed.wins } },
-          }),
-        })
-      }
+      const options = campDreams(ctx)
       options.push(...researchOptions(ctx))
       for (const m of run.team) {
         if (getRecallChoices(content, current, m.id).length)
@@ -427,6 +454,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     seahorse,
     bottle,
     ...contests,
+    stoneDoor,
     bazaar,
     forge,
     shelter,
@@ -440,7 +468,8 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...routeEvents,
     ...remainingEvents,
     ...growthEvents,
+    yiteBrawl,
     campEvent(chipLevels),
-    ...(families ? [fishingLesson, guestStories] : []),
+    ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]
 }

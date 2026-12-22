@@ -1,3 +1,4 @@
+import { channelUrl, recipeIdentity } from '../../packages/content-dev/src/release-channels'
 import { createHash } from 'node:crypto'
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -139,10 +140,17 @@ async function buildOfficialRelease(source: string) {
   manifest.engines = { arcadia: '*' }
   await writeFile(join(source, 'package.json'), JSON.stringify(manifest))
   const recipes: Record<string, unknown> = {}
+  const environments: Record<string, unknown> = {}
   for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
     recipe.dependencies = { [name]: version, ...recipe.arcadiaShippedDependencies }
+    recipe.dist = { integrity: 'sha512-' + createHash('sha512').update(JSON.stringify(recipe)).digest('base64') }
+    environments[recipe.arcadiaEnvironment.id] = {
+      version,
+      integrity: recipe.dist.integrity,
+      digest: createHash('sha256').update(recipeIdentity(recipe)).digest('hex'),
+    }
     recipes['https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + version] = recipe
   }
   const effectsFile = join(source, manifest.arcadia.effectArtifact)
@@ -161,6 +169,13 @@ async function buildOfficialRelease(source: string) {
       },
     },
   }
+  const channel = {
+    revision: 1,
+    engine: '*',
+    base: { version, integrity: metadata.versions[version]!.dist.integrity },
+    environments,
+  }
+  recipes[channelUrl] = { schemaVersion: 1, stable: channel, preview: channel }
   return { name, shipped, version, url, bytes, metadata, recipes }
 }
 

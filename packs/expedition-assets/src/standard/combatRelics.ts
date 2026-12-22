@@ -11,7 +11,8 @@ import {
   defineMarkInstanceParams,
   defineNativeEffect,
   type ContentPrototypeData,
-  type HealContext,
+  heal,
+  HealContext,
   type InitialMark,
   type TrustedEffectFactory,
 } from '@arcadia-eternity/battle/engine'
@@ -30,6 +31,7 @@ const params = z.strictObject({
   hpPercent: points,
   ratio,
   healPercent: points,
+  firstSwitchHeal: points,
   switchRefund: points,
   shieldPercent: points,
   starChance: points,
@@ -38,13 +40,21 @@ const params = z.strictObject({
 // Carry the original ratio, not the rounded opening HP. All values are captured
 // before sending a fight to the worker. No profile or Run is needed on restore.
 export function relicOpening(member: Member, benefits: Benefits): InitialMark[] {
-  const { healPercent, switchRefund, shieldPercent, starChance } = benefits
+  const { healPercent, firstSwitchHeal, switchRefund, shieldPercent, starChance } = benefits
   const hpPercent = member.emblem ? benefits.emblemHp : benefits.bareHp
-  if (!(hpPercent || healPercent || switchRefund || shieldPercent || starChance)) return []
+  if (!(hpPercent || healPercent || firstSwitchHeal || switchRefund || shieldPercent || starChance)) return []
   return [
     {
       baseId: relicMark,
-      params: params.parse({ hpPercent, ratio: member.hp, healPercent, switchRefund, shieldPercent, starChance }),
+      params: params.parse({
+        hpPercent,
+        ratio: member.hp,
+        healPercent,
+        firstSwitchHeal,
+        switchRefund,
+        shieldPercent,
+        starChance,
+      }),
     },
   ]
 }
@@ -65,7 +75,7 @@ function extend(data: ContentPrototypeData): ContentPrototypeData {
       {
         id: relicMark,
         scope: 'pet',
-        config: { persistent: true, destroyable: false, keepOnSwitchOut: true },
+        config: { defaultStacks: 1, maxStacks: 2, persistent: true, destroyable: false, keepOnSwitchOut: true },
         effect: [effect],
       },
     ],
@@ -84,6 +94,7 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
       hpPercent: slot,
       ratio: { effectiveSchema: ratio, operations: [] },
       healPercent: slot,
+      firstSwitchHeal: slot,
       switchRefund: slot,
       shieldPercent: slot,
       starChance: slot,
@@ -93,13 +104,20 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
       effect,
       defineNativeEffect({
         id: effect,
-        triggers: [At.OnMarkCreated, At.OnBeforeHeal, At.OnBeforeAddMark, At.BeforeRageLoss],
+        triggers: [At.OnOwnerSwitchIn, At.OnMarkCreated, At.OnBeforeHeal, At.OnBeforeAddMark, At.BeforeRageLoss],
         when(ctx) {
           const { source } = ctx
           if (!(source instanceof MarkInstanceImpl) || !(source.owner instanceof Pet)) return false
           const pet = source.owner
           const values = source.instanceParams
           switch (ctx.trigger) {
+            case At.OnOwnerSwitchIn:
+              return (
+                !!values?.firstSwitchHeal &&
+                ctx.parent.parent instanceof TurnContext &&
+                ctx.parent.switchInPet === pet &&
+                !ctx.parent.origin.team.some(m => m.marks.some(mark => mark.baseId === relicMark && mark.stack === 2))
+              )
             case At.OnMarkCreated:
               return !!(values?.hpPercent || values?.starChance)
             case At.OnBeforeHeal:
@@ -127,6 +145,11 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
           const pet = source.owner
           const read = (key: keyof z.infer<typeof params>) => contract.read(battle.configSystem, source, key)
           switch (ctx.trigger) {
+            case At.OnOwnerSwitchIn:
+              // Remember the team's first voluntary switch in the battle snapshot, even at full HP.
+              source.stack = 2
+              heal(new HealContext(ctx, source, pet, Math.floor((pet.stat.maxHp * read('firstSwitchHeal')) / 100)))
+              return
             case At.OnMarkCreated: {
               const hp = read('hpPercent')
               if (hp) {

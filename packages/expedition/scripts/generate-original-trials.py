@@ -187,6 +187,7 @@ def extended(text, learned, skill):
     if "雄性" in rest or "雌性" in rest:
         return ["feat", 50 if "50次" in rest else 1, "Male" if "雄性" in rest else "Female"]
     for token, key in [
+        ("击败微弱属性的对手", "resisted"),
         ("对手处于能力下降", "foeDown"),
         ("速度下降", "slow"),
         ("对手具有强化", "foeUp"),

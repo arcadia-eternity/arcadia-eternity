@@ -1,0 +1,158 @@
+- id: marks.mark_ability_kongling
+  target:
+    kind: marks
+    id: mark_ability_kongling
+  icon: mark:mark_ability_kongling
+- id: marks.mark_emblem_yuanling
+  target:
+    kind: marks
+    id: mark_emblem_yuanling
+  icon: mark:mark_emblem_yuanling
+- id: marks.mark_jinnian
+  target:
+    kind: marks
+    id: mark_jinnian
+  icon: mark:mark_jinnian
+- id: marks.mark_nianzhou
+  target:
+    kind: marks
+    id: mark_nianzhou
+  icon: mark:mark_nianzhou
+- id: marks.mark_lingnengxukong
+  target:
+    kind: marks
+    id: mark_lingnengxukong
+  icon: mark:mark_lingnengxukong
+- id: marks.mark_nengyuanfengbao
+  target:
+    kind: marks
+    id: mark_nengyuanfengbao
+  icon: mark:mark_nengyuanfengbao
+- id: marks.mark_nianlidun
+  target:
+    kind: marks
+    id: mark_nianlidun
+  icon: mark:mark_nianlidun
+- id: skills.skill_nianzhao
+  target:
+    kind: skills
+    id: skill_nianzhao
+  sfx: skillSound:11_1_002
+  vfx: skillVfx:01_1_003
+- id: skills.skill_lingnengbilei
+  target:
+    kind: skills
+    id: skill_lingnengbilei
+  sfx: skillSound:11_3_001
+  vfx: skillVfx:11_3_009
+- id: skills.skill_siweikuaigong
+  target:
+    kind: skills
+    id: skill_siweikuaigong
+  sfx: skillSound:11_1_003
+  vfx: skillVfx:11_1_013
+- id: skills.skill_wujinzhiyuan
+  target:
+    kind: skills
+    id: skill_wujinzhiyuan
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_009
+- id: skills.skill_nengyuanfengbao
+  target:
+    kind: skills
+    id: skill_nengyuanfengbao
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_011
+- id: skills.skill_nianfeng
+  target:
+    kind: skills
+    id: skill_nianfeng
+  sfx: skillSound:11_2_003
+  vfx: skillVfx:11_2_003
+- id: skills.skill_lingnengchaoxi
+  target:
+    kind: skills
+    id: skill_lingnengchaoxi
+  sfx: skillSound:11_2_002
+  vfx: skillVfx:11_2_003
+- id: skills.skill_shinengyazhi
+  target:
+    kind: skills
+    id: skill_shinengyazhi
+  sfx: skillSound:11_2_001
+  vfx: skillVfx:11_2_003
+- id: skills.skill_jinnian
+  target:
+    kind: skills
+    id: skill_jinnian
+  sfx: skillSound:11_3_003
+  vfx: skillVfx:11_2_003
+- id: skills.skill_nianlidun
+  target:
+    kind: skills
+    id: skill_nianlidun
+  sfx: skillSound:11_3_002
+  vfx: skillVfx:11_3_009
+- id: skills.skill_jushi
+  target:
+    kind: skills
+    id: skill_jushi
+  sfx: skillSound:11_2_002
+  vfx: skillVfx:11_2_003
+- id: skills.skill_junengliandan
+  target:
+    kind: skills
+    id: skill_junengliandan
+  sfx: skillSound:11_2_003
+  vfx: skillVfx:11_2_003
+- id: skills.skill_qijizhiwu
+  target:
+    kind: skills
+    id: skill_qijizhiwu
+  # 原声 16806 缺失，沿用同特效的超能系必杀技缚灵幻瞳波音效。
+  sfx: skillSound:16626
+  vfx: skillVfx:18_1_005
+- id: skills.skill_chaonengbilei
+  target:
+    kind: skills
+    id: skill_chaonengbilei
+  sfx: skillSound:11_3_001
+  vfx: skillVfx:11_3_011
+- id: skills.skill_nengyuanchongji
+  target:
+    kind: skills
+    id: skill_nengyuanchongji
+  sfx: skillSound:11_3_003
+  vfx: skillVfx:11_3_011
+- id: skills.skill_lingnengyinbao
+  target:
+    kind: skills
+    id: skill_lingnengyinbao
+  sfx: skillSound:11_2_002
+  vfx: skillVfx:11_2_003
+- id: skills.skill_xukongbaolie
+  target:
+    kind: skills
+    id: skill_xukongbaolie
+  sfx: skillSound:11_2_001
+  vfx: skillVfx:11_2_003
+- id: species.pet_fanni
+  target:
+    kind: species
+    id: pet_fanni
+  icon: icon:pet_fanni
+  portrait: portrait:pet_fanni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fanni
+    fallback: portrait:pet_fanni
+- id: species.pet_fanerni
+  target:
+    kind: species
+    id: pet_fanerni
+  icon: icon:pet_fanerni
+  portrait: portrait:pet_fanerni
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_fanerni
+    fallback: portrait:pet_fanerni

@@ -1,7 +1,9 @@
-import { validateContract, due, promisedMember } from './contracts'
+import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
 import type { Run } from '../run/state'
+import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
+import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
 import { chapterFor, routeExits, savedStops, schedule } from './schedule'
 import { eventBattle } from './events'
@@ -25,6 +27,26 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   )
     throw Error('Invalid path')
   if (r.recruited) for (const family of r.recruited) content.family(family)
+  const plan = r.trialPlan
+  if (plan) {
+    const chapter = path.length - 1
+    const trial = content.events.find(e => e.id === plan.id)?.trial
+    if (
+      !r.contracts ||
+      r.trialBooking ||
+      !trial ||
+      // Older saves can already have a clue scheduled in the second region.
+      chapter < 1 ||
+      trial.region !== path[chapter] ||
+      plan.at < r.wins ||
+      r.spentInvites?.includes(plan.id) ||
+      r.contract?.stages.some(s => s.at === plan.battle) ||
+      !trialPositions(openSlots(world, r, breaks[chapter] + 1), trial.wait).some(
+        p => p.at === plan.at && p.battle === plan.battle,
+      )
+    )
+      throw Error('Invalid regional trial plan')
+  }
   validateContract(content, world, r)
   const ordinary = (wins: number, species: string) => {
     if (!wins || wins > r.wins || wins > 56) return false
@@ -35,19 +57,54 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (r.dream) {
     const { wins, species, source } = r.dream
     const chapter = breaks.findIndex(n => n === wins)
-    if (chapter < 1 || wins > r.wins || source <= breaks[chapter - 1] || source > wins || !ordinary(source, species))
-      throw Error('Invalid dream encounter')
+    const region = path[chapter - 1]
+    const valid =
+      source === 'camp'
+        ? ((region === 'grass' && species === 'pet_gusi') || (region === 'water' && species === 'pet_hema')) &&
+          !!content.forSpecies(species)
+        : source > breaks[chapter - 1] && source <= wins && ordinary(source, species)
+    if (chapter < 1 || wins > r.wins || !valid) throw Error('Invalid dream encounter')
   }
   if (r.visit && (r.visit.wins > r.wins || !content.events.some(e => e.id === r.visit?.id)))
     throw Error('Invalid event visit')
+  const visit = r.visit
+  const match = visit && visit.wins === r.wins ? content.events.find(e => e.id === visit.id)?.friendly : undefined
+  const friendly = match && match.choice === visit?.choice && r.seenEvents?.includes(visit.id) ? match : undefined
+  if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
+    if (r.phase.encounter.loaners || friendly) {
+      if (!friendly || saved !== JSON.stringify(friendly.build(content, r))) throw Error('Invalid friendly roster')
+      return
+    }
     const battle = eventBattle(content, world, r)
     const stops = battle ? [battle] : savedStops(world, r, path)
     if (!stops.some(s => JSON.stringify(encounterFor(content, r, s)) === saved))
       throw Error('Encounter does not belong to this route')
   }
   const phase = r.phase
+  // A road gift can arrive at camp, after a peaceful stop or alongside an optional invitation.
+  if (phase.kind === 'recruit' && phase.gift) {
+    const visit = r.visit
+    const family = content.forSpecies(phase.target.species)
+    const event = content.events.find(e => e.id === visit?.id)
+    if (
+      !visit ||
+      !event ||
+      r.wins - visit.wins > 1 ||
+      r.team.length !== 6 ||
+      phase.attempt !== 0 ||
+      phase.hidden ||
+      !family ||
+      family.finale ||
+      !r.recruited?.includes(family.id) ||
+      (event.recruits && !event.recruits.some(item => item.species === phase.target.species))
+    )
+      throw Error('Invalid event gift')
+    const expected = eventPartner(content, { ...r, wins: visit.wins }, phase.target.species, phase.gift)
+    if (JSON.stringify(expected) !== JSON.stringify(phase.target)) throw Error('Invalid event partner')
+    return
+  }
   if (phase.kind === 'capture' || phase.kind === 'recruit') {
     const previous = { ...r, wins: r.wins - 1 }
     const stage = due(previous)

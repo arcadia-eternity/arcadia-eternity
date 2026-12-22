@@ -20,7 +20,7 @@
   tags: [ability]
   effect:
     - effect_ability_add_mark_self_fenghuangzhen_3_on_battle_start
-    - effect_ability_block_abnormal_status_when_fenghuangzhen_depleted
+    - effect_ability_block_exceptional_when_fenghuangzhen_depleted
 - id: mark_emblem_zhenci
   config:
     persistent: true

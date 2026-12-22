@@ -1,3 +1,5 @@
+import { planner, plannerId, finaleEffect, finaleEffectId, finaleMarks } from './finale'
+import { guardianBreak, guardianBreakCapacity, breakEffectId, breakEffect } from './guardianBreaks'
 import {
   AddMarkContext,
   EffectTrigger,
@@ -22,10 +24,16 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
     ...data,
     marks: [
       ...data.marks,
+      ...finaleMarks,
       {
         id: guardian,
         config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: Number.MAX_SAFE_INTEGER },
         effect: [guardianEffectId],
+      },
+      {
+        id: guardianBreak,
+        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: guardianBreakCapacity },
+        effect: [breakEffectId],
       },
       ...guardianTraits.map(id => ({
         id,
@@ -34,7 +42,13 @@ export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
       })),
       ...[king, underworld].map(id => ({
         id,
-        config: { persistent: true, destroyable: false, keepOnSwitchOut: true, maxStacks: intent.liberated },
+        config: {
+          persistent: true,
+          destroyable: false,
+          keepOnSwitchOut: true,
+          defaultStacks: intent.idle,
+          maxStacks: intent.liberated,
+        },
         tags: id === king ? ['ability'] : [],
         effect: [bossEffectId],
       })),
@@ -55,7 +69,17 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
   return marks => {
     const original = parent(marks)
     const effects = new Map(original.effects)
-    if (effects.has(bossEffectId) || effects.has(guardianEffectId)) throw Error('Duplicate boss effect')
+    if (
+      effects.has(plannerId) ||
+      effects.has(finaleEffectId) ||
+      effects.has(breakEffectId) ||
+      effects.has(bossEffectId) ||
+      effects.has(guardianEffectId)
+    )
+      throw Error('Duplicate boss effect')
+    effects.set(plannerId, planner)
+    effects.set(finaleEffectId, finaleEffect)
+    effects.set(breakEffectId, breakEffect(marks))
     effects.set(guardianEffectId, guardianEffect)
     effects.set(
       bossEffectId,
@@ -86,8 +110,11 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
               const cast = damage.parent
               // One bonus per cast, subject to the normal shield and damage rules.
               if (
-                cast instanceof UseSkillContext && cast.pet === pet && cast.landedHitCount === 1 &&
-                damage.target.owner !== owner && damage.effectiveness > 0
+                cast instanceof UseSkillContext &&
+                cast.pet === pet &&
+                cast.landedHitCount === 1 &&
+                damage.target.owner !== owner &&
+                damage.effectiveness > 0
               ) {
                 const extra = Math.floor((pet.stat.maxHp - pet.currentHp) / 20)
                 if (extra > 0) damage.addModified(0, extra, source.id)
@@ -100,7 +127,8 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
           if (ctx.trigger === EffectTrigger.OnDamage && ctx.parent.target !== pet) return
           if (
             (trigger === EffectTrigger.OnDamage || trigger === EffectTrigger.TurnEnd) &&
-            phase === 4 && state !== intent.liberated
+            phase === 4 &&
+            state !== intent.liberated
           ) {
             // Persist the transition before firing nested rage or mark events.
             source.stack = intent.liberated
@@ -112,7 +140,11 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
           }
           if (state === intent.liberated) {
             if (trigger === EffectTrigger.TurnEnd) changeRage(new RageContext(ctx, owner, 'effect', 'add', 50))
-            if (ctx.trigger === EffectTrigger.BeforeSort && ctx.parent.pet === pet && ctx.parent.category !== Category.Status)
+            if (
+              ctx.trigger === EffectTrigger.BeforeSort &&
+              ctx.parent.pet === pet &&
+              ctx.parent.category !== Category.Status
+            )
               ctx.parent.priority += 1
             return
           }

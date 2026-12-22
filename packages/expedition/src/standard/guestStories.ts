@@ -1,5 +1,10 @@
+import { giftChoices, guestAlternatives } from './guestGifts'
+import { addCapsules, capsuleSupply } from '../run/capture'
+import { Element } from '@arcadia-eternity/const'
+import { duelChoices, guestPrize } from './guestDuels'
 import type { Profile } from '../profile/profile'
-import type { RoadEvent } from '../world/events'
+import { page, scout } from './series'
+import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { accept, pass } from './expeditions'
@@ -11,6 +16,7 @@ interface Story {
   dream?: boolean
   requiresBait?: boolean
   foe?: string
+  squad?: string
   region: string
   species: string[]
   kind: 'catch' | 'duel' | 'gift'
@@ -26,7 +32,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '实验室',
     title: '精灵胶囊',
-    text: '伊娃博士放好演示用的胶囊。啾啾已经站上训练台，等你完成实战课。',
+    text: '伊娃博士拦住你掏胶囊的手。「别急。先把体力压低，才更容易捉住它。啾啾，陪我们练一次！」',
     label: '参加对战练习',
   },
   {
@@ -35,7 +41,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '荆棘小道',
     title: '暗夜的诅咒',
-    text: '入夜，晓晓和月月终于见到了彼此。博士把夜明珠放进容器，还差深幽沼泽的一点荧光。',
+    text: '晓晓把夜明珠放进合体容器。天快亮了，再过一会儿，它和月月就又看不见彼此了。博士说还差一点荧光。',
     label: '采来荧光，帮晓晓和月月合体',
   },
   {
@@ -55,8 +61,8 @@ const stories: Story[] = [
     kind: 'duel',
     location: '脉流之瀑',
     title: '水脉守卫战',
-    text: '耐普图隆守着瀑布下的入口，正等下一位守卫来接班。',
-    label: '迎战耐普图隆',
+    text: '瀑布底下，结界只剩薄薄一层。耐普图隆腾不出手。「那两个孩子沾了污水。帮我拦一会儿，等我净化水源！」',
+    label: '直接接受耐普图隆的试炼',
   },
   {
     region: 'grass',
@@ -84,26 +90,28 @@ const stories: Story[] = [
     kind: 'duel',
     location: '旋云之冠',
     title: '最强训练师之战',
-    text: '一串脚印在山顶突然断了，羽毛却逆风飘向崖边。',
-    label: '追到崖边',
+    text: '萨兰古尔把小伙伴推上前。「你们总爱比谁的精灵厉害。等刚铎回来，我也上场，咱们比比谁更会指挥？」',
+    label: '先和萨兰切磋',
   },
   {
     region: 'fly',
     species: ['pet_fenfen'],
+    squad: 'pet_geleifen',
     kind: 'duel',
     location: '空港',
     title: '葛雷芬兵团',
-    text: '空港正在招募护航员。芬芬把一副护目镜递给了你。',
-    label: '参加护航考核',
+    text: '哨声一响，六只葛蕾芬齐刷刷地收拢双翼。「芬芬，去场边看仔细。能打赢我们六个，你就跟他们去护航。」',
+    label: '挑战六只葛蕾芬',
   },
   {
     region: 'fly',
     species: ['pet_sasa'],
+    squad: 'pet_saber',
     kind: 'duel',
     location: '飞翼氏族主城',
     title: '萨伯尔兵团',
-    text: '萨萨守在队列最前头，等着和新来的搭档过招。',
-    label: '接受入团考核',
+    text: '萨萨刚要出列，六只萨伯尔同时展开翅膀，挡住了城门。「今天由我们六个守门。谁能闯过去，你就跟谁出发。」',
+    label: '挑战六只萨伯尔',
   },
   {
     region: 'fly',
@@ -166,7 +174,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '幻影崖',
     title: '第101次挑战',
-    text: '石壁上刻满一百道划痕，因吉仍守在起点。',
+    text: '石壁上刻满一百道划痕。你刚摆好架势，因吉就伸出一根指头。「这回……能让我先跑一步吗？」',
     label: '陪它再战一次',
   },
   {
@@ -184,7 +192,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '时空裂隙',
     title: '穿越时空',
-    text: '米咔从裂隙跌进了过去的训练场，想借一场切磋校准时间。',
+    text: '米咔从裂隙里摔出来，扑了个空。「咦？刚才站在最前面的，明明就在这儿呀！」',
     label: '陪米咔切磋',
   },
   {
@@ -193,7 +201,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '火焰山',
     title: '火焰山激斗',
-    text: '熔岩把山道分成两半，凯瑟在对岸向你招手。',
+    text: '玛里趴在护栏上数火神奖章。「还差一枚！」凯瑟在对岸举起最后一枚，脚下的熔岩已经漫上赛道。',
     label: '接受挑战',
   },
   {
@@ -220,7 +228,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '冰脊山脉',
     title: '坚强的真正含义',
-    text: '冰沁酋长醒了。战后的山谷里，詹姆还在一遍遍呼唤失散的伙伴。',
+    text: '冰沁酋长说，琳达把族人托付给了那尊雕像。山谷里，詹姆喊哑了嗓子，仍在等失散的伙伴答应一声。',
     label: '陪詹姆搜寻幸存者',
   },
   {
@@ -256,7 +264,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '神龙火圈',
     title: '龙鳞火圈',
-    text: '火圈依次燃起。挑一位赛手，在最后一圈决胜。',
+    text: '水面、雷云、沙地、风口，四道火圈一齐亮起。裁判挥旗：「挑一道，按守圈人的规矩来！」',
     label: '挑战',
   },
   {
@@ -274,7 +282,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '赛场外',
     title: '打爆吉祥物',
-    text: '吉祥物从看台上跳下来，把拳套丢给了你。',
+    text: '熊吉把拳套丢给你，指了指记分牌。「上回那家伙用了三回合。你想破纪录，还是陪我热热身？」',
     label: '和熊吉对练',
   },
   {
@@ -283,7 +291,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '新兵营',
     title: '新兵招募令',
-    text: '比丘在招募令的末尾按了一枚爪印。',
+    text: '比丘把绿色邮帽摆正，往招募令上按了枚爪印。「报到之前，能陪我送第一封信吗？」',
     label: '签下搭档契约',
   },
   {
@@ -301,7 +309,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '多茨莫商店',
     title: '橡皮神君',
-    text: '货架上的价签全被擦空了，小橡悄悄递来一支笔。',
+    text: '货架上的价签全被擦空了，小橡递来半截铅笔。「小马说，补好一张就付工钱。你想要胶囊，还是赛尔豆？」',
     label: '帮小橡补好价签',
   },
   {
@@ -364,7 +372,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '精灵训练营',
     title: '愤怒的小猴',
-    text: '芭蕉猴挂在单杠上，倒着数完最后十下。',
+    text: '「我就爱发火，怎么啦！」芭蕉猴把香蕉皮扔到你脚边。你转身要走，它又一把拽住了你的背包。',
     label: '收留芭蕉猴',
   },
   {
@@ -373,7 +381,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '拜访日',
     title: '两封回信',
-    text: '约咪和瑟咪各写了一封信，想亲手送到老朋友家。',
+    text: '约咪和瑟咪把两封信摆在起跑线上。「你陪一个走，另一个抄小路。咱们比比谁先到！」',
     label: '陪它送信',
   },
   {
@@ -391,7 +399,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '水系主城',
     title: '爱丽斯的挑战',
-    text: '爱丽斯在喷泉边画出一条界线。',
+    text: '爱丽斯把名牌立在喷泉边。「换人随你。可这块牌子的主人一倒下，我就收走它。」',
     label: '越线应战',
   },
   {
@@ -400,7 +408,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '暗黑骰子星',
     title: '月下的骰子',
-    text: '骰子停在月亮那一面，两只长耳朵从背后冒出来。',
+    text: '暗月兔把一张扭蛋券压在起点，自己跳到终点。「你跑得过我，还是手气比我好？」',
     label: '追赶暗月兔',
   },
   {
@@ -418,7 +426,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '农场',
     title: '农场里的怪声',
-    text: '谷仓里传来两声喷嚏，长短各一声。',
+    text: '谷仓传来一长一短两声喷嚏。草堆里睁开一只大眼睛，横梁上飘下一团毛。',
     label: '邀请同行',
   },
   {
@@ -438,21 +446,32 @@ const source = (story: Story) =>
     story.location,
     story.title +
       (story.requiresBait ? '（先完成草目钓鱼爱好者）' : '') +
-      (story.dream ? '（需法拉或其进化形态在队）' : ''),
+      (story.dream ? '（夜间营地，需法拉或其进化形态在队）' : ''),
   ].join(' · ')
 
 // A single regional roll keeps large groups from crowding out other road events.
 export const guestStories: RoadEvent = {
   id: 'guest-stories',
+  group: 'guest',
+  repeatable: true,
+  reward: guestPrize,
   contracts: true,
   recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
   offer(ctx) {
     const { region, camp, world, current, content, rng, openSlots } = ctx
     const at = openSlots[0]
     if (camp || at === undefined) return
-    const hasFala = current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
+    // Reconstruct a saved guest dialogue using the original draw pool. New dreams start at camp.
+    const legacyDream =
+      current.run.eventPage?.id === 'guest-stories' &&
+      !current.run.eventPage.campDreams &&
+      current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
     const local = stories.filter(
-      s => s.region === region && (!s.dream || hasFala) && (!s.requiresBait || hasBait(current.profile)),
+      s =>
+        !current.run.seenEvents?.includes('guest/' + s.species[0]) &&
+        s.region === region &&
+        (!s.dream || legacyDream) &&
+        (!s.requiresBait || hasBait(current.profile)),
     )
     const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
     const story = rng.shuffle(unseen.length ? unseen : local)[0]
@@ -463,21 +482,285 @@ export const guestStories: RoadEvent = {
       const name = world.name(species)
       const label = story.label + (story.species.length > 1 ? ' · ' + name : '')
       if (kind === 'gift') return join(ctx, species, source(story), species, label, location)
-      const stage = { at, title, location, roster: [story.foe ?? species], recruit: species }
+      const stage = {
+        at,
+        title,
+        location,
+        roster: story.squad ? Array<string>(6).fill(story.squad) : [story.foe ?? species],
+        recruit: species,
+      }
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
-      const run = { ...current.run, wins: at }
-      const level = schedule(world, run, run.path!)[0].level
-      const moves = loadout(content.index, species, level, !!run.slotRules)
-      return accept(species, label, {
-        ...stage,
-        wild: true,
-        moves,
-        recruitMoves: moves,
-        detail: name + ' · 战中或战后可捕捉',
-      })
+      return wildGuest(ctx, species, title, location, label)
     })
-    return { title, text, location: story.location, weight: 6, options: [...options, pass] }
+    const base = {
+      title,
+      location: story.location,
+      seenKey: 'guest/' + story.species[0],
+      cast: story.species.length > 1 ? story.species : undefined,
+    }
+    const [guest] = options
+    const { run } = current
+    const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
+    if (guest.key === 'pet_jiujiu') {
+      const practice = wildGuest(ctx, guest.key, title, location, '练习压低体力再捕捉')
+      const amount = Math.min(2, 99 - run.capsules.regular)
+      if (amount > 0)
+        return branch({
+          ...practice,
+          key: 'practice',
+          detail: '领取普通胶囊 ×' + amount + ' · 改为捕捉战，胜后不保证招募',
+          apply: c => ({
+            ...c,
+            run: { ...c.run, capsules: { ...c.run.capsules, regular: c.run.capsules.regular + amount } },
+          }),
+        })
+    }
+    if (kind === 'duel') return { ...base, text, options: story.squad ? [...options, pass] : duelChoices(ctx, options) }
+    const { wounded, tend, follow } = guestAlternatives(ctx)
+    if (guest.key === 'pet_gusi')
+      return branch(
+        page(
+          'wake',
+          '轻轻叫醒小小葵',
+          '小小葵翻了个身。荆棘松开了，叶子背后蜷着一只古斯。法拉压低声音。「快选，天要亮了。」',
+          [
+            { ...guest, label: '追进古斯的梦里' },
+            ...(wounded ? [tend('rest', '让同伴在叶子下补一觉')] : [follow('trail', '记下荆棘间的小路')]),
+          ],
+          '看清荆棘下藏着什么，再决定是否捕捉',
+        ),
+      )
+    if (guest.key === 'pet_hema') {
+      const flier = run.team.find(
+        m => m.hp > 0 && m.skills.some(id => content.index.getSkill(id).element === Element.Flying),
+      )
+      if (flier)
+        return branch({
+          ...guest,
+          key: 'teach',
+          label: '让' + flier.name + '示范飞行',
+          detail: guest.detail + ' · 本战首发速度 +1 级',
+          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        })
+      return branch(follow('watch', '陪乌达从云上看清前路'))
+    }
+    if (guest.key === 'pet_pangpang' || guest.key === 'pet_abu') {
+      const later = openSlots.find(n => n >= at + 2)
+      if (later !== undefined) {
+        const barrel = guest.key === 'pet_pangpang'
+        return branch(
+          accept('wait', barrel ? '把果汁桶搬到下一处歇脚点' : '提着灯走，等它自己现身', {
+            ...wildGuest(ctx, guest.key, title, location, guest.label, later).contract!.stages[0],
+            optional: true,
+            title: barrel ? '空了一半的果汁桶' : '第四条街的脚步',
+            detail:
+              (barrel ? '桶盖终于被顶开了。' : '南瓜灯熄了，脚步还在。') +
+              guest.detail +
+              ' · 第 ' +
+              (later + 1) +
+              ' 战可谢绝',
+          }),
+        )
+      }
+    }
+    if (guest.key === 'pet_huohuazai' && content.forSpecies('pet_mika')) {
+      return branch({
+        key: 'portrait',
+        label: '松线等金鱼小米跃出水面',
+        detail: '收下纪念画，登记米咔异闻 · 放弃捕捉',
+        apply: c => remember(c, 'pet_mika', '赤链山脉 · 金鱼小米与劳动节米咔'),
+      })
+    }
+    if (guest.key === 'pet_qiaoba' && !run.tailwind)
+      return branch({
+        key: 'sled',
+        label: '把雪橇的滑板装回去',
+        detail: '下一战首发速度 +1 级 · 放弃捕捉',
+        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+      })
+    if (guest.key === 'pet_mimi' && !run.nextRageCost) {
+      const feed = join(ctx, guest.key, source(story), 'feed', '留一袋干粮给米米', location)
+      return branch({
+        ...feed,
+        detail: feed.detail + ' · 下一战初怒 −15',
+        apply: c => {
+          const next = feed.apply(c)
+          return { ...next, run: { ...next.run, nextRageCost: 15 } }
+        },
+      })
+    }
+    if (guest.key === 'pet_moumou' && run.capsules.regular < 99)
+      return branch(
+        page(
+          'circle',
+          '再等一圈',
+          '第四圈只转了一半。浮标突然逆着水流往岸边跑，线另一头还缠着一个胶囊袋。',
+          [
+            { ...guest, label: '松开袋口，收线捕捉' },
+            {
+              key: 'bag',
+              label: '剪线捞起胶囊袋',
+              detail: '普通胶囊 ×' + Math.min(99 - run.capsules.regular, capsuleSupply.regular.amount) + ' · 放弃捕捉',
+              apply: c => addCapsules(c, 'regular'),
+            },
+          ],
+          '看清水下的东西再收线',
+        ),
+      )
+    if (guest.key === 'pet_xiuxiu_344') return branch(follow('thread', '不碰绒球，沿彩线找巢'))
+    if (guest.key === 'pet_yide' && content.forSpecies('pet_yite')) {
+      const known = run.team.some(m => content.forSpecies(m.species)?.id === content.forSpecies('pet_yite')!.id)
+      const other = wildGuest(ctx, 'pet_yite', title, location, known ? '让队里的伊特辨认叫声' : '跟着叫声找伊特')
+      return branch({
+        ...other,
+        detail: other.detail + (known ? ' · 本战首发速度 +1 级' : ''),
+        apply: c => (known ? { ...c, run: { ...c.run, tailwind: true } } : c),
+      })
+    }
+    if (kind === 'gift') {
+      const choices = giftChoices(ctx, options)
+      if (choices) return { ...base, text, options: choices }
+    }
+    if (guest.key === 'pet_xiaoma') {
+      const moon = rng.nextInt(0, 1) === 1
+      const clue = moon
+        ? '小马画了一道弯弯的白边，又在旁边点了几颗星星。「猜猜我画的是什么？」'
+        : '小马画了一个尖尖的橙色三角，顶上添了两片绿叶。「猜猜我画的是什么？」'
+      const correct: EventOption = {
+        ...guest,
+        label: moon ? '一弯月亮' : '一根胡萝卜',
+        detail: '猜中同行并侦察本区 · 猜错可补画',
+        apply: c => scout(guest.apply(c), ctx.chapter),
+      }
+      const retry = page(
+        'redraw',
+        moon ? '一根香蕉' : '一顶帽子',
+        moon ? '小马把画布举到夜空下。白边和月牙正好重合！' : '小马伸长脖子咬了一口画布。原来是它的晚饭！',
+        [
+          { ...guest, label: '补完画，邀请小马' },
+          {
+            key: 'sketch',
+            label: '请它画下沿途足迹',
+            detail: '侦察本区剩余野生遭遇 · 放弃招募',
+            apply: c => scout(c, ctx.chapter),
+          },
+        ],
+        correct.detail,
+      )
+      return { ...base, text: clue, options: moon ? [correct, retry, pass] : [retry, correct, pass] }
+    }
+    if (guest.key === 'pet_anyuetu') {
+      const moon = rng.nextInt(0, 1) === 1
+      const secondMoon = rng.nextInt(0, 1) === 1
+      const both = moon !== secondMoon
+      const bonus: EventOption = {
+        ...guest,
+        label: '循月光追上去',
+        detail: guest.detail + ' · 首发速度 +1 级',
+        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+      }
+      const ticket: EventOption = {
+        key: 'ticket',
+        label: '收下月兔的赌注',
+        detail: '普通扭蛋券 ×1 · 放弃捕捉',
+        apply: c => ({
+          ...c,
+          profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+        }),
+      }
+      const double: EventOption = {
+        ...bonus,
+        label: '揣好扭蛋券，追上暗月兔',
+        detail: bonus.detail + ' · 普通扭蛋券 ×1',
+        apply: c => bonus.apply(ticket.apply(c)),
+      }
+      const again = page(
+        'again',
+        '押上' + (moon ? '脚印' : '扭蛋券') + '，再掷一次',
+        both
+          ? (secondMoon ? '月面！' : '云面！') + '云缝里透出一束月光，照亮了券上的一串小脚印。「喂，别抄近路！」'
+          : (secondMoon ? '又是月面。' : '又是云面。') + '骰子滚回起点。暗月兔叼起扭蛋券，一头钻进了影子里。',
+        [both ? double : { ...pass, label: '收起骰子，继续赶路' }],
+        '50% 加速捕捉战并获得普通扭蛋券 ×1 · 50% 空手离开',
+      )
+      return {
+        ...base,
+        text,
+        speaker: guest.key,
+        options: [
+          guest,
+          page(
+            'roll',
+            '掷骰子',
+            moon
+              ? '月面朝上，脚印亮了起来。暗月兔把券往前推了推。「再掷出云面，它也归你。又是月面，我可就跑啦！」'
+              : '云面朝上，扭蛋券飘进你手里。「再掷出月面，我就带你走近路。又是云面，券得还我！」',
+            [moon ? bonus : ticket, again],
+            '月面 50% · 捕捉战首发速度 +1 级 / 云面 50% · 只拿普通扭蛋券 ×1',
+          ),
+          pass,
+        ],
+      }
+    }
+    if (guest.key === 'pet_dudu')
+      return {
+        ...base,
+        text,
+        options: [
+          guest,
+          page(
+            'wait',
+            '假装没看见',
+            '试管架后探出一颗脑袋。「换你躲了！脚步轻一点，趁我数到三之前跑出去！」',
+            [
+              { ...guest, label: '带嘟嘟一起找' },
+              {
+                key: 'seek',
+                label: '踮脚溜出实验室',
+                detail: '下一战首发速度 +1 级 · 放弃招募',
+                apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              },
+            ],
+            '听听嘟嘟的提议',
+          ),
+          pass,
+        ],
+      }
+    return { ...base, text, options: [...options, pass] }
   },
+}
+
+function wildGuest(
+  ctx: EventContext,
+  species: string,
+  title: string,
+  location: string,
+  label: string,
+  at = ctx.openSlots[0],
+) {
+  const run = { ...ctx.current.run, wins: at }
+  const level = schedule(ctx.world, run, run.path!)[0].level
+  const moves = loadout(ctx.content.index, species, level, !!run.slotRules)
+  return accept(species, label, {
+    at,
+    title,
+    location,
+    roster: [species],
+    recruit: species,
+    wild: true,
+    moves,
+    recruitMoves: moves,
+    detail: ctx.world.name(species) + ' · 战中或战后可捕捉',
+  })
+}
+export function redBaitCatch(ctx: EventContext) {
+  if (
+    !hasBait(ctx.current.profile) ||
+    !ctx.content.forSpecies(fishingPartner) ||
+    ctx.openSlots[0] !== ctx.current.run.wins
+  )
+    return
+  return wildGuest(ctx, fishingPartner, '赤链山脉垂钓', '赤链山脉', '换上赤色小鱼')
 }
 
 const fishingTitle = '钓鱼爱好者'
@@ -488,18 +771,23 @@ function hasBait(profile: Profile) {
 
 export const fishingLesson: RoadEvent = {
   id: 'quest-leads',
-  offer({ camp, region, current, content }) {
+  offer({ camp, region, current, content, chapter }) {
     if (camp || region !== 'grass' || !content.forSpecies(fishingPartner) || hasBait(current.profile)) return
     return {
       title: fishingTitle,
-      text: '水仙溪口的钓手把鱼竿递给你。赤色小鱼爱往浅滩里钻。',
-      weight: 8,
+      text: '「看，红尾巴钻进浅滩了。」钓手把鱼竿递给你。「拿它去赤链山脉，咬钩的家伙会喷火。要是想钓金鱼小米，得换另一种饵。」',
       options: [
         {
           key: 'complete',
           label: '钓起赤色小鱼留作鱼饵',
-          detail: '解锁后续 · 火幻 · 赤链山脉垂钓',
+          detail: '永久解锁火幻垂钓 · 可捕捉火花仔',
           apply: c => remember(c, fishingPartner, fishingTitle),
+        },
+        {
+          key: 'release',
+          label: '放回浅滩，跟着鱼群探路',
+          detail: '侦察本区 · 本次不解锁垂钓',
+          apply: c => scout(c, chapter),
         },
         pass,
       ],

@@ -32,6 +32,7 @@ import { Pet, type Species } from './pet'
 import { Player, sameSelection } from './player'
 import { BaseSkill, SkillInstance } from './skill'
 import { AttributeSystem } from './attributeSystem'
+import { isOfflineSimulation } from './simulation'
 import * as jsondiffpatch from 'jsondiffpatch'
 import { nanoid } from 'nanoid'
 import mitt from 'mitt'
@@ -270,8 +271,8 @@ export class Battle extends Context {
     context = this.phaseManager.getCurrentPhase()?.context,
   ) {
     return this.executionBudget.run(this.currentTurn, () => {
-      const currentState = this.toMessage('' as playerId, this.showHidden)
-      const stateDelta = jsondiffpatch.diff(this.lastStateMessage, currentState)
+      const currentState = isOfflineSimulation(this) ? undefined : this.toMessage('' as playerId, this.showHidden)
+      const stateDelta = currentState && jsondiffpatch.diff(this.lastStateMessage, currentState)
 
       const parentSequenceId = parentSequence(this, context, type, this.sequenceId)
       const message: BaseBattleMessage<T> = {
@@ -285,7 +286,7 @@ export class Battle extends Context {
       }
 
       // 更新 lastStateMessage 为当前状态
-      this.lastStateMessage = currentState
+      if (currentState) this.lastStateMessage = currentState
       historyOf(this)?.accept(message as BattleMessage)
 
       const projections = new Map<string, ViewProjection>()

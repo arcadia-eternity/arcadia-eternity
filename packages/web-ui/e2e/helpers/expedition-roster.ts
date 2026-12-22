@@ -36,13 +36,13 @@ export async function fullCollection() {
 }
 
 // Fixed checkpoint for presenting the finale without playing through the campaign.
-export async function stageFinale(scanner = false) {
+export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = 'joseph') {
   const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
   try {
     const { content } = env
-    const seed = 'voyage-0'
+    const seed = story === 'satan' ? 'voyage-1' : 'voyage-0'
     const campaign = standardCampaign(content, seed)
     const c = launch(
       content,
@@ -124,7 +124,7 @@ export async function stageOrdinaryReward({ merchant = false, bagItems = false, 
 }
 
 export async function stageMultiLineEvent() {
-  return stageRoadEvent(false)
+  return stageRoadEvent(false, 'traveller')
 }
 
 export async function stageCombatEvent() {
@@ -139,7 +139,7 @@ function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
   return preview.actions.checkpoint.state
 }
 
-async function stageRoadEvent(combat: boolean) {
+export async function stageRoadEvent(combat: boolean, target?: string) {
   const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -158,7 +158,12 @@ async function stageRoadEvent(combat: boolean) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
         const road = roadWindow(content, c)
         const event = road.event
-        if (event?.id !== 'traveller' && event?.id !== 'invasion') continue
+        if (
+          !event ||
+          road.merchant ||
+          (target ? event.id !== target : event.id !== 'traveller' && event.id !== 'invasion')
+        )
+          continue
         let label = event.title
         if (combat) {
           const option = event.options.find(o => {

@@ -1,10 +1,12 @@
 import { ELEMENT_MAP } from '@arcadia-eternity/const'
 import { selectLoadout } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
+import { breaks } from '../world/registry'
 import { schedule } from '../world/schedule'
 import { capacity } from '../profile/eggs'
 import { createHatchery } from '../profile/hatchery'
 import type { RoadEvent, Stage } from '../world/events'
+import { page, scout } from './series'
 import { accept, pass } from './expeditions'
 
 const leads = [
@@ -16,9 +18,10 @@ const leads = [
 
 const bounty: RoadEvent = {
   id: 'bounty',
+  group: 'challenge',
   rare: true,
   recruits: leads.map(l => ({ species: l.species, source: l.location + ' · 赏金猎人金' })),
-  offer({ content, camp, world, region, rng, openSlots, current }) {
+  offer({ content, camp, world, region, rng, openSlots, current, chapter }) {
     if (camp || !openSlots.length) return
     const sighting = rng.shuffle(leads.filter(l => l.region === region))[0]
     if (!sighting) return
@@ -65,10 +68,36 @@ const bounty: RoadEvent = {
       }),
       skill: move,
     })
+    const full = current.profile.eggs.length >= capacity
+    if ((current.run.scoutedUntil ?? 0) < breaks[chapter + 1])
+      options.push(
+        page(
+          'light',
+          '遮住悬赏令上的光点',
+          name + '也跟着暗了下来。它又跑出几步，朝你闪了两下。金把悬赏令翻过来。「嚯，它在给同伴指路。你跟得上吗？」',
+          [
+            {
+              key: 'trail',
+              label: '收起悬赏令，跟着亮光走',
+              detail: '侦察本区剩余野生遭遇 · 放弃本次悬赏和招募',
+              apply: c => scout(c, chapter),
+            },
+            ...options,
+            pass,
+          ],
+          '辨认信号，可放弃战斗换取侦察',
+        ),
+      )
     return {
       title: '赏金猎人金',
-      text: location + '发现了发光的' + name + '。',
-      weight: 4,
+      location,
+      text:
+        '金摊开悬赏令。「' +
+        location +
+        '，发光的' +
+        name +
+        '。认准了，普通的可不算数。」纸上的光点一闪一闪，跟远处的亮光一模一样。' +
+        (full ? '「你的孵化器都满了，蛋可没地方搁。」' : ''),
       options: [...options, pass],
     }
   },
@@ -91,6 +120,7 @@ const bounty: RoadEvent = {
 
 const kirin: RoadEvent = {
   id: 'kirin',
+  group: 'challenge',
   once: 'kirin',
   rare: true,
   recruits: [{ species: 'pet_yuandan', source: '赏金猎人营地 · 元蛋传奇' }],
@@ -108,7 +138,6 @@ const kirin: RoadEvent = {
     return {
       title: '元蛋传奇',
       text: '金的元蛋在两种不同的招式下闪过微光。',
-      weight: 2,
       options: [
         accept('awaken', '唤醒元蛋', {
           at: openSlots[0],

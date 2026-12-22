@@ -87,7 +87,7 @@ function attack(battle: Battle, player: Player, id: string, willHit: boolean) {
   expect(battle.phaseManager.run(phase).success).toBe(true)
 }
 
-it('spends three independent charges on hits, then blocks both classes of abnormal status through switching', () => {
+it('spends three independent charges on hits, then blocks paralysis but allows poison through switching', () => {
   const { battle, a, b } = setup([poisonSkill, paralysisSkill, slowSkill])
   vi.spyOn(battle, 'random').mockReturnValue(0.99)
   expect(a.team.map(pet => mark(pet, needles)?.stack)).toEqual([3, 3])
@@ -124,7 +124,7 @@ it('spends three independent charges on hits, then blocks both classes of abnorm
     expect(a.activePet).toBe(pet)
   }
   expect(a.team.map(pet => mark(pet, needles)?.stack)).toEqual([0, 3])
-  expect(addFixtureMark(battle, b, a, poison).available).toBe(false)
+  expect(addFixtureMark(battle, b, a, poison).available).toBe(true)
   expect(addFixtureMark(battle, b, a, paralysis).available).toBe(false)
 })
 

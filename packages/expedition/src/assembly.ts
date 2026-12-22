@@ -1,3 +1,4 @@
+import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
 import { chipRewards, type ChipLevels } from './standard/chips'
@@ -15,7 +16,17 @@ import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
 import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
-import { guardian, guardianEffectId, guardianTraits } from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
+import {
+  guardian,
+  guardianEffectId,
+  guardianTraits,
+} from '@arcadia-eternity/expedition-assets/battle/standard/guardians'
+import {
+  awakening,
+  liberation,
+  plannerId,
+  finaleEffectId,
+} from '@arcadia-eternity/expedition-assets/battle/standard/finale'
 import { bossPolicies, king, underworld } from './standard/bosses'
 import {
   extendBosses,
@@ -34,10 +45,13 @@ import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
 export const internalPetMarks = Object.freeze([
+  awakening,
+  liberation,
   king,
   underworld,
   gemMark,
   guardian,
+  guardianBreak,
   ...guardianTraits,
   relicMark,
   tailwindMark,
@@ -51,12 +65,16 @@ const layers = [
   combatRelics,
   trialCounters,
   { extend: extendObjectives, effects: objectiveEffects, effectIds: [objectiveEffectId, tailwindEffectId] },
-  { extend: extendBosses, effects: bossEffects, effectIds: [bossEffectId, guardianEffectId] },
+  {
+    extend: extendBosses,
+    effects: bossEffects,
+    effectIds: [plannerId, finaleEffectId, bossEffectId, guardianEffectId, breakEffectId],
+  },
 ]
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.4',
+  revision: 'expedition.gems.5',
   actions: captureExtension.actions,
   policies: { ...bossPolicies, ...trainerPolicies },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
@@ -125,10 +143,7 @@ export function prepareExpedition(
         ...standardEconomy.items,
         ...gems.rewards(index, relations),
         emblemReward(index),
-        ...specialtyItems(
-          readNatureCatalog(base.natures),
-          emblemReward(index),
-        ),
+        ...specialtyItems(readNatureCatalog(base.natures), emblemReward(index)),
         ...memoryRewards(index),
         ...(pack.world && pack.chipLevels ? chipRewards(index, pack.nameOf ?? (k => k), pack.chipLevels) : []),
       ],

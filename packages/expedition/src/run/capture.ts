@@ -6,6 +6,7 @@ import { collect } from '../profile/profile'
 import { archiveJourney } from './history'
 import { identity } from './party'
 import { afterCapture, standardLength, capsule, type Capsule, type Journey } from './state'
+import { encounterFor, joiningMember } from '../world/roster'
 import { due } from '../world/contracts'
 
 import { capsuleSupply } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
@@ -31,23 +32,96 @@ export function recordCapture(
   // A reservation can advertise a specific reward. Ordinary catches must
   // actually carry the move. Neither path draws from the family pool.
   if (hidden && attempt > 0 && !target.skills.includes(hidden)) throw Error('Capture move is not equipped')
-  const learned = c.profile.collection[family.id]?.hidden ?? []
+  const origin = [
+    attempt === 0 ? '邀战' : family.finale ? '终章捕捉' : '捕捉',
+    target.name,
+    '第 ' + c.run.wins + ' 战',
+  ].join(' · ')
+  return receivePartner(content, c, family.id, origin, { kind: 'recruit', target, attempt, hidden })
+}
+
+type Recruitment = Extract<Journey['run']['phase'], { kind: 'recruit' }>
+type Gift = NonNullable<Recruitment['gift']>
+
+export function eventPartner(content: ExpeditionContent, run: Journey['run'], species: string, gift: Gift) {
+  return encounterFor(content, run, {
+    id: gift.location,
+    kind: 'wild',
+    ...gift,
+    roster: [species],
+    level: Math.min(...run.team.map(m => m.level)),
+  }).enemies[0]
+}
+
+export function receiveGift(
+  content: ExpeditionContent,
+  c: Journey,
+  species: string,
+  origin: string,
+  gift: Gift,
+): Journey {
+  const family = content.forSpecies(species)
+  if (!family || family.finale) throw Error('Unavailable expedition guest')
+  const target = eventPartner(content, c.run, species, gift)
+  return receivePartner(content, c, family.id, origin, { kind: 'recruit', target, attempt: 0, gift })
+}
+
+// Register exactly once, before the player decides who travels with them.
+function receivePartner(
+  content: ExpeditionContent,
+  c: Journey,
+  family: string,
+  origin: string,
+  offer: Recruitment,
+): Journey {
+  const { target, hidden, gift, attempt } = offer
+  const learned = c.profile.collection[family]?.hidden ?? []
   const profile = collect(
     content,
     c.profile,
-    { family: family.id, ivs: target.ivs, nature: target.nature, hidden },
+    { family, ivs: target.ivs, nature: target.nature, hidden },
     'capture',
-    [attempt === 0 ? '邀战' : family.finale ? '终章捕捉' : '捕捉', target.name, '第 ' + c.run.wins + ' 战'].join(' · '),
+    origin,
   )
+  const run = {
+    ...c.run,
+    recruited: [...new Set([...(c.run.recruited ?? []), family])],
+    missed: !gift && c.run.missed?.wins === c.run.wins ? undefined : c.run.missed,
+  }
+  if (gift && run.team.length < 6) return { ...c, profile, run: placePartner(content, run, target, 'append') }
   return {
     ...c,
     profile,
     run: {
-      ...c.run,
-      recruited: [...new Set([...(c.run.recruited ?? []), family.id])],
-      missed: c.run.missed?.wins === c.run.wins ? undefined : c.run.missed,
-      phase: { kind: 'recruit', target, attempt, ...(hidden && !learned.includes(hidden) ? { hidden } : {}) },
+      ...run,
+      phase: {
+        kind: 'recruit',
+        target,
+        attempt,
+        ...(gift && { gift }),
+        ...(hidden && !learned.includes(hidden) ? { hidden } : {}),
+      },
     },
+  }
+}
+
+function placePartner(
+  content: ExpeditionContent,
+  run: Journey['run'],
+  incoming: Recruitment['target'],
+  choice: string,
+): Journey['run'] {
+  if (choice === 'keep') return run
+  const target = joiningMember(content, incoming)
+  if (choice === 'append') return { ...run, team: [...run.team, target] }
+  const team = run.team.map(m => (m.id === choice ? target : m))
+  return {
+    ...run,
+    team,
+    lead: choice === run.lead ? target.id : run.lead,
+    trialProgress:
+      run.trialProgress &&
+      Object.fromEntries(Object.entries(run.trialProgress).filter(([member]) => team.some(m => m.id === member))),
   }
 }
 export function captureWindow(content: ExpeditionContent, c: Journey) {
@@ -87,28 +161,11 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
     'capture.recruit',
     z.tuple([z.union([z.literal('keep'), z.literal('append'), z.nanoid()])]),
     (c: Journey, choice): Journey => {
-      const { team, phase } = c.run
+      const { phase } = c.run
       if (phase.kind !== 'recruit') throw Error('No recruit')
-      const next =
-        choice === 'keep'
-          ? team
-          : choice === 'append'
-            ? [...team, phase.target]
-            : team.map(m => (m.id === choice ? phase.target : m))
-      return archiveJourney({
-        ...c,
-        run: {
-          ...c.run,
-          team: next,
-          trialProgress:
-            c.run.trialProgress &&
-            Object.fromEntries(
-              Object.entries(c.run.trialProgress).filter(([member]) => next.some(m => m.id === member)),
-            ),
-          lead: choice === c.run.lead ? phase.target.id : c.run.lead,
-          phase: afterCapture(c.run),
-        },
-      })
+      const run = placePartner(content, c.run, phase.target, choice)
+      if (phase.gift) return { ...c, run: { ...run, phase: { kind: 'road' } } }
+      return archiveJourney({ ...c, run: { ...run, phase: afterCapture(run) } })
     },
     {
       canExecute: (c, key) =>

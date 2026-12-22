@@ -2,8 +2,9 @@
 import ItemIcon from './ItemIcon.vue'
 import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
-import { computed, inject, ref, watch } from 'vue'
+import { computed, inject, ref, watch, watchPostEffect } from 'vue'
 import {
+  encounterLevel,
   newlyLearnedMoves,
   roadWindow,
   standardLength,
@@ -15,14 +16,20 @@ import { useGameDataStore } from '@/stores/gameData'
 import { ArrowRightBold, Close, Present, Guide, WarningFilled, Compass, Tickets } from '@element-plus/icons-vue'
 import { skillName, emblemName, stats } from './labels'
 import RoadVignette from './RoadVignette.vue'
-import { eventScene, eventDialogue, storyCue, objectiveText, journeyBackdrop } from './roadScene'
+import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScene'
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
-const props = defineProps<{ content: ExpeditionContent; current: Journey; recalling?: boolean; supplyOpen?: boolean }>()
+const props = defineProps<{
+  content: ExpeditionContent
+  current: Journey
+  busy?: boolean
+  recalling?: boolean
+  supplyOpen?: boolean
+}>()
 const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
@@ -59,7 +66,7 @@ const chipOwner = ref('')
 const eventDismissed = ref(false)
 const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
-const showEvent = computed(() => !props.recalling && !props.supplyOpen && !!event.value && !eventDismissed.value)
+
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
   chipOwner.value = ''
   eventDismissed.value = false
@@ -121,6 +128,35 @@ const skillCards = computed(() =>
     })),
   ),
 )
+// A projected road behind the supply screen is not yet a playable turn.
+const delivery = ref<{ serial: number; wins: number; label: string }>()
+const airDrop = computed(() => {
+  const e = event.value
+  if (
+    e?.id !== 'airdrop' ||
+    forcedEvent?.value ||
+    e.options.length !== 1 ||
+    e.options[0].key !== 'stock' ||
+    skillCards.value.length
+  )
+    return
+  return e.options[0]
+})
+const showEvent = computed(
+  () => !props.recalling && !props.supplyOpen && !!event.value && !eventDismissed.value && !airDrop.value,
+)
+let claimed: typeof road.value | undefined
+watchPostEffect(() => {
+  const parcel = airDrop.value
+  if (!parcel || props.busy || props.recalling || props.supplyOpen || managing.value) return
+  const { serial, wins } = run.value
+  const window = road.value
+  if (claimed === window) return
+  if (act(eventAction(parcel.key))) {
+    claimed = window
+    delivery.value = { serial, wins: wins + 1, label: parcel.label }
+  }
+})
 const dismissedBubbles = ref(new Set<string>())
 const handledSkills = ref(new Set<string>())
 watch([() => run.value.serial, () => run.value.wins], () => {
@@ -135,6 +171,12 @@ const bubbles = computed(() => {
     text?: string
     moves?: typeof skillCards.value
   }[] = []
+  if (
+    delivery.value?.serial === run.value.serial &&
+    delivery.value.wins === run.value.wins &&
+    run.value.visit?.id === 'airdrop'
+  )
+    rows.push({ key: 'airdrop', title: '克里普特送来空投', text: delivery.value.label })
   for (const member of run.value.team) {
     const learned = skillCards.value.filter(card => card.member.id === member.id)
     const moves = learned.filter(card => !handledSkills.value.has(member.id + '/' + card.move))
@@ -289,7 +331,10 @@ function dismissBubble(key: string) {
           @click="selectedRoute = o.key"
         >
           <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
-          <small v-if="reveal">{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ o.stop.level }}</small>
+          <small v-if="reveal"
+            >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
+          >
+          <small v-if="o.trial" class="trial-hint">{{ o.trial.hint }}</small>
           <small v-if="reveal && o.preview && !o.stop.invitation">首领 · {{ world.name(o.preview.roster[0]) }}</small>
         </button>
       </div>
@@ -307,11 +352,11 @@ function dismissBubble(key: string) {
             show-options-immediately
             class="event"
             aria-label="事件对白"
-            :key="event.id"
-            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1))"
+            :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
+            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
             :title="event.title"
             :text="event.text"
-            :lines="eventDialogue(event.id, contract?.id === event.id && contract.arrived)"
+            :cast="event.cast"
             :speaker-name="event.speaker ? world.name(event.speaker) : undefined"
             data-testid="expedition-event-dialogue"
           >
@@ -325,7 +370,8 @@ function dismissBubble(key: string) {
             </template>
             <div :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
-                <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" /> 返回营地选项
+                <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
+                {{ event.id === 'camp' ? '返回营地选项' : '返回奖品选项' }}
               </button>
               <template v-else>
                 <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
@@ -360,7 +406,7 @@ function dismissBubble(key: string) {
             <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
-              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ offer.stop.level }}</b
+              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ encounterLevel(run, offer.stop) }}</b
             >
             <small
               v-if="
@@ -376,6 +422,7 @@ function dismissBubble(key: string) {
                 >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
               ></small
             >
+            <small v-if="offer.trial && road.offers.length === 1" class="trial-hint">{{ offer.trial.hint }}</small>
             <small v-if="offer.scout">{{ offer.scout }}</small>
             <small v-if="offer.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
             <small v-if="offer.scouted?.length"
@@ -452,6 +499,11 @@ function dismissBubble(key: string) {
   align-items: center;
   gap: 0.5em;
   min-height: 44px;
+}
+.trial-hint {
+  color: #ffdf92;
+  white-space: normal;
+  line-height: 1.4;
 }
 .route-cards {
   display: grid;

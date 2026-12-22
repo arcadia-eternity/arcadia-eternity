@@ -7,6 +7,10 @@ const legacyDependencies = new Set([
   '@arcadia-eternity/database',
   '@arcadia-eternity/content-sdk/management-workspace',
   '@arcadia-eternity/content-sdk/managed-projects',
+  // Registry approvals and environment preparation must use the same pack loader instance.
+  '@arcadia-eternity/content-sdk/registry-releases',
+  '@arcadia-eternity/pack-loader/node',
+  '@arcadia-eternity/pack-loader/browser-install',
   'dotenv',
   'dotenv/config',
   '@arcadia-eternity/client',

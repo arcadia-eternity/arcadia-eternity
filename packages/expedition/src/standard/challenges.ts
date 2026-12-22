@@ -1,8 +1,17 @@
+import { Element } from '@arcadia-eternity/const'
+import { knows, page, scout } from './series'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { breaks } from '../world/registry'
 import { firstTrialChapter, schedule } from '../world/schedule'
 import { guardianWarning } from './guardians'
 import { getRecallChoices } from './memory'
+
+function restoreHealth(member: string, amount: number): EventOption['apply'] {
+  return c => ({
+    ...c,
+    run: { ...c.run, team: c.run.team.map(m => (m.id === member ? { ...m, hp: Math.min(1, m.hp + amount) } : m)) },
+  })
+}
 
 function healing(label: string) {
   return ({ current }: EventContext): EventOption[] =>
@@ -12,13 +21,10 @@ function healing(label: string) {
         key: m.id,
         label: label + ' · ' + m.name,
         detail: m.hp === 0 ? '复活至 50% 体力' : '恢复一半最大体力',
-        apply: c => ({
-          ...c,
-          run: { ...c.run, team: c.run.team.map(t => (t.id === m.id ? { ...t, hp: Math.min(1, t.hp + 0.5) } : t)) },
-        }),
+        apply: restoreHealth(m.id, 0.5),
       }))
 }
-function upgrade({ content, current, rng }: EventContext): EventOption[] {
+export function upgrade({ content, current, rng }: EventContext): EventOption[] {
   const { run } = current
   if (run.wins <= breaks[2]) return []
   for (const item of rng.shuffle(content.rewards.items.filter(i => i.gem && i.bind?.mode === 'choice'))) {
@@ -39,6 +45,19 @@ function upgrade({ content, current, rng }: EventContext): EventOption[] {
   }
   return []
 }
+const hints: Record<string, string> = {
+  grass: '长腿的稻草人把半册日志藏到背后。「哟呵呵呵，又来替我站岗啦？」',
+  water: '洛水切开净化果实，水源之心露出了石阶。',
+  fire: '麦铁花了四十九天打成的神壶不见了。炉灰里，壶盖还在响。',
+  sand: '汪总管叫你去实验禁地找一本日记。「等等！下去记得开灯！」',
+  ground: '吉吉举起地图，月光下，车辙旁浮出了一弯月纹。',
+  ice: '冰沁神殿里，冰雕胸口那扇小门透出了光。',
+  fly: '萨伯尔兵团捡到三根发光的羽毛，有一根逆风飞向空岛。',
+  wind: '流离街的雷达上，瞳之门的钥匙亮了起来。',
+  bug: '匹喏曹听见石像里有东西在响。是失散的蚀之珠！',
+  psychic: '梵拉请求你进入他的内心，找回昔日并肩作战的伙伴。',
+}
+
 const clues: Record<
   string,
   {
@@ -52,7 +71,7 @@ const clues: Record<
   grass: { title: '草目幻境 · 半册日志', track: '换回预言残页', alternative: () => [] },
   water: { title: '洛水的净化果实', track: '将净化果实投入泉眼', alternative: healing('分食果实') },
   fire: { title: '占卜婆婆 · 麦铁的神壶', track: '循火追踪 · 下一战初怒 −15', alternative: upgrade, price: 15 },
-  sand: { title: '商队 · 汪总管的日记', track: '取走日记', alternative: upgrade },
+  sand: { title: '商队 · 汪总管的日记', track: '按行军路线跟上商队', alternative: upgrade },
   ground: { title: '两张残图', track: '循月纹开启迷穴', alternative: healing('沿车辙去补给站') },
   ice: { title: '冰封的神殿', track: '融化冰雕', alternative: healing('用热源疗伤') },
   fly: {
@@ -70,14 +89,17 @@ const clues: Record<
   wind: {
     title: '流离街雷达',
     track: '锁定钥匙，开启瞳之门',
-    alternative: ({ chapter }) => [
-      {
-        key: 'radar',
-        label: '扫描前路',
-        detail: '查看本区余下野生遭遇',
-        apply: c => ({ ...c, run: { ...c.run, scoutedUntil: breaks[chapter + 1] } }),
-      },
-    ],
+    alternative: ({ chapter, current }) =>
+      (current.run.scoutedUntil ?? 0) >= breaks[chapter + 1]
+        ? []
+        : [
+            {
+              key: 'radar',
+              label: '扫描前路',
+              detail: '查看本区余下野生遭遇',
+              apply: c => scout(c, chapter),
+            },
+          ],
   },
   bug: { title: '树洞魔镜', track: '留下魔镜 · 两战后复原蚀之珠', alternative: healing('碎镜疗伤'), wait: 2 },
   psychic: {
@@ -102,11 +124,17 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
     id: 'trace-' + region,
     once: 'trace-' + region,
     contracts: true,
-    rare: true,
-    replacePick: region === 'grass',
-    chance: 10,
+    trial: { region, hint: hints[region], wait: def.wait },
     offer(ctx) {
-      if (ctx.chapter < firstTrialChapter || ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
+      const plan = ctx.current.run.trialPlan
+      const scheduled = plan?.id === 'trace-' + region && plan.at === ctx.current.run.wins
+      if (
+        (ctx.chapter < firstTrialChapter && !scheduled) ||
+        ctx.camp ||
+        !ctx.current.run.contracts ||
+        ctx.region !== region
+      )
+        return
       const site = ctx.world.region(region).trial
       if (!site) return
       const { run } = ctx.current
@@ -135,11 +163,205 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         contract: { stages: [stage] },
         apply: c => (def.price ? { ...c, run: { ...c.run, nextRageCost: def.price } } : c),
       }
+      if (region === 'ground' && knows(run, 'guide-favor')) {
+        track.detail += ' · 吉吉侦察本区'
+        track.apply = c => scout(c, ctx.chapter)
+      }
+      let text = detail
+      const decline: EventOption = { key: 'decline', label: '谢绝', apply: c => c }
+      const wounded = run.team.filter(m => m.hp < 1).sort((a, b) => a.hp - b.hp)[0]
+      if (region === 'grass') {
+        text =
+          '「哟呵呵呵！替我站了这么多回岗，今天就把主人留下的半册日志交给你。」夹页上画着一条近路，背面密密麻麻全是巡逻记号。'
+        text += '\n' + detail
+        track.label = '沿近路去祭台'
+        track.detail = '第 ' + (at + 1) + ' 战前可谢绝'
+        const later = ctx.openSlots.find(n => n > at)
+        if (later !== undefined && (run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
+          choices.push({
+            key: 'patrol',
+            label: '先走巡逻线',
+            detail: '侦察本区剩余野生遭遇 · 第 ' + (later + 1) + ' 战前可谢绝',
+            contract: { stages: [{ ...stage, at: later }] },
+            apply: c => scout(c, ctx.chapter),
+          })
+      }
+      if (region === 'fire') {
+        text = '麦铁一把接过神壶。「四十九天才打出这么一把！你拿它烧水？」壶盖一跳，占卜婆婆教你的咒语从壶里传了出来。'
+        const later = ctx.openSlots.find(n => n > at)
+        if (later !== undefined && !run.nextRageCost)
+          choices.unshift(
+            page(
+              'lid',
+              '揭盖听占卜',
+              '「火旺时，借你一口气。火熄时，循灰而去。」麦铁往炉子里瞧了一眼。「急着去就得拿自己的怒气添把火。」',
+              [
+                track,
+                {
+                  key: 'ash',
+                  label: '等炉火熄灭，沿灰烬走',
+                  detail: '不扣初怒 · 第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+                  contract: { stages: [{ ...stage, at: later }] },
+                  apply: c => c,
+                },
+                decline,
+              ],
+              '可延后试炼，保留初怒' + (choices.length ? ' · 放弃本次改造' : ''),
+            ),
+          )
+      }
+      if (region === 'fly') {
+        text = '三根发光的羽毛排在掌心。萨伯尔兵团长摇摇头。「总督去帮刚铎修战锤了。咦，你把它们分开试试？」'
+        if (ctx.openSlots[0] === run.wins && !run.tailwind)
+          choices.push(
+            page(
+              'feathers',
+              '松开手指',
+              '两根羽毛追着战锤的敲击声飞远了。第三根逆着风悬在空中，脚下的云层裂开一道口子。',
+              [
+                {
+                  ...track,
+                  key: 'dive',
+                  label: '随第三根羽毛跃下',
+                  detail: '立即挑战 · 首发速度 +1 级 · ' + detail,
+                  contract: { stages: [{ ...stage, at: run.wins, optional: false }] },
+                  apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+                },
+                track,
+                ...choices,
+                decline,
+              ],
+              '可借顺风立即挑战',
+            ),
+          )
+      }
+      if (region === 'psychic') {
+        text = '梵拉按住胸口。「原魂兽曾和我并肩作战。进去以后，你要是听见我叫你离开……千万别听。」'
+        if (!run.nextRageCost) {
+          const memories = choices.flatMap((option): EventOption[] => {
+            const member = run.team.find(m => m.id === option.key)!
+            const echo = getRecallChoices(ctx.content, ctx.current, member.id).find(m =>
+              member.forgotten?.includes(m.move),
+            )
+            if (!echo) return []
+            return [
+              {
+                ...option,
+                key: 'echo-' + member.id,
+                skill: echo.move,
+                label: member.name + ' · 回忆后进入内心世界',
+                detail: '任选一招回忆 · 下一战初怒 −15 · ' + track.detail,
+                contract: track.contract,
+                apply: c => {
+                  const next = option.apply(c)
+                  return { ...next, run: { ...next.run, nextRageCost: 15 } }
+                },
+              },
+            ]
+          })
+          if (memories.length)
+            choices.unshift(
+              page(
+                'voice',
+                '回应熟悉的招式声',
+                '门后传来练招的声音。「这段记忆不是我的。」梵拉让开一步。「是你的伙伴把它带进来的。」',
+                [...memories, track, decline],
+                '下一战初怒 −15 · 可同时回忆和预约试炼',
+              ),
+            )
+        }
+      }
+      if (region === 'ice') {
+        const helper = run.team.find(
+          m => m.hp > 0 && m.skills.some(id => ctx.content.index.getSkill(id).element === Element.Fire),
+        )
+        const guide = knows(run, 'ice-guide')
+        text = '冰雕胸口封着一扇小门。热源刚靠近，门缝里就透出一线光。'
+        if (guide || helper) {
+          const who = guide ? '送信的向导' : helper!.name
+          text += guide ? '向导举起你送他的热源。「这回用我的。」' : who + '的火焰也能融开门缝。'
+          track.label = '请' + who + '破冰'
+          if (wounded) {
+            track.detail = wounded.name + (wounded.hp ? '恢复 25% 体力' : '复活至 25% 体力') + ' · ' + track.detail
+            track.apply = restoreHealth(wounded.id, 0.25)
+          }
+        }
+      }
+      if (region === 'ground') {
+        text = '吉吉把地图撕成两半。「月纹那半能开迷穴，车辙那半能找到补给站。你先挑，我拿剩下的！」'
+        if (knows(run, 'guide-favor')) text += '他偷偷把沿途脚印也描在了月纹那半。'
+        else if ((run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
+          choices.push({
+            key: 'copy',
+            label: '只拓下两张图上的脚印',
+            detail: '侦察本区剩余野生遭遇 · 放弃迷穴和补给站',
+            apply: c => scout(c, ctx.chapter),
+          })
+      }
+      if (region === 'sand') {
+        text =
+          '汪总管的日记停在出发前一晚。' +
+          (choices.length ? '末页夹着一张改造图纸，背面画着商队的行军路线。' : '末页画着商队的行军路线。')
+        const later = ctx.openSlots.find(n => n > at)
+        if (later !== undefined) {
+          const delay: EventOption = {
+            ...track,
+            key: 'late',
+            label: '跟下一班驼队',
+            detail: '第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            contract: { stages: [{ ...stage, at: later }] },
+          }
+          choices.push(
+            page(
+              'diary',
+              '查阅驼队班次',
+              (warning ?? name + '守在商路尽头。') + '「头班驼队走得急。没准备好就等下一班。」',
+              [track, delay, decline],
+              '可延后至第 ' + (later + 1) + ' 战' + (choices.length ? ' · 放弃改造' : ''),
+            ),
+          )
+        }
+      }
+      if (region === 'water') {
+        text = '洛水把果实切开一道小口。汁液滴进泉眼，水底的石阶露出了一级。「整颗放下去，就能看见路了。」'
+        stage.detail = '清泉漫过最后一级石阶。' + detail
+        if (wounded && !run.nextRageCost)
+          choices.push({
+            ...track,
+            key: 'wade',
+            label: '分一口给' + wounded.name + '，涉水探路',
+            detail: (wounded.hp ? '恢复 25% 体力' : '复活至 25% 体力') + ' · 下一战初怒 −15 · ' + track.detail,
+            contract: { stages: [{ ...stage, detail: '水还没退，你摸到了最后一级石阶。' + detail }] },
+            apply(c) {
+              const next = restoreHealth(wounded.id, 0.25)(c)
+              return { ...next, run: { ...next.run, nextRageCost: 15 } }
+            },
+          })
+      }
+      if (region === 'wind') {
+        text = '时间的齿轮咬住空间的轮轴，雷达上的光点停了。钥匙在屏幕上转了半圈，整条流离街都眨了一下眼。'
+      }
+      if (region === 'bug') {
+        text = '镜子裂成两半。一半照着你，一半照着树洞深处。两片往一起凑，裂缝里就渗出一滴药露。'
+        stage.detail = '镜面合拢，蚀之珠映出' + name + '。' + detail
+        const later = ctx.openSlots.find(n => n > at)
+        if (!run.tailwind && later !== undefined)
+          choices.push({
+            ...track,
+            key: 'reflect',
+            label: '把镜面对准队伍，借出倒影',
+            detail: '下一战首发速度 +1 级 · 延后至第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            contract: {
+              stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' + detail }],
+            },
+            apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+          })
+      }
       return {
-        speaker: site.species,
+        speaker: ['ice', 'wind', 'bug'].includes(region) ? site.species : undefined,
         title: def.title,
-        text: detail,
-        options: region === 'grass' ? [track] : [track, ...choices, { key: 'decline', label: '谢绝', apply: c => c }],
+        text,
+        options: [track, ...choices, decline],
       }
     },
   }
@@ -156,6 +378,7 @@ const sinWarnings: Record<string, string> = {
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
+  group: 'challenge',
   contracts: true,
   once: 'seven-sins',
   reward(c, _index, stage) {
@@ -212,7 +435,6 @@ const purgatory: RoadEvent = {
       speaker: site.species,
       title: region === 'ground' ? '地月 · 炼狱入口' : '约瑟之钥',
       text: detail,
-      weight: region === 'ground' ? 6 : 1,
       options: [
         { key: 'accept', label: '使用约瑟之钥 · 挑战' + title, contract: { stages: [stage] }, apply: c => c },
         ...box,
@@ -225,6 +447,7 @@ const purgatory: RoadEvent = {
 // guardian from the scripted four-member gate on the Joseph route.
 const keeper: RoadEvent = {
   id: 'tree-keeper',
+  group: 'challenge',
   once: 'tree-keeper',
   rare: true,
   offer({ world, camp, current, openSlots, rng }) {
@@ -238,7 +461,6 @@ const keeper: RoadEvent = {
       title: '能源之树的邀约',
       speaker: site.species,
       text: detail,
-      weight: 2,
       options: [
         {
           key: 'accept',

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "stable": {
+    "revision": 1,
+    "engine": "^7.0.1",
+    "base": {
+      "version": "7.3.0",
+      "integrity": "sha512-9Gq+R8BonmpjA+Li3CPVXEBcvjPwoG1j6zWqQk66Nj52VmEAGVx3qqV4sOQixiN6/PQhGwQpm6tMp0/hE9i4wQ=="
+    },
+    "environments": {
+      "builtin-server": {
+        "version": "7.3.0",
+        "integrity": "sha512-qPV1Di+CL1yuaZGY1TepWkgb3dSHTHGocg/mMezgQR/igmmP18a9Fe+z9J8lN7YUfxs6dTgV9yNzgwIpY/D72Q==",
+        "digest": "c8761f957ebfeb36ce9a0a782b8c55bf5fdd56144133974db507b7352cf39087"
+      },
+      "training-120": {
+        "version": "7.3.0",
+        "integrity": "sha512-16NZye0uyFxd1OG6CzH89VpGxURTUVSxwRXJorPExOoD/KGZSG/+j5n7vgtOc+HbTZtIQwDnAnaosw2MimCgug==",
+        "digest": "132b2691a77f3e96c639551362430bb976753416fed2b65d6fdbdbf65cfc2cad"
+      },
+      "random-battle": {
+        "version": "7.3.0",
+        "integrity": "sha512-i2tEPyt29My02diwOT0zWwOwTApZua4yU7zZMeOFavfvDKPfb0rQo2xfd38T7l3IXSUilYgpi9+iWeuLswAA/A==",
+        "digest": "01d696228d197202aca0a2e14d98330c60c3c539cad58d922c53523ca9fa4ce6"
+      }
+    }
+  }
+}

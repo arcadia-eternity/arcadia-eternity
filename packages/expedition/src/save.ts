@@ -1,3 +1,5 @@
+import { restoreEventPace } from './world/eventPacing'
+import { validateEventPage } from './world/events'
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
 import { archiveJourney } from './run/history'
 import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
@@ -96,6 +98,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     content.rewards.benefits(record)
   }
   for (const { run, battle } of slots) {
+    restoreEventPace(content, run)
     if (battle && run.phase.kind !== 'battle') throw Error('Orphan battle snapshot')
     if (profile.history.some(record => record.serial === run.serial) && !['cleared', 'failed'].includes(run.phase.kind))
       throw Error('Already archived expedition')
@@ -141,6 +144,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     )
       throw Error('Invalid recall')
     validateRoute(content, run)
+    validateEventPage(content, { ...save.campaign, run })
     content.rewards.benefits(run)
     const phase = run.phase
     if (phase.kind === 'reward' && phase.merchant && !phase.offers) throw Error('Missing merchant stock')
@@ -158,7 +162,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     }
     const others =
       phase.kind === 'battle'
-        ? phase.encounter.enemies
+        ? [...phase.encounter.enemies, ...(phase.encounter.loaners ?? [])]
         : phase.kind === 'capture' || phase.kind === 'recruit'
           ? [phase.target]
           : []

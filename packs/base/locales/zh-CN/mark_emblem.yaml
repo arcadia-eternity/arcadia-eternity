@@ -538,3 +538,12 @@ mark_emblem_yanbao:
 mark_emblem_chaoneng:
   name: 超能
   description: 超能系技能伤害增加<damage>5%</damage>
+mark_emblem_eci:
+  name: 蛾刺
+  description: 附加自身特攻值1/12的伤害
+mark_emblem_yuanling:
+  name: 源灵
+  description: 造成伤害时20%重置对手1种不良状态
+mark_emblem_weishe:
+  name: 威慑
+  description: 使<mark>mark_xienian</mark>获得量由30%提升至50%

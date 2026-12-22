@@ -84,7 +84,7 @@
   ignoreShield: false
   tags: []
   effect:
-    - effect_skill_reduce_opponent_spa_1_stage_10_percent
+    - effect_skill_reduce_opponent_spd_1_stage_10_percent
 - id: skill_huoshanhujia
   element: Fire
   category: Status

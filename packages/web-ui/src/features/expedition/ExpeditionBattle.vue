@@ -4,7 +4,6 @@ import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
 import resolveIcon from './guardian-marks/resolve.webp'
 import pursuitIcon from './guardian-marks/pursuit.webp'
-import rushIcon from './guardian-marks/rush.webp'
 import schemeIcon from './guardian-marks/scheme.webp'
 import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -50,7 +49,6 @@ defineOptions({ inheritAttrs: false })
 const traitIcons = {
   resolve: resolveIcon,
   pursuit: pursuitIcon,
-  rush: rushIcon,
   scheme: schemeIcon,
 } satisfies Record<keyof typeof guardianTraitInfo, string>
 const trialMarks = (Object.keys(guardianTraitInfo) as (keyof typeof guardianTraitInfo)[]).map(key => ({
@@ -91,6 +89,10 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const friendlyName =
+  departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
+    ? departure.run.phase.encounter.id
+    : undefined
 const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
@@ -107,7 +109,13 @@ const view = useBattleViewStore()
 const opponentPet = computed(() => store.opponent && store.getPetById(store.opponent.activePet))
 const boss = computed(() => {
   if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
-  return bossStatus(departure.run, opponentPet.value, store.battleState.currentTurn, store.opponent.rage)
+  return bossStatus(
+    departure.run,
+    opponentPet.value,
+    store.battleState.currentTurn,
+    store.opponent.rage,
+    store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
+  )
 })
 provide(battleMarkPresentation, id => {
   const mark = trialMarks.find(m => m.id === id)
@@ -124,6 +132,10 @@ const bossSegments = computed(() => {
   if (boss.value?.segments) return boss.value.segments
   return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
 })
+// Do not present the previous cast as an upcoming attack during playback or a forced switch.
+const forecastSkill = computed(() =>
+  store.availableActions.some(a => a.type === 'use-skill' || a.type === 'do-nothing') ? boss.value?.skill : undefined,
+)
 const showBossSignal = computed(
   () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
 )
@@ -306,10 +318,11 @@ onBeforeUnmount(() => {
     </template>
     <template #progress>
       <div ref="progress" class="expedition-progress">
-        <span
+        <span v-if="friendlyName">{{ friendlyName }}</span>
+        <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
-        <progress aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+        <progress v-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
       </div>
     </template>
     <template #commands="{ tab, actions, submit, close }">
@@ -344,8 +357,10 @@ onBeforeUnmount(() => {
         '--hud-height': view.scale * (44 + hudHeight) + 'px',
       }"
     >
-      <b v-if="boss.trait">{{ boss.title }}</b>
+      <b v-if="boss.field">{{ boss.field }}</b>
+      <b v-else-if="boss.trait">{{ boss.title }}</b>
       <b v-else>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
+      <span v-if="forecastSkill">预告 · {{ skillName(forecastSkill) }}{{ boss.intent ? ' · ' : '' }}</span>
       <span v-if="boss.intent">{{ boss.intent }}</span>
     </aside>
   </Teleport>

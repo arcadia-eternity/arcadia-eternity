@@ -18,14 +18,22 @@ import type { Release } from './webInstallationStore'
 type Installation = { info: BrowserEnvironmentInfo; material: BrowserEnvironmentMaterial }
 const baseName = '@arcadia-eternity/data-pack-base'
 
-export function newerShippedRecipe(info: BrowserEnvironmentInfo, receipts: NonNullable<Release['packages']>) {
+export function newerShippedRecipe(
+  info: BrowserEnvironmentInfo,
+  receipts: NonNullable<Release['packages']>,
+  channelBase?: string,
+) {
   const installed = info.environmentPackage
   if (!isExternalBrowserEnvironment(info) || !installed || !semver.valid(installed.version)) return
   const receipt = receipts.find(pkg => pkg.name === installed.name)
   if (
     !receipt ||
     !semver.valid(receipt.version) ||
-    !semver.gt(receipt.version, installed.version) ||
+    (channelBase
+      ? receipt.version === installed.version ||
+        info.id !== 'workshop:' + receipt.id ||
+        !info.packages.some(pkg => pkg.name === baseName && pkg.version === channelBase)
+      : !semver.gt(receipt.version, installed.version)) ||
     (semver.prerelease(receipt.version) && !semver.prerelease(installed.version)) ||
     !matchesWorkshopSource({ name: installed.name, source: { type: 'npm' } }, installed.resolved, {
       version: installed.version,
@@ -167,7 +175,7 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
   const catalog = resolveWebCatalog(base.catalog)
   const { runtimeIdentity, presentationRevision } = catalog
   if (!runtimeIdentity || !presentationRevision) throw Error('随附环境缺少运行材料')
-  let shared: ReturnType<typeof assembleShippedPacks> | undefined
+  const shared = new Map<string, ReturnType<typeof assembleShippedPacks>>()
   return Promise.all(
     shipped.environments.map(async doc => {
       const receipt = shipped.packages!.find(pkg => pkg.id === doc.id)
@@ -186,8 +194,10 @@ export async function shippedBrowserInstallations(shipped?: Release): Promise<In
           receipt.resolved ??
           `https://registry.npmjs.org/${receipt.name}/-/${receipt.name.split('/').at(-1)}-${receipt.version}.tgz`,
       }
-      const combined =
-        Object.keys(doc.packages).length > 1 ? await (shared ??= assembleShippedPacks(base, doc.packages)) : undefined
+      const key = JSON.stringify(Object.entries(doc.packages).sort())
+      if (Object.keys(doc.packages).length > 1 && !shared.has(key))
+        shared.set(key, assembleShippedPacks(base, doc.packages))
+      const combined = await shared.get(key)
       const material = combined?.material ?? {
         runtime: base.runtime,
         runtimeIdentity,

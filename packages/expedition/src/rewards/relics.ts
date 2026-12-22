@@ -241,6 +241,16 @@ const commerce: NamedRelic[] = [
     },
   },
   {
+    id: 'pollen-mark',
+    label: '花粉记号 · 每场战斗首次主动换宠时，换入的精灵恢复 15% 最大体力',
+    rarity: 'legendary',
+    limit: 1,
+    fixedOnly: true,
+    contribute: b => {
+      b.firstSwitchHeal = 15
+    },
+  },
+  {
     id: 'hourglass',
     label: '时沙之瓶 · 可锁品质重抽',
     rarity: 'legendary',

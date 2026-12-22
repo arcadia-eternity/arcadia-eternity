@@ -35,8 +35,6 @@ const primalHealing = contexts.skillUse.condition((_, casts) =>
 const restorativeHealing = contexts.skillUse.condition((_, casts) =>
   casts.some(cast => (cast.damageSummary?.totalHpLoss ?? 0) > 100),
 )
-const isNegativeStatus = (mark: { readonly tags: readonly string[] }) =>
-  mark.tags.includes('status') || mark.tags.includes('exceptional')
 
 @effectGroup({ id: 'xiangpishenjun' })
 export class XiangpishenjunEffects {
@@ -78,12 +76,12 @@ export class XiangpishenjunEffects {
         rubber,
       ),
       effect_skill_add_mark_self_xiangjiaojiejie: markOnHit(targets.ownerPet, barrierMark),
-      effect_mark_immune_status_if_has_xiangjiao: {
+      effect_mark_immune_exceptional_if_has_xiangjiao: {
         triggers: [EffectTrigger.OnBeforeAddMark],
         when: conditions.all(
           conditions.ownerReceivesMark,
           rubber,
-          contexts.addMark.condition((_, events) => events.some(event => isNegativeStatus(event.baseMark))),
+          contexts.addMark.condition((_, events) => events.some(event => event.baseMark.tags.includes('exceptional'))),
         ),
         apply: contexts.addMark.apply(ops.disableContext()),
       },

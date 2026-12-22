@@ -2,7 +2,7 @@
   "license": "MIT",
   "name": "arcadia-eternity",
   "private": true,
-  "version": "7.5.0",
+  "version": "7.6.0",
   "type": "module",
   "repository": {
     "type": "git",
@@ -65,6 +65,8 @@
     "verify:battle-waiting-snapshots": "node scripts/verify-waiting-snapshots.mjs --browser",
     "verify:battle-behaviors": "node scripts/verify-behavior-uses.mjs --browser",
     "verify:battle-hosts": "node scripts/verify-battle-hosts.mjs --browser",
+    "battle:teams": "tsx scripts/battle-solver/teams.ts",
+    "battle:solve": "tsx scripts/battle-solver/cli.ts",
     "battle:demo": "tsx packages/battle/test/engine/run-battle.ts",
     "content:inventory": "node scripts/content-structure.mjs inventory --pack packs/base/pack.json --groups packs/base/content-groups.yaml",
     "test:content-structure": "node --test scripts/content-structure.test.mjs",
@@ -73,6 +75,10 @@
     "build:server": "pnpm --filter @arcadia-eternity/server... --if-present build",
     "test:content-dev": "pnpm --filter @arcadia-eternity/content-sdk test:run",
     "build:web-distribution": "pnpm --filter @arcadia-eternity/web-ui build-only && node scripts/stage-paired-website.mjs",
+    "release:status": "node scripts/release-control.mjs status",
+    "release:check": "node scripts/release-control.mjs check",
+    "release:plan": "node scripts/release-control.mjs plan",
+    "release:channel": "node scripts/release-control.mjs channel",
     "pack:ugc": "node scripts/release-author-sdk.mjs pack"
   },
   "dependencies": {
