@@ -1036,6 +1036,54 @@ it.each([
   expect(results.size).toBe(choice === 'roll' ? 2 : 1)
 })
 
+it('stakes the first die result only when rerolling and settles each pair once after restore', () => {
+  const game = {
+    ...content,
+    events: [{ ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region: 'shadow' }) }],
+  }
+  const campaign = standardCampaign(game, 'dice')
+  const pick = starterOptions(game, campaign.profile, 'dilan').choice
+  const outcomes = new Set<string>()
+  for (let i = 0; i < 160 && outcomes.size < 4; i++) {
+    const c = launch(game, campaign, 'moon-dice-' + i, [pick])
+    c.run.path = ['grass']
+    c.run.wins = openSlots(game.world!, c.run, 2)[0]
+    const start = roadWindow(game, c, 'guest-stories')
+    if (start.event?.location !== '暗黑骰子星') continue
+    expect(start.event.options.map(o => o.key)).toEqual(['pet_anyuetu', 'roll', 'pass'])
+    start.actions.execute(start.choose('roll'))
+    const first = roadWindow(game, start.actions.checkpoint.state)
+    const stake = first.event!.options[0].key
+    first.actions.execute(first.choose('again'))
+    const pending = first.actions.checkpoint.state
+    expect(pending.profile.tickets).toEqual(c.profile.tickets)
+    expect(pending.run.wins).toBe(c.run.wins)
+    const restored = journey(
+      restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, pending)))).campaign,
+    )
+    const second = roadWindow(game, restored)
+    expect(second.event).toEqual(roadWindow(game, pending).event)
+    const [result] = second.event!.options
+    expect(second.event!.options).toHaveLength(1)
+    second.actions.execute(second.choose(result.key))
+    const end = second.actions.checkpoint.state
+    expect(end.run.seenEvents).toEqual(['guest/pet_anyuetu'])
+    expect(end.run.eventPage).toBeUndefined()
+    if (result.key === 'pass') {
+      expect(end.profile.tickets).toEqual(c.profile.tickets)
+      expect(end.run.wins).toBe(c.run.wins + 1)
+      expect(end.run.tailwind).toBeFalsy()
+    } else {
+      expect(end.profile.tickets.regular).toBe(c.profile.tickets.regular + 1)
+      expect(end.run).toMatchObject({ tailwind: true, phase: { kind: 'battle' } })
+    }
+    outcomes.add(stake + '/' + result.key)
+  }
+  expect(outcomes).toEqual(
+    new Set(['ticket/pass', 'ticket/pet_anyuetu', 'pet_anyuetu/pass', 'pet_anyuetu/pet_anyuetu']),
+  )
+})
+
 it('trades opening rage for one battle of speed against Ray', async () => {
   const { c, choose, win } = sample('ray', 'water')
   const rush = choose(c, 'rush')
@@ -1129,7 +1177,8 @@ it('uses the fire move of a conscious teammate or the rescued guide to spare the
 
 it('offers a partial fruit with an opening cost and a distinct spring invitation', () => {
   const ctx = clueContext('water')
-  const { options } = event('trace-water').offer(ctx)!
+  const { options, speaker } = event('trace-water').offer(ctx)!
+  expect(speaker).toBeUndefined()
   const wade = options.find(o => o.key === 'wade')!
   expect(wade.apply(ctx.current).run).toMatchObject({ nextRageCost: 15, team: [{ hp: 0.5 }] })
   expect(wade.contract!.stages[0].detail).toContain('水还没退')
@@ -1271,8 +1320,10 @@ it.each([
   ['三八双雄表演赛', 'pet_qiuding', 'pet_badu'],
   ['精灵王争霸赛', 'pet_kala', 'pet_pala'],
 ])('keeps either order and a skippable rematch in %s', (title, a, b) => {
-  const { c, choose } = guestVisit('fly', title)
+  const { game, c, choose } = guestVisit('fly', title)
+  expect(roadWindow(game, c, 'guest-stories').event?.cast).toEqual([a, b])
   const page = choose(c, 'double')
+  expect(roadWindow(game, page).event?.cast).toEqual([a, b])
   expect(page.run.wins).toBe(c.run.wins)
   expect(page.run.seenEvents).toBeUndefined()
   for (const [key, first, last] of [
@@ -1455,7 +1506,8 @@ it('ties the school introduction to a living opener without replacing the new gu
 })
 
 it('keeps four different race rules and recruits on the dragon circuit', () => {
-  const { c, choose } = guestVisit('fire', '龙鳞火圈')
+  const { game, c, choose } = guestVisit('fire', '龙鳞火圈')
+  expect(roadWindow(game, c, 'guest-stories').event?.cast).toEqual(['pet_masha', 'pet_lanbo', 'pet_shajie', 'pet_lafa'])
   const [free, charge, hold, race] = ['pet_masha', 'pet_lanbo', 'pet_shajie', 'pet_lafa'].map(k => choose(c, k).run)
   expect(free.contract!.stages[0].objective).toBeUndefined()
   expect(charge.nextRage).toBe(30)
@@ -1523,6 +1575,10 @@ it('resumes the double bill against the hammer immediately after the bird and re
     s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
     inRegion(id, 'sand'),
   )
+  expect(roadWindow(game, c).event).toMatchObject({
+    location: '三八跑道线',
+    cast: ['pet_shahuangniao', 'pet_juchuimogu'],
+  })
   const first = choose(c, 'partner')
   expect(first.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_shahuangniao' }] } })
   const market = marketWindow(game, await win(first))

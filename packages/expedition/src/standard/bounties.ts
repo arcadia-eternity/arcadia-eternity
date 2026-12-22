@@ -90,6 +90,7 @@ const bounty: RoadEvent = {
       )
     return {
       title: '赏金猎人金',
+      location,
       text:
         '金摊开悬赏令。「' +
         location +

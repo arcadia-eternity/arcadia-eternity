@@ -18,7 +18,22 @@ const valley = 'valley'
 const chef = 'chef'
 const hunter = 'hunter'
 const fisher = 'fisher'
-const sleep = 'sleep'
+const npc = {
+  巴蒂: 'npc-10_0',
+  巴蒂惊讶: 'npc-10_2',
+  多罗: 'npc-11_0',
+  多罗生气: 'npc-11_3',
+  维拉: 'npc-19_0',
+  洛水: 'npc-23_0',
+  占卜婆婆: 'npc-27_0',
+  麦铁: 'npc-34_0',
+  汪总管: 'npc-43_0',
+  吉吉: 'npc-45_0',
+  神爪财团老板: 'npc-56_0',
+  萨伯尔兵团长: 'npc-83_0',
+  长腿的稻草人: 'npc-475_0',
+  梵拉: 'npc-1032_0',
+}
 const ray = 'ray'
 const seahorse = 'seahorse'
 const soldier = 'soldier'
@@ -45,77 +60,190 @@ export function objectiveText(
 export interface Scenery {
   place?: string
   actor?: string
+  companions?: readonly string[]
+  cast?: readonly string[]
+  portraits?: Readonly<Record<string, { facing?: 'left' | 'right'; scale?: number }>>
   prop?: string
   species?: string
   backdrop?: string
   mood?: 'storm' | 'gold' | 'dusk'
 }
+// Map numbers match the original client's map/config files.
+const maps = {
+  实验室: 'map-20',
+  游戏室: 'map-80',
+  碧玉森林: 'map-101',
+  权力之帐: 'map-110',
+  异蘑世界: 'map-121',
+  朽木桥: 'map-122',
+  异蘑小径: 'map-123',
+  荆棘林: 'map-131',
+  荆棘小道: 'map-132',
+  深幽沼泽: 'map-133',
+  幻影崖: 'map-141',
+  巨石洞穴: 'map-142',
+  水仙草界: 'map-151',
+  水仙溪口: 'map-152',
+  水系主城: 'map-160',
+  深水之城: 'map-170',
+  银脉山脊: 'map-180',
+  残骸入口: 'map-191',
+  悲伤残骸: 'map-193',
+  彩虹珊瑚湾: 'map-201',
+  珊瑚路: 'map-202',
+  幻彩珊瑚: 'map-203',
+  幽静珊瑚穴: 'map-204',
+  狂暴漩涡: 'map-213',
+  幽静浅滩: 'map-220',
+  蛮神战场: 'map-240',
+  赤链山脉: 'map-261',
+  烈焰峡谷: 'map-262',
+  火焰山: 'map-263',
+  魅罗门: 'map-270',
+  焰之森: 'map-281',
+  幻空通道: 'map-291',
+  灰烬之地: 'map-301',
+  灰烬岔口: 'map-302',
+  沙爪氏族主城: 'map-320',
+  淘米市场: 'map-330',
+  娜钱莱宫殿: 'map-340',
+  黄金之路: 'map-360',
+  海市蜃楼: 'map-370',
+  沙之迷穴: 'map-380',
+  地铁站: 'map-480',
+  地道之路: 'map-510',
+  乌黑矿坑: 'map-520',
+  黑岩旋梯: 'map-530',
+  冰之谷: 'map-540',
+  冰沁宫殿: 'map-550',
+  冰沁神殿: 'map-590',
+  冰晶矿场: 'map-610',
+  冰脊山脉: 'map-620',
+  冰封之轴: 'map-650',
+  飞翼氏族主城: 'map-660',
+  时镜之岛: 'map-700',
+  遗忘之岛: 'map-710',
+  飞翼之核: 'map-720',
+  羽冠之岛: 'map-730',
+  街心花园: 'map-740',
+  汲雨之岛: 'map-760',
+  空港: 'map-770',
+  三八擂台: 'map-780',
+  视界原野: 'map-800',
+  脉流之瀑: 'map-810',
+  风暴悬崖: 'map-890',
+  风刃主城: 'map-900',
+  神风祭台: 'map-910',
+  流离街: 'map-920',
+  御风中枢: 'map-930',
+  风涡工房: 'map-940',
+  瞳魂风库: 'map-951',
+  普兰特山麓: 'map-990',
+  暗黑骰子星: 'map-1035',
+  爪灵兽祭坛: 'map-1190',
+  虫林小径: 'map-1200',
+  虫穴地牢: 'map-1220',
+  翼灵空岛: 'map-1250',
+  天空竞技场: 'map-1300',
+  灵能通径: 'map-3828',
+  超能广场: 'map-3830',
+  虫林仙境: 'map-3838',
+  能量之源: 'map-3846',
+  影月林: 'map-3847',
+  暗影主城: 'map-3848',
+  影子密室: 'map-3854',
+  姜饼城: 'map-8022',
+  禁食山脚: 'map-8031',
+  旋云之冠: 'map-8501',
+  暴食回廊: 'map-80195',
+  贪婪回廊: 'map-80196',
+  虚弱大厅: 'map-80197',
+  狂暴回廊: 'map-80198',
+  妒忌回廊: 'map-80199',
+  傲慢大厅: 'map-80200',
+}
+
 const events = new Map<string, Scenery>([
   ['camp', { place: plaza }],
-  ['fire-kiln', { backdrop: 'bg:fire', mood: 'gold' }],
-  ['airdrop', { backdrop: 'bg:fly' }],
-  ['yite-trail', { backdrop: 'bg:ground' }],
-  ['imperial-blade', { backdrop: 'bg:ground', mood: 'gold' }],
-  ['imperial-blade-finish', { backdrop: 'bg:fire', mood: 'gold' }],
-  ['track-champions', { place: track }],
+  ['fire-kiln', { place: maps.烈焰峡谷, mood: 'gold' }],
+  ['airdrop', { place: maps.翼灵空岛, species: 'pet_kelipute' }],
+  ['yite-trail', { place: maps.乌黑矿坑 }],
+  ['imperial-blade', { place: maps.乌黑矿坑, mood: 'gold' }],
+  ['imperial-blade-finish', { place: maps.烈焰峡谷, mood: 'gold' }],
+  [
+    'track-champions',
+    { place: track, portraits: { pet_shahuangniao: { facing: 'right' }, pet_juchuimogu: { facing: 'left' } } },
+  ],
   ['satan-dawn', { place: rift, prop: shadow }],
-  ['quest-leads', { place: spring, actor: fisher }],
-  ['fire-bait', { backdrop: 'bg:fire' }],
-  ['fire-fishing', { backdrop: 'bg:fire' }],
-  ['yite-brawl', { place: plaza, species: 'pet_zhanyite' }],
-  ['yite-research', { backdrop: 'bg:laboratory', species: 'pet_yite' }],
-  ['wooden-bridge', { place: lake, species: 'pet_kadunjiujiu_171' }],
-  ['sand-shock', { place: track, species: 'pet_shayite' }],
+  ['quest-leads', { place: maps.水仙溪口, actor: fisher }],
+  ['fire-bait', { place: maps.赤链山脉, actor: fisher }],
+  ['fire-fishing', { place: maps.赤链山脉, species: 'pet_mika' }],
+  ['yite-brawl', { place: maps.沙爪氏族主城, species: 'pet_zhanyite' }],
+  ['yite-research', { place: maps.实验室, species: 'pet_yite' }],
+  ['wooden-bridge', { place: maps.朽木桥, species: 'pet_kadunjiujiu_171' }],
+  ['sand-shock', { place: maps.黄金之路, species: 'pet_shayite' }],
   ['tree-keeper', { place: tide, prop: oracle, mood: 'gold' }],
-  ['seahorse', { place: spring, actor: seahorse }],
-  ['friendship', { backdrop: 'bg:grass', species: 'pet_daidaokui' }],
-  ['friendship-response', { backdrop: 'bg:grass', species: 'pet_daidaokui' }],
+  ['seahorse', { place: maps.水仙草界, actor: npc.维拉, companions: [seahorse] }],
+  ['friendship', { place: maps.荆棘林, species: 'pet_daidaokui' }],
+  ['friendship-response', { place: maps.荆棘林, species: 'pet_daidaokui' }],
   ['starlight', { place: garden, mood: 'gold' }],
   ['starlight-bloom', { place: garden, mood: 'gold' }],
-  ['post', { backdrop: 'bg:fly', species: 'pet_anji' }],
-  ['postcard', { backdrop: 'bg:fly', species: 'pet_anji' }],
+  ['post', { place: maps.空港, species: 'pet_anji' }],
+  ['postcard', { place: maps.时镜之岛, species: 'pet_anji' }],
   ['determination', { place: lake, species: 'pet_ailixisi' }],
-  ['prophecy-fragments', { place: valley, prop: oracle }],
+  ['prophecy-fragments', { place: maps.狂暴漩涡, actor: npc.占卜婆婆, prop: oracle }],
   ['prophecy-arrival', { place: altar, prop: oracle }],
-  ['ice-mail-arrival', { backdrop: 'bg:ice' }],
-  ['traveller-arrival', { place: spring, species: 'pet_abao' }],
-  ['ice-mail', { backdrop: 'bg:ice' }],
+  ['ice-mail-arrival', { place: maps.冰脊山脉 }],
+  ['traveller-arrival', { place: maps.水仙溪口, species: 'pet_abao' }],
+  ['ice-mail', { place: maps.幽静浅滩, actor: npc.多罗生气 }],
   ['traveller', { place: valley, species: 'pet_abao' }],
   ['purgatory-invitation', { place: rift, prop: key, mood: 'dusk' }],
-  ['trace-grass', { place: altar, mood: 'gold' }],
-  ['trace-water', { place: spring }],
-  ['trace-fire', { backdrop: 'bg:fire', mood: 'gold' }],
-  ['trace-sand', { place: track }],
-  ['stone-door', { place: cavern, species: 'pet_shajita', mood: 'gold' }],
-  ['trace-ground', { backdrop: 'bg:ground' }],
-  ['trace-ice', { backdrop: 'bg:ice' }],
-  ['trace-fly', { backdrop: 'bg:fly' }],
-  ['trace-wind', { backdrop: 'bg:wind' }],
-  ['trace-bug', { place: garden }],
-  ['trace-psychic', { backdrop: 'bg:universe', mood: 'dusk' }],
+  ['trace-grass', { place: maps.视界原野, actor: npc.长腿的稻草人, mood: 'gold' }],
+  ['trace-water', { place: spring, actor: npc.洛水 }],
+  ['trace-fire', { place: maps.灰烬岔口, actor: npc.麦铁, mood: 'gold' }],
+  ['trace-sand', { place: maps.黄金之路, actor: npc.汪总管 }],
+  ['stone-door', { place: maps.沙之迷穴, species: 'pet_shajita', mood: 'gold' }],
+  ['trace-ground', { place: maps.地道之路, actor: npc.吉吉 }],
+  ['trace-ice', { place: maps.冰沁神殿 }],
+  ['trace-fly', { place: maps.飞翼氏族主城, actor: npc.萨伯尔兵团长 }],
+  ['trace-wind', { place: maps.流离街 }],
+  ['trace-bug', { place: maps.虫林小径 }],
+  ['trace-psychic', { place: maps.超能广场, actor: npc.梵拉, mood: 'dusk' }],
   ['kitchen', { place: kitchen, actor: chef, prop: dish }],
-  ['false-guardian', { place: cavern, actor: sleep }],
+  ['false-guardian', { place: maps.朽木桥, actor: npc.多罗, companions: [npc.巴蒂惊讶] }],
   ['sand-bottle', { place: track, species: 'pet_luboli', prop: sand }],
   ['bottle', { place: valley, species: 'pet_ruike', prop: wish }],
-  ['garden', { place: garden, species: 'pet_bifu' }],
-  ['forge', { backdrop: 'bg:laboratory', prop: oracle }],
+  ['garden', { place: maps.水仙溪口, species: 'pet_bifu' }],
+  ['forge', { place: maps.风涡工房, prop: oracle }],
   ['shelter', { place: spring }],
-  ['grass-defense', { place: plaza, actor: sleep, mood: 'storm' }],
-  ['water-source', { place: spring, mood: 'storm' }],
-  ['thunder-rescue', { place: lake, actor: ray, mood: 'storm' }],
+  ['grass-defense', { place: plaza, actor: npc.巴蒂, companions: [npc.多罗], mood: 'storm' }],
+  ['water-source', { place: spring, actor: npc.巴蒂惊讶, mood: 'storm' }],
+  ['thunder-rescue', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
   ['invasion', { place: lake, mood: 'dusk', prop: shadow }],
   ['phoenix-fishing', { place: valley, actor: fisher }],
-  ['phoenix-kitchen', { place: kitchen, actor: chef, prop: dish }],
-  ['ray', { place: lake, actor: ray, mood: 'storm' }],
-  ['kaiser', { backdrop: 'bg:fire', species: 'pet_kaisa', mood: 'gold' }],
+  ['phoenix-kitchen', { place: maps.焰之森, actor: chef, prop: dish }],
+  ['ray', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
+  ['kaiser', { place: maps.蛮神战场, species: 'pet_kaisa', mood: 'gold' }],
   ['bounty', { place: valley, actor: hunter, prop: egg }],
   ['kirin', { place: lake, actor: hunter, prop: egg }],
   ['ingvar', { backdrop: 'bg:ingvar', actor: soldier }],
-  ['bazaar', { place: bazaar }],
+  ['bazaar', { place: bazaar, actor: npc.神爪财团老板 }],
   ['melody', { place: altar, prop: oracle, mood: 'gold' }],
 ])
 
 const backdropByLocation = new Map([
+  ...Object.entries(maps),
+  ['风刃氏族主城', maps.风刃主城],
+  ['暗影氏族主城', maps.暗影主城],
+  ['信奉广场', plaza],
+  ['异蘑谷', cavern],
+  ['水源之心', spring],
+  ['地下黑市', bazaar],
+  ['目灵祭台', altar],
+  ['后花园', garden],
+  ['三八跑道线', track],
+  ['三八跑道线（沙）', track],
+  ['三八跑道线（地）', track],
   ['微光湖畔', lake],
   ['残骸通道', wreckPassage],
   ['漩涡谷地', valley],
@@ -124,51 +252,76 @@ const backdropByLocation = new Map([
   ['欲望回廊', rift],
 ])
 const guestSceneryByLocation = new Map<string, Scenery>([
-  ['实验室', { backdrop: 'bg:laboratory' }],
-  ['荆棘小道', { place: garden, mood: 'dusk' }],
-  ['荆棘林', { place: garden, mood: 'dusk' }],
-  ['脉流之瀑', { place: waterBattle }],
-  ['幻彩珊瑚', { backdrop: 'bg:water' }],
-  ['珊瑚路', { backdrop: 'bg:water' }],
-  ['赤链山脉', { backdrop: 'bg:fire' }],
-  ['火焰山', { backdrop: 'bg:fire' }],
   ['神龙火圈', { backdrop: 'bg:fire' }],
-  ['冰脊山脉', { backdrop: 'bg:ice' }],
-  ['姜饼城', { backdrop: 'bg:ice' }],
-  ['空港', { backdrop: 'bg:fly' }],
-  ['飞翼氏族主城', { backdrop: 'bg:fly' }],
-  ['旋云之冠', { backdrop: 'bg:wind' }],
-  ['天空竞技场', { backdrop: 'bg:fly' }],
   ['时空裂隙', { place: rift }],
   ['深渊入口', { place: rift }],
-  ['影月林', { place: garden, mood: 'dusk' }],
-  ['后花园', { place: garden }],
-  ['农场', { place: garden }],
+  ['农场', { place: maps.普兰特山麓 }],
+  ['南瓜灯街', { place: maps.流离街, mood: 'dusk' }],
+  ['争霸赛会场', { place: maps.天空竞技场 }],
+  ['开学典礼', { place: maps.超能广场 }],
+  ['赛场外', { place: maps.三八擂台 }],
+  ['新兵营', { place: maps.权力之帐 }],
+  ['画室', { place: maps.游戏室 }],
+  ['精灵训练营', { place: maps.三八擂台 }],
+  ['拜访日', { place: track }],
+  ['庆典会场', { place: maps.街心花园, mood: 'dusk' }],
+  ['许愿台', { place: altar, mood: 'gold' }],
   ['多茨莫商店', { place: bazaar }],
-  ['水系主城', { place: plaza }],
 ])
 
 const backdropByRegion = new Map([
   ['grass', garden],
   ['water', waterBattle],
   ['sand', track],
-  ['fire', cavern],
   ['bug', garden],
-  ['wind', valley],
+  ['fire', maps.烈焰峡谷],
+  ['wind', maps.风暴悬崖],
+  ['fly', maps.时镜之岛],
+  ['ground', maps.地道之路],
+  ['ice', maps.冰脊山脉],
+  ['psychic', maps.超能广场],
+  ['shadow', maps.影月林],
 ])
 
 export function journeyBackdrop(region?: string, location?: string) {
   return (location && backdropByLocation.get(location)) || (region && backdropByRegion.get(region)) || plaza
 }
 
-export function eventScene(id: string, speaker?: string, location?: string, region?: string): Scenery {
+function regionalEventScene(id: string, region?: string): Scenery | undefined {
+  if (id === 'visiting-merchant') return { place: journeyBackdrop(region), actor: npc.汪总管 }
+  if (!region) return
+  if (id === 'imperial-blade' || id === 'imperial-blade-finish')
+    return { place: region === 'ground' ? maps.乌黑矿坑 : maps.烈焰峡谷, mood: 'gold' }
+  if (id === 'traveller-arrival' && region !== 'grass') return { place: maps.淘米市场, species: 'pet_abao' }
+  if (id === 'ice-mail-arrival' && region !== 'ice') return { place: journeyBackdrop(region) }
+  if (id === 'thunder-rescue')
+    return { place: region === 'bug' ? maps.虫穴地牢 : maps.时镜之岛, actor: ray, mood: 'storm' }
+}
+
+const pageActors = new Map([
+  ['seahorse/whistle', npc.多罗],
+  ['ice-mail/pearl', npc.洛水],
+  ['thunder-rescue/wire', npc.巴蒂惊讶],
+])
+
+export function eventScene(id: string, speaker?: string, location?: string, region?: string, page?: string): Scenery {
   const scene =
+    regionalEventScene(id, region) ??
     events.get(id) ??
     (region || id === 'guest-stories' || id === 'guest-reply' ? { place: journeyBackdrop(region, location) } : {})
   const place = location ? backdropByLocation.get(location) : undefined
   const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
   const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)
-  return speaker ? { ...art, actor: undefined, species: speaker } : art
+  if (id === 'yite-trail' && speaker === 'pet_anyite')
+    return {
+      ...art,
+      place: page === 'diamond' ? maps.地铁站 : maps.乌黑矿坑,
+      cast: [page === 'diamond' ? 'pet_yite' : 'pet_pipige', speaker],
+    }
+  if (id === 'stone-door' && speaker === 'pet_shajita') return { ...art, companions: [npc.吉吉] }
+  if (speaker) return { ...art, actor: undefined, companions: undefined, species: speaker }
+  const actor = page && pageActors.get(id + '/' + page)
+  return actor ? { ...art, actor, species: undefined } : art
 }
 
 interface Chronicle {

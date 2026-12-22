@@ -408,7 +408,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '暗黑骰子星',
     title: '月下的骰子',
-    text: '骰子停在月亮那一面，两只长耳朵从背后冒出来。',
+    text: '暗月兔把一张扭蛋券压在起点，自己跳到终点。「你跑得过我，还是手气比我好？」',
     label: '追赶暗月兔',
   },
   {
@@ -488,7 +488,12 @@ export const guestStories: RoadEvent = {
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
       return wildGuest(ctx, species, title, location, label)
     })
-    const base = { title, location: story.location, seenKey: 'guest/' + story.species[0] }
+    const base = {
+      title,
+      location: story.location,
+      seenKey: 'guest/' + story.species[0],
+      cast: story.species.length > 1 ? story.species : undefined,
+    }
     const [guest] = options
     const { run } = current
     const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
@@ -642,6 +647,8 @@ export const guestStories: RoadEvent = {
     }
     if (guest.key === 'pet_anyuetu') {
       const moon = rng.nextInt(0, 1) === 1
+      const secondMoon = rng.nextInt(0, 1) === 1
+      const both = moon !== secondMoon
       const bonus: EventOption = {
         ...guest,
         label: '循月光追上去',
@@ -657,17 +664,35 @@ export const guestStories: RoadEvent = {
           profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
         }),
       }
+      const double: EventOption = {
+        ...bonus,
+        label: '揣好扭蛋券，追上暗月兔',
+        detail: bonus.detail + ' · 普通扭蛋券 ×1',
+        apply: c => bonus.apply(ticket.apply(c)),
+      }
+      const again = page(
+        'again',
+        '押上' + (moon ? '脚印' : '扭蛋券') + '，再掷一次',
+        both
+          ? (secondMoon ? '月面！' : '云面！') + '云缝里透出一束月光，照亮了券上的一串小脚印。「喂，别抄近路！」'
+          : (secondMoon ? '又是月面。' : '又是云面。') + '骰子滚回起点。暗月兔叼起扭蛋券，一头钻进了影子里。',
+        [both ? double : { ...pass, label: '收起骰子，继续赶路' }],
+        '50% 加速捕捉战并获得普通扭蛋券 ×1 · 50% 空手离开',
+      )
       return {
         ...base,
-        text: '暗月兔把一张扭蛋券压在骰子底下。「现在追，还是再掷一次？」月光正好照亮它的脚印。',
+        text,
+        speaker: guest.key,
         options: [
           guest,
           page(
             'roll',
-            '再掷一次',
-            moon ? '月面朝上。月光把脚印一直铺到你脚下。' : '云面朝上。脚印消失了，骰子底下还压着那张券。',
-            [moon ? bonus : ticket],
-            '50% 加速捕捉战 · 50% 只获普通扭蛋券',
+            '掷骰子',
+            moon
+              ? '月面朝上，脚印亮了起来。暗月兔把券往前推了推。「再掷出云面，它也归你。又是月面，我可就跑啦！」'
+              : '云面朝上，扭蛋券飘进你手里。「再掷出月面，我就带你走近路。又是云面，券得还我！」',
+            [moon ? bonus : ticket, again],
+            '月面 50% · 捕捉战首发速度 +1 级 / 云面 50% · 只拿普通扭蛋券 ×1',
           ),
           pass,
         ],

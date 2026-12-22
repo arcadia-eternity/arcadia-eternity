@@ -74,6 +74,7 @@ export interface RoadEvent {
         text: string
         options: EventOption[]
         seenKey?: string
+        cast?: readonly string[]
         speaker?: string
         location?: string
       }
@@ -347,6 +348,7 @@ export function eventActions(
   )
   const event = invite
     ? {
+        cast: undefined,
         speaker: invite.stage.roster[0],
         location: invite.stage.location,
         id: invite.id,
@@ -362,6 +364,7 @@ export function eventActions(
         ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],
       }
     : encounter && {
+        cast: encounter.cast,
         speaker: encounter.speaker,
         location: encounter.location,
         id: encounter.id,

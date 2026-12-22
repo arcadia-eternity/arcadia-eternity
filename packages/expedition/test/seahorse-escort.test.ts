@@ -161,7 +161,8 @@ it('locks only the selected water route and resumes all five passengers through 
   const start = startIn('grass')
   const grass = reload({ ...start, run: { ...start.run, wins: 10 } })
   const original = roadWindow(game, grass)
-  expect(original.event?.id).toBe('seahorse')
+  expect(original.event).toMatchObject({ id: 'seahorse', location: '水仙草界' })
+  expect(original.event?.text).toContain('维拉')
   expect(original.offers).toHaveLength(2)
   const unattended = original.offers.find(o => o.stop.region !== 'water')!
   let current = choose(grass, 'escort')
@@ -250,6 +251,7 @@ it('keeps the whistle choice through reunion and trades the music box for immedi
   const start = startIn('grass')
   const grass = reload({ ...start, run: { ...start.run, wins: 10 } })
   const whistle = choose(grass, 'whistle')
+  expect(roadWindow(game, whistle).event?.location).toBe('水仙草界')
   expect(roadWindow(game, whistle).event?.options.map(o => o.key)).toEqual(['rapids', 'escort', 'guide'])
   expect(roadWindow(game, whistle).passengers).toBeUndefined()
   const slow = choose(whistle, 'escort')

@@ -353,9 +353,10 @@ function dismissBubble(key: string) {
             class="event"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
-            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1))"
+            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
             :title="event.title"
             :text="event.text"
+            :cast="event.cast"
             :speaker-name="event.speaker ? world.name(event.speaker) : undefined"
             data-testid="expedition-event-dialogue"
           >

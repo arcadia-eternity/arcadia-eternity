@@ -286,6 +286,8 @@ const champions: RoadEvent = {
       )
     return {
       title: '三八双雄战',
+      location: first.location,
+      cast: [bird, hammer],
       text:
         '沙皇鸟把一串旧钥匙丢在跑道上。巨锤莫古指着铁笼上凹进去的锤印。当年它俩一个抢钥匙，一个砸锁，把斗鸡场里的精灵全放了出来。' +
         (veteran ? veteran.name + '认出了表演赛用过的近道。' : ''),

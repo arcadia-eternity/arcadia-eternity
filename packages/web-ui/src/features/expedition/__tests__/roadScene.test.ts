@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { eventScene, storyCue, objectiveText } from '../roadScene'
+import { journeyBackdrop, eventScene, storyCue, objectiveText } from '../roadScene'
+import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { phantom } from '../../../../../expedition/src/standard/expeditions'
 import RoadVignette from '../RoadVignette.vue'
@@ -102,9 +103,9 @@ it('keeps the invited speaker local to that event, and identifies each victory c
 })
 
 it.each([
-  ['实验室', 'ground', { backdrop: 'bg:laboratory' }],
-  ['冰脊山脉', 'ice', { backdrop: 'bg:ice' }],
-  ['赤链山脉', 'fire', { backdrop: 'bg:fire' }],
+  ['实验室', 'ground', { place: 'map-20' }],
+  ['冰脊山脉', 'ice', { place: 'map-620' }],
+  ['赤链山脉', 'fire', { place: 'map-261' }],
   ['漩涡谷地', 'water', { place: 'valley' }],
 ])('uses the scenery for the guest encounter at %s', (location, region, scenery) => {
   expect(eventScene('guest-stories', undefined, location, region)).toMatchObject(scenery)
@@ -112,7 +113,7 @@ it.each([
 
 it('uses the current region for guest replies and falls back to the plaza without a region', () => {
   expect(eventScene('guest-reply', 'pet_semi', undefined, 'wind')).toMatchObject({
-    place: 'valley',
+    place: 'map-890',
     species: 'pet_semi',
   })
   expect(eventScene('guest-reply', 'pet_leike')).toMatchObject({ place: 'plaza', species: 'pet_leike' })
@@ -121,7 +122,7 @@ it('uses the current region for guest replies and falls back to the plaza withou
 it('resolves the standard encounters without requiring a generic fallback or consulting wall time', () => {
   const events = standardEvents(new Map(), new Map([[phantom, phantom]]))
   expect(events.some(e => e.id === 'invasion')).toBe(true)
-  expect(eventScene('quest-leads', undefined, undefined, 'grass')).toMatchObject({ place: 'spring', actor: 'fisher' })
+  expect(eventScene('quest-leads', undefined, undefined, 'grass')).toMatchObject({ place: 'map-152', actor: 'fisher' })
   expect(eventScene('guest-stories', undefined, undefined, 'water').place).toBe('water-battle')
   expect(eventScene('guest-stories', undefined, '能源之潮', 'water').place).toBe('tide')
   for (const event of events) {
@@ -156,4 +157,80 @@ it('shows conditions and choices only on the decision page and resets for the ne
   expect(wrapper.get('[aria-live]').text()).toBe('湖畔已经安静。')
   expect(wrapper.find('.dialogue-nav').exists()).toBe(false)
   wrapper.unmount()
+})
+
+it.each([
+  ['wooden-bridge', '朽木桥', 'map-122'],
+  ['friendship-response', '荆棘林', 'map-131'],
+  ['seahorse', '水仙草界', 'map-151'],
+  ['garden', '水仙溪口', 'map-152'],
+  ['phoenix-kitchen', '焰之森', 'map-281'],
+  ['post', '空港', 'map-770'],
+  ['postcard', '时镜之岛', 'map-700'],
+  ['kaiser', '蛮神战场', 'map-240'],
+])('matches %s to the route preview at %s regardless of region', (id, location, asset) => {
+  expect(eventScene(id).place).toBe(asset)
+  expect(journeyBackdrop('water', location)).toBe(asset)
+  expect(eventScene('guest-stories', undefined, location, 'water').place).toBe(asset)
+})
+
+it('follows the actual route when a letter or rescue has multiple destinations', () => {
+  expect(eventScene('ice-mail').place).toBe('map-220')
+  expect(eventScene('ice-mail-arrival', undefined, undefined, 'ice').place).toBe('map-620')
+  expect(eventScene('ice-mail-arrival', undefined, undefined, 'water').place).toBe('water-battle')
+  expect(eventScene('thunder-rescue', undefined, undefined, 'bug')).toMatchObject({ place: 'map-1220', actor: 'ray' })
+  expect(eventScene('thunder-rescue', undefined, undefined, 'fly').place).toBe('map-700')
+  expect(eventScene('imperial-blade-finish', undefined, undefined, 'ground').place).toBe('map-520')
+})
+
+it('has a named backdrop for every standard habitat site without region context', () => {
+  for (const h of habitats) {
+    for (const site of [...h.common, ...h.uncommon, ...h.leaders, h.spt, h.trial]) {
+      if (site) expect(journeyBackdrop(undefined, site[1]), site[1]).not.toBe('plaza')
+    }
+  }
+})
+
+it('starts the seahorse quest with Vera and keeps the family at Narcissus Meadow for the whistle', () => {
+  expect(eventScene('seahorse', undefined, '水仙草界', 'grass')).toMatchObject({
+    place: 'map-151',
+    actor: 'npc-19_0',
+    companions: ['seahorse'],
+  })
+  expect(eventScene('seahorse', undefined, '水仙草界', 'grass', 'whistle')).toMatchObject({
+    place: 'map-151',
+    actor: 'npc-11_0',
+    companions: ['seahorse'],
+  })
+  expect(eventScene('bounty', undefined, '银脉山脊', 'water')).toMatchObject({ place: 'map-180', actor: 'hunter' })
+})
+
+it('changes the portrait for a nested conversation and lets an invitation show its challenger', () => {
+  expect(eventScene('ice-mail').actor).toBe('npc-11_3')
+  expect(eventScene('ice-mail', undefined, undefined, 'water', 'pearl').actor).toBe('npc-23_0')
+  expect(eventScene('thunder-rescue', undefined, undefined, 'bug', 'wire')).toMatchObject({
+    place: 'map-1220',
+    actor: 'npc-10_2',
+    mood: 'storm',
+  })
+  expect(eventScene('trace-water').actor).toBe('npc-23_0')
+  expect(eventScene('trace-water', 'pet_dilan', '水源之心')).toMatchObject({
+    place: 'spring',
+    actor: undefined,
+    species: 'pet_dilan',
+  })
+})
+
+it('keeps the travelling merchant on the current road and the bazaar owner underground', () => {
+  expect(eventScene('visiting-merchant', undefined, undefined, 'ice')).toEqual({ place: 'map-620', actor: 'npc-43_0' })
+  expect(eventScene('bazaar')).toEqual({ place: 'bazaar', actor: 'npc-56_0' })
+})
+
+it('pairs the guide with Shajita and changes the second partner when following the diamond', () => {
+  expect(eventScene('stone-door', 'pet_shajita')).toMatchObject({ companions: ['npc-45_0'], species: 'pet_shajita' })
+  expect(eventScene('yite-trail', 'pet_anyite')).toMatchObject({ place: 'map-520', cast: ['pet_pipige', 'pet_anyite'] })
+  expect(eventScene('yite-trail', 'pet_anyite', undefined, 'ground', 'diamond')).toMatchObject({
+    place: 'map-480',
+    cast: ['pet_yite', 'pet_anyite'],
+  })
 })

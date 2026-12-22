@@ -202,6 +202,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
+        cast: undefined,
         speaker: undefined,
         location: undefined,
         title: '巡回商人',

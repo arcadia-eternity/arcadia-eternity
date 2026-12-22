@@ -358,7 +358,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
           })
       }
       return {
-        speaker: ['ground', 'sand', 'grass', 'fire', 'fly', 'psychic'].includes(region) ? undefined : site.species,
+        speaker: ['ice', 'wind', 'bug'].includes(region) ? site.species : undefined,
         title: def.title,
         text,
         options: [track, ...choices, decline],

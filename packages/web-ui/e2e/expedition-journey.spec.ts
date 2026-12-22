@@ -171,6 +171,9 @@ test('visits the merchant as a road event after supplies', async ({ page }) => {
   await button('结束补给').click()
   const dialogue = page.getByRole('dialog', { name: '巡回商人' })
   await expect(dialogue).toBeVisible()
+  const portrait = dialogue.locator('img.speaker')
+  await expect(portrait).toBeVisible()
+  await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
   const counter = dialogue.getByRole('button', { name: /逛.*柜/ }).first()
   const icon = counter.locator('.item-art img')
   await expect(icon).toBeVisible()
@@ -304,6 +307,100 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
   await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
   await expect(page.locator('.voyage[data-saw-battle-loading]')).toHaveCount(0)
+})
+
+test('shows both champions on the track before choosing a fight', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageRoadEvent(false, 'track-champions')
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const dialogue = page.getByRole('dialog', { name: '三八双雄战' })
+  const images = dialogue.locator('.portraits .partner-art img')
+  await expect(images).toHaveCount(2)
+  await expect
+    .poll(() => images.evaluateAll(imgs => imgs.every(img => (img as HTMLImageElement).naturalWidth > 0)))
+    .toBe(true)
+  // The offline CDN fixture uses the same square logo for every species.
+  // Exercise the real portrait aspect ratios after verifying both assets loaded.
+  await images.evaluateAll(async imgs => {
+    const sizes = [
+      [762, 925],
+      [1371, 850],
+    ]
+    await Promise.all(
+      imgs.map(async (node, i) => {
+        const img = node as HTMLImageElement
+        const canvas = document.createElement('canvas')
+        canvas.width = sizes[i][0]
+        canvas.height = sizes[i][1]
+        img.src = canvas.toDataURL()
+        await img.decode()
+      }),
+    )
+  })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 720 })
+    const [bird, hammer] = await images.evaluateAll(imgs =>
+      imgs.map(node => {
+        const img = node as HTMLImageElement
+        const rect = img.getBoundingClientRect()
+        return {
+          ...rect.toJSON(),
+          drawnHeight: Math.min(rect.height, (rect.width * img.naturalHeight) / img.naturalWidth),
+          scale: getComputedStyle(img.parentElement!).scale,
+        }
+      }),
+    )
+    expect(bird.scale).toBe('1')
+    expect(hammer.scale).toBe('-1 1')
+    expect(Math.abs(bird.drawnHeight - hammer.drawnHeight)).toBeLessThan(1)
+    expect(bird.width).toBeGreaterThan(100)
+    expect(hammer.height).toBeGreaterThan(100)
+    expect(bird.right).toBeLessThanOrEqual(hammer.left)
+    expect(hammer.bottom).toBeLessThanOrEqual((await dialogue.locator('.dialogue-copy').boundingBox())!.y)
+  }
+})
+
+test('keeps both seahorse portraits above the choices on desktop and mobile', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageRoadEvent(false, 'seahorse')
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const dialogue = page.getByTestId('expedition-event-dialogue')
+  const portraits = dialogue.locator('.portraits img')
+  await expect(portraits).toHaveCount(2)
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 720 },
+  ]) {
+    await page.setViewportSize(size)
+    await expect
+      .poll(() => portraits.evaluateAll(images => images.every(img => (img as HTMLImageElement).naturalWidth > 0)))
+      .toBe(true)
+    const [left, right] = await portraits.evaluateAll(images => images.map(img => img.getBoundingClientRect().toJSON()))
+    expect(left.width).toBeGreaterThan(100)
+    expect(left.height).toBeGreaterThan(100)
+    expect(left.right).toBeLessThanOrEqual(right.left)
+    expect(right.bottom).toBeLessThanOrEqual((await dialogue.locator('.dialogue-copy').boundingBox())!.y)
+  }
+  const initial = await portraits.last().getAttribute('src')
+  await dialogue.getByRole('button', { name: /听听芦苇丛/ }).click()
+  await expect(dialogue).toContainText('多罗按住帽子')
+  await expect(portraits).toHaveCount(2)
+  await expect(portraits.last()).toHaveAttribute('src', /^blob:/)
+  await expect(portraits.last()).not.toHaveAttribute('src', initial!)
 })
 
 test('road events open automatically with immediately available options', async ({ page }) => {
