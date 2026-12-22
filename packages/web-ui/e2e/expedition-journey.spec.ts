@@ -655,3 +655,40 @@ test('Phoenix Cup restores the shared wreath before the final on mobile', async 
   await dialogue.getByRole('button', { name: /谢绝/ }).click()
   await expect(dialogue).toBeHidden()
 })
+
+test('preparation shows skill mark details inside the modal', async ({ page }) => {
+  test.setTimeout(90000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
+  await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    await (await import(path)).stageOrdinaryReward({ burn: true })
+  })
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45000 })
+  await page.getByRole('button', { name: '整备队伍', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '整备队伍' })
+  const burn = dialog.locator('[data-description-kind]').filter({ hasText: '烧伤' }).first()
+  await burn.hover()
+  const tooltip = dialog.getByRole('tooltip').filter({ hasText: '每回合失去最大体力的1/8' })
+  await expect(tooltip).toBeVisible()
+  await expect(tooltip).toBeInViewport({ ratio: 1 })
+  await page.mouse.move(0, 0)
+  await expect(tooltip).toBeHidden()
+
+  await page.setViewportSize({ width: 390, height: 700 })
+  await burn.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  await burn.click({ trial: true })
+  const point = await burn.evaluate(el => {
+    const rect = el.getBoundingClientRect()
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  })
+  const touch = await page.context().newCDPSession(page)
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] })
+  await expect(tooltip).toBeVisible({ timeout: 3000 })
+  await expect(tooltip).toBeInViewport({ ratio: 1 })
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await touch.detach()
+  await expect(tooltip).toBeHidden()
+})
