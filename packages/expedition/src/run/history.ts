@@ -8,6 +8,7 @@ export function archiveJourney(c: Journey): Journey {
   if (run.phase.kind !== 'cleared' && run.phase.kind !== 'failed') return c
   if (profile.history.some(record => record.serial === run.serial)) return c
   const record = historyRecord.parse({
+    ...(run.statistics && { statistics: run.statistics }),
     serial: run.serial,
     seed: run.seed,
     story: run.story,

@@ -6,7 +6,8 @@ import resolveIcon from './guardian-marks/resolve.webp'
 import pursuitIcon from './guardian-marks/pursuit.webp'
 import schemeIcon from './guardian-marks/scheme.webp'
 import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
-import { computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { clockKey } from './playClock'
+import { inject, computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
   journeyBattleInput,
@@ -62,6 +63,7 @@ const props = defineProps<{
   saves: SaveStore
   settledTarget?: string
 }>()
+const stamp = inject(clockKey, next => next)
 const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
@@ -186,7 +188,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     const previous = save.value
     const updated = await change(journey(previous.campaign))
     if (!active()) return
-    const committed = await commitCheckpoint(saves, content, previous, updated)
+    const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')

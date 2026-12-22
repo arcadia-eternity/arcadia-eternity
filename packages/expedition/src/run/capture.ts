@@ -135,7 +135,15 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
       const { phase, capsules } = c.run
       if (phase.kind !== 'capture') throw Error('Capture unavailable')
       const stock = { ...capsules, [key]: capsules[key] - 1 }
-      const run = { ...c.run, capsules: stock }
+      const run = {
+        ...c.run,
+        capsules: stock,
+        statistics: {
+          ...c.run.statistics,
+          throws: (c.run.statistics?.throws ?? 0) + 1,
+          captures: c.run.statistics?.captures ?? 0,
+        },
+      }
       const m = capsuleSupply[key].multiplier
       const rng = new GameRng(identity(run.seed, run.wins, phase.target.id, phase.attempt, 'capture'))
       if (m !== null && rng.next() >= phase.baseChance * m) {
@@ -147,6 +155,7 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
           },
         })
       }
+      run.statistics.captures++
       return recordCapture(content, { ...c, run }, phase.target, phase.attempt + 1, phase.hidden)
     },
     { canExecute: (c, key) => c.run.phase.kind === 'capture' && c.run.capsules[key] > 0 },

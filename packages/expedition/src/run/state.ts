@@ -1,3 +1,4 @@
+import { statistics } from '../run/statistics'
 import { maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { contract } from '../world/contractSchema'
@@ -102,6 +103,7 @@ const trialUnlock = z.strictObject({ wins: count.max(standardLength), family: id
 export const runSchema = z
   .strictObject({
     seed: id,
+    statistics: statistics.optional(),
     serial: count,
     story: id,
     path: z

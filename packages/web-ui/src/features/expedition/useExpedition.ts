@@ -1,3 +1,4 @@
+import { usePlayClock, finished } from './playClock'
 import { computed, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { usesWebInstallation } from '@/services/webInstallation'
 import { startupSteps } from './startup'
@@ -54,6 +55,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   }))
   const busy = ref(false)
   const error = ref('')
+  const stamp = usePlayClock(saved, view, error)
   const incompatible = shallowRef<ReturnType<typeof readCheckpoint>>()
   const campaign = computed(() => saved.value?.campaign)
   const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
@@ -158,7 +160,13 @@ export function useExpedition(devStore?: () => SaveStore) {
     if (!current || !env || !saves.value || busy.value || error.value) return
     busy.value = true
     try {
-      const cp = await commitCheckpoint(saves.value, env.content, current, next, battle, parked)
+      // After reloading mid-run, a different slot may be opened before the next action.
+      const prior = current.campaign.run
+      if (prior && prior.serial !== next.run?.serial && parked?.some(slot => slot.run.serial === prior.serial)) {
+        const timed = stamp(current.campaign).run!
+        parked = parked.map(slot => (slot.run.serial === timed.serial ? { ...slot, run: timed } : slot))
+      }
+      const cp = await commitCheckpoint(saves.value, env.content, current, stamp(next), battle, parked)
       if (current !== saved.value) return
       saved.value = cp
       return cp
@@ -180,8 +188,11 @@ export function useExpedition(devStore?: () => SaveStore) {
   async function abandon(serial: number, expected: Checkpoint) {
     if (saved.value !== expected || !slots.value.some(slot => slot.run.serial === serial)) return
     const active = expected.campaign.run?.serial === serial
+    const slot = slots.value.find(s => s.run.serial === serial)!
+    const profile = { ...expected.campaign.profile }
+    if (!finished(slot.run)) profile.abandoned = (profile.abandoned ?? 0) + 1
     await persist(
-      active ? { ...expected.campaign, run: null } : expected.campaign,
+      { ...expected.campaign, profile, run: active ? null : expected.campaign.run },
       active ? undefined : expected.battle,
       (expected.parked ?? []).filter(slot => slot.run.serial !== serial),
     )
@@ -201,14 +212,17 @@ export function useExpedition(devStore?: () => SaveStore) {
     try {
       const { campaign, parked } = selectExpedition(saved.value, null)
       const next = launch(environment.value.content, campaign, nanoid(), team)
+      const now = Date.now()
+      next.run.statistics = { started: now, updated: now, elapsed: 0 }
       const cp = await persist(next, undefined, parked)
       if (cp && saved.value === cp) enterJourney(cp)
     } catch (e) {
       fail(e)
     }
   }
-  function pause() {
-    if (busy.value) return
+  async function pause() {
+    if (busy.value || !saved.value) return
+    if (!(await persist(saved.value.campaign, saved.value.battle))) return
     encounter.value = undefined
     view.value = 'home'
   }

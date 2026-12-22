@@ -218,7 +218,14 @@ function dismissBubble(key: string) {
         <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? offer?.region }}</strong>
-      <ArchiveButton :content="content" :profile="current.profile" :run="run" compact />
+      <ArchiveButton :content="content" :profile="current.profile" :run="run" compact /><ArchiveButton
+        statistics
+        :attempts="current.attempts"
+        :content="content"
+        :profile="current.profile"
+        :run="run"
+        compact
+      />
       <button :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
     </header>
     <JourneyTeam

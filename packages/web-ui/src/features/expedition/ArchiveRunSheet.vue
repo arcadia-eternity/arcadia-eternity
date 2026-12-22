@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RunReport from './RunReport.vue'
 import { computed, ref } from 'vue'
 import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
 import { useGameDataStore } from '@/stores/gameData'
@@ -21,6 +22,7 @@ const inactive = computed(() =>
 
 <template>
   <article class="book-sheet">
+    <RunReport :run="record" :content="content" />
     <div role="group" aria-label="最终阵容" class="book-team">
       <button
         v-for="(m, i) in record.team"

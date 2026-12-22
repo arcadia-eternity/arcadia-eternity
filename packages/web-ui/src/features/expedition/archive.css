@@ -18,6 +18,7 @@
 }
 .field-book[open] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
 .field-book :is(button, select, input) {
