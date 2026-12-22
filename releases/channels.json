@@ -1,27 +1,27 @@
 {
   "schemaVersion": 1,
   "stable": {
-    "revision": 1,
+    "revision": 2,
     "engine": "^7.0.1",
     "base": {
-      "version": "7.3.0",
-      "integrity": "sha512-9Gq+R8BonmpjA+Li3CPVXEBcvjPwoG1j6zWqQk66Nj52VmEAGVx3qqV4sOQixiN6/PQhGwQpm6tMp0/hE9i4wQ=="
+      "version": "7.4.0",
+      "integrity": "sha512-PiO3Zy3pFvlFxoGleqoO80NBh817TtbM2/1+L5AQDGcWx10VEJe+PX4yaaEsl28sOk0z4CrwfBuKs0rkWMHV0A=="
     },
     "environments": {
       "builtin-server": {
-        "version": "7.3.0",
-        "integrity": "sha512-qPV1Di+CL1yuaZGY1TepWkgb3dSHTHGocg/mMezgQR/igmmP18a9Fe+z9J8lN7YUfxs6dTgV9yNzgwIpY/D72Q==",
-        "digest": "c8761f957ebfeb36ce9a0a782b8c55bf5fdd56144133974db507b7352cf39087"
+        "version": "7.4.0",
+        "integrity": "sha512-+094eoyMfV3uXr54ZRjY53YysemVOFRTAa7/XsPXB5JPNPJ6AH4DE7bPIVCliWV2QhGiAPJDABSHY6TfzIGcww==",
+        "digest": "5971087adb7fa93f8450b566f45da997b07dce3af8d7f4745f8d334aa7250b34"
       },
       "training-120": {
-        "version": "7.3.0",
-        "integrity": "sha512-16NZye0uyFxd1OG6CzH89VpGxURTUVSxwRXJorPExOoD/KGZSG/+j5n7vgtOc+HbTZtIQwDnAnaosw2MimCgug==",
-        "digest": "132b2691a77f3e96c639551362430bb976753416fed2b65d6fdbdbf65cfc2cad"
+        "version": "7.4.0",
+        "integrity": "sha512-BhyjRweIr8vkPbRRE63pbeY4YhQnhu/k2SKN1wvIZIbD7EeHBjqYylXnF049MJuZkHwGIdXaSkttTuIlZvCuEA==",
+        "digest": "186402e9a528c7c318fd7a0ce94b0ce175dfb4eb331c24a39f77f15d85ed1909"
       },
       "random-battle": {
-        "version": "7.3.0",
-        "integrity": "sha512-i2tEPyt29My02diwOT0zWwOwTApZua4yU7zZMeOFavfvDKPfb0rQo2xfd38T7l3IXSUilYgpi9+iWeuLswAA/A==",
-        "digest": "01d696228d197202aca0a2e14d98330c60c3c539cad58d922c53523ca9fa4ce6"
+        "version": "7.4.0",
+        "integrity": "sha512-+rZfUPh1x0FU1N7eWI+MD2+1aFcQDhUtB/oRS/jhhaKLfqprsT10XZlkW2IDq349CgiZI0gwzsNvIkAvbEkE6Q==",
+        "digest": "1d4276f8280de5bab0a1af37632716468fd89f542616a905976a38bbec1f6e41"
       }
     }
   }
