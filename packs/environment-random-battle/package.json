@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/environment-random-battle",
-  "version": "7.4.0",
+  "version": "7.4.1",
   "license": "MIT",
   "files": [
     "LICENSE"
@@ -11,7 +11,7 @@
   "engines": {
     "arcadia": "^7.0.0"
   },
-  "arcadiaBaseVersion": "7.4.0",
+  "arcadiaBaseVersion": "7.4.1",
   "arcadiaShippedDependencies": {
     "@arcadia-eternity/golden-zodiac-community": "0.1.10",
     "@arcadia-eternity/seven-purgatories-community": "0.1.9",
