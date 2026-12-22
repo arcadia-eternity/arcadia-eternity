@@ -3,6 +3,7 @@ import {
   conditions,
   contexts,
   defineEffects,
+  defineEffectState,
   EffectTrigger,
   numberParam,
   ops,
@@ -41,6 +42,8 @@ export class LeijinEffects {
     const dizzy = requireMark(marks, 'mark_xuanyun')
     const primalRage = requireMark(marks, 'mark_yuanshinuhuo')
     const adamantRage = requireMark(marks, 'mark_jingangnuhuo')
+
+    const boosted = defineEffectState({ id: 'base:miss-atk-boosted', type: 'boolean', default: false })
 
     return defineEffects({
       effect_ability_add_opponent_dingquan_on_nail_punch_hit: onSkillHit(
@@ -86,11 +89,19 @@ export class LeijinEffects {
           ),
         ),
       ),
-      effect_skill_raise_self_atk_1_stage_on_miss: {
-        triggers: [EffectTrigger.OnMiss],
+      effect_skill_raise_self_atk_1_stage_50_percent_per_miss_once: {
+        triggers: [EffectTrigger.BeforeMultiHit, EffectTrigger.OnMiss],
         priority: 0,
         when: conditions.selfUsesSkill,
-        apply: targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
+        apply: ctx => {
+          if (ctx.trigger === EffectTrigger.BeforeMultiHit) {
+            ctx.ops.setEffectState(boosted, false)
+            return
+          }
+          if (ctx.getEffectState(boosted) || !conditions.chance(50)(ctx)) return
+          ctx.ops.setEffectState(boosted, true)
+          targets.ownerPet.apply(ops.changeStatStage('atk', 1))(ctx)
+        },
       },
       effect_skill_reduce_opponent_def_1_stage_30_percent: defenseDrop(30),
     })
