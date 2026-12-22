@@ -53,8 +53,9 @@ async function prepare(pin, suffix = '') {
   }
 }
 
+// Expedition uses the namespace-addressed asset. Retain older official versions by integrity.
 const pins = new Map()
-for (const pin of [...lock.packages, ...recipe.extensions]) {
+for (const pin of recipe.extensions) {
   if (pin.namespace === 'expedition-phantom') continue
   const previous = pins.get(pin.namespace)
   if (
@@ -63,6 +64,13 @@ for (const pin of [...lock.packages, ...recipe.extensions]) {
   )
     throw Error('Conflicting bundled versions: ' + pin.namespace)
   pins.set(pin.namespace, pin)
+}
+
+for (const legacy of lock.packages) {
+  const primary = pins.get(legacy.namespace)
+  if (!primary) pins.set(legacy.namespace, legacy)
+  else if (primary.version === legacy.version && primary.integrity !== legacy.integrity)
+    throw Error('Conflicting bundled digests: ' + legacy.namespace)
 }
 
 const phantom = await packPhantom()
@@ -96,6 +104,12 @@ await Promise.all([...pins.values()].map(async item => checkCompatibility(item, 
 // A recipe may adopt a new community release while expedition and other recipes retain older bytes.
 const approvals = []
 const additional = {}
+for (const legacy of lock.packages) {
+  if (pins.get(legacy.namespace).integrity === legacy.integrity) continue
+  const bytes = await prepare(legacy, '-' + legacy.version)
+  await checkCompatibility(legacy, bytes)
+  additional[legacy.integrity] = Buffer.from(bytes).toString('base64')
+}
 for (const name of ['default', 'training-120', 'random-battle']) {
   const file = new URL('../../../packs/environment-' + name + '/package.json', import.meta.url)
   const manifest = await readFile(file, 'utf8').then(JSON.parse, error => {
