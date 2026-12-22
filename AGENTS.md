@@ -164,3 +164,10 @@ pnpm typecheck:server
 其他包的类型检查同样需要先构建其工作区依赖。全仓检查使用 `pnpm build:package` 后运行 `pnpm typecheck`；该汇总命令递归执行 `packages/*`、`packs/*` 的 `typecheck`，再检查根 CLI。内容开发工具为 TypeScript 包，类型检查覆盖其实现与生成的 `.d.ts` 声明，运行逻辑由 Node 测试覆盖。`pnpm test` 会先执行 `test:prepare` 构建工作区包和根 CLI，避免离线集成测试使用旧 `dist`；单独执行 `test:run` 时需要先准备产物。以刷新产物后的检查结果为准，不要为过时的本地产物修改源码或放宽类型约束。
 
 提交前若类型检查失败，应先按上述顺序排查；不要直接认定为既有错误并跳过提交钩子。
+
+## 更新与发版
+
+- 先读 [版本与发行工作流](docs/VERSION_MANAGEMENT.md)，同步 main 和标签，运行 `pnpm release:status`、`pnpm release:plan`。核对上次标签以来的提交、远端 PR 和实际 npm 版本。Release Please 的合并发行 PR 会一次发布其中所有组件，合并前复核组件、版本、提交和检查结果。
+- 基础包发布后先确认 npm 归档可用，再检查三个环境的依赖更新 PR 和试装结果。环境发布后用 `pnpm release:channel stable --published` 预览，复核 `releases/channels.json` 的版本和修订号，运行 `pnpm release:check`。远征社区包单独核对 `standard-packages.json`，保留各环境原有的选包范围。
+- 需要让桌面和官服随附新内容时，另行更新 `packs/bundled-releases.json`，只引用已发布且相互兼容的标签。核对最终客户端标签中的随附组合，尤其注意同批发布的基础包可能晚于客户端选版。不要提交下载的归档。
+- 分别核实 GitHub Release、npm、线上 stable、生产部署、桌面附件和远征 Toy 提审。客户端或基础包正式发行会尝试触发 Toy，先检查工作流状态和已有运行，尊重手动停用设置。区分提审成功和审核通过、打包成功和安装验证。
