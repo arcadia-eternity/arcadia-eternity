@@ -8,9 +8,9 @@ import { canonical } from '@arcadia-eternity/pack-loader/native'
 import { npm } from './release-control.mjs'
 import { officialContentDirectories } from './stage-released-base.mjs'
 
-const require = createRequire(new URL('../packages/pack-loader/package.json', import.meta.url))
-const semver = require('semver')
-const { arcadiaEngineVersion } = require('./package.json')
+const loaderRequire = createRequire(new URL('../packages/pack-loader/package.json', import.meta.url))
+const semver = loaderRequire('semver')
+const { arcadiaEngineVersion } = loaderRequire('./package.json')
 const environment = process.argv[2]
 assert.ok(
   officialContentDirectories()
