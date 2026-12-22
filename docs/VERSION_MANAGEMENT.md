@@ -30,35 +30,27 @@
 | 120 资质环境   | packs/environment-training-120                                                     | `environment-training-120-vX.Y.Z`  |
 | 随机对战       | packs/environment-random-battle                                                    | `environment-random-battle-vX.Y.Z` |
 
-### 环境选版
+### 日常发行
 
-- 基础包发布时将 battle 和 const 的工作区引用转换为 `arcadiaSdkRange`。使用新 API 时先确认对应 SDK 已上线，再调整最低版本。内容运行能力仍由 `engines.arcadia` 声明。
-- 每个环境在自己的 package.json 里用 `arcadiaBaseVersion` 锁定已发布基础包，用 `arcadiaShippedDependencies` 锁定社区包。工作区开发可使用本地基础包。独立打包时会下载锁定的 npm 基础包并验证环境规则、预构建效果和完整依赖。
-- `arcadiaApproval` 保存该环境的社区包来源、提交、SHA-512 和配方摘要。摘要覆盖环境声明和全部依赖，基础包使用 `workspace:*` 占位，实际基础包版本及材料另行校验。更新规则后重新核对摘要。旧版宿主的 lock.json 保留为离线兼容基线。远征仍由 standard-packages.json 单独管理。
-- [社区包检查](../.github/workflows/environment-updates.yml) 每日及手动检查三个环境，按环境生成草稿 PR。检查 npm 兼容范围、GitHub 发行标签和 SHA512SUMS，下载后复核 SHA-512，再对已发布基础包试装。合并前复核上游 CI 和效果变更。手动检查可运行 `node scripts/update-environment-pins.mjs environment-default`，它会改写对应清单。只提交清单，不提交归档。
-- 桌面、服务器和启用网页安装的客户端按当前基础包和引擎版本读取所选渠道的精确环境版本。新配方必须经官方 npm 环境包核准，镜像和本地项目不能自行授予权限。新下载的核准材料在当前进程内复用。离线启动仍需可用的内置组合。
-- [离线组合](../packs/bundled-releases.json) 独立指定客户端和生产服务器随附的四个标签。迁移时沿用旧的 7.3.0 联合标签。升级离线组合时选用已发布的标签，三个环境必须都支持组合中的同一个基础包。可以单独更换环境标签。更新线上环境无需改这份文件。
+`pnpm release` 预览当前发行 PR。核对组件后运行 `pnpm release --merge`，也可以直接合并准备好的 PR。命令按提交号合并，随后退出。发布、桌面打包和生产部署在 Actions 中继续进行。已停用的 Toy 工作流会跳过。
 
-### 发行状态和内容渠道
+- Release Please 选好基础包版本后，同一 PR 自动更新三个环境的 `dependencies` 和 pnpm 锁文件。已有环境发行保留原定版本，其余环境升补丁版。单独更新一个环境只发布这个环境。
+- 环境源码用 `workspace:精确版本` 引用基础包，社区包用精确版本。发布时把工作区引用转换为普通 npm 版本。同批环境直接试装本次构建的基础包归档。独立环境仍对照先前发布的基础包。SDK 的最低版本由基础包的 `arcadiaSdkRange` 声明，使用新 API 前确认对应 SDK 可用。
+- [社区依赖检查](../.github/workflows/environment-updates.yml) 独立运行，把三个环境的社区包升级集中到一个草稿 PR。复核上游变更和试装结果后合并。远征的社区包仍由 `packages/expedition/standard-packages.json` 管理。
+- [随附组合](../packs/bundled-releases.json) 同批选定内容标签。客户端和生产镜像构建只读取真实标签。单独发布内容不会触发客户端打包。
 
-- `pnpm release:status` 对照六条发行线的工作区版本、本地 Git 基准、npm 最新版、本地渠道和 main 渠道。客户端不查 npm。源码差异包含未忽略的新文件，仅供判断变更范围。缺少基准标签时先检查本地标签是否齐全。
-- `pnpm release:plan` 按 SDK、基础包、可并行的三个环境列出建议，客户端独立列出。建议版本按对应路径从基准标签以来的提交估算，破坏性变更升主版本，feat 升次版本，其他变更按补丁估算。未提交的改动无法推断提交类型。最终版本以 Release Please 的 PR 为准。两个查询都支持 `--json`。远征继续单独选版。
-- `pnpm release:check` 联网只读检查 SDK 七包统一版本、基础包要求、工作区配方、社区包锁定值以及 stable 的 npm 元数据和完整性声明。下载归档时还会校验实际字节。
+### 正式渠道
 
-[正式清单](../releases/channels.json) 只维护 stable。候选组合在 PR 里验证，合并到 main 后生效，无需部署预览服务。旧的 preview 配置在没有独立 preview 数据时读取 stable。桌面安装包更新渠道独立管理。
+[stable](../releases/stable.json) 随发行 PR 生效，只记录引擎范围、修订号和精确版本，无需查询 npm。旧宿主仍可读取冻结的 [v1 清单](../releases/channels.json)。新宿主从官方 npm 获取所选版本的安装信息，下载时验证归档。npm 尚未同步时更新可能暂时失败，已安装内容保留，自动更新稍后重试。镜像不能授权新规则。旧的 preview 设置默认使用 stable。
 
-基础包或环境通过 Release Please 完成 npm 发布后，触发[依赖检查](../.github/workflows/environment-updates.yml)，每天也会复查。基础包升级时，对兼容的环境分别试装并提出依赖更新草稿 PR。三个环境锁定同一基础包且对应版本都已发布后，自动提出正式清单草稿 PR。同一基础包下可以单独更新环境。请审核差异和工作流记录后再合并。自动化需要仓库允许 GitHub Actions 创建 PR。
+`pnpm release:check` 离线核对本地版本和环境依赖。需要核对实际发布结果时用 `pnpm release:check --online`。`pnpm release:status` 和 `pnpm release:plan` 提供在线诊断，支持 `--json`。
 
-以下命令默认只预览。第一条按仓库记录的已发布版本选版，第二条示范手动选版。可重复使用 `--set` 同时指定 `base`、`builtin-server`、`training-120`、`random-battle`。
+手动选版或回退可用以下命令预览。加 `--write` 写入本地清单，每次修订号加一。跨基础包回退需要同时指定匹配的三个环境。已安装的较新基础包不会自动降级。
 
 ```sh
 pnpm release:channel stable --published
-pnpm release:channel stable --set training-120=7.3.1
+pnpm release:channel stable --set training-120=7.4.1
 ```
-
-加 `--write` 只更新本地清单。回退时手动选择已验证的旧版本组合，保持修订号递增。每个清单 PR 相对 main 增加一次修订号。
-
-支持该机制的宿主从 main 读取清单。清单缺失、校验失败或当前基础包与选版不符时，不会改用 npm latest。离线启动依赖内置或已安装的内容。切换渠道不会自动降级已安装的基础包，跨基础包回退仍需单独处理。
 
 ### 验证和重试
 
