@@ -61,7 +61,12 @@ export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = '
   }
 }
 
-export async function stageOrdinaryReward({ merchant = false, bagItems = false, withMoves = false } = {}) {
+export async function stageOrdinaryReward({
+  burn = false,
+  merchant = false,
+  bagItems = false,
+  withMoves = false,
+} = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
     await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
@@ -85,6 +90,7 @@ export async function stageOrdinaryReward({ merchant = false, bagItems = false, 
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (burn) c.run.team[0].skills = ['skill_tahuochongzhuang']
       if (withMoves) {
         c.run.report = {
           income: 0,

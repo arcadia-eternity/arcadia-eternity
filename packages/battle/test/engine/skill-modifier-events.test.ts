@@ -222,3 +222,18 @@ it.each([
   playTurn(fixture, 'skill_feixuanzhiguang', speed)
   expect(gains).toEqual(expected)
 })
+
+it.each([100, 600])('心灵相通仅在先手时获得一层闪避，速度 %i', speed => {
+  const f = petBattle(
+    'pet_fuxiaotu',
+    ['skill_xinlingxiangtong'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_dilan', skills: ['skill_baohuzitai'] }],
+  )
+  vi.spyOn(f.battle, 'random').mockReturnValue(0.5)
+  playTurn(f, 'skill_xinlingxiangtong', speed)
+  const dodge = f.owner.activePet.marks.find(mark => mark.baseId === 'mark_shanbi' && mark.isActive)
+  expect(dodge?.stack ?? 0).toBe(speed > 300 ? 1 : 0)
+})

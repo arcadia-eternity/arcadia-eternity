@@ -117,7 +117,7 @@ jobs:
           started=$(date +%s)
           result="$RUNNER_TEMP/toy-result.json"
           errors="$RUNNER_TEMP/toy-stderr"
-          if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
+          if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --title "赛尔号2：阿卡迪亚远征｜精灵肉鸽" --visibility public --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
             echo "Toy $TOY_ID 提审命令执行成功" >> "$GITHUB_STEP_SUMMARY"
           else
             code=$?

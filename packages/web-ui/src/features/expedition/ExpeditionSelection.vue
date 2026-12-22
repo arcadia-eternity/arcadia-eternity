@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, provide, ref } from 'vue'
+import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
 
 defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<HTMLDialogElement | null>(null)
+// A modal sits above body-level teleports, regardless of their z-index.
+provide(battleTooltipPortalKey, { container: dialog, scale: ref(1) })
 onMounted(() => dialog.value?.showModal())
 </script>
 
