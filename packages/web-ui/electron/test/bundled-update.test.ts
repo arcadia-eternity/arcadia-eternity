@@ -271,7 +271,7 @@ function officialUpdateScenario(scenario) {
             'https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + candidate.version
           ) {
             recipe.version = candidate.version
-            recipe.dependencies = { [name]: candidate.version, ...recipe.arcadiaShippedDependencies }
+            recipe.dependencies = { ...recipe.dependencies, [name]: candidate.version }
             return Response.json(recipe)
           }
         }
@@ -290,7 +290,7 @@ function officialUpdateScenario(scenario) {
         const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
         recipe.version = version
         if (!updated && suffix !== 'random-battle') {
-          delete recipe.arcadiaShippedDependencies
+          recipe.dependencies = { [name]: 'workspace:*' }
           recipe.arcadiaEnvironment.name += ' (legacy)'
         }
         await writeFile(resolveRecipe(recipe.name + '/package.json'), JSON.stringify(recipe))

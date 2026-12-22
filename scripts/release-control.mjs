@@ -1,17 +1,17 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
+import { baseVersion, communityDependencies } from './stage-released-base.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual, parseArgs } from 'node:util'
-import { releaseChannels, recipeIdentity, channelUrl } from '../packages/content-dev/src/release-channels.ts'
+import { releaseChannels, channelUrl } from '../packages/content-dev/src/release-channels.ts'
 import {
   officialBasePackage as base,
   officialEnvironmentPackages as environments,
 } from '../packages/content-dev/src/official-environment-packages.ts'
 
 const semver = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))('semver')
-const file = 'releases/channels.json'
+const file = 'releases/stable.json'
 const json = path => JSON.parse(readFileSync(path, 'utf8'))
 const sdk = ['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev']
 const scope = '@arcadia-eternity/'
@@ -19,7 +19,6 @@ const engine = json('packages/pack-loader/package.json').arcadiaEngineVersion
 const recipes = Object.entries(environments)
 const short = name => name.slice(scope.length)
 const registry = 'https://registry.npmjs.org/'
-const digest = pkg => createHash('sha256').update(recipeIdentity(pkg)).digest('hex')
 const cache = new Map()
 export async function npm(name, version = 'latest') {
   assert.match(name, /^@arcadia-eternity\/[a-z0-9-]+$/)
@@ -61,73 +60,83 @@ async function checkCommunity(pin, baseVersion, get) {
   )
 }
 
-function verifyRecipe(pkg, approval, dependencies) {
-  const canonical = value =>
-    Array.isArray(value)
-      ? value.map(canonical)
-      : value && typeof value === 'object'
-        ? Object.fromEntries(
-            Object.keys(value)
-              .sort()
-              .map(key => [key, canonical(value[key])]),
-          )
-        : value
-  const doc = { ...pkg.arcadiaEnvironment, packages: { ...dependencies, [base]: 'workspace:*' } }
-  assert.equal(
-    createHash('sha256')
-      .update(JSON.stringify(canonical(doc)))
-      .digest('hex'),
-    approval.digest,
-    pkg.name + ' 未核准的配方',
+function verifyRecipe(pkg) {
+  const dependencies = communityDependencies(pkg)
+  const approved = json('packages/pack-loader/src/npm/shipped/lock.json').packages.map(p => p.name)
+  assert.deepEqual(Object.keys(dependencies).sort(), approved.sort(), pkg.name + ' 社区包名单不一致')
+  assert.deepEqual(pkg.arcadiaEnvironment.sources, [])
+  return dependencies
+}
+async function inspectDependencies(pkg, version, get) {
+  await Promise.all(
+    Object.entries(verifyRecipe(pkg)).map(async ([name, pin]) => {
+      const dependency = await get(name, pin)
+      validArtifact(dependency)
+      assert.ok(semver.satisfies(version, dependency.dependencies?.[base]), name + ' 不支持基础包 ' + version)
+    }),
   )
 }
 export async function inspectRelease(release, get = npm) {
   assert.ok(semver.satisfies(engine, release.engine), '渠道不支持引擎 ' + engine)
   const root = await get(base, release.base.version)
   validArtifact(root)
-  assert.equal(root.dist.integrity, release.base.integrity, '基础包摘要不匹配')
-  const legacy = json('packages/pack-loader/src/npm/shipped/lock.json')
+
   const rows = await Promise.all(
     recipes.map(async ([id, name]) => {
       const pin = release.environments[id]
       const pkg = await get(name, pin.version)
       validArtifact(pkg)
-      assert.equal(pkg.dist.integrity, pin.integrity, name + ' 归档摘要不匹配')
-      assert.equal(digest(pkg), pin.digest, name + ' 配方元数据不匹配')
       assert.equal(pkg.arcadiaEnvironment?.id, id)
       assert.deepEqual(pkg.arcadiaEnvironment.sources, [])
       assert.equal(pkg.dependencies?.[base], root.version, name + ' 锁定的基础包与渠道不符')
-      const approval = pkg.arcadiaApproval ?? { digest: legacy.recipes[id], packages: legacy.packages }
-      verifyRecipe(pkg, approval, pkg.dependencies)
-      assert.deepEqual(
-        approval.packages.map(p => p.name).sort(),
-        legacy.packages.map(p => p.name).sort(),
-        name + ' 社区包名单不一致',
-      )
-      assert.deepEqual(pkg.dependencies, {
-        [base]: root.version,
-        ...Object.fromEntries(approval.packages.map(p => [p.name, p.version])),
-      })
-      await Promise.all(approval.packages.map(p => checkCommunity(p, root.version, get)))
+      await inspectDependencies(pkg, root.version, get)
+      const source = json('packs/' + short(name) + '/package.json')
+      if (source.version === pin.version) {
+        assert.deepEqual(pkg.arcadiaEnvironment, source.arcadiaEnvironment, name + ' 配方元数据不匹配')
+        assert.deepEqual(communityDependencies(pkg), communityDependencies(source))
+      }
       return [id, pkg.dependencies]
     }),
   )
   return Object.fromEntries(rows)
 }
 
-export async function snapshot(versions, revision, range, get = npm) {
-  const pin = async (name, version) => {
-    assert.ok(semver.valid(version) === version && typeof version === 'string', '需要精确版本 ' + name)
-    const pkg = await get(name, version)
-    return { version, integrity: pkg.dist.integrity, ...(name !== base && { digest: digest(pkg) }) }
-  }
-  return {
+export function snapshot(versions, revision, engineRange) {
+  const stable = {
     revision,
-    engine: range,
-    base: await pin(base, versions.base),
-    environments: Object.fromEntries(
-      await Promise.all(recipes.map(async ([id, name]) => [id, await pin(name, versions[id])])),
-    ),
+    engine: engineRange,
+    base: { version: versions.base },
+    environments: Object.fromEntries(recipes.map(([id]) => [id, { version: versions[id] }])),
+  }
+  return releaseChannels.parse({ schemaVersion: 2, stable }).stable
+}
+
+// Explicit rollbacks read the selected Git tags. A joint release can validate its own
+// manifests before either the tags or npm versions exist.
+export function checkSelection(
+  release,
+  read = (dir, version) => {
+    const path = dir + '/package.json'
+    const pkg = json(path)
+    if (pkg.version === version) return pkg
+    const tag = short(pkg.name) + '-v' + version
+    return JSON.parse(execFileSync('git', ['show', 'refs/tags/' + tag + ':' + path], { encoding: 'utf8' }))
+  },
+) {
+  assert.ok(semver.satisfies(engine, release.engine), '渠道不支持引擎 ' + engine)
+  const select = (name, version) => {
+    const pkg = read(name === base ? 'packs/base' : 'packs/' + short(name), version)
+    assert.equal(pkg.name, name)
+    assert.equal(pkg.version, version)
+    assert.ok(semver.satisfies(engine, pkg.engines.arcadia), name + ' 不支持当前引擎')
+    return pkg
+  }
+  select(base, release.base.version)
+  for (const [id, name] of recipes) {
+    const pkg = select(name, release.environments[id].version)
+    assert.equal(pkg.arcadiaEnvironment.id, id)
+    assert.equal(baseVersion(pkg), release.base.version, name + ' 锁定的基础包与渠道不符')
+    verifyRecipe(pkg)
   }
 }
 
@@ -139,12 +148,12 @@ export function checkRevision(before, after) {
 
 export function suggest(row, bump, targetBase, pinnedBase) {
   const env = !!pinnedBase
-  const batch = env ? '3 并行' : row.component === '客户端' ? '独立' : row.component === 'SDK' ? '1' : '2'
-  const wait = env && targetBase && targetBase !== pinnedBase
+  const batch = row.component === '客户端' ? '独立' : '同批'
+  const repin = env && targetBase && targetBase !== pinnedBase
   const result = (reason, next = null) => ({ component: row.component, batch, current: row.workspace, next, reason })
   if (row.source === '缺少基准标签' || row.npm === '?' || row.npm.includes(',')) return result('核对标签或 npm 版本')
   if (row.npm !== '—' && row.npm !== row.workspace) return result('核对工作区与 npm 版本差异')
-  if (wait) return result('先锁定基础包 ' + targetBase, semver.inc(row.workspace, bump))
+  if (repin) return result('同批更新基础包 ' + targetBase, semver.inc(row.workspace, bump))
   if (row.source === '有变更') return result('源码变更，按提交类型估算', semver.inc(row.workspace, bump))
   if (row.stable !== '—' && row.npm !== row.stable) return result('核对已发布版本与正式清单')
   return result('无需发行')
@@ -160,7 +169,7 @@ function estimate(tag, paths) {
 
 export function proposedVersions(current, manifests) {
   const versions = { base: current.base.version }
-  const bases = new Set(recipes.map(([id]) => manifests[id].arcadiaBaseVersion))
+  const bases = new Set(recipes.map(([id]) => baseVersion(manifests[id])))
   if (bases.size !== 1) return null
   versions.base = [...bases][0]
   if (semver.lt(versions.base, current.base.version)) return null
@@ -173,17 +182,19 @@ export function proposedVersions(current, manifests) {
   return versions
 }
 
-async function workspace() {
+async function workspace(online) {
   const versions = json('.release-please-manifest.json')
-  const publishedSDK = await Promise.all(sdk.map(dir => npm(json('packages/' + dir + '/package.json').name)))
-  for (const pkg of publishedSDK) {
-    assert.equal(pkg.version, publishedSDK[0].version, 'SDK 只发布了部分包 ' + pkg.name)
-    for (const [dep, range] of Object.entries(pkg.dependencies ?? {}))
-      if (dep.startsWith(scope))
-        assert.ok(
-          publishedSDK.some(p => p.name === dep && semver.satisfies(p.version, range)),
-          pkg.name + ' 缺少 ' + dep + '@' + range,
-        )
+  if (online) {
+    const publishedSDK = await Promise.all(sdk.map(dir => npm(json('packages/' + dir + '/package.json').name)))
+    for (const pkg of publishedSDK) {
+      assert.equal(pkg.version, publishedSDK[0].version, 'SDK 只发布了部分包 ' + pkg.name)
+      for (const [dep, range] of Object.entries(pkg.dependencies ?? {}))
+        if (dep.startsWith(scope))
+          assert.ok(
+            publishedSDK.some(p => p.name === dep && semver.satisfies(p.version, range)),
+            pkg.name + ' 缺少 ' + dep + '@' + range,
+          )
+    }
   }
   for (const path of [
     '.',
@@ -199,19 +210,17 @@ async function workspace() {
     if (owner === '.') continue
     assert.ok(semver.satisfies(engine, pkg.engines.arcadia), path + ' 不支持当前引擎')
     if (path === 'packs/base') continue
-    verifyRecipe(pkg, pkg.arcadiaApproval, pkg.arcadiaShippedDependencies)
-    const pinned = await npm(base, pkg.arcadiaBaseVersion)
+    verifyRecipe(pkg)
+    if (!online) continue
+    const pinned = await npm(base, baseVersion(pkg))
     validArtifact(pinned)
-    assert.deepEqual(
-      pkg.arcadiaShippedDependencies,
-      Object.fromEntries(pkg.arcadiaApproval.packages.map(p => [p.name, p.version])),
-    )
-    await Promise.all(pkg.arcadiaApproval.packages.map(p => checkCommunity(p, pinned.version, npm)))
+    await inspectDependencies(pkg, pinned.version, npm)
   }
   for (const path of ['packages/content-dev/template/package.json', 'examples/ugc/slow/package.json']) {
     for (const [name, spec] of Object.entries(json(path).devDependencies))
       if (name.startsWith(scope)) assert.equal(spec, versions.packages, path + ' ' + name)
   }
+  if (!online) return
   const sdkRange = json('packs/base/package.json').arcadiaSdkRange
   for (const name of ['battle', 'const']) {
     assert.match(sdkRange, /^\^\d+\.\d+\.\d+$/)
@@ -260,7 +269,7 @@ async function report(channels, plan) {
   )
   const community = new Set([
     ...pins.map(p => p.name),
-    ...recipes.flatMap(([, n]) => Object.keys(json('packs/' + short(n) + '/package.json').arcadiaShippedDependencies)),
+    ...recipes.flatMap(([, n]) => Object.keys(communityDependencies(json('packs/' + short(n) + '/package.json')))),
   ])
   const names = [...groups, base, ...Object.values(environments), ...community]
   const latest = {}
@@ -312,7 +321,7 @@ async function report(channels, plan) {
   const dependencies = []
   for (const [id, name] of recipes) {
     const pkg = json('packs/' + short(name) + '/package.json')
-    for (const [n, v] of Object.entries({ [base]: pkg.arcadiaBaseVersion, ...pkg.arcadiaShippedDependencies }))
+    for (const [n, v] of Object.entries({ [base]: baseVersion(pkg), ...communityDependencies(pkg) }))
       dependencies.push({ consumer: id, package: short(n), pin: v, latest: latest[n] ?? '?' })
   }
   for (const p of pins)
@@ -371,6 +380,7 @@ async function main() {
       json: { type: 'boolean' },
       write: { type: 'boolean' },
       published: { type: 'boolean' },
+      online: { type: 'boolean' },
       set: { type: 'string', multiple: true },
       engine: { type: 'string' },
       before: { type: 'string' },
@@ -379,7 +389,7 @@ async function main() {
   const allowed = {
     status: ['json'],
     plan: ['json'],
-    check: ['before'],
+    check: ['before', 'online'],
     channel: ['write', 'set', 'engine', 'published'],
   }
   assert.ok(
@@ -433,10 +443,10 @@ async function main() {
         versions[id] = v
       }
     }
-    const next = await snapshot(versions, current.revision + 1, values.engine ?? current.engine)
-    const candidate = { schemaVersion: 1, stable: next }
+    const next = snapshot(versions, current.revision + 1, values.engine ?? current.engine)
+    const candidate = { schemaVersion: 2, stable: next }
     checkRevision(channels, releaseChannels.parse(candidate))
-    await inspectRelease(next)
+    checkSelection(next)
     if (isDeepStrictEqual({ ...next, revision: current.revision }, current)) return console.log('渠道组合未变更')
     console.log(JSON.stringify({ channel: name, previous: current, next }, null, 2))
     if (!values.write) return console.log('仅预览，未写入')
@@ -457,8 +467,10 @@ async function main() {
       )
   }
   assert.deepEqual(channels.preview, channels.stable, '正式清单仅维护 stable')
-  await Promise.all([workspace(), inspectRelease(channels.stable)])
-  console.log('通过 SDK 七包、基础包、三个环境、社区依赖、远征引用及 stable 检查')
+  checkSelection(channels.stable)
+  await workspace(values.online)
+  if (values.online) await inspectRelease(channels.stable)
+  console.log(values.online ? '本地和 npm 发行检查通过' : '本地版本、配方和 stable 检查通过')
 }
 if (import.meta.main)
   main().catch(error => {

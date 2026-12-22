@@ -12,6 +12,7 @@ const all = { headless: true, server: true, browser: true, cli: true }
 
 for (const path of [
   'README.md',
+  '.github/release-please-config.json',
   'docs/guides/effect-value-semantics.md',
   '.github/workflows/release.yaml',
   'monitoring/load-balancing-dashboard.json',
@@ -346,12 +347,13 @@ for (const path of [
 
 for (const path of [
   'scripts/stage-author-sdk.mjs',
+  'scripts/release-batch.mjs',
+  'scripts/release-batch.test.mjs',
   'scripts/stage-author-sdk.test.mjs',
   'scripts/release-author-sdk.mjs',
   'scripts/check-arcadia-engine-ranges.mjs',
   '.github/workflows/publish-packages.yaml',
   '.github/workflows/release-please.yml',
-  '.github/release-please-config.json',
   '.release-please-manifest.json',
   'scripts/resolve-release-tags.mjs',
   'scripts/resolve-release-tags.test.mjs',

@@ -63,6 +63,26 @@ jobs:
           tags=$(jq -cn '[$ENV.RETRY, $ENV.SDK, $ENV.BASE, $ENV.DEFAULT, $ENV.TRAINING, $ENV.RANDOM_BATTLE_TAG] | map(select(length > 0))')
           echo "npm_tags=$tags" >> "$GITHUB_OUTPUT"
 
+  prepare-release:
+    needs: release
+    if: inputs.npm_tag == '' && needs.release.outputs.npm_tags == '[]' && needs.release.outputs.client_release == ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Align the release PR with its base package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node scripts/release.mjs --prepare
+
   # Dispatch once for a joint release. An npm retry must not upload another preview.
   preview-expedition:
     needs: release
@@ -80,34 +100,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release.outputs.client_release || needs.release.outputs.base_tag }}
-        run: gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG" -F auto_submit=true
+        run: |
+          for workflow in expedition-toy.yml expedition-toy-submit.yml; do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow" --jq .state)
+            if [[ "$state" != active ]]; then echo "$workflow is disabled"; exit 0; fi
+          done
+          gh workflow run expedition-toy.yml --ref main -f release_tag="$TAG" -F auto_submit=true
 
   publish-npm:
     needs: release
     if: needs.release.outputs.npm_tags != '[]'
-    strategy:
-      fail-fast: false
-      matrix:
-        tag: ${{ fromJSON(needs.release.outputs.npm_tags) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/publish-packages.yaml
     with:
-      tag: ${{ matrix.tag }}
+      tags: ${{ needs.release.outputs.npm_tags }}
       verified_run_id: ${{ inputs.verified_run_id }}
-
-  review-content:
-    needs: [release, publish-npm]
-    if: contains(needs.release.outputs.npm_tags, 'data-pack-base-v') || contains(needs.release.outputs.npm_tags, 'environment-')
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run environment-updates.yml --repo "$GITHUB_REPOSITORY" --ref main
 
   # 当创建release时，自动合并到production分支
   merge-to-production:

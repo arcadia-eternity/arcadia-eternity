@@ -1,4 +1,4 @@
-import { channelUrl, recipeIdentity } from '../../packages/content-dev/src/release-channels'
+import { channelUrl } from '../../packages/content-dev/src/release-channels'
 import { createHash } from 'node:crypto'
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -144,12 +144,10 @@ async function buildOfficialRelease(source: string) {
   for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix, 'package.json'), 'utf8'))
     recipe.version = version
-    recipe.dependencies = { [name]: version, ...recipe.arcadiaShippedDependencies }
+    recipe.dependencies = { ...recipe.dependencies, [name]: version }
     recipe.dist = { integrity: 'sha512-' + createHash('sha512').update(JSON.stringify(recipe)).digest('base64') }
     environments[recipe.arcadiaEnvironment.id] = {
       version,
-      integrity: recipe.dist.integrity,
-      digest: createHash('sha256').update(recipeIdentity(recipe)).digest('hex'),
     }
     recipes['https://registry.npmjs.org/' + encodeURIComponent(recipe.name) + '/' + version] = recipe
   }
@@ -169,13 +167,17 @@ async function buildOfficialRelease(source: string) {
       },
     },
   }
+  recipes['https://registry.npmjs.org/' + encodeURIComponent(name) + '/' + version] = {
+    name,
+    ...metadata.versions[version],
+  }
   const channel = {
     revision: 1,
     engine: '*',
-    base: { version, integrity: metadata.versions[version]!.dist.integrity },
+    base: { version },
     environments,
   }
-  recipes[channelUrl] = { schemaVersion: 1, stable: channel, preview: channel }
+  recipes[channelUrl] = { schemaVersion: 2, stable: channel, preview: channel }
   return { name, shipped, version, url, bytes, metadata, recipes }
 }
 
@@ -230,7 +232,7 @@ it('requires all selected environment manifests and restarts from the complete c
     const training = JSON.parse(await readFile(resolve('packs/environment-training-120/package.json'), 'utf8'))
     expect(environments.find(doc => doc.id === 'training-120')).toMatchObject({
       name: training.arcadiaEnvironment.name,
-      packages: { [name]: version, ...training.arcadiaShippedDependencies },
+      packages: { ...training.dependencies, [name]: version },
     })
   } finally {
     registry.mockRestore()

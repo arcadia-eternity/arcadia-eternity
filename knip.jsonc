@@ -81,7 +81,14 @@
       },
     },
     // Environment manifests declare content dependencies without importing code.
-    "packs/environment-*": { "ignoreDependencies": ["@arcadia-eternity/data-pack-base"] },
+    "packs/environment-*": {
+      "ignoreDependencies": [
+        "@arcadia-eternity/data-pack-base",
+        "@arcadia-eternity/golden-zodiac-community",
+        "@arcadia-eternity/seven-purgatories-community",
+        "@arcadia-eternity/celestial-guardians-community",
+      ],
+    },
     "packs/base": {
       "entry": ["src/effects/**/*.effect.ts"],
     },

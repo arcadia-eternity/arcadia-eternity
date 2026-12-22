@@ -3,6 +3,8 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
+import { updateBaseLinks } from './release-batch.mjs'
+import { baseName } from './stage-released-base.mjs'
 
 const jobPackages = {
   headless: ['battle', 'data-pack-base', 'pack-loader'],
@@ -61,7 +63,7 @@ const jobFiles = {
     /^scripts\/(?:(?:stage-author-sdk|resolve-release-tags)(?:\.test)?|stage-released-base|release-author-sdk)\.mjs$/,
     /^scripts\/check-arcadia-engine-ranges\.mjs$/,
     /^\.github\/workflows\/(?:publish-packages\.yaml|release-please\.yml)$/,
-    /^\.github\/release-please-config\.json$/,
+    /^scripts\/(?:release|release-batch|release-control|update-environment-pins)(?:\.test)?\.mjs$/,
     /^\.release-please-manifest\.json$/,
   ],
 }
@@ -157,6 +159,7 @@ export function changedBattlePaths(eventName, event, cwd = process.cwd()) {
     .filter(Boolean)
 }
 
+const metadata = { profile: 'metadata', jobs: { headless: false, server: false, browser: false, cli: false } }
 const allJobs = { headless: true, server: true, browser: true, cli: true }
 const releaseManifest = '.release-please-manifest.json'
 const clientManifests = new Set([
@@ -182,7 +185,7 @@ function isVersionBump(before, after) {
   return index >= 0 && next[index] > previous[index] && next[0] === previous[0]
 }
 
-function releaseMetadataOnly(paths, { before, after }, cwd) {
+export function releaseMetadataOnly(paths, { before, after }, cwd) {
   const read = (sha, path) => JSON.parse(git(['show', `${sha}:${path}`], cwd))
   const oldVersions = read(before, releaseManifest)
   const versions = read(after, releaseManifest)
@@ -208,9 +211,34 @@ function releaseMetadataOnly(paths, { before, after }, cwd) {
             : key + '/package.json'
     if (!paths.includes(path)) return false
   }
+  const newBase = changed.includes('packs/base') && versions['packs/base']
+  const environments = changed.filter(key => key.startsWith('packs/environment-'))
+  if (newBase && environments.length !== 3) return false
+  if (environments.length) {
+    const file = 'releases/stable.json'
+    const bundle = 'packs/bundled-releases.json'
+    const prior = read(before, file)
+    const tags = read(before, bundle)
+    prior.stable.revision++
+    if (newBase) {
+      prior.stable.base.version = newBase
+      tags['packs/base'] = 'data-pack-base-v' + newBase
+      const lock = ':pnpm-lock.yaml'
+      if (updateBaseLinks(git(['show', before + lock], cwd), newBase) !== git(['show', after + lock], cwd)) return false
+    }
+    for (const path of environments) {
+      const id = read(before, path + '/package.json').arcadiaEnvironment.id
+      prior.stable.environments[id].version = versions[path]
+      if (tags['packs/base'] === 'data-pack-base-v' + versions['packs/base'])
+        tags[path] = path.slice('packs/'.length) + '-v' + versions[path]
+    }
+    if (!isDeepStrictEqual(read(after, file), prior) || !isDeepStrictEqual(read(after, bundle), tags)) return false
+  }
   for (const path of paths) {
     if (
       path === releaseManifest ||
+      (newBase && path === 'pnpm-lock.yaml') ||
+      (environments.length && ['releases/stable.json', 'packs/bundled-releases.json'].includes(path)) ||
       changed.some(key => path === (key === '.' ? '' : key === 'packs' ? 'packs/base/' : key + '/') + 'CHANGELOG.md')
     )
       continue
@@ -235,6 +263,10 @@ function releaseMetadataOnly(paths, { before, after }, cwd) {
     } else {
       if (expected.version !== oldVersions[key]) return false
       expected.version = versions[key]
+      if (newBase && environments.includes(key)) {
+        if (expected.dependencies[baseName] !== 'workspace:' + oldVersions['packs/base']) return false
+        expected.dependencies[baseName] = 'workspace:' + newBase
+      }
     }
     if (!isDeepStrictEqual(expected, read(after, path))) return false
   }
@@ -263,13 +295,21 @@ export function selectBattleJobs(eventName, event, cwd = process.cwd(), api = ac
   try {
     let paths = changedBattlePaths(eventName, event, cwd)
     if (paths === null || event.forced) return { jobs: allJobs, paths, profile: 'full' }
+    if (eventName === 'pull_request' && paths.includes(releaseManifest)) {
+      const after = event.pull_request.head.sha
+      const before = git(['merge-base', event.pull_request.base.sha, after], cwd).trim()
+      if (releaseMetadataOnly(paths, { before, after }, cwd)) return { ...metadata, paths }
+      return { jobs: allJobs, paths, profile: 'full' }
+    }
     if (eventName === 'push' && event.ref === 'refs/heads/main') {
       const previous = lastCompletedPush(event.before, api, cwd)
       if (!previous) return { jobs: allJobs, paths, profile: 'full' }
       const base = previous.head_sha
       if (paths.includes(releaseManifest)) {
         if (base === event.before && previous.conclusion === 'success' && releaseMetadataOnly(paths, event, cwd)) {
-          return { jobs: { ...allJobs, headless: false, server: false }, paths, profile: 'release', base }
+          if (Object.hasOwn(JSON.parse(git(['show', event.after + ':' + releaseManifest], cwd)), 'packs'))
+            return { jobs: { ...allJobs, headless: false, server: false }, paths, profile: 'release', base }
+          return { ...metadata, paths, base }
         }
         return { jobs: allJobs, paths, profile: 'full', base }
       }
@@ -283,6 +323,13 @@ export function selectBattleJobs(eventName, event, cwd = process.cwd(), api = ac
         paths = [...new Set([...pending, ...paths])]
       }
     }
+    if (
+      paths.length &&
+      paths.every(path =>
+        ['.github/release-please-config.json', 'AGENTS.md', 'docs/VERSION_MANAGEMENT.md'].includes(path),
+      )
+    )
+      return { ...metadata, paths }
     if (
       paths.length &&
       paths.every(path => /^packs\/base\/data\/(presentations|resources)\/groups\/[^/]+\.yaml$/.test(path))

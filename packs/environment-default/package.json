@@ -6,45 +6,13 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@arcadia-eternity/data-pack-base": "workspace:*"
-  },
-  "engines": {
-    "arcadia": "^7.0.0"
-  },
-  "arcadiaBaseVersion": "7.4.1",
-  "arcadiaShippedDependencies": {
+    "@arcadia-eternity/data-pack-base": "workspace:7.4.1",
     "@arcadia-eternity/golden-zodiac-community": "0.1.10",
     "@arcadia-eternity/seven-purgatories-community": "0.1.9",
     "@arcadia-eternity/celestial-guardians-community": "0.1.11"
   },
-  "arcadiaApproval": {
-    "digest": "b1cfa579701426bb5fa9967da0d672ce19859a39a0a83a667b4eb9fde4ac33e6",
-    "packages": [
-      {
-        "name": "@arcadia-eternity/golden-zodiac-community",
-        "namespace": "golden-zodiac-community",
-        "version": "0.1.10",
-        "commit": "6981e7d6c0782b2c167291549c2524cc823a79c0",
-        "resolved": "https://registry.npmjs.org/@arcadia-eternity/golden-zodiac-community/-/golden-zodiac-community-0.1.10.tgz",
-        "integrity": "sha512-oo1NSWj1+OmCC/LuyQWzEj9ZVFygNa9B8nj/tjuJ5EchF+j0PwjIfG7IUyFO9BDoSG8iKqn1aWZ7tS1tjObMNQ=="
-      },
-      {
-        "name": "@arcadia-eternity/seven-purgatories-community",
-        "namespace": "seven-purgatories-community",
-        "version": "0.1.9",
-        "commit": "54de9399b0550877d230544d7fce7673a676280a",
-        "resolved": "https://registry.npmjs.org/@arcadia-eternity/seven-purgatories-community/-/seven-purgatories-community-0.1.9.tgz",
-        "integrity": "sha512-vfeAEy/sOeSZArvBMwxQP4PdGXALyIVEFzuarePc5p4xIDuX0G77MdMqVqCjzsRbYuJb9ebA9lQbXZN29igqJg=="
-      },
-      {
-        "name": "@arcadia-eternity/celestial-guardians-community",
-        "namespace": "celestial-guardians-community",
-        "version": "0.1.11",
-        "commit": "b34cd0c3d540998ded060b6d76c823fd3a90006f",
-        "resolved": "https://registry.npmjs.org/@arcadia-eternity/celestial-guardians-community/-/celestial-guardians-community-0.1.11.tgz",
-        "integrity": "sha512-JZ08i+uQrHCdm5d6EY420EytfgLzkFJ7zO6P5Sg4sootNfzWZVCCbSiTIYhK/1OJ+HYChlSprJMSUxROaaSpJg=="
-      }
-    ]
+  "engines": {
+    "arcadia": "^7.0.0"
   },
   "arcadiaEnvironment": {
     "schemaVersion": 2,

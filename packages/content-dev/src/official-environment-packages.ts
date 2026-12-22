@@ -17,15 +17,19 @@ export function resolveOfficialWorkspaceManifest(manifest: unknown, baseVersion?
     typeof manifest.version !== 'string' ||
     !valid(manifest.version) ||
     !isRecord(manifest.dependencies) ||
-    manifest.dependencies[officialBasePackage] !== 'workspace:*'
+    typeof manifest.dependencies[officialBasePackage] !== 'string' ||
+    !manifest.dependencies[officialBasePackage].startsWith('workspace:')
   )
     return manifest
+  const version = manifest.dependencies[officialBasePackage].slice('workspace:'.length)
+  if (version !== '*' && !valid(version)) throw Error('Invalid workspace base dependency')
   return {
     ...manifest,
     dependencies: {
       ...manifest.dependencies,
       ...(isRecord(manifest.arcadiaShippedDependencies) && manifest.arcadiaShippedDependencies),
-      [officialBasePackage]: baseVersion ?? manifest.arcadiaBaseVersion ?? manifest.version,
+      [officialBasePackage]:
+        baseVersion ?? (version === '*' ? (manifest.arcadiaBaseVersion ?? manifest.version) : version),
     },
   }
 }

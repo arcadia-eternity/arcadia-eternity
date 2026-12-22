@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { gunzipSync } from 'node:zlib'
 import { unpackTar } from 'modern-tar'
 import semver from 'semver'
+import { parse } from 'yaml'
 import { packPhantom } from './pack-phantom.mjs'
 
 const root = new URL('../src/npm/shipped/', import.meta.url)
@@ -102,6 +103,7 @@ await checkCompatibility(pin, phantom)
 await Promise.all([...pins.values()].map(async item => checkCompatibility(item, await prepare(item))))
 
 // A recipe may adopt a new community release while expedition and other recipes retain older bytes.
+const workspace = parse(await readFile(new URL('../../../pnpm-lock.yaml', import.meta.url), 'utf8'))
 const approvals = []
 const additional = {}
 for (const legacy of lock.packages) {
@@ -116,35 +118,33 @@ for (const name of ['default', 'training-120', 'random-battle']) {
     if (error.code === 'ENOENT' && name === 'random-battle') return
     throw error
   })
-  if (!manifest?.arcadiaApproval) continue
-  const { arcadiaApproval: approval, arcadiaBaseVersion: version, arcadiaShippedDependencies: dependencies } = manifest
-  const canonical = value =>
-    Array.isArray(value)
-      ? value.map(canonical)
-      : value && typeof value === 'object'
-        ? Object.fromEntries(
-            Object.keys(value)
-              .sort()
-              .map(key => [key, canonical(value[key])]),
-          )
-        : value
-  const recipe = { ...manifest.arcadiaEnvironment, packages: { ...manifest.dependencies, ...dependencies } }
-  if (
-    createHash('sha256')
-      .update(JSON.stringify(canonical(recipe)))
-      .digest('hex') !== approval.digest ||
-    approval.packages.length !== Object.keys(dependencies).length ||
-    new Set(approval.packages.map(p => p.name)).size !== approval.packages.length
-  )
-    throw Error('Review the official recipe: ' + name)
-  for (const pin of approval.packages) {
-    if (dependencies[pin.name] !== pin.version) throw Error('Incorrect official pin: ' + pin.name)
+  if (!manifest) continue
+  // Historical tags kept their community dependencies outside dependencies.
+  const dependencies = { ...manifest.dependencies, ...manifest.arcadiaShippedDependencies }
+  const version = manifest.arcadiaBaseVersion ?? dependencies[base.name].replace(/^workspace:/, '')
+  const packages = []
+  if (Object.keys(dependencies).length !== lock.packages.length + 1) throw Error('Unexpected dependencies in ' + name)
+  for (const { name, namespace } of lock.packages) {
+    const selected = dependencies[name]
+    const integrity =
+      workspace.packages[name + '@' + selected]?.resolution?.integrity ??
+      manifest.arcadiaApproval?.packages.find(p => p.name === name && p.version === selected)?.integrity ??
+      lock.packages.find(p => p.name === name && p.version === selected)?.integrity
+    if (!integrity || !semver.valid(selected)) throw Error('Missing locked dependency: ' + name)
+    const pin = {
+      name,
+      namespace,
+      version: selected,
+      integrity,
+      resolved: 'https://registry.npmjs.org/' + name + '/-/' + namespace + '-' + selected + '.tgz',
+    }
+    packages.push(pin)
     const existing = pins.get(pin.namespace)
     const bundled = existing?.integrity === pin.integrity
     const bytes = await prepare(pin, bundled ? '' : '-' + pin.version)
-    await checkCompatibility(pin, bytes, version)
+    await checkCompatibility(pin, bytes, version === '*' ? base.version : version)
     if (!bundled) additional[pin.integrity] = Buffer.from(bytes).toString('base64')
   }
-  approvals.push(approval)
+  approvals.push({ environment: manifest.arcadiaEnvironment, packages })
 }
 await save(new URL('approved.json', root), JSON.stringify({ approvals, additional }))

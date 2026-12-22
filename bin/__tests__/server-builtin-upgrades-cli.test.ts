@@ -115,7 +115,8 @@ it('bootstraps playable builtin content once and preserves administrator removal
   const recipes = new Map<string, Record<string, string>>()
   for (const suffix of ['default', 'training-120', 'random-battle']) {
     const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix + '/package.json'), 'utf8'))
-    recipes.set(recipe.arcadiaEnvironment.id, recipe.arcadiaShippedDependencies)
+    delete recipe.dependencies[base]
+    recipes.set(recipe.arcadiaEnvironment.id, recipe.dependencies)
   }
   const draftsPath = `/workspaces/${server.workspaceId}/environments`
   const { environments: drafts } = await request<{

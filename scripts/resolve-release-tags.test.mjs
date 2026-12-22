@@ -146,7 +146,11 @@ test('client stages independent tags without substituting newer workspace conten
     const path = 'packs/' + dir
     mkdirSync(join(cwd, path), { recursive: true })
     const version = '7.' + (4 + index) + '.0'
-    const pkg = { name: '@arcadia-eternity/' + name, version, ...(index && { arcadiaBaseVersion: '7.4.0' }) }
+    const pkg = {
+      name: '@arcadia-eternity/' + name,
+      version,
+      ...(index && { dependencies: { '@arcadia-eternity/data-pack-base': 'workspace:7.4.0' } }),
+    }
     const tag = name + '-v' + version
     selection[path] = tag
     expected[path] = pkg
