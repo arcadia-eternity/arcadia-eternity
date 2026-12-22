@@ -20,6 +20,7 @@ import {
   validateEnvironmentRules,
 } from '../src/environment-rules.ts'
 import { environmentManifestDocument, environmentProjectDocument } from '../src/debug-environments.ts'
+import { resolveOfficialWorkspaceManifest } from '../src/official-environment-packages.ts'
 import { readInstalledEnvironmentDocument } from '../src/prepared-document.ts'
 import { prepareBattleEnvironment } from '../src/environment.ts'
 import { prepareContentPack } from '../src/testing.ts'
@@ -32,7 +33,10 @@ const rejected = run => assert.throws(run, { code: 'ENVIRONMENT_TEAM_REJECTED' }
 
 test('the official random pool resolves complete builds and treats universal attacks as neutral for drafting only', async context => {
   const read = async path => JSON.parse(await readFile(new URL('../../../packs/' + path, import.meta.url)))
-  const document = environmentProjectDocument(await read('environment-random-battle/package.json'))
+  const manifest = await read('environment-random-battle/package.json')
+  const document = environmentManifestDocument(
+    resolveOfficialWorkspaceManifest(manifest, (await read('base/package.json')).version),
+  )
   const prepared = await prepareShippedEnvironment(
     fileURLToPath(new URL('../../../packs/base', import.meta.url)),
     document.packages,
@@ -172,7 +176,8 @@ test('a copied lock and matching package version cannot approve modified shipped
   const source = JSON.parse(
     await readFile(new URL('../../../packs/environment-random-battle/package.json', import.meta.url)),
   )
-  const document = environmentProjectDocument(source)
+  const localBase = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  const document = environmentManifestDocument(resolveOfficialWorkspaceManifest(source, localBase.version))
   const name = Object.keys(source.arcadiaShippedDependencies)[0]
   await withShippedEnvironmentProject(
     root,
@@ -209,7 +214,12 @@ test('official source recipes resolve to the same rules and exact base dependenc
     assert.ok(await matchesShippedRecipe(document))
     assert.equal(await matchesShippedRecipe({ ...document, id: 'copy' }), false)
     assert.equal(await matchesShippedRecipe({ ...document, rules: { schemaVersion: 2 } }), false)
-    assert.deepEqual(document.packages, { [base]: source.version, ...source.arcadiaShippedDependencies })
+    assert.deepEqual(document.packages, { [base]: source.arcadiaBaseVersion, ...source.arcadiaShippedDependencies })
+    const independent = { ...source, version: '92.0.0', arcadiaBaseVersion: '91.0.0' }
+    assert.equal(environmentProjectDocument(independent).packages[base], '91.0.0')
+    const local = resolveOfficialWorkspaceManifest(independent, '93.0.0')
+    assert.equal(environmentManifestDocument(local).packages[base], '93.0.0')
+    assert.equal(environmentProjectDocument(independent).packages[base], '91.0.0')
     assert.deepEqual(document, environmentManifestDocument({ ...source, dependencies: document.packages }))
     assert.throws(() => environmentManifestDocument(source))
     assert.throws(() => environmentProjectDocument({ ...source, name: 'community-environment' }))
