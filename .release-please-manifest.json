@@ -4,5 +4,5 @@
   "packs/base": "7.4.0",
   "packs/environment-default": "7.4.0",
   "packs/environment-training-120": "7.3.0",
-  "packs/environment-random-battle": "7.3.0"
+  "packs/environment-random-battle": "7.4.0"
 }
