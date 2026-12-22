@@ -229,6 +229,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       }),
       viteStaticCopy({
         targets: [
+          ...(command === 'build' && !toy ? [{ src: 'src/services/swf/swf-player.html', dest: '.' }] : []),
           {
             src: 'node_modules/@esotericsoftware/spine-core/LICENSE',
             dest: 'licenses',

@@ -14,7 +14,7 @@ test(
     const directory = await mkdtemp(join(base, 'swf-original-qa-'))
     let application
     try {
-      const playerPath = process.env.ARCADIA_SWF_PLAYER_PATH || join(base, '../public/swf-player.html')
+      const playerPath = process.env.ARCADIA_SWF_PLAYER_PATH || join(base, '../src/services/swf/swf-player.html')
       const runtimeDirectory = join(base, '../node_modules/@ruffle-rs/ruffle')
       const container = Array.from(await readFile(new URL(petContainerUrl))),
         movie = Array.from(await readFile(process.env.ARCADIA_SWF_MOVIE))

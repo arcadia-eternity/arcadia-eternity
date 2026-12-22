@@ -1,6 +1,6 @@
 import { validateSwfFile } from '@arcadia-eternity/schema'
 import { readSwfRuntime } from './assets'
-import playerDocument from '../../../public/swf-player.html?raw'
+import playerDocument from './swf-player.html?raw'
 import {
   validSwfFrame,
   validSwfFrameIdentity,

@@ -230,7 +230,7 @@ Web 使用 Cache Storage 保存媒体，Electron 通过桌面桥读写文件。�
 
 在同一 Electron 测试窗口里交替使用新旧播放器，首尾空场均约 24 FPS。`310` 和 `317` 同屏时，旧版界面为 15.9 FPS，新版两次均为 24 FPS。按每只精灵平均送入 `createImageBitmap` 的帧数计算，旧版每秒 8.0 帧，新版为 17.1 和 17.9 帧。基础组合 `6` 和 `12` 前后分别为 20.8 和 20.5 帧。这个计数衡量进入解码的频率，实际显示还受合成调度影响。
 
-Web 和 Electron 共用 `public/swf-player.html`。Web 保留 SwiftShader 的 Canvas 选择，其他情况下播放器优先请求硬件 WebGPU。适配器不可用、属于软件回退或探测超过一秒时，沿用 Ruffle 默认选择。模拟设备创建失败时，Ruffle 0.7.1 自动回退到 WebGL2。
+Web 和 Electron 共用 `src/services/swf/swf-player.html`。Web 保留 SwiftShader 的 Canvas 选择，其他情况下播放器优先请求硬件 WebGPU。适配器不可用、属于软件回退或探测超过一秒时，沿用 Ruffle 默认选择。模拟设备创建失败时，Ruffle 0.7.1 自动回退到 WebGL2。
 
 该版本单设 `wmode: 'transparent'` 仍会让上层画布以黑底遮住对手。隔离播放器在生成脚本 Blob 时将 WebGPU 的 `alphaMode` 设为 `premultiplied`。核心脚本中的赋值位置无法唯一匹配时，播放器放弃 WebGPU 优先。升级 Ruffle 时用 `src/services/swf/__tests__/renderer.test.ts` 检查两份核心脚本，并在 Web 和 Electron 同屏播放两只精灵，复核背景和双方都可见。
 

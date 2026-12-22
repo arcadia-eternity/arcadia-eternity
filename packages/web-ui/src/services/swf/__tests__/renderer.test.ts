@@ -1,7 +1,7 @@
 import { Blob } from 'node:buffer'
 import { runInNewContext } from 'node:vm'
 import { expect, it, vi } from 'vitest'
-import playerDocument from '../../../../public/swf-player.html?raw'
+import playerDocument from '../swf-player.html?raw'
 import { installedRuffleBytes } from './runtimeFixture'
 
 const script = new DOMParser().parseFromString(playerDocument, 'text/html').querySelector('script')!.textContent
