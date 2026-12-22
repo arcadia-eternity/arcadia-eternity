@@ -1,5 +1,26 @@
 # Changelog
 
+## [7.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.3.0...data-pack-base-v7.4.0) (2026-12-22)
+
+
+### ✨ Features
+
+* **expedition:** 串联荆棘林与水仙溪口的友情事件并加入传说遗物花粉记号 ([6936051](https://github.com/arcadia-eternity/arcadia-eternity/commit/6936051fd2962c06b6ba13ccba5824e49b82dca0))
+* **expedition:** 在基础包加入特米提、撒莱尔和梵尔尼并接入地区首领战 ([e14801f](https://github.com/arcadia-eternity/arcadia-eternity/commit/e14801fe62995f4d25973cf2a8d26e41c5808e77))
+* **expedition:** 将法拉入梦移至夜间营地并补齐梦境场景 ([3a4b758](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a4b75811479e03af2bd099a41684f740c1b4134))
+* **expedition:** 补齐行程地图与事件多人立绘并加入月下骰子再掷选择 ([71e06b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/71e06b67e88fe75294e0cc8403403cf28e4bc820))
+* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([d37bbe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/d37bbe0f1a842bc1547880845c198adea7d23547))
+* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([2d77665](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d77665e30df4755d29d93e7e5f0de42c3ab96ba))
+* **expedition:** 重构十只灵兽邀战的场地机制与主动选招并移除疾袭 ([e85c0db](https://github.com/arcadia-eternity/arcadia-eternity/commit/e85c0dbec69747155b5997d19793c8c4f039ad93))
+* **expedition:** 重构撒旦与约瑟终局战并加入原生战斗求解器 ([7229e6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7229e6d6eab9e5182ee77ed6e8950fc575b40f1f))
+
+
+### 🐛 Bug Fixes
+
+* **base:** 按描述修正 13 个技能的条件效果、触发概率和使用次数判定 ([b5dd426](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5dd426fa446d5373ffb699cf604a757b44ee600))
+* **base:** 按描述修正 6 处不良与异常状态免疫判定 ([fbbd781](https://github.com/arcadia-eternity/arcadia-eternity/commit/fbbd7819db6e0aa81d9a419926948467a389a1a9))
+* **base:** 按描述修正水墨等 11 个技能的弱化属性和触发概率 ([122bdaf](https://github.com/arcadia-eternity/arcadia-eternity/commit/122bdaff4142481bd509a50a5988ebbed46a22c3))
+
 ## [7.3.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.2.0...data-pack-base-v7.3.0) (2026-12-21)
 
 

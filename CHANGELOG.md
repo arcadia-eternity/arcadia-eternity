@@ -1,5 +1,45 @@
 # Changelog
 
+## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.5.0...arcadia-eternity-v7.6.0) (2026-12-22)
+
+
+### ✨ Features
+
+* **battle-solver:** 为玩家策略加入基于承伤记录的行动收益判断 ([44bde75](https://github.com/arcadia-eternity/arcadia-eternity/commit/44bde75f6f8c09eba6353986a1fda512f53bb73c))
+* **expedition:** 串联小海马护送、后花园星斑和预言残页的选择与后续 ([b28e49d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b28e49d6ffca601134b8e2c7b128c804ee50e9c5))
+* **expedition:** 串联花粉回信、冰沁热源与阿宝挂件的旅途选择 ([4570297](https://github.com/arcadia-eternity/arcadia-eternity/commit/4570297e3a5a2c0a5f73c591f969d5b4f430238b))
+* **expedition:** 串联荆棘林与水仙溪口的友情事件并加入传说遗物花粉记号 ([6936051](https://github.com/arcadia-eternity/arcadia-eternity/commit/6936051fd2962c06b6ba13ccba5824e49b82dca0))
+* **expedition:** 为飞翼信件、成长奇遇、垂钓和客串故事加入分支选择 ([5e2847f](https://github.com/arcadia-eternity/arcadia-eternity/commit/5e2847f19c0076d97ef9e459a22d9a4311f3a19d))
+* **expedition:** 加入伊特大乱斗与临时队伍友谊赛结算 ([b3f8f8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/b3f8f8da2836f9e838326888452101a8b63520eb))
+* **expedition:** 动态抽取沿途事件并为满血队伍提供扭蛋券 ([0de4773](https://github.com/arcadia-eternity/arcadia-eternity/commit/0de4773e16a049a19c3256c87ef63c7a7f055862))
+* **expedition:** 在基础包加入特米提、撒莱尔和梵尔尼并接入地区首领战 ([e14801f](https://github.com/arcadia-eternity/arcadia-eternity/commit/e14801fe62995f4d25973cf2a8d26e41c5808e77))
+* **expedition:** 将法拉入梦移至夜间营地并补齐梦境场景 ([3a4b758](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a4b75811479e03af2bd099a41684f740c1b4134))
+* **expedition:** 扩展三八双雄连战、湖畔试炼与旅途奇遇并自动领取空投 ([364699c](https://github.com/arcadia-eternity/arcadia-eternity/commit/364699c5412e986e64e58319957ed66e176405c9))
+* **expedition:** 扩展客串故事的对战、捕捉与同行分支 ([4ca19f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/4ca19f092cd61e7a5d796f8b527f6ec5cd834872))
+* **expedition:** 扩展战书、地区试炼与旅途回信的分支选择 ([7c3b8ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c3b8ffc800162b8294cc3dc951abd657fd1fcee))
+* **expedition:** 扩展雷伊救援、祭台歌声、赏金悬赏和四地试炼分支 ([60bc3b8](https://github.com/arcadia-eternity/arcadia-eternity/commit/60bc3b89aac7b6779b72b0ba410fbbc167e4a241))
+* **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([cd73e81](https://github.com/arcadia-eternity/arcadia-eternity/commit/cd73e81251c4f12045cbf11dfab3095df2bbc762))
+* **expedition:** 支持切换性格译名、展示能力加成并提升双加成药剂稀有度 ([d26984b](https://github.com/arcadia-eternity/arcadia-eternity/commit/d26984b2d3c1142f8c759e52d6611261aa671aa9))
+* **expedition:** 支持多阶段事件存档并接入凤凰杯、萨伦帝国和地月寻宝 ([b76571f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b76571f7ebc44c546298946a05580a581f692b00))
+* **expedition:** 独立安排灵兽与魂兽邀战并在选路时展示地区线索 ([e1f2b8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1f2b8da50eb55f397b8c007506afc9ff596f2e7))
+* **expedition:** 补齐行程地图与事件多人立绘并加入月下骰子再掷选择 ([71e06b6](https://github.com/arcadia-eternity/arcadia-eternity/commit/71e06b67e88fe75294e0cc8403403cf28e4bc820))
+* **expedition:** 让阿宝的图纸和影灵兽倒钩触发可选剧情分支 ([73e6ac5](https://github.com/arcadia-eternity/arcadia-eternity/commit/73e6ac5f1718c35bdc480aa205944b038ca8746d))
+* **expedition:** 重做两支兵团的六人挑战并统一伙伴入队、换人与自然进化 ([afd74c6](https://github.com/arcadia-eternity/arcadia-eternity/commit/afd74c6d64a685b9f1512b4490bb80e25c3114c9))
+* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([d37bbe0](https://github.com/arcadia-eternity/arcadia-eternity/commit/d37bbe0f1a842bc1547880845c198adea7d23547))
+* **expedition:** 重做十只灵兽邀战的培养、主动选招与分段反击 ([2d77665](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d77665e30df4755d29d93e7e5f0de42c3ab96ba))
+* **expedition:** 重构十只灵兽邀战的场地机制与主动选招并移除疾袭 ([e85c0db](https://github.com/arcadia-eternity/arcadia-eternity/commit/e85c0dbec69747155b5997d19793c8c4f039ad93))
+* **expedition:** 重构撒旦与约瑟终局战并加入原生战斗求解器 ([7229e6d](https://github.com/arcadia-eternity/arcadia-eternity/commit/7229e6d6eab9e5182ee77ed6e8950fc575b40f1f))
+
+
+### 🐛 Bug Fixes
+
+* **base:** 按描述修正 13 个技能的条件效果、触发概率和使用次数判定 ([b5dd426](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5dd426fa446d5373ffb699cf604a757b44ee600))
+* **base:** 按描述修正 6 处不良与异常状态免疫判定 ([fbbd781](https://github.com/arcadia-eternity/arcadia-eternity/commit/fbbd7819db6e0aa81d9a419926948467a389a1a9))
+* **base:** 按描述修正水墨等 11 个技能的弱化属性和触发概率 ([122bdaf](https://github.com/arcadia-eternity/arcadia-eternity/commit/122bdaff4142481bd509a50a5988ebbed46a22c3))
+* Clarify full-party event companion options ([1409dc8](https://github.com/arcadia-eternity/arcadia-eternity/commit/1409dc8a41facfdb1aa16a63f9621a8893ff9512))
+* **expedition:** 为客串回信补齐缺少地区时的默认背景 ([fe420da](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe420da36af9f852fbac9d69a048e7301f4be4ea))
+* **expedition:** 从第三章起开放灵兽邀战并兼容已有线索 ([93adab5](https://github.com/arcadia-eternity/arcadia-eternity/commit/93adab56cea84be83a46f5d9a1713046139f75eb))
+
 ## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.4.0...arcadia-eternity-v7.5.0) (2026-12-21)
 
 
