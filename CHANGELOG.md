@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.6.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.1...arcadia-eternity-v7.6.2) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 在整备队伍弹窗内显示技能印记详情 ([9e25fdd](https://github.com/arcadia-eternity/arcadia-eternity/commit/9e25fdd4859b58bff25147cc87b57cbe22cd522f))
+
 ## [7.6.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.0...arcadia-eternity-v7.6.1) (2026-12-22)
 
 

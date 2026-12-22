@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.0...data-pack-base-v7.4.1) (2026-12-22)
+
+
+### 🐛 Bug Fixes
+
+* **base:** 修正心灵相通先手时一次获得五层闪避的问题 ([ce4eed5](https://github.com/arcadia-eternity/arcadia-eternity/commit/ce4eed57e56339a3b5fffb7d92a10920c50d00db))
+
 ## [7.4.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.3.0...data-pack-base-v7.4.0) (2026-12-22)
 
 
