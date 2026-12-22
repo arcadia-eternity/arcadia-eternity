@@ -168,6 +168,7 @@ pnpm typecheck:server
 ## 更新与发版
 
 - 先读 [版本与发行工作流](docs/VERSION_MANAGEMENT.md)，同步 main 和标签，运行 `pnpm release:status`、`pnpm release:plan`。核对上次标签以来的提交、远端 PR 和实际 npm 版本。Release Please 的合并发行 PR 会一次发布其中所有组件，合并前复核组件、版本、提交和检查结果。
+- 环境选版提交只改对应配方。文档和维护改动单独用 `docs:` 或 `chore:` 提交，避免混入 `fix:` 后触发提前的客户端发行。
 - 基础包发布后先确认 npm 归档可用，再检查三个环境的依赖更新 PR 和试装结果。环境发布后用 `pnpm release:channel stable --published` 预览，复核 `releases/channels.json` 的版本和修订号，运行 `pnpm release:check`。远征社区包单独核对 `standard-packages.json`，保留各环境原有的选包范围。
 - 需要让桌面和官服随附新内容时，另行更新 `packs/bundled-releases.json`，只引用已发布且相互兼容的标签。核对最终客户端标签中的随附组合，尤其注意同批发布的基础包可能晚于客户端选版。不要提交下载的归档。
 - 分别核实 GitHub Release、npm、线上 stable、生产部署、桌面附件和远征 Toy 提审。客户端或基础包正式发行会尝试触发 Toy，先检查工作流状态和已有运行，尊重手动停用设置。区分提审成功和审核通过、打包成功和安装验证。
