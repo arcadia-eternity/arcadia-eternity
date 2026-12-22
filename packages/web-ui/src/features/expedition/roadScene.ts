@@ -162,7 +162,9 @@ export function journeyBackdrop(region?: string, location?: string) {
 }
 
 export function eventScene(id: string, speaker?: string, location?: string, region?: string): Scenery {
-  const scene = events.get(id) ?? (region || id === 'guest-stories' ? { place: journeyBackdrop(region, location) } : {})
+  const scene =
+    events.get(id) ??
+    (region || id === 'guest-stories' || id === 'guest-reply' ? { place: journeyBackdrop(region, location) } : {})
   const place = location ? backdropByLocation.get(location) : undefined
   const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
   const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)

@@ -110,6 +110,14 @@ it.each([
   expect(eventScene('guest-stories', undefined, location, region)).toMatchObject(scenery)
 })
 
+it('uses the current region for guest replies and falls back to the plaza without a region', () => {
+  expect(eventScene('guest-reply', 'pet_semi', undefined, 'wind')).toMatchObject({
+    place: 'valley',
+    species: 'pet_semi',
+  })
+  expect(eventScene('guest-reply', 'pet_leike')).toMatchObject({ place: 'plaza', species: 'pet_leike' })
+})
+
 it('resolves the standard encounters without requiring a generic fallback or consulting wall time', () => {
   const events = standardEvents(new Map(), new Map([[phantom, phantom]]))
   expect(events.some(e => e.id === 'invasion')).toBe(true)
