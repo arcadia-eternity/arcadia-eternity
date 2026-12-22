@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DecisionAction, DecisionContext } from '@arcadia-eternity/battle/engine'
-import { Category, Element } from '@arcadia-eternity/const'
+import { BattleMessageType, Category, Element } from '@arcadia-eternity/const'
 import { tacticalPolicy, warning } from './tactics'
 
 function fixture(rage: number, hp: number, mark?: string) {
@@ -77,4 +77,91 @@ test('separates the transformation window from the transformed form', () => {
     })
   assert.equal(cue('pet_sadan').transform, true)
   assert.equal(cue('pet_baozousadan').transform, false)
+})
+
+function supportFixture(move: string, health: number, level: number) {
+  const ctx = fixture(20, health)
+  const setup = ctx.self.active.skills![0]!
+  Object.assign(setup, { baseId: 'skill_' + move, power: 0, target: 'self' })
+  Object.assign(ctx.opponent.active, {
+    level,
+    speciesID: 'neutral',
+    currentHp: 3000,
+    maxHp: 3000,
+    stats: { spe: 100 },
+    element: Element.Normal,
+  })
+  Object.assign(ctx.self.active, { element: Element.Normal })
+  return ctx
+}
+
+test('invests in attack only with time for follow-up attacks', () => {
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  for (const [level, expected] of [
+    [60, 'skill_qili'],
+    [220, 'skill_feiliupubu'],
+  ] as const) {
+    const ctx = supportFixture('qili', 620, level)
+    assert.equal(ctx.skill(policy.decide(ctx))?.baseId, expected)
+  }
+})
+test('heals only when it buys attacks and recovery is available', () => {
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  const ctx = supportFixture('zhiyu', 170, 60)
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_zhiyu')
+  Object.assign(ctx.self.active, { marks: [{ baseId: 'mark_anyingjisheng', isActive: true, stack: 1 }] })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_feiliupubu')
+})
+
+test('counts all damage to the active pet in the same public turn', () => {
+  const ctx = supportFixture('qili', 620, 60)
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  const messages = ['a', 'reserve'].map(target => ({
+    type: BattleMessageType.Damage,
+    data: { target, hpLoss: 180 },
+  }))
+  Object.assign(ctx, { readHistory: ({ turn }: { turn: number }) => ({ messages: turn === 3 ? messages : [] }) })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_qili')
+  messages.push(messages[0]!)
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_feiliupubu')
+})
+
+test('asks the solver for history and resumes offense after healing', () => {
+  const ctx = supportFixture('zhiyu', 170, 60)
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  assert.equal(policy.requiresHistory, true)
+  assert.equal(player.requiresHistory, false)
+  Object.assign(ctx, {
+    readHistory: ({ type }: { type: BattleMessageType }) => ({
+      messages: type === BattleMessageType.SkillUse ? [{ type, data: { user: 'a', baseSkill: 'skill_zhiyu' } }] : [],
+    }),
+  })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_feiliupubu')
+})
+
+test('uses a second weakening on a shielded target only when the attacker can sustain it', () => {
+  const ctx = supportFixture('xueruo', 620, 60)
+  Object.assign(ctx.self.active, {
+    element: Element.Grass,
+    skills: [...ctx.self.active.skills!, { baseId: 'skill_zhiyu', power: 0 }],
+  })
+  const marks = ['stat_stage_atk_down', 'stat_stage_spa_down'].map(baseId => ({ baseId, isActive: true, stack: 1 }))
+  Object.assign(ctx.opponent.active, { element: Element.Water, marks })
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_feiliupubu')
+  marks.push({ baseId: 'mark_xueyi', isActive: true, stack: 500 })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_xueruo')
+})
+
+test('banks health while facing blood armor but spends the turn attacking with recovery active', () => {
+  const ctx = supportFixture('zhiyu', 390, 60)
+  Object.assign(ctx.self.active, { element: Element.Grass })
+  Object.assign(ctx.opponent.active, {
+    element: Element.Water,
+    marks: [{ baseId: 'mark_xueyi', isActive: true, stack: 500 }],
+  })
+  const policy = tacticalPolicy({ actionValue: true, switches: false })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_zhiyu')
+  Object.assign(ctx.self.active, { marks: [{ baseId: 'mark_huifu', isActive: true, stack: 1 }] })
+  assert.equal(ctx.skill(policy.decide(ctx))?.baseId, 'skill_feiliupubu')
 })

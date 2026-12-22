@@ -181,6 +181,8 @@ export async function solve(scenario: Scenario, options: SearchOptions = {}, rep
       const battle = (b = fork ? scenario.restore(fork.snapshot) : scenario.create())
       if (battle.playerA.controller || !battle.playerB.controller)
         throw Error('Expected a manual player A and a controller for player B')
+      // History is lazy. Start recording before the first action, including on replay.
+      if ('requiresHistory' in policy && policy.requiresHistory) void battle.history
       if (!options.fullEvents && !tape) enableOfflineSimulation(battle)
       const offset = fork?.frame.index ?? 0
       if (fork) {

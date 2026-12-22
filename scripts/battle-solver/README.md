@@ -117,3 +117,5 @@ pnpm -s battle:solve --player tactical --trace --jobs 3 --variant ./candidate.ts
 tactical 为终局研究用的玩家策略，使用公开决策视图和合法动作。按印记、属性、怒气、先制、技能组合和对手阶段选择行动，结合速度与双防估计换宠收益。满怒代表有机会使用必杀，沙魄、实验撒旦的变身印记等提供额外信号。策略不访问对方已提交的指令或未来随机数，也不在普通对局中搜索未来。估分复用远征 scoreMove，胜负、命中、伤害和状态都由原生引擎结算。
 
 通过本地 variant 的 player 传入 tacticalPolicy({ combos: false })、tacticalPolicy({ switches: false }) 或 tacticalPolicy({ signals: false }) 可做消融，此时省略 --player。分别关闭专项技能组合评分、主动换宠规则、爆发与收割风险信号，保留阵亡接替评分。关闭主动换宠规则时，无有效技能的通用回退仍可能换宠。测试运行 pnpm exec tsx --test scripts/battle-solver/tactics.test.ts。
+
+在本地 variant 的 player 中使用 `tacticalPolicy({ actionValue: true })` 可开启行动收益实验，默认关闭以保留原对照。求解器会为该策略开启公开历史。策略用最近两回合自身单回合承伤的较大值（对方有血衣且两回合均受伤时取均值）、速度估计和公开预告，判断强化、削弱、破防、治疗、先制和换宠的收益。缺少承伤记录时按对方等级和属性估算。估计不模拟未来分支，也不保证能活到下一次行动。配对比较时固定队伍、首发和战斗种子。
