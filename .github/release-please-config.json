@@ -4,6 +4,7 @@
     ".": {
       "release-type": "node",
       "exclude-paths": [
+        "AGENTS.md",
         "releases",
         "packs/base",
         "packs/environment-default",
