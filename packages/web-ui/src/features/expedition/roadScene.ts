@@ -185,6 +185,7 @@ const events = new Map<string, Scenery>([
   ['tree-keeper', { place: tide, prop: oracle, mood: 'gold' }],
   ['seahorse', { place: maps.水仙草界, actor: npc.维拉, companions: [seahorse] }],
   ['friendship', { place: maps.荆棘林, species: 'pet_daidaokui' }],
+  ['friendship-reunion', { place: maps.水仙溪口, species: 'pet_maimaidi' }],
   ['friendship-response', { place: maps.荆棘林, species: 'pet_daidaokui' }],
   ['starlight', { place: garden, mood: 'gold' }],
   ['starlight-bloom', { place: garden, mood: 'gold' }],

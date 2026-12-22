@@ -27,6 +27,7 @@ export interface Benefits {
   gemRefinePercent: number
   discovery: number
   healPercent: number
+  firstSwitchHeal: number
   switchRefund: number
   shieldPercent: number
   bareHp: number
@@ -194,6 +195,7 @@ export function registerRewards(config: Economy) {
       gemRefinePercent: 0,
       discovery: 0,
       healPercent: 0,
+      firstSwitchHeal: 0,
       switchRefund: 0,
       shieldPercent: 0,
       bareHp: 0,

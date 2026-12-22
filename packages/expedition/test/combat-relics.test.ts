@@ -138,7 +138,7 @@ it.each([
 })
 
 it('does not discount a forced replacement after the lead faints', async () => {
-  const { host, battle } = prepare({ flywheel: 2 }, 'skill_qili', { ambush: true })()
+  const { host, battle } = prepare({ flywheel: 2, 'pollen-mark': 1 }, 'skill_qili', { ambush: true })()
   const paid: number[] = []
   const off = host.BattleEvent(m => {
     if (m.type === Event.RageChange && m.data.player === battle.playerA.id && m.data.reason === 'switch') {
@@ -153,6 +153,7 @@ it('does not discount a forced replacement after the lead faints', async () => {
     expect(battle.playerA.activePet.isAlive).toBe(false)
     await turn(host, 'switch-pet')
     expect(paid).toHaveLength(1)
+    expect(battle.playerA.activePet.marks.find(m => m.baseId === relicMark)?.stack).toBe(1)
   } finally {
     off()
     await host.cleanup()
@@ -258,6 +259,23 @@ it('applies stardust alone to an eligible skill parameter without changing the u
     } finally {
       await restored.cleanup()
     }
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('heals only the first voluntary switch across the team', async () => {
+  const { host, battle } = prepare({ 'pollen-mark': 1 }, 'skill_qili', { rage: 0 })()
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const [first, next] = battle.playerA.team
+    const hp = next.currentHp
+    await turn(host, 'switch-pet')
+    expect(next.currentHp).toBe(hp + Math.floor(next.stat.maxHp * 0.15))
+    const before = first.currentHp
+    await turn(host, 'switch-pet')
+    expect(first.currentHp).toBe(before)
   } finally {
     await host.cleanup()
   }

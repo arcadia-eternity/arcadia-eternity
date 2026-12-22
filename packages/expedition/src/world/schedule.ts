@@ -29,6 +29,13 @@ export function exits(world: World, seed: string, path: string[], all = false) {
 }
 export function routeExits(world: World, run: Run, path: string[], all: boolean) {
   const options = exits(world, run.seed, path, all)
+  if (
+    path.at(-1) === 'grass' &&
+    run.storyFlags?.includes('friendship-pollen') &&
+    !options.includes('water') &&
+    exits(world, run.seed, path, true).includes('water')
+  )
+    options.push('water')
   if (run.routeErrand?.chapter !== path.length) return options
   const target = run.routeErrand.kind === 'ice' ? 'ice' : 'grass'
   return !options.includes(target) && exits(world, run.seed, path, true).includes(target)

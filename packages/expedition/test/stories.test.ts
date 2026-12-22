@@ -34,6 +34,7 @@ import { guestReply } from '../src/standard/guestGifts'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
+import { routeExits, exits } from '../src/world/schedule'
 import { openSlots } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
 
@@ -549,8 +550,8 @@ it('delivers the airfield letter directly or receives the forwarded postcard onc
 })
 
 it('keeps the marked teammate across a save and grants the reply once without consuming a battle', () => {
-  const { c, choose } = sample('friendship', 'grass')
-  const marked = choose(c, c.run.lead)
+  const { c } = sample('friendship', 'grass')
+  const marked = { ...c, run: { ...c.run, friendship: { at: c.run.wins + 2, member: c.run.lead } } }
   expect(marked.run.friendship).toEqual({ at: c.run.wins + 2, member: c.run.lead })
   const game = { ...content, events: [event('friendship'), event('friendship-response')] }
   const checkpoint = (s: Journey) =>
@@ -567,30 +568,50 @@ it('keeps the marked teammate across a save and grants the reply once without co
   expect(roadWindow(game, complete).event).toBeUndefined()
 })
 
-it('saves the mixed pollen for the chosen writer and caps speed when the letter arrives', () => {
+it('adds water to a grass fork without replacing either other destination', () => {
+  const { c, choose, game } = sample('friendship', 'grass')
+  const marked = choose(choose(c, 'green'), c.run.lead)
+  const fork = {
+    ...game.world!,
+    region: () => ({ ...game.world!.region('grass'), exits: ['fire', 'ground', 'water'] }),
+    viable: () => true,
+  }
+  const seed = Array.from({ length: 50 }, (_, i) => String(i)).find(
+    seed => !exits(fork, seed, ['grass']).includes('water'),
+  )!
+  expect(seed).toBeDefined()
+  const before = routeExits(fork, { ...c.run, seed }, ['grass'], false)
+  expect(routeExits(fork, { ...marked.run, seed }, ['grass'], false)).toEqual([...before, 'water'])
+})
+
+it.each(['orange', 'green'])('carries %s pollen to the border and settles the reunion once', color => {
   const { c, choose, game } = sample('friendship', 'grass')
   const reserve = healthyReserve(game, c)
   c.run.team.push(reserve)
-  const mix = choose(c, 'mix')
-  expect(mix.run.friendship).toBeUndefined()
-  expect(mix.run.wins).toBe(c.run.wins)
-  const marked = choose(mix, 'green-' + reserve.id)
-  expect(marked.run.friendship?.member).toBe(reserve.id)
-  marked.run.team[1].evs.spe = trainingLimits.effort - 3
-  marked.run.wins = marked.run.friendship!.at
-  const both = { ...game, events: [event('friendship'), event('friendship-response')] }
-  const reply = roadWindow(both, marked)
-  expect(reply.event?.text).toContain('绿叶')
-  expect(reply.event?.options[0].detail).toContain('速度学习力 +3')
-  reply.actions.execute(reply.choose('read'))
-  const saved = journey(
-    restore(both, owner, JSON.parse(JSON.stringify(checkpointFor(both, owner, 1, reply.actions.checkpoint.state))))
-      .campaign,
-  )
-  expect(saved.run.team[1].evs.spe).toBe(trainingLimits.effort)
-  expect(saved.run.team[1].evs.hp).toBe(reserve.evs.hp)
-  expect(saved.run.team[0].evs).toEqual(c.run.team[0].evs)
-  expect(roadWindow(both, saved).event).toBeUndefined()
+  const stat = color === 'green' ? 'spe' : 'hp'
+  reserve.evs[stat] = trainingLimits.effort - 3
+  const marked = choose(choose(c, color), reserve.id)
+  expect(marked.run.team[1].evs[stat]).toBe(trainingLimits.effort)
+  expect(marked.run.team[0].evs).toEqual(c.run.team[0].evs)
+  expect(marked.run.friendship).toBeUndefined()
+  const both = { ...game, events: [event('friendship'), event('friendship-reunion')] }
+  marked.run.wins = 11
+  expect(event('friendship-reunion').milestone!({ ...marked.run, path: ['grass', 'fire'] })).toBe(false)
+  marked.run.path = ['grass', 'water']
+  const road = roadWindow(both, marked)
+  expect(road.event?.text).toContain(color === 'green' ? '绿色' : '橙色')
+  road.actions.execute(road.choose(color === 'green' ? 'secret' : 'meet'))
+  const reload = (j: Journey) =>
+    journey(restore(both, owner, JSON.parse(JSON.stringify(checkpointFor(both, owner, 1, j)))).campaign)
+  const scene = reload(road.actions.checkpoint.state)
+  for (const key of ['sunflower', 'cactus', 'pollen']) {
+    const ending = roadWindow(both, scene)
+    ending.actions.execute(ending.choose(key))
+    const saved = reload(ending.actions.checkpoint.state)
+    if (key === 'pollen') expect(saved.run.relics['pollen-mark']).toBe(1)
+    else expect(saved.run.team.at(-1)?.species).toBe(key === 'sunflower' ? 'pet_daidaokui' : 'pet_maimaidi')
+    expect(roadWindow(both, saved).event).toBeUndefined()
+  }
 })
 
 function healthyReserve(game: typeof content, state: Journey) {
@@ -1217,8 +1238,8 @@ it('lets the guide combine scouting with the moon map instead of copying the tra
 })
 
 it('can spend the reply on the injured writer instead of earning effort', () => {
-  const { c, choose } = sample('friendship', 'grass')
-  const marked = choose(c, c.run.lead)
+  const { c } = sample('friendship', 'grass')
+  const marked = { ...c, run: { ...c.run, friendship: { at: c.run.wins + 2, member: c.run.lead } } }
   marked.run.wins = marked.run.friendship!.at
   marked.run.team[0].hp = 0.2
   const game = { ...content, events: [event('friendship'), event('friendship-response')] }

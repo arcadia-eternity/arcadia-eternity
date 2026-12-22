@@ -1,50 +1,124 @@
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
-import type { Run } from '../run/state'
+import type { Run, Journey } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
 import { knows, note, page, scout } from './series'
 import { pass } from './expeditions'
-import { remember } from './growthEvents'
+import { join, remember } from './growthEvents'
 import { breaks } from '../world/registry'
-import { chapterFor } from '../world/schedule'
+import { chapterFor, exits } from '../world/schedule'
 
 const greenMark = 'friendship-green'
 const friendship: RoadEvent = {
   id: 'friendship',
   once: 'friendship',
-  offer({ camp, content, current, region }) {
-    if (camp || region !== 'grass' || current.run.wins > 52 || !content.forSpecies('pet_daidaokui')) return
-    function marks(stat: StatType.hp | StatType.spe): EventOption[] {
+  offer({ camp, content, current, region, world }) {
+    const { run } = current
+    if (
+      camp ||
+      region !== 'grass' ||
+      !content.forSpecies('pet_daidaokui') ||
+      !content.forSpecies('pet_maimaidi') ||
+      !exits(world, run.seed, run.path!, true).includes('water')
+    )
+      return
+    const options: EventOption[] = []
+    for (const stat of [StatType.hp, StatType.spe] as const) {
       const green = stat === StatType.spe
-      return current.run.team
-        .filter(m => effort(m, stat) > 0)
-        .map(m => ({
-          key: green ? 'green-' + m.id : m.id,
-          label: m.name + (green ? ' · 画一片绿叶' : ' · 盖一枚红手印'),
-          detail: '两战后收到回信 · ' + (green ? '速度' : '体力') + '学习力最多 +' + effort(m, stat),
-          apply: c => {
-            const marked = { ...c, run: { ...c.run, friendship: { at: c.run.wins + 2, member: m.id } } }
-            return green ? note(marked, greenMark) : marked
+      const paint = (c: Journey) => {
+        const marked = note(c, 'friendship-pollen')
+        return green ? note(marked, greenMark) : marked
+      }
+      const targets: EventOption[] = run.team.flatMap(m => {
+        const gain = effort(m, stat)
+        if (gain <= 0) return []
+        return [
+          {
+            key: m.id,
+            label: m.name,
+            detail: (green ? '速度' : '体力') + '学习力 +' + gain,
+            apply: (c: Journey) =>
+              paint({
+                ...c,
+                run: {
+                  ...c.run,
+                  team: c.run.team.map(t =>
+                    t.id === m.id ? { ...t, evs: { ...t.evs, [stat]: t.evs[stat] + gain } } : t,
+                  ),
+                },
+              }),
           },
-        }))
+        ]
+      })
+      if (targets.length)
+        options.push(
+          page(
+            green ? 'green' : 'orange',
+            green ? '调出绿色花粉' : '调出橙色花粉',
+            '呆呆葵在最后一排针孔旁按了朵小花。「要是它哪天回来了，一眼就能看见！」它把剩下的花粉捧给你。',
+            targets,
+            (green ? '速度' : '体力') + '学习力最多 +10 · 开通前往水脉的航线',
+          ),
+        )
     }
-    const options = marks(StatType.hp)
-    const leaves = marks(StatType.spe)
-    if (leaves.length)
-      options.push(
-        page(
-          'mix',
-          '把黄花粉和蓝花粉调在一起',
-          '「绿的！跟我小时候躲过的那片叶子一样！」呆呆葵画了一片叶子，旁边空出半块树皮。「这里留给它。」',
-          [...leaves, pass],
-          '改画绿叶，两战后可得速度学习力',
-        ),
-      )
-    if (!options.length) return
     return {
       speaker: 'pet_daidaokui',
       title: '不曾见面的友谊',
-      text: '「小时候我怕走荆棘林，每走一趟，就在这里留个记号。有一天，旁边多了一个。」呆呆葵摊开三包花粉。「我还没见过它呢。今天换个颜色好不好？」',
-      options: [...options, pass],
+      text: '荆棘林的老树上，一排花瓣挨着一排歪歪扭扭的针孔。最后几朵花旁边却空着。\n「小时候，我每天都来留个记号，给自己壮胆。后来，每天都有谁陪我留一个。」呆呆葵摆开三罐花粉。「它好久没来了。帮我调个它没见过的颜色吧？」',
+      options,
+    }
+  },
+}
+
+const reunionSource = '水仙溪口 · 见证精灵的友情'
+const reunited = (run: Run) =>
+  !!knows(run, 'friendship-pollen') && run.path?.at(-2) === 'grass' && run.path.at(-1) === 'water'
+const reunion: RoadEvent = {
+  id: 'friendship-reunion',
+  milestone: reunited,
+  recruits: ['pet_daidaokui', 'pet_maimaidi'].map(species => ({ species, source: reunionSource })),
+  offer(ctx) {
+    const {
+      current: { run },
+      content,
+    } = ctx
+    if (ctx.camp || !reunited(run)) return
+    const color = knows(run, greenMark) ? '绿' : '橙'
+    const gifts: EventOption[] = [
+      join(ctx, 'pet_daidaokui', reunionSource, 'sunflower', '邀请呆呆葵同行'),
+      join(ctx, 'pet_maimaidi', reunionSource, 'cactus', '邀请麦麦迪同行'),
+      {
+        key: 'pollen',
+        label: '让它们再多待一会儿',
+        detail: '传说遗物 · 花粉记号 · 每场战斗首次主动换宠时，换入的精灵恢复 15% 最大体力',
+        apply: c => ({ ...c, run: content.rewards.grantRelic(c.run, 'pollen-mark') }),
+      },
+    ]
+    const ending =
+      '\n草丛里冲出一只呆呆葵，张开双臂挡在麦麦迪身前。「你、你是谁？麦麦迪是我的朋友！我们好不容易才又见面了！不许你欺、欺负它！」\n「……以前明明都是我保护你的。」\n「那这次换我啦！」'
+    return {
+      title: '见证精灵的友情',
+      location: '水仙溪口',
+      speaker: 'pet_maimaidi',
+      cast: ['pet_maimaidi', 'pet_daidaokui'],
+      text:
+        '草目与水脉交界的水仙溪口，麦麦迪对着水面使劲收肚子。「我没有发福！！！……呆呆葵看到我变胖会嫌弃我吗？」它一转身，背上一根尖刺还沾着' +
+        color +
+        '色花粉。',
+      options: [
+        page(
+          'secret',
+          '树上的针孔是你扎的？',
+          '「嘘！自从那回碰见古斯，它就怕得要命。我每天等它走了才去扎一下，让它知道有人陪它。」麦麦迪压低声音。「你可别告诉它啊。」' +
+            ending,
+          gifts,
+        ),
+        page(
+          'meet',
+          '我认识呆呆葵，带你去见它？',
+          '「现在？！等一下！」麦麦迪深吸一口气。「……这样看起来瘦一点了吗？」' + ending,
+          gifts,
+        ),
+      ],
     }
   },
 }
@@ -54,6 +128,7 @@ function effort(m: Run['team'][number], stat: StatType.hp | StatType.spe) {
   return Math.min(10, capacity, trainingLimits.effort - m.evs[stat])
 }
 
+// Finish letters already sent in earlier saves.
 const answered = (run: Run) => !!run.friendship && run.wins >= run.friendship.at
 const response: RoadEvent = {
   id: 'friendship-response',
@@ -213,4 +288,4 @@ const bloom: RoadEvent = {
     }
   },
 }
-export const fieldNoteEvents: readonly RoadEvent[] = [friendship, response, starlight, bloom]
+export const fieldNoteEvents: readonly RoadEvent[] = [friendship, reunion, response, starlight, bloom]

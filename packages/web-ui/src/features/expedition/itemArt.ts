@@ -62,6 +62,7 @@ const relics: Record<string, ItemIcon> = {
   extension: original(401319),
   'coin-bell': { asset: 'items-coin-bell' },
   'treasure-bowl': { asset: 'items-treasure-bowl' },
+  'pollen-mark': original(601578),
   hourglass: original(400348),
   'gold-capsule': { asset: 'capsules-200004' },
   'guild-card': original(400236),
@@ -212,7 +213,8 @@ export function eventOptionIcon(
   if (event === 'ice-mail-arrival') return original(400601)
   if (event === 'traveller-arrival' && key === 'gift') return relics.homebell
   if (event === 'fire-kiln') return rewardIcon('training.10')
-  if (event === 'friendship' || event === 'postcard') return optionIcons.post
+  if (event === 'friendship' || (event === 'friendship-reunion' && key === 'pollen')) return optionIcons.pollen
+  if (event === 'postcard') return optionIcons.post
   if (event === 'friendship-response') return rewardIcon('training.10')
   if (event === 'starlight' || event === 'starlight-bloom') return rewardIcon('aim.starlight')
   if (event === 'yite-trail' && key.startsWith('chip.')) return rewardIcon(key)

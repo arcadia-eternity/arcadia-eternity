@@ -161,6 +161,7 @@ it('shows conditions and choices only on the decision page and resets for the ne
 
 it.each([
   ['wooden-bridge', '朽木桥', 'map-122'],
+  ['friendship-reunion', '水仙溪口', 'map-152'],
   ['friendship-response', '荆棘林', 'map-131'],
   ['seahorse', '水仙草界', 'map-151'],
   ['garden', '水仙溪口', 'map-152'],
