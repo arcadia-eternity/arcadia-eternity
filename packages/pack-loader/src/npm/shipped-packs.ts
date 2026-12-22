@@ -112,7 +112,7 @@ export async function loadOfficialApproval(name: string, version: string, signal
       )
         throw Error('INVALID_OFFICIAL_RELEASE')
       if (
-        pins.some(item => item.integrity === pin.integrity) ||
+        approved.some(entry => entry.packages.some(item => item.integrity === pin.integrity)) ||
         downloaded.has(pin.integrity) ||
         bundled.additional[pin.integrity]
       )

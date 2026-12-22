@@ -83,7 +83,7 @@ async function randomMatch(args: string[]) {
 it('bootstraps playable builtin content once and preserves administrator removal across restarts', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'arcadia-cli-first-publication-'))
   directories.push(directory)
-  let running = await start(directory)
+  let running = await start(directory, ['--offline-content'])
   let request = await administrator(running.origin, directory)
   let server = (await request<{ servers: Server[] }>('/servers')).servers[0]
   let binding = (await getBindings(request, server)).find(item => item.id === server.defaultBindingId)!
@@ -111,9 +111,12 @@ it('bootstraps playable builtin content once and preserves administrator removal
     },
   })
   const base = '@arcadia-eternity/data-pack-base'
-  const randomRecipe = JSON.parse(await readFile(resolve('packs/environment-random-battle/package.json'), 'utf8'))
-  const community = randomRecipe.arcadiaShippedDependencies
-  const required = [base, ...Object.keys(community)].sort()
+  // Check the candidate shipped recipes, independently of the live main channel.
+  const recipes = new Map<string, Record<string, string>>()
+  for (const suffix of ['default', 'training-120', 'random-battle']) {
+    const recipe = JSON.parse(await readFile(resolve('packs/environment-' + suffix + '/package.json'), 'utf8'))
+    recipes.set(recipe.arcadiaEnvironment.id, recipe.arcadiaShippedDependencies)
+  }
   const draftsPath = `/workspaces/${server.workspaceId}/environments`
   const { environments: drafts } = await request<{
     environments: {
@@ -126,6 +129,9 @@ it('bootstraps playable builtin content once and preserves administrator removal
   const draft = drafts.find(item => item.document.id === binding.environmentId)!
   for (const published of environments) {
     const builtin = drafts.find(item => item.builtin && item.document.id === published.environmentId)!
+    const community = recipes.get(builtin.document.id)!
+    expect(community).toBeDefined()
+    const required = [base, ...Object.keys(community)].sort()
     expect([...builtin.requiredPackages].sort()).toEqual(required)
     expect(published.packages.map(pkg => pkg.name).sort()).toEqual(required)
     expect(Object.fromEntries(published.packages.map(pkg => [pkg.name, pkg.version]))).toMatchObject(community)
@@ -185,7 +191,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   sockets.delete(socket)
   await stop(running.child)
 
-  running = await start(directory)
+  running = await start(directory, ['--offline-content'])
   request = await administrator(running.origin, directory)
   server = (await request<{ servers: Server[] }>('/servers')).servers[0]
   binding = (await getBindings(request, server)).find(item => item.id === server.defaultBindingId)!
@@ -217,7 +223,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   await request(`/servers/${server.id}/bindings/${random.id}`, 'DELETE', undefined, random.revision)
   await request(`/servers/${server.id}`, 'PATCH', { defaultBindingId: null }, server.revision)
   await stop(running.child)
-  running = await start(directory)
+  running = await start(directory, ['--offline-content'])
   request = await administrator(running.origin, directory)
   server = (await request<{ servers: Server[] }>('/servers')).servers[0]
   expect(server.defaultBindingId).toBeUndefined()
@@ -225,7 +231,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   await request(`/servers/${server.id}/bindings/${binding.id}`, 'PATCH', { enabled: false }, binding.revision)
   await stop(running.child)
 
-  running = await start(directory)
+  running = await start(directory, ['--offline-content'])
   request = await administrator(running.origin, directory)
   server = (await request<{ servers: Server[] }>('/servers')).servers[0]
   binding = (await getBindings(request, server)).find(item => item.id === initial.bindingId)!
@@ -242,7 +248,7 @@ it('bootstraps playable builtin content once and preserves administrator removal
   await request(`/servers/${server.id}/bindings/${binding.id}`, 'DELETE', undefined, binding.revision)
   await stop(running.child)
 
-  running = await start(directory)
+  running = await start(directory, ['--offline-content'])
   request = await administrator(running.origin, directory)
   server = (await request<{ servers: Server[] }>('/servers')).servers[0]
   expect(server.defaultBindingId).toBeUndefined()
