@@ -19,7 +19,12 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
   const config = JSON.parse(await readSource('.github/release-please-config.json'))
   const client = config.packages['.']
   const sdk = config.packages.packages
-  assert.equal(config['separate-pull-requests'], true)
+  assert.equal(config['separate-pull-requests'], false)
+  assert.equal(config['always-update'], false)
+  assert.deepEqual(
+    Object.keys(config.packages).sort(),
+    Object.keys(JSON.parse(await readSource(releaseManifest))).sort(),
+  )
   assert.equal(sdk.component, 'content-sdk')
   assert.deepEqual(client['extra-files'], [
     { type: 'json', path: 'packages/web-ui/package.json', jsonpath: '$.version' },

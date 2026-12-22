@@ -939,3 +939,25 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
     setServerContentText(null)
   }
 })
+
+it('resumes skipped environment assets after a temporary origin outage', async () => {
+  const content = { species: [], skills: [], marks: [] }
+  const resources = Array.from({ length: 33 }, (_, i) => ({ id: 'item-' + i, source: 'https://cdn.test/outage/' + i }))
+  const release = registerMediaEnvironment(content, 'outage', resources)
+  const requested = new Set<string>()
+  let failures = 6
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (failures-- > 0) throw new TypeError('Failed to fetch')
+    requested.add(url)
+    return new Response('ok')
+  })
+  const app = createMediaPreloader('环境全量预载', 'environment')
+  try {
+    app.update(content, [], { battleRenderer: 'image', background: 'random', battleMusic: 'random' })
+    expect(await app.ready).toBe(0)
+    expect(requested.size).toBe(resources.length)
+  } finally {
+    app.stop()
+    release()
+  }
+})

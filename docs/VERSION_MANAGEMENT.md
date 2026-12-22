@@ -15,9 +15,11 @@
 | [开发通知](../.github/workflows/deploy-development.yml)                     | 镜像就绪通知与手动部署提示                                                   |
 | [官服部署](../.github/workflows/deploy-production.yml)                      | 按镜像摘要更新[官服](../ops/production/README.md)，检查公网 API              |
 
+合入 main 后，首次普通推送通过 [skip-duplicate-actions](https://github.com/fkirc/skip-duplicate-actions) 查找相同文件树的成功战斗检查。没有匹配结果或查询出错时，继续按路径执行检查。PR、强制推送、手动运行和重试不去重。
+
 ## 客户端和官方内容发版
 
-[发行版本清单](../.release-please-manifest.json) 分别记录六条发行线。Release Please 按改动路径生成独立 PR。合并其中一个 PR 只发布该组件。多个 npm 任务可以并行，失败后按标签单独重试。只有客户端标签会触发生产分支合并、桌面安装包和生产镜像构建。
+[发行版本清单](../.release-please-manifest.json) 分别记录六条发行线。Release Please 把本批有改动的组件放进同一个发行 PR，分别计算版本、生成标签。合并会发布 PR 中的全部组件。多个 npm 任务可以并行，失败后按标签单独重试。只有客户端标签会触发生产分支合并、桌面安装包和生产镜像构建。
 
 | 组件           | 版本来源                                                                           | 标签                               |
 | -------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
