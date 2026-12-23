@@ -414,7 +414,7 @@ const melody: RoadEvent = {
           location: '目灵祭台',
           roster: ['pet_xiaoemo'],
           recruit: 'pet_lilumu',
-          detail: singer.name + '首发，倒下即战败 · 击败小恶魔后招募利路姆',
+          detail: singer.name + '首发并存活至击败小恶魔，可招募利路姆',
           objective: { kind: 'protect', member: singer.id },
         }),
         apply: c => ({ ...c, run: { ...c.run, lead: singer.id } }),

@@ -6,7 +6,7 @@ export * from '@arcadia-eternity/expedition-assets/battle/world/objectives'
 
 export function objectiveOpening(run: Run): InitialMark[] {
   const objective = due(run)?.objective
-  return objective && objective.kind !== 'elements'
+  return objective?.kind === 'retreat'
     ? [{ baseId: objectiveMark, params: { objective: JSON.stringify(objective) } }]
     : []
 }

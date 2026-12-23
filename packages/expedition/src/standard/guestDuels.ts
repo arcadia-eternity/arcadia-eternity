@@ -27,7 +27,9 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       ...stage,
       objective,
       roster: foe ? [foe] : stage.roster,
-      detail: rule + ' · ' + stage.detail + '及普通扭蛋券 ×1',
+      detail: objective
+        ? stage.detail + ' · ' + rule + '额外获普通扭蛋券 ×1'
+        : rule + ' · ' + stage.detail + '及普通扭蛋券 ×1',
     })
   }
   function named(member: NonNullable<typeof lead>, label: string): EventOption[] {
@@ -120,9 +122,9 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       return prior && prior.id !== lead.id ? named(prior, '回到上一战，让') : direct
     }
     case 'pet_kaise':
-      return [duel, wager('趁熔岩封路前夺下火神奖章', '5 回合内取胜，超时战败', { kind: 'limit', turns: 5 }), pass]
+      return [duel, wager('趁熔岩封路前夺下火神奖章', '5 回合内取胜', { kind: 'limit', turns: 5 }), pass]
     case 'pet_xiongji':
-      return [duel, wager('挑战两回合击倒纪录', '2 回合内取胜，超时战败', { kind: 'limit', turns: 2 }), pass]
+      return [duel, wager('挑战两回合击倒纪录', '2 回合内取胜', { kind: 'limit', turns: 2 }), pass]
     case 'pet_masha': {
       const races = options.map((race): EventOption => {
         const rivalStage = race.contract!.stages[0]
@@ -144,7 +146,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
             return accept(race.key, '追风竞速 · 拉法', {
               ...rivalStage,
               objective: { kind: 'limit', turns: 6 },
-              detail: '6 回合内取胜招募拉法，超时战败',
+              detail: '6 回合内取胜招募拉法',
             })
           default:
             return { ...race, label: '水上自由赛 · 玛莎' }
@@ -160,7 +162,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
           '翻到请柬背面',
           '「红印趁钟声未停取胜。黑印只管守住门口，钟响就算过关。」',
           [
-            wager('按下红印', '4 回合内取胜，超时战败', { kind: 'limit', turns: 4 }),
+            wager('按下红印', '4 回合内取胜', { kind: 'limit', turns: 4 }),
             accept('black', '按下黑印', {
               ...stage,
               roster: [duel.key, duel.key],
@@ -179,7 +181,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       return spare
         ? [
             duel,
-            wager('押上' + lead.name + '的名牌', lead.name + '倒下即战败，可换人', {
+            wager('押上' + lead.name + '的名牌', lead.name + '存活至胜利（可换人）', {
               kind: 'protect',
               member: lead.id,
             }),
