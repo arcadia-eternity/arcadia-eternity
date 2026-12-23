@@ -130,12 +130,13 @@ export function prepareExpedition(
       ...standardEconomy,
       revision: standardEconomy.revision + '-journey-11',
       partnerShare: 0.55,
+      legendaryPartnerShare: 1 / 3,
       drawWeight(item, wins, team) {
         if (item.category === 'experience') return experienceWeight(wins, team, pack.world)
         if (item.category === 'medicine') return medicineWeight(index, item, team)
         if (item.category !== 'gem') return 1
         if (wins <= breaks[item.partnerGem ? 3 : 2]) return 0
-        return wins > breaks[5] && ['legendary', 'mythic'].includes(item.rarity) ? 2 : 1
+        return wins > breaks[5] && ['legendary', 'mythic'].includes(item.rarity) ? 1.25 : 1
       },
       preview: (member, skill) => gems.preview(index, member, skill),
       weights: { ...standardEconomy.weights, emblem: 8, memory: 10, chip: 10, nature: 10 },

@@ -310,4 +310,103 @@ const commerce: NamedRelic[] = [
     },
   },
 ]
-export const expeditionRelics: readonly NamedRelic[] = [...growth, ...travel, ...teamwork, ...trade, ...commerce]
+const treasures: NamedRelic[] = [
+  {
+    id: 'resonance-crystal',
+    label: '共鸣水晶 · 每战首次主动换宠时，换入的精灵继承换出精灵的能力强化',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.relayStages = true
+    },
+  },
+  {
+    id: 'star-circuit',
+    label: '星能回路 · 每只精灵每战首次使用属性技能时返还全部怒耗',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.statusRefund = true
+    },
+  },
+  {
+    id: 'greedy-chest',
+    label: '贪婪宝箱 · 领取战后奖励时有 25% 概率从剩余奖励中再选一件',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.extraPick = true
+    },
+  },
+  {
+    id: 'undying-flame',
+    label: '不灭薪火 · 每战己方首次有精灵倒下时，其余存活队员恢复 30% 最大体力',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.lastFlame = true
+    },
+  },
+  {
+    id: 'dawn-feather',
+    label: '破晓之羽 · 每只精灵每战首次攻击招式先制 +1',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.firstPriority = true
+    },
+  },
+  {
+    id: 'war-furnace',
+    label: '战意熔炉 · 击败对方精灵后恢复 25 点怒气和自身 15% 最大体力',
+    rarity: 'legendary',
+    limit: 1,
+    contribute: b => {
+      b.knockout = true
+    },
+  },
+  {
+    id: 'eternal-heart',
+    label: '忏悔魔芯 · 每战己方首只倒下的精灵立即以 50% 最大体力复活',
+    rarity: 'mythic',
+    limit: 1,
+    contribute: b => {
+      b.revive = true
+    },
+  },
+  {
+    id: 'infinite-ring',
+    label: '无限星环 · 所有招式怒耗降低 25%，向上取整',
+    rarity: 'mythic',
+    limit: 1,
+    contribute: b => {
+      b.rageDiscount = true
+    },
+  },
+  {
+    id: 'prism',
+    label: '万象棱镜 · 获得招式宝石时有 35% 概率为另一只适配精灵的随机适配招式镶嵌同款宝石',
+    rarity: 'mythic',
+    limit: 1,
+    contribute: b => {
+      b.prism = true
+    },
+  },
+  {
+    id: 'genesis-seed',
+    label: '创世之种 · 每只精灵每战首次登场时随机两项不同能力各提升 1 级',
+    rarity: 'mythic',
+    limit: 1,
+    contribute: b => {
+      b.genesis = true
+    },
+  },
+]
+export const expeditionRelics: readonly NamedRelic[] = [
+  ...treasures,
+  ...growth,
+  ...travel,
+  ...teamwork,
+  ...trade,
+  ...commerce,
+]

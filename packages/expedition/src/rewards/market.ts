@@ -234,7 +234,11 @@ function roll(
       const ordinary = partners.length ? g.filter(c => !c.item.partnerGem) : g
       const fresh = diversify ? ordinary.filter(c => c.item.gem && !owners.has(c.targets[0].split('/')[0])) : []
       let pool = fresh.length ? fresh : ordinary
-      if (partners.length && (!ordinary.length || recipients.next() < rewards.partnerShare)) {
+      if (
+        partners.length &&
+        (!ordinary.length ||
+          recipients.next() < (g[0].item.rarity === 'legendary' ? rewards.legendaryPartnerShare : rewards.partnerShare))
+      ) {
         const members = [...new Set(partners.map(c => c.targets[0]))]
         const owner = members[recipients.nextInt(0, members.length - 1)]
         pool = partners.filter(c => c.targets[0] === owner)
@@ -298,7 +302,7 @@ function copyOffer(board: Board, previous: Board, key: string) {
 // replacement the original offer, including its chosen recipient, survives.
 function qualityDeal(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
-  if (!catalog.benefits(c.run).lockQuality) return
+  if (phase(c.run).extraPick || !catalog.benefits(c.run).lockQuality) return
   const p = phase(c.run)
   const old = offers(c.run)
   const board = structuredClone(old)
@@ -421,7 +425,7 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
   // reserve a recipient or gem family needed by another slot.
   let slot = 0
   for (const key of previousFree) {
-    if (invalid.has(key)) {
+    if (invalid.has(key) && !p.extraPick) {
       const tier = content.rewards.item(key).rarity
       const size = board.free.length
       roll(content, c, board, size + 1, false, -100 - p.sequence, d => d.rarity === tier && !invalid.has(d.id))
@@ -514,18 +518,29 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   function resolveFree(c: Journey, next: Journey, picked?: { key: string; target: string }) {
     const p = phase(c.run)
     const board = structuredClone(offers(c.run))
-    next = { ...next, run: choices(next.run, board.free, picked?.key) }
-    board.resolvedFree = board.free.map(key => {
-      const options = targets(c, key)
-      const claimed = picked?.key === key
-      return {
-        key,
-        target: claimed ? picked.target : options.length === 1 ? options[0] : undefined,
-        ...(claimed && { claimed: true as const }),
-      }
-    })
-    for (const key of board.free) forget(board, key)
-    board.free = []
+    const bonus =
+      picked &&
+      !p.extraPick &&
+      board.free.length > 1 &&
+      catalog.benefits(c.run).extraPick &&
+      new GameRng(identity(c.run.seed, c.run.wins, 'greedy-chest')).nextInt(1, 100) <= 25
+    next = { ...next, run: choices(next.run, bonus ? [picked.key] : board.free, picked?.key) }
+    if (bonus) {
+      board.free = board.free.filter(k => k !== picked.key)
+      forget(board, picked.key)
+    } else {
+      board.resolvedFree = board.free.map(key => {
+        const options = targets(c, key)
+        const claimed = picked?.key === key
+        return {
+          key,
+          target: claimed ? picked.target : options.length === 1 ? options[0] : undefined,
+          ...(claimed && { claimed: true as const }),
+        }
+      })
+      for (const key of board.free) forget(board, key)
+      board.free = []
+    }
     const report = next.run.report
     if (picked && report) {
       const key = picked.key
@@ -536,7 +551,10 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
         next = { ...next, run: { ...next.run, report: { ...report, items } } }
       }
     }
-    return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: board }))
+    return refreshMarket(
+      content,
+      update(next, { ...p, ...(bonus && { extraPick: true as const }), sequence: p.sequence + 1, offers: board }),
+    )
   }
   const take = defineAction(
     'market.take',
@@ -632,6 +650,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     },
     {
       canExecute: (c, key) =>
+        !phase(c.run).extraPick &&
         !c.run.recall &&
         c.run.savedPick?.wins === c.run.wins &&
         !c.run.savedPick.used &&
@@ -641,7 +660,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     },
   )
   function canReroll(c: Journey) {
-    return !c.run.recall && c.run.coins >= rerollPrice(c) && offers(c.run).free.length > 0
+    return !phase(c.run).extraPick && !c.run.recall && c.run.coins >= rerollPrice(c) && offers(c.run).free.length > 0
   }
   function rerollBoard(c: Journey, keep?: string) {
     const p = phase(c.run)
@@ -663,7 +682,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   })
   function redrawn(c: Journey, key: string) {
     const p = phase(c.run)
-    if (p.redrawUsed || c.run.recall || !content.companions.benefits(c.run).redraw) return
+    if (p.extraPick || p.redrawUsed || c.run.recall || !content.companions.benefits(c.run).redraw) return
     const board = structuredClone(offers(c.run))
     if (!board.free.includes(key) || key === board.treasure) return
     const old = catalog.item(key)

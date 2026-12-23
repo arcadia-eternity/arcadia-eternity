@@ -31,7 +31,9 @@ export function getRecallChoices(content: ExpeditionContent, c: Journey, key: st
 
 export function transferChoices(content: ExpeditionContent, c: Journey, key: string) {
   const member = c.run.team.find(m => m.id === key)
-  if (!member) return []
+  // An older save may already have paid for another transfer. Finish that open choice only.
+  const inProgress = c.run.recall?.transfer && c.run.recall.member === key
+  if (!member || (member.taught?.length && !inProgress)) return []
   const known = new Set([
     ...member.skills,
     ...(member.forgotten ?? []),
@@ -66,9 +68,10 @@ export function memoryRewards(index: ContentIndex): Reward[] {
       id: 'skill-transfer',
       category: 'memory',
       title: '技能传授器',
-      detail: '选择学习者，习得队友已装备的一招（含隐技，不含必杀）。队友保留原招，不复制宝石，本次远征可回忆。',
+      detail:
+        '每只精灵每局限学一次。习得队友已装备的一招（含隐技，不含必杀）。队友保留原招，不复制宝石，本次远征可回忆。',
       rarity: 'legendary',
-      targets: r => r.team.map(m => m.id),
+      targets: r => r.team.filter(m => !m.taught?.length).map(m => m.id),
       validTargets: (c, content) => c.run.team.filter(m => transferChoices(content, c, m.id).length).map(m => m.id),
       apply(c, key, _b, content) {
         if (c.run.recall || !content || content.index !== index || !transferChoices(content, c, key).length)

@@ -49,6 +49,7 @@ const phase = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('reward'),
     round: count,
+    extraPick: z.literal(true).optional(),
     redrawUsed: z.literal(true).optional(),
     merchant: z.literal(true).optional(),
     counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),

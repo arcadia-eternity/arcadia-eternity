@@ -209,3 +209,21 @@ it('reserves legendary nature medicines for dual boosts', () => {
     expect(rewards.item('nature.base:nature-' + id).rarity).toBe('legendary')
   }
 })
+
+it('weights eligible premium categories independently of variants and keeps the gem gates', () => {
+  const { rewards: r } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
+  for (const [tier, expected, count] of [
+    ['legendary', { gem: 36, relic: 26, 'capsule.rogue': 8, memory: 7, nature: 8, training: 8, effort: 7 }, 7],
+    ['mythic', { gem: 50, relic: 25, 'capsule.master': 15, training: 10 }, 4],
+  ] as const) {
+    const pool = r.items.filter(d => d.rarity === tier)
+    expect(pool.filter(d => d.category === 'relic')).toHaveLength(count)
+    expect(Object.fromEntries(pool.map(d => [d.category, r.weight(d) / 2]))).toEqual(expected)
+    for (const d of pool.filter(x => x.category === 'gem')) {
+      const gate = d.partnerGem ? 30 : 20
+      expect([gate, gate + 1, 48, 49].map(w => r.drawWeight!(d, w, []))).toEqual([0, 1, 1, 1.25])
+    }
+  }
+  expect(r.legendaryPartnerShare).toBe(1 / 3)
+  expect([r.tierWeight('legendary'), r.tierWeight('mythic')]).toEqual([5, 1])
+})

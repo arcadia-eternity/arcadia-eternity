@@ -741,3 +741,25 @@ it('installs gem effects only when the Node sandbox host explicitly enables the 
     ordinary.dispose()
   }
 }, 30_000)
+
+it('copies a skill gem to exactly one other compatible owner without recursion', () => {
+  const c = party()
+  const first = c.run.team[0]
+  c.run.team.push(...['second', 'third'].map(id => ({ ...first, id })))
+  const gem = rest.item('aim.heavy')
+  const b = registerRewards(standardEconomy).benefits({ relics: { prism: 1 } })
+  let hits = 0
+  for (let i = 0; i < 100; i++) {
+    c.run.seed = 'prism-' + i
+    const target = first.id + '/skill_shuipao'
+    const apply = () => gem.apply(c, target, b).run.team.map(m => m.gems.heavy)
+    const result = apply()
+    expect(result).toEqual(apply())
+    expect(result[0]).toEqual(['skill_shuipao'])
+    const copies = result.slice(1).filter(Boolean)
+    expect(copies.length).toBeLessThanOrEqual(1)
+    hits += copies.length
+  }
+  expect(hits).toBeGreaterThan(0)
+  expect(hits).toBeLessThan(100)
+})

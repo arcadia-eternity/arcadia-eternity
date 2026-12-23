@@ -169,6 +169,9 @@
 - id: expedition-items-400008
   kind: image
   source: assets/items/400008.webp
+- id: expedition-items-400021
+  kind: image
+  source: assets/items/400021.webp
 - id: expedition-items-400236
   kind: image
   source: assets/items/400236.webp
@@ -178,6 +181,9 @@
 - id: expedition-items-400348
   kind: image
   source: assets/items/400348.webp
+- id: expedition-items-400381
+  kind: image
+  source: assets/items/400381.webp
 - id: expedition-items-400601
   kind: image
   source: assets/items/400601.webp
@@ -187,6 +193,9 @@
 - id: expedition-items-401091
   kind: image
   source: assets/items/401091.webp
+- id: expedition-items-401291
+  kind: image
+  source: assets/items/401291.webp
 - id: expedition-items-401300
   kind: image
   source: assets/items/401300.webp
@@ -304,6 +313,24 @@
 - id: expedition-items-200215
   kind: image
   source: assets/items/200215.webp
+- id: expedition-items-401302
+  kind: image
+  source: assets/items/401302.webp
+- id: expedition-items-401307
+  kind: image
+  source: assets/items/401307.webp
+- id: expedition-items-500534
+  kind: image
+  source: assets/items/500534.webp
+- id: expedition-items-604206
+  kind: image
+  source: assets/items/604206.webp
+- id: expedition-items-war-furnace
+  kind: image
+  source: assets/items/war-furnace.webp
+- id: expedition-items-flywheel
+  kind: image
+  source: assets/items/flywheel.webp
 - id: expedition-items-skill-transfer
   kind: image
   source: assets/items/skill-transfer.webp

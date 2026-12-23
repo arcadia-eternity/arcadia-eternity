@@ -1,13 +1,22 @@
 <script setup lang="ts">
 import type { Member, Run } from '@arcadia-eternity/expedition'
-import { emblemName } from './labels'
+import { provide, toRef } from 'vue'
+import { bagRun, emblemName } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
-defineProps<{ run: Run; member: Member; selected?: string; locked?: boolean; status?: string; eligible?: string[] }>()
+const props = defineProps<{
+  run: Run
+  member: Member
+  selected?: string
+  locked?: boolean
+  status?: string
+  eligible?: string[]
+}>()
+provide(bagRun, toRef(props, 'run'))
 const emit = defineEmits<{ select: [id: string] }>()
 </script>
 <template>
