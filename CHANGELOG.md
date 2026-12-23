@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.4...arcadia-eternity-v7.11.5) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **web:** restore expedition startup and battle workers on older WebViews ([ca6eebb](https://github.com/arcadia-eternity/arcadia-eternity/commit/ca6eebbaf3ca8d48d1a7e62ad2ef1299b715419c))
+
 ## [7.11.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.3...arcadia-eternity-v7.11.4) (2026-12-23)
 
 
