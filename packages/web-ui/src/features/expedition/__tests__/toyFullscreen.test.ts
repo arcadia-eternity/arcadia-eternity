@@ -8,7 +8,7 @@ function setup(immersive = false) {
     safeArea: { top: 0, bottom: 0, left: 0, right: 0 },
   }
   const toy = {
-    isSupport: vi.fn(async () => true),
+    isSupport: vi.fn<ToyContainer['isSupport']>().mockResolvedValue(true),
     onContainerChange: vi.fn(),
     getContainerState: vi.fn(async () => ({ ...state })),
     setContainerMode: vi.fn<ToyContainer['setContainerMode']>().mockResolvedValue(undefined),
@@ -58,4 +58,31 @@ it('leaves an already fullscreen host alone on unmount', async () => {
   await connect(toy)
   await fullscreen.restore()
   expect(toy.setContainerMode).not.toHaveBeenCalled()
+})
+
+it('applies initial insets without mode control and clears them on a container change', async () => {
+  const { state, toy } = setup()
+  toy.isSupport.mockImplementation(async ability => ability !== 'setContainerMode')
+  state.safeArea = { top: 92, right: 0, bottom: 34, left: 0 }
+  const apply = vi.fn()
+  const container = createToyFullscreen(apply)
+  await container.connect(toy)
+  expect(apply).toHaveBeenCalledWith(state.safeArea)
+  expect(container.fullscreen.supported.value).toBe(false)
+  const safeArea = { top: 0, right: 20, bottom: 0, left: 48 }
+  container.update({ ...state, orientation: 'landscape', safeArea })
+  expect(apply).toHaveBeenLastCalledWith(safeArea)
+})
+
+it('keeps newer insets when the initial read resolves after a rotation', async () => {
+  const { state, toy } = setup()
+  const apply = vi.fn()
+  const container = createToyFullscreen(apply)
+  toy.getContainerState.mockImplementationOnce(async () => {
+    container.update({ ...state, safeArea: { ...state.safeArea, left: 48 } })
+    return state
+  })
+  await container.connect(toy)
+  expect(apply).toHaveBeenCalledTimes(1)
+  expect(apply).toHaveBeenCalledWith(expect.objectContaining({ left: 48 }))
 })

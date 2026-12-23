@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.0...arcadia-eternity-v7.11.1) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 首屏和弹窗同步适配 Toy 容器安全区 ([85937ab](https://github.com/arcadia-eternity/arcadia-eternity/commit/85937abc044c0148fbbe70d8dd4db3c2fb5d0b8a))
+
 ## [7.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.10.0...arcadia-eternity-v7.11.0) (2026-12-23)
 
 
