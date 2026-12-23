@@ -136,8 +136,8 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
-      // Toy uses module-capable WebViews. Share one polyfill bundle across all entry chunks.
-      toy &&
+      // Web and Toy share the same module-capable WebView baseline.
+      browserOnly &&
         legacy({
           modernTargets: ['Chrome >= 100', 'iOS >= 16', 'Safari >= 16'],
           modernPolyfills: true,

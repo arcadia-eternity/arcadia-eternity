@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { build, normalizePath, type Plugin } from 'vite'
+import { build, normalizePath, type Plugin, type ResolvedConfig } from 'vite'
 
 // Build the three entry points together, apart from the UI. They share static
 // imports on disk, never a worker instance or a registry of executable effects.
@@ -9,6 +9,7 @@ export function battleWorkerBundle(expedition: () => Plugin): Plugin {
     expedition: fileURLToPath(new URL('../src/features/expedition/worker.ts', import.meta.url)),
     custom: fileURLToPath(new URL('../src/features/expedition/customWorker.ts', import.meta.url)),
   }
+  let target: ResolvedConfig['build']['target']
   const prefix = '\0battle-worker:'
   const assets = new Map<string, string>()
   const references = new Map<string, string>()
@@ -16,6 +17,9 @@ export function battleWorkerBundle(expedition: () => Plugin): Plugin {
     name: 'battle-worker-bundle',
     apply: 'build',
     enforce: 'pre',
+    configResolved(config) {
+      target = config.build.target
+    },
     async buildStart() {
       const result = await build({
         configFile: false,
@@ -24,6 +28,7 @@ export function battleWorkerBundle(expedition: () => Plugin): Plugin {
         logLevel: 'error',
         plugins: [expedition()],
         build: {
+          target,
           write: false,
           modulePreload: false,
           rolldownOptions: { input: entries },
