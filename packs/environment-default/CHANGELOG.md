@@ -1,5 +1,9 @@
 # Changelog
 
+## [7.4.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-default-v7.4.3...environment-default-v7.4.4) (2026-12-23)
+
+* 更新基础包至 7.4.3
+
 ## [7.4.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-default-v7.4.2...environment-default-v7.4.3) (2026-12-23)
 
 * 更新基础包至 7.4.2

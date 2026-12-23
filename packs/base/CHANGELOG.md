@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.2...data-pack-base-v7.4.3) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 统一法拉入梦特性的描述和同行提示 ([3aa2c82](https://github.com/arcadia-eternity/arcadia-eternity/commit/3aa2c8250c0b369b7603f53eef89ab708594c0f9))
+
 ## [7.4.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.1...data-pack-base-v7.4.2) (2026-12-23)
 
 
