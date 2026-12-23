@@ -247,7 +247,21 @@ export function verifyInvitations(content: ExpeditionContent) {
           const branch = roadWindow(content, restored(alt.actions.checkpoint.state))
           const option = branch.event!.options.find(o => o.key.startsWith(route[1]))!
           branch.actions.execute(branch.choose(option.key))
-          const booked = restored(branch.actions.checkpoint.state)
+          let booked = restored(branch.actions.checkpoint.state)
+          if (region === 'psychic') {
+            // The invitation and rage cost commit only when a move is learned.
+            assert.equal(booked.run.trialBooking, undefined)
+            const cancel = recallWindow(content, booked)
+            cancel.actions.execute(cancel.stop())
+            const cancelled = restored(cancel.actions.checkpoint.state)
+            assert.equal(cancelled.run.trialBooking, undefined)
+            assert.equal(cancelled.run.nextRageCost, undefined)
+            const recall = recallWindow(content, booked)
+            const choice = recall.choices.find(o => o.move === option.skill)
+            assert(choice)
+            recall.actions.execute(recall.learn(choice.move, choice.equip ? null : choice.replace[0]))
+            booked = restored(recall.actions.checkpoint.state)
+          }
           assert.equal(booked.run.trialBooking?.id, e.id)
           if (region === 'fire') {
             assert.equal(booked.run.nextRageCost, undefined)
@@ -257,9 +271,7 @@ export function verifyInvitations(content: ExpeditionContent) {
             assert.equal(booked.run.tailwind, true)
           } else {
             assert.equal(booked.run.nextRageCost, 15)
-            const recall = recallWindow(content, booked)
-            recall.actions.execute(recall.stop())
-            assert.deepEqual(restored(recall.actions.checkpoint.state).run.trialBooking, booked.run.trialBooking)
+            assert.equal(booked.run.recall, undefined)
           }
           routes.delete(e.id)
         }
