@@ -1,4 +1,4 @@
-import BattleWorker from '@arcadia-eternity/battle/sandbox/worker?worker'
+import BattleWorker from './sandbox.worker?worker'
 import { BattleWorkerManager } from '@arcadia-eternity/battle/sandbox'
 import { parseBattleWorkerPolicy } from '@/config/battleWorkers'
 

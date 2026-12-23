@@ -1,3 +1,4 @@
+import '../../bootstrap/workerCompatibility'
 import { exposeHostWorker } from '@arcadia-eternity/battle/sandbox/effects'
 import { expeditionExtension, standardBattleBundle } from '@arcadia-eternity/expedition'
 

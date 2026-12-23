@@ -84,6 +84,7 @@
     "@simplewebauthn/browser": "14.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vueuse/core": "^15.0.0",
+    "core-js": "3.52.0",
     "electron-updater": "^6.8.11",
     "element-plus": "^2.14.8",
     "fflate": "0.8.3",
