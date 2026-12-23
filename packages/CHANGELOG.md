@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.6.4...content-sdk-v7.7.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **expedition:** 调整传说和神话奖池并新增十件遗物及配套图标 ([682ddd9](https://github.com/arcadia-eternity/arcadia-eternity/commit/682ddd907fd5b766adc20f097d992729f0614b53))
+
 ## [7.6.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.6.3...content-sdk-v7.6.4) (2026-12-23)
 
 
