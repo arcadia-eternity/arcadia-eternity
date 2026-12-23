@@ -1,3 +1,4 @@
+import { uploadGitHubAssets } from './publish-desktop-github.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
@@ -269,4 +270,109 @@ test('R2 skips concurrent publication and rechecks live versions immediately bef
   const protect = () => (checks++ ? { ...active, website: '6.7.0' } : active)
   await assert.rejects(pruneDesktopR2(storage, { ...options, apply: true, protect }), /Active releases changed/)
   assert.deepEqual(removed, [])
+})
+
+function githubFixture(existing = [], onUpload, onRead) {
+  const assets = [
+    { name: 'win.exe', sha256: 'abc', size: 42 },
+    { name: 'latest.yml', sha256: 'def', size: 11 },
+  ]
+  const events = []
+  const api = async args => {
+    if (args[0] === 'release') {
+      if (args[1] === 'view') return '12'
+      const name = args.at(-1).split(/[\\/]/).at(-1)
+      events.push('upload ' + name)
+      return onUpload?.(name, existing)
+    }
+    if (args[1] === 'repos/org/project/releases/12/assets') return JSON.stringify([existing])
+    const item = existing.find(asset => args.includes('repos/org/project/releases/assets/' + asset.id))
+    assert.ok(item)
+    if (!args.includes('DELETE')) return JSON.stringify(onRead ? onRead(item) : item)
+    events.push('delete ' + item.id)
+    existing.splice(existing.indexOf(item), 1)
+  }
+  return {
+    events,
+    run: () =>
+      uploadGitHubAssets('dist', assets, {
+        github: api,
+        repository: 'org/project',
+        tag: 'v1',
+        releaseId: '12',
+        sleep: async () => {},
+      }),
+  }
+}
+
+const starter = {
+  id: 55,
+  state: 'starter',
+  digest: null,
+  name: 'win.exe',
+  size: 42,
+  updated_at: '2020-01-01T00:00:00Z',
+}
+test('retries an HTTP 408 with the same file before publishing the update manifest', async () => {
+  let first = true
+  const { run, events } = githubFixture([], (_, existing) => {
+    if (!first) return
+    first = false
+    existing.push({ ...starter, updated_at: new Date().toISOString() })
+    throw Error('HTTP 408: Upload body timed out due to inactivity')
+  })
+  await run()
+  assert.deepEqual(events, ['upload win.exe', 'delete 55', 'upload win.exe', 'upload latest.yml'])
+})
+
+test('recovers an abandoned starter without touching unrelated or already published assets', async () => {
+  const { run, events } = githubFixture([
+    starter,
+    { ...starter, id: 56, name: 'other' },
+    { state: 'uploaded', name: 'latest.yml', size: 11, digest: 'sha256:def' },
+  ])
+  await run()
+  assert.deepEqual(events, ['delete 55', 'upload win.exe'])
+})
+
+test('never replaces mismatching uploads, ambiguous assets, or an active starter', async () => {
+  for (const rows of [
+    [{ ...starter, state: 'uploaded' }],
+    [starter, starter],
+    [{ ...starter, digest: 'sha256:bad' }],
+    [{ ...starter, updated_at: new Date().toISOString() }],
+  ]) {
+    const { run, events } = githubFixture(rows)
+    await assert.rejects(run)
+    assert.deepEqual(events, [])
+  }
+})
+
+test('stops if a starter changed before deletion', async () => {
+  const { run, events } = githubFixture([starter], undefined, row => ({
+    ...row,
+    state: 'uploaded',
+    digest: 'sha256:unexpected',
+  }))
+  await assert.rejects(run, /differs/)
+  assert.deepEqual(events, [])
+})
+
+test('bounds retries, removes the final failed starter and withholds the update manifest', async () => {
+  const { run, events } = githubFixture([], (_, existing) => {
+    existing.push({ ...starter, updated_at: new Date().toISOString() })
+    throw Error('HTTP 408: Upload body timed out due to inactivity')
+  })
+  await assert.rejects(run, /HTTP 408/)
+  assert.deepEqual(events, Array(3).fill(['upload win.exe', 'delete 55']).flat())
+})
+
+test('accepts matching server bytes after a lost upload response without re-uploading', async () => {
+  const { run, events } = githubFixture([], (name, existing) => {
+    if (name !== 'win.exe') return
+    existing.push({ ...starter, state: 'uploaded', digest: 'sha256:abc' })
+    throw Error('HTTP 408: Upload body timed out due to inactivity')
+  })
+  await run()
+  assert.deepEqual(events, ['upload win.exe', 'upload latest.yml'])
 })
