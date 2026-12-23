@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.5...arcadia-eternity-v7.11.6) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **web:** use abort signal ponyfills and enforce Chrome 100 compatibility in CI ([7f3fe9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7f3fe9e48dc034d82e8fb22a4876401c0a243b3f))
+
 ## [7.11.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.4...arcadia-eternity-v7.11.5) (2026-12-23)
 
 
