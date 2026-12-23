@@ -14,6 +14,7 @@ export const stage = z.strictObject({
   at: count.max(55),
   title: id,
   detail: id,
+  acceptDetail: id.optional(),
   location: id,
   roster: z.array(id).min(1).max(6),
   moves: skills.optional(),

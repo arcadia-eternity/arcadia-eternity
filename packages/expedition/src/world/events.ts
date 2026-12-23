@@ -379,7 +379,7 @@ export function eventActions(
           {
             key: 'accept',
             label: content.events.find(def => def.id === invite.id)?.invitationLabel ?? '应战',
-            detail: invite.stage.location,
+            detail: invite.stage.acceptDetail ?? invite.stage.location,
           },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
         ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],

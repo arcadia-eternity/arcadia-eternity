@@ -941,6 +941,8 @@ it('honors a second-region clue already scheduled in an older save', async () =>
   expect(booked.run.trialBooking?.stages[0].at).toBe(battle)
   booked.run.wins = battle
   const challenge = roadWindow(route, booked)
+  expect(challenge.event?.text).not.toContain('全队倒下')
+  expect(challenge.event?.options[0].detail).toContain('全队倒下则结束远征')
   challenge.actions.execute(challenge.choose('accept'))
   expect(challenge.actions.checkpoint.state.run.phase.kind).toBe('battle')
 })
