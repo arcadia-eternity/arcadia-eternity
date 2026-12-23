@@ -34,7 +34,7 @@ test('enables local battle after loading its runtime and preparing the effect wo
   await expect(start).toBeEnabled({ timeout: 30_000 })
   await page.getByPlaceholder('留空使用随机种子').fill('208')
 
-  const workers = () => page.workers().filter(worker => worker.url().includes('sandbox-worker'))
+  const workers = () => page.workers().filter(worker => worker.url().includes('/src/services/sandbox.worker.ts'))
   const [prepared] = workers()
   expect(prepared).toBeDefined()
   await start.click()
@@ -107,7 +107,7 @@ test('can retry sandbox preparation before starting a local battle', async ({ pa
     let failOnce = true
     window.Worker = class extends NativeWorker {
       constructor(url: string | URL, options?: WorkerOptions) {
-        if (failOnce && String(url).includes('sandbox-worker')) {
+        if (failOnce && String(url).includes('/src/services/sandbox.worker.ts')) {
           failOnce = false
           throw Error('effect preload failed')
         }

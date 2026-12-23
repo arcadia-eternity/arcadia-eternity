@@ -116,6 +116,13 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       include: [
         'element-plus/es',
         ...elementPlusStyles,
+        // Discover worker-only polyfills before Vite can reload a page mid-install.
+        'core-js/modules/es.promise.with-resolvers.js',
+        'core-js/modules/web.url.can-parse.js',
+        'core-js/modules/web.url.parse.js',
+        'core-js/modules/es.array.to-reversed.js',
+        'core-js/modules/es.array.to-sorted.js',
+        'core-js/modules/es.array.to-spliced.js',
         // The workshop worker imports UPM after installing its browser filesystem shim.
         'upm',
         'upm/resolver',
