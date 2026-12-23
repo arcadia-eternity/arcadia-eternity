@@ -236,14 +236,14 @@ export function verifyTrialRoutes(
   )
 }
 
-// Exercise the same result transition for all non-egg families, including
+// Exercise the same result transition for all families requiring a first acquisition outside eggs, including
 // gated finales and reserved recruits. Only stage prerequisites are seeded.
 function verifyAcquisition(content: ExpeditionContent) {
   const campaign = standardCampaign(content, 'trial-acquisition')
   const start = launch(content, campaign, 'trial-acquisition', [
     starterOptions(content, campaign.profile, 'dilan').choice,
   ])
-  for (const family of content.families.filter(f => !f.egg)) {
+  for (const family of content.families.filter(f => !f.egg || f.egg.requiresCollection)) {
     const species = family.starter
     const target = createMember(content, species, {
       species,

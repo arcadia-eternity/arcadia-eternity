@@ -58,6 +58,21 @@ const hints: Record<string, string> = {
   psychic: '梵拉请求你进入他的内心，找回昔日并肩作战的伙伴。',
 }
 
+// Adapted from EyeBeastPanel, ShiHunBeastPanel and QuestConfig trials
+// 10170, 10177, 10197, 10190, 10201, 10230 and 10254.
+const arrivals: Record<string, string> = {
+  grass: '约瑟日志翻到了最后一页。目灵兽低下头。「你已经向我证明了你的内心。接下来，就是你的力量了！」',
+  water: '清泉漫过最后一级石阶。月光落进水里，脉灵兽忽然挣开了洛水的手。',
+  fire: '神壶里又传来麦铁的声音。「见到幻灵兽了吗？」你还没来得及答话，一只火爪按住了壶盖。',
+  sand: '神月老大刚一落座，日记就被一爪按住了。「人到齐了。想听这段往事，先过我这关。」',
+  ground: '第八块石板归位，石像的眼睛睁开了。吉吉收起地图，悄悄往你身后挪了一步。',
+  ice: '冰雕上的裂纹一直延伸到脚下。沁灵兽挡在神殿前。「我答应过琳达，要守住这里。」',
+  fly: '刚铎的战锤又响了一声。三根羽毛同时飞回翼灵兽的翅尖，它在云下冲你招了招翅膀。',
+  wind: '钥匙转到底，流离街消失了。瞳之门后，一只眼睛正透过锁孔看你。',
+  bug: '镜面合拢，蚀之珠映出蚀魂兽。你敲了敲镜面，里面也敲了两下。第三下，镜子碎了。',
+  psychic: '「小赛尔，帮我打败它！」梵拉的声音从背后传来。原魂兽身边，另一个梵拉也开了口。「快走！」',
+}
+
 const clues: Record<
   string,
   {
@@ -149,7 +164,8 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const stage: Stage = {
         at,
         title: name + '的试炼',
-        detail,
+        detail: arrivals[region],
+        acceptDetail: detail,
         location: site.location,
         roster: [site.species],
         optional: true,
@@ -315,7 +331,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             page(
               'diary',
               '查阅驼队班次',
-              (warning ?? name + '守在商路尽头。') + '「头班驼队走得急。没准备好就等下一班。」',
+              '「头班驼队走得急。没准备好就等下一班。」',
               [track, delay, decline],
               '可延后至第 ' + (later + 1) + ' 战' + (choices.length ? ' · 放弃改造' : ''),
             ),
@@ -324,14 +340,13 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       }
       if (region === 'water') {
         text = '洛水把果实切开一道小口。汁液滴进泉眼，水底的石阶露出了一级。「整颗放下去，就能看见路了。」'
-        stage.detail = '清泉漫过最后一级石阶。' + detail
         if (wounded && !run.nextRageCost)
           choices.push({
             ...track,
             key: 'wade',
             label: '分一口给' + wounded.name + '，涉水探路',
             detail: (wounded.hp ? '恢复 25% 体力' : '复活至 25% 体力') + ' · 下一战初怒 −15 · ' + track.detail,
-            contract: { stages: [{ ...stage, detail: '水还没退，你摸到了最后一级石阶。' + detail }] },
+            contract: { stages: [{ ...stage, detail: '水还没退，你摸到了最后一级石阶。脉灵兽从水下冲了上来。' }] },
             apply(c) {
               const next = restoreHealth(wounded.id, 0.25)(c)
               return { ...next, run: { ...next.run, nextRageCost: 15 } }
@@ -343,7 +358,6 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       }
       if (region === 'bug') {
         text = '镜子裂成两半。一半照着你，一半照着树洞深处。两片往一起凑，裂缝里就渗出一滴药露。'
-        stage.detail = '镜面合拢，蚀之珠映出' + name + '。' + detail
         const later = ctx.openSlots.find(n => n > at)
         if (!run.tailwind && later !== undefined)
           choices.push({
@@ -352,7 +366,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             label: '把镜面对准队伍，借出倒影',
             detail: '下一战首发速度 +1 级 · 延后至第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
             contract: {
-              stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' + detail }],
+              stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' }],
             },
             apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
           })
@@ -367,14 +381,29 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
   }
 }
 
+// Original-client PetConfig dictionary entries 322–340 and 215/219/221/225.
+const encounters: Record<string, string> = {
+  欲望回廊: '莫利亚伸出手。「钥匙给我。」你后退一步。他笑了。「还有你脚下那道影子。」',
+  暴食回廊: '布里米亚舔干净最后一只盘子，鼻子动了动。「你背包里藏了什么？」',
+  贪婪回廊: '伊莉塔对约瑟之钥看都没看一眼。「我要的是能让它转动的力量。」',
+  虚弱大厅: '大厅里有人在求救。你刚要回头，泰瑞纳斯拦住了你。「走你的路。别人都是这么做的。」',
+  狂暴回廊: '钥匙在锁眼里卡了一下。门从里面被一脚踹开。「谁敢让本王子等这么久！」',
+  妒忌回廊: '汉尼拔盯着你身边的精灵。「等你有了新伙伴，还会带它出来吗？」',
+  傲慢大厅: '伊利丹端详着镜中那副陌生的身躯。「你也觉得，我该向他低头？」',
+  微光湖畔: '「艾丽希斯！」湖心的光停了下来。「好久了……那是我的名字吗？」',
+  脉流之瀑: '一缕黑水撞上结界，散成了清亮的水珠。耐普图隆没有放你过去。',
+  纠结之藤: '埃鲁达克伸手拨开藤蔓。另一只手却猛地攥紧，把路重新封死了。',
+  冰晶魔域: '你跟着歌声哼了一句。卡特琳娜停了下来。「冰沁的人还记得这首歌？」',
+}
+
 const sinWarnings: Record<string, string> = {
-  欲望回廊: '影魔 · 获得影子时回血',
-  暴食回廊: '暴食 · 造成不足 100 点伤害时回血',
-  贪婪回廊: '虚无 · 降低普通系命中',
-  虚弱大厅: '堕落 · 我方有弱化时攻击回血',
-  狂暴回廊: '怒视 · 我方使用属性技能后回 10 怒',
-  妒忌回廊: '嫉妒 · 强化落后时减伤',
-  傲慢大厅: '傲气 · 强化领先时减伤',
+  欲望回廊: '获得影子时回血',
+  暴食回廊: '造成伤害不足 100 点时回血',
+  贪婪回廊: '降低普通系命中',
+  虚弱大厅: '攻击被弱化的目标可回血',
+  狂暴回廊: '我方使用属性技能会给对手回怒',
+  妒忌回廊: '强化落后时减伤',
+  傲慢大厅: '强化领先时减伤',
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
@@ -434,9 +463,9 @@ const purgatory: RoadEvent = {
     return {
       speaker: site.species,
       title: region === 'ground' ? '地月 · 炼狱入口' : '约瑟之钥',
-      text: detail,
+      text: encounters[site.location] ?? detail,
       options: [
-        { key: 'accept', label: '使用约瑟之钥 · 挑战' + title, contract: { stages: [stage] }, apply: c => c },
+        { key: 'accept', label: '使用约瑟之钥 · 挑战' + title, detail, contract: { stages: [stage] }, apply: c => c },
         ...box,
         { key: 'decline', label: '谢绝', apply: c => c },
       ],
@@ -460,10 +489,11 @@ const keeper: RoadEvent = {
     return {
       title: '能源之树的邀约',
       speaker: site.species,
-      text: detail,
+      text: encounters[site.location] ?? detail,
       options: [
         {
           key: 'accept',
+          detail,
           label: '挑战' + name,
           apply: c => c,
           contract: {

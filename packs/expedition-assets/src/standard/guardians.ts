@@ -67,6 +67,7 @@ type Note = string | ((sample: number) => string)
 interface Tactic {
   trait?: keyof typeof traits
   warning: string
+  battleTitle?: string
   // Preserve the original slot order for plans in existing saves.
   moves: Record<string, Note>
   additions: Record<string, Note>
@@ -186,7 +187,7 @@ function usefulAgainstImmunity(name: string, self: Pet, target: Pet, weights: Re
 const tactics: Record<string, Tactic> = {
   [north + 'pet_mulingshou']: {
     trait: 'resolve',
-    warning: '生命洪流持续扣血 · 剥夺削弱攻击伤害',
+    warning: '生命洪流会持续扣血',
     sample: self => Math.floor(self.stat.maxHp / 4),
     moves: {
       shengmingtongdao: '生命通道 · 吸取目标当前体力 13%，上限 100',
@@ -214,7 +215,7 @@ const tactics: Record<string, Tactic> = {
   },
   [north + 'pet_mailingshou']: {
     trait: 'resolve',
-    warning: '血衣护身 · 溺水后喷涌连击 · 破盾剩 1 体力时满怒',
+    warning: '血衣能抵挡伤害',
     moves: {
       xuemaijiliu: '血脉激流 · 支付 35 体力增威',
       xueyi: '血衣 · 先制 +1 · 破盾后仅剩 1 体力并回满怒气',
@@ -256,7 +257,7 @@ const tactics: Record<string, Tactic> = {
   },
   [north + 'pet_huanlingshou']: {
     trait: 'pursuit',
-    warning: '焚火天躯 · 储存的怒气转为附伤',
+    warning: '储存的怒气会转为额外伤害',
     sample: self => count(self, stored),
     moves: {
       nuyanzhao: n => '怒焰爪 · 回怒 · 已储 ' + n,
@@ -279,7 +280,7 @@ const tactics: Record<string, Tactic> = {
   },
   [north + 'pet_zhaolingshou']: {
     trait: 'pursuit',
-    warning: '灵爪法咒降低双防 · 沙暴拳命中弱化目标回怒',
+    warning: '灵爪法咒会降低双防',
     moves: {
       shabaoquan: '沙暴拳 · 攻击弱化目标回怒',
       zhaolingzhaohuan: '爪灵召唤 · 双攻 +1',
@@ -313,7 +314,7 @@ const tactics: Record<string, Tactic> = {
   },
   [north + 'pet_yuelingshou']: {
     trait: 'resolve',
-    warning: '奴役后地震 · 地陷不连用时封锁下回合攻击',
+    warning: '地陷可封锁下回合攻击',
     moves: {
       nuyi: '奴役 · 下回合降低双攻',
       dizhen: '地震 · 对弱化目标伤害 +50%',
@@ -340,7 +341,7 @@ const tactics: Record<string, Tactic> = {
   },
   [north + 'pet_qinlingshou']: {
     trait: 'pursuit',
-    warning: '寒冰锥对冻伤附伤 100 · 单项强化超过 2 级时沁灵冻结必定判冻',
+    warning: '寒冰锥对冻伤目标伤害更高',
     moves: {
       xuemaidongjie: '血脉冻结 · 阻止治疗',
       qinlingdongjie: '沁灵冻结 · 先制 +1 · 强化超过 2 级必定判冻',
@@ -359,7 +360,8 @@ const tactics: Record<string, Tactic> = {
     },
   },
   [north + 'pet_yilingshou']: {
-    warning: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
+    warning: '升空层数越高，俯冲踩踏越强',
+    battleTitle: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
     sample: self => count(self, altitude),
     moves: {
       kongzhizhuzai: '空之主宰 · 腾飞后受击升空',
@@ -384,7 +386,8 @@ const tactics: Record<string, Tactic> = {
     landAfter: 'fuchongcaita',
   },
   [south + 'pet_tonghunshou']: {
-    warning: '逆流风衔接顺势强袭 · 瞳神伤害下限 200',
+    warning: '瞳神至少造成 200 点伤害',
+    battleTitle: '逆流风衔接顺势强袭 · 瞳神伤害下限 200',
     moves: {
       tafeng: '踏风 · 速度 +1',
       qiangjingxi: '强劲袭 · 先手暴击率 +75%',
@@ -419,7 +422,7 @@ const tactics: Record<string, Tactic> = {
   },
   [south + 'pet_shihunshou']: {
     trait: 'scheme',
-    warning: '血祭虫埋入五层 · 蚀虫分裂后每层可引爆 30 点',
+    warning: '蚀虫分裂会使寄生层数翻倍',
     sample: (_, target) => count(target, parasites),
     moves: {
       shifuchong: '蚀附虫 · 埋入 1～3 层',
@@ -446,7 +449,7 @@ const tactics: Record<string, Tactic> = {
   },
   [south + 'pet_yuanhunshou']: {
     trait: 'scheme',
-    warning: '复合力场增强麻痹 · 相位紊乱使麻痹目标混乱',
+    warning: '相位紊乱会使麻痹目标混乱',
     sample: fieldSample,
     observation: sample => '力场 ' + Math.floor(sample / 3) + ' 层 · ' + ['速度落后', '同速', '速度领先'][sample % 3],
     moves: {
@@ -574,7 +577,7 @@ const trials = new Map(
         return {
           phase: late ? 2 : 1,
           total: 2,
-          title: trait ? traitText(trait, late) : tactic.warning,
+          title: trait ? traitText(trait, late) : (tactic.battleTitle ?? tactic.warning),
           trait: trait && { id: trait.id, active: !trait.half || late },
           intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
         }
@@ -587,8 +590,7 @@ export function guardianBoss(species: string) {
   return trials.get(species)?.boss
 }
 export function guardianWarning(species: string) {
-  const tactic = trials.get(species)?.tactic
-  return tactic && tactic.warning + (tactic.trait ? ' · ' + traitText(traits[tactic.trait], false) : '')
+  return trials.get(species)?.tactic.warning
 }
 
 export const guardianPolicy: BattlePolicy = {

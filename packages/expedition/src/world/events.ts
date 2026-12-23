@@ -289,6 +289,21 @@ function resolveOption(content: ExpeditionContent, world: World, state: Journey,
   }
 }
 
+export function consumeEventMushroom(
+  content: ExpeditionContent,
+  state: Journey,
+  pending: { event: string; choice: string },
+) {
+  const road: Journey = { ...state, run: { ...state.run, phase: { kind: 'road' } } }
+  const world = content.world!
+  const event = draw(content, world, road, pending.event)
+  const option = event?.options.find(o => o.key === pending.choice && !o.disabled)
+  if (!event || event.id !== pending.event || option?.rewardId !== 'memory-mushroom')
+    throw Error('Invalid recall event')
+  const next = resolveOption(content, world, { ...road, run: { ...road.run, eventPage: undefined } }, event, option)
+  return { ...next, run: { ...next.run, phase: state.run.phase } }
+}
+
 export function eventActions(
   content: ExpeditionContent,
   world: World,
@@ -339,6 +354,13 @@ export function eventActions(
         }
       }
       const base = state.run.eventPage ? { ...state, run: { ...state.run, eventPage: undefined } } : state
+      if (option.rewardId === 'memory-mushroom') {
+        const recall = option.apply(base).run.recall!
+        return {
+          ...state,
+          run: { ...state.run, recall: { ...recall, pending: { event: encounter!.id, choice: key } } },
+        }
+      }
       const next = resolveOption(content, world, base, encounter!, option)
       if (encounter!.friendly) {
         if (!state.run.visit?.result && key === encounter!.friendly.choice)
@@ -379,7 +401,7 @@ export function eventActions(
           {
             key: 'accept',
             label: content.events.find(def => def.id === invite.id)?.invitationLabel ?? '应战',
-            detail: invite.stage.location,
+            detail: invite.stage.acceptDetail ?? invite.stage.location,
           },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
         ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],

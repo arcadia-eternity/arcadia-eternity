@@ -39,7 +39,7 @@ export interface SkillTrial {
 // Author-defined packs may still declare a generic invitation reward. Every
 // special move in the standard edition has an explicit trial instead.
 const challenge: SkillTrial = {
-  hint: '以该形态在场赢得邀战',
+  hint: '在场赢得邀战',
   accepts: (_, encounter) => !!encounter.invitation,
 }
 export function trialDefinition(content: ExpeditionContent, skill: string) {
@@ -79,26 +79,29 @@ export function skillTrials(
   const family = content.forSpecies(m.species)
   if (!family) return []
   const record = profile.collection[family.id]
-  const learned = content.index.getSpecies(m.species).learnable_skills
+  const forms = content.formsOf(family.id).filter(id => content.forSpecies(id) === family)
   return trialSkills(content, family).flatMap(skill => {
-    if (!record || record.hidden.includes(skill) || !learned.some(s => s.hidden && s.skill_id === skill)) return []
+    if (!record || record.hidden.includes(skill)) return []
     const rule = trialDefinition(content, skill)
-    const eligible = !rule.learners || rule.learners.includes(m.species)
+    const eligible = !rule.learners || rule.learners.some(id => forms.includes(id))
+    // Keep the source form as the save key even when another family member earns progress.
+    const sources = forms.filter(id => rule.original?.has(id))
     const done = run?.trialProgress?.[m.id]?.[skill] ?? 0
     const expedition = !eligible
       ? ''
       : run && rule.progress
         ? rule.hint + ' · ' + done + '/' + rule.progress.goal
         : rule.hint
-    const extra = originalTrialHints(rule, profile, m.species, skill, skillName, true)
+    const extra = sources.flatMap(id => originalTrialHints(rule, profile, id, skill, skillName, true))
     if (!expedition && !extra.length) return []
-    const hint = [expedition, ...extra].filter(Boolean).join('；或')
+    const hint = [...new Set([expedition, ...extra].filter(Boolean))].join('；或')
     return [
       {
         family: family.id,
         skill,
         ...rule,
         eligible,
+        sources,
         hint,
         acquisition: run ? acquisitionHint(content, family, skill) : undefined,
       },
@@ -151,7 +154,7 @@ function originalHint(trial: OriginalTrial, done: number | undefined, skillName:
         : done >= 20
           ? '参战并获胜 · 0/1'
           : '被对手击倒 · ' + done + '/20，随后参战获胜'
-    return (trial.reason ? '远征适配 · ' : '') + trial.label + count
+    return trial.label + count
   }
   if (trial.kind === 'weatherDefeat') {
     const weather =
@@ -249,39 +252,42 @@ export function settleOriginalTrials(
   for (const row of facts) {
     const member = run.team.find(m => m.id === row.member)
     if (!member) continue
-    for (const { skill, family, original } of skillTrials(content, profile, member)) {
-      const trials = original?.get(member.species) ?? []
-      for (const [i, trial] of trials.entries()) {
-        const counter = originalKey(skill, i)
-        const key = member.species + '/' + counter
-        const first = !countedBattles.has(key)
-        const record = { ...progress[member.species] }
-        let amount: number
-        if (trial.kind === 'objective' && perMove(trial)) {
-          const values = trial.args.map((id, j) => {
-            const part = counter + '|m' + j
-            const change = trial.task === 'eachCast' ? (row.casts?.[id] ?? 0) : row.direct.filter(a => a === id).length
-            if (change) record[part] = Math.min(trial.goal, (record[part] ?? 0) + change)
-            return record[part] ?? 0
-          })
-          if (Object.keys(record).length) progress[member.species] = record
-          amount = values.every(v => v === trial.goal) ? trial.goal : 0
-        } else amount = originalAmount(trial, row, victory, first, record[counter] ?? 0)
-        if (!amount) continue
-        countedBattles.add(key)
-        const total = (record[counter] ?? 0) + amount
-        if (total >= trial.goal) {
-          const entry = profile.collection[family]
-          profile = {
-            ...profile,
-            collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
+    for (const { skill, family, original, sources } of skillTrials(content, profile, member)) {
+      sourcesLoop: for (const source of sources) {
+        const trials = original?.get(source) ?? []
+        for (const [i, trial] of trials.entries()) {
+          const counter = originalKey(skill, i)
+          const key = source + '/' + counter
+          const first = !countedBattles.has(key)
+          const record = { ...progress[source] }
+          let amount: number
+          if (trial.kind === 'objective' && perMove(trial)) {
+            const values = trial.args.map((id, j) => {
+              const part = counter + '|m' + j
+              const change =
+                trial.task === 'eachCast' ? (row.casts?.[id] ?? 0) : row.direct.filter(a => a === id).length
+              if (change) record[part] = Math.min(trial.goal, (record[part] ?? 0) + change)
+              return record[part] ?? 0
+            })
+            if (Object.keys(record).length) progress[source] = record
+            amount = values.every(v => v === trial.goal) ? trial.goal : 0
+          } else amount = originalAmount(trial, row, victory, first, record[counter] ?? 0)
+          if (!amount) continue
+          countedBattles.add(key)
+          const total = (record[counter] ?? 0) + amount
+          if (total >= trial.goal) {
+            const entry = profile.collection[family]
+            profile = {
+              ...profile,
+              collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
+            }
+            learned.push({ member: member.id, skill })
+            unlocked.push({ family, skill, wins: run.wins })
+            break sourcesLoop
           }
-          learned.push({ member: member.id, skill })
-          unlocked.push({ family, skill, wins: run.wins })
-          break
+          record[counter] = total
+          progress[source] = record
         }
-        record[counter] = total
-        progress[member.species] = record
       }
     }
   }

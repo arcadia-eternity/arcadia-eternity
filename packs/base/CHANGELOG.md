@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.4.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.1...data-pack-base-v7.4.2) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **base:** 疯狂乱打每次未命中有 50% 概率强化物攻，每次使用限一次 ([545f88c](https://github.com/arcadia-eternity/arcadia-eternity/commit/545f88c79bbdd11a87fb285bd05aac4beb2d767b))
+* **base:** 疯狂乱打每次未命中独立判定物攻强化，允许单次连击多次触发 ([b5645f1](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5645f1f284530732bc8fed47d028d5abeeb80e1))
+
 ## [7.4.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.0...data-pack-base-v7.4.1) (2026-12-22)
 
 

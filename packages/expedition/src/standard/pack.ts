@@ -1,3 +1,5 @@
+import { readEggPools } from './eggPools'
+import { readDepartureCosts } from './departureCosts'
 import { originalExperience } from './originalExperience.generated'
 import type { Run } from '../run/state'
 import { z } from 'zod'
@@ -55,6 +57,8 @@ const baseMetadata = z.object({
   ),
 })
 export interface StandardSources {
+  departureCosts: string
+  eggPools: string
   baseGroups: unknown
   purgatoryGroups: unknown
   speciesName: (id: string) => string
@@ -195,14 +199,9 @@ export function standardPack(source: StandardSources) {
         { required: sins.map(([n]) => family(n)), roster: sins.map(([n]) => family(n)), minimum: sins.length },
       ],
     ])
-    const leaders = new Set(resolved.flatMap(r => r.leaders.map(([n]) => family(n))))
-    const rare = new Set(resolved.flatMap(r => r.uncommon.map(([n]) => family(n))))
-    const trials = new Set(resolved.flatMap(h => (h.trial ? [family(h.trial[0])] : [])))
-    const invited = new Set([...guardians, ...sins].map(([n]) => family(n)))
-    invited.add(family(2561))
-    const legendary = new Set([90, 234, 349].map(family))
+    const eggs = readEggPools(source.eggPools)
     const recruitFirst = new Set([90, 234].map(family))
-    const special = new Set([1, 4, 7].map(family))
+    const costs = readDepartureCosts(source.departureCosts)
     const families: Family[] = groups.map(({ id, species }) => {
       const starter = species.find(s => !incoming.has(s))
       if (!starter) throw Error('Missing starter: ' + id)
@@ -218,26 +217,7 @@ export function standardPack(source: StandardSources) {
       ]
       const finale = requirements.get(id)
       const eventRecruit = recruitFirst.has(id)
-      const cost = finale
-        ? 10
-        : trials.has(id) || legendary.has(id)
-          ? 7
-          : invited.has(id)
-            ? 5
-            : leaders.has(id)
-              ? 4
-              : special.has(id)
-                ? 3
-                : 2
-      const tier = special.has(id)
-        ? 'special'
-        : legendary.has(id)
-          ? 'legendary'
-          : leaders.has(id)
-            ? 'epic'
-            : rare.has(id)
-              ? 'rare'
-              : 'common'
+      const cost = costs.take(starter)
       return {
         id,
         starter,
@@ -248,10 +228,12 @@ export function standardPack(source: StandardSources) {
         ],
         ...hiddenTiers(index, hidden),
         ...(eventRecruit && { recruitFirst: true as const }),
-        egg: finale || trials.has(id) || invited.has(id) || eventRecruit ? undefined : { tier, weight: 1, candy: 5 },
+        egg: eggs.take(starter),
         finale,
       }
     })
+    costs.assertComplete()
+    eggs.assertComplete()
     const world: WorldDefinition = {
       revision: 'standard-route-1',
       origins: ['grass', 'water', 'fire'],

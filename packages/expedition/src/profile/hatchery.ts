@@ -49,9 +49,16 @@ export function createHatchery(content: ExpeditionContent) {
       pool.push(f)
       pools.set(f.egg.tier, pool)
     }
-  for (const t of Object.keys(hatchWins) as Tier[]) if (!pools.has(t)) throw Error('Missing egg pool: ' + t)
-  const targets = pools.get('legendary')!.map(f => f.id)
-  const banner = (day: number) => rotatedTarget(content.revision, targets, day)
+  for (const t of Object.keys(hatchWins) as Tier[])
+    if (!pools.get(t)?.some(f => !f.egg!.requiresCollection)) throw Error('Missing egg pool: ' + t)
+  const eligible = (tier: Tier, profile?: Profile) =>
+    pools.get(tier)!.filter(f => !f.egg!.requiresCollection || profile?.collection[f.id])
+  const banner = (day: number, profile?: Profile) =>
+    rotatedTarget(
+      content.revision,
+      eligible('legendary', profile).map(f => f.id),
+      day,
+    )
   const draw = defineAction(
     'eggs.draw',
     z.tuple([machine, voucher, count]),
@@ -68,7 +75,7 @@ export function createHatchery(content: ExpeditionContent) {
           tier: result.tier,
           remaining: hatchWins[result.tier],
           source: m,
-          ...(result.featured ? { target: banner(day) } : {}),
+          ...(result.featured ? { target: banner(day, p) } : {}),
         })
       }
       return { ...p, serial: p.serial + pulls[v], tickets: { ...p.tickets, [v]: p.tickets[v] - 1 }, misses, eggs }
@@ -104,7 +111,7 @@ export function createHatchery(content: ExpeditionContent) {
     const rng = stream(p, e.serial, 'hatch')
     const t = e.tier
     const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
-    const pool = pools.get(t)!
+    const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
     const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool)
     if (f.egg?.tier !== t) throw Error('Egg target outside pool')

@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import ExpeditionSkill from './ExpeditionSkill.vue'
+import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
 import HiddenLearning from './HiddenLearning.vue'
 import GameSettings from '@/components/battle/GameSettings.vue'
-import { computed, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
+import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 
 import {
   starterOptions,
@@ -21,7 +23,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
 import { skillName, stats } from './labels'
-import { ArrowLeft, Check, Search, Flag } from '@element-plus/icons-vue'
+import { ArrowLeft, Check, InfoFilled, Search, Flag } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[]]; profile: [p: Profile] }>()
@@ -34,6 +36,26 @@ const element = ref('')
 const fee = ref('')
 const grid = ref<HTMLElement>()
 const details = ref<HTMLElement>()
+provide(battleTooltipPortalKey, { container: ref(null), scale: ref(1), toggleOnTap: true })
+const preview = ref('')
+const pinned = ref('')
+const detailPanel = ref<HTMLElement>()
+async function inspectMove(id: string) {
+  preview.value = ''
+  pinned.value = pinned.value === id ? '' : id
+  await nextTick()
+  detailPanel.value?.scrollIntoView({ block: 'nearest' })
+}
+function natureLabel(id: string) {
+  const nature = data.getNature(id)
+  const name = gameplayName('nature', id, nature?.name)
+  if (!nature) return name
+  const changes = Object.entries(nature.multipliers)
+    .filter(([, value]) => value !== 1)
+    .sort(([, a], [, b]) => b - a)
+    .map(([stat, value]) => stats[stat] + (value > 1 ? '↑' : '↓'))
+  return name + '（' + (changes.join(' ') || '无加减') + '）'
+}
 const team = ref<string[]>([])
 const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
 const remaining = computed(() => budget - cost.value)
@@ -90,6 +112,7 @@ watch([query, element, fee], () => {
   if (grid.value) grid.value.scrollTop = 0
 })
 watch(current, () => {
+  pinned.value = preview.value = ''
   if (details.value) details.value.scrollTop = 0
 })
 function clearFilters() {
@@ -226,7 +249,7 @@ function launch() {
         <label class="nature"
           >性格<select v-model="choice.nature" aria-label="性格">
             <option v-for="n in selected.natures" :key="n" :value="n">
-              {{ gameplayName('nature', n, data.getNature(n)?.name) }}
+              {{ natureLabel(n) }}
             </option>
           </select></label
         >
@@ -245,15 +268,31 @@ function launch() {
           >
         </div>
         <div class="moves">
-          <button
+          <div
             v-for="s in selected.moves"
             :key="s"
-            :aria-pressed="choice.skills.includes(s)"
-            :disabled="!choice.skills.includes(s) && !fits(content.index, [...choice.skills, s])"
-            @click="move(s)"
+            class="move-choice"
+            @pointerenter="!pinned && $event.pointerType === 'mouse' && (preview = s)"
           >
-            <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
-          </button>
+            <button
+              :aria-pressed="choice.skills.includes(s)"
+              :disabled="!choice.skills.includes(s) && !fits(content.index, [...choice.skills, s])"
+              @click="move(s)"
+            >
+              <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
+            </button>
+            <button
+              class="move-info"
+              :aria-label="skillName(s) + '详情'"
+              :aria-expanded="(pinned || preview) === s"
+              @click="inspectMove(s)"
+            >
+              <InfoFilled />
+            </button>
+          </div>
+        </div>
+        <div v-if="pinned || preview" ref="detailPanel" class="move-detail" :key="pinned || preview">
+          <ExpeditionSkill :content="content" :move="pinned || preview" />
         </div>
         <HiddenLearning :content="content" :profile="profile" :species="family.starter" />
         <div class="candy">

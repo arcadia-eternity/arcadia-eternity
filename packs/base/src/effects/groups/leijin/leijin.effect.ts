@@ -86,10 +86,10 @@ export class LeijinEffects {
           ),
         ),
       ),
-      effect_skill_raise_self_atk_1_stage_on_miss: {
+      effect_skill_raise_self_atk_1_stage_50_percent_per_miss: {
         triggers: [EffectTrigger.OnMiss],
         priority: 0,
-        when: conditions.selfUsesSkill,
+        when: conditions.all(conditions.selfUsesSkill, conditions.chance(50)),
         apply: targets.ownerPet.apply(ops.changeStatStage('atk', 1)),
       },
       effect_skill_reduce_opponent_def_1_stage_30_percent: defenseDrop(30),

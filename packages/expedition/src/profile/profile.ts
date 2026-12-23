@@ -11,6 +11,7 @@ const entry = z.strictObject({
   origin: id.optional(),
   // Reserve the collection flag without accepting a shiny acquisition or rolling odds.
   shiny: z.literal(false).optional(),
+  lastStarter: z.strictObject({ nature: id, skills: z.array(id) }).optional(),
   best: ivs,
   natures: z.array(id).min(1).refine(unique),
   hidden: z.array(id).refine(unique),
@@ -94,7 +95,8 @@ export function collect(
   origin?: string,
 ): Profile {
   const f = content.family(pet.family)
-  if (f.finale && (source !== 'capture' || !content.canCapture(f, p, 'final'))) throw Error('Finale partner locked')
+  if (f.finale && source !== 'hatch' && (source !== 'capture' || !content.canCapture(f, p, 'final')))
+    throw Error('Finale partner locked')
   ivs.parse(pet.ivs)
   if (
     !content.natures.includes(pet.nature) ||
@@ -102,7 +104,8 @@ export function collect(
       (content.trial(pet.hidden)?.exclusive || (!f.common.includes(pet.hidden) && !f.rare.includes(pet.hidden))))
   )
     throw Error('Invalid acquisition')
-  if (source === 'hatch' && !f.egg) throw Error('Family outside egg pools')
+  if (source === 'hatch' && (!f.egg || (f.egg.requiresCollection && !p.collection[f.id])))
+    throw Error('Family outside egg pools')
   const previous = p.collection[pet.family]
   const best = { ...(previous?.best ?? individualValueSpread(0)) }
   for (const stat of Object.values(StatType)) best[stat] = Math.max(best[stat], pet.ivs[stat])
@@ -110,6 +113,7 @@ export function collect(
     origin: previous
       ? previous.origin
       : (origin ?? { starter: '初始伙伴', capture: '捕捉', hatch: '精元孵化' }[source]),
+    ...(previous?.lastStarter && { lastStarter: previous.lastStarter }),
     best,
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],
     hidden: [...new Set([...(previous?.hidden ?? []), ...(pet.hidden ? [pet.hidden] : [])])],

@@ -608,7 +608,7 @@ function checkSchedules(
     for (const form of g.forms) assert(world.name(form), 'Missing species name: ' + form)
   }
   for (const family of verifyInvitations(content)) encounters.add(family)
-  const unavailable = content.families.filter(f => !f.egg && !encounters.has(f.id))
+  const unavailable = content.families.filter(f => (!f.egg || f.egg.requiresCollection) && !encounters.has(f.id))
   const noOpener = content.families.filter(
     f => !content.index.getSpecies(f.starter).learnable_skills.some(s => !s.hidden && s.level <= world.spec.startLevel),
   )
@@ -665,6 +665,8 @@ async function main(root: string) {
     const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
     const pack = standardPack({
       purgatoryGroups: await readPurgatoryGroups(root),
+      eggPools: await readFile(new URL('../packages/expedition/egg-pools.yaml', import.meta.url), 'utf8'),
+      departureCosts: await readFile(new URL('../packages/expedition/departure-costs.yaml', import.meta.url), 'utf8'),
       baseGroups: JSON.parse(
         await readFile(new URL('../packs/base/dist/content-groups.json', import.meta.url), 'utf8'),
       ),

@@ -9,7 +9,7 @@ import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
-import { count, id } from './profile/eggs'
+import { count, egg, hatchWins, id } from './profile/eggs'
 import { standardLength, campaignSchema, runSchema, type Campaign, type Member } from './run/state'
 import { departureCost } from './profile/progression'
 
@@ -80,8 +80,12 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
   }
   validateOriginalTrials(content, profile)
   for (const note of profile.discoveries ?? []) if (!content.forSpecies(note.species)) throw Error('Unknown discovery')
-  for (const egg of profile.eggs)
-    if (egg.target && content.family(egg.target).egg?.tier !== egg.tier) throw Error('Invalid egg target')
+  for (const egg of profile.eggs) {
+    if (!egg.target) continue
+    const offer = content.family(egg.target).egg
+    if (offer?.tier !== egg.tier || (offer.requiresCollection && !profile.collection[egg.target]))
+      throw Error('Invalid egg target')
+  }
   for (const record of profile.history) {
     if (record.serial >= attempts || record.starters.some(key => !profile.collection[key]))
       throw Error('Invalid expedition history')
@@ -296,7 +300,7 @@ export function selectExpedition(save: Checkpoint, serial: number | null) {
 // sessions and validate every retained record against the current content.
 const legacyCheckpoint = checkpoint.extend({
   campaign: campaignSchema.extend({
-    profile: z.looseObject({ history: z.array(z.unknown()).default([]) }),
+    profile: z.looseObject({ eggs: z.array(egg), history: z.array(z.unknown()).default([]) }),
     run: z.unknown().nullable(),
   }),
   parked: z
@@ -319,6 +323,15 @@ export function readCheckpoint(
 
   const old = legacyCheckpoint.parse(input)
   const { profile, attempts, run } = old.campaign
+  // Keep the promised family and never extend incubation when a candy egg changes tier.
+  for (const egg of profile.eggs) {
+    if (egg.source !== 'candy' || !egg.target) continue
+    const offer = content.family(egg.target).egg
+    if (offer && egg.tier !== offer.tier) {
+      egg.tier = offer.tier
+      egg.remaining = Math.min(egg.remaining, hatchWins[offer.tier])
+    }
+  }
   const losses = new Set<MigrationLoss>()
   const base = { ...old, revision: content.revision, battle: undefined, parked: undefined }
   const readProfile = (history: unknown[]) =>

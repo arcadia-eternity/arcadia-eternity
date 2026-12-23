@@ -310,8 +310,9 @@ export const invasion: RoadEvent = {
       ),
       recruit: phantom,
       optional: true,
-      detail:
-        '影灵兽钻进了树根。追踪并战胜它可招募。影钩 0/16 · 命中它时 +1，4 钩可夺取强化。追踪后换入每钩受 50 点伤害',
+      // PetConfig dictionary 2561 identifies the apparition as the guide.
+      detail: '树根下伸出一只手。「叫我引路者就好。」你低头一看，自己的影子已经牵住了它。',
+      acceptDetail: '影灵兽受击时会生成影钩 · 战胜后可招募',
     }
     const pursue = accept('rescue', '循影救援', rescue, chase)
     const sever = accept('sever', '斩断影线，只救湖畔', rescue)

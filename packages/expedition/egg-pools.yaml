@@ -1,0 +1,205 @@
+# 每条进化线只列初始形态。未列出的新精灵必须先指定蛋池。
+# requiresCollection 表示必须先收集该进化线，适用于任意档位。
+
+tiers:
+  # 普通 · 各地常见野生精灵
+  common:
+    - pet_fala # 法拉、法娜、法伊娜
+    - pet_xiaoxiaokui # 小小葵、呆呆葵、笑笑葵
+    - pet_xiaoshugen # 小树根、树根使者
+    - pet_anke # 安可、安亚、安迷亚
+    - pet_lanmiao # 蓝喵、蓝虎鲸
+    - pet_youni # 尤尼、乔尼
+    - pet_xiaoyanfu # 小岩浮、大角岩浮、大将岩浮
+    - pet_xiaochitun # 小赤豚、赤焰兽
+    - pet_jiujiu # 啾啾、维尼啾啾、卡顿啾啾
+    - pet_daerhou # 大耳猴、拳套猴、长臂猴
+    - pet_xijie # 希捷、希捷特
+    - pet_tangni # 汤尼、泰尼、鲁尼
+    - pet_gexike # 格西克、格尔西克
+    - pet_zhikejji # 稚壳鸡、酷壳鸡、蛋壳鸡
+    - pet_yingguangdie # 荧光蝶、幻彩蝶
+    - pet_sanyanxie # 三眼蝎、三眼石蝎
+    - pet_yilu # 伊露、伊露辛
+    - pet_chilunying # 齿轮鹰、呆目齿轮鹰
+    - pet_taimu # 泰姆、泰姆尔
+    - pet_wuda # 乌达、乌古达
+    - pet_dongqigui # 冻气龟、寒冰龟
+    - pet_duoli # 多利、多普利
+    - pet_saobatou # 扫把头、梅花头、爆炸头
+    - pet_pige # 皮格、皮皮格
+    - pet_huanhuan # 浣浣、浣狸
+    - pet_fenfen # 芬芬、蕾芬、葛蕾芬
+    - pet_sasa # 萨萨、萨伯、萨伯尔
+    - pet_dudu # 嘟嘟、卡顿嘟嘟
+    - pet_shifeng # 石蜂、碎晶蜂
+    - pet_tiaotiaoshu # 跳跳鼠、蹦蹦鼠
+    - pet_pangpang # 胖胖、胖胖沱
+    - pet_boli # 波利、怪笑波利
+    - pet_xiaojie # 小结、大关
+    - pet_lulu # 鲁鲁、鲁卜利、鲁卜哈利
+    - pet_dayandujiao # 大眼独角、硬壳独角、重甲独角
+    - pet_mimi # 米米、米奇林
+    - pet_atongtie # 阿童铁、阿童钢
+    - pet_qiuding # 丘丁、丘吉
+    - pet_badu # 巴度、巴多
+    - pet_moumou # 哞哞、哞哞王
+    - pet_leijin # 雷金、雷金纳德
+    - pet_fuge # 弗格、弗格斯
+    - pet_shixianggui # 石像鬼、石像魔
+    - pet_minuo # 米诺、米诺诺、米诺陶尔
+    - pet_haite # 海特、海特尔
+    - pet_moke # 莫克、斯莫克
+    - pet_bogu # 卜古、卜古塔
+    - pet_aoluo # 奥罗、奥罗尔、奥罗吉尔
+    - pet_lanji # 兰吉、兰吉尔
+    - pet_ruike # 瑞克、瑞克克
+    - pet_bifu # 碧芙、碧芙莱
+    - pet_timu # 缇姆、斯缇姆
+    - pet_lumu # 路姆、利路姆
+    - pet_haixiaokui # 海小葵、海葵
+    - pet_gulu # 咕噜、咕噜姆
+    - pet_bajiaohou # 芭蕉猴、火爆猴
+    - pet_xingxiaopiao # 星小瓢、七星瓢
+    - pet_dimu # 蒂姆、蒂姆森
+
+  # 稀有 · 地区珍稀精灵、节庆和主题活动伙伴
+  rare:
+    - pet_xiaoba # 小巴、巴图
+    - pet_fengyong # 蜂蛹、幼蜂、青蜂
+    - pet_qilu # 奇鲁、库奇鲁
+    - pet_gusi # 古斯、古加罗、古加罗斯
+    - pet_shuimodian # 水墨点点、水墨飞马
+    - pet_xiaoyuetu # 晓月兔、拂晓兔
+    - pet_duomo # 多摩、多摩桑
+    - pet_abao # 阿宝、阿财
+    - pet_salan # 萨兰、萨兰古尔
+    - pet_niuniu # 牛牛、牛顿
+    - pet_dada # 达达、达克尔、达克拉尔
+    - pet_aika # 埃卡、埃卡维特
+    - pet_shasha # 砂砂、砂吉塔
+    - pet_tuntun # 豚豚、冰湖豚、冰川豚
+    - pet_hema # 荷玛、荷依米
+    - pet_abu # 阿布、阿布布
+    - pet_huohuali # 火花鲤、火花仔、火花兽
+    - pet_qiaoba # 乔巴、托尼乔巴
+    - pet_azi # 阿紫、紫电
+    - pet_yinji # 因吉、因加洛、因卡斯特
+    - pet_xiaoxiaoemo # 小小恶魔、小恶魔
+    - pet_feide # 费德、费德提克
+    - pet_nuoji # 诺基、诺基博
+    - pet_kaise # 凯瑟、凯瑟琳
+    - pet_kelipu # 克里普、克里普特
+    - pet_aisa # 艾萨、艾萨卡
+    - pet_langpu # 朗普、威朗普
+    - pet_fula # 芙拉、芙拉伦斯
+    - pet_anji # 安吉、安吉丽塔
+    - pet_weiwei # 维维、维克多
+    - pet_zhanmu # 詹姆、詹姆斯
+    - pet_mila # 米拉、帕米拉、帕帕米拉
+    - pet_babo # 巴博、巴博萨
+    - pet_kali # 卡里、卡里亚
+    - pet_niao # 尼奥、尼奥祖
+    - pet_loulan # 楼兰、楼兰斯
+    - pet_hongwei # 红尾、赤绒尾
+    - pet_xiongji # 熊吉、熊武郎
+    - pet_biqiu # 比丘、塔比丘
+    - pet_laika # 莱卡、莱卡斯、莱卡斯昂
+    - pet_xiaoma # 小马、神笔马良
+    - pet_xiaoxiang # 小橡、橡皮神君
+    - pet_nangua # 南瓜、南瓜怪
+    - pet_xiuxiu_344 # 绣绣、绣爪、绣狮
+    - pet_safu # 萨弗、萨弗拉
+    - pet_kaka # 咔咔、咔斯奇
+    - pet_jinli # 锦鲤、鲤鱼王
+    - pet_pade # 帕德、雷奥帕德
+    - pet_yuemi # 约咪、约咪娅
+    - pet_semi # 瑟咪、瑟咪娅
+    - pet_huayan # 花焰、烟花焰
+    - pet_hetong # 河童、绿纹河童
+    - pet_balusi # 巴鲁斯、巴鲁金斯
+    - pet_kangkang # 康康、康特
+    - pet_anyuetu # 暗月兔、薄暮兔
+    - pet_baoxiaozong # 包小粽、包芯粽
+    - pet_dayanzai # 大眼仔
+    - pet_maoguai # 毛怪
+
+  # 史诗 · 地区首领、代表性剧情伙伴与挑战精灵
+  epic:
+    # 跑车龙
+    - pet_leike # 雷克、雷克斯、雷克萨斯
+    - pet_yingfei # 英菲、英菲迪、英菲尼迪
+    - pet_masha # 玛莎、玛莎蒂、玛莎拉蒂
+    - pet_lanbo # 兰博、兰博尼、兰博基尼
+    - pet_shajie # 沙捷、暴捷、保时捷
+    - pet_lafa # 拉法、拉利、法拉利
+
+    - pet_kate # 卡特、卡特罗
+    - pet_kaluo # 卡罗、卡罗特
+    - pet_buer # 布尔、布鲁托
+    - pet_aka # 阿卡、阿卡纳斯
+    - pet_huoke # 霍克、霍克努尔
+    - pet_maimaizi # 麦麦籽、麦麦头、麦麦迪
+    - pet_yite # 伊特、风伊特、电伊特、冰伊特、暗伊特、光伊特、飞伊特、沙伊特、虫伊特、地伊特、龙伊特、超伊特、神伊特、特伊特、草伊特、水伊特、火伊特、战伊特
+    - pet_mogu # 莫古、巨锤莫古
+    - pet_shazhihe # 沙之鹤、沙皇鸟
+    - pet_feiya # 菲亚、菲亚斯
+    - pet_nigu # 尼古、尼禄、尼古拉斯
+    - pet_pala # 帕拉、帕拉丁
+    - pet_niya # 尼娅、卡尼娅
+    - pet_kadunjiujiu_171 # 卡顿啾啾
+    - pet_mika # 米咔
+    - pet_sisi # 斯嘶、渡鸦之首
+    - pet_kala # 卡拉、卡拉尔
+    - pet_teluyi # 特鲁伊
+    - pet_kaduo # 卡多、卡多斯
+    - pet_nana # 娜娜、丽芙娜迦
+    - pet_yide # 伊德、佛洛依德
+    - pet_tana # 塔纳、塔纳托斯
+    - pet_aodaili # 奥黛丽
+    - pet_heben # 赫本
+    - pet_shuiyuansu # 水元素
+    - pet_huoyuansu # 火元素
+    - pet_caoyuansu # 草元素
+    - pet_youming # 幽冥、翅翼幽冥、幻翼幽冥
+    - pet_ailisi # 爱丽斯
+    - pet_tete # 特特、特米、特米提
+    - pet_fanni # 梵尼、梵尔尼
+    - pet_fenni # 芬尼、芬尼斯、芬尼斯蒂
+    - pet_salaier # 撒莱尔
+    - { starter: pet_ailu, requiresCollection: true } # 埃鲁、埃鲁达克
+    - { starter: pet_aixi, requiresCollection: true } # 艾希、艾丽希斯
+    - { starter: pet_linna, requiresCollection: true } # 琳娜、卡特琳娜
+    - { starter: pet_naipu, requiresCollection: true } # 耐普、耐普图隆
+    - { starter: seven-purgatories-community:pet_momo, requiresCollection: true } # 莫莫、莫利、莫利亚
+    - { starter: seven-purgatories-community:pet_buli, requiresCollection: true } # 布里、布里米、布里米亚
+    - { starter: seven-purgatories-community:pet_lili, requiresCollection: true } # 莉莉、莉塔、伊莉塔
+    - { starter: seven-purgatories-community:pet_taina, requiresCollection: true } # 泰纳、泰瑞纳、泰瑞纳斯
+    - { starter: seven-purgatories-community:pet_aier, requiresCollection: true } # 埃尔、埃尔萨斯、埃尔斯
+    - { starter: seven-purgatories-community:pet_hanni, requiresCollection: true } # 汉尼、汉尼拔、汉尼斯
+    - { starter: seven-purgatories-community:pet_yili, requiresCollection: true } # 伊利、伊利丹、伊利普
+
+  # 传说
+  legendary:
+    - pet_yuandan # 元蛋、麒麟、闪电麒麟
+    - { starter: northern-spirit-beasts-community:pet_mulingshou, requiresCollection: true } # 目灵兽
+    - { starter: northern-spirit-beasts-community:pet_mailingshou, requiresCollection: true } # 脉灵兽
+    - { starter: northern-spirit-beasts-community:pet_huanlingshou, requiresCollection: true } # 幻灵兽
+    - { starter: northern-spirit-beasts-community:pet_qinlingshou, requiresCollection: true } # 沁灵兽
+    - { starter: northern-spirit-beasts-community:pet_zhaolingshou, requiresCollection: true } # 爪灵兽
+    - { starter: northern-spirit-beasts-community:pet_yuelingshou, requiresCollection: true } # 月灵兽
+    - { starter: northern-spirit-beasts-community:pet_yilingshou, requiresCollection: true } # 翼灵兽
+    - { starter: southern-soul-beasts-community:pet_tonghunshou, requiresCollection: true } # 瞳魂兽
+    - { starter: southern-soul-beasts-community:pet_shihunshou, requiresCollection: true } # 蚀魂兽
+    - { starter: southern-soul-beasts-community:pet_yuanhunshou, requiresCollection: true } # 原魂兽
+    - { starter: pet_leiyi, requiresCollection: true } # 雷伊
+    - { starter: pet_kaisa, requiresCollection: true } # 凯萨
+    - { starter: pet_sadan, requiresCollection: true } # 撒旦
+    - { starter: expedition-phantom:pet_yinglingdehuanshi, requiresCollection: true } # 影灵的幻视
+    - { starter: joseph-community:pet_yuese, requiresCollection: true } # 约瑟
+
+  # 特殊 · 初始三伙伴
+  special:
+    - pet_dilan # 迪兰、迪迪兰、迪兰特
+    - pet_xiuxiu # 休咻、休伊尔、休罗斯
+    - pet_laao # 拉奥、拉奥苗、拉奥叶

@@ -39,7 +39,7 @@ const royal: [string, SkillTrial][] = [
     exclusive: true,
     participants: true,
     learners: ['joseph-community:pet_yuese'],
-    hint: '约瑟佩戴王者纹章击败' + label + '系对手',
+    hint: '佩戴王者纹章击败' + label + '系对手',
     accepts: (m, e, { content, facts }) =>
       m.emblem === 'joseph-community:mark_emblem_wangzhe' &&
       !!facts
@@ -69,7 +69,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_tongganyindiao',
     {
       learners: ['pet_duopuli'],
-      hint: '多普利首发，再由多摩或多摩桑换入击败对手',
+      hint: '首发，再由多摩或多摩桑换入击败对手',
       exclusive: true,
       participants: true,
       accepts: (member, _, { run, facts }) =>
@@ -84,7 +84,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_binghuzhiwu',
     {
       learners: ['pet_duopuli'],
-      hint: '多摩或多摩桑首发，再由多普利换入击败对手',
+      hint: '多摩或多摩桑首发，再换入击败对手',
       exclusive: true,
       participants: true,
       accepts: (member, _, { run, facts }) =>
@@ -96,7 +96,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_xiezuojieli',
     {
       learners: ['pet_ailudake'],
-      hint: '埃鲁达克在同一战换入至少 3 次',
+      hint: '在同一战换入至少 3 次',
       exclusive: true,
       participants: true,
       accepts: (member, _, { facts }) => (facts.find(f => f.member === member.id)?.switchedIn ?? 0) >= 3,
@@ -106,7 +106,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_mingwangmieshi',
     {
       learners: ['pet_sadan'],
-      hint: '撒旦本局参战并获胜 30 次',
+      hint: '本局参战并获胜 30 次',
       exclusive: true,
       participants: true,
       progress: { kind: 'victories', goal: 30 },
@@ -128,7 +128,7 @@ export const trialRules = new Map<string, SkillTrial>([
     {
       learners: ['pet_kateluo', 'pet_kaluote'],
       teamForms: ['pet_kateluo', 'pet_kaluote'],
-      hint: '远征适配 · 同一战中卡特罗、卡罗特各施放一次必杀并取胜',
+      hint: '同一战中卡特罗、卡罗特各施放一次必杀并取胜',
       exclusive: true,
       participants: true,
       accepts: (member, _, { run, facts, content }) =>
@@ -148,7 +148,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_lingdangshouhu',
     {
       learners: ['pet_acai'],
-      hint: '阿财使用长鸣不止累计 10 次',
+      hint: '使用长鸣不止累计 10 次',
       exclusive: true,
       participants: true,
       progress: { kind: 'casts', id: 'skill_changmingbuzhi', goal: 10 },
@@ -159,7 +159,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_yitedaluandou',
     {
       learners: ['pet_zhanyite'],
-      hint: '以战伊特在场通过终章守关战',
+      hint: '在场通过终章守关战',
       exclusive: true,
       accepts: (_, e) => e.kind === 'champion',
     },
@@ -168,7 +168,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_jishuichuanliu',
     {
       learners: ['pet_akanasi'],
-      hint: '阿卡纳斯一战消耗 2 层水纹震击，或累计消耗 4 层',
+      hint: '一战消耗 2 层水纹震击，或累计消耗 4 层',
       exclusive: true,
       participants: true,
       progress: { kind: 'spent', id: 'mark_shuiwenzhenji', goal: 4 },
@@ -179,7 +179,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_ruodianbiaoji',
     {
       learners: ['pet_dilante'],
-      hint: '迪兰特累计消耗 4 层弱点记号，也可由稀有隐技蛋获得',
+      hint: '累计消耗 4 层弱点记号',
       participants: true,
       progress: { kind: 'spent', id: 'mark_ruodianjihao', goal: 4 },
       accepts: (_, __, ctx) => ctx.total >= 4,
@@ -189,7 +189,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_dixiulazhinu',
     {
       learners: ['pet_dilante', 'pet_xiuluosi', 'pet_laaoye'],
-      hint: '远征适配 · 三主宠同场出战首领战，由该伙伴用必杀击败最后一名对手',
+      hint: '三主宠同场出战首领战，由该伙伴用必杀击败最后一名对手',
       exclusive: true,
       accepts(member, encounter, ctx) {
         if (!['leader', 'champion', 'final'].includes(encounter.kind) || !climax(member, ctx)) return false
@@ -206,7 +206,7 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_yazhi',
     {
       learners: ['pet_akanasi'],
-      hint: '阿卡纳斯用反射水盾反弹击败对手',
+      hint: '用反射水盾反弹击败对手',
       exclusive: true,
       participants: true,
       accepts(member, _, { facts }) {

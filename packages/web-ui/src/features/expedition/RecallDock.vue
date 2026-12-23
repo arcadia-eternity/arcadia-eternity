@@ -14,14 +14,15 @@ const title = computed(
     panel.value.member.name + (transfer.value ? ' · 学习队友招式' : ' · 回忆招式（' + panel.value.remaining + ' 次）'),
 )
 const open = ref(true)
-function closeEditor() {
+function back() {
+  if (props.current.run.recall?.pending) return apply(panel.value.stop())
   open.value = false
 }
 function apply(action: Parameters<typeof panel.value.actions.execute>[0]) {
   const { actions } = panel.value
   if (!actions.canExecute(action)) return
   actions.execute(action)
-  closeEditor()
+  open.value = false
   emit('change', actions.checkpoint.state)
 }
 </script>
@@ -30,7 +31,7 @@ function apply(action: Parameters<typeof panel.value.actions.execute>[0]) {
   <section class="exp-dock recall-dock" :aria-label="title">
     <button type="button" @click="open = true">{{ title }}</button>
     <button type="button" @click="apply(panel.stop())">{{ transfer ? '放弃传授（消耗道具）' : '结束回忆' }}</button>
-    <ExpeditionSelection v-if="open" :title="title" @close="closeEditor">
+    <ExpeditionSelection v-if="open" :title="title" @close="back">
       <ExpeditionBag :run="current.run" :member="panel.member" locked>
         <BagMoves
           :content="content"

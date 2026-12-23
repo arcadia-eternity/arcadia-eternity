@@ -63,7 +63,7 @@
     - 6
   sureHit: false
   effect:
-    - effect_skill_raise_self_atk_1_stage_on_miss
+    - effect_skill_raise_self_atk_1_stage_50_percent_per_miss
 - id: skill_yuanshinuhou
   element: Normal
   category: Special

@@ -4,7 +4,8 @@ import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
-import { refreshMarket } from '../rewards/market'
+import { consumeEventMushroom } from '../world/events'
+import { marketWindow, refreshMarket } from '../rewards/market'
 import type { Reward } from '../rewards/catalog'
 import { identity } from '../run/party'
 import type { Journey } from '../run/state'
@@ -107,6 +108,15 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
     'recall.learn',
     z.tuple([id, id.nullable()]),
     (state: Journey, move, old): Journey => {
+      if (recall.pending) {
+        const base = finish(state)
+        state =
+          typeof recall.pending === 'string'
+            ? marketWindow(content, base).consumeMushroom(recall.pending, member.id)
+            : consumeEventMushroom(content, base, recall.pending)
+        if (state.run.recall?.member !== member.id || state.run.recall.remaining !== recall.remaining)
+          throw Error('Invalid recall')
+      }
       const next = adjustMoves(content.index, member, old ?? undefined, move)!
       if (recall.transfer) next.taught = [...(member.taught ?? []), move]
       const changed = refreshMarket(content, {

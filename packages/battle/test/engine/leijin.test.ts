@@ -39,3 +39,20 @@ it('reduces the cost of both rage buffs and applies their independent end-of-rou
   waitTurn(battle)
   expect(owner.currentRage).toBe(25 + owner.activePet.stat.ragePerTurn)
 })
+
+it('疯狂乱打每次未命中独立判定，同次使用可多次强化', () => {
+  const skill = 'skill_fengkuangluanda'
+  const { battle, owner, use } = petBattle('pet_leijinnade', [skill])
+  const stages = () => owner.activePet.marks.find(mark => mark.baseId === 'stat_stage_atk_up')?.stack ?? 0
+  const draw = vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  use(skill, owner, false)
+  expect(stages()).toBe(0)
+
+  draw.mockClear().mockReturnValue(0.49)
+  const cast = use(skill, owner, false)
+  expect(cast.multihitResult).toBeGreaterThan(1)
+  expect(stages()).toBe(cast.multihitResult)
+  expect(draw).toHaveBeenCalledTimes(cast.multihitResult * 2)
+  use(skill)
+  expect(stages()).toBe(cast.multihitResult)
+})

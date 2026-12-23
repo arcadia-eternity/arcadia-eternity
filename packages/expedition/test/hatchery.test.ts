@@ -146,7 +146,12 @@ it('validates base family ownership, trial exclusivity and loaded references bef
 it('checks both collection coverage and mandatory families before unlocking a finale, with no egg bypass', () => {
   const gate = { minimum: 2, roster: ['dilan', 'xiuxiu', 'laao'], required: ['buer'] }
   const families = config.families.map(f => (f.id === 'sadan' ? { ...f, finale: gate } : f))
-  const game = registerExpedition(index, groups, { ...config, families })
+  const game = registerExpedition(index, groups, {
+    ...config,
+    families: families.map(f =>
+      f.id === 'sadan' ? { ...f, egg: { tier: 'legendary', requiresCollection: true, weight: 1, candy: 5 } } : f,
+    ),
+  })
   const boss = game.family('sadan')
   const before = collect(game, fresh(), { ...dilan, family: 'xiuxiu' }, 'capture')
   expect(game.canCapture(boss, before, 'final')).toBe(false)
@@ -155,10 +160,39 @@ it('checks both collection coverage and mandatory families before unlocking a fi
   expect(game.canCapture(boss, ready, 'final')).toBe(true)
   expect(game.canCapture(boss, ready, 'wild')).toBe(false)
   expect(() => collect(game, ready, { ...dilan, family: 'sadan' }, 'hatch')).toThrow()
+  const caught = collect(game, ready, { ...dilan, family: 'sadan' }, 'capture')
+  expect(collect(game, caught, { ...dilan, family: 'sadan' }, 'hatch').collection.sadan.hatched).toBe(1)
   expect(() =>
     registerExpedition(index, groups, {
       ...config,
       families: families.map(f => (f.id === 'sadan' ? { ...f, egg: { tier: 'legendary', weight: 1, candy: 5 } } : f)),
     }),
   ).toThrow()
+})
+
+it('opens random and featured legendary slots only after collecting each gated family', () => {
+  const gated = registerExpedition(index, groups, {
+    ...config,
+    families: config.families.map(f =>
+      f.id === 'maoguai' ? { ...f, egg: { ...f.egg!, requiresCollection: true } } : f,
+    ),
+  })
+  const machine = createHatchery(gated)
+  const locked = { ...fresh(), duplicates: { ...zeroPity(), legendary: 9 } }
+  const unlocked = collect(gated, locked, { ...dilan, family: 'maoguai' }, 'capture')
+  const rotation = (p: typeof locked) => [0, 1].map(day => machine.banner(day, p))
+  expect(rotation(locked)).toEqual(['lanmiao', 'lanmiao'])
+  expect(rotation(unlocked)).toContain('maoguai')
+  const results = (p: typeof locked) =>
+    new Set(
+      Array.from(
+        { length: 50 },
+        (_, serial) =>
+          machine.victory({ ...p, eggs: [{ tier: 'legendary', serial, remaining: 1, source: 'moves' }] }).hatched[0]
+            .family,
+      ),
+    )
+  expect(results(locked)).toEqual(new Set(['lanmiao']))
+  expect(results({ ...unlocked, duplicates: zeroPity() })).toEqual(new Set(['lanmiao', 'maoguai']))
+  expect(() => collect(gated, locked, { ...dilan, family: 'maoguai' }, 'hatch')).toThrow()
 })

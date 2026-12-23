@@ -1,5 +1,29 @@
 # Changelog
 
+## [7.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.7.0...arcadia-eternity-v7.8.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **expedition:** 使用性格药剂前显示属性加成和减益 ([d0dcf78](https://github.com/arcadia-eternity/arcadia-eternity/commit/d0dcf78977fa33b1646d35ba25fca88e9c255f20))
+* **expedition:** 取消隐技学习形态限制并精简获取说明 ([7e8eab4](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e8eab4f7cc7ba1501a0ca7fc7a53738d894f937))
+* **expedition:** 按获取线配置出发费用并调整精灵定价 ([f066bca](https://github.com/arcadia-eternity/arcadia-eternity/commit/f066bca6219217a813a876945a2d3f670967f989))
+* **expedition:** 按进化线配置精元蛋稀有度并支持首次收集后入池 ([3d280ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d280ff350bcfe36d45433dbad6dac4dcf6228c5))
+* **expedition:** 移除首领意图面板和出招预告 ([7ecdd7c](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ecdd7ce2ad4ce639abd3f2882199f8d18eeaa45))
+* **expedition:** 补充应战前剧情，精简灵兽和首领机制提示 ([40b17c7](https://github.com/arcadia-eternity/arcadia-eternity/commit/40b17c778aebe382a8a9b45478a5c224139abc91))
+* **expedition:** 随存档记住出发配招和性格并在组队时展示属性加减与技能详情 ([fe8bc06](https://github.com/arcadia-eternity/arcadia-eternity/commit/fe8bc066fd087f504c81db34aa4432bb9888f75c))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 支持在手机整备界面轻点查看印记详情 ([0cc0ee1](https://github.com/arcadia-eternity/arcadia-eternity/commit/0cc0ee1da97a34b17b8f46d68139dad42ac251d3))
+* **expedition:** 首次成功回忆招式时才消耗回忆蘑菇 ([8f449d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/8f449d5125cdb7ab79e7b0f34338f23fb9b95294))
+
+
+### 📚 Documentation
+
+* 更新远征终章首领孵化条件 ([a15e940](https://github.com/arcadia-eternity/arcadia-eternity/commit/a15e9404346e820a91a5fe10ec29c782d701c42e))
+
 ## [7.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.6.3...arcadia-eternity-v7.7.0) (2026-12-22)
 
 

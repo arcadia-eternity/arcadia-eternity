@@ -39,6 +39,24 @@ export function merchantSlot(r: Run) {
   return r.wins === rng.nextInt(breaks[chapter] + 1, breaks[chapter + 1] - 1)
 }
 
+const statNames: Record<string, string> = {
+  hp: '体力',
+  atk: '物攻',
+  def: '物防',
+  spa: '特攻',
+  spd: '特防',
+  spe: '速度',
+}
+
+function natureDetail(multipliers: Readonly<Record<string, number>>) {
+  const changes = Object.entries(statNames)
+    .map(([stat, name]) => ({ name, percent: Math.round(((multipliers[stat] ?? 1) - 1) * 10000) / 100 }))
+    .filter(({ percent }) => percent !== 0)
+    .sort((a, b) => b.percent - a.percent)
+    .map(({ name, percent }) => name + (percent > 0 ? ' +' : ' ') + percent + '%')
+  return changes.join('、') || '性格无属性加减'
+}
+
 export function specialtyItems(
   natures: readonly { id: string; multipliers: Readonly<Record<string, number>> }[],
   emblem: Reward,
@@ -50,6 +68,7 @@ export function specialtyItems(
     nature,
     category: 'nature',
     title: '性格药剂',
+    detail: natureDetail(multipliers),
     rarity: Object.values(multipliers).filter(value => value > 1).length >= 2 ? 'legendary' : 'rare',
     counterOnly: Object.values(multipliers).every(value => value === 1),
     targets: r => r.team.filter(m => m.nature !== nature).map(m => m.id),

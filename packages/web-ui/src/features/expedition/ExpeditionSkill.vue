@@ -14,7 +14,7 @@ import { skillName, skillUpgrades } from './labels'
 
 const props = defineProps<{
   content: ExpeditionContent
-  member: Member
+  member?: Member
   move: string
   replacing?: string
   largeIcon?: boolean
@@ -23,7 +23,7 @@ const props = defineProps<{
 const data = useGameDataStore()
 const skill = computed(() => props.content.index.getSkill(props.move))
 const owner = computed(() =>
-  props.replacing === undefined
+  !props.member || props.replacing === undefined
     ? props.member
     : {
         ...props.member,
@@ -32,7 +32,9 @@ const owner = computed(() =>
           : [...props.member.skills, props.move],
       },
 )
-const value = computed(() => props.preview ?? props.content.rewards.preview?.(owner.value, props.move) ?? skill.value)
+const value = computed(
+  () => props.preview ?? (owner.value && props.content.rewards.preview?.(owner.value, props.move)) ?? skill.value,
+)
 const description = computed(() => i18next.t(props.move + '.description', { ns: 'skill', defaultValue: '' }))
 const element = computed(() => gameplayName('element', skill.value.element, data.getElement(skill.value.element)?.name))
 const category = computed(() =>
@@ -63,7 +65,7 @@ const category = computed(() =>
       :fallback="description"
       :context="{ skill: { ...skill, ...value } }"
     />
-    <span v-for="id in skillUpgrades(member, move)" :key="id" class="skill-upgrade">
+    <span v-for="id in member ? skillUpgrades(member, move) : []" :key="id" class="skill-upgrade">
       <MagicStick aria-hidden="true" />
       <ItemIcon :icon="rewardIcon(id, content.rewards.item(id).gem?.family)" />
       {{ content.rewards.item(id).title }} · {{ content.rewards.item(id).detail }}

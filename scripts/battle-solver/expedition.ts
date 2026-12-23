@@ -63,6 +63,11 @@ export async function withExpeditionSolver<T>(
       const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
       const pack = standardPack({
         purgatoryGroups: await readPurgatoryGroups(root),
+        eggPools: await readFile(new URL('../../packages/expedition/egg-pools.yaml', import.meta.url), 'utf8'),
+        departureCosts: await readFile(
+          new URL('../../packages/expedition/departure-costs.yaml', import.meta.url),
+          'utf8',
+        ),
         baseGroups: JSON.parse(
           await readFile(new URL('../../packs/base/dist/content-groups.json', import.meta.url), 'utf8'),
         ),

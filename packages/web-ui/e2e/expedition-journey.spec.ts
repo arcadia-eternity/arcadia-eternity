@@ -82,6 +82,19 @@ test('a full collection keeps the team visible while finding starters on desktop
   await page.goto('/expedition')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('组建队伍').click({ timeout: 45000 })
+  const nature = page.getByRole('combobox', { name: '性格' })
+  await expect(nature).toContainText('特攻↑ 物攻↓')
+  const move = button('淹没')
+  const equipped = await move.getAttribute('aria-pressed')
+  await move.hover()
+  const detail = page.locator('.move-detail')
+  await expect(detail).toContainText('怒耗')
+  await button('淹没详情').click()
+  await detail.getByText('溺水').hover()
+  await expect(page.getByRole('tooltip')).toContainText('最大体力')
+  await expect(move).toHaveAttribute('aria-pressed', equipped!)
+  await button('淹没详情').click()
+  await expect(detail).toHaveCount(0)
   const roster = page.getByRole('group', { name: '已收集精灵' })
   const entries = roster.getByRole('button')
   await expect(entries).toHaveCount(total)
@@ -92,6 +105,23 @@ test('a full collection keeps the team visible while finding starters on desktop
   await expect(entries.last()).toHaveAttribute('aria-pressed', 'true')
   await expect(button('出发')).toBeInViewport()
   await page.setViewportSize({ width: 390, height: 844 })
+  await roster.locator('[data-family="dilan"]').click()
+  const touch = await page.context().newCDPSession(page)
+  const tap = async (target: ReturnType<typeof button>) => {
+    await target.scrollIntoViewIfNeeded()
+    const box = (await target.boundingBox())!
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await tap(button('淹没详情'))
+  await expect(detail).toBeInViewport()
+  await tap(detail.getByText('溺水'))
+  await expect(page.getByRole('tooltip')).toContainText('最大体力')
+  await expect(move).toHaveAttribute('aria-pressed', equipped!)
+  await touch.detach()
   const search = page.getByRole('searchbox', { name: '搜索精灵' })
   await search.fill('迪兰特')
   await expect(entries).toHaveCount(1)
@@ -128,7 +158,7 @@ test('scanner reveals the finale opponent before battle', async ({ page }) => {
 })
 
 for (const story of ['joseph', 'satan'] as const)
-  test('renders the finale scenery and battle warning from a fixed checkpoint ' + story, async ({ page }) => {
+  test('renders the finale without revealing the next move ' + story, async ({ page }) => {
     test.setTimeout(90_000)
     if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
     await page.goto('/local-battle')
@@ -145,11 +175,9 @@ for (const story of ['joseph', 'satan'] as const)
     await expect(finale).not.toContainText('约瑟')
     await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
     await page.getByRole('button', { name: '下一战', exact: true }).click()
-    await expect(page.locator('.boss-signal')).toContainText(story === 'joseph' ? '精灵王' : '七宗炼狱', {
-      timeout: 45_000,
-    })
-    await expect(page.locator('.boss-signal')).toContainText(/预告 · [一-龥]+/)
-    await expect(page.locator('.boss-signal')).toBeInViewport()
+    await expect(page.locator('[data-skill-base-id]:enabled').first()).toBeVisible({ timeout: 45_000 })
+    await expect(page.locator('.boss-signal')).toHaveCount(0)
+    await expect(page.getByText(/预告 ·/)).toHaveCount(0)
     await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
   })
 
@@ -524,6 +552,13 @@ test('the camp mushroom opens the recall editor and returns to the route', async
     .click()
   const editor = page.getByRole('dialog', { name: '迪兰 · 回忆招式（1 次）', exact: true })
   await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: /返回/ }).first().click()
+  await expect(camp).toBeVisible()
+  await camp
+    .getByRole('button', { name: /使用回忆蘑菇/ })
+    .first()
+    .click()
+  await expect(editor).toBeVisible()
   await editor.locator('.candidates button').first().click()
   await editor.locator('.slots button:enabled').first().click()
   await editor.getByRole('button', { name: /确认回忆|用 .* 替换/ }).click()
@@ -656,8 +691,7 @@ test('Phoenix Cup restores the shared wreath before the final on mobile', async 
   await expect(dialogue).toBeHidden()
 })
 
-test('preparation shows skill mark details inside the modal', async ({ page }) => {
-  test.setTimeout(90000)
+async function openBurnDetailsFixture(page: Page) {
   await prepareLocalBattle(page)
   await page.goto('/local-battle')
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
@@ -670,6 +704,12 @@ test('preparation shows skill mark details inside the modal', async ({ page }) =
   await page.getByRole('button', { name: '整备队伍', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '整备队伍' })
   const burn = dialog.locator('[data-description-kind]').filter({ hasText: '烧伤' }).first()
+  return { dialog, burn }
+}
+
+test('preparation shows skill mark details inside the modal', async ({ page }) => {
+  test.setTimeout(90000)
+  const { dialog, burn } = await openBurnDetailsFixture(page)
   await burn.hover()
   const tooltip = dialog.getByRole('tooltip').filter({ hasText: '每回合失去最大体力的1/8' })
   await expect(tooltip).toBeVisible()
@@ -691,4 +731,29 @@ test('preparation shows skill mark details inside the modal', async ({ page }) =
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await touch.detach()
   await expect(tooltip).toBeHidden()
+})
+
+test.describe('touch preparation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } })
+
+  test('tap a skill mark to read its effect', async ({ page }) => {
+    test.setTimeout(90000)
+    const { dialog, burn } = await openBurnDetailsFixture(page)
+    const tooltip = dialog.getByRole('tooltip').filter({ hasText: '每回合失去最大体力的1/8' })
+    const card = dialog
+      .locator('.content-description')
+      .filter({ has: page.getByText('烧伤', { exact: true }) })
+      .first()
+    await card.evaluate(el => el.addEventListener('click', () => el.setAttribute('data-clicked', 'true')))
+    await burn.tap()
+    await expect(tooltip).toBeVisible({ timeout: 3000 })
+    await expect(card).not.toHaveAttribute('data-clicked', 'true')
+    await expect(tooltip).toBeInViewport({ ratio: 1 })
+    await burn.tap()
+    await expect(tooltip).toBeHidden()
+    await burn.tap()
+    await expect(tooltip).toBeVisible()
+    await dialog.getByRole('heading', { name: '整备队伍' }).tap()
+    await expect(tooltip).toBeHidden()
+  })
 })
