@@ -226,3 +226,60 @@ test('automatic review requires an opted-in first release upload and uses its ex
   assert.equal(submit.steps[0].with['artifact-ids'], '${{ inputs.artifact_id || needs.select.outputs.artifact }}')
   assert.equal(submit.steps[0].with['run-id'], '${{ needs.select.outputs.run || github.run_id }}')
 })
+
+test('Toy review retries only transient pre-submit failures with an older backend record', t => {
+  const step = workflow('expedition-toy-submit').jobs.submit.steps.at(-1).run
+  for (const [error, record, calls, status] of [
+    ['upload/part: context deadline exceeded', 'old', 'update mylist update', 0],
+    ['upload/init: timeout', 'new', 'update mylist', 4],
+    ['upload/init: timeout', 'offline', 'update mylist', 4],
+    ['upload/complete: timeout', 'old', 'update mylist', 4],
+    ['upload/part success\nsubmit timeout', 'old', 'update mylist', 4],
+    ['HTTP 403', 'old', 'update mylist', 4],
+  ]) {
+    const dir = mkdtempSync(join(tmpdir(), 'toy-review-'))
+    t.after(() => rmSync(dir, { recursive: true, force: true }))
+    writeFileSync(
+      join(dir, 'toy'),
+      `#!/bin/sh
+echo "$1" >> calls
+echo "private-error $TOY_SESSION_TOKEN" >&2
+if [ "$1" = mylist ]; then
+  [ "$RECORD" != offline ] || exit 3
+  stamp=1
+  if [ "$RECORD" = new ]; then stamp=$(date +%s); fi
+  printf '{"list":[{"id":1,"submit_time":%s,"status":"published","version_id":42}]}\\n' "$stamp"
+elif [ ! -f attempted ]; then
+  touch attempted
+  echo private-output
+  echo "$ERROR" >&2
+  exit 4
+else
+  echo '{"id":1,"status":"pending"}'
+fi
+`,
+      { mode: 0o700 },
+    )
+    const summary = join(dir, 'summary')
+    writeFileSync(summary, '')
+    const result = spawnSync('bash', ['-c', step], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        TOY_ID: '1',
+        TOY_SESSION_TOKEN: 'fixture-secret',
+        RUNNER_TEMP: dir,
+        GITHUB_STEP_SUMMARY: summary,
+        ERROR: error,
+        RECORD: record,
+      },
+    })
+    const log = result.stdout + result.stderr + readFileSync(summary, 'utf8')
+    assert.equal(result.status, status, log)
+    assert.equal(readFileSync(join(dir, 'calls'), 'utf8').trim().split('\n').join(' '), calls)
+    assert.doesNotMatch(log, /private-|fixture-secret/)
+    assert.match(log, error === 'HTTP 403' ? /403/ : /timeout/)
+    if (record === 'new') assert.match(log, /published.*42/)
+  }
+})
