@@ -121,6 +121,7 @@ export const runSchema = z
     wildMoves: z.literal(1).optional(),
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal([1, 2]).optional(),
+    wildNatures: z.literal(1).optional(),
     slotRules: z.literal(1).optional(),
     recall: z
       .strictObject({
@@ -217,10 +218,20 @@ export const runSchema = z
       return false
     return true
   })
+  .transform(run => ({ ...run, lead: run.team[0].id }))
 export type Run = z.infer<typeof runSchema>
-// Lead is the player's preference. A fainted lead keeps its place after revival.
+// Keep lead in saved runs for compatibility. Team order determines the opener.
+export function moveMember(run: Run, id: string, position = 0): Run {
+  const team = [...run.team]
+  const from = team.findIndex(m => m.id === id)
+  if (from < 0 || position < 0 || position >= team.length) throw Error('Invalid team position')
+  const [member] = team.splice(from, 1)
+  team.splice(position, 0, member)
+  return { ...run, team, lead: team[0].id }
+}
+
 export function openingMember(run: Run): Member | undefined {
-  return run.team.find(m => m.id === run.lead && m.hp > 0) ?? run.team.find(m => m.hp > 0)
+  return run.team.find(m => m.hp > 0)
 }
 export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
 export type Campaign = z.infer<typeof campaignSchema>

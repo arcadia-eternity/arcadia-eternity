@@ -354,10 +354,14 @@ export function observeBattle(
       if (stage) {
         const objective = stage.objective
         const completed =
-          objective?.kind !== 'elements' ||
-          objective.elements.every(el =>
-            facts.some(row => row.moves.some(id => content.index.getSkill(id).element === el)),
-          )
+          (objective?.kind !== 'limit' || state.currentTurn <= objective.turns) &&
+          (objective?.kind !== 'protect' ||
+            (carried.team.some(m => m.id === objective.member && m.hp > 0) &&
+              !facts.some(row => row.member === objective.member && row.knockouts))) &&
+          (objective?.kind !== 'elements' ||
+            objective.elements.every(el =>
+              facts.some(row => row.moves.some(id => content.index.getSkill(id).element === el)),
+            ))
         const settled = { ...c, profile, run: { ...next, phase: afterCapture(next) } }
         const earned = completed ? resolveContract(content, c.run, settled) : settled
         profile = discoverHeldItems(earned.profile, earned.run)
@@ -365,7 +369,13 @@ export function observeBattle(
         if (!stage.wild) {
           next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
           if (sources.length) next.report.relics = sources
-          const promised = completed && promisedMember(content, c.run)
+          const contract = c.run.contract
+          const recruit =
+            completed ||
+            (contract &&
+              contract.stages.includes(stage) &&
+              content.events.find(event => event.id === contract.id)?.recruitOnMiss?.(contract.choice))
+          const promised = recruit && promisedMember(content, c.run)
           return {
             campaign: promised
               ? recordCapture(content, { ...earned, profile }, promised, 0, stage.recruitHidden)

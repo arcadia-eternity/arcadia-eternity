@@ -55,6 +55,7 @@ export interface RoadEvent {
   trial?: RegionalTrial
   contracts?: boolean
   once?: string
+  recruitOnMiss?: (choice: string) => boolean
   reward?: (c: Journey, stage: number, def: Stage, content: ExpeditionContent) => Journey
   invitationLabel?: string
   allowNoSlot?: boolean

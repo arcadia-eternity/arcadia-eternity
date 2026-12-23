@@ -96,6 +96,7 @@ export function teamGenerator(content: ExpeditionContent, raw: readonly unknown[
     }
     c.run.team = c.run.team.map(train)
     const [lead, previous] = rng.shuffle([...c.run.team])
+    c.run.team = [lead, ...c.run.team.filter(m => m.id !== lead.id)]
     c.run.lead = lead.id
     c.run.previousLead = previous.id
     c.run.wins = standardLength - 1

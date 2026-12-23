@@ -24,6 +24,7 @@ import {
   type Journey,
 } from '../src'
 import { due, openSlots } from '../src/world/contracts'
+import { guestStories } from '../src/standard/guestStories'
 import { schedule } from '../src/world/schedule'
 import type { RoadEvent, Stage } from '../src/world/events'
 import { config, groups, data, index } from './base'
@@ -69,9 +70,10 @@ const catalog = createContentCatalog(ext.extend(data), ext.revision, ext.effects
   nativeExports: createEffects({ sdk, marks, id: k => k }),
   actions: ext.actions,
 }))
-function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) {
+function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0, wager = false) {
   const event: RoadEvent = {
     id: 'rescue',
+    recruitOnMiss: wager ? guestStories.recruitOnMiss : undefined,
     once: 'outpost',
     contracts: true,
     reward: (c, i) => ({ ...c, run: { ...c.run, coins: c.run.coins + (i + 1) * 17 } }),
@@ -79,6 +81,7 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
       if (camp || slots[0] !== current.run.wins || slots.length < 2) return
       const first: Stage = {
         title: '救援',
+        recruit: condition === 'limit' || condition === 'protect' ? 'pet_maoguai' : undefined,
         detail: '守住',
         location: '据点',
         roster: ['pet_xiuxiu'],
@@ -89,7 +92,7 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
             ? undefined
             : condition === 'protect'
               ? { kind: 'protect', member: current.run.lead }
-              : { kind: condition, turns: 1 },
+              : { kind: condition, turns: condition === 'limit' ? 2 : 1 },
       }
       if (condition === 'wild')
         Object.assign(first, { wild: true, recruit: 'pet_xiuxiu', recruitMoves: ['skill_lizhua', 'skill_zhuangji'] })
@@ -107,7 +110,9 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
       return {
         title: '据点',
         text: '追击',
-        options: [{ key: 'start', label: '救援', apply: c => c, contract: { stages: [first, next] } }],
+        options: [
+          { key: wager ? 'wager' : 'start', label: '救援', apply: c => c, contract: { stages: [first, next] } },
+        ],
       }
     },
   }
@@ -137,6 +142,7 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
     c.run.team[0].level = 80
     c.run.team[0].skills.push('skill_sashui')
     if (condition === 'protect') {
+      c.run.team[1].level = 80
       c.run.team[0].level = 1
       c.run.team[0].hp = 0.001
     }
@@ -160,16 +166,22 @@ function sample(condition: 'protect' | 'retreat' | 'limit' | 'wild', delay = 0) 
           for (let i = 0; i < 6; i++) {
             const actions = await host.waitForPendingDecision()
             if (battle.status === BattleStatus.Ended) break
-            const action = actions.selections[0].find(a =>
-              wait === 'throw'
-                ? a.type === 'action' && a.action === captureActionId && a.option === 'master'
-                : a.type === 'use-skill' &&
-                  battle.getSkillByID(a.skill).baseId === (wait ? 'skill_sashui' : 'skill_paida'),
-            )
+            const stall = wait && i < (stage?.objective?.kind === 'limit' ? stage.objective.turns : 1)
+            const skill = stall ? 'skill_sashui' : condition === 'protect' ? 'skill_lizhua' : 'skill_paida'
+            const action =
+              actions.selections[0].find(a =>
+                wait === 'throw'
+                  ? a.type === 'action' && a.action === captureActionId && a.option === 'master'
+                  : a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === skill,
+              ) ?? (condition === 'protect' ? actions.selections[0].find(a => a.type === 'switch-pet') : undefined)
             if (!action) throw Error('Missing test action')
             await host.submitAction(action)
           }
           expect(battle.status).toBe(BattleStatus.Ended)
+          if (stage?.objective?.kind === 'limit') {
+            if (wait) expect(battle.currentTurn).toBeGreaterThan(stage.objective.turns)
+            else expect(battle.currentTurn).toBe(stage.objective.turns)
+          }
           return reload((await observation.settle(state)).campaign)
         } finally {
           observation.dispose()
@@ -279,18 +291,47 @@ it('can cancel a saved optional pursuit before arrival without spending a battle
 })
 
 it.each(['limit', 'protect'] as const)(
-  'declares defeat in native battle on failed %s objective even with reserves',
+  'continues after missing the %s objective and awards only normal victory income',
   async condition => {
-    const { road, reload, fight } = sample(condition)
+    const { content, road, reload, fight } = sample(condition)
     road.actions.execute(road.choose('start'))
     const start = reload(road.actions.checkpoint.state)
     const result = await fight(start, true)
-    expect(result.run.phase.kind).toBe('failed')
-    expect(result.run.wins).toBe(start.run.wins)
-    expect(result.run.team[1].hp).toBe(1)
-    expect(result.run.coins).toBe(start.run.coins)
+    expect(result.run.wins).toBe(start.run.wins + 1)
+    expect(result.run.phase.kind).not.toBe('recruit')
+    if (condition === 'protect') expect(result.run.team[0].hp).toBe(0)
+    expect(result.run.coins - start.run.coins).toBe(content.rewards.base(result.run.wins) * 2)
   },
 )
+
+it('awards recruitment and the bonus on the last allowed turn', async () => {
+  const { content, road, reload, fight } = sample('limit')
+  road.actions.execute(road.choose('start'))
+  const start = reload(road.actions.checkpoint.state)
+  const result = await fight(start, false)
+  expect(result.run.phase.kind).toBe('recruit')
+  expect(result.run.coins - start.run.coins).toBe(17 + content.rewards.base(result.run.wins) * 2)
+})
+
+it('keeps the normal guest recruit when only the wager was missed', async () => {
+  const { content, road, reload, fight } = sample('limit', 0, true)
+  road.actions.execute(road.choose('wager'))
+  const start = reload(road.actions.checkpoint.state)
+  const result = await fight(start, true)
+  expect(result.run.phase.kind).toBe('recruit')
+  expect(result.run.coins - start.run.coins).toBe(content.rewards.base(result.run.wins) * 2)
+})
+
+it('ends the expedition when the protected lead is the last survivor and falls', async () => {
+  const { road, reload, fight } = sample('protect')
+  road.actions.execute(road.choose('start'))
+  const start = reload(road.actions.checkpoint.state)
+  start.run.team[1].hp = 0
+  const result = await fight(start, true)
+  expect(result.run.phase.kind).toBe('failed')
+  expect(result.run.wins).toBe(start.run.wins)
+  expect(result.run.coins).toBe(start.run.coins)
+})
 
 it.each(['combat', 'victory'] as const)(
   'keeps a single wild opener but restores the intended partner moves through %s capture',

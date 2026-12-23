@@ -2,7 +2,7 @@ import type { Companion } from '../run/companions'
 
 export const standardCompanions: readonly Companion[] = [
   { ability: 'mark_ability_caibao', hint: '战斗收入 +20%', incomePercent: 20 },
-  { ability: 'mark_ability_rumeng', hint: '营地可重遇错过的普通野生精灵', dream: true },
+  { ability: 'mark_ability_rumeng', hint: '可以进入精灵的梦境', dream: true },
   {
     ability: 'mark_ability_sucheng',
     hint: '自身经验 +50%',

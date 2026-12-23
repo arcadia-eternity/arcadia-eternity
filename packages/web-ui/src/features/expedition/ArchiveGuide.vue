@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
-import { collectionGuide, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import { Lock, Check, Search } from '@element-plus/icons-vue'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
+import { gameplayName } from '@/i18n/environment'
 import { skillName, stats } from './labels'
+import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
 const data = useGameDataStore()
@@ -14,22 +16,40 @@ const guide = computed(() => collectionGuide(props.content, props.profile, skill
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
 const query = ref('')
 const filter = ref('all')
+const element = ref('')
+const fee = ref('')
 const roster = ref<HTMLElement>()
 const sheet = ref<HTMLElement>()
+const collapsed = ref(false)
+function cost(key: string) {
+  return props.profile.collection[key]
+    ? departureCost(props.content, props.profile, key)
+    : props.content.family(key).cost
+}
+const prices = computed(() => [...new Set(guide.value.map(g => cost(g.family)))].sort((a, b) => a - b))
+const elements = computed(() => [
+  ...new Set(guide.value.flatMap(g => g.forms.map(id => props.content.index.getSpecies(id).element))),
+])
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
   return guide.value.flatMap(g => {
     const owned = !!props.profile.collection[g.family]
+    const price = cost(g.family)
     if (
+      (fee.value && price !== Number(fee.value)) ||
       (filter.value === 'gate' && !g.gate) ||
       (filter.value === 'owned' && !owned) ||
       (filter.value === 'missing' && owned)
     )
       return []
-    const id = g.forms.find(
-      k => world.name(k).toLowerCase().includes(term) || String(props.content.index.getSpecies(k).num).includes(term),
-    )
-    return id ? [{ family: g.family, id, owned }] : []
+    const id = g.forms.find(k => {
+      const candidate = props.content.index.getSpecies(k)
+      return (
+        (!element.value || candidate.element === element.value) &&
+        (world.name(k).toLowerCase().includes(term) || String(candidate.num).includes(term))
+      )
+    })
+    return id ? [{ family: g.family, id, owned, price }] : []
   })
 })
 const chosen = ref(guide.value[0].family)
@@ -41,6 +61,22 @@ const returnButton = ref<HTMLButtonElement>()
 const missingList = ref<HTMLElement>()
 let gatePosition = 0
 const species = computed(() => props.content.index.getSpecies(form.value))
+const family = computed(() => props.content.family(chosen.value))
+const nextDiscount = computed(() => family.value.discounts[entry.value?.discounts ?? 0])
+const learned = computed(() =>
+  species.value.learnable_skills.filter(move => !move.hidden).sort((a, b) => a.level - b.level),
+)
+const inspected = ref('')
+watch([chosen, form], () => {
+  inspected.value = ''
+})
+function inspect(id: string) {
+  inspected.value = inspected.value === id ? '' : id
+}
+function openFamily(key: string, id: string) {
+  collapsed.value = false
+  select(key, id)
+}
 function select(key: string, id = byFamily.value.get(key)!.forms[0]) {
   parentGate.value = ''
   chosen.value = key
@@ -62,7 +98,7 @@ async function back() {
   if (sheet.value) sheet.value.scrollTop = gatePosition
   missingList.value?.querySelector<HTMLButtonElement>('[data-missing="' + row + '"]')?.focus()
 }
-watch([query, filter], () => {
+watch([query, filter, element, fee], () => {
   if (roster.value) roster.value.scrollTop = 0
   parentGate.value = ''
   const first = matches.value[0]
@@ -71,6 +107,8 @@ watch([query, filter], () => {
 function clear() {
   query.value = ''
   filter.value = 'all'
+  element.value = ''
+  fee.value = ''
 }
 // Only mount leased portraits within a row of the visible collection.
 const visible = shallowReactive(new Set<string>())
@@ -100,7 +138,7 @@ const vIcon: ObjectDirective<HTMLElement> = {
 onBeforeUnmount(() => observer?.disconnect())
 </script>
 <template>
-  <div class="book-spread">
+  <div class="book-spread book-guide" :class="{ collapsed: collapsed || !matches.length }">
     <div class="book-index">
       <div class="book-filters">
         <label
@@ -112,10 +150,20 @@ onBeforeUnmount(() => observer?.disconnect())
           <option value="missing">未获得</option>
           <option value="gate">终章首领</option>
         </select>
+        <select v-model="element" aria-label="属性">
+          <option value="">全部属性</option>
+          <option v-for="type in elements" :key="type" :value="type">
+            {{ gameplayName('element', type, data.getElement(type)?.name) }}
+          </option>
+        </select>
+        <select v-model="fee" aria-label="费用">
+          <option value="">全部费用</option>
+          <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
+        </select>
       </div>
       <div class="book-count">
         <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
-        ><span v-if="query || filter !== 'all'">{{ matches.length }} 条</span>
+        ><span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
       </div>
       <div v-if="!matches.length" class="book-empty">
         <p>未找到精灵</p>
@@ -128,8 +176,8 @@ onBeforeUnmount(() => observer?.disconnect())
           v-icon
           :data-family="row.family"
           :aria-pressed="chosen === row.family"
-          :aria-label="world.name(row.id) + (row.owned ? '，已获得' : '，未获得')"
-          @click="select(row.family, row.id)"
+          :aria-label="world.name(row.id) + '，' + row.price + ' 费' + (row.owned ? '，已获得' : '，未获得')"
+          @click="openFamily(row.family, row.id)"
         >
           <PetIcon
             v-if="!observer || visible.has(row.family)"
@@ -137,11 +185,14 @@ onBeforeUnmount(() => observer?.disconnect())
             :species="data.getSpecies(row.id)"
             :id="data.getSpecies(row.id)?.num"
           />
-          <Check v-if="row.owned" class="book-owned" /><Lock v-else />
+          <b class="book-cost">{{ row.price }}</b><Check v-if="row.owned" class="book-owned" /><Lock v-else />
           <span>{{ world.name(row.id) }}</span>
         </button>
       </div>
     </div>
+    <button v-if="matches.length" class="book-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+      {{ world.name(form) }} · {{ cost(chosen) }} 费　{{ collapsed ? '展开详情 ▴' : '收起详情 ▾' }}
+    </button>
     <article v-if="matches.length" ref="sheet" class="book-sheet">
       <button v-if="parentGate" ref="returnButton" @click="back">
         返回{{ world.name(content.family(parentGate).starter) }}条件
@@ -160,6 +211,11 @@ onBeforeUnmount(() => observer?.disconnect())
           {{ world.name(id) }}
         </button>
       </div>
+      <p>
+        出发费用 <strong>{{ cost(chosen) }} 费</strong
+        ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
+        <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
+      </p>
       <section v-if="active.gate">
         <h3>
           终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
@@ -186,16 +242,31 @@ onBeforeUnmount(() => observer?.disconnect())
           </div>
         </dl>
       </template>
+      <h3>升级技能</h3>
+      <p v-if="!learned.length">暂无升级技能</p>
+      <div class="book-moves">
+        <template v-for="move in learned" :key="move.skill_id + ':' + move.level">
+          <button :aria-expanded="inspected === move.skill_id" @click="inspect(move.skill_id)">
+            <small>Lv.{{ move.level }}</small
+            >{{ skillName(move.skill_id) }}
+          </button>
+          <div v-if="inspected === move.skill_id" class="book-move-detail">
+            <ExpeditionSkill :content="content" :move="move.skill_id" />
+          </div>
+        </template>
+      </div>
       <h3>隐藏技能</h3>
       <p v-if="!active.moves.length">暂无隐藏技能</p>
       <ul>
         <li v-for="move in active.moves" :key="move.id">
-          <strong>{{ skillName(move.id) }}</strong><small v-if="move.unlocked">已解锁</small>
+          <button :aria-expanded="inspected === move.id" @click="inspect(move.id)">
+            {{ skillName(move.id) }}<small v-if="move.unlocked">已解锁</small>
+          </button>
+          <ExpeditionSkill v-if="inspected === move.id" :content="content" :move="move.id" />
           <p v-if="move.hint">{{ move.hint }}</p>
           <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
         </li>
       </ul>
     </article>
-    <div v-else aria-hidden="true" />
   </div>
 </template>

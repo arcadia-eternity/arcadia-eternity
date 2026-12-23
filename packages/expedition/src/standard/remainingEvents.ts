@@ -168,7 +168,7 @@ const determination: RoadEvent = {
       challenge: true,
       recruit: 'pet_ailixisi',
       objective: { kind: 'limit', turns: 10 },
-      detail: '10 回合内取胜招募艾丽希斯，超时战败',
+      detail: '10 回合内取胜招募艾丽希斯',
     }
     const first: Stage = {
       at: slots[0],
@@ -186,7 +186,7 @@ const determination: RoadEvent = {
       {
         ...final,
         objective: { kind: 'limit', turns: 15 },
-        detail: '「又——回来——好。」15 回合内取胜招募艾丽希斯，超时战败',
+        detail: '「又——回来——好。」15 回合内取胜招募艾丽希斯',
       },
     )
     return {
@@ -282,7 +282,7 @@ const champions: RoadEvent = {
         accept('relay', '让' + veteran.name + '带路，直奔牢门', {
           ...last,
           objective: { kind: 'protect', member: veteran.id },
-          detail: '只战巨锤莫古，胜后招募莫古 · ' + veteran.name + '倒下即战败',
+          detail: '只战巨锤莫古 · ' + veteran.name + '存活至胜利可招募莫古',
         }),
       )
     return {

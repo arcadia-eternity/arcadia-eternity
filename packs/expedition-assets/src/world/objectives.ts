@@ -32,7 +32,7 @@ export function extendObjectives(data: ContentPrototypeData): ContentPrototypeDa
   }
 }
 
-// The turn counter and the protected identity are part of the native battle
+// Only survival goals can end combat. The turn counter is part of the native battle
 // snapshot. There is no second turn clock or asynchronous victory callback.
 export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFactory {
   return marks => {
@@ -47,7 +47,7 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
       objectiveEffectId,
       defineNativeEffect({
         id: objectiveEffectId,
-        triggers: [At.OnDefeat, At.TurnEnd],
+        triggers: [At.TurnEnd],
         priority: -1000,
         apply(ctx) {
           const { source, battle } = ctx
@@ -56,13 +56,8 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
           const player = source.owner
           const other = battle.getOpponent(player)
           const condition = objectiveSchema.parse(JSON.parse(params.read(battle.configSystem, source, 'objective')))
-          if (ctx.trigger === At.OnDefeat) {
-            if (condition.kind === 'protect' && ctx.parent.target.id === condition.member) battle.declareVictory(other)
-            return
-          }
-          if (!player.team.some(p => p.isAlive) || !other.team.some(p => p.isAlive)) return
-          if ('turns' in condition && battle.currentTurn >= condition.turns)
-            battle.declareVictory(condition.kind === 'limit' ? other : player)
+          if (condition.kind !== 'retreat' || battle.currentTurn < condition.turns) return
+          if (player.team.some(p => p.isAlive) && other.team.some(p => p.isAlive)) battle.declareVictory(player)
         },
       }),
     )

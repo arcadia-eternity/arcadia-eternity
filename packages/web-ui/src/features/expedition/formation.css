@@ -345,6 +345,24 @@ button.launch:enabled:hover {
     grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   }
 }
+@container (width < 740px) or (height < 550px) {
+  .details {
+    padding-bottom: var(--gap);
+  }
+  .actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 8px var(--edge);
+    border-top: 1px solid #375975;
+  }
+  .actions > * {
+    padding-inline: 4px;
+    white-space: nowrap;
+    text-align: center;
+  }
+}
 @container (width < 740px) and (orientation:portrait) {
   .formation {
     grid-template: 'top' auto 'library' minmax(0, 1fr) 'inspector' minmax(0, 42%) 'bottom' auto / minmax(0, 1fr);
@@ -377,12 +395,10 @@ button.launch:enabled:hover {
     font-size: 1.2em;
   }
   .exp-ivs,
+  .learning,
   .candy,
   .moves {
     grid-column: 1/-1;
-  }
-  .actions {
-    padding-block: 6px;
   }
   .filters {
     gap: 4px;
@@ -418,7 +434,7 @@ button.launch:enabled:hover {
   .formation {
     --gap: 6px;
     --edge: 10px;
-    grid-template-columns: minmax(0, 1fr) min(44%, 330px);
+    grid-template-columns: minmax(0, 1fr) clamp(228px, 44%, 330px);
   }
   .filters {
     flex-wrap: wrap;
@@ -456,9 +472,6 @@ button.launch:enabled:hover {
   }
   .slots > * {
     padding: 0;
-  }
-  .actions button {
-    padding-inline: 4px;
   }
 }
 
@@ -506,5 +519,24 @@ button.launch:enabled:hover {
 @container (height < 550px) and (orientation:landscape) {
   .inspector {
     background: #0a2035ec;
+  }
+}
+.detail-toggle {
+  display: none;
+}
+@container (width < 740px) and (orientation:portrait) {
+  .detail-toggle {
+    display: flex;
+    min-height: 44px;
+  }
+  .inspector {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .formation.collapsed {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .collapsed .details,
+  .collapsed .actions {
+    display: none;
   }
 }

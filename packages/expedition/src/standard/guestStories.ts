@@ -455,6 +455,7 @@ export const guestStories: RoadEvent = {
   group: 'guest',
   repeatable: true,
   reward: guestPrize,
+  recruitOnMiss: choice => choice === 'wager',
   contracts: true,
   recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
   offer(ctx) {

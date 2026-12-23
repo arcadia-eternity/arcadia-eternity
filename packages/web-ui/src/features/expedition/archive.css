@@ -95,6 +95,15 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
+@container (width < 1100px) {
+  .book-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .book-filters select {
+    padding-inline: 0.45em;
+  }
+}
 .book-filters label {
   position: relative;
   flex: 1;
@@ -304,5 +313,40 @@
   }
   .book-portrait .partner-art {
     height: 110px;
+  }
+}
+.book-cost {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  padding-inline: 0.3em;
+  border-radius: 5px;
+  background: #09223a;
+  color: #ffdf84;
+}
+.book-moves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(10em, 100%), 1fr));
+  gap: 5px;
+}
+.book-move-detail {
+  grid-column: 1/-1;
+}
+.field-book .book-toggle {
+  display: none;
+}
+@container (width < 700px) and ((height >= 500px) or (width < 560px)) {
+  .book-guide {
+    grid-template-rows: fit-content(max(42%, 210px)) auto minmax(0, 1fr);
+    row-gap: 5px;
+  }
+  .field-book .book-toggle {
+    display: flex;
+  }
+  .book-guide.collapsed {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .book-guide.collapsed .book-sheet {
+    display: none;
   }
 }

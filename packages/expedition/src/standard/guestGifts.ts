@@ -1,6 +1,6 @@
 import { Element } from '@arcadia-eternity/const'
 import { addCapsules, capsuleSupply } from '../run/capture'
-import type { Run } from '../run/state'
+import { moveMember, type Run } from '../run/state'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import { chapterFor } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -177,7 +177,10 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
           const next = guest.apply(c)
           return {
             ...next,
-            run: { ...next.run, lead: m.id, ...(school ? { tailwind: true as const } : { nextRage: 30 as const }) },
+            run: {
+              ...moveMember(next.run, m.id),
+              ...(school ? { tailwind: true as const } : { nextRage: 30 as const }),
+            },
           }
         },
       }))

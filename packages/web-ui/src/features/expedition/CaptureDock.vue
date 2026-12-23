@@ -24,7 +24,7 @@ const nextLead = computed(() => {
   if (!incoming.value || !selected.value) return
   const { run } = props
   const team = run.team.map(m => (m.id === selected.value ? incoming.value! : m))
-  return openingMember({ ...run, team, lead: run.lead === selected.value ? incoming.value.id : run.lead })
+  return openingMember({ ...run, team, lead: team[0].id })
 })
 function join() {
   if (props.busy) return
@@ -56,6 +56,7 @@ function supplies() {
   <section
     v-if="run.phase.kind === 'capture' || run.phase.kind === 'recruit'"
     class="battle-dock expedition-capture"
+    :class="{ recruiting: run.phase.kind === 'recruit' }"
     aria-live="polite"
   >
     <div class="target">
@@ -193,6 +194,68 @@ h2 {
     flex-direction: column;
     max-height: 100%;
     overflow: auto;
+  }
+}
+.battle-portrait .expedition-capture.recruiting {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: 24px;
+  padding: 16px;
+  overflow: auto;
+  background: linear-gradient(#21364a, #081421);
+}
+.battle-portrait .recruiting h2 {
+  order: -1;
+}
+.battle-portrait .recruiting .target {
+  overflow-wrap: anywhere;
+}
+.battle-portrait .recruiting .portrait {
+  flex: none;
+}
+@media (max-width: 960px) and (orientation: landscape) {
+  .battle-shell:not(.battle-portrait) .recruiting {
+    grid-template: 60px 110px / 520px minmax(0, 1fr);
+    gap: 6px 32px;
+    padding-inline: 36px;
+    background: linear-gradient(#21364a, #081421);
+  }
+  .recruiting h2 {
+    grid-area: 1 / 1;
+    justify-self: center;
+    font-size: 40px;
+  }
+  .recruiting .target {
+    grid-area: 2 / 1;
+    font-size: 36px;
+  }
+  .recruiting .target small {
+    font-size: 28px;
+  }
+  .recruiting .actions {
+    grid-area: 1 / 2 / -1;
+    gap: 28px;
+  }
+  .recruiting .actions > button {
+    min-height: 152px;
+    font-size: 44px;
+    border-radius: 22px;
+  }
+}
+@media (max-width: 960px) {
+  .recruiting .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .recruiting .actions > button {
+    margin: 0;
+    padding-inline: 4px;
+    font-weight: 700;
+  }
+  .recruiting .actions > button:first-child {
+    background: linear-gradient(#7cffee, #37c6cb);
+    color: #122b39;
   }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
 import HiddenLearning from './HiddenLearning.vue'
@@ -23,7 +24,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
 import { skillName, stats } from './labels'
-import { ArrowLeft, Check, InfoFilled, Search, Flag } from '@element-plus/icons-vue'
+import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[]]; profile: [p: Profile] }>()
@@ -153,7 +154,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
+const collapsed = ref(false)
 function select(key: string) {
+  collapsed.value = false
   choices.value[key] ??= starterOptions(content, props.profile, key).choice
   current.value = key
 }
@@ -175,8 +178,10 @@ function toggle() {
   if (joined.value) team.value = team.value.filter(key => key !== current.value)
   else team.value.push(current.value)
 }
-function lead() {
-  team.value = [current.value, ...team.value.filter(id => id !== current.value)]
+function reorder(position: number) {
+  const next = team.value.filter(id => id !== current.value)
+  next.splice(position, 0, current.value)
+  team.value = next
 }
 function move(key: string) {
   const moves = choice.value.skills
@@ -191,7 +196,7 @@ function launch() {
 }
 </script>
 <template>
-  <section class="formation">
+  <section class="formation" :class="{ collapsed }">
     <header>
       <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
@@ -239,6 +244,9 @@ function launch() {
       </div>
     </div>
     <div class="inspector">
+      <button class="detail-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        {{ selected.name }} · {{ selected.cost }} 费　{{ collapsed ? '展开详情 ▴' : '收起详情 ▾' }}
+      </button>
       <div ref="details" class="details">
         <PartnerArt :species="selected.species" />
         <div class="name">
@@ -318,7 +326,7 @@ function launch() {
           <option value="" disabled selected>替换队员</option>
           <option v-for="id in replacements" :key="id" :value="id">{{ choices[id].name }}</option>
         </select>
-        <button v-if="joined && current !== team[0]" @click="lead"><Flag />设为首发</button>
+        <PartyPosition v-if="joined" :position="team.indexOf(current)" :size="team.length" @move="reorder" />
         <button
           :class="{ join: !joined }"
           :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !choice.skills.length)"

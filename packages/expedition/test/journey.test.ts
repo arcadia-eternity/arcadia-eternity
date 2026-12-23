@@ -189,6 +189,7 @@ it('keeps the battlefield result separate from catching, recruitment and the nex
 it('keeps the selected lead after winning with a different pet on the field', async () => {
   const team = twoMembers()
   const [dilan, xiuxiu] = team.run.team
+  team.run.team = [xiuxiu, dilan]
   team.run.lead = xiuxiu.id
   const { campaign } = await finish(wild(team), false, dilan.id)
   expect(campaign.run.wins).toBe(1)
@@ -214,6 +215,15 @@ function twoMembers() {
     rules,
   )
 }
+
+it('opens with the first party member even when an old save names another lead', () => {
+  const c = twoMembers()
+  const [first, second] = c.run.team
+  c.run.lead = second.id
+  expect(runSchema.parse(c.run).lead).toBe(first.id)
+  const input = battleInput(wild(c).run)
+  expect(Object.values(input.options?.opening?.players ?? {})[0]?.activePet).toBe(first.id)
+})
 
 it('uses a living substitute for a fainted lead and restores the preference after revival', () => {
   const team = twoMembers()

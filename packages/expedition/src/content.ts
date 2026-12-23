@@ -51,7 +51,13 @@ export function registerExpedition(
   }
   const config = z.strictObject({ revision: id, natures: ids, families: z.array(definition) }).parse(input)
   if (!config.natures.length) throw Error('Missing natures')
-  for (const n of config.natures) index.getNature(n)
+  const regular: string[] = []
+  const doubleBoost: string[] = []
+  for (const n of config.natures) {
+    const boosts = Object.values(index.getNature(n).multipliers).filter(value => value > 1).length
+    if (boosts >= 2) doubleBoost.push(n)
+    else regular.push(n)
+  }
   const source = new Map<string, string[]>()
   for (const group of groupsSchema.parse(groups)) {
     if (source.has(group.id)) throw Error('Duplicate family: ' + group.id)
@@ -134,6 +140,7 @@ export function registerExpedition(
     index,
     revision,
     formsOf: (family: string): readonly string[] => [...(source.get(family) ?? [])],
+    wildNaturePools: { regular: Object.freeze(regular), doubleBoost: Object.freeze(doubleBoost) },
     natures: Object.freeze(config.natures),
     families: Object.freeze(config.families),
     family,

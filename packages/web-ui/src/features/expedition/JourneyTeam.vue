@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PartyPosition from './PartyPosition.vue'
 import HiddenLearning from './HiddenLearning.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import ExpeditionBag from './ExpeditionBag.vue'
@@ -80,9 +81,11 @@ function equip(move: string, old: string) {
   </ExpeditionSelection>
   <ExpeditionBag v-else :run="run" :member="member" @select="inspected = $event">
     <template #profile>
-      <button :disabled="!road.actions.canExecute(road.lead(member.id))" @click="emit('act', road.lead(member.id))">
-        设为首发
-      </button>
+      <PartyPosition
+        :position="run.team.indexOf(member)"
+        :size="run.team.length"
+        @move="emit('act', road.reorder(member.id, $event))"
+      />
     </template>
     <nav aria-label="精灵资料">
       <button :aria-pressed="!items" @click="items = false">能力</button>
