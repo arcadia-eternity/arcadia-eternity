@@ -267,3 +267,20 @@ it('removes broken ticks immediately and keeps them absent after healing and rem
   expect(restored.find('.battle-bars__divider').exists()).toBe(false)
   restored.unmount()
 })
+
+it('settles both meters at the latest value when the browser stops delivering frames', async () => {
+  vi.useFakeTimers()
+  const advance = mockAnimationFrames()
+  const bar = mount(HealthRageBar, { props: { current: 100, max: 100, rage: 0 } })
+  try {
+    await bar.setProps({ current: 50, rage: 50 })
+    await bar.setProps({ current: 0, rage: 100 })
+    await vi.advanceTimersByTimeAsync(500)
+    await advance(100)
+    expect(bar.get(hp + ' .battle-bars__visual').attributes('data-frame')).toBe('40')
+    expect(bar.get(rage + ' .battle-bars__visual').attributes('data-frame')).toBe('1')
+  } finally {
+    bar.unmount()
+    vi.useRealTimers()
+  }
+})

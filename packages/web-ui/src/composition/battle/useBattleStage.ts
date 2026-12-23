@@ -165,34 +165,20 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     targetOpacity: number,
     duration: number,
     ease: string,
-    onCompleteCallback?: () => void,
   ) {
-    if (petSprite && petSprite.$el && (targetOpacity === 0 ? petSprite.$el.offsetParent !== null : true)) {
-      const config = {
-        x: targetX,
-        opacity: targetOpacity,
-        duration,
-        ease,
-        onComplete: onCompleteCallback,
-      }
-      if (animationController) {
-        return animationController.gsapManager.createTweenPlayback(petSprite.$el, {
-          ...config,
-          id: `move-${++gsapIdCounter}`,
-        }).finished
-      }
-      return new Promise<void>(resolve => {
-        gsap.to(petSprite.$el, {
-          ...config,
-          onComplete: () => {
-            onCompleteCallback?.()
-            resolve()
-          },
-          onInterrupt: resolve,
-        })
-      })
+    const element = petSprite?.$el
+    if (!element || (targetOpacity === 0 && element.offsetParent === null)) return
+    if (!animationController) {
+      gsap.set(element, { x: targetX, opacity: targetOpacity })
+      return
     }
-    return Promise.resolve()
+    await animationController.gsapManager.createTweenPlayback(element, {
+      id: `move-${++gsapIdCounter}`,
+      x: targetX,
+      opacity: targetOpacity,
+      duration,
+      ease,
+    }).finished
   }
 
   const switchMovieWaitMs = 350
@@ -221,17 +207,27 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       emitter.on('animation-complete', handler)
       stop = () => emitter.off('animation-complete', handler)
     })
-    const operation = (async () => {
-      await sprite.setState(ActionState.PRESENT).catch(() => {})
+    // Include the player command itself in the deadline: a stalled renderer
+    // may never acknowledge setState, even before the completion event.
+    let active = true
+    const operation = async () => {
+      await sprite.setState(ActionState.PRESENT)
+      if (!active) return
       await new Promise<void>(resolve => setTimeout(resolve, presentRevealDelayMs))
+      if (!active || battleDisposed || signal?.aborted) return
       gsapSet(sprite.$el, { opacity: 1 })
-      await Promise.race([completed, new Promise<void>(resolve => setTimeout(resolve, presentTimeoutMs))])
-    })()
+      await completed
+    }
     try {
-      await (signal ? waitForAnimationOperation(operation, signal) : operation)
+      await (signal
+        ? waitForAnimationOperation(operation(), signal, presentTimeoutMs)
+        : withDeadline(operation(), presentTimeoutMs))
+    } catch {
+      signal?.throwIfAborted()
     } finally {
+      active = false
       stop()
-      gsapSet(sprite.$el, { opacity: 1 })
+      if (!battleDisposed && !signal?.aborted) gsapSet(sprite.$el, { opacity: 1 })
     }
   }
 

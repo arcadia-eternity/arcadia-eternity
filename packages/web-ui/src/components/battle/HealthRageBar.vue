@@ -50,8 +50,18 @@ function useMeterTimeline(target: Readonly<Ref<number>>, queueTargets = false) {
   const queue: number[] = []
   let animation: number | undefined
   let lastTick = 0
+  let deadline: ReturnType<typeof setTimeout> | undefined
+
+  function schedule() {
+    animation = requestAnimationFrame(advance)
+    deadline = setTimeout(() => {
+      stop()
+      frame.value = target.value
+    }, 500)
+  }
 
   function stop() {
+    clearTimeout(deadline)
     if (animation !== undefined) cancelAnimationFrame(animation)
     animation = undefined
     queue.length = 0
@@ -60,6 +70,7 @@ function useMeterTimeline(target: Readonly<Ref<number>>, queueTargets = false) {
   // Move at the original 24 frames per second, interpolated on every display refresh.
   function advance(now: number) {
     animation = undefined
+    clearTimeout(deadline)
     let budget = Math.max(0, now - lastTick) / frameDuration
     lastTick = now
     let position = frame.value
@@ -71,7 +82,7 @@ function useMeterTimeline(target: Readonly<Ref<number>>, queueTargets = false) {
       if (Math.abs(queue[0] - position) < 1e-6) position = queue.shift()!
     }
     frame.value = position
-    if (queue.length) animation = requestAnimationFrame(advance)
+    if (queue.length) schedule()
   }
 
   watch([target, jump], ([next, skip]) => {
@@ -84,7 +95,7 @@ function useMeterTimeline(target: Readonly<Ref<number>>, queueTargets = false) {
     if (next !== (queue.at(-1) ?? frame.value)) queue.push(next)
     if (queue.length && animation === undefined) {
       lastTick = performance.now()
-      animation = requestAnimationFrame(advance)
+      schedule()
     }
   })
   onScopeDispose(stop)

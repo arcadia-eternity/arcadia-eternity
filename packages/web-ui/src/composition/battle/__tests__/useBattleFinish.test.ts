@@ -67,3 +67,36 @@ it('invalidates a pending result after a snapshot, a replay seek and disposal', 
   expect(vi.getTimerCount()).toBe(0)
   expect(result.showBattleEndUI.value).toBe(false)
 })
+
+it('still reveals the result when a live KO timeline is interrupted', async () => {
+  vi.useFakeTimers()
+  setActivePinia(createPinia())
+  const store = useBattleStore()
+  const scope = effectScope()
+  let interrupt = () => {}
+  const result = scope.run(() =>
+    useBattleFinish(
+      {
+        petSprites: ref({ left: null, right: null }),
+        playVictorySound: vi.fn(),
+        koBannerRef: ref(document.createElement('img')),
+        gsapSet: vi.fn(),
+        gsapTimeline: options => {
+          interrupt = () => options?.onInterrupt?.()
+          return { to: vi.fn().mockReturnThis(), kill: interrupt } as unknown as gsap.core.Timeline
+        },
+      },
+      ref(false),
+    ),
+  )!
+  store.isBattleEnd = true
+  await nextTick()
+  await nextTick()
+  expect(result.showKoBanner.value).toBe(true)
+  interrupt()
+  await vi.runAllTimersAsync()
+  expect(result.showKoBanner.value).toBe(false)
+  expect(result.showBattleEndUI.value).toBe(true)
+  scope.stop()
+  expect(vi.getTimerCount()).toBe(0)
+})

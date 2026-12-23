@@ -29,7 +29,7 @@ export function useBattleFinish(
         showBattleEndUI.value = false
       })
       const reveal = (delay: number) => {
-        if (cancelled) return
+        if (cancelled || timer !== undefined) return
         showKoBanner.value = false
         if (!isReplayMode.value)
           timer = setTimeout(() => {
@@ -52,7 +52,7 @@ export function useBattleFinish(
       if (!banner) return reveal(2000)
       const hidden = { opacity: 0, scale: 0.8, xPercent: -50, yPercent: -50 }
       stage.gsapSet(banner, hidden)
-      const timeline = stage.gsapTimeline({ onComplete: () => reveal(500) })
+      const timeline = stage.gsapTimeline({ onComplete: () => reveal(500), onInterrupt: () => reveal(0) })
       onCleanup(() => timeline.kill())
       timeline
         .to(banner, { ...hidden, opacity: 1, scale: 1, duration: 0.3, ease: 'power2.out' })

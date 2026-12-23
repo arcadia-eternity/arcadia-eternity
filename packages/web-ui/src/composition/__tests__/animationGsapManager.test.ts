@@ -1,4 +1,5 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import gsap from 'gsap'
+import { afterEach, describe, test, expect, vi, beforeEach } from 'vitest'
 import { render } from 'vue'
 import type { AnimationStateMachine } from '../animationStateMachine'
 import { AnimationGsapManager } from '../animationGsapManager'
@@ -6,7 +7,7 @@ import { AnimationGsapManager } from '../animationGsapManager'
 vi.mock('gsap', () => {
   const timeline = vi.fn(() => ({ kill: vi.fn() }))
   const to = vi.fn(() => ({ kill: vi.fn() }))
-  return { default: { timeline, to } }
+  return { default: { timeline, to, ticker: { frame: 0, tick: vi.fn() } } }
 })
 
 vi.mock('vue', () => ({
@@ -32,6 +33,51 @@ describe('AnimationGsapManager', () => {
       decrementTempDom: vi.fn(),
     }
     gsapManager.attach(mockStateMachine as unknown as AnimationStateMachine)
+  })
+
+  afterEach(() => {
+    gsapManager.killAll()
+    vi.useRealTimers()
+  })
+
+  test('ticks once per manager only during stalled frames and stops on cancellation', async () => {
+    vi.useFakeTimers()
+    const left = gsapManager.createTweenPlayback({}, { id: 'left', duration: 1 })
+    const right = gsapManager.createTweenPlayback({}, { id: 'right', duration: 1 })
+    const ticker = gsap.ticker as { frame: number; tick: () => void }
+    ticker.frame++
+    vi.advanceTimersByTime(100)
+    expect(ticker.tick).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(100)
+    expect(ticker.tick).toHaveBeenCalledTimes(1)
+    ticker.frame++
+    vi.advanceTimersByTime(100)
+    expect(ticker.tick).toHaveBeenCalledTimes(1)
+    gsapManager.killAll()
+    expect(await Promise.all([left.finished, right.finished])).toEqual(['cancelled', 'cancelled'])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  test('finishes a stalled one-second entrance after three seconds with callbacks enabled', async () => {
+    vi.useFakeTimers()
+    const done = vi.fn()
+    const { tween, finished } = gsapManager.createTweenPlayback({}, { id: 'entry', duration: 1, onComplete: done })
+    const options = vi.mocked(gsap.to).mock.calls.at(-1)![1] as gsap.TweenVars
+    const totalProgress = vi.fn(() => options.onComplete?.())
+    Object.assign(tween, {
+      paused: () => false,
+      repeat: () => 0,
+      delay: () => 0,
+      totalDuration: () => 1,
+      totalProgress,
+    })
+    vi.advanceTimersByTime(2999)
+    expect(done).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(totalProgress).toHaveBeenCalledWith(1, false)
+    expect(await finished).toBe('completed')
+    expect(done).toHaveBeenCalledTimes(1)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   test('createTimeline registers tween and calls stateMachine.registerTween', () => {
