@@ -40,7 +40,7 @@ it('reduces the cost of both rage buffs and applies their independent end-of-rou
   expect(owner.currentRage).toBe(25 + owner.activePet.stat.ragePerTurn)
 })
 
-it('疯狂乱打每次未命中独立判定，强化成功后本次使用不再判定', () => {
+it('疯狂乱打每次未命中独立判定，同次使用可多次强化', () => {
   const skill = 'skill_fengkuangluanda'
   const { battle, owner, use } = petBattle('pet_leijinnade', [skill])
   const stages = () => owner.activePet.marks.find(mark => mark.baseId === 'stat_stage_atk_up')?.stack ?? 0
@@ -48,13 +48,11 @@ it('疯狂乱打每次未命中独立判定，强化成功后本次使用不再�
   use(skill, owner, false)
   expect(stages()).toBe(0)
 
-  // First strike rolls crit and misses the boost. The second strike succeeds.
-  draw.mockClear().mockReturnValueOnce(0.9).mockReturnValueOnce(0.5).mockReturnValue(0.49)
+  draw.mockClear().mockReturnValue(0.49)
   const cast = use(skill, owner, false)
-  expect(stages()).toBe(1)
-  expect(draw).toHaveBeenCalledTimes(cast.multihitResult + 2)
-  use(skill, owner, false)
-  expect(stages()).toBe(2)
+  expect(cast.multihitResult).toBeGreaterThan(1)
+  expect(stages()).toBe(cast.multihitResult)
+  expect(draw).toHaveBeenCalledTimes(cast.multihitResult * 2)
   use(skill)
-  expect(stages()).toBe(2)
+  expect(stages()).toBe(cast.multihitResult)
 })

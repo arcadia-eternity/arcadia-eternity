@@ -4331,7 +4331,7 @@ skill_zhongjiquan:
   description: 体重＞对手时<guaranteedHit>必中</guaranteedHit>
 skill_fengkuangluanda:
   name: 疯狂乱打
-  description: 连击4~6次 每次Miss有50%概率<buff>强化自身物攻1级</buff> 每次使用最多触发1次
+  description: 连击4~6次 每次Miss有50%概率<buff>强化自身物攻1级</buff>
 skill_yuanshinuhou:
   name: 原始怒吼
   description: 10%使对手<mark>mark_haipa</mark>
