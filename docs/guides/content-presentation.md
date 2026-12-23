@@ -297,3 +297,27 @@ pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/skins.spec.ts
 ```
 
 设置 `ARCADIA_UNITY_CLIP` 和 `ARCADIA_UNITY_MATERIALS` 指向 Unity 网格包及共享材质。再将 `ARCADIA_UNITY_SPINE` 指向 4000 号骨骼包即可验证 Unity 双格式混战，将 `ARCADIA_FLASH_MOVIE` 指向 Flash 文件可验证 Flash 与 Unity 混战。缺少对应样本的用例会跳过。更新 `Timeline.as` 后使用 Apache Flex SDK 的 `mxmlc -static-link-runtime-shared-libraries=true -metadata.date=1970-01-01 packages/web-ui/src/services/swf/Timeline.as` 重新生成同名 SWF。
+
+## 发行版媒体分发与预载
+
+发行构建可以给带 SHA-256 的 HTTP 媒体指定分发策略。基础内容包仍声明原始 URL 和哈希。普通 Web 构建不传策略时，沿用原有环境预载和缓存行为。离线 Toy 使用 [toy-media-profile.json](../../packages/web-ui/scripts/toy-media-profile.json)。
+
+混合发行版可以默认远程按需读取，把头像随包预载，把音乐随包按需读取，并预载远程背景。
+
+```json
+{
+  "defaults": { "delivery": "remote", "preload": false },
+  "rules": [
+    { "match": { "pathPrefix": "/png/petIcon/" }, "delivery": "bundled", "preload": true },
+    { "match": { "pathPrefix": "/music/" }, "delivery": "bundled" },
+    { "match": { "pathPrefix": "/png/battleBackground/" }, "preload": true }
+  ]
+}
+```
+
+- 规则按顺序覆盖指定字段。`match` 支持资源 `id`、媒体 `kind` 和 URL 路径前缀 `pathPrefix`，多个条件须同时满足。同一原始哈希对应的来源和预载策略必须一致。
+- `bundled` 随发行版打包，`remote` 使用原始资源加载链，`excluded` 禁止加载。排除动画时应同时提供静态形象，并设置 `runtime.staticRenderer`。关闭预载仍允许在使用资源时读取。
+- 随包资源按 `group` 和 `preload` 分开生成 ZIP。进度按预载分片和环境中的远程预载文件计数。暂时不可用时，`runtime.autoRetry` 控制持续重试，`runtime.workers` 控制后台并发数。
+- `runtime.unlisted` 指定未匹配哈希的外部资源行为，可选 `remote-preload`、`remote` 或 `excluded`。指定该字段时，未列入清单的本地文件仍可按需读取。
+
+新增发行构建时，调用 [buildMediaDistribution](../../packages/web-ui/scripts/media-distribution.mjs)，传入空输出目录、资源记录、配置和负责校验原文件并返回打包字节的函数。将返回值序列化给 Vite 的 `define['import.meta.env.VITE_MEDIA_DISTRIBUTION']`，把输出目录发布到应用相对路径 `media/`。转码文件通过原始哈希查找，由分片哈希校验，不写入原始文件缓存。
