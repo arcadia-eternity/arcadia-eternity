@@ -661,8 +661,7 @@ test('Phoenix Cup restores the shared wreath before the final on mobile', async 
   await expect(dialogue).toBeHidden()
 })
 
-test('preparation shows skill mark details inside the modal', async ({ page }) => {
-  test.setTimeout(90000)
+async function openBurnDetailsFixture(page: Page) {
   await prepareLocalBattle(page)
   await page.goto('/local-battle')
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30000 })
@@ -675,6 +674,12 @@ test('preparation shows skill mark details inside the modal', async ({ page }) =
   await page.getByRole('button', { name: '整备队伍', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: '整备队伍' })
   const burn = dialog.locator('[data-description-kind]').filter({ hasText: '烧伤' }).first()
+  return { dialog, burn }
+}
+
+test('preparation shows skill mark details inside the modal', async ({ page }) => {
+  test.setTimeout(90000)
+  const { dialog, burn } = await openBurnDetailsFixture(page)
   await burn.hover()
   const tooltip = dialog.getByRole('tooltip').filter({ hasText: '每回合失去最大体力的1/8' })
   await expect(tooltip).toBeVisible()
@@ -696,4 +701,29 @@ test('preparation shows skill mark details inside the modal', async ({ page }) =
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await touch.detach()
   await expect(tooltip).toBeHidden()
+})
+
+test.describe('touch preparation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } })
+
+  test('tap a skill mark to read its effect', async ({ page }) => {
+    test.setTimeout(90000)
+    const { dialog, burn } = await openBurnDetailsFixture(page)
+    const tooltip = dialog.getByRole('tooltip').filter({ hasText: '每回合失去最大体力的1/8' })
+    const card = dialog
+      .locator('.content-description')
+      .filter({ has: page.getByText('烧伤', { exact: true }) })
+      .first()
+    await card.evaluate(el => el.addEventListener('click', () => el.setAttribute('data-clicked', 'true')))
+    await burn.tap()
+    await expect(tooltip).toBeVisible({ timeout: 3000 })
+    await expect(card).not.toHaveAttribute('data-clicked', 'true')
+    await expect(tooltip).toBeInViewport({ ratio: 1 })
+    await burn.tap()
+    await expect(tooltip).toBeHidden()
+    await burn.tap()
+    await expect(tooltip).toBeVisible()
+    await dialog.getByRole('heading', { name: '整备队伍' }).tap()
+    await expect(tooltip).toBeHidden()
+  })
 })

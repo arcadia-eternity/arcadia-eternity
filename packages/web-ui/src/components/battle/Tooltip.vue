@@ -215,6 +215,11 @@ function endPress(event: PointerEvent) {
     dismiss()
   } else if (suppressClick) {
     closeAfter(releaseDuration)
+  } else if (battlePortal?.toggleOnTap) {
+    // A mark can sit inside a selectable move. Consume the synthesized click.
+    suppressClick = true
+    if (showTooltip.value) dismiss()
+    else showTooltip.value = true
   } else if (props.previewOnTap) {
     if (showTooltip.value) dismiss()
     else {

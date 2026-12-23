@@ -6,7 +6,7 @@ defineProps<{ title: string }>()
 const emit = defineEmits<{ close: [] }>()
 const dialog = ref<HTMLDialogElement | null>(null)
 // A modal sits above body-level teleports, regardless of their z-index.
-provide(battleTooltipPortalKey, { container: dialog, scale: ref(1) })
+provide(battleTooltipPortalKey, { container: dialog, scale: ref(1), toggleOnTap: true })
 onMounted(() => dialog.value?.showModal())
 </script>
 
@@ -85,5 +85,14 @@ onMounted(() => dialog.value?.showModal())
   display: grid;
   gap: 0.5rem;
   align-content: start;
+}
+@media (pointer: coarse) {
+  .selection-body :deep([data-description-kind][tabindex='0']) {
+    min-height: 2rem;
+    padding-inline: 0.35rem;
+    border-radius: 0.4rem;
+    background: rgb(255 255 255 / 9%);
+    box-shadow: inset 0 -1px currentColor;
+  }
 }
 </style>
