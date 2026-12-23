@@ -1,5 +1,28 @@
 # Changelog
 
+## [7.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.8.0...arcadia-eternity-v7.9.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **expedition:** 增加图鉴费用和属性筛选并优化手机组队与捕捉入队布局 ([60283f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/60283f06dc124614686f4eecc71f5477820daaa1))
+* **expedition:** 将普通野生精灵的双加成性格总概率下调至 1% ([1346a7a](https://github.com/arcadia-eternity/arcadia-eternity/commit/1346a7a50bf5deefe2f08e2a7a8c228b331459db))
+* **expedition:** 将萨兰古尔的出发费用上调至 5 ([c24b4fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/c24b4fdb8b28c33b44e62aec776abc9522e9b8cc))
+* **expedition:** 支持手机端收起图鉴和组队详情并在图鉴展示费用与技能 ([ab62168](https://github.com/arcadia-eternity/arcadia-eternity/commit/ab621689ee70fb9b6d30913886f7e555cff6fd78))
+* **expedition:** 支持调整队伍顺序并按队伍顺序确定首发 ([0adf347](https://github.com/arcadia-eternity/arcadia-eternity/commit/0adf347183355f320fe6ab9c70d5166cdf87b1ad))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 统一法拉入梦特性的描述和同行提示 ([3aa2c82](https://github.com/arcadia-eternity/arcadia-eternity/commit/3aa2c8250c0b369b7603f53eef89ab708594c0f9))
+* **expedition:** 让手机组队页的隐藏技能学习方式占满整行 ([c01aa9a](https://github.com/arcadia-eternity/arcadia-eternity/commit/c01aa9aa62914b8b4b10dccca7381723480a926c))
+* **expedition:** 限时和保护目标未达成时仅扣除挑战奖励 ([e72a9ce](https://github.com/arcadia-eternity/arcadia-eternity/commit/e72a9ce8cfaa58f3fcd33bdad32f21ef8ec7c377))
+
+
+### 📚 Documentation
+
+* **expedition:** 更新祭台歌声的招募条件 ([32f5eb6](https://github.com/arcadia-eternity/arcadia-eternity/commit/32f5eb6d7288cbf7d5a7d165c79ffe9c7388e50c))
+
 ## [7.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.7.0...arcadia-eternity-v7.8.0) (2026-12-23)
 
 
