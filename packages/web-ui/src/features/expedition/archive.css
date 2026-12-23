@@ -95,6 +95,15 @@
   grid-template-rows: auto auto minmax(0, 1fr);
   min-height: 0;
 }
+@container (width < 1100px) {
+  .book-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .book-filters select {
+    padding-inline: 0.45em;
+  }
+}
 .book-filters label {
   position: relative;
   flex: 1;
@@ -328,7 +337,7 @@
 }
 @container (width < 700px) and ((height >= 500px) or (width < 560px)) {
   .book-guide {
-    grid-template-rows: fit-content(42%) auto minmax(0, 1fr);
+    grid-template-rows: fit-content(max(42%, 210px)) auto minmax(0, 1fr);
     row-gap: 5px;
   }
   .field-book .book-toggle {

@@ -5,6 +5,7 @@ import { Lock, Check, Search } from '@element-plus/icons-vue'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
+import { gameplayName } from '@/i18n/environment'
 import { skillName, stats } from './labels'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -15,6 +16,8 @@ const guide = computed(() => collectionGuide(props.content, props.profile, skill
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
 const query = ref('')
 const filter = ref('all')
+const element = ref('')
+const fee = ref('')
 const roster = ref<HTMLElement>()
 const sheet = ref<HTMLElement>()
 const collapsed = ref(false)
@@ -23,20 +26,30 @@ function cost(key: string) {
     ? departureCost(props.content, props.profile, key)
     : props.content.family(key).cost
 }
+const prices = computed(() => [...new Set(guide.value.map(g => cost(g.family)))].sort((a, b) => a - b))
+const elements = computed(() => [
+  ...new Set(guide.value.flatMap(g => g.forms.map(id => props.content.index.getSpecies(id).element))),
+])
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
   return guide.value.flatMap(g => {
     const owned = !!props.profile.collection[g.family]
+    const price = cost(g.family)
     if (
+      (fee.value && price !== Number(fee.value)) ||
       (filter.value === 'gate' && !g.gate) ||
       (filter.value === 'owned' && !owned) ||
       (filter.value === 'missing' && owned)
     )
       return []
-    const id = g.forms.find(
-      k => world.name(k).toLowerCase().includes(term) || String(props.content.index.getSpecies(k).num).includes(term),
-    )
-    return id ? [{ family: g.family, id, owned, price: cost(g.family) }] : []
+    const id = g.forms.find(k => {
+      const candidate = props.content.index.getSpecies(k)
+      return (
+        (!element.value || candidate.element === element.value) &&
+        (world.name(k).toLowerCase().includes(term) || String(candidate.num).includes(term))
+      )
+    })
+    return id ? [{ family: g.family, id, owned, price }] : []
   })
 })
 const chosen = ref(guide.value[0].family)
@@ -85,7 +98,7 @@ async function back() {
   if (sheet.value) sheet.value.scrollTop = gatePosition
   missingList.value?.querySelector<HTMLButtonElement>('[data-missing="' + row + '"]')?.focus()
 }
-watch([query, filter], () => {
+watch([query, filter, element, fee], () => {
   if (roster.value) roster.value.scrollTop = 0
   parentGate.value = ''
   const first = matches.value[0]
@@ -94,6 +107,8 @@ watch([query, filter], () => {
 function clear() {
   query.value = ''
   filter.value = 'all'
+  element.value = ''
+  fee.value = ''
 }
 // Only mount leased portraits within a row of the visible collection.
 const visible = shallowReactive(new Set<string>())
@@ -135,10 +150,20 @@ onBeforeUnmount(() => observer?.disconnect())
           <option value="missing">未获得</option>
           <option value="gate">终章首领</option>
         </select>
+        <select v-model="element" aria-label="属性">
+          <option value="">全部属性</option>
+          <option v-for="type in elements" :key="type" :value="type">
+            {{ gameplayName('element', type, data.getElement(type)?.name) }}
+          </option>
+        </select>
+        <select v-model="fee" aria-label="费用">
+          <option value="">全部费用</option>
+          <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
+        </select>
       </div>
       <div class="book-count">
         <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
-        ><span v-if="query || filter !== 'all'">{{ matches.length }} 条</span>
+        ><span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
       </div>
       <div v-if="!matches.length" class="book-empty">
         <p>未找到精灵</p>

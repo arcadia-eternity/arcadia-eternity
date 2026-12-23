@@ -208,7 +208,38 @@ test.describe('touch commands', () => {
     await button('捕捉').tap()
     await ball.tap()
     await expect(button('加入队伍')).toBeEnabled()
+    for (const [width, height] of [
+      [844, 390],
+      [390, 844],
+      [320, 568],
+    ] as const) {
+      await page.setViewportSize({ width, height })
+      await expect
+        .poll(async () => {
+          const join = await button('加入队伍').boundingBox()
+          const keep = await button('保留原队伍').boundingBox()
+          return (
+            !!join &&
+            !!keep &&
+            join.height >= 44 &&
+            keep.height >= 44 &&
+            Math.abs(join.width - keep.width) < 1 &&
+            Math.abs(join.y - keep.y) < 1 &&
+            join.x >= 0 &&
+            keep.x >= join.x + join.width &&
+            keep.x + keep.width <= width &&
+            keep.y + keep.height <= height
+          )
+        })
+        .toBe(true)
+    }
+    const target = await page.locator('.expedition-capture .target').boundingBox()
+    expect(target!.x).toBeGreaterThanOrEqual(0)
+    expect(target!.x + target!.width).toBeLessThanOrEqual(320)
+    expect(target!.y + target!.height).toBeLessThanOrEqual((await button('加入队伍').boundingBox())!.y)
     expect(await read.evaluate(fn => fn())).toMatchObject({ stock: 4, phase: 'recruit', sequence: 1, caught: 1 })
+    await button('加入队伍').tap()
+    await expect.poll(() => read.evaluate(fn => fn())).toMatchObject({ team: ['pet_dilan', 'pet_xiuxiu'] })
     expect(errors).toEqual([])
   })
 })
