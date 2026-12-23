@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.7...arcadia-eternity-v7.12.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **web:** configure media delivery and preloading independently for client builds ([e770107](https://github.com/arcadia-eternity/arcadia-eternity/commit/e770107cd4d1f34d2b194f8a84f3073b6ec2ad25))
+
+
+### 📚 Documentation
+
+* explain client media distribution profiles ([b89259f](https://github.com/arcadia-eternity/arcadia-eternity/commit/b89259fa49d4c63426dff58d2b8999cf4f2b9230))
+
 ## [7.11.7](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.6...arcadia-eternity-v7.11.7) (2026-12-23)
 
 
