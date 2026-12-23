@@ -33,6 +33,12 @@ test('standard departure renders the battlefield and skill controls', async ({ p
     }, media)
   } else await prepareLocalBattle(page)
 
+  // Exercise the WebView fallback before any application module is evaluated.
+  await page.addInitScript(() => {
+    Reflect.deleteProperty(AbortSignal, 'any')
+    Reflect.deleteProperty(AbortSignal, 'timeout')
+    Reflect.deleteProperty(AbortSignal.prototype, 'throwIfAborted')
+  })
   await page.goto('/expedition')
   await page.getByRole('button', { name: '组建队伍', exact: true }).click({ timeout: 45_000 })
   await page.getByRole('button', { name: '出发', exact: true }).click()

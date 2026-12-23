@@ -1,3 +1,4 @@
+import './abortSignal'
 import { loadDeploymentConfig } from './deployment'
 
 void loadDeploymentConfig()

@@ -1,3 +1,4 @@
+import '../../../bootstrap/workerCompatibility'
 import type { RootManifest } from 'upm/resolver'
 import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
 import { fs, installShim, walk } from './node'

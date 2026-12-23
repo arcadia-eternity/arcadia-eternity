@@ -5,7 +5,7 @@ import { build, normalizePath, type Plugin, type ResolvedConfig } from 'vite'
 // imports on disk, never a worker instance or a registry of executable effects.
 export function battleWorkerBundle(expedition: () => Plugin): Plugin {
   const entries = {
-    'sandbox-worker': fileURLToPath(import.meta.resolve('@arcadia-eternity/battle/sandbox/worker')),
+    'sandbox-worker': fileURLToPath(new URL('../src/services/sandbox.worker.ts', import.meta.url)),
     expedition: fileURLToPath(new URL('../src/features/expedition/worker.ts', import.meta.url)),
     custom: fileURLToPath(new URL('../src/features/expedition/customWorker.ts', import.meta.url)),
   }

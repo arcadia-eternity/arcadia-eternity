@@ -11,7 +11,7 @@ vi.mock('@arcadia-eternity/battle/sandbox', async importOriginal => ({
     }
   },
 }))
-vi.mock('@arcadia-eternity/battle/sandbox/worker?worker', () => ({ default: vi.fn() }))
+vi.mock('../sandbox.worker?worker', () => ({ default: vi.fn() }))
 
 afterEach(() => vi.unstubAllEnvs())
 

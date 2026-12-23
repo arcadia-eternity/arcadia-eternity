@@ -1,3 +1,4 @@
+import '@/bootstrap/abortSignal'
 import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { createApp } from 'vue'
