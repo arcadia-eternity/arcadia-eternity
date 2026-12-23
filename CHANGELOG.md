@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.3...arcadia-eternity-v7.11.4) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **web:** target Chrome 100 for browser builds and battle workers ([5c407d4](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c407d40fcb02b0aaab904eb11922ad2a09fa5af))
+
 ## [7.11.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.2...arcadia-eternity-v7.11.3) (2026-12-23)
 
 
