@@ -16,9 +16,14 @@ async function legacySignal() {
 }
 
 it('keeps native methods when present', async () => {
-  const any = AbortSignal.any
+  const { any, timeout } = AbortSignal
+  const { throwIfAborted } = AbortSignal.prototype
+  const constructors = [AbortSignal, AbortController, globalThis.fetch]
   await import('../abortSignal')
   if (any) expect(AbortSignal.any).toBe(any)
+  if (timeout) expect(AbortSignal.timeout).toBe(timeout)
+  if (throwIfAborted) expect(AbortSignal.prototype.throwIfAborted).toBe(throwIfAborted)
+  expect([AbortSignal, AbortController, globalThis.fetch]).toEqual(constructors)
 })
 
 it('forwards the first cancellation from either the environment or battle', async () => {

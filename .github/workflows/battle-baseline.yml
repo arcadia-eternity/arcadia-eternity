@@ -93,6 +93,8 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check unused code and dependencies without build artifacts
         run: pnpm lint:unused
+      - name: Check Chrome 100 compatibility for web and shared runtime code
+        run: pnpm lint:compat
       - name: Build workspace packages once for all shards
         run: |
           pnpm build:package

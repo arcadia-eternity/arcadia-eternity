@@ -84,6 +84,7 @@
     "@simplewebauthn/browser": "14.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@vueuse/core": "^15.0.0",
+    "abortcontroller-polyfill": "1.7.8",
     "core-js": "3.52.0",
     "electron-updater": "^6.8.11",
     "element-plus": "^2.14.8",
@@ -117,6 +118,7 @@
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",
+    "@mdn/browser-compat-data": "8.1.14",
     "@tsconfig/node22": "^22.0.8",
     "@types/semver": "7.8.0",
     "@types/node": "catalog:",
@@ -132,6 +134,7 @@
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",
     "eslint": "catalog:",
+    "eslint-plugin-compat": "7.0.2",
     "eslint-plugin-vue": "^10.13.0",
     "jiti": "^2.7.0",
     "jsdom": "^31.0.0",
