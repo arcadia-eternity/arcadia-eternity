@@ -152,7 +152,8 @@ const rewards = computed(() =>
           : owner
             ? owner.name + ' · ' + options.length + ' 招可选'
             : '',
-      detail: single && !resolved ? detail(key, single) : d.detail,
+      natureDetail: d.nature ? d.detail : undefined,
+      detail: d.nature ? undefined : single && !resolved ? detail(key, single) : d.detail,
       price:
         from === 'free'
           ? resolved
@@ -428,6 +429,7 @@ const otherTargets = computed(() =>
                 }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em
               >
               <b>{{ r.name }}</b>
+              <small v-if="r.natureDetail">{{ r.natureDetail }}</small>
               <small v-if="r.target">{{ r.target }}</small>
               <strong v-if="r.price">{{ r.price }}</strong>
             </span>

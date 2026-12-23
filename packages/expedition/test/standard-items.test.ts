@@ -194,6 +194,13 @@ it('offers four effort tiers and stacks amplifiers additively within both caps',
   for (const fruit of fruits) expect(fruit.targets(c.run)).toEqual([])
 })
 
+it('shows all nature modifiers before using medicine', () => {
+  const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
+  expect(rewards.item('nature.Modest').detail).toBe('特攻 +10%、物攻 -10%')
+  expect(rewards.item('nature.Hardy').detail).toBe('性格无属性加减')
+  expect(rewards.item('nature.base:nature-25').detail).toBe('物攻 +10%、物防 +10%、特攻 -10%、特防 -10%')
+})
+
 it('reserves legendary nature medicines for dual boosts', () => {
   const { rewards } = prepareExpedition({ config, groups }, data, index.revision, index.effectIds)
   expect(rewards.item('nature.Modest').rarity).toBe('rare')
