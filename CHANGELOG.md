@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.11.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.1...arcadia-eternity-v7.11.2) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **ci:** Toy 自动提审不再设置可见性 ([fbf8127](https://github.com/arcadia-eternity/arcadia-eternity/commit/fbf812715238032780bfd3a450f0849f37cddccd))
+* **ci:** 回查 Toy 提审状态并重试明确的上传网络故障 ([cf7edee](https://github.com/arcadia-eternity/arcadia-eternity/commit/cf7edee3b0a95e4fe95ba2838636c628515bd0c7))
+* **expedition:** 离线包内置 Toy SDK 并适配手机预览安全区 ([bc154c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc154c5f86d847faa6ec30b2ea787aa9d33c0a5a))
+
 ## [7.11.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.0...arcadia-eternity-v7.11.1) (2026-12-23)
 
 

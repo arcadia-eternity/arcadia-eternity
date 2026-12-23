@@ -117,15 +117,6 @@ jobs:
           started=$(date +%s)
           result="$RUNNER_TEMP/toy-result.json"
           errors="$RUNNER_TEMP/toy-stderr"
-          if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --title "赛尔号2：阿卡迪亚远征｜精灵肉鸽" --visibility public --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
-            echo "Toy $TOY_ID 提审命令执行成功" >> "$GITHUB_STEP_SUMMARY"
-          else
-            code=$?
-            stage=$(grep -Eo 'upload/(init|complete|part)' "$errors" | head -1 || true)
-            echo "::error::Toy ${stage:-update} failed (exit $code). 请先核对后台审核记录。"
-            exit "$code"
-          fi
-
           # Only expose validated fields. A missing summary must never trigger another update.
           summary() {
             jq -ers --arg source "$2" --arg id "$TOY_ID" --argjson started "$started" '
@@ -137,10 +128,56 @@ jobs:
                 | "Toy \(.id) · \(.status)" + (if (.version_id | type) == "number" then " · 版本 \(.version_id)" else "" end)
               ] | last // empty' "$1" 2>/dev/null
           }
+          list="$RUNNER_TEMP/toy-list.json"
+          lookup() {
+            timeout 25 "$RUNNER_TEMP/toy" mylist --json >"$list" 2>"$RUNNER_TEMP/toy-list-stderr"
+          }
+
+          for attempt in 1 2; do
+            if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --title "赛尔号2：阿卡迪亚远征｜精灵肉鸽" --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
+              echo "Toy $TOY_ID 提审命令执行成功" >> "$GITHUB_STEP_SUMMARY"
+              break
+            else
+              code=$?
+            fi
+
+            # Never print raw CLI output, signed URLs or credentials.
+            stage=$(grep -Eho 'upload/(init|complete|part)' "$errors" "$result" | head -1 || true)
+            reason=unknown
+            if grep -Eiq 'HTTP(/[0-9.]+)?[ :]+[45][0-9]{2}|status( code)?[ :=]+[45][0-9]{2}' "$errors" "$result"; then
+              reason=$(grep -Eiho 'HTTP(/[0-9.]+)?[ :]+[45][0-9]{2}|status( code)?[ :=]+[45][0-9]{2}' "$errors" "$result" | head -1 || true)
+            elif grep -Eiq 'timeout|timed out|deadline exceeded|超时' "$errors" "$result"; then
+              reason=timeout
+            elif grep -Eiq 'connection reset|unexpected EOF|broken pipe' "$errors" "$result"; then
+              reason=disconnected
+            fi
+            message="Toy ${stage:-update} failed (exit $code, $reason, attempt $attempt, ${SECONDS}s)"
+            check="无法回查，请核对后台审核记录"
+            if lookup; then
+              if details=$(summary "$list" list); then
+                check="发现同期提交 · $details，无法确认是否为本次包，请勿重复提审"
+              elif jq -e --arg id "$TOY_ID" --argjson start "$started" '
+                [.list[] | select((.id | tostring) == $id)] |
+                length == 1 and (.[0].submit_time | numbers | . > 0 and . < $start)
+              ' "$list" >/dev/null 2>&1; then
+                check="未发现同期提交"
+                if [[ "$attempt" == 1 && "$stage" =~ ^upload/(init|part)$ && "$reason" =~ ^(timeout|disconnected)$ ]] &&
+                   grep -Eiq 'upload/(init|part).*(timeout|timed out|deadline exceeded|超时|connection reset|unexpected EOF|broken pipe)' "$errors" &&
+                   ! grep -Eiq 'upload/complete|submit|review|提审|preview_url' "$errors" "$result"; then
+                  echo "::warning::$message · $check，重试上传一次"
+                  continue
+                fi
+              fi
+            fi
+            echo "::error::$message · $check"
+            echo "$message · $check" >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          done
+
           if details=$(summary "$result" update); then
             echo "$details" >> "$GITHUB_STEP_SUMMARY"
-          elif "$RUNNER_TEMP/toy" mylist --json >"$RUNNER_TEMP/toy-list.json" 2>"$errors" &&
-               details=$(summary "$RUNNER_TEMP/toy-list.json" list); then
+          elif lookup &&
+               details=$(summary "$list" list); then
             echo "回查结果 · $details" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "::warning::Toy $TOY_ID 提审命令已成功，未能确认本次审核状态，请在后台核对，避免重复提审。"

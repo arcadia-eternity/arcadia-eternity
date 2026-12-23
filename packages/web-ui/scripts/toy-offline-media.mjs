@@ -30,6 +30,13 @@ async function download(source, sha256) {
   }
 }
 
+export function offlineToySdk() {
+  return download(
+    'https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js',
+    'a76a555c03c42c52b4527e1a45751c1fd7738185e2034c361309d23de2662f4e',
+  )
+}
+
 async function convert({ source, sha256 }) {
   if (!source.startsWith(origin)) throw Error('Unexpected expedition source: ' + source)
   const path = source.slice(origin.length)

@@ -32,7 +32,7 @@ try {
   }
   await page.route('**/*', route => {
     const url = route.request().url()
-    const key = url.slice(root.length)
+    const key = url.slice(root.length).split('?')[0]
     if (!url.startsWith(root) || !Object.hasOwn(files, key) || /ruffle|\.swf$/i.test(key)) {
       errors.push(url)
       return route.abort()
@@ -68,6 +68,23 @@ try {
       { timeout: 15000 },
     )
     .toBe(2)
+  // The publisher overlays a status bar, capsule and interaction bar without an App bridge.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(root + 'index.html?preview=1&mobile=1')
+  await expect(page.locator('.camp-tools')).toBeVisible()
+  assert.equal(await page.evaluate(() => typeof window.toy?.getContainerState), 'function')
+  const insidePhone = async selector => {
+    const control = page.locator(selector).first()
+    await expect(control).toBeVisible()
+    const { y, height } = await control.boundingBox()
+    assert(y >= 87 && y + height <= 732, selector + ' overlaps the Toy preview controls')
+  }
+  await insidePhone('.camp-tools')
+  await insidePhone('.cloud-open')
+  await page.getByRole('button', { name: /继续远征/ }).click()
+  await expect(skill).toBeEnabled({ timeout: 30000 })
+  await insidePhone('.battle-shell')
+  await insidePhone('.dock-fullscreen')
   assert.deepEqual(errors, [])
   console.log('Offline Toy ZIP: battle, audio, resume OK;', Object.keys(index).length, 'media;', zip.length, 'bytes')
 } finally {

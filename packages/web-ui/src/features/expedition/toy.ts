@@ -19,7 +19,14 @@ app.use(pinia)
 app.use(installMediaPreload, pinia)
 app.use(createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
 app.use(I18NextVue, { i18next })
+// The publisher draws phone chrome in a web iframe without the App container API.
+const query = new URLSearchParams(location.search)
+const mobilePreview = query.get('preview') === '1' && query.get('mobile') === '1'
+if (mobilePreview || /BiliApp|BiliHarmony/i.test(navigator.userAgent)) {
+  document.documentElement.classList.add('toy-phone')
+}
 const container = createToyFullscreen(area => {
+  if (mobilePreview) return
   for (const [side, value] of Object.entries(area)) {
     document.documentElement.style.setProperty(`--toy-${side}`, `${Math.max(0, value)}px`)
   }
@@ -36,7 +43,7 @@ async function connect() {
   await container.connect(toy)
 }
 const start = () => void connect().catch(() => {})
-const sdk = document.querySelector('script[src*="/toy/app/sdk/toy-sdk.js"]')
+const sdk = document.querySelector('script[src*="/toy-sdk.js"]')
 if ('toy' in window) start()
 else sdk?.addEventListener('load', start, { once: true })
 app.onUnmount(() => {
