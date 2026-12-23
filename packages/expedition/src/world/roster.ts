@@ -216,12 +216,7 @@ export function joiningMember(content: ExpeditionContent, target: Member): Membe
 function applyGrowth(content: ExpeditionContent, m: Member, updated: Member): Member {
   const world = content.world!
   const { level } = updated
-  let species = m.species
-  let next = world.evolution(species)
-  while (next && level >= next.level) {
-    species = next.to
-    next = world.evolution(species)
-  }
+  const species = world.grow(m.species, level)
   const skills = learnOrdinary(content.index, m, species, level)
   const form = content.index.getSpecies(species)
   if (species !== m.species) {

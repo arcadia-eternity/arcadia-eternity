@@ -154,6 +154,7 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
 
 export const stoneDoor: RoadEvent = {
   id: 'stone-door',
+  timing: 'adventure',
   contracts: true,
   recruits: [{ species: 'pet_shajita', source: '沙之迷穴 · 砂吉塔的石门' }],
   offer({ camp, region, openSlots, current: { run }, rng, content, world, chapter }) {

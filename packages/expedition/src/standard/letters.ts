@@ -7,6 +7,7 @@ import { pass } from './expeditions'
 const postmark = 'post-herald'
 const post: RoadEvent = {
   id: 'post',
+  timing: 'growth',
   once: 'post',
   offer({ content, camp, chapter, region }) {
     if (camp || region !== 'fly' || chapter >= breaks.length - 2 || !content.forSpecies('pet_anji')) return

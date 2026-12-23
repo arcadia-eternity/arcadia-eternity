@@ -10,6 +10,7 @@ import { accept, pass, storySlots } from './expeditions'
 
 const prophecy: RoadEvent = {
   id: 'prophecy-fragments',
+  timing: 'adventure',
   once: 'prophecy-fragments',
   rare: true,
   offer(ctx) {
@@ -153,6 +154,7 @@ const prophecyArrival: RoadEvent = {
 
 const determination: RoadEvent = {
   id: 'determination',
+  timing: 'localAdventure',
   contracts: true,
   rare: true,
   recruits: [{ species: 'pet_ailixisi', source: '微光湖畔 · 一百次方决心' }],
@@ -210,6 +212,7 @@ const determination: RoadEvent = {
 
 const champions: RoadEvent = {
   id: 'track-champions',
+  timing: 'adventure',
   once: 'track-champions',
   contracts: true,
   rare: true,
@@ -312,6 +315,7 @@ const champions: RoadEvent = {
 
 const dawn: RoadEvent = {
   id: 'satan-dawn',
+  timing: 'challenge',
   once: 'satan-dawn',
   rare: true,
   offer(ctx) {
@@ -352,6 +356,7 @@ const dawn: RoadEvent = {
 const baitFlag = 'fire-fishing-bait'
 const bait: RoadEvent = {
   id: 'fire-bait',
+  timing: 'meeting',
   once: 'fire-bait',
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'fire' || !ctx.content.forSpecies('pet_mika')) return
@@ -438,6 +443,7 @@ function bladeFinish(region: string) {
 }
 const imperialBlade: RoadEvent = {
   id: 'imperial-blade',
+  timing: 'growth',
   once: 'imperial-blade',
   rare: true,
   offer(ctx) {
@@ -528,6 +534,7 @@ const finishBlade: RoadEvent = {
 const yiteOrigin = '乌黑矿坑 · 伊特身世之谜'
 const yiteTrail: RoadEvent = {
   id: 'yite-trail',
+  timing: 'growth',
   once: 'yite-trail',
   rare: true,
   recruits: [{ species: 'pet_yite', source: yiteOrigin }],

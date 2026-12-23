@@ -143,6 +143,7 @@ export const runSchema = z
     eventPage: z
       .strictObject({
         id,
+        weightedGuests: z.literal(true).optional(),
         campDreams: z.literal(true).optional(),
         wins: count.max(55),
         path: z.array(id).min(1).max(4),

@@ -53,7 +53,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
           ...stage,
           roster: ['pet_haikui', 'pet_haixiaokui'],
           objective: { kind: 'retreat', turns: 3 },
-          detail: '拦住海葵和海小葵 3 回合或击败它们 · 招募' + world.name(duel.key),
+          detail: '拦住两只精灵 3 回合或击败它们 · 招募' + world.name(duel.key),
         }),
         pass,
       ]
@@ -167,7 +167,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
               ...stage,
               roster: [duel.key, duel.key],
               objective: { kind: 'retreat', turns: 4 },
-              detail: '面对两只' + world.name(duel.key) + '，撑过 4 回合或取胜即可招募',
+              detail: '面对两名守卫，撑过 4 回合或取胜即可招募',
             }),
             pass,
           ],

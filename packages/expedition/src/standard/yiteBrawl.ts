@@ -64,6 +64,7 @@ function prizes(ctx: EventContext): EventOption[] {
 export const yiteBrawl: RoadEvent = {
   id,
   group: 'challenge',
+  timing: 'growth',
   recruits: [{ species: 'pet_yite', source: origin }],
   friendly: {
     choice: 'play',

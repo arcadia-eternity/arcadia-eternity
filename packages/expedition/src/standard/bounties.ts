@@ -18,6 +18,7 @@ const leads = [
 
 const bounty: RoadEvent = {
   id: 'bounty',
+  timing: 'adventure',
   group: 'challenge',
   rare: true,
   recruits: leads.map(l => ({ species: l.species, source: l.location + ' · 赏金猎人金' })),
@@ -32,6 +33,8 @@ const bounty: RoadEvent = {
       at: openSlots[0],
       title: '发光的' + name,
       location,
+      // The posted bounty identifies this particular glowing specimen.
+      form: 'fixed',
       roster: [species],
       detail: '击败' + name + '，获得精元蛋 ×1',
     }
@@ -120,6 +123,7 @@ const bounty: RoadEvent = {
 
 const kirin: RoadEvent = {
   id: 'kirin',
+  timing: 'growth',
   group: 'challenge',
   once: 'kirin',
   rare: true,

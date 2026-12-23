@@ -1,3 +1,4 @@
+import { timingWeight, weightedChoice, type EventTiming } from '../world/eventPacing'
 import { giftChoices, guestAlternatives } from './guestGifts'
 import { addCapsules, capsuleSupply } from '../run/capture'
 import { Element } from '@arcadia-eternity/const'
@@ -13,6 +14,8 @@ import { join, remember } from './growthEvents'
 
 // See event-production.md for the original QuestConfig and ItemConfig references.
 interface Story {
+  timing: EventTiming
+  fixedForm?: boolean
   dream?: boolean
   requiresBait?: boolean
   foe?: string
@@ -29,9 +32,11 @@ const stories: Story[] = [
   {
     region: 'ground',
     species: ['pet_jiujiu'],
+    fixedForm: true,
     kind: 'duel',
     location: '实验室',
     title: '精灵胶囊',
+    timing: 'meeting',
     text: '伊娃博士拦住你掏胶囊的手。「别急。先把体力压低，才更容易捉住它。啾啾，陪我们练一次！」',
     label: '参加对战练习',
   },
@@ -41,6 +46,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '荆棘小道',
     title: '暗夜的诅咒',
+    timing: 'growth',
     text: '晓晓把夜明珠放进合体容器。天快亮了，再过一会儿，它和月月就又看不见彼此了。博士说还差一点荧光。',
     label: '采来荧光，帮晓晓和月月合体',
   },
@@ -51,6 +57,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '流离街',
     title: '海小葵的喷嚏',
+    timing: 'localMeeting',
     text: '海葵打了个大喷嚏，整条街的招牌都在晃。',
     label: '迎战海葵',
   },
@@ -61,6 +68,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '脉流之瀑',
     title: '水脉守卫战',
+    timing: 'adventure',
     text: '瀑布底下，结界只剩薄薄一层。耐普图隆腾不出手。「那两个孩子沾了污水。帮我拦一会儿，等我净化水源！」',
     label: '直接接受耐普图隆的试炼',
   },
@@ -71,6 +79,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '荆棘林',
     title: '小小葵的梦境',
+    timing: 'steady',
     text: '夜深了，法拉掀开一片叶子。小小葵梦里的荆棘正一圈圈收紧。',
     label: '跟法拉入梦',
   },
@@ -81,6 +90,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '幻彩珊瑚',
     title: '乌达的梦境',
+    timing: 'steady',
     text: '法拉带你潜入白雾。乌达仰着头，想跟荷玛学飞。',
     label: '追上荷玛',
   },
@@ -90,6 +100,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '旋云之冠',
     title: '最强训练师之战',
+    timing: 'localChallenge',
     text: '萨兰古尔把小伙伴推上前。「你们总爱比谁的精灵厉害。等刚铎回来，我也上场，咱们比比谁更会指挥？」',
     label: '先和萨兰切磋',
   },
@@ -100,6 +111,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '空港',
     title: '葛雷芬兵团',
+    timing: 'challenge',
     text: '哨声一响，六只葛蕾芬齐刷刷地收拢双翼。「芬芬，去场边看仔细。能打赢我们六个，你就跟他们去护航。」',
     label: '挑战六只葛蕾芬',
   },
@@ -110,6 +122,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '飞翼氏族主城',
     title: '萨伯尔兵团',
+    timing: 'challenge',
     text: '萨萨刚要出列，六只萨伯尔同时展开翅膀，挡住了城门。「今天由我们六个守门。谁能闯过去，你就跟谁出发。」',
     label: '挑战六只萨伯尔',
   },
@@ -119,6 +132,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '三八擂台',
     title: '三八双雄表演赛',
+    timing: 'adventure',
     text: '丘丁和巴度各守一角。裁判举起旗子，等你点名。',
     label: '挑战',
   },
@@ -128,6 +142,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '实验室',
     title: '爱上捉迷藏',
+    timing: 'meeting',
     text: '屏幕上只剩最后一处藏身点。试管架下露出一截尾巴。',
     label: '找到嘟嘟',
   },
@@ -137,6 +152,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '游戏室',
     title: '酒鬼胖胖',
+    timing: 'growth',
     text: '果汁桶在桌下自己打起了嗝。',
     label: '移开桶盖',
   },
@@ -146,6 +162,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '南瓜灯街',
     title: '万圣夜的脚步',
+    timing: 'localMeeting',
     text: '最后一盏南瓜灯跟着你走过了三条街。',
     label: '回头捉阿布',
   },
@@ -156,6 +173,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '赤链山脉',
     title: '赤链山脉垂钓',
+    timing: 'meeting',
     text: '鱼线猛地一沉，水面蹿出一串火花。',
     label: '用赤色小鱼垂钓',
   },
@@ -165,6 +183,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '姜饼城',
     title: '雪橇上的客人',
+    timing: 'meeting',
     text: '姜饼屑一直撒到雪橇底下。',
     label: '掀开礼物袋',
   },
@@ -174,6 +193,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '幻影崖',
     title: '第101次挑战',
+    timing: 'growth',
     text: '石壁上刻满一百道划痕。你刚摆好架势，因吉就伸出一根指头。「这回……能让我先跑一步吗？」',
     label: '陪它再战一次',
   },
@@ -183,6 +203,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '禁食山脚',
     title: '大胃王复出',
+    timing: 'adventure',
     text: '山脚的干粮一袋接一袋地瘪了下去。',
     label: '守在粮袋旁',
   },
@@ -192,6 +213,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '时空裂隙',
     title: '穿越时空',
+    timing: 'localAdventure',
     text: '米咔从裂隙里摔出来，扑了个空。「咦？刚才站在最前面的，明明就在这儿呀！」',
     label: '陪米咔切磋',
   },
@@ -201,6 +223,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '火焰山',
     title: '火焰山激斗',
+    timing: 'adventure',
     text: '玛里趴在护栏上数火神奖章。「还差一枚！」凯瑟在对岸举起最后一枚，脚下的熔岩已经漫上赛道。',
     label: '接受挑战',
   },
@@ -210,6 +233,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '漩涡谷地',
     title: '钓鱼大赛',
+    timing: 'meeting',
     text: '浮标绕着漩涡转了三圈。',
     label: '拉起鱼线',
   },
@@ -219,6 +243,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '农场',
     title: '神猪降临',
+    timing: 'meeting',
     text: '维维拱开菜园的门，鼻尖还顶着一只空碗。',
     label: '分给维维一份晚饭',
   },
@@ -228,6 +253,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '冰脊山脉',
     title: '坚强的真正含义',
+    timing: 'adventure',
     text: '冰沁酋长说，琳达把族人托付给了那尊雕像。山谷里，詹姆喊哑了嗓子，仍在等失散的伙伴答应一声。',
     label: '陪詹姆搜寻幸存者',
   },
@@ -237,6 +263,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '争霸赛会场',
     title: '精灵王争霸赛',
+    timing: 'challenge',
     text: '闭幕钟已经敲响，两名选手还想再打一场。',
     label: '邀请加赛',
   },
@@ -246,6 +273,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '开学典礼',
     title: '新学期礼物',
+    timing: 'localMeeting',
     text: '英菲叼着新生名册，正等着有人领它去报到。',
     label: '带英菲报到',
   },
@@ -255,6 +283,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '普兰特山麓',
     title: '山脚的果园',
+    timing: 'localMeeting',
     text: '果实熟了，卜古和兰吉在树下等人帮忙。',
     label: '和它一起收果子',
   },
@@ -264,6 +293,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '神龙火圈',
     title: '龙鳞火圈',
+    timing: 'challenge',
     text: '水面、雷云、沙地、风口，四道火圈一齐亮起。裁判挥旗：「挑一道，按守圈人的规矩来！」',
     label: '挑战',
   },
@@ -273,15 +303,18 @@ const stories: Story[] = [
     kind: 'duel',
     location: '权力之帐',
     title: '特鲁伊的挑战',
+    timing: 'challenge',
     text: '特鲁伊守在帐前，只肯跟赢过它的人同行。',
     label: '应战',
   },
   {
     region: 'sand',
     species: ['pet_xiongji'],
+    fixedForm: true,
     kind: 'duel',
     location: '赛场外',
     title: '打爆吉祥物',
+    timing: 'adventure',
     text: '熊吉把拳套丢给你，指了指记分牌。「上回那家伙用了三回合。你想破纪录，还是陪我热热身？」',
     label: '和熊吉对练',
   },
@@ -291,6 +324,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '新兵营',
     title: '新兵招募令',
+    timing: 'growth',
     text: '比丘把绿色邮帽摆正，往招募令上按了枚爪印。「报到之前，能陪我送第一封信吗？」',
     label: '签下搭档契约',
   },
@@ -300,6 +334,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '画室',
     title: '我画你猜',
+    timing: 'localMeeting',
     text: '画布上多出四个蹄印，画笔还在自己跑。',
     label: '猜出画里的小马',
   },
@@ -309,6 +344,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '多茨莫商店',
     title: '橡皮神君',
+    timing: 'steady',
     text: '货架上的价签全被擦空了，小橡递来半截铅笔。「小马说，补好一张就付工钱。你想要胶囊，还是赛尔豆？」',
     label: '帮小橡补好价签',
   },
@@ -318,6 +354,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '后花园',
     title: '寻找稀有精灵',
+    timing: 'localAdventure',
     text: '一根彩线穿过露珠，在草叶背面绣出了爪印。',
     label: '沿彩线追踪',
   },
@@ -327,6 +364,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '深渊入口',
     title: '深渊派对',
+    timing: 'localChallenge',
     text: '萨弗把请柬夹在两指之间，背面写着擂台规则。',
     label: '赢下入场赛',
   },
@@ -336,6 +374,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '珊瑚路',
     title: '海底庆典',
+    timing: 'meeting',
     text: '娜娜在空荡荡的会场收拾散落的珍珠。',
     label: '帮娜娜串好项链',
   },
@@ -345,6 +384,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '冰脊山脉',
     title: '雪夜来客',
+    timing: 'meeting',
     text: '咕噜躲在营火照不到的地方，冷得直哆嗦。',
     label: '分给咕噜一条围巾',
   },
@@ -354,6 +394,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '天空竞技场',
     title: '荣誉之战',
+    timing: 'localChallenge',
     text: '帕德把荣誉徽章放在擂台中央，等你上场。',
     label: '赢得帕德认可',
   },
@@ -363,6 +404,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '影月林',
     title: '神秘伊特',
+    timing: 'localAdventure',
     text: '树影里传来伊特的叫声，地上却留着另一种脚印。',
     label: '辨认伊德的脚印',
   },
@@ -372,6 +414,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '精灵训练营',
     title: '愤怒的小猴',
+    timing: 'steady',
     text: '「我就爱发火，怎么啦！」芭蕉猴把香蕉皮扔到你脚边。你转身要走，它又一把拽住了你的背包。',
     label: '收留芭蕉猴',
   },
@@ -381,6 +424,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '拜访日',
     title: '两封回信',
+    timing: 'localMeeting',
     text: '约咪和瑟咪把两封信摆在起跑线上。「你陪一个走，另一个抄小路。咱们比比谁先到！」',
     label: '陪它送信',
   },
@@ -390,6 +434,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '庆典会场',
     title: '两周年闭幕式',
+    timing: 'steady',
     text: '最后一束烟火还没升空，花焰等着你一起倒数。',
     label: '和花焰点亮夜空',
   },
@@ -399,6 +444,7 @@ const stories: Story[] = [
     kind: 'duel',
     location: '水系主城',
     title: '爱丽斯的挑战',
+    timing: 'challenge',
     text: '爱丽斯把名牌立在喷泉边。「换人随你。可这块牌子的主人一倒下，我就收走它。」',
     label: '越线应战',
   },
@@ -408,6 +454,7 @@ const stories: Story[] = [
     kind: 'catch',
     location: '暗黑骰子星',
     title: '月下的骰子',
+    timing: 'steady',
     text: '暗月兔把一张扭蛋券压在起点，自己跳到终点。「你跑得过我，还是手气比我好？」',
     label: '追赶暗月兔',
   },
@@ -417,6 +464,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '水仙草界',
     title: '端午包粽子',
+    timing: 'meeting',
     text: '一片粽叶晃了晃，里面传来细小的催促声。',
     label: '系好粽绳',
   },
@@ -426,6 +474,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '农场',
     title: '农场里的怪声',
+    timing: 'localMeeting',
     text: '谷仓传来一长一短两声喷嚏。草堆里睁开一只大眼睛，横梁上飘下一团毛。',
     label: '邀请同行',
   },
@@ -435,6 +484,7 @@ const stories: Story[] = [
     kind: 'gift',
     location: '许愿台',
     title: '十万心愿',
+    timing: 'localMeeting',
     text: '雷克还守着最后一张没有挂上去的心愿卡。',
     label: '帮雷克挂好心愿',
   },
@@ -475,8 +525,14 @@ export const guestStories: RoadEvent = {
         (!s.requiresBait || hasBait(current.profile)),
     )
     const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
-    const story = rng.shuffle(unseen.length ? unseen : local)[0]
-    if (!story) return
+    const candidates = unseen.length ? unseen : local
+    if (!candidates.length) return
+    // Replaying an open dialogue must recover the same story and choice path.
+    const pageState = current.run.eventPage
+    const story =
+      pageState && !pageState.weightedGuests
+        ? rng.shuffle(candidates)[0]
+        : weightedChoice(candidates, rng, s => timingWeight(s.timing, current.run.wins + 1))
     const { title, text, kind } = story
     const location = story.dream ? title : story.location
     const options = story.species.map(species => {
@@ -487,11 +543,12 @@ export const guestStories: RoadEvent = {
         at,
         title,
         location,
+        ...(story.fixedForm && { form: 'fixed' as const }),
         roster: story.squad ? Array<string>(6).fill(story.squad) : [story.foe ?? species],
         recruit: species,
       }
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
-      return wildGuest(ctx, species, title, location, label)
+      return wildGuest(ctx, species, title, location, label, at, story.fixedForm)
     })
     const base = {
       title,
@@ -503,7 +560,7 @@ export const guestStories: RoadEvent = {
     const { run } = current
     const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
     if (guest.key === 'pet_jiujiu') {
-      const practice = wildGuest(ctx, guest.key, title, location, '练习压低体力再捕捉')
+      const practice = wildGuest(ctx, guest.key, title, location, '练习压低体力再捕捉', at, story.fixedForm)
       const amount = Math.min(2, 99 - run.capsules.regular)
       if (amount > 0)
         return branch({
@@ -549,14 +606,15 @@ export const guestStories: RoadEvent = {
       const later = openSlots.find(n => n >= at + 2)
       if (later !== undefined) {
         const barrel = guest.key === 'pet_pangpang'
+        const delayed = wildGuest(ctx, guest.key, title, location, guest.label, later, story.fixedForm)
         return branch(
           accept('wait', barrel ? '把果汁桶搬到下一处歇脚点' : '提着灯走，等它自己现身', {
-            ...wildGuest(ctx, guest.key, title, location, guest.label, later).contract!.stages[0],
+            ...delayed.contract!.stages[0],
             optional: true,
             title: barrel ? '空了一半的果汁桶' : '第四条街的脚步',
             detail:
               (barrel ? '桶盖终于被顶开了。' : '南瓜灯熄了，脚步还在。') +
-              guest.detail +
+              delayed.detail +
               ' · 第 ' +
               (later + 1) +
               ' 战可谢绝',
@@ -738,20 +796,23 @@ function wildGuest(
   location: string,
   label: string,
   at = ctx.openSlots[0],
+  fixed = false,
 ) {
   const run = { ...ctx.current.run, wins: at }
   const level = schedule(ctx.world, run, run.path!)[0].level
-  const moves = loadout(ctx.content.index, species, level, !!run.slotRules)
+  const target = fixed ? species : ctx.world.grow(species, level)
+  const moves = loadout(ctx.content.index, target, level, !!run.slotRules)
   return accept(species, label, {
     at,
     title,
     location,
-    roster: [species],
-    recruit: species,
+    form: fixed ? 'fixed' : 'natural',
+    roster: [target],
+    recruit: target,
     wild: true,
     moves,
     recruitMoves: moves,
-    detail: ctx.world.name(species) + ' · 战中或战后可捕捉',
+    detail: ctx.world.name(target) + ' · 战中或战后可捕捉',
   })
 }
 export function redBaitCatch(ctx: EventContext) {
@@ -772,6 +833,7 @@ function hasBait(profile: Profile) {
 
 export const fishingLesson: RoadEvent = {
   id: 'quest-leads',
+  timing: 'meeting',
   offer({ camp, region, current, content, chapter }) {
     if (camp || region !== 'grass' || !content.forSpecies(fishingPartner) || hasBait(current.profile)) return
     return {

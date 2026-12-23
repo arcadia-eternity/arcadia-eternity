@@ -6,6 +6,7 @@ import { addCapsules, capsuleSupply } from '../run/capture'
 // and never creates a second inventory or a permanent stat bonus.
 const kiln: RoadEvent = {
   id: 'fire-kiln',
+  timing: 'growth',
   group: 'service',
   offer({ camp, region, content, current }) {
     if (camp || region !== 'fire') return

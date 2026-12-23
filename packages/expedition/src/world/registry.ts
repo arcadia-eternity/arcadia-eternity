@@ -160,6 +160,14 @@ export function compileWorld(
     story,
     name,
     form,
+    grow(species: string, level: number) {
+      let edge = next.get(species)
+      while (edge && level >= edge.level) {
+        species = edge.to
+        edge = next.get(species)
+      }
+      return species
+    },
     viable,
     south: Object.freeze(south),
     evolution: (key: string) => next.get(key),

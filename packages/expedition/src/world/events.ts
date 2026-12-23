@@ -1,6 +1,6 @@
-import { eventChance, initialEventPace, pickEvent, type EventGroup } from './eventPacing'
+import { eventChance, initialEventPace, pickEvent, type EventGroup, type EventTiming } from './eventPacing'
 import { regionRecovery } from './roster'
-import { companionAmbush } from '../run/companions'
+import { companionAmbush, rollAmbush } from '../run/companions'
 import { due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
 import type { Booking, Stage } from './contractSchema'
 export type { Stage } from './contractSchema'
@@ -46,6 +46,7 @@ export interface RoadEvent {
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
   group?: EventGroup
+  timing?: EventTiming
   /** This milestone needs an ordinary wild stop and consumes it on resolution. */
   replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
@@ -68,7 +69,7 @@ export interface RoadEvent {
     stop: Stop
     rng: GameRng
     choice: string
-  }) => { name: string; location: string; roster: string[] } | undefined
+  }) => { name: string; location: string; roster: string[]; form?: Stage['form'] } | undefined
   recruits?: readonly { species: string; source: string }[]
   offer: (context: EventContext) =>
     | {
@@ -105,12 +106,7 @@ export function eventBattle(content: ExpeditionContent, world: World, run: Run):
   if (!event?.ambush) return
   const stop = openSlot(world, run)
   if (!stop) return
-  const result = event.ambush({
-    world,
-    stop,
-    choice: visit.choice,
-    rng: new GameRng(identity(run.seed, visit.wins, visit.id, 'ambush')),
-  })
+  const result = rollAmbush(content, world, run, visit.id, visit.choice, stop)
   if (!result) return
   return {
     id: result.name,
@@ -215,6 +211,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         ...offer,
         options,
         id: def.id,
+        timing: def.timing,
         group: def.group ?? 'story',
         friendly: def.friendly,
         ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
@@ -230,7 +227,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
   const milestone = pool.find(offer => milestones.has(offer.id))
   if (milestone) return milestone
   if (!pool.length) return
-  return pickEvent(pace, pool, slotRng)
+  return pickEvent(pace, pool, slotRng, run.wins + 1)
 }
 function draw(content: ExpeditionContent, world: World, current: Journey, forcedEvent?: string) {
   const page = current.run.eventPage
@@ -348,6 +345,8 @@ export function eventActions(
               id: encounter!.id,
               ...(encounter!.id === 'guest-stories' &&
                 (!state.run.eventPage || state.run.eventPage.campDreams) && { campDreams: true as const }),
+              ...(encounter!.id === 'guest-stories' &&
+                (!state.run.eventPage || state.run.eventPage.weightedGuests) && { weightedGuests: true as const }),
               wins: state.run.wins,
               path,
             },

@@ -48,6 +48,7 @@ function heal(patients: Member[], label: string, fallback: string): EventOption[
 }
 const kitchen: RoadEvent = {
   id: 'kitchen',
+  timing: 'meeting',
   recruits: ['pet_binghutun', 'pet_nuoji'].map(species => ({ species, source: '草目 · 七味小厨' })),
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'grass') return
@@ -67,6 +68,7 @@ const kitchen: RoadEvent = {
 }
 const sandBottle: RoadEvent = {
   id: 'sand-bottle',
+  timing: 'growth',
   rare: true,
   recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念' }],
   offer(ctx) {
@@ -109,6 +111,7 @@ const sandBottle: RoadEvent = {
 }
 const guardian: RoadEvent = {
   id: 'false-guardian',
+  timing: 'growth',
   rare: true,
   allowNoSlot: true,
   offer({ content, world, region, camp, openSlots, current, chapter }) {
@@ -155,7 +158,12 @@ const guardian: RoadEvent = {
     // New expeditions can only choose 'pursue'.
     if (choice === 'track') {
       const guards = rng.shuffle([...world.region(stop.region).common]).slice(0, 2)
-      return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: guards.map(g => world.form(g.species, stop.level)) }
+      return {
+        name: '萨伦帝国伏兵',
+        location: '异蘑谷',
+        form: 'fixed',
+        roster: guards.map(g => world.form(g.species, stop.level)),
+      }
     }
     return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: ['pet_zhongjiadujiao', 'pet_qingfeng'] }
   },
@@ -220,6 +228,7 @@ const seahorse: RoadEvent = {
 }
 const bottle: RoadEvent = {
   id: 'bottle',
+  timing: 'growth',
   once: 'wish-bottle',
   milestone: run => seahorseJourney(run)?.reunited === true,
   recruits: [{ species: 'pet_ruike', source: '水脉 · 漩涡谷地的许愿瓶' }],
@@ -283,6 +292,7 @@ function heat(id: string, region: string, name: string, place: string, species: 
   const title = '凤凰杯' + name + '赛'
   return {
     id,
+    timing: id === 'garden' ? 'localMeeting' : 'growth',
     ...(id === 'phoenix-fishing' && {
       milestone: (run: Journey['run']) => !!knows(run, 'buoy-knot') && run.path?.at(-1) === 'water',
       replacesWild: true,
@@ -307,6 +317,7 @@ const contests = [
 
 const bazaar: RoadEvent = {
   id: 'bazaar',
+  timing: 'adventure',
   group: 'service',
   offer({ camp, region, current, content, rng }) {
     if (camp || region !== 'ground' || current.run.wins <= breaks[2]) return
@@ -349,6 +360,7 @@ const bazaar: RoadEvent = {
 }
 const forge: RoadEvent = {
   id: 'forge',
+  timing: 'challenge',
   group: 'service',
   offer({ content, current, camp, region, rng }) {
     if (camp || current.run.wins <= breaks[2]) return

@@ -35,7 +35,8 @@ import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
-import { openSlots } from '../src/world/contracts'
+import { loadout } from '../src/world/roster'
+import { openSlots, promisedMember } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
 
 const regions = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
@@ -1251,9 +1252,9 @@ it('can spend the reply on the injured writer instead of earning effort', () => 
   expect(result.run.friendship).toBeUndefined()
 })
 
-function guestVisit(region: string, title: string, pair = false) {
+function guestVisit(region: string, title: string, pair = false, base = content) {
   const game = {
-    ...content,
+    ...base,
     events: [guestReply, { ...guestStories, offer: (ctx: EventContext) => guestStories.offer({ ...ctx, region }) }],
   }
   const campaign = standardCampaign(game, 'guests')
@@ -1324,6 +1325,44 @@ it('offers capsule practice without a guaranteed recruit', () => {
   expect(practice.run.contract!.stages[0].wild).toBe(true)
   expect(practice.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_jiujiu' }] } })
   expect(choose(c, 'pet_jiujiu').run.contract!.stages[0].wild).toBeUndefined()
+})
+
+it.each([27, 28, 80])('uses the battle level for barrier defense at level %i across restore', level => {
+  const route = {
+    ...world,
+    growth: [
+      { from: 'pet_haixiaokui', to: 'pet_haikui', level: 28 },
+      { from: 'pet_jiujiu', to: 'pet_weiniqiujiu', level: 18 },
+      { from: 'pet_pangpang', to: 'pet_pangpangtuo', level: 29 },
+      { from: 'pet_lulu', to: 'pet_luboli', level: 21 },
+      { from: 'pet_luboli', to: 'pet_lubohali', level: 41 },
+    ],
+    chapters: world.chapters.map(c => ({ ...c, first: level, last: level, challenge: level })),
+  }
+  const game = prepareExpedition(
+    { world: route, config: { ...config, families }, groups, events: standardEvents(new Map()) },
+    data,
+    index.revision,
+    index.effectIds,
+  )
+  const defense = guestVisit('water', '水脉守卫战', false, game)
+  const { run } = defense.choose(defense.c, 'guard')
+  expect(run.phase).toMatchObject({
+    kind: 'battle',
+    encounter: { enemies: [{ species: 'pet_haikui' }, { species: level < 28 ? 'pet_haixiaokui' : 'pet_haikui' }] },
+  })
+  expect(run.contract!.stages[0].recruit).toBe('pet_naipu')
+  expect(game.world!.grow('pet_lulu', level)).toBe(level >= 41 ? 'pet_lubohali' : 'pet_luboli')
+  const hunt = guestVisit('ground', '酒鬼胖胖', false, game)
+  const caught = hunt.choose(hunt.c, 'pet_pangpang').run
+  const species = level >= 29 ? 'pet_pangpangtuo' : 'pet_pangpang'
+  const skills = loadout(game.index, species, level, !!caught.slotRules)
+  expect(caught.phase).toMatchObject({ encounter: { enemies: [{ species, skills }] } })
+  expect(promisedMember(game, caught)).toMatchObject({ species, skills })
+  const tutorial = guestVisit('ground', '精灵胶囊', false, game)
+  expect(tutorial.choose(tutorial.c, 'practice').run.phase).toMatchObject({
+    encounter: { enemies: [{ species: 'pet_jiujiu' }] },
+  })
 })
 
 it('reserves the barrier defense with the same promised recruit as the duel', () => {

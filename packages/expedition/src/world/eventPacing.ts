@@ -5,7 +5,55 @@ import { breaks } from './registry'
 
 type Pace = NonNullable<Run['eventPace']>
 export type EventGroup = Pace['history'][number]
-const weights = { story: 35, guest: 30, challenge: 20, service: 15 }
+// Relative weights at chapter midpoints. Keep the trigger chance independent.
+const weights = {
+  story: [35, 35, 40, 35, 30, 25],
+  guest: [45, 35, 25, 20, 25, 20],
+  challenge: [5, 15, 20, 30, 30, 40],
+  service: [15, 15, 15, 15, 15, 15],
+}
+const curves = {
+  meeting: [180, 130, 65, 30, 20, 15],
+  growth: [85, 160, 140, 80, 45, 30],
+  adventure: [45, 110, 150, 135, 90, 65],
+  challenge: [20, 60, 110, 150, 150, 120],
+  legend: [10, 30, 75, 120, 170, 180],
+  localMeeting: [135, 75],
+  localAdventure: [110, 110],
+  localChallenge: [80, 140],
+  steady: [100, 100, 100, 100, 100, 100],
+}
+export type EventTiming = keyof typeof curves
+const centers = breaks.slice(1).map((end, i) => (breaks[i] + 1 + end) / 2)
+function interpolate(values: number[], wave: number) {
+  // Two-point curves belong to the southern regions only.
+  const start = centers.length - values.length
+  if (wave <= centers[start]) return values[0]
+  for (let i = start + 1; i < centers.length; i++) {
+    if (wave > centers[i]) continue
+    const fraction = (wave - centers[i - 1]) / (centers[i] - centers[i - 1])
+    const j = i - start
+    return values[j - 1] + fraction * (values[j] - values[j - 1])
+  }
+  return values[values.length - 1]
+}
+
+export function timingWeight(timing: EventTiming = 'steady', wave: number) {
+  return Math.round(interpolate(curves[timing], wave))
+}
+
+export function weightedChoice<T>(choices: T[], rng: GameRng, weight: (item: T) => number): T {
+  const tickets = choices.map(weight)
+  let roll: number = rng.nextInt(
+    1,
+    tickets.reduce((sum, n) => sum + n, 0),
+  )
+  for (const [i, n] of tickets.entries()) {
+    roll -= n
+    if (roll <= 0) return choices[i]
+  }
+  throw Error('Invalid event weights')
+}
 const target = 8
 const cooldown = 1
 
@@ -41,7 +89,12 @@ export function eventChance(pace: Pace, wins: number) {
   return Math.min(100, Math.max(0, Math.round(5 + 5 * misses + 38 * deficit)))
 }
 
-export function pickEvent<T extends { group: EventGroup; weight: number }>(pace: Pace, pool: T[], rng: GameRng) {
+export function pickEvent<T extends { group: EventGroup; weight: number; timing?: EventTiming }>(
+  pace: Pace,
+  pool: T[],
+  rng: GameRng,
+  wave: number,
+) {
   // A group gets one ticket regardless of how many local stories qualify.
   // Each previous draw reduces its weight, without exhausting the group.
   const groups = [...new Set(pool.map(o => o.group))].map(group => {
@@ -50,18 +103,8 @@ export function pickEvent<T extends { group: EventGroup; weight: number }>(pace:
     // has no effect on groups containing only rare encounters.
     const mean = choices.reduce((sum, o) => sum + o.weight, 0) / choices.length
     const seen = pace.history.filter(g => g === group).length
-    return { choices, weight: Math.round((weights[group] * mean) / (1 + seen * 0.5)) }
+    return { choices, weight: Math.round((interpolate(weights[group], wave) * mean) / (1 + seen * 0.5)) }
   })
-  function weighted<A extends { weight: number }>(choices: A[]) {
-    let roll: number = rng.nextInt(
-      1,
-      choices.reduce((n, o) => n + o.weight, 0),
-    )
-    for (const o of choices) {
-      roll -= o.weight
-      if (roll <= 0) return o
-    }
-    throw Error('Invalid event weights')
-  }
-  return weighted(weighted(groups).choices)
+  const group = weightedChoice(groups, rng, g => g.weight)
+  return weightedChoice(group.choices, rng, o => o.weight * timingWeight(o.timing, wave))
 }

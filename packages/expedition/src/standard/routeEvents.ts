@@ -17,6 +17,7 @@ function canTravel({ camp, current: { run }, region, chapter, world }: EventCont
 
 const iceMail: RoadEvent = {
   id: 'ice-mail',
+  timing: 'growth',
   once: 'ice-mail',
   rare: true,
   offer(ctx) {
@@ -126,6 +127,7 @@ const iceArrival: RoadEvent = {
 const origin = '草目 · 阿宝的旅行计划'
 const traveller: RoadEvent = {
   id: 'traveller',
+  timing: 'growth',
   once: 'traveller',
   rare: true,
   offer(ctx) {
