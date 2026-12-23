@@ -377,6 +377,7 @@ button.launch:enabled:hover {
     font-size: 1.2em;
   }
   .exp-ivs,
+  .learning,
   .candy,
   .moves {
     grid-column: 1/-1;
