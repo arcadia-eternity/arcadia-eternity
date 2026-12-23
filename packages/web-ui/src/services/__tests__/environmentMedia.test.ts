@@ -23,7 +23,7 @@ import {
 } from '../mediaLoader'
 import { registerEnvironmentSkins } from '../skins'
 import { allEnvironmentAssets, createMediaPreloader, preloadMedia } from '../environmentMedia'
-import { isMediaPreloading } from '../mediaPreloadProgress'
+import { isMediaPreloading, mediaPreloadBatches } from '../mediaPreloadProgress'
 
 const url = 'https://server.test/one.swf'
 const cdn = 'https://cdn.test/other.swf'
@@ -941,6 +941,10 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
 })
 
 it('resumes skipped environment assets after a temporary origin outage', async () => {
+  class LegacyURL extends URL {}
+  Object.defineProperty(LegacyURL, 'canParse', { value: undefined })
+  vi.stubGlobal('URL', LegacyURL)
+  const before = new Set(mediaPreloadBatches.value.map(batch => batch.id))
   const content = { species: [], skills: [], marks: [] }
   const resources = Array.from({ length: 33 }, (_, i) => ({ id: 'item-' + i, source: 'https://cdn.test/outage/' + i }))
   const release = registerMediaEnvironment(content, 'outage', resources)
@@ -955,6 +959,9 @@ it('resumes skipped environment assets after a temporary origin outage', async (
   try {
     app.update(content, [], { battleRenderer: 'image', background: 'random', battleMusic: 'random' })
     expect(await app.ready).toBe(0)
+    expect(mediaPreloadBatches.value.filter(batch => !before.has(batch.id))).toMatchObject([
+      { completed: 33, total: 33, failed: 0 },
+    ])
     expect(requested.size).toBe(resources.length)
   } finally {
     app.stop()

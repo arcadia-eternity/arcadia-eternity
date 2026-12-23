@@ -66,7 +66,13 @@ export function allEnvironmentAssets(content: MediaCatalog, environment: MediaEn
 
 function mediaOrigin(url: string, environment: MediaEnvironment) {
   const source = resolvePackageMedia(url, environment).url
-  if (/^https?:\/\//i.test(source) && URL.canParse(source)) return new URL(source).origin
+  if (/^https?:\/\//i.test(source)) {
+    try {
+      return new URL(source).origin
+    } catch {
+      // Invalid URLs cannot be grouped by origin. Let the loader report the failure.
+    }
+  }
 }
 
 export async function preloadMedia(
@@ -78,8 +84,7 @@ export async function preloadMedia(
     label = save ? '缓存环境资源' : '对战资源',
     background = false,
     teamUrls,
-    failedUrls,
-    skippedUrls,
+    retry = false,
     waitForIdle,
     priority = save || background ? 'background' : 'critical',
   }: {
@@ -87,8 +92,7 @@ export async function preloadMedia(
     label?: string
     background?: boolean
     teamUrls?: ReadonlySet<string>
-    failedUrls?: Set<string>
-    skippedUrls?: Set<string>
+    retry?: boolean
     waitForIdle?: () => Promise<void>
     priority?: MediaPriority
   } = {},
@@ -112,84 +116,91 @@ export async function preloadMedia(
   const items = [...unique.values()]
   save?.(0, items.length, 0)
   if (!items.length || signal.aborted) return 0
-  const pausedOrigins = skippedUrls && new Set<string>()
-  const failures = new Map<string, number>()
-  const batch = startMediaPreload(label, items.length, signal, save, index => {
-    const url = items[index]!.url
-    failedUrls?.add(url)
-    const host = pausedOrigins && mediaOrigin(url, environment)
-    if (host) {
-      const count = (failures.get(host) ?? 0) + 1
-      failures.set(host, count)
-      if (count >= 6) pausedOrigins.add(host)
-    }
-  })
-  const endPriority = beginMediaPriority(priority)
-  const waiting = background ? new Map(items.map((item, index) => [item.url, index])) : undefined
-  const promoted = new Set<Promise<void>>()
-  let next = 0
-  function processItem(index: number, urgent = false, requested?: MediaPriority) {
-    const { url, kind, limit, label } = items[index]!
-    return batch.run(index, label ?? `资源 ${index + 1}`, () => {
-      if (typeConflicts.has(url)) throw new Error('同一资源地址声明了不同的媒体类型')
-      const options = {
-        environment,
-        signal,
-        kind,
-        maxBytes: limit,
-        background,
-        requireSave: !!save,
-        priority: urgent ? requested : priority,
-      }
-      if (background && !urgent && pausedOrigins) {
+  const batch = startMediaPreload(label, items.length, signal, save)
+  let pending = items.map((_, index) => index)
+  async function runPass() {
+    const pausedOrigins = retry ? new Set<string>() : undefined
+    const failures = new Map<string, number>()
+    const skipped: number[] = []
+    const endPriority = beginMediaPriority(priority)
+    const waiting = background ? new Map(pending.map(index => [items[index]!.url, index])) : undefined
+    const promoted = new Set<Promise<void>>()
+    let next = 0
+    async function processItem(index: number, urgent = false, requested?: MediaPriority) {
+      const { url, kind, limit, label } = items[index]!
+      await batch.run(index, label ?? `资源 ${index + 1}`, () => {
+        if (typeConflicts.has(url)) throw new Error('同一资源地址声明了不同的媒体类型')
+        const options = {
+          environment,
+          signal,
+          kind,
+          maxBytes: limit,
+          background,
+          requireSave: !!save,
+          priority: urgent ? requested : priority,
+        }
+        if (background && !urgent && pausedOrigins) {
+          const host = mediaOrigin(url, environment)
+          return ensureMediaCached(url, options, teamUrls?.has(url)).then(result => {
+            if (host && result !== 'cached') failures.delete(host)
+            return result
+          })
+        }
+        if (save || (background && !urgent)) return ensureMediaCached(url, options, teamUrls?.has(url))
+        return warmMedia(url, options)
+      })
+      if (pausedOrigins && batch.hasFailed(index)) {
         const host = mediaOrigin(url, environment)
-        return ensureMediaCached(url, options, teamUrls?.has(url)).then(result => {
-          if (host && result !== 'cached') failures.delete(host)
-          return result
-        })
+        if (!host) return
+        const count = (failures.get(host) ?? 0) + 1
+        failures.set(host, count)
+        if (count >= 6) pausedOrigins.add(host)
       }
-      if (save || (background && !urgent)) return ensureMediaCached(url, options, teamUrls?.has(url))
-      return warmMedia(url, options)
-    })
-  }
-  // The promoted read starts the shared flight, so it carries the requesting consumer's priority.
-  function promote(url: string, requested?: MediaPriority) {
-    const index = waiting?.get(url)
-    if (index === undefined || signal.aborted) return
-    waiting!.delete(url)
-    const task = processItem(index, true, requested)
-    promoted.add(task)
-    void task.then(
-      () => promoted.delete(task),
-      () => promoted.delete(task),
-    )
-  }
-  async function worker() {
-    while (!signal.aborted && next < items.length) {
-      // A higher-priority batch takes the network between items. Promoted items do not wait.
-      await waitForMediaPriority(priority, signal)
-      if (waitForIdle) await waitForIdle()
-      if (signal.aborted || next >= items.length) break
-      const index = next++
-      const url = items[index]!.url
-      if (waiting && !waiting.delete(url)) continue
-      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) {
-        skippedUrls?.add(url)
-        batch.skip()
-      } else await processItem(index)
     }
+    // The promoted read starts the shared flight, so it carries the requesting consumer's priority.
+    function promote(url: string, requested?: MediaPriority) {
+      const index = waiting?.get(url)
+      if (index === undefined || signal.aborted) return
+      waiting!.delete(url)
+      const task = processItem(index, true, requested)
+      promoted.add(task)
+      void task.then(
+        () => promoted.delete(task),
+        () => promoted.delete(task),
+      )
+    }
+    async function worker() {
+      while (!signal.aborted && next < pending.length) {
+        // A higher-priority batch takes the network between items. Promoted items do not wait.
+        await waitForMediaPriority(priority, signal)
+        if (waitForIdle) await waitForIdle()
+        if (signal.aborted || next >= pending.length) break
+        const index = pending[next++]!
+        const url = items[index]!.url
+        if (waiting && !waiting.delete(url)) continue
+        if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) {
+          if (!batch.hasFailed(index)) skipped.push(index)
+        } else await processItem(index)
+      }
+    }
+    if (waiting) environment.promote = promote
+    try {
+      const workers = background && pending.length > 32 ? 1 : priority === 'deferred' ? 2 : 3
+      await Promise.all(Array.from({ length: Math.min(pending.length, workers) }, worker))
+      await Promise.all(promoted)
+    } finally {
+      if (waiting && environment.promote === promote) delete environment.promote
+      endPriority()
+    }
+    // Give untouched files priority over repeated failures on the same origin.
+    pending = [...skipped, ...pending.filter(batch.hasFailed)]
+    return pending.length
   }
-  if (waiting) environment.promote = promote
   try {
-    const workers = background && items.length > 32 ? 1 : priority === 'deferred' ? 2 : 3
-    await Promise.all(Array.from({ length: Math.min(items.length, workers) }, worker))
-    await Promise.all(promoted)
+    return retry ? await withPreloadBackoff(signal, runPass) : await runPass()
   } finally {
-    if (waiting && environment.promote === promote) delete environment.promote
-    endPriority()
     batch.finish()
   }
-  return batch.failed
 }
 
 let sceneChoices = { music: Math.random(), background: Math.random() }
@@ -316,33 +327,6 @@ export async function warmLocalTeam(
   }
 }
 
-function preloadEnvironment(
-  assets: Asset[],
-  environment: MediaEnvironment,
-  signal: AbortSignal,
-  label: string,
-  teamUrls: ReadonlySet<string>,
-  waitForIdle?: () => Promise<void>,
-) {
-  let pending = assets
-  return withPreloadBackoff(signal, async () => {
-    const skippedUrls = new Set<string>()
-    const failedUrls = new Set<string>()
-    await preloadMedia(pending, environment, signal, {
-      label,
-      background: true,
-      teamUrls,
-      failedUrls,
-      skippedUrls,
-      waitForIdle,
-    })
-    // Try untouched URLs first so six permanently broken files cannot starve the rest of the origin.
-    const skipped = pending.filter(asset => skippedUrls.has(asset.url))
-    pending = [...skipped, ...pending.filter(asset => failedUrls.has(asset.url))]
-    return pending.length
-  })
-}
-
 export function createMediaPreloader(
   label: string,
   scope: 'team' | 'environment' | 'preview' = 'team',
@@ -392,14 +376,13 @@ export function createMediaPreloader(
       let done: Promise<number>
       if (full) {
         const team = [...critical, ...deferred, ...optional]
-        done = preloadEnvironment(
-          [...team, ...allEnvironmentAssets(content, environment)],
-          environment,
-          signal,
+        done = preloadMedia([...team, ...allEnvironmentAssets(content, environment)], environment, signal, {
           label,
-          new Set(team.map(asset => asset.url)),
+          background: true,
+          retry: true,
+          teamUrls: new Set(team.map(asset => asset.url)),
           waitForIdle,
-        )
+        })
       } else if (scope === 'preview') {
         const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')]
         done = preloadMedia(visuals, environment, signal, { label, priority: 'deferred' })

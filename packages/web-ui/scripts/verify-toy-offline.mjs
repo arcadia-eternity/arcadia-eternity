@@ -44,6 +44,8 @@ try {
   })
   page.on('pageerror', error => errors.push(error.message))
   await page.addInitScript(() => {
+    // Simulate an embedded browser missing URL.canParse before the entry scripts run.
+    delete URL.canParse
     localStorage.setItem('gameSetting.battleRenderer', '"swf"')
     const play = HTMLMediaElement.prototype.play
     HTMLMediaElement.prototype.play = async function () {
@@ -52,6 +54,7 @@ try {
     }
   })
   await page.goto(root + 'index.html')
+  assert.equal(await page.evaluate(() => URL.canParse('https://toy.test/') && !URL.canParse('invalid')), true)
   for (const name of ['组建队伍', '出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await skill.click()
