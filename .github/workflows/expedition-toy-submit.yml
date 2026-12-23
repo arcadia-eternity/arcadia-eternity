@@ -134,7 +134,7 @@ jobs:
           }
 
           for attempt in 1 2; do
-            if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --title "赛尔号2：阿卡迪亚远征｜精灵肉鸽" --visibility public --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
+            if "$RUNNER_TEMP/toy" update "$TOY_ID" package/expedition-toy.zip --title "赛尔号2：阿卡迪亚远征｜精灵肉鸽" --poster package/cover.png --icon package/icon.png --yes --json >"$result" 2>"$errors"; then
               echo "Toy $TOY_ID 提审命令执行成功" >> "$GITHUB_STEP_SUMMARY"
               break
             else

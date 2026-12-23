@@ -118,6 +118,8 @@ test('the uploader has no checkout or author scripts, and review supports manual
   }
   assert.doesNotMatch(JSON.stringify(preview), /--yes/)
   assert.match(JSON.stringify(review.jobs.submit), /--yes/)
+  // Deploy tokens cannot change Toy visibility.
+  assert.doesNotMatch(JSON.stringify(review.jobs.submit), /--visibility\b/)
   assert.doesNotMatch(JSON.stringify(preview.jobs.upload), /TOY_PREVIEW_PUBLIC_KEY|pkeyutl/)
   assert.match(preview.jobs.verify.steps.map(s => s.run).join('\n'), /build:expedition:toy[\s\S]*toy_doctor\.py/)
 })
