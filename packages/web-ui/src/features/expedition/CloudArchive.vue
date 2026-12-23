@@ -156,7 +156,7 @@ async function confirm() {
     <Cloudy aria-hidden="true" />
     <b v-if="status" class="sync-status">!</b>
   </button>
-  <dialog ref="dialog" aria-label="云存档" @cancel.prevent="!busy && close()">
+  <dialog ref="dialog" class="cloud-archive" aria-label="云存档" @cancel.prevent="!busy && close()">
     <h2>云存档</h2>
     <router-link v-if="auth && !isStaticMode && !busy" class="underline" to="/account?returnTo=expedition">
       {{ auth.isAccount ? '我的账号' : '前往登录' }}

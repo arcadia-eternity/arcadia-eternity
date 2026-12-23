@@ -14,7 +14,7 @@ export interface ToyContainer {
   setContainerMode(mode: { orientation: 'landscape' | 'auto'; immersive: boolean }): Promise<void>
 }
 
-export function createToyFullscreen() {
+export function createToyFullscreen(onSafeArea?: (area: ContainerState['safeArea']) => void) {
   const supported = ref(false)
   const active = ref(false)
   let sdk: ToyContainer | undefined
@@ -24,6 +24,7 @@ export function createToyFullscreen() {
 
   function update(state: ContainerState) {
     revision++
+    onSafeArea?.(state.safeArea)
     active.value = state.immersive && (previousImmersive !== undefined || state.orientation === 'landscape')
   }
 
@@ -35,8 +36,9 @@ export function createToyFullscreen() {
   }
 
   async function connect(toy: ToyContainer) {
-    if (!(await toy.isSupport('setContainerMode')) || !(await toy.isSupport('getContainerState'))) return
+    if (!(await toy.isSupport('getContainerState'))) return
     await refresh(toy)
+    if (!(await toy.isSupport('setContainerMode'))) return
     sdk = toy
     supported.value = true
   }

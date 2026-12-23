@@ -19,22 +19,20 @@ app.use(pinia)
 app.use(installMediaPreload, pinia)
 app.use(createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
 app.use(I18NextVue, { i18next })
-const container = createToyFullscreen()
+const container = createToyFullscreen(area => {
+  for (const [side, value] of Object.entries(area)) {
+    document.documentElement.style.setProperty(`--toy-${side}`, `${Math.max(0, value)}px`)
+  }
+})
 app.provide(battleFullscreenKey, container.fullscreen)
 app.mount('#app')
-
-const root = document.querySelector<HTMLElement>('#app')!
 
 // A slow or unavailable platform script must never gate launch.
 let stop: (() => void) | undefined
 async function connect() {
   const toy = (window as Window & { toy?: ToyContainer }).toy
-  if (!toy || !(await toy.isSupport('onContainerChange'))) return
-  stop = toy.onContainerChange(state => {
-    container.update(state)
-    const area = state.safeArea
-    root.style.padding = [area.top, area.right, area.bottom, area.left].map(n => Math.max(0, n) + 'px').join(' ')
-  })
+  if (!toy) return
+  if (await toy.isSupport('onContainerChange')) stop = toy.onContainerChange(container.update)
   await container.connect(toy)
 }
 const start = () => void connect().catch(() => {})
