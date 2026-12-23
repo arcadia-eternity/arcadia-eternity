@@ -68,14 +68,20 @@ export function companionAmbush(
   stop?: Stop,
 ) {
   if (!stop || !content.companions.benefits(run).alert) return
+  const enemy = rollAmbush(content, world, run, id, option.key, stop)
+  if (!enemy) return
+  return [option.detail, '费德提克预警 · ' + enemy.roster.map(world.name).join('、')].filter(Boolean).join(' · ')
+}
+
+export function rollAmbush(content: ExpeditionContent, world: World, run: Run, id: string, choice: string, stop: Stop) {
   const def = content.events.find(e => e.id === id)
   if (!def?.ambush) return
   const enemy = def.ambush({
     world,
     stop,
-    choice: option.key,
+    choice,
     rng: new GameRng(identity(run.seed, run.wins, id, 'ambush')),
   })
-  if (!enemy) return
-  return [option.detail, '费德提克预警 · ' + enemy.roster.map(world.name).join('、')].filter(Boolean).join(' · ')
+  if (!enemy || enemy.form === 'fixed') return enemy
+  return { ...enemy, roster: enemy.roster.map(key => world.grow(key, stop.level)) }
 }

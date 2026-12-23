@@ -563,6 +563,9 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
     },
   }
   const original = reward(c)
+  expect(marketWindow(content, c).qualityPrice(c)).toBe(710 * 11.5)
+  // Exhaust mythic relics so the shelf reserves the only remaining alternative.
+  for (const relic of content.rewards.relics) if (relic.rarity === 'mythic') c.run.relics[relic.id] = relic.limit
   const market = marketWindow(content, c)
   expect(market.qualityPrice(c)).toBe(710 * 3.5)
   const roll = () => {
@@ -891,4 +894,39 @@ it('keeps an actual captured move and does not grant another on a repeated non-e
   const again = recordCapture(game, first, { ...target, skills: ['skill_paida'] }, 1)
   expect(again.profile.collection.dilan.hidden).toEqual([move])
   expect(again.run.phase).not.toHaveProperty('hidden')
+})
+
+it('keeps the chest pick through restore without rerolling or chaining', async () => {
+  const c = await won()
+  c.run.relics = { 'greedy-chest': 1, hourglass: 1 }
+  c.run.coins = 50000
+  c.run.phase = {
+    kind: 'reward',
+    round: 0,
+    sequence: 0,
+    offers: { free: ['capsule.regular', 'capsule.great', 'capsule.ultra'], shelf: [], bound: {}, sold: [] },
+  }
+  let hits = 0
+  for (let i = 0; i < 100; i++) {
+    c.run.seed = 'chest-' + i
+    const m = marketWindow(content, c)
+    m.actions.execute(m.take('capsule.regular', 'party'))
+    const next = m.actions.checkpoint.state
+    if (!reward(next).free.length) continue
+    hits++
+    const loaded = journey(
+      restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 1, next)))).campaign,
+    )
+    expect(reward(loaded).free).toEqual(['capsule.great', 'capsule.ultra'])
+    const extra = marketWindow(content, loaded)
+    expect(extra.actions.canExecute(extra.reroll())).toBe(false)
+    expect(extra.actions.canExecute(extra.lockQuality())).toBe(false)
+    extra.actions.execute(extra.take('capsule.great', 'party'))
+    const done = extra.actions.checkpoint.state
+    expect(reward(done).free).toEqual([])
+    expect(done.run.statistics?.choices?.['capsule.regular']).toEqual({ shown: 1, picked: 1 })
+    expect(done.run.statistics?.choices?.['capsule.great']).toEqual({ shown: 1, picked: 1 })
+  }
+  expect(hits).toBeGreaterThan(0)
+  expect(hits).toBeLessThan(100)
 })

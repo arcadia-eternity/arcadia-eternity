@@ -109,8 +109,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 m.hp === 0
                   ? []
                   : [
-                      ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...gemOpening(m),
+                      ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
                       ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
                     ],

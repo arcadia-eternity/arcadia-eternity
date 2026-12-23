@@ -157,9 +157,7 @@ function aptitude(key: string, title: string, rarity: Rarity, min: number, max: 
     ivGain: [min, max],
     title: title + '资质果实',
     detail:
-      min === 31
-        ? '指定单项资质永久提升至 31'
-        : `指定单项资质随机增加 ${min}～${max} 点，上限 31，永久保留较高值`,
+      min === 31 ? '指定单项资质永久提升至 31' : `指定单项资质随机增加 ${min}～${max} 点，上限 31，永久保留较高值`,
     category: 'training',
     rarity,
     targets: r =>
@@ -266,6 +264,11 @@ export const standardEconomy: Economy = {
     money: 8,
     gem: 4,
     ...Object.fromEntries(capsule.options.map(k => ['capsule.' + k, capsuleSupply[k].weight])),
+  },
+  // Two tickets per percentage point keeps the late 1.25x gem bonus exact.
+  tierCategories: {
+    legendary: { gem: 72, relic: 52, 'capsule.rogue': 16, memory: 14, nature: 16, training: 16, effort: 14 },
+    mythic: { gem: 100, relic: 50, 'capsule.master': 30, training: 20 },
   },
   tiers: {
     common: { weight: 120, price: 2 },

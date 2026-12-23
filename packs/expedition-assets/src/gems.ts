@@ -8,6 +8,7 @@ import {
   skillMarkRelationKey,
 } from '@arcadia-eternity/const'
 import {
+  GameRng,
   Modifier,
   DurationType,
   type EffectContext,
@@ -354,6 +355,32 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
           )
         )
       }
+      const targets = (r: Run) =>
+        r.team.flatMap(m => {
+          const moves = m.skills.filter(
+            key =>
+              eligible(m, key) &&
+              (!g.available ||
+                g.available(key, {
+                  member: m,
+                  moves: m.skills,
+                  team: r.team,
+                  relations,
+                  index,
+                  run: r,
+                  skill: k => index.getSkill(k),
+                  mark: k => index.getMark(k),
+                })),
+          )
+          return moves.map(key => m.id + '/' + key)
+        })
+      function socket(team: Member[], target: string) {
+        const [key, ...parts] = target.split('/')
+        const skill = parts.join('/')
+        return team.map(m =>
+          m.id !== key ? m : { ...m, gems: { ...m.gems, [g.id]: [...(m.gems[g.id] ?? []), skill] } },
+        )
+      }
       return {
         id: 'aim.' + g.id,
         title: '定向' + g.name + '宝石',
@@ -373,25 +400,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         },
         rarity: aimed[g.rarity],
         offerWhen: g.offerWhen ? t => offerable(t.slice(t.indexOf('/') + 1)) : undefined,
-        targets: r =>
-          r.team.flatMap(m => {
-            const moves = m.skills.filter(
-              key =>
-                eligible(m, key) &&
-                (!g.available ||
-                  g.available(key, {
-                    member: m,
-                    moves: m.skills,
-                    team: r.team,
-                    relations,
-                    index,
-                    run: r,
-                    skill: k => index.getSkill(k),
-                    mark: k => index.getMark(k),
-                  })),
-            )
-            return moves.map(key => m.id + '/' + key)
-          }),
+        targets,
         bind: {
           mode: 'choice',
           group: t => (g.family ?? g.id) + '/' + t.split('/', 1)[0],
@@ -402,12 +411,35 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
                 m.skills.some(skill => t === m.id + '/' + skill && compatible(skill) && offerable(skill)),
             ),
         },
-        apply: (c, target) => {
-          const [key, ...parts] = target.split('/')
-          const skill = parts.join('/')
-          const team = c.run.team.map(m =>
-            m.id !== key ? m : { ...m, gems: { ...m.gems, [g.id]: [...(m.gems[g.id] ?? []), skill] } },
-          )
+        apply: (c, target, benefits) => {
+          const r = c.run
+          let team = socket(r.team, target)
+          if (benefits.prism) {
+            // The raw socket operation cannot trigger a second copy. Sample owners before moves.
+            const rng = new GameRng(
+              JSON.stringify([
+                r.seed,
+                r.wins,
+                r.serial,
+                r.phase.kind === 'reward' ? r.phase.sequence : 0,
+                'prism',
+                g.id,
+              ]),
+            )
+            if (rng.nextInt(1, 100) <= 35) {
+              const original = target.split('/')[0]
+              const others = new Map<string, string[]>()
+              for (const t of targets({ ...r, team })) {
+                const owner = t.split('/')[0]
+                if (owner === original || !offerable(t.slice(owner.length + 1))) continue
+                others.set(owner, [...(others.get(owner) ?? []), t])
+              }
+              if (others.size) {
+                const moves = [...others.values()][rng.nextInt(0, others.size - 1)]
+                team = socket(team, moves[rng.nextInt(0, moves.length - 1)])
+              }
+            }
+          }
           return { ...c, run: { ...c.run, team } }
         },
       }

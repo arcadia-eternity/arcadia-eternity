@@ -3,6 +3,17 @@ import type { GemPreview } from '../gems'
 import type { Journey, Member, Run } from '../run/state'
 
 export interface Benefits {
+  relayStages?: boolean
+  statusRefund?: boolean
+  extraPick?: boolean
+  lastFlame?: boolean
+  firstPriority?: boolean
+  knockout?: boolean
+  revive?: boolean
+  rageDiscount?: boolean
+  prism?: boolean
+  genesis?: boolean
+
   incomePercent: number
   discountPercent: number
   capturePoints: number
@@ -99,6 +110,8 @@ export interface Economy {
   drawWeight?: (item: Reward, wins: number, team: readonly Member[]) => number
   shelfSize?: number
   partnerShare?: number
+  legendaryPartnerShare?: number
+  tierCategories?: Partial<Record<Rarity, Record<string, number>>>
   preservePick?: (facts: BattleEvidence) => boolean
   initial: number
   rerollBase?: (wins: number) => number
@@ -114,7 +127,14 @@ export function registerRewards(config: Economy) {
   const { revision, base, initial } = config
   if (!revision.trim() || !Number.isSafeInteger(initial) || initial < 0) throw Error('Invalid economy')
   const partnerShare = config.partnerShare ?? 0
-  if (!Number.isFinite(partnerShare) || partnerShare < 0 || partnerShare > 1) throw Error('Invalid partner gem share')
+  const legendaryPartnerShare = config.legendaryPartnerShare ?? partnerShare
+  for (const share of [partnerShare, legendaryPartnerShare]) {
+    if (!Number.isFinite(share) || share < 0 || share > 1) throw Error('Invalid partner gem share')
+  }
+  const tierCategories = structuredClone(config.tierCategories)
+  function categoryWeight(d: Reward) {
+    return tierCategories?.[d.rarity]?.[d.category] ?? weights[d.category]
+  }
   const items = new Map<string, Reward>()
   const relics = new Map<string, Relic>()
   const milestones = new Map<number, Relic[]>()
@@ -125,8 +145,8 @@ export function registerRewards(config: Economy) {
     if (
       !def.id.trim() ||
       items.has(def.id) ||
-      !Number.isSafeInteger(weights[def.category]) ||
-      weights[def.category] <= 0 ||
+      !Number.isSafeInteger(categoryWeight(def)) ||
+      categoryWeight(def) <= 0 ||
       !tier ||
       !Number.isSafeInteger(tier.weight) ||
       tier.weight <= 0 ||
@@ -245,6 +265,7 @@ export function registerRewards(config: Economy) {
   return Object.freeze({
     revision,
     partnerShare,
+    legendaryPartnerShare,
     shelfSize: config.shelfSize ?? 0,
     stocked,
     supplies: (wins: number) => supplies.filter(d => stocked(d, wins)).map(d => d.id),
@@ -267,7 +288,7 @@ export function registerRewards(config: Economy) {
     findItem: (key: string) => items.get(key),
     relics: Object.freeze([...relics.values()]),
     weight: (d: Reward, b?: Benefits) =>
-      Math.round(weights[d.category] * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1)),
+      Math.round(categoryWeight(d) * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1)),
     price: (r: Run, d: Reward, supply: boolean) => {
       const percent = (supply ? d.supplyPrice! : tiers[d.rarity].price) * 100
       return Math.ceil((base(r.wins) * percent * (100 - benefits(r).discountPercent)) / 10000)

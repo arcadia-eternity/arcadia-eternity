@@ -31,6 +31,10 @@ const labels: Record<string, string> = {
 export function rewardName(id: string) {
   return labels[id] ?? id
 }
+export const bagRun = Symbol('expedition-bag-run')
+export function withRelicCost<T extends { rage: number }>(run: Run | undefined, move: T) {
+  return run?.relics?.['infinite-ring'] ? { ...move, rage: Math.ceil(move.rage * 0.75) } : move
+}
 const attributes: Record<keyof GemPreview, string> = { power: '威力', rage: '怒耗', priority: '先制', accuracy: '命中' }
 export function skillChanges(run: Run, reward: Reward, target: string) {
   const gem = reward.gem
@@ -39,8 +43,8 @@ export function skillChanges(run: Run, reward: Reward, target: string) {
   const member = run.team.find(m => m.id === owner)
   if (!member) return ''
   const skill = parts.join('/')
-  const before = gem.preview(member, skill)
-  const after = gem.preview(member, skill, true)
+  const before = withRelicCost(run, gem.preview(member, skill))
+  const after = withRelicCost(run, gem.preview(member, skill, true))
   return (Object.keys(attributes) as (keyof GemPreview)[])
     .filter(k => before[k] !== after[k])
     .map(k => attributes[k] + ' ' + before[k] + ' → ' + after[k])

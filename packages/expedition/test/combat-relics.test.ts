@@ -7,12 +7,13 @@ import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/e
 import { expeditionThresholds } from '../src/standard/adaptation'
 import { combatRelics, relicOpening, relicMark } from '../src/standard/combatRelics'
 import { defineSkillGems, gemOpening } from '../src/gems'
+import { standardGems } from '../src/standard/gems'
 import { standardPartnerGems } from '../src/standard/partnerGems'
 import { createMember, depart, identity } from '../src/run/party'
 import { collect, newProfile } from '../src/profile/profile'
 import { content, data } from './base'
 
-const gems = defineSkillGems([], standardPartnerGems)
+const gems = defineSkillGems(standardGems(data.marks), standardPartnerGems)
 const catalog = createContentCatalog(
   combatRelics.extend(gems.extend(data)),
   'combat-relics',
@@ -62,7 +63,7 @@ function prepare(
         pets: Object.fromEntries(
           [first, next].map(m => [
             m.id,
-            { hp: { ratio: m.hp }, marks: [...relicOpening(m, benefits), ...gemOpening(m)] },
+            { hp: { ratio: m.hp }, marks: [...gemOpening(m), ...relicOpening(m, benefits)] },
           ]),
         ),
       },
@@ -277,6 +278,125 @@ it('heals only the first voluntary switch across the team', async () => {
     await turn(host, 'switch-pet')
     expect(first.currentHp).toBe(before)
   } finally {
+    await host.cleanup()
+  }
+})
+
+it('revives the first defeated ally and restores reserves exactly once across a snapshot', async () => {
+  const start = prepare({ 'eternal-heart': 1, 'undying-flame': 1 }, 'skill_qili', { ambush: true })
+  const { host, battle } = start()
+  const resumed = start()
+  try {
+    await host.ready()
+    await turn(host)
+    const [lead, reserve] = battle.playerA.team
+    expect(lead.isAlive).toBe(true)
+    expect(lead.currentHp).toBe(Math.floor(lead.stat.maxHp / 2))
+    expect(reserve.currentHp).toBe(Math.round(reserve.stat.maxHp * 0.657) + Math.floor(reserve.stat.maxHp * 0.3))
+    const reserveHp = reserve.currentHp
+    lead.currentHp = 1
+    const save = await host.createRuntimeSnapshot()
+    await host.cleanup()
+    await resumed.host.restoreRuntimeSnapshot(save)
+    await resumed.host.ready()
+    await resumed.host.waitForPendingDecision()
+    await turn(resumed.host)
+    const team = (await resumed.host.getState(undefined, true)).players[0].team!
+    expect(team[0].currentHp).toBe(0)
+    expect(team[1].currentHp).toBe(reserveHp)
+  } finally {
+    await host.cleanup()
+    await resumed.host.cleanup()
+  }
+})
+
+it('seeds two different stages on entry and relays only positive stages on the first switch', async () => {
+  const { host, battle } = prepare({ 'genesis-seed': 1, 'resonance-crystal': 1 }, 'skill_qili')()
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const levels = () => [...battle.playerA.activePet.getClearableStatStageMarks()].map(m => m.level)
+    expect(levels()).toEqual([1, 1])
+    await turn(host, 'switch-pet')
+    expect(levels().reduce((a, b) => a + b, 0)).toBe(4)
+    await turn(host, 'switch-pet')
+    // Stat stages persist on the bench. Neither entry nor relay triggers a second time.
+    expect(levels()).toEqual([1, 1])
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it.each([undefined, 'efficient'])(
+  'discounts the visible cost with %s and refunds only the first status payment',
+  async gem => {
+    const start = prepare({ 'star-circuit': 1, 'infinite-ring': 1 }, 'skill_zhiyu', { rage: 80, gem })
+    const { host, battle } = start()
+    const resumed = start().host
+    const gains: number[] = []
+    const off = host.BattleEvent(m => {
+      if (m.type === Event.RageChange && m.data.player === battle.playerA.id && m.data.reason === 'effect')
+        gains.push(m.data.after - m.data.before)
+    })
+    try {
+      await host.ready()
+      await host.waitForPendingDecision()
+      const move = battle.playerA.activePet.skills[0]
+      expect(move.rage).toBe(Math.ceil((move.base.rage - (gem ? 5 : 0)) * 0.75))
+      expect(move.rage).toBeGreaterThan(0)
+      const cost = move.rage
+      await turn(host)
+      expect(gains).toEqual([cost])
+      const snapshot = await host.createRuntimeSnapshot()
+      await host.cleanup()
+      await resumed.restoreRuntimeSnapshot(snapshot)
+      await resumed.ready()
+      await resumed.waitForPendingDecision()
+      const player = (await resumed.getState(undefined, true)).players[0]
+      expect(player.team![0].skills![0].rage).toBe(cost)
+      resumed.BattleEvent(m => {
+        if (m.type === Event.RageChange && m.data.player === player.id && m.data.reason === 'effect')
+          gains.push(m.data.after - m.data.before)
+      })
+      await turn(resumed)
+      expect(gains).toEqual([cost])
+    } finally {
+      await resumed.cleanup()
+      off()
+      await host.cleanup()
+    }
+  },
+)
+
+it('wins priority only on the first attack and pays the furnace on a knockout', async () => {
+  const { host, battle } = prepare({ 'war-furnace': 1, 'dawn-feather': 1 }, 'skill_paida', { rage: 10 })()
+  const order: string[] = []
+  const gains: number[] = []
+  const off = host.BattleEvent(m => {
+    if (m.type === Event.SkillUse) order.push(m.data.user)
+    if (m.type === Event.RageChange && m.data.player === battle.playerA.id && m.data.reason === 'effect')
+      gains.push(m.data.after - m.data.before)
+  })
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const pet = battle.playerA.activePet
+    const foe = battle.playerB.activePet
+    foe.attributeSystem.updateBaseValue('spe', pet.actualStat.spe + 100)
+    expect(foe.actualStat.spe).toBeGreaterThan(pet.actualStat.spe)
+    await turn(host)
+    expect(order[0]).toBe(pet.id)
+    const hp = pet.currentHp
+    foe.currentHp = 1
+    const pending = await host.waitForPendingDecision()
+    await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+    await host.waitForPendingDecision()
+    expect(order).toEqual([pet.id, foe.id, foe.id, pet.id])
+    expect(foe.isAlive).toBe(false)
+    expect(gains).toEqual([25])
+    expect(pet.currentHp).toBe(hp + Math.floor(pet.stat.maxHp * 0.15))
+  } finally {
+    off()
     await host.cleanup()
   }
 })

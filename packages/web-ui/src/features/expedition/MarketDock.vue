@@ -37,6 +37,9 @@ const selectedArt = computed(() =>
   rewardIcon(selected.value, selected.value ? item(selected.value).gem?.family : undefined),
 )
 const preserving = ref<'shengcai' | 'reroll'>()
+const extraPick = computed(
+  () => state.value.run.phase.kind === 'reward' && state.value.run.phase.extraPick && board.value.free.length,
+)
 const merchant = computed(() => state.value.run.phase.kind === 'reward' && state.value.run.phase.merchant)
 const canKeepAndReroll = computed(() =>
   board.value.free.some(key => market.value.actions.canExecute(market.value.keepAndReroll(key))),
@@ -451,11 +454,12 @@ const otherTargets = computed(() =>
       <button @click="execute(market.pass())">离开商人</button>
     </footer>
     <footer v-else-if="!selected">
+      <span v-if="extraPick">贪婪宝箱 · 再选一件</span>
       <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
       <button v-if="canPreserve" @click="preserving = 'shengcai'">生财 · 保留一项重抽</button>
       <button v-if="canKeepAndReroll" @click="preserving = 'reroll'">保留一项重抽</button>
       <button
-        v-if="board.free.length"
+        v-if="board.free.length && !extraPick"
         :disabled="!market.actions.canExecute(market.reroll())"
         @click="execute(market.reroll())"
       >

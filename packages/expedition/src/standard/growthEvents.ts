@@ -72,6 +72,7 @@ export function researchOptions(ctx: EventContext): EventOption[] {
 
 const laboratory: RoadEvent = {
   id: 'yite-research',
+  timing: 'growth',
   recruits: [{ species: 'pet_yite', source: '地月 · 实验禁地' }],
   offer(ctx) {
     if (ctx.camp || ctx.region !== 'ground' || !ctx.content.forSpecies('pet_yite')) return
@@ -131,6 +132,7 @@ const laboratory: RoadEvent = {
 }
 const diet: RoadEvent = {
   id: 'wooden-bridge',
+  timing: 'meeting',
   recruits: [{ species: 'pet_kadunjiujiu_171', source: bridge }],
   offer(ctx) {
     const species = 'pet_kadunjiujiu_171'
@@ -182,6 +184,7 @@ const diet: RoadEvent = {
 }
 const mirage: RoadEvent = {
   id: 'sand-shock',
+  timing: 'adventure',
   rare: true,
   contracts: true,
   recruits: [{ species: 'pet_shayite', source: oasis }],

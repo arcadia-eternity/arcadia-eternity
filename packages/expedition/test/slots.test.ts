@@ -575,7 +575,7 @@ it.each(['free', 'shop'] as const)(
   },
 )
 
-it('allows repeated transfers into empty slots without copying gems or requiring the teacher to stay', () => {
+it('allows only one transfer per learner into an empty slot without copying gems or requiring the teacher to stay', () => {
   const c = start()
   const lead = c.run.team[0]
   lead.skills = [hidden]
@@ -586,15 +586,23 @@ it('allows repeated transfers into empty slots without copying gems or requiring
   teacher.gems = { heavy: [moves[0]] }
   c.run.team.push(teacher)
   const item = content.rewards.item('skill-transfer')
-  let state = c
-  for (const move of moves) {
-    const window = recallWindow(content, item.apply(state, lead.id, content.rewards.benefits(state.run), content))
-    window.actions.execute(window.learn(move, null))
-    state = window.actions.checkpoint.state
-  }
+  const window = recallWindow(content, item.apply(c, lead.id, content.rewards.benefits(c.run), content))
+  window.actions.execute(window.learn(moves[0], null))
+  const state = restored(window.actions.checkpoint.state)
+  expect(item.validTargets!(state, content)).not.toContain(lead.id)
+  expect(() => item.apply(state, lead.id, content.rewards.benefits(state.run), content)).toThrow('No move to transfer')
+  const pending = restored({
+    ...state,
+    run: { ...state.run, recall: { member: lead.id, transfer: true, remaining: 1 } },
+  })
+  const legacy = recallWindow(content, pending)
+  legacy.actions.execute(legacy.learn(moves[1], null))
+  const completed = restored(legacy.actions.checkpoint.state)
+  expect(completed.run.team[0].skills).toEqual([hidden, ...moves])
+  expect(item.validTargets!(completed, content)).not.toContain(lead.id)
   expect(state.run.team[1].gems).toEqual({ heavy: [moves[0]] })
   state.run.team.pop()
   const learner = restored(state).run.team[0]
-  expect(learner.skills).toEqual([hidden, ...moves])
+  expect(learner.skills).toEqual([hidden, moves[0]])
   expect(learner.gems).toEqual({})
 })

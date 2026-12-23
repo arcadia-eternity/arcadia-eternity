@@ -49,6 +49,7 @@ const phase = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('reward'),
     round: count,
+    extraPick: z.literal(true).optional(),
     redrawUsed: z.literal(true).optional(),
     merchant: z.literal(true).optional(),
     counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
@@ -143,6 +144,7 @@ export const runSchema = z
     eventPage: z
       .strictObject({
         id,
+        weightedGuests: z.literal(true).optional(),
         campDreams: z.literal(true).optional(),
         wins: count.max(55),
         path: z.array(id).min(1).max(4),

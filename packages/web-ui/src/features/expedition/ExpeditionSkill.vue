@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
-import { computed } from 'vue'
+import { computed, inject, type Ref } from 'vue'
 import i18next from 'i18next'
 import { Category } from '@arcadia-eternity/const'
-import type { ExpeditionContent, GemPreview, Member } from '@arcadia-eternity/expedition'
+import type { ExpeditionContent, GemPreview, Member, Run } from '@arcadia-eternity/expedition'
 import { Aim, DArrowRight, MagicStick, Odometer, Sunny } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
-import { skillName, skillUpgrades } from './labels'
+import { bagRun, withRelicCost, skillName, skillUpgrades } from './labels'
 
 const props = defineProps<{
   content: ExpeditionContent
@@ -32,8 +32,12 @@ const owner = computed(() =>
           : [...props.member.skills, props.move],
       },
 )
-const value = computed(
-  () => props.preview ?? (owner.value && props.content.rewards.preview?.(owner.value, props.move)) ?? skill.value,
+const run = inject<Ref<Run> | undefined>(bagRun, undefined)
+const value = computed(() =>
+  withRelicCost(
+    run?.value,
+    props.preview ?? (owner.value && props.content.rewards.preview?.(owner.value, props.move)) ?? skill.value,
+  ),
 )
 const description = computed(() => i18next.t(props.move + '.description', { ns: 'skill', defaultValue: '' }))
 const element = computed(() => gameplayName('element', skill.value.element, data.getElement(skill.value.element)?.name))

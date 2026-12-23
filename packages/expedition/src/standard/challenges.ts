@@ -407,6 +407,7 @@ const sinWarnings: Record<string, string> = {
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
+  timing: 'legend',
   group: 'challenge',
   contracts: true,
   once: 'seven-sins',
@@ -476,6 +477,7 @@ const purgatory: RoadEvent = {
 // guardian from the scripted four-member gate on the Joseph route.
 const keeper: RoadEvent = {
   id: 'tree-keeper',
+  timing: 'legend',
   group: 'challenge',
   once: 'tree-keeper',
   rare: true,

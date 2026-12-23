@@ -10,6 +10,7 @@ import { chapterFor, exits } from '../world/schedule'
 const greenMark = 'friendship-green'
 const friendship: RoadEvent = {
   id: 'friendship',
+  timing: 'meeting',
   once: 'friendship',
   offer({ camp, content, current, region, world }) {
     const { run } = current
@@ -188,6 +189,7 @@ const ladybug = 'pet_xingxiaopiao'
 const pollen = 'starlight-pollen'
 const starlight: RoadEvent = {
   id: 'starlight',
+  timing: 'localMeeting',
   once: 'starlight',
   offer({ camp, content, region, current }) {
     if (camp || region !== 'bug' || !content.forSpecies(ladybug)) return

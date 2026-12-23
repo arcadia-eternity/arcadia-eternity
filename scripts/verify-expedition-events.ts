@@ -67,6 +67,10 @@ export function sampleEvents(content: ExpeditionContent, samples: number) {
         longest = Math.max(longest, wins - last - 1)
         last = wins
         add('event/' + id)
+        const prefix = 'chapterDraw/' + (chapter + 1) + '/'
+        add(prefix + 'group/' + run.eventPace!.history.at(-1))
+        add(prefix + 'event/' + id)
+        if (id === 'guest-stories') add(prefix + 'guest/' + a.event!.title)
         if (id === 'guest-stories') {
           const title = a.event!.title
           assert(!guests.has(title))

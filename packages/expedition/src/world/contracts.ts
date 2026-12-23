@@ -25,7 +25,9 @@ function fingerprint(run: Run, p: z.infer<typeof plan>) {
   return sha256Hex(JSON.stringify([run.seed, run.serial, run.path?.[chapterFor(p.since)], plan.parse(p)]))
 }
 export function reserve(run: Run, id: string, choice: string, booking: Booking) {
-  const p = plan.parse({ id, choice, since: run.wins, stages: booking.stages })
+  // Older signed bookings omit form and must replay their original roster.
+  const stages = booking.stages.map(s => ({ ...s, form: s.form ?? 'natural' }))
+  const p = plan.parse({ id, choice, since: run.wins, stages })
   return { ...p, digest: fingerprint(run, p) }
 }
 
@@ -108,14 +110,15 @@ export function reservedStop(world: World, run: Run): Stop | undefined {
   if (!s) return
   const chapter = chapterFor(run.wins)
   const local = schedule(world, run, run.path!)[0]
+  const level = s.challenge ? world.spec.chapters[chapter].challenge : local.level
   return {
     kind: s.wild ? 'wild' : s.challenge ? 'leader' : 'trainer',
     ...(s.wild && { capture: local.capture }),
     id: s.title,
     location: s.location,
     region: local.region,
-    level: s.challenge ? world.spec.chapters[chapter].challenge : local.level,
-    roster: s.roster,
+    level,
+    roster: s.form === 'natural' ? s.roster.map(key => world.grow(key, level)) : s.roster,
     ...(s.moves && { moves: s.moves }),
     ...(s.challenge && s.recruit && s.roster.length === 1 && { invitation: true as const }),
   }

@@ -31,6 +31,7 @@ export function accept(key: string, label: string, ...stages: Stage[]): EventOpt
 // deliberately separate, including when their species happen to match.
 const grass: RoadEvent = {
   id: 'grass-defense',
+  timing: 'adventure',
   milestone: run => !!knows(run, 'uniform') && run.path?.at(-1) === 'grass',
   replacesWild: true,
   recruits: [
@@ -92,6 +93,7 @@ const grass: RoadEvent = {
 
 const water: RoadEvent = {
   id: 'water-source',
+  timing: 'adventure',
   recruits: [
     { species: 'pet_xiaoba', source: '水源之心 · 萨伦士官' },
     { species: 'pet_azi', source: '水源之心 · 缇娜' },
@@ -144,6 +146,7 @@ function rayDuel(at: number): Stage {
 }
 const thunder: RoadEvent = {
   id: 'thunder-rescue',
+  timing: 'legend',
   group: 'challenge',
   rare: true,
   recruits: [
@@ -203,6 +206,7 @@ const thunder: RoadEvent = {
 
 const ray: RoadEvent = {
   id: 'ray',
+  timing: 'legend',
   group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
@@ -228,6 +232,7 @@ const ray: RoadEvent = {
 
 const kaiser: RoadEvent = {
   id: 'kaiser',
+  timing: 'legend',
   group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_kaisa', source: '蛮神战场 · 凯萨的战书' }],
@@ -278,6 +283,7 @@ function met({ current: { run }, content }: EventContext, species: string) {
 export const phantom = 'expedition-phantom:pet_yinglingdehuanshi'
 export const invasion: RoadEvent = {
   id: 'invasion',
+  timing: 'legend',
   group: 'challenge',
   invitationLabel: '追踪影灵兽',
   contracts: true,
@@ -358,6 +364,7 @@ const gates = [
 ] as const
 const ingvar: RoadEvent = {
   id: 'ingvar',
+  timing: 'challenge',
   group: 'challenge',
   once: 'ingvar',
   rare: true,
@@ -399,6 +406,7 @@ const ingvar: RoadEvent = {
 
 const melody: RoadEvent = {
   id: 'melody',
+  timing: 'adventure',
   group: 'challenge',
   rare: true,
   recruits: [{ species: 'pet_lilumu', source: '目灵祭台 · 守护歌声' }],
