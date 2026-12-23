@@ -1,4 +1,4 @@
-import { openingMember, type Journey } from '../run/state'
+import { moveMember, openingMember, type Journey } from '../run/state'
 import type { EventContext, EventOption, Stage } from '../world/events'
 import { accept, pass, storySlots } from './expeditions'
 import { page, scout } from './series'
@@ -40,7 +40,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
         key: 'lead-' + member.id,
         label: label + member.name + '首发',
         detail: stage.detail + ' · 指定首发取胜额外获普通扭蛋券 ×1',
-        apply: c => ({ ...c, run: { ...c.run, lead: member.id } }),
+        apply: c => ({ ...c, run: moveMember(c.run, member.id) }),
       },
       pass,
     ]

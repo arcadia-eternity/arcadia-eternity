@@ -4,7 +4,7 @@ import { encounterFor } from '../world/roster'
 import { join } from './growthEvents'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
-import { openingMember, type Journey } from '../run/state'
+import { moveMember, openingMember, type Journey } from '../run/state'
 
 const keep = (c: Journey) => c
 export const pass = { key: 'pass', label: '沿原路前进', apply: keep }
@@ -249,7 +249,7 @@ const kaiser: RoadEvent = {
         key: 'lead-' + target.id,
         label: '让' + target.name + '首发',
         detail: '以指定首发取胜额外获得普通扭蛋券 ×1 · 凯萨同行',
-        apply: c => ({ ...c, run: { ...c.run, lead: target.id } }),
+        apply: c => ({ ...c, run: moveMember(c.run, target.id) }),
       })
     return {
       title: '凯萨的战书',
@@ -417,7 +417,7 @@ const melody: RoadEvent = {
           detail: singer.name + '首发并存活至击败小恶魔，可招募利路姆',
           objective: { kind: 'protect', member: singer.id },
         }),
-        apply: c => ({ ...c, run: { ...c.run, lead: singer.id } }),
+        apply: c => ({ ...c, run: moveMember(c.run, singer.id) }),
       }
     }
     const options = [sing(member, 'follow')]

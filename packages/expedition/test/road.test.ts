@@ -272,6 +272,23 @@ function start() {
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
 
+it('moves a party member by position and persists the new opening order', () => {
+  const c = start()
+  const [a] = c.run.team
+  const b = { ...a, id: identity('party', 1) }
+  const last = { ...a, id: identity('party', 2) }
+  c.run.team = [a, b, last]
+  const road = roadWindow(game, c)
+  expect(road.actions.canExecute(road.reorder(a.id, 3))).toBe(false)
+  road.actions.execute(road.reorder(last.id, 1))
+  road.actions.execute(road.reorder(a.id, 2))
+  const saved = checkpointFor(game, owner, 1, road.actions.checkpoint.state)
+  const { run } = journey(restore(game, owner, saved).campaign)
+  expect(run.team.map(m => m.id)).toEqual([last.id, b.id, a.id])
+  expect(run.lead).toBe(last.id)
+  expect(c.run.team).toEqual([a, b, last])
+})
+
 it.each([false, true])('evolves a max-level gift on placement, full party %s', full => {
   const route = register(spec, [
     {

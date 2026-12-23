@@ -24,7 +24,7 @@ const nextLead = computed(() => {
   if (!incoming.value || !selected.value) return
   const { run } = props
   const team = run.team.map(m => (m.id === selected.value ? incoming.value! : m))
-  return openingMember({ ...run, team, lead: run.lead === selected.value ? incoming.value.id : run.lead })
+  return openingMember({ ...run, team, lead: team[0].id })
 })
 function join() {
   if (props.busy) return

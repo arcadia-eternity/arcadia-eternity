@@ -118,7 +118,7 @@ function placePartner(
   return {
     ...run,
     team,
-    lead: choice === run.lead ? target.id : run.lead,
+    lead: team[0].id,
     trialProgress:
       run.trialProgress &&
       Object.fromEntries(Object.entries(run.trialProgress).filter(([member]) => team.some(m => m.id === member))),
