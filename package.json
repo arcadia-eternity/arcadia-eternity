@@ -56,6 +56,7 @@
     "test:web-native": "pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/nativeBattleFactory.test.ts src/p2p/__tests__/p2pBattleSystem.test.ts src/components/battle/__tests__/PetSprite.test.ts src/components/battle/__tests__/Tooltip.test.ts --maxWorkers=1",
     "test:web-native:e2e": "pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/browser-workshop.spec.ts e2e/native-local-battle.spec.ts e2e/mobile-battle.spec.ts e2e/battle-replay-layout.spec.ts e2e/local-battle.spec.ts e2e/account-g3.spec.ts e2e/profile-recovery.spec.ts e2e/team-builder.spec.ts e2e/skins.spec.ts",
     "test:expedition:e2e": "pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/expedition-battle.spec.ts e2e/expedition-journey.spec.ts e2e/expedition-archive.spec.ts",
+    "build:expedition:toy-offline": "pnpm --filter @arcadia-eternity/web-ui build:toy-offline",
     "build:expedition:toy": "pnpm --filter @arcadia-eternity/web-ui build:toy",
     "verify:expedition:desktop": "pnpm --filter @arcadia-eternity/web-ui exec node scripts/verify-expedition-desktop.mjs",
     "verify:expedition:routes": "tsx scripts/verify-expedition.ts --schedules-only",

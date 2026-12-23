@@ -1,0 +1,75 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import { unzipSync } from 'fflate'
+import { chromium, expect } from 'playwright/test'
+
+const zip = await readFile('expedition-toy-offline.zip')
+assert(zip.length < 50_000_000)
+const files = unzipSync(zip)
+const index = JSON.parse(new TextDecoder().decode(files['offline/index.json']))
+for (const hash of new Set(Object.values(index))) {
+  const bytes = files['offline/' + hash + '.bin']
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
+  const entries = unzipSync(bytes)
+  for (const [key, chunk] of Object.entries(index)) if (chunk === hash) assert(entries[key]?.length)
+}
+const browser = await chromium.launch()
+try {
+  const page = await browser.newPage()
+  const errors = []
+  const root = 'https://toy.test/preview/'
+  const types = {
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.html': 'text/html',
+    '.json': 'application/json',
+    '.wasm': 'application/wasm',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+  }
+  await page.route('**/*', route => {
+    const url = route.request().url()
+    const key = url.slice(root.length)
+    if (!url.startsWith(root) || !Object.hasOwn(files, key) || /ruffle|\.swf$/i.test(key)) {
+      errors.push(url)
+      return route.abort()
+    }
+    return route.fulfill({
+      body: Buffer.from(files[key]),
+      contentType: types[extname(key)] ?? 'application/octet-stream',
+    })
+  })
+  page.on('pageerror', error => errors.push(error.message))
+  await page.addInitScript(() => {
+    localStorage.setItem('gameSetting.battleRenderer', '"swf"')
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = async function () {
+      await play.call(this)
+      if (this.currentSrc.startsWith('blob:')) window.playedLocalAudio = true
+    }
+  })
+  await page.goto(root + 'index.html')
+  for (const name of ['组建队伍', '出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
+  const skill = page.locator('[data-skill-base-id="skill_paida"]')
+  await skill.click()
+  await expect(page.getByText(/迪兰 使用 拍打/).first()).toBeVisible({ timeout: 15000 })
+  await page.waitForFunction(() => window.playedLocalAudio, undefined, { timeout: 15000 })
+  assert.equal(await page.evaluate(() => localStorage.getItem('gameSetting.battleRenderer')), '"swf"')
+  await page.reload()
+  await page.getByRole('button', { name: /继续远征/ }).click()
+  await expect(skill).toBeEnabled({ timeout: 30000 })
+  await expect
+    .poll(
+      () =>
+        page.getByAltText('精灵静态形象', { exact: true }).evaluateAll(xs => xs.filter(x => x.naturalWidth > 0).length),
+      { timeout: 15000 },
+    )
+    .toBe(2)
+  assert.deepEqual(errors, [])
+  console.log('Offline Toy ZIP: battle, audio, resume OK;', Object.keys(index).length, 'media;', zip.length, 'bytes')
+} finally {
+  await browser.close()
+}

@@ -352,7 +352,7 @@ export async function warmMedia(
   const bulk = storage && !storage.warm && persist && canWriteMediaCache()
   const mode = bulk ? 'storage' : options.background ? 'background' : 'foreground'
   const content = await acquireMediaBytes(url, { ...options, environment }, mode)
-  if (!persist) return content
+  if (!persist || import.meta.env?.VITE_TOY_OFFLINE_INDEX) return content
   const scope = storage?.scope ?? environment.scope
   const pinned = !!declaredHash
   const digest = digestUrl(content.hash)
@@ -405,6 +405,15 @@ async function acquireMediaBytes(
   maxBytes = mediaLimit(maxBytes, kind)
   const { scope } = environment
   const digest = mediaDigest(environment, url)
+  if (import.meta.env?.VITE_TOY_OFFLINE_INDEX && /^https?:/.test(url) && new URL(url).origin !== location.origin) {
+    if (!digest || kind === 'swf') throw Error('离线版不支持此资源')
+    const { offlineMedia } = await import('./toyOfflineMedia')
+    const content = await offlineMedia(digest)
+    signal?.throwIfAborted()
+    if (content.bytes.length > maxBytes) throw new ResourceSizeError()
+    if (kind) inspectOwnedMedia(kind, content.bytes)
+    return content
+  }
   const alias = JSON.stringify([scope, url])
   const lease = mediaLease(url, digest)
   const live = lease?.() ?? true
