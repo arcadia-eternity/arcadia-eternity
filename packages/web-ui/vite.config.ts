@@ -3,6 +3,7 @@ import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
+import legacy from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { expeditionPlugin } from './scripts/expedition-bundle.ts'
@@ -135,6 +136,13 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      // Toy uses module-capable WebViews. Share one polyfill bundle across all entry chunks.
+      toy &&
+        legacy({
+          modernTargets: ['Chrome >= 100', 'iOS >= 16', 'Safari >= 16'],
+          modernPolyfills: true,
+          renderLegacyChunks: false,
+        }),
       expedition(),
       battleWorkerBundle(expedition),
       (staticMode || toy) && {

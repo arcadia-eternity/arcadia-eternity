@@ -65,23 +65,27 @@ export async function readSwfRuntime(signal: AbortSignal, mode: 'playback' | 'co
 }
 
 export async function preloadSwfPlayer(signal: AbortSignal, timeline = false) {
-  await withPreloadBackoff(signal, async () => {
-    await waitForMediaPriority('deferred', signal)
-    if (signal.aborted) return 0
-    const files = ['container', ...(timeline ? ['timeline'] : []), ...(hasNativePlayer() ? [] : runtimeFiles)].filter(
-      name => !ready.has(name),
-    )
-    if (!files.length) return 0
-    const batch = startMediaPreload('动画播放器', files.length, signal)
-    try {
+  await waitForMediaPriority('deferred', signal)
+  if (signal.aborted) return
+  const files = ['container', ...(timeline ? ['timeline'] : []), ...(hasNativePlayer() ? [] : runtimeFiles)].filter(
+    name => !ready.has(name),
+  )
+  if (!files.length) return
+  const batch = startMediaPreload('动画播放器', files.length, signal)
+  try {
+    await withPreloadBackoff(signal, async () => {
+      const retry = batch.failed > 0
+      if (retry) await waitForMediaPriority('deferred', signal)
       await Promise.all(
         files.map((name, index) =>
-          batch.run(index, name === 'container' ? '动画容器' : name, () => readPlayerFile(name, signal)),
+          retry && !batch.hasFailed(index)
+            ? undefined
+            : batch.run(index, name === 'container' ? '动画容器' : name, () => readPlayerFile(name, signal)),
         ),
       )
       return batch.failed
-    } finally {
-      batch.finish()
-    }
-  })
+    })
+  } finally {
+    batch.finish()
+  }
 }

@@ -408,7 +408,12 @@ it('yields a large sweep to foreground work, pauses offline and isolates failed 
     release()
     await vi.advanceTimersByTimeAsync(100)
     expect(attempts).toEqual([...resources.slice(0, 6).map(item => item.source), reachable])
-    expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', total: 7, completed: 7, failed: 6 })
+    const batch = mediaPreloadBatches.value[0]!
+    expect(batch).toMatchObject({ state: 'active', total: 41, completed: 7, failed: 6 })
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(mediaPreloadBatches.value[0]).toBe(batch)
+    expect(batch).toMatchObject({ state: 'finished', total: 41, completed: 25, failed: 24 })
+    expect(attempts).toHaveLength(25)
   } finally {
     release()
     app.unmount()
@@ -440,10 +445,12 @@ it('retries only failed environment assets with exponential delays without a rou
   const pinia = createPinia()
   const app = shallowMount({ render: () => null }, { global: { plugins: [pinia, [installMediaPreload, pinia]] } })
   try {
+    const batch = mediaPreloadBatches.value[0]!
     await vi.advanceTimersByTimeAsync(15_000)
+    expect(mediaPreloadBatches.value[0]).toBe(batch)
     expect(retries).toEqual([0, 1000, 3000, 7000])
     expect(availableReads).toBe(1)
-    expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', total: 1, failed: 0 })
+    expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', total: 2, completed: 2, failed: 0 })
   } finally {
     app.unmount()
     setServerContentText(null)

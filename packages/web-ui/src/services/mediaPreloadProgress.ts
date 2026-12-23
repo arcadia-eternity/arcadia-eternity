@@ -25,7 +25,6 @@ export function startMediaPreload(
   total: number,
   signal: AbortSignal,
   progress?: (completed: number, total: number, failed: number) => void,
-  onFailure?: (index: number) => void,
 ) {
   const startedAt = performance.now()
   const batch = shallowReactive<MediaPreloadBatch>({
@@ -40,6 +39,7 @@ export function startMediaPreload(
     lastProgressAt: startedAt,
     loading: shallowReactive(new Map()),
   })
+  const failed = new Set<number>()
   active.set(batch.id, batch)
   function finish() {
     signal.removeEventListener('abort', finish)
@@ -53,8 +53,8 @@ export function startMediaPreload(
   if (signal.aborted) finish()
   return {
     finish,
-    skip() {
-      if (!signal.aborted) batch.total--
+    hasFailed(index: number) {
+      return failed.has(index)
     },
     get failed() {
       return batch.failed
@@ -62,17 +62,17 @@ export function startMediaPreload(
     async run(index: number, name: string, load: () => Promise<unknown>) {
       if (signal.aborted) return
       batch.loading.set(index, name)
+      const retry = failed.has(index)
       try {
         if ((await load()) === 'cached' && !signal.aborted) batch.cached++
+        failed.delete(index)
       } catch {
-        if (!signal.aborted) {
-          batch.failed++
-          onFailure?.(index)
-        }
+        failed.add(index)
       }
       if (signal.aborted) return
       batch.loading.delete(index)
-      batch.completed++
+      batch.failed = failed.size
+      if (!retry) batch.completed++
       batch.lastProgressAt = performance.now()
       progress?.(batch.completed, total, batch.failed)
     },
