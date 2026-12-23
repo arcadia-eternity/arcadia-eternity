@@ -7,12 +7,14 @@ import { offlineMedia, offlineToySdk } from './toy-offline-media.mjs'
 const dir = await mkdtemp(join(tmpdir(), 'arcadia-toy-'))
 try {
   const sdk = await offlineToySdk()
-  const digest = await offlineMedia(dir)
+  const distribution = await offlineMedia(dir)
   const outDir = 'dist-toy-offline'
   await build({
     mode: 'expedition-toy',
     build: { outDir },
-    define: { 'import.meta.env.VITE_TOY_OFFLINE_INDEX': JSON.stringify(digest) },
+    define: {
+      'import.meta.env.VITE_MEDIA_DISTRIBUTION': JSON.stringify(distribution),
+    },
     plugins: [
       {
         name: 'offline-toy-entry',
@@ -26,7 +28,7 @@ try {
     ],
   })
   await rm(join(outDir, 'ruffle'), { recursive: true, force: true })
-  await cp(dir, join(outDir, 'offline'), { recursive: true })
+  await cp(dir, join(outDir, 'media'), { recursive: true })
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

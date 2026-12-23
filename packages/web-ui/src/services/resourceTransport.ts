@@ -2,6 +2,7 @@
 import { mediaLimits } from '@arcadia-eternity/schema'
 import { petContainerUrl } from 'seer2-pet-animator/core'
 export const RESOURCE_MAX_BYTES = mediaLimits.image
+export class ResourceUnavailableError extends Error {}
 export class ResourceSizeError extends Error {
   constructor() {
     super('资源超过大小限制')
@@ -168,7 +169,7 @@ async function readBytes(
   owned?.controller.signal.addEventListener('abort', cancelOwned, { once: true })
   if (options.signal?.aborted) cancel()
   if (owned?.controller.signal.aborted) cancelOwned()
-  const timeOut = () => controller.abort(new Error('资源请求超时'))
+  const timeOut = () => controller.abort(new ResourceUnavailableError('资源请求超时'))
   let timer = setTimeout(timeOut, options.idleTimeoutMs ?? timeout)
   const receivedData = () => {
     if (options.idleTimeoutMs) {
@@ -197,7 +198,12 @@ async function readBytes(
           }),
       aborted,
     ])
-    if (!response.ok || response.redirected) throw new Error(`资源请求失败（${response.status}）`)
+    if (!response.ok || response.redirected) {
+      const message = `资源请求失败（${response.status}）`
+      if (response.status >= 500 || response.status === 429 || response.status === 408)
+        throw new ResourceUnavailableError(message)
+      throw new Error(message)
+    }
     if (!response.body) throw new Error('资源响应为空')
     receivedData()
     reader = response.body.getReader()
@@ -220,6 +226,8 @@ async function readBytes(
     }
     return bytes
   } catch (error) {
+    if (!owned && !controller.signal.aborted && error instanceof TypeError)
+      error = new ResourceUnavailableError(error.message, { cause: error })
     controller.abort(error)
     void reader?.cancel().catch(() => {})
     throw error

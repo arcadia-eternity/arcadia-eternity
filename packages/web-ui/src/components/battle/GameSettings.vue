@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { distribution } from '@/services/mediaDistribution'
 import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
 import { Setting, Close } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
 
-const offline = !!import.meta.env.VITE_TOY_OFFLINE_INDEX
+const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
 const dialog = ref<HTMLDialogElement>()
 const channels = [
@@ -52,7 +53,7 @@ const channels = [
           <option value="pokemon">宝可梦</option>
         </select></label
       >
-      <label v-if="!offline" class="row">
+      <label v-if="!staticRenderer" class="row">
         精灵表现<select v-model="settings.battleRenderer">
           <option value="swf">动态模型</option>
           <option value="image">纯图片战斗</option>

@@ -11,6 +11,7 @@ export type MediaPreloadBatch = {
   cached: number
   startedAt: number
   lastProgressAt: number
+  retry?: () => void
   loading: Map<number, string>
 }
 
@@ -52,6 +53,26 @@ export function startMediaPreload(
   signal.addEventListener('abort', finish, { once: true })
   if (signal.aborted) finish()
   return {
+    allowRetry(run: (automatic: boolean) => Promise<number>, delay?: number) {
+      if (signal.aborted || batch.state !== 'finished') return
+      const timer = delay === undefined ? undefined : setTimeout(() => resume(true), delay)
+      function clear() {
+        clearTimeout(timer)
+        delete batch.retry
+        signal.removeEventListener('abort', clear)
+      }
+      function resume(automatic: boolean) {
+        if (signal.aborted || batch.state !== 'finished') return
+        clear()
+        recent.value = recent.value.filter(item => item !== batch)
+        batch.state = 'active'
+        active.set(batch.id, batch)
+        signal.addEventListener('abort', finish, { once: true })
+        void run(automatic)
+      }
+      batch.retry = () => resume(false)
+      signal.addEventListener('abort', clear, { once: true })
+    },
     finish,
     hasFailed(index: number) {
       return failed.has(index)

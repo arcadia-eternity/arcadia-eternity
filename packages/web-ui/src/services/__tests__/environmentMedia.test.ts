@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { setServerContentText } from '@/i18n/serverContent'
+import { distribution } from '../mediaDistribution'
 import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
 import { desktopMediaCache } from '../../../electron/media-cache'
@@ -965,6 +966,54 @@ it('resumes skipped environment assets after a temporary origin outage', async (
     expect(requested.size).toBe(resources.length)
   } finally {
     app.stop()
+    release()
+  }
+})
+
+it('continues past a block of missing files on an otherwise healthy media host', async () => {
+  const assets = Array.from({ length: 33 }, (_, i) => ({ url: 'https://cdn.test/block/' + i }))
+  const { environment, release } = env('block', [])
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', async (url: string) =>
+    Number(url.split('/').pop()) < 25 ? new Response(null, { status: 404 }) : new Response('ok'),
+  )
+  try {
+    const done = preloadMedia(assets, environment, new AbortController().signal, { background: true, retry: true })
+    await vi.runAllTimersAsync()
+    expect(mediaPreloadBatches.value[0]).toMatchObject({ completed: 33, total: 33, failed: 25 })
+    expect(await done).toBe(25)
+  } finally {
+    vi.useRealTimers()
+    release()
+  }
+})
+
+it('automatically resumes Toy transfers after the CDN recovers without an online event', async () => {
+  vi.useFakeTimers()
+  distribution.autoRetry = true
+  const { environment, release } = env('automatic', [])
+  const controller = new AbortController()
+  let offline = true
+  const fetcher = vi.fn(async () => (offline ? new Response(null, { status: 503 }) : new Response('ok')))
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    const done = preloadMedia([{ url: 'https://cdn.test/automatic' }], environment, controller.signal, {
+      background: true,
+      retry: true,
+    })
+    await vi.advanceTimersByTimeAsync(7000)
+    expect(await done).toBe(1)
+    expect(fetcher).toHaveBeenCalledTimes(4)
+    offline = false
+    await vi.advanceTimersByTimeAsync(15000)
+    expect(fetcher).toHaveBeenCalledTimes(5)
+    expect(mediaPreloadBatches.value[0]).toMatchObject({ state: 'finished', completed: 1, failed: 0 })
+    await vi.advanceTimersByTimeAsync(300000)
+    expect(fetcher).toHaveBeenCalledTimes(5)
+  } finally {
+    controller.abort()
+    delete distribution.autoRetry
+    vi.useRealTimers()
     release()
   }
 })

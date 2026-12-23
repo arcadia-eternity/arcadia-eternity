@@ -30,7 +30,7 @@ for (const key of [
   'official-content/media.json',
   'expedition/environment.json',
   'expedition/assets.json',
-  offline ? 'offline/index.json' : 'ruffle/ruffle.js',
+  offline ? 'media/index.json' : 'ruffle/ruffle.js',
 ])
   if (!files[key]) throw Error('Missing Toy file: ' + key)
 const release = JSON.parse(files['official-content/release.json'])

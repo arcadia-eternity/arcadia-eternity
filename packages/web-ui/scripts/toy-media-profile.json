@@ -1,0 +1,15 @@
+{
+  "defaults": { "delivery": "bundled", "preload": true },
+  "rules": [
+    { "match": { "kind": "swf" }, "delivery": "excluded" },
+    { "match": { "kind": "image" }, "group": "images" },
+    { "match": { "kind": "audio" }, "group": "audio" },
+    { "match": { "pathPrefix": "/music/" }, "group": "music" }
+  ],
+  "runtime": {
+    "unlisted": "excluded",
+    "staticRenderer": true,
+    "workers": 3,
+    "autoRetry": true
+  }
+}

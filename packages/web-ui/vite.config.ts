@@ -77,7 +77,10 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     base: toy || staticMode ? './' : '/',
     define: {
       'import.meta.env.VITE_BROWSER_ONLY': JSON.stringify(browserOnly ? '1' : '0'),
-      ...(toy && { 'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1') }),
+      ...(toy && {
+        'import.meta.env.VITE_STATIC_MODE': JSON.stringify('1'),
+        'import.meta.env.VITE_MEDIA_DISTRIBUTION': JSON.stringify({ workers: 3, autoRetry: true }),
+      }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
       __BUNDLED_ARCHIVES__: JSON.stringify(archiveHashes),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
