@@ -54,7 +54,8 @@ export function loadout(index: ContentIndex, species: string, level: number, str
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'slotRules'> & Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'wildNatures' | 'slotRules'> &
+    Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -120,13 +121,18 @@ export function encounterFor(
       )
       if (bonusMove && skills.includes(bonusMove)) hidden = bonusMove
     }
+    let natures = content.natures
+    if (run.wildNatures && stop.kind === 'wild' && stop.ordinary) {
+      const { regular, doubleBoost } = content.wildNaturePools
+      if (regular.length && doubleBoost.length) natures = rng.nextInt(1, 100) === 1 ? doubleBoost : regular
+    }
     const enemy = createMember(content, seed, {
       name: world.name(species),
       species,
       // The policy applies the boss level in battle. Captured members keep legal training levels.
       level: Math.min(level, trainingLimits.level),
       ivs,
-      nature: content.natures[rng.nextInt(0, content.natures.length - 1)],
+      nature: natures[rng.nextInt(0, natures.length - 1)],
       skills,
     })
     if (run.slotRules && stop.kind === 'wild' && stop.capture && !stop.moves) {

@@ -1,7 +1,7 @@
 import { join } from '../src/standard/growthEvents'
 import { experienceAt, experienceAwards } from '../src/run/experience'
 import { expect, it } from 'vitest'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { individualValueSpread, readNatureCatalog } from '@arcadia-eternity/const'
 import {
   captureWindow,
   continueOrdinaryEncounter,
@@ -237,6 +237,30 @@ it('continues only common wild fights and uses exactly the manual road transitio
   for (const state of [c, next(3), next(7), beforeTrial, next(9), next(10), auto]) {
     expect(continueOrdinaryEncounter(game, state)).toBe(state)
   }
+})
+
+it('limits double boosts to about 1% only for ordinary wild encounters on new journeys', () => {
+  const natures = readNatureCatalog(data.natures).map(n => n.id)
+  const content = registerExpedition(index, groups, { ...config, families: game.families, natures }, undefined, spec)
+  const stop = {
+    id: 'test',
+    region: 'grass',
+    location: 'grass',
+    kind: 'wild' as const,
+    roster: ['pet_dilan'],
+    level: 10,
+  }
+  const { wildNatures } = start().run
+  expect(wildNatures).toBe(1)
+  const draw = (i: number, ordinary: boolean, version?: 1) =>
+    encounterFor(content, { seed: String(i), wins: 0, wildNatures: version }, { ...stop, ordinary }).enemies[0].nature
+  const boosted = (n: string) => content.wildNaturePools.doubleBoost.includes(n)
+  expect(content.wildNaturePools.doubleBoost).toHaveLength(10)
+  const rolls = Array.from({ length: 5000 }, (_, i) => draw(i, true, wildNatures))
+  const count = rolls.filter(boosted).length
+  expect(count).toBeGreaterThan(25)
+  expect(count).toBeLessThan(75)
+  for (let i = 0; i < 50; i++) expect(draw(i, false, wildNatures)).toBe(draw(i, true))
 })
 
 const game = register(spec)

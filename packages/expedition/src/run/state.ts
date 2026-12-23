@@ -121,6 +121,7 @@ export const runSchema = z
     wildMoves: z.literal(1).optional(),
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal([1, 2]).optional(),
+    wildNatures: z.literal(1).optional(),
     slotRules: z.literal(1).optional(),
     recall: z
       .strictObject({

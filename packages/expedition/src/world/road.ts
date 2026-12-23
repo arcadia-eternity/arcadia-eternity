@@ -39,6 +39,7 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     profile: discoverHeldItems({ ...journey.profile, collection }, journey.run),
     run: {
       ...journey.run,
+      wildNatures: 1 as const,
       wildMoves: 1 as const,
       eventPace: initialEventPace(),
       slotRules: 1 as const,
