@@ -11,6 +11,7 @@ const entry = z.strictObject({
   origin: id.optional(),
   // Reserve the collection flag without accepting a shiny acquisition or rolling odds.
   shiny: z.literal(false).optional(),
+  lastStarter: z.strictObject({ nature: id, skills: z.array(id) }).optional(),
   best: ivs,
   natures: z.array(id).min(1).refine(unique),
   hidden: z.array(id).refine(unique),
@@ -110,6 +111,7 @@ export function collect(
     origin: previous
       ? previous.origin
       : (origin ?? { starter: '初始伙伴', capture: '捕捉', hatch: '精元孵化' }[source]),
+    ...(previous?.lastStarter && { lastStarter: previous.lastStarter }),
     best,
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],
     hidden: [...new Set([...(previous?.hidden ?? []), ...(pet.hidden ? [pet.hidden] : [])])],

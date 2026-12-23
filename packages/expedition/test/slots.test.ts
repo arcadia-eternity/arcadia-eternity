@@ -114,6 +114,28 @@ function restored(c: Journey) {
   const saved = checkpointFor(content, account, 1, c)
   return journey(restore(content, account, JSON.parse(JSON.stringify(saved))).campaign)
 }
+it('remembers each departure loadout independently of captures, drafts and later runs', () => {
+  const pet = { family: 'dilan', ivs: individualValueSpread(20), nature: 'Hardy' }
+  const initial = collect(content, newProfile('slots'), pet, 'starter')
+  const profile = collect(content, initial, { ...pet, nature: 'Modest', hidden }, 'capture')
+  const choice = { ...starterOptions(content, profile, 'dilan').choice, nature: 'Modest', skills: [hidden, old] }
+  const first = launch(content, { profile, run: null, attempts: 0 }, 'first', [choice])
+  expect(profile.collection.dilan.lastStarter).toBeUndefined()
+  const next = collect(
+    content,
+    collect(content, first.profile, pet, 'capture'),
+    { ...pet, family: 'xiuxiu' },
+    'starter',
+  )
+  const second = launch(content, { profile: next, run: null, attempts: 1 }, 'second', [
+    starterOptions(content, next, 'xiuxiu').choice,
+  ])
+  const saved = restored(second).profile
+  starterOptions(content, saved, 'dilan').choice.skills.pop()
+  expect(starterOptions(content, saved, 'dilan').choice).toEqual(choice)
+  saved.collection.dilan.lastStarter = { nature: 'missing', skills: ['missing'] }
+  expect(starterOptions(content, saved, 'dilan').choice).toEqual(starterOptions(content, profile, 'dilan').choice)
+})
 it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
   const c = start()
   const fifth = [...normals, hidden]

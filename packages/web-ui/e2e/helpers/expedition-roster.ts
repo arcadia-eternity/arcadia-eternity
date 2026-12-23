@@ -19,6 +19,17 @@ export async function fullCollection() {
   try {
     const { content } = env
     const campaign = standardCampaign(content, 'collection-layout')
+    campaign.profile = collect(
+      content,
+      campaign.profile,
+      {
+        family: 'dilan',
+        nature: 'Modest',
+        ivs: individualValueSpread(24),
+      },
+      'capture',
+    )
+    campaign.profile.collection.dilan.hidden.push('skill_yanmo')
     for (const family of content.families) {
       if (family.finale || campaign.profile.collection[family.id]) continue
       campaign.profile = collect(

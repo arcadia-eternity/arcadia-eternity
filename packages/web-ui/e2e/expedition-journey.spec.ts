@@ -82,6 +82,19 @@ test('a full collection keeps the team visible while finding starters on desktop
   await page.goto('/expedition')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await button('组建队伍').click({ timeout: 45000 })
+  const nature = page.getByRole('combobox', { name: '性格' })
+  await expect(nature).toContainText('特攻↑ 物攻↓')
+  const move = button('淹没')
+  const equipped = await move.getAttribute('aria-pressed')
+  await move.hover()
+  const detail = page.locator('.move-detail')
+  await expect(detail).toContainText('怒耗')
+  await button('淹没详情').click()
+  await detail.getByText('溺水').hover()
+  await expect(page.getByRole('tooltip')).toContainText('最大体力')
+  await expect(move).toHaveAttribute('aria-pressed', equipped!)
+  await button('淹没详情').click()
+  await expect(detail).toHaveCount(0)
   const roster = page.getByRole('group', { name: '已收集精灵' })
   const entries = roster.getByRole('button')
   await expect(entries).toHaveCount(total)
@@ -92,6 +105,23 @@ test('a full collection keeps the team visible while finding starters on desktop
   await expect(entries.last()).toHaveAttribute('aria-pressed', 'true')
   await expect(button('出发')).toBeInViewport()
   await page.setViewportSize({ width: 390, height: 844 })
+  await roster.locator('[data-family="dilan"]').click()
+  const touch = await page.context().newCDPSession(page)
+  const tap = async (target: ReturnType<typeof button>) => {
+    await target.scrollIntoViewIfNeeded()
+    const box = (await target.boundingBox())!
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+    })
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  }
+  await tap(button('淹没详情'))
+  await expect(detail).toBeInViewport()
+  await tap(detail.getByText('溺水'))
+  await expect(page.getByRole('tooltip')).toContainText('最大体力')
+  await expect(move).toHaveAttribute('aria-pressed', equipped!)
+  await touch.detach()
   const search = page.getByRole('searchbox', { name: '搜索精灵' })
   await search.fill('迪兰特')
   await expect(entries).toHaveCount(1)

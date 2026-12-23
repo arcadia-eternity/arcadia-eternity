@@ -3,7 +3,7 @@ import type { ExpeditionContent } from '../content'
 import { newProfile, collect, type Profile } from '../profile/profile'
 import { departureCost } from '../profile/progression'
 import type { Campaign } from '../run/state'
-import { selectLoadout } from '../world/slots'
+import { fits, selectLoadout } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
 
 export const initialFamilies = ['dilan', 'xiuxiu', 'laao'] as const
@@ -21,6 +21,8 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
   const world = content.world
   if (!world || !record) throw Error('Unavailable partner')
   const moves = [...new Set([...ordinaryMoves(content.index, species, world.spec.startLevel), ...record.hidden])]
+  const last = record.lastStarter
+  const skills = last?.skills.filter(skill => moves.includes(skill)) ?? []
   return {
     species,
     family,
@@ -31,8 +33,8 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
     choice: {
       family,
       name: world.name(species),
-      skills: selectLoadout(content.index, moves),
-      nature: record.natures[0],
+      skills: skills.length && fits(content.index, skills) ? skills : selectLoadout(content.index, moves),
+      nature: last && record.natures.includes(last.nature) ? last.nature : record.natures[0],
     },
   }
 }

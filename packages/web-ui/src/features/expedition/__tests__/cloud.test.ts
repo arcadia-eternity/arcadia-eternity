@@ -1,7 +1,8 @@
 // @vitest-environment node
-import { sha256Hex } from '@arcadia-eternity/const'
+import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
+  collect,
   createHatchery,
   commitCheckpoint,
   newProfile,
@@ -41,6 +42,18 @@ it('restores an independently validated Toy checkpoint on another device without
   }
   const signal = new AbortController().signal
   const a = await device(sha256Hex(id), 'toy', 'first')
+  const profile = collect(
+    content,
+    a.local.campaign.profile,
+    {
+      family: 'dilan',
+      nature: 'Hardy',
+      ivs: individualValueSpread(20),
+    },
+    'starter',
+  )
+  profile.collection.dilan.lastStarter = { nature: 'Hardy', skills: ['skill_paida'] }
+  a.local = await commitCheckpoint(a.store, content, a.local, { ...a.local.campaign, profile })
   const b = await device(sha256Hex(id), 'toy', 'second')
   const lamp = await device('second', 'lamp')
   const remote = await toyCloud(sdk, signal)
@@ -52,6 +65,7 @@ it('restores an independently validated Toy checkpoint on another device without
   await expect(inspectSlot(content, lamp.store, lamp.local, remote)).rejects.toThrow('存档平台不匹配')
   const retrieval = await inspectSlot(content, b.store, b.local, remote)
   const next = await retrieval.download()
+  expect(next.campaign.profile.collection.dilan.lastStarter).toEqual(profile.collection.dilan.lastStarter)
   expect(next.campaign).toEqual(a.local.campaign)
   expect(next.owner).toEqual(b.store.owner)
   expect(next.sequence).toBe(b.local.sequence + 1)
