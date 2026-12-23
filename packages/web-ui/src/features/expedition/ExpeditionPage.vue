@@ -2,6 +2,7 @@
 import { duration, date } from './statistics'
 import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
+import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { computed, provide, onMounted } from 'vue'
@@ -35,7 +36,7 @@ const debug =
 provide(expeditionDeveloperMode, debug)
 const expedition = useExpedition(debug ? createDevSaveStore : undefined)
 if (debug) useExpeditionConsole(expedition)
-const { manual, status: syncStatus } = useCloudSync(expedition, debug)
+const { manual, status: syncStatus, isAccount } = useCloudSync(expedition, debug)
 
 const {
   view,
@@ -165,18 +166,25 @@ async function confirmAbandon(serial: number) {
       </div>
     </div>
     <div v-else-if="view === 'home'" class="voyage-home">
-      <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
-      <MediaPreloadIndicator v-else persistent class="camp-preload" />
-      <CloudArchive
-        v-if="!debug"
-        :status="syncStatus"
-        :disabled="busy"
-        @manual="manual = $event"
-        :content="content"
-        :local="saved"
-        :store="saves"
-        @restored="saved = $event"
-      />
+      <MediaPreloadIndicator v-if="!hasLobby" persistent class="camp-preload" />
+      <div :class="hasLobby ? 'camp-links' : 'toy-links'">
+        <router-link v-if="hasLobby" to="/" class="camp-exit" aria-label="返回大厅"
+          ><ArrowLeft /><span>返回大厅</span></router-link
+        >
+        <router-link v-if="hasLobby && !isStaticMode && !debug" to="/account?returnTo=expedition" class="camp-exit">
+          {{ isAccount ? '我的账号' : '登录' }}
+        </router-link>
+        <CloudArchive
+          v-if="!debug"
+          :status="syncStatus"
+          :disabled="busy"
+          @manual="manual = $event"
+          :content="content"
+          :local="saved"
+          :store="saves"
+          @restored="saved = $event"
+        />
+      </div>
       <div class="camp-tools">
         <ArchiveButton :content="content" :profile="campaign.profile" :run="campaign.run" /><ArchiveButton
           statistics
@@ -378,8 +386,25 @@ async function confirmAbandon(serial: number) {
   padding-inline: 10px;
   background: #091c36cf;
 }
-.voyage-home :deep(button.camp-cloud) {
-  left: calc(max(12px, 3cqw) + 120px);
+.toy-links {
+  display: contents;
+}
+.camp-links {
+  position: absolute;
+  top: max(12px, 3cqh);
+  left: max(12px, 3cqw);
+  display: flex;
+  gap: 8px;
+}
+.camp-links .camp-exit,
+.voyage-home .camp-links :deep(button.camp-cloud) {
+  position: relative;
+  inset: auto;
+}
+@container (width < 500px) {
+  .camp-links .camp-exit span {
+    display: none;
+  }
 }
 .camp-exit:hover {
   background: #133555;

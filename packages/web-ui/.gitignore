@@ -41,3 +41,6 @@ test-results
 
 /dist-toy/
 /expedition-toy.zip*
+
+/dist-toy-offline/
+/expedition-toy-offline.zip*

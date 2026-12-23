@@ -31,7 +31,8 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   const defaults = defaultSettings()
   const storedRenderer = loadFromStorage('battleRenderer', defaults.battleRenderer)
   const renderer = SettingsSchema.shape.battleRenderer.safeParse(storedRenderer)
-  const battleRenderer = ref(renderer.success ? renderer.data : defaults.battleRenderer)
+  const offline = !!import.meta.env.VITE_TOY_OFFLINE_INDEX
+  const battleRenderer = ref(offline ? 'image' : renderer.success ? renderer.data : defaults.battleRenderer)
   const storedMotion = loadFromStorage('battleMotion', defaults.battleMotion)
   const motion = SettingsSchema.shape.battleMotion.safeParse(storedMotion)
   const battleMotion = ref(motion.success ? motion.data : defaults.battleMotion)
@@ -46,7 +47,7 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
 
   watch(
     () => ({
-      battleRenderer: battleRenderer.value,
+      ...(!offline && { battleRenderer: battleRenderer.value }),
       battleMotion: battleMotion.value,
       mute: mute.value,
       musicVolume: musicVolume.value,
@@ -62,7 +63,7 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   )
 
   function reloadFromLocal() {
-    battleRenderer.value = loadFromStorage('battleRenderer', battleRenderer.value)
+    if (!offline) battleRenderer.value = loadFromStorage('battleRenderer', battleRenderer.value)
     battleMotion.value = loadFromStorage('battleMotion', battleMotion.value)
     mute.value = loadFromStorage('mute', mute.value)
     musicVolume.value = loadFromStorage('musicVolume', musicVolume.value)

@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.11.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.10.0...arcadia-eternity-v7.11.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **expedition:** 为 Toy 内置离线媒体分包并切换预览构建 ([5a6bbf6](https://github.com/arcadia-eternity/arcadia-eternity/commit/5a6bbf6d5e2126a4b88705bb3c1cd945dc70f36f))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 直达远征时恢复服务器登录并添加账号与返回入口 ([1081379](https://github.com/arcadia-eternity/arcadia-eternity/commit/10813799c6cfd1ae9eb9012e0c8b6e6ce6a0bf68))
+
 ## [7.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.9.0...arcadia-eternity-v7.10.0) (2026-12-23)
 
 

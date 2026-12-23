@@ -54,7 +54,10 @@ jobs:
     needs: source
     if: needs.source.outputs.commit != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
+    env:
+      # Set to '0' when Toy allows external media again.
+      TOY_OFFLINE: '1'
     outputs:
       artifact: ${{ steps.package.outputs.artifact-id }}
     steps:
@@ -65,8 +68,28 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check preview selection, release dispatch and approval gates
         run: node --test scripts/resolve-toy-preview.test.mjs
-      - name: Build the standalone ZIP
-        run: pnpm build:expedition:toy
+      - name: Install offline media encoders and browser
+        if: env.TOY_OFFLINE == '1'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg webp
+          pnpm --filter @arcadia-eternity/web-ui exec playwright install --with-deps --only-shell chromium
+      - uses: actions/cache@v6.1.0
+        if: env.TOY_OFFLINE == '1'
+        with:
+          path: packages/web-ui/.static-assets-cache/toy-offline-v1
+          key: toy-media-v1-${{ runner.os }}-${{ hashFiles('packages/web-ui/scripts/toy-offline-media.mjs', 'packs/base/data/resources/**', 'packs/expedition-assets/resources.yaml', 'packs/expedition-assets/assets/audio/**', 'packages/expedition/standard-packages.json') }}
+          restore-keys: toy-media-v1-${{ runner.os }}-
+      - name: Build and verify the standalone ZIP
+        run: |
+          if [[ "$TOY_OFFLINE" == 1 ]]; then
+            pnpm build:expedition:toy-offline
+            pnpm --filter @arcadia-eternity/web-ui verify:toy-offline
+            cp packages/web-ui/expedition-toy-offline.zip packages/web-ui/expedition-toy.zip
+          else
+            pnpm build:expedition:toy
+          fi
+          echo "TOY_OFFLINE=$TOY_OFFLINE" >> "$GITHUB_STEP_SUMMARY"
       - name: Check ZIP with the official Toy doctor
         run: |
           curl -fsSL --retry 3 https://raw.githubusercontent.com/bilibili/toy/d12bebabbd5d774c38c0324ea1e989b6a1060355/skills/toy/scripts/toy_doctor.py -o "$RUNNER_TEMP/toy_doctor.py"

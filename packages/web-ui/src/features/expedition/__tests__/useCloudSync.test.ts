@@ -4,7 +4,15 @@ import { expect, it, vi } from 'vitest'
 import { useCloudSync } from '../useCloudSync'
 
 const { inspect, upload, download } = vi.hoisted(() => ({ inspect: vi.fn(), upload: vi.fn(), download: vi.fn() }))
-vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAccount: true }) }))
+const { restore, settings } = vi.hoisted(() => ({
+  restore: vi.fn().mockResolvedValue(undefined),
+  settings: { shouldAutoConnect: false },
+}))
+vi.mock('@/services/profile', () => ({ profileReady: () => true }))
+vi.mock('@/stores/connectionSettings', () => ({ useConnectionSettingsStore: () => settings }))
+vi.mock('@/stores/auth', () => ({
+  useAuthStore: () => ({ isAccount: true, serverUrl: 'https://game.example', restoreAccountProof: restore }),
+}))
 vi.mock('../cloudAdapters', () => ({ lampCloud: () => ({}) }))
 vi.mock('../cloudSync', () => ({ inspectSync: inspect }))
 
@@ -56,5 +64,22 @@ it('batches local writes, pauses on conflicts and restores only at home', async 
   } finally {
     wrapper.unmount()
     vi.useRealTimers()
+  }
+})
+
+it.each([true, false])('resumes the server account on direct entry with auto-connect %s', enabled => {
+  settings.shouldAutoConnect = enabled
+  restore.mockClear()
+  const game = { saved: ref(), view: ref('home'), busy: ref(false), saves: ref(), environment: ref() }
+  const wrapper = mount({
+    setup: () => useCloudSync(game as unknown as Parameters<typeof useCloudSync>[0], false),
+    template: '<span />',
+  })
+  try {
+    if (enabled) expect(restore).toHaveBeenCalledWith('https://game.example')
+    else expect(restore).not.toHaveBeenCalled()
+  } finally {
+    settings.shouldAutoConnect = false
+    wrapper.unmount()
   }
 })
