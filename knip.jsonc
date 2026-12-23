@@ -25,6 +25,7 @@
         "src/styles.css",
         "scripts/build-web-content.d.mts",
         "scripts/expedition-assets.d.mts",
+        "scripts/media-distribution.d.mts",
         "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
         "vite.config.ts",
