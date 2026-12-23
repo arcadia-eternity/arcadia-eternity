@@ -9,6 +9,12 @@ test('legacy Chromium completes the first expedition action', async ({ page }) =
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await prepareLocalBattle(page)
+  if (process.env.PLAYWRIGHT_STALL_FRAMES === '1') {
+    // Install before GSAP captures rAF. Poll with timers so the test itself can still advance.
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = () => 1
+    })
+  }
   await page.goto('/expedition')
   for (const action of ['组建队伍', '出发', '下一战', '拍打']) {
     const button = await page.waitForFunction(
@@ -20,10 +26,10 @@ test('legacy Chromium completes the first expedition action', async ({ page }) =
         return target && !target.disabled && target.getBoundingClientRect().width ? target : null
       },
       action,
-      { timeout: 90_000 },
+      { timeout: 90_000, polling: 200 },
     )
     await button.evaluate(target => target.click())
   }
-  await page.waitForFunction(() => document.body.innerText.includes('使用 拍打'))
+  await page.waitForFunction(() => document.body.innerText.includes('使用 拍打'), null, { polling: 200 })
   expect(errors).toEqual([])
 })

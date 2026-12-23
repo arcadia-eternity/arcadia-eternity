@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.7](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.6...arcadia-eternity-v7.11.7) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **web:** keep battle animations and commands moving when browser frames stall ([2ecc3ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/2ecc3ec2dcf591a87f88cdf2bc794d49b7c9f75a))
+
 ## [7.11.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.5...arcadia-eternity-v7.11.6) (2026-12-23)
 
 
