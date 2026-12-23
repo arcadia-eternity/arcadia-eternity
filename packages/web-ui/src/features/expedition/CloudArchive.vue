@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isStaticMode } from '@/utils/env'
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { migrationWarning } from './migration'
@@ -157,6 +158,9 @@ async function confirm() {
   </button>
   <dialog ref="dialog" aria-label="云存档" @cancel.prevent="!busy && close()">
     <h2>云存档</h2>
+    <router-link v-if="auth && !isStaticMode && !busy" class="underline" to="/account?returnTo=expedition">
+      {{ auth.isAccount ? '我的账号' : '前往登录' }}
+    </router-link>
     <p v-if="busy" role="status">同步中…</p>
     <template v-else-if="guest && action === 'migrate'">
       <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。{{ migrationWarning(guest.losses) }}</p>

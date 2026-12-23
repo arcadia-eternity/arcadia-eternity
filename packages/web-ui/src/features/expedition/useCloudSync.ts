@@ -1,4 +1,6 @@
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { useConnectionSettingsStore } from '@/stores/connectionSettings'
+import { profileReady } from '@/services/profile'
 import { useAuthStore } from '@/stores/auth'
 import { toyGuest } from '@arcadia-eternity/expedition/browser'
 import { lampCloud, toyCloud, toySDK } from './cloudAdapters'
@@ -8,6 +10,13 @@ import type { useExpedition } from './useExpedition'
 export function useCloudSync(game: ReturnType<typeof useExpedition>, debug: boolean) {
   const toy = import.meta.env.MODE === 'expedition-toy'
   const auth = toy || debug ? undefined : useAuthStore()
+  const settings = auth && useConnectionSettingsStore()
+  function restoreAccount() {
+    if (!auth || auth.session || !settings?.shouldAutoConnect || !profileReady()) return
+    // Restore credentials without creating a guest seat or resuming an online battle.
+    void auth.restoreAccountProof(auth.serverUrl).catch(error => console.warn('远征账号恢复失败', error))
+  }
+  restoreAccount()
   const manual = ref(false)
   const status = ref('')
   const { saved, environment, saves, view, busy } = game
@@ -110,14 +119,16 @@ export function useCloudSync(game: ReturnType<typeof useExpedition>, debug: bool
     if (value === 'home') schedule()
   })
   const wake = () => schedule()
+  window.addEventListener('online', restoreAccount)
   window.addEventListener('online', wake)
   window.addEventListener('focus', wake)
   onUnmounted(() => {
     controller.abort()
     pending = false
     clearTimeout(timer)
+    window.removeEventListener('online', restoreAccount)
     window.removeEventListener('online', wake)
     window.removeEventListener('focus', wake)
   })
-  return { manual, status }
+  return { manual, status, isAccount: computed(() => auth?.isAccount) }
 }

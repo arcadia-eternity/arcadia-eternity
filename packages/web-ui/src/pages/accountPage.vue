@@ -1,7 +1,9 @@
 <template>
   <div class="account-page">
     <div class="container mx-auto px-4 py-8">
-      <!-- 页面标题 -->
+      <router-link v-if="managementRoute.query.returnTo === 'expedition'" class="text-blue-700" to="/expedition">
+        ← 返回远征
+      </router-link>
       <div class="mb-8">
         <h1 class="text-3xl font-bold text-gray-800 mb-2">档案与账号</h1>
       </div>
@@ -90,7 +92,11 @@
           </el-card>
         </div>
 
-        <div v-if="!isStaticMode" class="min-w-0 space-y-6">
+        <div
+          v-if="!isStaticMode"
+          class="min-w-0 space-y-6"
+          :class="{ 'order-first lg:order-last': managementRoute.query.returnTo === 'expedition' }"
+        >
           <el-card>
             <template #header>
               <div class="flex items-center">
