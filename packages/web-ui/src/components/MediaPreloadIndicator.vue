@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, useId, watch } from 'vue'
-import { onClickOutside, onKeyStroke } from '@vueuse/core'
+import { onClickOutside, onKeyStroke, useEventListener } from '@vueuse/core'
 import { ChevronDownIcon, XMarkIcon } from '@heroicons/vue/20/solid'
 import {
   estimatePreloadSeconds,
@@ -54,6 +54,9 @@ async function close() {
   await nextTick()
   if (returnTo instanceof HTMLElement) returnTo.focus()
 }
+useEventListener(window, 'online', () => {
+  if (props.persistent) for (const batch of mediaPreloadBatches.value) batch.retry?.()
+})
 onClickOutside(root, () => (open.value = false))
 onKeyStroke('Escape', event => {
   if (open.value) {
@@ -126,6 +129,14 @@ onKeyStroke('Escape', event => {
           </div>
           <div class="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-slate-300">
             <span>{{ timing(batch) }}</span>
+            <button
+              v-if="persistent && batch.retry"
+              type="button"
+              class="cursor-pointer text-sky-300 underline"
+              @click="batch.retry()"
+            >
+              重试未完成项
+            </button>
             <span v-if="batch.cached">已缓存跳过 {{ batch.cached }} 项</span>
             <span v-if="batch.failed" class="text-amber-300">失败 {{ batch.failed }} 项</span>
           </div>

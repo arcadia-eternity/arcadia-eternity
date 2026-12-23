@@ -1,3 +1,4 @@
+import { mediaRoute } from './mediaDistribution'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { LRUCache } from 'lru-cache'
 import { computed, shallowRef } from 'vue'
@@ -100,10 +101,11 @@ function canWriteMediaCache() {
   }
 }
 const localContentUrl = /^https?:\/\/127\.0\.0\.1:\d+\/local-content\//
-const mediaDigest = (environment: MediaEnvironment, url: string) =>
+export const mediaDigest = (environment: MediaEnvironment, url: string) =>
   environment.hashes.get(url) ?? baseHashes.value.get(url)
 export const canPersistMedia = (environment: MediaEnvironment, url: string, digest = mediaDigest(environment, url)) =>
-  !!digest || (!environment.scope.startsWith('session/') && /^https?:\/\//.test(url) && !localContentUrl.test(url))
+  mediaRoute(url, digest).startsWith('remote') &&
+  (!!digest || (!environment.scope.startsWith('session/') && /^https?:\/\//.test(url) && !localContentUrl.test(url)))
 export const mediaCachePrefix = 'arcadia-environment-media-v1/'
 const cacheName = (scope: string) => mediaCachePrefix + scope
 const memory = new LRUCache<string, Uint8Array>({
@@ -352,7 +354,7 @@ export async function warmMedia(
   const bulk = storage && !storage.warm && persist && canWriteMediaCache()
   const mode = bulk ? 'storage' : options.background ? 'background' : 'foreground'
   const content = await acquireMediaBytes(url, { ...options, environment }, mode)
-  if (!persist || import.meta.env?.VITE_TOY_OFFLINE_INDEX) return content
+  if (!persist) return content
   const scope = storage?.scope ?? environment.scope
   const pinned = !!declaredHash
   const digest = digestUrl(content.hash)
@@ -405,10 +407,11 @@ async function acquireMediaBytes(
   maxBytes = mediaLimit(maxBytes, kind)
   const { scope } = environment
   const digest = mediaDigest(environment, url)
-  if (import.meta.env?.VITE_TOY_OFFLINE_INDEX && /^https?:/.test(url) && new URL(url).origin !== location.origin) {
-    if (!digest || kind === 'swf') throw Error('离线版不支持此资源')
-    const { offlineMedia } = await import('./toyOfflineMedia')
-    const content = await offlineMedia(digest)
+  const route = mediaRoute(url, digest)
+  if (route === 'excluded') throw Error('当前发行版不提供此资源')
+  if (digest && (route === 'bundled' || route === 'bundled-preload')) {
+    const { readArchivedMedia } = await import('./mediaArchives')
+    const content = await readArchivedMedia(digest)
     signal?.throwIfAborted()
     if (content.bytes.length > maxBytes) throw new ResourceSizeError()
     if (kind) inspectOwnedMedia(kind, content.bytes)

@@ -1,3 +1,5 @@
+import { archiveUrl, distribution, mediaRoute } from './mediaDistribution'
+import { ResourceUnavailableError } from './resourceTransport'
 import { equippedSkin, showSkins, skinsForCatalog } from './skins'
 import { resolvePackageMedia } from './mediaRegistry'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
@@ -13,6 +15,7 @@ import {
 import {
   battleUiUrl,
   mediaEnvironment,
+  mediaDigest,
   canPersistMedia,
   warmLocalMedia,
   warmMedia,
@@ -24,7 +27,7 @@ import { startMediaPreload } from './mediaPreloadProgress'
 import { withPreloadBackoff } from './mediaPreloadRetry'
 import { beginMediaPriority, waitForMediaPriority, type MediaPriority } from './mediaPriority'
 
-type Asset = { url: string; kind?: MediaKind; limit?: number; label?: string }
+type Asset = { url: string; archive?: string; kind?: MediaKind; limit?: number; label?: string }
 export type MediaPet = {
   species: string
   deferSprite?: boolean
@@ -75,6 +78,11 @@ function mediaOrigin(url: string, environment: MediaEnvironment) {
   }
 }
 
+function assetRoute(url: string, environment: MediaEnvironment) {
+  const source = resolvePackageMedia(url, environment)
+  return mediaRoute(source.url, mediaDigest(source.environment, source.url))
+}
+
 export async function preloadMedia(
   assets: Asset[],
   environment: MediaEnvironment,
@@ -101,6 +109,7 @@ export async function preloadMedia(
   const typeConflicts = new Set<string>()
   for (const item of assets) {
     const source = resolvePackageMedia(item.url, environment)
+    if (!item.archive && mediaRoute(source.url, mediaDigest(source.environment, source.url)) === 'excluded') continue
     if (save && !canPersistMedia(source.environment, source.url)) continue
     // A skin may reference a default asset through its own scoped URL.
     const pin = source.environment.hashes.get(source.url)
@@ -118,7 +127,10 @@ export async function preloadMedia(
   if (!items.length || signal.aborted) return 0
   const batch = startMediaPreload(label, items.length, signal, save)
   let pending = items.map((_, index) => index)
+  let retryDelay = 15_000
+  let unavailable = false
   async function runPass() {
+    unavailable = false
     const pausedOrigins = retry ? new Set<string>() : undefined
     const failures = new Map<string, number>()
     const skipped: number[] = []
@@ -127,7 +139,7 @@ export async function preloadMedia(
     const promoted = new Set<Promise<void>>()
     let next = 0
     async function processItem(index: number, urgent = false, requested?: MediaPriority) {
-      const { url, kind, limit, label } = items[index]!
+      const { url, kind, limit, label, archive } = items[index]!
       await batch.run(index, label ?? `资源 ${index + 1}`, () => {
         if (typeConflicts.has(url)) throw new Error('同一资源地址声明了不同的媒体类型')
         const options = {
@@ -139,23 +151,30 @@ export async function preloadMedia(
           requireSave: !!save,
           priority: urgent ? requested : priority,
         }
-        if (background && !urgent && pausedOrigins) {
-          const host = mediaOrigin(url, environment)
-          return ensureMediaCached(url, options, teamUrls?.has(url)).then(result => {
-            if (host && result !== 'cached') failures.delete(host)
-            return result
-          })
+        if (save || (background && !urgent)) {
+          const host = pausedOrigins && mediaOrigin(url, environment)
+          const load = archive
+            ? import('./mediaArchives').then(({ preloadArchive }) => preloadArchive(archive))
+            : ensureMediaCached(url, options, teamUrls?.has(url))
+          return load.then(
+            result => {
+              if (host && result !== 'cached') failures.delete(host)
+              return result
+            },
+            error => {
+              // Only transport outages should suppress unrelated files on the same host.
+              if (host && error instanceof ResourceUnavailableError) {
+                unavailable = true
+                const count = (failures.get(host) ?? 0) + 1
+                failures.set(host, count)
+                if (count >= 6) pausedOrigins?.add(host)
+              } else if (host) failures.delete(host)
+              throw error
+            },
+          )
         }
-        if (save || (background && !urgent)) return ensureMediaCached(url, options, teamUrls?.has(url))
         return warmMedia(url, options)
       })
-      if (pausedOrigins && batch.hasFailed(index)) {
-        const host = mediaOrigin(url, environment)
-        if (!host) return
-        const count = (failures.get(host) ?? 0) + 1
-        failures.set(host, count)
-        if (count >= 6) pausedOrigins.add(host)
-      }
     }
     // The promoted read starts the shared flight, so it carries the requesting consumer's priority.
     function promote(url: string, requested?: MediaPriority) {
@@ -185,7 +204,11 @@ export async function preloadMedia(
     }
     if (waiting) environment.promote = promote
     try {
-      const workers = background && pending.length > 32 ? 1 : priority === 'deferred' ? 2 : 3
+      const workers = background
+        ? (distribution.workers ?? (pending.length > 32 ? 1 : 3))
+        : priority === 'deferred'
+          ? 2
+          : 3
       await Promise.all(Array.from({ length: Math.min(pending.length, workers) }, worker))
       await Promise.all(promoted)
     } finally {
@@ -196,11 +219,18 @@ export async function preloadMedia(
     pending = [...skipped, ...pending.filter(batch.hasFailed)]
     return pending.length
   }
-  try {
-    return retry ? await withPreloadBackoff(signal, runPass) : await runPass()
-  } finally {
-    batch.finish()
+  async function run(automatic = false): Promise<number> {
+    try {
+      return retry && !automatic ? await withPreloadBackoff(signal, runPass) : await runPass()
+    } finally {
+      batch.finish()
+      if (background && retry && pending.length) {
+        batch.allowRetry(run, distribution.autoRetry && unavailable ? retryDelay : undefined)
+        retryDelay = Math.min(retryDelay * 2, 300_000)
+      }
+    }
   }
+  return run()
 }
 
 let sceneChoices = { music: Math.random(), background: Math.random() }
@@ -319,7 +349,7 @@ export async function warmLocalTeam(
   const { critical, deferred, optional } = teamMediaAssets(content, environment, pets, settings)
   const seen = new Set<string>()
   for (const { url, kind } of [...critical, ...deferred, ...optional]) {
-    if (seen.has(url)) continue
+    if (seen.has(url) || assetRoute(url, environment) !== 'remote-preload') continue
     if (seen.size) await nextIdle()
     if (signal.aborted) break
     seen.add(url)
@@ -376,15 +406,26 @@ export function createMediaPreloader(
       let done: Promise<number>
       if (full) {
         const team = [...critical, ...deferred, ...optional]
-        done = preloadMedia([...team, ...allEnvironmentAssets(content, environment)], environment, signal, {
-          label,
+        const chunks = (distribution.preloadArchives ?? []).map((archive, index) => ({
+          archive,
+          url: archiveUrl(archive + '.bin'),
+          label: `资源包 ${index + 1}`,
+        }))
+        const remote = [...team, ...allEnvironmentAssets(content, environment)].filter(
+          item => assetRoute(item.url, environment) === 'remote-preload',
+        )
+        done = preloadMedia([...chunks, ...remote], environment, signal, {
+          label: chunks.length && !remote.length ? '离线资源包' : label,
           background: true,
           retry: true,
           teamUrls: new Set(team.map(asset => asset.url)),
           waitForIdle,
         })
       } else if (scope === 'preview') {
-        const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')]
+        const visuals = [...critical, ...deferred.filter(asset => asset.kind !== 'audio')].filter(asset => {
+          const route = assetRoute(asset.url, environment)
+          return route === 'remote-preload' || route === 'bundled-preload'
+        })
         done = preloadMedia(visuals, environment, signal, { label, priority: 'deferred' })
       } else {
         // `ready` covers only what the battle page waits for. Deferred reads yield to it between items.

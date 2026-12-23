@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { zipSync } from 'fflate'
+import { buildMediaDistribution } from './media-distribution.mjs'
+import profile from './toy-media-profile.json' with { type: 'json' }
 import { readBundledPacks } from '@arcadia-eternity/pack-loader/browser-install'
 import { inspectMedia } from '@arcadia-eternity/schema'
 import recipe from '../../expedition/standard-packages.json' with { type: 'json' }
@@ -85,52 +86,6 @@ export async function offlineMedia(directory) {
   const files = new Map()
   await stageExpeditionAssets(files, recipe.base, recipe.extensions, true)
   rows.push(...JSON.parse(files.get('expedition/assets.json')).presentation.resources)
-  const inputs = new Map()
-  for (const row of rows) {
-    if (row.kind !== 'http' || row.source.endsWith('.swf')) continue
-    if (!/^[a-f0-9]{64}$/.test(row.sha256)) throw Error('Missing digest: ' + row.source)
-    inputs.set(row.sha256, row)
-  }
   await mkdir(cache, { recursive: true })
-  await mkdir(directory, { recursive: true })
-  const items = [...inputs.values()].sort((a, b) => a.source.localeCompare(b.source))
-  const entries = new Map()
-  let cursor = 0
-  await Promise.all(
-    Array.from({ length: 6 }, async () => {
-      while (cursor < items.length) {
-        const row = items[cursor++]
-        entries.set(row.sha256, await convert(row))
-      }
-    }),
-  )
-  const index = {}
-  for (const category of ['music', 'audio', 'images']) {
-    const group = items.filter(
-      ({ source }) =>
-        (source.includes('/music/') ? 'music' : source.endsWith('.png') ? 'images' : 'audio') === category,
-    )
-    let chunk = {},
-      size = 0
-    async function flush() {
-      const bytes = zipSync(chunk, { level: 0, mtime: new Date(2000, 0, 1) })
-      if (bytes.length > 4 * 1024 * 1024) throw Error('Offline media chunk exceeds runtime limit')
-      const digest = hash(bytes)
-      await writeFile(directory + '/' + digest + '.bin', bytes)
-      for (const key of Object.keys(chunk)) index[key] = digest
-      chunk = {}
-      size = 0
-    }
-    for (const { sha256 } of group) {
-      const bytes = entries.get(sha256)
-      if (size && size + bytes.length > 1800000) await flush()
-      chunk[sha256] = bytes
-      size += bytes.length
-    }
-    if (size) await flush()
-  }
-  const manifest = JSON.stringify(index)
-  await writeFile(directory + '/index.json', manifest)
-  console.log('Offline media:', items.length, 'files')
-  return hash(manifest)
+  return buildMediaDistribution(directory, rows, profile, convert)
 }

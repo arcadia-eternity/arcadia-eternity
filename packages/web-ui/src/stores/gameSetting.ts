@@ -1,3 +1,4 @@
+import { distribution } from '@/services/mediaDistribution'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { defaultSettings, SettingsSchema } from '@arcadia-eternity/local-profile'
@@ -31,8 +32,8 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   const defaults = defaultSettings()
   const storedRenderer = loadFromStorage('battleRenderer', defaults.battleRenderer)
   const renderer = SettingsSchema.shape.battleRenderer.safeParse(storedRenderer)
-  const offline = !!import.meta.env.VITE_TOY_OFFLINE_INDEX
-  const battleRenderer = ref(offline ? 'image' : renderer.success ? renderer.data : defaults.battleRenderer)
+  const staticRenderer = distribution.staticRenderer
+  const battleRenderer = ref(staticRenderer ? 'image' : renderer.success ? renderer.data : defaults.battleRenderer)
   const storedMotion = loadFromStorage('battleMotion', defaults.battleMotion)
   const motion = SettingsSchema.shape.battleMotion.safeParse(storedMotion)
   const battleMotion = ref(motion.success ? motion.data : defaults.battleMotion)
@@ -47,7 +48,7 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
 
   watch(
     () => ({
-      ...(!offline && { battleRenderer: battleRenderer.value }),
+      ...(!staticRenderer && { battleRenderer: battleRenderer.value }),
       battleMotion: battleMotion.value,
       mute: mute.value,
       musicVolume: musicVolume.value,
@@ -63,7 +64,7 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   )
 
   function reloadFromLocal() {
-    if (!offline) battleRenderer.value = loadFromStorage('battleRenderer', battleRenderer.value)
+    if (!staticRenderer) battleRenderer.value = loadFromStorage('battleRenderer', battleRenderer.value)
     battleMotion.value = loadFromStorage('battleMotion', battleMotion.value)
     mute.value = loadFromStorage('mute', mute.value)
     musicVolume.value = loadFromStorage('musicVolume', musicVolume.value)

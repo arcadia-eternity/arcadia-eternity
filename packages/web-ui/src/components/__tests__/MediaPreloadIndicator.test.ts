@@ -156,3 +156,36 @@ it('keeps recent results accessible after a persistent trigger is closed', async
     indicator.unmount()
   }
 })
+
+it.each(['click', 'online'])('resumes skipped and failed assets on %s without repeating successes', async mode => {
+  vi.useFakeTimers()
+  const indicator = mount(MediaPreloadIndicator, { props: { persistent: true } })
+  const environment = mediaEnvironment({ species: [], skills: [], marks: [] })
+  const controller = new AbortController()
+  const assets = Array.from({ length: 60 }, (_, i) => ({ url: 'https://resume.test/' + mode + '/' + i }))
+  let offline = true
+  const fetcher = vi.fn(async (url: string) => {
+    if (offline && url !== assets[0]!.url) throw new TypeError('Failed to fetch')
+    return new Response('ok')
+  })
+  vi.stubGlobal('fetch', fetcher)
+  try {
+    const job = preloadMedia(assets, environment, controller.signal, { label: '全量', background: true, retry: true })
+    await vi.runAllTimersAsync()
+    expect(await job).toBe(59)
+    await indicator.get('[aria-label="查看预载详情"]').trigger('click')
+    const progress = indicator.get('[role="progressbar"][aria-label="全量"]')
+    expect(progress.attributes('aria-valuenow')).toBe('25')
+    offline = false
+    if (mode === 'click') await indicator.get('li button').trigger('click')
+    else window.dispatchEvent(new Event('online'))
+    await vi.advanceTimersByTimeAsync(1)
+    expect(progress.attributes('aria-valuenow')).toBe('60')
+    expect(indicator.get('li').text()).toContain('已完成')
+    expect(indicator.find('li button').exists()).toBe(false)
+    expect(fetcher.mock.calls.filter(([url]) => url === assets[0]!.url)).toHaveLength(1)
+  } finally {
+    controller.abort()
+    indicator.unmount()
+  }
+})

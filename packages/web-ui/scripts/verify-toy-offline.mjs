@@ -8,9 +8,9 @@ import { chromium, expect } from 'playwright/test'
 const zip = await readFile('expedition-toy-offline.zip')
 assert(zip.length < 50_000_000)
 const files = unzipSync(zip)
-const index = JSON.parse(new TextDecoder().decode(files['offline/index.json']))
+const { entries: index, preloadArchives } = JSON.parse(new TextDecoder().decode(files['media/index.json']))
 for (const hash of new Set(Object.values(index))) {
-  const bytes = files['offline/' + hash + '.bin']
+  const bytes = files['media/' + hash + '.bin']
   assert.equal(createHash('sha256').update(bytes).digest('hex'), hash)
   const entries = unzipSync(bytes)
   for (const [key, chunk] of Object.entries(index)) if (chunk === hash) assert(entries[key]?.length)
@@ -30,6 +30,7 @@ try {
     '.png': 'image/png',
     '.webp': 'image/webp',
   }
+  const chunks = []
   await page.route('**/*', route => {
     const url = route.request().url()
     const key = url.slice(root.length).split('?')[0]
@@ -37,6 +38,7 @@ try {
       errors.push(url)
       return route.abort()
     }
+    if (key.startsWith('media/') && key.endsWith('.bin')) chunks.push(key)
     return route.fulfill({
       body: Buffer.from(files[key]),
       contentType: types[extname(key)] ?? 'application/octet-stream',
@@ -55,6 +57,15 @@ try {
   })
   await page.goto(root + 'index.html')
   assert.equal(await page.evaluate(() => URL.canParse('https://toy.test/') && !URL.canParse('invalid')), true)
+  const archives = preloadArchives.map(hash => 'media/' + hash + '.bin')
+  const details = page.getByRole('button', { name: '查看预载详情' })
+  await details.click()
+  const progress = page.getByRole('progressbar', { name: '离线资源包' })
+  await expect(progress).toHaveAttribute('aria-valuemax', String(archives.length))
+  await expect(progress).toHaveAttribute('aria-valuenow', String(archives.length), { timeout: 15000 })
+  await expect(page.getByText('已完成', { exact: true })).toBeVisible()
+  assert.deepEqual(chunks.sort(), archives.sort())
+  await details.click()
   for (const name of ['组建队伍', '出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await skill.click()
