@@ -2,10 +2,11 @@ import { build } from 'vite'
 import { cp, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { offlineMedia } from './toy-offline-media.mjs'
+import { offlineMedia, offlineToySdk } from './toy-offline-media.mjs'
 
 const dir = await mkdtemp(join(tmpdir(), 'arcadia-toy-'))
 try {
+  const sdk = await offlineToySdk()
   const digest = await offlineMedia(dir)
   const outDir = 'dist-toy-offline'
   await build({
@@ -15,8 +16,11 @@ try {
     plugins: [
       {
         name: 'offline-toy-entry',
+        generateBundle() {
+          this.emitFile({ type: 'asset', fileName: 'toy-sdk.js', source: sdk })
+        },
         transformIndexHtml(html) {
-          return html.replace(/<script async src="https:\/\/s1\.hdslb\.com\/[^"]+"><\/script>/, '')
+          return html.replace('https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js', './toy-sdk.js')
         },
       },
     ],

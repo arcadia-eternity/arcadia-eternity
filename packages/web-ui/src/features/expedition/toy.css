@@ -7,6 +7,15 @@
   --toy-left: 0px;
 }
 
+/* 375px phone preview: capsule ends at 87px, interaction bar starts 80px from bottom.
+   App insets (including explicit zeroes) override these defaults via inline properties. */
+@media (orientation: portrait) {
+  :root.toy-phone {
+    --toy-top: max(92px, env(safe-area-inset-top));
+    --toy-bottom: max(80px, env(safe-area-inset-bottom));
+  }
+}
+
 #app {
   padding: var(--toy-top) var(--toy-right) var(--toy-bottom) var(--toy-left);
 }
@@ -18,7 +27,7 @@
   height: calc(100% - var(--toy-top) - var(--toy-bottom));
 }
 
-:root body dialog.cloud-archive {
+:root body dialog:is(.cloud-archive, .preferences) {
   inset: var(--toy-top) var(--toy-right) var(--toy-bottom) var(--toy-left);
   max-height: min(90dvh, 100% - var(--toy-top) - var(--toy-bottom));
   max-width: calc(100% - var(--toy-left) - var(--toy-right));
