@@ -2,7 +2,7 @@
   ".": "7.9.0",
   "packages": "7.6.4",
   "packs/base": "7.4.3",
-  "packs/environment-default": "7.4.3",
-  "packs/environment-training-120": "7.4.3",
-  "packs/environment-random-battle": "7.4.3"
+  "packs/environment-default": "7.4.4",
+  "packs/environment-training-120": "7.4.4",
+  "packs/environment-random-battle": "7.4.4"
 }
