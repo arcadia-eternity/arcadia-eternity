@@ -128,7 +128,7 @@ test('scanner reveals the finale opponent before battle', async ({ page }) => {
 })
 
 for (const story of ['joseph', 'satan'] as const)
-  test('renders the finale scenery and battle warning from a fixed checkpoint ' + story, async ({ page }) => {
+  test('renders the finale without revealing the next move ' + story, async ({ page }) => {
     test.setTimeout(90_000)
     if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
     await page.goto('/local-battle')
@@ -145,11 +145,9 @@ for (const story of ['joseph', 'satan'] as const)
     await expect(finale).not.toContainText('约瑟')
     await expect(finale.locator('img.setting')).toHaveJSProperty('naturalWidth', 864)
     await page.getByRole('button', { name: '下一战', exact: true }).click()
-    await expect(page.locator('.boss-signal')).toContainText(story === 'joseph' ? '精灵王' : '七宗炼狱', {
-      timeout: 45_000,
-    })
-    await expect(page.locator('.boss-signal')).toContainText(/预告 · [一-龥]+/)
-    await expect(page.locator('.boss-signal')).toBeInViewport()
+    await expect(page.locator('[data-skill-base-id]:enabled').first()).toBeVisible({ timeout: 45_000 })
+    await expect(page.locator('.boss-signal')).toHaveCount(0)
+    await expect(page.getByText(/预告 ·/)).toHaveCount(0)
     await expect(page.locator('.battle-stage__backdrop')).not.toHaveCSS('background-image', 'none')
   })
 

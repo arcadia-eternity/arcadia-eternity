@@ -28,8 +28,7 @@ import {
   type SaveStore,
   type Capsule,
 } from '@arcadia-eternity/expedition'
-import { createReusableTemplate, useElementSize } from '@vueuse/core'
-import { useBattleViewStore } from '@/stores/battleView'
+import { createReusableTemplate } from '@vueuse/core'
 import BattlePage from '@/pages/battlePage.vue'
 import { useBattleStore } from '@/stores/battle'
 import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
@@ -102,12 +101,7 @@ const screen = shallowRef<InstanceType<typeof BattlePage>>()
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
 const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
-const progress = ref<HTMLElement>()
-const { height: hudHeight } = useElementSize(
-  computed(() => progress.value?.closest<HTMLElement>('.battle-hud__center')),
-)
 const { flight, arm, play, done } = useCapsuleFlight()
-const view = useBattleViewStore()
 const opponentPet = computed(() => store.opponent && store.getPetById(store.opponent.activePet))
 const boss = computed(() => {
   if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
@@ -134,13 +128,6 @@ const bossSegments = computed(() => {
   if (boss.value?.segments) return boss.value.segments
   return boss.value?.total ?? (phase.kind === 'battle' && phase.encounter.kind === 'leader' ? 1 : undefined)
 })
-// Do not present the previous cast as an upcoming attack during playback or a forced switch.
-const forecastSkill = computed(() =>
-  store.availableActions.some(a => a.type === 'use-skill' || a.type === 'do-nothing') ? boss.value?.skill : undefined,
-)
-const showBossSignal = computed(
-  () => !store.isBattleEnd && !view.showLogDetail && (opponentPet.value?.currentHp ?? 0) > 0,
-)
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
 const tabs = computed(() => [
@@ -319,7 +306,7 @@ onBeforeUnmount(() => {
       </span>
     </template>
     <template #progress>
-      <div ref="progress" class="expedition-progress">
+      <div class="expedition-progress">
         <span v-if="friendlyName">{{ friendlyName }}</span>
         <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
@@ -348,23 +335,6 @@ onBeforeUnmount(() => {
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
-  </Teleport>
-
-  <Teleport v-if="boss && screen && showBossSignal" :to="screen.$el">
-    <aside
-      class="boss-signal"
-      role="status"
-      :style="{
-        '--stage-height': view.scale * view.BATTLE_VIEW_HEIGHT + 'px',
-        '--hud-height': view.scale * (44 + hudHeight) + 'px',
-      }"
-    >
-      <b v-if="boss.field">{{ boss.field }}</b>
-      <b v-else-if="boss.trait">{{ boss.title }}</b>
-      <b v-else>阶段 {{ boss.phase }} / {{ boss.total }} · {{ boss.title }}</b>
-      <span v-if="forecastSkill">预告 · {{ skillName(forecastSkill) }}{{ boss.intent ? ' · ' : '' }}</span>
-      <span v-if="boss.intent">{{ boss.intent }}</span>
-    </aside>
   </Teleport>
 </template>
 <style scoped>
@@ -413,44 +383,5 @@ onBeforeUnmount(() => {
 }
 .expedition-progress progress::-moz-progress-bar {
   background: #ffcf71;
-}
-
-.boss-signal {
-  position: absolute;
-  left: 50%;
-  top: max(calc(50% - var(--stage-height) * 0.32), calc(50% - var(--stage-height) * 0.5 + var(--hud-height) + 8px));
-  transform: translateX(-50%);
-  max-width: 52%;
-  width: fit-content;
-  pointer-events: none;
-  text-align: center;
-  background: #07182eef;
-  color: var(--battle-text);
-  border: 1px solid #e9b759;
-  border-radius: 9px;
-  padding: 5px 13px;
-  font-size: clamp(13px, 1.24cqw, 20px);
-  line-height: 1.35;
-}
-.boss-signal b {
-  display: block;
-  color: var(--battle-gold);
-}
-:global(.battle-viewport:has(.battle-loading) .boss-signal) {
-  display: none;
-}
-@container (orientation:portrait) {
-  .boss-signal {
-    top: min(38cqw, 22cqh);
-    font-size: 12px;
-    max-width: 90%;
-    width: max-content;
-  }
-}
-@container (height < 450px) and (orientation:landscape) {
-  .boss-signal {
-    line-height: 1.2;
-    padding: 3px 7px;
-  }
 }
 </style>
