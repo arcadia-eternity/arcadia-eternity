@@ -508,3 +508,22 @@ button.launch:enabled:hover {
     background: #0a2035ec;
   }
 }
+.detail-toggle {
+  display: none;
+}
+@container (width < 740px) and (orientation:portrait) {
+  .detail-toggle {
+    display: flex;
+    min-height: 44px;
+  }
+  .inspector {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .formation.collapsed {
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  .collapsed .details,
+  .collapsed .actions {
+    display: none;
+  }
+}

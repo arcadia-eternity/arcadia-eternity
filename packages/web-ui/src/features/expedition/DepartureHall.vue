@@ -153,7 +153,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
+const collapsed = ref(false)
 function select(key: string) {
+  collapsed.value = false
   choices.value[key] ??= starterOptions(content, props.profile, key).choice
   current.value = key
 }
@@ -191,7 +193,7 @@ function launch() {
 }
 </script>
 <template>
-  <section class="formation">
+  <section class="formation" :class="{ collapsed }">
     <header>
       <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
@@ -239,6 +241,9 @@ function launch() {
       </div>
     </div>
     <div class="inspector">
+      <button class="detail-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+        {{ selected.name }} · {{ selected.cost }} 费　{{ collapsed ? '展开详情 ▴' : '收起详情 ▾' }}
+      </button>
       <div ref="details" class="details">
         <PartnerArt :species="selected.species" />
         <div class="name">
