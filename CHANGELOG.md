@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.10.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.9.0...arcadia-eternity-v7.10.0) (2026-12-23)
+
+
+### ✨ Features
+
+* **expedition:** 按等级进化事件对手并随波次调整事件权重 ([4fac437](https://github.com/arcadia-eternity/arcadia-eternity/commit/4fac437eee0464ab4c0a6b65033c2471bc1b7741))
+* **expedition:** 调整传说和神话奖池并新增十件遗物及配套图标 ([682ddd9](https://github.com/arcadia-eternity/arcadia-eternity/commit/682ddd907fd5b766adc20f097d992729f0614b53))
+
 ## [7.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.8.0...arcadia-eternity-v7.9.0) (2026-12-23)
 
 
