@@ -1,29 +1,11 @@
-// WebView 100 supports abort reasons, but lacks some later DOM helpers.
-// Vite's ECMAScript polyfills do not supply these browser APIs.
-AbortSignal.any ??= signals => {
-  const controller = new AbortController()
-  for (const source of new Set(signals)) {
-    if (source.aborted) {
-      controller.abort(source.reason)
-      break
-    }
-    // Aborting the result also removes listeners from the remaining sources.
-    source.addEventListener('abort', () => controller.abort(source.reason), {
-      once: true,
-      signal: controller.signal,
-    })
-  }
-  return controller.signal
-}
+import {
+  AbortController as PonyfillController,
+  AbortSignal as PonyfillSignal,
+} from 'abortcontroller-polyfill/dist/abortsignal-ponyfill.js'
 
-AbortSignal.timeout ??= milliseconds => {
-  const controller = new AbortController()
-  setTimeout(() => controller.abort(new DOMException('The operation timed out.', 'TimeoutError')), milliseconds)
-  return controller.signal
-}
-
-AbortSignal.prototype.throwIfAborted ??= function (this: AbortSignal) {
-  if (this.aborted) throw this.reason
-}
-
-export {}
+// The auto-installer checks for "reason", which predates any() in WebView.
+// Keep native constructors and fetch, and fill only missing methods.
+AbortSignal.any ??= PonyfillSignal.any
+AbortSignal.timeout ??= PonyfillSignal.timeout
+// The library installs this method on individual signals, not its prototype.
+AbortSignal.prototype.throwIfAborted ??= new PonyfillController().signal.throwIfAborted
