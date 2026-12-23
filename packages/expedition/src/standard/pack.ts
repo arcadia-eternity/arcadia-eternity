@@ -1,3 +1,4 @@
+import { readDepartureCosts } from './departureCosts'
 import { originalExperience } from './originalExperience.generated'
 import type { Run } from '../run/state'
 import { z } from 'zod'
@@ -55,6 +56,7 @@ const baseMetadata = z.object({
   ),
 })
 export interface StandardSources {
+  departureCosts: string
   baseGroups: unknown
   purgatoryGroups: unknown
   speciesName: (id: string) => string
@@ -203,6 +205,7 @@ export function standardPack(source: StandardSources) {
     const legendary = new Set([90, 234, 349].map(family))
     const recruitFirst = new Set([90, 234].map(family))
     const special = new Set([1, 4, 7].map(family))
+    const costs = readDepartureCosts(source.departureCosts)
     const families: Family[] = groups.map(({ id, species }) => {
       const starter = species.find(s => !incoming.has(s))
       if (!starter) throw Error('Missing starter: ' + id)
@@ -218,17 +221,7 @@ export function standardPack(source: StandardSources) {
       ]
       const finale = requirements.get(id)
       const eventRecruit = recruitFirst.has(id)
-      const cost = finale
-        ? 10
-        : trials.has(id) || legendary.has(id)
-          ? 7
-          : invited.has(id)
-            ? 5
-            : leaders.has(id)
-              ? 4
-              : special.has(id)
-                ? 3
-                : 2
+      const cost = costs.take(starter)
       const tier = special.has(id)
         ? 'special'
         : legendary.has(id)
@@ -252,6 +245,7 @@ export function standardPack(source: StandardSources) {
         finale,
       }
     })
+    costs.assertComplete()
     const world: WorldDefinition = {
       revision: 'standard-route-1',
       origins: ['grass', 'water', 'fire'],

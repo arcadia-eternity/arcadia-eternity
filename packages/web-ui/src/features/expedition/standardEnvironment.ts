@@ -6,6 +6,7 @@ import { standardPack } from '@arcadia-eternity/expedition'
 import { releaseMedia } from './releaseMedia'
 import purgatoryGroups from 'virtual:expedition/purgatory-groups'
 import groups from '@arcadia-eternity/data-pack-base/content-groups.json'
+import departureCosts from '../../../../expedition/departure-costs.yaml?raw'
 import pins from '../../../../expedition/standard-packages'
 import { assembleBundledInstallation } from '@/services/shippedBrowserInstallations'
 import { leaseBrowserInstallation } from '@/services/browserWorkshopLibrary'
@@ -53,6 +54,7 @@ export function standardSource(display: ServerEnvironmentContent, data: ContentP
   const locale = display.locales?.bundles['zh-CN']
   const species = locale?.species
   return standardPack({
+    departureCosts,
     baseGroups: groups,
     purgatoryGroups,
     markName: key => {
