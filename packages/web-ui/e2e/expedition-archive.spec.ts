@@ -34,7 +34,7 @@ test('collection guide renders search, filters and recruitment details', async (
   await expect(entries).toHaveCount(0)
   await button('重置筛选').click()
   await search.fill('战伊特')
-  await expect(page.getByRole('article')).toContainText('以战伊特在场通过终章守关战')
+  await expect(page.getByRole('article')).toContainText('在场通过终章守关战')
   await search.clear()
   await page.setViewportSize({ width: 390, height: 844 })
   await filter.selectOption('gate')

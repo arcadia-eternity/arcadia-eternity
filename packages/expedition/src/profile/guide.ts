@@ -84,6 +84,12 @@ export function familyLearning(
           ).map(hint => ({ species, hint })),
         )
       : []
-    return { id, hint, formHints, unlocked: hidden.includes(id) }
+    return {
+      id,
+      hint,
+      formHints,
+      conditions: [...new Set(formHints.map(item => item.hint))],
+      unlocked: hidden.includes(id),
+    }
   })
 }

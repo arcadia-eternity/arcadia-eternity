@@ -291,7 +291,7 @@ it('derives locked and unlocked guides from acquisition lines and actual gates',
   expect(dilan.forms).toEqual(['pet_dilan', 'pet_didilan', 'pet_dilante'])
   expect(dilan.moves.find(m => m.id === 'skill_dixiulazhinu')).toMatchObject({
     unlocked: false,
-    hint: '以该形态在场赢得邀战',
+    hint: '在场赢得邀战',
   })
   expect(guide.find(e => e.family === 'sadan')?.gate).toEqual({ owned: 1, total: 2, missing: ['xiuxiu'], ready: false })
   const p = collect(
@@ -553,7 +553,7 @@ it('rejects duplicate event definitions and stale targets after a loadout change
   expect(window.actions.canExecute(window.choose('water'))).toBe(false)
 })
 
-it('only offers a native ordinary hidden move in the wild and awards a trial to the active eligible form', async () => {
+it('only offers a native ordinary hidden move in the wild and awards a trial to the active member before and after evolution', async () => {
   const { encounterFor } = await import('../src/world/roster')
   const { achieveTrial } = await import('../src/profile/trials')
   const c = start()
@@ -577,7 +577,7 @@ it('only offers a native ordinary hidden move in the wild and awards a trial to 
   const duel = { id: 'duel', kind: 'leader' as const, invitation: true, enemies: hit.enemies }
   expect(achieveTrial(game, c.profile, run, member.id, hit)).toBeUndefined()
   expect(achieveTrial(game, c.profile, run, 'not-on-field', duel)).toBeUndefined()
-  expect(achieveTrial(game, c.profile, c.run, member.id, duel)).toBeUndefined()
+  expect(achieveTrial(game, c.profile, c.run, member.id, duel)?.unlock.skill).toBe('skill_dixiulazhinu')
   const earned = achieveTrial(game, c.profile, run, member.id, duel)!
   expect(earned.unlock).toEqual({ family: 'dilan', skill: 'skill_dixiulazhinu', wins: 19 })
   expect(achieveTrial(game, earned.profile, run, member.id, duel)).toBeUndefined()

@@ -41,12 +41,6 @@ const returnButton = ref<HTMLButtonElement>()
 const missingList = ref<HTMLElement>()
 let gatePosition = 0
 const species = computed(() => props.content.index.getSpecies(form.value))
-function learners(move: string) {
-  return active.value.forms
-    .filter(id => props.content.index.getSpecies(id).learnable_skills.some(s => s.hidden && s.skill_id === move))
-    .map(world.name)
-    .join('、')
-}
 function select(key: string, id = byFamily.value.get(key)!.forms[0]) {
   parentGate.value = ''
   chosen.value = key
@@ -198,18 +192,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <li v-for="move in active.moves" :key="move.id">
           <strong>{{ skillName(move.id) }}</strong><small v-if="move.unlocked">已解锁</small>
           <p v-if="move.hint">{{ move.hint }}</p>
-          <p v-for="condition in move.formHints" :key="condition.species + '/' + condition.hint">
-            {{ world.name(condition.species) }} · {{ condition.hint }}
-          </p>
-          <p
-            v-if="
-              move.hint &&
-              content.family(active.family).trial.includes(move.id) &&
-              !move.hint.includes(learners(move.id))
-            "
-          >
-            试炼形态 · {{ learners(move.id) }}
-          </p>
+          <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
         </li>
       </ul>
     </article>

@@ -179,7 +179,10 @@ it.each([
   const rows = team.map((m, i) => evidence(m.id, m.skills, i ? undefined : m.skills[0]))
   expect(finish(rows.slice(0, -1)).unlocked).toHaveLength(0)
   expect(finish(rows.map(row => ({ ...row, finisher: undefined }))).unlocked).toHaveLength(0)
-  expect(finish(rows).profile.collection.yite.hidden).toEqual(['skill_' + move])
+  // The three-member lineup also satisfies the two-member trial.
+  const expected =
+    move === 'techaoshenzhanbo' ? ['skill_chaoshenjunengbo', 'skill_techaoshenzhanbo'] : ['skill_' + move]
+  expect(finish(rows).profile.collection.yite.hidden).toEqual(expected)
 })
 
 it('counts original victories from low levels, persists them, and unlocks without changing acquisition tiers', () => {
@@ -196,7 +199,11 @@ it('counts original victories from low levels, persists them, and unlocks withou
   const saved = checkpointFor(content, scope, 1, { ...c, profile: first.profile, run })
   let profile = restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile
   expect(skillTrials(content, profile, m).find(t => t.skill === skill)?.hint).toBe('参战并获胜 · 1/50')
-  for (let win = 2; win <= 50; win++) profile = settleOriginalTrials(content, profile, run, facts, true).profile
+  const base = fighter('pet_dilan', ['skill_paida'])
+  expect(skillTrials(content, profile, base).find(t => t.skill === skill)?.hint).toBe('参战并获胜 · 1/50')
+  const early = { ...run, team: [base], lead: base.id }
+  for (let win = 2; win <= 50; win++)
+    profile = settleOriginalTrials(content, profile, early, [evidence(base.id, [])], true).profile
   expect(profile.collection.dilan.hidden).toContain(skill)
   expect(profile.originalTrialProgress?.[m.species]?.[skill]).toBeUndefined()
 })
@@ -475,7 +482,7 @@ it('counts actual resource debits once across battle and journey restore and ign
   for (let n = 1; n < 4; n++) {
     expect(next.run.trialProgress?.[m.id]?.skill_jishuichuanliu).toBe(n)
     expect(skillTrials(content, next.profile, m, next.run).find(t => t.skill === 'skill_jishuichuanliu')?.hint).toBe(
-      '阿卡纳斯一战消耗 2 层水纹震击，或累计消耗 4 层 · ' + n + '/4；或用skill_xushuipao击败对手 · 0/30',
+      '一战消耗 2 层水纹震击，或累计消耗 4 层 · ' + n + '/4；或用skill_xushuipao击败对手 · 0/30',
     )
     const cp = checkpointFor(content, scope, n, next)
     next = await waterRound(journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign), false, true)

@@ -1,3 +1,4 @@
+import { trialSkills } from '../profile/trials'
 import type { InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PlayerMessage } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
@@ -14,9 +15,10 @@ export const trialCounters = createTrialCounters(resources)
 export function trialOpening(content: ExpeditionContent | undefined, member: Member): InitialMark[] {
   if (!content?.index.effectIds.includes(counter)) return []
   const ids = new Set<string>()
-  for (const s of content.index.getSpecies(member.species).learnable_skills) {
-    if (!s.hidden) continue
-    const metric = content.trial(s.skill_id)?.progress
+  const family = content.forSpecies(member.species)
+  if (!family) return []
+  for (const skill of trialSkills(content, family)) {
+    const metric = content.trial(skill)?.progress
     if (metric?.kind === 'spent' && resources.has(metric.id)) ids.add(markId(metric.id))
   }
   return [...ids].map(baseId => ({ baseId }))
