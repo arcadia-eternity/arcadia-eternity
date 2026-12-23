@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.11.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.2...arcadia-eternity-v7.11.3) (2026-12-23)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 兼容旧版 Toy WebView 并合并预载重试进度 ([8e87f43](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e87f43ce580bddd0e535738d00b110b5047c196))
+
 ## [7.11.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.1...arcadia-eternity-v7.11.2) (2026-12-23)
 
 
