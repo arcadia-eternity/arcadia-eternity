@@ -123,7 +123,12 @@ export const runSchema = z
     themedTrainers: z.literal([1, 2]).optional(),
     slotRules: z.literal(1).optional(),
     recall: z
-      .strictObject({ transfer: z.literal(true).optional(), member: z.nanoid(), remaining: z.int().min(1).max(3) })
+      .strictObject({
+        transfer: z.literal(true).optional(),
+        pending: z.union([z.enum(['free', 'shop', 'supply']), z.strictObject({ event: id, choice: id })]).optional(),
+        member: z.nanoid(),
+        remaining: z.int().min(1).max(3),
+      })
       .optional(),
     contracts: z.literal(1).optional(),
     contract: contract.optional(),

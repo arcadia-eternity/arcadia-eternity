@@ -453,6 +453,10 @@ export function merchantStalls(content: ExpeditionContent, c: Journey) {
 export function marketWindow(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
   const initial = deal(content, c)
+  function preview(c: Journey, target: string, pending: 'free' | 'shop' | 'supply'): Journey {
+    const next = catalog.item('memory-mushroom').apply(c, target, catalog.benefits(c.run), content)
+    return { ...c, run: { ...c.run, recall: { ...next.run.recall!, pending } } }
+  }
   function price(c: Journey, key: string, supply: boolean) {
     const d = catalog.item(key)
     if (supply && d.supplyPrice === undefined) throw Error('Not a supply')
@@ -537,26 +541,36 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   const take = defineAction(
     'market.take',
     z.tuple([id, z.string().min(1).max(512)]),
-    (c: Journey, key, target) => resolveFree(c, apply(c, key, target), { key, target }),
+    (c: Journey, key, target) =>
+      key === 'memory-mushroom' ? preview(c, target, 'free') : resolveFree(c, apply(c, key, target), { key, target }),
     { canExecute: (c, k, t) => valid(c, k, t, 'free') },
   )
   const pass = defineAction('market.pass', z.tuple([]), leave, { canExecute: (c: Journey) => !c.run.recall })
+  function purchase(c: Journey, key: string, target: string, source: 'shop' | 'supply'): Journey {
+    const p = phase(c.run)
+    const board = offers(c.run)
+    const coins = c.run.coins - price(c, key, source === 'supply')
+    const statistics = {
+      ...c.run.statistics,
+      purchases: (c.run.statistics?.purchases ?? 0) + 1,
+      spent: (c.run.statistics?.spent ?? 0) + c.run.coins - coins,
+    }
+    const next = apply({ ...c, run: { ...c.run, coins, statistics } }, key, target)
+    const sold = source === 'shop' ? [...board.sold, key] : board.sold
+    return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: { ...board, sold } }))
+  }
+  function consumeMushroom(source: 'free' | 'shop' | 'supply', target: string) {
+    const key = 'memory-mushroom'
+    if (!valid(initial, key, target, source)) throw Error('Invalid recall purchase')
+    return source === 'free'
+      ? resolveFree(initial, apply(initial, key, target), { key, target })
+      : purchase(initial, key, target, source)
+  }
   const buy = defineAction(
     'market.buy',
     z.tuple([id, z.string().min(1).max(512), z.enum(['shop', 'supply'])]),
-    (c: Journey, key, target, source): Journey => {
-      const p = phase(c.run)
-      const board = offers(c.run)
-      const coins = c.run.coins - price(c, key, source === 'supply')
-      const statistics = {
-        ...c.run.statistics,
-        purchases: (c.run.statistics?.purchases ?? 0) + 1,
-        spent: (c.run.statistics?.spent ?? 0) + c.run.coins - coins,
-      }
-      const next = apply({ ...c, run: { ...c.run, coins, statistics } }, key, target)
-      const sold = source === 'shop' ? [...board.sold, key] : board.sold
-      return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: { ...board, sold } }))
-    },
+    (c: Journey, key, target, source) =>
+      key === 'memory-mushroom' ? preview(c, target, source) : purchase(c, key, target, source),
     { canExecute: valid },
   )
   function regional(c: Journey) {
@@ -706,6 +720,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     keepAndReroll,
     preserve,
     lockQuality,
+    consumeMushroom,
     qualityPrice,
     price,
     rerollPrice,

@@ -232,6 +232,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     [lead, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
+      !!state.run.recall ||
       state.run.visit !== c.run.visit ||
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||

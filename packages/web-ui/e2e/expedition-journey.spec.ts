@@ -522,6 +522,13 @@ test('the camp mushroom opens the recall editor and returns to the route', async
     .click()
   const editor = page.getByRole('dialog', { name: '迪兰 · 回忆招式（1 次）', exact: true })
   await expect(editor).toBeVisible()
+  await editor.getByRole('button', { name: /返回/ }).first().click()
+  await expect(camp).toBeVisible()
+  await camp
+    .getByRole('button', { name: /使用回忆蘑菇/ })
+    .first()
+    .click()
+  await expect(editor).toBeVisible()
   await editor.locator('.candidates button').first().click()
   await editor.locator('.slots button:enabled').first().click()
   await editor.getByRole('button', { name: /确认回忆|用 .* 替换/ }).click()

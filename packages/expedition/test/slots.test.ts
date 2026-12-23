@@ -172,6 +172,10 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
     restored({ ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
   ).toThrow(/Invalid recall/)
   const first = recallWindow(content, granted)
+  const cancel = recallWindow(content, granted)
+  cancel.actions.execute(cancel.stop())
+  const retry = marketWindow(content, restored(cancel.actions.checkpoint.state))
+  expect(retry.actions.canExecute(retry.take('memory-mushroom', target))).toBe(true)
   expect(first.remaining).toBe(3)
   expect(() => roadWindow(content, granted)).toThrow()
   expect(first.actions.canExecute(first.learn(hidden, null))).toBe(false)
@@ -310,6 +314,68 @@ it('requires a mushroom to replace an equipped move with another ordinary move',
   expect(after.recall).toBeUndefined()
 })
 
+it('keeps the camp choice until the first successful recall', async () => {
+  const { standardEvents } = await import('../src/standard/events')
+  const game = registerExpedition(
+    index,
+    groups,
+    { ...config, families: content.families },
+    registerRewards({
+      ...standardEconomy,
+      weights: { ...standardEconomy.weights, memory: 10, emblem: 8 },
+      items: [...memoryRewards(index), emblemReward(index)],
+    }),
+    world,
+    undefined,
+    standardEvents(new Map()).filter(e => e.id === 'camp'),
+  )
+  const c = start()
+  c.run.path = roadWindow(game, c).offers[0].path
+  c.run.wins = 10
+  c.profile.collection.dilan.hidden.push(hidden)
+  const camp = roadWindow(game, c)
+  const choice = 'recall/' + c.run.lead
+  camp.actions.execute(camp.choose(choice))
+  const preview = journey(
+    restore(game, account, checkpointFor(game, account, 1, camp.actions.checkpoint.state)).campaign,
+  )
+  const cancel = recallWindow(game, preview)
+  cancel.actions.execute(cancel.stop())
+  const retry = roadWindow(game, cancel.actions.checkpoint.state)
+  retry.actions.execute(retry.choose(choice))
+  const panel = recallWindow(game, retry.actions.checkpoint.state)
+  panel.actions.execute(panel.learn(hidden, old))
+  expect(panel.actions.checkpoint.state.run.visit).toMatchObject({ id: 'camp', choice })
+  expect(roadWindow(game, panel.actions.checkpoint.state).event).toBeUndefined()
+})
+
+it('charges a supply mushroom only once across saved spore uses', () => {
+  const c = start()
+  c.run.path = roadWindow(content, c).offers[0].path
+  for (const wins of [10, 20]) {
+    c.run.wins = wins
+    c.run.path = roadWindow(content, c).offers[0].path
+  }
+  c.run.wins = 25
+  c.run.coins = 10000
+  c.run.relics = { 'memory-spores': 2 }
+  c.run.phase = { kind: 'reward', round: 0, sequence: 0, offers: { free: [], shelf: [], sold: [], bound: {} } }
+  c.profile.collection.dilan.hidden.push(hidden)
+  const market = marketWindow(content, c)
+  const price = market.price(c, 'memory-mushroom', true)
+  market.actions.execute(market.buy('memory-mushroom', c.run.lead, 'supply'))
+  const first = recallWindow(content, restored(market.actions.checkpoint.state))
+  first.actions.execute(first.learn(hidden, old))
+  const charged = restored(first.actions.checkpoint.state)
+  expect(charged.run.coins).toBe(10000 - price)
+  const second = recallWindow(content, charged)
+  second.actions.execute(second.learn(old, hidden))
+  const last = recallWindow(content, restored(second.actions.checkpoint.state))
+  last.actions.execute(last.stop())
+  expect(last.actions.checkpoint.state.run.coins).toBe(10000 - price)
+  expect(last.actions.checkpoint.state.run.statistics).toMatchObject({ purchases: 1, spent: price })
+})
+
 it('returns to the same sold shelf after a paid recall and rejects a second purchase', () => {
   const c = start()
   c.run.path = roadWindow(content, c).offers[0].path
@@ -321,12 +387,17 @@ it('returns to the same sold shelf after a paid recall and rejects a second purc
   const market = marketWindow(content, c)
   market.actions.execute(market.buy(key, c.run.lead, 'shop'))
   const paid = restored(market.actions.checkpoint.state)
-  expect(paid.run.coins).toBe(600)
+  expect(paid.run.coins).toBe(1000)
+  const cancel = recallWindow(content, paid)
+  cancel.actions.execute(cancel.stop())
+  expect(restored(cancel.actions.checkpoint.state)).toEqual(restored(c))
   expect(market.actions.canExecute(market.pass())).toBe(false)
   const panel = recallWindow(content, paid)
   panel.actions.execute(panel.learn(hidden, old))
   const done = restored(panel.actions.checkpoint.state)
   expect(done.run.recall).toBeUndefined()
+  expect(done.run.coins).toBe(600)
+  expect(done.run.statistics).toMatchObject({ purchases: 1, spent: 400 })
   expect(done.run.phase).toMatchObject({ kind: 'reward', offers: { shelf: [key], sold: [key] } })
   const resumed = marketWindow(content, done)
   expect(resumed.actions.canExecute(resumed.buy(key, c.run.lead, 'shop'))).toBe(false)
