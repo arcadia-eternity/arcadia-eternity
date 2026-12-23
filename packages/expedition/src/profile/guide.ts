@@ -36,7 +36,10 @@ export function collectionGuide(
   return content.families.map(f => {
     const { forms, sources } = entries.get(f.id)!
     if (initialFamilies.some(k => k === f.id)) sources.add('初始伙伴')
-    if (f.egg) sources.add(tiers[f.egg.tier] + '精元蛋')
+    if (f.egg)
+      sources.add(
+        (f.egg.requiresCollection && !profile.collection[f.id] ? '收集后 · ' : '') + tiers[f.egg.tier] + '精元蛋',
+      )
     const moves = familyLearning(content, profile, f.starter, skillName)
     const gate = f.finale
     const keys = gate ? [...new Set([...gate.required, ...gate.roster])] : []

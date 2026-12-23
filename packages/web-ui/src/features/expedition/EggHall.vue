@@ -21,7 +21,7 @@ const emit = defineEmits<{ back: []; profile: [profile: Profile] }>()
 const machine = ref<Machine>('moves')
 const { draw, banner } = createHatchery(props.content)
 const day = Math.floor(Date.now() / 86400000)
-const featured = computed(() => props.content.family(banner(day)).starter)
+const featured = computed(() => props.content.family(banner(day, props.profile)).starter)
 const names = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 const free = computed(() => capacity - props.profile.eggs.length)
 const queue = computed(() => [...props.profile.eggs].sort((a, b) => a.remaining - b.remaining))

@@ -95,7 +95,8 @@ export function collect(
   origin?: string,
 ): Profile {
   const f = content.family(pet.family)
-  if (f.finale && (source !== 'capture' || !content.canCapture(f, p, 'final'))) throw Error('Finale partner locked')
+  if (f.finale && source !== 'hatch' && (source !== 'capture' || !content.canCapture(f, p, 'final')))
+    throw Error('Finale partner locked')
   ivs.parse(pet.ivs)
   if (
     !content.natures.includes(pet.nature) ||
@@ -103,7 +104,8 @@ export function collect(
       (content.trial(pet.hidden)?.exclusive || (!f.common.includes(pet.hidden) && !f.rare.includes(pet.hidden))))
   )
     throw Error('Invalid acquisition')
-  if (source === 'hatch' && !f.egg) throw Error('Family outside egg pools')
+  if (source === 'hatch' && (!f.egg || (f.egg.requiresCollection && !p.collection[f.id])))
+    throw Error('Family outside egg pools')
   const previous = p.collection[pet.family]
   const best = { ...(previous?.best ?? individualValueSpread(0)) }
   for (const stat of Object.values(StatType)) best[stat] = Math.max(best[stat], pet.ivs[stat])

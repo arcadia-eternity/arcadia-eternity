@@ -21,7 +21,14 @@ const definition = z.strictObject({
   trial: ids,
   recruitFirst: z.literal(true).optional(),
   finale: z.strictObject({ required: ids, roster: ids, minimum: z.int().positive() }).optional(),
-  egg: z.strictObject({ tier, weight: z.int().positive(), candy: z.int().positive() }).optional(),
+  egg: z
+    .strictObject({
+      tier,
+      requiresCollection: z.literal(true).optional(),
+      weight: z.int().positive(),
+      candy: z.int().positive(),
+    })
+    .optional(),
 })
 export type Family = z.infer<typeof definition>
 const groupsSchema = z.array(z.object({ id, species: ids }))
@@ -72,10 +79,11 @@ export function registerExpedition(
       if (discount.cost >= (i ? family.discounts[i - 1].cost : family.cost)) throw Error('Invalid discount')
     for (const list of [family.common, family.rare, family.trial, family.discounts]) Object.freeze(list)
     for (const discount of family.discounts) Object.freeze(discount)
-    if (family.recruitFirst && (family.egg || family.finale)) throw Error('Conflicting first recruitment sources')
+    const firstFromEgg = family.egg && !family.egg.requiresCollection
+    if (family.recruitFirst && (firstFromEgg || family.finale)) throw Error('Conflicting first recruitment sources')
     if (family.finale) {
       const gate = family.finale
-      if (family.egg || !gate.required.length || gate.minimum > gate.roster.length) throw Error('Invalid finale gate')
+      if (firstFromEgg || !gate.required.length || gate.minimum > gate.roster.length) throw Error('Invalid finale gate')
       Object.freeze(gate.required)
       Object.freeze(gate.roster)
       Object.freeze(gate)
