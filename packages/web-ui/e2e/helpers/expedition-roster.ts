@@ -271,3 +271,37 @@ export async function stageCamp() {
     await env.close()
   }
 }
+
+export async function stageFullTeamEventRecruitment() {
+  const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { receiveGift } = await import('../../../expedition/src/run/capture')
+  const { grow } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const campaign = standardCampaign(content, 'mobile-event-recruitment')
+    const journey = launch(
+      content,
+      campaign,
+      'mobile-event-recruitment',
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    journey.run = grow(content, { ...journey.run, path: roadWindow(content, journey).offers[0].path, wins: 1 })
+    const source = journey.run.team[0]
+    journey.run.team = Array.from({ length: 6 }, (_, index) => ({
+      ...source,
+      id: source.id.slice(0, -1) + index,
+      name: source.name + ' ' + (index + 1),
+    }))
+    journey.run.lead = journey.run.team[0].id
+    journey.run.visit = { wins: journey.run.wins, id: 'traveller-arrival', choice: 'join' }
+    journey.run.seenEvents = [...(journey.run.seenEvents ?? []), 'traveller-arrival']
+    const recruited = receiveGift(content, journey, 'pet_abao', '草目 · 阿宝的旅行计划', {
+      region: 'grass',
+      location: 'grass',
+    })
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, recruited)
+  } finally {
+    await env.close()
+  }
+}

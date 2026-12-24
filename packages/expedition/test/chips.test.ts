@@ -9,9 +9,11 @@ import {
   standardEconomy,
   checkpointFor,
   restore,
+  newlyLearnedMoves,
   type Journey,
 } from '../src'
 import { chipRewards, naturalGrowth } from '../src/standard/chips'
+import { ordinaryMoves } from '../src/world/roster'
 import { groups, index, config, relations } from './base'
 
 const branches = index.species.filter(s => s.num && s.num >= 92 && s.num <= 108).map(s => s.id)
@@ -69,6 +71,25 @@ function use(c: Journey, form: string) {
   expect(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign).toEqual(next)
   return next
 }
+
+it('makes chip evolution moves immediately learnable in the current run', () => {
+  const c = make('yite', 100)
+  c.run.slotRules = 1
+  c.run.team[0].level = 100
+  const chip = chips.find(item => {
+    const destination = item.id.slice('chip.'.length)
+    return (
+      item.targets(c.run).length > 0 &&
+      ordinaryMoves(index, destination, 100).some(
+        move => !ordinaryMoves(index, c.run.team[0].species, 100).includes(move),
+      )
+    )
+  })!
+  const evolved = chip.apply(c, c.run.team[0].id, rewards.benefits(c.run), content)
+  const moves = newlyLearnedMoves(evolved.run, evolved.run.team[0])
+  expect(moves.length).toBeGreaterThan(0)
+  expect(evolved.run.report?.growth.find(row => row.member === evolved.run.team[0].id)?.moves).toEqual(moves)
+})
 
 it('covers the seventeen explicit branches, respects level 24 and clears fork-only moves on reset', () => {
   const c = make('yite', 23)
