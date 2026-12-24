@@ -308,7 +308,10 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       }),
       viteStaticCopy({
         targets: [
-          ...(command === 'build' && !toy ? [{ src: 'src/services/swf/swf-player.html', dest: '.' }] : []),
+          // Web embeds the player via ?raw. Electron opens dist/swf-player.html directly.
+          ...(command === 'build' && !browserOnly && !toy
+            ? [{ src: 'src/services/swf/swf-player.html', dest: '.', rename: { stripBase: true as const } }]
+            : []),
           {
             src: 'node_modules/@esotericsoftware/spine-core/LICENSE',
             dest: 'licenses',
