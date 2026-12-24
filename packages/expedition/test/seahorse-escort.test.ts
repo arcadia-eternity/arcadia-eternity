@@ -270,3 +270,14 @@ it('keeps the whistle choice through reunion and trades the music box for immedi
   expect(roadWindow(game, result).event).toBeUndefined()
   expect(choose(music, 'buoy').profile.tickets).toEqual(slow.profile.tickets)
 })
+
+it('starts the escort on a return to grass and keeps it through reload', () => {
+  const c = startIn('grass', false)
+  const camp = reload({
+    ...c,
+    run: { ...c.run, wins: 30, path: ['grass', 'fire', 'grass'], relics: { ...c.run.relics, atlas: 1 } },
+  })
+  const accepted = roadWindow(game, choose(camp, 'escort'))
+  expect(accepted.offers.map(o => o.stop.region)).toEqual(['water'])
+  expect(accepted.passengers).toBe(1)
+})

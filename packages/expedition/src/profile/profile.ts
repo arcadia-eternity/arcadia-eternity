@@ -26,7 +26,7 @@ export const historyRecord = z
     serial: count,
     seed: id,
     story: id,
-    path: z.array(id).max(6).refine(unique),
+    path: z.array(id).max(6),
     wins: count.max(standardLength),
     peacefulStops: count.positive().max(56).optional(),
     cleared: z.boolean(),

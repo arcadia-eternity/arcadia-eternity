@@ -178,10 +178,10 @@ const seahorse: RoadEvent = {
     if (!exits(world, run.seed, run.path!, content.rewards.benefits(run).mapRoutes).includes('water')) return
     const remember =
       (key: string) =>
-      (c: Journey): Journey => ({
-        ...c,
-        run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), key] },
-      })
+      (c: Journey): Journey => {
+        const next = { ...c, run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), key] } }
+        return run.path?.[0] === 'grass' && run.path.length === 3 ? note(next, 'seahorse-return') : next
+      }
     const escort: EventOption = {
       key: 'escort',
       label: '吹一声，沿岸慢慢找',

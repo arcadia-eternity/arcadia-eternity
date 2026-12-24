@@ -11,6 +11,7 @@ const region = z.strictObject({
   id,
   name: id,
   exits: ids.optional(),
+  crossings: ids.optional(),
   common: z.array(site).min(1),
   uncommon: z.array(site),
   leaders: z.array(site).min(1),
@@ -105,13 +106,20 @@ export function compileWorld(
     for (const exit of area.exits ?? [])
       if (!region(exit).exits || exit === area.id) throw Error('Invalid northern exit')
   }
-  function viable(prefix: string[], id: string): boolean {
-    const exits = region(id).exits
-    if (!exits || prefix.includes(id)) return false
-    if (prefix.length === 3) return true
-    return exits.some(to => viable([...prefix, id], to))
+  const north = spec.regions.filter(r => r.exits).map(r => r.id)
+  const crossings = new Map(spec.regions.map(r => [r.id, new Array<string>()]))
+  for (const area of spec.regions) {
+    if (area.exits) {
+      if (area.crossings) throw Error('Define crossings on the southern side only')
+      continue
+    }
+    for (const key of area.crossings ?? north) {
+      if (!region(key).exits) throw Error('Invalid crossing: ' + key)
+      crossings.get(key)!.push(area.id)
+      crossings.get(area.id)!.push(key)
+    }
   }
-  for (const origin of spec.origins) if (!viable([], origin)) throw Error('Dead end at origin: ' + origin)
+  for (const origin of spec.origins) if (!region(origin).exits) throw Error('Dead end at origin: ' + origin)
   for (const [i, chapter] of spec.chapters.entries()) {
     const slots = chapter.trainers
     if (
@@ -168,7 +176,7 @@ export function compileWorld(
       }
       return species
     },
-    viable,
+    crossings: (id: string): readonly string[] => crossings.get(id)!,
     south: Object.freeze(south),
     evolution: (key: string) => next.get(key),
   })

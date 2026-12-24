@@ -28,6 +28,11 @@ import { openSlots, promisedMember } from '../packages/expedition/src/world/cont
 // healing and memory offers have a valid target. No special recruit is seeded.
 export function verifyInvitations(content: ExpeditionContent) {
   const world = content.world!
+  function evolved(species: string, level: number) {
+    for (let edge = world.evolution(species); edge && level >= edge.level; edge = world.evolution(species))
+      species = edge.to
+    return species
+  }
   const targets = new Set([
     ...world.spec.invitations.map(s => s.species),
     ...world.spec.regions.flatMap(r => (r.trial ? [r.trial.species] : [])),
@@ -181,18 +186,24 @@ export function verifyInvitations(content: ExpeditionContent) {
             if (phase.kind === 'battle') {
               assert.notEqual(key, 'pet_xiaoyuetu')
               const stage = result.run.contract!.stages[0]
-              assert.equal(stage.recruit, key)
               const opponents: Record<string, string> = {
                 pet_naipu: 'pet_naiputulong',
                 pet_haixiaokui: 'pet_haikui',
                 pet_fenfen: 'pet_geleifen',
                 pet_sasa: 'pet_saber',
               }
-              const foe = opponents[key] ?? key
+              // A returning route can reach the same guest after an evolution threshold.
+              const fixed = key === 'pet_jiujiu' || key === 'pet_xiongji'
+              assert.equal(stage.form, fixed ? 'fixed' : 'natural')
+              const level = schedule(world, c.run, path)[0].level
+              assert.equal(phase.encounter.enemies[0].level, level)
+              const foe = fixed ? key : evolved(opponents[key] ?? key, level)
               assert.equal(phase.encounter.enemies[0].species, foe)
               assert.equal(!!phase.encounter.capture, !!stage.wild)
               const promised = promisedMember(content, result.run)
-              assert.equal(promised?.species, key)
+              const recruitSpecies = stage.wild ? foe : key
+              assert.equal(stage.recruit, recruitSpecies)
+              assert.equal(promised?.species, recruitSpecies)
               if (key === 'pet_fenfen' || key === 'pet_sasa') {
                 assert.deepEqual(
                   phase.encounter.enemies.map(m => m.species),
@@ -225,14 +236,7 @@ export function verifyInvitations(content: ExpeditionContent) {
             } else {
               assert(result.profile.collection[content.forSpecies(key)!.id], key)
               const guest = result.run.team.at(-1)!
-              let expected = key
-              for (
-                let edge = world.evolution(expected);
-                edge && guest.level >= edge.level;
-                edge = world.evolution(expected)
-              )
-                expected = edge.to
-              assert.equal(guest.species, expected, key)
+              assert.equal(guest.species, evolved(key, guest.level), key)
             }
             guests.delete(key)
           }

@@ -464,7 +464,7 @@ it('honors the announced uncommon site even with trainers and makes the invitati
   expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(trial)
 })
 
-it('always yields four distinct northern regions and two southern ones with a stable finale', () => {
+it('offers both directions from chapter three and keeps a stable finale', () => {
   const { run } = start()
   for (let i = 0; i < 64; i++) {
     const seed = 'journey-' + i
@@ -472,10 +472,19 @@ it('always yields four distinct northern regions and two southern ones with a st
     for (let j = 0; j < 6; j++) {
       const options = exits(world, seed, path)
       expect(options.length).toBeGreaterThan(0)
-      expect(options.every(id => north.includes(id) === j < 4)).toBe(true)
+      if (j < 2) expect(options.every(id => north.includes(id))).toBe(true)
+      else {
+        expect(options).toHaveLength(2)
+        expect(options.filter(id => north.includes(id))).toHaveLength(1)
+        const all = exits(world, seed, path, true)
+        expect(new Set(all)).toEqual(new Set(areas.filter(id => id !== path.at(-1))))
+        expect(options.every(id => all.includes(id))).toBe(true)
+      }
       path.push(options[i % options.length])
     }
-    expect(new Set(path).size).toBe(6)
+    expect(path[4]).not.toBe(path[5])
+    expect(path.every((id, j) => id !== path[j - 1])).toBe(true)
+    expect(exits(world, seed, path.slice(0, 2), true)).toContain(path[0])
     expect(exits(world, seed, path)).toEqual([])
     const view = (wins: number) => forecast(world, { ...run, path, seed, wins })
     expect(view(9).hint).toBeUndefined()
@@ -1107,13 +1116,15 @@ it('boosts eligible rare events without raising the independent clue threshold',
   )
   expect(counts[1]).toBeGreaterThan(counts[0])
   const path = ['grass', 'water', 'fire']
-  const clues = (radar: number) =>
+  const clues = (radar: number, itinerary = path) =>
     Array.from(
       { length: 120 },
-      (_, i) => regionalTrial(route, { ...c.run, contracts: 1, seed: 'trace-' + i, relics: { radar } }, path)?.plan,
+      (_, i) =>
+        regionalTrial(route, { ...c.run, contracts: 1, seed: 'trace-' + i, relics: { radar } }, itinerary)?.plan,
     )
   expect(clues(0).some(Boolean)).toBe(true)
   expect(clues(3)).toEqual(clues(0))
+  expect(clues(0, ['fire', 'water', 'fire'])).toEqual(clues(0))
   expect(trialChance(c.run, ['grass'], false)).toBe(0)
   expect(trialChance(c.run, ['grass', 'fire'], true)).toBe(0)
   expect(trialChance(c.run, path, false)).toBe(15)

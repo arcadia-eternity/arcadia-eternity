@@ -528,6 +528,27 @@ function checkSchedules(
   relations: import('@arcadia-eternity/const').EffectMarkRelations,
 ) {
   const world = content.world!
+  // Check every full-map route, including return journeys, independently of sampled runs.
+  for (const origin of world.spec.origins) {
+    const reachable = new Set<string>()
+    function visit(path: string[]) {
+      const here = path.at(-1)!
+      reachable.add(here)
+      if (path.length === 6) return
+      const choices = exits(world, 'atlas', path, true)
+      const local = world.region(here).exits ?? world.south.filter(id => id !== here)
+      const bridges = world.spec.regions.filter(r => r.crossings?.includes(here)).map(r => r.id)
+      const across = world.region(here).crossings ?? bridges
+      assert(across.length > 0)
+      assert.deepEqual(new Set(choices), new Set(path.length < 2 ? local : [...local, ...across]))
+      const ordinary = exits(world, 'atlas', path)
+      assert.equal(ordinary.length, 2)
+      assert.equal(ordinary.filter(id => across.includes(id)).length, path.length < 2 ? 0 : 1)
+      for (const next of choices) visit([...path, next])
+    }
+    visit([origin])
+    assert.deepEqual(reachable, new Set(world.spec.regions.map(r => r.id)))
+  }
   const campaign = standardCampaign(content, 'full-party')
   const starters = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
   const full = compareFullParties(content, fullParty(content, launch(content, campaign, 'schedule-0', starters)))
