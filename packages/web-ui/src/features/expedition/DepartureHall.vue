@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useExpeditionSearch } from './useExpeditionSearch'
 import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
@@ -32,7 +33,7 @@ const data = useGameDataStore()
 const { content } = props
 const world = content.world!
 const budget = world.spec.budget
-const query = ref('')
+const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
 const grid = ref<HTMLElement>()
