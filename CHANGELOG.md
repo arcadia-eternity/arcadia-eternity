@@ -1,5 +1,30 @@
 # Changelog
 
+## [7.14.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.2...arcadia-eternity-v7.14.0) (2026-12-24)
+
+
+### ✨ Features
+
+* **expedition:** add type matchups to the field guide and battles ([fc419fe](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc419fefadb5d81b8256e2e4f8ab46282239a01e))
+* **expedition:** allow clan revisits and open regional crossings from chapter three ([e687319](https://github.com/arcadia-eternity/arcadia-eternity/commit/e687319f93fc97b1d544802d3b76735d6d133906))
+* **expedition:** keep local Toy save history and merge compatible cloud branches ([a63847f](https://github.com/arcadia-eternity/arcadia-eternity/commit/a63847f49ac5017199774143f8f2e250564f0219))
+* **expedition:** reorder equipped skills during team preparation ([970a465](https://github.com/arcadia-eternity/arcadia-eternity/commit/970a465c5215ae7ec9d99a281883d39156fcc722))
+* **expedition:** show ability and emblem effects in team preparation ([91a48fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/91a48fdc10990b7bf2f3af82653989e54c6eec8b))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** let players leave camp without taking an action ([085b2b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/085b2b97afa7d7c22103b5d4aa74ae2f5dc29394))
+* **expedition:** move team event handlers out of the Vue template to fix builds ([b5ff1ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/b5ff1eee29da193109a22c022f0d2d316afc2697))
+* **web:** prevent nested counterattacks from blocking the next turn ([2cb38dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/2cb38dd8c15a87b5f1372186ad89005c47144fff))
+* **web:** restore bundled expedition item icons in Electron ([e4f9c86](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4f9c86905234822e1bed61fcdb46152c4796f5e))
+
+
+### 📚 Documentation
+
+* describe expedition clan crossings and return routes ([dc0205a](https://github.com/arcadia-eternity/arcadia-eternity/commit/dc0205ac2cfee2a9df37bff34d533ff01c1cf137))
+* explain Toy save recovery and conflict handling ([690f0ac](https://github.com/arcadia-eternity/arcadia-eternity/commit/690f0ac036c395b082dad6cef692cea94b916540))
+
 ## [7.13.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.1...arcadia-eternity-v7.13.2) (2026-12-24)
 
 

@@ -1,7 +1,7 @@
 {
-  ".": "7.13.2",
-  "packages": "7.7.0",
-  "packs/base": "7.4.3",
+  ".": "7.14.0",
+  "packages": "7.7.1",
+  "packs/base": "7.4.4",
   "packs/environment-default": "7.4.4",
   "packs/environment-training-120": "7.4.4",
   "packs/environment-random-battle": "7.4.4"
