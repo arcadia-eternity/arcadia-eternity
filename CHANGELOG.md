@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.14.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.0...arcadia-eternity-v7.14.1) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** adapt event recruitment to mobile ([9cc3135](https://github.com/arcadia-eternity/arcadia-eternity/commit/9cc313530d1d99f40e2bd408e10acb9fd4e0c62f))
+* **expedition:** offer chip evolution moves immediately ([499f8b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/499f8b94ccf4e074dad957fb44540230bbaf3f71))
+* **web:** show mark descriptions on touch ([c0a5cc6](https://github.com/arcadia-eternity/arcadia-eternity/commit/c0a5cc630939147644444f4ed44a7297c28f4fe4))
+
 ## [7.14.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.2...arcadia-eternity-v7.14.0) (2026-12-24)
 
 
