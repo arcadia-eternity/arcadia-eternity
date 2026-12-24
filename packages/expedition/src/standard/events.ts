@@ -454,6 +454,7 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
           apply: c => reward.apply(c, target, content.rewards.benefits(c.run)),
         })
       }
+      options.push({ key: 'leave', label: '直接出发', apply: c => c })
       return { title: '篝火营地', text: '天亮前还能整备一次。', options }
     },
   }

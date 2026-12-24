@@ -336,7 +336,7 @@ it('requires a mushroom to replace an equipped move with another ordinary move',
   expect(after.recall).toBeUndefined()
 })
 
-it('keeps the camp choice until the first successful recall', async () => {
+async function campWithRecall() {
   const { standardEvents } = await import('../src/standard/events')
   const game = registerExpedition(
     index,
@@ -355,6 +355,25 @@ it('keeps the camp choice until the first successful recall', async () => {
   c.run.path = roadWindow(game, c).offers[0].path
   c.run.wins = 10
   c.profile.collection.dilan.hidden.push(hidden)
+  return { game, c }
+}
+
+it('lets the party leave camp without recalling when all emblems are equipped', async () => {
+  const { game, c } = await campWithRecall()
+  for (const m of c.run.team) m.emblem = index.getSpecies(m.species).emblem[0]
+  const camp = roadWindow(game, c)
+  expect(camp.event!.options.some(o => o.emblem)).toBe(false)
+  expect(camp.event!.options.some(o => o.key.startsWith('recall/'))).toBe(true)
+  const team = structuredClone(c.run.team)
+  camp.actions.execute(camp.choose('leave'))
+  const after = camp.actions.checkpoint.state
+  expect(after.run.team).toEqual(team)
+  expect(after.run.visit).toMatchObject({ id: 'camp', choice: 'leave' })
+  expect(roadWindow(game, after).event).toBeUndefined()
+})
+
+it('keeps the camp choice until the first successful recall', async () => {
+  const { game, c } = await campWithRecall()
   const camp = roadWindow(game, c)
   const choice = 'recall/' + c.run.lead
   camp.actions.execute(camp.choose(choice))
