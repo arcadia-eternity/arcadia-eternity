@@ -15,7 +15,7 @@ import { moveMember, runSchema, type Run, type Journey, type Campaign } from '..
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
-import { adjustMoves } from './slots'
+import { adjustMoves, slots } from './slots'
 import { encounterFor, learnable, newlyLearnedMoves } from './roster'
 
 function requiredWorld(content: ExpeditionContent) {
@@ -177,6 +177,24 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         position < run.team.length && run.team.some((m, i) => m.id === key && i !== position),
     },
   )
+  const swapMoves = defineAction(
+    'road.swap-moves',
+    z.tuple([z.nanoid(), id, id]),
+    (state: Journey, key, first, second) => {
+      const team = state.run.team.map(member => {
+        if (member.id !== key) return member
+        const skills = member.skills.map(move => (move === first ? second : move === second ? first : move))
+        return { ...member, skills }
+      })
+      return { ...state, run: { ...state.run, team } }
+    },
+    {
+      canExecute: ({ run }, key, first, second) =>
+        first !== second &&
+        run.team.some(m => m.id === key && m.skills.includes(first) && m.skills.includes(second)) &&
+        slots(content.index, [first, second]).normal === 2,
+    },
+  )
   function equipMove(state: Journey, key: string, move: string, old?: string) {
     const target = state.run.team.find(m => m.id === key)
     if (!target || !learnable(content, state, target).includes(move)) return
@@ -243,7 +261,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, reorder, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
+    [lead, reorder, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       !!state.run.recall ||
@@ -263,6 +281,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     reunionPhoto: escort?.photo ?? false,
     lead,
     reorder,
+    swapMoves,
     equip,
     replaceNewMove,
     moveOptions,

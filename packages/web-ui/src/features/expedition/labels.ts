@@ -10,8 +10,12 @@ import {
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
 }
+const markNamespaces = ['mark', 'mark_ability', 'mark_emblem', 'mark_global']
+export function emblemDescription(key: string) {
+  return i18next.t(key + '.description', { ns: markNamespaces, defaultValue: '' })
+}
 export function emblemName(key: string) {
-  return i18next.t(key + '.name', { ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'], defaultValue: key })
+  return i18next.t(key + '.name', { ns: markNamespaces, defaultValue: key })
 }
 export const stats: Record<string, string> = {
   hp: '体力',

@@ -163,13 +163,15 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
     owner: { platform: 'toy', account },
     check,
     read,
-    async write(previous, payload, checkLocal) {
+    async write(previous, payload, checkLocal, extend) {
       assertUploadSize(payload)
       // There is no atomic conditional write in Toy. Compare the whole record on
       // every attempt, and read it back separately so a failed check never resends.
       const written = await withQuotaBackoff(async () => {
         checkRecord(previous, await readOnce())
-        const value = { revision: (previous?.revision ?? 0) + 1, payload, updatedAt: Date.now() }
+        const ancestors =
+          extend && previous ? [sha256Hex(previous.payload), ...(previous.ancestors ?? [])].slice(0, 16) : undefined
+        const value = { revision: (previous?.revision ?? 0) + 1, payload, updatedAt: Date.now(), ancestors }
         const items = { [key]: JSON.stringify(value) }
         await checkLocal?.()
         await check()

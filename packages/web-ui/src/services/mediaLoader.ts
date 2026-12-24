@@ -182,6 +182,10 @@ type SourceReadOptions = { signal: AbortSignal; maxBytes: number; cache?: Reques
 async function readVerifiedSource(url: string, options: SourceReadOptions, digest?: string, localOnly = false) {
   const bytes = await readResourceBytes(url, {
     ...options,
+    bundledMediaDigest:
+      digest && url.startsWith('arcadia-client:') && Array.from(localMediaFiles(digest)).some(file => file.url === url)
+        ? digest
+        : undefined,
     localOnly: localOnly && !(localContentUrl.test(url) && mediaLease(url, digest)?.()),
   })
   if (validBytes(bytes, options.maxBytes, digest)) return bytes

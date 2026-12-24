@@ -6,6 +6,7 @@ export interface Habitat {
   name: string
   background?: string
   exits?: readonly string[]
+  crossings?: readonly string[]
   common: readonly Site[]
   uncommon: readonly Site[]
   leaders: readonly Site[]
@@ -161,6 +162,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'wind',
+    crossings: ['fly', 'sand'],
     name: '风刃氏族',
     common: [
       [240, '风暴悬崖'],
@@ -178,6 +180,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'bug',
+    crossings: ['grass', 'water'],
     background: 'bg:grass',
     name: '虫群氏族',
     common: [
@@ -193,6 +196,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'psychic',
+    crossings: ['water', 'ice'],
     background: 'bg:laboratory',
     name: '超能氏族',
     common: [
@@ -209,6 +213,7 @@ export const habitats: readonly Habitat[] = [
   },
   {
     id: 'shadow',
+    crossings: ['fire', 'ground'],
     background: 'bg:universe',
     name: '暗影氏族',
     common: [

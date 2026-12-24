@@ -93,6 +93,7 @@ export interface TransformationRecord<
   readonly id: string
   readonly target: TEntity
   readonly targetType: EntityType
+  readonly originalSkillEffects?: SkillInstance['effects']
   readonly originalBase: TPrototype
   readonly currentBase: TPrototype
   readonly transformType: 'temporary' | 'permanent'
@@ -315,6 +316,13 @@ export class TransformationSystem {
       target,
       targetType,
       originalBase,
+      // A self-copy replaces its previous borrowed effects, including on repeated copies.
+      originalSkillEffects:
+        target instanceof SkillInstance && causedBy === target && transformType === 'temporary'
+          ? (existingTransformations?.find(record => record.causedBy === target)?.originalSkillEffects ?? [
+              ...target.effects,
+            ])
+          : undefined,
       currentBase: newBase,
       transformType,
       priority,
@@ -570,6 +578,10 @@ export class TransformationSystem {
   private applyTopTransformation(targetId: string, removedRecord?: TransformationRecord): void {
     const stack = this.temporaryTransformStack.get(targetId)
     const target = this.findTargetById(targetId)
+    if (target instanceof SkillInstance) {
+      const original = removedRecord?.originalSkillEffects ?? stack?.[0]?.originalSkillEffects
+      if (original) target.effects = [...original]
+    }
 
     getLogger().debug(`[Transformation] applyTopTransformation for ${targetId}`)
     getLogger().debug(`[Transformation] Stack length: ${stack?.length || 0}`)

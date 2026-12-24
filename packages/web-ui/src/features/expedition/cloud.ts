@@ -9,18 +9,24 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 
-export type CloudRecord = { revision: number; updatedAt: number; payload: string }
+export type CloudRecord = { revision: number; updatedAt: number; payload: string; ancestors?: string[] }
 export interface CloudSlot {
   owner: Owner
   check(): void | Promise<void>
   read(): Promise<CloudRecord | null>
-  write(previous: CloudRecord | null, payload: string, checkLocal?: () => Promise<void>): Promise<void>
+  write(
+    previous: CloudRecord | null,
+    payload: string,
+    checkLocal?: () => Promise<void>,
+    extend?: boolean,
+  ): Promise<void>
 }
 export function checkRecord(previous: CloudRecord | null, current: CloudRecord | null) {
   if (
     current?.revision !== previous?.revision ||
     current?.payload !== previous?.payload ||
-    current?.updatedAt !== previous?.updatedAt
+    current?.updatedAt !== previous?.updatedAt ||
+    JSON.stringify(current?.ancestors) !== JSON.stringify(previous?.ancestors)
   )
     throw Error('云端存档已变化，请重新读取')
 }
@@ -45,7 +51,19 @@ export function parseCloudRecord(value: unknown): CloudRecord | null {
     value.payload.length > maxPayload
   )
     throw Error('无法读取云端存档')
-  return { revision: value.revision, updatedAt: value.updatedAt, payload: value.payload }
+  const ancestors =
+    'ancestors' in value &&
+    Array.isArray(value.ancestors) &&
+    value.ancestors.length <= 16 &&
+    value.ancestors.every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v))
+      ? value.ancestors
+      : undefined
+  return {
+    revision: value.revision,
+    updatedAt: value.updatedAt,
+    payload: value.payload,
+    ...(ancestors && { ancestors }),
+  }
 }
 const maxBytes = 32 * 1024 * 1024
 async function encode(cp: Checkpoint) {
@@ -59,7 +77,7 @@ async function encode(cp: Checkpoint) {
   return cp.owner.platform + '1.' + btoa(binary)
 }
 
-async function decode(content: ExpeditionContent, owner: Owner, payload: string) {
+export async function decode(content: ExpeditionContent, owner: Owner, payload: string) {
   const prefix = owner.platform + '1.'
   if (!payload.startsWith(prefix)) throw Error('存档平台不匹配')
   const bytes = Uint8Array.from(atob(payload.slice(prefix.length)), c => c.charCodeAt(0))
@@ -95,24 +113,28 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
     losses: loaded?.losses ?? [],
     remote,
     updatedAt: record?.updatedAt,
-    async upload() {
+    payload: record?.payload,
+    ancestors: record?.ancestors,
+    async upload(extend = false) {
       const payload = await encode({ ...source, owner: slot.owner })
       const checkLocal = async () => {
         const latest = readCheckpoint(content, store.owner, await store.read()).save
         if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
       }
       await checkLocal()
-      await slot.write(record, payload, checkLocal)
-      return { revision: (record?.revision ?? 0) + 1, fingerprint: sha256Hex(payload) }
+      await slot.write(record, payload, checkLocal, extend)
+      return { revision: (record?.revision ?? 0) + 1, fingerprint: sha256Hex(payload), payload }
     },
-    async download(beforeCommit?: () => void) {
+    async download(beforeCommit?: () => void, merged?: Checkpoint) {
       if (!remote) throw Error('云端暂无存档')
       checkRecord(record, await slot.read())
       await slot.check()
       beforeCommit?.()
       // After the local CAS succeeds, a network failure cannot roll it back.
       // The mounted view owns this exact account and ignores aborted sessions.
-      return commitCheckpoint(store, content, source, remote.campaign, remote.battle, remote.parked ?? null)
+      if (merged)
+        return commitCheckpoint(store, content, source, merged.campaign, merged.battle, merged.parked ?? null, 'merge')
+      return commitCheckpoint(store, content, source, remote.campaign, remote.battle, remote.parked ?? null, 'download')
     },
   }
 }

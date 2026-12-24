@@ -1051,7 +1051,7 @@ importers:
         specifier: 0.1.11
         version: 0.1.11
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.3
+        specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
         specifier: 0.1.10
@@ -1066,7 +1066,7 @@ importers:
         specifier: 0.1.11
         version: 0.1.11
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.3
+        specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
         specifier: 0.1.10
@@ -1081,7 +1081,7 @@ importers:
         specifier: 0.1.11
         version: 0.1.11
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.3
+        specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
         specifier: 0.1.10

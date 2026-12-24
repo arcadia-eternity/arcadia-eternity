@@ -14,6 +14,7 @@ import { markCount, markFactor, markOnHit, stackAmount } from '../apply-mark'
 import { opponentHasMark, targetMarksById } from '../mark-queries'
 
 export function buildSkillsXToZ(resolved: ReadonlyMap<string, BaseMark>) {
+  const seedEnergy = stackAmount(4, 'mark_zhongzinengliang')
   const stackMultiplier = markFactor(2, 'mark_liuxie')
   const perRepeat = stackAmount(10, 'mark_yuansuzhufu')
   const maxRepeats = markCount(2, 'mark_yuansuzhufu')
@@ -57,9 +58,12 @@ export function buildSkillsXToZ(resolved: ReadonlyMap<string, BaseMark>) {
         stack: ownerPetValues.weight.map(weight => Math.floor(weight)),
       },
     ),
-    effect_skill_add_mark_zhongzinengliang: markOnHit(targets.ownerPet, resolved.get('mark_zhongzinengliang')!, {
-      stack: 4,
-    }),
+    effect_skill_add_mark_zhongzinengliang: {
+      parameters: { stack: seedEnergy },
+      triggers: [EffectTrigger.OnHit, EffectTrigger.OnMiss],
+      when: conditions.selfUsesSkill,
+      apply: targets.ownerPet.apply(ops.addMark(resolved.get('mark_zhongzinengliang')!, { stack: seedEnergy })),
+    },
     effect_skill_add_mark_zhunbeidongzuo: markOnHit(targets.ownerPet, resolved.get('mark_zhunbeidongzuo')!),
     effect_skill_add_self_yuansuzhufu_increase_on_consecutive_hits_10_max_20: {
       parameters: { perRepeat, maxRepeats },

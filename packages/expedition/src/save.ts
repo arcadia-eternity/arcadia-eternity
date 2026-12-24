@@ -234,7 +234,11 @@ export function checkpointFor(
 export interface SaveStore {
   readonly owner: Owner
   read(): Promise<unknown | null>
-  compareAndSet(previousSequence: number | null, next: Checkpoint): Promise<boolean>
+  compareAndSet(
+    previousSequence: number | null,
+    next: Checkpoint,
+    backup?: 'download' | 'rollback' | 'merge',
+  ): Promise<boolean>
 }
 export async function commitCheckpoint(
   store: SaveStore,
@@ -243,10 +247,11 @@ export async function commitCheckpoint(
   campaign: Campaign,
   battle?: Checkpoint['battle'],
   parked: Checkpoint['parked'] | null = previous?.parked,
+  backup?: 'download' | 'rollback' | 'merge',
 ) {
   const expected = previous ? restore(content, store.owner, previous).sequence : null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, battle, parked ?? undefined)
-  if (!(await store.compareAndSet(expected, next))) throw Error('Stale expedition save')
+  if (!(await store.compareAndSet(expected, next, backup))) throw Error('Stale expedition save')
   return next
 }
 

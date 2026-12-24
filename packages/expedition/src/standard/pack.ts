@@ -175,6 +175,7 @@ export function standardPack(source: StandardSources) {
     const regions = resolved.map(h => ({
       id: h.id,
       name: h.name,
+      crossings: h.crossings ? [...h.crossings] : undefined,
       exits: h.exits ? [...h.exits] : undefined,
       common: h.common.map(site),
       uncommon: h.uncommon.map(site),

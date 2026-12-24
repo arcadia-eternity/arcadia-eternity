@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.7.0...content-sdk-v7.7.1) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* **base:** grant four Seed Energy stacks even on a miss ([2025903](https://github.com/arcadia-eternity/arcadia-eternity/commit/202590302fa56ee68e36b42682d5f1c7839207b2))
+* **base:** increase incoming strike damage by 5% per water vapor stack ([8511b0a](https://github.com/arcadia-eternity/arcadia-eternity/commit/8511b0ad38cfe61750d5808ff28ff0581eb48ab6))
+* **battle:** count consecutive skill copies and clear stale effects ([3d8096b](https://github.com/arcadia-eternity/arcadia-eternity/commit/3d8096b3bdb257c75800a780c64d2e9ec388c96d))
+
 ## [7.7.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.6.4...content-sdk-v7.7.0) (2026-12-23)
 
 

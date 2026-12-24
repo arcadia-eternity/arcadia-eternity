@@ -139,6 +139,7 @@
   tags: []
   effect:
     - effect_skill_lock_rage_to_10
+    - effect_skill_record_consecutive_attempts
     - effect_skill_change_to_used_skill
     - effect_skill_clear_transform_when_use
 - id: skill_fenshenshu

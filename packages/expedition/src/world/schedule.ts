@@ -23,9 +23,12 @@ export function exits(world: World, seed: string, path: string[], all = false) {
   const rng = stream(seed, path, 'exits')
   if (!path.length) return rng.shuffle([...world.spec.origins]).slice(0, 1)
   if (path.length >= 6) return []
-  if (path.length >= 4) return rng.shuffle(world.south.filter(key => !path.includes(key)))
-  const options = world.region(path.at(-1)!).exits ?? []
-  return rng.shuffle(options.filter(id => world.viable(path, id))).slice(0, all ? undefined : 2)
+  const current = world.region(path.at(-1)!)
+  const local = rng.shuffle(current.exits ?? world.south.filter(key => key !== current.id))
+  if (path.length < 2) return all ? local : local.slice(0, 2)
+  const across = rng.shuffle([...world.crossings(current.id)])
+  if (!across.length) return all ? local : local.slice(0, 2)
+  return rng.shuffle(all ? [...local, ...across] : [local[0], across[0]])
 }
 export function routeExits(world: World, run: Run, path: string[], all: boolean) {
   const options = exits(world, run.seed, path, all)
@@ -55,9 +58,9 @@ export const seahorseCount = 5
 export const seahorseEscort = 'seahorse-escort'
 export const seahorseGuide = 'seahorse-guide'
 
-// Only the branch choice is saved. The itinerary and wins determine every milestone.
+// A second departure from grass is possible only in chapter three.
 export function seahorseJourney(run: Run) {
-  const grass = run.path?.indexOf('grass') ?? -1
+  const grass = run.storyFlags?.includes('seahorse-return') ? 2 : (run.path?.indexOf('grass') ?? -1)
   if (grass < 0 || grass >= 3) return
   const departure = breaks[grass + 1]
   const escorted = !!run.spentInvites?.includes(seahorseEscort)

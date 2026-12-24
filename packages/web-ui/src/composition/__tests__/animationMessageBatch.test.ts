@@ -1,5 +1,5 @@
 import { BattleMessageType, DamageType, type BattleMessage, type SkillUseMessage } from '@arcadia-eternity/const'
-import { firstValueFrom, of } from 'rxjs'
+import { concatMap, firstValueFrom, of, Subject } from 'rxjs'
 import { expect, it } from 'vitest'
 import {
   collectSkillMessages,
@@ -108,4 +108,30 @@ it('fully covered groups are skipped and a new complete group still animates', (
 it('unsequenced messages cannot be declared covered by a snapshot', () => {
   const message: { sequenceId?: number } = {}
   expect(planAnimationMessages([message], 50)).toEqual({ pending: [message], animate: true })
+})
+
+it('releases the next turn after a blood shield counter finishes inside the attacking skill', () => {
+  const stream = new Subject<BattleMessage>()
+  const batches: BattleMessage[][] = []
+  const subscription = stream
+    .pipe(
+      concatMap(msg =>
+        msg.type === BattleMessageType.SkillUse ? collectSkillMessages(stream, msg) : of({ messages: [msg] }),
+      ),
+    )
+    .subscribe(batch => batches.push(batch.messages))
+  const attack = { type: BattleMessageType.SkillUse, data: { user: 'loulan', skill: 'huoliezuan' } } as BattleMessage
+  const counter = { type: BattleMessageType.SkillUse, data: { user: 'mai', skill: 'xuemaipenzhang' } } as BattleMessage
+  const blocked = { type: BattleMessageType.Damage, data: { damage: 0 } } as BattleMessage
+  const hit = { type: BattleMessageType.Damage, data: { damage: 82 } } as BattleMessage
+  const end = (user: string) =>
+    ({ type: BattleMessageType.SkillUseEnd, data: { user, landedHitCount: 1 } }) as BattleMessage
+  const next = { type: BattleMessageType.TurnAction } as BattleMessage
+  for (const msg of [attack, blocked, counter, hit, end('mai'), end('loulan'), next]) stream.next(msg)
+  subscription.unsubscribe()
+  expect(batches.at(-1)).toEqual([next])
+  expect(batches.filter(group => group[0].type === BattleMessageType.SkillUse)).toEqual([
+    [attack, blocked],
+    [counter, hit],
+  ])
 })

@@ -9,6 +9,9 @@ import { map, startWith, takeWhile, toArray, type Observable } from 'rxjs'
 
 export function collectSkillMessages(stream: Observable<BattleMessage>, start: SkillUseMessage) {
   return stream.pipe(
+    // A counter can start and finish before the outer SkillUseEnd. Close this
+    // batch at its start so the timeline subscribes before the counter ends.
+    takeWhile(message => message.type !== BattleMessageType.SkillUse),
     startWith(start),
     takeWhile(message => message.type !== BattleMessageType.SkillUseEnd || message.data.user !== start.data.user, true),
     toArray(),

@@ -1238,7 +1238,7 @@ mark_guoshixinjian:
   description: 命中率降低25%
 mark_shuizhengqi:
   name: 水蒸气
-  description: 每层使自身受到伤害减少<damage>5%</damage> 最多3层
+  description: 每层使自身受到的直接攻击伤害增加<damage>5%</damage>，最多叠加3层。
 mark_zhengliushui:
   name: 蒸馏水
   description: 每层使自身造成伤害增加<damage>10%</damage> 最多3层

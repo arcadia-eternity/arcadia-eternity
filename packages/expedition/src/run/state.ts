@@ -107,11 +107,7 @@ export const runSchema = z
     statistics: statistics.optional(),
     serial: count,
     story: id,
-    path: z
-      .array(id)
-      .max(6)
-      .refine(s => new Set(s).size === s.length)
-      .optional(),
+    path: z.array(id).max(6).optional(),
     recruited: z
       .array(id)
       .refine(ids => new Set(ids).size === ids.length)

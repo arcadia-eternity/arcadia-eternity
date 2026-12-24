@@ -156,3 +156,32 @@ it('takes vapor from the actual skill target for exchange and from the opposing 
   expect(f.amount(f.a, f.vapor)).toBe(0)
   expect(f.amount(f.a, f.condensate)).toBe(2)
 })
+
+it.each([1, 2, 3])('increases only incoming strike damage at %i vapor stacks', stacks => {
+  const f = fixture()
+  const vapor = new BaseMark(
+    f.vapor.id,
+    [engineEffect(f.effects.effect_mark_increase_incoming_damage_5_percent_per_vapor)],
+    f.vapor.config,
+  ).createInstance()
+  vapor.setOwner(f.b, f.battle.emitter)
+  f.b.marks.push(vapor)
+  vapor.stack = stacks
+  const strike = (attacker: typeof f.a, target: typeof f.b) => {
+    const skill = attacker.skills[0]
+    skill.effects.splice(0)
+    const cast = new UseSkillContext(
+      new TurnContext(f.battle),
+      attacker.owner!,
+      attacker,
+      AttackTargetOpinion.opponent,
+      skill,
+    )
+    cast.setActualTarget(target)
+    const damage = new DamageContext(cast, skill, target, 40, DamageType.Physical)
+    dealDamage(damage)
+    return damage.result?.modifiedDamage
+  }
+  expect(strike(f.b, f.a)).toBe(40)
+  expect(strike(f.a, f.b)).toBe(40 + 2 * stacks)
+})

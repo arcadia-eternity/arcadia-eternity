@@ -13,6 +13,7 @@ vi.mock('@arcadia-eternity/expedition', async importOriginal => ({
 }))
 vi.mock('@/stores/gameData', () => ({
   useGameDataStore: () => ({
+    getMark: (id: string) => ({ id }),
     getNature: () => ({ multipliers: { atk: 1.1, def: 0.9, spe: 1 } }),
     getSpecies: () => undefined,
   }),
@@ -25,10 +26,12 @@ vi.mock('@/i18n/environment', () => ({ gameplayName: () => '' }))
 
 function prepare(initialMove?: string) {
   const team = ['a', 'b'].map(id => ({ id, species: id, skills: ['old', 'locked'], gems: {}, ivs: {}, evs: {} }))
+  Object.assign(team[0], { ability: 'water', emblem: 'wave' })
   return mount(JourneyTeam, {
     global: {
       stubs: {
         ExpeditionSelection: { template: '<div><slot/></div>' },
+        ContentDescription: { props: ['fallback'], template: '<div>{{ fallback }}</div>' },
         ExpeditionSkill: true,
         ExpeditionMemberHeader: true,
         PartnerArt: true,
@@ -54,6 +57,21 @@ function prepare(initialMove?: string) {
   })
 }
 describe('journey team', () => {
+  it('shows both effects inline and clears them when switching to a member without marks', async () => {
+    const i18n = (await import('i18next')).default
+    const translate = vi.spyOn(i18n, 't').mockImplementation((...args) => String(args[0]))
+    try {
+      const wrapper = prepare()
+      const traits = wrapper.get('.profile .traits')
+      expect(traits.text()).toContain('water.description')
+      expect(traits.text()).toContain('wave.description')
+      wrapper.getComponent(ExpeditionParty).vm.$emit('select', 'b')
+      await wrapper.vm.$nextTick()
+      expect(traits.text()).toBe('纹章 无')
+    } finally {
+      translate.mockRestore()
+    }
+  })
   it('marks nature changes on final stats and shows their percentages', () => {
     const table = prepare().get('table')
     expect(table.findAll('.boost').map(cell => cell.text())).toEqual(['110↑', '+10%'])
