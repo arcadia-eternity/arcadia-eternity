@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.13.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.1...arcadia-eternity-v7.13.2) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* **web:** check expedition search terms with the Toy input safety SDK ([b330e3e](https://github.com/arcadia-eternity/arcadia-eternity/commit/b330e3eb685cdbf5f8472c4dd4e1bb9e85075d02))
+
 ## [7.13.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.0...arcadia-eternity-v7.13.1) (2026-12-24)
 
 
