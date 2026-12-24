@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.13.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.13.0...arcadia-eternity-v7.13.1) (2026-12-24)
+
+
+### 🐛 Bug Fixes
+
+* **web:** keep the desktop SWF player out of browser precaching ([393c8d9](https://github.com/arcadia-eternity/arcadia-eternity/commit/393c8d9e1a5412c6478489c4dafcd3449a980cad))
+* **web:** reuse unchanged offline assets with Workbox on web and Toy ([cee817f](https://github.com/arcadia-eternity/arcadia-eternity/commit/cee817fb9760756ab4dd9d59299a491282e5a1c3))
+
 ## [7.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.12.0...arcadia-eternity-v7.13.0) (2026-12-24)
 
 

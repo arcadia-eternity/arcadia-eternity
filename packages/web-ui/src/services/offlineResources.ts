@@ -105,18 +105,3 @@ export async function saveOfflineResources(
     throw error
   }
 }
-
-let preparing: Promise<void> | undefined
-
-export function prepareAppOffline() {
-  if (!offlineSupported() || !navigator.onLine) return
-  const save = async () => {
-    const manifest = await loadOfflineManifest()
-    await saveOfflineResources(manifest, () => {})
-  }
-  preparing ??= (navigator.locks ? navigator.locks.request(prefix(), save) : save())
-    .catch(error => console.warn('应用离线资源保存失败', error))
-    .finally(() => {
-      preparing = undefined
-    })
-}
