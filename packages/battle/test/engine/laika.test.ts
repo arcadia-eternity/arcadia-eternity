@@ -110,6 +110,18 @@ test('天空烈冲 grants one attack stage on the second of three attempts inclu
   expect(stages).toEqual([0, 1, 1])
 })
 
+test('天空烈冲, 天空烈冲, 回忆重现, 天空烈冲 grants exactly two attack stages', () => {
+  const { cast, owner, opponent } = scenario(['skill_huiyizhongxian', 'skill_tiankongliechong'])
+  const stages: number[] = []
+  for (const slot of [4, 4, 3, 4]) {
+    opponent.currentHp = opponent.stat.maxHp
+    cast(slot, AttackTargetOpinion.opponent)
+    const mark = owner.marks.find(entry => entry.baseId === 'stat_stage_atk_up') as { level?: number } | undefined
+    stages.push(mark?.level ?? 0)
+  }
+  expect(stages).toEqual([0, 1, 1, 2])
+})
+
 test('回忆重现 discards boosts from the previous copy when replaced or consumed', () => {
   const { cast, owner } = scenario(['skill_huiyizhongxian'])
   cast(2, AttackTargetOpinion.self)
