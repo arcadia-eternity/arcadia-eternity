@@ -272,6 +272,29 @@ function start() {
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
 
+it('swaps only equipped normal moves and saves their order', () => {
+  const c = start()
+  const member = c.run.team[0]
+  const first = 'skill_paida'
+  const second = 'skill_shuipao'
+  const climax = 'skill_dixiulazhinu'
+  member.skills = [first, climax, second]
+  const road = roadWindow(game, c)
+  const swap = (other: string) => road.swapMoves(member.id, first, other)
+  for (const other of [first, climax, 'skill_shuihuajianshe']) {
+    expect(road.actions.canExecute(swap(other))).toBe(false)
+  }
+  road.actions.execute(swap(second))
+  const saved = checkpointFor(game, owner, 1, road.actions.checkpoint.state)
+  const loaded = journey(restore(game, owner, saved).campaign)
+  expect(loaded.run.team[0].skills).toEqual([second, climax, first])
+  const next = roadWindow(game, loaded)
+  next.actions.execute(next.proceed(next.offers[0].key))
+  const battle = journeyBattleInput(game, next.actions.checkpoint.state)
+  expect(battle.players[0]).toMatchObject({ team: [{ skills: [second, climax, first] }] })
+  expect(member.skills).toEqual([first, climax, second])
+})
+
 it('moves a party member by position and persists the new opening order', () => {
   const c = start()
   const [a] = c.run.team

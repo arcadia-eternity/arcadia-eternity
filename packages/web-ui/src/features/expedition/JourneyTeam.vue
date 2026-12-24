@@ -3,6 +3,7 @@ import PartyPosition from './PartyPosition.vue'
 import HiddenLearning from './HiddenLearning.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import ExpeditionBag from './ExpeditionBag.vue'
+import BagSlots from './BagSlots.vue'
 import BagMoves from './BagMoves.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
@@ -61,6 +62,21 @@ const item = props.content.rewards.item
 const inactive = computed(() =>
   [...new Set(Object.values(member.value.gems).flat())].filter(s => !member.value.skills.includes(s)),
 )
+const sorting = ref(false)
+const picked = ref<{ index: number; move: string }>()
+function toggleSorting() {
+  sorting.value = !sorting.value
+  picked.value = undefined
+}
+function swap(index: number, move: string) {
+  if (!picked.value) {
+    picked.value = { index, move }
+    return
+  }
+  const first = picked.value.move
+  picked.value = undefined
+  if (first !== move) emit('act', props.road.swapMoves(member.value.id, first, move))
+}
 function equip(move: string, old: string) {
   const id = member.value.id
   emit('act', old ? props.road.replaceNewMove(id, move, old) : props.road.equip(id, move))
@@ -79,7 +95,15 @@ function equip(move: string, old: string) {
       />
     </ExpeditionBag>
   </ExpeditionSelection>
-  <ExpeditionBag v-else :run="run" :member="member" @select="inspected = $event">
+  <ExpeditionBag
+    v-else
+    :run="run"
+    :member="member"
+    @select="
+      inspected = $event
+      sorting = false
+    "
+  >
     <template #profile>
       <PartyPosition
         :position="run.team.indexOf(member)"
@@ -89,7 +113,15 @@ function equip(move: string, old: string) {
     </template>
     <nav aria-label="精灵资料">
       <button :aria-pressed="!items" @click="items = false">能力</button>
-      <button :aria-pressed="items" @click="items = true">宝石与遗物</button>
+      <button
+        :aria-pressed="items"
+        @click="
+          items = true
+          sorting = false
+        "
+      >
+        宝石与遗物
+      </button>
     </nav>
     <template v-if="!items">
       <p v-if="hint">{{ hint }}</p>
@@ -141,8 +173,20 @@ function equip(move: string, old: string) {
             occupied.climaxMax
           }}</small
         >
+        <button v-if="occupied.normal > 1" type="button" :aria-pressed="sorting" @click="toggleSorting">
+          {{ sorting ? '完成' : '调整顺序' }}
+        </button>
+        <small v-if="sorting">{{ picked ? '选择要互换的技能' : '选择两个技能互换位置' }}</small>
       </h4>
-      <BagMoves :key="member.id" :content="content" :member="member" :options="options" @equip="equip" />
+      <BagSlots
+        v-if="sorting"
+        :member="member"
+        :content="content"
+        :selected="picked?.index"
+        :active="(move, climax) => !!move && !climax"
+        @pick="swap"
+      />
+      <BagMoves v-else :key="member.id" :content="content" :member="member" :options="options" @equip="equip" />
     </template>
     <template v-else>
       <p v-if="!inactive.length && !Object.keys(member.partnerGems ?? {}).length && !Object.keys(run.relics).length">
