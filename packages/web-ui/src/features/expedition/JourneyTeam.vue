@@ -64,6 +64,16 @@ const inactive = computed(() =>
 )
 const sorting = ref(false)
 const picked = ref<{ index: number; move: string }>()
+function selectMember(id: string) {
+  inspected.value = id
+  sorting.value = false
+}
+
+function showItems() {
+  items.value = true
+  sorting.value = false
+}
+
 function toggleSorting() {
   sorting.value = !sorting.value
   picked.value = undefined
@@ -95,15 +105,7 @@ function equip(move: string, old: string) {
       />
     </ExpeditionBag>
   </ExpeditionSelection>
-  <ExpeditionBag
-    v-else
-    :run="run"
-    :member="member"
-    @select="
-      inspected = $event
-      sorting = false
-    "
-  >
+  <ExpeditionBag v-else :run="run" :member="member" @select="selectMember">
     <template #profile>
       <PartyPosition
         :position="run.team.indexOf(member)"
@@ -113,15 +115,7 @@ function equip(move: string, old: string) {
     </template>
     <nav aria-label="精灵资料">
       <button :aria-pressed="!items" @click="items = false">能力</button>
-      <button
-        :aria-pressed="items"
-        @click="
-          items = true
-          sorting = false
-        "
-      >
-        宝石与遗物
-      </button>
+      <button :aria-pressed="items" @click="showItems">宝石与遗物</button>
     </nav>
     <template v-if="!items">
       <p v-if="hint">{{ hint }}</p>
