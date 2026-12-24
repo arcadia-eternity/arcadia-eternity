@@ -1,5 +1,9 @@
 # Changelog
 
+## [7.4.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-training-120-v7.4.4...environment-training-120-v7.4.5) (2026-12-24)
+
+* 更新基础包至 7.4.4
+
 ## [7.4.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-training-120-v7.4.3...environment-training-120-v7.4.4) (2026-12-23)
 
 * 更新基础包至 7.4.3
