@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { Member, Run } from '@arcadia-eternity/expedition'
-import { provide, toRef } from 'vue'
-import { bagRun, emblemName } from './labels'
+import ContentDescription from '@/components/ContentDescription'
+import { computed, provide, toRef } from 'vue'
+import { bagRun, emblemName, emblemDescription } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
@@ -16,6 +17,10 @@ const props = defineProps<{
   status?: string
   eligible?: string[]
 }>()
+const traits = computed(() => [
+  ...(props.member.ability ? [{ label: '特性', id: props.member.ability }] : []),
+  { label: '纹章', id: props.member.emblem },
+])
 provide(bagRun, toRef(props, 'run'))
 const emit = defineEmits<{ select: [id: string] }>()
 </script>
@@ -29,12 +34,16 @@ const emit = defineEmits<{ select: [id: string] }>()
         <slot name="profile" />
       </div>
       <div class="traits">
-        <span v-if="member.ability"
-          >特性 <strong>{{ emblemName(member.ability) }}</strong></span
-        >
-        <span
-          >纹章 <strong>{{ member.emblem ? emblemName(member.emblem) : '无' }}</strong></span
-        >
+        <div v-for="trait in traits" :key="trait.label">
+          {{ trait.label }} <strong>{{ trait.id ? emblemName(trait.id) : '无' }}</strong>
+          <ContentDescription
+            v-if="trait.id"
+            namespace="mark"
+            :content-id="trait.id"
+            :fallback="emblemDescription(trait.id)"
+            :context="{ mark: data.getMark(trait.id) }"
+          />
+        </div>
       </div>
     </aside>
     <div class="sheet">
@@ -103,8 +112,7 @@ const emit = defineEmits<{ select: [id: string] }>()
 .sheet {
   padding: 4px;
 }
-.identity,
-.traits {
+.identity {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -112,7 +120,18 @@ const emit = defineEmits<{ select: [id: string] }>()
 }
 .traits {
   margin: 8px 0;
-  gap: 6px 26px;
+  display: grid;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.traits strong {
+  color: #9eedff;
+}
+.traits .content-description {
+  margin-top: 0.2rem;
+  color: #d1e2ef;
+  font-size: 0.92em;
+  line-height: 1.5;
 }
 @media (width < 730px) {
   .squad {
@@ -148,7 +167,6 @@ const emit = defineEmits<{ select: [id: string] }>()
   }
   .profile .traits {
     margin: 0.65rem 0 0;
-    justify-content: center;
   }
   .squad {
     gap: 0.6rem;
