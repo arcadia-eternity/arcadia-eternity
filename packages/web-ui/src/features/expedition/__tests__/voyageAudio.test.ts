@@ -101,7 +101,17 @@ it('keeps one theme across wild encounters, resumes it after trainers and announ
           ])
       },
     },
-    { global: { stubs: { teleport: true, ArchiveGuide: true, ArchiveItems: true, ArchiveRecords: true } } },
+    {
+      global: {
+        stubs: {
+          teleport: true,
+          ArchiveGuide: true,
+          ArchiveItems: true,
+          ArchiveRecords: true,
+          ExpeditionTypeChart: true,
+        },
+      },
+    },
   )
   const change = async (kind: string) => {
     run.value = state(kind)
