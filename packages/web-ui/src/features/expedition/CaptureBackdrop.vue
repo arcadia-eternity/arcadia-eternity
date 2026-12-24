@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useElementSize } from '@vueuse/core'
+import { computed, onMounted, ref } from 'vue'
+import { useBattleViewport } from '@/composition/battle/useBattleViewport'
 import { battleScene } from '@/services/environmentMedia'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { useBattleViewStore } from '@/stores/battleView'
 import { openingMember, type Run } from '@arcadia-eternity/expedition'
 import PartnerArt from './PartnerArt.vue'
 
 const props = defineProps<{ run: Run; scene?: string }>()
-const box = ref<HTMLElement>()
-const { width, height } = useElementSize(box)
-const view = useBattleViewStore()
-const scale = computed(() => Math.min(width.value / view.BATTLE_VIEW_WIDTH, height.value / view.BATTLE_VIEW_HEIGHT))
+const box = ref<HTMLElement | null>(null)
+const { shellStyle, portrait, initAdaptiveScaling } = useBattleViewport(box)
+onMounted(initAdaptiveScaling)
 const settings = useGameSettingStore()
 const { url } = useMediaImage(() => battleScene(mediaEnvironment(), 'background', props.scene ?? settings.background))
 const lead = computed(() => openingMember(props.run))
@@ -22,7 +20,8 @@ const lead = computed(() => openingMember(props.run))
   <div ref="box" class="battle-viewport">
     <div
       class="battle-shell"
-      :style="{ transform: 'translate(-50%, -50%) scale(' + scale + ')' }"
+      :class="{ 'battle-portrait': portrait }"
+      :style="shellStyle"
       :data-motion="settings.battleMotion"
     >
       <div class="battle-stage">
