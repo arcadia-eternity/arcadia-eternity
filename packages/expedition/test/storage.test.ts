@@ -1,6 +1,7 @@
+import 'fake-indexeddb/auto'
 import { it, expect } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
-import { lampLocalStore, toyLocalStore, migrateToyGuest, toyGuest } from '../src/browser'
+import { toyHistory, lampLocalStore, toyLocalStore, migrateToyGuest, toyGuest } from '../src/browser'
 import {
   commitCheckpoint,
   createHatchery,
@@ -152,4 +153,32 @@ it('keeps the target and remaining wins when a candy egg moves up a tier', async
   expect(profile.eggs[0]).toMatchObject({ tier: 'rare', remaining: 4 })
   expect(first.campaign.profile.eggs[0].tier).toBe('common')
   expect(createHatchery(content).victory(profile, 4).hatched[0].family).toBe('dilan')
+})
+
+it('bounds Toy history, isolates owners and retains the pre-download and pre-rollback branches', async () => {
+  const db = new IDBFactory()
+  const store = toyLocalStore('alice', db)
+  const campaign = { profile: newProfile('history'), attempts: 0, run: null }
+  let head = await commitCheckpoint(store, content, null, campaign)
+  for (let attempts = 1; attempts <= 10; attempts++) {
+    head = await commitCheckpoint(
+      store,
+      content,
+      head,
+      { ...campaign, attempts },
+      undefined,
+      null,
+      attempts === 2 ? 'download' : undefined,
+    )
+  }
+  const list = await toyHistory(content, 'alice', db)
+  expect(list.map(v => v.save.sequence)).toEqual([9, 8, 7, 6, 5, 1])
+  expect(await toyHistory(content, 'bob', db)).toEqual([])
+  const restored = await commitCheckpoint(store, content, head, list[5].save.campaign, undefined, null, 'rollback')
+  expect(restored.sequence).toBe(11)
+  expect(restored.campaign.attempts).toBe(1)
+  await expect(commitCheckpoint(store, content, head, campaign)).rejects.toThrow('Stale')
+  expect((await toyHistory(content, 'alice', db))[0]).toMatchObject({ backup: 'rollback', save: head })
+  await commitCheckpoint(store, content, restored, head.campaign, undefined, null, 'merge')
+  expect((await toyHistory(content, 'alice', db))[0]).toMatchObject({ backup: 'merge', save: restored })
 })

@@ -10,7 +10,7 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
-import { inspectSync } from '../cloudSync'
+import { inspectSync, pauseForRollback } from '../cloudSync'
 import { inspectSlot } from '../cloud'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
 
@@ -409,6 +409,40 @@ function syncMetadata() {
   }
 }
 
+it('relinks an acknowledged-late Toy upload but requires explicit sync after rollback', async () => {
+  const d = await device('alice')
+  const storage = syncMetadata()
+  let record: { revision: number; payload: string; updatedAt: number } | null = null
+  let writes = 0
+  const slot = {
+    owner: d.store.owner,
+    check: () => {},
+    read: async () => record,
+    write: async (_prior: unknown, payload: string) => {
+      record = { revision: ++writes, updatedAt: 1, payload }
+      if (writes === 2) throw Error('readback timeout')
+    },
+  }
+  const inspect = () => inspectSync(content, d.store, d.local, slot, storage)
+  const play = async (attempts: number) => {
+    d.local = await commitCheckpoint(d.store, content, d.local, { ...d.local.campaign, attempts })
+  }
+  await play(1)
+  await (await inspect()).upload()
+  await play(2)
+  await expect((await inspect()).upload()).rejects.toThrow('readback timeout')
+  const retry = await inspect()
+  expect(retry.decision).toBe('equal')
+  retry.link()
+  expect((await inspect()).decision).toBe('idle')
+  expect(writes).toBe(2)
+  pauseForRollback(d.store, storage)
+  await play(1)
+  expect((await inspect()).decision).toBe('conflict')
+  await (await inspect()).upload()
+  expect((await inspect()).decision).toBe('idle')
+})
+
 it('syncs one-sided changes but keeps both branches after offline play and detects same-version replacement', async () => {
   const a = await device('alice', 'toy', 'first')
   const b = await device('alice', 'toy', 'second')
@@ -486,4 +520,55 @@ it('requires a first Lamp upload and blocks automatic rebinding when the server 
   slot.owner.account = 'bob'
   expect((await inspectSync(content, d.store, d.local, slot, storage)).decision).toBe('conflict')
   expect(slot.write).toHaveBeenCalledTimes(1)
+})
+
+it('merges proven Toy branches locally before retryable publication and rechecks the cloud', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account)
+  const b = await device(slot.owner.account)
+  const left = syncMetadata(),
+    right = syncMetadata()
+  const inspect = (d: typeof a) => inspectSync(content, d.store, d.local, slot, d === a ? left : right)
+  async function discover(d: typeof a, id: string) {
+    const { profile } = d.local.campaign
+    d.local = await commitCheckpoint(d.store, content, d.local, {
+      ...d.local.campaign,
+      profile: { ...profile, itemDiscoveries: [...(profile.itemDiscoveries ?? []), id] },
+    })
+  }
+  await discover(a, 'common')
+  await (await inspect(a)).upload()
+  b.local = await (await inspect(b)).download()
+  await discover(a, 'left')
+  await discover(b, 'right')
+  await (await inspect(a)).upload()
+  const pending = await inspect(b)
+  expect(pending.decision).toBe('merge')
+  await discover(a, 'later')
+  await (await inspect(a)).upload()
+  await expect(pending.merge()).rejects.toThrow('云端存档已变化')
+  expect(await b.store.read()).toEqual(b.local)
+  const key = Object.keys(host.records)[0]
+  const raw = host.records[key]
+  host.records[key] = JSON.stringify({ ...JSON.parse(raw), ancestors: undefined })
+  expect((await inspect(b)).decision).toBe('conflict')
+  host.records[key] = raw
+  const corrupted = {
+    ...right,
+    getItem: (name: string) => (name.endsWith('.ancestor') ? 'corrupt' : right.getItem(name)),
+  }
+  expect((await inspectSync(content, b.store, b.local, slot, corrupted)).decision).toBe('conflict')
+  const retry = await inspect(b)
+  expect(retry.decision).toBe('merge')
+  b.local = await retry.merge()
+  expect(b.local.campaign.profile.itemDiscoveries).toEqual(['common', 'right', 'left', 'later'])
+  expect(host.write).toHaveBeenCalledTimes(3)
+  expect((await inspect(b)).decision).toBe('upload')
+  host.write.mockRejectedValueOnce(Error('offline'))
+  await expect((await inspect(b)).upload()).rejects.toThrow('offline')
+  expect(await b.store.read()).toEqual(b.local)
+  await (await inspect(b)).upload()
+  expect((await inspect(b)).decision).toBe('idle')
+  expect((await inspect(a)).remote?.campaign).toEqual(b.local.campaign)
 })

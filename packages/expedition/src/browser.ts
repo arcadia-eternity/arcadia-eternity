@@ -57,7 +57,7 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
   return {
     owner,
     read: () => access('readonly', v => v ?? null),
-    async compareAndSet(expected, next: Checkpoint) {
+    async compareAndSet(expected, next: Checkpoint, backup) {
       if (
         next.owner.platform !== owner.platform ||
         next.owner.account !== account ||
@@ -65,16 +65,35 @@ function localStore(platform: 'lamp' | 'toy', account: string, factory: IDBFacto
       )
         throw Error('Invalid local checkpoint')
       const snapshot = structuredClone(next)
-      return access('readwrite', (v, store) => {
-        if (
-          v === undefined
-            ? expected !== null
-            : !v || typeof v !== 'object' || !('sequence' in v) || v.sequence !== expected
-        )
-          return false
-        store.put(snapshot, account)
-        return true
-      })
+      const write = (archive: boolean) =>
+        access('readwrite', (v, store) => {
+          if (
+            v === undefined
+              ? expected !== null
+              : !v || typeof v !== 'object' || !('sequence' in v) || v.sequence !== expected
+          )
+            return false
+          if (archive && expected !== null && expected > 0) {
+            // Array keys cannot collide with existing string account keys.
+            const group = backup ? 'protected' : 'recent'
+            const prefix = [account, group]
+            const keys = store.getAllKeys(IDBKeyRange.bound(prefix, [...prefix, []]))
+            keys.onsuccess = () => {
+              const limit = backup ? 3 : 5
+              for (const key of keys.result.slice(0, Math.max(0, keys.result.length + 1 - limit))) store.delete(key)
+            }
+            store.put({ raw: v, time: Date.now(), backup }, [...prefix, expected])
+          }
+          store.put(snapshot, account)
+          return true
+        })
+      const archive = platform === 'toy' && account !== toyGuest
+      try {
+        return await write(archive)
+      } catch (error) {
+        if (!archive || backup || !(error instanceof Error) || error.name !== 'QuotaExceededError') throw error
+        return write(false)
+      }
     },
   }
 }
@@ -144,6 +163,35 @@ export async function migrateToyGuest(
         resolve(next)
       }
     })
+  } finally {
+    db.close()
+  }
+}
+
+export async function toyHistory(content: ExpeditionContent, account: string, factory: IDBFactory = indexedDB) {
+  if (account === toyGuest) return []
+  const db = await open('toy', factory)
+  try {
+    const entries = await new Promise<{ raw: unknown; time: number; backup?: 'download' | 'rollback' | 'merge' }[]>(
+      (resolve, reject) => {
+        const request = db
+          .transaction('checkpoints')
+          .objectStore('checkpoints')
+          .getAll(IDBKeyRange.bound([account], [account, []]))
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      },
+    )
+    return entries
+      .flatMap(({ raw, time, backup }) => {
+        try {
+          return [{ ...readCheckpoint(content, { platform: 'toy', account }, raw), time, backup }]
+        } catch {
+          // One incompatible snapshot must not hide other versions.
+          return []
+        }
+      })
+      .sort((a, b) => b.save.sequence - a.save.sequence)
   } finally {
     db.close()
   }

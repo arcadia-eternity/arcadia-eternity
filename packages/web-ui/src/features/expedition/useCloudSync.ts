@@ -72,9 +72,11 @@ export function useCloudSync(game: ReturnType<typeof useExpedition>, debug: bool
         case 'upload':
           await current.upload()
           break
+        case 'merge':
         case 'download': {
           if (view.value !== 'home' || busy.value) return
-          const next = await current.download(() => {
+          const apply = current.decision === 'merge' ? current.merge : current.download
+          const next = await apply(() => {
             signal.throwIfAborted()
             if (view.value !== 'home' || busy.value || saved.value !== local) throw Error('Local progress changed')
             busy.value = locked = true

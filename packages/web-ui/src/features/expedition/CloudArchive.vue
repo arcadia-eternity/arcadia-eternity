@@ -3,12 +3,12 @@ import { isStaticMode } from '@/utils/env'
 import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { migrationWarning } from './migration'
-import { expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
-import { toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
+import { commitCheckpoint, expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
+import { toyHistory, toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { inspectSync } from './cloudSync'
+import { pauseForRollback, inspectSync } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
 
 const props = defineProps<{
@@ -26,11 +26,15 @@ const busy = ref(false)
 const message = ref('')
 const refresh = inject(recheckToyAccount, undefined)
 const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
-const action = ref<'upload' | 'download' | 'migrate'>()
+const action = ref<'upload' | 'download' | 'migrate' | 'merge'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSync>>>()
 let controller: AbortController | undefined
+const history = shallowRef<Awaited<ReturnType<typeof toyHistory>>>()
+const selected = shallowRef<Awaited<ReturnType<typeof toyHistory>>[number]>()
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
+  history.value = undefined
+  selected.value = undefined
   controller?.abort()
   emit('manual', false)
   guest.value = undefined
@@ -52,6 +56,24 @@ if (auth)
 function rejectChangedUser() {
   close()
   void refresh?.()
+}
+
+async function versions() {
+  controller?.abort()
+  controller = new AbortController()
+  const { signal } = controller
+  busy.value = true
+  message.value = ''
+  slot.value = undefined
+  guest.value = undefined
+  try {
+    const list = await toyHistory(props.content, props.store.owner.account)
+    if (!signal.aborted) history.value = list
+  } catch {
+    if (!signal.aborted) message.value = '无法读取本机历史'
+  } finally {
+    if (!signal.aborted) busy.value = false
+  }
 }
 
 async function open() {
@@ -112,7 +134,22 @@ async function confirm() {
   if (!signal || busy.value) return
   busy.value = true
   try {
-    if (action.value === 'migrate' && guest.value) {
+    if (selected.value) {
+      const { save } = selected.value
+      pauseForRollback(props.store)
+      const saved = await commitCheckpoint(
+        props.store,
+        props.content,
+        props.local,
+        save.campaign,
+        save.battle,
+        save.parked ?? null,
+        'rollback',
+      )
+      signal.throwIfAborted()
+      emit('restored', saved)
+      message.value = '已恢复本机版本，自动同步已暂停'
+    } else if (action.value === 'migrate' && guest.value) {
       const sdk = toySDK()
       if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
       const saved = await migrateToyGuest(props.content, props.local, guest.value.save, nanoid(), signal)
@@ -121,7 +158,12 @@ async function confirm() {
       guest.value = undefined
       message.value = '已迁移访客进度'
     } else if (!current) return
-    else if (action.value === 'upload') {
+    else if (action.value === 'merge') {
+      const saved = await current.merge()
+      signal.throwIfAborted()
+      emit('restored', saved)
+      message.value = '已在本机合并，等待同步'
+    } else if (action.value === 'upload') {
       await current.upload()
       message.value = '已存入云端'
     } else if (action.value === 'download') {
@@ -135,6 +177,8 @@ async function confirm() {
   } finally {
     if (!signal.aborted) {
       busy.value = false
+      history.value = undefined
+      selected.value = undefined
       action.value = undefined
       slot.value = undefined
       guest.value = undefined
@@ -162,6 +206,36 @@ async function confirm() {
       {{ auth.isAccount ? '我的账号' : '前往登录' }}
     </router-link>
     <p v-if="busy" role="status">同步中…</p>
+    <template v-else-if="selected">
+      <p>
+        恢复到本机 v{{ selected.save.sequence }} 将替换当前进度并暂停自动同步。{{ migrationWarning(selected.losses) }}
+      </p>
+      <footer>
+        <button @click="selected = undefined">取消</button>
+        <button @click="confirm">确认恢复</button>
+      </footer>
+    </template>
+    <template v-else-if="history">
+      <h3>本机历史</h3>
+      <p v-if="!history.length">暂无可恢复版本</p>
+      <section v-for="item in history" :key="item.save.sequence">
+        <b>v{{ item.save.sequence }}</b>
+        <span
+          >{{
+            item.backup === 'merge'
+              ? '合并前'
+              : item.backup === 'download'
+                ? '云端恢复前'
+                : item.backup
+                  ? '本机回退前'
+                  : ''
+          }}
+          {{ item.save.campaign.attempts }} 次探索 · {{ expeditionSlots(item.save).length }} 个存档</span
+        >
+        <button @click="selected = item">恢复</button>
+        <time>{{ new Date(item.time).toLocaleString() }}</time>
+      </section>
+    </template>
     <template v-else-if="guest && action === 'migrate'">
       <p>访客进度将转入当前 Toy 账号的本机档案，访客档案将重置。{{ migrationWarning(guest.losses) }}</p>
       <footer>
@@ -187,17 +261,28 @@ async function confirm() {
       </section>
       <p v-if="action === 'download'">将覆盖本机的收藏、履历和所有探索存档。{{ migrationWarning(slot.losses) }}</p>
       <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和所有探索存档。</p>
+      <p v-else-if="action === 'merge'">合并后将自动同步到云端。</p>
       <footer v-if="action">
         <button @click="action = undefined">取消</button>
-        <button @click="confirm">{{ action === 'upload' ? '确认上传' : '确认恢复' }}</button>
+        <button @click="confirm">
+          {{ action === 'merge' ? '确认合并' : action === 'upload' ? '确认上传' : '确认恢复' }}
+        </button>
       </footer>
       <footer v-else>
+        <button v-if="slot.decision === 'merge'" @click="action = 'merge'">合并进度</button>
         <button @click="action = 'upload'">存入云端</button>
         <button :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
       </footer>
     </template>
     <button v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
-    <button v-if="!action && (!busy || !slot)" class="close" @click="close">关闭</button>
+    <button
+      v-if="toy && store.owner.account !== toyGuest && !history && !action && (!busy || !slot)"
+      class="close"
+      @click="versions"
+    >
+      本机历史
+    </button>
+    <button v-if="!action && !selected && (!busy || !slot)" class="close" @click="close">关闭</button>
   </dialog>
 </template>
 <style scoped>
