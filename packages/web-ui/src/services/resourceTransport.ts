@@ -75,6 +75,7 @@ export async function readResourceBytes(
     timeoutMs?: number
     idleTimeoutMs?: number
     bundledEnvironment?: boolean
+    bundledMediaDigest?: string
     localOnly?: boolean
     cache?: RequestCache
     priority?: RequestPriority
@@ -100,9 +101,11 @@ export async function readResourceBytes(
       }
     }
   }
-  if (options.localOnly && !owned) throw new Error('本地资源未命中')
+  const bundledMedia =
+    options.bundledMediaDigest &&
+    /^\/expedition\/assets\/([a-f0-9]{64})\/[\w-]+\.(?:webp|png|mp3)$/.exec(candidate.pathname)?.[1] ===
+      options.bundledMediaDigest
   const bundled =
-    options.bundledEnvironment &&
     globalThis.location?.protocol === 'arcadia-client:' &&
     candidate.protocol === 'arcadia-client:' &&
     candidate.host === 'app' &&
@@ -110,9 +113,12 @@ export async function readResourceBytes(
     !candidate.password &&
     !candidate.search &&
     !candidate.hash &&
-    /^(?:\/environment\/(?:catalog|runtime|skins)\.json|\/official-content\/release\.json|\/(?:official-content|bundled-packs)\/[a-f0-9]{64}\.tgz)$/.test(
-      candidate.pathname,
-    )
+    (bundledMedia ||
+      (options.bundledEnvironment &&
+        /^(?:\/environment\/(?:catalog|runtime|skins)\.json|\/official-content\/release\.json|\/(?:official-content|bundled-packs)\/[a-f0-9]{64}\.tgz)$/.test(
+          candidate.pathname,
+        )))
+  if (options.localOnly && !owned && !(bundled && bundledMedia)) throw new Error('本地资源未命中')
   const url = owned || bundled ? candidate : publicHttpUrl(value)
   return readBytes(url, options, request, owned)
 }

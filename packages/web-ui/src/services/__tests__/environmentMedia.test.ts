@@ -1017,3 +1017,24 @@ it('automatically resumes Toy transfers after the CDN recovers without an online
     release()
   }
 })
+
+it('reads registered Electron expedition item images only from the matching bundled path', async () => {
+  vi.stubGlobal('location', new URL('arcadia-client://app/index.html'))
+  const bytes = Uint8Array.of(91, 92, 93)
+  const sha256 = sha256Hex(bytes)
+  const path = 'arcadia-client://app/expedition/assets/' + sha256 + '/200011.webp'
+  const request = vi.fn(async () => new Response(bytes))
+  vi.stubGlobal('fetch', request)
+  await expect(readMediaBytes(path)).rejects.toThrow('资源地址无效')
+  for (const source of [path + '?x', path.replace('//app/', '//other/'), path.replace(sha256, 'a'.repeat(64)), path]) {
+    const media = registerPackageMedia('expedition-assets', [{ id: 'item', kind: 'file', source, sha256 }])
+    try {
+      const read = readMediaBytes(media.urls.get('item')!)
+      if (source === path) expect(await read).toEqual(bytes)
+      else await expect(read).rejects.toThrow('资源地址无效')
+    } finally {
+      media.release()
+    }
+  }
+  expect(request).toHaveBeenCalledTimes(1)
+})
