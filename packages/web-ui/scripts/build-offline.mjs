@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 async function inventory(directory, prefix = '') {
   const files = []
   for (const name of (await readdir(directory)).sort()) {
+    if (name.startsWith('.')) continue
     const path = resolve(directory, name)
     const relative = `${prefix}${name}`
     if ((await stat(path)).isDirectory()) files.push(...(await inventory(path, `${relative}/`)))
@@ -21,7 +22,9 @@ async function inventory(directory, prefix = '') {
   return files
 }
 export async function buildOffline(dist = resolve(import.meta.dirname, '../dist')) {
-  const files = await inventory(dist)
+  const files = (await inventory(dist)).filter(
+    file => !['scripts/', 'arcadia-web-manifest.json'].some(prefix => file.path.startsWith(prefix)),
+  )
   const version = randomUUID()
   const worker = `offline-worker-${version}.js`
   const manifest = { version, worker, bytes: files.reduce((sum, file) => sum + file.size, 0), files }
@@ -40,7 +43,10 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== ROOT.origin || !url.pathname.startsWith(ROOT.pathname)) return;
-  const relative = url.pathname.slice(ROOT.pathname.length) || 'index.html';
+  const path = url.pathname.slice(ROOT.pathname.length);
+  const appRoute = event.request.mode === 'navigate' && PATHS.has('arcadia-client.json') &&
+    /^(lobby|settings|expedition|team-builder|storage|local-battle|local-battle-reports|dex|packages|environments|workshop|profile|servers|account|matchmaking|room|battle|management|creation|download)(\\/|$)/.test(path);
+  const relative = !path || appRoute ? 'index.html' : path;
   if (!PATHS.has(relative)) return;
   event.respondWith((async () => {
     try { return await fetch(event.request); }

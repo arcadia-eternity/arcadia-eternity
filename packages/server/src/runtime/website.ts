@@ -87,6 +87,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
       lastModified: false,
       cacheControl: false,
       index: false,
+      redirect: false,
       setHeaders(response, file) {
         const path = file.slice(root.length).replaceAll('\\', '/')
         if (fingerprinted.test(path)) response.setHeader('Cache-Control', immutable)
@@ -96,6 +97,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
   const routes = new Set([
     '/',
     '/lobby',
+    '/expedition',
     '/matchmaking',
     '/account',
     '/management',

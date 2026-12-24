@@ -1,11 +1,13 @@
 <script setup lang="ts">
+import { distribution } from '@/services/mediaDistribution'
 import { duration, date } from './statistics'
 import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
-import { computed, provide, onMounted } from 'vue'
+import { prepareAppOffline } from '@/services/offlineResources'
+import { computed, provide, onMounted, onUnmounted } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
@@ -28,6 +30,19 @@ import { useVoyageAudio } from './voyageAudio'
 import { useVoyageMedia } from './useVoyageMedia'
 import { journeyBackdrop } from './roadScene'
 import './expedition.css'
+
+if (
+  import.meta.env.PROD &&
+  import.meta.env.VITE_BROWSER_ONLY === '1' &&
+  import.meta.env.MODE === 'expedition-toy' &&
+  !distribution.indexDigest
+) {
+  onMounted(() => {
+    prepareAppOffline()
+    window.addEventListener('online', prepareAppOffline)
+  })
+  onUnmounted(() => window.removeEventListener('online', prepareAppOffline))
+}
 
 const debug =
   import.meta.env.DEV &&

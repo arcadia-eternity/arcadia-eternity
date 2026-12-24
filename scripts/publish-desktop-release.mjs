@@ -10,6 +10,7 @@ import {
   inspectDesktopReleaseTarget,
   releaseVersion,
 } from './desktop-release-assets.mjs'
+import { uploadGitHubAssets } from './publish-desktop-github.mjs'
 import { desktopR2Publisher } from './publish-desktop-r2.mjs'
 
 const {
@@ -31,41 +32,8 @@ const receiptPath = target => join(receiptDirectory, `${desktopReleaseTargetKey(
 const run = promisify(execFile)
 const github = async args => (await run('gh', args)).stdout.trim()
 
-async function uploadGitHubAssets(directory, assets) {
-  const selected = await github([
-    'release',
-    'view',
-    tag,
-    '--repo',
-    repository,
-    '--json',
-    'databaseId',
-    '--jq',
-    '.databaseId',
-  ])
-  if (selected !== releaseId) throw new Error('GitHub CLI selected a different desktop release')
-  const existing = JSON.parse(
-    await github(['api', `repos/${repository}/releases/${releaseId}/assets`, '--paginate', '--slurp']),
-  ).flat()
-  const pending = assets.filter(({ name, size, sha256 }) => {
-    const matches = existing.filter(asset => asset.name === name)
-    if (!matches.length) return true
-    if (matches.length !== 1 || matches[0].size !== size || matches[0].digest !== `sha256:${sha256}`)
-      throw new Error(`Existing GitHub desktop release asset differs: ${name}`)
-    return false
-  })
-  // Publish installers and blockmaps before making the update manifest visible.
-  for (const batch of [
-    pending.filter(asset => !asset.name.endsWith('.yml')),
-    pending.filter(asset => asset.name.endsWith('.yml')),
-  ]) {
-    if (batch.length)
-      await github(['release', 'upload', tag, '--repo', repository, ...batch.map(asset => join(directory, asset.name))])
-  }
-}
-
 async function publishAssets(directory, assets) {
-  const githubUpload = uploadGitHubAssets(directory, assets)
+  const githubUpload = uploadGitHubAssets(directory, assets, { github, repository, tag, releaseId })
   const r2Upload = mirror === 'true' && desktopR2Publisher().then(r2 => r2.upload(version, directory, assets))
   const results = await Promise.allSettled([githubUpload, r2Upload])
   const failures = results.flatMap(result => (result.status === 'rejected' ? [result.reason] : []))

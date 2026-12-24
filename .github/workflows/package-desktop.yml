@@ -105,6 +105,7 @@ jobs:
           sparse-checkout: |
             scripts/desktop-release-assets.mjs
             scripts/publish-desktop-release.mjs
+            scripts/publish-desktop-github.mjs
             scripts/publish-desktop-r2.mjs
             scripts/stage-released-base.mjs
           sparse-checkout-cone-mode: false
