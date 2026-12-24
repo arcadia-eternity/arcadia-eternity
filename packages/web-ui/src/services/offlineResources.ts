@@ -34,13 +34,13 @@ export async function saveOfflineResources(
   manifest: OfflineManifest,
   progress: (completed: number) => void,
 ): Promise<void> {
-  const estimate = await navigator.storage?.estimate?.()
-  if (estimate?.quota !== undefined && manifest.bytes > estimate.quota - (estimate.usage ?? 0)) {
-    throw new Error('浏览器空间不足，无法保存离线资源。请释放空间后重试；仍可直接开始本地对战。')
-  }
   const name = `${prefix()}${manifest.version}`
   const cache = await caches.open(name)
   const alreadyReady = Boolean(await cache.match(readyUrl()))
+  const estimate = await navigator.storage?.estimate?.()
+  if (!alreadyReady && estimate?.quota !== undefined && manifest.bytes > estimate.quota - (estimate.usage ?? 0)) {
+    throw new Error('浏览器空间不足，无法保存离线资源。请释放空间后重试；仍可直接开始本地对战。')
+  }
   try {
     if (!alreadyReady) {
       let completed = 0
@@ -58,7 +58,9 @@ export async function saveOfflineResources(
               const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(60_000) })
               if (!response.ok) throw new Error(`资源下载失败：${file.path} (${response.status})`)
               const data = await response.clone().arrayBuffer()
-              if (data.byteLength !== file.size) throw new Error('资源版本已更新，请刷新页面后重新保存。')
+              // Paired servers generate their own deployment settings.
+              if (file.path === 'arcadia-client.json') JSON.parse(new TextDecoder().decode(data))
+              else if (data.byteLength !== file.size) throw new Error('资源版本已更新，请刷新页面后重新保存。')
               await cache.put(url.href, response)
               progress(++completed)
             } catch (error) {
@@ -102,4 +104,19 @@ export async function saveOfflineResources(
     }
     throw error
   }
+}
+
+let preparing: Promise<void> | undefined
+
+export function prepareAppOffline() {
+  if (!offlineSupported() || !navigator.onLine) return
+  const save = async () => {
+    const manifest = await loadOfflineManifest()
+    await saveOfflineResources(manifest, () => {})
+  }
+  preparing ??= (navigator.locks ? navigator.locks.request(prefix(), save) : save())
+    .catch(error => console.warn('应用离线资源保存失败', error))
+    .finally(() => {
+      preparing = undefined
+    })
 }

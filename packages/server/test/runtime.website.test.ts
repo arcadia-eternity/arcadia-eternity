@@ -32,6 +32,7 @@ it('serves config and deep links while missing service/resource paths remain err
   const address = server.address() as { port: number }
   const base = `http://127.0.0.1:${address.port}`
   const script = 'export default ' + JSON.stringify('text'.repeat(500))
+  await mkdir(join(directory, 'expedition'))
   await mkdir(join(directory, 'assets'))
   await writeFile(join(directory, 'assets', 'room-A1b2C3d4.js'), script)
   const asset = `${base}/assets/room-A1b2C3d4.js`
@@ -54,6 +55,7 @@ it('serves config and deep links while missing service/resource paths remain err
   })
   for (const path of [
     '/',
+    '/expedition',
     '/management',
     '/management/',
     '/matchmaking',
@@ -69,6 +71,7 @@ it('serves config and deep links while missing service/resource paths remain err
     '/local-battle-reports/id/play',
   ]) {
     const response = await fetch(`${base}${path}`, { headers: { Accept: 'text/html' } })
+    expect(response.redirected, path).toBe(false)
     expect(response.status, path).toBe(200)
     expect(response.headers.get('cross-origin-opener-policy')).toBeNull()
     expect(response.headers.get('cross-origin-embedder-policy')).toBeNull()

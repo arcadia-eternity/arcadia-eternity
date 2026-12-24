@@ -13,6 +13,7 @@ test('offline builds exclude host configuration and stale worker output, retaini
       'index.html': '<html>game</html>',
       _headers: '/*\n  X-Frame-Options: DENY',
       _redirects: '/* /index.html 200',
+      '.DS_Store': 'host metadata',
       'offline-worker-old.js': 'stale',
       'offline-manifest.json': '{}',
       'assets/battle.js': 'console.log("game")',

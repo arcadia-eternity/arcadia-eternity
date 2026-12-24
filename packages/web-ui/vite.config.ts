@@ -146,6 +146,55 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     },
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
+      browserOnly && {
+        name: 'arcadia-web-app',
+        transformIndexHtml() {
+          return [
+            { tag: 'link', attrs: { rel: 'manifest', href: toy || staticMode ? './app.json' : '/app.json' } },
+            {
+              tag: 'link',
+              attrs: { rel: 'apple-touch-icon', href: toy || staticMode ? './app-192.png' : '/app-192.png' },
+            },
+            ...(!toy ? [{ tag: 'meta', attrs: { name: 'theme-color', content: '#092336' } }] : []),
+          ]
+        },
+        generateBundle() {
+          const icons = [192, 512].map(size => {
+            const src = `app-${size}.png`
+            const icon = toy
+              ? `./src/features/expedition/icons/${size}.png`
+              : size === 512
+                ? './electron/icon.png'
+                : './src/assets/app/192.png'
+            const source = readFileSync(new URL(icon, import.meta.url))
+            this.emitFile({ type: 'asset', fileName: src, source })
+            return { src, sizes: `${size}x${size}`, type: 'image/png' }
+          })
+          const start = toy ? './index.html' : './'
+          this.emitFile({
+            type: 'asset',
+            fileName: 'app.json',
+            source: JSON.stringify({
+              id: start,
+              name: toy ? '阿卡迪亚远征' : '阿卡迪亚：永恒之门',
+              short_name: toy ? '远征' : '灯泡',
+              lang: 'zh-CN',
+              start_url: start,
+              scope: './',
+              shortcuts: toy
+                ? []
+                : ['expedition', 'team-builder', 'local-battle'].map((path, i) => ({
+                    name: ['远征', '队伍编辑', '人机对战'][i],
+                    url: (staticMode ? './#/' : './') + path,
+                  })),
+              display: 'standalone',
+              theme_color: '#092336',
+              background_color: '#092336',
+              icons,
+            }),
+          })
+        },
+      },
       // Web and Toy share the same module-capable WebView baseline.
       browserOnly &&
         legacy({

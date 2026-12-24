@@ -111,6 +111,7 @@
             </span>
           </el-tag>
 
+          <el-button v-if="installPrompt" size="small" @click="installApp">安装应用</el-button>
           <el-button type="default" @click="showEditDialog = true" size="small">
             <el-icon><Setting /></el-icon>
             设置
@@ -257,6 +258,7 @@
               <span class="ml-2">游戏设置</span>
             </el-button>
 
+            <el-button v-if="installPrompt" class="w-full" size="small" @click="installApp">安装应用</el-button>
             <!-- 移动端版本信息 -->
             <div class="flex justify-center">
               <VersionInfo />
@@ -488,6 +490,9 @@
 </template>
 
 <script setup lang="ts">
+import { useWebApp } from './app/webApp'
+const { installPrompt, installApp } = useWebApp()
+
 import { ref, onMounted, computed, nextTick, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBreakpoints, breakpointsTailwind } from '@vueuse/core'
