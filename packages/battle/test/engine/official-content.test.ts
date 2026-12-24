@@ -807,6 +807,18 @@ async function officialFixture(recipe: FixtureRecipe, skills: string[]) {
   return { battle, actor, target, cast, giveMark, catalog }
 }
 
+it.each([true, false])('种子能量在命中结果为 %s 时均给使用者四层能量', async hit => {
+  const { battle, actor, target, cast } = await officialFixture(standard.arcadiaEnvironment, ['skill_zhongzinengliang'])
+  actor.currentRage = 100
+  const use = cast(0)
+  if (hit) use.setSureHit()
+  else use.setSureMiss(1001)
+  battle.phaseManager.run(new SkillPhase(use))
+  expect(use.hitResult).toBe(hit)
+  expect(actor.marks.find(mark => mark.baseId === 'mark_zhongzinengliang')?.stack).toBe(4)
+  expect(target.marks.some(mark => mark.baseId === 'mark_zhongzinengliang')).toBe(false)
+})
+
 it('引爆种子直接引爆寄生炸弹，不需要也不消耗种子能量', async () => {
   const { battle, actor, target, cast, giveMark } = await officialFixture(standard.arcadiaEnvironment, [
     'skill_yinbaozhongzi',
