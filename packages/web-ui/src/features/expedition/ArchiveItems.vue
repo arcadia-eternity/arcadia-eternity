@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, ref } from 'vue'
 import { Lock, Search } from '@element-plus/icons-vue'
 import {
@@ -92,7 +93,7 @@ const cards = computed(() => {
 })
 const count = computed(() => cards.value.filter(card => card.isUnlocked).length)
 const group = ref<Group>('relic')
-const query = ref('')
+const query = useExpeditionSearch()
 const shown = computed(() => {
   const q = query.value.trim().toLocaleLowerCase()
   return cards.value.filter(

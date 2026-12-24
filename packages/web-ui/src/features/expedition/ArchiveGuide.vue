@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
 import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import { Lock, Check, Search } from '@element-plus/icons-vue'
@@ -14,7 +15,7 @@ const data = useGameDataStore()
 const world = props.content.world!
 const guide = computed(() => collectionGuide(props.content, props.profile, skillName))
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
-const query = ref('')
+const query = useExpeditionSearch()
 const filter = ref('all')
 const element = ref('')
 const fee = ref('')
