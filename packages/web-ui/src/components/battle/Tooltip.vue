@@ -252,7 +252,7 @@ watch(showTooltip, (visible, _, onCleanup) => {
 })
 
 function pointerHover(event: PointerEvent, hovered: boolean) {
-  if (event.pointerType === 'touch' && battlePortal) return
+  if (event.pointerType === 'touch') return
   touch.value = false
   toggleTooltip(hovered)
 }

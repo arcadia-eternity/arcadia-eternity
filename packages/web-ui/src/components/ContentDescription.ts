@@ -60,7 +60,7 @@ const ContentDescription = defineComponent({
             if (props.depth >= 2) return h('span', appearance, name)
             return h(
               Tooltip,
-              { portal: true },
+              { portal: true, previewOnTap: true },
               {
                 trigger: () =>
                   h(
