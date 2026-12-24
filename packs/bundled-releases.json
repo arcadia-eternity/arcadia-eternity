@@ -1,6 +1,6 @@
 {
-  "packs/base": "data-pack-base-v7.4.3",
-  "packs/environment-default": "environment-default-v7.4.4",
-  "packs/environment-training-120": "environment-training-120-v7.4.4",
-  "packs/environment-random-battle": "environment-random-battle-v7.4.4"
+  "packs/base": "data-pack-base-v7.4.4",
+  "packs/environment-default": "environment-default-v7.4.5",
+  "packs/environment-training-120": "environment-training-120-v7.4.5",
+  "packs/environment-random-battle": "environment-random-battle-v7.4.5"
 }
