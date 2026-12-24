@@ -5,6 +5,7 @@ import { ref, nextTick, inject, watchEffect } from 'vue'
 import type { ExpeditionContent, Profile, Run } from '@arcadia-eternity/expedition'
 import StatisticsPage from './StatisticsPage.vue'
 import { Histogram, Collection, ArrowLeft } from '@element-plus/icons-vue'
+import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
 import ArchiveGuide from './ArchiveGuide.vue'
 import ArchiveItems from './ArchiveItems.vue'
 import { expeditionDeveloperMode } from './expeditionConsole'
@@ -25,7 +26,7 @@ watchEffect(cleanup => {
     reviewing.value = false
   })
 })
-const tab = ref<'species' | 'items'>('species')
+const tab = ref<'species' | 'items' | 'chart'>('species')
 const developerMode = inject(expeditionDeveloperMode, false)
 const dialog = ref<HTMLDialogElement>()
 async function open() {
@@ -69,8 +70,10 @@ async function open() {
           <nav aria-label="远征记录">
             <button :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
             <button :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
+            <button :aria-pressed="tab === 'chart'" @click="tab = 'chart'">属性克制表</button>
           </nav>
         </header>
+        <ExpeditionTypeChart v-if="tab === 'chart'" />
         <ArchiveGuide v-show="tab === 'species'" :profile="profile" :content="content" />
         <ArchiveItems
           v-if="tab === 'items'"

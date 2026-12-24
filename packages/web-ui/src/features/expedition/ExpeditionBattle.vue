@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import './archive.css'
+import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
@@ -102,6 +104,12 @@ const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
 const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
 const { flight, arm, play, done } = useCapsuleFlight()
+const chart = ref<HTMLDialogElement>()
+const chartOpen = ref(false)
+function openChart() {
+  chartOpen.value = true
+  chart.value?.showModal()
+}
 const opponentPet = computed(() => store.opponent && store.getPetById(store.opponent.activePet))
 const boss = computed(() => {
   if (!ready.value || !store.opponent || !store.battleState || !opponentPet.value) return undefined
@@ -312,6 +320,16 @@ onBeforeUnmount(() => {
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
         <progress v-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+        <button class="chart-open" aria-label="属性克制表" aria-haspopup="dialog" @click="openChart">克制表</button>
+        <Teleport to="body">
+          <dialog ref="chart" class="battle-theme field-book" aria-label="属性克制表" @close="chartOpen = false">
+            <header>
+              <button @click="chart?.close()">返回战斗</button>
+              <h1>属性克制表</h1>
+            </header>
+            <ExpeditionTypeChart v-if="chartOpen" :initial="opponentPet?.element" />
+          </dialog>
+        </Teleport>
       </div>
     </template>
     <template #commands="{ tab, actions, submit, close }">
@@ -363,12 +381,21 @@ onBeforeUnmount(() => {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.chart-open {
+  pointer-events: auto;
+  cursor: pointer;
+  border: 1px solid #648ba5;
+  border-radius: 6px;
+  color: #daefff;
+  padding: 2px 6px;
+  background: #12324b;
+}
 .expedition-progress small {
   color: #d2dce5;
 }
 .expedition-progress progress {
   appearance: none;
-  width: 100px;
+  width: 60px;
   height: 5px;
   overflow: hidden;
   border: 0;
