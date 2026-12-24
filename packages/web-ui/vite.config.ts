@@ -1,3 +1,4 @@
+import { VitePWA } from 'vite-plugin-pwa'
 import { battleWorkerBundle } from './scripts/battle-worker-bundle.ts'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
@@ -42,6 +43,7 @@ function buildCommitHash(): string {
 export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   const expedition = expeditionPlugin()
   const toy = mode === 'expedition-toy'
+  const start = toy ? './index.html' : './'
   const staticMode = process.env.VITE_STATIC_MODE === '1'
   const onlineStores = new Set(
     ['privateRoom', 'matchmaking'].map(name =>
@@ -147,10 +149,9 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     assetsInclude: ['**/*.swf'], // 确保SWF文件被识别为资源
     plugins: [
       browserOnly && {
-        name: 'arcadia-web-app',
+        name: 'arcadia-app-icons',
         transformIndexHtml() {
           return [
-            { tag: 'link', attrs: { rel: 'manifest', href: toy || staticMode ? './app.json' : '/app.json' } },
             {
               tag: 'link',
               attrs: { rel: 'apple-touch-icon', href: toy || staticMode ? './app-192.png' : '/app-192.png' },
@@ -159,7 +160,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
           ]
         },
         generateBundle() {
-          const icons = [192, 512].map(size => {
+          ;[192, 512].forEach(size => {
             const src = `app-${size}.png`
             const icon = toy
               ? `./src/features/expedition/icons/${size}.png`
@@ -168,33 +169,44 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
                 : './src/assets/app/192.png'
             const source = readFileSync(new URL(icon, import.meta.url))
             this.emitFile({ type: 'asset', fileName: src, source })
-            return { src, sizes: `${size}x${size}`, type: 'image/png' }
-          })
-          const start = toy ? './index.html' : './'
-          this.emitFile({
-            type: 'asset',
-            fileName: 'app.json',
-            source: JSON.stringify({
-              id: start,
-              name: toy ? '阿卡迪亚远征' : '阿卡迪亚：永恒之门',
-              short_name: toy ? '远征' : '灯泡',
-              lang: 'zh-CN',
-              start_url: start,
-              scope: './',
-              shortcuts: toy
-                ? []
-                : ['expedition', 'team-builder', 'local-battle'].map((path, i) => ({
-                    name: ['远征', '队伍编辑', '人机对战'][i],
-                    url: (staticMode ? './#/' : './') + path,
-                  })),
-              display: 'standalone',
-              theme_color: '#092336',
-              background_color: '#092336',
-              icons,
-            }),
           })
         },
       },
+      browserOnly &&
+        VitePWA({
+          strategies: 'injectManifest',
+          srcDir: 'src/app',
+          filename: 'sw.ts',
+          injectRegister: false,
+          includeManifestIcons: false,
+          manifestFilename: 'app.json',
+          manifest: {
+            id: start,
+            name: toy ? '阿卡迪亚远征' : '阿卡迪亚：永恒之门',
+            short_name: toy ? '远征' : '灯泡',
+            lang: 'zh-CN',
+            start_url: start,
+            scope: './',
+            shortcuts: toy
+              ? []
+              : ['expedition', 'team-builder', 'local-battle'].map((path, i) => ({
+                  name: ['远征', '队伍编辑', '人机对战'][i],
+                  url: (staticMode ? './#/' : './') + path,
+                })),
+            display: 'standalone',
+            theme_color: '#092336',
+            background_color: '#092336',
+            icons: [192, 512].map(size => ({ src: `app-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
+          },
+          integration: { closeBundleOrder: 'post' },
+          injectManifest: {
+            rollupFormat: 'iife',
+            maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
+            globPatterns: ['**/*.*'],
+            globIgnores: ['scripts/**', '**/*.map', 'arcadia-web-manifest.json', 'app.json', 'sw.js', 'offline-*'],
+            modifyURLPrefix: toy ? { 'toy.html': 'index.html' } : {},
+          },
+        }),
       // Web and Toy share the same module-capable WebView baseline.
       browserOnly &&
         legacy({

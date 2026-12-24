@@ -1,4 +1,3 @@
-import { buildOffline } from './build-offline.mjs'
 import { createHash } from 'node:crypto'
 import { readdir, readFile, writeFile, rename } from 'node:fs/promises'
 import { relative, join, sep } from 'node:path'
@@ -6,7 +5,6 @@ import { zipSync } from 'fflate'
 const offline = process.argv.includes('--offline')
 const dir = offline ? 'dist-toy-offline' : 'dist-toy'
 await rename(join(dir, 'toy.html'), join(dir, 'index.html'))
-if (!offline) await buildOffline(dir)
 const files = {}
 for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
   if (entry.isDirectory()) continue

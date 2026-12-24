@@ -30,7 +30,7 @@
     "verify:toy-offline": "node scripts/verify-toy-offline.mjs",
     "build:toy": "run-s build:deps build:toy-only",
     "build:toy-only": "vite build --mode expedition-toy && node scripts/package-toy.mjs",
-    "build-only": "vite build && node scripts/build-offline.mjs",
+    "build-only": "vite build",
     "build:desktop:renderer": "cross-env ARCADIA_DESKTOP_RENDERER=1 vite build",
     "type-check": "vue-tsc --build && vue-tsc --noEmit -p tsconfig.test.json && tsc -p tsconfig.electron.json",
     "lint:eslint": "eslint . --max-warnings 0",
@@ -153,7 +153,15 @@
     "vite-plugin-vue-devtools": "^8.2.1",
     "vitest": "catalog:",
     "vue-tsc": "^3.4.1",
-    "wait-on": "^9.5.1"
+    "wait-on": "^9.5.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "workbox-build": "^7.4.1",
+    "workbox-core": "^7.4.1",
+    "workbox-precaching": "^7.4.1",
+    "workbox-range-requests": "^7.4.1",
+    "workbox-routing": "^7.4.1",
+    "workbox-strategies": "^7.4.1",
+    "workbox-window": "^7.4.1"
   },
   "main": "electron/main.ts",
   "build": {

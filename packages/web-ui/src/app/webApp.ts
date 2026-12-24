@@ -1,6 +1,6 @@
 import { onMounted, onUnmounted, shallowRef } from 'vue'
 import { isStaticMode } from '@/utils/env'
-import { prepareAppOffline } from '@/services/offlineResources'
+import { prepareAppOffline } from '@/app/registerWorker'
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>

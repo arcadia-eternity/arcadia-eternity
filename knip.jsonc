@@ -16,6 +16,7 @@
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
+        "src/app/sw.ts",
         "src/features/expedition/toy.ts",
         "electron/*preload.cjs",
         "scripts/*.mjs",
