@@ -66,10 +66,10 @@ export class CondensateExchangeEffects {
         when: conditions.all(conditions.ownerIsActive, everyThirdTurn),
         apply: targets.ownerPet.apply(ops.addMark(condensate, { stack: 1 })),
       },
-      effect_mark_reduce_outgoing_damage_5_percent_per_vapor: {
+      effect_mark_increase_incoming_damage_5_percent_per_vapor: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
-        when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage),
-        apply: changeDamagePercent(sourceStack.map(stack => -5 * stack)),
+        when: conditions.all(conditions.selfBeDamaged, nonEffectStrikeDamage),
+        apply: changeDamagePercent(sourceStack.map(stack => 5 * stack)),
       },
       effect_mark_increase_outgoing_damage_10_percent_per_condensate: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],

@@ -11,7 +11,7 @@
     destroyable: true
     keepOnSwitchOut: true
   effect:
-    - effect_mark_reduce_outgoing_damage_5_percent_per_vapor
+    - effect_mark_increase_incoming_damage_5_percent_per_vapor
 - id: mark_zhengliushui
   config:
     duration: -1
