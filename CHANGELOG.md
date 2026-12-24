@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.13.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.12.0...arcadia-eternity-v7.13.0) (2026-12-24)
+
+
+### ✨ Features
+
+* **web:** make Arcadia installable and cache the web and Toy clients for offline play ([511f1be](https://github.com/arcadia-eternity/arcadia-eternity/commit/511f1be2c0f761c9d5eb5e4f9fc002cf39a4feed))
+
 ## [7.12.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.11.7...arcadia-eternity-v7.12.0) (2026-12-23)
 
 
