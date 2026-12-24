@@ -1,7 +1,9 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { Journey, Member } from '../run/state'
+import type { ExpeditionContent } from '../content'
 import type { Reward } from '../rewards/catalog'
 import { ordinaryMoves } from '../world/roster'
+import { growthReport } from '../run/report'
 import { selectLoadout } from '../world/slots'
 
 // ItemConfig 200301–305, 200308–312, 200331–333, 200352, 200360,
@@ -74,7 +76,14 @@ function eligible(chip: Chip, m: Member) {
   return m.level >= chip.level && chip.from.includes(m.species)
 }
 
-function change(index: ContentIndex, nameOf: (id: string) => string, c: Journey, key: string, chip: Chip) {
+function change(
+  index: ContentIndex,
+  nameOf: (id: string) => string,
+  c: Journey,
+  key: string,
+  chip: Chip,
+  content?: ExpeditionContent,
+) {
   const m = c.run.team.find(p => p.id === key)
   if (!m || !eligible(chip, m)) throw Error('Unavailable evolution chip')
   const form = index.getSpecies(chip.to)
@@ -110,7 +119,33 @@ function change(index: ContentIndex, nameOf: (id: string) => string, c: Journey,
     blessing: undefined,
     emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
   }
-  return { ...c, run: { ...c.run, team: c.run.team.map(p => (p.id === key ? evolved : p)) } }
+  const report = c.run.report
+  const nextReport =
+    c.run.slotRules && content
+      ? {
+          income: report?.income ?? 0,
+          tickets: report?.tickets ?? {},
+          hatched: report?.hatched ?? [],
+          growth: [
+            ...(report?.growth.filter(row => row.member !== key) ?? []),
+            growthReport(
+              content,
+              m,
+              evolved,
+              report?.growth.find(row => row.member === key),
+            ),
+          ],
+          ...(report?.items && { items: report.items }),
+        }
+      : report
+  return {
+    ...c,
+    run: {
+      ...c.run,
+      team: c.run.team.map(p => (p.id === key ? evolved : p)),
+      ...(nextReport && { report: nextReport }),
+    },
+  }
 }
 
 export type ChipLevels = ReadonlyMap<string, { from: string; level: number }>
@@ -146,6 +181,6 @@ export function chipRewards(index: ContentIndex, nameOf: (species: string) => st
     title: chip.stone + '之芯 · ' + nameOf(chip.to),
     detail: chip.to === 'pet_yite' ? '恢复原形 · 保留培养与招式改造' : '立即进化',
     targets: run => run.team.filter(m => eligible(chip, m)).map(m => m.id),
-    apply: (c, target) => change(index, nameOf, c, target, chip),
+    apply: (c, target, _benefits, content) => change(index, nameOf, c, target, chip, content),
   }))
 }
