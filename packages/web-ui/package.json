@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "7.14.1",
+  "version": "7.14.2",
   "private": true,
   "type": "module",
   "repository": {
@@ -128,7 +128,7 @@
     "@vitest/coverage-v8": "5.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/eslint-config-typescript": "^14.9.0",
-    "@vue/test-utils": "^2.5.1",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "cross-env": "^10.1.0",
     "electron": "^45.2.3",

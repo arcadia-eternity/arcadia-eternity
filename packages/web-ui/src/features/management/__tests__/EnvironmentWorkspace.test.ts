@@ -527,7 +527,7 @@ it('previews group inheritance and a single exception and saves only explicit ch
   expect(section.text()).not.toContain('500 → 550')
   expect(section.get('[role="status"]').text()).toContain('当前 589 · 跟随 120 资质')
   await page.get('form.environment-editor').trigger('submit')
-  const [saved] = page.emitted('save')![0]! as [ManagedEnvironment['document']]
+  const [saved] = page.emitted('save')![0]!
   expect(saved.rules.skillParameters).toEqual({ profile: 'base:120' })
   expect(draft.document.rules.skillParameters).toBeUndefined()
 })
@@ -699,7 +699,7 @@ it('makes the prepared profile, table and learning rules directly editable', asy
   expect(field('二代性格资格').getComponent(ElSelect).props('modelValue')).toBe('all')
   expect(field('遗传资格').getComponent(ElSelect).props('modelValue')).toBe('species')
   await page.get('form.environment-editor').trigger('submit')
-  const [saved] = page.emitted('save')![0]! as [ManagedEnvironment['document']]
+  const [saved] = page.emitted('save')![0]!
   expect(saved.rules.learnsetAdjustments).toEqual(draft.document.rules.learnsetAdjustments)
   expect(saved.rules.skillParameters?.profile).toBeUndefined()
   expect(saved.rules.matchups?.table).toBeUndefined()
@@ -762,7 +762,7 @@ it('preserves named collection references when editing a constraint', async () =
   expect(collection.props('modelValue')).toEqual(['cup:ice'])
   await button(page, '应用组合规则').trigger('click')
   await page.get('form.environment-editor').trigger('submit')
-  const [saved] = page.emitted('save')![0]! as [ManagedEnvironment['document']]
+  const [saved] = page.emitted('save')![0]!
   expect(saved.rules.constraints?.[0]?.allOf).toEqual(draft.document.rules.constraints![0]!.allOf)
   expect(saved.rules.collections).toEqual(draft.document.rules.collections)
 })

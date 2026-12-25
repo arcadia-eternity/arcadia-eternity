@@ -32,6 +32,9 @@ registerRoute(
       : [/\/(?:index\.html)?(?:\?|$)/],
   }),
 )
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()
+})
 clientsClaim()
 self.addEventListener('activate', event => {
   // Remove the previous manual cache only after the replacement installed successfully.

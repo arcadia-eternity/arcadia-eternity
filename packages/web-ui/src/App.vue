@@ -465,6 +465,9 @@
     <div v-if="profileStatus === 'blocked' && $route.name !== 'Profile'" role="alert" class="p-4 bg-amber-50">
       {{ profileFailure }} <router-link to="/profile">查看个人资料</router-link>
     </div>
+    <div v-if="updateReady && $route.name !== 'Battle'" class="fixed bottom-4 right-4 z-50">
+      <el-button type="primary" @click="applyUpdate">新版本可用，刷新更新</el-button>
+    </div>
     <OfflineResources v-if="isStaticMode && $route.name !== 'Management'" />
 
     <main class="flex-1 min-h-0 overflow-auto relative">
@@ -495,6 +498,7 @@ const { installPrompt, installApp } = useWebApp()
 
 import { ref, onMounted, computed, nextTick, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { applyAppUpdate, subscribeToAppUpdate } from '@/app/registerWorker'
 import { useBreakpoints, breakpointsTailwind } from '@vueuse/core'
 import { useBattleClientStore } from './stores/battleClient'
 import { useGameDataStore } from './stores/gameData'
@@ -552,6 +556,15 @@ watch(
 onMounted(() => window.addEventListener('management-session-changed', checkManagementAccess))
 onUnmounted(() => window.removeEventListener('management-session-changed', checkManagementAccess))
 const router = useRouter()
+const updateReady = ref(false)
+let stopUpdateSubscription: (() => void) | undefined
+const applyUpdate = () => applyAppUpdate()
+onMounted(() => {
+  stopUpdateSubscription = subscribeToAppUpdate(ready => {
+    updateReady.value = ready
+  })
+})
+onUnmounted(() => stopUpdateSubscription?.())
 const dataStore = useGameDataStore()
 const resourceStore = useResourceStore()
 const playerStore = usePlayerStore()

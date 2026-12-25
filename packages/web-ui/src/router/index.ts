@@ -292,6 +292,11 @@ const router = createRouter({
 
 // 全局路由守卫
 router.beforeEach(battleGuard)
+router.afterEach((to, from) => {
+  if (from.name === 'Battle' && to.name !== 'Battle') {
+    void import('@/app/registerWorker').then(({ applyAppUpdateAfterBattle }) => applyAppUpdateAfterBattle())
+  }
+})
 
 // 动态设置页面标题
 router.afterEach(to => {
