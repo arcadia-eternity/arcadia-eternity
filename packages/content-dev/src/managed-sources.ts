@@ -5,11 +5,10 @@ import { mkdir, open, readdir, lstat, realpath, rename, rm, writeFile } from 'no
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { promisify } from 'node:util'
 import type { Readable } from 'node:stream'
-import { Parser } from 'tar'
-import type { ReadEntry } from 'tar'
+import { entries } from 'tar'
 import yauzl from 'yauzl'
 import type { Entry as ZipEntry, ZipFile } from 'yauzl'
-import { errorCode, errorMessage, isRecord } from './types.ts'
+import { errorCode, isRecord } from './types.ts'
 
 export type ManagedSource =
   | { kind: 'archive'; file: string }
@@ -164,65 +163,44 @@ export async function tarFileMap(file: string | Readable, options: BoundedOption
 
 export async function tarFiles(file: string | Readable, options: BoundedOptions): Promise<SourceFile[]> {
   const output = boundedFiles(options)
-  await new Promise<void>((resolve, reject) => {
-    const input = typeof file === 'string' ? createReadStream(file) : file
-    const parser = new Parser({ strict: true, maxMetaEntrySize: 64 * 1024, maxDecompressionRatio: 1000 })
-    let failed = false
-    const stop = (error: unknown) => {
-      if (failed) return
-      failed = true
-      options.signal.removeEventListener('abort', abort)
-      input.destroy()
-      parser.abort(error instanceof Error ? error : new Error(errorMessage(error)))
-      reject(error)
-    }
-    const abort = () => stop(options.signal.reason ?? fail('SOURCE_CANCELLED'))
-    options.signal.addEventListener('abort', abort, { once: true })
-    parser.on('entry', (entry: ReadEntry) => {
-      try {
-        if (entry.type === 'Directory' && ['.', './'].includes(entry.path)) {
-          entry.resume()
-          return
-        }
-        const name = safePath(entry.path)
-        if (entry.type === 'Directory') {
-          output.directory(name)
-          entry.resume()
-          return
-        }
-        if (!['File', 'OldFile', 'ContiguousFile'].includes(entry.type)) throw fail('SOURCE_LINK_FORBIDDEN')
-        output.checkSize(entry.size)
-        const chunks: Buffer[] = []
-        let size = 0
-        entry.on('data', (chunk: Buffer) => {
-          if (failed) return
-          size += chunk.length
-          if (size > entry.size || size > options.maxBytes) return stop(fail('SOURCE_LIMIT'))
-          chunks.push(Buffer.from(chunk))
-        })
-        entry.on('end', () => {
-          if (failed) return
-          try {
-            if (size !== entry.size) throw fail('SOURCE_SIZE_CHANGED')
-            output.add(name, Buffer.concat(chunks, size))
-          } catch (error) {
-            stop(error)
-          }
-        })
-        entry.on('error', stop)
-        entry.resume()
-      } catch (error) {
-        stop(error)
+  const { signal } = options
+  signal.throwIfAborted()
+  const input = typeof file === 'string' ? createReadStream(file) : file
+  const abort = () => input.destroy()
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    for await (const entry of entries(input, {
+      strict: true,
+      maxMetaEntrySize: 64 * 1024,
+      maxDecompressionRatio: 1000,
+    })) {
+      signal.throwIfAborted()
+      if (entry.type === 'Directory' && ['.', './'].includes(entry.path)) continue
+      const name = safePath(entry.path)
+      if (entry.type === 'Directory') {
+        output.directory(name)
+        continue
       }
-    })
-    input.on('error', stop)
-    parser.on('error', stop)
-    parser.on('end', () => {
-      options.signal.removeEventListener('abort', abort)
-      if (!failed) resolve()
-    })
-    input.pipe(parser)
-  })
+      if (!['File', 'OldFile', 'ContiguousFile'].includes(entry.type)) throw fail('SOURCE_LINK_FORBIDDEN')
+      output.checkSize(entry.size)
+      const chunks: Buffer[] = []
+      let size = 0
+      for await (const chunk of entry.body) {
+        size += chunk.length
+        if (size > entry.size || size > options.maxBytes) throw fail('SOURCE_LIMIT')
+        chunks.push(Buffer.from(chunk))
+      }
+      if (size !== entry.size) throw fail('SOURCE_SIZE_CHANGED')
+      output.add(name, Buffer.concat(chunks, size))
+    }
+    signal.throwIfAborted()
+  } catch (error) {
+    signal.throwIfAborted()
+    throw error
+  } finally {
+    signal.removeEventListener('abort', abort)
+    input.destroy()
+  }
   return output.files
 }
 async function zipFiles(file: string, options: BoundedOptions): Promise<SourceFile[]> {

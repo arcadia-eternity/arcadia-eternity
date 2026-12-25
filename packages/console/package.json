@@ -30,7 +30,7 @@
     "i18next-fs-backend": "^2.6.10",
     "jsondiffpatch": "catalog:",
     "marked": "^18.2.0",
-    "marked-terminal": "^8.0.0"
+    "marked-terminal": "^8.0.4"
   },
   "devDependencies": {
     "@types/node": "catalog:"
