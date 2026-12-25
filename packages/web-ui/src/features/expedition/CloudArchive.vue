@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
 import { pauseForRollback, inspectSync } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
+import { parseSaveFile, serializeSaveFile } from './saveFile'
 
 const props = defineProps<{
   content: ExpeditionContent
@@ -22,12 +23,14 @@ const emit = defineEmits<{ restored: [save: Checkpoint]; manual: [active: boolea
 const toy = import.meta.env.MODE === 'expedition-toy'
 const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
+const fileInput = ref<HTMLInputElement>()
 const busy = ref(false)
 const message = ref('')
 const refresh = inject(recheckToyAccount, undefined)
 const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
 const action = ref<'upload' | 'download' | 'migrate' | 'merge'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSync>>>()
+const fileCandidate = shallowRef<Awaited<ReturnType<typeof readCheckpoint>>>()
 let controller: AbortController | undefined
 const history = shallowRef<Awaited<ReturnType<typeof toyHistory>>>()
 const selected = shallowRef<Awaited<ReturnType<typeof toyHistory>>[number]>()
@@ -35,6 +38,7 @@ const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
   history.value = undefined
   selected.value = undefined
+  fileCandidate.value = undefined
   controller?.abort()
   emit('manual', false)
   guest.value = undefined
@@ -134,7 +138,21 @@ async function confirm() {
   if (!signal || busy.value) return
   busy.value = true
   try {
-    if (selected.value) {
+    if (fileCandidate.value) {
+      const candidate = fileCandidate.value
+      const saved = await commitCheckpoint(
+        props.store,
+        props.content,
+        props.local,
+        candidate.save.campaign,
+        candidate.save.battle,
+        candidate.save.parked ?? null,
+        'download',
+      )
+      signal.throwIfAborted()
+      emit('restored', saved)
+      message.value = '已导入存档文件'
+    } else if (selected.value) {
       const { save } = selected.value
       pauseForRollback(props.store)
       const saved = await commitCheckpoint(
@@ -179,10 +197,43 @@ async function confirm() {
       busy.value = false
       history.value = undefined
       selected.value = undefined
+      fileCandidate.value = undefined
       action.value = undefined
       slot.value = undefined
       guest.value = undefined
     }
+  }
+}
+
+function exportLocal() {
+  const blob = new Blob([serializeSaveFile(props.local)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `arcadia-expedition-${new Date().toISOString().slice(0, 10)}.json`
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function chooseImport() {
+  if (!busy.value) fileInput.value?.click()
+}
+
+async function importFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || busy.value) return
+  busy.value = true
+  message.value = ''
+  fileCandidate.value = undefined
+  try {
+    if (file.size > 32 * 1024 * 1024) throw Error('文件过大')
+    fileCandidate.value = parseSaveFile(props.content, await file.text())
+  } catch {
+    message.value = '无法读取存档文件'
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -213,6 +264,13 @@ async function confirm() {
       <footer>
         <button @click="selected = undefined">取消</button>
         <button @click="confirm">确认恢复</button>
+      </footer>
+    </template>
+    <template v-else-if="fileCandidate">
+      <p>导入文件将替换本机进度、历史和探索存档。{{ migrationWarning(fileCandidate.losses) }}</p>
+      <footer>
+        <button @click="fileCandidate = undefined">取消</button>
+        <button @click="confirm">确认导入</button>
       </footer>
     </template>
     <template v-else-if="history">
@@ -259,8 +317,10 @@ async function confirm() {
         </template>
         <span v-else>暂无存档</span>
       </section>
-      <p v-if="action === 'download'">将覆盖本机的收藏、履历和所有探索存档。{{ migrationWarning(slot.losses) }}</p>
-      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、履历和所有探索存档。</p>
+      <p v-if="action === 'download'">
+        将恢复云端的收藏、统计进度和探索存档，本机历史会保留。{{ migrationWarning(slot.losses) }}
+      </p>
+      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、统计进度和探索存档。</p>
       <p v-else-if="action === 'merge'">合并后将自动同步到云端。</p>
       <footer v-if="action">
         <button @click="action = undefined">取消</button>
@@ -283,6 +343,11 @@ async function confirm() {
       本机历史
     </button>
     <button v-if="!action && !selected && (!busy || !slot)" class="close" @click="close">关闭</button>
+    <footer v-if="!busy && !selected && !fileCandidate && !action && !history" class="file-actions">
+      <button @click="exportLocal">导出本机存档</button>
+      <button @click="chooseImport">导入存档文件</button>
+    </footer>
+    <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
   </dialog>
 </template>
 <style scoped>

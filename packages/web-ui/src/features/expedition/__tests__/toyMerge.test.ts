@@ -69,3 +69,31 @@ it('does not double spend shared inventory, combine different seeds or erase dis
   b.campaign.profile.itemDiscoveries = []
   expect(mergeToy(content, base, a, b)).toBeUndefined()
 })
+it('does not treat local-only expedition history as a competing Toy branch', () => {
+  const base = fixture()
+  const team = base.campaign.run!.team
+  base.campaign.run = null
+  delete base.battle
+  delete base.parked
+  base.campaign.profile.history = []
+  const local = structuredClone(base)
+  const remote = structuredClone(base)
+  local.campaign.profile.history = [
+    {
+      serial: 0,
+      seed: 'local-history',
+      story: 'joseph',
+      path: [],
+      wins: 0,
+      cleared: false,
+      team,
+      starters: ['dilan'],
+      relics: {},
+    },
+  ]
+  remote.campaign.profile.itemDiscoveries = ['remote-discovery']
+
+  const result = mergeToy(content, base, local, remote)
+  expect(result?.campaign.profile.itemDiscoveries).toEqual(['remote-discovery'])
+  expect(result?.campaign.profile.history).toEqual(local.campaign.profile.history)
+})
