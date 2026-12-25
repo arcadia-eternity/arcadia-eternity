@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.14.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.1...arcadia-eternity-v7.14.2) (2026-12-25)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** shard Toy cloud saves ([494a4d0](https://github.com/arcadia-eternity/arcadia-eternity/commit/494a4d09e4e9417e8486a0cd9df89f4d7dbddfcf))
+* **expedition:** surface Toy cloud write errors ([cedbc2d](https://github.com/arcadia-eternity/arcadia-eternity/commit/cedbc2d7e145f730e22eafc1dfb506c7a8b25434))
+* **web:** apply service worker updates safely ([5135331](https://github.com/arcadia-eternity/arcadia-eternity/commit/51353311cf4c1c7287e95b4e0c26de0ad6e35bfe))
+
 ## [7.14.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.0...arcadia-eternity-v7.14.1) (2026-12-24)
 
 
