@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.14.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.2...arcadia-eternity-v7.14.3) (2026-12-25)
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** omit archive history from cloud saves ([ed1bcb0](https://github.com/arcadia-eternity/arcadia-eternity/commit/ed1bcb0620df695208e35ad77ce9a6af0edb33b1))
+
 ## [7.14.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.1...arcadia-eternity-v7.14.2) (2026-12-25)
 
 
