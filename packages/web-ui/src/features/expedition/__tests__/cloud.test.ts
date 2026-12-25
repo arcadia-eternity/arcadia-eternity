@@ -182,6 +182,14 @@ it('refuses a guest or another Toy owner and invalidates an inspected download w
   expect(host.write).toHaveBeenCalledTimes(1)
 })
 
+it('shows the Toy host write rejection message and code', async () => {
+  const host = toyFixture()
+  host.write.mockRejectedValueOnce({ type: 'http_error', code: 40301, message: '云存储写入权限不足' })
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await expect(slot.write(null, 'payload')).rejects.toThrow('Toy 云存储写入失败 (40301)：云存储写入权限不足')
+  expect(host.write).toHaveBeenCalledTimes(1)
+})
+
 it('checks Toy identity on completion and does not retry uncertain or mismatched writes', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)

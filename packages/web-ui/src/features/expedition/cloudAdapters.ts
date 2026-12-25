@@ -72,8 +72,7 @@ export interface ToyStorage {
   setCloudStorage(items: Record<string, string>): Promise<void>
 }
 const key = 'arcadia_expedition_v1'
-// Retry only explicit quota rejections. A transport failure may have
-// committed a write already, so leave recovery to a fresh slot inspection.
+// Retry only explicit quota rejections. Preserve host error details for other failures.
 async function withQuotaBackoff<T>(operation: () => Promise<T>, signal: AbortSignal, attempt = 0): Promise<T> {
   signal.throwIfAborted()
   try {
@@ -98,6 +97,14 @@ async function withQuotaBackoff<T>(operation: () => Promise<T>, signal: AbortSig
     })
     return withQuotaBackoff(operation, signal, attempt + 1)
   }
+}
+
+function hostWriteError(error: unknown) {
+  if (!error || typeof error !== 'object') return error
+  const detail = error as { message?: unknown; msg?: unknown; code?: unknown }
+  const message = typeof detail.message === 'string' ? detail.message : typeof detail.msg === 'string' ? detail.msg : ''
+  const code = detail.code === undefined ? '' : ` (${String(detail.code)})`
+  return message ? Error(`Toy 云存储写入失败${code}：${message}`) : error
 }
 
 // Toy SDK calls do not accept AbortSignal. Bound each individual call rather than
@@ -175,7 +182,11 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         const items = { [key]: JSON.stringify(value) }
         await checkLocal?.()
         await check()
-        await callHost(sdk, signal, () => sdk.setCloudStorage(items))
+        try {
+          await callHost(sdk, signal, () => sdk.setCloudStorage(items))
+        } catch (error) {
+          throw hostWriteError(error)
+        }
         return value
       }, signal)
       checkRecord(written, await read())
