@@ -77,6 +77,26 @@ async function encode(cp: Checkpoint) {
   return cp.owner.platform + '1.' + btoa(binary)
 }
 
+function cloudCheckpoint(cp: Checkpoint): Checkpoint {
+  return {
+    ...cp,
+    sequence: 0,
+    campaign: {
+      ...cp.campaign,
+      profile: { ...cp.campaign.profile, history: [] },
+    },
+  }
+}
+
+function combineHistory(
+  local: Checkpoint['campaign']['profile']['history'],
+  remote: Checkpoint['campaign']['profile']['history'],
+) {
+  const records = new Map(local.map(record => [record.serial, record]))
+  for (const record of remote) if (!records.has(record.serial)) records.set(record.serial, record)
+  return [...records.values()].sort((a, b) => b.serial - a.serial)
+}
+
 export async function decode(content: ExpeditionContent, owner: Owner, payload: string) {
   const prefix = owner.platform + '1.'
   if (!payload.startsWith(prefix)) throw Error('存档平台不匹配')
@@ -106,6 +126,7 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
   const record = await slot.read()
   const loaded = record && (await decode(content, slot.owner, record.payload))
   const remote = loaded?.save ?? null
+  const localFingerprint = sha256Hex(await encode(cloudCheckpoint({ ...source, owner: slot.owner })))
   await slot.check()
   return {
     revision: record?.revision ?? 0,
@@ -115,8 +136,9 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
     updatedAt: record?.updatedAt,
     payload: record?.payload,
     ancestors: record?.ancestors,
+    localFingerprint,
     async upload(extend = false) {
-      const payload = await encode({ ...source, owner: slot.owner })
+      const payload = await encode(cloudCheckpoint({ ...source, owner: slot.owner }))
       const checkLocal = async () => {
         const latest = readCheckpoint(content, store.owner, await store.read()).save
         if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
@@ -132,9 +154,24 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
       beforeCommit?.()
       // After the local CAS succeeds, a network failure cannot roll it back.
       // The mounted view owns this exact account and ignores aborted sessions.
-      if (merged)
-        return commitCheckpoint(store, content, source, merged.campaign, merged.battle, merged.parked ?? null, 'merge')
-      return commitCheckpoint(store, content, source, remote.campaign, remote.battle, remote.parked ?? null, 'download')
+      if (merged) {
+        const campaign = {
+          ...merged.campaign,
+          profile: {
+            ...merged.campaign.profile,
+            history: combineHistory(source.campaign.profile.history, merged.campaign.profile.history),
+          },
+        }
+        return commitCheckpoint(store, content, source, campaign, merged.battle, merged.parked ?? null, 'merge')
+      }
+      const campaign = {
+        ...remote.campaign,
+        profile: {
+          ...remote.campaign.profile,
+          history: combineHistory(source.campaign.profile.history, remote.campaign.profile.history),
+        },
+      }
+      return commitCheckpoint(store, content, source, campaign, remote.battle, remote.parked ?? null, 'download')
     },
   }
 }

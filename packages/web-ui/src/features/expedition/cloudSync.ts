@@ -25,7 +25,7 @@ export async function inspectSync(
   const key = syncKey(store)
   const account = slot.owner.account
   const current = await inspectSlot(content, store, local, slot)
-  const { remote, revision, fingerprint } = current
+  const { remote, revision, fingerprint, localFingerprint } = current
   let base: (Base & { rollback?: boolean }) | undefined
   try {
     base = JSON.parse((storage ?? localStorage).getItem(key) ?? 'null')
@@ -64,15 +64,21 @@ export async function inspectSync(
       return store.owner.platform === 'toy' ? 'upload' : 'unbound'
     }
     if (current.losses.length) return 'conflict'
-    const state = (cp: Checkpoint) => JSON.stringify([cp.campaign, cp.battle, cp.parked])
+    const cloudState = (cp: Checkpoint) =>
+      JSON.stringify([{ ...cp.campaign, profile: { ...cp.campaign.profile, history: [] } }, cp.battle, cp.parked])
     if (!base) {
       if (local.sequence === 0 && !local.campaign.attempts && !local.campaign.profile.serial) return 'download'
-      return state(local) === state(remote) ? 'equal' : 'conflict'
+      return cloudState(local) === cloudState(remote) ? 'equal' : 'conflict'
     }
-    const changed = local.sequence !== base.sequence
+    const changed = localFingerprint !== base.fingerprint
     if (base.revision === revision && base.fingerprint === fingerprint) return changed ? 'upload' : 'idle'
     // Toy may persist a write even when its acknowledgement or readback times out.
-    if (store.owner.platform === 'toy' && changed && revision > base.revision && state(local) === state(remote))
+    if (
+      store.owner.platform === 'toy' &&
+      changed &&
+      revision > base.revision &&
+      cloudState(local) === cloudState(remote)
+    )
       return 'equal'
     return !changed && revision > base.revision ? 'download' : 'conflict'
   }

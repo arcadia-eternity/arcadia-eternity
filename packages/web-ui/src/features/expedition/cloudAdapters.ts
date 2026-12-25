@@ -339,7 +339,12 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         const stageKeyCount =
           otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + activeChunkKeys + chunks.length
         const nextStageKeyCount = otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + chunks.length * 2
-        if (Math.max(stageKeyCount, nextStageKeyCount) > maxStorageKeys) throw Error('云存档空间不足，当前云档未更改')
+        const requiredKeyCount = Math.max(stageKeyCount, nextStageKeyCount)
+        if (requiredKeyCount > maxStorageKeys) {
+          throw Error(
+            `云存档空间不足，当前云档未更改（现有 ${Object.keys(current.storage).length} 项，旧档 ${activeChunkKeys} 个分片，新档 ${chunks.length} 个分片，替换峰值 ${stageKeyCount} 项，后续更新预留 ${nextStageKeyCount} 项，上限 ${maxStorageKeys} 项）`,
+          )
+        }
         await checkLocal?.()
         await check()
         try {

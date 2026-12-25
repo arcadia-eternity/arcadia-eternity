@@ -3,8 +3,10 @@ import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
   collect,
+  createMember,
   createHatchery,
   commitCheckpoint,
+  historyRecord,
   newProfile,
   type Checkpoint,
   type SaveStore,
@@ -12,6 +14,7 @@ import {
 import { content } from '../../../../../expedition/test/base'
 import { inspectSync, pauseForRollback } from '../cloudSync'
 import { inspectSlot } from '../cloud'
+import { parseSaveFile, serializeSaveFile } from '../saveFile'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
 
 async function device(account: string, platform: 'toy' | 'lamp' = 'toy', seed = account, game = content) {
@@ -172,6 +175,13 @@ function toyFixture() {
   }
 }
 
+it('round-trips a complete checkpoint through the manual JSON file format', async () => {
+  const { local } = await device('file-owner')
+  const text = serializeSaveFile(local)
+  expect(parseSaveFile(content, text)).toEqual({ save: local, losses: [] })
+  expect(() => parseSaveFile(content, '{')).toThrow()
+})
+
 it('round-trips Toy cloud saves larger than one value and accepts the legacy record format', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
@@ -188,6 +198,82 @@ it('round-trips Toy cloud saves larger than one value and accepts the legacy rec
   expect(await slot.read()).toEqual(legacy)
   await slot.write(legacy, 'toy1.migrated')
   expect(await slot.read()).toMatchObject({ revision: 5, payload: 'toy1.migrated' })
+})
+
+it('keeps detailed expedition history local while syncing progress and avoids history-only cloud writes', async () => {
+  const archivedRun = (seed: string) =>
+    historyRecord.parse({
+      serial: 0,
+      seed,
+      story: 'joseph',
+      path: [],
+      wins: 0,
+      cleared: false,
+      team: [
+        createMember(content, 'archived-history-member', {
+          name: '迪兰',
+          species: 'pet_dilan',
+          level: 5,
+          nature: 'Hardy',
+          skills: ['skill_paida'],
+          ivs: individualValueSpread(20),
+        }),
+      ],
+      starters: ['dilan'],
+      relics: {},
+    })
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const source = await device(slot.owner.account)
+  const sourceProfile = collect(
+    content,
+    newProfile('history-source'),
+    { family: 'dilan', nature: 'Hardy', ivs: individualValueSpread(20) },
+    'starter',
+  )
+  sourceProfile.wins = 17
+  sourceProfile.history = [archivedRun('source-history')]
+  source.local = await commitCheckpoint(source.store, content, source.local, {
+    profile: sourceProfile,
+    attempts: 1,
+    run: null,
+  })
+  const storage = syncMetadata()
+  const inspect = () => inspectSync(content, source.store, source.local, slot, storage)
+  await (await inspect()).upload()
+
+  const remote = await slot.read()
+  const decoded = await (await import('../cloud')).decode(content, slot.owner, remote!.payload)
+  expect(decoded.save.campaign.profile.history).toEqual([])
+  expect(decoded.save.campaign.profile.wins).toBe(17)
+
+  const localHistoryEdit = {
+    ...sourceProfile,
+    history: [archivedRun('edited-local-history')],
+  }
+  source.local = await commitCheckpoint(source.store, content, source.local, {
+    ...source.local.campaign,
+    profile: localHistoryEdit,
+  })
+  expect((await inspect()).decision).toBe('idle')
+  expect(host.write).toHaveBeenCalledTimes(2)
+
+  const receiver = await device(slot.owner.account, 'toy', 'receiver')
+  const receiverProfile = collect(
+    content,
+    newProfile('receiver-history'),
+    { family: 'dilan', nature: 'Hardy', ivs: individualValueSpread(20) },
+    'starter',
+  )
+  receiverProfile.history = [archivedRun('receiver-local-history')]
+  receiver.local = await commitCheckpoint(receiver.store, content, receiver.local, {
+    profile: receiverProfile,
+    attempts: 1,
+    run: null,
+  })
+  const downloaded = await (await inspectSlot(content, receiver.store, receiver.local, slot)).download()
+  expect(downloaded.campaign.profile.wins).toBe(17)
+  expect(downloaded.campaign.profile.history.map(record => record.seed)).toEqual(['receiver-local-history'])
 })
 
 it('keeps the committed Toy save readable when staging a replacement fails', async () => {
@@ -291,7 +377,9 @@ it('checks Toy key capacity before staging and leaves existing cloud entries unt
   const host = toyFixture()
   for (let index = 0; index < 128; index++) host.records[`OTHER_${index}`] = 'reserved'
   const slot = await toyCloud(host.sdk, new AbortController().signal)
-  await expect(slot.write(null, 'toy1.payload')).rejects.toThrow('云存档空间不足')
+  await expect(slot.write(null, 'toy1.payload')).rejects.toThrow(
+    '云存档空间不足，当前云档未更改（现有 128 项，旧档 0 个分片，新档 1 个分片，替换峰值 129 项，后续更新预留 130 项，上限 128 项）',
+  )
   expect(host.write).not.toHaveBeenCalled()
   expect(host.remove).not.toHaveBeenCalled()
   expect(Object.keys(host.records)).toHaveLength(128)
