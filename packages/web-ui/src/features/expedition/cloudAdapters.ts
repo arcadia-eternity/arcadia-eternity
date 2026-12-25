@@ -68,10 +68,89 @@ export function lampCloud(auth: ReturnType<typeof useAuthStore>, signal: AbortSi
 export interface ToyStorage {
   isSupport(method: string): Promise<boolean>
   getUserProfile(): Promise<{ toyOpenId?: string; nickname?: string }>
-  getCloudStorage(keys: string[]): Promise<Record<string, string>>
+  getCloudStorage(keys?: string[]): Promise<Record<string, string>>
   setCloudStorage(items: Record<string, string>): Promise<void>
+  removeCloudStorage(keys: string[]): Promise<void>
 }
 const key = 'arcadia_expedition_v1'
+const chunkPrefix = 'ARCADIAEXPEDITION_V2_'
+const cloudFormat = 'arcadia-expedition-cloud'
+const chunkBytes = 900
+const maxValueBytes = 1024
+const maxStorageKeys = 128
+const orphanGraceMs = 60 * 60 * 1000
+type CloudManifest = {
+  format: typeof cloudFormat
+  version: 2
+  generation: string
+  chunks: number
+  bytes: number
+  digest: string
+}
+
+function parseManifest(value: unknown): CloudManifest {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    !('format' in value) ||
+    value.format !== cloudFormat ||
+    !('version' in value) ||
+    value.version !== 2 ||
+    !('generation' in value) ||
+    typeof value.generation !== 'string' ||
+    !/^[0-9A-Z]{17}$/.test(value.generation) ||
+    !('chunks' in value) ||
+    typeof value.chunks !== 'number' ||
+    !Number.isSafeInteger(value.chunks) ||
+    value.chunks < 1 ||
+    value.chunks > maxStorageKeys ||
+    !('bytes' in value) ||
+    typeof value.bytes !== 'number' ||
+    !Number.isSafeInteger(value.bytes) ||
+    value.bytes < 1 ||
+    value.bytes > 2 * 1024 * 1024 + 2048 ||
+    !('digest' in value) ||
+    typeof value.digest !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(value.digest)
+  )
+    throw Error('无法读取云端存档索引')
+  return value as CloudManifest
+}
+
+function generationId() {
+  const random = new Uint8Array(4)
+  crypto.getRandomValues(random)
+  const suffix = Array.from(random, value => value.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase()
+  return Date.now().toString(36).toUpperCase().padStart(9, '0') + suffix
+}
+
+function chunkKey(generation: string, index: number) {
+  const value = `${chunkPrefix}${generation}_${index}`
+  if (value.length > 128 || !/^[A-Z0-9_-]+$/.test(value)) throw Error('云存档分片 key 无效')
+  return value
+}
+
+function splitCloudRecord(value: string) {
+  const encoder = new TextEncoder()
+  const chunks: string[] = []
+  let current = ''
+  let bytes = 0
+  for (const character of value) {
+    const size = encoder.encode(character).length
+    if (bytes + size > chunkBytes && current) {
+      chunks.push(current)
+      current = ''
+      bytes = 0
+    }
+    current += character
+    bytes += size
+  }
+  if (current) chunks.push(current)
+  return chunks
+}
+
 // Retry only explicit quota rejections. Preserve host error details for other failures.
 async function withQuotaBackoff<T>(operation: () => Promise<T>, signal: AbortSignal, attempt = 0): Promise<T> {
   signal.throwIfAborted()
@@ -104,7 +183,11 @@ function hostWriteError(error: unknown) {
   const detail = error as { message?: unknown; msg?: unknown; code?: unknown }
   const message = typeof detail.message === 'string' ? detail.message : typeof detail.msg === 'string' ? detail.msg : ''
   const code = detail.code === undefined ? '' : ` (${String(detail.code)})`
-  return message ? Error(`Toy 云存储写入失败${code}：${message}`) : error
+  if (!message) return error
+  return Object.assign(
+    Error(`Toy 云存储写入失败${code}：${message}`),
+    detail.code === undefined ? {} : { code: detail.code },
+  )
 }
 
 // Toy SDK calls do not accept AbortSignal. Bound each individual call rather than
@@ -152,20 +235,54 @@ export async function toyProfile(sdk: ToyStorage, signal: AbortSignal, timeout?:
 export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<CloudSlot> {
   if (
     !(await callHost(sdk, signal, () => sdk.isSupport('getCloudStorage'))) ||
-    !(await callHost(sdk, signal, () => sdk.isSupport('setCloudStorage')))
+    !(await callHost(sdk, signal, () => sdk.isSupport('setCloudStorage'))) ||
+    !(await callHost(sdk, signal, () => sdk.isSupport('removeCloudStorage')))
   )
     throw Error('请在支持云存档的 Toy 客户端中打开')
   const account = await toyAccount(sdk, signal)
   async function check() {
     if ((await toyAccount(sdk, signal)) !== account) throw Error('登录账号已变化')
   }
-  async function readOnce() {
+  async function readOnce(all = false) {
     await check()
-    const result = await callHost(sdk, signal, () => sdk.getCloudStorage([key]))
+    const storage = await callHost(sdk, signal, () => (all ? sdk.getCloudStorage() : sdk.getCloudStorage([key])))
     await check()
-    return result[key] === undefined ? null : parseCloudRecord(JSON.parse(result[key]))
+    const raw = storage[key]
+    if (raw === undefined) return { record: null, manifest: undefined, storage, raw }
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || !('format' in parsed) || parsed.format !== cloudFormat)
+      return { record: parseCloudRecord(parsed), manifest: undefined, storage, raw }
+
+    const currentManifest = parseManifest(parsed)
+    if (new TextEncoder().encode(raw).length > maxValueBytes) throw Error('云存档索引过大')
+    const keys = Array.from({ length: currentManifest.chunks }, (_, index) =>
+      chunkKey(currentManifest.generation, index),
+    )
+    const chunks = all ? storage : await callHost(sdk, signal, () => sdk.getCloudStorage(keys))
+    await check()
+    const parts = keys.map(name => chunks[name])
+    if (parts.some(part => typeof part !== 'string' || new TextEncoder().encode(part).length > maxValueBytes))
+      throw Error('云端存档分片不完整')
+    const serialized = (parts as string[]).join('')
+    if (
+      new TextEncoder().encode(serialized).length !== currentManifest.bytes ||
+      sha256Hex(serialized) !== currentManifest.digest
+    )
+      throw Error('云端存档校验失败')
+    const record = parseCloudRecord(JSON.parse(serialized))
+    if (!record) throw Error('云端存档内容无效')
+    return { record, manifest: currentManifest, storage, raw }
   }
-  const read = () => withQuotaBackoff(readOnce, signal)
+  const read = async () => (await withQuotaBackoff(() => readOnce(), signal)).record
+  async function removeKeys(keys: string[]) {
+    if (!keys.length) return
+    await check()
+    await callHost(sdk, signal, () => sdk.removeCloudStorage(keys))
+  }
+  async function removeGeneration(generation: string, count: number) {
+    const keys = Array.from({ length: count }, (_, index) => chunkKey(generation, index))
+    await removeKeys(keys)
+  }
   return {
     owner: { platform: 'toy', account },
     check,
@@ -174,22 +291,105 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
       assertUploadSize(payload)
       // There is no atomic conditional write in Toy. Compare the whole record on
       // every attempt, and read it back separately so a failed check never resends.
-      const written = await withQuotaBackoff(async () => {
-        checkRecord(previous, await readOnce())
+      let committed: ReturnType<typeof parseCloudRecord> = null
+      let priorManifest: CloudManifest | undefined
+      await withQuotaBackoff(async () => {
+        const current = await readOnce(true)
+        checkRecord(previous, current.record)
+        priorManifest = current.manifest
         const ancestors =
           extend && previous ? [sha256Hex(previous.payload), ...(previous.ancestors ?? [])].slice(0, 16) : undefined
         const value = { revision: (previous?.revision ?? 0) + 1, payload, updatedAt: Date.now(), ancestors }
-        const items = { [key]: JSON.stringify(value) }
+        const serialized = JSON.stringify(value)
+        const chunks = splitCloudRecord(serialized)
+        const generation = generationId()
+        const keys = chunks.map((_, index) => chunkKey(generation, index))
+        const nextManifest: CloudManifest = {
+          format: cloudFormat,
+          version: 2,
+          generation,
+          chunks: chunks.length,
+          bytes: new TextEncoder().encode(serialized).length,
+          digest: sha256Hex(serialized),
+        }
+        const manifestValue = JSON.stringify(nextManifest)
+        if (new TextEncoder().encode(manifestValue).length > maxValueBytes) throw Error('云存档索引过大')
+
+        const generationFromKey = new RegExp(`^${chunkPrefix}([0-9A-Z]{17})_\\d+$`)
+        const now = Date.now()
+        const staleKeys = Object.keys(current.storage).filter(name => {
+          const match = generationFromKey.exec(name)
+          if (!match || match[1] === current.manifest?.generation) return false
+          const createdAt = Number.parseInt(match[1].slice(0, 9), 36)
+          return Number.isFinite(createdAt) && now - createdAt > orphanGraceMs
+        })
+        if (staleKeys.length) {
+          checkRecord(previous, (await readOnce()).record)
+          try {
+            await removeKeys(staleKeys)
+          } catch (error) {
+            throw hostWriteError(error)
+          }
+          for (const staleKey of staleKeys) delete current.storage[staleKey]
+        }
+        const ownChunkKeys = Object.keys(current.storage).filter(name => generationFromKey.test(name)).length
+        const otherKeys = Object.keys(current.storage).length - ownChunkKeys - Number(current.raw !== undefined)
+        const orphanChunkKeys = ownChunkKeys - (current.manifest?.chunks ?? 0)
+        const activeChunkKeys = current.manifest?.chunks ?? 0
+        const stageKeyCount =
+          otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + activeChunkKeys + chunks.length
+        const nextStageKeyCount = otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + chunks.length * 2
+        if (Math.max(stageKeyCount, nextStageKeyCount) > maxStorageKeys) throw Error('云存档空间不足，当前云档未更改')
         await checkLocal?.()
         await check()
         try {
-          await callHost(sdk, signal, () => sdk.setCloudStorage(items))
+          const chunkItems = Object.fromEntries(chunks.map((chunk, index) => [keys[index], chunk]))
+          await callHost(sdk, signal, () => sdk.setCloudStorage(chunkItems))
+          const stored = await callHost(sdk, signal, () => sdk.getCloudStorage(keys))
+          const parts = keys.map(name => stored[name])
+          const reconstructed = parts.every(part => typeof part === 'string') ? (parts as string[]).join('') : ''
+          if (
+            new TextEncoder().encode(reconstructed).length !== nextManifest.bytes ||
+            sha256Hex(reconstructed) !== nextManifest.digest
+          )
+            throw Error('Toy 云存档分片写入校验失败')
         } catch (error) {
+          await removeKeys(keys).catch(() => undefined)
           throw hostWriteError(error)
         }
-        return value
+        try {
+          await checkLocal?.()
+          await check()
+          const latestIndex = await callHost(sdk, signal, () => sdk.getCloudStorage([key]))
+          await check()
+          if (latestIndex[key] !== current.raw) throw conflict()
+        } catch (error) {
+          await removeKeys(keys).catch(() => undefined)
+          throw error
+        }
+        try {
+          await callHost(sdk, signal, () => sdk.setCloudStorage({ [key]: manifestValue }))
+          committed = value
+        } catch (error) {
+          const latest = await readOnce().catch(() => undefined)
+          if (latest?.manifest?.generation === generation) {
+            committed = latest.record
+          } else {
+            if (
+              latest &&
+              (latest.record?.revision !== previous?.revision ||
+                latest.manifest?.generation !== current.manifest?.generation)
+            )
+              throw conflict()
+            throw hostWriteError(error)
+          }
+        }
       }, signal)
-      checkRecord(written, await read())
+      const verified = await readOnce()
+      checkRecord(committed, verified.record)
+      if (priorManifest && priorManifest.generation !== verified.manifest?.generation) {
+        await removeGeneration(priorManifest.generation, priorManifest.chunks).catch(() => undefined)
+      }
     },
   }
 }

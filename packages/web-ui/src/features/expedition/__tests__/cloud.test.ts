@@ -39,6 +39,9 @@ it('restores an independently validated Toy checkpoint on another device without
     setCloudStorage: async values => {
       Object.assign(records, values)
     },
+    removeCloudStorage: async keys => {
+      for (const name of keys) delete records[name]
+    },
   }
   const signal = new AbortController().signal
   const a = await device(sha256Hex(id), 'toy', 'first')
@@ -109,6 +112,7 @@ it('backs off only on Toy quota rejection and rechecks ownership before a write 
       getUserProfile: async () => ({ toyOpenId: id }),
       getCloudStorage: read,
       setCloudStorage: write,
+      removeCloudStorage: async () => {},
     }
     const controller = new AbortController()
     const remote = await toyCloud(sdk, controller.signal)
@@ -146,22 +150,180 @@ function toyFixture() {
   const write = vi.fn(async (data: Record<string, string>) => {
     Object.assign(records, data)
   })
+  const remove = vi.fn(async (keys: string[]) => {
+    for (const name of keys) delete records[name]
+  })
   const sdk: ToyStorage = {
     isSupport: async () => true,
     getUserProfile: async () => ({ toyOpenId: id }),
     getCloudStorage: read,
     setCloudStorage: write,
+    removeCloudStorage: remove,
   }
   return {
     sdk,
     read,
     write,
+    remove,
     records,
     change() {
       id = 'bob'
     },
   }
 }
+
+it('round-trips Toy cloud saves larger than one value and accepts the legacy record format', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const payload = 'toy1.' + 'x'.repeat(5000)
+  await slot.write(null, payload)
+  expect(Object.keys(host.records).length).toBeGreaterThan(1)
+  expect(Object.values(host.records).every(value => new TextEncoder().encode(value).length <= 900)).toBe(true)
+  expect(await slot.read()).toMatchObject({ revision: 1, payload })
+
+  const manifest = Object.entries(host.records).find(([, value]) => value.includes('arcadia-expedition-cloud'))
+  expect(manifest).toBeDefined()
+  const legacy = { revision: 4, updatedAt: 1234, payload: 'toy1.legacy' }
+  host.records[manifest![0]] = JSON.stringify(legacy)
+  expect(await slot.read()).toEqual(legacy)
+  await slot.write(legacy, 'toy1.migrated')
+  expect(await slot.read()).toMatchObject({ revision: 5, payload: 'toy1.migrated' })
+})
+
+it('keeps the committed Toy save readable when staging a replacement fails', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const previous = 'toy1.' + 'a'.repeat(3000)
+  await slot.write(null, previous)
+  const record = await slot.read()
+  host.write.mockRejectedValueOnce(Error('staging failed'))
+  await expect(slot.write(record, 'toy1.' + 'b'.repeat(3000))).rejects.toThrow('staging failed')
+  expect(await slot.read()).toEqual(record)
+})
+
+it('keeps a Toy branch conflict when the remote generation has no ancestry proof', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account, 'toy', 'shared-seed')
+  const b = await device(slot.owner.account, 'toy', 'shared-seed')
+  const left = syncMetadata()
+  const right = syncMetadata()
+  const inspect = (d: typeof a, metadata: ReturnType<typeof syncMetadata>) =>
+    inspectSync(content, d.store, d.local, slot, metadata)
+  const addDiscovery = async (d: typeof a, id: string) => {
+    const { profile } = d.local.campaign
+    d.local = await commitCheckpoint(d.store, content, d.local, {
+      ...d.local.campaign,
+      profile: { ...profile, itemDiscoveries: [...(profile.itemDiscoveries ?? []), id] },
+    })
+  }
+
+  a.local = await commitCheckpoint(a.store, content, a.local, { ...a.local.campaign, attempts: 1 })
+  await (await inspect(a, left)).upload()
+  b.local = await (await inspect(b, right)).download()
+  await addDiscovery(a, 'aim.substitute-burn')
+  await (await inspect(a, left)).upload()
+  await addDiscovery(b, 'partner.survival')
+  expect((await inspect(b, right)).decision).toBe('merge')
+
+  const remote = await slot.read()
+  await slot.write(remote, remote!.payload)
+  expect((await inspect(b, right)).decision).toBe('conflict')
+})
+
+it('detects a competing Toy upload that changes the manifest while this upload stages shards', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await slot.write(null, 'toy1.original')
+  const previous = await slot.read()
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+    await slot.write(previous, 'toy1.concurrent-winner')
+  })
+
+  await expect(slot.write(previous, 'toy1.concurrent-loser')).rejects.toThrow('云端存档已变化')
+  expect(await slot.read()).toMatchObject({ revision: 2, payload: 'toy1.concurrent-winner' })
+})
+
+it('keeps the prior Toy save when the manifest switch fails after writing new shards', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await slot.write(null, 'toy1.' + 'a'.repeat(2600))
+  const previous = await slot.read()
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+  })
+  host.write.mockRejectedValueOnce(Error('manifest switch failed'))
+  await expect(slot.write(previous, 'toy1.' + 'b'.repeat(3600))).rejects.toThrow('manifest switch failed')
+  expect(await slot.read()).toEqual(previous)
+})
+
+it('recognizes a manifest write that committed before its acknowledgement was lost', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+  })
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+    throw Error('manifest acknowledgement lost')
+  })
+  await slot.write(null, 'toy1.' + 'c'.repeat(3200))
+  expect((await slot.read())?.revision).toBe(1)
+})
+
+it('keeps staged shards when a manifest write outcome cannot be read back', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+  })
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
+    host.read.mockRejectedValueOnce(Error('readback unavailable'))
+    throw Error('manifest acknowledgement lost')
+  })
+  await expect(slot.write(null, 'toy1.' + 'd'.repeat(3200))).rejects.toThrow('manifest acknowledgement lost')
+  expect((await slot.read())?.revision).toBe(1)
+})
+
+it('checks Toy key capacity before staging and leaves existing cloud entries untouched', async () => {
+  const host = toyFixture()
+  for (let index = 0; index < 128; index++) host.records[`OTHER_${index}`] = 'reserved'
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await expect(slot.write(null, 'toy1.payload')).rejects.toThrow('云存档空间不足')
+  expect(host.write).not.toHaveBeenCalled()
+  expect(host.remove).not.toHaveBeenCalled()
+  expect(Object.keys(host.records)).toHaveLength(128)
+})
+
+it('reserves enough Toy keys to stage a future save without deleting the current one', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await expect(slot.write(null, 'toy1.' + 'x'.repeat(900 * 64))).rejects.toThrow('云存档空间不足')
+  expect(host.write).not.toHaveBeenCalled()
+  expect(host.records).toEqual({})
+})
+
+it('removes the previous Toy generation only after the replacement is readable', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await slot.write(null, 'toy1.' + 'a'.repeat(2400))
+  const firstKeys = Object.keys(host.records).filter(name => name.startsWith('ARCADIAEXPEDITION_V2_'))
+  expect(firstKeys.length).toBeGreaterThan(1)
+  await slot.write(await slot.read(), 'toy1.' + 'b'.repeat(3400))
+  expect((await slot.read())?.revision).toBe(2)
+  expect(firstKeys.some(name => Object.hasOwn(host.records, name))).toBe(false)
+})
+
+it('rejects a Toy cloud generation whose shard contents fail integrity verification', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await slot.write(null, 'toy1.' + 'x'.repeat(3000))
+  const chunkKey = Object.keys(host.records).find(name => name.startsWith('ARCADIAEXPEDITION_V2_'))!
+  host.records[chunkKey] = 'corrupt'
+  await expect(slot.read()).rejects.toThrow('校验失败')
+})
 
 it('refuses a guest or another Toy owner and invalidates an inspected download when the host switches users', async () => {
   const host = toyFixture()
@@ -179,7 +341,7 @@ it('refuses a guest or another Toy owner and invalidates an inspected download w
   await expect(before.download()).rejects.toThrow('登录账号已变化')
   await expect(before.upload()).rejects.toThrow('登录账号已变化')
   expect(await receiver.store.read()).toEqual(receiver.local)
-  expect(host.write).toHaveBeenCalledTimes(1)
+  expect(host.write).toHaveBeenCalledTimes(2)
 })
 
 it('shows the Toy host write rejection message and code', async () => {
@@ -190,14 +352,22 @@ it('shows the Toy host write rejection message and code', async () => {
   expect(host.write).toHaveBeenCalledTimes(1)
 })
 
+it('shows the Toy per-value size rejection when a host still rejects a bounded shard', async () => {
+  const host = toyFixture()
+  host.write.mockRejectedValueOnce({ type: 'http_error', code: 307035, message: '存储数据值超过大小限制' })
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  await expect(slot.write(null, 'toy1.payload')).rejects.toThrow('Toy 云存储写入失败 (307035)：存储数据值超过大小限制')
+})
+
 it('checks Toy identity on completion and does not retry uncertain or mismatched writes', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
   host.write.mockRejectedValueOnce(Error('timeout'))
   await expect(slot.write(null, 'payload')).rejects.toThrow('timeout')
   host.write.mockImplementationOnce(async () => {})
-  await expect(slot.write(null, 'payload')).rejects.toThrow('云端存档已变化')
-  host.write.mockImplementationOnce(async () => {
+  await expect(slot.write(null, 'payload')).rejects.toThrow('分片写入校验失败')
+  host.write.mockImplementationOnce(async items => {
+    Object.assign(host.records, items)
     host.change()
   })
   await expect(slot.write(null, 'payload')).rejects.toThrow('登录账号已变化')
@@ -211,12 +381,12 @@ it('rejects a concurrent remote update before replacing progress even if another
   const b = await device(slot.owner.account, 'toy', 'two')
   await (await inspectSlot(content, a.store, a.local, slot)).upload()
   const observed = await inspectSlot(content, b.store, b.local, slot)
-  const [key] = Object.keys(host.records)
-  host.records[key] = JSON.stringify({ ...JSON.parse(host.records[key]), payload: 'different' })
+  const current = await slot.read()
+  await slot.write(current, 'different')
   await expect(observed.upload()).rejects.toThrow('云端存档已变化')
   await expect(observed.download()).rejects.toThrow('云端存档已变化')
   expect(await b.store.read()).toEqual(b.local)
-  expect(host.write).toHaveBeenCalledTimes(1)
+  expect(host.write).toHaveBeenCalledTimes(4)
 })
 
 it('aborts a slow Toy read and never starts a write after a timeout', async () => {
@@ -557,11 +727,6 @@ it('merges proven Toy branches locally before retryable publication and rechecks
   await (await inspect(a)).upload()
   await expect(pending.merge()).rejects.toThrow('云端存档已变化')
   expect(await b.store.read()).toEqual(b.local)
-  const key = Object.keys(host.records)[0]
-  const raw = host.records[key]
-  host.records[key] = JSON.stringify({ ...JSON.parse(raw), ancestors: undefined })
-  expect((await inspect(b)).decision).toBe('conflict')
-  host.records[key] = raw
   const corrupted = {
     ...right,
     getItem: (name: string) => (name.endsWith('.ancestor') ? 'corrupt' : right.getItem(name)),
@@ -571,7 +736,7 @@ it('merges proven Toy branches locally before retryable publication and rechecks
   expect(retry.decision).toBe('merge')
   b.local = await retry.merge()
   expect(b.local.campaign.profile.itemDiscoveries).toEqual(['common', 'right', 'left', 'later'])
-  expect(host.write).toHaveBeenCalledTimes(3)
+  expect(host.write).toHaveBeenCalledTimes(6)
   expect((await inspect(b)).decision).toBe('upload')
   host.write.mockRejectedValueOnce(Error('offline'))
   await expect((await inspect(b)).upload()).rejects.toThrow('offline')
