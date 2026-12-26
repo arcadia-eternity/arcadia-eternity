@@ -287,6 +287,26 @@ export const useBattleStore = defineStore('battle', {
         if (expectedWindow === undefined) await system?.submitAction(input)
         else await system?.submitAction(input, expectedWindow)
         if (system && isCurrent()) traceEvent('submitted', command)
+        // The first doubles input leaves the same decision window open without a new TurnAction.
+        if (
+          isCurrent() &&
+          !isP2PPeerBattleSystem(system) &&
+          'actor' in input &&
+          input.actor &&
+          this.currentPlayer?.activePets
+        ) {
+          const stillWaiting = () =>
+            isCurrent() &&
+            this.waitingForResponse &&
+            this.lastProcessedSequenceId === command.sequence &&
+            !this.battleEndReceived
+          if (!stillWaiting()) return
+          const next = await this.fetchAvailableSelection(stillWaiting)
+          if (stillWaiting() && next.length && selectionWindow(next[0]) === expectedWindow) {
+            this.availableActions = next
+            this.waitingForResponse = false
+          }
+        }
       } catch (error) {
         if (!isCurrent()) return
         traceEvent('rejected', command)

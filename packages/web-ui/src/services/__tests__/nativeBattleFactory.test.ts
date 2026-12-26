@@ -871,3 +871,35 @@ it('projects base evasion and resolves a single combined 音波飞弹 in the Wor
     off()
   }
 }, 30_000)
+
+it('sends the second doubles decision to the P2P peer without waiting for a new turn', async () => {
+  const f = fixture()
+  const transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
+  const bridge = await connectBattlePeers(transports, f.players)
+  const [a, b] = f.players.map(player => player.id as playerId)
+  const host = await createP2PHostBattleSystem({
+    localPlayerId: a,
+    remotePlayerId: b,
+    localPlayerName: 'A',
+    remotePlayerName: 'B',
+    localTeam: f.players[0].team,
+    remoteTeam: f.players[1].team,
+    dataStore: f.data,
+    transport: transports[0],
+    bridge: bridge(transports[0]),
+    battleConfig: { environment, format: 'doubles', rngSeed: 201, timerConfig: { enabled: false } },
+  })
+  const peer = new P2PPeerBattleSystem(b, bridge(transports[1]), transports[1])
+  peers.push(peer, host)
+  await host.ready()
+  await peer.ready()
+  const active = (await host.getState(b)).players[1].activePets!
+  expect(active).toHaveLength(2)
+  const move = async () => (await peer.getAvailableSelection()).find(choice => choice.type === 'use-skill')
+  for (const pet of active) {
+    await vi.waitFor(async () => expect((await move())?.actor).toBe(pet.id))
+    await peer.submitAction((await move())!)
+  }
+  await vi.waitFor(async () => expect(await peer.getAvailableSelection()).toEqual([]))
+  expect(await host.getAvailableSelection(b)).toEqual([])
+}, 30000)

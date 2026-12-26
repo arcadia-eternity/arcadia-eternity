@@ -45,6 +45,7 @@ export async function openExpeditionEnvironment(
   try {
     signal.throwIfAborted()
     const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    if (rules?.mechanics?.format === 'doubles') throw Error('远征需要单打环境，请切换环境')
     advance?.()
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()

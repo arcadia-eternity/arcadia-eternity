@@ -137,6 +137,12 @@ export class LocalBattleSession {
         await this.prepareContent(target.data)
         launch.signal.throwIfAborted()
         const rules = this.#content?.rules
+        // Only the captured environment can opt into doubles. Legacy rules are singles.
+        Object.assign(options, { format: 'singles' }, resolveEnvironmentBattleOptions(rules))
+        if (options.format === 'doubles') {
+          options.showHidden = false
+          options.teamSelection = undefined
+        }
         if (rules?.team?.randomPool) {
           options.showHidden = false
           ;[firstInput.team, secondInput.team] = drawRandomBattleTeams(rules, options.rngSeed)
@@ -146,6 +152,8 @@ export class LocalBattleSession {
           [firstInput, '玩家1'],
           [secondInput, '玩家2'],
         ] as const) {
+          if (options.format === 'doubles' && (player.team.length < 2 || player.team.length > 6))
+            throw new Error(`${label}的双打队伍需要 2 到 6 只精灵`)
           try {
             assertPlayableTeam(
               rules,
@@ -170,8 +178,7 @@ export class LocalBattleSession {
           target.data,
           {
             ...options,
-            training: true,
-            ...resolveEnvironmentBattleOptions(rules),
+            training: options.format !== 'doubles',
             skillParameters: rules?.skillParameters,
             matchups: rules?.matchups,
             individualValueMax: mechanics.individualValues.max,

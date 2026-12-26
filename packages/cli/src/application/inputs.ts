@@ -10,6 +10,10 @@ export function inputCodec(initial: BattleState) {
     if (seat < 0) throw new CliError('INPUT_PLAYER', 'Unknown input player', 3)
     const pets = rosters[seat]
     const result: RecordedInput = { turn, phase, seat, type: action.type }
+    if ('actor' in action && action.actor) {
+      result.actor = pets.findIndex(pet => pet.id === action.actor)
+      if (result.actor < 0) throw new CliError('INPUT_PET', 'Unknown acting pet', 3)
+    }
     if (action.type === 'action') return { ...result, action: action.action, option: action.option }
     if (action.type === 'switch-skill') result.pet = pets.findIndex(pet => pet.id === action.pet)
     if (action.type === 'use-skill' || (action.type === 'switch-skill' && action.skill !== null)) {
@@ -32,6 +36,7 @@ export function inputCodec(initial: BattleState) {
       if (!Number.isSafeInteger(slot) || !pets[slot!]) throw new CliError('INPUT_PET', 'Invalid replay roster slot', 3)
       return pets[slot!].id as petId
     }
+    const actor = input.actor === undefined ? {} : { actor: pet(input.actor) }
     switch (input.type) {
       case 'action':
         if (typeof input.action !== 'string' || !input.action || typeof input.option !== 'string' || !input.option)
@@ -41,7 +46,7 @@ export function inputCodec(initial: BattleState) {
         pet(input.skill?.pet)
         const skill = pets[input.skill!.pet].skills?.[input.skill!.slot]?.id as skillId | undefined
         if (!skill) throw new CliError('INPUT_SKILL', 'Invalid replay skill slot', 3)
-        return { player, type: input.type, skill, target: input.target } as PlayerSelection
+        return { player, type: input.type, ...actor, skill, target: input.target } as PlayerSelection
       }
       case 'switch-skill': {
         const id = pet(input.pet)
@@ -51,7 +56,7 @@ export function inputCodec(initial: BattleState) {
         return { player, type: input.type, pet: id, skill: skill ?? null }
       }
       case 'switch-pet':
-        return { player, type: input.type, pet: pet(input.pet) }
+        return { player, type: input.type, ...actor, pet: pet(input.pet) }
       case 'team-selection':
         if (!Array.isArray(input.selectedPets)) throw new CliError('INPUT_TEAM', 'Missing replay team', 3)
         return {
@@ -61,6 +66,7 @@ export function inputCodec(initial: BattleState) {
           starterPetId: pet(input.starterPet),
         }
       case 'do-nothing':
+        return { player, type: input.type, ...actor }
       case 'surrender':
         return { player, type: input.type }
       default:

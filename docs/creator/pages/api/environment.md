@@ -8,6 +8,20 @@
 | `rules`      | 对局和队伍规则。`rules.team.maxSize` 限定可携带的精灵数量。                                         |
 | `requires`   | 环境声明的要求。修改其他字段时保留已配置的要求。                                                    |
 
+## 对战模式
+
+规则版本 2 支持 `rules.mechanics.format`。填 `singles` 固定单打，填 `doubles` 固定双打。省略时默认为单打，兼容旧版环境。
+
+```json
+{
+  "schemaVersion": 2,
+  "mechanics": { "format": "doubles" },
+  "team": { "minSize": 2, "maxSize": 6 }
+}
+```
+
+双打每队至少两只，前两只分别担任主位和副位。若原环境启用了战前团队选择，需关闭 `rules.mechanics.teamSelection.enabled`。
+
 ## 修改和应用
 
 1. 用 `environment_list` 读取独立环境或资料包的调试环境，在 `items` 中选中对应条目。`items[].packages` 保存包版本选择，`items[].version` 是这份声明的文件修订。

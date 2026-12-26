@@ -130,15 +130,19 @@ export class Pet implements OwnedEntity, Instance {
   }
 
   get currentRage() {
-    return this.owner?.currentRage ?? 0
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return 0
+    return this.owner?.rageAttributes(this).getCurrentRage() ?? 0
   }
 
   set currentRage(value) {
-    if (this.owner) this.owner.currentRage = value
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return
+    this.owner?.rageAttributes(this).setCurrentRage(value)
   }
 
   public isActive() {
-    return this.owner?.activePet === this
+    return this.owner?.doubles
+      ? this.isAlive && this.owner.doubles.slots.includes(this)
+      : this.owner?.activePet === this
   }
 
   private calculateStat(type: StatTypeOnBattle): number {

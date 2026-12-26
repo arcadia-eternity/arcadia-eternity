@@ -133,8 +133,8 @@ export function createSwfHost({
     const owner = controller(event)
     if (!validInstance(input?.instance)) throw new Error('Invalid SWF instance')
     const id = key(owner.webContents.id, input.instance)
-    // Two combatants and one incoming form during the active skill.
-    if (records.has(id) || [...records.values()].filter(r => r.owner === owner).length >= 3)
+    // Four doubles combatants and one incoming form during the active skill.
+    if (records.has(id) || [...records.values()].filter(r => r.owner === owner).length >= 5)
       throw new Error('SWF instance limit')
     const isolated = session.fromPartition(`swf-${randomUUID()}`, { cache: false })
     isolated.setPermissionCheckHandler(() => false)

@@ -54,7 +54,7 @@
         v-model:battle-config="battleConfig"
         v-model:timer-config="timerConfig"
         :environment-timer="environmentTimer"
-        :environment-selection="environmentSelection"
+        :environment-selection="environmentSelection || format === 'doubles'"
       />
 
       <div
@@ -64,7 +64,9 @@
         <el-button @click="loadPreset('default')">默认配置</el-button>
         <el-button @click="loadPreset('fast')">快速对战</el-button>
         <el-button @click="loadPreset('competitive')">竞技模式</el-button>
-        <el-button v-if="!environmentSelection" @click="loadPreset('teamSelection')">团队选择测试</el-button>
+        <el-button v-if="!environmentSelection && format === 'singles'" @click="loadPreset('teamSelection')"
+          >团队选择测试</el-button
+        >
       </div>
     </div>
 
@@ -132,7 +134,7 @@ const startLabel = computed(() => {
   if (matchmaking?.blocksOtherBattles) return '取消匹配后可开始本地对战'
   if (loadingPhase.value === 'configuration') return '正在准备本地内容…'
   if (loadingPhase.value === 'battle') return '正在启动对战引擎…'
-  return '开始本地对战'
+  return format.value === 'doubles' ? '开始双打' : '开始本地对战'
 })
 const desktop = getDesktopApi()
 const bundledWeb = hasPreparedWebEnvironment()
@@ -163,6 +165,7 @@ const showEnvironmentPicker = computed(
 )
 const environment = shallowRef<LocalBattleEnvironment>()
 const randomTeams = computed(() => environment.value?.rules?.team?.randomPool !== undefined)
+const format = computed(() => environment.value?.rules?.mechanics?.format ?? 'singles')
 const poolIssue = computed(() => randomBattlePoolIssue(environment.value?.rules?.team))
 const environmentTimer = computed(() => !!environment.value?.rules?.mechanics?.timer)
 const environmentSelection = computed(() => !!environment.value?.rules?.mechanics?.teamSelection)
@@ -428,12 +431,16 @@ const startLocalBattle = async () => {
 
     const player1Team = requireTeam(playerTeamId.value, '玩家1')
     const player2Team = requireTeam(opponentTeamId.value, '玩家2')
-
+    const options = battleOptions(battleConfig.value, timerConfig.value)
     await session.start(
       { name: playerStore.name, team: player1Team.pets },
       { name: `${player2Team.name} (AI)`, team: player2Team.pets },
-      battleOptions(battleConfig.value, timerConfig.value),
-      { data: dataStore, battle: battleStore, navigate: () => router.push('/battle?dev=true') },
+      options,
+      {
+        data: dataStore,
+        battle: battleStore,
+        navigate: () => router.push(format.value === 'doubles' ? '/battle' : '/battle?dev=true'),
+      },
     )
   } catch (error) {
     console.error('本地对战启动失败:', error)

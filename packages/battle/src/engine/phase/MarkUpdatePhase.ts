@@ -95,7 +95,7 @@ export class MarkUpdatePhase extends SynchronousPhase<TurnContext> {
     const side = [battle.playerA, battle.playerB].find(player => player.id === pending.target.playerId)
     if (!attacker || !skill || !side) return
     if (pending.sourcePolicy !== 'any' && (!attacker.isAlive || attacker.currentHp <= 0)) return
-    if (pending.sourcePolicy === 'active' && attacker.owner?.activePet !== attacker) return
+    if (pending.sourcePolicy === 'active' && !attacker.isActive()) return
 
     const target = side.activePet
     const formula = pending.formula

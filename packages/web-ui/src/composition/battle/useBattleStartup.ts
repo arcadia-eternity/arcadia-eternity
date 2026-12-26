@@ -94,7 +94,8 @@ export function useBattleStartup({
       // Hidden opponents are revealed after the player-ready handshake.
       if (activePet && !activePet.isUnknown && !sprite) throw new Error('首发精灵资源尚未初始化')
     }
-    const starters = sides.flatMap(({ sprite }) => {
+    const sprites = currentPlayer.value?.activePets ? [...stage.fighters.values()] : sides.map(({ sprite }) => sprite)
+    const starters = sprites.flatMap(sprite => {
       if (!sprite || (revealedOnly && preparedStarters.has(sprite.ready))) return []
       preparedStarters.add(sprite.ready)
       return [sprite.ready, sprite.movieReady]

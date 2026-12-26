@@ -51,7 +51,15 @@ export interface BattlePolicy {
 function side(player: Player, viewer: Player): Side {
   const message = player.toMessage(viewer.id, false)
   const team = message.team!
-  return { ...message, team, active: team.find(pet => pet.id === message.activePet)! }
+  const actor = player === viewer ? player.selectionPet : player.activePet
+  return {
+    ...message,
+    team,
+    activePet: actor.id,
+    rage: actor.currentRage,
+    maxRage: player.rageAttributes(actor).getMaxRage(),
+    active: team.find(pet => pet.id === actor.id)!,
+  }
 }
 
 function decisionWindow(player: Player): DecisionContext['window'] {
@@ -145,7 +153,9 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
 export function collectDecisions(players: readonly Player[]) {
   for (const player of players) {
     if (!player.controller || player.selection) continue
-    const action = chooseAction(player)
-    if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+    do {
+      const action = chooseAction(player)
+      if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+    } while (player.doubles && !player.selection)
   }
 }

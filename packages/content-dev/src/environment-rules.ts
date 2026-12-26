@@ -71,6 +71,7 @@ const capabilityFields = {
   'training.enhancement.v1': (rules: EnvironmentRules) => rules.mechanics?.enhancement,
   'battle.skill-parameters.v1': (rules: EnvironmentRules) => rules.skillParameters,
   'battle.type-chart.v1': (rules: EnvironmentRules) => rules.matchups,
+  'battle.format.v1': (rules: EnvironmentRules) => rules.mechanics?.format,
   'battle.timer.v1': (rules: EnvironmentRules) => rules.mechanics?.timer,
   'battle.team-selection.v1': (rules: EnvironmentRules) => rules.mechanics?.teamSelection,
   'battle.switch-skills.v1': (rules: EnvironmentRules) => rules.mechanics?.simultaneousSwitchSkills !== undefined,

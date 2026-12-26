@@ -218,7 +218,8 @@ function environmentLabel(environment: (typeof queueEnvironments.value)[number])
     (environment.packages.length
       ? environment.packages.map(pack => `${pack.name} ${pack.version}`).join('、')
       : '官方内容')
-  return environment.executionPolicy === 'peer' ? `${name} · 玩家主机` : name
+  const label = environment.rules?.mechanics?.format === 'doubles' ? `${name} · 双打` : name
+  return environment.executionPolicy === 'peer' ? `${label} · 玩家主机` : label
 }
 
 async function prepareEnvironment() {

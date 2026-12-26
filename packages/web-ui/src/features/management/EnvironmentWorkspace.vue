@@ -793,7 +793,7 @@ function save() {
                 </ElFormItem>
                 <ElFormItem label="队伍最少数量">
                   <ElInputNumber
-                    :min="1"
+                    :min="document.rules.mechanics?.format === 'doubles' ? 2 : 1"
                     :max="6"
                     :precision="0"
                     controls-position="right"
@@ -804,7 +804,7 @@ function save() {
                 </ElFormItem>
                 <ElFormItem label="队伍最多数量">
                   <ElInputNumber
-                    :min="1"
+                    :min="document.rules.mechanics?.format === 'doubles' ? 2 : 1"
                     :max="6"
                     :precision="0"
                     controls-position="right"
@@ -816,11 +816,13 @@ function save() {
               </div>
               <div class="field-row boolean-fields">
                 <EnvironmentBooleanField
+                  v-if="document.rules.mechanics?.format !== 'doubles'"
                   label="击破奖励换宠"
                   :model-value="document.rules.mechanics?.allowFaintSwitch ?? true"
                   @update:model-value="value => setMechanics({ allowFaintSwitch: value })"
                 />
                 <EnvironmentBooleanField
+                  v-if="document.rules.mechanics?.format !== 'doubles'"
                   label="击破后换宠时选招"
                   :model-value="document.rules.mechanics?.simultaneousSwitchSkills ?? false"
                   @update:model-value="value => setMechanics({ simultaneousSwitchSkills: value })"

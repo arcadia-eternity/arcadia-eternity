@@ -6,6 +6,8 @@ export const domainFields = [
   'options',
   'individualValueMax',
   'combineMultihitPower',
+  'format',
+  'activePets',
   'originalSpecies',
   'id',
   'baseId',

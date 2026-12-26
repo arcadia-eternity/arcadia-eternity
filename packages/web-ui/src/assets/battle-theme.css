@@ -1206,3 +1206,49 @@
 .battle-skill-callout--right {
   background: linear-gradient(270deg, #00313ad9, #00313a00);
 }
+
+/* Fighter.getFighterTargetPosition scales the entire partner layer about
+   the stage center. Main fighters stay downstage, outside their partners. */
+.double-sprite {
+  transform: translate(-45px, 60px);
+  z-index: 4;
+  transition: transform 500ms ease-in;
+}
+.double-sprite.right {
+  transform: translate(45px, 60px);
+}
+.double-sprite.rear {
+  transform: scale(0.55) translateY(-5px);
+  z-index: 3;
+}
+.double-sprite.acting::after {
+  content: '';
+  position: absolute;
+  left: 415px;
+  top: 208px;
+  width: 53px;
+  height: 55px;
+  translate: -50% -50%;
+  background: url('./battle/doubles/indicator.svg') center / contain no-repeat;
+}
+.double-sprite.rear.acting::after {
+  scale: 1.6;
+}
+.battle-shell[data-motion='standard'] .double-sprite.acting::after {
+  animation: doubles-indicator 600ms ease-in-out alternate infinite;
+}
+@keyframes doubles-indicator {
+  to {
+    transform: translateY(11px);
+  }
+}
+.battle-dock__waiting.battle-actor {
+  color: var(--battle-gold);
+  font-weight: bold;
+  font-size: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .double-sprite {
+    transition: none;
+  }
+}

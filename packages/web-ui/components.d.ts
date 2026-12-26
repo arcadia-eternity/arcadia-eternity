@@ -39,6 +39,7 @@ declare module 'vue' {
     DexNavigation: typeof import('./src/components/dex/DexNavigation.vue')['default']
     DexScope: typeof import('./src/components/dex/DexScope.vue')['default']
     DexSearch: typeof import('./src/components/dex/DexSearch.vue')['default']
+    DoublesStatus: typeof import('./src/components/battle/DoublesStatus.vue')['default']
     DownloadButton: typeof import('./src/components/DownloadButton.vue')['default']
     ElAlert: typeof import('element-plus/es')['ElAlert']
     ElAvatar: typeof import('element-plus/es')['ElAvatar']

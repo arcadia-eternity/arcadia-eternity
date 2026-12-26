@@ -144,6 +144,22 @@ it('reports a native execution-budget fault as failed without a winner and still
   expect(AttributeSystem.getGlobalMemoryStats().totalInstances).toBe(baseline)
 })
 
+it('replays both actors of each seat under doubles rules even with launcher team selection enabled', async () => {
+  const { loaded, spec } = await fixture()
+  const content = createOfficialContent(loaded.data, loaded.revision)
+  spec.rules = { schemaVersion: 2, mechanics: { format: 'doubles' } }
+  const signal = new AbortController().signal
+  const saved = await runBattle(content, spec, { signal, captureReplay: true })
+  expect(saved.result.status).toBe('completed')
+  for (const seat of [0, 1]) {
+    const moves = saved.inputs.filter(input => input.seat === seat).slice(0, 2)
+    expect(moves.map(move => move.actor)).toEqual([0, 1])
+    expect(moves[0].window).toBe(moves[1].window)
+  }
+  const replayed = await runBattle(content, spec, { signal, replay: { initial: saved.initial!, inputs: saved.inputs } })
+  expect(replayed.result).toEqual(saved.result)
+}, 30_000)
+
 it('replays combined knockout choices by roster and skill slot', async () => {
   const { loaded, spec } = await fixture()
   spec.rules = { schemaVersion: 2, mechanics: { simultaneousSwitchSkills: true, allowFaintSwitch: false } }

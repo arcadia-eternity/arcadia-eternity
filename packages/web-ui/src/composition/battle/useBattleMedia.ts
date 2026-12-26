@@ -77,6 +77,28 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
       : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
   )
 
+  // Key each movie by instance so taking the front never reloads either fighter.
+  const field = computed(() =>
+    (['left', 'right'] as const).flatMap(side => {
+      const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
+      return (player?.activePets ?? []).flatMap(({ id }, index) => {
+        const pet = player?.team?.find(member => member.id === id)
+        if (!pet || pet.isUnknown) return []
+        const skin = index
+          ? selectedSkin(pet.speciesID, pet.skinId, pet.originalSpeciesID)
+          : side === 'left'
+            ? leftSkin.value
+            : rightSkin.value
+        const presentation = index
+          ? resolveSpeciesSpriteAsset(gameDataStore.getSpecies(pet.speciesID))
+          : side === 'left'
+            ? leftPetSpriteAsset.value
+            : rightPetSpriteAsset.value
+        return [{ id, side, rear: index > 0, skin, presentation }]
+      })
+    }),
+  )
+
   // 侧栏精灵列表
   const leftPlayerPets = computed(() => currentPlayer.value?.team || [])
   const rightPlayerPets = computed(() => opponentPlayer.value?.team || [])
@@ -94,7 +116,9 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
         const skills = pet.skills?.filter(skill => !skill.isUnknown) ?? []
         return {
           species: pet.speciesID,
-          deferSprite: pet.id !== currentPlayer.value?.activePet && pet.id !== opponentPlayer.value?.activePet,
+          deferSprite: ![currentPlayer.value, opponentPlayer.value].some(
+            player => player?.activePet === pet.id || player?.activePets?.some(entry => entry.id === pet.id),
+          ),
           originalSpecies: pet.originalSpeciesID,
           skinId: pet.skinId,
           elements: [pet.element, ...skills.map(skill => skill.element)],
@@ -124,6 +148,7 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
     activeAppearance,
     battleMedia,
     leftActiveSpecies,
+    field,
     leftPetSpriteAsset,
     leftPlayerPets,
     leftSkin,

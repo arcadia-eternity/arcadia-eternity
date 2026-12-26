@@ -98,6 +98,8 @@ export class LocalBattleSystem implements IBattleSystem {
     private readonly content: NativeBattleContent,
     options: NativeBattleHostOptions = {},
   ) {
+    if (battle.format === 'doubles' && options.teamSelection?.enabled)
+      throw new Error('Doubles requires two preselected starters')
     this.options = structuredClone(options)
     this.preparation = this.createPreparation(battle)
     this.reconnect = new ReconnectGrace(player => {
@@ -330,6 +332,7 @@ export class LocalBattleSystem implements IBattleSystem {
       status: battle.status,
       phase: battle.currentPhase,
       turn: battle.currentTurn,
+      ...(battle.format === 'doubles' && { format: battle.format }),
       allowFaintSwitch: battle.allowFaintSwitch,
       ...(battle.multiplicativeDamageBonuses && { multiplicativeDamageBonuses: true }),
       ...(battle.selfStatusUsesOpponentEvasion && { selfStatusUsesOpponentEvasion: true }),

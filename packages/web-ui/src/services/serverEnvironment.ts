@@ -100,7 +100,7 @@ export async function listServerEnvironments(
   request: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<ServerEnvironmentListing[]> {
-  const url = `${environmentServerUrl(server)}${environmentPaths.catalog}`
+  const url = `${environmentServerUrl(server)}${environmentPaths.catalogWithDoubles}`
   return reads(request)
     .lists.get(url, url, async controller => {
       const catalog = await readDocument<{ protocolVersion: number; environments: ServerEnvironmentListing[] }>(
@@ -225,6 +225,7 @@ export async function prepareServerEnvironment(
     readiness: { catalog: 'ready', compatibility: 'compatible', media: 'on-demand' },
     acceptance: {
       environmentId: descriptor.id,
+      ...(descriptor.rules?.mechanics?.format === 'doubles' && { doubles: true }),
       ...(descriptor.gameplayRevision && { gameplayRevision: descriptor.gameplayRevision }),
       protocolVersion: PROTOCOL_VERSION,
       resourceRevision: descriptor.resourceRevision,

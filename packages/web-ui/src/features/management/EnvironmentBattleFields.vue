@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ElCard } from 'element-plus'
+import { ElCard, ElFormItem, ElRadioButton, ElRadioGroup } from 'element-plus'
 import {
   DEFAULT_TIMER_CONFIG,
   resolveTeamSelectionConfig,
@@ -19,12 +19,40 @@ const timer = computed(() => ({
 const selection = computed(() => resolveTeamSelectionConfig(rules.value.mechanics?.teamSelection))
 
 type Mechanics = NonNullable<EnvironmentRules['mechanics']>
+function setFormat(value: unknown) {
+  const mechanics = { ...rules.value.mechanics }
+  if (value === 'doubles') mechanics.format = value
+  else delete mechanics.format
+  if (value === 'doubles' && mechanics.teamSelection?.enabled)
+    mechanics.teamSelection = { ...mechanics.teamSelection, enabled: false }
+  const updated = { ...rules.value, schemaVersion: 2 as const, mechanics }
+  if (value === 'doubles' && updated.team) {
+    updated.team = {
+      ...updated.team,
+      ...(updated.team.minSize === 1 && { minSize: 2 }),
+      ...(updated.team.maxSize === 1 && { maxSize: 2 }),
+    }
+  }
+  rules.value = updated
+}
 function setRule<K extends 'timer' | 'teamSelection'>(key: K, value: NonNullable<Mechanics[K]>) {
   rules.value = { ...rules.value, schemaVersion: 2, mechanics: { ...rules.value.mechanics, [key]: value } }
 }
 </script>
 
 <template>
+  <ElCard shadow="never">
+    <ElFormItem label="对战模式">
+      <ElRadioGroup
+        aria-label="对战模式"
+        :model-value="rules.mechanics?.format ?? 'singles'"
+        @update:model-value="setFormat"
+      >
+        <ElRadioButton value="singles">单打</ElRadioButton>
+        <ElRadioButton value="doubles">双打</ElRadioButton>
+      </ElRadioGroup>
+    </ElFormItem>
+  </ElCard>
   <ElCard shadow="never">
     <EnvironmentBooleanField
       label="对战计时器"
@@ -38,7 +66,7 @@ function setRule<K extends 'timer' | 'teamSelection'>(key: K, value: NonNullable
       @update:model-value="setRule('timer', $event)"
     />
   </ElCard>
-  <ElCard shadow="never">
+  <ElCard v-if="rules.mechanics?.format !== 'doubles'" shadow="never">
     <EnvironmentBooleanField
       label="团队选择"
       :model-value="rules.mechanics?.teamSelection?.enabled"

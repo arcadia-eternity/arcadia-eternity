@@ -352,7 +352,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       const maxHp = target.stat.maxHp
       if (maxHp > 0) {
         const amount = requireBattleInteger(Number((BigInt(hpLoss) * 49n) / BigInt(maxHp)), 'Damage rage reward', 0)
-        changeRage(new RageContext(event, target.owner, 'damage', 'add', amount))
+        changeRage(new RageContext(event, target, 'damage', 'add', amount))
       }
     }
     if (hpAfter > 0) return
@@ -396,6 +396,10 @@ function confirmDefeat(event: DefeatContext): void {
   const { battle, target, killer, skill } = event
   if (!target.isAlive || target.currentHp > 0) return
   target.isAlive = false
+  if (target.owner?.doubles && target.owner.activePet === target) {
+    const survivor = target.owner.activePets[0]
+    if (survivor) target.owner.activePet = survivor
+  }
   if (target.isActive()) {
     battle.lastKiller = killer && killer.owner !== target.owner ? (killer.owner ?? undefined) : undefined
   }

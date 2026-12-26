@@ -86,6 +86,8 @@ export interface PlayerMessage {
   rage: number
   maxRage: number
   activePet: petId
+  /** Engine doubles only, front first. */
+  activePets?: { id: petId; rage: number; maxRage: number }[]
   team?: PetMessage[]
   teamAlives: number
   modifierState?: EntityModifierState // 修改器状态信息

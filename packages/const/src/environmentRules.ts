@@ -176,6 +176,7 @@ export const EnvironmentRulesSchema = z
     constraints: teamConstraintsSchema.optional(),
     mechanics: z
       .object({
+        format: z.enum(['singles', 'doubles']).optional(),
         skillSlots: skillSlotsSchema.optional(),
         individualValueDefault: z.number().int().min(0).max(120).optional(),
         individualValues: z
@@ -269,11 +270,16 @@ export const EnvironmentRulesSchema = z
         rules.skillParameters === undefined),
     '玩法机制需要规则版本 2',
   )
+  .refine(
+    rules => rules.mechanics?.format !== 'doubles' || !rules.mechanics.teamSelection?.enabled,
+    '双打不支持战前团队选择',
+  )
 export type EnvironmentRules = z.infer<typeof EnvironmentRulesSchema>
 
 /** Only declared settings override the launcher's options. Each group inherits as a unit. */
 export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, 'mechanics'>) {
   const {
+    format,
     timer,
     teamSelection,
     multiplicativeDamageBonuses,
@@ -282,15 +288,18 @@ export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, '
     combineMultihitPower,
   } = rules?.mechanics ?? {}
   return {
+    ...(format && { format }),
     ...(multiplicativeDamageBonuses !== undefined && { multiplicativeDamageBonuses }),
     ...(selfStatusUsesOpponentEvasion !== undefined && { selfStatusUsesOpponentEvasion }),
     ...(baseEvasion !== undefined && { baseEvasion }),
     ...(combineMultihitPower !== undefined && { combineMultihitPower }),
-    ...(rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
+    ...(format !== 'doubles' && rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
     ...(timer && { timerConfig: { ...DEFAULT_TIMER_CONFIG, ...timer } }),
-    ...(teamSelection && {
-      teamSelection: { enabled: teamSelection.enabled, config: resolveTeamSelectionConfig(teamSelection) },
-    }),
+    ...(format === 'doubles'
+      ? { teamSelection: { enabled: false, config: resolveTeamSelectionConfig() } }
+      : teamSelection && {
+          teamSelection: { enabled: teamSelection.enabled, config: resolveTeamSelectionConfig(teamSelection) },
+        }),
   }
 }
 
@@ -299,7 +308,8 @@ export function resolveEnvironmentTeam(rules?: Pick<EnvironmentRules, 'team' | '
   const selection = rules?.mechanics?.teamSelection
   const selectionMin =
     selection?.enabled && (selection.mode ?? 'TEAM_SELECTION') === 'TEAM_SELECTION' ? (selection.minTeamSize ?? 1) : 1
-  return { minSize: Math.max(minSize, selectionMin), maxSize, uniqueSpecies }
+  const activeCount = rules?.mechanics?.format === 'doubles' ? 2 : 1
+  return { minSize: Math.max(minSize, selectionMin, activeCount), maxSize, uniqueSpecies }
 }
 
 export function randomBattlePoolIssue(team?: EnvironmentRules['team']) {
@@ -364,7 +374,7 @@ export function resolveEnvironmentMechanics(rules?: Pick<EnvironmentRules, 'mech
   const max = mechanics?.individualValues?.max ?? 31
   return {
     individualValues: { max, defaultValue: mechanics?.individualValueDefault ?? Math.min(31, max) },
-    allowFaintSwitch: mechanics?.allowFaintSwitch ?? true,
+    allowFaintSwitch: mechanics?.format !== 'doubles' && (mechanics?.allowFaintSwitch ?? true),
     inheritance: mechanics?.inheritance ?? { eligible: 'off' as const },
     secondGenerationNatures: mechanics?.secondGenerationNatures ?? 'off',
     enhancement: resolveEnhancement(mechanics?.enhancement),

@@ -804,17 +804,15 @@ export class TimerManager {
   private handleTurnTimeout(playerId: playerId): string {
     if (this.teamSelectionTimeout) return this.teamSelectionTimeout(playerId)
     // 获取第一个可用选项并自动选择
-    const availableSelections = this.battle.getAvailableSelection(playerId)
-    if (availableSelections.length > 0) {
-      const firstSelection = availableSelections[0]
-      const success = this.battle.setSelection(firstSelection)
-      if (success) {
-        return `自动选择: ${this.getSelectionDescription(firstSelection)}`
-      } else {
-        return '自动选择失败'
-      }
-    }
-    return '无可用选项'
+    const actions: string[] = []
+    const player = this.battle.getPlayerByID(playerId)
+    do {
+      const [choice] = this.battle.getAvailableSelection(playerId)
+      if (!choice) break
+      if (!this.battle.setSelection(choice)) return '自动选择失败'
+      actions.push(this.getSelectionDescription(choice))
+    } while (player.doubles && !player.selection)
+    return actions.length ? `自动选择: ${actions.join('、')}` : '无可用选项'
   }
 
   /**
