@@ -5,6 +5,7 @@ import type { BattleStage } from './useBattleStage'
 import type { useBattleTimeline } from './useBattleTimeline'
 import type { useBattleCommands } from './useBattleCommands'
 import { BattleStatus as BattleStatusEnum, type BattleState } from '@arcadia-eternity/const'
+import { traceError } from '@/services/diagnostics'
 import { useBattlePreparation, withDeadline } from '@/composition/useBattlePreparation'
 import { useMusic } from '@/composition/music'
 import { useBattleStore } from '@/stores/battle'
@@ -269,7 +270,10 @@ export function useBattleStartup({
       }
       battleEntered.value = true
     } catch (cause) {
-      if (!battleDisposed) startupError.value = cause instanceof Error ? cause.message : '对战连接失败'
+      if (!battleDisposed) {
+        traceError('battle-start', cause)
+        startupError.value = cause instanceof Error ? cause.message : '对战连接失败'
+      }
     } finally {
       startupRunning = false
     }

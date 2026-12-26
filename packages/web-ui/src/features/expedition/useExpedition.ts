@@ -1,3 +1,4 @@
+import { traceError } from '@/services/diagnostics'
 import { usePlayClock, finished } from './playClock'
 import { computed, onUnmounted, provide, ref, shallowRef, watch } from 'vue'
 import { usesWebInstallation } from '@/services/webInstallation'
@@ -61,6 +62,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
   let lease: AbortController | undefined
   function fail(reason: unknown) {
+    traceError('expedition', reason)
     const message = reason instanceof Error ? reason.message : ''
     if (message === 'Stale expedition save') error.value = '另一窗口已更新远征进度'
     else if (message === 'Content revision mismatch') error.value = '存档与当前远征版本不匹配'

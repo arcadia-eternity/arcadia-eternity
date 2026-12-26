@@ -1,4 +1,5 @@
 import { mediaRoute } from './mediaDistribution'
+import { traceMediaFailure } from './diagnostics'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { LRUCache } from 'lru-cache'
 import { computed, shallowRef } from 'vue'
@@ -357,7 +358,13 @@ export async function warmMedia(
   const persist = canPersistMedia(environment, url, declaredHash)
   const bulk = storage && !storage.warm && persist && canWriteMediaCache()
   const mode = bulk ? 'storage' : options.background ? 'background' : 'foreground'
-  const content = await acquireMediaBytes(url, { ...options, environment }, mode)
+  let content: MediaContent
+  try {
+    content = await acquireMediaBytes(url, { ...options, environment }, mode)
+  } catch (error) {
+    if (mode === 'foreground' && options.kind && !options.signal?.aborted) traceMediaFailure(options.kind, error)
+    throw error
+  }
   if (!persist) return content
   const scope = storage?.scope ?? environment.scope
   const pinned = !!declaredHash

@@ -4,6 +4,7 @@ import { createPersistedState } from 'pinia-plugin-persistedstate'
 import I18NextVue from 'i18next-vue'
 
 import App from './App.vue'
+import { installDiagnostics } from '@/services/diagnostics'
 import { installMediaPreload } from './app/mediaPreload'
 import router from './router'
 import { initI18n } from './i18n/i18n'
@@ -30,6 +31,7 @@ async function bootstrap() {
   pinia.use(createPersistedState({ storage: localDataStorage }))
 
   app.use(pinia)
+  app.use(installDiagnostics)
   app.use(installMediaPreload, pinia, router)
   app.use(router)
   app.use(I18NextVue, { i18next })

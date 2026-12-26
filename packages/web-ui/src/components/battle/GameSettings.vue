@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+
 import { distribution } from '@/services/mediaDistribution'
 import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
@@ -66,6 +68,7 @@ const channels = [
           <option value="reduced">减少动态</option>
         </select></label
       >
+      <DebugExport />
     </div>
   </dialog>
 </template>

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+import { useDiagnosticSection } from '@/services/diagnostics'
+
 import '@/assets/battle-theme.css'
 import '@/assets/battle-portrait.css'
 import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
@@ -185,6 +188,27 @@ const {
   setupDisconnectHandlers,
   snapshotSelection,
 })
+useDiagnosticSection('battle', () => ({
+  source: store.battleSource,
+  spectator: isSpectatorMode.value,
+  turn: currentTurn.value,
+  phase: store.battleState?.currentPhase,
+  status: store.battleState?.status,
+  sequence: store.lastProcessedSequenceId,
+  waiting: isWaitingForOpponent.value,
+  actions: store.availableActions.length,
+  animating: animating.value,
+  reconnecting: reconnecting.value,
+  renderer: battleRenderer.value,
+  motion: effectiveMotion.value,
+  loading: overallProgress.value,
+  degraded: degradedResources.value.length,
+  tasks: loadingTasks.value
+    .filter(task => task.state !== 'ready')
+    .map(task => task.id + '=' + task.state)
+    .join(' '),
+  error: !!(loadingError.value || startupError.value || store.errorMessage),
+}))
 provide(
   battleTooltipsDisabledKey,
   computed(
@@ -410,6 +434,7 @@ const navigateToHome = async () => {
           <div v-if="startupError" class="battle-degraded battle-degraded--error" role="alert">
             {{ startupError }}
             <button type="button" class="battle-control" @click="enterBattle">重试</button>
+            <DebugExport />
           </div>
           <div
             ref="battleViewRef"

@@ -1,3 +1,4 @@
+import { traceError } from '@/services/diagnostics'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useConnectionSettingsStore } from '@/stores/connectionSettings'
 import { profileReady } from '@/services/profile'
@@ -85,8 +86,9 @@ export function useCloudSync(game: ReturnType<typeof useExpedition>, debug: bool
           break
         }
       }
-    } catch {
+    } catch (error) {
       if (!signal.aborted) {
+        traceError('cloud-sync', error)
         status.value = '自动同步暂停'
         schedule(60000)
       }

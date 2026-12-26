@@ -372,6 +372,7 @@
               <el-form-item label="全局静音">
                 <el-switch v-model="gameSettingStore.mute" :size="isMobile ? 'large' : 'default'" />
               </el-form-item>
+              <el-form-item><DebugExport /></el-form-item>
             </el-form>
           </el-tab-pane>
 
@@ -493,10 +494,13 @@
 </template>
 
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+import { traceEvent, traceError, useDiagnosticSection } from '@/services/diagnostics'
+
 import { useWebApp } from './app/webApp'
 const { installPrompt, installApp } = useWebApp()
 
-import { ref, onMounted, computed, nextTick, watch, onUnmounted } from 'vue'
+import { ref, onErrorCaptured, onMounted, computed, nextTick, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { applyAppUpdate, subscribeToAppUpdate } from '@/app/registerWorker'
 import { useBreakpoints, breakpointsTailwind } from '@vueuse/core'
@@ -573,6 +577,20 @@ const serverState = useServerStateStore()
 const gameSettingStore = useGameSettingStore()
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
+
+// Route names are static. Paths and query strings may contain credentials or local project IDs.
+const pageName = () => String(router.currentRoute.value.name ?? '')
+const connection = () => battleClientStore.currentState.status
+useDiagnosticSection('client', () => ({
+  page: pageName(),
+  profile: profileStatus.value,
+  connection: connection(),
+  matchmaking: battleClientStore.currentState.matchmaking,
+  battle: battleClientStore.currentState.battle,
+}))
+watch([pageName, connection], ([page, status]) => traceEvent('client', { page, status }), { immediate: true })
+onErrorCaptured(error => traceError('vue', error))
+
 const privateRoomStore = import.meta.env.VITE_STATIC_MODE === '1' ? null : usePrivateRoomStore()
 
 watch(

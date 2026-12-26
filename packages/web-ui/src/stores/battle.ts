@@ -22,6 +22,7 @@ import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { applyBattleStateDelta } from '@/utils/battleStateDelta'
 import { markRaw, toRaw } from 'vue'
 import { useCloned } from '@vueuse/core'
+import { traceError, traceEvent } from '@/services/diagnostics'
 import { withDeadline } from '@/composition/useBattlePreparation'
 import { BattleViewDelivery } from './battleViewDelivery'
 import { ReplayBattleInterface } from './replayBattleInterface'
@@ -273,14 +274,23 @@ export const useBattleStore = defineStore('battle', {
       const surrenderWhileWaiting = selection.type === 'surrender' && this.waitingForResponse
       const input = toRaw(selection) as PlayerSelection
       const expectedWindow = selectionWindow(input) ?? selectionWindow(toRaw(this.availableActions[0]))
+      const command = {
+        action: input.type,
+        turnAtSubmit: this.battleState?.currentTurn,
+        sequence: this.lastProcessedSequenceId,
+      }
+      traceEvent('submit', command)
       const availableActionsCache = useCloned(this.availableActions)
       this.availableActions = []
       this.waitingForResponse = true
       try {
         if (expectedWindow === undefined) await system?.submitAction(input)
         else await system?.submitAction(input, expectedWindow)
+        if (system && isCurrent()) traceEvent('submitted', command)
       } catch (error) {
         if (!isCurrent()) return
+        traceEvent('rejected', command)
+        traceError('battle-submit', error)
         if (isBattleUnavailableError(error)) {
           this.waitingForResponse = false
           this.availableActions = []
@@ -297,6 +307,7 @@ export const useBattleStore = defineStore('battle', {
           this.waitingForResponse = false
         } catch (fetchError) {
           if (!isCurrent()) return
+          traceError('battle-actions', fetchError)
           this.errorMessage = (fetchError as Error).message
           this.availableActions = availableActionsCache.cloned.value
           this.waitingForResponse = false
@@ -388,6 +399,33 @@ export const useBattleStore = defineStore('battle', {
         receivedAt: msg.receivedAt ?? Date.now(),
       }
       this.log.push(timestampedMsg)
+      switch (msg.type) {
+        case BattleMessageType.BattleStart:
+        case BattleMessageType.BattleEnd:
+        case BattleMessageType.TurnStart:
+        case BattleMessageType.TurnEnd:
+        case BattleMessageType.PetSwitch:
+        case BattleMessageType.PetDefeated:
+          traceEvent(msg.type, { turn: this.battleState?.currentTurn, sequence: msg.sequenceId })
+          break
+        case BattleMessageType.SkillUse:
+        case BattleMessageType.SkillUseFail:
+        case BattleMessageType.SkillMiss: {
+          const actor = msg.data?.user
+          traceEvent(msg.type, {
+            turn: this.battleState?.currentTurn,
+            sequence: msg.sequenceId,
+            side:
+              actor && actor === this.currentPlayer?.activePet
+                ? 'left'
+                : actor && actor === this.opponent?.activePet
+                  ? 'right'
+                  : undefined,
+            reason: msg.type !== BattleMessageType.SkillUse ? msg.data?.reason : undefined,
+          })
+          break
+        }
+      }
 
       // 调试日志
       if (this.isReplayMode) {
