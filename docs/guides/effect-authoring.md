@@ -100,6 +100,8 @@ const recovery = defineEffect({
 
 阵营印记可以用 `targets.selfPlayer.apply(ops.win())` 让己方直接获胜，或用 `targets.opponentPlayer.apply(ops.win())` 让对方获胜。胜方由执行顺序中第一次成功的声明确定。当前行动结算完毕后跳过剩余行动，以 `direct_win` 结束战斗。声明本身不会扣除体力或触发击败效果。伤害试算阶段不能声明胜利。
 
+双打中，搭档出手也满足 `conditions.skillActorDiffersFromOwner`。效果写明「对手使用技能」时，在技能事件中检查 `ctx.parent.origin === ctx.read(targets.opponentPlayer.first())`。判断「击败对手」时，在 `OnDefeat` 中用 `conditions.selfUsesSkill(ctx)` 确认击败归属，再检查倒下精灵的 `ctx.parent.target.owner` 是否为敌方。
+
 ### 技能与印记关联
 
 `skillMarkRelations(skill, filter?)` 查询技能可能直接执行的印记操作。`BaseSkill` 只包含原型效果，`SkillInstance` 还包含当前的临时效果。查询不执行条件或动作，也不消耗随机数。`hasMarkRelation(filter)` 可以直接传给 `.where()`。
