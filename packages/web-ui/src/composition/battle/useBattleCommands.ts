@@ -81,6 +81,14 @@ export function useBattleCommands({
       ? store.availableActions
       : [],
   )
+  const actingPet = computed(() => {
+    const offer = turnActions.value.find(action => 'actor' in action && action.actor)
+    return offer && 'actor' in offer && offer.actor ? store.getPetById(offer.actor) : undefined
+  })
+  const replacing = computed(() => !!actingPet.value && store.battleState?.currentPhase === BattlePhase.SwitchPhase)
+  watch(actingPet, pet => {
+    if (pet) panelState.value = replacing.value ? PanelState.PETS : PanelState.SKILLS
+  })
   const battleActionsReady = computed(() => turnActions.value.length > 0)
   const registeredActions = computed(() => turnActions.value.filter(a => a.type === 'action'))
   function submitRegistered(action: RegisteredActionSelection) {
@@ -200,7 +208,7 @@ export function useBattleCommands({
   const availableSkills = computed<SkillMessage[]>(() => {
     if (!currentPlayer.value?.activePet || (switchSkills.value.length && !plan.value)) return []
 
-    const petId = draftPet.value ?? currentPlayer.value.activePet
+    const petId = draftPet.value ?? actingPet.value?.id ?? currentPlayer.value.activePet
     const skills = store.getPetById(petId)?.skills?.filter(skill => !skill.isUnknown) ?? []
 
     // 初始化或更新技能顺序缓存
@@ -353,7 +361,7 @@ export function useBattleCommands({
     }
 
     // 击破奖励回合时，如果点击的是当前在场精灵，则执行空过操作
-    if (waitAction.value && petId === currentPlayer.value?.activePet) {
+    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
       store.sendplayerSelection(waitAction.value)
       panelState.value = PanelState.SKILLS
     }
@@ -450,7 +458,7 @@ export function useBattleCommands({
     }
 
     // 击破奖励回合时，当前在场精灵也可以被选择（用于空过）
-    if (waitAction.value && petId === currentPlayer.value?.activePet) {
+    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
       return true
     }
 
@@ -472,6 +480,8 @@ export function useBattleCommands({
   onUnmounted(() => handleCustomConfirm(false))
   return {
     availableSkills,
+    actingPet,
+    replacing,
     registeredActions,
     submitRegistered,
     battleActionsReady,

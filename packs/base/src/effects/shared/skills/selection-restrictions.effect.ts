@@ -8,12 +8,14 @@ export class SelectionRestrictionEffects {
     return compileEffect({
       id: 'effect_mark_disable_owner_status_skill_selection',
       triggers: [EffectTrigger.OnDetermineSelections],
-      when: ctx => ctx.parent.player.activePet === ctx.read(ownerPet),
+      when: ctx => ctx.parent.pet === ctx.read(ownerPet),
       apply: targets.selfPlayer.apply(
         ops.disableSelections(
           (option, player) =>
             option.type === 'use-skill' &&
-            player.activePet.skills.some(skill => skill.id === option.skill && skill.category === Category.Status),
+            player.team.some(pet =>
+              pet.skills.some(skill => skill.id === option.skill && skill.category === Category.Status),
+            ),
         ),
       ),
     })

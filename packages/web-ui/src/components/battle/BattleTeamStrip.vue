@@ -2,7 +2,7 @@
 import type { PetMessage } from '@arcadia-eternity/const'
 import PetIcon from '../PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-defineProps<{ team: PetMessage[]; alive?: number; active?: string }>()
+defineProps<{ team: PetMessage[]; alive?: number; active?: string[] }>()
 const data = useGameDataStore()
 </script>
 <template>
@@ -16,7 +16,7 @@ const data = useGameDataStore()
         :original-species-id="pet.originalSpeciesID"
         :species="data.getSpecies(pet.speciesID)"
         :id="data.getSpecies(pet.speciesID)?.num"
-        :class="{ fainted: pet.currentHp <= 0, active: pet.id === active }"
+        :class="{ fainted: pet.currentHp <= 0, active: active?.includes(pet.id) }"
       />
     </template>
   </span>

@@ -76,7 +76,8 @@ export function assertDeferredMarkClock(
 // Application or refresh excludes the mark from every scheduled window already open.
 export interface MarkActionBoundary {
   readonly pet: Pet
-  readonly playerId: string
+  /** Only the first live action per side advances player and source-side clocks. */
+  readonly playerId?: string
   readonly excluded: WeakSet<MarkInstance>
 }
 

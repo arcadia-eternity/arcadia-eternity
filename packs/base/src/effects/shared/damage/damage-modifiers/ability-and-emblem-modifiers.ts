@@ -7,6 +7,7 @@ import { changeDamageAmount, changeDamagePercent } from '../damage-actions'
 import { damageSkillElement, physicalDamage, specialDamage } from '../damage-conditions'
 
 export function buildAbilityAndEmblemModifiers() {
+  const twinBonus = contexts.battle.first().map(battle => (battle.format === 'doubles' ? 20 : 10))
   return defineEffects({
     effect_ability_add_damage_40_if_using_yutu_skill: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -21,7 +22,7 @@ export function buildAbilityAndEmblemModifiers() {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfUsesSkill,
-      apply: changeDamageAmount(10),
+      apply: changeDamageAmount(twinBonus),
     },
     effect_ability_damage_amplify_10_percent_has_aideminyi: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
@@ -69,7 +70,7 @@ export function buildAbilityAndEmblemModifiers() {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
       when: conditions.selfBeDamaged,
-      apply: changeDamageAmount(-10),
+      apply: changeDamageAmount(twinBonus.map(amount => -amount)),
     },
     effect_ability_damage_reduction_10_percent_when_last: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],

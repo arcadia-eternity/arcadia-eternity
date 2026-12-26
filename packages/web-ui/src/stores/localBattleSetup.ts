@@ -6,6 +6,8 @@ import { createBattleConfiguration } from '@/services/battleConfiguration'
 export const useLocalBattleSetupStore = defineStore('localBattleSetup', {
   state: () => ({
     selectedEnvironmentId: undefined as string | undefined,
+    format: 'singles' as 'singles' | 'doubles',
+    doublesDemo: true,
     playerTeamId: '',
     opponentTeamId: '',
     battleConfig: createBattleConfiguration(),

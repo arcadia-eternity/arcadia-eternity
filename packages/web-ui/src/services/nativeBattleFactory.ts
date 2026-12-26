@@ -21,6 +21,7 @@ export interface NativeWebPlayer {
 }
 export type NativeWebBattleConfig = Pick<
   NonNullable<BattleOptions>,
+  | 'format'
   | 'rngSeed'
   | 'opening'
   | 'skillParameters'
@@ -100,6 +101,7 @@ export async function createSandboxWebBattleSession(
     players: teams,
     aiPlayerIds: teams.filter((_, index) => ai.has(index === 0 ? 'playerA' : 'playerB')).map(player => player.id),
     options: {
+      ...(options.format === 'doubles' && { format: options.format }),
       rngSeed: options.rngSeed,
       ...(options.opening !== undefined && { opening: options.opening }),
       skillParameters: options.skillParameters,

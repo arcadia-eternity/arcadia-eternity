@@ -99,8 +99,10 @@ export class BattleDecisions {
 
   clearSelections() {
     const { battle } = this
-    battle.playerA.selection = null
-    battle.playerB.selection = null
+    for (const player of [battle.playerA, battle.playerB]) {
+      player.selection = null
+      if (player.doubles) player.doubles.firstSelection = undefined
+    }
 
     battle.timerManager.handlePlayerSelectionChange(battle.playerA.id, false)
     battle.timerManager.handlePlayerSelectionChange(battle.playerB.id, false)
@@ -133,7 +135,10 @@ export class BattleDecisions {
     if (this.active && !this.active.window.isOpen) return
     if (battle.status !== BattleStatus.OnBattle) return
     if (battle.currentPhase !== BattlePhase.SelectionPhase && battle.currentPhase !== BattlePhase.SwitchPhase) return
-    const committed = Number(!!battle.playerA.selection) + Number(!!battle.playerB.selection)
+    const committed = [battle.playerA, battle.playerB].reduce(
+      (count, player) => count + Number(!!player.selection) + Number(!!player.doubles?.firstSelection),
+      0,
+    )
     return `${battle.currentTurn}/${battle.currentPhase}/${this.log.length - committed}`
   }
 
@@ -151,7 +156,8 @@ export class BattleDecisions {
       this.active ??
       this.open(battle.currentPhase === BattlePhase.SwitchPhase ? battle.switchDecisionPlayers() : undefined)
     const accepted = decision.window.submit(choice)
-    if (accepted && choice.type !== 'surrender') battle.timerManager.handlePlayerSelectionChange(choice.player, true)
+    if (accepted && choice.type !== 'surrender' && battle.getPlayerByID(choice.player).selection)
+      battle.timerManager.handlePlayerSelectionChange(choice.player, true)
     return accepted
   }
 
@@ -183,7 +189,15 @@ export class BattleDecisions {
     const player = this.battle.getPlayerByID(choice.player)
     // A surrender emits BattleEnd synchronously; listeners must already see the input.
     if (choice.type === 'surrender') this.recordSelection(choice)
-    executeSelection(player, choice)
+    // Collect actions or vacancies in front-to-rear order. Only the last input locks the seat.
+    if (
+      player.doubles &&
+      !player.doubles.firstSelection &&
+      player.decisionPets.length === 2 &&
+      choice.type !== 'surrender'
+    )
+      player.doubles.firstSelection = { ...choice }
+    else executeSelection(player, choice)
     if (choice.type !== 'surrender') this.recordSelection(choice)
     return true
   }
@@ -191,6 +205,7 @@ export class BattleDecisions {
   replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
     this.battle.assertRunning()
     if (
+      player.doubles ||
       !player.controller ||
       player.battle !== this.battle ||
       !player.selection ||

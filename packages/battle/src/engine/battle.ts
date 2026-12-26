@@ -79,6 +79,10 @@ interface ViewProjection {
 }
 
 export class Battle extends Context {
+  get format(): 'singles' | 'doubles' {
+    return this.playerA.doubles ? 'doubles' : 'singles'
+  }
+
   get history(): BattleHistoryView<'engine'> {
     if (!historyOf(this)) enableHistory(this, true)
     return historyOf(this)!
@@ -166,6 +170,8 @@ export class Battle extends Context {
     public readonly playerA: Player,
     public readonly playerB: Player,
     options?: {
+      /** Two active pets per player, no reserves. Defaults to singles. */
+      format?: 'singles' | 'doubles'
       skillParameters?: import('@arcadia-eternity/const').SkillParameterPolicy
       matchups?: import('@arcadia-eternity/const').MatchupPolicy
       elementMultipliers?: Record<string, Record<string, number>>
@@ -204,8 +210,8 @@ export class Battle extends Context {
     if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
       throw new RangeError('Base evasion must be between 0 and 100')
     this.combineMultihitPower = options?.combineMultihitPower === true
-    this.simultaneousSwitchSkills = options?.simultaneousSwitchSkills ?? false
-    this.allowFaintSwitch = options?.allowFaintSwitch ?? true
+    this.simultaneousSwitchSkills = options?.format !== 'doubles' && (options?.simultaneousSwitchSkills ?? false)
+    this.allowFaintSwitch = options?.format !== 'doubles' && (options?.allowFaintSwitch ?? true)
     this.showHidden = options?.showHidden ?? false
 
     // 初始化计时器管理器
@@ -218,14 +224,30 @@ export class Battle extends Context {
 
     // 初始化玩家计时器
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
-    if (options?.opening !== undefined) {
-      try {
-        prepareOpening(this, options.opening, resolveMark)
-      } catch (error) {
-        void this.cleanup()
-        throw error
-      }
+    try {
+      if (options?.format === 'doubles') this.initializeDoubles()
+      if (options?.opening !== undefined) prepareOpening(this, options.opening, resolveMark)
+    } catch (error) {
+      void this.cleanup()
+      throw error
     }
+  }
+
+  private initializeDoubles(): void {
+    const players = [this.playerA, this.playerB]
+    const pets = players.flatMap(player => player.team)
+    if (
+      this.playerA.id === this.playerB.id ||
+      players.some(player => player.team.length < 2 || player.team.length > 6) ||
+      this.petMap.size !== pets.length ||
+      pets.some(pet => !pet.isAlive || pet.currentHp <= 0)
+    )
+      throw new Error('Doubles requires two distinct players with two to six living pets each')
+    if (this.skillMap.size !== pets.flatMap(pet => pet.skills).length)
+      throw new Error('Doubles requires unique skill instance IDs')
+    if (players.some(player => player.turnActions?.size))
+      throw new Error('Registered turn actions are not supported in doubles')
+    for (const player of players) player.enableDoubles(this.id)
   }
 
   public on<Type extends BattleMessageType>(type: Type, listener: (message: BattleMessage<Type>) => void) {
@@ -558,7 +580,7 @@ export class Battle extends Context {
   /** Validate the settled switch wait independently of runtime promises before publishing a restored Battle. */
   public assertSwitchSnapshotState(allowCompletedInput = false): void {
     const players = [this.playerA, this.playerB]
-    const forced = players.filter(player => !player.activePet.isAlive)
+    const forced = players.filter(player => player.replacementPets.length > 0)
     const reward = this.faintSwitchPlayer
     if (
       this.status !== BattleStatus.OnBattle ||
@@ -673,8 +695,8 @@ export class Battle extends Context {
   }
 
   /** Ordinary turn candidates, before OnDetermineSelections restrictions. */
-  public getTurnOptions(player: Player): PlayerSelection[] {
-    return turnOptions(player)
+  public getTurnOptions(player: Player, pet = player.selectionPet): PlayerSelection[] {
+    return turnOptions(player, pet)
   }
 
   public getAvailableSelection(playerId: playerId): PlayerSelection[] {

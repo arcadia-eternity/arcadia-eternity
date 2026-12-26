@@ -146,6 +146,8 @@ export class LocalBattleSession {
           [firstInput, '玩家1'],
           [secondInput, '玩家2'],
         ] as const) {
+          if (options.format === 'doubles' && (player.team.length < 2 || player.team.length > 6))
+            throw new Error(`${label}的双打队伍需要 2 到 6 只精灵`)
           try {
             assertPlayableTeam(
               rules,
@@ -170,8 +172,9 @@ export class LocalBattleSession {
           target.data,
           {
             ...options,
-            training: true,
+            training: options.format !== 'doubles',
             ...resolveEnvironmentBattleOptions(rules),
+            ...(options.format === 'doubles' && { teamSelection: undefined }),
             skillParameters: rules?.skillParameters,
             matchups: rules?.matchups,
             individualValueMax: mechanics.individualValues.max,

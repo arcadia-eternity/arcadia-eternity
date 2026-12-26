@@ -48,7 +48,7 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
     while (true) {
       // 收集需要强制更换的玩家
       this.battle.pendingForcedSwitches = [this.battle.playerA, this.battle.playerB].filter(
-        player => !player.activePet.isAlive,
+        player => player.replacementPets.length > 0,
       )
 
       this.battle.pendingFaintSwitch = this.battle.faintSwitchPlayer
@@ -97,8 +97,10 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
     const playersNeedingSwitch = battle.switchDecisionPlayers()
     if (!restored && !combined) {
       for (const player of playersNeedingSwitch) {
-        battle.phaseManager.run(new DetermineSelectionsPhase(battle, player))
-        if (battle.victor) return
+        for (const pet of player.decisionPets) {
+          battle.phaseManager.run(new DetermineSelectionsPhase(battle, player, pet))
+          if (battle.victor) return
+        }
       }
     }
 
@@ -140,11 +142,16 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       : playersNeedingSwitch
     for (const player of order) {
       // A paid switch is scheduled as this player's action in TurnPhase.
-      if ((!combined && player.selection?.type === 'switch-pet') || player.selection?.type === 'switch-skill') {
-        const selectionPet = this.battle.getPetByID(player.selection.pet)
-        this.battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(this.battle, player, selectionPet)))
-        if (battle.victor) return
+      for (const choice of [player.doubles?.firstSelection, player.selection]) {
+        if ((!combined && choice?.type === 'switch-pet') || choice?.type === 'switch-skill') {
+          const outgoing =
+            choice.type === 'switch-pet' && choice.actor ? battle.getPetByID(choice.actor) : player.activePet
+          const incoming = battle.getPetByID(choice.pet)
+          battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(battle, player, incoming, outgoing)))
+          if (battle.victor) return
+        }
       }
+      if (player.doubles) player.doubles.firstSelection = undefined
       player.selection = null
       // 通知TimerManager选择状态已清理
       this.battle.timerManager.handlePlayerSelectionChange(player.id, false)

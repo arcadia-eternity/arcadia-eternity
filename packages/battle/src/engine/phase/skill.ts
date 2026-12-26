@@ -57,13 +57,23 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     // Check rage requirement
     const rage = context.triggered?.freeRage ? 0 : settleMagnitude(context.rage, 'skill rage cost')
     context.rage = rage
-    if (context.origin.currentRage < rage) {
+    if (context.pet.currentRage < rage) {
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
         reason: 'no_rage',
       })
       return
+    }
+
+    // Like FightTurnResultParser.updateMainPosition, promote both combatants.
+    // This changes presentation and the next target, never the underlying rage slots.
+    if (context.origin.doubles && context.pet.isActive()) {
+      const defender = context.actualTarget
+      if (defender.owner?.doubles && defender.owner !== context.origin && defender.isActive()) {
+        defender.owner.activePet = defender
+      }
+      context.origin.activePet = context.pet
     }
 
     // Emit skill use message
@@ -80,7 +90,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     context.landedHitCount = 0
     try {
       // Consume rage
-      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
+      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.pet, 'skill', 'reduce', rage))
 
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
@@ -148,7 +158,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
       // Hit reward rage for non-status moves
       if (context.category !== Category.Status && landedHit) {
-        changeRage(new RageContext(context, context.origin, 'skillHit', 'add', 15))
+        changeRage(new RageContext(context, context.pet, 'skillHit', 'add', 15))
       }
     } finally {
       battle.phaseManager.run(new MarkCleanupPhase(battle, context.parent as TurnContext))

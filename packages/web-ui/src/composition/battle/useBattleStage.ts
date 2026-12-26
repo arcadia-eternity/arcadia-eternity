@@ -22,7 +22,7 @@ import { peekMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { withDeadline } from '@/composition/useBattlePreparation'
 import { useBattleMedia } from './useBattleMedia'
 import { Z_INDEX } from '@/constants/zIndex'
-import { computed, nextTick, onUnmounted, ref, unref, useTemplateRef, watch, type Ref } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowReactive, unref, useTemplateRef, watch, type Ref } from 'vue'
 import {
   BattleMessageType,
   Category,
@@ -96,13 +96,25 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   const feedbackRef = useTemplateRef<HTMLElement>('feedbackRef')
   const battleCameraRef = useTemplateRef<HTMLElement>('battleCameraRef')
   const backgroundContainerRef = useTemplateRef<HTMLElement>('backgroundContainerRef')
-  const leftPetRef = useTemplateRef<InstanceType<typeof PetSprite>>('leftPetRef')
-  const rightPetRef = useTemplateRef<InstanceType<typeof PetSprite>>('rightPetRef')
+  type Sprite = InstanceType<typeof PetSprite>
+  const singleLeft = useTemplateRef<Sprite>('leftPetRef')
+  const singleRight = useTemplateRef<Sprite>('rightPetRef')
+  const fighters = shallowReactive(new Map<petId, Sprite>())
+  function bindFighter(id: petId, sprite: unknown) {
+    if (sprite) fighters.set(id, sprite as Sprite)
+    else fighters.delete(id)
+  }
   const animating = ref(false)
   const battleViewScale = computed(() => battleViewStore.scale)
   const climax = useClimaxIntro(battleCameraRef, battleViewScale, effectiveMotion, gsapTo)
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
+  const leftPetRef = computed(() =>
+    currentPlayer.value?.activePets ? (fighters.get(currentPlayer.value.activePet) ?? null) : singleLeft.value,
+  )
+  const rightPetRef = computed(() =>
+    opponentPlayer.value?.activePets ? (fighters.get(opponentPlayer.value.activePet) ?? null) : singleRight.value,
+  )
   const {
     showMissMessage,
     showAbsorbMessage,
@@ -145,7 +157,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   let initialEntranceRunning = false
   function restorePetContainers() {
     if (initialEntranceRunning) return
-    for (const sprite of [leftPetRef.value, rightPetRef.value]) {
+    for (const sprite of [singleLeft.value, singleRight.value, ...fighters.values()]) {
       if (sprite?.$el) gsapSet(sprite.$el, { x: 0, opacity: 1, zIndex: '' })
     }
   }
@@ -242,7 +254,8 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   async function switchPetAnimate(toPetId: petId, side: 'left' | 'right', petSwitchMessage: PetSwitchMessage) {
     const execution = runningExecution
     assertExecution(execution)
-    const oldPetSprite = petSprites.value[side]
+    const doubles = !!currentPlayer.value?.activePets
+    const oldPetSprite = doubles ? (fighters.get(petSwitchMessage.data.fromPet) ?? null) : petSprites.value[side]
     const battleViewWidth = 1600 // 固定的战斗视图宽度
     const isLeft = side === 'left'
     const offScreenX = isLeft ? -battleViewWidth / 2 - 100 : battleViewWidth / 2 + 100
@@ -270,7 +283,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
 
       assertExecution(execution)
-      if (battleRenderer.value !== 'image')
+      if (!doubles && battleRenderer.value !== 'image')
         spriteTransition.value = { side, nextPresentation: switchPresentation(petSwitchMessage) }
       await animatePetTransition(oldPetSprite, offScreenX, 0, animationDuration, 'power2.in')
 
@@ -279,7 +292,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       await nextTick()
       assertExecution(execution)
 
-      const newPetSprite = petSprites.value[side]
+      const newPetSprite = doubles ? fighters.get(toPetId) : petSprites.value[side]
       if (!newPetSprite || !newPetSprite.$el) {
         console.warn(`New PetSprite on side ${side} not found after state update for pet ${toPetId}`)
         return
@@ -335,6 +348,23 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     if (!useSkill) return
 
     const side = getTargetSide(useSkill.data.user)
+    // In doubles the SkillUse delta also promotes the caster. Read its appearance before freezing it.
+    if (currentPlayer.value?.activePets) {
+      await applyAnimationDelta(useSkill, execution)
+      await nextTick()
+      assertExecution(execution)
+      // FightTurnResultParser waits for both fighters to reach MAIN before playing the attack.
+      if (effectiveMotion.value !== 'reduced') {
+        const moves = Array.from(fighters.values()).flatMap(sprite => {
+          const layer: HTMLElement | null = sprite.$el.parentElement
+          return layer?.getAnimations?.().map(animation => animation.finished) ?? []
+        })
+        if (moves.length) {
+          await waitForAnimationOperation(Promise.allSettled(moves), execution.signal, 850).catch(() => {})
+          assertExecution(execution)
+        }
+      }
+    }
     spriteTransition.value = { side }
 
     // Initialize the caster's next player while its current attack is still on screen.
@@ -351,7 +381,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       if (message.data.target === useSkill.data.user) spriteTransition.value.nextPresentation = asset
     }
 
-    await applyAnimationDelta(useSkill, execution)
+    if (!currentPlayer.value?.activePets) await applyAnimationDelta(useSkill, execution)
 
     const baseSkillId = useSkill.data.baseSkill
     const baseSkillData = gameDataStore.getSkill(baseSkillId)
@@ -526,7 +556,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     if (store.isApplied(message)) return
     const targetPetId = message.data.target
     const targetSide = getTargetSide(targetPetId)
-    const targetPetSprite = petSprites.value[targetSide]
+    const targetPetSprite = currentPlayer.value?.activePets ? fighters.get(targetPetId) : petSprites.value[targetSide]
 
     if (!targetPetSprite) {
       await applyAnimationDelta(message, execution)
@@ -657,6 +687,8 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     prepareFeedbackArtwork,
     updateBackgroundAspectRatio,
     petSprites,
+    bindFighter,
+    fighters,
     leftPetRef,
     rightPetRef,
     handleCombatEventMessage,

@@ -758,7 +758,12 @@ export const conditions: typeof C.conditions = {
     return !!skill && engine(ctx).source.owner !== skill.pet
   },
   ownerReceivesRage(ctx) {
-    return ctx.parent instanceof RageContext && ownerPlayer(ctx) === ctx.parent.target
+    const event = ctx.parent
+    return (
+      event instanceof RageContext &&
+      ownerPlayer(ctx) === event.target &&
+      (!event.target.doubles || !owner(ctx) || owner(ctx) === event.pet)
+    )
   },
   ownerReceivesDamageRage(ctx) {
     const event = ctx.parent,
@@ -783,7 +788,7 @@ export const conditions: typeof C.conditions = {
       event.parent instanceof DamageContext &&
       sourceOwner instanceof Pet
     )
-      return sourceOwner.owner === event.target
+      return event.target.doubles ? sourceOwner === event.pet : sourceOwner.owner === event.target
     if (event instanceof EffectContext) return sourceOwner === event.source.owner
     if (event instanceof SwitchPetContext) return sourceOwner === event.switchInPet
     if (event instanceof StackContext) return sourceOwner === event.existingMark.owner
@@ -1383,8 +1388,7 @@ const operatorFactories: OperatorFactories = {
   setRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', 'setting', n))
+      if (target instanceof Player || target.owner) changeRage(new RageContext(source, target, 'effect', 'setting', n))
     }),
   setIgnoreShield: () => (ctx, selected) => {
     for (const event of selected) if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle skill context')
@@ -1675,14 +1679,13 @@ const operatorFactories: OperatorFactories = {
   addRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', n < 0 ? 'reduce' : 'add', Math.abs(n)))
+      if (target instanceof Player || target.owner)
+        changeRage(new RageContext(source, target, 'effect', n < 0 ? 'reduce' : 'add', Math.abs(n)))
     }),
   reduceRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', 'reduce', n))
+      if (target instanceof Player || target.owner) changeRage(new RageContext(source, target, 'effect', 'reduce', n))
     }),
   removeMark: () => (ctx, selected) => {
     for (const mark of selected) if (mark.isActive) assertMarkLifecycleTarget(ctx, mark)

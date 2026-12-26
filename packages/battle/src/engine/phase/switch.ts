@@ -16,20 +16,24 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     const player = context.origin
 
     // Check if new pet is available
-    if (!player.team.includes(context.switchInPet) || !context.switchInPet.isAlive) {
+    const oldPet = context.switchOutPet ?? player.activePet
+    if (
+      !player.team.includes(context.switchInPet) ||
+      !context.switchInPet.isAlive ||
+      !player.fieldPets.includes(oldPet)
+    ) {
       this.battle.emitMessage(BattleMessageType.Error, {
         message: `${context.switchInPet.name} 无法出战！`,
       })
       return
     }
 
-    // If switching to the same pet, do nothing
-    if (player.activePet === context.switchInPet) {
+    // Neither occupied slot is a valid replacement.
+    if (player.fieldPets.includes(context.switchInPet)) {
       return
     }
 
     const battle = this.battle
-    const oldPet = player.activePet
     context.switchInPet.appeared = true
 
     // Apply switch out effects
@@ -37,7 +41,11 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
 
     // Apply switch in effects
-    player.activePet = context.switchInPet
+    if (player.doubles) {
+      const slots = player.doubles.slots
+      slots[slots.indexOf(oldPet)] = context.switchInPet
+    }
+    if (player.activePet === oldPet) player.activePet = context.switchInPet
 
     // Emit switch message
     battle.emitMessage(BattleMessageType.PetSwitch, {
@@ -52,10 +60,10 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
       battle.applyEffects(context, EffectTrigger.OnOwnerSwitchIn, ...context.switchInPet.marks)
 
     // Reduce rage to 80% after switching
-    const rage = player.currentRage
+    const rage = context.switchInPet.currentRage
     const loss = rage - baseRageAfterSwitch(rage)
     if (loss > 0) {
-      changeRage(new RageContext(context, player, 'switch', 'reduce', loss))
+      changeRage(new RageContext(context, context.switchInPet, 'switch', 'reduce', loss))
     }
   }
 }

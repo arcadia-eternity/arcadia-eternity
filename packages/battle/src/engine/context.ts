@@ -69,6 +69,7 @@ export class DetermineSelectionsContext extends Context {
     public readonly battle: Battle,
     public readonly player: Player,
     options: PlayerSelection[],
+    public readonly pet = player.activePet,
   ) {
     super(battle)
     this.options = Object.freeze(options.map(option => Object.freeze({ ...option })))
@@ -426,10 +427,11 @@ export class SwitchPetContext extends Context {
     public readonly parent: TurnContext | Battle,
     public origin: Player,
     public switchInPet: Pet,
+    outgoing = origin.activePet,
   ) {
     super(parent)
     this.battle = parent.battle!
-    this.switchOutPet = this.origin.activePet
+    this.switchOutPet = outgoing
   }
 }
 
@@ -461,7 +463,7 @@ export class RageContext extends Context {
   readonly type = 'rage-cost'
   result?: RageResult
   resolve(before: number, status: 'committed' | 'cancelled' = 'committed') {
-    const after = this.target.currentRage
+    const after = this.pet.currentRage
     this.rageSpent = this.modifiedType === 'reduce' ? Math.max(0, before - after) : 0
     this.rageChangeResult = this.modifiedType === 'add' ? after - before : this.rageSpent
     this.result = Object.freeze({ before, after, spent: this.rageSpent, operation: this.modifiedType, status })
@@ -474,6 +476,8 @@ export class RageContext extends Context {
   public rageChangeResult = 0
   minimumBalance = 0
   gainLimit = Infinity
+  readonly target: Player
+  readonly pet: Pet
   constructor(
     public readonly parent:
       | UseSkillContext
@@ -482,7 +486,7 @@ export class RageContext extends Context {
       | TurnContext
       | SwitchPetContext
       | RegisteredActionContext,
-    public target: Player,
+    recipient: Player | Pet,
     public reason: 'turn' | 'damage' | 'skill' | 'skillHit' | 'switch' | 'effect',
     public modifiedType: 'setting' | 'add' | 'reduce',
     public value: number,
@@ -490,6 +494,10 @@ export class RageContext extends Context {
   ) {
     super(parent)
     this.battle = parent.battle
+    const player = recipient instanceof Pet ? recipient.owner : recipient
+    if (!player) throw new Error('Rage requires an owned pet')
+    this.target = player
+    this.pet = player.doubles && recipient instanceof Pet ? recipient : player.activePet
   }
 
   /** Gain limits compose by minimum and apply after every numeric modifier. */

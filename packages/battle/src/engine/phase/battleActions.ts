@@ -90,12 +90,12 @@ export function executeSelection(player: Player, choice: PlayerSelection) {
   }
 }
 
-export function turnOptions(player: Player): PlayerSelection[] {
-  const skills = actions['use-skill'].options!(player)
-  const switches = actions['switch-pet'].options!(player)
+export function turnOptions(player: Player, pet = player.selectionPet): PlayerSelection[] {
+  const skills = player.doubles ? player.getAvailableSkills(false, pet) : actions['use-skill'].options!(player)
+  const switches = player.doubles ? player.getAvailableSwitch(pet) : actions['switch-pet'].options!(player)
   const options: PlayerSelection[] = [...skills, ...switches]
-  if (!skills.length) options.push({ type: 'do-nothing', player: player.id })
-  if (!player.battle?.lockedSwitchSkills && player.turnActions) {
+  if (!skills.length) options.push({ type: 'do-nothing', player: player.id, ...(player.doubles && { actor: pet.id }) })
+  if (!player.doubles && !player.battle?.lockedSwitchSkills && player.turnActions) {
     for (const [action, definition] of player.turnActions) {
       const seen = new Set<string>()
       for (const option of definition.options(player)) {

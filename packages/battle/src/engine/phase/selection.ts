@@ -6,13 +6,13 @@ import type { Player } from '../player'
 import { collectDecisions } from '../controller'
 
 export class DetermineSelectionsPhase extends ContextPhase<DetermineSelectionsContext> {
-  constructor(battle: Battle, player: Player) {
-    super(new DetermineSelectionsContext(battle, player, player.getSelectionCandidates()))
+  constructor(battle: Battle, player: Player, pet = player.activePet) {
+    super(new DetermineSelectionsContext(battle, player, player.getSelectionCandidates(pet), pet))
   }
 
   protected executeOperation(): void {
     this.battle.applyEffects(this.event, EffectTrigger.OnDetermineSelections)
-    this.event.player.setDisabledSelections(this.event.disabledOptions)
+    this.event.player.setDisabledSelections(this.event.disabledOptions, this.event.pet)
   }
 }
 
@@ -51,8 +51,10 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       // Clear previous selections
       this.battle.clearSelections()
       for (const player of [this.battle.playerA, this.battle.playerB]) {
-        this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player))
-        if (this.battle.victor) return
+        for (const pet of player.activePets) {
+          this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player, pet))
+          if (this.battle.victor) return
+        }
       }
     }
 

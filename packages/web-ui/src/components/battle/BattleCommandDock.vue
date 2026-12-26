@@ -22,15 +22,17 @@ import BattleLogPanel from './BattleLogPanel.vue'
 import { useBattleViewStore } from '@/stores/battleView'
 import GameSettings from './GameSettings.vue'
 import i18next from 'i18next'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 const props = defineProps<{
   portrait?: boolean
   hideSkins?: boolean
   opponents?: PetMessage[]
   allyAlive?: number
   enemyAlive?: number
-  allyActive?: string
-  enemyActive?: string
+  allyActive?: string[]
+  enemyActive?: string[]
+  actingPet?: PetMessage
+  replacing?: boolean
   fullscreen?: boolean
   fullscreenSupported?: boolean
   tabs?: readonly CommandTab[]
@@ -66,6 +68,13 @@ watch(
   },
 )
 const extra = ref<string>()
+const visiblePreview = computed(() =>
+  !opponentsOpen.value && !extra.value && props.panel === 'skills' ? props.switchPreview : undefined,
+)
+const actorLabel = computed(() => {
+  if (props.spectator || !props.actingPet || visiblePreview.value) return ''
+  return `${props.replacing ? '补位' : '行动'} · ${props.actingPet.name}`
+})
 function close() {
   opponentsOpen.value = false
   extra.value = undefined
@@ -103,6 +112,7 @@ const view = useBattleViewStore()
         <button
           class="battle-control"
           :aria-pressed="!extra && !opponentsOpen && panel === 'skills'"
+          :disabled="replacing"
           @click="select('skills')"
         >
           <BattleGlyph v-if="!portrait" name="fight" />{{ i18next.t('fight', { ns: 'battle' }) }}
@@ -136,13 +146,12 @@ const view = useBattleViewStore()
         >
           <BattleGlyph :name="tab.icon" />{{ tab.label }}
         </button>
-        <span
-          v-if="!opponentsOpen && !extra && switchPreview && panel === 'skills'"
-          class="battle-dock__waiting"
-          role="status"
-        >
-          {{ switchPreview.name }} ·
-          {{ switchPreview.rage === undefined ? '怒气待结算' : `预计 ${switchPreview.rage} 怒气` }}
+        <span v-if="visiblePreview" class="battle-dock__waiting" role="status">
+          {{ visiblePreview.name }} ·
+          {{ visiblePreview.rage === undefined ? '怒气待结算' : `预计 ${visiblePreview.rage} 怒气` }}
+        </span>
+        <span v-else-if="!portrait && actorLabel" class="battle-dock__waiting battle-actor" role="status">
+          {{ actorLabel }}
         </span>
         <span v-else-if="waiting || !portrait" class="battle-dock__waiting" role="status">{{
           waiting ? '已提交 · 等待对手' : '选择下一步行动'
@@ -182,7 +191,10 @@ const view = useBattleViewStore()
         </button>
       </div>
     </div>
-    <div class="battle-dock__log"><BattleLogPanel :compact="portrait" /></div>
+    <div class="battle-dock__log">
+      <BattleLogPanel :compact="portrait" />
+      <span v-if="portrait && actorLabel" class="battle-actor" role="status">{{ actorLabel }}</span>
+    </div>
     <div class="battle-dock__commands">
       <slot v-if="extra && !spectator" name="extra" :tab="extra" :close="close" />
       <div v-show="!extra && !opponentsOpen && panel === 'skills' && !spectator" class="battle-dock__skills">
@@ -208,7 +220,7 @@ const view = useBattleViewStore()
           :key="pet.id"
           :pet="pet"
           position="bottom"
-          :is-active="portrait && pet.id === (opponentsOpen ? enemyActive : allyActive)"
+          :is-active="(portrait || !!actingPet) && !!(opponentsOpen ? enemyActive : allyActive)?.includes(pet.id)"
           :compact="portrait"
           :disabled="opponentsOpen || !petSelectable(pet.id) || waiting"
           @click="$emit('pet', pet.id)"

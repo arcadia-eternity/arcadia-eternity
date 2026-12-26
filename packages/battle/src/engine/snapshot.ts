@@ -353,7 +353,7 @@ const ledger = {
   Player: {
     ctor: Player,
     fields:
-      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller turnActions',
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks doubles controller turnActions',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
@@ -638,6 +638,55 @@ export function snapshotBattle(
   return result
 }
 
+function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['boundary']): void {
+  if (!battle.playerA.doubles && !battle.playerB.doubles) return
+  const initial = boundary === 'initial'
+  if (boundary === 'team-selection' || battle.allowFaintSwitch || battle.simultaneousSwitchSkills)
+    throw new Error('Invalid doubles snapshot phase')
+  const sides = [battle.playerA, battle.playerB]
+  if (
+    battle.playerA.id === battle.playerB.id ||
+    new Set(sides.flatMap(player => [player.attributeSystem, player.doubles?.secondAttributes])).size !== 4
+  )
+    throw new Error('Invalid doubles snapshot identities')
+  for (const player of sides) {
+    const pair = player.doubles
+    if (
+      !pair ||
+      !(pair.secondAttributes instanceof PlayerAttributeSystem) ||
+      player.team.length < 2 ||
+      player.team.length > 6 ||
+      new Set(player.team).size !== player.team.length ||
+      !Array.isArray(pair.slots) ||
+      pair.slots.length !== 2 ||
+      pair.slots[0] === pair.slots[1] ||
+      pair.slots.some(pet => !player.team.includes(pet) || !pet.appeared) ||
+      !pair.slots.includes(player.activePet) ||
+      (!player.activePet.isAlive && (boundary !== 'switch' || player.activePets.length > 0)) ||
+      (boundary !== 'switch' && player.replacementPets.length > 0) ||
+      player.team.some(pet => pet.owner !== player || battle.petMap.get(pet.id) !== pet || (initial && !pet.isAlive)) ||
+      player.turnActions?.size
+    )
+      throw new Error('Invalid doubles snapshot roster')
+    const pets = player.decisionPets
+    if (
+      ((initial || !pets.length) && (pair.firstSelection || player.selection)) ||
+      (pair.firstSelection && pets.length !== 2) ||
+      (player.selection && pets.length === 2 && !pair.firstSelection)
+    )
+      throw new Error('Invalid doubles snapshot choices')
+    for (const [index, pet] of pets.entries()) {
+      const choice = index === 0 && pets.length === 2 ? pair.firstSelection : player.selection
+      if (!choice) continue
+      if (
+        (choice.type !== 'use-skill' && choice.type !== 'do-nothing' && choice.type !== 'switch-pet') ||
+        !player.getAvailableSelection(pet).some(option => sameSelection(option, choice))
+      )
+        throw new Error('Invalid doubles snapshot choice')
+    }
+  }
+}
+
 export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle {
   const snapshot = validateSnapshot(input, catalog)
   const objects: unknown[] = [],
@@ -869,6 +918,9 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
     for (const player of [battle.playerA, battle.playerB]) {
+      // Earlier two-pet checkpoints used the roster itself as the two fixed slots.
+      if (player.doubles && player.doubles.slots === undefined && player.team.length === 2)
+        player.doubles.slots = [player.team[0], player.team[1]]
       if (player.marks === undefined) player.marks = []
       if (!Array.isArray(player.marks) || new Set(player.marks).size !== player.marks.length)
         throw new Error('Invalid player marks')
@@ -1096,6 +1148,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
     if (data.historyState !== undefined) restoreHistory(battle, data.historyState)
+    validateDoublesSnapshot(battle, snapshot.boundary)
     for (const player of [battle.playerA, battle.playerB]) {
       const choice = player.selection
       if (choice?.type !== 'action') continue
@@ -1253,6 +1306,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life'] : [])
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
       if (node.kind === 'Player') {
+        optional.add('doubles')
         optional.add('controller')
         optional.add('turnActions')
         if (node.fields.controller !== undefined && typeof node.fields.controller !== 'string')

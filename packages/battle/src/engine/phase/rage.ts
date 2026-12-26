@@ -12,14 +12,14 @@ class RagePhase extends ContextPhase<RageContext> {
     const context = this.event
     const battle = this.battle
 
-    const before = context.target.currentRage
+    const before = context.pet.currentRage
     let spent = 0
 
     switch (context.modifiedType) {
       case 'setting': {
         battle.applyEffects(context, EffectTrigger.BeforeRageSet)
-        const previous = context.target.currentRage
-        context.target.currentRage = Math.max(
+        const previous = context.pet.currentRage
+        context.pet.currentRage = Math.max(
           settleMagnitude(context.minimumBalance, 'minimum rage balance'),
           settleMagnitude(context.value, 'rage assignment'),
         )
@@ -29,11 +29,11 @@ class RagePhase extends ContextPhase<RageContext> {
       case 'add': {
         battle.applyEffects(context, EffectTrigger.BeforeRageGain)
         if (!context.available) {
-          context.resolve(context.target.currentRage, 'cancelled')
+          context.resolve(context.pet.currentRage, 'cancelled')
           return
         }
-        const balance = context.target.currentRage
-        context.target.currentRage = Math.max(
+        const balance = context.pet.currentRage
+        context.pet.currentRage = Math.max(
           settleMagnitude(context.minimumBalance, 'minimum rage balance'),
           finiteMagnitude(balance + calculateRageChange(context), 'rage balance'),
         )
@@ -44,11 +44,11 @@ class RagePhase extends ContextPhase<RageContext> {
       case 'reduce': {
         battle.applyEffects(context, EffectTrigger.BeforeRageLoss)
         if (!context.available) {
-          context.resolve(context.target.currentRage, 'cancelled')
+          context.resolve(context.pet.currentRage, 'cancelled')
           return
         }
-        const rageBeforePayment = context.target.currentRage
-        context.target.currentRage = Math.max(
+        const rageBeforePayment = context.pet.currentRage
+        context.pet.currentRage = Math.max(
           settleMagnitude(context.minimumBalance, 'minimum rage balance'),
           finiteMagnitude(rageBeforePayment - calculateRageChange(context), 'rage balance'),
         )
@@ -62,9 +62,9 @@ class RagePhase extends ContextPhase<RageContext> {
 
     battle.emitMessage(BattleMessageType.RageChange, {
       player: context.target.id,
-      pet: context.target.activePet.id,
+      pet: context.pet.id,
       before: before,
-      after: context.target.currentRage,
+      after: context.pet.currentRage,
       spent,
       reason: context.reason,
     })
