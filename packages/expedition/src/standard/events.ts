@@ -97,7 +97,7 @@ const sandBottle: RoadEvent = {
   replacesWild: true,
   recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念（携带篝火营地的温暖之心）' }],
   offer(ctx) {
-    const { world, content, current, region, camp } = ctx
+    const { content, current, region, camp } = ctx
     if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
     const options: EventOption[] = [
       {
@@ -113,27 +113,7 @@ const sandBottle: RoadEvent = {
         }),
       },
     ]
-    const species = 'pet_luboli'
-    const form = content.index.getSpecies(species)
-    const name = world.name(species)
-    for (const member of current.run.team) {
-      if (member.species !== 'pet_lulu') continue
-      options.push({
-        key: member.id,
-        label: '唤醒' + member.name,
-        detail: '进化为' + name + ' · 消耗瓶中沙',
-        apply: c =>
-          change(c, member.id, m => ({
-            ...m,
-            species,
-            name,
-            ability: form.ability[0],
-            blessing: undefined,
-            emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
-          })),
-      })
-    }
-    if (options.length === 1) {
+    if (!current.run.team.some(m => m.species === 'pet_lulu')) {
       const guest = share(ctx, 'guest', '唤醒鲁鲁', 'pet_lulu')
       const ready = knows(current.run, warmHeart)
       options.push({

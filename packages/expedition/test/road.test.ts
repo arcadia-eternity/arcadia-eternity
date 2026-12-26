@@ -31,9 +31,10 @@ import { openSlots, reserve } from '../src/world/contracts'
 import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
-import { encounterFor, grow } from '../src/world/roster'
+import { advanceMember, encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, forecast } from '../src/world/schedule'
-import { groups, index, config, data } from './base'
+import { naturalGrowth } from '../src/standard/chips'
+import { groups, index, config, data, relations } from './base'
 import { installedTrials } from '../src/standard/trials'
 import { standardProgression } from '../src/standard/pack'
 
@@ -877,7 +878,11 @@ async function sandRoute() {
   const { standardEvents } = await import('../src/standard/events')
   const events = standardEvents(new Map()).filter(e => e.id === 'sand-bottle' || e.id === 'camp')
   const families = [...game.families, { ...config.families[1], id: 'lulu', starter: 'pet_lulu' }]
-  return registerExpedition(index, groups, { ...config, families }, await campRewards(), spec, undefined, events)
+  const lulu = (relations as { kind: string; from: string; to: string; level: number }[])
+    .filter(r => r.kind === 'evolution' && (r.from === 'pet_lulu' || r.from === 'pet_luboli'))
+    .map(({ from, to, level }) => ({ from, to, level }))
+  const world = { ...spec, growth: [...spec.growth, ...naturalGrowth(lulu)] }
+  return registerExpedition(index, groups, { ...config, families }, await campRewards(), world, undefined, events)
 }
 
 it('rolls a warm heart at camp, remembers it through restore and spends it once in sand', async () => {
@@ -911,10 +916,26 @@ it('rolls a warm heart at camp, remembers it through restore and spends it once 
     expect(invited.profile.collection.lulu).toBeDefined()
     const member = invited.run.team.at(-1)!
     const withLulu = { ...sand, run: { ...sand.run, storyFlags: [], team: invited.run.team } }
-    const evolve = roadWindow(route, withLulu, 'sand-bottle')
-    expect(evolve.actions.canExecute(evolve.choose('guest'))).toBe(false)
-    evolve.actions.execute(evolve.choose(member.id))
-    expect(evolve.actions.checkpoint.state.run.team.at(-1)).toMatchObject({ id: member.id, species: 'pet_luboli' })
+    const bottle = roadWindow(route, withLulu, 'sand-bottle')
+    expect(bottle.actions.canExecute(bottle.choose('guest'))).toBe(false)
+    expect(bottle.actions.canExecute(bottle.choose(member.id))).toBe(false)
+    bottle.actions.execute(bottle.choose('keep'))
+    expect(bottle.actions.checkpoint.state.run.team.at(-1)).toEqual(member)
+    const before = advanceMember(route, member, experienceAt(20))
+    expect(before.species).toBe('pet_lulu')
+    const evolved = advanceMember(route, before, experienceAt(21))
+    expect(evolved).toMatchObject({ id: member.id, species: 'pet_luboli' })
+    expect(advanceMember(route, evolved, experienceAt(40)).species).toBe('pet_luboli')
+    expect(advanceMember(route, evolved, experienceAt(41)).species).toBe('pet_lubohali')
+    for (const [level, species] of [
+      [21, 'pet_luboli'],
+      [41, 'pet_lubohali'],
+    ] as const) {
+      const team = sand.run.team.map(m => advanceMember(route, m, experienceAt(level)))
+      const late = roadWindow(route, { ...sand, run: { ...sand.run, team } })
+      late.actions.execute(late.choose('guest'))
+      expect(late.actions.checkpoint.state.run.team.at(-1)).toMatchObject({ level, species })
+    }
   }
   expect(outcomes).toEqual(new Set([true, false]))
 })
