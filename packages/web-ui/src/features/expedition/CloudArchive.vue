@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { isStaticMode } from '@/utils/env'
-import { computed, inject, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { migrationWarning } from './migration'
 import { commitCheckpoint, expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
@@ -24,6 +24,8 @@ const toy = import.meta.env.MODE === 'expedition-toy'
 const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const fileInput = ref<HTMLInputElement>()
+const copyField = ref<HTMLTextAreaElement>()
+const copyState = shallowRef<'pending' | 'copied' | { text: string }>()
 const busy = ref(false)
 const message = ref('')
 const refresh = inject(recheckToyAccount, undefined)
@@ -36,6 +38,7 @@ const history = shallowRef<Awaited<ReturnType<typeof toyHistory>>>()
 const selected = shallowRef<Awaited<ReturnType<typeof toyHistory>>[number]>()
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
+  copyState.value = undefined
   history.value = undefined
   selected.value = undefined
   fileCandidate.value = undefined
@@ -63,6 +66,7 @@ function rejectChangedUser() {
 }
 
 async function versions() {
+  copyState.value = undefined
   controller?.abort()
   controller = new AbortController()
   const { signal } = controller
@@ -136,6 +140,7 @@ async function confirm() {
   const current = slot.value
   const signal = controller?.signal
   if (!signal || busy.value) return
+  copyState.value = undefined
   busy.value = true
   try {
     if (fileCandidate.value) {
@@ -215,6 +220,33 @@ function exportLocal() {
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
+function selectSave() {
+  copyField.value?.focus()
+  copyField.value?.select()
+}
+
+async function copyLocal() {
+  const signal = controller?.signal
+  if (!signal || signal.aborted || copyState.value === 'pending') return
+  const text = serializeSaveFile(props.local, 'compact')
+  copyState.value = 'pending'
+  try {
+    await navigator.clipboard.writeText(text)
+    if (!signal.aborted && copyState.value === 'pending') copyState.value = 'copied'
+  } catch {
+    if (signal.aborted || copyState.value !== 'pending') return
+    copyState.value = { text }
+    await nextTick()
+    if (!copyField.value || signal.aborted) return
+    selectSave()
+    try {
+      if (document.execCommand('copy')) copyState.value = 'copied'
+    } catch {
+      // Embedded browsers may only allow copying through the selection menu.
+    }
+  }
+}
+
 function chooseImport() {
   if (!busy.value) fileInput.value?.click()
 }
@@ -224,6 +256,7 @@ async function importFile(event: Event) {
   const file = input.files?.[0]
   input.value = ''
   if (!file || busy.value) return
+  copyState.value = undefined
   busy.value = true
   message.value = ''
   fileCandidate.value = undefined
@@ -346,6 +379,13 @@ async function importFile(event: Event) {
     <footer v-if="!busy && !selected && !fileCandidate && !action && !history" class="file-actions">
       <button @click="exportLocal">导出本机存档</button>
       <button @click="chooseImport">导入存档文件</button>
+      <button :disabled="copyState === 'pending'" @click="copyLocal">复制本机存档</button>
+      <span v-if="copyState === 'copied'" role="status">本机存档已复制到剪贴板</span>
+      <template v-else-if="typeof copyState === 'object'">
+        <span role="status">请长按文本，手动复制存档</span>
+        <textarea ref="copyField" aria-label="本机存档文本" :value="copyState.text" readonly rows="3" />
+        <button @click="selectSave">全选</button>
+      </template>
     </footer>
     <input ref="fileInput" type="file" accept=".json,application/json" hidden @change="importFile" />
   </dialog>
@@ -416,5 +456,26 @@ p {
 }
 .close {
   margin-top: 16px;
+}
+.file-actions button {
+  padding-inline: 10px;
+}
+.file-actions span,
+.file-actions textarea {
+  width: 100%;
+}
+.file-actions textarea {
+  padding: 8px;
+  border: 1px solid #8ea7be;
+  border-radius: 8px;
+  background: #06182c;
+  color: #f6fbff;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.file-actions textarea::selection {
+  color: white;
+  background: #166084;
 }
 </style>
