@@ -14,7 +14,7 @@ import mainRage from '@/assets/battle/doubles/main-rage.svg'
 import partnerHp from '@/assets/battle/doubles/partner-hp.svg'
 import partnerRage from '@/assets/battle/doubles/partner-rage.svg'
 
-const props = defineProps<{ player: PlayerMessage; side: 'left' | 'right'; actor?: string }>()
+const props = defineProps<{ player: PlayerMessage; side: 'left' | 'right'; actor?: string; alliedPet?: string }>()
 const data = useGameDataStore()
 const battle = useBattleStore()
 const hidden = inject(hiddenBattleMarks, undefined)
@@ -57,7 +57,8 @@ function fill(value: number, max: number) {
         :reverse="side === 'right'"
         :is-unknown="pet.isUnknown"
       />
-      <span class="level">Lv. {{ pet.level }}</span>
+      <span v-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
+      <span v-else class="level">Lv. {{ pet.level }}</span>
       <span class="name">{{ pet.name }}</span>
       <ElementIcon class="element" :element="pet.element" :size="index ? 15 : 22" />
       <b class="hp-label">HP</b><b class="rage-label">怒</b>
@@ -175,6 +176,10 @@ function fill(value: number, max: number) {
   top: 69px;
   color: #abedff;
   font-style: italic;
+}
+.allied {
+  color: var(--battle-gold);
+  font-style: normal;
 }
 .name {
   top: 90px;

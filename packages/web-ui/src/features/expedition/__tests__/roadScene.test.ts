@@ -7,6 +7,8 @@ import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { phantom } from '../../../../../expedition/src/standard/expeditions'
 import RoadVignette from '../RoadVignette.vue'
+import StageObjective from '../StageObjective.vue'
+import type { Run } from '@arcadia-eternity/expedition'
 import { registerExpeditionArt } from '../expeditionArt'
 import { acquireImageUrl } from '@/services/mediaLoader'
 
@@ -100,6 +102,26 @@ it('keeps the invited speaker local to that event, and identifies each victory c
   expect(objectiveText(run, { kind: 'retreat', turns: 3 })).toBe('坚持 3 回合后撤退')
   expect(objectiveText(run, { kind: 'elements', elements: ['Water', 'Fire'] })).toBe('使出水、火系招式')
   expect(objectiveText(run)).toBeUndefined()
+})
+
+it('places the lantern watch on the current route and distinguishes its ally from a regular protect target', async () => {
+  expect(eventScene('lantern-watch', 'pet_yingguangdie', '冰脊山脉', 'ice')).toMatchObject({
+    place: 'map-620',
+    species: 'pet_yingguangdie',
+    mood: 'dusk',
+  })
+  const run = {
+    phase: { kind: 'battle', encounter: { ally: { name: '荧光蝶' } } },
+    team: [{ id: 'one', name: '迪兰' }],
+    wins: 2,
+    contract: { stages: [{ at: 2, objective: { kind: 'protect', member: 'one' } }] },
+  } as Run
+  const view = mount(StageObjective, { props: { run } })
+  expect(view.get('[role=status]').text()).toContain('保护荧光蝶')
+  expect(view.text()).toMatch(/自主行动.*不可换下.*倒下则事件失败/)
+  await view.setProps({ run: { ...run, phase: { kind: 'road' } } })
+  expect(view.get('[role=status]').text()).toBe('保护迪兰')
+  view.unmount()
 })
 
 it.each([

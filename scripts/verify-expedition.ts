@@ -119,7 +119,7 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
           assert(status, 'Missing final boss')
           console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
         }
-        // A protection contract ends immediately if the designated lead falls.
+        // Keep the protected member alive for the optional contract reward.
         const retreat =
           objective?.kind === 'protect' && battle.playerA.activePet.id === objective.member
             ? pending.selections[0]?.find(action => action.type === 'switch-pet')
@@ -290,13 +290,18 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
-    if (e.loaners) {
+    if (e.loaners || e.ally) {
       const result = roundTrip(content, await fight(host, content, c))
       assert.equal(result.run.wins, c.run.wins)
       assert.deepEqual(result.run.team, c.run.team)
       assert.deepEqual(result.profile, c.profile)
       const road = roadWindow(content, result)
-      road.actions.execute(road.choose(result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
+      if (e.ally && result.run.visit?.choice === 'lost') {
+        assert.notEqual(road.event?.id, result.run.visit.id)
+        c = result
+        continue
+      }
+      road.actions.execute(road.choose(e.loaners && result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
       c = roundTrip(content, road.actions.checkpoint.state)
       continue
     }

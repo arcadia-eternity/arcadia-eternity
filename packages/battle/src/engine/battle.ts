@@ -684,12 +684,16 @@ export class Battle extends Context {
     return this.decisions.submit(selection, expectedWindow)
   }
 
+  public collectAllyAction(player: Player): void {
+    this.decisions.collectAllyAction(player)
+  }
+
   /** Trusted training edits replace the controller's current plan, without consuming a second input. */
   public replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
     return this.decisions.replaceControllerSelection(player, choice)
   }
 
-  /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */
+  /** Accepted inputs, including controller choices. Runtime IDs are local to this Battle. */
   public getActionLog(): BattleActionRecord[] {
     return JSON.parse(JSON.stringify(this.actionLog)) as BattleActionRecord[]
   }

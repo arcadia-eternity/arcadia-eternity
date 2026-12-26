@@ -64,7 +64,6 @@ export async function openExpeditionEnvironment(
       effectIds,
       effectMarkRelations ?? local.content.effectMarkRelations,
     )
-    const mechanics = resolveEnvironmentMechanics(rules)
     detach = data.useLocalBattleContent(local.content, {
       environmentId: local.environmentId,
       environmentVersion,
@@ -87,13 +86,17 @@ export async function openExpeditionEnvironment(
           if (closed) throw Error('远征环境已释放')
           const abort = AbortSignal.any([signal, battleSignal])
           abort.throwIfAborted()
+          // Resolve team selection and switching for this encounter's format only.
+          const format = input.options?.format
+          const battleRules = format ? { mechanics: { ...rules?.mechanics, format } } : rules
+          const mechanics = resolveEnvironmentMechanics(battleRules)
           const host = await pool.create(
             {
               ...input,
               environment,
               options: {
                 ...input.options,
-                ...resolveEnvironmentBattleOptions(rules),
+                ...resolveEnvironmentBattleOptions(battleRules),
                 skillParameters: rules?.skillParameters,
                 matchups: rules?.matchups,
                 individualValueMax: mechanics.individualValues.max,

@@ -21,10 +21,12 @@ export const encounter = z
     trainer: z.enum(trainerRoles).optional(),
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
     loaners: team.optional(),
+    ally: member.optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
   })
   .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
+  .refine(e => !e.ally || (e.kind === 'trainer' && !e.loaners && e.ally.hp === 1 && e.enemies.length >= 2))
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
@@ -239,8 +241,8 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (c.run.phase.kind !== 'road' || (e.kind === 'final') !== (c.run.wins === standardLength - 1))
     throw Error('Unexpected encounter')
   if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
-  const ids = new Set(c.run.team.map(m => m.id))
-  if (e.enemies.some(m => ids.has(m.id))) throw Error('Duplicate participant')
+  const participants = [...c.run.team, ...e.enemies, ...(e.loaners ?? []), ...(e.ally ? [e.ally] : [])]
+  if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
   const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run
   return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
 }

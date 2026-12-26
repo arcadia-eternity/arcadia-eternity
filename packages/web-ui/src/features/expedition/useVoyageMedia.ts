@@ -39,6 +39,10 @@ export function useVoyageMedia(
         ? [phase.encounter.enemies[0].species]
         : roadWindow(content, journey(campaign)).offers.map(offer => offer.stop.roster[0])
     const species = new Set([lead.species, ...opponents])
+    if (phase.kind === 'battle' && phase.encounter.ally) {
+      species.add(phase.encounter.ally.species)
+      species.add(phase.encounter.enemies[1].species)
+    }
     preview.update(
       activeMediaCatalog(),
       [...species].map(species => ({ species })),

@@ -11,7 +11,7 @@ import type { BattlePolicy } from './controller'
 import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
 import { lifeState } from './life'
-import { pendingOpening, prepareOpening } from './opening'
+import { doublesStarters, pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
 import { historyOf, restoreHistory } from './history'
@@ -668,10 +668,22 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
       player.turnActions?.size
     )
       throw new Error('Invalid doubles snapshot roster')
+    if (pair.ally !== undefined) {
+      const lead = initial ? pendingOpening(battle)?.players?.[player.id]?.activePet : undefined
+      const slots = lead
+        ? doublesStarters(
+            player.team,
+            player.team.find(pet => pet.id === lead),
+          )
+        : pair.slots
+      if (player.controller || !player.team.includes(pair.ally) || (pair.ally.isAlive && !slots.includes(pair.ally)))
+        throw new Error('Invalid doubles snapshot ally')
+    }
     const pets = player.decisionPets
     if (
       ((initial || !pets.length) && (pair.firstSelection || player.selection)) ||
       (pair.firstSelection && pets.length !== 2) ||
+      (!boundary && pair.ally && !player.selection && player.selectionPet === pair.ally) ||
       (player.selection && pets.length === 2 && !pair.firstSelection)
     )
       throw new Error('Invalid doubles snapshot choices')

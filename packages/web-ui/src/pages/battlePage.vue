@@ -43,6 +43,7 @@ import { useRoute, useRouter } from 'vue-router'
 interface Props {
   hideSkins?: boolean
   bossSegments?: number
+  alliedPet?: string
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -370,6 +371,7 @@ const navigateToHome = async () => {
               :player="currentPlayer"
               side="left"
               :actor="actingPet?.id"
+              :allied-pet="alliedPet"
             />
             <BattleStatus
               v-else-if="currentPlayer"

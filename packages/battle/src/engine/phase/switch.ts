@@ -17,6 +17,7 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
 
     // Check if new pet is available
     const oldPet = context.switchOutPet ?? player.activePet
+    if (oldPet === player.doubles?.ally && oldPet.isAlive) return
     if (
       !player.team.includes(context.switchInPet) ||
       !context.switchInPet.isAlive ||

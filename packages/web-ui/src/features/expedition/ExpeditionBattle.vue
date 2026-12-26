@@ -9,7 +9,7 @@ import pursuitIcon from './guardian-marks/pursuit.webp'
 import schemeIcon from './guardian-marks/scheme.webp'
 import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { clockKey } from './playClock'
-import { inject, computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
   journeyBattleInput,
@@ -78,8 +78,6 @@ function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
   return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
 }
-const caughtInBattle = () =>
-  store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 const lifetime = new AbortController()
 let disposed = false
 const active = () => !disposed
@@ -99,10 +97,22 @@ const shadowTrial =
   departure.run.trialBooking?.id === 'trace-shadow' &&
   departure.run.trialBooking.stages[0].at === departure.run.wins
 const farewell = ref(shadowTrial)
-const friendlyName =
-  departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
-    ? departure.run.phase.encounter.id
-    : undefined
+const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
+const ally = encounter?.ally
+const friendlyName = encounter && (encounter.loaners || encounter.ally) ? encounter.id : undefined
+const eventLoss = ref('')
+const lossNotice = ref<HTMLElement>()
+// The next road stop can open a modal during this same render. Show the
+// non-interactive notice above it after the stop has mounted.
+watch(lossNotice, async notice => {
+  await nextTick()
+  if (notice?.isConnected) notice.showPopover?.()
+})
+function skipKnockout() {
+  // An ally can fall while our own active pet is still standing.
+  if (ally) return store.victor !== store.playerId
+  return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
+}
 const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
@@ -200,6 +210,10 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (previous.campaign.run?.phase.kind === 'battle') {
+      if (ally && updated.run.visit?.choice === 'lost') {
+        const fell = store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
+        eventLoss.value = fell ? ally.name + '倒下了，事件失败' : '已退出「' + friendlyName + '」'
+      }
       hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
         const species = content.family(hatch.family).starter
         return {
@@ -310,16 +324,27 @@ onBeforeUnmount(() => {
     />
     <Teleport v-else-if="showInterlude" :to="settledTarget ?? screen?.$el" :disabled="!settledTarget && !screen">
       <slot name="settled" :checkpoint="save" />
+      <aside
+        v-if="eventLoss"
+        ref="lossNotice"
+        popover="manual"
+        role="status"
+        class="ally-loss"
+        @animationend="eventLoss = ''"
+      >
+        {{ eventLoss }} · 远征继续
+      </aside>
     </Teleport>
   </DefineOutcome>
   <BattlePage
     :boss-segments="bossSegments"
+    :allied-pet="ally?.id"
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
-    :skip-knockout="caughtInBattle"
+    :skip-knockout="skipKnockout"
     :scene-background="sceneBackground"
     hide-skins
     skip-loading-screen
@@ -378,6 +403,33 @@ onBeforeUnmount(() => {
   </Teleport>
 </template>
 <style scoped>
+.ally-loss {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top)) 0 auto;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 95vw;
+  z-index: 9999;
+  font-size: clamp(14px, 1.4vw, 20px);
+  color: var(--battle-gold);
+  font-weight: 700;
+  text-align: center;
+  background: #07192ef5;
+  padding: 0.6em 1.1em;
+  border: 1px solid #77acbf;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: fade-loss 3.5s both;
+}
+@keyframes fade-loss {
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .guide-farewell {
   font-size: 26px;
 }

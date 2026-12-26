@@ -12,6 +12,7 @@ import type { Battle, BattleActionRecord } from './battle'
 import { SynchronousPhase } from './phase/base'
 import { executeSelection } from './phase/battleActions'
 import { sameSelection, type Player } from './player'
+import { chooseAllyAction } from './controller'
 
 interface Decision {
   window: ActionWindow<PlayerSelection>
@@ -108,9 +109,27 @@ export class BattleDecisions {
     battle.timerManager.handlePlayerSelectionChange(battle.playerB.id, false)
   }
 
+  private allyPending(player: Player): boolean {
+    return (
+      !!player.doubles?.ally &&
+      !player.selection &&
+      this.battle.currentPhase === BattlePhase.SelectionPhase &&
+      player.selectionPet === player.doubles.ally
+    )
+  }
+
+  // Front order changes after each attack. Fill the allied slot either before the
+  // prompt or immediately after the human's choice, never opening it to input.
+  collectAllyAction(player: Player) {
+    if (!this.allyPending(player)) return
+    if (player.battle !== this.battle || !this.active?.window.submit(chooseAllyAction(player)))
+      throw new Error('Allied selection rejected')
+    if (player.selection) this.battle.timerManager.handlePlayerSelectionChange(player.id, true)
+  }
+
   private canChoose(player: Player): boolean {
     const { battle } = this
-    if (player.selection) return false
+    if (player.selection || this.allyPending(player)) return false
     if (battle.switchSkillOptions) return true
     return (
       !battle.simultaneousSwitchSkills || battle.currentPhase !== BattlePhase.SwitchPhase || !!battle.lockedSwitchSkills
@@ -156,8 +175,11 @@ export class BattleDecisions {
       this.active ??
       this.open(battle.currentPhase === BattlePhase.SwitchPhase ? battle.switchDecisionPlayers() : undefined)
     const accepted = decision.window.submit(choice)
-    if (accepted && choice.type !== 'surrender' && battle.getPlayerByID(choice.player).selection)
-      battle.timerManager.handlePlayerSelectionChange(choice.player, true)
+    if (accepted && choice.type !== 'surrender') {
+      const player = battle.getPlayerByID(choice.player)
+      if (player.selection) battle.timerManager.handlePlayerSelectionChange(choice.player, true)
+      else if (player.doubles?.ally) this.collectAllyAction(player)
+    }
     return accepted
   }
 

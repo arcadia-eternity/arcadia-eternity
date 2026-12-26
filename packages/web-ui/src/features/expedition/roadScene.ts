@@ -293,6 +293,7 @@ export function journeyBackdrop(region?: string, location?: string) {
 
 function regionalEventScene(id: string, region?: string): Scenery | undefined {
   if (id === 'visiting-merchant') return { place: journeyBackdrop(region), actor: npc.汪总管 }
+  if (id === 'lantern-watch') return { place: journeyBackdrop(region), species: 'pet_yingguangdie', mood: 'dusk' }
   if (!region) return
   if (id === 'imperial-blade' || id === 'imperial-blade-finish')
     return { place: region === 'ground' ? maps.乌黑矿坑 : maps.烈焰峡谷, mood: 'gold' }

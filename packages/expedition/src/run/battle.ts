@@ -1,6 +1,6 @@
 import { battleStatistics } from './statistics'
 import { due, resolveContract, promisedMember } from '../world/contracts'
-import { objectiveOpening, tailwindMark } from '../world/objectives'
+import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
@@ -24,7 +24,15 @@ import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
-import { afterCapture, openingMember, standardLength, type Journey, type Member, type Run } from './state'
+import {
+  afterCapture,
+  openingMember,
+  standardLength,
+  type Encounter,
+  type Journey,
+  type Member,
+  type Run,
+} from './state'
 
 export { enterBattle } from './state'
 function ticket(run: Run) {
@@ -47,19 +55,51 @@ function fighter({
   return structuredClone(fields)
 }
 
+// Both setup and settlement must see exactly the same six slots. The guest
+// occupies the second field position without ever joining the saved party.
+function friendlyTeam(run: Run, encounter: Encounter) {
+  if (!encounter.ally) return encounter.loaners
+  const [lead, ...reserves] = run.team.filter(m => m.hp > 0)
+  if (!lead) throw Error('No survivors')
+  return [lead, encounter.ally, ...reserves.slice(0, 4)]
+}
+
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
-  const match = run.phase.encounter
-  if (match.loaners) {
+  const encounter = run.phase.encounter
+  const participants = friendlyTeam(run, encounter)
+  if (participants) {
+    const player = identity(key, 'player')
     const opponent = identity(key, 'rival')
+    const ally = encounter.ally
+    const benefits = ally && content?.rewards.benefits(run)
     return {
       players: [
-        { id: identity(key, 'player'), name: '远征队', team: match.loaners.map(fighter) },
-        { id: opponent, name: match.id, team: match.enemies.map(fighter) },
+        { id: player, name: '远征队', team: participants.map(fighter) },
+        { id: opponent, name: encounter.id, team: encounter.enemies.map(fighter) },
       ],
+      ...(ally && { alliedPet: ally.id }),
       controllers: { [opponent]: 'offensive' },
-      options: { rngSeed: identity(key, 'friendly'), timerConfig: { enabled: false } },
+      options: {
+        rngSeed: identity(key, 'friendly'),
+        timerConfig: { enabled: false },
+        ...(ally && {
+          format: 'doubles',
+          opening: {
+            players: { [player]: { marks: [escortOpening(ally.id)] } },
+            // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
+            pets: Object.fromEntries(
+              participants
+                .filter(m => m !== ally)
+                .map(m => [
+                  m.id,
+                  { hp: { ratio: m.hp }, marks: [...gemOpening(m), ...(benefits ? relicOpening(m, benefits) : [])] },
+                ]),
+            ),
+          },
+        }),
+      },
     }
   }
   const bonuses = content?.rewards.benefits(run)
@@ -68,9 +108,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
-  const team = run.team,
-    enemies = run.phase.encounter.enemies
-  const encounter = run.phase.encounter
+  const team = run.team
+  const enemies = encounter.enemies
   const policy =
     run.themedTrainers === 2
       ? tacticsId(
@@ -237,7 +276,7 @@ export function observeBattle(
   const hatchery = createHatchery(content)
   let winner: string | null | undefined
   let settled = false
-  const friendly = run.phase.kind === 'battle' && !!run.phase.encounter.loaners
+  const friendly = run.phase.kind === 'battle' && friendlyTeam(run, run.phase.encounter)
   const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content)
   const off = host.BattleEvent(
     m => {
@@ -256,16 +295,19 @@ export function observeBattle(
       if (winner === undefined) throw Error('Missing battle end')
       if (settled) throw Error('Stale battle result')
       settled = true
-      const loaners = c.run.phase.encounter.loaners
-      if (loaners) {
+      if (friendly) {
         const visit = c.run.visit
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
-        // Validate the host result against the borrowed roster. Nothing carries back.
-        carry({ ...c.run, team: loaners, lead: loaners[0].id }, key, state, winner)
+        const { ally } = c.run.phase.encounter
+        const result = carry({ ...c.run, team: friendly }, key, state, winner)
+        const won =
+          winner === identity(key, 'player') && (!ally || result.run.team.some(m => m.id === ally.id && m.hp > 0))
         const run: Run = {
           ...c.run,
           phase: { kind: 'road' },
-          visit: { ...visit, result: winner === identity(key, 'player') ? 'won' : 'lost' },
+          // A failed escort is already resolved. Do not offer a second decision
+          // or intercept the regular encounter on this same route slot.
+          visit: ally && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
         return { campaign: { ...c, run }, hatched: [] }
       }

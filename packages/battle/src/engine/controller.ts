@@ -19,6 +19,7 @@ import { effectiveEffects } from './effect'
 import { decisionRandomInt } from './decision-rng'
 import { historyOf } from './history'
 import { sameSelection, type Player } from './player'
+import { battlePolicies } from './policies'
 
 export type DecisionAction = Readonly<Exclude<PlayerSelection, { type: 'surrender' | 'team-selection' }>>
 export type DecisionSkill = ReadonlyDeep<SkillMessage> & {
@@ -75,6 +76,10 @@ export function chooseAction(player: Player, policy = player.controller): Decisi
 
 export function chooseTrainingAction(player: Player): DecisionAction {
   return chooseFrom(player, player.controller, player.getAvailableSelection())
+}
+
+export function chooseAllyAction(player: Player): DecisionAction {
+  return chooseFrom(player, battlePolicies.offensive, player.getAvailableSelection())
 }
 
 function chooseFrom(player: Player, policy: Player['controller'], candidates: PlayerSelection[]): DecisionAction {
@@ -152,6 +157,7 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
 
 export function collectDecisions(players: readonly Player[]) {
   for (const player of players) {
+    if (player.doubles?.ally) player.battle!.collectAllyAction(player)
     if (!player.controller || player.selection) continue
     do {
       const action = chooseAction(player)

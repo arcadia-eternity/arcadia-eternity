@@ -30,6 +30,7 @@ import {
   type WorldDefinition,
 } from '../src'
 import { discoverHeldItems } from '../src/profile/itemDiscoveries'
+import { visitingMerchant } from '../src/rewards/counters'
 import { guestReply } from '../src/standard/guestGifts'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
@@ -1827,6 +1828,70 @@ it('only combines recall and a psychic invitation for a forgotten move', () => {
   expect(memory.contract?.stages[0].optional).toBe(true)
 })
 
+it('keeps the scheduled opponent when declining the lantern watch and rebuilds the same ally on reload', () => {
+  const { game, c, choose, reload } = sample('lantern-watch', 'grass')
+  const road = roadWindow(game, c)
+  expect(road.event?.options.map(o => o.key)).toEqual(['fight', 'pass'])
+  const pass = choose(c, 'pass')
+  expect(pass.run.wins).toBe(c.run.wins)
+  expect(pass.profile).toEqual(c.profile)
+  const next = roadWindow(game, pass)
+  expect(next.event).toBeUndefined()
+  expect(next.offers[0].stop).toEqual(road.offers[0].stop)
+  expect(next.actions.canExecute(next.choose('fight'))).toBe(false)
+
+  const entered = choose(c, 'fight')
+  const { phase } = entered.run
+  if (phase.kind !== 'battle' || !phase.encounter.ally) throw Error('Missing lantern watch ally')
+  const { ally, enemies } = phase.encounter
+  expect(ally.species).toBe('pet_yingguangdie')
+  expect(enemies.map(m => m.species)).toEqual(['pet_xiaoxiaoemo', 'pet_xiaoxiaoemo'])
+  expect(new Set([ally, ...enemies].map(m => m.id)).size).toBe(3)
+  expect([ally, ...enemies].every(m => m.level === road.offers[0].stop.level)).toBe(true)
+  expect(reload(entered)).toEqual(entered)
+  ally.level++
+  expect(() => reload(entered)).toThrow('Invalid friendly roster')
+})
+
+it.each([true, false])('offers the same lantern watch ally exactly once after victory (full team %s)', full => {
+  const { game, c, choose, reload } = sample('lantern-watch', 'water', c => visitingMerchant(c.run))
+  c.run.coins = 10_000
+  if (full)
+    while (c.run.team.length < 6) c.run.team.push({ ...c.run.team[0], id: identity('spare', c.run.team.length) })
+  const entered = choose(c, 'fight')
+  const { phase } = entered.run
+  if (phase.kind !== 'battle' || !phase.encounter.ally) throw Error('Missing lantern watch ally')
+  const { id, nature, ivs, gender } = phase.encounter.ally
+  const victory = reload({
+    ...entered,
+    run: { ...entered.run, phase: { kind: 'road' }, visit: { ...entered.run.visit!, result: 'won' } },
+  })
+  const road = roadWindow(game, victory)
+  expect(road.event?.options.map(o => o.key)).toEqual(['join', 'leave'])
+  expect(road.actions.canExecute(road.choose('fight'))).toBe(false)
+  expect(road.merchant).toBeUndefined()
+  const farewell = choose(victory, 'leave')
+  expect(farewell.profile).toEqual(c.profile)
+  expect(roadWindow(game, farewell).merchant).toBeDefined()
+  const invited = choose(victory, 'join')
+  let joined = invited
+  if (full) {
+    expect(invited.run.phase.kind).toBe('recruit')
+    const recruit = captureWindow(game, invited)
+    recruit.actions.execute(recruit.recruit(c.run.team.at(-1)!.id))
+    joined = reload(recruit.actions.checkpoint.state)
+  }
+  expect(joined.run.team.at(-1)).toMatchObject({ id, nature, ivs, gender })
+  expect(joined.run.wins).toBe(c.run.wins)
+  expect(joined.run.eventPace).toEqual(entered.run.eventPace)
+  expect(joined.run.seenEvents).toEqual(['lantern-watch'])
+  expect(joined.profile.collection.yingguangdie.captured).toBe(1)
+  const next = roadWindow(game, joined)
+  expect(next.event).toBeUndefined()
+  expect(next.actions.canExecute(next.choose('join'))).toBe(false)
+  expect(next.actions.canExecute(next.proceed(next.offers[0].key))).toBe(true)
+})
+
 it.each([true, false])('settles the borrowed Yite team without spending a route stop (won %s)', async won => {
   const { game, c, choose, reload } = sample('yite-brawl', 'grass')
   c.run.team[0].hp = 0.45
@@ -1931,3 +1996,91 @@ it('only enables the medal chip for an eligible unevolved Yite', async () => {
   expect(evolved.profile.tickets).toEqual(party.profile.tickets)
   expect(roadWindow(route, evolved).event).toBeUndefined()
 })
+
+it.each(['knockout', 'victory', 'surrender'] as const)(
+  'resolves the allied doubles event separately from the route after %s',
+  async outcome => {
+    const { game, c, choose, reload } = sample('lantern-watch', 'grass')
+    const original = c.run.team[0]
+    original.hp = 0.6
+    c.run.team = Array.from({ length: 6 }, (_, i) => (i === 0 ? original : { ...original, id: identity('reserve', i) }))
+    if (outcome === 'victory') original.hp = 0
+    c.run.nextRage = 30
+    c.run.tailwind = true
+    const entered = choose(c, 'fight')
+    const input = journeyBattleInput(game, entered)
+    const ally = input.alliedPet!
+    expect(input.options?.format).toBe('doubles')
+    expect(input.actions).toBeUndefined()
+    const eligible = c.run.team.filter(m => m.hp > 0).slice(0, 5)
+    if (outcome === 'knockout') {
+      // Start in lethal range to exercise a confirmed defeat before a replacement,
+      // independent of the progression curve or the guest's randomly rolled moves.
+      const opening = input.options!.opening!
+      opening.pets![ally] = { hp: 1 }
+      Object.values(opening.players!)[0].activePet = ally
+    }
+    const encounter = createHostBattle(catalog, input)
+    const player = encounter.playerA
+    expect(player.team.map(m => m.id)).toEqual([eligible[0].id, ally, ...eligible.slice(1).map(m => m.id)])
+    let system = new LocalBattleSystem(encounter, catalog)
+    let observer = observeBattle(game, entered.run, system)
+    try {
+      await system.ready()
+      const initial = await system.waitForPendingDecision()
+      expect(player.team[0].currentHp).toBe(Math.round(player.team[0].stat.maxHp * 0.6))
+      expect(new Set(player.activePets.map(m => m.id))).toEqual(new Set([eligible[0].id, ally]))
+      const swap = initial.selections[0].find(a => a.type === 'switch-pet')
+      if (!swap || swap.type !== 'switch-pet') throw Error('Missing switch')
+      expect(await system.canExecute({ ...swap, actor: player.team[1].id })).toBe(false)
+      if (outcome === 'surrender') await system.submitAction({ type: 'surrender', player: player.id })
+      else {
+        const saved = checkpointFor(game, owner, 4, entered, await system.createRuntimeSnapshot())
+        observer.dispose()
+        await system.cleanup()
+        system = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+        observer = observeBattle(game, entered.run, system)
+        await system.restoreRuntimeSnapshot(restore(game, owner, JSON.parse(JSON.stringify(saved))).battle!)
+        await system.ready()
+        for (let turn = 0; turn < 20; turn++) {
+          const { selections } = await system.waitForPendingDecision()
+          if ((await system.getState()).status === BattleStatus.Ended) break
+          const action = selections[0].find(a => a.type === (outcome === 'victory' ? 'use-skill' : 'switch-pet'))
+          if (!action || !('actor' in action)) throw Error('Missing player action')
+          expect(action.actor).not.toBe(ally)
+          await system.submitAction(action)
+        }
+      }
+      const end = await system.getState(undefined, true)
+      expect(end.status).toBe(BattleStatus.Ended)
+      if (outcome === 'knockout') {
+        const team = end.players[0].team!
+        expect(team.find(m => m.id === ally)?.currentHp).toBe(0)
+        expect(team.filter(m => m.currentHp > 0)).toHaveLength(5)
+      }
+      const settled = reload((await observer.settle(entered)).campaign)
+      expect(settled.profile).toEqual(c.profile)
+      expect(settled.run).toEqual({
+        ...entered.run,
+        phase: { kind: 'road' },
+        visit:
+          outcome === 'victory' ? { ...entered.run.visit, result: 'won' } : { ...entered.run.visit, choice: 'lost' },
+      })
+      const road = roadWindow(game, settled)
+      if (outcome === 'victory') expect(road.event?.options.map(o => o.key)).toEqual(['join', 'leave'])
+      else {
+        expect(road.event).toBeUndefined()
+        expect(road.actions.canExecute(road.choose('join'))).toBe(false)
+        function proceed(window: ReturnType<typeof roadWindow>) {
+          window.actions.execute(window.proceed(window.offers[0].key))
+          return journeyBattleInput(game, reload(window.actions.checkpoint.state))
+        }
+        const bypass = roadWindow(game, choose(c, 'pass'))
+        expect(proceed(road)).toEqual(proceed(bypass))
+      }
+    } finally {
+      observer.dispose()
+      await system.cleanup()
+    }
+  },
+)

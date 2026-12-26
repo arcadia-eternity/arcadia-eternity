@@ -63,6 +63,7 @@ export class Player {
   public activePet: Pet
   declare doubles?: {
     slots: [Pet, Pet]
+    ally?: Pet
     secondAttributes: PlayerAttributeSystem
     firstSelection?: PlayerSelection
     rearDisabled?: PlayerSelection[]
@@ -275,6 +276,7 @@ export class Player {
   }
 
   public getAvailableSwitch(actor = this.selectionPet): SwitchPetSelection[] {
+    if (actor === this.doubles?.ally && actor.isAlive) return []
     const first = this.doubles?.firstSelection
     const reserved = first?.type === 'switch-pet' && first.actor !== actor.id ? first.pet : undefined
     return this.reserves

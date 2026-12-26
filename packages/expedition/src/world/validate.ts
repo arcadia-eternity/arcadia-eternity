@@ -73,7 +73,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
-    if (r.phase.encounter.loaners || friendly) {
+    if (r.phase.encounter.loaners || r.phase.encounter.ally || friendly) {
       if (!friendly || saved !== JSON.stringify(friendly.build(content, r))) throw Error('Invalid friendly roster')
       return
     }

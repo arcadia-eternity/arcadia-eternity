@@ -347,6 +347,7 @@ export class LocalBattleSystem implements IBattleSystem {
       reconnect: saved.reconnect,
       players: [battle.playerA, battle.playerB].map((player, index) => ({
         ...(controllers[index] && { controller: controllers[index] }),
+        ...(player.doubles?.ally && { alliedPet: player.team.indexOf(player.doubles.ally) }),
         name: player.name,
         rage: player.currentRage,
         active: player.team.indexOf(player.activePet),
@@ -413,6 +414,11 @@ export class LocalBattleSystem implements IBattleSystem {
     const restored = this.content.restore(payload.battle)
     const previous = this.battle
     try {
+      if (
+        previous.playerA.doubles?.ally?.id !== restored.playerA.doubles?.ally?.id ||
+        previous.playerB.doubles?.ally?.id !== restored.playerB.doubles?.ally?.id
+      )
+        throw new Error('Mismatched allied pet')
       for (const pet of [...restored.playerA.team, ...restored.playerB.team]) {
         const id = payload.appearances?.[pet.id]
         if (typeof id === 'string' && id.length <= 257 && skinIdPattern.test(id)) assignSkin(pet, id)

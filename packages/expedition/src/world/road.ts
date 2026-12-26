@@ -233,7 +233,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
     forcedEvent,
   )
-  const stalls = forcedEvent || c.run.eventPage ? [] : merchantStalls(content, c)
+  // Resolve a friendly match before opening a merchant on the same stop.
+  const stalls = forcedEvent || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',

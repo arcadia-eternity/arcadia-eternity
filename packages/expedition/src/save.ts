@@ -167,7 +167,11 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     }
     const others =
       phase.kind === 'battle'
-        ? [...phase.encounter.enemies, ...(phase.encounter.loaners ?? [])]
+        ? [
+            ...phase.encounter.enemies,
+            ...(phase.encounter.loaners ?? []),
+            ...(phase.encounter.ally ? [phase.encounter.ally] : []),
+          ]
         : phase.kind === 'capture' || phase.kind === 'recruit'
           ? [phase.target]
           : []

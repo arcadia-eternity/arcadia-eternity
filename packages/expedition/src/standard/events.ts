@@ -1,5 +1,6 @@
 import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
+import { lanternWatch } from './lanternWatch'
 import { guestReply } from './guestGifts'
 import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
@@ -504,6 +505,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...remainingEvents,
     ...growthEvents,
     yiteBrawl,
+    lanternWatch,
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]
