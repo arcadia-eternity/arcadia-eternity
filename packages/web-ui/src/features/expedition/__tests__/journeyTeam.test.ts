@@ -57,6 +57,15 @@ function prepare(initialMove?: string) {
   })
 }
 describe('journey team', () => {
+  it('uses the selected battle format when showing starters in preparation and move replacement', async () => {
+    for (const move of [undefined, 'new']) {
+      const view = prepare(move)
+      expect(view.getComponent(ExpeditionParty).props('doubles')).toBe(false)
+      await view.setProps({ doubles: true })
+      expect(view.getComponent(ExpeditionParty).props('doubles')).toBe(true)
+      view.unmount()
+    }
+  })
   it('shows both effects inline and clears them when switching to a member without marks', async () => {
     const i18n = (await import('i18next')).default
     const translate = vi.spyOn(i18n, 't').mockImplementation((...args) => String(args[0]))

@@ -27,6 +27,7 @@ const props = defineProps<{
   content: ExpeditionContent
   current: Journey
   road: Road
+  doubles?: boolean
   initialMember?: string
   initialMove?: string
 }>()
@@ -94,7 +95,7 @@ function equip(move: string, old: string) {
 </script>
 <template>
   <ExpeditionSelection v-if="initialMove" :title="'装备技能 · ' + member.name" @close="emit('close')">
-    <ExpeditionBag :run="run" :member="member" locked>
+    <ExpeditionBag :run="run" :member="member" :doubles="doubles" locked>
       <BagMoves
         :content="content"
         :member="member"
@@ -105,7 +106,7 @@ function equip(move: string, old: string) {
       />
     </ExpeditionBag>
   </ExpeditionSelection>
-  <ExpeditionBag v-else :run="run" :member="member" @select="selectMember">
+  <ExpeditionBag v-else :run="run" :member="member" :doubles="doubles" @select="selectMember">
     <template #profile>
       <PartyPosition
         :position="run.team.indexOf(member)"

@@ -1,6 +1,7 @@
 import { watchEffect, onScopeDispose } from 'vue'
 import {
   expeditionBackground,
+  isWildDouble,
   journey,
   openingMember,
   roadWindow,
@@ -33,15 +34,21 @@ export function useVoyageMedia(
       preview.stop()
       return
     }
-    const phase = run.phase
-    const opponents =
-      phase.kind === 'battle'
-        ? [phase.encounter.enemies[0].species]
-        : roadWindow(content, journey(campaign)).offers.map(offer => offer.stop.roster[0])
-    const species = new Set([lead.species, ...opponents])
-    if (phase.kind === 'battle' && phase.encounter.ally) {
-      species.add(phase.encounter.ally.species)
-      species.add(phase.encounter.enemies[1].species)
+    const species = new Set([lead.species])
+    const addPair = (secondEnemy: string, ally?: string) => {
+      const partner = ally ?? run.team.find(m => m.hp > 0 && m.id !== lead.id)?.species
+      if (partner) species.add(partner)
+      species.add(secondEnemy)
+    }
+    if (run.phase.kind === 'battle') {
+      const { encounter } = run.phase
+      species.add(encounter.enemies[0].species)
+      if (encounter.ally || isWildDouble(encounter)) addPair(encounter.enemies[1].species, encounter.ally?.species)
+    } else {
+      for (const { stop } of roadWindow(content, journey(campaign)).offers) {
+        species.add(stop.roster[0])
+        if (stop.kind === 'wild' && stop.roster.length === 2) addPair(stop.roster[1])
+      }
     }
     preview.update(
       activeMediaCatalog(),

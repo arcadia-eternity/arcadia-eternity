@@ -191,7 +191,7 @@ const starlight: RoadEvent = {
   id: 'starlight',
   timing: 'localMeeting',
   once: 'starlight',
-  offer({ camp, content, region, current }) {
+  offer({ camp, content, region, current, chapter }) {
     if (camp || region !== 'bug' || !content.forSpecies(ladybug)) return
     const record = '后花园 · 星小瓢把掉队的同伴接回瓢群，叶间的光点拼成了一幅星图。'
     return {
@@ -202,7 +202,10 @@ const starlight: RoadEvent = {
         {
           key: 'pollen',
           label: '循着花粉授粉',
-          detail: '出口收取花蜜 · 治疗一名队员或为下一战积攒怒气',
+          detail:
+            current.run.wildDoubles && chapter < 5
+              ? '出口收取花蜜 · 可治疗队员、积攒怒气或引来野生精灵'
+              : '出口收取花蜜 · 治疗一名队员或为下一战积攒怒气',
           apply: c => ({ ...c, run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), pollen] } }),
         },
         {
@@ -225,7 +228,7 @@ const bloom: RoadEvent = {
   milestone: run =>
     breaks.slice(1).some(n => n === run.wins) &&
     (!!run.spentInvites?.includes(pollen) || !!knows(run, 'starlight-escort')),
-  offer({ current, camp }) {
+  offer({ current, camp, content }) {
     const { run } = current
     const next = chapterFor(run.wins)
     if (!camp || run.path?.[next - 1] !== 'bug') return
@@ -253,6 +256,7 @@ const bloom: RoadEvent = {
       }
     }
     if (!run.spentInvites?.includes(pollen)) return
+    const sweet = content.rewards.findItem('nectar.sweet')
     return {
       title: '出口的花开了',
       speaker: ladybug,
@@ -282,6 +286,17 @@ const bloom: RoadEvent = {
                 label: '把花蜜酿成出发前的甜饮',
                 detail: '下一战初怒 +30 · 不再分食',
                 apply: (c: typeof current) => ({ ...c, run: { ...c.run, nextRage: 30 as const } }),
+              },
+            ]
+          : []),
+        ...(sweet?.validTargets?.(current, content).includes('party')
+          ? [
+              {
+                key: 'lure',
+                label: '用香甜花蜜引来精灵',
+                detail: sweet.detail,
+                rewardId: sweet.id,
+                apply: (c: Journey) => sweet.apply(c, 'party', content.rewards.benefits(c.run), content),
               },
             ]
           : []),

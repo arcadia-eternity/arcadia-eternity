@@ -59,7 +59,7 @@ export function encounterFor(
   stop: Stop,
 ) {
   const world = content.world!
-  let hidden: string | undefined
+  const hidden: string[] = []
   const enemies = stop.roster.map((species, i) => {
     const seed = identity(run.seed, 'enemy', run.wins, stop.region, stop.location, species, i)
     const rng = new GameRng(seed)
@@ -104,7 +104,7 @@ export function encounterFor(
                 )
           if (slot >= 0) {
             skills[slot] = choice
-            hidden = choice
+            hidden[i] = choice
           }
         }
       }
@@ -119,7 +119,7 @@ export function encounterFor(
         new GameRng(identity(seed, 'moves')),
         bonusMove,
       )
-      if (bonusMove && skills.includes(bonusMove)) hidden = bonusMove
+      if (bonusMove && skills.includes(bonusMove)) hidden[i] = bonusMove
     }
     let natures = content.natures
     if (run.wildNatures && stop.kind === 'wild' && stop.ordinary) {
@@ -149,7 +149,13 @@ export function encounterFor(
     region: stop.region,
     location: stop.location,
     enemies,
-    ...(stop.capture ? { capture: { baseChance: stop.capture, ...(hidden ? { hidden } : {}) } } : {}),
+    ...(stop.capture && {
+      capture: {
+        baseChance: stop.capture,
+        ...(hidden[0] && { hidden: hidden[0] }),
+        ...(hidden[1] && { secondHidden: hidden[1] }),
+      },
+    }),
     ...(stop.invitation ? { invitation: true } : {}),
   })
 }

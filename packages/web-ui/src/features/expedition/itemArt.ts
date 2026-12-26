@@ -10,6 +10,9 @@ const item200214 = 'items-200214'
 const item200215 = 'items-200215'
 
 export const itemArt: Readonly<Partial<Record<string, string>>> = {
+  'nectar.sweet': 'items-nectar-sweet',
+  'nectar.honey': 'items-nectar-honey',
+  'nectar.gardenia': 'items-nectar-gardenia',
   'training.iv.basic': 'items-200221',
   'training.iv.medium': 'items-200222',
   'training.iv.high': 'items-200223',

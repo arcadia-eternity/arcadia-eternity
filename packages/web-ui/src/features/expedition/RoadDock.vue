@@ -85,6 +85,10 @@ const selectedRoute = ref('')
 const offer = computed(() =>
   road.value.offers.length === 1 ? road.value.offers[0] : road.value.offers.find(o => o.key === selectedRoute.value),
 )
+function wildPair(stop: (typeof road.value.offers)[number]['stop']) {
+  return stop.kind === 'wild' && stop.roster.length === 2
+}
+const doubles = computed(() => !event.value && !!offer.value && wildPair(offer.value.stop))
 const canStart = computed(() => !props.recalling && !showEvent.value && (event.value || offer.value))
 function startBattle() {
   if (!canStart.value) return
@@ -233,16 +237,24 @@ function dismissBubble(key: string) {
       :content="content"
       :current="current"
       :road="road"
+      :doubles="doubles"
       :initial-member="inspected"
       :initial-move="preferredMove"
       @act="manageAction"
       @close="managing = false"
     />
     <ExpeditionSelection v-else-if="managing" title="整备队伍" @close="managing = false">
-      <JourneyTeam :content="content" :current="current" :road="road" :initial-member="inspected" @act="manageAction" />
+      <JourneyTeam
+        :content="content"
+        :current="current"
+        :road="road"
+        :doubles="doubles"
+        :initial-member="inspected"
+        @act="manageAction"
+      />
     </ExpeditionSelection>
     <div class="itinerary-body">
-      <ExpeditionParty compact :run="run" :disabled="recalling" @select="manage" />
+      <ExpeditionParty compact :run="run" :doubles="doubles" :disabled="recalling" @select="manage" />
       <slot />
       <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
         <li v-for="bubble in bubbles" :key="bubble.key" class="notice-bubble">
@@ -337,7 +349,10 @@ function dismissBubble(key: string) {
           :aria-pressed="offer?.key === o.key"
           @click="selectedRoute = o.key"
         >
-          <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
+          <b>
+            <ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}
+            <strong v-if="wildPair(o.stop)">双打</strong>
+          </b>
           <small v-if="reveal"
             >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
           >
@@ -407,13 +422,17 @@ function dismissBubble(key: string) {
           :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
         >
           <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
-          <PartnerArt v-if="reveal" :species="offer.stop.roster[0]" class="path-opponent" />
+          <template v-if="reveal">
+            <PartnerArt :species="offer.stop.roster[0]" class="path-opponent" :class="{ paired: doubles }" />
+            <PartnerArt v-if="doubles" :species="offer.stop.roster[1]" class="path-opponent" />
+          </template>
           <span class="path-details"
-            ><em>{{ offer.region }} · {{ offer.stop.location }}</em>
+            ><em>{{ offer.region }} · {{ offer.stop.location }}<strong v-if="doubles">双打</strong></em>
             <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
-              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ encounterLevel(run, offer.stop) }}</b
+              }}<template v-if="!offer.secondScan">　{{ offer.stop.roster.map(world.name).join('、') }}</template
+              >　Lv.{{ encounterLevel(run, offer.stop) }}</b
             >
             <small
               v-if="
@@ -424,11 +443,14 @@ function dismissBubble(key: string) {
               "
               >首领 · {{ world.name(offer.preview.roster[0]) }}</small
             >
-            <small v-if="offer.scan"
-              ><span v-for="row in offer.scan" :key="row.stat"
-                >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
-              ></small
-            >
+            <template v-for="(scan, i) in [offer.scan, offer.secondScan]" :key="i">
+              <small v-if="scan" class="scan">
+                <strong v-if="offer.secondScan">{{ world.name(offer.stop.roster[i]) }}</strong>
+                <span v-for="row in scan" :key="row.stat"
+                  >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑' : '' }}</span
+                >
+              </small>
+            </template>
             <small v-if="offer.trial && road.offers.length === 1" class="trial-hint">{{ offer.trial.hint }}</small>
             <small v-if="offer.scout">{{ offer.scout }}</small>
             <small v-if="offer.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
@@ -694,6 +716,32 @@ function dismissBubble(key: string) {
   height: 76%;
   z-index: -2;
 }
+.path-opponent.paired {
+  right: 50%;
+}
+.path-choice:has(.paired) {
+  --pair-height: clamp(4em, 10cqh, 6em);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block-start: var(--pair-height);
+}
+.path-choice:has(.paired) .path-opponent {
+  height: var(--pair-height);
+  top: 0;
+}
+.path-choice:has(.paired) b {
+  display: inline-block;
+  margin: 0 0 0 0.7em;
+}
+.path-choice:has(.paired) .scan > * {
+  margin-inline-end: 0.3em;
+}
+.path-details em strong {
+  margin-inline-start: 0.7em;
+}
+.scan > * {
+  display: inline-block;
+  margin-inline-end: 0.5em;
+}
 .path-details {
   min-width: 0;
 }
@@ -702,7 +750,6 @@ function dismissBubble(key: string) {
   color: #c2d9ed;
   font-size: 0.9em;
 }
-.path-choice strong,
 .warning p,
 .contract h3,
 .finale li {

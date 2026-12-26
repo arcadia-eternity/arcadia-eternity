@@ -1,6 +1,7 @@
 import { checkpointFor, readCheckpoint, type Checkpoint, type SaveStore } from './save'
 import type { ExpeditionContent } from './content'
 import { standardCampaign } from './standard/departure'
+export { nectarDurations, nectarNames, wildDoubleChance, type Nectar } from './run/nectar'
 
 /** Lamp web and desktop only. Never use a player label or email as the account key. */
 export function lampLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {

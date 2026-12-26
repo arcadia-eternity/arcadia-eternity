@@ -10,7 +10,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { count, id } from '../profile/eggs'
-import { openingMember, type Run } from './state'
+import { isWildDouble, type Run } from './state'
 
 const record = z.strictObject({
   member: z.nanoid(),
@@ -100,17 +100,21 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
     rows.push(row)
     return row
   }
-  const lead = openingMember(run)
-  if (lead) member(lead.id)
+  const count = isWildDouble(run.phase.encounter) ? 2 : 1
+  const starters = run.team.filter(m => m.hp > 0).slice(0, count)
+  for (const starter of starters) member(starter.id)
   function observe(message: BattleMessage) {
     const delta = message.stateDelta
     if (delta && 'marks' in delta) patch(field, { marks: delta.marks })
     if (delta && 'players' in delta) patch(field, { players: delta.players })
     const side = field.players.find(p => run.team.some(m => m.id === p.activePet))
     const foe = field.players.find(p => foes.has(p.activePet))
-    if (side && foe && findPet(foe.activePet)?.element === 'Flying') {
-      const row = member(side.activePet)
-      if (row) row.flying = true
+    const deployed = side?.activePets ?? (side ? [{ id: side.activePet, rage: side.rage }] : [])
+    if (foe && (foe.activePets ?? [{ id: foe.activePet }]).some(p => findPet(p.id)?.element === 'Flying')) {
+      for (const pet of deployed) {
+        const row = member(pet.id)
+        if (row) row.flying = true
+      }
     }
     switch (message.type) {
       case Event.MarkApply: {
@@ -132,7 +136,8 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         for (const row of rows) {
           row.lastTurn = message.turn ?? 0
           row.endMarks = marks(row.member)
-          if (side?.activePet === row.member) row.rage = side.rage
+          const pet = deployed.find(p => p.id === row.member)
+          if (pet) row.rage = pet.rage
         }
         break
       case Event.PetSwitch: {
@@ -142,8 +147,10 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
       }
       case Event.SkillUse: {
         if (foes.has(message.data.user) && side) {
-          const active = member(side.activePet)
-          if (active) active.foeTurn = message.turn
+          for (const pet of deployed) {
+            const active = member(pet.id)
+            if (active) active.foeTurn = message.turn
+          }
         }
         const row = member(message.data.user)
         if (row) {

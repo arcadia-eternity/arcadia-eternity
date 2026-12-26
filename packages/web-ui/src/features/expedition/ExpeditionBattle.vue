@@ -159,11 +159,15 @@ const bossSegments = computed(() => {
 })
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
-const tabs = computed(() => [
-  ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
-    ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
-    : []),
-])
+const tabs = computed(() => {
+  if (!stock.value?.present || !capsuleChoices.some(i => stock.value?.count(i.key))) return []
+  // A doubles throw takes both actions. Only the first decision may offer it,
+  // and only after the other wild opponent has fallen.
+  const doubles = !!store.opponent?.activePets
+  if (doubles && !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)) return []
+  const actionLabel = doubles && opponentPet.value ? '全队投掷 · ' + opponentPet.value.name : undefined
+  return [{ id: 'capture', label: '捕捉', icon: 'capsule', actionLabel }] as const
+})
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
 }

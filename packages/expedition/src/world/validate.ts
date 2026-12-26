@@ -83,6 +83,8 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
       throw Error('Encounter does not belong to this route')
   }
   const phase = r.phase
+  const wildPair = phase.kind === 'recruit' && phase.wildPair
+  if (wildPair && (phase.gift || !phase.attempt || !r.wildDoubles)) throw Error('Invalid double capture')
   // A road gift can arrive at camp, after a peaceful stop or alongside an optional invitation.
   if (phase.kind === 'recruit' && phase.gift) {
     const visit = r.visit
@@ -109,6 +111,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     const previous = { ...r, wins: r.wins - 1 }
     const stage = due(previous)
     if (stage) {
+      if (wildPair) throw Error('Invalid reserved recruit')
       const promised = promisedMember(content, previous)
       const valid = stage.wild
         ? phase.kind === 'capture'
@@ -119,9 +122,17 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
         throw Error('Invalid reserved recruit')
       return
     }
-    const valid = savedStops(world, previous, path).some(stop => {
+    const valid = savedStops(world, previous, path, wildPair ? 'settled' : 'saved').some(stop => {
       if (!stop.capture && !(stop.invitation && phase.kind === 'recruit')) return false
       const expected = encounterFor(content, previous, stop)
+      if (wildPair) {
+        if (stop.kind !== 'wild' || expected.enemies.length !== 2) return false
+        return expected.enemies.some(
+          (target, i) =>
+            JSON.stringify(target) === JSON.stringify(phase.target) &&
+            (!phase.hidden || phase.hidden === (i === 0 ? expected.capture?.hidden : expected.capture?.secondHidden)),
+        )
+      }
       if (phase.kind === 'capture' && phase.hidden !== expected.capture?.hidden) return false
       const [target] = expected.enemies
       return JSON.stringify(target) === JSON.stringify(phase.target)

@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
 import { Player, sameSelection } from './player'
-import type { RegisteredBattleAction } from './phase/battleActions'
+import { supportsDoublesActions, type RegisteredBattleAction } from './phase/battleActions'
 import type { BattlePolicy } from './controller'
 import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
@@ -665,7 +665,7 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
       (!player.activePet.isAlive && (boundary !== 'switch' || player.activePets.length > 0)) ||
       (boundary !== 'switch' && player.replacementPets.length > 0) ||
       player.team.some(pet => pet.owner !== player || battle.petMap.get(pet.id) !== pet || (initial && !pet.isAlive)) ||
-      player.turnActions?.size
+      !supportsDoublesActions(player)
     )
       throw new Error('Invalid doubles snapshot roster')
     if (pair.ally !== undefined) {
@@ -680,6 +680,11 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
         throw new Error('Invalid doubles snapshot ally')
     }
     const pets = player.decisionPets
+    if (player.selection?.type === 'action') {
+      // The catalog-backed option itself is revalidated for both formats after this check.
+      if (boundary || !pets.length || pair.firstSelection) throw new Error('Invalid doubles snapshot team action')
+      continue
+    }
     if (
       ((initial || !pets.length) && (pair.firstSelection || player.selection)) ||
       (pair.firstSelection && pets.length !== 2) ||

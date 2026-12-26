@@ -3,6 +3,7 @@ import { maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { contract } from '../world/contractSchema'
 import { evidence } from './evidence'
+import { nectars } from './nectar'
 import { capacity, count, id, voucher } from '../profile/eggs'
 import { team, member, standardLength, type Member } from './member'
 export { member, standardLength, type Member } from './member'
@@ -23,13 +24,21 @@ export const encounter = z
     loaners: team.optional(),
     ally: member.optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
-    capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
+    capture: z
+      .strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional(), secondHidden: id.optional() })
+      .optional(),
   })
   .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
   .refine(e => !e.ally || (e.kind === 'trainer' && !e.loaners && e.ally.hp === 1 && e.enemies.length >= 2))
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
-  .refine(e => !e.capture || (e.enemies.length === 1 && e.kind !== 'trainer' && e.kind !== 'champion'))
+  .refine(
+    e =>
+      !e.capture ||
+      (e.kind !== 'trainer' &&
+        e.kind !== 'champion' &&
+        ((e.enemies.length === 1 && !e.capture.secondHidden) || (e.kind === 'wild' && e.enemies.length === 2))),
+  )
 export type Encounter = z.infer<typeof encounter>
 const phase = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('road') }),
@@ -43,6 +52,7 @@ const phase = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('recruit'),
+    wildPair: z.literal(true).optional(),
     target: member,
     attempt: count,
     hidden: id.optional(),
@@ -118,6 +128,8 @@ export const runSchema = z
     wins: count.max(standardLength), // Completed itinerary slots, including peaceful events.
     peacefulStops: count.positive().max(56).optional(),
     wildMoves: z.literal(1).optional(),
+    wildDoubles: z.literal(1).optional(),
+    nectars: nectars.optional(),
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal([1, 2]).optional(),
     wildNatures: z.literal(1).optional(),
@@ -198,6 +210,7 @@ export const runSchema = z
   })
   .refine(r => {
     const k = r.phase.kind
+    if (r.nectars && !r.wildDoubles) return false
     if (r.peacefulStops && r.peacefulStops > r.wins) return false
     if (r.friendship && r.friendship.at > r.wins + 2) return false
     const roll = r.regionalReroll
@@ -233,6 +246,9 @@ export function moveMember(run: Run, id: string, position = 0): Run {
 export function openingMember(run: Run): Member | undefined {
   return run.team.find(m => m.hp > 0)
 }
+export function isWildDouble(encounter: Encounter) {
+  return encounter.kind === 'wild' && encounter.enemies.length === 2
+}
 export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
 export type Campaign = z.infer<typeof campaignSchema>
 export type Journey = Campaign & { run: Run }
@@ -241,6 +257,9 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (c.run.phase.kind !== 'road' || (e.kind === 'final') !== (c.run.wins === standardLength - 1))
     throw Error('Unexpected encounter')
   if (e.capture?.hidden && !e.enemies[0].skills.includes(e.capture.hidden)) throw Error('Capture move is not equipped')
+  if (e.capture?.secondHidden && !e.enemies[1].skills.includes(e.capture.secondHidden))
+    throw Error('Capture move is not equipped')
+  if (isWildDouble(e) && c.run.team.filter(m => m.hp > 0).length < 2) throw Error('Missing doubles partner')
   const participants = [...c.run.team, ...e.enemies, ...(e.loaners ?? []), ...(e.ally ? [e.ally] : [])]
   if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
   const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run

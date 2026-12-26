@@ -5,12 +5,15 @@ import { Coin, Present } from '@element-plus/icons-vue'
 import {
   journey,
   marketWindow,
+  nectarNames,
   refreshMarket,
   type ExpeditionContent,
   type Campaign,
   type Journey,
 } from '@arcadia-eternity/expedition'
 import VictoryNews from './VictoryNews.vue'
+import ItemIcon from './ItemIcon.vue'
+import { rewardIcon } from './itemArt'
 import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
 import RoadDock from './RoadDock.vue'
@@ -57,6 +60,10 @@ function changeRoad(next: Journey) {
   <section class="exp-interlude" :inert="busy">
     <div v-if="showRoad" class="road-tools">
       <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
+      <span v-for="(remaining, key) in run.nectars" :key="key" class="nectar">
+        <ItemIcon :icon="rewardIcon('nectar.' + key)" />
+        {{ nectarNames[key] }} · 剩 {{ remaining }} 战
+      </span>
     </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
       <MarketDock v-if="marketOpen" :content="content" :current="current" @change="finishMarketOrRecall" />
@@ -93,10 +100,24 @@ function changeRoad(next: Journey) {
 <style scoped>
 .road-tools {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
   align-self: flex-start;
   flex: none;
   margin-bottom: 8px;
+}
+.nectar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  padding: 0.2em 0.65em 0.2em 0.35em;
+  border-radius: 8px;
+  background: #091c36ed;
+  color: var(--battle-gold);
+  font-weight: 700;
+  font-size: 0.9em;
+  white-space: nowrap;
 }
 .exp-interlude .pause-expedition {
   padding: 6px 12px;

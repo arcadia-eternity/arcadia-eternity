@@ -5,7 +5,7 @@ import type { ExpeditionContent } from '../content'
 import { collect } from '../profile/profile'
 import { archiveJourney } from './history'
 import { identity } from './party'
-import { afterCapture, standardLength, capsule, type Capsule, type Journey } from './state'
+import { afterCapture, isWildDouble, standardLength, capsule, type Capsule, type Journey } from './state'
 import { encounterFor, joiningMember } from '../world/roster'
 import { due } from '../world/contracts'
 
@@ -96,6 +96,7 @@ function receivePartner(
       ...run,
       phase: {
         kind: 'recruit',
+        ...(c.run.phase.kind === 'battle' && isWildDouble(c.run.phase.encounter) && { wildPair: true as const }),
         target,
         attempt,
         ...(gift && { gift }),

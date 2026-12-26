@@ -57,6 +57,9 @@ function fill(value: number, max: number) {
         :reverse="side === 'right'"
         :is-unknown="pet.isUnknown"
       />
+      <span v-if="$slots['portrait-badge']" class="portrait-badge">
+        <slot name="portrait-badge" :pet="pet" />
+      </span>
       <span v-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
       <span v-else class="level">Lv. {{ pet.level }}</span>
       <span class="name">{{ pet.name }}</span>
@@ -160,6 +163,17 @@ function fill(value: number, max: number) {
   top: 4px;
   width: 52px;
   height: 41px;
+}
+.portrait-badge {
+  left: 5px;
+  top: 5px;
+  width: 20px;
+  height: 20px;
+}
+.partner .portrait-badge {
+  left: 6px;
+  top: 3px;
+  scale: 0.8;
 }
 .level,
 .name {

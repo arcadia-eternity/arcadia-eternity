@@ -211,11 +211,12 @@ export class BattleDecisions {
     const player = this.battle.getPlayerByID(choice.player)
     // A surrender emits BattleEnd synchronously; listeners must already see the input.
     if (choice.type === 'surrender') this.recordSelection(choice)
-    // Collect actions or vacancies in front-to-rear order. Only the last input locks the seat.
+    // Team actions lock the seat immediately. Otherwise collect both slots in front-to-rear order.
     if (
       player.doubles &&
       !player.doubles.firstSelection &&
       player.decisionPets.length === 2 &&
+      choice.type !== 'action' &&
       choice.type !== 'surrender'
     )
       player.doubles.firstSelection = { ...choice }

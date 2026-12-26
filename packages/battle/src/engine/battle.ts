@@ -40,7 +40,7 @@ import { PhaseManager, BattleStartPhase, BattleLoopPhase, SelectionPhase, Battle
 import { sampleBattleInteger, sampleBattleRandom } from './phase/damage'
 import { EffectExecutionPhase } from './phase/effectExecution'
 import { BattleDecisions } from './battleDecisions'
-import { turnOptions } from './phase/battleActions'
+import { supportsDoublesActions, turnOptions } from './phase/battleActions'
 import { TimerManager } from './timer'
 import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
@@ -245,8 +245,7 @@ export class Battle extends Context {
       throw new Error('Doubles requires two distinct players with two to six living pets each')
     if (this.skillMap.size !== pets.flatMap(pet => pet.skills).length)
       throw new Error('Doubles requires unique skill instance IDs')
-    if (players.some(player => player.turnActions?.size))
-      throw new Error('Registered turn actions are not supported in doubles')
+    if (!players.every(supportsDoublesActions)) throw new Error('Registered turn action does not support doubles')
     for (const player of players) player.enableDoubles(this.id)
   }
 

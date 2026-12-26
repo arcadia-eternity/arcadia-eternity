@@ -1,4 +1,5 @@
 import { join } from '../src/standard/growthEvents'
+import { fieldNoteEvents } from '../src/standard/fieldNotes'
 import { experienceAt, experienceAwards } from '../src/run/experience'
 import { expect, it } from 'vitest'
 import { individualValueSpread, readNatureCatalog } from '@arcadia-eternity/const'
@@ -12,6 +13,7 @@ import {
   collect,
   journey,
   journeyBattleInput,
+  knownExpeditionItems,
   launch,
   newProfile,
   initialFamilies,
@@ -26,13 +28,14 @@ import {
   type RoadEvent,
 } from '../src'
 import { regionalTrial, trialChance, trialPositions } from '../src/world/regionalTrial'
+import { recordCapture } from '../src/run/capture'
 import { identity } from '../src/run/party'
 import { openSlots, reserve } from '../src/world/contracts'
 import { eventChance, initialEventPace } from '../src/world/eventPacing'
 import { merchantStalls } from '../src/rewards/market'
 import { visitingMerchant } from '../src/rewards/counters'
 import { advanceMember, encounterFor, grow } from '../src/world/roster'
-import { chapterFor, exits, schedule, forecast } from '../src/world/schedule'
+import { chapterFor, exits, schedule, savedStops, forecast } from '../src/world/schedule'
 import { naturalGrowth } from '../src/standard/chips'
 import { groups, index, config, data, relations } from './base'
 import { installedTrials } from '../src/standard/trials'
@@ -289,6 +292,74 @@ function start() {
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
 
+it('applies nectar immediately from both market rows, refreshes its own duration and records each discovery', () => {
+  const c = start()
+  c.run.path = exits(world, c.run.seed, [])
+  c.run.wins = 10
+  c.run.coins = 10_000
+  c.run.team.push({ ...c.run.team[0], id: identity('partner') })
+  c.run.nectars = { sweet: 1 }
+  c.run.phase = {
+    kind: 'reward',
+    sequence: 0,
+    round: 0,
+    offers: { free: ['nectar.sweet'], shelf: ['nectar.honey', 'nectar.gardenia'], bound: {}, sold: [] },
+  }
+  const market = marketWindow(game, c)
+  market.actions.execute(market.take('nectar.sweet', 'party'))
+  expect(market.actions.checkpoint.state.run.nectars).toEqual({ sweet: 3 })
+  for (const key of ['nectar.honey', 'nectar.gardenia']) market.actions.execute(market.buy(key, 'party', 'shop'))
+  const next = market.actions.checkpoint.state
+  expect(next.run.nectars).toEqual({ sweet: 3, honey: 5, gardenia: 10 })
+  const save = checkpointFor(game, owner, 1, next)
+  const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(save))).campaign)
+  expect(loaded.run.nectars).toEqual(next.run.nectars)
+  for (const key of ['nectar.sweet', 'nectar.honey', 'nectar.gardenia']) {
+    expect(knownExpeditionItems(c.profile, loaded.run).has(key)).toBe(true)
+    expect(knownExpeditionItems(loaded.profile).has(key)).toBe(true)
+    expect(game.rewards.item(key).targets(loaded.run)).toEqual([])
+  }
+})
+
+it('only offers nectar with an upcoming ordinary wild encounter within its duration', () => {
+  const c = start()
+  c.run.wins = 10
+  const sweet = game.rewards.item('nectar.sweet')
+  expect(sweet.targets(c.run)).toEqual([])
+  c.run.team.push({ ...c.run.team[0], id: identity('partner') })
+  expect(sweet.targets({ ...c.run, wildDoubles: undefined })).toEqual([])
+  expect(sweet.targets({ ...c.run, wins: 9 })).toEqual([])
+  expect(sweet.validTargets!(c, game)).toEqual(['party'])
+  c.run.path = areas
+  c.run.wins = 54
+  expect(sweet.validTargets!(c, game)).toEqual(['party'])
+  c.run.contract = reserve(c.run, 'challenge', 'accept', {
+    stages: [{ at: 54, title: '约战', location: '路口', detail: '约战', roster: ['pet_qilu'] }],
+  })
+  expect(sweet.validTargets!(c, game)).toEqual([])
+  expect(sweet.targets({ ...c.run, wins: 55 })).toEqual([])
+})
+
+it('lets the party use the garden nectar as a lure at the bug-region exit', () => {
+  const route = register(spec, [...fieldNoteEvents])
+  const c = start()
+  c.run.wins = 30
+  c.run.relics = { atlas: 1 }
+  c.run.path = exits(world, c.run.seed, [])
+  c.run.path.push(exits(world, c.run.seed, c.run.path)[0], 'bug')
+  c.run.spentInvites = ['starlight-pollen']
+  c.run.team.push({ ...c.run.team[0], id: identity('partner') })
+  const old = roadWindow(route, { ...c, run: { ...c.run, wildDoubles: undefined } })
+  expect(old.event?.options.map(o => o.key)).not.toContain('lure')
+  const road = roadWindow(route, c)
+  expect(road.event?.id).toBe('starlight-bloom')
+  road.actions.execute(road.choose('lure'))
+  const next = road.actions.checkpoint.state
+  expect(next.run.nectars).toEqual({ sweet: 3 })
+  expect(next.run.nextRage).toBeUndefined()
+  expect(knownExpeditionItems(next.profile).has('nectar.sweet')).toBe(true)
+})
+
 it('swaps only equipped normal moves and saves their order', () => {
   const c = start()
   const member = c.run.team[0]
@@ -479,6 +550,164 @@ it('honors the announced uncommon site even with trainers and makes the invitati
   const saved = checkpointFor(game, owner, 9, beforeTrial)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
   expect(roadWindow(game, loaded).offers.map(o => o.stop)).toEqual(trial)
+})
+
+function doubleRoad() {
+  const current = start()
+  const [first] = current.run.team
+  const path = exits(world, current.run.seed, [])
+  path.push(exits(world, current.run.seed, path)[0])
+  return {
+    ...current,
+    run: {
+      ...current.run,
+      wins: 11,
+      path,
+      coins: 0,
+      team: [first, { ...first, id: identity('double-road') }],
+      nectars: { sweet: 1, honey: 1 },
+    },
+  }
+}
+
+it('adds a second local family only to ordinary wild battles in chapters two through six', () => {
+  const { run } = doubleRoad()
+  expect(run.wildDoubles).toBe(1)
+  for (let wins = 0; wins < 60; wins++) {
+    const position = { ...run, wins }
+    const [wild, ...others] = schedule(world, position, areas)
+    const [old, ...oldOthers] = schedule(world, { ...position, wildDoubles: undefined, nectars: undefined }, areas)
+    expect(others).toEqual(oldOthers)
+    if (wins < 10 || !old.ordinary) {
+      expect(wild).toEqual(old)
+      continue
+    }
+    expect(wild.roster).toHaveLength(2)
+    expect(new Set(wild.roster)).toEqual(new Set(world.region(old.region).common.map(s => s.species)))
+    expect({ ...wild, roster: wild.roster.slice(0, 1) }).toEqual(old)
+    expect(encounterFor(game, position, wild).enemies[0]).toEqual(encounterFor(game, position, old).enemies[0])
+  }
+  const dream = { wins: 10, source: 8, species: 'pet_qilu' }
+  expect(schedule(world, { ...run, dream, wins: 10 }, areas)[0].roster).toEqual([dream.species])
+  const solo = { ...run, team: run.team.slice(0, 1) }
+  const hurt = { ...run, team: [run.team[0], { ...run.team[1], hp: 0 }] }
+  expect(schedule(world, solo, run.path)[0].roster).toHaveLength(1)
+  expect(schedule(world, hurt, run.path)).toEqual(schedule(world, solo, run.path))
+  const recovered = { ...hurt, team: [...hurt.team, { ...run.team[1], id: identity('reserve') }] }
+  expect(schedule(world, recovered, run.path)).toEqual(schedule(world, run, run.path))
+  expect(savedStops(world, { ...hurt, nectars: undefined }, run.path, 'settled')).toEqual(
+    schedule(world, run, run.path),
+  )
+})
+
+it('uses the same seeded double roll with or without nectar and never rerolls a wild pair', () => {
+  const { run } = doubleRoad()
+  let base = 0
+  let boosted = 0
+  for (let i = 0; i < 1024; i++) {
+    const position = { ...run, seed: 'pair-' + i }
+    const [ordinary] = schedule(world, { ...position, nectars: undefined }, run.path)
+    const [one] = schedule(world, { ...position, nectars: { sweet: 1 } }, run.path)
+    const [both] = schedule(world, position, run.path)
+    expect(both.roster).toHaveLength(2)
+    if (ordinary.roster.length === 2) {
+      base++
+      expect(ordinary).toEqual(one)
+    }
+    if (one.roster.length === 2) {
+      boosted++
+      expect(one).toEqual(both)
+    }
+  }
+  expect(base).toBeGreaterThan(90)
+  expect(base).toBeLessThan(170)
+  expect(boosted).toBeGreaterThan(450)
+  expect(boosted).toBeLessThan(580)
+})
+
+it('auto-enters a wild pair, or pauses to show both scanner readings from the same encounter', () => {
+  const current = doubleRoad()
+  const auto = continueOrdinaryEncounter(game, current)
+  if (auto.run.phase.kind !== 'battle') throw Error('Expected a wild battle')
+  const { enemies } = auto.run.phase.encounter
+  expect(enemies).toHaveLength(2)
+  const saved = checkpointFor(game, owner, 1, auto)
+  expect(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign).toEqual(auto)
+  const scanned = { ...current, run: { ...current.run, relics: { scanner: 1 } } }
+  expect(continueOrdinaryEncounter(game, scanned)).toBe(scanned)
+  const road = roadWindow(game, scanned)
+  const [offer] = road.offers
+  for (const [i, rows] of [offer.scan, offer.secondScan].entries()) {
+    expect(Object.fromEntries(rows!.map(row => [row.stat, row.value]))).toEqual(enemies[i].ivs)
+  }
+  road.actions.execute(road.reorder(current.run.team[1].id, 0))
+  road.actions.execute(road.proceed(offer.key))
+  expect(road.actions.checkpoint.state.run.phase).toEqual(auto.run.phase)
+})
+
+it('continues a saved single battle from a journey launched before wild doubles', () => {
+  const { run, ...campaign } = doubleRoad()
+  const old = continueOrdinaryEncounter(game, {
+    ...campaign,
+    run: { ...run, wildDoubles: undefined, nectars: undefined },
+  })
+  const save = JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, old)))
+  const loaded = journey(restore(game, owner, save).campaign)
+  expect(loaded.run.wildDoubles).toBeUndefined()
+  if (loaded.run.phase.kind !== 'battle') throw Error('Expected a wild battle')
+  expect(loaded.run.phase.encounter.enemies).toHaveLength(1)
+  expect(journeyBattleInput(game, loaded).options?.format).toBeUndefined()
+})
+
+it('restores the second catch after the last scent fades and a teammate faints, rejecting a substituted pet', () => {
+  const battle = continueOrdinaryEncounter(game, doubleRoad())
+  const { run } = battle
+  if (run.phase.kind !== 'battle') throw Error('Expected a wild battle')
+  const { enemies, capture } = run.phase.encounter
+  const settled = {
+    ...run,
+    wins: run.wins + 1,
+    team: [run.team[0], { ...run.team[1], hp: 0 }],
+    nectars: undefined,
+  }
+  const caught = recordCapture(game, { ...battle, run: settled }, enemies[1], 1, capture?.secondHidden)
+  expect(caught.run.phase).toMatchObject({ kind: 'recruit', wildPair: true, target: enemies[1] })
+  const save = JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, caught)))
+  expect(restore(game, owner, save).campaign).toEqual(caught)
+  save.campaign.run.phase.target.id = identity('different-individual')
+  expect(() => restore(game, owner, save)).toThrow('Partner does not belong to this route')
+})
+
+it('keeps a reserved wild guest single and restores the original pair when declining', () => {
+  const route = register(spec, [{ id: 'guest', contracts: true, offer: () => undefined }])
+  const current = doubleRoad()
+  const guest = 'pet_lanmiao'
+  const contract = reserve(current.run, 'guest', 'book', {
+    stages: [
+      {
+        at: current.run.wins,
+        title: '约战',
+        detail: '山路',
+        location: '山路',
+        roster: [guest],
+        optional: true,
+        wild: true,
+        recruit: guest,
+        moves: [index.getSpecies(guest).learnable_skills[0].skill_id],
+      },
+    ],
+  })
+  const booked = { ...current, run: { ...current.run, contract, contracts: 1 as const } }
+  const accept = roadWindow(route, booked)
+  accept.actions.execute(accept.choose('accept'))
+  const next = accept.actions.checkpoint.state
+  expect(next.run.phase).toMatchObject({ kind: 'battle', encounter: { kind: 'wild', enemies: [{ species: guest }] } })
+  expect(restore(route, owner, checkpointFor(route, owner, 1, next)).campaign).toEqual(next)
+  const decline = roadWindow(route, booked)
+  decline.actions.execute(decline.choose('decline'))
+  const [offer] = roadWindow(route, decline.actions.checkpoint.state).offers
+  expect(offer.stop.roster).toHaveLength(2)
+  expect(offer.stop).toEqual(schedule(world, current.run, current.run.path)[0])
 })
 
 it('offers both directions from chapter three and keeps a stable finale', () => {

@@ -12,6 +12,7 @@ const data = useGameDataStore()
 const props = defineProps<{
   run: Run
   member: Member
+  doubles?: boolean
   selected?: string
   locked?: boolean
   status?: string
@@ -51,6 +52,7 @@ const emit = defineEmits<{ select: [id: string] }>()
     </div>
     <ExpeditionParty
       :run="run"
+      :doubles="doubles"
       :selected="selected ?? member.id"
       :disabled="locked"
       :eligible="eligible"

@@ -15,11 +15,12 @@ export function discoverExpeditionItems(profile: Profile, keys: Iterable<string>
   return known.size === previous.length ? profile : { ...profile, itemDiscoveries: [...known] }
 }
 
-type HeldItems = Pick<Run, 'relics' | 'team'> & Partial<Pick<Run, 'capsules' | 'report'>>
+type HeldItems = Pick<Run, 'relics' | 'team'> & Partial<Pick<Run, 'capsules' | 'nectars' | 'report'>>
 
 function* heldItems(run: HeldItems) {
   for (const [key, amount] of Object.entries(run.relics)) if (amount > 0) yield key
   for (const key of capsule.options) if (run.capsules?.[key]) yield 'capsule.' + key
+  for (const [key, remaining] of Object.entries(run.nectars ?? {})) if (remaining) yield 'nectar.' + key
   for (const key of Object.keys(run.report?.items ?? {})) yield key
   for (const member of run.team) {
     if (member.emblem) yield 'emblem'

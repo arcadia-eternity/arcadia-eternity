@@ -11,7 +11,7 @@ import { id } from '../profile/eggs'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
-import { moveMember, runSchema, type Run, type Journey, type Campaign } from '../run/state'
+import { moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
@@ -44,6 +44,7 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
       ...journey.run,
       wildNatures: 1 as const,
       wildMoves: 1 as const,
+      wildDoubles: 1 as const,
       eventPace: initialEventPace(),
       slotRules: 1 as const,
       ...(spec.revision === 'standard-route-1' && { themedTrainers: 2 as const, openingPool: 1 as const }),
@@ -89,22 +90,27 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   const escort = seahorseJourney(c.run)
   const contract = reservation(c.run)
   const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
+  const bindings = new Map<string, { path: string[]; trial: ReturnType<typeof regionalTrial>; encounter: Encounter }>()
   const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
     (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const trial = path.length > c.run.path!.length ? regionalTrial(content, c.run, path) : undefined
+      const encounter = encounterFor(content, c.run, stop)
+      bindings.set(key, { path: [...path], trial, encounter })
       const area = chapter < 6 ? world.region(path[chapter]) : undefined
       const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
-      const enemy = bonuses.scan && stop.kind === 'wild' ? encounterFor(content, c.run, stop).enemies[0] : undefined
-      const best = enemy && c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
-      const scan =
-        enemy &&
-        Object.entries(enemy.ivs).map(([stat, value]) => ({
-          stat,
-          value,
-          improves: !best || value > best[stat as keyof typeof best],
-        }))
+      const scans =
+        bonuses.scan && stop.kind === 'wild'
+          ? encounter.enemies.map(enemy => {
+              const best = c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
+              return Object.entries(enemy.ivs).map(([stat, value]) => ({
+                stat,
+                value,
+                improves: !best || value > best[stat as keyof typeof best],
+              }))
+            })
+          : []
       // A scout report covers the chapter ending at the saved boundary.
       const until = c.run.scoutedUntil
       const scouted =
@@ -127,15 +133,13 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         stop,
         scouted,
         preview,
-        scan,
+        scan: scans.at(0),
+        secondScan: scans.at(1),
         scout,
         clue: clue(world, c.run, path),
         region: area?.name ?? stop.region,
       }
     }),
-  )
-  const bindings = new Map(
-    offers.map(o => [o.key, { path: [...o.path], trial: o.trial, encounter: encounterFor(content, c.run, o.stop) }]),
   )
   const proceed = defineAction(
     'road.proceed',

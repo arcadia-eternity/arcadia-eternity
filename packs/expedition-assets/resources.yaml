@@ -439,6 +439,15 @@
 - id: expedition-items-emblem
   kind: image
   source: assets/items/emblem.png
+- id: expedition-items-nectar-sweet
+  kind: image
+  source: assets/items/200617.webp
+- id: expedition-items-nectar-honey
+  kind: image
+  source: assets/items/200631.webp
+- id: expedition-items-nectar-gardenia
+  kind: image
+  source: assets/items/601532.webp
 
 - id: expedition-audio-seerplan-pano-battle-2
   kind: audio

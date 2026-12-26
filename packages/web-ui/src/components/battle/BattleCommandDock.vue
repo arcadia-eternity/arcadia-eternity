@@ -3,6 +3,7 @@ export interface CommandTab {
   id: string
   label: string
   icon: InstanceType<typeof BattleGlyph>['$props']['name']
+  actionLabel?: string
 }
 </script>
 <script setup lang="ts">
@@ -73,6 +74,8 @@ const visiblePreview = computed(() =>
 )
 const actorLabel = computed(() => {
   if (props.spectator || !props.actingPet || visiblePreview.value) return ''
+  const label = props.tabs?.find(tab => tab.id === extra.value)?.actionLabel
+  if (label) return label
   return `${props.replacing ? '补位' : '行动'} · ${props.actingPet.name}`
 })
 function close() {

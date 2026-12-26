@@ -3,6 +3,7 @@ import {
   commitCheckpoint,
   standardCampaign,
   roadWindow,
+  type Checkpoint,
   type ExpeditionContent,
   type Journey,
 } from '@arcadia-eternity/expedition'
@@ -11,6 +12,42 @@ import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
 import { openExpeditionEnvironment } from '@/features/expedition/environment'
 import { usePlayerStore } from '@/stores/player'
+
+export async function currentExpeditionRun() {
+  const save = (await lampLocalStore(usePlayerStore().id).read()) as Checkpoint
+  return save.campaign.run!
+}
+
+// This ordinary encounter rolls a single with one nectar. Claiming the other
+// nectar in the shop must update the preview and the actual encounter together.
+export async function stageWildDouble() {
+  const { experienceAt, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const { advanceMember } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const starters = ['dilan', 'xiuxiu'].map(k => starterOptions(content, campaign.profile, k).choice)
+    const c = jumpToRoad(content, launch(content, campaign, seed, starters), 11)
+    c.run.team = c.run.team.map(member => advanceMember(content, member, experienceAt(100)))
+    c.run.team[0].skills = ['skill_shuipao']
+    c.run.team[1].skills = ['skill_jiasu']
+    c.run.relics.scanner = 1
+    c.run.nectars = { honey: 5 }
+    c.run.capsules.master = 1
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: [], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}
 
 // Only used in a fresh Playwright context. Use the shipped families and real acquisition rules.
 export async function fullCollection() {

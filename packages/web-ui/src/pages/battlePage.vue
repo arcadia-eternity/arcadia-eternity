@@ -404,7 +404,11 @@ const navigateToHome = async () => {
                 />
               </div>
             </div>
-            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right" />
+            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right">
+              <template v-if="$slots['opponent-badge']" #portrait-badge="{ pet }">
+                <slot name="opponent-badge" :pet="pet" />
+              </template>
+            </DoublesStatus>
             <BattleStatus
               v-else-if="opponentPlayer"
               :player="opponentPlayer"
