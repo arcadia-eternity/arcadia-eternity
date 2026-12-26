@@ -4,7 +4,7 @@ import ContentDescription from '@/components/ContentDescription'
 import { battleMarkPresentation } from './markVisibility'
 import Tooltip from './Tooltip.vue'
 import ResourceImage from '../ResourceImage.vue'
-import type { MarkMessage } from '@arcadia-eternity/const'
+import { formatMarkCounters, type MarkMessage } from '@arcadia-eternity/const'
 import { useResourceStore } from '@/stores/resource'
 import { Z_INDEX } from '@/constants/zIndex'
 import i18next from 'i18next'
@@ -29,15 +29,24 @@ const present = inject(battleMarkPresentation, undefined)
 const custom = computed(() => present?.(props.mark.baseId))
 const rootEl = ref<HTMLElement | null>(null)
 const showTooltip = ref(false)
-const stackText = computed(() => `${props.mark.stack}`)
+const counterText = computed(() => formatMarkCounters(props.mark.counters))
+const badge = computed(() => {
+  const { config, counters, stack } = props.mark
+  if (config.stackable && (config.maxStacks ?? 1) > 1) return stack
+  if (!counters) return undefined
+  const values = Object.values(counters)
+  return values.length === 1 && values[0] > 0 ? values[0] : undefined
+})
 const markData = computed(() => dataStore.getMark(props.mark.baseId))
 const image = computed(() => {
   return resolveMarkIconUrl(markData.value, resourceStore.getMarkImage)
 })
-const name = computed(() =>
-  custom.value?.name ?? i18next.t(`${props.mark.baseId}.name`, {
-    ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
-  }),
+const name = computed(
+  () =>
+    custom.value?.name ??
+    i18next.t(`${props.mark.baseId}.name`, {
+      ns: ['mark', 'mark_ability', 'mark_emblem', 'mark_global'],
+    }),
 )
 const description = computed(() =>
   i18next.t(`${props.mark.baseId}.description`, {
@@ -68,13 +77,19 @@ const durationRule = computed(() =>
 )
 const durationDescriptionId = useId()
 const durationDescription = computed(() =>
-  custom.value ? custom.value.description : durationRule.value ? `${durationText.value}。${durationRule.value}` : durationText.value,
+  custom.value
+    ? custom.value.description
+    : durationRule.value
+      ? `${durationText.value}。${durationRule.value}`
+      : durationText.value,
 )
 </script>
 
 <template>
   <div ref="rootEl" class="relative inline-block overflow-visible group" data-tooltip-parent>
-    <span :id="durationDescriptionId" class="sr-only">{{ durationDescription }}</span>
+    <span :id="durationDescriptionId" class="sr-only">{{
+      [durationDescription, counterText].filter(Boolean).join('，')
+    }}</span>
     <Tooltip interactive portal v-model:show="showTooltip" position="bottom" v-if="rootEl">
       <template #trigger>
         <button
@@ -101,13 +116,14 @@ const durationDescription = computed(() =>
             :class="{ 'opacity-50': dimIcon }"
           />
           <span v-if="fieldLabel">{{ name }}</span>
-          <div v-if="mark.config.stackable && (mark.config.maxStacks ?? 1) > 1" class="battle-mark__stack">
-            {{ stackText }}
+          <div v-if="badge !== undefined" class="battle-mark__stack">
+            {{ badge }}
           </div>
         </button>
       </template>
 
       <h3 class="text-lg font-bold mb-2">{{ name }}</h3>
+      <p v-if="counterText" class="text-sm text-cyan-200 tabular-nums mb-2">{{ counterText }}</p>
       <p v-if="custom" class="text-sm text-gray-200 leading-relaxed mb-3">{{ custom.description }}</p>
       <ContentDescription
         v-else

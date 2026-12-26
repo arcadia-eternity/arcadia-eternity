@@ -1123,3 +1123,12 @@ pet_fanerni:
 pet_salaier:
   name: 撒莱尔
   description: 从黑暗法典中召唤出来的生物 守护黑暗法典并看守通往影灵兽居所的密道
+pet_xiluo:
+  name: 昔洛
+  description: 昔洛本是个很可爱的精灵
+pet_jijiaxiluo:
+  name: 机甲昔洛
+  description: 被黑暗势力带走开始培养成刺客
+pet_wuzhuangxiluo:
+  name: 武装昔洛
+  description: 神秘的武装昔洛不知是好是坏

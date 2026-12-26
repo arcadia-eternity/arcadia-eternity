@@ -18,7 +18,7 @@
     stackStrategy: max
     destroyable: true
     isShield: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   tags:
     - shield
 - id: mark_ability_buji

@@ -4,6 +4,7 @@ import {
   contexts,
   defineEffects,
   EffectTrigger,
+  numberParam,
   ops,
   targets,
   values,
@@ -15,9 +16,15 @@ import { damageHpLoss } from '../../damage/damage-result'
 import { physicalDamage } from '../../damage/damage-conditions'
 import { ownerHasMark, ownerMarksById, sourceMarkStacks } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
+import { nonStatusSkillUse } from '../../skills/skill-queries'
 
 export function buildMarkVitalActions() {
+  const damageChance = numberParam({ default: 30, tags: ['mark_effect_probability'] })
   return defineEffects({
+    effect_mark_deal_60_fixed_damage_30_percent_per_attack_hit: {
+      ...onSkillHit(targets.skillTarget.apply(ops.dealDamage(60)), nonStatusSkillUse, conditions.chance(damageChance)),
+      parameters: { chance: damageChance },
+    },
     effect_heal_1_16_max_hp_per_stack_if_has_niliu: onSkillHit(
       actions.sequence(
         targets.ownerPet.apply(

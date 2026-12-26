@@ -26,10 +26,12 @@ mark_global_shachenbao:
   name: 沙尘暴
 mark_global_dizhen:
   name: 地震
+  description: 地面系精灵的本系技能伤害提高<damage>35%</damage>
 mark_global_jufeng:
   name: 飓风
 mark_global_yikongjian:
   name: 异空间
+  description: 超能系和神秘系精灵的本系技能伤害提高<damage>35%</damage>
 mark_global_xingyi:
   name: 星移
 mark_global_3jixingyi:

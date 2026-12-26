@@ -1,10 +1,11 @@
-import { EffectTrigger } from '@arcadia-eternity/const'
+import { BattleMessageType, EffectTrigger } from '@arcadia-eternity/const'
+import { isMarkCounter, stateValuePrefix as valuePrefix } from './mark-counters'
 import { getDamageEvaluation } from '../phase/damage'
 import { Battle } from '../battle'
-import { EffectContext } from '../context'
+import { EffectContext, StackContext } from '../context'
 import { MarkInstanceImpl, type MarkInstance } from '../mark'
 import { Pet } from '../pet'
-import { ownsMarkTarget } from '../markOwner'
+import { markTarget, ownsMarkTarget } from '../markOwner'
 import { SkillInstance } from '../skill'
 import type { ConfigSystem, ConfigValue } from '../config'
 
@@ -19,7 +20,6 @@ import {
 export { defineState as defineEffectState } from '../../systems/state'
 export type { EffectStateDefinition, EffectStateValues }
 export type EffectStateEntity = SkillInstance | MarkInstance
-const valuePrefix = 'ae:state:'
 const definitionPrefix = 'ae:state-definition:'
 function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): entity is EffectStateEntity {
   if (!(entity instanceof SkillInstance || entity instanceof MarkInstanceImpl)) return false
@@ -45,6 +45,11 @@ function stateConfig(context: EffectContext<EffectTrigger>, definition: EffectSt
       : undefined
   if (!(battle instanceof Battle) || battle.configSystem.isDisposed || !belongs(battle, entity, creating))
     throw new Error('Effect state entity must belong to the current active battle')
+  if (
+    isMarkCounter(definition.id) &&
+    (!(entity instanceof MarkInstanceImpl) || definition.type !== 'number' || definition.default !== 0)
+  )
+    throw new Error('Mark counters require a numeric mark state with default zero')
   const config = battle.configSystem
   const key = valuePrefix + definition.id
   const metadataKey = definitionPrefix + definition.id
@@ -108,7 +113,24 @@ export function setEffectState<K extends keyof EffectStateValues>(
   if (getDamageEvaluation()) throw new Error('Cannot write effect state during damage evaluation')
   if (!validValue(definition.type, value)) throw new Error(`Invalid effect state value: ${definition.id}`)
   const { config, key } = stateConfig(context, definition)
-  config.set(key, value, context.source)
+  const mark = context.source
+  if (!isMarkCounter(definition.id) || !(mark instanceof MarkInstanceImpl)) {
+    config.set(key, value, mark)
+    return
+  }
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    throw new Error('Mark counters require non-negative safe integers')
+  if (config.getOwnConfig(key, mark) === value) return
+  config.set(key, value, mark)
+  // Creation and stacking already publish the resulting instance after their hooks.
+  if (
+    context.trigger === EffectTrigger.OnMarkCreated ||
+    (context.trigger === EffectTrigger.OnStack &&
+      context.parent instanceof StackContext &&
+      context.parent.existingMark === mark)
+  )
+    return
+  context.battle.emitMessage(BattleMessageType.MarkUpdate, { ...markTarget(mark.owner), mark: mark.toMessage() })
 }
 
 /** Validate reserved state entries before writing or restoring the existing config snapshot. */
@@ -130,6 +152,8 @@ export function validateEffectStateSnapshot(
     if (!Array.isArray(data) || data.length !== 2) throw new Error('Invalid effect state metadata')
     const definition: EffectStateDefinition = { id, type: data[0], default: data[1] }
     assertDefinition(definition)
+    if (isMarkCounter(id) && (definition.type !== 'number' || definition.default !== 0))
+      throw new Error('Invalid mark counter definition')
     const address = valuePrefix + id
     if (state.base.get(address) !== definition.default) throw new Error('Invalid effect state default')
     declared.set(address, definition)
@@ -145,6 +169,14 @@ export function validateEffectStateSnapshot(
       if (!key.startsWith(valuePrefix)) continue
       if (!belongs(battle, entity)) throw new Error('Effect state entity must belong to the snapshotted battle')
       validateValue(key, value)
+      if (
+        isMarkCounter(key.slice(valuePrefix.length)) &&
+        (!(entity instanceof MarkInstanceImpl) ||
+          typeof value !== 'number' ||
+          !Number.isSafeInteger(value) ||
+          value < 0)
+      )
+        throw new Error('Invalid mark counter state')
     }
   }
   const reserved = (key: string) => key.startsWith(valuePrefix) || key.startsWith(definitionPrefix)

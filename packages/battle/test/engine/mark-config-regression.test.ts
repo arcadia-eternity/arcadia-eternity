@@ -1294,6 +1294,96 @@ it.each([false, true])('暴走在自然结束或换场时清空蓝波，换场=%
   expect(joeba.marks.some(mark => mark.baseId === 'mark_baozou')).toBe(false)
 })
 
+function switchBattle(species: string, skills: string[], emblem?: string) {
+  const fixture = petBattle(species, skills, emblem, undefined, [{ species: 'pet_dilan', skills: ['skill_paida'] }])
+  const { owner, battle } = fixture
+  const switchTo = (index: number) => {
+    const context = new SwitchPetContext(new TurnContext(battle), owner, owner.team[index]!)
+    expect(battle.phaseManager.run(new SwitchPetPhase(context)).success).toBe(true)
+  }
+  const benchTurn = () => {
+    switchTo(1)
+    waitTurn(battle)
+    switchTo(0)
+  }
+  return { ...fixture, benchTurn }
+}
+
+it('纹章暴走只剩一回合时换场仍保留三层蓝波，暴走到期后一并清除', () => {
+  const { battle, owner, use, benchTurn } = switchBattle('pet_tuoniqiaoba', ['skill_hongbo'], 'mark_emblem_qiaoba')
+  for (let i = 0; i < 3; i++) use('skill_hongbo')
+  expect(findMark(owner, 'mark_baozou')?.duration).toBe(2)
+  waitTurn(battle)
+  benchTurn()
+  expect(findMark(owner, 'mark_baozou')?.duration).toBe(1)
+  expect(findMark(owner, 'mark_lanbo')?.stack).toBe(3)
+  waitTurn(battle)
+  expect(hasMark(owner, 'mark_baozou')).toBe(false)
+  expect(hasMark(owner, 'mark_lanbo')).toBe(false)
+})
+
+it('不谐暗光刷新为三回合后保留到期，重新获得的单回合版本换下即消失', () => {
+  const { battle, owner, use, benchTurn } = switchBattle('pet_nanguaguai', ['skill_buxiedeanguang'])
+  const grantOneTurn = () => {
+    const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, owner.activePet.skills[0]!)
+    addMark(new AddMarkContext(source, owner.activePet, officialMark('mark_buxieanguang')))
+    expect(findMark(owner, 'mark_buxieanguang')?.duration).toBe(1)
+  }
+  grantOneTurn()
+  const roll = battle.randomInt.bind(battle)
+  vi.spyOn(battle, 'randomInt').mockImplementation((_, max) => roll(max, max))
+  use('skill_buxiedeanguang')
+  expect(findMark(owner, 'mark_buxieanguang')?.duration).toBe(3)
+  waitTurn(battle)
+  waitTurn(battle)
+  benchTurn()
+  expect(findMark(owner, 'mark_buxieanguang')?.duration).toBe(1)
+  waitTurn(battle)
+  expect(hasMark(owner, 'mark_buxieanguang')).toBe(false)
+  grantOneTurn()
+  benchTurn()
+  expect(hasMark(owner, 'mark_buxieanguang')).toBe(false)
+})
+
+it('等待东风只累计在场回合，重新上场不重置倒计时', () => {
+  const { battle, owner, benchTurn } = switchBattle('pet_nuojibo', ['skill_paida'], 'mark_emblem_nuoji')
+  waitTurn(battle)
+  benchTurn()
+  expect(findMark(owner, 'mark_nuoji_dongfeng_countdown')?.duration).toBe(2)
+  waitTurn(battle)
+  expect(hasMark(owner, 'mark_nuoji_dongfeng')).toBe(false)
+  waitTurn(battle)
+  expect(hasMark(owner, 'mark_nuoji_dongfeng_countdown')).toBe(false)
+  expect(hasMark(owner, 'mark_nuoji_dongfeng')).toBe(true)
+})
+
+it('没有纹章的星耀来袭换场后保留剩余回合，特防加成按期消失', () => {
+  const { battle, owner, use, benchTurn } = switchBattle('pet_qixingpiao', ['skill_xingban', 'skill_xingyaolaixi'])
+  const spd = owner.activePet.stat.spd
+  for (let i = 0; i < 5; i++) use('skill_xingban')
+  use('skill_xingyaolaixi')
+  waitTurn(battle)
+  benchTurn()
+  expect(findMark(owner, 'mark_xingyaolaixi')?.duration).toBe(2)
+  expect(owner.activePet.stat.spd).toBe(spd + 105)
+  waitTurn(battle)
+  waitTurn(battle)
+  expect(owner.activePet.stat.spd).toBe(spd)
+})
+
+it('冲刺换场后继续计时，最后一回合结束才获得脱力', () => {
+  const { battle, owner, use, benchTurn } = switchBattle('pet_tabiqiu', ['skill_youchuo'])
+  use('skill_youchuo')
+  expect(findMark(owner, 'mark_chongci')?.duration).toBe(2)
+  waitTurn(battle)
+  benchTurn()
+  expect(findMark(owner, 'mark_chongci')?.duration).toBe(1)
+  expect(hasMark(owner, 'mark_tuoli')).toBe(false)
+  waitTurn(battle)
+  expect(hasMark(owner, 'mark_chongci')).toBe(false)
+  expect(hasMark(owner, 'mark_tuoli')).toBe(true)
+})
+
 it('劝酒把美酒诱惑施加给自己，并在下一次受到物攻后使攻击者烂醉', () => {
   const { battle, owner, opponent, use } = petBattle('pet_pangpangtuo', ['skill_quanjiu'])
   use('skill_quanjiu')

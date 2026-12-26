@@ -33,7 +33,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
 - id: mark_haoren

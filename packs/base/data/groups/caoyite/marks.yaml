@@ -29,7 +29,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_heal_50_on_attack_hit
     - effect_mark_heal_50_every_third_turn

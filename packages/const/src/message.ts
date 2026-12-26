@@ -18,7 +18,7 @@ import {
 } from './const'
 import { Element } from './element'
 import type { Delta } from 'jsondiffpatch'
-import type { MarkConfig, MarkDurationClock } from './mark'
+import type { MarkConfig, MarkCounters, MarkDurationClock } from './mark'
 
 export interface SkillMessage {
   isUnknown: boolean
@@ -67,6 +67,7 @@ export interface MarkApplier {
 }
 
 export interface MarkMessage {
+  counters?: MarkCounters
   id: markId
   appliedBy?: MarkApplier
   baseId: baseMarkId

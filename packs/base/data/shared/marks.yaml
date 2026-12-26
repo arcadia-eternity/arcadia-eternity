@@ -364,7 +364,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_reflect_quarter_hp_loss_capped_at_145
 - id: mark_xuanyun
@@ -739,6 +739,7 @@
     durationClock: { kind: globalRound }
     duration: 5
     persistent: false
+    keepOnSwitchOut: true
     stackable: true
     stackStrategy: refresh
   effect:
@@ -798,7 +799,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_qiangliliuxie
@@ -855,6 +856,8 @@
   config: *global_config
 - id: mark_global_dizhen
   config: *global_config
+  effect:
+    - effect_mark_increase_ground_pet_same_element_damage_35_percent
 - id: mark_global_leibaotian
   config: *global_config
   effect:
@@ -867,6 +870,8 @@
     - effect_global_power_35_percent_shadow_trait
 - id: mark_global_yikongjian
   config: *global_config
+  effect:
+    - effect_mark_increase_psychic_or_mystery_pet_same_element_damage_35_percent
 - id: mark_global_guzhanchang
   config: *global_config
   effect:

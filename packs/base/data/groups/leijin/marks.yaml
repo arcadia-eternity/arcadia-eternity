@@ -23,7 +23,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: false
 - id: mark_jingangnuhuo
   effect:
@@ -36,7 +36,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: false
 - id: mark_ability_dingquan
   config:

@@ -55,7 +55,7 @@
     stackStrategy: replace
     maxStacks: 150
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     isShield: true
   tags:
     - shield
@@ -67,7 +67,7 @@
     stackStrategy: replace
     maxStacks: 200
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     isShield: true
   tags:
     - shield

@@ -274,11 +274,14 @@ export function parseDraft(input: unknown): WorkDraft {
       runtimeId(value.project.namespace as string, record.id)
     }
   }
-  for (const field of ['dependencies', 'assets', 'requirements'])
-    if (!Array.isArray(value[field]) || value[field].length > limits.assets)
-      fail('LIMIT_EXCEEDED', field, '清单无效或超过上限')
-  for (const field of ['dependencies', 'assets', 'requirements'] as const)
-    for (const item of value[field] as unknown[]) object(item, field)
+  for (const field of ['dependencies', 'assets', 'requirements'] as const) {
+    // Package assembly derives one requirement per distinct native behavior.
+    const limit = field === 'requirements' ? limits.records : limits.assets
+    const entries = value[field]
+    if (!Array.isArray(entries) || entries.length > limit)
+      fail('LIMIT_EXCEEDED', field, `${field} 清单无效或超过 ${limit} 条上限`)
+    for (const item of entries) object(item, field)
+  }
   return value as unknown as WorkDraft
 }
 

@@ -84,14 +84,6 @@ export class StarSpotEffects {
         'override',
         -1,
       ),
-      effect_mark_remove_timed_mark_on_owner_switch_out: {
-        triggers: [EffectTrigger.OnSwitchOut],
-        when: conditions.all(
-          conditions.ownerSwitchesOut,
-          targets.sourceMark.condition((_, marks) => marks.some(mark => mark.duration > 0)),
-        ),
-        apply: targets.sourceMark.apply(ops.removeMark()),
-      },
       effect_skill_guarantee_hit_at_6_xingban: afterSkillCheck(
         contexts.skillUse.apply(ops.setSureHit(2)),
         spotsAtLeast(6),

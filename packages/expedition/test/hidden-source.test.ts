@@ -1,4 +1,4 @@
-import { it, expect } from 'vitest'
+import { it, expect, vi } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createContentCatalog, createContentIndex } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
@@ -68,6 +68,7 @@ const additions = [
   ['kate', ['pet_kate', 'pet_kateluo']],
   ['kaluo', ['pet_kaluo', 'pet_kaluote']],
   ['tete', ['pet_tete', 'pet_temi', 'pet_temiti']],
+  ['yida', ['pet_yida', 'pet_yiluda']],
 ] as const
 function allHidden(species: readonly string[]) {
   return species.flatMap(s =>
@@ -248,6 +249,68 @@ it.each([false, true])('uses the global rain mark at a real defeat (rain=%s)', a
     observation.dispose()
     await system.cleanup()
   }
+})
+
+async function yiludaDefeat(c: Journey, move: string, { field = false, roll = 0.5 } = {}) {
+  // The climax needs all 100 rage, so start that battle with the field already active.
+  const openingField = field && move === 'skill_liepozhanyuexi'
+  const moves = field && !openingField ? ['skill_zhanyixilai', move] : [move]
+  const actor = fighter('pet_yiluda', moves)
+  const sent = enterBattle(
+    { ...c, run: { ...c.run, team: [actor], lead: actor.id } },
+    { ...trainer, enemies: [{ ...enemy, level: 8, hp: 0.01 }] },
+  )
+  const input = battleInput(sent.run, content)
+  const opening = input.options!.opening!
+  Object.values(opening.players!)[0].rage = 100
+  if (openingField) opening.marks = [{ baseId: 'mark_global_guzhanchang' }]
+  const battle = createHostBattle(catalog, input)
+  const rng = vi.spyOn(battle, 'random').mockReturnValue(roll)
+  const system = new LocalBattleSystem(battle, catalog)
+  const watch = observeBattle(content, sent.run, system)
+  try {
+    await system.ready()
+    for (const id of moves) {
+      const decision = await system.waitForPendingDecision()
+      const action = decision.selections[0].find(
+        a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === id,
+      )
+      if (!action) throw Error('Unavailable skill: ' + id)
+      await system.submitAction(action)
+    }
+    const { campaign } = await watch.settle(sent)
+    expect(watch.checkpoint()[0].direct).toEqual([move])
+    return restore(content, scope, checkpointFor(content, scope, 1, campaign)).campaign.profile
+  } finally {
+    rng.mockRestore()
+    watch.dispose()
+    await system.cleanup()
+  }
+}
+
+it.each([
+  ['skill_xinyuetouchui', '新月头槌', 'skill_yueyinbaoxi'],
+  ['skill_yueyinbaoxi', '月银暴袭', 'skill_cangmangjiaoyue'],
+  ['skill_liepozhanyuexi', '烈破斩月袭', 'skill_xinyuedaji'],
+] as const)('伊鲁达只在古战场用%s击倒对手时推进对应隐技', async (move, name, hidden) => {
+  const c = start()
+  if (move === 'skill_yueyinbaoxi') c.profile.collection.yida.hidden.push(move)
+  c.profile.originalTrialProgress = { pet_yiluda: { [hidden]: 29 } }
+  const actor = fighter('pet_yiluda', [move])
+  const trials = skillTrials(content, c.profile, actor, undefined, id => (id === move ? name : id))
+  expect(trials.find(t => t.skill === hidden)?.hint).toBe('古战场时用' + name + '击倒对手 · 29/30')
+
+  const before = await yiludaDefeat(c, move)
+  expect(before.collection.yida.hidden).toEqual(c.profile.collection.yida.hidden)
+  expect(before.originalTrialProgress?.pet_yiluda).toEqual({ [hidden]: 29 })
+  const after = await yiludaDefeat(c, move, { field: true })
+  expect(after.collection.yida.hidden).toEqual([...c.profile.collection.yida.hidden, hidden])
+  expect(after.originalTrialProgress?.pet_yiluda).toBeUndefined()
+})
+
+it.each([0.34, 0.35])('伊鲁达用烈破斩击倒时仅实际降特防才解锁苍白之瀑 随机值=%s', async roll => {
+  const profile = await yiludaDefeat(start(), 'skill_liepozhan', { roll })
+  expect(profile.collection.yida.hidden).toEqual(roll < 0.35 ? ['skill_cangbaizhipu'] : [])
 })
 
 it('uses weather only from the defeat event, including the first event after restore', () => {

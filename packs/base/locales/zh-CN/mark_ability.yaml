@@ -126,7 +126,7 @@ mark_ability_yexing:
   description: 替换上场使环境变为<mark>mark_global_yemu</mark>
 mark_ability_yeji:
   name: 夜寂
-  description: 替换上场使环境变为<mark>mark_global_yemu</mark>并使自身获得<mark>mark_buxieanguang</mark>
+  description: 替换上场使环境变为<mark>mark_global_yemu</mark>并使自身获得1回合<mark>mark_buxieanguang</mark>
 mark_ability_lianji:
   name: 连击
   description: 使连击技能连击数+1
@@ -553,3 +553,6 @@ mark_ability_kongling:
 mark_ability_tudu:
   name: 荼毒
   description: 每次攻击获得造成伤害30%的<mark>mark_xienian</mark> 最多1000点
+mark_ability_anjin:
+  name: 暗金
+  description: 具有<mark>mark_salunjunhuo</mark>时属性技能15%不消耗<rage>怒气</rage>

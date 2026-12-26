@@ -14,7 +14,7 @@
 - id: mark_chenshoushi
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_prevent_physical_damage_50_percent_consume_1_stack
@@ -22,7 +22,7 @@
 - id: mark_dunjushi
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_prevent_special_damage_50_percent_consume_1_stack
@@ -30,14 +30,14 @@
 - id: mark_wushuangshi
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_add_mark_self_wushuangli_by_half_attack_hp_loss_and_remove_wushuangshi
 - id: mark_wushuangli
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
     maxStacks: 9999
     stackable: true

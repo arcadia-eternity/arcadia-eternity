@@ -32,7 +32,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_add_power_30_to_next_skill
 - id: mark_eqiming
@@ -43,7 +43,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_waive_next_non_climax_cost
     - effect_mark_remove_after_non_climax_check
@@ -55,7 +55,7 @@
     stackable: true
     stackStrategy: max
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_lifesteal_quarter_per_strike
 - id: mark_baofazhiming
@@ -66,7 +66,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_add_100_crit_to_next_skill
 - id: mark_yuhua
@@ -77,7 +77,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_add_spa_50
 - id: mark_xuanyi

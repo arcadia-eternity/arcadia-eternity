@@ -97,6 +97,7 @@ export const domainFields = [
   'minThreshold',
   'maxThreshold',
   'effectiveness',
+  'opponentEffectiveness',
   'ignoreShield',
   'rageChangeResult',
   'stackChange',

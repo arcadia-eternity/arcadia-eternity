@@ -164,6 +164,7 @@ function originalHint(trial: OriginalTrial, done: number | undefined, skillName:
         ['mark_global_yanre', '炎热'],
         ['mark_global_yemu', '夜幕'],
         ['mark_global_baofengxue', '暴风雪'],
+        ['mark_global_guzhanchang', '古战场'],
       ]).get(trial.mark) ?? trial.mark
     return weather + '时' + (name ? '用' + name : '') + '击倒对手' + count
   }

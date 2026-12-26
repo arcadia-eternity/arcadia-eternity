@@ -55,6 +55,7 @@ const getRelationTypeText = (relationType: SkillMarkRelation['relationType']): s
     checks: '检查',
     consumes: '消耗',
     tags: '相关',
+    references: '引用',
   }
   return typeMap[relationType] || relationType
 }
@@ -69,6 +70,7 @@ const getRelationTypeClass = (relationType: SkillMarkRelation['relationType']): 
     checks: 'bg-gray-600/20 border-gray-500/50 text-gray-300',
     consumes: 'bg-orange-600/20 border-orange-500/50 text-orange-300',
     tags: 'bg-purple-600/20 border-purple-500/50 text-purple-300',
+    references: 'bg-cyan-600/20 border-cyan-500/50 text-cyan-300',
   }
   return classMap[relationType] || 'bg-gray-600/20 border-gray-500/50 text-gray-300'
 }

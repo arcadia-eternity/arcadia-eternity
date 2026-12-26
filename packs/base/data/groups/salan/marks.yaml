@@ -21,7 +21,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_fantan_reflect_damage_1_3
 - id: mark_ability_yuren

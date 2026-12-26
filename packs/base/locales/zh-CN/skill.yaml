@@ -5887,7 +5887,7 @@ skill_nanguazuzhou:
   description: 随机<debuff>弱化对手1项能力1级</debuff>
 skill_buxiedeanguang:
   name: 不谐的暗光
-  description: 使自身获得1~4个<mark>mark_youling</mark> ＞2个时使自身获得<mark>mark_buxieanguang</mark>
+  description: 使自身获得1~4个<mark>mark_youling</mark> ＞2个时使自身获得3回合<mark>mark_buxieanguang</mark>
 skill_kongjuyinyou:
   name: 恐惧引诱
   description: 使自身获得1~3个<mark>mark_youling</mark> ＞2个时80%使对手<mark>mark_kongju</mark>
@@ -7910,3 +7910,48 @@ skill_juewangkuhao:
 skill_xuanpinkongying:
   name: 玄牝空影
   description: 消耗1/3的<mark>mark_xienian</mark>恢复消耗前邪念2/3的体力
+skill_junhuo:
+  name: 军火
+  description: <buff>强化自身物攻1级</buff>
+skill_salunjunhuo:
+  name: 萨伦军火
+  description: 使自身获得<mark>mark_salunjunhuo</mark>
+skill_yazhisaoshe:
+  name: 压制扫射
+  description: 具有<mark>mark_salunjunhuo</mark>时60%<debuff>弱化对手速度1级</debuff>
+skill_zhimingsaoshe:
+  name: 致命扫射
+  description: 具有<mark>mark_salunjunhuo</mark>时暴击率增加60%
+skill_chongci:
+  name: 冲刺
+  description: <buff>强化自身速度1级</buff>
+skill_guanxinglianshe:
+  name: 惯性连射
+  description: 自身每级速度强化使连击数+1 最多3次
+skill_hejindantou:
+  name: 合金弹头
+  description: 对手每级强化使连击数+1 最多3次
+skill_anjindanshe:
+  name: 暗金弹射
+  description: 50%<buff>强化自身速度1级</buff>
+skill_kuaisutianchong:
+  name: 快速填充
+  description: 先制+1
+skill_jujisandan:
+  name: 狙击散弹
+  description: <guaranteedHit>必中</guaranteedHit> 具有<mark>mark_salunjunhuo</mark>时30%<heal>恢复50点体力</heal>
+skill_mojiehebaodan:
+  name: 魔界核爆弹
+  description: <guaranteedHit>必中</guaranteedHit> 10%使对手<mark>mark_hunmi</mark>
+skill_junhuoqianghua:
+  name: 军火强化
+  description: <buff>强化自身物攻速度1级</buff>
+skill_heianzhiguang:
+  name: 黑暗之光
+  description: 解除自身弱化
+skill_zhongjiwuqi:
+  name: 终极武器
+  description: 无视对手双防强化
+skill_mingheyunxingyu:
+  name: 冥河陨星雨
+  description: 连击1~4次

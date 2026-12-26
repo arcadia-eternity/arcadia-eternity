@@ -17,7 +17,7 @@
   config:
     durationClock: { kind: globalRound }
     duration: 3
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     maxStacks: 1
     persistent: false

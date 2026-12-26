@@ -10,7 +10,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_reflect_special_damage_50_percent
 - id: mark_ability_fennu
