@@ -162,7 +162,6 @@ export async function verifyGuardianJourney(
         )
         assert(option, 'Missing immediate alternative for ' + region)
         let immediate = choose(c, option.key)
-        assert(immediate.run.spentInvites?.includes(id) && !immediate.run.trialBooking)
         if (['water', 'ground', 'ice', 'bug'].includes(region)) {
           const before = c.run.team.find(m => m.id === option.key)!
           const after = immediate.run.team.find(m => m.id === option.key)!
@@ -196,6 +195,8 @@ export async function verifyGuardianJourney(
           assert(!regionalTrial(content, { ...c.run, spentInvites: ['invasion'] }, c.run.path!))
         } else if (region === 'psychic') {
           assert.equal(immediate.run.recall?.member, option.key)
+          assert.deepEqual(immediate.run.recall?.pending, { event: id, choice: option.key })
+          assert(!immediate.run.spentInvites?.includes(id) && !immediate.run.trialBooking)
           const recall = recallWindow(content, immediate)
           const choice = recall.choices.find(o => recall.member.forgotten?.includes(o.move))
           assert(choice)
@@ -204,6 +205,7 @@ export async function verifyGuardianJourney(
           assert(!immediate.run.recall)
           assert(immediate.run.team.find(m => m.id === option.key)?.skills.includes(choice.move))
         }
+        assert(immediate.run.spentInvites?.includes(id) && !immediate.run.trialBooking)
       }
       const tracked = choose(c, 'track')
       assert.equal(tracked.run.wins, wins)
@@ -269,13 +271,14 @@ export async function verifyGuardianJourney(
     assert(road.contract?.arrived)
     assert.equal(road.event?.speaker, species)
     const cancelled = choose(c, 'decline')
-    assert.deepEqual(cancelled.run.team, c.run.team)
-    assert(!cancelled.run.trialBooking && !roadWindow(content, cancelled).event)
-    assert.deepEqual(
-      roadWindow(content, cancelled).offers[0].stop,
-      schedule(world, cancelled.run, cancelled.run.path!)[0],
-    )
-    const original = proceed(cancelled)
+    // Declining releases the wild slot, including any ordinary event rolled there.
+    const unbooked = { ...c, run: { ...c.run, trialBooking: undefined } }
+    assert.deepEqual(cancelled, save(unbooked))
+    const restored = roadWindow(content, cancelled)
+    assert.deepEqual(restored.event, roadWindow(content, unbooked).event)
+    assert.notEqual(restored.event?.id, id)
+    assert.deepEqual(restored.offers[0].stop, schedule(world, cancelled.run, cancelled.run.path!)[0])
+    const original = restored.event ? save(outfit(cancelled)) : proceed(cancelled)
     assert(original.run.phase.kind === 'battle' && !original.run.phase.encounter.invitation)
     // Stage a trained challenger for the recruitment and save round trip.
     // Levels alone cannot outscale an opponent that follows the highest level.

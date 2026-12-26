@@ -296,6 +296,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
     }
   }
   await verifyCrossing(host, content)
+  await verifyAdaptiveChoices(host, content)
   await verifyChains(host, content)
   console.log('Verified guardian moves, native costs, phases and restored decision windows', cases.length)
 }
@@ -411,6 +412,127 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
   }
 }
 
+// Compare the same hits on either side of a decision boundary. Route selection
+// must not change these rolls, and the challenger must survive the whole probe.
+async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionContent) {
+  for (const [region, hp, rage] of [
+    ['fly', 0.5, 20],
+    ['fly', 1, 20],
+    ['psychic', 1, 20],
+    ['psychic', 1, 30],
+  ] as const) {
+    const { foe, campaign } = scenario(content, region, true)
+    const boss = guardianBoss(foe.species)!
+    const challenger = createMember(content, 'chain-' + region + '-pet_bingyite', {
+      species: 'pet_bingyite',
+      name: content.world!.name('pet_bingyite'),
+      level: 100,
+      nature: 'Hardy',
+      ivs: individualValueSpread(20),
+      skills: ['skill_lizhua', 'skill_qili'],
+    })
+    const run = { ...campaign.run, team: [{ ...challenger, hp }], lead: challenger.id }
+    host.beginSession()
+    const input = journeyBattleInput(content, { ...campaign, run })
+    const side = input.players[0]
+    assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
+    side.team[0].maxHp = 5000
+    const rival = Object.keys(input.controllers!)[0]
+    const opening = input.options!.opening!
+    const battle = createHostBattle(host.content, {
+      ...input,
+      options: {
+        ...input.options,
+        rngSeed: region === 'fly' ? 'wing-ascent' : 'psychic-field',
+        opening: { ...opening, players: { ...opening.players, [rival]: { rage } } },
+      },
+    })
+    const system = new LocalBattleSystem(battle, host.content)
+    const casts: string[] = []
+    const applied = new Set<string>()
+    const off = system.BattleEvent(e => {
+      if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id) casts.push(e.data.baseSkill)
+      if (e.type === BattleMessageType.MarkApply && (e.data.target === challenger.id || e.data.target === foe.id))
+        applied.add(e.data.baseMarkId)
+    })
+    try {
+      await system.ready()
+      const pet = battle.playerB.activePet
+      const target = battle.playerA.activePet
+      const mark = (id: string) => pet.marks.find(m => m.baseId === id && m.isActive && !m.isSuppressed)
+      const fieldId = 'southern-soul-beasts-community:mark_fuhelichang'
+      const play = async (name: string) => {
+        const pending = await system.waitForPendingDecision()
+        const plan = mark(guardian)!
+        const forecast = boss.plannedSkill(plan.stack)
+        const intent = boss.status(plan.stack).intent
+        assert.equal(
+          forecast,
+          foe.species.split(':')[0] + ':skill_' + name,
+          `${region} hp=${hp} rage=${rage} turn=${battle.currentTurn + 1}`,
+        )
+        const move = region === 'fly' ? 'skill_lizhua' : 'skill_qili'
+        const action = pending.selections[0].find(
+          a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === move,
+        )
+        assert(action)
+        casts.length = 0
+        await system.submitAction(action)
+        await system.waitForPendingDecision()
+        assert.deepEqual(casts, [forecast])
+        if (region === 'psychic') {
+          const field = mark(fieldId)
+          assert(field?.config.persistent && field.stack >= 0 && field.stack <= 4)
+        }
+        return intent
+      }
+      if (region === 'fly') {
+        const altitude = () => mark(north + 'shengkong')?.stack ?? 0
+        await play('kongzhizhuzai')
+        assert(applied.has(north + 'tengfei') && applied.has(north + 'shengkong'))
+        assert(mark(north + 'tengfei'))
+        assert.equal(altitude(), 1)
+        await play('wucailingbo')
+        assert.equal(altitude(), 2)
+        assert(pet.currentHp * 2 > pet.stat.maxHp)
+        assert.equal(target.currentHp * 2 <= target.stat.maxHp, hp === 0.5)
+        if (target.currentHp * 2 > target.stat.maxHp) {
+          await play('wucailingbo')
+          assert.equal(altitude(), 3)
+          assert(target.currentHp * 2 > target.stat.maxHp)
+        }
+        const layers = altitude()
+        const intent = await play('fuchongcaita')
+        assert(intent.includes(`升空 ${layers} 层 · 威力 +${20 * layers}`))
+        assert(!mark(north + 'tengfei') && !mark(north + 'shengkong'))
+      } else {
+        assert(applied.has(fieldId))
+        const strength = mark(fieldId)!.stack
+        assert(strength >= 2 && strength <= 4)
+        await play('dianchangli')
+        assert(applied.has('mark_mabi'))
+        const numb = target.marks.find(m => m.baseId === 'mark_mabi' && m.isActive)
+        assert.equal(numb?.duration, strength * 2 - 1)
+        assert.equal(battle.playerB.currentRage, rage + 10)
+        const cost = content.index.getSkill('southern-soul-beasts-community:skill_xiangweiwenluan').rage
+        assert.equal(battle.playerB.currentRage >= cost, rage === 30)
+        if (battle.playerB.currentRage >= cost) {
+          await play('xiangweiwenluan')
+          assert(applied.has('mark_hunluan'))
+        }
+        await play('gaoyachang')
+        assert.equal(mark('stat_stage_atk_up')?.stack, 1)
+        const before = battle.playerB.currentRage
+        await play('yinianquan')
+        assert(battle.playerB.currentRage > before)
+      }
+    } finally {
+      off()
+      await system.cleanup()
+    }
+  }
+}
+
 // No forced boss actions, extra rage or preloaded combo marks. Control only the
 // challenger so the complete sequence can be checked against the native events.
 async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
@@ -429,7 +551,6 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
       'qiangliliuxie bingdong dongshang',
       'pet_xiuluosi',
     ],
-    ['fly', 'kongzhizhuzai wucailingbo wucailingbo fuchongcaita', 'tengfei shengkong'],
     ['wind', 'niliufeng shunshiqiangxi kuangfengchao', 'niliufeng'],
     [
       'wind',
@@ -439,7 +560,6 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
       'skill_lizhua',
     ],
     ['bug', 'xuejichong shichongfenlie chonghuanshajie', 'shifuchong'],
-    ['psychic', 'dianchangli dianchangli xiangweiwenluan gaoyachang yinianquan', 'fuhelichang mabi hunluan'],
   ]
   for (const [region, chain, marks, species = 'pet_bingyite', attack] of cases) {
     const { foe, campaign } = scenario(content, region, true)
@@ -455,7 +575,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
     host.beginSession()
     const input = journeyBattleInput(content, { ...campaign, run })
     // Give the target enough HP for a full field cycle outside immediate KO range.
-    if (['water', 'ice', 'psychic', 'bug', 'fire'].includes(region)) {
+    if (['water', 'ice', 'bug', 'fire'].includes(region)) {
       const side = input.players[0]
       assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
       side.team[0].maxHp = region === 'ice' ? 15000 : 5000
@@ -496,7 +616,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
               ? breaking
                 ? 'skill_yanggong'
                 : 'skill_qili'
-              : (attack ?? (region === 'fly' ? 'skill_lizhua' : 'skill_qili'))
+              : (attack ?? 'skill_qili')
         const action = pending.selections[0].find(
           a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === move,
         )
@@ -521,10 +641,6 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
             ),
             name === 'nuyanzhao' ? '炎爆 60/100' : '炎爆 70/100',
           )
-        if (region === 'psychic') {
-          const field = pet.marks.find(m => m.baseId.endsWith(':mark_fuhelichang'))!
-          assert(field.config.persistent && field.stack >= 0 && field.stack <= 4)
-        }
         if (region === 'ice' && [11, 16].includes(battle.currentTurn)) {
           const history = pet.marks.find(m => m.baseId === guardianBreak)!
           // The turn-ten freeze cost the challenger its action. Skip the next field freeze only.
