@@ -553,3 +553,6 @@ mark_ability_kongling:
 mark_ability_tudu:
   name: 荼毒
   description: 每次攻击获得造成伤害30%的<mark>mark_xienian</mark> 最多1000点
+mark_ability_anjin:
+  name: 暗金
+  description: 具有<mark>mark_salunjunhuo</mark>时属性技能15%不消耗<rage>怒气</rage>

@@ -550,3 +550,6 @@ mark_emblem_yuanling:
 mark_emblem_weishe:
   name: 威慑
   description: 使<mark>mark_xienian</mark>获得量由30%提升至50%
+mark_emblem_daodan:
+  name: 导弹
+  description: 具有<mark>mark_salunjunhuo</mark>时攻击技能15%不消耗<rage>怒气</rage>

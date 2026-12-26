@@ -1860,3 +1860,6 @@ mark_busi_lianghuihe:
 mark_zhuzhouweinue:
   name: 助纣为虐
   description: 主动换场时下一只精灵继承50%的<mark>mark_xienian</mark>
+mark_salunjunhuo:
+  name: 萨伦军火
+  description: 攻击技能每次命中有30%概率附加<damage>60点固伤</damage>

@@ -28,13 +28,14 @@ function spendHpForPower(cost: number) {
   }
 }
 
-function positiveStages(pet: Pet) {
+function positiveStages(pet: Pet, stat?: string) {
   let total = 0
   for (const mark of pet.marks) {
     if (
       mark.isActive &&
       !mark.isSuppressed &&
       'statType' in mark &&
+      (!stat || mark.statType === stat) &&
       'level' in mark &&
       typeof mark.level === 'number' &&
       mark.level > 0
@@ -44,9 +45,22 @@ function positiveStages(pet: Pet) {
   return total
 }
 
+function hitsPerBoost(source: 'selfSpeed' | 'target', max: 3 | 4) {
+  const counts = [1, 2, 3, 4] as const
+  return {
+    ...afterSkillCheck(ctx => {
+      const { pet, actualTarget } = ctx.parent
+      if (!actualTarget) return
+      const boosts = source === 'selfSpeed' ? positiveStages(pet, 'spe') : positiveStages(actualTarget)
+      contexts.skillUse.apply(ops.setMultihit(counts[Math.min(max - 1, boosts)]!))(ctx)
+    }),
+    operations: ['setMultihit'] as const,
+  }
+}
+
 const stageAdvantage = values.combine(
-  targets.ownerPet.select(positiveStages).first(),
-  targets.skillTarget.select(positiveStages).first(),
+  targets.ownerPet.select(pet => positiveStages(pet)).first(),
+  targets.skillTarget.select(pet => positiveStages(pet)).first(),
   (own, target) => own - target,
 )
 
@@ -56,6 +70,9 @@ export class ConditionalStrikesEffects {
     const fear = requireMark(marks, 'mark_kongju')
     const fearChance = numberParam({ default: 70, markId: fear.id, tags: ['skill_effect_probability'] })
     return defineEffects({
+      effect_skill_add_hit_per_self_spe_boost_max_3: hitsPerBoost('selfSpeed', 3),
+      effect_skill_add_hit_per_target_boost_max_3: hitsPerBoost('target', 3),
+      effect_skill_add_hit_per_target_boost_max_4: hitsPerBoost('target', 4),
       effect_skill_add_mark_target_meihuo_35_percent: chanceToMarkOnHit(
         targets.skillTarget,
         requireMark(marks, 'mark_meihuo'),

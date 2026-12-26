@@ -205,7 +205,8 @@
       "groups/balusi/marks.yaml",
       "groups/tete/marks.yaml",
       "groups/fanni/marks.yaml",
-      "groups/salaier/marks.yaml"
+      "groups/salaier/marks.yaml",
+      "groups/xiluo/marks.yaml"
     ],
     "skills": [
       "shared/skills.yaml",
@@ -391,7 +392,8 @@
       "groups/balusi/skills.yaml",
       "groups/tete/skills.yaml",
       "groups/fanni/skills.yaml",
-      "groups/salaier/skills.yaml"
+      "groups/salaier/skills.yaml",
+      "groups/xiluo/skills.yaml"
     ],
     "species": [
       "groups/dilan/species.0000.yaml",
@@ -577,7 +579,8 @@
       "groups/balusi/species.0235.yaml",
       "groups/tete/species.0236.yaml",
       "groups/fanni/species.0237.yaml",
-      "groups/salaier/species.0238.yaml"
+      "groups/salaier/species.0238.yaml",
+      "groups/xiluo/species.0239.yaml"
     ]
   },
   "locales": {

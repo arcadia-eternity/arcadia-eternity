@@ -1,0 +1,165 @@
+- id: pet_xiluo
+  num: 625
+  element: Fighting
+  baseStats:
+    hp: 80
+    atk: 130
+    spa: 126
+    def: 120
+    spd: 125
+    spe: 117
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 28
+    - 33
+  weightRange:
+    - 4
+    - 9
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_junhuo
+      level: 9
+      hidden: false
+    - skill_id: skill_salunjunhuo
+      level: 13
+      hidden: false
+    - skill_id: skill_yazhisaoshe
+      level: 18
+      hidden: false
+  ability:
+    - mark_ability_anjin
+  emblem:
+    - mark_emblem_daodan
+- id: pet_jijiaxiluo
+  num: 626
+  element: Fighting
+  baseStats:
+    hp: 120
+    atk: 155
+    spa: 146
+    def: 140
+    spd: 145
+    spe: 142
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 68
+    - 73
+  weightRange:
+    - 21
+    - 26
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_junhuo
+      level: 9
+      hidden: false
+    - skill_id: skill_salunjunhuo
+      level: 13
+      hidden: false
+    - skill_id: skill_yazhisaoshe
+      level: 18
+      hidden: false
+    - skill_id: skill_zhimingsaoshe
+      level: 23
+      hidden: false
+    - skill_id: skill_chongci
+      level: 28
+      hidden: false
+    - skill_id: skill_guanxinglianshe
+      level: 33
+      hidden: false
+    - skill_id: skill_hejindantou
+      level: 38
+      hidden: false
+  ability:
+    - mark_ability_anjin
+  emblem:
+    - mark_emblem_daodan
+- id: pet_wuzhuangxiluo
+  num: 627
+  element: Fighting
+  baseStats:
+    hp: 180
+    atk: 180
+    spa: 166
+    def: 160
+    spd: 165
+    spe: 167
+  genderRatio:
+    - 0
+    - 10
+  heightRange:
+    - 105
+    - 110
+  weightRange:
+    - 58
+    - 63
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_zhongji
+      level: 5
+      hidden: false
+    - skill_id: skill_junhuo
+      level: 9
+      hidden: false
+    - skill_id: skill_salunjunhuo
+      level: 13
+      hidden: false
+    - skill_id: skill_yazhisaoshe
+      level: 18
+      hidden: false
+    - skill_id: skill_zhimingsaoshe
+      level: 23
+      hidden: false
+    - skill_id: skill_chongci
+      level: 28
+      hidden: false
+    - skill_id: skill_guanxinglianshe
+      level: 33
+      hidden: false
+    - skill_id: skill_hejindantou
+      level: 38
+      hidden: false
+    - skill_id: skill_anjindanshe
+      level: 43
+      hidden: false
+    - skill_id: skill_kuaisutianchong
+      level: 48
+      hidden: false
+    - skill_id: skill_jujisandan
+      level: 53
+      hidden: false
+    - skill_id: skill_mojiehebaodan
+      level: 60
+      hidden: false
+    - skill_id: skill_junhuoqianghua
+      level: 60
+      hidden: true
+    - skill_id: skill_heianzhiguang
+      level: 60
+      hidden: true
+    - skill_id: skill_zhongjiwuqi
+      level: 60
+      hidden: true
+    - skill_id: skill_mingheyunxingyu
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_anjin
+  emblem:
+    - mark_emblem_daodan
