@@ -8,9 +8,9 @@ import {
   targets,
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
-import { below } from '../../attributes/number-conditions'
+import { above, below } from '../../attributes/number-conditions'
 import { ownerPetValues, opponentActiveValues } from '../../attributes/pet-values'
-import { fieldHasMark, opponentHasMark, targetHasMark, ownerHasMark } from '../../marks/mark-queries'
+import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 import { afterOpponentSkill, nonStatusSkillUse } from '../../skills/skill-queries'
 
@@ -24,10 +24,7 @@ export function buildPassiveVitalActions() {
     },
     effect_ability_add_rage_5_when_attack_opponent_has_tongjiling: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.addRage(5))),
-      ctx =>
-        conditions.ownerIsSkillTarget(ctx)
-          ? opponentHasMark('mark_tongjiling')(ctx)
-          : targetHasMark('mark_tongjiling')(ctx),
+      opponentHasMark('mark_tongjiling'),
     ),
     effect_ability_add_rage_5_when_first_attack: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.addRage(5))),
@@ -42,13 +39,7 @@ export function buildPassiveVitalActions() {
     },
     effect_ability_heal_1_8_max_hp_when_rage_gt_opponent: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(12.5))),
-      ctx => {
-        const opponent = ctx.read(
-          conditions.ownerIsSkillTarget(ctx) ? targets.opponentActive.first() : targets.skillTarget.first(),
-        )
-        const owner = ctx.read(targets.ownerPet.first())
-        return !!owner && !!opponent && owner.currentRage > opponent.currentRage
-      },
+      above(ownerPetValues.rage, opponentActiveValues.rage),
     ),
     effect_ability_heal_half_damage_when_rage_lt_opponent: {
       triggers: [EffectTrigger.OnDamage],
@@ -66,12 +57,9 @@ export function buildPassiveVitalActions() {
       apply: actions.sequence(targets.opponentActive.apply(ops.dealDamage(25))),
     },
     effect_ability_reduce_opponent_rage_5_when_last_attack_opponent_has_kaowen: onSkillHit(
-      actions.choose(
-        conditions.ownerIsSkillTarget,
-        actions.choose(opponentHasMark('mark_kaowen'), targets.opponentActive.apply(ops.reduceRage(5))),
-        actions.choose(targetHasMark('mark_kaowen'), targets.skillTarget.apply(ops.reduceRage(5))),
-      ),
+      targets.opponentActive.apply(ops.reduceRage(5)),
       afterOpponentSkill,
+      opponentHasMark('mark_kaowen'),
     ),
     effect_emblem_increase_feixuanzhiguang_rage_gain_5: {
       triggers: [EffectTrigger.BeforeRageGain],

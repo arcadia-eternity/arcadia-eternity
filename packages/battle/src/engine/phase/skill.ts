@@ -18,7 +18,8 @@ import type { Battle } from '../battle'
 import type { SkillInstance } from '../skill'
 import type { Pet } from '../pet'
 import { ContextPhase } from './base'
-import { DamagePhase } from './damage'
+import { DamagePhase, promoteSurvivors } from './damage'
+import { PhaseType } from '../config'
 import {
   AddMarkContext,
   DamageContext,
@@ -33,6 +34,8 @@ import { requireBattleInteger } from '../numericDomain'
 import { startsNextRound } from '../markClock'
 
 export class SkillPhase extends ContextPhase<UseSkillContext> {
+  override readonly phaseType = PhaseType.Skill
+
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
@@ -46,6 +49,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
     // Check if skill can be used
     if (context.pet.currentHp <= 0 || !context.pet.isAlive || !context.available || !context.actualTarget) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -58,6 +62,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     const rage = context.triggered?.freeRage ? 0 : settleMagnitude(context.rage, 'skill rage cost')
     context.rage = rage
     if (context.pet.currentRage < rage) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -169,6 +174,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         totalHpLoss: hits.reduce((total, hit) => requireBattleInteger(total + hit.hpLoss, 'Total skill HP loss', 0), 0),
       })
       battle.applyEffects(context, EffectTrigger.SkillUseEnd)
+      promoteSurvivors(battle)
 
       battle.emitMessage(BattleMessageType.SkillUseEnd, {
         user: context.pet.id,

@@ -7,6 +7,9 @@ import {
   TurnContext,
   UseSkillContext,
   BattleStatus,
+  defineNativeEffect,
+  EffectTrigger,
+  type effectId,
   type Battle,
   type Player,
   type BattleMessage,
@@ -140,6 +143,91 @@ it('moves both actual combatants to main without transferring rage or switching 
   expect([ally.currentRage, other.currentRage]).toEqual([81, 72])
   expect(log.some(m => m.type === BattleMessageType.PetSwitch)).toBe(false)
   expect(log.some(m => m.type === BattleMessageType.RageChange && m.data.reason === 'switch')).toBe(false)
+})
+
+it('keeps both leads through the last skill effect, including lethal recoil', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [actor, ally] = a.team
+  const [target, partner] = b.team
+  target.currentHp = actor.currentHp = 1
+  const skill = actor.skills[0]
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  cast.setSureHit(100)
+  cast.multihit = 3
+  const observed: unknown[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/late-recoil' as effectId,
+      triggers: [EffectTrigger.SkillUseEnd],
+      apply() {
+        strike(battle, target, actor, 10)
+        observed.push([a.activePet.id, b.activePet.id, actor.isAlive, target.isAlive])
+      },
+    }),
+  )
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUseEnd) observed.push([a.activePet.id, b.activePet.id])
+  })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(cast.landedHitCount).toBe(1)
+  expect(observed).toEqual([
+    [actor.id, target.id, false, false],
+    [ally.id, partner.id],
+  ])
+})
+
+it('promotes before independently targeted follow-ups and skips a locked defeated target', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [target, partner] = b.team
+  target.currentHp = 1
+  const actor = a.activePet
+  const skill = actor.skills[0]
+  const turn = new TurnContext(battle)
+  const cast = new UseSkillContext(turn, a, actor, skill.target, skill)
+  cast.setSureHit(100)
+  cast.followUpCasts.push({ skill, target, freeRage: true }, { skill, freeRage: true })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(turn.appledContexts.map(event => event instanceof UseSkillContext && event.actualTarget?.id)).toEqual([
+    target.id,
+    partner.id,
+  ])
+})
+
+it('promotes after a lethal skill check even when the cast fails', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [actor, ally] = a.team
+  const skill = actor.skills[0]
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  const leads: string[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/lethal-check' as effectId,
+      triggers: [EffectTrigger.BeforeUseSkillCheck],
+      apply() {
+        strike(battle, b.activePet, actor, 9999)
+        leads.push(a.activePet.id)
+      },
+    }),
+  )
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUseFail) leads.push(a.activePet.id)
+  })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(leads).toEqual([actor.id, ally.id])
+})
+
+it('immediately promotes after damage outside a cast', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  strike(battle, a.activePet, b.activePet, 9999)
+  expect(b.activePet).toBe(b.team[1])
 })
 
 it('uses priority across sides and skips a defeated actor without prompting for a switch', async () => {

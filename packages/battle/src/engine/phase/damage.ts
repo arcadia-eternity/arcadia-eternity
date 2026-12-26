@@ -17,6 +17,7 @@ import { ContextPhase } from './base'
 import type { MarkInstance } from '../mark'
 import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
+import { PhaseType } from '../config'
 import { markTarget, ownsMarkTarget } from '../markOwner'
 import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude, type NumericModifierTerm } from '../modifierMath'
 import { changeRage } from './rage'
@@ -391,15 +392,22 @@ export function setEffectHp(source: EffectContext<EffectTrigger>, target: Pet, h
   }
 }
 
+/** Either lead can fall during a cast, including from recoil or an end effect. */
+export function promoteSurvivors(battle: Battle): void {
+  if (battle.format !== 'doubles') return
+  for (const player of [battle.playerA, battle.playerB]) {
+    if (player.activePet.isAlive) continue
+    const survivor = player.activePets[0]
+    if (survivor) player.activePet = survivor
+  }
+}
+
 /** Publish each transition once, after the cause and its damage reactions have settled. */
 function confirmDefeat(event: DefeatContext): void {
   const { battle, target, killer, skill } = event
   if (!target.isAlive || target.currentHp > 0) return
   target.isAlive = false
-  if (target.owner?.doubles && target.owner.activePet === target) {
-    const survivor = target.owner.activePets[0]
-    if (survivor) target.owner.activePet = survivor
-  }
+  if (!battle.configSystem.hasActivePhaseOfType(PhaseType.Skill)) promoteSurvivors(battle)
   if (target.isActive()) {
     battle.lastKiller = killer && killer.owner !== target.owner ? (killer.owner ?? undefined) : undefined
   }
