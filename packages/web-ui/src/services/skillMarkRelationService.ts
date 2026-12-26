@@ -1,4 +1,6 @@
 import type { SkillSchemaType, MarkSchemaType } from '@arcadia-eternity/schema'
+import { compileRichDescription } from '@/i18n/richDescription'
+import { contentLanguage, serverText } from '@/i18n/serverContent'
 import {
   skillMarkRelationKey,
   markRelationTypes,
@@ -16,7 +18,7 @@ const operations = new Map(
 
 export interface SkillMarkRelation {
   markId: string
-  relationType: EffectMarkRelation['relationType'] | 'tags'
+  relationType: EffectMarkRelation['relationType'] | 'tags' | 'references'
   from?: EffectMarkRelation['from']
   target?: EffectMarkRelation['target']
   confidence: number // 0-1, 关联度
@@ -36,7 +38,7 @@ export class SkillMarkRelationService {
   private marksData: Record<string, MarkSchemaType> = {}
 
   // 缓存分析结果
-  private analysisCache = new Map<string, SkillMarkAnalysis>()
+  private analysisCache = new Map<string, { description?: string; analysis: SkillMarkAnalysis }>()
 
   private nativeEffectRelations: EffectMarkRelations
 
@@ -72,15 +74,13 @@ export class SkillMarkRelationService {
   }
 
   analyzeSkillMarkRelations(skillId: string): SkillMarkAnalysis {
-    // 检查缓存
-    if (this.analysisCache.has(skillId)) {
-      return this.analysisCache.get(skillId)!
-    }
-
     const skill = this.skillsData[skillId]
     if (!skill) {
       return { skillId, relatedMarks: [], totalRelations: 0 }
     }
+    const description = skillId.includes(':') ? serverText('skill', skillId, 'description') : undefined
+    const cached = this.analysisCache.get(skillId)
+    if (cached && cached.description === description) return cached.analysis
 
     const relations: SkillMarkRelation[] = []
 
@@ -98,9 +98,28 @@ export class SkillMarkRelationService {
       relations.push({ ...relation, ...presentation, source: 'effect', effectId })
     }
 
+    // Community behaviors aren't evaluated when preparing a public catalog.
+    // Keep author links display-only, without inferring operations or targets.
+    if (description?.includes('<mark>')) {
+      const references = new Set<string>()
+      try {
+        compileRichDescription(description, contentLanguage.value, references)
+      } catch {
+        references.clear()
+      }
+      for (const markId of references) {
+        if (!Object.hasOwn(this.marksData, markId) || relations.some(row => row.markId === markId)) continue
+        relations.push({ markId, relationType: 'references', confidence: 0.8, source: 'manual' })
+      }
+    }
+
     if (skill.tags && skill.tags.length > 0) {
       const tagRelations = this.analyzeTagsForMarks(skill.tags)
-      relations.push(...tagRelations)
+      relations.push(
+        ...tagRelations.filter(
+          tag => !relations.some(row => row.relationType === 'references' && row.markId === tag.markId),
+        ),
+      )
     }
 
     // 去重和排序
@@ -114,7 +133,7 @@ export class SkillMarkRelationService {
     }
 
     // 缓存结果
-    this.analysisCache.set(skillId, analysis)
+    this.analysisCache.set(skillId, { description, analysis })
     return analysis
   }
 
