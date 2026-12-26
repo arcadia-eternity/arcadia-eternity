@@ -289,7 +289,6 @@ export const invasion: RoadEvent = {
   contracts: true,
   rare: true,
   once: 'invasion',
-  recruits: [{ species: phantom, source: '能源之潮 · 影灵兽入侵' }],
   offer(ctx) {
     const { camp, content, rng } = ctx
     const openSlots = storySlots(ctx)
@@ -352,6 +351,13 @@ export const invasion: RoadEvent = {
     const { profile } = c
     return { ...c, profile: { ...profile, tickets: { ...profile.tickets, regular: profile.tickets.regular + 1 } } }
   },
+}
+
+// Existing saves can be inside the hooks dialogue or have either battle booked.
+// New journeys find the apparition exclusively through the shadow trial.
+export const savedInvasion: RoadEvent = {
+  ...invasion,
+  offer: ctx => (ctx.current.run.eventPage?.id === invasion.id ? invasion.offer(ctx) : undefined),
 }
 
 const gates = [

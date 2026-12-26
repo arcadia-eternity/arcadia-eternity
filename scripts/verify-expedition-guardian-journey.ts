@@ -128,6 +128,7 @@ export async function verifyGuardianJourney(
     'wind',
     'bug',
     'psychic',
+    'shadow',
   ]
   if (selected?.length)
     assert(
@@ -189,6 +190,10 @@ export async function verifyGuardianJourney(
           assert.equal(option.key, 'radar')
           assert.equal(immediate.run.scoutedUntil, breaks[chapter + 1])
           assert(roadWindow(content, immediate).offers.some(o => o.scouted?.length))
+        } else if (region === 'shadow') {
+          assert.equal(option.key, 'sever')
+          assert.equal(immediate.run.nextRage, 30)
+          assert(!regionalTrial(content, { ...c.run, spentInvites: ['invasion'] }, c.run.path!))
         } else if (region === 'psychic') {
           assert.equal(immediate.run.recall?.member, option.key)
           const recall = recallWindow(content, immediate)

@@ -226,6 +226,7 @@ export const habitats: readonly Habitat[] = [
     ],
     spt: [997, '影子密室'],
     leaders: [[433, '影子密室']],
+    trial: [2561, '能源之潮'],
   },
 ]
 

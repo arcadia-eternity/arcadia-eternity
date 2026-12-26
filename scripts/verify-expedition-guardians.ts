@@ -108,7 +108,7 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
 
 export async function verifyGuardians(host: SandboxContent, content: ExpeditionContent) {
   const cases = content.world!.spec.regions.filter(r => r.trial && guardianBoss(r.trial.species))
-  assert(cases.length >= 10)
+  assert.equal(cases.length, 11)
   for (const { id: region } of cases) {
     const { input, foe, run } = scenario(content, region)
     const opening = input.options!.opening!
@@ -256,6 +256,10 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
             assert(move.endsWith(stacks ? 'skill_fenhuotianqu' : 'skill_shenhuan'), move)
         }
         if (stacks && rage === 45) assert(move.endsWith(stacks === 1 ? 'skill_cichangli' : 'skill_dianchangli'), move)
+        if (region === 'shadow' && rage < 100) {
+          assert.equal(move, 'expedition-phantom:skill_gouhunlueduo')
+          assert.match((await view()).intent!, /影钩 0\/16/)
+        }
         if (phase === 2 && region === 'bug') assert(move.endsWith('skill_shichongfenlie'))
         if (phase === 2 && region === 'fly') assert(move.endsWith('skill_fuchongcaita'))
         await act()

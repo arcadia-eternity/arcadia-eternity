@@ -31,7 +31,7 @@ export const breakEffectId = 'expedition/guardian-reaction' as effectId
 const north = 'northern-spirit-beasts-community:pet_'
 const south = 'southern-soul-beasts-community:pet_'
 type Stat = keyof typeof StatTypeWithoutHp
-type Kind = 'grass' | 'water' | 'fire' | 'sand' | 'ground' | 'ice' | 'fly' | 'wind' | 'bug' | 'psychic'
+type Kind = 'grass' | 'water' | 'fire' | 'sand' | 'ground' | 'ice' | 'fly' | 'wind' | 'bug' | 'psychic' | 'shadow'
 // First two stats receive 252 each, the third receives the remaining six.
 function trial(
   kind: Kind,
@@ -70,6 +70,7 @@ export const reactions: Record<string, ReturnType<typeof trial>> = {
   [north + 'yilingshou']: trial('fly', 4, 'Timid', 'spa', 'spe', 'hp', 2.5),
   [south + 'tonghunshou']: trial('wind', 4, 'Modest', 'spa', 'spe', 'hp', 1.75),
   [south + 'shihunshou']: trial('bug', 4, 'Calm', 'def', 'spd', 'hp', 1.5),
+  'expedition-phantom:pet_yinglingdehuanshi': trial('shadow', 4, 'Modest', 'spa', 'spe', 'hp', 1.5),
   [south + 'yuanhunshou']: trial('psychic', 4, 'Timid', 'spa', 'spe', 'hp', 2),
 }
 
@@ -146,6 +147,8 @@ export function fieldNotice(kind: Kind, t: number, state: number, maxHp: number)
                 : '冻伤与烧伤'
     case 'bug':
       return '虫巢 · 第 ' + next(t, 3) + ' 回合全队寄生 +2'
+    case 'shadow':
+      return '影触 · 受击时生成影钩，每枚增伤和减伤 10 点'
     case 'psychic':
       return ((state - 1) & spentMask) >= 32 ? '复合力场' : '复合力场 · 半血扭曲'
   }

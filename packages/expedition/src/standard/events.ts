@@ -6,7 +6,7 @@ import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
 import { join, researchOptions, growthEvents } from './growthEvents'
-import { expeditions, pass, invasion, phantom } from './expeditions'
+import { expeditions, pass, savedInvasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
@@ -494,7 +494,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     forge,
     shelter,
     ...expeditions,
-    ...(families?.has(phantom) ? [invasion] : []),
+    ...(families?.has(phantom) ? [savedInvasion] : []),
     ...bountyEvents,
     ...challengeEvents,
     ...companionEvents,

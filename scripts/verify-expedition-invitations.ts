@@ -33,10 +33,13 @@ export function verifyInvitations(content: ExpeditionContent) {
       species = edge.to
     return species
   }
+  assert.deepEqual(world.region('shadow').trial, {
+    species: 'expedition-phantom:pet_yinglingdehuanshi',
+    location: '能源之潮',
+  })
   const targets = new Set([
     ...world.spec.invitations.map(s => s.species),
     ...world.spec.regions.flatMap(r => (r.trial ? [r.trial.species] : [])),
-    ...content.events.filter(e => e.id === 'invasion').flatMap(e => e.recruits?.map(r => r.species) ?? []),
   ])
   const guests = new Set(content.events.find(e => e.id === 'guest-stories')?.recruits?.map(r => r.species))
   assert.equal(guests.size, 53)
@@ -242,8 +245,7 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           continue
         }
-        if (!e || !(e.id.startsWith('trace-') || ['purgatory-invitation', 'tree-keeper', 'invasion'].includes(e.id)))
-          continue
+        if (!e || !(e.id.startsWith('trace-') || ['purgatory-invitation', 'tree-keeper'].includes(e.id))) continue
         const route = routes.get(e.id)
         if (route && e.options.some(o => o.key === route[0])) {
           const alt = roadWindow(content, c)
@@ -279,7 +281,7 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           routes.delete(e.id)
         }
-        const option = e.options.find(o => ['accept', 'track', 'rescue'].includes(o.key))
+        const option = e.options.find(o => ['accept', 'track'].includes(o.key))
         assert(option)
         road.actions.execute(road.choose(option.key))
         selected = road.actions.checkpoint.state

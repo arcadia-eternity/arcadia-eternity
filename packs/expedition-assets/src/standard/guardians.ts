@@ -80,6 +80,7 @@ const count = (pet: Pet, key: string) =>
   pet.marks.find(m => m.baseId === key && m.isActive && !m.isSuppressed)?.stack ?? 0
 const altitude = north + 'mark_shengkong'
 const flight = north + 'mark_tengfei'
+const hooks = (pet: Pet) => count(pet, 'expedition-phantom:mark_yinggou')
 const parasites = south + 'mark_shifuchong'
 const field = south + 'mark_fuhelichang'
 const stored = north + 'mark_chucunnuqi'
@@ -146,6 +147,10 @@ function estimate(name: string, self: Pet, target: Pet, rage: number) {
       return { multiplier: stageCount(target, 'down') || count(target, north + 'mark_nuyi') ? 1.5 : 1 }
     case 'fuchongcaita':
       return { power: 20 * count(self, altitude) }
+    case 'anyingzhimao':
+      return { flat: Math.floor((self.stat.maxHp - self.currentHp) / 2) + 10 * hooks(self) }
+    case 'shenying':
+      return { floor: 200, flat: 10 * hooks(self) }
     case 'shenmu':
     case 'shenmai':
     case 'shenhuan':
@@ -164,6 +169,7 @@ function estimate(name: string, self: Pet, target: Pet, rage: number) {
 // Zero elemental damage does not cancel OnHit, independent damage or a skill floor.
 function usefulAgainstImmunity(name: string, self: Pet, target: Pet, weights: Record<string, number>) {
   switch (name) {
+    case 'shenying':
     case 'tongshen':
     case 'juedituxi':
     case 'kuangfengchao':
@@ -444,6 +450,34 @@ const tactics: Record<string, Tactic> = {
         shichongfenlie: split ? (rage === 100 ? 34 : 92) : -20,
         chonghuanshajie: !n ? -200 : lethal ? 650 : split ? -55 : 155,
         shihunchongqun: count(target, 'mark_zhongdu') ? -45 : 6,
+      }
+    },
+  },
+  'expedition-phantom:pet_yinglingdehuanshi': {
+    trait: 'resolve',
+    warning: '受击积攒影钩，暗影追踪会伤害换上场的精灵',
+    sample: hooks,
+    observation: n => '影钩 ' + n + '/16',
+    moves: {
+      anyingbianta: '暗影鞭挞 · 可能降低物防',
+      gouhunlueduo: '勾魂掠夺 · 生成 3～5 枚影钩',
+      jingxianghongmo: '镜像虹膜 · 消耗 4 枚影钩夺取对称强化',
+      anyingzhuizong: n => '暗影追踪 · 下一只出战时最多受到 ' + n * 50 + ' 点伤害',
+      shenanqixing: n => '深谙七星 · 消耗影钩连击 ' + Math.min(7, n) + ' 次',
+      anyingzhimao: '暗影之矛 · 附加已损失体力的一半，按影钩数吸血',
+      shenying: '神影 · 伤害下限 200',
+    },
+    additions: {},
+    weights: ({ self, target, rage }) => {
+      const n = hooks(self)
+      const reserve = target.owner?.team.some(p => p !== target && p.isAlive)
+      const trapped = count(target, 'expedition-phantom:mark_anyingzhuizong')
+      return {
+        gouhunlueduo: n < 4 && rage < 100 ? 70 : -20,
+        jingxianghongmo: n >= 4 && boosted(target) && rage < 100 ? 125 : -150,
+        anyingzhuizong: n >= 3 && reserve && !trapped && rage < 100 ? 55 : -40,
+        shenanqixing: n >= 4 && rage < 100 ? 45 + 5 * n : -120,
+        anyingzhimao: n && self.currentHp * 2 <= self.stat.maxHp ? 45 : 0,
       }
     },
   },

@@ -55,6 +55,7 @@ const hints: Record<string, string> = {
   fly: '萨伯尔兵团捡到三根发光的羽毛，有一根逆风飞向空岛。',
   wind: '流离街的雷达上，瞳之门的钥匙亮了起来。',
   bug: '匹喏曹听见石像里有东西在响。是失散的蚀之珠！',
+  shadow: '影月林里，你的影子先走了一步。它回过头，朝你招了招手。',
   psychic: '梵拉请求你进入他的内心，找回昔日并肩作战的伙伴。',
 }
 
@@ -70,6 +71,7 @@ const arrivals: Record<string, string> = {
   fly: '刚铎的战锤又响了一声。三根羽毛同时飞回翼灵兽的翅尖，它在云下冲你招了招翅膀。',
   wind: '钥匙转到底，流离街消失了。瞳之门后，一只眼睛正透过锁孔看你。',
   bug: '镜面合拢，蚀之珠映出蚀魂兽。你敲了敲镜面，里面也敲了两下。第三下，镜子碎了。',
+  shadow: '潮水退去，你的影子还牵着另一只手。「叫我引路者就好。影灵兽的试炼，由我来陪你打。」',
   psychic: '「小赛尔，帮我打败它！」梵拉的声音从背后传来。原魂兽身边，另一个梵拉也开了口。「快走！」',
 }
 
@@ -117,6 +119,21 @@ const clues: Record<
           ],
   },
   bug: { title: '树洞魔镜', track: '留下魔镜 · 两战后复原蚀之珠', alternative: healing('碎镜疗伤'), wait: 2 },
+  shadow: {
+    title: '影月林 · 引路者',
+    track: '跟着影子去能源之潮',
+    alternative: ({ current }) =>
+      current.run.nextRage
+        ? []
+        : [
+            {
+              key: 'sever',
+              label: '斩断影线',
+              detail: '下一战初怒 +30 · 放弃追踪',
+              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+            },
+          ],
+  },
   psychic: {
     title: '超能广场 · 梵拉的请求',
     track: '进入内心世界',
@@ -139,7 +156,12 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
     id: 'trace-' + region,
     once: 'trace-' + region,
     contracts: true,
-    trial: { region, hint: hints[region], wait: def.wait },
+    trial: {
+      region,
+      hint: hints[region],
+      wait: def.wait,
+      previousInvite: region === 'shadow' ? 'invasion' : undefined,
+    },
     offer(ctx) {
       const plan = ctx.current.run.trialPlan
       const scheduled = plan?.id === 'trace-' + region && plan.at === ctx.current.run.wins
@@ -163,7 +185,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         .join(' · ')
       const stage: Stage = {
         at,
-        title: name + '的试炼',
+        title: region === 'shadow' ? '影灵兽的试炼' : name + '的试炼',
         detail: arrivals[region],
         acceptDetail: detail,
         location: site.location,
@@ -352,6 +374,9 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
               return { ...next, run: { ...next.run, nextRageCost: 15 } }
             },
           })
+      }
+      if (region === 'shadow') {
+        text = '一枚倒钩勾住了你的影子。影线越绷越紧，林子深处传来潮声。「想见影灵兽？那就跟紧我。」'
       }
       if (region === 'wind') {
         text = '时间的齿轮咬住空间的轮轴，雷达上的光点停了。钥匙在屏幕上转了半圈，整条流离街都眨了一下眼。'

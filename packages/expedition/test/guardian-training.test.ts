@@ -22,6 +22,7 @@ const cases = [
   [north + 'yilingshou', 4, 'Timid', 6, 2.5, 2.5],
   [south + 'tonghunshou', 4, 'Modest', 6, 1.75, 1.75],
   [south + 'shihunshou', 4, 'Calm', 6, 1.5, 1.5],
+  ['expedition-phantom:pet_yinglingdehuanshi', 4, 'Modest', 6, 1.5, 1.5],
   [south + 'yuanhunshou', 4, 'Timid', 6, 2, 2],
 ] as const
 
