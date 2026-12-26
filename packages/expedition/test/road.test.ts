@@ -873,12 +873,77 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
   expect(outcomes).toEqual(new Set(['road', 'battle', 'patrol']))
 })
 
-it('chooses between awakening and keeping sand, then preserves one free ordinary reroll per region', async () => {
+async function sandRoute() {
   const { standardEvents } = await import('../src/standard/events')
-  const { marketWindow } = await import('../src')
-  const events = standardEvents(new Map()).filter(e => e.id === 'sand-bottle')
+  const events = standardEvents(new Map()).filter(e => e.id === 'sand-bottle' || e.id === 'camp')
   const families = [...game.families, { ...config.families[1], id: 'lulu', starter: 'pet_lulu' }]
-  const route = registerExpedition(index, groups, { ...config, families }, undefined, spec, undefined, events)
+  return registerExpedition(index, groups, { ...config, families }, await campRewards(), spec, undefined, events)
+}
+
+it('rolls a warm heart at camp, remembers it through restore and spends it once in sand', async () => {
+  const route = await sandRoute()
+  const c = start()
+  const outcomes = new Set<boolean>()
+  for (let i = 0; i < 64; i++) {
+    const seed = 'heart-' + i
+    const path = exits(route.world!, seed, [])
+    if (!exits(route.world!, seed, path).includes('sand')) continue
+    const state = { ...c, run: { ...c.run, seed, path, wins: 10, storyFlags: ['uniform'] } }
+    const camp = roadWindow(route, state)
+    const offered = camp.actions.canExecute(camp.choose('warm-heart'))
+    const replay = roadWindow(route, journey(restore(route, owner, checkpointFor(route, owner, 1, state)).campaign))
+    expect(replay.actions.canExecute(replay.choose('warm-heart'))).toBe(offered)
+    if (outcomes.has(offered)) continue
+    outcomes.add(offered)
+    if (!offered) continue
+    camp.actions.execute(camp.choose('warm-heart'))
+    const saved = checkpointFor(route, owner, 1, camp.actions.checkpoint.state)
+    const ready = journey(restore(route, owner, saved).campaign)
+    expect(ready.run.storyFlags).toContain('warm-heart')
+    const sand = { ...ready, run: { ...ready.run, path: [...path, 'sand'], wins: 11 } }
+    const guest = roadWindow(route, sand)
+    expect(guest.event?.id).toBe('sand-bottle')
+    guest.actions.execute(guest.choose('guest'))
+    const invited = guest.actions.checkpoint.state
+    expect(invited.run.team.at(-1)?.species).toBe('pet_lulu')
+    expect(invited.run.storyFlags).toEqual(['uniform'])
+    expect(invited.run.relics.hourglass).toBeUndefined()
+    expect(invited.profile.collection.lulu).toBeDefined()
+    const member = invited.run.team.at(-1)!
+    const withLulu = { ...sand, run: { ...sand.run, storyFlags: [], team: invited.run.team } }
+    const evolve = roadWindow(route, withLulu, 'sand-bottle')
+    expect(evolve.actions.canExecute(evolve.choose('guest'))).toBe(false)
+    evolve.actions.execute(evolve.choose(member.id))
+    expect(evolve.actions.checkpoint.state.run.team.at(-1)).toMatchObject({ id: member.id, species: 'pet_luboli' })
+  }
+  expect(outcomes).toEqual(new Set([true, false]))
+})
+
+it('only offers a new heart at the last eligible camp when sand is among the actual exits', async () => {
+  const route = await sandRoute()
+  const c = start()
+  const reachable = new Set<boolean>()
+  for (let i = 0; i < 64; i++) {
+    const seed = 'last-camp-' + i
+    const path: string[] = []
+    while (path.length < 3) path.push(exits(route.world!, seed, path)[0])
+    const run = { ...c.run, seed, path, wins: 30 }
+    const camp = roadWindow(route, { ...c, run })
+    const canVisit = camp.offers.some(o => o.path.at(-1) === 'sand')
+    const offered = camp.actions.canExecute(camp.choose('warm-heart'))
+    if (!canVisit) expect(offered).toBe(false)
+    if (!canVisit || offered) reachable.add(canVisit)
+    if (!offered) continue
+    const carrying = roadWindow(route, { ...c, run: { ...run, storyFlags: ['warm-heart'] } })
+    expect(carrying.actions.canExecute(carrying.choose('warm-heart'))).toBe(false)
+    const resolved = roadWindow(route, { ...c, run: { ...run, seenEvents: ['sand-bottle'] } })
+    expect(resolved.actions.canExecute(resolved.choose('warm-heart'))).toBe(false)
+  }
+  expect(reachable).toEqual(new Set([true, false]))
+})
+
+it('blocks awakening without a heart and grants regional rerolls only with the early bottle', async () => {
+  const route = await sandRoute()
   const c = start()
   for (let i = 0; i < 128; i++) {
     const seed = 'bottle-' + i
@@ -888,12 +953,9 @@ it('chooses between awakening and keeping sand, then preserves one free ordinary
       const state = { ...c, run: { ...c.run, seed, path, wins } }
       const choice = roadWindow(route, state)
       if (!choice.event) continue
-      const guest = roadWindow(route, state)
-      guest.actions.execute(guest.choose('guest'))
-      const invited = guest.actions.checkpoint.state
-      expect(invited.run.team.at(-1)?.species).toBe('pet_lulu')
-      expect(invited.run.relics.hourglass).toBeUndefined()
-      expect(invited.profile.collection.lulu).toBeDefined()
+      expect(choice.event.options.find(o => o.key === 'guest')).toMatchObject({ disabled: true })
+      expect(choice.actions.canExecute(choice.choose('guest'))).toBe(false)
+      expect(() => choice.actions.execute(choice.choose('guest'))).toThrow()
       choice.actions.execute(choice.choose('keep'))
       const kept = choice.actions.checkpoint.state
       expect(route.rewards.benefits(kept.run).lockQuality).toBe(true)
@@ -918,10 +980,10 @@ it('chooses between awakening and keeping sand, then preserves one free ordinary
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 11 } })).toBe(0)
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 57 } })).toBeGreaterThan(0)
       const at40 = { ...kept.run, wins: 40 }
-      expect(
-        route.rewards.victory(at40, 'leader').run.coins -
-          route.rewards.victory({ ...at40, relics: {} }, 'leader').run.coins,
-      ).toBe(3 * route.rewards.base(40))
+      const regular = route.rewards.victory({ ...at40, relics: {}, regionalReroll: undefined }, 'leader').run
+      expect(route.rewards.benefits(regular).lockQuality).toBe(true)
+      expect(regular.regionalReroll).toBeUndefined()
+      expect(route.rewards.victory(at40, 'leader').run.coins - regular.coins).toBe(3 * route.rewards.base(40))
       return
     }
   }

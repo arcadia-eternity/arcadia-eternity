@@ -227,6 +227,8 @@ const trade: NamedRelic[] = [
     },
   },
 ]
+export const hourglassOverflow = 3
+
 const commerce: NamedRelic[] = [
   {
     id: 'treasure-bowl',
@@ -252,12 +254,12 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'hourglass',
-    label: '时沙之瓶 · 可锁品质重抽',
+    label: '时沙之瓶 · 可付费按各栏原品质重抽奖励。若在沙爪提前获得，每区首次普通重抽免费',
     rarity: 'legendary',
     limit: 1,
     fixedOnly: true,
     milestones: [40],
-    overflowIncome: 3,
+    overflowIncome: hourglassOverflow,
     contribute: b => {
       b.lockQuality = true
     },

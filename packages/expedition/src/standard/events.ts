@@ -15,8 +15,9 @@ import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
 import { remainingEvents } from './remainingEvents'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
+import { hourglassOverflow } from '../rewards/relics'
 import { breaks } from '../world/registry'
-import { exits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
+import { exits, routeExits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
 import type { Member, Journey } from '../run/state'
 
 function change(c: Journey, key: string, apply: (member: Member) => Member) {
@@ -66,11 +67,35 @@ const kitchen: RoadEvent = {
     }
   },
 }
+const warmHeart = 'warm-heart'
+function campHeart({ current: { run }, content, world, rng }: EventContext): EventOption | undefined {
+  if (
+    run.wins >= 40 ||
+    run.relics.hourglass ||
+    run.seenEvents?.includes(sandBottle.id) ||
+    knows(run, warmHeart) ||
+    !content.forSpecies('pet_lulu') ||
+    run.team.some(m => m.species === 'pet_lulu')
+  )
+    return
+  // At the last camp before the bottle milestone, only offer a heart if sand is still reachable.
+  if (run.wins === 30 && !routeExits(world, run, run.path!, content.rewards.benefits(run).mapRoutes).includes('sand'))
+    return
+  if (rng.nextInt(0, 1) === 0) return
+  return {
+    key: warmHeart,
+    label: '在篝火旁凝聚温暖之心',
+    detail: '获得温暖之心 ×1 · 可在沙爪唤醒鲁鲁',
+    apply: c => note(c, warmHeart),
+  }
+}
 const sandBottle: RoadEvent = {
   id: 'sand-bottle',
   timing: 'growth',
   rare: true,
-  recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念' }],
+  milestone: run => !!knows(run, warmHeart) && run.path?.at(-1) === 'sand' && !run.seenEvents?.includes('sand-bottle'),
+  replacesWild: true,
+  recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念（携带篝火营地的温暖之心）' }],
   offer(ctx) {
     const { world, content, current, region, camp } = ctx
     if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
@@ -78,7 +103,10 @@ const sandBottle: RoadEvent = {
       {
         key: 'keep',
         label: '留下时沙之瓶',
-        detail: '提前锁品质 · 每区一次免费普通重抽',
+        detail:
+          '可付费按原品质重抽 · 每区首次普通重抽免费 · 第 40 战额外获得 ' +
+          hourglassOverflow * content.rewards.base(40) +
+          ' 赛尔豆',
         apply: c => ({
           ...c,
           run: { ...content.rewards.grantRelic(c.run, 'hourglass'), regionalReroll: { since: c.run.wins } },
@@ -105,7 +133,19 @@ const sandBottle: RoadEvent = {
           })),
       })
     }
-    if (options.length === 1) options.push(share(ctx, 'guest', '收集六颗温暖之心，唤醒鲁鲁', 'pet_lulu'))
+    if (options.length === 1) {
+      const guest = share(ctx, 'guest', '唤醒鲁鲁', 'pet_lulu')
+      const ready = knows(current.run, warmHeart)
+      options.push({
+        ...guest,
+        disabled: !ready,
+        detail: ready ? '消耗温暖之心 ×1 · ' + guest.detail : '缺少温暖之心 · 前三次篝火营地随机出现',
+        apply(c) {
+          const next = guest.apply(c)
+          return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== warmHeart) } }
+        },
+      })
+    }
     return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', options }
   },
 }
@@ -416,6 +456,8 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
       if (!camp) return
       const { run } = current
       const options = campDreams(ctx)
+      const heart = campHeart(ctx)
+      if (heart) options.push(heart)
       options.push(...researchOptions(ctx))
       for (const m of run.team) {
         if (getRecallChoices(content, current, m.id).length)
