@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { sdkPackages } from './release-batch.mjs'
 import { sha256Hex } from '../packages/const/src/sha256.ts'
 import { baseVersion, communityDependencies, officialContentDirectories } from './stage-released-base.mjs'
 import assert from 'node:assert/strict'
@@ -24,12 +25,7 @@ if (tagged) assert.ok(['content-sdk', 'data-pack-base', ...environments].include
 const environment = environments.includes(component) ? component : undefined
 const combined = requested === 'pack-content'
 const contentRelease = combined || !!environment || requested === 'pack-base' || component === 'data-pack-base'
-const directories = [
-  ...['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
-    name => `packages/${name}`,
-  ),
-  'packs/base',
-]
+const directories = [...sdkPackages.map(name => `packages/${name}`), 'packs/base']
 const workspace = await Promise.all(
   directories.map(async directory => ({
     directory: join(root, directory),

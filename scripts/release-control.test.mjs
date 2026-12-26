@@ -54,9 +54,10 @@ test('automated proposals wait for all consumers and never downgrade', () => {
   assert.equal(proposedVersions(stable, manifests), null)
 })
 
-test('plan separates the client, propagates a base update and flags partial SDK publication', () => {
+test('plan separates the SDK, propagates a base update and flags partial SDK publication', () => {
   const row = { component: '客户端', workspace: '7.5.0', npm: '—', stable: '—', source: '有变更' }
-  assert.equal(suggest(row, 'minor').batch, '独立')
+  assert.equal(suggest(row, 'minor').batch, suggest({ ...row, component: '基础包' }, 'minor').batch)
+  assert.notEqual(suggest(row, 'minor').batch, suggest({ ...row, component: 'SDK' }, 'minor').batch)
   assert.equal(suggest({ ...row, component: 'SDK', npm: '7.5.0,7.4.0' }, 'minor').next, null)
   const env = { ...row, component: 'training-120', source: '无变更', npm: '7.5.0', stable: '7.5.0' }
   assert.equal(suggest(env, 'patch', '7.4.0', '7.3.0').next, '7.5.1')

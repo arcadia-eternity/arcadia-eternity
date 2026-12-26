@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sdkPackages } from './release-batch.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -20,7 +21,13 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
   const client = config.packages['.']
   const sdk = config.packages.packages
   assert.equal(config['separate-pull-requests'], false)
-  assert.equal(config['always-update'], false)
+  // Refresh the shared version manifest after the other PR merges, even with identical notes.
+  assert.equal(config['always-update'], true)
+  assert.deepEqual(
+    Object.keys(config.packages).filter(key => config.packages[key]['separate-pull-requests']),
+    ['packages'],
+  )
+  assert.equal(sdk['make-latest'], false)
   assert.deepEqual(
     Object.keys(config.packages).sort(),
     Object.keys(JSON.parse(await readSource(releaseManifest))).sort(),
@@ -43,6 +50,30 @@ test('release configuration assigns Arcadia ranges, SDK pins and content version
       f => f.path === '/' + slow && f.jsonpath === "$.devDependencies[?(@property.startsWith('@arcadia-eternity/'))]",
     ),
   )
+})
+
+test('the SDK release covers both public entry points and their workspace dependencies in publish order', async () => {
+  const { packages } = JSON.parse(await readSource('.github/release-please-config.json'))
+  const sdk = packages.packages
+  const published = new Map()
+  const scope = '@arcadia-eternity/'
+  for (const dir of sdkPackages) {
+    const path = 'packages/' + dir
+    const pkg = JSON.parse(await readSource(path + '/package.json'))
+    assert.ok(packages['.']['exclude-paths'].includes(path))
+    assert.ok(!sdk['exclude-paths'].includes(path))
+    assert.ok(sdk['extra-files'].some(f => f.path === '/' + path + '/package.json' && f.jsonpath === '$.version'))
+    const deps = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }).filter(
+      name => name.startsWith(scope),
+    )
+    for (const dep of deps) assert.ok(published.has(dep), pkg.name + ' requires ' + dep)
+    published.set(pkg.name, deps)
+  }
+  const needed = new Set([scope + 'content-sdk', scope + 'protocol'])
+  for (const name of needed) for (const dep of published.get(name)) needed.add(dep)
+  assert.deepEqual(new Set(published.keys()), needed)
+  for (const path of ['battle', 'schema', 'pack-loader', 'content-dev'])
+    assert.ok(sdk['exclude-paths'].includes('packages/' + path + '/test'))
 })
 
 test('release automation leaves content compatibility declarations alone', async () => {

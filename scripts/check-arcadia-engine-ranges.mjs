@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sdkPackages } from './release-batch.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -61,7 +62,7 @@ async function checkRanges(directory, baseCommit) {
   const candidate = await readJson(releaseManifest)
   if (candidate['packs/base']) {
     assert.equal(clientVersion, candidate['.'], 'Client version disagrees with manifest')
-    for (const path of ['battle', 'const', 'schema', 'interface', 'protocol', 'pack-loader', 'content-dev']) {
+    for (const path of sdkPackages) {
       const file = 'packages/' + path + '/package.json'
       assert.equal((await readJson(file)).version, candidate.packages, file + ': SDK version mismatch')
     }

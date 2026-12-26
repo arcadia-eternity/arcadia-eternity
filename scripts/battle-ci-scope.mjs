@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import { updateBaseLinks } from './release-batch.mjs'
+import { sdkPackages, updateBaseLinks } from './release-batch.mjs'
 import { baseName } from './stage-released-base.mjs'
 
 const jobPackages = {
@@ -164,9 +164,7 @@ const allJobs = { headless: true, server: true, browser: true, cli: true }
 const releaseManifest = '.release-please-manifest.json'
 const clientManifests = new Set([
   'package.json',
-  ...['web-ui', 'const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
-    name => `packages/${name}/package.json`,
-  ),
+  ...['web-ui', ...sdkPackages].map(name => `packages/${name}/package.json`),
 ])
 const contentManifests = new Set([
   'packs/base/package.json',
@@ -210,6 +208,14 @@ export function releaseMetadataOnly(paths, { before, after }, cwd) {
             ? 'packs/base/package.json'
             : key + '/package.json'
     if (!paths.includes(path)) return false
+  }
+  if (changed.includes('packages')) {
+    const required = [
+      ...sdkPackages.map(name => `packages/${name}/package.json`),
+      'packages/content-dev/template/package.json',
+      'examples/ugc/slow/package.json',
+    ]
+    if (changed.length !== 1 || !required.every(path => paths.includes(path))) return false
   }
   const newBase = changed.includes('packs/base') && versions['packs/base']
   const environments = changed.filter(key => key.startsWith('packs/environment-'))
