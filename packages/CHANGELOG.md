@@ -1,5 +1,25 @@
 # Changelog
 
+## [7.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.7.1...content-sdk-v7.8.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **battle:** 支持公开印记计数和读取对手克制倍率 ([aea4c55](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4c55057732881d0e9fed8059469d3824ada7d))
+* **battle:** 支持环境配置的本地与联机双打及主副位战斗界面 ([#487](https://github.com/arcadia-eternity/arcadia-eternity/issues/487)) ([a43d3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a43d3e37f8a601081bdb03ef7228e49938b70db4))
+
+
+### 🐛 Bug Fixes
+
+* **battle:** 修正双打怒气的归属、目标与回合结算 ([fb1c655](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb1c655f77bd37853927476a320c7dad25f71fa9))
+* **battle:** 双打主位倒下后等技能结算结束再升位 ([bbdcd44](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbdcd442a53c0d25c43f6da546c4031db16a1bca))
+* **pack-loader:** 将原生能力清单上限提高到 5000 条 ([40f706d](https://github.com/arcadia-eternity/arcadia-eternity/commit/40f706d4df96420269c12ad93eb1f8190b774c11))
+
+
+### 📚 Documentation
+
+* 说明双打升位时机与追击目标规则 ([46763ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/46763aefeea15cb032788b6b65b80a9c3c8cf4e6))
+
 ## [7.7.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.7.0...content-sdk-v7.7.1) (2026-12-24)
 
 

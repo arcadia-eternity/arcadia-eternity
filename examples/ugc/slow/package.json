@@ -14,9 +14,9 @@
     "check": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
-    "@arcadia-eternity/battle": "7.7.1",
-    "@arcadia-eternity/content-sdk": "7.7.1",
-    "@arcadia-eternity/pack-loader": "7.7.1",
+    "@arcadia-eternity/battle": "7.8.0",
+    "@arcadia-eternity/content-sdk": "7.8.0",
+    "@arcadia-eternity/pack-loader": "7.8.0",
     "@types/node": "26.6.6",
     "typescript": "6.0.3"
   },
