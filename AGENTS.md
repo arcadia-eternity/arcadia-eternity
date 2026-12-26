@@ -167,6 +167,8 @@ pnpm typecheck:server
 
 ## 更新与发版
 
-- `pnpm release` 预览当前发行 PR。用户要求发版时，核对组件后运行 `pnpm release --merge`。报告已触发的任务和失败项，除非要求验收或等待，不轮询打包和部署。保留手动停用的 Toy 设置。
+- 所有依赖版本和锁文件默认由维护者手动管理。除非用户要求更新或本次改动确有需要，保留现有版本和锁定结果。发现可用的新版本时，不顺带升级。
+- 按包做最小范围更新，只调整目标依赖、确需联动的依赖及对应锁文件条目。核对差异，说明必要的连带更新，避免全量刷新锁文件。发版时按下述规则同步同批组件。
+- `pnpm release` 预览客户端与官方内容发行 PR，核对后用 `pnpm release --merge`。SDK、Battle 及配套库单独用 `pnpm release:sdk` 预览、`pnpm release:sdk --merge` 发行。报告已触发的任务和失败项，除非要求验收或等待，不轮询打包和部署。保留手动停用的 Toy 设置。
 - 基础包、三个环境、stable 和随附组合由同一 PR 更新，无需等 npm 或另开选版 PR。只改环境的 `dependencies`，远征单独选版。不要提交归档。文档和维护改动单独用 `docs:` 或 `chore:` 提交。
 - `pnpm release:check` 本地校验，`--online` 检查 npm。重试和回退见[版本与发行工作流](docs/VERSION_MANAGEMENT.md)。
