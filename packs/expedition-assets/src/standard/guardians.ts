@@ -65,6 +65,7 @@ interface Perception {
 }
 type Note = string | ((sample: number) => string)
 interface Tactic {
+  emblem?: string
   trait?: keyof typeof traits
   warning: string
   battleTitle?: string
@@ -81,6 +82,16 @@ const count = (pet: Pet, key: string) =>
 const altitude = north + 'mark_shengkong'
 const flight = north + 'mark_tengfei'
 const hooks = (pet: Pet) => count(pet, 'expedition-phantom:mark_yinggou')
+const pursuit = 'expedition-phantom:mark_anyingzhuizong'
+// Keep the old 0..16 hook samples readable. Both stack counts are capped at 16.
+const hookRadix = 17
+const hookSample = (self: Pet, target: Pet) =>
+  hooks(self) + hookRadix * (count(target, pursuit) + hookRadix * Math.floor((self.stat.maxHp - self.currentHp) / 2))
+const sampledHooks = (sample: number) => sample % hookRadix
+function releaseNote(sample: number, cap: number) {
+  const layers = Math.min(cap, sampledHooks(sample), Math.floor(sample / hookRadix) % hookRadix)
+  return layers ? ' · 预计解除 ' + layers + ' 层追踪' : ''
+}
 const parasites = south + 'mark_shifuchong'
 const field = south + 'mark_fuhelichang'
 const stored = north + 'mark_chucunnuqi'
@@ -147,6 +158,19 @@ function estimate(name: string, self: Pet, target: Pet, rage: number) {
       return { multiplier: stageCount(target, 'down') || count(target, north + 'mark_nuyi') ? 1.5 : 1 }
     case 'fuchongcaita':
       return { power: 20 * count(self, altitude) }
+    case 'shenanqixing': {
+      // Hooks are spent before the first strike. Only leftovers boost each hit.
+      const n = hooks(self)
+      return { hits: Math.max(1, Math.min(7, n)), flat: 10 * Math.max(0, n - 7) }
+    }
+    case 'yunluo':
+      return { flat: 10 * hooks(self) + (hooks(self) < 7 ? Math.floor(target.stat.weight) : 0) }
+    case 'anyingbianta':
+    case 'anyingzhuizong':
+    case 'gouhunlueduo':
+    case 'anyingcichang':
+    case 'heianhunpo':
+      return { flat: 10 * hooks(self) }
     case 'anyingzhimao':
       return { flat: Math.floor((self.stat.maxHp - self.currentHp) / 2) + 10 * hooks(self) }
     case 'shenying':
@@ -454,30 +478,50 @@ const tactics: Record<string, Tactic> = {
     },
   },
   'expedition-phantom:pet_yinglingdehuanshi': {
+    emblem: 'expedition-phantom:mark_emblem_miying',
     trait: 'resolve',
-    warning: '受击积攒影钩，暗影追踪会伤害换上场的精灵',
-    sample: hooks,
-    observation: n => '影钩 ' + n + '/16',
+    warning: '受击生成影钩，每枚增伤和减伤 10 点。换入时会受到追踪伤害',
+    sample: hookSample,
+    observation: sample => '影钩 ' + sampledHooks(sample) + '/16',
     moves: {
       anyingbianta: '暗影鞭挞 · 可能降低物防',
       gouhunlueduo: '勾魂掠夺 · 生成 3～5 枚影钩',
-      jingxianghongmo: '镜像虹膜 · 消耗 4 枚影钩夺取对称强化',
-      anyingzhuizong: n => '暗影追踪 · 下一只出战时最多受到 ' + n * 50 + ' 点伤害',
-      shenanqixing: n => '深谙七星 · 消耗影钩连击 ' + Math.min(7, n) + ' 次',
-      anyingzhimao: '暗影之矛 · 附加已损失体力的一半，按影钩数吸血',
+      jingxianghongmo: s => '镜像虹膜 · 消耗 4 枚影钩夺取对称强化' + releaseNote(s, 4),
+      anyingzhuizong: s => '暗影追踪 · 下次换入预计受到 ' + sampledHooks(s) * 50 + ' 点固定伤害',
+      shenanqixing: s => '深谙七星 · 预计连击 ' + Math.min(7, sampledHooks(s)) + ' 次' + releaseNote(s, 7),
+      anyingzhimao: s =>
+        '暗影之矛 · 当前附伤 ' + Math.floor(s / hookRadix ** 2) + '，吸血 ' + sampledHooks(s) * 5 + '%',
       shenying: '神影 · 伤害下限 200',
     },
-    additions: {},
-    weights: ({ self, target, rage }) => {
+    additions: {
+      yunluo: '陨落 · 不足 7 钩时附加体重伤害，每造成 100 点伤害生成 1 钩',
+      heianhunpo: '黑暗魂魄 · 生成 2 枚影钩，每阵亡一只额外生成 1 枚，最多 8 枚',
+      anyingcichang: s =>
+        '暗影磁场 · 先制 +1，预计 ' + Math.min(10, sampledHooks(s)) * 10 + '% 力竭' + releaseNote(s, 10),
+    },
+    weights: ({ self, target, rage, previous, late }) => {
       const n = hooks(self)
-      const reserve = target.owner?.team.some(p => p !== target && p.isAlive)
-      const trapped = count(target, 'expedition-phantom:mark_anyingzhuizong')
+      const reserve = target.owner!.team.some(p => p !== target && p.isAlive)
+      const trapped = count(target, pursuit)
+      const fallen = [...self.owner!.team, ...target.owner!.team].filter(p => !p.isAlive).length
+      const spear = self.currentHp * 2 <= self.stat.maxHp && n > 0
+      const mirror = n >= 4 && boosted(target) && previous !== 'jingxianghongmo'
+      // A switch can clear the trap immediately. Finish the combo instead of trapping every replacement.
+      const follow = previous === 'anyingzhuizong'
+      const trace = n >= 4 && n <= 6 && reserve && !trapped && !follow
+      const burst = n >= 7 || (n >= 5 && !!trapped) || (n >= 4 && (follow || !reserve))
+      const harvest = late && fallen >= 2 && n < 4
+      const heavy = n < 4 && target.stat.weight >= 80
       return {
-        gouhunlueduo: n < 4 && rage < 100 ? 70 : -20,
-        jingxianghongmo: n >= 4 && boosted(target) && rage < 100 ? 125 : -150,
-        anyingzhuizong: n >= 3 && reserve && !trapped && rage < 100 ? 55 : -40,
-        shenanqixing: n >= 4 && rage < 100 ? 45 + 5 * n : -120,
-        anyingzhimao: n && self.currentHp * 2 <= self.stat.maxHp ? 45 : 0,
+        anyingzhimao: spear ? 600 : 0,
+        shenying: spear ? 0 : 600,
+        jingxianghongmo: mirror && rage < 100 ? 580 : -Infinity,
+        anyingzhuizong: trace ? 160 : -Infinity,
+        shenanqixing: burst ? 140 : -Infinity,
+        anyingcichang: late && n >= 7 && rage < 100 && self.actualStat.spe < target.actualStat.spe ? 190 : -Infinity,
+        heianhunpo: harvest ? 165 : -Infinity,
+        yunluo: previous && heavy ? 110 : -Infinity,
+        gouhunlueduo: !previous && !n && rage < 100 ? 500 : n < 4 || (n === 4 && !trace) ? 75 : -25,
       }
     },
   },
@@ -597,6 +641,7 @@ const trials = new Map(
       ],
       fighter: (baseHp: number, level: number, chapter: number) => ({
         skills: [...equipped],
+        ...(tactic.emblem && { emblem: tactic.emblem }),
         level: Math.min(level, 100),
         ...reactions[species].training(baseHp, level, chapter),
       }),
@@ -732,6 +777,7 @@ export const guardianEffect = defineNativeEffect({
         const bonus = (weights[name] ?? 0) + (finisher ? 55 : 0) + rotation
         const ineffective = effectiveness === 0 && base.attack && !usefulAgainstImmunity(name, self, target, weights)
         let score = base.score + bonus - (ineffective ? 2000 : 0)
+        if (name === 'anyingcichang' && !base.lethal) continue
         if (reactions[self.species.id].kind === 'ice') {
           const turn = ctx.battle.currentTurn + 1
           const shock = freezeTurn(turn)

@@ -135,6 +135,15 @@ export async function verifyPhantom(host: SandboxContent, content: ExpeditionCon
     } finally {
       await p.system.cleanup()
     }
+    const ordinary = await setup(['anyingzhuizong', 'jingxianghongmo'], 6)
+    try {
+      await ordinary.play('anyingzhuizong')
+      await ordinary.play('jingxianghongmo')
+      assert.equal(ordinary.hooks(), 2)
+      assert.equal(ordinary.target.marks.find(m => m.baseId === ns + 'mark_anyingzhuizong')?.stack, 6)
+    } finally {
+      await ordinary.system.cleanup()
+    }
     const multi = await setup(['shenanqixing'], 9)
     try {
       assert.deepEqual(await multi.play('shenanqixing'), [7])

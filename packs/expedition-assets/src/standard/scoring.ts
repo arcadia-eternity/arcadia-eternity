@@ -28,7 +28,7 @@ export function scoreMove(
   foe: Defender,
   skill: ScoredMove,
   effectiveness: number,
-  modifiers: { power?: number; flat?: number; multiplier?: number; floor?: number } = {},
+  modifiers: { power?: number; flat?: number; multiplier?: number; floor?: number; hits?: number } = {},
 ) {
   const physical =
     skill.category === Category.Physical ||
@@ -42,12 +42,13 @@ export function scoreMove(
     (((0.4 * foe.level + 2) * (skill.power + (modifiers.power ?? 0)) * offense) / defense / 50 + 2) *
     effectiveness *
     (skill.element === user.element ? 1.5 : 1)
-  const hits = typeof skill.multihit === 'number' ? skill.multihit : (skill.multihit[0] + skill.multihit[1]) / 2
-  const minimumHits = typeof skill.multihit === 'number' ? skill.multihit : skill.multihit[0]
+  const multihit = modifiers.hits ?? skill.multihit
+  const hits = typeof multihit === 'number' ? multihit : (multihit[0] + multihit[1]) / 2
+  const minimumHits = typeof multihit === 'number' ? multihit : multihit[0]
   const accuracy = skill.sureHit ? 1 : Math.min(1, skill.accuracy / 100)
   const attack = skill.power > 0 && skill.target !== 'self'
-  const roll = (factor: number) => Math.max(modifiers.floor ?? 0,
-    damage * factor * (modifiers.multiplier ?? 1) + (modifiers.flat ?? 0))
+  const roll = (factor: number) =>
+    Math.max(modifiers.floor ?? 0, damage * factor * (modifiers.multiplier ?? 1) + (modifiers.flat ?? 0))
   const expected = roll(0.925) * hits * accuracy
   const lethal = roll(0.85) * minimumHits >= foe.currentHp && accuracy >= 0.75
   let score = attack ? 10 + 100 * Math.min(1, expected / Math.max(1, foe.currentHp)) : 3

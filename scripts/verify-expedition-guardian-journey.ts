@@ -293,6 +293,8 @@ export async function verifyGuardianJourney(
         ivs: individualValueSpread(31),
         evs,
         hp: 1,
+        // Survive the low-HP spear and retaliate during the depleted-hook window.
+        ...(region === 'shadow' && m.species === 'pet_dilante' && { partnerGems: { survival: 1, berserk: 1 } }),
         skills: loadout(content.index, m.species, m.level, true),
       }
     })

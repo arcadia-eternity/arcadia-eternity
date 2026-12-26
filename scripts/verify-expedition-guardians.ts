@@ -295,10 +295,121 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
       }
     }
   }
+  await verifyShadow(host, content)
   await verifyCrossing(host, content)
   await verifyAdaptiveChoices(host, content)
   await verifyChains(host, content)
   console.log('Verified guardian moves, native costs, phases and restored decision windows', cases.length)
+}
+
+async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
+  const hooks = 'expedition-phantom:mark_yinggou'
+  const pursuit = 'expedition-phantom:mark_anyingzhuizong'
+  const attack = 'stat_stage_atk_up'
+  for (const [name, count, layers, expected] of [
+    ['anyingbianta', 0, 0, 0],
+    ['anyingzhuizong', 5, 0, 5],
+    ['shenanqixing', 6, 5, 0],
+    ['jingxianghongmo', 6, 6, 2],
+    ['anyingzhimao', 6, 5, 5],
+    ['shenying', 0, 0, 0],
+  ] as const) {
+    const { input, foe, run } = scenario(content, 'shadow', true)
+    const trial = guardianBoss(foe.species)!
+    const side = input.players[0]
+    assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
+    side.team[0].maxHp = 5000
+    const opening = input.options!.opening!
+    const finisher = name === 'anyingzhimao' || name === 'shenying'
+    const opponent = Object.keys(input.controllers!)[0]
+    const battleInput = {
+      ...input,
+      options: {
+        ...input.options,
+        opening: {
+          players: { ...opening.players, [opponent]: { rage: finisher ? 100 : name === 'anyingbianta' ? 5 : 45 } },
+          pets: {
+            ...opening.pets,
+            [run.lead]: {
+              marks: [
+                ...(layers ? [{ baseId: pursuit, stack: layers }] : []),
+                ...(name === 'jingxianghongmo' ? [{ baseId: attack, stack: 1 }] : []),
+              ],
+            },
+            [foe.id]: {
+              ...opening.pets![foe.id],
+              hp: { ratio: name === 'anyingzhimao' ? 0.4 : 1 },
+              marks: [...opening.pets![foe.id].marks!, ...(count ? [{ baseId: hooks, stack: count }] : [])],
+            },
+          },
+        },
+      },
+    }
+    host.beginSession()
+    const start = () => new LocalBattleSystem(createHostBattle(host.content, battleInput), host.content)
+    let system = start()
+    try {
+      const view = async () => {
+        await system.waitForPendingDecision()
+        const state = await system.getState(undefined, true)
+        const [player, rival] = state.players
+        const pet = rival.team!.find(p => p.id === foe.id)!
+        const target = player.team!.find(p => p.id === player.activePet)!
+        const plan = pet.marks.find(m => m.baseId === guardian)!.stack
+        return { pet, target, intent: trial.status(plan).intent, skill: trial.plannedSkill(plan) }
+      }
+      await system.ready()
+      const before = await view()
+      assert.equal(before.pet.skills!.length, 10)
+      assert(before.pet.marks.some(m => m.baseId === 'expedition-phantom:mark_jianlingyu'))
+      assert.equal(
+        before.pet.marks.some(m => m.baseId === 'expedition-phantom:mark_dark_guard'),
+        name === 'anyingzhimao',
+      )
+      assert.equal(before.skill, 'expedition-phantom:skill_' + name)
+      if (name === 'anyingzhuizong') assert.match(before.intent, /250 点固定伤害/)
+      if (name === 'shenanqixing') assert.match(before.intent, /连击 6 次 · 预计解除 5 层追踪/)
+      if (name === 'jingxianghongmo') assert.match(before.intent, /预计解除 4 层追踪/)
+      if (name === 'anyingzhimao')
+        assert(
+          before.intent.includes(
+            '当前附伤 ' + Math.floor((before.pet.maxHp - before.pet.currentHp) / 2) + '，吸血 30%',
+          ),
+        )
+      const snapshot = await system.createRuntimeSnapshot()
+      await system.cleanup()
+      system = start()
+      await system.restoreRuntimeSnapshot(snapshot)
+      await system.ready()
+      assert.equal((await view()).intent, before.intent)
+      const casts: string[] = []
+      system.BattleEvent(e => {
+        if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id) casts.push(e.data.baseSkill)
+      })
+      const action = (await system.waitForPendingDecision()).selections[0].find(a =>
+        name === 'anyingzhuizong'
+          ? a.type === 'switch-pet'
+          : a.type === 'use-skill' && before.target.skills!.some(s => s.id === a.skill && s.baseId === 'skill_qili'),
+      )
+      assert(action)
+      await system.submitAction(action)
+      const after = await view()
+      assert.deepEqual(casts, [before.skill])
+      assert.equal(after.target.marks.find(m => m.baseId === pursuit)?.stack ?? 0, expected, name)
+      if (name === 'anyingzhuizong') {
+        assert.notEqual(after.target.id, before.target.id)
+        assert.equal(after.skill, 'expedition-phantom:skill_shenanqixing')
+      }
+      if (name === 'jingxianghongmo') {
+        assert.equal(after.pet.marks.find(m => m.baseId === hooks)?.stack, 2)
+        assert.notEqual(after.skill, before.skill)
+      }
+      if (name === 'shenanqixing') assert(!after.pet.marks.some(m => m.baseId === hooks))
+    } finally {
+      await system.cleanup()
+      host.endSession()
+    }
+  }
 }
 
 // Exercise a real crossing, not just the half-health openings above. A lethal

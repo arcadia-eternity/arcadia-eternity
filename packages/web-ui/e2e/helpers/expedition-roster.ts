@@ -313,3 +313,55 @@ export async function stageFullTeamEventRecruitment() {
     await env.close()
   }
 }
+
+// Stage the accepted invitation, retaining its real booking and battle seed.
+export async function stageShadowTrial() {
+  const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
+  const { grow, loadout } = await import('../../../expedition/src/world/roster')
+  const { regionalTrial } = await import('../../../expedition/src/world/regionalTrial')
+  const { exits } = await import('../../../expedition/src/world/schedule')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'guardian-later-0'
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    const path: string[] = []
+    while (path.length < 3) {
+      const next = exits(content.world!, seed, path)
+      path.push(next.includes('shadow') ? 'shadow' : next[0])
+    }
+    const trialPlan = regionalTrial(content, c.run, path)!.plan
+    while (c.run.wins < trialPlan.battle) c.run = grow(content, { ...c.run, wins: c.run.wins + 1 })
+    c.run = {
+      ...c.run,
+      path,
+      trialPlan,
+      wins: trialPlan.at,
+      eventPace: { gap: 0, history: ['story', 'story', 'story', 'story'] },
+    }
+    for (const member of c.run.team) {
+      if (member.species === 'pet_dilante') member.partnerGems = { survival: 1, berserk: 1 }
+      member.skills = loadout(content.index, member.species, member.level, true)
+      member.ivs = individualValueSpread(31)
+      const base = content.index.getSpecies(member.species).baseStats
+      member.evs[base.atk > base.spa ? 'atk' : 'spa'] = 252
+      member.evs.spe = 252
+      member.evs.hp = 6
+    }
+    const road = roadWindow(content, c)
+    road.actions.execute(road.choose('track'))
+    const tracked = road.actions.checkpoint.state
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, {
+      ...tracked,
+      run: { ...tracked.run, wins: trialPlan.battle },
+    })
+  } finally {
+    await env.close()
+  }
+}

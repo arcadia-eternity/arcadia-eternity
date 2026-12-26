@@ -43,6 +43,8 @@ import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import StageObjective from './StageObjective.vue'
+import RoadVignette from './RoadVignette.vue'
+import { eventScene } from './roadScene'
 import CaptureDock from './CaptureDock.vue'
 import type { ExpeditionEnvironment } from './environment'
 
@@ -92,6 +94,11 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const shadowTrial =
+  departure.run.phase.kind === 'battle' &&
+  departure.run.trialBooking?.id === 'trace-shadow' &&
+  departure.run.trialBooking.stages[0].at === departure.run.wins
+const farewell = ref(shadowTrial)
 const friendlyName =
   departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
     ? departure.run.phase.encounter.id
@@ -120,6 +127,10 @@ const boss = computed(() => {
     store.opponent.rage,
     store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
   )
+})
+const shadowForecast = computed(() => {
+  if (!shadowTrial || store.waitingForResponse || !store.availableActions.some(a => a.type === 'use-skill')) return
+  return boss.value
 })
 provide(battleMarkPresentation, id => {
   const mark = trialMarks.find(m => m.id === id)
@@ -277,6 +288,17 @@ onBeforeUnmount(() => {
 <template>
   <DefineOutcome>
     <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
+    <RoadVignette
+      v-else-if="farewell && save.campaign.run?.phase.kind === 'recruit'"
+      class="guide-farewell"
+      :scene="eventScene('trace-shadow', save.campaign.run.phase.target.species, '能源之潮')"
+      title="能源之潮"
+      text="最后一枚影钩落进水里。「奇怪。明明是我在给你带路，怎么走着走着，倒成了我跟着你？」它低头看了看你的影子。「里面还挺宽敞的。」"
+      fullscreen
+      interactive
+    >
+      <button class="battle-control" @click="farewell = false">继续</button>
+    </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
       :busy="busy"
@@ -349,13 +371,24 @@ onBeforeUnmount(() => {
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" />
+    <StageObjective :run="departure.run" :forecast="shadowForecast" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 </template>
 <style scoped>
+.guide-farewell {
+  font-size: 26px;
+}
+.guide-farewell button {
+  margin-top: 0.6em;
+  padding: 0.4em 1.5em;
+  font-size: inherit;
+}
+.battle-portrait .guide-farewell {
+  font-size: 16px;
+}
 .capture-badge {
   position: absolute;
   right: 0;

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Aim } from '@element-plus/icons-vue'
 import type { Run } from '@arcadia-eternity/expedition'
 import { objectiveText } from './roadScene'
-const props = defineProps<{ run: Run }>()
+const props = defineProps<{ run: Run; forecast?: { field?: string; intent?: string } }>()
 const label = computed(() => {
   const stage = props.run.contract?.stages.find(s => s.at === props.run.wins)
   return objectiveText(props.run, stage?.objective)
@@ -11,6 +11,10 @@ const label = computed(() => {
 </script>
 <template>
   <aside v-if="label" class="stage-objective" role="status"><Aim />{{ label }}</aside>
+  <aside v-else-if="forecast?.intent" class="stage-objective forecast" role="status">
+    <span>{{ forecast.intent }}</span>
+    <small>{{ forecast.field }}</small>
+  </aside>
 </template>
 <style scoped>
 .stage-objective {
@@ -30,6 +34,26 @@ const label = computed(() => {
   padding: 5px 58px;
   font-weight: 800;
   text-align: center;
+}
+.stage-objective.forecast {
+  display: grid;
+  width: max-content;
+  max-width: 70%;
+  gap: 2px;
+  text-wrap: balance;
+}
+.forecast small {
+  color: var(--battle-text);
+  font-weight: 500;
+}
+.battle-portrait .stage-objective.forecast {
+  top: calc(var(--header-height) + var(--status-height));
+  max-width: 96%;
+  font-size: 13px;
+  padding: 4px 12px;
+}
+.battle-portrait:has(.battle-hud__marks) .stage-objective.forecast {
+  top: calc(var(--header-height) + var(--status-height) + 36px);
 }
 .stage-objective svg {
   width: 1.2em;
