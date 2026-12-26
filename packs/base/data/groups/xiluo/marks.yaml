@@ -32,6 +32,6 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_deal_60_fixed_damage_30_percent_per_attack_hit

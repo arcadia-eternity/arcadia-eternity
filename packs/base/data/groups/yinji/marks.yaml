@@ -22,7 +22,7 @@
 - id: mark_fangong
   config:
     duration: 3
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: false
   effect:

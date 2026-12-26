@@ -10,7 +10,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_next_attack_damage_increase_50_percent_sure_hit
 - id: mark_lingqiao

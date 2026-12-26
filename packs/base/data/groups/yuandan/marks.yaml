@@ -26,7 +26,7 @@
     maxStacks: 1
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_cap_attack_damage_at_100
 - id: mark_ability_dianji

@@ -1,4 +1,12 @@
-import { addMark, AddMarkContext, EffectContext, EffectTrigger, TurnContext } from '@arcadia-eternity/battle/engine'
+import {
+  addMark,
+  AddMarkContext,
+  EffectContext,
+  EffectTrigger,
+  SwitchPetContext,
+  SwitchPetPhase,
+  TurnContext,
+} from '@arcadia-eternity/battle/engine'
 import { expect, it, vi } from 'vitest'
 import { officialMark, petBattle, waitTurn } from './original-pet-battle'
 
@@ -38,6 +46,31 @@ it('reduces the cost of both rage buffs and applies their independent end-of-rou
   owner.currentRage = 0
   waitTurn(battle)
   expect(owner.currentRage).toBe(25 + owner.activePet.stat.ragePerTurn)
+})
+
+it('原始怒火在后备不回怒，换回后按剩余回合继续生效', () => {
+  const { battle, owner, use } = petBattle('pet_leijinnade', ['skill_yuanshinuhuo'], undefined, undefined, [
+    { species: 'pet_dilan', skills: ['skill_paida'] },
+  ])
+  const self = owner.activePet
+  const remaining = () => self.marks.find(mark => mark.baseId === 'mark_yuanshinuhuo' && mark.isActive)?.duration
+  const switchTo = (index: number) => {
+    const swap = new SwitchPetContext(new TurnContext(battle), owner, owner.team[index]!)
+    expect(battle.phaseManager.run(new SwitchPetPhase(swap)).success).toBe(true)
+  }
+  use('skill_yuanshinuhuo')
+  waitTurn(battle)
+  expect(remaining()).toBe(11)
+  switchTo(1)
+  owner.currentRage = 0
+  waitTurn(battle)
+  expect(owner.currentRage).toBe(owner.activePet.stat.ragePerTurn)
+  switchTo(0)
+  expect(remaining()).toBe(11)
+  owner.currentRage = 0
+  waitTurn(battle)
+  expect(owner.currentRage).toBe(self.stat.ragePerTurn + 10)
+  expect(remaining()).toBe(10)
 })
 
 it('疯狂乱打每次未命中独立判定，同次使用可多次强化', () => {

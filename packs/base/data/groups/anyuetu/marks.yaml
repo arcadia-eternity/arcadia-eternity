@@ -64,7 +64,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:
@@ -88,7 +88,7 @@
     stackStrategy: replace
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_boost_next_attack_50_and_halve_next_hit
 - id: mark_xinlingfanshe
@@ -99,7 +99,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:
@@ -112,6 +112,6 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_cap_next_attack_damage_at_125

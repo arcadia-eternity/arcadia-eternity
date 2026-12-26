@@ -81,7 +81,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:
@@ -94,7 +94,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:

@@ -51,7 +51,7 @@
     stackStrategy: replace
     maxStacks: 150
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     isShield: true
   tags:
     - shield
@@ -63,7 +63,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:

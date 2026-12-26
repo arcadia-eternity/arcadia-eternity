@@ -127,7 +127,7 @@ it('惯性连射只计自身速度强化，合金弹头累计对手不同能力�
   }
 })
 
-it('萨伦军火不叠加，快照恢复后仍然生效，换场清除且后备已有特性和纹章', async () => {
+it('萨伦军火不叠加，快照恢复和换场后仍对原持有者生效，后备已有特性和纹章', async () => {
   const { battle, use } = createPetBattle('pet_wuzhuangxiluo', [armed, critical], emblem, undefined, [
     { species: 'pet_xiluo', skills: ['skill_junhuo'], emblem },
   ])
@@ -161,9 +161,10 @@ it('萨伦军火不叠加，快照恢复后仍然生效，换场清除且后备�
     for (const pet of [player.team[1]!, self]) {
       const swap = new SwitchPetContext(new TurnContext(restored), player, pet)
       expect(restored.phaseManager.run(new SwitchPetPhase(swap)).success).toBe(true)
+      expect(active(self, 'mark_salunjunhuo').map(mark => mark.stack)).toEqual([1])
+      expect(active(player.team[1]!, 'mark_salunjunhuo')).toHaveLength(0)
     }
-    expect(active(self, 'mark_salunjunhuo')).toHaveLength(0)
-    expect(use(critical, player).critRate).toBe(self.stat.critRate)
+    expect(use(critical, player).critRate).toBe(self.stat.critRate + 60)
   } finally {
     await restored.cleanup()
   }

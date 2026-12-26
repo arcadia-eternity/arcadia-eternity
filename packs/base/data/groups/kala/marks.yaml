@@ -13,7 +13,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_chenmoyouxi
   effect:
     - effect_mark_deal_100_damage_to_owner_using_status_skill

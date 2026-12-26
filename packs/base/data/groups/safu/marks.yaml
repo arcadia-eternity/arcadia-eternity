@@ -6,7 +6,7 @@
     maxStacks: 1
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
     duration: 5
@@ -19,7 +19,7 @@
     maxStacks: 1
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_add_100_damage_to_next_attack_hit
 - id: mark_shitilieyan
@@ -29,7 +29,7 @@
     maxStacks: 1
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
     duration: 5
