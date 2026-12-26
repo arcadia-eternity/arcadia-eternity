@@ -1,5 +1,43 @@
 # Changelog
 
+## [7.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.3...arcadia-eternity-v7.15.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **base:** 加入伊达和伊鲁达并接入远征出发与蛋池 ([96897ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/96897ea195e57631b8c2d14ad62721b934223b0d))
+* **battle:** 支持公开印记计数和读取对手克制倍率 ([aea4c55](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4c55057732881d0e9fed8059469d3824ada7d))
+* **battle:** 支持环境配置的本地与联机双打及主副位战斗界面 ([#487](https://github.com/arcadia-eternity/arcadia-eternity/issues/487)) ([a43d3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a43d3e37f8a601081bdb03ef7228e49938b70db4))
+* **expedition:** add clipboard fallback for local save exports ([06e714d](https://github.com/arcadia-eternity/arcadia-eternity/commit/06e714d32b10dfb4cf84999bbd7fb5e600f0f4d4))
+* **expedition:** lock quality rerolls for shelf offers ([8787682](https://github.com/arcadia-eternity/arcadia-eternity/commit/878768281bbc23c516d8410148426d9339ce8d6f))
+* **expedition:** show party genders and let players select captured genders ([9fba6be](https://github.com/arcadia-eternity/arcadia-eternity/commit/9fba6be350492bcc35474b4f1464c92a1c177b16))
+* **expedition:** 完善影灵兽试炼的影钩连招、追踪结算与战斗预告 ([6de8d29](https://github.com/arcadia-eternity/arcadia-eternity/commit/6de8d29bc6b417a6f0be56a728d1097a1b229b1c))
+* **expedition:** 将影灵兽移至暗影氏族试炼并兼容旧入侵委托 ([a8df5d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a8df5d3d23d3c5763c8084c2d9828e9e6455d4b2))
+* **expedition:** 按进化分支继承伊特隐技并调整精元权重 ([bb93d42](https://github.com/arcadia-eternity/arcadia-eternity/commit/bb93d42dabffb9c2209ee61338138af7989ab3d7))
+* **expedition:** 用独立名单控制基础包和社区包的可用精灵形态 ([2e3b91b](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e3b91bc2bdcea59b06b90aa8961bd69f368d507))
+* **expedition:** 补齐伊鲁达四个隐藏技能的解锁条件 ([ff9c5ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/ff9c5ef337df0a1d58d7e5c46cee2ef97021139e))
+* **web-ui:** 为灯泡和远征添加调试信息导出 ([8886181](https://github.com/arcadia-eternity/arcadia-eternity/commit/88861817888141c50a7634cd6747b55895e86c3b))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** preserve Lulu level evolution ([87ffc96](https://github.com/arcadia-eternity/arcadia-eternity/commit/87ffc9641e9db9660c05929cbf695871414dbed0))
+* **expedition:** require a warm heart to recruit Lulu and clarify hourglass rewards ([9c6446f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c6446fee7ee2a5d9c6f61358971bbf7e479db40))
+* **expedition:** 将伊达和幽冥的初始出发费用上调至 4 费 ([c82735a](https://github.com/arcadia-eternity/arcadia-eternity/commit/c82735a2f1bbf4716278f0040d571d4644b869e4))
+* **expedition:** 补齐暗影氏族试炼的影月林场景 ([6177a1d](https://github.com/arcadia-eternity/arcadia-eternity/commit/6177a1d82fea1ca5e2cd57ca0a2fb800549d3b37))
+* **web:** 在图鉴和战斗中补充社区技能描述引用的印记 ([b2cb998](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2cb9988502f5461b706d46aba2a847e6f4f9d5b))
+
+
+### 📚 Documentation
+
+* describe Lulu recruitment and hourglass rewards ([28441d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/28441d69b3087d1748bc14d0351b0b158775bcdc))
+* **expedition:** 记录暗影氏族试炼和招募验收结果 ([459c55d](https://github.com/arcadia-eternity/arcadia-eternity/commit/459c55d907285a471c2cff84b3c5a044e0ae2015))
+* **expedition:** 说明分支隐技继承和精元孵化规则 ([b303d51](https://github.com/arcadia-eternity/arcadia-eternity/commit/b303d512de8b688a5d326c9cf33a7ddd07bfb331))
+* 明确复刻精灵时己方增益的换场保留规则 ([fc1fcbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc1fcbcb0a71dc52d7c41a97ff7d33fc98f2d04a))
+* 记录影灵兽试炼的分章战绩、出招统计与招募验收 ([73e1ee7](https://github.com/arcadia-eternity/arcadia-eternity/commit/73e1ee7726bebf8c82c6adb8e82a793ddab6ba3a))
+* 说明印记公开计数和实例存储的用法 ([196e404](https://github.com/arcadia-eternity/arcadia-eternity/commit/196e4047ef5e382b1a56865b523ddcbe668d31a1))
+* 说明双打怒气效果的目标与计时规则 ([ed567be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ed567be80d6bdee172b6f6630024118369c6ef24))
+
 ## [7.14.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.2...arcadia-eternity-v7.14.3) (2026-12-25)
 
 

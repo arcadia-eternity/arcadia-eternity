@@ -1,5 +1,22 @@
 # Changelog
 
+## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.4...data-pack-base-v7.5.0) (2026-12-26)
+
+
+### ✨ Features
+
+* **base:** 加入伊达和伊鲁达并接入远征出发与蛋池 ([96897ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/96897ea195e57631b8c2d14ad62721b934223b0d))
+* **base:** 加入武装昔洛进化链和萨伦军火联动 ([9c8a6de](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c8a6de29b46aacd5fc1271d4a054272bedb9fcc))
+* **base:** 补齐地震和异空间的本系伤害加成 ([7a305cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/7a305cb9a96d22cc5cfff2c6ae904efefeb7102b))
+* **battle:** 支持环境配置的本地与联机双打及主副位战斗界面 ([#487](https://github.com/arcadia-eternity/arcadia-eternity/issues/487)) ([a43d3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a43d3e37f8a601081bdb03ef7228e49938b70db4))
+
+
+### 🐛 Bug Fixes
+
+* **base:** 换场时为原持有者保留 123 项常规增益 ([f4113d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4113d16b16afdcfe3039e145efdcc802727464f))
+* **base:** 换场时保留多回合特殊增益和状态进度 ([e1a3830](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1a3830cfa3a014e9ebd7176349283d68da5da6c))
+* **battle:** 修正双打怒气的归属、目标与回合结算 ([fb1c655](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb1c655f77bd37853927476a320c7dad25f71fa9))
+
 ## [7.4.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.3...data-pack-base-v7.4.4) (2026-12-24)
 
 
