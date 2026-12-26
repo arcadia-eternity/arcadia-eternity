@@ -19,6 +19,7 @@ import {
   workRef,
   runtimeId,
   parseDraft,
+  limits,
   forkDraft,
   exportArchive,
   parseArchive,
@@ -312,6 +313,29 @@ it('validates namespace syntax, path IDs, reserved names and malformed manifests
   }
   expect(() => createDraft('constructor', '作品')).toThrow()
   expect(() => parseDraft({ ...createDraft('override', '作品'), overrides: { base: true } })).toThrow(/未知顶层字段/)
+})
+
+it('admits one native requirement per behavior and still checks every capability', async () => {
+  const draft = createDraft('many-effects', 'Many effects')
+  const allowedExports = Array.from({ length: limits.records }, (_, i) => `many-effects:effect-${i}`)
+  draft.requirements = allowedExports.map(exportId => ({ exportId, registryBuildId: host.build.registryBuildId }))
+  const release = await compileRelease(draft, '1.0.0', { ...host, allowedExports })
+  expect(release.requirements).toHaveLength(allowedExports.length)
+  await expect(
+    prepareWorkEnvironment({ ...host, allowedExports: allowedExports.slice(0, -1) }, [release]),
+  ).rejects.toMatchObject({
+    diagnostics: [expect.objectContaining({ code: 'UNTRUSTED_CAPABILITY', path: 'requirements' })],
+  })
+})
+
+it('rejects oversized capability, dependency and asset lists at their respective boundaries', () => {
+  for (const key of ['requirements', 'dependencies', 'assets'] as const) {
+    const limit = key === 'requirements' ? limits.records : limits.assets
+    const entries = Array.from({ length: limit + 1 }, () => ({}))
+    expect(() => parseDraft({ ...createDraft('too-large', 'Too large'), [key]: entries })).toThrow(
+      expect.objectContaining({ diagnostics: [expect.objectContaining({ code: 'LIMIT_EXCEEDED', path: key })] }),
+    )
+  }
 })
 
 it('locks explicit dependencies and rejects missing, conflicting and undeclared references', async () => {
