@@ -361,12 +361,11 @@ export const savedInvasion: RoadEvent = {
 }
 
 const gates = [
-  ['试炼之门', 'pet_luni', 'pet_tangni'],
-  ['勇士之门', 'pet_changbihou', 'pet_daerhou'],
-  ['竞技之门', 'pet_daimuchilunying', 'pet_chilunying'],
-  ['英雄之门', 'pet_daguan', 'pet_xiaojie'],
-  ['双子之门上', 'pet_kateluo', 'pet_kate'],
-  ['双子之门下', 'pet_kaluote', 'pet_kaluo'],
+  { name: '试炼之门', roster: ['pet_luni'], recruits: ['pet_tangni'] },
+  { name: '勇士之门', roster: ['pet_changbihou'], recruits: ['pet_daerhou'] },
+  { name: '竞技之门', roster: ['pet_daimuchilunying', 'pet_luni', 'pet_changbihou'], recruits: ['pet_chilunying'] },
+  { name: '英雄之门', roster: ['pet_daguan'], recruits: ['pet_xiaojie'] },
+  { name: '双子之门', roster: ['pet_kaluote', 'pet_kateluo'], recruits: ['pet_kaluo', 'pet_kate'] },
 ] as const
 const ingvar: RoadEvent = {
   id: 'ingvar',
@@ -374,33 +373,56 @@ const ingvar: RoadEvent = {
   group: 'challenge',
   once: 'ingvar',
   rare: true,
-  recruits: gates.map(([gate, , species]) => ({ species, source: '英格瓦要塞 · ' + gate })),
+  recruits: gates.flatMap(g => g.recruits.map(species => ({ species, source: '英格瓦要塞 · ' + g.name }))),
   offer(ctx) {
-    const { current, camp, world, rng } = ctx
-    const openSlots = storySlots(ctx)
+    const { current, camp, world, rng, openSlots } = ctx
     if (camp || !openSlots.length) return
     const healthy = current.run.team.filter(m => m.hp > 0)
-    const choices = gates.filter((_, i) => (i >= 4 ? openSlots.length >= 2 : i !== 2 || healthy.length >= 3))
-    const [selected, ...others] = rng.shuffle([...choices])
+    const choices = gates.filter(
+      g => healthy.length >= g.roster.length && (g.name !== '双子之门' || openSlots[0] === current.run.wins),
+    )
+    const [selected, ...others] = rng.shuffle(choices)
     type Gate = (typeof gates)[number]
-    const difficult = (gate: Gate) => gate === gates[2] || gate === gates[4] || gate === gates[5]
+    const difficult = (gate: Gate) => gate.roster.length > 1
     const second = others.find(g => difficult(g) !== difficult(selected)) ?? others[0]
-    function challenge([location, foe, recruit]: (typeof gates)[number], n: number): Stage {
-      const roster = location === '竞技之门' ? [foe, 'pet_luni', 'pet_changbihou'] : [foe]
-      return {
-        at: openSlots[n],
-        title: location.startsWith('双子') ? '西贡 · ' + location : location,
-        location,
-        roster,
-        recruit,
-        optional: n === 1,
-        detail: roster.map(world.name).join('、') + ' · 胜后招募' + world.name(recruit),
+    function enter(key: string, gate: Gate): EventOption {
+      const stage: Stage = {
+        at: openSlots[0],
+        title: gate.name,
+        location: gate.name,
+        roster: [...gate.roster],
+        recruit: gate.recruits[0],
+        detail: gate.roster.map(world.name).join('、') + ' · 胜后招募' + gate.recruits.map(world.name).join('、'),
       }
-    }
-    function enter(key: string, gate: Gate) {
-      const stages = [challenge(gate, 0)]
-      if (gate === gates[4] || gate === gates[5]) stages.push(challenge(gate === gates[4] ? gates[5] : gates[4], 1))
-      return accept(key, gate[0], ...stages)
+      if (gate.name !== '双子之门') return accept(key, gate.name, stage)
+      // Only complete, ordered pairs are legal terminal actions. Keep the expedition order intact.
+      const options = healthy.flatMap(first =>
+        healthy
+          .filter(m => m !== first)
+          .map(second => {
+            const pair: [string, string] = [first.id, second.id]
+            return {
+              ...accept(pair.join('/'), first.name + '、' + second.name, {
+                ...stage,
+                form: 'fixed',
+                twinGate: { pair, secondRecruit: gate.recruits[1] },
+              }),
+              pair,
+            }
+          }),
+      )
+      return {
+        key: 'twins',
+        label: gate.name,
+        detail: '限两只双打 · ' + stage.detail,
+        apply: keep,
+        next: {
+          title: gate.name,
+          cast: gate.roster,
+          text: '卡罗特和卡特罗各按住一扇门。「挑两只精灵，跟我们打一场！」\n双打无替补。战败后体力不变，远征继续。',
+          options: [...options, { key: 'back', label: '重选门印', returnToRoot: true, apply: keep }],
+        },
+      }
     }
     return {
       title: '英格瓦要塞',

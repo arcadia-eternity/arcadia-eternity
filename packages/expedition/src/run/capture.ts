@@ -7,7 +7,7 @@ import { archiveJourney } from './history'
 import { identity } from './party'
 import { afterCapture, isWildDouble, standardLength, capsule, type Capsule, type Journey } from './state'
 import { encounterFor, joiningMember } from '../world/roster'
-import { due } from '../world/contracts'
+import { due, promisedMember } from '../world/contracts'
 
 import { capsuleSupply } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export { capsuleSupply }
@@ -175,6 +175,13 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
       if (phase.kind !== 'recruit') throw Error('No recruit')
       const run = placePartner(content, c.run, phase.target, choice)
       if (phase.gift) return { ...c, run: { ...run, phase: { kind: 'road' } } }
+      // The first decision, including keeping the old team, always leads to the other twin.
+      const previous = { ...run, wins: run.wins - 1 }
+      const stage = due(previous)
+      if (stage?.twinGate && phase.target.species === stage.recruit) {
+        const second = promisedMember(content, previous, 'second')!
+        return recordCapture(content, { ...c, run }, second, 0)
+      }
       return archiveJourney({ ...c, run: { ...run, phase: afterCapture(run) } })
     },
     {
@@ -183,11 +190,11 @@ export function captureWindow(content: ExpeditionContent, c: Journey) {
         (key === 'keep' || (key === 'append' && c.run.team.length < 6) || c.run.team.some(m => m.id === key)),
     },
   )
-  const window = identity(content.revision, c.run.seed, c.run.serial, c.run.wins, 'capture')
+  const window = identity(content.revision, c.run.seed, c.run.serial, c.run.wins, 'capture', p.target.id)
   const actions = openActionWindow(
     { window, sequence, state: c },
     [throwBall, pass, recruit],
-    s => !['capture', 'recruit'].includes(s.run.phase.kind),
+    ({ run: { phase } }) => (phase.kind !== 'capture' && phase.kind !== 'recruit') || phase.target.id !== p.target.id,
   )
   return { actions, throwBall, pass, recruit }
 }

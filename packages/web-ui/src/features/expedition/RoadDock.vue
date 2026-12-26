@@ -20,6 +20,7 @@ import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScen
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
+import TwinGateParty from './TwinGateParty.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -39,6 +40,7 @@ const road = computed(() => roadWindow(props.content, props.current, forcedEvent
 const reveal = computed(() => road.value.revealEnemies)
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.merchant ?? road.value.event)
+const pickingPair = computed(() => event.value?.options.some(o => o.pair))
 const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
 const contract = computed(() => road.value.contract)
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
@@ -373,6 +375,7 @@ function dismissBubble(key: string) {
             fullscreen
             show-options-immediately
             class="event"
+            :class="{ 'picking-pair': pickingPair }"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
             :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
@@ -390,7 +393,8 @@ function dismissBubble(key: string) {
                 {{ objectiveText(run, contract.stage.objective) }}
               </strong>
             </template>
-            <div :key="chipOwner" class="exp-options">
+            <TwinGateParty v-if="pickingPair" :run="run" :options="event.options" @choose="act(eventAction($event))" />
+            <div v-else :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
                 <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
                 {{ event.id === 'camp' ? '返回营地选项' : '返回奖品选项' }}
@@ -806,6 +810,20 @@ svg {
 .event .exp-options {
   margin-top: 0.65em;
   gap: 8px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .event.picking-pair {
+    grid-template-rows: minmax(48px, 1fr) auto;
+  }
+  .event.picking-pair :deep(.portraits) {
+    min-height: 0;
+  }
+  .event.picking-pair :deep(.dialogue) {
+    padding: 6px 12px;
+  }
+  .event.picking-pair :deep(.dialogue-copy) {
+    padding: 8px 12px;
+  }
 }
 .event button {
   flex: 1 0 auto;

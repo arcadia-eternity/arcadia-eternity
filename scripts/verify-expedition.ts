@@ -307,7 +307,6 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     }
     const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
     if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
-    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
     if (n >= 57) console.log('Reserve', c.run.coins, 'coins', c.run.team.map(m => m.name).join('/'))
     if (n === 60) assert.equal(content.index.getSpecies(e.enemies[0].species).num, boss)
     console.log(
@@ -318,7 +317,17 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       e.enemies.map(m => m.name).join('/'),
       c.run.team.map(m => m.level + '@' + Math.round(m.hp * 100)).join(' '),
     )
+    const before = c
     c = roundTrip(content, await fight(host, content, c))
+    if (due(before.run)?.twinGate && c.run.visit?.choice === 'lost') {
+      assert.equal(c.run.wins, before.run.wins)
+      assert.equal(c.run.phase.kind, 'road')
+      assert.deepEqual(c.run.team, before.run.team)
+      assert.deepEqual(c.profile, before.profile)
+      assert.deepEqual(roadWindow(content, c).offers[0].stop, originallyScheduled)
+      continue
+    }
+    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
     assert.equal(c.run.wins, n, 'Defeat at ' + seed + ' battle ' + n)
     while (c.run.phase.kind === 'capture' || c.run.phase.kind === 'recruit') {
       const capture = captureWindow(content, c)

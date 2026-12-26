@@ -112,7 +112,8 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     const stage = due(previous)
     if (stage) {
       if (wildPair) throw Error('Invalid reserved recruit')
-      const promised = promisedMember(content, previous)
+      const second = stage.twinGate?.secondRecruit === phase.target.species
+      const promised = promisedMember(content, previous, second ? 'second' : 'first')
       const valid = stage.wild
         ? phase.kind === 'capture'
           ? !phase.hidden

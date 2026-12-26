@@ -5,6 +5,7 @@ import {
   journey,
   openingMember,
   roadWindow,
+  twinGateTeam,
   type Campaign,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
@@ -29,7 +30,8 @@ export function useVoyageMedia(
       preview.stop()
       return
     }
-    const lead = openingMember(run)
+    const pair = twinGateTeam(run)
+    const lead = pair?.[0] ?? openingMember(run)
     if (!lead) {
       preview.stop()
       return
@@ -43,7 +45,8 @@ export function useVoyageMedia(
     if (run.phase.kind === 'battle') {
       const { encounter } = run.phase
       species.add(encounter.enemies[0].species)
-      if (encounter.ally || isWildDouble(encounter)) addPair(encounter.enemies[1].species, encounter.ally?.species)
+      if (pair || encounter.ally || isWildDouble(encounter))
+        addPair(encounter.enemies[1].species, pair?.[1].species ?? encounter.ally?.species)
     } else {
       for (const { stop } of roadWindow(content, journey(campaign)).offers) {
         species.add(stop.roster[0])

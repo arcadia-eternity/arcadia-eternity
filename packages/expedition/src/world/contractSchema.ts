@@ -20,6 +20,12 @@ export const stage = z.strictObject({
   form: z.enum(['natural', 'fixed']).optional(),
   moves: skills.optional(),
   recruit: id.optional(),
+  twinGate: z
+    .strictObject({
+      pair: z.tuple([z.nanoid(), z.nanoid()]).refine(([first, second]) => first !== second),
+      secondRecruit: id,
+    })
+    .optional(),
   recruitMoves: skills.optional(),
   recruitHidden: id.optional(),
   wild: z.boolean().optional(),

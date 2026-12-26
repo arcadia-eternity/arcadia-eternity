@@ -13,6 +13,7 @@ import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, s
 import {
   standardLength,
   journeyBattleInput,
+  twinGateTeam,
   bossStatus,
   expeditionBackground,
   internalPetMarks,
@@ -99,6 +100,7 @@ const shadowTrial =
 const farewell = ref(shadowTrial)
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
 const ally = encounter?.ally
+const twinGate = !!encounter && !!twinGateTeam(departure.run)
 const friendlyName = encounter && (encounter.loaners || encounter.ally) ? encounter.id : undefined
 const eventLoss = ref('')
 const lossNotice = ref<HTMLElement>()
@@ -214,7 +216,9 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (previous.campaign.run?.phase.kind === 'battle') {
-      if (ally && updated.run.visit?.choice === 'lost') {
+      if (twinGate && updated.run.visit?.choice === 'lost') {
+        eventLoss.value = '双子之门挑战未通过'
+      } else if (ally && updated.run.visit?.choice === 'lost') {
         const fell = store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
         eventLoss.value = fell ? ally.name + '倒下了，事件失败' : '已退出「' + friendlyName + '」'
       }

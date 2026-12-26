@@ -310,6 +310,7 @@ const pageActors = new Map([
 ])
 
 export function eventScene(id: string, speaker?: string, location?: string, region?: string, page?: string): Scenery {
+  if (id === 'ingvar' && page === 'twins') return { backdrop: 'bg:ingvar' }
   const scene =
     regionalEventScene(id, region) ??
     events.get(id) ??

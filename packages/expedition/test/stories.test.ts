@@ -37,7 +37,7 @@ import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
 import { loadout } from '../src/world/roster'
-import { openSlots, promisedMember } from '../src/world/contracts'
+import { openSlots, promisedMember, reserve } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
 
 const regions = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
@@ -416,67 +416,203 @@ it('makes the bounty an exclusive choice between hatching and a non-shiny hidden
   expect(recruit.profile.collection[f.id].shiny).toBeFalsy()
 })
 
-it('offers four gates and both twin orders on a fresh profile without committing a missing second slot', () => {
+it('offers one Twin Gate on a single open slot, only with two healthy members', () => {
   const { c } = sample('ingvar', 'grass')
   const gate = event('ingvar')
-  const campaign = standardCampaign(content, 'profile')
-  const team = launch(
-    content,
-    campaign,
-    c.run.seed,
-    ['dilan', 'xiuxiu', 'laao'].map(k => starterOptions(content, campaign.profile, k).choice),
-  ).run.team
-  c.run.team = team
-  c.run.lead = team[0].id
+  const team = [c.run.team[0], healthyReserve(content, c), { ...c.run.team[0], id: identity('third') }]
   const seen = new Set<string>()
-  for (let i = 0; i < 80; i++) {
-    const ctx: EventContext = {
-      current: c,
-      content,
-      region: 'grass',
-      chapter: 0,
-      camp: false,
-      rng: new GameRng('gate' + i),
-      openSlots: openSlots(content.world!, c.run),
-      world: content.world!,
+  for (const count of [1, 2, 3]) {
+    c.run.team = team.map((m, i) => ({ ...m, hp: Number(i < count) }))
+    for (let i = 0; i < 60; i++) {
+      const ctx: EventContext = {
+        current: c,
+        content,
+        region: 'grass',
+        chapter: 0,
+        camp: false,
+        rng: new GameRng('gate' + i),
+        openSlots: [c.run.wins],
+        world: content.world!,
+      }
+      const gates = gate.offer(ctx)!.options.slice(0, 2)
+      expect(gates[0].label).not.toBe(gates[1].label)
+      expect(gates.filter(o => o.key === 'twins' || o.label === '竞技之门')).toHaveLength(count > 1 ? 1 : 0)
+      expect(gates.some(o => o.key === 'twins')).toBe(
+        count === 2 || (count === 3 && !gates.some(o => o.label === '竞技之门')),
+      )
+      for (const option of gates) {
+        seen.add(option.label)
+        if (option.key === 'twins') {
+          const pairs = option.next!.options.filter(o => o.pair)
+          expect(pairs).toHaveLength(count * (count - 1))
+          for (const o of pairs) {
+            expect(o.contract!.stages).toHaveLength(1)
+            expect(o.contract!.stages[0]).toMatchObject({
+              at: c.run.wins,
+              form: 'fixed',
+              roster: ['pet_kaluote', 'pet_kateluo'],
+              recruit: 'pet_kaluo',
+              twinGate: { pair: o.pair, secondRecruit: 'pet_kate' },
+            })
+          }
+        } else expect(option.contract!.stages).toHaveLength(1)
+      }
     }
-    const offer = gate.offer(ctx)!
-    const stages = offer.options[0].contract!.stages
-    const alternate = offer.options.find(o => o.key === 'flank')!.contract!.stages
-    expect(alternate[0].recruit).not.toBe(stages[0].recruit)
-    expect([stages, alternate].filter(line => line.length > 1 || line[0].roster.length > 1)).toHaveLength(1)
-    seen.add(stages[0].recruit!)
-    if (stages.length > 1) {
-      expect(stages[1].optional).toBe(true)
-      expect(new Set(stages.map(s => s.recruit))).toEqual(new Set(['pet_kate', 'pet_kaluo']))
-    }
-    expect(gate.offer({ ...ctx, openSlots: [2] })!.options[0].contract!.stages).toHaveLength(1)
   }
-  expect(seen).toEqual(new Set(['pet_tangni', 'pet_daerhou', 'pet_chilunying', 'pet_xiaojie', 'pet_kate', 'pet_kaluo']))
+  expect(seen).toEqual(new Set(['试炼之门', '勇士之门', '竞技之门', '英雄之门', '双子之门']))
 })
 
-it('keeps both independent Twin Gate recruits after resuming a second invitation', async () => {
-  const { c, game, choose, reload, win, travel } = sample('ingvar', 'grass', s => {
-    const road = roadWindow({ ...content, events: [event('ingvar')] }, s)
-    road.actions.execute(road.choose('enter'))
-    return road.actions.checkpoint.state.run.contract?.stages[1]?.at === s.run.wins + 2
+function twinGate(full = false) {
+  const game = { ...content, events: [event('ingvar')] }
+  const sampleGate = sample('ingvar', 'grass', c => {
+    const team = launch(
+      game,
+      standardCampaign(game, 'profile'),
+      c.run.seed,
+      ['dilan', 'xiuxiu', 'laao'].map(k => starterOptions(game, c.profile, k).choice),
+    ).run.team
+    c.run.team = team.map(m => ({ ...m, level: 100 }))
+    c.run.lead = team[0].id
+    c.run.team.push({ ...c.run.team[0], id: identity('fainted'), hp: 0 })
+    if (full)
+      while (c.run.team.length < 6) c.run.team.push({ ...c.run.team[0], id: identity('extra', c.run.team.length) })
+    return !!roadWindow(game, c).event?.options.some(o => o.key === 'twins')
   })
-  function join(s: Journey) {
-    const capture = captureWindow(game, s)
-    capture.actions.execute(capture.recruit('append'))
-    return reload(capture.actions.checkpoint.state)
+  const { c, choose } = sampleGate
+  const page = choose(c, 'twins')
+  const road = roadWindow(game, page)
+  const pair = [c.run.team[2].id, c.run.team[1].id]
+  const option = road.event!.options.find(o => o.pair?.[0] === pair[0] && o.pair[1] === pair[1])!
+  return { ...sampleGate, page, road, pair, option }
+}
+
+it('binds both doubles slots to the selected members and rejects incomplete or tampered pairs', () => {
+  const { c, game, page, road, pair, choose, option, reload } = twinGate()
+  expect(road.event!.cast).toEqual(['pet_kaluote', 'pet_kateluo'])
+  expect(choose(page, 'back')).toEqual(c)
+  expect(road.actions.canExecute(road.proceed(road.offers[0].key))).toBe(false)
+  for (const ids of [[pair[0]], [pair[0], pair[0]], [pair[1], c.run.team[3].id], [...pair, c.run.team[0].id]])
+    expect(road.actions.canExecute(road.choose(ids.join('/')))).toBe(false)
+  const start = choose(page, option.key)
+  const input = journeyBattleInput(game, start)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.alliedPet).toBeUndefined()
+  expect(input.players[0]).toMatchObject({ team: pair.map(id => ({ id })) })
+  expect(input.players[1]).toMatchObject({ team: [{ species: 'pet_kaluote' }, { species: 'pet_kateluo' }] })
+  expect(Object.values(input.options?.opening?.players ?? {})).toMatchObject([{ activePet: pair[0] }])
+  expect(canThrowCapsule(game, start)).toBe(false)
+  expect(start.run.team).toEqual(c.run.team)
+  expect(journeyBattleInput(game, reload(start))).toEqual(input)
+  const unavailable = structuredClone(start)
+  unavailable.run.team[2].hp = 0
+  expect(() => reload(unavailable)).toThrow('Invalid Twin Gate challenge')
+  start.run.contract!.stages[0].twinGate!.pair.reverse()
+  expect(() => reload(start)).toThrow('Invalid event contract')
+})
+
+it.each([false, true])('wins a single Twin Gate match and resumes both recruitment decisions (full %s)', async full => {
+  const { c, game, choose, reload, win, page, pair, option } = twinGate(full)
+  const won = await win(choose(page, option.key))
+  expect(won.run.previousLead).toBe(pair[0])
+  expect(Object.keys(won.run.statistics!.fighters!).sort()).toEqual([...pair].sort())
+  expect(won.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_kaluo' } })
+  const first = captureWindow(game, won)
+  const action = first.recruit(full ? 'keep' : 'append')
+  first.actions.execute(action)
+  const next = reload(first.actions.checkpoint.state)
+  expect(next.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_kate' } })
+  const second = captureWindow(game, next)
+  expect(first.actions.canExecute(action)).toBe(false)
+  expect(() => second.actions.replay(first.actions.records[0])).toThrow('Unexpected action window or sequence')
+  second.actions.execute(second.recruit(full ? c.run.team[3].id : 'append'))
+  const result = reload(second.actions.checkpoint.state)
+  expect(result.run.phase.kind).toBe('reward')
+  expect(result.run.wins).toBe(c.run.wins + 1)
+  expect(result.profile.collection.kaluo.captured).toBe(1)
+  expect(result.profile.collection.kate.captured).toBe(1)
+  if (full) {
+    expect(result.run.team[3].species).toBe('pet_kate')
+    expect(result.run.team.some(m => m.species === 'pet_kaluo')).toBe(false)
+  } else expect(result.run.team.slice(-2).map(m => m.species)).toEqual(['pet_kaluo', 'pet_kate'])
+})
+
+it('returns to the same route when the selected pair falls, even with a healthy reserve', async () => {
+  const { game, page, choose, option, reload, pair } = twinGate()
+  for (const m of page.run.team)
+    if (pair.includes(m.id)) {
+      m.hp = 0.001
+      m.level = 5
+      m.skills = ['skill_jiasu']
+    }
+  page.run.nextRage = 30
+  const stop = roadWindow(game, page).offers[0].stop
+  const start = choose(page, option.key)
+  const battle = createHostBattle(catalog, journeyBattleInput(game, start))
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, system)
+  try {
+    await system.ready()
+    for (let n = 0; n < 32; n++) {
+      await system.waitForPendingDecision()
+      if (battle.status === BattleStatus.Ended) break
+      await system.submitAction(chooseAction(battle.playerA, battlePolicies.offensive))
+    }
+    expect(battle.playerA.team.map(m => m.currentHp)).toEqual([0, 0])
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.profile).toEqual(page.profile)
+    expect(lost.run).toMatchObject({ wins: page.run.wins, team: page.run.team, nextRage: 30, phase: { kind: 'road' } })
+    expect(lost.run.contract).toBeUndefined()
+    const next = roadWindow(game, lost)
+    expect(next.event).toBeUndefined()
+    expect(next.offers[0].stop).toEqual(stop)
+    next.actions.execute(next.proceed(next.offers[0].key))
+    expect(reload(next.actions.checkpoint.state).run.phase).toMatchObject({
+      kind: 'battle',
+      encounter: { kind: 'wild' },
+    })
+  } finally {
+    observer.dispose()
+    await system.cleanup()
   }
-  const first = join(await win(choose(c, 'enter')))
-  const reward = marketWindow(game, first)
-  reward.actions.execute(reward.pass())
-  const next = await travel(reload(reward.actions.checkpoint.state))
-  const decline = choose(next, 'decline')
-  expect(decline.run.team).toEqual(next.run.team)
-  expect(decline.run.team.map(m => m.id)).toEqual(first.run.team.map(m => m.id))
-  expect(decline.run.contract).toBeUndefined()
-  const both = join(await win(choose(next, 'accept')))
-  expect(both.run.wins).toBe(c.run.wins + 3)
-  expect(new Set(both.run.team.slice(1).map(m => m.species))).toEqual(new Set(['pet_kate', 'pet_kaluo']))
+})
+
+it('honors the second single invitation already booked in an old Twin Gate save', async () => {
+  const { c, game, choose, reload, win } = sample('ingvar', 'grass', s => openSlots(content.world!, s.run).length >= 2)
+  const [first, second] = openSlots(game.world!, c.run)
+  const contract = reserve(c.run, 'ingvar', 'enter', {
+    stages: [
+      {
+        at: first,
+        title: '西贡 · 双子之门上',
+        location: '双子之门上',
+        roster: ['pet_kateluo'],
+        recruit: 'pet_kate',
+        detail: '卡特罗',
+      },
+      {
+        at: second,
+        title: '西贡 · 双子之门下',
+        location: '双子之门下',
+        roster: ['pet_kaluote'],
+        recruit: 'pet_kaluo',
+        detail: '卡罗特',
+        optional: true,
+      },
+    ],
+  })
+  const saved = reload({
+    ...c,
+    run: { ...c.run, wins: second, contract, seenEvents: ['ingvar'], spentInvites: ['ingvar'] },
+  })
+  expect(choose(saved, 'decline').run.contract).toBeUndefined()
+  const start = choose(saved, 'accept')
+  expect(journeyBattleInput(game, start).options?.format).not.toBe('doubles')
+  const won = await win(start)
+  expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_kaluo' } })
+  const capture = captureWindow(game, won)
+  capture.actions.execute(capture.recruit('append'))
+  expect(reload(capture.actions.checkpoint.state).run.phase.kind).toBe('reward')
 })
 
 it('checks actual skill use for the two-element egg challenge', async () => {

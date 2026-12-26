@@ -18,9 +18,17 @@ import { chapterFor, schedule, type Stop } from './schedule'
 
 export interface EventOption {
   // Intermediate choices only navigate. Effects run once, on the terminal choice.
-  next?: { text: string; options: EventOption[]; speaker?: string; title?: string; location?: string }
+  next?: {
+    text: string
+    options: EventOption[]
+    speaker?: string
+    title?: string
+    location?: string
+    cast?: readonly string[]
+  }
   returnToRoot?: boolean
   chip?: { member: string; species: string }
+  pair?: [string, string]
   disabled?: boolean
   contract?: Booking
   key: string

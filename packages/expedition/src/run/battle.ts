@@ -1,5 +1,5 @@
 import { battleStatistics } from './statistics'
-import { due, resolveContract, promisedMember } from '../world/contracts'
+import { due, resolveContract, promisedMember, twinGateTeam } from '../world/contracts'
 import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
@@ -39,7 +39,16 @@ import {
 export { enterBattle } from './state'
 function ticket(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No battle to settle')
-  return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
+  const pair = due(run)?.twinGate?.pair
+  return identity(
+    'battle',
+    run.serial,
+    run.seed,
+    run.story,
+    run.wins,
+    JSON.stringify(run.phase.encounter),
+    ...(pair ?? []),
+  )
 }
 
 function fighter({
@@ -105,13 +114,14 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     }
   }
   const bonuses = content?.rewards.benefits(run)
-  const lead = openingMember(run)?.id
+  const pair = twinGateTeam(run)
+  const lead = pair?.[0].id ?? openingMember(run)?.id
   if (!lead) throw Error('No survivors')
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
-  const doubles = isWildDouble(encounter)
-  const team = doubles ? run.team.filter(m => m.hp > 0) : run.team
+  const doubles = !!pair || isWildDouble(encounter)
+  const team = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
   const enemies = encounter.enemies
   const policy =
     run.themedTrainers === 2
@@ -252,7 +262,8 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     throw Error('Invalid battle result')
   const team = new Map(side.team.map(m => [String(m.id), m]))
   const doubles = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter)
-  const expected = doubles ? run.team.filter(m => m.hp > 0) : run.team
+  const pair = twinGateTeam(run)
+  const expected = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
   if (team.size !== side.team.length || team.size !== expected.length) throw Error('Participant mismatch')
   const members = run.team.map(m => {
     if (!expected.includes(m)) return m
@@ -268,11 +279,11 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       throw Error('Invalid battle HP')
     return { ...m, hp: result.currentHp / result.maxHp }
   })
-  if (winner === player && !members.some(m => m.hp > 0)) throw Error('No survivors')
+  if (winner === player && !side.team.some(m => m.currentHp > 0)) throw Error('No survivors')
   return reconcileCapsules(
     {
       ...run,
-      previousLead: openingMember(run)?.id,
+      previousLead: pair?.[0].id ?? openingMember(run)?.id,
       nextRage: undefined,
       nextRageCost: undefined,
       tailwind: undefined,
@@ -294,7 +305,9 @@ export function observeBattle(
   let winner: string | null | undefined
   let settled = false
   const friendly = run.phase.kind === 'battle' && friendlyTeam(run, run.phase.encounter)
-  const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content)
+  const evidence = friendly
+    ? { observe: () => {}, snapshot: () => [] }
+    : observeEvidence(run, content, twinGateTeam(run))
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
@@ -329,6 +342,16 @@ export function observeBattle(
         return { campaign: { ...c, run }, hatched: [] }
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
+      if (due(c.run)?.twinGate && winner !== identity(key, 'player')) {
+        // The gate closes, but the scheduled encounter and pre-challenge party are still available.
+        const run: Run = {
+          ...c.run,
+          contract: undefined,
+          visit: { wins: c.run.wins, id: c.run.contract!.id, choice: 'lost' },
+          phase: { kind: 'road' },
+        }
+        return { campaign: { ...c, run }, hatched: [] }
+      }
       const facts = evidence.snapshot()
       const rival = state.players.find(p => p.id === identity(key, 'rival'))
       carried.statistics = battleStatistics(

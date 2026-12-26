@@ -10,7 +10,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { count, id } from '../profile/eggs'
-import { isWildDouble, type Run } from './state'
+import { isWildDouble, type Member, type Run } from './state'
 
 const record = z.strictObject({
   member: z.nanoid(),
@@ -73,7 +73,7 @@ export const evidence = z
 export type BattleEvidence = (z.infer<typeof record> & { spent?: Record<string, number> })[]
 
 // Only resolved engine events are counted. A hit reaching zero HP is not proof of a defeat.
-export function observeEvidence(run: Run, content?: ExpeditionContent) {
+export function observeEvidence(run: Run, content?: ExpeditionContent, lineup?: readonly Member[]) {
   const ailments = new Set(
     content?.index.marks.filter(m => m.tags?.some(t => t === 'status' || t === 'exceptional')).map(m => m.id),
   )
@@ -101,7 +101,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
     return row
   }
   const count = isWildDouble(run.phase.encounter) ? 2 : 1
-  const starters = run.team.filter(m => m.hp > 0).slice(0, count)
+  const starters = lineup ?? run.team.filter(m => m.hp > 0).slice(0, count)
   for (const starter of starters) member(starter.id)
   function observe(message: BattleMessage) {
     const delta = message.stateDelta
