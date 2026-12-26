@@ -212,6 +212,7 @@ const events = new Map<string, Scenery>([
   ['trace-wind', { place: maps.流离街 }],
   ['trace-bug', { place: maps.虫林小径 }],
   ['trace-psychic', { place: maps.超能广场, actor: npc.梵拉, mood: 'dusk' }],
+  ['trace-shadow', { place: maps.影月林, mood: 'dusk', prop: shadow }],
   ['kitchen', { place: kitchen, actor: chef, prop: dish }],
   ['false-guardian', { place: maps.朽木桥, actor: npc.多罗, companions: [npc.巴蒂惊讶] }],
   ['sand-bottle', { place: track, species: 'pet_luboli', prop: sand }],

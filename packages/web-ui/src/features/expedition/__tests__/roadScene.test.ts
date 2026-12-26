@@ -134,6 +134,11 @@ it('resolves the standard encounters without requiring a generic fallback or con
   expect(eventScene('custom').place).toBeUndefined()
 })
 
+it('starts the shadow trial in 影月林 and follows the guide to 能源之潮', () => {
+  expect(eventScene('trace-shadow')).toMatchObject({ place: 'map-3847', prop: 'shadow' })
+  expect(eventScene('trace-shadow', phantom, '能源之潮')).toMatchObject({ place: 'tide', species: phantom })
+})
+
 it('shows conditions and choices only on the decision page and resets for the next scene', async () => {
   const wrapper = mount(RoadVignette, {
     props: { scene: {}, title: '微光湖畔', text: '湖边有人求援。', lines: ['留神影钩。'], interactive: true },
