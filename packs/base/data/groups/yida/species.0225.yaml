@@ -1,0 +1,108 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/species.schema.json
+# @metaType species
+# @version 1.0.0
+- id: pet_yida
+  num: 434
+  element: Fighting
+  baseStats:
+    hp: 90
+    atk: 121
+    def: 116
+    spa: 126
+    spd: 114
+    spe: 117
+  heightRange: [15, 20]
+  weightRange: [53, 56]
+  genderRatio: [0, 10]
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_chongjibo
+      level: 5
+      hidden: false
+    - skill_id: skill_jiaoyuezhili
+      level: 9
+      hidden: false
+    - skill_id: skill_yueyinzhixi
+      level: 13
+      hidden: false
+    - skill_id: skill_jiaoyuemianxi
+      level: 18
+      hidden: false
+    - skill_id: skill_liepozhan
+      level: 23
+      hidden: false
+  ability:
+    - mark_ability_mianxi
+  emblem:
+    - mark_emblem_baopu
+- id: pet_yiluda
+  num: 435
+  element: Fighting
+  baseStats:
+    hp: 182
+    atk: 166
+    def: 166
+    spa: 176
+    spd: 159
+    spe: 167
+  heightRange: [55, 60]
+  weightRange: [60, 65]
+  genderRatio: [0, 10]
+  learnable_skills:
+    - skill_id: skill_chongzhuang
+      level: 1
+      hidden: false
+    - skill_id: skill_chongjibo
+      level: 5
+      hidden: false
+    - skill_id: skill_jiaoyuezhili
+      level: 9
+      hidden: false
+    - skill_id: skill_yueyinzhixi
+      level: 13
+      hidden: false
+    - skill_id: skill_jiaoyuemianxi
+      level: 18
+      hidden: false
+    - skill_id: skill_liepozhan
+      level: 23
+      hidden: false
+    - skill_id: skill_yueshenchongci
+      level: 28
+      hidden: false
+    - skill_id: skill_xinyuetouchui
+      level: 33
+      hidden: false
+    - skill_id: skill_zhanyixilai
+      level: 38
+      hidden: false
+    - skill_id: skill_shengjieyueguang
+      level: 43
+      hidden: false
+    - skill_id: skill_yuezhijianglin
+      level: 48
+      hidden: false
+    - skill_id: skill_liepochong
+      level: 53
+      hidden: false
+    - skill_id: skill_liepozhanyuexi
+      level: 60
+      hidden: false
+    - skill_id: skill_yueyinbaoxi
+      level: 60
+      hidden: true
+    - skill_id: skill_cangmangjiaoyue
+      level: 60
+      hidden: true
+    - skill_id: skill_cangbaizhipu
+      level: 60
+      hidden: true
+    - skill_id: skill_xinyuedaji
+      level: 60
+      hidden: true
+  ability:
+    - mark_ability_mianxi
+  emblem:
+    - mark_emblem_baopu

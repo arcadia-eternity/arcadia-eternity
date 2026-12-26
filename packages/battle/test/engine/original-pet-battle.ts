@@ -65,8 +65,9 @@ export function createPetBattle(
     evs?: StatOutBattle
     individualValueMax: number
   },
-  reserves: { species: string; skills: string[] }[] = [],
+  reserves: { species: string; skills: string[]; emblem?: string }[] = [],
   opponentTeam = [{ species: 'pet_dilan', skills: ['skill_paida'] }],
+  options: { combineMultihitPower?: boolean } = {},
 ) {
   const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
   const defaults = { level: 100, nature: 'Hardy', evs: stats, ivs: stats }
@@ -96,6 +97,7 @@ export function createPetBattle(
   const battle = catalog.createBattle(owner, opponent, {
     individualValueMax: training?.individualValueMax,
     rngSeed: species,
+    combineMultihitPower: options.combineMultihitPower,
     timerConfig: { enabled: false },
   })
   battles.push(battle)

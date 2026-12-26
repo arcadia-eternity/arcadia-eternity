@@ -669,6 +669,10 @@ groups:
       - pet_youming
       - pet_chiyiyouming
       - pet_huanyiyouming
+  - id: yida
+    species:
+      - pet_yida
+      - pet_yiluda
   - id: hetong
     species:
       - pet_hetong
@@ -1519,6 +1523,10 @@ relations:
     to: pet_huanyiyouming
     kind: evolution
     level: 38
+  - from: pet_yida
+    to: pet_yiluda
+    kind: evolution
+    level: 28
   - from: pet_hetong
     to: pet_lvwenhetong
     kind: evolution

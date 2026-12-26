@@ -1024,6 +1024,12 @@ pet_chiyiyouming:
 pet_huanyiyouming:
   name: 幻翼幽冥
   description: 幻翼幽冥嗜血的本性使它每战胜一个对手就会变得更加强大
+pet_yida:
+  name: 伊达
+  description: 伊达能够遇强则强
+pet_yiluda:
+  name: 伊鲁达
+  description: 伊鲁达是克拉克随身的战斗精灵
 pet_hetong:
   name: 河童
   description: 传说中记载河童是一种古老的精灵

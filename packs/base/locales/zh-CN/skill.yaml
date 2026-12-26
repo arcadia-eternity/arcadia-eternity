@@ -7016,6 +7016,54 @@ skill_huanyingshouge:
 skill_youmingliansha:
   name: 幽冥连杀
   description: 连击数=对手战败精灵数+1
+skill_chongjibo:
+  name: 冲击波
+  description: 5%<debuff>弱化对手物防1级</debuff>
+skill_jiaoyuezhili:
+  name: 皎月之力
+  description: <buff>强化自身特攻1级</buff>
+skill_yueyinzhixi:
+  name: 月银之袭
+  description: 消耗25点体力增加50点威力
+skill_jiaoyuemianxi:
+  name: 皎月免息
+  description: 体力＜50%时<heal>恢复自身最大体力的25%</heal>
+skill_liepozhan:
+  name: 烈破斩
+  description: 35%<debuff>弱化对手特防1级</debuff> 失败时附加<damage>50点固伤</damage>
+skill_yueshenchongci:
+  name: 月神冲刺
+  description: 先制+1 <guaranteedHit>必中</guaranteedHit>
+skill_xinyuetouchui:
+  name: 新月头槌
+  description: 自身<mark>mark_liuxie</mark>时增加50点威力
+skill_zhanyixilai:
+  name: 战意袭来
+  description: 使环境变为<mark>mark_global_guzhanchang</mark>
+skill_shengjieyueguang:
+  name: 圣洁月光
+  description: 清除对手强化 解除自身不良
+skill_yuezhijianglin:
+  name: 月之降临
+  description: <heal>恢复造成伤害25%的体力</heal> 体力＜25%时效果2倍
+skill_liepochong:
+  name: 烈破冲
+  description: <guaranteedHit>必中</guaranteedHit>
+skill_liepozhanyuexi:
+  name: 烈破斩月袭
+  description: <guaranteedHit>必中</guaranteedHit> 附加自身当前体力34%的伤害 最多190点
+skill_yueyinbaoxi:
+  name: 月银暴袭
+  description: 我方每只存活精灵附加<damage>30点固伤</damage> 最多150点
+skill_cangmangjiaoyue:
+  name: 苍茫皎月
+  description: <buff>强化自身速度1级</buff> 体力＜50%时额外<buff>强化自身特防1级</buff>
+skill_cangbaizhipu:
+  name: 苍白之瀑
+  description: 每层<mark>mark_baopu</mark>增加20点威力 最多120点
+skill_xinyuedaji:
+  name: 新月打击
+  description: 连击数=对手存活精灵数
 skill_jiangshui:
   name: 降水
   description: <buff>强化自身物攻1级</buff>

@@ -7,6 +7,8 @@ function petValues(target: Selector<Pet>) {
   return {
     hp: target.select(pet => pet.currentHp).first(),
     maxHp,
+    hpBelowFraction: (denominator: number) =>
+      target.condition((_, pets) => pets.some(pet => pet.currentHp * denominator < pet.stat.maxHp)),
     maxHpDividedBy: (divisor: number) => maxHp.map(hp => Math.floor(hp / divisor)),
     maxHpTimes: (ratio: number) => maxHp.map(hp => Math.floor(hp * ratio)),
     stat: (stat: CombatStat) => target.first().attribute(stat),

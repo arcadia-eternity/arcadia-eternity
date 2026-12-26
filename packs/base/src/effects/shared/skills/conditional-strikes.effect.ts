@@ -11,9 +11,22 @@ import {
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { chanceToMarkOnHit } from '../marks/apply-mark'
-import { requireMark } from '../marks/mark-queries'
+import { ownerHasActiveMark, requireMark } from '../marks/mark-queries'
 import { addSkillPower } from './power'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from './skill-events'
+
+function spendHpForPower(cost: number) {
+  return {
+    tags: ['hp-cost'],
+    ...beforeSkillHit(
+      actions.sequence(
+        targets.ownerPet.property('currentHp').apply(ops.add(-cost)),
+        contexts.skillUse.apply(ops.addPower(50)),
+      ),
+      ctx => ctx.parent.landedHitCount === 1 && ctx.parent.pet.currentHp > cost,
+    ),
+  }
+}
 
 function positiveStages(pet: Pet) {
   let total = 0
@@ -54,16 +67,9 @@ export class ConditionalStrikesEffects {
         30,
         { start: 'nextRound' },
       ),
-      effect_skill_spend_30_hp_for_50_power: {
-        tags: ['hp-cost'],
-        ...beforeSkillHit(
-          actions.sequence(
-            targets.ownerPet.property('currentHp').apply(ops.add(-30)),
-            contexts.skillUse.apply(ops.addPower(50)),
-          ),
-          ctx => ctx.parent.landedHitCount === 1 && ctx.parent.pet.currentHp > 30,
-        ),
-      },
+      effect_skill_spend_25_hp_for_50_power: spendHpForPower(25),
+      effect_skill_spend_30_hp_for_50_power: spendHpForPower(30),
+      effect_skill_add_power_50_if_self_bleeding: addSkillPower(50, ownerHasActiveMark('mark_liuxie')),
       effect_skill_add_power_50_if_target_has_more_positive_stages: addSkillPower(
         50,
         ctx => (ctx.read(stageAdvantage) ?? 0) < 0,

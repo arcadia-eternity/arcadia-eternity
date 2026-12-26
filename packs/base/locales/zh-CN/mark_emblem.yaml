@@ -484,6 +484,9 @@ mark_emblem_xuewei:
 mark_emblem_youling:
   name: 幽灵
   description: 换场时恢复<rage>10点怒气</rage>
+mark_emblem_baopu:
+  name: 爆瀑
+  description: 每回合使自身获得1层<mark>mark_baopu</mark>
 mark_emblem_yulu:
   name: 雨露
   description: 使用求雨使自身获得<mark>mark_xushui</mark>
