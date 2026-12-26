@@ -320,6 +320,47 @@ it.each(['singles', 'doubles'] as const)('applies the original twin ability bonu
   expect(strike(battle, a.team[1], b.team[1], 50).hpLoss).toBe(50 - bonus)
 })
 
+it('催眠只降低带有催眠印记的敌方出手者的伤害', async () => {
+  const [a, b] = content.parsePlayers([
+    { name: 'A', team: [member(30), member(20, 'pet_pipige', 'mark_ability_cuimian')] },
+    { name: 'B', team: [member(10), member(0)] },
+  ])
+  const [ally, holder] = a.team
+  const [marked, unmarked] = b.team
+  const battle = content.createBattle(a, b, {
+    format: 'doubles',
+    timerConfig: { enabled: false },
+    opening: { pets: { [marked.id]: { marks: [{ baseId: 'mark_cuimian' }] } } },
+  })
+  battles.push(battle)
+  await start(battle)
+  expect(strike(battle, ally, marked, 100).hpLoss).toBe(100)
+  expect(strike(battle, unmarked, holder, 100).hpLoss).toBe(100)
+  expect(strike(battle, marked, holder, 100).hpLoss).toBe(90)
+})
+
+it.each([true, false])('光速飞弹只在击倒敌方时回血（目标为搭档 %s）', async friendly => {
+  const [a, b] = content.parsePlayers([
+    { name: 'A', team: [{ ...member(30), skills: ['skill_guangsufeidan'] }, member(20)] },
+    { name: 'B', team: [member(10), member(0)] },
+  ])
+  const battle = content.createBattle(a, b, { format: 'doubles', timerConfig: { enabled: false } })
+  battles.push(battle)
+  await start(battle)
+  const actor = a.activePet
+  const target = friendly ? a.team[1] : b.team[1]
+  const skill = actor.skills[0]
+  actor.currentHp = 100
+  actor.currentRage = 100
+  target.currentHp = 1
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  cast.setActualTarget(target)
+  cast.setSureHit(100)
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(target.isAlive).toBe(false)
+  expect(actor.currentHp).toBe(friendly ? 100 : 100 + Math.floor(actor.stat.maxHp / 6))
+})
+
 it('counts source-side marks once even when both teammates act', async () => {
   const battle = create()
   await start(battle)

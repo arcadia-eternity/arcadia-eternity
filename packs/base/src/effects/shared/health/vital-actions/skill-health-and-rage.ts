@@ -13,7 +13,7 @@ import { equalTo } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { damageHpLoss } from '../../damage/damage-result'
 import { fieldHasMark, opponentHasMark, ownerHasMark, ownerMarksById, targetHasMark } from '../../marks/mark-queries'
-import { beforeSkillHit, onSkillHit } from '../../skills/skill-events'
+import { beforeSkillHit, onSkillHit, skillDefeatsOpponent } from '../../skills/skill-events'
 
 export function buildSkillHealthAndRage() {
   return defineEffects({
@@ -100,7 +100,10 @@ export function buildSkillHealthAndRage() {
     effect_skill_heal_self_quarter_if_opponent_has_kaowen_on_defeat_opponent: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_kaowen')),
+      markRelations: [{ operation: 'check', target: 'opponent', markId: 'mark_kaowen' }],
+      when: conditions.all(skillDefeatsOpponent, ctx =>
+        ctx.parent.target.marks.some(mark => mark.baseId === 'mark_kaowen'),
+      ),
       apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(25))),
     },
     effect_skill_reduce_opponent_rage_30_if_opponent_has_tongjiling: onSkillHit(

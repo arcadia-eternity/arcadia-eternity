@@ -17,7 +17,7 @@ import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
 import { stackCost } from '../../shared/marks/spend-stacks'
 import { repeatBonus } from '../../shared/skills/consecutive-uses'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
-import { afterSkillCheck } from '../../shared/skills/skill-events'
+import { afterSkillCheck, skillDefeatsOpponent } from '../../shared/skills/skill-events'
 
 const TANLI = 'mark_tanli'
 const BENGHAUI = 'mark_benghuai'
@@ -159,7 +159,7 @@ export class MimiEffects {
     const benghuaizhongquanKill = {
       triggers: [EffectTrigger.OnDefeat] as const,
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, hasBenghuai),
+      when: conditions.all(skillDefeatsOpponent, hasBenghuai),
       apply: healOnKill(17),
     }
 
@@ -173,7 +173,7 @@ export class MimiEffects {
     const benghuaiyanmieKill = {
       triggers: [EffectTrigger.OnDefeat] as const,
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, hasBenghuai),
+      when: conditions.all(skillDefeatsOpponent, hasBenghuai),
       apply: targets.ownerPet.apply(ops.changeStatStage('spa', 1)),
     }
 

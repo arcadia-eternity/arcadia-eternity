@@ -1,6 +1,7 @@
 import {
   conditions,
   EffectTrigger,
+  targets,
   type Action,
   type Condition,
   type Parameter,
@@ -18,6 +19,9 @@ function onOwnSkill<T extends Trigger>(trigger: T) {
 export const afterSkillCheck = onOwnSkill(EffectTrigger.AfterUseSkillCheck)
 export const beforeSkillHit = onOwnSkill(EffectTrigger.BeforeHit)
 export const onSkillHit = onOwnSkill(EffectTrigger.OnHit)
+
+export const skillDefeatsOpponent: Condition<EffectTrigger.OnDefeat> = ctx =>
+  conditions.selfUsesSkill(ctx) && ctx.parent.target.owner === ctx.read(targets.opponentPlayer.first())
 
 export function chanceAcrossHits(chance: Parameter<number>): Condition<EffectTrigger.BeforeHit | EffectTrigger.OnHit> {
   return ctx => {

@@ -14,6 +14,7 @@ import { markOnHit } from '../../shared/marks/apply-mark'
 import { requireMark, sourceMarkStacks } from '../../shared/marks/mark-queries'
 import { legacyMultihit } from '../../shared/skills/legacy-multihit'
 import { afterSkillCheck } from '../../shared/skills/skill-events'
+import { skillTargetsOpponent } from '../../shared/skills/skill-queries'
 
 const defeatedOpponents = targets.opponentPlayer
   .select(player => player.team.filter(pet => !pet.isAlive).length)
@@ -118,7 +119,7 @@ export class YoumingEffects {
       ),
       effect_skill_add_mark_self_huanyingshouge_on_defeating_opponent: {
         triggers: [EffectTrigger.SkillUseEnd],
-        when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.defeated,
+        when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.defeated && skillTargetsOpponent(ctx),
         apply: targets.ownerPet.apply(ops.addMark(harvest, { stack: 1 })),
       },
       effect_mark_add_huanyingshouge_power_40_per_stack: {

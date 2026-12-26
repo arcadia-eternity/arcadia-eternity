@@ -13,6 +13,10 @@ export function opponentHasElement(element: Element) {
   return targets.opponentActive.condition((_, pets) => pets.some(pet => pet.element === element))
 }
 
+export const skillTargetsOpponent = contexts.skillUse.condition((_, casts) =>
+  casts.some(cast => cast.actualTarget && cast.actualTarget.owner !== cast.origin),
+)
+
 export const afterOpponentSkill = conditions.all(
   conditions.lastSkillThisTurn,
   conditions.not(conditions.firstSkillThisTurn),

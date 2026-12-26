@@ -15,6 +15,7 @@ import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../
 import { modifyAppliedMark } from '../../shared/marks/mark-application'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { skillTargetsOpponent } from '../../shared/skills/skill-queries'
 
 const deathMark = 'mark_sishenbiaoji'
 const quickStep = 'mark_shunbu'
@@ -67,7 +68,8 @@ export class DeathMarkEffects {
         when: ctx =>
           ctx.parent.mark.owner === ctx.read(owner.first()) &&
           ctx.parent.mark.baseId === quickStep &&
-          contexts.nearestSkillUse(ctx)?.defeated === true,
+          contexts.nearestSkillUse(ctx)?.defeated === true &&
+          skillTargetsOpponent(ctx),
         apply: contexts.consumeStack.apply(ops.disableContext()),
       },
       effect_skill_deal_50_extra_damage_to_target_above_half_hp: beforeSkillHit(
