@@ -44,6 +44,51 @@ const battle = content.createBattle(playerA, playerB, {
 - 选队结束后设置体力、怒气、首发并挂载印记。首条 `BattleStart` 状态包含这些值，随后按挂载顺序执行各印记的 `OnMarkCreated`，再执行全场 `OnBattleStart`。初始赋值不会产生伤害、治疗、怒气变化或 `MarkApply`，也不触发 `OnBeforeAddMark` 和 `OnAnyMarkAdded`。创建效果实际引起的变化正常结算。
 - 开战前的快照保存待应用的配置，战中快照只恢复已生效的状态。恢复战斗不会重新执行开局效果。
 
+## 双精灵对战（实验性）
+
+在网页的「人机对战」中选择「双打」，勾选「六只精灵试玩队」可以直接开战。取消勾选可从个人编队中给双方选队。随机队伍环境沿用环境抽取规则。也可以打开 `/local-battle?format=doubles&autoStart=1`。金色头像框和指令栏标出当前要操作的精灵。选完前排会自动切换到后排，同一回合内已提交的行动无法撤回。
+
+用内容目录创建战斗时传入 `format: 'doubles'`。每方携带 2 到 6 只存活精灵，默认前两只出战，队首在前。指定 `opening.players[id].activePet` 后，该精灵在前，队伍中其余精灵的第一只在后。开局的 `rage` 分别赋给两个出战位置。未指定 `format` 时仍是单打，即使每方都有两只精灵。
+
+```ts
+const battle = content.createBattle(playerA, playerB, {
+  format: 'doubles',
+  rngSeed: 201,
+  timerConfig: { enabled: false },
+})
+const running = battle.startBattle()
+await battle.waitForInputReady()
+
+// 示例演示首回合。每次提交后重新取选项，保留选项中的 actor。
+for (const player of [playerA, playerB]) {
+  for (const pet of player.activePets) {
+    const options = battle.getAvailableSelection(player.id)
+    const move =
+      options.find(choice => choice.type === 'use-skill' && choice.actor === pet.id) ??
+      options.find(choice => choice.type === 'do-nothing' && choice.actor === pet.id)
+    if (!move || !battle.setSelection(move)) throw new Error('输入已过期或该精灵没有合法行动')
+  }
+}
+await battle.waitForInputReady()
+// 后续回合重复选招。战斗结束后 await running 并调用 battle.cleanup()。
+```
+
+- `player.activePets` 按前后排列出存活精灵，`activePet` 指向前排。状态中的 `players[i].activePets` 包含每只出战精灵的 ID、怒气及上限。精灵单独支付技能消耗、获得受伤和命中奖励、结算回合回怒。
+- 双方可交错提交。每方先选前排，再选后排。技能、待机和换宠选项都用 `actor` 绑定出战精灵实例 ID。两只选完才停止该玩家的计时，超时只补足缺少的行动。可以在部分提交后保存和恢复。
+- 所有行动共用一条队列，按先制和速度排序。同优先级同速暂按 A 方前后排、B 方前后排的入队顺序。技能通过检查后，使用者和本次实际受招的对方精灵各自移到主位。位置变化不触发换宠效果，怒气随精灵移动。对敌技能在出手时默认取对方当前主位，对己技能仍指向使用者。
+- 主动换宠占用该精灵的行动，在技能前执行。`switch-pet` 的 `pet` 是换入精灵 ID。同一只后备不能同时填两个位置。双方锁定前不会揭示换入对象。主动换宠和补位暂沿用单打的折损规则，通常保留被换下者怒气的 80%，向下取整。飞旋阵只保护持有者的换宠，搭档的怒气不变。
+- 已倒下的精灵跳过行动。前排倒下后，存活的搭档接替前排。回合结束后，有后备的一方在 `BattlePhase.SwitchPhase` 补位。按 `player.decisionPets` 的顺序，为每个可填补的空位提交一个 `switch-pet`。两只都倒下且只剩一只后备时，仅补前排。补位不消耗下回合行动，击破方没有额外换宠机会。全队倒下才判负。
+- 首回合使用开局怒气。之后在双方完成补位、下一轮选招前，每只在场精灵各自获得回合怒气（默认 15 点）。从补位快照恢复会在补位后结算，从选招快照恢复不重复回怒。
+- 精灵自身行动计时在持有者行动时推进，玩家和施加方计时每回合只在该方首次行动时推进一次。
+- 当前支持原生引擎和本地人机对战。双打跳过开战后的选队阶段，暂不支持训练面板、注册的自定义回合行动和联机房间。旧版单打选项与状态不增加双打字段。
+
+### 原客户端依据与待核实项
+
+- **站位与选招**。客户端 `Fighter.getFighterTargetPosition` 和 `DoubleFightStatusPanel` 将主位放在外侧，副位靠近中央。画面中主位较低，副位按舞台中心缩放至 55%。网页按 1600 × 900 画布调整偏移。`ArenaUIController.startSelectOperate` 依次操作主副位，选招箭头指向当前精灵。选招本身不交换站位。
+- **攻击**。`UseSkillCMD` 只发送技能 ID，回包指定攻防双方。`FightTurnResultParser.updateMainPosition` 先处理受招者，再处理出手者，等换位完成才播放攻击。`FighterTeam.changeMainSubPosition` 不改怒气。默认打当前主位是结合[双子之门第 37 关实战](https://news.4399.com/gonglue/seer2/xinde/201207-03-173122.html)作出的推断，客户端没有原服选目标代码。
+- **换宠与回怒**。`UseChangeCMD` 仅发送换入精灵的捕获时间标识。`Processor_15` 和 `Processor_17` 按主副位读取精灵标识及服务器给出的怒气，`DoubleModeChange` 直接采用该值。`FightController.turnParseEnd` 先执行待处理的 PVP 阵容通知，战斗继续时 `startNextTurn` 给在场主副位各加 15 点，再开始选招。`FighterInfo.fightAnger` 限制在 0 至 100。原始状态表的飞旋阵（3217）提到换宠折损，未给出比例。普通换宠的基数、折损比例和倒下补位是否同样折损仍待核实。`NewFightControlPanel.changeTeam` 中设为 20 的分支对应 `Processor_19` 更换额外队伍成员并回满体力，不能推及普通双打换宠。
+- **人数**。`FightMode` 的邀请双打为 107，`FighterPanel` 有六个显示位。双子之门的 `BinaryDoorStartPanel` 明确限定出战两只。邀请双打的原服携带上限、补位选择方式仍未知，六只与手动补位是本地扩展。可用[双打测试](../../packages/battle/test/engine/doubles.test.ts)复核引擎行为。
+
 ## 阵营印记
 
 当前每位玩家代表一个阵营。`Player.marks` 随队伍保留，换宠时不移除或转移。内容可在印记定义顶层声明 `scope: player`、`scope: pet` 或 `scope: battle` 来限制挂载对象。未指定时沿用通用印记规则。护盾和能力等级印记不能挂在玩家上。
