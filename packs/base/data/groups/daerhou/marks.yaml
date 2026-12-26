@@ -22,7 +22,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_evasion_special_attacks
     - effect_mark_double_physical_damage_taken

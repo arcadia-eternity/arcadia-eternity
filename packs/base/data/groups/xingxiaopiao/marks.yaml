@@ -36,7 +36,6 @@
       kind: globalRound
   effect:
     - effect_mark_raise_special_defense_by_105
-    - effect_mark_remove_timed_mark_on_owner_switch_out
 - id: mark_zaishengfusu
   config:
     duration: -1

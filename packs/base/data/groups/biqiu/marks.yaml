@@ -16,7 +16,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_tuoli
   effect:
     - effect_mark_reduce_2_priority_during_counting_round

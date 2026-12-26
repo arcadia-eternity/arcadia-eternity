@@ -531,7 +531,7 @@ mark_yingfeng:
   description: 闪避下次攻击 <mark>mark_global_yemu</mark>下闪避成功使自己获得3回合<heal>恢复50点体力</heal>
 mark_buxieanguang:
   name: 不谐暗光
-  description: 受到光系伤害减半 持续1回合
+  description: 受到光系伤害减半
 mark_shandianshoushu:
   name: 闪电守护【🛡️】
   description: 抵挡<shield>150点伤害</shield>

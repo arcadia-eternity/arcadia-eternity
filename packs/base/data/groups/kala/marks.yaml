@@ -39,7 +39,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_jinnuyouxi
   effect:
     - effect_mark_prevent_owner_turn_rage_gain

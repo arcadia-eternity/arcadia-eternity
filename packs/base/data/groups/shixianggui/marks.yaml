@@ -11,7 +11,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: false
 - id: mark_mohuapifu
   effect:
@@ -35,7 +35,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: false
 - id: mark_ability_moshi
   config:

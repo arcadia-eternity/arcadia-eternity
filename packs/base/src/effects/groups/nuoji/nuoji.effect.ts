@@ -11,7 +11,7 @@ import {
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalOrSpecialDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
-import { activeOwnerMarks, requireMark } from '../../shared/marks/mark-queries'
+import { activeOwnerMarks, ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 const N_PLAN = 'mark_nuoji_njihua'
@@ -60,7 +60,7 @@ export class NuojiEffects {
       effect_emblem_add_dongfeng_countdown_on_battle_start_and_switch_in: {
         triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnOwnerSwitchIn],
         priority: 0,
-        when: conditions.ownerIsActive,
+        when: conditions.all(conditions.ownerIsActive, conditions.not(ownerHasActiveMark(countdown.id))),
         apply: ownerPet.apply(ops.addMark(countdown, { duration: 3 })),
       },
       effect_mark_add_dongfeng_on_duration_end: {

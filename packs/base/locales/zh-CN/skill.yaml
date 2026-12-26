@@ -5887,7 +5887,7 @@ skill_nanguazuzhou:
   description: 随机<debuff>弱化对手1项能力1级</debuff>
 skill_buxiedeanguang:
   name: 不谐的暗光
-  description: 使自身获得1~4个<mark>mark_youling</mark> ＞2个时使自身获得<mark>mark_buxieanguang</mark>
+  description: 使自身获得1~4个<mark>mark_youling</mark> ＞2个时使自身获得3回合<mark>mark_buxieanguang</mark>
 skill_kongjuyinyou:
   name: 恐惧引诱
   description: 使自身获得1~3个<mark>mark_youling</mark> ＞2个时80%使对手<mark>mark_kongju</mark>

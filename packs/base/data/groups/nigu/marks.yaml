@@ -37,6 +37,7 @@
     destroyable: true
     keepOnSwitchOut: false
   effect:
+    - effect_mark_keep_on_switch_if_applied_for_multiple_turns
     - effect_mark_buxieanguang_reduce_light_damage_half
 - id: mark_ability_yexing
   config: &ability_config
