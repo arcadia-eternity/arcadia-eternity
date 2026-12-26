@@ -34,16 +34,7 @@
           <el-button link type="primary" @click="prepareConfiguration({ discover: true })">重试</el-button>
         </div>
         <p v-if="poolIssue" role="status">{{ poolIssue }}</p>
-        <div class="flex flex-wrap items-center gap-3">
-          <el-radio-group v-model="format" aria-label="对战模式" :disabled="launching">
-            <el-radio-button value="singles">单打</el-radio-button>
-            <el-radio-button value="doubles">双打</el-radio-button>
-          </el-radio-group>
-          <el-checkbox v-if="format === 'doubles' && !randomTeams" v-model="demo" :disabled="launching"
-            >六只精灵试玩队</el-checkbox
-          >
-        </div>
-        <template v-if="!randomTeams && !useDemo">
+        <template v-if="!randomTeams">
           <TeamLibrarySelect
             :delegate="teamSelectors[0]!"
             label="玩家1队伍"
@@ -102,7 +93,6 @@
 import BattleOptionsEditor from '@/components/battle/BattleOptionsEditor.vue'
 import TeamLibrarySelect from '@/components/team/TeamLibrarySelect.vue'
 import type { TeamLibraryDelegate } from '@/components/team/library'
-import { doublesTeams } from '@/services/doublesTeams'
 import { battleOptions } from '@/services/battleConfiguration'
 import { storeToRefs } from 'pinia'
 import { ref, shallowRef, onBeforeUnmount, watch, computed } from 'vue'
@@ -158,15 +148,7 @@ interface EnvironmentChoice {
 }
 const environmentChoices = shallowRef<EnvironmentChoice[]>([])
 const setup = useLocalBattleSetupStore()
-const {
-  selectedEnvironmentId,
-  playerTeamId,
-  opponentTeamId,
-  battleConfig,
-  timerConfig,
-  format,
-  doublesDemo: demo,
-} = storeToRefs(setup)
+const { selectedEnvironmentId, playerTeamId, opponentTeamId, battleConfig, timerConfig } = storeToRefs(setup)
 const configurationReady = ref(false)
 const configurationError = ref('')
 const canStart = computed(
@@ -183,7 +165,7 @@ const showEnvironmentPicker = computed(
 )
 const environment = shallowRef<LocalBattleEnvironment>()
 const randomTeams = computed(() => environment.value?.rules?.team?.randomPool !== undefined)
-const useDemo = computed(() => format.value === 'doubles' && !randomTeams.value && demo.value)
+const format = computed(() => environment.value?.rules?.mechanics?.format ?? 'singles')
 const poolIssue = computed(() => randomBattlePoolIssue(environment.value?.rules?.team))
 const environmentTimer = computed(() => !!environment.value?.rules?.mechanics?.timer)
 const environmentSelection = computed(() => !!environment.value?.rules?.mechanics?.teamSelection)
@@ -430,7 +412,7 @@ const startLocalBattle = async () => {
   errorMessage.value = null
 
   try {
-    if (!useDemo.value && !randomTeams.value && availableTeams.value.length === 0) {
+    if (!randomTeams.value && availableTeams.value.length === 0) {
       throw new Error('没有可用的队伍，请先在队伍编辑器中创建队伍')
     }
 
@@ -447,15 +429,9 @@ const startLocalBattle = async () => {
       return team
     }
 
-    const [player1Team, player2Team] = useDemo.value
-      ? doublesTeams()
-      : [requireTeam(playerTeamId.value, '玩家1'), requireTeam(opponentTeamId.value, '玩家2')]
+    const player1Team = requireTeam(playerTeamId.value, '玩家1')
+    const player2Team = requireTeam(opponentTeamId.value, '玩家2')
     const options = battleOptions(battleConfig.value, timerConfig.value)
-    if (format.value === 'doubles') {
-      options.format = 'doubles'
-      options.showHidden = false
-    }
-
     await session.start(
       { name: playerStore.name, team: player1Team.pets },
       { name: `${player2Team.name} (AI)`, team: player2Team.pets },
@@ -463,7 +439,7 @@ const startLocalBattle = async () => {
       {
         data: dataStore,
         battle: battleStore,
-        navigate: () => router.push(options.format === 'doubles' ? '/battle' : '/battle?dev=true'),
+        navigate: () => router.push(format.value === 'doubles' ? '/battle' : '/battle?dev=true'),
       },
     )
   } catch (error) {
@@ -485,10 +461,6 @@ watch(
   () => route.fullPath,
   () => {
     if (route.name !== 'LocalBattle') return
-    if (route.query.format === 'singles' || route.query.format === 'doubles') {
-      format.value = route.query.format
-      demo.value = route.query.demo !== '0'
-    }
     if (hasEnvironmentLibrary && typeof route.query.environment === 'string') {
       selectedEnvironmentId.value = route.query.environment
     }

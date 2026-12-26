@@ -452,7 +452,9 @@ onBeforeUnmount(() => {
               v-model:battle-config="battleConfig"
               v-model:timer-config="timerConfig"
               :environment-timer="!!data.rules?.mechanics?.timer"
-              :environment-selection="!!data.rules?.mechanics?.teamSelection"
+              :environment-selection="
+                data.rules?.mechanics?.format === 'doubles' || !!data.rules?.mechanics?.teamSelection
+              "
             />
           </div>
         </details>

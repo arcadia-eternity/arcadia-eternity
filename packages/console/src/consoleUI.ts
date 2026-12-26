@@ -5,6 +5,7 @@ import {
   Category,
   ELEMENT_MAP,
   getMarkDurationRemaining,
+  selectionWindow,
   type BattleMessage,
   type BattleState,
   type MarkMessage,
@@ -211,8 +212,12 @@ export class ConsoleUI {
     // 玩家信息
     this.battleState.players.forEach(player => {
       console.log(`\n=== ${player.name} ===`)
-      console.log(`怒气值：${player.rage}/100`)
-      this.renderActivePet(this.getPetById(player.activePet)!)
+      const active = player.activePets ?? [{ id: player.activePet, rage: player.rage, maxRage: 100 }]
+      active.forEach(({ id, rage, maxRage }, index) => {
+        const position = player.activePets ? (index === 0 ? '主位 ' : '副位 ') : ''
+        console.log(`${position}怒气值：${rage}/${maxRage}`)
+        this.renderActivePet(this.getPetById(id)!)
+      })
       console.log(`剩余可战斗精灵：${player.teamAlives}`)
     })
 
@@ -730,6 +735,9 @@ export class ConsoleUI {
     await this.renderTimerInfo(playerId)
 
     const selections = await this.battleInterface.getAvailableSelection(playerId)
+    const action = selections.find(option => 'actor' in option)
+    if (action && 'actor' in action && action.actor)
+      console.log(`行动精灵：${this.findPet(action.actor)?.name ?? action.actor}`)
     this.showSelectionMenu(selections)
 
     const choice = await this.prompt('请选择操作: ')
@@ -738,6 +746,11 @@ export class ConsoleUI {
     if (this.closed) return
     if (selection) {
       await this.battleInterface.submitAction(selection)
+      const window = selectionWindow(selection)
+      if ('actor' in selection && selection.actor && window !== undefined) {
+        const next = await this.battleInterface.getAvailableSelection(playerId)
+        if (next.length && selectionWindow(next[0]) === window) await this.handlePlayerInput(playerId)
+      }
     } else {
       console.log('无效选择！')
       await this.handlePlayerInput(playerId)

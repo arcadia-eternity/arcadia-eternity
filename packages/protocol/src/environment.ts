@@ -96,6 +96,8 @@ export interface ServerEnvironmentContent {
 
 /** Client assertion of protocol/display readiness, never a code-admission credential. */
 export interface ServerEnvironmentAcceptance {
+  /** The client can consume actor-scoped decisions and multiple active pets. */
+  doubles?: true
   environmentId: string
   protocolVersion: typeof PROTOCOL_VERSION
   resourceRevision: string

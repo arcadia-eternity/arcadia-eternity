@@ -694,3 +694,29 @@ test('base evasion and combined multihit power are independent portable rules', 
     assert.throws(() => validateEnvironmentRules(rule(mechanics)), { code: 'ENVIRONMENT_RULES_INVALID' })
   }
 })
+
+test('battle format is optional and a doubles environment admits only viable rosters', () => {
+  const rule = { schemaVersion: 2, mechanics: { format: 'doubles' } }
+  const prepared = prepareEnvironmentRules(rule)
+  assert.ok(prepared.requiredCapabilities.includes('battle.format.v1'))
+  assert.equal(resolveEnvironmentMechanics(prepared.rules).allowFaintSwitch, false)
+  rejected(() => assertEnvironmentTeam(prepared.rules, [pet()]))
+  assert.doesNotThrow(() => assertEnvironmentTeam(prepared.rules, [pet(), pet()]))
+  assert.throws(() => prepareEnvironmentRules({ ...rule, team: { maxSize: 1 } }), {
+    code: 'ENVIRONMENT_TEAM_SELECTION_EXCEEDS_ROSTER',
+  })
+  assert.throws(() => validateEnvironmentRules({ schemaVersion: 2, mechanics: { format: 'triples' } }), {
+    code: 'ENVIRONMENT_RULES_INVALID',
+  })
+  assert.throws(
+    () =>
+      validateEnvironmentRules({
+        schemaVersion: 2,
+        mechanics: { format: 'doubles', teamSelection: { enabled: true } },
+      }),
+    { code: 'ENVIRONMENT_RULES_INVALID' },
+  )
+  for (const input of [{ schemaVersion: 1 }, { schemaVersion: 2, mechanics: { format: 'singles' } }]) {
+    assert.doesNotThrow(() => assertEnvironmentTeam(input, [pet()]))
+  }
+})

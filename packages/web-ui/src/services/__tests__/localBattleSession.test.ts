@@ -376,3 +376,39 @@ it('checks the captured environment rules before creating a local battle', async
   await value.dispose()
   expect(release).toHaveBeenCalledOnce()
 })
+
+it.each(['singles', 'doubles', undefined] as const)(
+  'honors the prepared %s mode over a conflicting launcher setting',
+  async format => {
+    const rules = format ? { schemaVersion: 2, mechanics: { format } } : { schemaVersion: 1 }
+    vi.stubGlobal('window', {
+      arcadiaDesktop: {
+        prepareLocalContent: async () => ({
+          token: 'mode',
+          environmentId: 'cup',
+          environment: { revision: 'mode', data: emptyData, modules: [] },
+          content: fixtureCatalog,
+          rules,
+        }),
+        releaseLocalContent: vi.fn(async () => {}),
+      },
+    })
+    const factory = vi.fn<typeof createSandboxWebBattleSession>(async () => prepared())
+    const value = session(factory)
+    const target = destination()
+    await value.prepareContent(target.data, 'cup')
+    await value.start(
+      player,
+      player,
+      { format: format === 'doubles' ? 'singles' : 'doubles', teamSelection: { enabled: true }, showHidden: true },
+      target,
+    )
+    const config = factory.mock.calls[0][3]!
+    expect(config.format).toBe(format ?? 'singles')
+    expect(config.training).toBe(format !== 'doubles')
+    if (format === 'doubles') {
+      expect(config.teamSelection?.enabled).toBeFalsy()
+      expect(config.showHidden).toBe(false)
+    }
+  },
+)

@@ -36,7 +36,12 @@ import type {
 import { KnockoutTrace } from './knockout-trace'
 import { createServerBattle, validateServerTeam } from './native'
 import type { SessionRegistry } from './session'
-import { ServerEnvironmentRegistry, EnvironmentError, type EnvironmentLease } from './environments'
+import {
+  ServerEnvironmentRegistry,
+  EnvironmentError,
+  compatibleDescriptor,
+  type EnvironmentLease,
+} from './environments'
 import { fifoMatchmaking, type MatchmakingPolicy } from './matchmaking'
 import { resolveBattleCapacity, type BattleCapacityOptions } from './battle-capacity'
 import {
@@ -494,13 +499,15 @@ export class RoomRegistry {
     const requiresPeerRevision =
       room.environment.executionPolicy === 'peer' ||
       (room.info?.config.battleMode === 'p2p' && room.environment.executionPolicy === 'server')
-    if (legacyDefault && !requiresPeerRevision && !room.environment.isNpm && raw === undefined) return
+    const doubles = rules?.mechanics?.format === 'doubles'
+    if (!doubles && legacyDefault && !requiresPeerRevision && !room.environment.isNpm && raw === undefined) return
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('CLIENT_ENVIRONMENT_REQUIRED')
     const accepted = raw as Record<string, unknown>
     const descriptor = room.environment.descriptor
     if ('personal' in room.environment && accepted.challengeGeneration !== room.info?.challengeGeneration)
       fail('CLIENT_PREPARATION_STALE')
-    if (accepted.protocolVersion !== descriptor.protocolVersion) fail('CLIENT_PROTOCOL_MISMATCH')
+    if (accepted.protocolVersion !== descriptor.protocolVersion || (doubles && accepted.doubles !== true))
+      fail('CLIENT_PROTOCOL_MISMATCH')
     if (accepted.environmentId !== descriptor.id) fail('CLIENT_ENVIRONMENT_MISMATCH')
     if (
       descriptor.gameplayRevision &&
@@ -632,7 +639,7 @@ export class RoomRegistry {
       environment,
       info: {
         ...(matchedEnvironment ? { matchmaking: true } : {}),
-        environment: environment.descriptor,
+        environment: compatibleDescriptor(environment.descriptor),
         ...(share ? { environmentShare: share } : {}),
         ...('personal' in environment ? { personalEnvironment: environment.personal, challengeGeneration: 1 } : {}),
         id: nanoid(),
@@ -870,7 +877,7 @@ export class RoomRegistry {
       room.info.battleRoomId = nanoid()
       room.info.battleHost = { playerId: session.seatId, sessionId: session.sessionId }
       if (room.battle) {
-        if (rules?.mechanics?.simultaneousSwitchSkills)
+        if (rules?.mechanics?.format !== 'doubles' && rules?.mechanics?.simultaneousSwitchSkills)
           room.knockoutTrace = new KnockoutTrace(room.info.battleRoomId, room.environment.descriptor.id, a.playerId)
         for (const seat of room.members.keys()) this.attachBattleView(room, seat)
         room.cleanups.push(
@@ -1090,6 +1097,7 @@ export class RoomRegistry {
             {
               environment: {
                 environmentId: first.environment!.descriptor.id,
+                ...(first.environment!.rules?.mechanics?.format === 'doubles' && { doubles: true }),
                 protocolVersion: first.environment!.descriptor.protocolVersion,
                 resourceRevision: first.environment!.descriptor.resourceRevision,
                 gameplayRevision: first.environment!.descriptor.gameplayRevision,

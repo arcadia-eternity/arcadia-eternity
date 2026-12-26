@@ -288,7 +288,13 @@ export const useBattleStore = defineStore('battle', {
         else await system?.submitAction(input, expectedWindow)
         if (system && isCurrent()) traceEvent('submitted', command)
         // The first doubles input leaves the same decision window open without a new TurnAction.
-        if (isCurrent() && 'actor' in input && input.actor && this.currentPlayer?.activePets) {
+        if (
+          isCurrent() &&
+          !isP2PPeerBattleSystem(system) &&
+          'actor' in input &&
+          input.actor &&
+          this.currentPlayer?.activePets
+        ) {
           const stillWaiting = () =>
             isCurrent() &&
             this.waitingForResponse &&

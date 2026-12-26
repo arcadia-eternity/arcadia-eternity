@@ -809,3 +809,22 @@ it('saves battle clock and team selection as explicit environment controls', asy
   expect(reset.rules.mechanics?.timer?.enabled).toBe(false)
   expect(reset.rules.mechanics?.teamSelection?.enabled).toBe(false)
 })
+
+it('saves doubles and restores the legacy singles rules when switched back', async () => {
+  const { page } = open()
+  await button(page, '编辑').trigger('click')
+  await openTab(page, '对战机制')
+  await page.get('[aria-label="团队选择"] input[value="true"]').setValue()
+  const select = (value: string) => page.get('[aria-label="对战模式"] input[value="' + value + '"]').setValue()
+  await select('doubles')
+  expect(page.find('[aria-label="团队选择"]').exists()).toBe(false)
+  await page.get('form.environment-editor').trigger('submit')
+  const saved = (index: number) => (page.emitted('save')![index]![0] as ManagedEnvironment['document']).rules
+  expect(saved(0)).toMatchObject({
+    schemaVersion: 2,
+    mechanics: { format: 'doubles', teamSelection: { enabled: false } },
+  })
+  await select('singles')
+  await page.get('form.environment-editor').trigger('submit')
+  expect(saved(1).mechanics).not.toHaveProperty('format')
+})

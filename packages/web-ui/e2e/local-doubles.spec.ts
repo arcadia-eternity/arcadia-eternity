@@ -1,14 +1,70 @@
-import { expect, test } from 'playwright/test'
+import { expect, test, type Page } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
+import { individualValueSpread, Nature } from '@arcadia-eternity/const'
+import { nanoid } from 'nanoid'
+import { getDefaultTeam } from '../src/services/defaultTeam'
+
+async function seedPersonalTeams(page: Page) {
+  const member = (name: string, species: string, skills: string[]) => ({
+    id: nanoid(),
+    name,
+    species,
+    skills,
+    level: 100,
+    nature: Nature.Jolly,
+    ivs: individualValueSpread(31),
+    ivMax: individualValueSpread(31),
+    evs: { hp: 4, atk: 252, def: 0, spa: 0, spd: 0, spe: 252 },
+  })
+  const team = () => [
+    member('卡特罗', 'pet_kateluo', ['skill_boudou', 'skill_shensu', 'skill_wuzhezhixin', 'skill_qiangxi']),
+    member('卡罗特', 'pet_kaluote', ['skill_boudou', 'skill_shensu', 'skill_renzhezhixin', 'skill_shenpan']),
+    ...getDefaultTeam().pets,
+    member('水墨飞马', 'pet_shuimofeima', ['skill_chongfeng', 'skill_shuipao', 'skill_niliu', 'skill_xueruoshuipao']),
+  ]
+  const teams = [
+    { name: '甲队', ruleSetId: 'casual_standard_ruleset', pets: team() },
+    { name: '乙队', ruleSetId: 'casual_standard_ruleset', pets: team().reverse() },
+  ]
+  await page.addInitScript(teams => {
+    if (window === window.top && !localStorage.getItem('petStorage')) {
+      localStorage.setItem(
+        'petStorage',
+        JSON.stringify({ storage: [], teams, currentTeamIndex: 0, lastMatchingConfig: null }),
+      )
+    }
+  }, teams)
+}
+
+const doublesRules = { schemaVersion: 2, mechanics: { format: 'doubles' } } as const
+
+test('official environments stay singles even with an old doubles link', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  for (const id of ['builtin-server', 'training-120', 'random-battle']) {
+    await page.goto('/local-battle?environment=' + id + '&format=doubles')
+    await expect(page.getByRole('button', { name: '开始本地对战' })).toBeEnabled({ timeout: 30_000 })
+    await expect(page.getByRole('radio', { name: '双打' })).toHaveCount(0)
+  }
+})
+
+test('a doubles environment overrides the launcher and starts with personal teams', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page, 0, doublesRules)
+  await page.goto('/local-battle?format=singles')
+  await expect(page.getByRole('combobox', { name: '玩家1队伍' })).toBeVisible()
+  await page.getByRole('button', { name: '开始双打' }).click()
+  await expect(page.locator('.doubles-status .fighter')).toHaveCount(4, { timeout: 30_000 })
+})
 
 test('local doubles offers each actor once, reserves distinct switches and keeps both HUDs visible', async ({
   page,
 }) => {
   test.setTimeout(90_000)
-  await prepareLocalBattle(page)
+  await seedPersonalTeams(page)
+  await prepareLocalBattle(page, 0, doublesRules)
   await page.goto('/local-battle')
-  await page.getByText('双打', { exact: true }).click()
-  await expect(page.getByRole('checkbox', { name: '六只精灵试玩队' })).toBeChecked()
+  await expect(page.getByText('甲队 · 6 只', { exact: true }).filter({ visible: true })).toBeVisible()
   await page.getByPlaceholder('留空使用随机种子').fill('201')
   await page.getByRole('button', { name: '开始双打' }).click()
   const acting = page.locator('.doubles-status.left [aria-current="true"]')
@@ -155,7 +211,8 @@ test('local doubles offers each actor once, reserves distinct switches and keeps
 
 test('moving to the front preserves each live SWF document', async ({ page }) => {
   test.setTimeout(90_000)
-  await prepareLocalBattle(page, 0, undefined, 'swf', true)
+  await seedPersonalTeams(page)
+  await prepareLocalBattle(page, 0, doublesRules, 'swf', true)
   // Keep real sandbox frames and the adapter's navigation guard. Only stub movie playback.
   const player = `<script>
     addEventListener('message', event => {
@@ -171,7 +228,7 @@ test('moving to the front preserves each live SWF document', async ({ page }) =>
   await page.route(/\/src\/services\/swf\/swf-player\.html\?.*raw/, route =>
     route.fulfill({ contentType: 'application/javascript', body: 'export default ' + JSON.stringify(player) }),
   )
-  await page.goto('/local-battle?format=doubles&autoStart=1')
+  await page.goto('/local-battle?autoStart=1')
   const move = page.getByRole('button', { name: /^搏斗 ·/ })
   await expect(move).toBeEnabled({ timeout: 30000 })
   const movies = page.locator('.double-sprite iframe[title="精灵动画"]')

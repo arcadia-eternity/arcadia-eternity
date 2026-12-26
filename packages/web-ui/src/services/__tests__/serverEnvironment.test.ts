@@ -59,6 +59,17 @@ const fake = (resource = bytes, displayed: unknown = content) =>
   }) as unknown as typeof fetch
 
 describe('server environment display readiness', () => {
+  it('only advertises doubles for a prepared doubles environment', async () => {
+    for (const format of ['singles', 'doubles'] as const) {
+      const prepared = await prepareServerEnvironment(
+        'https://server.test',
+        { ...descriptor, rules: { schemaVersion: 2, mechanics: { format } } },
+        fake(),
+      )
+      if (format === 'doubles') expect(prepared.acceptance.doubles).toBe(true)
+      else expect(prepared.acceptance).not.toHaveProperty('doubles')
+    }
+  })
   it('shares identical remote manifests across environments but never shares admission or server scope', async () => {
     const manifest = { files: [], remote: [{ projectId: 'sample-pack', id: 'icon', url: 'https://cdn.test/a' }] }
     const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
@@ -182,7 +193,7 @@ describe('server environment display readiness', () => {
     expect(vi.mocked(request).mock.calls.some(([url]) => String(url).includes('/assets/'))).toBe(false)
     expect(result.content.species[0].presentation?.icon).toBe(`https://server-a.test${descriptor.resources[0].url}`)
     expect(vi.mocked(request).mock.calls.map(([url]) => String(url))).toContain(
-      'https://server-b.test/api/v1/environments',
+      'https://server-b.test/api/v1/environments?doubles=1',
     )
   })
   it('rejects invalid file addresses, without requiring WebCrypto or downloading resources', async () => {

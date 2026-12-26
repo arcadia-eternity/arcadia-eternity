@@ -137,6 +137,12 @@ export class LocalBattleSession {
         await this.prepareContent(target.data)
         launch.signal.throwIfAborted()
         const rules = this.#content?.rules
+        // Only the captured environment can opt into doubles. Legacy rules are singles.
+        Object.assign(options, { format: 'singles' }, resolveEnvironmentBattleOptions(rules))
+        if (options.format === 'doubles') {
+          options.showHidden = false
+          options.teamSelection = undefined
+        }
         if (rules?.team?.randomPool) {
           options.showHidden = false
           ;[firstInput.team, secondInput.team] = drawRandomBattleTeams(rules, options.rngSeed)
@@ -173,8 +179,6 @@ export class LocalBattleSession {
           {
             ...options,
             training: options.format !== 'doubles',
-            ...resolveEnvironmentBattleOptions(rules),
-            ...(options.format === 'doubles' && { teamSelection: undefined }),
             skillParameters: rules?.skillParameters,
             matchups: rules?.matchups,
             individualValueMax: mechanics.individualValues.max,

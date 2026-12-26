@@ -265,7 +265,8 @@ type RoomEnvironmentEntry = EnvironmentLocation & { isDefault?: boolean; publish
 const published = computed(() =>
   availableEnvironments.value.map(env => ({
     id: env.id,
-    name: roomEnvironmentLabel(env),
+    name:
+      env.rules?.mechanics?.format === 'doubles' ? `${roomEnvironmentLabel(env)} · 双打` : roomEnvironmentLabel(env),
     environmentVersion: env.environmentVersion,
     source: '服务器',
     published: true,

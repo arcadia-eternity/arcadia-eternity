@@ -126,6 +126,20 @@ async function httpsReference(bundle: Awaited<ReturnType<typeof createPersonalEn
 }
 
 describe('personal environment files', () => {
+  it('keeps singles readable by legacy peers and binds doubles to the shared identity', async () => {
+    const original = await capture()
+    const bundle = (format: 'singles' | 'doubles') =>
+      createPersonalEnvironmentBundle(original, { schemaVersion: 2, mechanics: { format } })
+    const singles = await bundle('singles')
+    const doubles = await bundle('doubles')
+    expect(singles.rules.mechanics).not.toHaveProperty('format')
+    expect(doubles.descriptor.id).not.toBe(singles.descriptor.id)
+    const peer = await parsePersonalEnvironmentBundle(encodePersonalEnvironmentBundle(doubles))
+    expect(peer.reference.rules?.mechanics?.format).toBe('doubles')
+    expect(peer.acceptance.doubles).toBe(true)
+    peer.release()
+  })
+
   it('round-trips an exact captured recipe and rules without evaluating author code', async () => {
     const original = await capture()
     const rules = { schemaVersion: 1 as const, team: { minSize: 2, maxSize: 4, uniqueSpecies: true } }

@@ -3,6 +3,7 @@ import {
   environmentSummaryMediaType,
   PROTOCOL_VERSION,
   type ServerEnvironmentCatalog,
+  type ServerEnvironmentListing,
   type ServerEnvironmentResources,
 } from '@arcadia-eternity/protocol'
 import { sha256Hex } from '@arcadia-eternity/const'
@@ -21,7 +22,7 @@ import { resolveBattleCapacity } from './battle-capacity'
 import { Server } from 'socket.io'
 import { SessionRegistry, SessionError, readProfile, type AccountProvider } from './session'
 import { RoomRegistry, RoomError, object, type RoomOptions } from './rooms'
-import { ServerEnvironmentRegistry, EnvironmentError } from './environments'
+import { ServerEnvironmentRegistry, EnvironmentError, compatibleDescriptor } from './environments'
 import { environmentResponses } from './environmentResponses'
 import { DevelopmentWorkspace, DevelopmentError } from './dev-workspace'
 import { AccountDirectoryError, type AccountDirectory, type VerifiedIdentity } from './accounts/directory'
@@ -343,20 +344,26 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
   app.get(environmentPaths.catalog, async (req, res) => {
     await environments.ready()
     res.vary('Accept')
+    // Older clients reject the entire catalog on an unknown mechanics field.
+    const doubles = req.query.doubles === '1'
+    function visible<T extends ServerEnvironmentListing>(entries: T[]) {
+      if (doubles) return entries
+      return entries.filter(entry => entry.rules?.mechanics?.format !== 'doubles').map(compatibleDescriptor)
+    }
     if (req.get('Accept') === environmentSummaryMediaType) {
       await sendDocument(
         req,
         res,
-        'summary',
-        () => JSON.stringify({ protocolVersion: PROTOCOL_VERSION, environments: environments.summaries() }),
+        doubles ? 'summary+doubles' : 'summary',
+        () => JSON.stringify({ protocolVersion: PROTOCOL_VERSION, environments: visible(environments.summaries()) }),
         true,
       )
       return
     }
-    await sendDocument(req, res, 'catalog', () =>
+    await sendDocument(req, res, doubles ? 'catalog+doubles' : 'catalog', () =>
       JSON.stringify({
         protocolVersion: PROTOCOL_VERSION,
-        environments: environments.list(),
+        environments: visible(environments.list()),
       } satisfies ServerEnvironmentCatalog),
     )
   })
@@ -366,7 +373,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
   })
   app.get(environmentPaths.descriptor(':id'), async (req, res) => {
     await sendDocument(req, res, `descriptor/${req.params.id}`, () =>
-      JSON.stringify(environments.descriptor(req.params.id)),
+      JSON.stringify(compatibleDescriptor(environments.descriptor(req.params.id))),
     )
   })
   app.get(environmentPaths.peerMaterials(':id'), (req, res) => {

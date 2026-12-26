@@ -23,7 +23,7 @@ test('rechecks publication after lobby load before admitting a player to the que
     await match.click()
     await expect(page.getByText(/这个环境未开放匹配/).first()).toBeVisible()
     await expect(page.getByTestId('matchmaking-waiting')).toHaveCount(0)
-    expect(requests).toEqual([backendOrigin + '/api/v1/environments'])
+    expect(requests).toEqual([backendOrigin + '/api/v1/environments?doubles=1'])
   } finally {
     await server.stop()
   }
