@@ -6,6 +6,8 @@ import {
   AttackTargetOpinion,
   Category,
   DamageType,
+  ELEMENT_CHART,
+  elementMultiplier,
   EffectTrigger,
   IgnoreStageStrategy,
   StackStrategy,
@@ -220,6 +222,12 @@ export class UseSkillContext extends Context {
   damageSummary?: { readonly hits: readonly DamageResult[]; readonly totalHpLoss: number }
 
   damageType: DamageType = DamageType.Physical
+  /** Current move against the opposing active slot, even for self-targeted status moves. */
+  get opponentEffectiveness(): number {
+    const opponent = this.battle.getOpponent(this.origin).activePet
+    return elementMultiplier(this.battle.elementMultipliers ?? ELEMENT_CHART, this.element, opponent.element)
+  }
+
   typeMultiplier = 1
   minimumTypeMultiplier?: number
   stabMultiplier = 1.5

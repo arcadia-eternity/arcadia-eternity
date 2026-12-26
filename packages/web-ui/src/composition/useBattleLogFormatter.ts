@@ -2,6 +2,7 @@ import { computed, hasInjectionContext, inject, toRaw, type InjectionKey, type R
 import {
   BattleMessageType,
   DamageType,
+  formatMarkCounters,
   type baseMarkId,
   type baseSkillId,
   type BattleMessageData,
@@ -220,7 +221,10 @@ export function useBattleLogFormatter() {
       case BattleMessageType.MarkApply: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkApply]
         summary = getMarkTargetName(data) + ' 获得 ' + getMarkName(data.mark.baseId)
-        content = `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记`
+        const counters = formatMarkCounters(data.mark.counters)
+        content =
+          `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记` +
+          (counters ? `，${counters}` : '')
         break
       }
       case BattleMessageType.BattleEnd:
@@ -278,7 +282,8 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.MarkUpdate: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkUpdate]
-        content = `${getMarkTargetName(data)} 的【${getMarkName(data.mark.baseId)}】更新为 ${data.mark.stack} 层`
+        const counters = formatMarkCounters(data.mark.counters)
+        content = `${getMarkTargetName(data)} 的【${getMarkName(data.mark.baseId)}】${counters || `更新为 ${data.mark.stack} 层`}`
         break
       }
       case BattleMessageType.EffectApply: {

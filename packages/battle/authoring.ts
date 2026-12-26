@@ -157,4 +157,5 @@ export { defineCodeEffect, type CodeEffectContext } from './src/engine/content/c
 export { defineNativeBehavior, type NativeBehaviorExport } from './src/engine/content/behaviors'
 export type { EffectSdk, CodeEffectModuleContext, CodeEffectModule } from './src/engine/content/effect-sdk'
 export { nativeEffectTriggers, type NativeEffectTrigger } from './src/engine/content/native-effect'
+export { markCounters } from './src/engine/content/mark-counters'
 export { defineEffectState, type EffectStateDefinition } from './src/engine/content/effect-state'

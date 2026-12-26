@@ -5,6 +5,7 @@ import {
   Category,
   ELEMENT_MAP,
   getMarkDurationRemaining,
+  formatMarkCounters,
   type BattleMessage,
   type BattleState,
   type MarkMessage,
@@ -20,6 +21,11 @@ import { marked } from 'marked'
 import { markedTerminal } from 'marked-terminal'
 import * as jsondiffpatch from 'jsondiffpatch'
 import type { Delta } from 'jsondiffpatch'
+
+function markCountText(mark: MarkMessage) {
+  const counters = formatMarkCounters(mark.counters)
+  return counters ? `（${counters}）` : `×${mark.stack}`
+}
 
 function markDurationText(mark: MarkMessage): string | undefined {
   const clock = mark.durationClock ?? mark.config.durationClock
@@ -228,7 +234,7 @@ export class ConsoleUI {
     const elementEmoji = this.getElementEmoji(pet.element)
     const marks = pet.marks.map(mark => {
       const duration = markDurationText(mark)
-      return `\n    ${this.getMarkNameById(mark.id)}×${mark.stack}${duration ? ` (${duration})` : ''} ${this.getMarkDescriptionById(mark.id)}`
+      return `\n    ${this.getMarkNameById(mark.id)}${markCountText(mark)}${duration ? ` (${duration})` : ''} ${this.getMarkDescriptionById(mark.id)}`
     })
 
     console.log(
@@ -250,7 +256,7 @@ export class ConsoleUI {
     console.log('\n=== 印记效果 ===')
     this.battleState!.marks.forEach(mark => {
       const durationInfo = markDurationText(mark) ?? '持续生效'
-      console.log(`◈ ${this.getMarkNameById(mark.id)} ×${mark.stack} (${durationInfo})`)
+      console.log(`◈ ${this.getMarkNameById(mark.id)} ${markCountText(mark)} (${durationInfo})`)
     })
   }
 
@@ -385,7 +391,8 @@ export class ConsoleUI {
       case BattleMessageType.MarkApply: {
         const d = message.data
         const targetName = this.getMarkTargetName(d)
-        console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记`)
+        const counters = formatMarkCounters(d.mark.counters)
+        console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记` + (counters ? `，${counters}` : ''))
         break
       }
 
@@ -489,7 +496,7 @@ export class ConsoleUI {
         const d = message.data
         const targetName = this.getMarkTargetName(d)
         console.log(
-          `🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，${markDurationText(d.mark) ?? '持续生效'}`,
+          `🔄 ${targetName} 的【${d.mark.id}】印记更新 ${markCountText(d.mark)}，${markDurationText(d.mark) ?? '持续生效'}`,
         )
         break
       }
