@@ -64,7 +64,7 @@ export class YoumingEffects {
       effect_skill_set_self_rage_to_opponent: {
         triggers: [EffectTrigger.SkillUseEnd],
         when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.hitResult,
-        apply: targets.ownerPet.apply(ops.setRage(targets.opponentPlayer.select(player => player.currentRage).first())),
+        apply: targets.ownerPet.apply(ops.setRage(targets.skillTarget.select(pet => pet.currentRage).first())),
       },
       effect_skill_add_mark_self_yingzhiren: markOnHit(targets.ownerPet, blade),
       effect_mark_add_one_hit_to_yingzhiren_after_voluntary_switch_out: {
@@ -150,7 +150,7 @@ export class YoumingEffects {
           // Switching from zero has no rage-loss event. Credit the entry immediately
           // and exclude that credit from the switch penalty. Otherwise credit after the loss.
           if (ctx.trigger === EffectTrigger.OnOwnerSwitchIn) {
-            const atZero = ctx.parent.origin.currentRage === 0
+            const atZero = ctx.parent.switchInPet.currentRage === 0
             ctx.ops.setEffectState(creditedOnEntry, atZero)
             if (atZero) targets.ownerPet.apply(ops.addRage(10))(ctx)
           } else if (ctx.getEffectState(creditedOnEntry)) {

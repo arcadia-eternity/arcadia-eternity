@@ -28,6 +28,7 @@ import type { Battle } from './battle'
 import type { MarkOwner } from './markOwner'
 import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
 import { Pet } from './pet'
+import { appliesToCastCost } from './skillModifiers'
 import { Player } from './player'
 import { SkillInstance } from './skill'
 import type { Effect } from './effect'
@@ -121,6 +122,13 @@ export interface TriggeredSkillCast {
   readonly skill: SkillInstance
   readonly target?: Pet
   readonly freeRage: boolean
+}
+
+// A preview can become stale between locking an action and resolving its target.
+function castCost(skill: SkillInstance) {
+  return skill.owner?.owner?.doubles
+    ? (skill.attributeSystem.getCurrentValue('rage', appliesToCastCost) as number)
+    : skill.rage
 }
 
 export class UseSkillContext extends Context {
@@ -261,7 +269,7 @@ export class UseSkillContext extends Context {
     this.power = skill.power
     this.accuracy = skill.accuracy
     this.actorAccuracy = this.petAccuracy = pet.stat.accuracy
-    this.rage = triggered?.freeRage ? 0 : skill.rage
+    this.rage = triggered?.freeRage ? 0 : castCost(skill)
     this.actorCritRate = this.critRate = pet.stat.critRate
     this.skillSureHit = skill.sureHit
     this.skillSureCrit = skill.sureCrit
@@ -333,7 +341,7 @@ export class UseSkillContext extends Context {
     this.skill = skill
     if (updateConfig) {
       this.power = skill.power
-      this.rage = skill.rage
+      this.rage = castCost(skill)
       this.category = skill.category
       this.element = skill.element
       this.accuracy = skill.accuracy

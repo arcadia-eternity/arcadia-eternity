@@ -15,6 +15,7 @@ import {
   type Pet,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { rageCap } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
@@ -192,12 +193,12 @@ export class SealAndSuccessionEffects {
               incoming.apply(ops.changeStatStage('spd', 1)),
             )(ctx)
             if (incomingIsSatan(ctx)) {
-              incoming.apply(ops.setRage(incoming.select(pet => pet.owner!.maxRage).first()))(ctx)
+              incoming.apply(ops.setRage(incoming.select(rageCap).first()))(ctx)
               // The switch phase charges its normal rage loss after OnSwitchIn.
-              if (ctx.parent.origin.currentRage > 0) return
+              if (ctx.parent.switchInPet.currentRage > 0) return
             }
           } else {
-            contexts.rage.apply(ops.setMinimumRageBalance(ctx.parent.target.maxRage))(ctx)
+            contexts.rage.apply(ops.setMinimumRageBalance(incoming.select(rageCap).first()))(ctx)
           }
           targets.sourceMark.apply(ops.removeMark())(ctx)
         },

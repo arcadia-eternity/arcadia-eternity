@@ -88,7 +88,7 @@ export class MinuotaoerEffects {
       effect_skill_clear_both_rage_on_first_use_until_reset: {
         triggers: [EffectTrigger.BeforeHit],
         when: firstUse,
-        apply: actions.sequence(targets.selfPlayer.apply(ops.setRage(0)), targets.opponentActive.apply(ops.setRage(0))),
+        apply: actions.sequence(targets.ownerPet.apply(ops.setRage(0)), targets.opponentActive.apply(ops.setRage(0))),
       },
       effect_skill_add_mark_opponent_dingzixianjing: markOnHit(targets.opponentActive, physicalTrap),
       effect_skill_add_mark_opponent_miwuxianjing: markOnHit(targets.opponentActive, specialTrap),

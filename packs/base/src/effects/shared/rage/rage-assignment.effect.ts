@@ -23,7 +23,7 @@ export class RageAssignmentGeneratedEffects {
         triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnOwnerSwitchIn],
         when: conditions.all(
           conditions.ownerIsActive,
-          targets.selfPlayer.condition((_, players) => players.some(player => player.currentRage < 25)),
+          targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentRage < 25)),
         ),
         apply: targets.ownerPet.apply(ops.setRage(25)),
       },
@@ -41,7 +41,7 @@ export class RageAssignmentGeneratedEffects {
       },
       effect_skill_set_opponent_rage_to_self: onSkillHit(
         actions.sequence(
-          targets.opponentActive.apply(ops.setRage(targets.selfPlayer.select(player => player.currentRage).first())),
+          targets.skillTarget.apply(ops.setRage(targets.ownerPet.select(pet => pet.currentRage).first())),
         ),
       ),
     })

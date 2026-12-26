@@ -18,6 +18,7 @@
   effect:
     - effect_mark_increase_incoming_attack_damage_35
 - id: mark_xuanfengchongji
+  tags: [duration:turn-rage]
   config:
     duration: 5
     durationClock:
@@ -66,6 +67,7 @@
   effect:
     - effect_mark_raise_atk_1_stage_every_third_counting_round
 - id: mark_xuanfenghuti
+  tags: [duration:turn-rage]
   config:
     duration: 5
     durationClock:

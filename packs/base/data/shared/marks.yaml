@@ -226,6 +226,7 @@
   tags:
     - status
     - duration:damage-over-time
+    - rage:target-preview
   effect:
     - effect_mark_require_non_fire_target
     - effect_mark_turn_damage
@@ -570,6 +571,7 @@
   effect:
     - effect_mark_explode_on_stack_over_100
 - id: mark_xinlingzhiyue
+  tags: [duration:turn-rage]
   config:
     duration: 3
     persistent: false

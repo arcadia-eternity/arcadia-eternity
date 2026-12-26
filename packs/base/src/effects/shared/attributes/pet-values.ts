@@ -2,9 +2,16 @@ import { targets, type Pet, type Selector } from '@arcadia-eternity/battle/autho
 
 type CombatStat = 'atk' | 'def' | 'spa' | 'spd' | 'spe'
 
+// Older singles hosts expose the cap only on the player.
+export function rageCap(pet: Pet) {
+  return pet.maxRage ?? pet.owner!.maxRage
+}
+
 function petValues(target: Selector<Pet>) {
   const maxHp = target.select(pet => pet.stat.maxHp).first()
   return {
+    rage: target.select(pet => pet.currentRage).first(),
+    maxRage: target.select(rageCap).first(),
     hp: target.select(pet => pet.currentHp).first(),
     maxHp,
     hpBelowFraction: (denominator: number) =>

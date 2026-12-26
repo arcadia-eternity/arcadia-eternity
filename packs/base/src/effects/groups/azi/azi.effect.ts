@@ -19,6 +19,9 @@ const paralyzeChance = numberParam({ default: 40, markId: PARALYSIS, tags: ['ski
 const opponentRageAbove50 = targets.opponentActive.condition((_, pets) => (pets[0]?.currentRage ?? 0) > 50)
 const opponentRageBelow50 = targets.opponentActive.condition((_, pets) => (pets[0]?.currentRage ?? 0) < 50)
 
+const targetRageAbove50 = targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentRage > 50))
+const targetRageBelow50 = targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentRage < 50))
+
 const physicalSkill = contexts.skillUse.condition((_, events) =>
   events.some(event => event.skill.category === 'Physical'),
 )
@@ -66,13 +69,13 @@ export class AziEffects {
       effect_skill_add_power_40_if_opponent_rage_above_50: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentRageAbove50),
+        when: conditions.all(conditions.selfUsesSkill, targetRageAbove50),
         apply: contexts.skillUse.apply(ops.addPower(40)),
       },
       effect_skill_add_power_40_if_opponent_rage_below_50: {
         triggers: [EffectTrigger.BeforeUseSkillCheck],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentRageBelow50),
+        when: conditions.all(conditions.selfUsesSkill, targetRageBelow50),
         apply: contexts.skillUse.apply(ops.addPower(40)),
       },
       effect_skill_raise_spd_1_stage_if_opponent_rage_below_50: beforeSkillHit(
@@ -96,10 +99,10 @@ export class AziEffects {
       effect_skill_add_multihit_1_if_opponent_rage_below_50: {
         triggers: [EffectTrigger.BeforeMultiHit],
         priority: 0,
-        when: conditions.all(conditions.selfUsesSkill, opponentRageBelow50),
+        when: conditions.all(conditions.selfUsesSkill, targetRageBelow50),
         apply: contexts.skillUse.apply(ops.addMultihitResult(1)),
       },
-      effect_skill_add_damage_75_if_opponent_rage_above_50: skillDamageBonus(75, opponentRageAbove50),
+      effect_skill_add_damage_75_if_opponent_rage_above_50: skillDamageBonus(75, targetRageAbove50),
       effect_skill_heal_self_25_percent_max_hp_after_check: afterSkillCheck(ownerPet.apply(ops.healByMaxHp(25))),
       effect_skill_add_opponent_rage_20_after_check: afterSkillCheck(opponentActive.apply(ops.addRage(20))),
     })

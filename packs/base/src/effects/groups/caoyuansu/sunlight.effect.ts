@@ -18,8 +18,8 @@ import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 const sunny = targets.fieldMarks
   .byMarkId('mark_global_qingtian')
   .condition((_, marks) => marks.some(mark => mark.isActive && !mark.isSuppressed))
-const ownRage = targets.selfPlayer.select(player => player.currentRage).first()
-const opposingRage = targets.opponentPlayer.select(player => player.currentRage).first()
+const ownRage = targets.ownerPet.select(pet => pet.currentRage).first()
+const opposingRage = targets.opponentActive.select(pet => pet.currentRage).first()
 
 @effectGroup({ id: 'sunlight-attacks' })
 export class SunlightAttackEffects {

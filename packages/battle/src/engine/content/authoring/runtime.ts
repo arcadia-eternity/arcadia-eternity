@@ -1581,10 +1581,10 @@ const operatorFactories: OperatorFactories = {
     const factor = readDamageAmount(ctx, coefficient)
     if (factor === undefined) return
     const cast = selected[0]
-    const player = cast.origin
-    if (player.currentRage <= 0) return
-    if (!Number.isFinite(player.maxRage * factor)) throw new Error('Rage damage bonus must be finite')
-    const payment = new RageContext(frame, player, 'effect', 'reduce', player.currentRage)
+    const caster = cast.pet
+    if (caster.currentRage <= 0) return
+    if (!Number.isFinite(caster.maxRage * factor)) throw new Error('Rage damage bonus must be finite')
+    const payment = new RageContext(frame, caster, 'effect', 'reduce', caster.currentRage)
     changeRage(payment)
     if (payment.rageSpent > 0) {
       cast.paidDamageBonuses.push({ sourceId: damageRuleId(frame), delta: Math.floor(payment.rageSpent * factor) })

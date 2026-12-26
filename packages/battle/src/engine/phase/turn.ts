@@ -127,7 +127,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     if (battle.victor) return
     // Doubles grants turn rage after the end-of-round lineup is settled.
     if (battle.format !== 'doubles') addTurnRage(context)
-    updateTurnMark(context, battle)
+    updateTurnMark(context, 'turnEnd')
     battle.phaseManager.run(new MarkCleanupPhase(battle, context))
   } finally {
     battle.emitMessage(
@@ -151,13 +151,16 @@ export function addTurnRage(context: TurnContext): void {
       changeRage(new RageContext(context, pet, 'turn', 'add', pet.stat.ragePerTurn))
     }
   }
+  if (battle.format === 'doubles') {
+    updateTurnMark(context, 'turnRage')
+    battle.phaseManager.run(new MarkCleanupPhase(battle, context))
+  }
 }
 
-/**
- * Update turn-based marks using MarkUpdatePhase
- */
-function updateTurnMark(context: TurnContext, battle: Battle): void {
-  // Collect all marks that need updating
+function updateTurnMark(context: TurnContext, boundary: 'turnEnd' | 'turnRage'): void {
+  const battle = context.battle
+  // In doubles, replacements happen between turn end and the next rage grant.
+  // Count rage-based durations on the lineup that actually received the grant.
   const allMarks = [
     ...battle.marks, // Battle-level marks (weather, etc.)
     ...battle.playerA.marks,
@@ -169,9 +172,9 @@ function updateTurnMark(context: TurnContext, battle: Battle): void {
   // Update each mark using MarkUpdatePhase
   for (const mark of allMarks) {
     if (battle.victor) return
-    if (mark.isActive && !mark.actionClock) {
-      battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
-    }
+    if (!mark.isActive || mark.actionClock) continue
+    const tick = battle.format === 'doubles' && mark.tags.includes('duration:turn-rage') ? 'turnRage' : 'turnEnd'
+    if (tick === boundary) battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
   }
 }
 

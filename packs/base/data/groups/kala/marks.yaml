@@ -41,6 +41,7 @@
     destroyable: true
     keepOnSwitchOut: true
 - id: mark_jinnuyouxi
+  tags: [duration:turn-rage]
   effect:
     - effect_mark_prevent_owner_turn_rage_gain
   config:

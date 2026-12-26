@@ -17,11 +17,14 @@ import { afterSkillCheck, onSkillHit } from '../../shared/skills/skill-events'
 export class RageGap {
   static build() {
     const own = targets.ownerPet.select(pet => pet.currentRage).first()
-    const other = targets.opponentActive.select(pet => pet.currentRage).first()
+    const other = targets.skillTarget.select(pet => pet.currentRage).first()
     const gap = values.combine(own, other, (left, right) => Math.abs(left - right))
     const crit = contexts.skillUse.apply(ops.addCritRate(20))
     return defineEffects({
-      effect_ability_gain_20_crit_rate_if_rage_higher: afterSkillCheck(crit, above(own, other)),
+      effect_ability_gain_20_crit_rate_if_rage_higher: afterSkillCheck(
+        crit,
+        above(own, targets.opponentActive.select(pet => pet.currentRage).first()),
+      ),
       effect_emblem_gain_30_rage_on_switch_in: {
         triggers: [EffectTrigger.OnOwnerSwitchIn],
         apply: targets.ownerPet.apply(ops.addRage(30)),

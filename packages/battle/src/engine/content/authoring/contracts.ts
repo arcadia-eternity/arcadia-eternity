@@ -272,6 +272,7 @@ export declare const targets: {
   readonly selfPlayer: Selector<Player>
   /** Opponent of the source pet's owner, independent of the skill target. */
   readonly opponentPlayer: Selector<Player>
+  /** Live opposing lead. Use skillTarget for a hit, including after a knockout. */
   readonly opponentActive: Selector<Pet>
   /** Marks on the source pet's opposing active pet, independent of the skill target. */
   readonly opponentMarks: Selector<MarkInstance>
@@ -352,7 +353,7 @@ export declare const conditions: {
   readonly thisEffectCausedDamage: Condition
   /** Nearest damage target belongs to a different player than the source pet. */
   readonly damageTargetBelongsToOtherPlayer: Condition
-  /** Direct rage event belongs to the source pet's player, regardless of reason. */
+  /** Matches the recipient pet in doubles, or the whole side for a player-owned source. */
   readonly ownerReceivesRage: Condition
   readonly selfBeDamaged: Condition
   readonly selfBeHealed: Condition

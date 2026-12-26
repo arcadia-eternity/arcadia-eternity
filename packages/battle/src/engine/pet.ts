@@ -129,6 +129,11 @@ export class Pet implements OwnedEntity, Instance {
     return this.attributeSystem.getEffectiveStats()
   }
 
+  get maxRage() {
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return 0
+    return this.owner?.rageAttributes(this).getMaxRage() ?? 0
+  }
+
   get currentRage() {
     if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return 0
     return this.owner?.rageAttributes(this).getCurrentRage() ?? 0

@@ -12,6 +12,7 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { ownerPetValues } from '../../shared/attributes/pet-values'
 import { changeDamageAmount } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
@@ -109,15 +110,14 @@ export class SemiEffects {
       effect_skill_remove_target_shields_and_fill_rage_on_removal: {
         operations: [
           { operation: 'removeMark', target: 'skillTarget' },
-          { operation: 'setRage', target: 'selfPlayer' },
+          { operation: 'setRage', target: 'self' },
         ],
         markRelations: [{ operation: 'remove', target: 'skillTarget', mark: { isShield: true } }],
         ...beforeSkillHit(ctx => {
           const before = ctx.read(shields.all())
           if (!before.length) return
           shields.apply(ops.removeMark())(ctx)
-          if (before.some(mark => !mark.isActive))
-            targets.selfPlayer.apply(ops.setRage(targets.selfPlayer.select(player => player.maxRage).first()))(ctx)
+          if (before.some(mark => !mark.isActive)) targets.ownerPet.apply(ops.setRage(ownerPetValues.maxRage))(ctx)
         }),
       },
       effect_skill_add_mark_self_fanxingliaoluan: markOnHit(targets.ownerPet, stars),

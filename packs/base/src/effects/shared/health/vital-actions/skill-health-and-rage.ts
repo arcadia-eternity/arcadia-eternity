@@ -12,7 +12,7 @@ import {
 import { equalTo } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
 import { damageHpLoss } from '../../damage/damage-result'
-import { fieldHasMark, opponentHasMark, ownerHasMark, ownerMarksById } from '../../marks/mark-queries'
+import { fieldHasMark, opponentHasMark, ownerHasMark, ownerMarksById, targetHasMark } from '../../marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillHealthAndRage() {
@@ -104,8 +104,8 @@ export function buildSkillHealthAndRage() {
       apply: actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(25))),
     },
     effect_skill_reduce_opponent_rage_30_if_opponent_has_tongjiling: onSkillHit(
-      actions.sequence(targets.opponentActive.apply(ops.reduceRage(30))),
-      opponentHasMark('mark_tongjiling'),
+      actions.sequence(targets.skillTarget.apply(ops.reduceRage(30))),
+      targetHasMark('mark_tongjiling'),
     ),
     effect_skill_reduce_self_hp_1_6: {
       tags: ['hp-cost'],

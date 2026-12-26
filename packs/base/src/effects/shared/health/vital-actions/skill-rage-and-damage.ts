@@ -1,7 +1,7 @@
 import { actions, conditions, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 import { below } from '../../attributes/number-conditions'
 import { ownerPetValues } from '../../attributes/pet-values'
-import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
+import { fieldHasMark, targetHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../skills/skill-events'
 
 export function buildSkillRageAndDamage() {
@@ -12,7 +12,7 @@ export function buildSkillRageAndDamage() {
     ),
     effect_skill_add_rage_25_if_opponent_shaoshang: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.addRage(25))),
-      opponentHasMark('mark_shaoshang'),
+      targetHasMark('mark_shaoshang'),
     ),
     effect_skill_add_rage_30_if_guzhanchang: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.addRage(30))),
@@ -27,12 +27,12 @@ export function buildSkillRageAndDamage() {
       ownerHasMark('mark_feikonglingyu'),
     ),
     effect_skill_add_rage_opponent_45_if_opponent_has_kaowen: onSkillHit(
-      actions.sequence(targets.opponentActive.apply(ops.addRage(45))),
-      opponentHasMark('mark_kaowen'),
+      actions.sequence(targets.skillTarget.apply(ops.addRage(45))),
+      targetHasMark('mark_kaowen'),
     ),
     effect_skill_add_self_40_rage_if_opponent_mabi: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.addRage(40))),
-      opponentHasMark('mark_mabi'),
+      targetHasMark('mark_mabi'),
     ),
     effect_skill_deal_damage_spa_sixth_on_miss: {
       triggers: [EffectTrigger.OnMiss],

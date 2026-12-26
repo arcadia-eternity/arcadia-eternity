@@ -99,8 +99,8 @@ export class GuardStanceEffects {
           conditions.ownerIsActive,
           guarding,
           contexts.rage.condition((ctx, events) => {
-            const opponent = ctx.read(targets.opponentActive.first())
-            return events.some(event => event.reason === 'turn' && event.target === opponent?.owner)
+            const opponent = ctx.read(targets.opponentPlayer.first())
+            return events.some(event => event.reason === 'turn' && event.target === opponent)
           }),
         ),
         apply: contexts.rage.apply(ops.modifyRage({ percent: 0, delta: -5 })),

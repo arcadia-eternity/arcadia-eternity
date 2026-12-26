@@ -1,5 +1,5 @@
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
-import { defineEffects, EffectTrigger, conditions, contexts, ops } from '@arcadia-eternity/battle/authoring'
+import { defineEffects, EffectTrigger, conditions, contexts, ops, targets } from '@arcadia-eternity/battle/authoring'
 
 @effectGroup({ id: 'resource-prevention' })
 export class ResourcePreventionEffects {
@@ -20,9 +20,12 @@ export class ResourcePreventionEffects {
         triggers: [EffectTrigger.BeforeRageGain],
         priority: 0,
         when: conditions.all(
-          conditions.skillActorDiffersFromOwner,
           conditions.ownerIsActive,
-          contexts.rage.condition((_ctx, events) => events.some(event => event.reason === 'skillHit')),
+          contexts.rage.condition((ctx, events) =>
+            events.some(
+              event => event.reason === 'skillHit' && event.target === ctx.read(targets.opponentPlayer.first()),
+            ),
+          ),
         ),
         apply: contexts.rage.apply(ops.disableContext()),
       },

@@ -82,7 +82,7 @@ export function buildMarkVitalActions() {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.all(conditions.selfBeDamaged, below(damageHpLoss, 75)),
-      apply: actions.sequence(targets.opponentActive.apply(ops.reduceRage(15))),
+      apply: actions.sequence(targets.damageOriginPet.apply(ops.reduceRage(15))),
     },
     effect_mark_reflect_physical_damage_30: {
       triggers: [EffectTrigger.OnDamage],
