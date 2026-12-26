@@ -142,7 +142,18 @@ export function encounterFor(
     }
     return enemy
   })
+  const ally =
+    stop.ally &&
+    createMember(content, identity(run.seed, 'ally', run.wins, stop.ally), {
+      name: world.name(stop.ally),
+      species: stop.ally,
+      level: stop.level,
+      nature: 'Hardy',
+      ivs: individualValueSpread(15),
+      skills: loadout(content.index, stop.ally, stop.level, !!run.slotRules),
+    })
   return encounter.parse({
+    ...(ally && { ally }),
     kind: stop.kind,
     ...(stop.trainer ? { trainer: stop.trainer } : {}),
     id: stop.id,

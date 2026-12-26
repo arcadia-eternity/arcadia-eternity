@@ -63,6 +63,10 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
       (s.roster.length !== 1 || s.recruit !== s.roster[0] || s.challenge || s.recruitHidden || !s.moves || s.objective)
     )
       throw Error('Invalid wild invitation')
+    if (s.ally) {
+      if (s.wild || s.challenge || s.roster.length !== 2) throw Error('Invalid doubles invitation')
+      content.index.getSpecies(s.ally)
+    }
     if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
     for (const key of s.roster) content.index.getSpecies(key)
     for (const move of [...(s.moves ?? []), ...(s.recruitMoves ?? [])]) content.index.getSkill(move)
@@ -118,6 +122,7 @@ export function reservedStop(world: World, run: Run): Stop | undefined {
     location: s.location,
     region: local.region,
     level,
+    ...(s.ally && { ally: s.ally }),
     roster: s.form === 'natural' ? s.roster.map(key => world.grow(key, level)) : s.roster,
     ...(s.moves && { moves: s.moves }),
     ...(s.challenge && s.recruit && s.roster.length === 1 && { invitation: true as const }),
@@ -129,8 +134,13 @@ export function promisedMember(content: ExpeditionContent, run: Run) {
   const world = content.world!
   const stop = reservedStop(world, run)!
   const local = schedule(world, run, run.path!)[0]
-  return encounterFor(content, run, { ...stop, roster: [s.recruit], moves: s.recruitMoves, level: local.level })
-    .enemies[0]
+  return encounterFor(content, run, {
+    ...stop,
+    ally: undefined,
+    roster: [s.recruit],
+    moves: s.recruitMoves,
+    level: local.level,
+  }).enemies[0]
 }
 export function resolveContract(content: ExpeditionContent, prior: Run, current: Journey) {
   const s = due(prior)

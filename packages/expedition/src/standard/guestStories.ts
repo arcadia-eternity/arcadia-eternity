@@ -488,6 +488,17 @@ const stories: Story[] = [
     text: '雷克还守着最后一张没有挂上去的心愿卡。',
     label: '帮雷克挂好心愿',
   },
+  {
+    region: 'fire',
+    species: ['pet_yida'],
+    fixedForm: true,
+    kind: 'duel',
+    location: '幻空通道',
+    title: '时空之客伊鲁达',
+    timing: 'challenge',
+    text: '伊鲁达把小伊达护在身后。幻翼幽冥扑了过来，脚下的影子却从另一侧绕了过去。「当心！」克拉克教官话音刚落，伊鲁达已往旁边让了半步，给你留出一个位置。',
+    label: '和伊鲁达并肩作战',
+  },
 ]
 
 const source = (story: Story) =>
@@ -559,6 +570,22 @@ export const guestStories: RoadEvent = {
     const [guest] = options
     const { run } = current
     const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })
+    if (guest.key === 'pet_yida') {
+      return {
+        ...base,
+        text,
+        cast: ['pet_yiluda', 'pet_huanyiyouming'],
+        options: [
+          accept(guest.key, guest.label, {
+            ...guest.contract!.stages[0],
+            ally: 'pet_yiluda',
+            roster: ['pet_huanyiyouming', 'pet_chiyiyouming'],
+            detail: '首发与伊鲁达双打 · 胜利后招募伊达',
+          }),
+          pass,
+        ],
+      }
+    }
     if (guest.key === 'pet_jiujiu') {
       const practice = wildGuest(ctx, guest.key, title, location, '练习压低体力再捕捉', at, story.fixedForm)
       const amount = Math.min(2, 99 - run.capsules.regular)

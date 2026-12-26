@@ -20,10 +20,12 @@ export const encounter = z
     invitation: z.boolean().optional(),
     trainer: z.enum(trainerRoles).optional(),
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
+    ally: member.optional(),
     loaners: team.optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z.strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional() }).optional(),
   })
+  .refine(e => !e.ally || (!e.loaners && e.kind === 'trainer' && e.enemies.length === 2 && e.ally.hp === 1))
   .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))

@@ -16,6 +16,7 @@ export const stage = z.strictObject({
   detail: id,
   acceptDetail: id.optional(),
   location: id,
+  ally: id.optional(),
   roster: z.array(id).min(1).max(6),
   form: z.enum(['natural', 'fixed']).optional(),
   moves: skills.optional(),

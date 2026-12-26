@@ -63,12 +63,13 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     }
   }
   const bonuses = content?.rewards.benefits(run)
-  const lead = openingMember(run)?.id
-  if (!lead) throw Error('No survivors')
+  const starter = openingMember(run)
+  if (!starter) throw Error('No survivors')
+  const lead = starter.id
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
-  const team = run.team,
+  const team = match.ally ? [starter, match.ally] : run.team,
     enemies = run.phase.encounter.enemies
   const encounter = run.phase.encounter
   const policy =
@@ -88,6 +89,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     ],
     controllers: { [opponent]: policy },
     options: {
+      ...(match.ally && { format: 'doubles' as const }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       timerConfig: { enabled: false },
       opening: {
@@ -110,8 +112,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                   ? []
                   : [
                       ...gemOpening(m),
-                      ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
-                      ...(team.includes(m) ? trialOpening(content, m) : []),
+                      ...(bonuses && run.team.includes(m) ? relicOpening(m, bonuses) : []),
+                      ...(run.team.includes(m) ? trialOpening(content, m) : []),
                       ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
                     ],
             },
@@ -198,8 +200,12 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
   )
     throw Error('Invalid battle result')
   const team = new Map(side.team.map(m => [String(m.id), m]))
-  if (team.size !== side.team.length || team.size !== run.team.length) throw Error('Participant mismatch')
+  const ally = run.phase.kind === 'battle' ? run.phase.encounter.ally : undefined
+  const starter = openingMember(run)
+  if (ally && !team.has(ally.id)) throw Error('Missing battle ally')
+  if (team.size !== side.team.length || team.size !== (ally ? 2 : run.team.length)) throw Error('Participant mismatch')
   const members = run.team.map(m => {
+    if (ally && m !== starter) return m
     const result = team.get(m.id)
     if (
       !result ||
@@ -212,7 +218,11 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       throw Error('Invalid battle HP')
     return { ...m, hp: result.currentHp / result.maxHp }
   })
-  if (winner === player && !members.some(m => m.hp > 0)) throw Error('No survivors')
+  if (winner === player && !members.some(m => m.hp > 0)) {
+    // A borrowed partner can win alone. Leave the expedition's last fighter at one HP.
+    if (!ally || !starter || !team.get(ally.id)?.currentHp) throw Error('No survivors')
+    members[run.team.indexOf(starter)].hp = 1 / team.get(starter.id)!.maxHp
+  }
   return reconcileCapsules(
     {
       ...run,

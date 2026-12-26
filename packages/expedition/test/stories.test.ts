@@ -1365,6 +1365,31 @@ it.each([27, 28, 80])('uses the battle level for barrier defense at level %i acr
   })
 })
 
+it('pairs the lead with Yiluda for one doubles battle and recruits Yida', async () => {
+  const { c, game, choose, win } = sample(
+    guestStories.id,
+    'fire',
+    state => roadWindow({ ...content, events: [guestStories] }, state).event?.title === '时空之客伊鲁达',
+    guestStories,
+  )
+  expect(roadWindow(game, c).event).toMatchObject({
+    location: '幻空通道',
+    cast: ['pet_yiluda', 'pet_huanyiyouming'],
+  })
+  c.run.team.push(healthyReserve(game, c))
+  expect(roadWindow(game, c).event?.options.map(o => o.key)).toEqual(['pet_yida', 'pass'])
+  const start = choose(c, 'pet_yida')
+  const input = journeyBattleInput(game, start)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.players).toMatchObject([
+    { team: [{ id: c.run.team[0].id }, { species: 'pet_yiluda' }] },
+    { team: [{ species: 'pet_huanyiyouming' }, { species: 'pet_chiyiyouming' }] },
+  ])
+  const done = await win(start)
+  expect(done.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_yida' } })
+  expect(done.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
+})
+
 it('reserves the barrier defense with the same promised recruit as the duel', () => {
   const { c, choose } = guestVisit('water', '水脉守卫战')
   const guard = choose(c, 'guard')

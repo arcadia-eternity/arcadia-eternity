@@ -10,6 +10,7 @@ export interface Stop {
   kind: Encounter['kind']
   region: string
   location: string
+  ally?: string
   roster: string[]
   level: number
   moves?: string[]

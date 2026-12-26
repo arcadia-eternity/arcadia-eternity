@@ -94,6 +94,7 @@ export async function openExpeditionEnvironment(
               options: {
                 ...input.options,
                 ...resolveEnvironmentBattleOptions(rules),
+                ...(input.options?.format === 'doubles' && { format: 'doubles', teamSelection: undefined }),
                 skillParameters: rules?.skillParameters,
                 matchups: rules?.matchups,
                 individualValueMax: mechanics.individualValues.max,
