@@ -1048,47 +1048,47 @@ importers:
   packs/environment-default:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.11
-        version: 0.1.11
+        specifier: 0.1.12
+        version: 0.1.12
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.11
+        version: 0.1.11
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.10
         version: 0.1.10
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.9
-        version: 0.1.9
 
   packs/environment-random-battle:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.11
-        version: 0.1.11
+        specifier: 0.1.12
+        version: 0.1.12
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.11
+        version: 0.1.11
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.10
         version: 0.1.10
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.9
-        version: 0.1.9
 
   packs/environment-training-120:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.11
-        version: 0.1.11
+        specifier: 0.1.12
+        version: 0.1.12
       '@arcadia-eternity/data-pack-base':
         specifier: workspace:7.4.4
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.11
+        version: 0.1.11
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.10
         version: 0.1.10
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.9
-        version: 0.1.9
 
   packs/expedition-assets:
     dependencies:
@@ -1110,16 +1110,16 @@ packages:
     peerDependencies:
       ajv: '>=8'
 
-  '@arcadia-eternity/celestial-guardians-community@0.1.11':
-    resolution: {integrity: sha512-JZ08i+uQrHCdm5d6EY420EytfgLzkFJ7zO6P5Sg4sootNfzWZVCCbSiTIYhK/1OJ+HYChlSprJMSUxROaaSpJg==}
+  '@arcadia-eternity/celestial-guardians-community@0.1.12':
+    resolution: {integrity: sha512-XPs1KbL7xy2LalIDvF/pRs99gjmKDgCt7yPw078X2neWpQzoWrZO9hem3EG9zzmhhHyfUE2RLJRZlk+FzyLYzw==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
-  '@arcadia-eternity/golden-zodiac-community@0.1.10':
-    resolution: {integrity: sha512-oo1NSWj1+OmCC/LuyQWzEj9ZVFygNa9B8nj/tjuJ5EchF+j0PwjIfG7IUyFO9BDoSG8iKqn1aWZ7tS1tjObMNQ==}
+  '@arcadia-eternity/golden-zodiac-community@0.1.11':
+    resolution: {integrity: sha512-ro5Es6ZBgQ6ZOs2CmyTTInUpYmln+lLTLHhA7XQogbAeXZRaokwTXVhDu3mUDrvYyHyOjndtR4xheO4nqXxr0g==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
-  '@arcadia-eternity/seven-purgatories-community@0.1.9':
-    resolution: {integrity: sha512-vfeAEy/sOeSZArvBMwxQP4PdGXALyIVEFzuarePc5p4xIDuX0G77MdMqVqCjzsRbYuJb9ebA9lQbXZN29igqJg==}
+  '@arcadia-eternity/seven-purgatories-community@0.1.10':
+    resolution: {integrity: sha512-A2uTxTIurqK7RlU5vCo/YP1sz5aSxdPA4enhKnJ79SCFNAhtBwSTE7BiJG/Q3+JmzAB7nYnMYMpYsnPhVNnySA==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
   '@arkntools/fmod@1.0.4':
@@ -8358,15 +8358,15 @@ snapshots:
       jsonpointer: 5.0.1
       leven: 3.1.0
 
-  '@arcadia-eternity/celestial-guardians-community@0.1.11':
+  '@arcadia-eternity/celestial-guardians-community@0.1.12':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 
-  '@arcadia-eternity/golden-zodiac-community@0.1.10':
+  '@arcadia-eternity/golden-zodiac-community@0.1.11':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 
-  '@arcadia-eternity/seven-purgatories-community@0.1.9':
+  '@arcadia-eternity/seven-purgatories-community@0.1.10':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 

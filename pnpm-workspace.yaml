@@ -34,8 +34,9 @@ catalog:
 linkWorkspacePackages: true
 minimumReleaseAgeExclude:
   - seer2-pet-animator@0.0.39
-  - '@arcadia-eternity/celestial-guardians-community@0.1.11'
-  - '@arcadia-eternity/seven-purgatories-community@0.1.9'
+  - '@arcadia-eternity/celestial-guardians-community@0.1.12'
+  - '@arcadia-eternity/seven-purgatories-community@0.1.10'
+  - '@arcadia-eternity/golden-zodiac-community@0.1.11'
 # electron-builder loads the CJS signer. Bound binary probes and skip pnpm symlink aliases.
 patchedDependencies:
   '@arkntools/unity-js@5.3.0': packages/web-ui/patches/unity-js-limits.patch
