@@ -511,6 +511,9 @@ export const originalTrials = [
   ['pet_xiushi', 'skill_tahuozhipu', 12100, 'victories', 50],
   ['pet_yanhuayan', 'skill_lengyanhuo', 13040, 'victories', 50],
   ['pet_yanhuayan', 'skill_yanhuolianzhu', 13042, 'direct', 30, 'skill_jianshehuoxin'],
+  ['pet_yiluda', 'skill_cangmangjiaoyue', 13121, 'weatherDefeat', 30, 'mark_global_guzhanchang', 'skill_yueyinbaoxi'],
+  ['pet_yiluda', 'skill_xinyuedaji', 13123, 'weatherDefeat', 30, 'mark_global_guzhanchang', 'skill_liepozhanyuexi'],
+  ['pet_yiluda', 'skill_yueyinbaoxi', 13120, 'weatherDefeat', 30, 'mark_global_guzhanchang', 'skill_xinyuetouchui'],
   ['pet_yiluxin', 'skill_buyi', 10697, 'casts', 30, 'skill_jianding'],
   ['pet_yingfeinidi', 'skill_huanlongdeliren', 11678, 'roundVictory', 1, '10'],
   ['pet_yingfeinidi', 'skill_huanlongzhidun', 11676, 'victories', 50],
@@ -1745,6 +1748,7 @@ export const objectives = [
   ['pet_xiuluosi', 'skill_bumiezhixin', 10033, 'blood', 1, ['skill_shixue'], '用嗜血将自身体力降至1点后结束战斗', ''],
   ['pet_yanhuayan', 'skill_canlanduomu', 13039, 'foeMark', 30, ['mark_ranshao'], '对手带有燃烧时击倒对手', ''],
   ['pet_yanhuayan', 'skill_huoyaobuchong', 13041, 'foeMark', 10, ['mark_shaoshang'], '对手带有烧伤时击倒对手', ''],
+  ['pet_yiluda', 'skill_cangbaizhipu', 13122, 'feat', 1, ['foeDown'], '对手处于能力下降状态时击败对手', ''],
   [
     'pet_yiluxin',
     'skill_huanxiangzhiling',
