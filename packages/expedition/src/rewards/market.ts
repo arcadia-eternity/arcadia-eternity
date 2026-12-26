@@ -298,8 +298,8 @@ function copyOffer(board: Board, previous: Board, key: string) {
   if (previous.choices?.[key]) (board.choices ??= {})[key] = previous.choices[key]
 }
 
-// Reserve the shelf and every slot not yet dealt. If a tier has no legal
-// replacement the original offer, including its chosen recipient, survives.
+// Keep the rarity of every replaceable free offer and unsold shelf offer. If
+// a tier has no legal replacement the original offer and recipient survive.
 function qualityDeal(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
   if (phase(c.run).extraPick || !catalog.benefits(c.run).lockQuality) return
@@ -307,20 +307,36 @@ function qualityDeal(content: ExpeditionContent, c: Journey) {
   const old = offers(c.run)
   const board = structuredClone(old)
   removeTreasure(board)
-  const ordinary = [...board.free]
   let units = 0
-  for (const [i, key] of ordinary.entries()) {
-    const tier = catalog.item(key).rarity
-    board.free.splice(i, 1)
-    forget(board, key)
-    roll(content, c, board, ordinary.length, false, p.round + 1, d => d.rarity === tier && !old.free.includes(d.id))
-    if (board.free.length === ordinary.length) {
-      const replacement = board.free.pop()!
-      board.free.splice(i, 0, replacement)
-      units += lockedRates[tier]
-    } else {
-      board.free.splice(i, 0, key)
-      copyOffer(board, old, key)
+  for (const shelf of [false, true]) {
+    const original = [...(shelf ? old.shelf : old.free)]
+    const result = shelf ? board.shelf : board.free
+    for (const [i, key] of original.entries()) {
+      if (shelf && old.sold.includes(key)) continue
+      const tier = catalog.item(key).rarity
+      result.splice(i, 1)
+      forget(board, key)
+      roll(
+        content,
+        c,
+        board,
+        original.length,
+        shelf,
+        p.round + 1,
+        d =>
+          d.rarity === tier &&
+          !(shelf ? old.shelf : old.free).includes(d.id) &&
+          (!shelf || !p.counter || counters[p.counter].accepts(d)),
+        shelf && !!p.counter,
+      )
+      if (result.length === original.length) {
+        const replacement = result.pop()!
+        result.splice(i, 0, replacement)
+        units += lockedRates[tier]
+      } else {
+        result.splice(i, 0, key)
+        copyOffer(board, old, key)
+      }
     }
   }
   if (!units) return

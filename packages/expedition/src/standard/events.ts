@@ -104,7 +104,7 @@ const sandBottle: RoadEvent = {
         key: 'keep',
         label: '留下时沙之瓶',
         detail:
-          '可付费按原品质重抽 · 每区首次普通重抽免费 · 第 40 战额外获得 ' +
+          '可付费重抽免费奖励与未购货架商品并保留原品质 · 每区首次普通重抽免费 · 第 40 战额外获得 ' +
           hourglassOverflow * content.rewards.base(40) +
           ' 赛尔豆',
         apply: c => ({

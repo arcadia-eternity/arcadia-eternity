@@ -254,7 +254,7 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'hourglass',
-    label: '时沙之瓶 · 可付费按各栏原品质重抽奖励。若在沙爪提前获得，每区首次普通重抽免费',
+    label: '时沙之瓶 · 付费重抽免费奖励与未购货架商品并保留原品质。若在沙爪提前获得，每区首次普通重抽免费',
     rarity: 'legendary',
     limit: 1,
     fixedOnly: true,

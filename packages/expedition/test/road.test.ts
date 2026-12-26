@@ -207,6 +207,22 @@ it('opens a separate merchant stall after supplies and resumes the road after le
   expect(loaded).toEqual(after)
   const specialty = marketWindow(game, loaded)
   expect(specialty.actions.canExecute(specialty.reroll())).toBe(false)
+  const enhanced = {
+    ...loaded,
+    run: { ...game.rewards.grantRelic(loaded.run, 'hourglass'), coins: 100_000 },
+  }
+  const enhancedMarket = marketWindow(game, enhanced)
+  if (enhanced.run.phase.kind !== 'reward') throw Error('Expected merchant stock')
+  const beforeShelf = [...enhanced.run.phase.offers!.shelf]
+  expect(enhancedMarket.qualityPrice(enhanced)).toBeDefined()
+  enhancedMarket.actions.execute(enhancedMarket.lockQuality())
+  const rerolled = enhancedMarket.actions.checkpoint.state
+  if (rerolled.run.phase.kind !== 'reward') throw Error('Expected merchant stock')
+  expect(rerolled.run.phase.offers!.shelf.map(key => game.rewards.item(key).rarity)).toEqual(
+    beforeShelf.map(key => game.rewards.item(key).rarity),
+  )
+  expect(rerolled.run.phase.offers!.shelf.every(key => game.rewards.item(key).category === stall.key)).toBe(true)
+  expect(rerolled.run.phase.offers!.shelf.some(key => !beforeShelf.includes(key))).toBe(true)
   if (loaded.run.phase.kind !== 'reward') throw Error('Expected merchant stock')
   const [item] = loaded.run.phase.offers!.shelf
   const [target] = specialty.targets(loaded, item)

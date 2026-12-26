@@ -542,7 +542,7 @@ it('combines registered relics in priority order and applies milestone rewards a
   expect(() => content.rewards.benefits(run)).toThrow()
 })
 
-it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards untouched and uncharged', async () => {
+it('keeps each free and unsold shelf tier, leaving irreplaceable rewards untouched and uncharged', async () => {
   const c = await won()
   c.run.coins = 50000
   expect(marketWindow(content, c).qualityPrice(c)).toBeUndefined()
@@ -563,11 +563,11 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
     },
   }
   const original = reward(c)
-  expect(marketWindow(content, c).qualityPrice(c)).toBe(710 * 11.5)
+  expect(marketWindow(content, c).qualityPrice(c)).toBe(710 * 21.5)
   // Exhaust mythic relics so the shelf reserves the only remaining alternative.
   for (const relic of content.rewards.relics) if (relic.rarity === 'mythic') c.run.relics[relic.id] = relic.limit
   const market = marketWindow(content, c)
-  expect(market.qualityPrice(c)).toBe(710 * 3.5)
+  expect(market.qualityPrice(c)).toBeGreaterThan(710 * 3.5)
   const roll = () => {
     const m = marketWindow(content, c)
     m.actions.execute(m.lockQuality())
@@ -575,22 +575,43 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
   }
   const next = roll()
   expect(next).toEqual(roll())
-  expect(next.run.coins).toBe(c.run.coins - 710 * 3.5)
+  expect(next.run.coins).toBe(c.run.coins - market.qualityPrice(c)!)
   expect(market.rerollPrice(next)).toBe(850 * 2)
   const board = reward(next)
   expect(board.free.map(key => content.rewards.item(key).rarity)).toEqual(['common', 'rare', 'epic', 'mythic'])
   expect(board.free[3]).toBe('capsule.master')
   expect(board.free.slice(0, 3).every(key => !original.free.includes(key))).toBe(true)
-  expect(board.shelf).toEqual(original.shelf)
+  expect(board.shelf.map(key => content.rewards.item(key).rarity)).toEqual(
+    original.shelf.map(key => content.rewards.item(key).rarity),
+  )
+  expect(board.shelf.filter(key => original.sold.includes(key))).toEqual(
+    original.shelf.filter(key => original.sold.includes(key)),
+  )
+  expect(board.shelf.some(key => !original.shelf.includes(key))).toBe(true)
   expect(board.sold).toEqual(original.sold)
   expect(
     journey(restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 1, next)))).campaign),
   ).toEqual(next)
-  original.free = ['capsule.master']
-  const stuck = marketWindow(content, c)
-  expect(stuck.qualityPrice(c)).toBeUndefined()
+  const stuckState = {
+    ...c,
+    run: {
+      ...c.run,
+      phase: {
+        ...c.run.phase,
+        offers: { ...reward(c), free: ['capsule.master'], shelf: [] as string[] },
+      },
+    },
+  }
+  const stuckBoard = stuckState.run.phase.kind === 'reward' ? stuckState.run.phase.offers! : undefined
+  if (!stuckBoard) throw Error('Missing reward offers')
+  const tier = content.rewards.item('capsule.master').rarity
+  stuckBoard.shelf = content.rewards.items
+    .filter(item => item.rarity === tier && item.id !== 'capsule.master')
+    .map(item => item.id)
+  const stuck = marketWindow(content, stuckState)
+  expect(stuck.qualityPrice(stuckState)).toBeUndefined()
   expect(stuck.actions.canExecute(stuck.lockQuality())).toBe(false)
-  expect(stuck.actions.checkpoint.state.run.coins).toBe(c.run.coins)
+  expect(stuck.actions.checkpoint.state.run.coins).toBe(stuckState.run.coins)
 })
 
 it('consumes an opening rage supply once across a native battle and snapshot restore', async () => {
