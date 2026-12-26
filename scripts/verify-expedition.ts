@@ -725,9 +725,13 @@ async function main(root: string) {
     assert.equal(world.evolution('pet_duomo')?.level, 28)
     assert.equal(world.evolution('pet_nigu')?.level, 28)
     assert.equal(world.evolution('pet_nilu'), undefined)
-    for (const pet of content.index.species) {
-      if (!pet.id.startsWith('seven-purgatories-community:') || !pet.num || pet.num < 320 || pet.num > 340) continue
-      assert.equal(world.evolution(pet.id)?.level, [26, 46, undefined][(pet.num - 320) % 3])
+    for (const family of content.families) {
+      if (!family.id.startsWith('seven-purgatories-community:')) continue
+      const forms = content.formsOf(family.id)
+      assert.deepEqual(
+        forms.map(id => world.evolution(id)?.level),
+        [26, 46, undefined],
+      )
     }
     for (const key of ['aodaili', 'heben']) {
       assert.equal(content.forSpecies('pet_' + key)?.id, key)

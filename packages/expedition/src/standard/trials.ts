@@ -3,6 +3,7 @@ import { Category } from '@arcadia-eternity/const'
 import type { OriginalTrial, SkillTrial, TrialContext } from '../profile/trials'
 import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
+import { standardRoster } from './roster'
 import { originalTrials, objectives } from './originalTrials.generated'
 
 function climax(member: Member, { facts, content }: TrialContext) {
@@ -237,11 +238,14 @@ export function hiddenTiers(index: ContentIndex, hidden: readonly string[]) {
   return { common, rare, trial }
 }
 
-export function installedTrials(index: ContentIndex) {
-  const rules = new Map(trialRules)
-  const keys = new Set(index.skills.map(s => s.id))
-  for (const [id, rule] of royal) if (keys.has(id)) rules.set(id, rule)
-  const species = new Map(index.species.filter(s => !s.battleOnly).map(s => [s.id, s]))
+export function installedTrials(index: ContentIndex, forms: Iterable<string> = Object.values(standardRoster).flat()) {
+  const selected = new Set(forms)
+  const species = new Map(index.species.filter(s => selected.has(s.id) && !s.battleOnly).map(s => [s.id, s]))
+  const rules = new Map<string, SkillTrial>()
+  for (const [id, rule] of [...trialRules, ...royal]) {
+    const learners = rule.learners?.filter(form => species.has(form))
+    if (learners?.length) rules.set(id, { ...rule, learners })
+  }
   const originals = new Map<string, Map<string, OriginalTrial[]>>()
   for (const [form, skill, , kind, goal, argument, other] of originalTrials) {
     const member = species.get(form)

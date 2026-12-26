@@ -1,15 +1,14 @@
+import { standardRoster } from './roster'
 import { readEggPools } from './eggPools'
 import { readDepartureCosts } from './departureCosts'
 import { originalExperience } from './originalExperience.generated'
 import type { Run } from '../run/state'
-import { z } from 'zod'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { ExpeditionPack } from '../assembly'
 import type { Family } from '../content'
-import { id } from '../profile/eggs'
 import type { WorldDefinition } from '../world/registry'
 import { breaks } from '../world/registry'
-import { naturalGrowth } from './chips'
+import { resolveRoster } from './resolveRoster'
 import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
@@ -47,15 +46,6 @@ export function expeditionBackground(
   return area?.background ?? 'bg:' + region
 }
 
-const baseMetadata = z.object({
-  groups: z.array(z.object({ id, species: z.array(id).min(1) })),
-  relations: z.array(
-    z.discriminatedUnion('kind', [
-      z.object({ from: id, to: id, kind: z.literal('evolution'), level: z.number().int().positive() }),
-      z.object({ from: id, to: id, kind: z.literal('branch') }),
-    ]),
-  ),
-})
 export interface StandardSources {
   departureCosts: string
   eggPools: string
@@ -81,90 +71,19 @@ export const standardProgression = {
   ending: [100, 100, 100, 105],
 } satisfies Pick<WorldDefinition, 'startLevel' | 'training' | 'chapters' | 'ending'>
 
-const extensions = [
-  { namespace: 'expedition-phantom', lines: [[2561]] },
-  { namespace: 'joseph-community', lines: [[1000]] },
-  { namespace: 'northern-spirit-beasts-community', lines: [[301], [302], [303], [304], [305], [306], [307]] },
-  { namespace: 'southern-soul-beasts-community', lines: [[739], [740], [741]] },
-  {
-    namespace: 'seven-purgatories-community',
-    lines: sins.map(([last]) => [last - 2, last - 1, last]),
-  },
-]
-
-// Resolve dex numbers only within the declaring package. Never bind an unrelated pack with a matching number.
 export function standardPack(source: StandardSources) {
   return (index: ContentIndex): ExpeditionPack => {
-    const metadata = baseMetadata.parse(source.baseGroups)
-    const purgatory = baseMetadata.parse(source.purgatoryGroups)
-    const levels = new Map(purgatory.relations.filter(r => r.kind === 'evolution').map(r => [r.from, r]))
-    const byNumber = new Map<number, string>()
-    const extensionNumbers = new Map<number, string>()
-    for (const e of extensions) for (const n of e.lines.flat()) extensionNumbers.set(n, e.namespace)
-    for (const s of index.species) {
-      const ns = s.id.includes(':') ? s.id.split(':')[0] : undefined
-      if (s.num === undefined || extensionNumbers.get(s.num) !== ns) continue
-      if (byNumber.has(s.num)) throw Error('Ambiguous species: ' + s.num)
-      byNumber.set(s.num, s.id)
-    }
+    const { groups, familyBySpecies, byNumber, growth, chipLevels } = resolveRoster(
+      standardRoster,
+      index,
+      source.baseGroups,
+      source.purgatoryGroups,
+    )
     function species(n: number) {
       const key = byNumber.get(n)
-      if (!key) throw Error('Missing expedition species ' + n + ' in ' + (extensionNumbers.get(n) ?? 'base'))
+      if (!key) throw Error('Missing expedition species: ' + n)
       return key
     }
-
-    // A content group can be a separate authoring unit within one acquisition line (e.g. 伊特).
-    const evolution = metadata.relations.filter(r => r.kind === 'evolution')
-    const branches = new Map(metadata.relations.filter(r => r.kind === 'branch').map(r => [r.from, r.to]))
-    const chipLevels = new Map(
-      evolution.filter(e => e.from !== 'pet_yite' || branches.get(e.to) === e.from).map(e => [e.to, e] as const),
-    )
-    const incoming = new Map<string, string>()
-    for (const { from, to } of evolution) {
-      if (incoming.has(to)) throw Error('Ambiguous predecessor: ' + to)
-      incoming.set(to, from)
-    }
-    const baseFamilies = new Map(metadata.groups.flatMap(g => g.species.map(k => [k, g.id] as const)))
-    const lines = new Map<string, string[]>()
-    const familyBySpecies = new Map<string, string>()
-    function append(family: string, key: string) {
-      if (familyBySpecies.has(key)) throw Error('Duplicate acquisition line: ' + key)
-      const forms = lines.get(family) ?? []
-      forms.push(key)
-      lines.set(family, forms)
-      familyBySpecies.set(key, family)
-    }
-    for (const g of metadata.groups)
-      for (const key of g.species) {
-        if (index.getSpecies(key).battleOnly) continue
-        // Only an explicit branch pairs separate authoring groups. A stray
-        // one-way edge must never silently merge collection or candy records.
-        const parent = incoming.get(key)
-        const root = branches.get(key)
-        if (root && root !== parent) throw Error('Inconsistent branch: ' + key)
-        if (parent && !root && baseFamilies.get(parent) !== g.id)
-          throw Error('Evolution crosses collection groups: ' + key)
-        const family = root ? baseFamilies.get(root) : g.id
-        if (!family) throw Error('Missing family root: ' + key)
-        append(family, key)
-      }
-    for (const ext of extensions)
-      for (const line of ext.lines) {
-        const family = species(line[0]).replace(':pet_', ':')
-        for (const [i, n] of line.entries()) {
-          append(family, species(n))
-          if (i > 0) {
-            const from = species(line[i - 1]),
-              to = species(n)
-            incoming.set(to, from)
-            const edge = levels.get(from.slice(ext.namespace.length + 1))
-            if (ext.namespace !== 'seven-purgatories-community' || !edge || ext.namespace + ':' + edge.to !== to)
-              throw Error('Missing community evolution level: ' + from + ' -> ' + to)
-            evolution.push({ from, to, kind: 'evolution', level: edge.level })
-          }
-        }
-      }
-    const groups = Array.from(lines, ([id, species]) => ({ id, species }))
     function family(n: number) {
       const group = familyBySpecies.get(species(n))
       if (!group) throw Error('Unregistered species: ' + n)
@@ -182,13 +101,6 @@ export function standardPack(source: StandardSources) {
       leaders: h.leaders.map(site),
       trial: h.trial ? site(h.trial) : undefined,
     }))
-    // Ordinary level evolutions only. Branch choices require a separate unlock.
-    const forks = new Set(branches.values())
-    const growth = naturalGrowth(
-      evolution
-        .filter(r => !forks.has(r.from) && familyBySpecies.has(r.to) && familyBySpecies.has(r.from))
-        .map(({ from, to, level }) => ({ from, to, level })),
-    )
     const northern = resolved.filter(r => r.exits)
     const roster = [
       ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
@@ -204,8 +116,7 @@ export function standardPack(source: StandardSources) {
     const recruitFirst = new Set([90, 234].map(family))
     const costs = readDepartureCosts(source.departureCosts)
     const families: Family[] = groups.map(({ id, species }) => {
-      const starter = species.find(s => !incoming.has(s))
-      if (!starter) throw Error('Missing starter: ' + id)
+      const [starter] = species
       const hidden = [
         ...new Set(
           species.flatMap(s =>
@@ -265,7 +176,7 @@ export function standardPack(source: StandardSources) {
       chipLevels,
       events: standardEvents(chipLevels, familyBySpecies),
       companions: standardCompanions,
-      trials: installedTrials(index),
+      trials: installedTrials(index, familyBySpecies.keys()),
     }
   }
 }
