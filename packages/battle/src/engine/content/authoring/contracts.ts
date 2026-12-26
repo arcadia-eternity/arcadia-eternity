@@ -272,7 +272,7 @@ export declare const targets: {
   readonly selfPlayer: Selector<Player>
   /** Opponent of the source pet's owner, independent of the skill target. */
   readonly opponentPlayer: Selector<Player>
-  /** Live opposing lead. Use skillTarget for a hit, including after a knockout. */
+  /** Opposing lead. A defeated lead keeps its position through SkillUseEnd. Use skillTarget for the actual recipient. */
   readonly opponentActive: Selector<Pet>
   /** Marks on the source pet's opposing active pet, independent of the skill target. */
   readonly opponentMarks: Selector<MarkInstance>
