@@ -61,6 +61,11 @@ const parentGate = ref('')
 const returnButton = ref<HTMLButtonElement>()
 const missingList = ref<HTMLElement>()
 let gatePosition = 0
+const hiddenMoves = computed(() =>
+  active.value.moves.filter(
+    move => form.value === active.value.forms[0] || !move.forms || move.forms.includes(form.value),
+  ),
+)
 const species = computed(() => props.content.index.getSpecies(form.value))
 const family = computed(() => props.content.family(chosen.value))
 const nextDiscount = computed(() => family.value.discounts[entry.value?.discounts ?? 0])
@@ -257,11 +262,12 @@ onBeforeUnmount(() => observer?.disconnect())
         </template>
       </div>
       <h3>隐藏技能</h3>
-      <p v-if="!active.moves.length">暂无隐藏技能</p>
+      <p v-if="!hiddenMoves.length">暂无隐藏技能</p>
       <ul>
-        <li v-for="move in active.moves" :key="move.id">
+        <li v-for="move in hiddenMoves" :key="move.id">
           <button :aria-expanded="inspected === move.id" @click="inspect(move.id)">
-            {{ skillName(move.id) }}<small v-if="move.unlocked">已解锁</small>
+            {{ skillName(move.id) }}<small v-if="move.forms">{{ move.forms.map(world.name).join('、') }}专属</small
+            ><small v-if="move.unlocked">已解锁</small>
           </button>
           <ExpeditionSkill v-if="inspected === move.id" :content="content" :move="move.id" />
           <p v-if="move.hint">{{ move.hint }}</p>

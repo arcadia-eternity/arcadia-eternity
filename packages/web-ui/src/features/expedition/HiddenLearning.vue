@@ -14,6 +14,7 @@ const locked = computed(() =>
     <summary>隐藏技能学习方式</summary>
     <div v-for="move in locked" :key="move.id">
       <strong>{{ skillName(move.id) }}</strong>
+      <small v-if="move.forms && content.world"> · {{ move.forms.map(content.world.name).join('、') }}专属</small>
       <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
       <p v-if="move.hint">{{ move.hint }}</p>
     </div>

@@ -89,10 +89,9 @@ function change(
   const form = index.getSpecies(chip.to)
   let { skills, forgotten, unequipped } = m
   if (chip.to === 'pet_yite') {
-    // Ordinary branch moves and the guest-only water move cannot cross. Unlocked
-    // family moves stay available. Bindings on removed moves remain dormant.
+    // Branch moves leave the loadout, but their unlocks and gem bindings survive.
     const common = ordinaryMoves(index, chip.to, m.level)
-    const retained = new Set([...common, ...(m.taught ?? []), ...(c.profile.collection.yite?.hidden ?? [])])
+    const retained = new Set([...common, ...(m.taught ?? [])])
     skills = skills.filter(k => retained.has(k))
     forgotten = forgotten?.filter(k => retained.has(k))
     unequipped = unequipped?.filter(k => retained.has(k))
@@ -120,9 +119,15 @@ function change(
     emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
   }
   const report = c.run.report
+  const family = content?.forSpecies(chip.to)
+  const inherited =
+    content && family && content.branchForms(family.id)?.includes(chip.to)
+      ? c.profile.collection[family.id].hidden.filter(id => content.canInherit(chip.to, id))
+      : []
   const nextReport =
     c.run.slotRules && content
       ? {
+          ...report,
           income: report?.income ?? 0,
           tickets: report?.tickets ?? {},
           hatched: report?.hatched ?? [],
@@ -133,9 +138,9 @@ function change(
               m,
               evolved,
               report?.growth.find(row => row.member === key),
+              inherited,
             ),
           ],
-          ...(report?.items && { items: report.items }),
         }
       : report
   return {

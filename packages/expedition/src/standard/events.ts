@@ -461,7 +461,7 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
             rewardId: chip.id,
             label: m.name + ' · ' + chip.title,
             detail: chip.detail,
-            apply: c => chip.apply(c, key, content.rewards.benefits(c.run)),
+            apply: c => chip.apply(c, key, content.rewards.benefits(c.run), content),
           })
         }
       }

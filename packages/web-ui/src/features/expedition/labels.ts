@@ -4,6 +4,7 @@ import {
   capsuleChoices,
   capsuleSupply,
   type Run,
+  type ExpeditionContent,
   type GemPreview,
   type Reward,
   type Member,
@@ -17,6 +18,12 @@ export const genderLabels = {
 
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
+}
+export function hiddenSkillName(content: ExpeditionContent, family: string, id: string) {
+  const forms = content.hiddenForms(family, id)
+  return forms && content.world
+    ? skillName(id) + '（' + forms.map(content.world.name).join('、') + '专属）'
+    : skillName(id)
 }
 const markNamespaces = ['mark', 'mark_ability', 'mark_emblem', 'mark_global']
 export function emblemDescription(key: string) {

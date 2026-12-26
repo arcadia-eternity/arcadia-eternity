@@ -27,6 +27,23 @@ it('shows partial progress after a catch without leveling and hides the meter at
   wrapper.unmount()
 })
 
+it('shows which evolved form inherits a hatch without changing the hatched species', () => {
+  const content = {
+    world: { name: (id: string) => (id === 'pet_yite' ? '伊特' : '冰伊特') },
+    family: () => ({ starter: 'pet_yite' }),
+    hiddenForms: (family: string, move: string) =>
+      family === 'yite' && move === 'skill_hanbingjia' ? ['pet_bingyite'] : undefined,
+  } as unknown as ExpeditionContent
+  const run = {
+    phase: { kind: 'reward' },
+    report: { income: 0, tickets: {}, growth: [], hatched: [{ family: 'yite', hidden: 'skill_hanbingjia' }] },
+  } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
+  expect(wrapper.text()).toContain('孵化 伊特')
+  expect(wrapper.text()).toContain('冰伊特专属')
+  wrapper.unmount()
+})
+
 it('shows awarded experience in the victory summary even without a level change', () => {
   const content = { world: { name: () => '迪兰' } } as unknown as ExpeditionContent
   const run = {

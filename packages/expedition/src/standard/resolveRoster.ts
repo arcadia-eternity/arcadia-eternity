@@ -63,11 +63,18 @@ export function resolveRoster(
     }
   }
   const forks = new Set(branches.values())
+  // Count final forms before chip evolutions are removed from natural growth.
+  const parents = new Set(evolution.map(edge => edge.from))
+  const lines = groups.map(group => {
+    const { species } = group
+    const ends = species.filter(key => !parents.has(key))
+    return ends.length > 1 || species.some(key => forks.has(key)) ? { ...group, branches: ends } : group
+  })
   const growth = naturalGrowth(
     evolution.filter(r => !forks.has(r.from)).map(({ from, to, level }) => ({ from, to, level })),
   )
   const chipLevels = new Map(
     evolution.filter(e => e.from !== 'pet_yite' || branches.get(e.to) === e.from).map(e => [e.to, e] as const),
   )
-  return { groups, familyBySpecies, byNumber, growth, chipLevels }
+  return { groups: lines, familyBySpecies, byNumber, growth, chipLevels }
 }

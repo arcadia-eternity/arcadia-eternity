@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { capsuleChoices, pulls, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
-import { skillName, rewardName } from './labels'
+import { skillName, rewardName, hiddenSkillName } from './labels'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { Top } from '@element-plus/icons-vue'
@@ -19,12 +19,15 @@ const news = computed(() => {
   const name = props.content.world!.name
   const rows: { text: string; icons: Icon[] }[] = []
   const add = (text: string, ...icons: Icon[]) => rows.push({ text, icons })
-  if (unlock) add('领悟 ' + skillName(unlock.skill))
-  for (const earned of props.run.otherUnlocks ?? []) add('领悟 ' + skillName(earned.skill))
+  if (unlock) add('解锁 ' + hiddenSkillName(props.content, unlock.family, unlock.skill))
+  for (const earned of props.run.otherUnlocks ?? [])
+    add('解锁 ' + hiddenSkillName(props.content, earned.family, earned.skill))
   if (!report) return rows
   for (const hatch of report.hatched) {
     const pet = name(props.content.family(hatch.family).starter)
-    add('孵化 ' + pet + (hatch.hidden ? ' · ' + skillName(hatch.hidden) : ''), { asset: 'egg' })
+    add('孵化 ' + pet + (hatch.hidden ? ' · ' + hiddenSkillName(props.content, hatch.family, hatch.hidden) : ''), {
+      asset: 'egg',
+    })
   }
   for (const key of Object.keys(pulls) as (keyof typeof pulls)[]) {
     const count = report.tickets[key]

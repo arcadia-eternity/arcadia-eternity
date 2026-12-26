@@ -101,6 +101,7 @@ export function skillTrials(
         skill,
         ...rule,
         eligible,
+        forms: content.hiddenForms(family.id, skill),
         sources,
         hint,
         acquisition: run ? acquisitionHint(content, family, skill) : undefined,
@@ -282,7 +283,7 @@ export function settleOriginalTrials(
               ...profile,
               collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
             }
-            learned.push({ member: member.id, skill })
+            if (content.canInherit(member.species, skill)) learned.push({ member: member.id, skill })
             unlocked.push({ family, skill, wins: run.wins })
             break sourcesLoop
           }
@@ -363,7 +364,7 @@ export function settleTrials(
         ...profile,
         collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
       }
-      learned.push({ member: m.id, skill })
+      if (content.canInherit(m.species, skill)) learned.push({ member: m.id, skill })
       unlocked.push({ family, skill, wins: run.wins })
     }
   }

@@ -30,7 +30,7 @@ function prizes(ctx: EventContext): EventOption[] {
         label: item.title ?? content.world!.name(species),
         chip: { member, species },
         rewardId: item.id,
-        apply: c => item.apply(c, member, content.rewards.benefits(c.run)),
+        apply: c => item.apply(c, member, content.rewards.benefits(c.run), content),
       })
     }
   }

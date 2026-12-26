@@ -2,6 +2,9 @@ import { it, expect } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
   collect,
+  createHatchery,
+  learnable,
+  readCheckpoint,
   depart,
   newProfile,
   registerExpedition,
@@ -13,6 +16,10 @@ import {
   type Journey,
 } from '../src'
 import { chipRewards, naturalGrowth } from '../src/standard/chips'
+import { hiddenTiers, installedTrials } from '../src/standard/trials'
+import { getRecallChoices, transferChoices } from '../src/standard/memory'
+import { resolveRoster } from '../src/standard/resolveRoster'
+import { standardRoster } from '../src/standard/roster'
 import { ordinaryMoves } from '../src/world/roster'
 import { groups, index, config, relations } from './base'
 
@@ -22,20 +29,48 @@ const evolution = (relations as { from: string; to: string; kind: string; level:
 )
 const levels = new Map(evolution.map(e => [e.to, e]))
 const chips = chipRewards(index, id => id, levels)
+const hidden = hiddenTiers(
+  index,
+  branches.flatMap(id =>
+    index
+      .getSpecies(id)
+      .learnable_skills.filter(s => s.hidden)
+      .map(s => s.skill_id),
+  ),
+)
+const selected = resolveRoster(
+  { yite: standardRoster.yite },
+  index,
+  { groups, relations },
+  { groups: [], relations: [] },
+)
 const added = ['nigu', 'lanbo', 'lafa', 'yingfei', 'yite']
 const rewards = registerRewards({ ...standardEconomy, weights: { ...standardEconomy.weights, chip: 1 }, items: chips })
-const content = registerExpedition(
-  index,
-  [
-    ...groups.filter((g: { id: string }) => g.id !== 'yite' && !branches.includes('pet_' + g.id)),
-    { id: 'yite', species: ['pet_yite', ...branches] },
-  ],
-  {
-    ...config,
-    families: [...config.families, ...added.map(id => ({ ...config.families[1], id, starter: 'pet_' + id }))],
-  },
-  rewards,
-)
+function register(branchGroups: unknown[]) {
+  return registerExpedition(
+    index,
+    [...groups.filter((g: { id: string }) => g.id !== 'yite' && !branches.includes('pet_' + g.id)), ...branchGroups],
+    {
+      ...config,
+      families: [
+        ...config.families,
+        ...added.map(id => ({
+          ...config.families[1],
+          id,
+          starter: 'pet_' + id,
+          ...(id === 'yite' && { ...hidden, egg: config.families[3].egg }),
+        })),
+      ],
+    },
+    rewards,
+    undefined,
+    undefined,
+    [],
+    [],
+    installedTrials(index),
+  )
+}
+const content = register(selected.groups)
 const scope = { platform: 'lamp', account: 'evolution' } as const
 function make(family: string, level: number) {
   const species = 'pet_' + family
@@ -71,6 +106,92 @@ function use(c: Journey, form: string) {
   expect(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign).toEqual(next)
   return next
 }
+
+it('weights the two epic families 4:1, then samples each final form before its own rarity pool', () => {
+  const hatchery = createHatchery(content)
+  const { profile } = make('yite', 24)
+  const counts = new Map<string, number>()
+  let rare = 0
+  // Each batch starts with zero duplicate pity and both families collected.
+  const base = collect(content, profile, { family: 'buer', ivs: individualValueSpread(22), nature: 'Hardy' }, 'starter')
+  for (let batch = 0; batch < 64; batch++) {
+    const eggs = Array.from({ length: 64 }, (_, i) => ({
+      serial: batch * 64 + i,
+      tier: 'epic' as const,
+      remaining: 1,
+      source: 'moves' as const,
+    }))
+    for (const pet of hatchery.victory({ ...base, eggs }).hatched) {
+      if (pet.family !== 'yite') continue
+      const forms = content.hiddenForms('yite', pet.hidden!)!
+      if (forms.length !== 1 || hidden.trial.includes(pet.hidden!)) throw Error('Invalid inherited move')
+      counts.set(forms[0], (counts.get(forms[0]) ?? 0) + 1)
+      if (hidden.rare.includes(pet.hidden!)) rare++
+    }
+  }
+  expect([...counts.keys()].sort()).toEqual([...branches].sort())
+  const hits = [...counts.values()]
+  expect(hits.reduce((a, b) => a + b, 0) / 4096).toBeCloseTo(0.8, 1)
+  expect(Math.min(...hits)).toBeGreaterThan(130)
+  expect(Math.max(...hits)).toBeLessThan(260)
+  expect(rare).toBeGreaterThan(0)
+  expect(rare).toBeLessThan(counts.get('pet_shenyite')!)
+})
+
+it('offers unlocked branch moves on each evolution and keeps transferred moves independent', () => {
+  const c = make('yite', 24)
+  const wind = 'skill_fengzhilingyu',
+    ice = 'skill_hanbingjia',
+    combo = 'skill_yitesanlianxing'
+  c.profile.collection.yite.hidden = [wind, ice, combo]
+  c.run.wins = 1
+  c.run.slotRules = 1
+  const change = (state: Journey, species: string) =>
+    rewards.item('chip.pet_' + species).apply(state, c.run.lead, rewards.benefits(state.run), content)
+  const recall = (state: Journey) => getRecallChoices(content, state, c.run.lead).map(row => row.move)
+  expect(recall(c)).not.toContain(wind)
+  expect(() =>
+    depart(
+      content,
+      { ...c, run: null },
+      'invalid',
+      [{ family: 'yite', nature: 'Hardy', name: '伊特', skills: [ice] }],
+      { budget: 10, level: 24, stories: ['satan'] },
+    ),
+  ).toThrow('Locked starter selection')
+  const first = change(c, 'fengyite')
+  expect(learnable(content, first, first.run.team[0])).toEqual(expect.arrayContaining([wind, combo]))
+  expect(recall(first)).not.toContain(ice)
+  const member = first.run.team[0]
+  member.skills = ['skill_zhuangji', wind, combo]
+  const reset = change(first, 'yite')
+  expect(reset.run.team[0].skills).toEqual(['skill_zhuangji'])
+  expect(newlyLearnedMoves(reset.run, reset.run.team[0])).not.toContain(wind)
+  const second = change(reset, 'bingyite')
+  expect(newlyLearnedMoves(second.run, second.run.team[0])).toEqual(expect.arrayContaining([ice, combo]))
+  expect(recall(second)).not.toContain(wind)
+  const again = change(change(second, 'yite'), 'fengyite')
+  expect(learnable(content, again, again.run.team[0])).toContain(wind)
+  second.run.team.push({ ...member, id: 'teacher' })
+  expect(transferChoices(content, second, c.run.lead).map(row => row.move)).toContain(wind)
+  const student = second.run.team[0]
+  student.taught = [wind]
+  student.forgotten = [wind]
+  expect(recall(second)).toContain(wind)
+  expect(recall(change(second, 'yite'))).toContain(wind)
+})
+
+it('keeps a pre-existing loadout intact even when the family cannot now grant it', () => {
+  const c = make('yite', 24)
+  c.profile.collection.yite.hidden = ['skill_hanbingjia']
+  c.run.team[0].skills = ['skill_hanbingjia']
+  const old = register(selected.groups.map(({ id, species }) => ({ id, species })))
+  const saved = checkpointFor(old, scope, 1, c)
+  expect(saved.revision).toBe(content.revision)
+  const loaded = readCheckpoint(content, scope, JSON.parse(JSON.stringify(saved)))
+  expect(loaded.losses).toEqual([])
+  expect(loaded.save.campaign.run?.team).toEqual(c.run.team)
+})
 
 it('makes chip evolution moves immediately learnable in the current run', () => {
   const c = make('yite', 100)

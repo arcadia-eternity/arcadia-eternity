@@ -17,7 +17,7 @@ export function getRecallChoices(content: ExpeditionContent, c: Journey, key: st
   if (!m) return []
   const family = content.forSpecies(m.species)
   if (!family) return []
-  const hidden = c.profile.collection[family.id]?.hidden ?? []
+  const hidden = c.profile.collection[family.id]?.hidden.filter(id => content.canInherit(m.species, id)) ?? []
   const ordinary = new Set(learnable(content, c, m))
   const pool = new Set([...(m.forgotten ?? []), ...hidden, ...ordinary])
   return [...pool].flatMap(move => {

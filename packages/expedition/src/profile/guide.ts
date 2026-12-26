@@ -90,6 +90,7 @@ export function familyLearning(
     return {
       id,
       hint,
+      forms: content.hiddenForms(f.id, id),
       formHints,
       conditions: [...new Set(formHints.map(item => item.hint))],
       unlocked: hidden.includes(id),

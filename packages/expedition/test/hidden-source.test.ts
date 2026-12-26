@@ -96,7 +96,9 @@ const families = [
 ]
 const content = registerExpedition(
   index,
-  groups.map((g: { id: string }) => (g.id === 'yite' ? { ...g, species: branches } : g)),
+  groups.map((g: { id: string }) =>
+    g.id === 'yite' ? { ...g, species: branches, branches: branches.filter(id => id !== 'pet_yite') } : g,
+  ),
   { ...config, families },
   undefined,
   undefined,
@@ -167,6 +169,12 @@ it.each([
   ['yuansusanmangzhen', ['cao', 'shui', 'huo']],
 ] as const)('credits only a complete %s formation with a confirmed finishing climax', (move, names) => {
   const c = start()
+  expect(
+    content
+      .hiddenForms('yite', 'skill_' + move)
+      ?.slice()
+      .sort(),
+  ).toEqual(names.map(n => 'pet_' + n + 'yite').sort())
   const team = names.map(name => {
     const id = 'pet_' + name + 'yite'
     const ultimate = index
@@ -184,6 +192,27 @@ it.each([
   const expected =
     move === 'techaoshenzhanbo' ? ['skill_chaoshenjunengbo', 'skill_techaoshenzhanbo'] : ['skill_' + move]
   expect(finish(rows).profile.collection.yite.hidden).toEqual(expected)
+})
+
+it('shares domain progress but only teaches the current form its own domain', () => {
+  const c = start()
+  const cast = (species: string) => {
+    const m = fighter(species, ['skill_yitelingyu'])
+    return settleOriginalTrials(
+      content,
+      c.profile,
+      { ...c.run, team: [m], lead: m.id },
+      [{ ...evidence(m.id, m.skills), casts: { skill_yitelingyu: 30 } }],
+      true,
+    )
+  }
+  const starter = cast('pet_yite')
+  expect(starter.unlocked).toHaveLength(13)
+  expect(starter.learned).toEqual([])
+  const wind = cast('pet_fengyite')
+  expect(wind.profile.collection.yite.hidden).toEqual(starter.profile.collection.yite.hidden)
+  expect(wind.learned.map(row => row.skill)).toEqual(['skill_fengzhilingyu'])
+  expect(content.hiddenForms('yite', 'skill_yitedaluandou')).toEqual(['pet_zhanyite'])
 })
 
 it('counts original victories from low levels, persists them, and unlocks without changing acquisition tiers', () => {

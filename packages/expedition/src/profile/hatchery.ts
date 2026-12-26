@@ -25,13 +25,14 @@ function pick<T>(rng: GameRng, values: readonly T[]) {
   return values[rng.nextInt(0, values.length - 1)]
 }
 
-function weighted(rng: GameRng, pool: readonly Family[]) {
+function weighted(rng: GameRng, pool: readonly Family[], content: ExpeditionContent) {
+  const weight = (f: Family) => f.egg!.weight * Math.round(Math.sqrt(content.branchForms(f.id)?.length ?? 1))
   let n: number = rng.nextInt(
     1,
-    pool.reduce((total, f) => total + f.egg!.weight, 0),
+    pool.reduce((total, f) => total + weight(f), 0),
   )
   for (const f of pool) {
-    n -= f.egg!.weight
+    n -= weight(f)
     if (n <= 0) return f
   }
   throw Error('Empty egg pool')
@@ -113,7 +114,7 @@ export function createHatchery(content: ExpeditionContent) {
     const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
-    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool)
+    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
     if (f.egg?.tier !== t) throw Error('Egg target outside pool')
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
@@ -126,9 +127,13 @@ export function createHatchery(content: ExpeditionContent) {
       }
     }
     const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
-    const rare = f.rare.filter(k => !content.trial(k)?.exclusive)
-    const hidden =
-      rare.length && rng.nextInt(1, denom) === 1 ? rare : f.common.filter(k => !content.trial(k)?.exclusive)
+    // Roll the branch before rarity so a rare move on one form cannot bias the family.
+    const branches = content.branchForms(f.id)
+    const form = branches && pick(rng, branches)
+    const eligibleMove = (k: string) => !content.trial(k)?.exclusive && (!form || content.canInherit(form, k))
+    const rare = f.rare.filter(eligibleMove)
+    const common = f.common.filter(eligibleMove)
+    const hidden = rare.length && (!common.length || rng.nextInt(1, denom) === 1) ? rare : common
     const pet: Acquisition = {
       family: f.id,
       ivs,

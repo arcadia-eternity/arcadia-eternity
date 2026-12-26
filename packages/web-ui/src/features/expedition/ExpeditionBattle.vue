@@ -39,7 +39,7 @@ import CapsuleFlight from './CapsuleFlight.vue'
 import CaptureBackdrop from './CaptureBackdrop.vue'
 import { useCapsuleFlight } from './useCapsuleFlight'
 import EggReveal, { type Reveal } from './EggReveal.vue'
-import { skillName } from './labels'
+import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import StageObjective from './StageObjective.vue'
@@ -194,7 +194,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
         return {
           species,
           label: content.world?.name(species) ?? species,
-          detail: hatch.hidden ? skillName(hatch.hidden) : undefined,
+          detail: hatch.hidden ? hiddenSkillName(content, hatch.family, hatch.hidden) : undefined,
         }
       })
     }

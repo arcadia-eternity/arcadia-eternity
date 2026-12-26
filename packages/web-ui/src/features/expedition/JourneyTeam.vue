@@ -123,8 +123,10 @@ function equip(move: string, old: string) {
         <h4>隐藏技能</h4>
         <details v-for="trial in trials" :key="trial.skill">
           <summary>
-            <strong>{{ skillName(trial.skill) }}</strong> · {{ trial.hint
-            }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
+            <strong>{{ skillName(trial.skill) }}</strong><small v-if="trial.forms && content.world">
+              · {{ trial.forms.map(content.world.name).join('、') }}专属</small
+            >
+            · {{ trial.hint }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
           </summary>
           <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
         </details>

@@ -157,7 +157,7 @@ export function encounterFor(
 export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
   const family = content.forSpecies(m.species)
   if (!family) throw Error('Unknown team member')
-  const hidden = c.profile.collection[family.id].hidden
+  const hidden = c.profile.collection[family.id].hidden.filter(id => content.canInherit(m.species, id))
   const extras = c.run.slotRules
     ? [...(m.unequipped ?? []), ...newlyLearnedMoves(c.run, m).filter(move => hidden.includes(move))]
     : hidden

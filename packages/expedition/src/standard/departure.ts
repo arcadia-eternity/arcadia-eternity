@@ -21,7 +21,12 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
   const record = profile.collection[family]
   const world = content.world
   if (!world || !record) throw Error('Unavailable partner')
-  const moves = [...new Set([...ordinaryMoves(content.index, species, world.spec.startLevel), ...record.hidden])]
+  const moves = [
+    ...new Set([
+      ...ordinaryMoves(content.index, species, world.spec.startLevel),
+      ...record.hidden.filter(id => content.canInherit(species, id)),
+    ]),
+  ]
   const last = record.lastStarter
   const genders = starterGenders(content.index.getSpecies(species).genderRatio, record.genders)
   const gender = last?.gender && genders.includes(last.gender) ? last.gender : genders[0]

@@ -709,10 +709,13 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
   const events = standardEvents(new Map([['pet_fengyite', { from: 'pet_yite', level: 24 }]])).filter(
     e => e.id === 'camp',
   )
-  const family = { ...config.families[1], id: 'yite', starter: 'pet_yite' }
+  const family = { ...config.families[1], id: 'yite', starter: 'pet_yite', common: ['skill_fengzhilingyu'] }
   const route = registerExpedition(
     index,
-    [...groups.filter((g: { id: string }) => g.id !== 'yite'), { id: 'yite', species: ['pet_yite', 'pet_fengyite'] }],
+    [
+      ...groups.filter((g: { id: string }) => g.id !== 'yite'),
+      { id: 'yite', species: ['pet_yite', 'pet_fengyite'], branches: ['pet_fengyite'] },
+    ],
     { ...config, families: [...game.families, family] },
     rewards,
     spec,
@@ -728,7 +731,13 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
     nature: 'Hardy',
     ivs: individualValueSpread(20),
   })
-  c.profile = collect(route, c.profile, { family: family.id, nature: root.nature, ivs: root.ivs }, 'capture')
+  c.profile = collect(
+    route,
+    c.profile,
+    { family: family.id, nature: root.nature, ivs: root.ivs, hidden: 'skill_fengzhilingyu' },
+    'capture',
+  )
+  expect(starterOptions(route, c.profile, 'yite').moves).not.toContain('skill_fengzhilingyu')
   c.run.path = roadWindow(route, c).offers[0].path
   c.run.wins = 10
   c.run.team.push({ ...root, hp: 0.45 })
@@ -736,6 +745,8 @@ it('offers a branch only to its explicit parent and keeps identity, damage and e
   expect(road.actions.canExecute(road.choose(c.run.lead + '/pet_fengyite'))).toBe(false)
   road.actions.execute(road.choose(root.id + '/pet_fengyite'))
   const next = road.actions.checkpoint.state
+  expect(next.run.report?.growth.find(row => row.member === root.id)?.moves).toContain('skill_fengzhilingyu')
+  expect(roadWindow(route, next).moveOptions(next.run.team[1], 'skill_fengzhilingyu').equip).toBe(true)
   expect(next.run.team[1]).toMatchObject({
     id: root.id,
     species: 'pet_fengyite',

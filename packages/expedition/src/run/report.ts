@@ -16,8 +16,12 @@ export function growthReport(
   trialMoves: string[] = [],
 ): Growth {
   const old = new Set([...prev.skills, ...ordinaryMoves(content.index, prev.species, prev.level)])
-  const learned = ordinaryMoves(content.index, m.species, m.level).filter(k => !old.has(k))
-  const moves = [...new Set([...(prior?.moves ?? []), ...learned, ...trialMoves])]
+  const available = ordinaryMoves(content.index, m.species, m.level)
+  const learned = available.filter(k => !old.has(k))
+  const previous = prior?.moves ?? []
+  const switched = prior && prior.species !== m.species && content.branchForms(content.forSpecies(m.species)!.id)
+  const retained = switched ? previous.filter(move => available.includes(move)) : previous
+  const moves = [...new Set([...retained, ...learned, ...trialMoves])]
   const from = prior?.from ?? (m.species !== prev.species ? prev.species : undefined)
   const experienceGain = (prior?.experienceGain ?? 0) + experienceOf(m) - experienceOf(prev)
   return {

@@ -87,7 +87,7 @@ const laboratory: RoadEvent = {
           label: owner.name + ' · ' + chip.title,
           detail: chip.detail,
           rewardId: chip.id,
-          apply: c => chip.apply(c, key, ctx.content.rewards.benefits(c.run)),
+          apply: c => chip.apply(c, key, ctx.content.rewards.benefits(c.run), ctx.content),
         })
         if (chips.length === 2) break
       }
@@ -102,7 +102,7 @@ const laboratory: RoadEvent = {
           label: run.team.find(m => m.id === owner)!.name + ' · ' + form.title,
           detail: form.detail,
           rewardId: form.id,
-          apply: c => form.apply(c, owner, ctx.content.rewards.benefits(c.run)),
+          apply: c => form.apply(c, owner, ctx.content.rewards.benefits(c.run), ctx.content),
         })
     }
     chips.push({

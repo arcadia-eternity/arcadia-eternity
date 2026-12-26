@@ -130,7 +130,7 @@ export function depart(
     const legal = new Set(
       species.learnable_skills.filter(s => !s.hidden && s.level <= rules.level).map(s => s.skill_id),
     )
-    for (const skill of record.hidden) legal.add(skill)
+    for (const skill of record.hidden) if (content.canInherit(starter, skill)) legal.add(skill)
     if (!record.natures.includes(nature) || skills.some(s => !legal.has(s))) throw Error('Locked starter selection')
     if (world) assertSkillSlots(defaultEditorSkillSlots, skills, k => content.index.getSkill(k))
     const partner = createMember(content, starterSeed(seed, i), {

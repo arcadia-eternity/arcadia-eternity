@@ -554,7 +554,7 @@ const yiteTrail: RoadEvent = {
           rewardId: chip.id,
           label: member.name + ' · ' + chip.title,
           detail: chip.detail,
-          apply: c => chip.apply(c, id, content.rewards.benefits(c.run)),
+          apply: c => chip.apply(c, id, content.rewards.benefits(c.run), content),
         })
       }
     }
