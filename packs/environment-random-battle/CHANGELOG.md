@@ -1,5 +1,9 @@
 # Changelog
 
+## [7.4.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-random-battle-v7.4.5...environment-random-battle-v7.4.6) (2026-12-26)
+
+* 更新基础包至 7.5.0
+
 ## [7.4.5](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-random-battle-v7.4.4...environment-random-battle-v7.4.5) (2026-12-24)
 
 * 更新基础包至 7.4.4
