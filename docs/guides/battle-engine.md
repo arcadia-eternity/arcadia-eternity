@@ -85,6 +85,14 @@ await battle.waitForInputReady()
 - 双打环境可用于本地人机、服务器对战和房主运行的对战。双打不支持战前团队选择、训练面板、注册的自定义回合行动和远征。
 - 联机协议保持兼容。新版通过 `GET /api/v1/environments?doubles=1` 获取双打环境。普通目录请求只返回单打环境，省略 `format`。双打双方须在环境准备完成后声明 `doubles: true`，每次行动带上 `actor`。同一玩家的两次指令共用决策窗口。
 
+### 双打怒气效果
+
+- 用 `targets.ownerPet` 读写持有者的 `currentRage` 和 `maxRage`。玩家的同名字段指向当前主位。换入效果看 `switchInPet`，怒气事件中的 `pet` 是实际收支者，`target` 是玩家。
+- 对敌技能的命中效果用 `targets.skillTarget`。击倒后搭档立即升位，削怒、同步怒气等后续效果仍结算在原受招者身上，剩余怒气参与补位折损。受击反制用 `targets.damageOriginPet`。
+- 「双方」通常指使用者和本次受招者。对己技能涉及对手时（如投降、挑衅），以及回合末比较怒气时，取敌方当前主位。孤高、艳丽按敌方阵营分别拦截每只精灵的对应回怒。
+- 以自然回怒次数计时的回合印记加 `duration:turn-rage` 标签，双打在补位和自然回怒后再扣除持续时间。普通回合印记仍在回合结束时计时。
+- 由目标印记提供的条件耗怒预览加 `rage:target-preview` 标签。双打选招只计算敌方主位提供的预览，出手时由技能的 `BeforeUseSkillCheck` 检查实际受招者并决定消耗。例如热浪来袭锁定后，对方换成没有烧伤的精灵，出手时仍须支付正常消耗。
+
 ### 原客户端依据与待核实项
 
 - **站位与选招**。客户端 `Fighter.getFighterTargetPosition` 和 `DoubleFightStatusPanel` 将主位放在外侧，副位靠近中央。画面中主位较低，副位按舞台中心缩放至 55%。网页按 1600 × 900 画布调整偏移。`ArenaUIController.startSelectOperate` 依次操作主副位，选招箭头指向当前精灵。选招本身不交换站位。
