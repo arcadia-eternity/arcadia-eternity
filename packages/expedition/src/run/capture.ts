@@ -79,7 +79,7 @@ function receivePartner(
   const profile = collect(
     content,
     c.profile,
-    { family, ivs: target.ivs, nature: target.nature, hidden },
+    { family, ivs: target.ivs, nature: target.nature, gender: target.gender, hidden },
     'capture',
     origin,
   )

@@ -5,6 +5,7 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
+import { genderLabels } from './labels'
 import { memberHpLabel } from './memberHp'
 
 defineProps<{ run: Run; selected?: string; disabled?: boolean; eligible?: string[]; compact?: boolean }>()
@@ -36,6 +37,9 @@ function element(species: string) {
         ><b>
           <Flag v-if="m.id === openingMember(run)?.id" aria-hidden="true" />
           {{ m.id === openingMember(run)?.id ? '首发 · ' : '' }}{{ m.name }}
+          <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
+            genderLabels[m.gender].symbol
+          }}</span>
         </b>
         <small>
           <ElementIcon

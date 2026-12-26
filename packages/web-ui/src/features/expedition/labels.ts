@@ -1,4 +1,5 @@
 import i18next from 'i18next'
+import { Gender } from '@arcadia-eternity/const'
 import {
   capsuleChoices,
   capsuleSupply,
@@ -7,6 +8,13 @@ import {
   type Reward,
   type Member,
 } from '@arcadia-eternity/expedition'
+export const genderLabels = {
+  [Gender.Male]: { symbol: '♂', name: '雄性' },
+  [Gender.Female]: { symbol: '♀', name: '雌性' },
+  [Gender.NoGender]: { symbol: '⚲', name: '无性别' },
+  [Gender.Fusion]: { symbol: '⚥', name: '合体' },
+}
+
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
 }

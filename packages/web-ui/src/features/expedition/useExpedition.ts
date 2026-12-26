@@ -207,11 +207,11 @@ export function useExpedition(devStore?: () => SaveStore) {
     } else if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
     else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
   }
-  async function depart(team: Starter[]) {
+  async function depart(team: Starter[], seed: string) {
     if (!saved.value || !environment.value || slots.value.length >= expeditionSaveLimit) return
     try {
       const { campaign, parked } = selectExpedition(saved.value, null)
-      const next = launch(environment.value.content, campaign, nanoid(), team)
+      const next = launch(environment.value.content, campaign, seed, team)
       const now = Date.now()
       next.run.statistics = { started: now, updated: now, elapsed: 0 }
       const cp = await persist(next, undefined, parked)

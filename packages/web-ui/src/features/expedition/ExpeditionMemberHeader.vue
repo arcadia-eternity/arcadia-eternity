@@ -5,6 +5,7 @@ import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
+import { genderLabels } from './labels'
 import { memberHpLabel } from './memberHp'
 
 const props = defineProps<{ member: Member; status?: string }>()
@@ -19,6 +20,7 @@ const species = computed(() => data.getSpecies(props.member.species))
     <div>
       <div class="name">
         <span v-if="status" class="status">{{ status }}</span><strong>{{ member.name }}</strong>
+        <span>{{ genderLabels[member.gender].name }}</span>
       </div>
       <div class="facts">
         <template v-if="species">

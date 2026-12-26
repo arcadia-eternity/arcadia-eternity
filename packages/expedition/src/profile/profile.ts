@@ -1,6 +1,6 @@
 import { statistics } from '../run/statistics'
 import type { ExpeditionContent } from '../content'
-import { individualValueSpread, StatType } from '@arcadia-eternity/const'
+import { Gender, individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { capacity, count, egg, id, pity, voucher, zeroPity } from './eggs'
 
@@ -11,7 +11,8 @@ const entry = z.strictObject({
   origin: id.optional(),
   // Reserve the collection flag without accepting a shiny acquisition or rolling odds.
   shiny: z.literal(false).optional(),
-  lastStarter: z.strictObject({ nature: id, skills: z.array(id) }).optional(),
+  lastStarter: z.strictObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) }).optional(),
+  genders: z.array(z.enum(Gender)).min(1).refine(unique).optional(),
   best: ivs,
   natures: z.array(id).min(1).refine(unique),
   hidden: z.array(id).refine(unique),
@@ -84,6 +85,7 @@ export interface Acquisition {
   family: string
   ivs: z.infer<typeof ivs>
   nature: string
+  gender?: Gender
   hidden?: string
 }
 
@@ -107,6 +109,8 @@ export function collect(
   if (source === 'hatch' && (!f.egg || (f.egg.requiresCollection && !p.collection[f.id])))
     throw Error('Family outside egg pools')
   const previous = p.collection[pet.family]
+  const genders = new Set(previous?.genders)
+  if (source === 'capture' && pet.gender !== undefined) genders.add(pet.gender)
   const best = { ...(previous?.best ?? individualValueSpread(0)) }
   for (const stat of Object.values(StatType)) best[stat] = Math.max(best[stat], pet.ivs[stat])
   const current = entry.parse({
@@ -115,6 +119,7 @@ export function collect(
       : (origin ?? { starter: '初始伙伴', capture: '捕捉', hatch: '精元孵化' }[source]),
     ...(previous?.lastStarter && { lastStarter: previous.lastStarter }),
     best,
+    ...(genders.size && { genders: [...genders] }),
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],
     hidden: [...new Set([...(previous?.hidden ?? []), ...(pet.hidden ? [pet.hidden] : [])])],
     candy: (previous?.candy ?? 0) + (source === 'starter' ? 0 : source === 'hatch' ? 2 : 1),

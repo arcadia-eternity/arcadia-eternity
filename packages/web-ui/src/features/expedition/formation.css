@@ -101,6 +101,10 @@ button:enabled:active {
 .filters {
   gap: 8px;
 }
+.filters button {
+  flex: none;
+  padding-inline: 8px;
+}
 .filters label {
   flex: 1;
   color: #b0d1e6;
@@ -214,7 +218,11 @@ select {
   min-height: 90px;
 }
 .name {
+  flex-wrap: wrap;
   justify-content: center;
+}
+.name select {
+  padding-inline: 6px;
 }
 .nature {
   justify-content: space-between;
@@ -307,6 +315,16 @@ select {
 .slots .pet-icon {
   width: 100%;
   height: 100%;
+}
+.slots .gender {
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 6px;
+  background: #061528e6;
+  color: #effaff;
+  width: 1.3em;
+  font-size: 16px;
 }
 .slots small {
   position: absolute;
@@ -475,7 +493,7 @@ button.launch:enabled:hover {
   }
 }
 
-.library.compact {
+.library.compact:not(:has(.filters)) {
   grid-template-rows: minmax(0, 1fr);
 }
 .compact .roster {

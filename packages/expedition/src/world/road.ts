@@ -30,8 +30,11 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     level: spec.startLevel,
   })
   const collection = { ...journey.profile.collection }
-  for (const { family, nature, skills } of choices) {
-    collection[family] = { ...collection[family], lastStarter: { nature, skills: [...skills] } }
+  for (const { family, nature, gender, skills } of choices) {
+    collection[family] = {
+      ...collection[family],
+      lastStarter: { nature, ...(gender && { gender }), skills: [...skills] },
+    }
   }
   // Already launched saves retain their original deterministic wild loadouts.
   return {

@@ -1,4 +1,4 @@
-import { GameRng } from '@arcadia-eternity/battle/engine'
+import { GameRng, type Species } from '@arcadia-eternity/battle/engine'
 import {
   assertSkillSlots,
   defaultEditorSkillSlots,
@@ -23,18 +23,43 @@ interface MemberInput {
   nature: string
   ivs: StatOutBattle
 }
+
+type GenderRatio = Species['genderRatio']
+
+export function mostLikelyGender(ratio: GenderRatio) {
+  if (ratio === 'Fusion') return Gender.Fusion
+  if (!ratio || (!ratio[0] && !ratio[1])) return Gender.NoGender
+  return ratio[0] > ratio[1] ? Gender.Female : Gender.Male
+}
+
+function rollGender(ratio: GenderRatio, rng: GameRng) {
+  if (!ratio || ratio === 'Fusion') return mostLikelyGender(ratio)
+  // Keep the same draw for every numeric ratio so height and weight stay deterministic.
+  const roll = rng.next()
+  if (!ratio[0] || !ratio[1]) return mostLikelyGender(ratio)
+  return roll * (ratio[0] + ratio[1]) < ratio[0] ? Gender.Female : Gender.Male
+}
+
+export function starterGenders(ratio: GenderRatio, captured: readonly Gender[] = []) {
+  if (!ratio || ratio === 'Fusion' || !ratio[0] || !ratio[1]) {
+    const fixed = mostLikelyGender(ratio)
+    return captured.includes(fixed) ? [fixed] : []
+  }
+  return captured.filter(gender => gender === Gender.Female || gender === Gender.Male)
+}
+
+function starterSeed(seed: string, position: number) {
+  return identity(seed, 'starter', position)
+}
+
+export function previewStarterGender(ratio: GenderRatio, seed: string, position: number) {
+  return rollGender(ratio, new GameRng(starterSeed(seed, position)))
+}
+
 export function createMember(content: ExpeditionContent, seed: string, spec: MemberInput): Member {
   const prototype = content.index.getSpecies(spec.species)
   const rng = new GameRng(seed)
-  const ratio = prototype.genderRatio
-  const gender =
-    ratio === 'Fusion'
-      ? Gender.Fusion
-      : !ratio
-        ? Gender.NoGender
-        : rng.next() * (ratio[0] + ratio[1]) < ratio[0]
-          ? Gender.Female
-          : Gender.Male
+  const gender = rollGender(prototype.genderRatio, rng)
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
   return member.parse({
     ...spec,
@@ -50,6 +75,7 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
 
 export interface Starter {
   family: string
+  gender?: Gender
   name: string
   nature: string
   skills: string[]
@@ -95,19 +121,19 @@ export function depart(
   )
     throw Error('Invalid departure team')
   const story = drawStory(seed, rules.stories)
-  const team = choices.map(({ family, name, skills, nature }, i) => {
+  const team = choices.map(({ family, name, skills, nature, gender }, i) => {
     const starter = content.family(family).starter
     const record = c.profile.collection[family]
+    const species = content.index.getSpecies(starter)
+    const genders = starterGenders(species.genderRatio, record.genders)
+    if (gender !== undefined && !genders.includes(gender)) throw Error('Locked starter gender')
     const legal = new Set(
-      content.index
-        .getSpecies(starter)
-        .learnable_skills.filter(s => !s.hidden && s.level <= rules.level)
-        .map(s => s.skill_id),
+      species.learnable_skills.filter(s => !s.hidden && s.level <= rules.level).map(s => s.skill_id),
     )
     for (const skill of record.hidden) legal.add(skill)
     if (!record.natures.includes(nature) || skills.some(s => !legal.has(s))) throw Error('Locked starter selection')
     if (world) assertSkillSlots(defaultEditorSkillSlots, skills, k => content.index.getSkill(k))
-    return createMember(content, identity(seed, 'starter', i), {
+    const partner = createMember(content, starterSeed(seed, i), {
       name,
       species: starter,
       skills,
@@ -115,6 +141,8 @@ export function depart(
       ivs: record.best,
       level: rules.level,
     })
+    partner.gender = gender ?? genders[0] ?? partner.gender
+    return partner
   })
   return {
     profile: c.profile,

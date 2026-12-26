@@ -7,7 +7,7 @@ import {
   type Journey,
 } from '@arcadia-eternity/expedition'
 import { breaks } from '../../../expedition/src/world/registry'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
 import { openExpeditionEnvironment } from '@/features/expedition/environment'
 import { usePlayerStore } from '@/stores/player'
@@ -30,6 +30,14 @@ export async function fullCollection() {
       'capture',
     )
     campaign.profile.collection.dilan.hidden.push('skill_yanmo')
+    for (const gender of [Gender.Male, Gender.Female]) {
+      campaign.profile = collect(
+        content,
+        campaign.profile,
+        { family: 'xiaoxiaokui', gender, nature: 'Hardy', ivs: individualValueSpread(24) },
+        'capture',
+      )
+    }
     for (const family of content.families) {
       if (family.finale || campaign.profile.collection[family.id]) continue
       campaign.profile = collect(

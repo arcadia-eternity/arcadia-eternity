@@ -1,7 +1,8 @@
 import { it, expect } from 'vitest'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import {
   checkpointFor,
+  readCheckpoint,
   gemOpening,
   defineSkillGems,
   standardGems,
@@ -22,6 +23,7 @@ import {
   recordCapture,
   captureWindow,
   starterOptions,
+  mostLikelyGender,
   type WorldDefinition,
   type Journey,
 } from '../src'
@@ -136,6 +138,76 @@ it('remembers each departure loadout independently of captures, drafts and later
   saved.collection.dilan.lastStarter = { nature: 'missing', skills: ['missing'] }
   expect(starterOptions(content, saved, 'dilan').choice).toEqual(starterOptions(content, profile, 'dilan').choice)
 })
+it('remembers captured genders even when declining a recruit, and only launches unlocked choices', () => {
+  const c = start()
+  const target = createMember(content, 'wild', {
+    species: 'pet_qilu',
+    name: '奇鲁',
+    level: 15,
+    nature: 'Hardy',
+    skills: ordinaryMoves(index, 'pet_qilu', 15),
+    ivs: individualValueSpread(20),
+  })
+  function catchAndDecline(current: Journey, gender: Gender) {
+    const window = captureWindow(content, recordCapture(content, current, { ...target, gender }, 1))
+    window.actions.execute(window.recruit('keep'))
+    return window.actions.checkpoint.state
+  }
+  const first = catchAndDecline(c, Gender.Male)
+  const options = starterOptions(content, first.profile, 'qilu')
+  expect(options.genders).toEqual([Gender.Male])
+  expect(options.choice.gender).toBe(Gender.Male)
+  const choice = { ...options.choice, gender: Gender.Female }
+  expect(() => launch(content, { ...first, run: null }, 'locked', [choice])).toThrow(/Locked starter gender/)
+  const both = catchAndDecline(catchAndDecline(first, Gender.Male), Gender.Female)
+  const next = restored(launch(content, { ...both, run: null }, 'next', [choice]))
+  expect(next.run.team[0].gender).toBe(Gender.Female)
+  const saved = starterOptions(content, next.profile, 'qilu')
+  expect(saved.genders).toEqual([Gender.Male, Gender.Female])
+  expect(saved.choice).toEqual(choice)
+})
+
+it('uses the most likely gender for old catches and keeps existing gender records and team members', () => {
+  const c = start()
+  const pet = { family: 'qilu', ivs: individualValueSpread(20), nature: 'Hardy' }
+  c.profile = collect(content, c.profile, pet, 'capture')
+  c.profile = collect(content, c.profile, { ...pet, family: 'lanmiao', gender: Gender.Female }, 'capture')
+  const recruit = createMember(content, 'wild', {
+    name: '奇鲁',
+    nature: pet.nature,
+    skills: ordinaryMoves(index, 'pet_qilu', 15),
+    species: 'pet_qilu',
+    level: 15,
+    ivs: pet.ivs,
+  })
+  c.run.team.push({ ...recruit, gender: Gender.Male })
+  const old = checkpointFor(content, account, 1, c)
+  for (const revision of [content.revision, 'older']) {
+    const { save } = readCheckpoint(content, account, { ...old, revision })
+    const { profile, run } = save.campaign
+    expect(profile.collection.qilu.genders).toEqual([Gender.Female])
+    expect(profile.collection.lanmiao.genders).toEqual([Gender.Female])
+    expect(profile.collection.dilan.genders).toBeUndefined()
+    expect(run?.team[1].gender).toBe(Gender.Male)
+    const { choice } = starterOptions(content, profile, 'qilu')
+    expect(choice.gender).toBe(Gender.Female)
+    const next = launch(content, { ...save.campaign, run: null }, 'next', [choice])
+    expect(next.run.team[0].gender).toBe(Gender.Female)
+    const updated = collect(content, profile, { ...pet, gender: Gender.Male }, 'capture')
+    expect(updated.collection.qilu.genders).toEqual([Gender.Female, Gender.Male])
+  }
+  expect(old.campaign.profile.collection.qilu.genders).toBeUndefined()
+})
+
+it('defaults tied gender weights to male except for genderless species', () => {
+  expect(mostLikelyGender([5, 5])).toBe(Gender.Male)
+  expect(mostLikelyGender([3, 7])).toBe(Gender.Male)
+  expect(mostLikelyGender([8, 2])).toBe(Gender.Female)
+  expect(mostLikelyGender([0, 0])).toBe(Gender.NoGender)
+  expect(mostLikelyGender(null)).toBe(Gender.NoGender)
+  expect(mostLikelyGender('Fusion')).toBe(Gender.Fusion)
+})
+
 it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
   const c = start()
   const fifth = [...normals, hidden]

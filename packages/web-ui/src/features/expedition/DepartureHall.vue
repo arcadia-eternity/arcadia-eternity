@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { nanoid } from 'nanoid'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import PartyPosition from './PartyPosition.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
@@ -9,6 +10,7 @@ import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmou
 
 import {
   starterOptions,
+  previewStarterGender,
   fits,
   slots,
   initialFamilies,
@@ -24,18 +26,21 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
-import { skillName, stats } from './labels'
+import { genderLabels, skillName, stats } from './labels'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
-const emit = defineEmits<{ back: []; depart: [team: Starter[]]; profile: [p: Profile] }>()
+const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
 const world = content.world!
+const seed = nanoid()
 const budget = world.spec.budget
 const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
+const capturedOnly = ref(false)
+const hasCaptures = computed(() => Object.values(props.profile.collection).some(o => o.captured > 0))
 const grid = ref<HTMLElement>()
 const details = ref<HTMLElement>()
 provide(battleTooltipPortalKey, { container: ref(null), scale: ref(1), toggleOnTap: true })
@@ -100,6 +105,7 @@ watch(prices, values => {
 })
 const results = computed(() =>
   roster.value.filter(o => {
+    if (capturedOnly.value && !props.profile.collection[o.id].captured) return false
     if (element.value && element.value !== o.s.element) return false
     if (
       fee.value === 'available'
@@ -110,7 +116,7 @@ const results = computed(() =>
     return !query.value || names.get(o.id)?.some(n => n.toLowerCase().includes(query.value.toLowerCase()))
   }),
 )
-watch([query, element, fee], () => {
+watch([query, element, fee, capturedOnly], () => {
   if (grid.value) grid.value.scrollTop = 0
 })
 watch(current, () => {
@@ -121,6 +127,7 @@ function clearFilters() {
   query.value = ''
   element.value = ''
   fee.value = ''
+  capturedOnly.value = false
 }
 function elementName(id: string) {
   return gameplayName('element', id, data.getElement(id)?.name)
@@ -164,6 +171,15 @@ function select(key: string) {
 for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
 select(current.value)
 const choice = computed(() => choices.value[current.value])
+function genderLabel(id: string, position: number) {
+  const ratio = content.index.getSpecies(content.family(id).starter).genderRatio
+  const gender = choices.value[id].gender ?? previewStarterGender(ratio, seed, position)
+  return genderLabels[gender]
+}
+const teamGenders = computed(() => team.value.map(genderLabel))
+const currentGender = computed(() =>
+  joined.value ? teamGenders.value[team.value.indexOf(current.value)] : genderLabel(current.value, team.value.length),
+)
 const occupied = computed(() => slots(content.index, choice.value.skills))
 const replacements = computed(() => {
   if (joined.value || !choice.value.skills.length) return []
@@ -193,6 +209,7 @@ function launch() {
   emit(
     'depart',
     team.value.map(id => choices.value[id]),
+    seed,
   )
 }
 </script>
@@ -205,19 +222,22 @@ function launch() {
       <GameSettings />
     </header>
     <div class="library" :class="{ compact }">
-      <div v-if="!compact" class="filters">
-        <label
-          ><Search /><input v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
-        /></label>
-        <select v-model="element" aria-label="属性">
-          <option value="">全部属性</option>
-          <option v-for="type in elements" :key="type" :value="type">{{ elementName(type) }}</option>
-        </select>
-        <select v-model="fee" aria-label="费用">
-          <option value="">全部费用</option>
-          <option value="available">可加入</option>
-          <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
-        </select>
+      <div v-if="!compact || hasCaptures" class="filters">
+        <template v-if="!compact">
+          <label
+            ><Search /><input v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
+          /></label>
+          <select v-model="element" aria-label="属性">
+            <option value="">全部属性</option>
+            <option v-for="type in elements" :key="type" :value="type">{{ elementName(type) }}</option>
+          </select>
+          <select v-model="fee" aria-label="费用">
+            <option value="">全部费用</option>
+            <option value="available">可加入</option>
+            <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
+          </select>
+        </template>
+        <button v-if="hasCaptures" :aria-pressed="capturedOnly" @click="capturedOnly = !capturedOnly">已捕捉</button>
       </div>
       <div v-if="!results.length" class="empty">
         <p>没有符合条件的伙伴</p>
@@ -246,13 +266,19 @@ function launch() {
     </div>
     <div class="inspector">
       <button class="detail-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
-        {{ selected.name }} · {{ selected.cost }} 费　{{ collapsed ? '展开详情 ▴' : '收起详情 ▾' }}
+        {{ selected.name }} {{ currentGender.symbol }} · {{ selected.cost }} 费　{{
+          collapsed ? '展开详情 ▴' : '收起详情 ▾'
+        }}
       </button>
       <div ref="details" class="details">
         <PartnerArt :species="selected.species" />
         <div class="name">
           <ElementIcon :element="species.element" :size="25" />
           <h3>{{ selected.name }}</h3>
+          <select v-if="selected.genders.length > 1" v-model="choice.gender" aria-label="性别">
+            <option v-for="g in selected.genders" :key="g" :value="g">{{ genderLabels[g].name }}</option>
+          </select>
+          <span v-else>{{ currentGender.name }}</span>
           <strong>{{ selected.cost }} 费</strong>
         </div>
         <label class="nature"
@@ -281,7 +307,7 @@ function launch() {
             v-for="s in selected.moves"
             :key="s"
             class="move-choice"
-            @pointerenter="!pinned && $event.pointerType === 'mouse' && (preview = s)"
+            @pointermove="!pinned && $event.pointerType === 'mouse' && (preview = s)"
           >
             <button
               :aria-pressed="choice.skills.includes(s)"
@@ -353,12 +379,14 @@ function launch() {
           <button
             :aria-pressed="current === id"
             :aria-label="(i === 0 ? '首发 ' : '') + choices[id].name"
+            :aria-description="teamGenders[i].name"
             @click="select(id)"
           >
             <PetIcon
               :species="data.getSpecies(content.family(id).starter)"
               :id="content.index.getSpecies(content.family(id).starter).num"
             />
+            <b class="gender" :title="teamGenders[i].name">{{ teamGenders[i].symbol }}</b>
             <small v-if="!choices[id].skills.length" class="warning">缺技能</small
             ><small v-else-if="i === 0">首发</small>
           </button>

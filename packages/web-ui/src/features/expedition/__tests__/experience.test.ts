@@ -9,8 +9,16 @@ vi.mock('../memberHp', () => ({ memberHpLabel: () => 'HP 20/20' }))
 vi.mock('@/components/PetIcon.vue', () => ({ default: { template: '<i />' } }))
 
 it('shows partial progress after a catch without leveling and hides the meter at the cap', async () => {
-  const member = { name: '迪兰', species: 'pet_dilan', level: 8, hp: 1, experience: experienceAt(8) + 93 } as Member
+  const member = {
+    name: '迪兰',
+    species: 'pet_dilan',
+    gender: 'Male',
+    level: 8,
+    hp: 1,
+    experience: experienceAt(8) + 93,
+  } as Member
   const wrapper = mount(ExpeditionMemberHeader, { props: { member } })
+  expect(wrapper.get('.name').text()).toContain('雄性')
   const progress = wrapper.get('progress').element
   expect(progress.value).toBe(93)
   expect(progress.max).toBe(experienceAt(9) - experienceAt(8))

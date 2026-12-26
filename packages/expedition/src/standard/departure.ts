@@ -2,6 +2,7 @@ import { individualValueSpread } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { newProfile, collect, type Profile } from '../profile/profile'
 import { departureCost } from '../profile/progression'
+import { starterGenders } from '../run/party'
 import type { Campaign } from '../run/state'
 import { fits, selectLoadout } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
@@ -22,6 +23,8 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
   if (!world || !record) throw Error('Unavailable partner')
   const moves = [...new Set([...ordinaryMoves(content.index, species, world.spec.startLevel), ...record.hidden])]
   const last = record.lastStarter
+  const genders = starterGenders(content.index.getSpecies(species).genderRatio, record.genders)
+  const gender = last?.gender && genders.includes(last.gender) ? last.gender : genders[0]
   const skills = last?.skills.filter(skill => moves.includes(skill)) ?? []
   return {
     species,
@@ -29,9 +32,11 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
     name: world.name(species),
     moves,
     natures: record.natures,
+    genders,
     cost: departureCost(content, profile, family),
     choice: {
       family,
+      ...(gender && { gender }),
       name: world.name(species),
       skills: skills.length && fits(content.index, skills) ? skills : selectLoadout(content.index, moves),
       nature: last && record.natures.includes(last.nature) ? last.nature : record.natures[0],

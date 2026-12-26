@@ -1,6 +1,7 @@
 import { restoreEventPace } from './world/eventPacing'
 import { validateEventPage } from './world/events'
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
+import { mostLikelyGender } from './run/party'
 import { archiveJourney } from './run/history'
 import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import { getRecallChoices, transferChoices } from './standard/memory'
@@ -301,6 +302,16 @@ export function selectExpedition(save: Checkpoint, serial: number | null) {
   }
 }
 
+// Older collections counted catches without recording their genders.
+function fillLegacyGenders(content: ExpeditionContent, save: Checkpoint) {
+  for (const [family, entry] of Object.entries(save.campaign.profile.collection)) {
+    if (!entry.captured || entry.genders) continue
+    const starter = content.index.getSpecies(content.family(family).starter)
+    entry.genders = [mostLikelyGender(starter.genderRatio)]
+  }
+  return save
+}
+
 // Only the storage boundary accepts older content. Keep restore strict for live
 // sessions and validate every retained record against the current content.
 const legacyCheckpoint = checkpoint.extend({
@@ -324,7 +335,7 @@ export function readCheckpoint(
   losses: MigrationLoss[]
 } {
   if (incompatibleCheckpointSequence(content, scope, input) === undefined)
-    return { save: restore(content, scope, input), losses: [] }
+    return { save: fillLegacyGenders(content, restore(content, scope, input)), losses: [] }
 
   const old = legacyCheckpoint.parse(input)
   const { profile, attempts, run } = old.campaign
@@ -383,5 +394,5 @@ export function readCheckpoint(
     return valid ? [{ run: valid }] : []
   })
   const save = checkpointFor(content, scope, old.sequence, { ...campaign, run: active }, undefined, parked)
-  return { save, losses: [...losses] }
+  return { save: fillLegacyGenders(content, save), losses: [...losses] }
 }
