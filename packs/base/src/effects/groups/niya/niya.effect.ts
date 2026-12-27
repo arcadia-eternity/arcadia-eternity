@@ -118,12 +118,10 @@ export class NiyaEffects {
         }),
       },
       effect_skill_set_field_baofengxue_after_check: afterSkillCheck(contexts.battle.apply(ops.addMark(baofengxue))),
-      effect_mark_increase_ice_skill_damage_dealt_by_ice_pet_35_percent: {
+      effect_mark_increase_ice_skill_damage_35_percent: {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
-        when: ctx =>
-          ctx.parent.origin.skillElement === 'Ice' &&
-          ctx.read(targets.damageOriginPet.first())?.elements.includes('Ice') === true,
+        when: ctx => ctx.parent.origin.skillElement === 'Ice',
         apply: changeDamagePercent(35),
       },
       effect_mark_heal_self_half_shield_stacks_consumed: {

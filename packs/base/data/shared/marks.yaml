@@ -853,13 +853,13 @@
 - id: mark_global_baofengxue
   config: *global_config
   effect:
-    - effect_mark_increase_ice_skill_damage_dealt_by_ice_pet_35_percent
+    - effect_mark_increase_ice_skill_damage_35_percent
 - id: mark_global_shachenbao
   config: *global_config
 - id: mark_global_dizhen
   config: *global_config
   effect:
-    - effect_mark_increase_ground_pet_same_element_damage_35_percent
+    - effect_mark_increase_ground_skill_damage_35_percent
 - id: mark_global_leibaotian
   config: *global_config
   effect:
@@ -873,7 +873,7 @@
 - id: mark_global_yikongjian
   config: *global_config
   effect:
-    - effect_mark_increase_psychic_or_mystery_pet_same_element_damage_35_percent
+    - effect_mark_increase_psychic_or_mystery_skill_damage_35_percent
 - id: mark_global_guzhanchang
   config: *global_config
   effect:

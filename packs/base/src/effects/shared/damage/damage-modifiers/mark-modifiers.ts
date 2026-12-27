@@ -14,20 +14,15 @@ import { ownerHasMark, sourceMarkStacks } from '../../marks/mark-queries'
 import { changeDamageAmount, changeDamagePercent } from '../damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, physicalDamage, specialDamage } from '../damage-conditions'
 
-function sameElementWeatherBonus(...elements: string[]) {
+function weatherDamageBonus(...elements: string[]) {
   return {
     triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
     priority: 0,
     when: conditions.all(
       nonEffectStrikeDamage,
-      contexts.damage.condition((ctx, damage) => {
-        const element = damage[0]?.origin.skillElement
-        return (
-          !!element &&
-          elements.includes(element) &&
-          ctx.read(targets.damageOriginPet.first())?.elements.includes(element) === true
-        )
-      }),
+      contexts.damage.condition((_, damage) =>
+        damage.some(({ origin }) => origin.skillElement !== undefined && elements.includes(origin.skillElement)),
+      ),
     ),
     apply: changeDamagePercent(35),
   }
@@ -35,11 +30,8 @@ function sameElementWeatherBonus(...elements: string[]) {
 
 export function buildMarkModifiers() {
   return defineEffects({
-    effect_mark_increase_ground_pet_same_element_damage_35_percent: sameElementWeatherBonus('Ground'),
-    effect_mark_increase_psychic_or_mystery_pet_same_element_damage_35_percent: sameElementWeatherBonus(
-      'Psychic',
-      'Mystery',
-    ),
+    effect_mark_increase_ground_skill_damage_35_percent: weatherDamageBonus('Ground'),
+    effect_mark_increase_psychic_or_mystery_skill_damage_35_percent: weatherDamageBonus('Psychic', 'Mystery'),
     effect_mark_buxieanguang_reduce_light_damage_half: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
