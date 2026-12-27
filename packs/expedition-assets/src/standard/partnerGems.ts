@@ -13,7 +13,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     name: '斗志',
     rarity: 'epic',
     accepts: moves => moves.some(attack),
-    describe: n => '直接击败对手且有后续敌人时，双攻各升 ' + n + ' 级',
+    describe: n => '用招式直接击败对手后，若敌方仍有精灵存活，物攻和特攻各提升 ' + Math.min(6, n) + ' 级',
     effects: gemEffect<At.OnDefeat>('resolve', ({ stacks }) => ({
       triggers: [At.OnDefeat],
       when: ctx => conditions.selfUsesSkill(ctx) && stacks(ctx) > 0,
@@ -58,7 +58,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     name: '暴走',
     rarity: 'epic',
     accepts: moves => moves.some(attack),
-    describe: n => '出招时体力低于一半，攻击威力 +' + n * 50 + '%',
+    describe: n => '出招时体力低于一半，物攻和特攻招式额外增加基础威力的 ' + n * 50 + '%',
     effects: gemEffect<At.AfterUseSkillCheck>('berserk', ({ stacks }) => ({
       triggers: [At.AfterUseSkillCheck],
       priority: 1000,
@@ -76,7 +76,7 @@ export const standardPartnerGems: readonly PartnerGem[] = [
     name: '连击',
     rarity: 'legendary',
     accepts: moves => moves.some(multi),
-    describe: n => '多段攻击确定至少两段时追加 ' + n + ' 段',
+    describe: n => '物攻或特攻招式判定为至少两段攻击时，追加 ' + n + ' 段',
     beforeMultiHit({ parent }, n) {
       if (multi(parent.skill.base) && parent.multihitResult >= 2) parent.multihitResult += n
     },

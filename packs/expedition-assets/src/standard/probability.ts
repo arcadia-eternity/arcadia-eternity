@@ -110,7 +110,7 @@ const starlight: SkillGem = {
   id: 'starlight',
   name: '星辉',
   rarity: 'common',
-  detail: '指定原生效果的触发率 +20 个百分点',
+  detail: '本招自带的强化、弱化和部分异常效果中，首个适用效果的触发率 +20 个百分点',
   accepts: () => true,
   available: chanceEligible,
   effects: gemEffect<At.OnMarkCreated>('starlight', binding => ({
@@ -127,7 +127,7 @@ export const resonanceGem: PartnerGem = {
   id: 'resonance',
   name: '共鸣',
   rarity: 'epic',
-  describe: n => '本系招式原生有利效果触发率 +' + 15 * n + ' 个百分点',
+  describe: n => '本系招式自带的强化、弱化和部分异常效果触发率 +' + 15 * n + ' 个百分点',
   accepts: () => true,
   available: (member, index, run) =>
     member.skills.some(
@@ -234,7 +234,7 @@ const retry: SkillGem = {
   id: 'retry',
   name: '再试',
   rarity: 'rare',
-  detail: '原生效果概率判定失败后再判一次',
+  detail: '本招首个适用的附加效果若概率判定失败，按相同概率再判一次',
   accepts: () => true,
   available: chanceEligible,
   effects: secondChance('retry'),
