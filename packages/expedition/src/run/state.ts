@@ -130,6 +130,15 @@ const victoryReport = z.strictObject({
     .max(6),
 })
 const trialUnlock = z.strictObject({ wins: count.max(standardLength), family: id, skill: id })
+export const kaiyiSetup = z.strictObject({
+  members: z.tuple([z.nanoid(), z.nanoid()]),
+  active: z.boolean(),
+  moves: z
+    .array(z.strictObject({ member: z.nanoid(), skill: id }))
+    .min(1)
+    .max(4)
+    .refine(moves => new Set(moves.map(m => m.skill)).size === moves.length),
+})
 export const runSchema = z
   .strictObject({
     seed: id,
@@ -215,6 +224,7 @@ export const runSchema = z
       .strictObject({ wins: count.max(48), species: id, source: z.union([count.max(48), z.literal('camp')]) })
       .optional(),
     team,
+    kaiyi: kaiyiSetup.optional(),
     lead: z.nanoid(),
     coins: count,
     previousLead: z.nanoid().optional(),

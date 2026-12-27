@@ -1,3 +1,4 @@
+import { activePair } from '../run/kaiyiPair'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { trainerStop } from '../standard/trainers'
 import { wildDoubleChance } from '../run/nectar'
@@ -8,7 +9,7 @@ import { breaks, type Site, type World, type WorldDefinition } from './registry'
 type Position = Pick<
   Run,
   'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles' | 'nectars'
-> & { team?: Run['team'] }
+> & { team?: Run['team']; kaiyi?: Run['kaiyi'] }
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -271,7 +272,8 @@ function routeStops(world: World, position: Position, path: string[], mode: 'liv
     const doubles =
       mode === 'settled'
         ? position.team.length > 1
-        : position.team.filter(m => m.hp > 0).length > 1 &&
+        : position.team.filter(m => m.hp > 0).length >
+            (activePair({ team: position.team, kaiyi: position.kaiyi }) ? 2 : 1) &&
           rng('wild-double-' + local).next() < wildDoubleChance(position)
     if (doubles) {
       // Region pools already contain distinct families, including before evolution.

@@ -1,10 +1,23 @@
+import { breaks } from '../src/world/registry'
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
-import { battlePolicies, chooseAction, createContentCatalog, GameRng } from '@arcadia-eternity/battle/engine'
+import {
+  BattleStartPhase,
+  TurnContext,
+  UseSkillContext,
+  SkillPhase,
+  battlePolicies,
+  chooseAction,
+  createContentCatalog,
+  GameRng,
+} from '@arcadia-eternity/battle/engine'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
-import { BattleStatus, trainingLimits } from '@arcadia-eternity/const'
+import { BattleStatus, trainingLimits, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
+  createMember,
+  kaiyiOptions,
+  expeditionTeam,
   addCapsules,
   canThrowCapsule,
   captureActionId,
@@ -117,7 +130,13 @@ function event(id: string) {
   if (!e) throw Error('Unknown event ' + id)
   return e
 }
-function sample(id: string, region: string, find: (s: Journey) => boolean = () => true, definition = event(id)) {
+function sample(
+  id: string,
+  region: string,
+  find: (s: Journey) => boolean = () => true,
+  definition = event(id),
+  prepare?: (c: Journey) => void,
+) {
   const game = { ...content, events: [definition] }
   const campaign = standardCampaign(game, 'profile')
   const choice = starterOptions(game, campaign.profile, 'dilan').choice
@@ -127,8 +146,9 @@ function sample(id: string, region: string, find: (s: Journey) => boolean = () =
     c.run.team[0].level = 100
     c.run.relics = { baton: 1 }
     c.profile = discoverHeldItems(c.profile, c.run)
+    prepare?.(c)
     for (let offset = 2; offset <= 6; offset++) {
-      c.run.wins = Math.min(40, (c.run.path.length - 1) * 10) + offset
+      c.run.wins = breaks[c.run.path.length - 1] + offset
       const window = roadWindow(game, c)
       if (!window.event) continue
       if (!find(c)) continue
@@ -2505,3 +2525,162 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
     }
   },
 )
+
+function thunderChallenge() {
+  return sample('thunder-fire', 'wind', undefined, undefined, c => {
+    for (const [family, skill] of [
+      ['leiyi', 'skill_fengchidianche'],
+      ['kaisa', 'skill_huoquan'],
+    ]) {
+      const m = createMember(content, family, {
+        species: 'pet_' + family,
+        name: family,
+        nature: 'Hardy',
+        level: 100,
+        skills: [skill, family === 'leiyi' ? 'skill_leishentianmingshan' : 'skill_yandihuangyanshan'],
+        ivs: individualValueSpread(31),
+      })
+      c.profile = collect(content, c.profile, { ...m, family }, 'capture')
+      c.run.team.push(m)
+    }
+  })
+}
+
+it('雷鸣炎破之战只派出雷伊和凯萨连续面对六只，胜利永久解锁合体', async () => {
+  const { c, choose, game, reload, win } = thunderChallenge()
+  expect(kaiyiOptions(game, c)).toBeUndefined()
+  const start = choose(c, 'fight')
+  const input = journeyBattleInput(game, start)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.players[0]).toMatchObject({ team: [{ species: 'pet_leiyi' }, { species: 'pet_kaisa' }] })
+  expect(input.players[1]).toHaveProperty('team.length', 6)
+  const won = await win(start)
+  expect(reload(won).profile.kaiyiUnlocked).toBe(true)
+  expect(won.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
+  expect(roadWindow(game, { ...c, profile: won.profile }, 'thunder-fire').event).toBeUndefined()
+})
+
+it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变原配招或体力', async () => {
+  const { c, game, reload, win } = thunderChallenge()
+  c.profile.kaiyiUnlocked = true
+  c.run.team.push(c.run.team.shift()!)
+  c.run.lead = c.run.team[0].id
+  const [thunder, fire] = c.run.team
+  thunder.hp = 0.6
+  fire.hp = 0.8
+  thunder.gems = { force: ['skill_fengchidianche'] }
+  fire.gems = { force: ['skill_huoquan'] }
+  thunder.partnerGems = { resolve: 2 }
+  fire.partnerGems = { resolve: 1, survival: 1 }
+  const options = kaiyiOptions(game, c)!
+  const draft = { members: [thunder.id, fire.id] as [string, string], moves: options.moves, active: true }
+  const w = roadWindow(game, c)
+  expect(w.actions.canExecute(w.kaiyi({ ...draft, moves: [{ member: fire.id, skill: 'skill_fengchidianche' }] }))).toBe(
+    false,
+  )
+  w.actions.execute(w.kaiyi(draft))
+  const joined = reload(w.actions.checkpoint.state)
+  const [form, other] = expeditionTeam(game, joined.run)
+  expect(form.skills).toEqual(['skill_fengchidianche', 'skill_huoquan', 'skill_leimingyanpozhan'])
+  expect(form.gems).toEqual({ force: ['skill_fengchidianche', 'skill_huoquan'] })
+  expect(form.partnerGems).toEqual({ resolve: 2, survival: 1 })
+  expect(other.id).toEqual(c.run.team[2].id)
+  expect(form.hp).toBeGreaterThan(0.6)
+  expect(form.hp).toBeLessThan(0.8)
+  const back = roadWindow(game, joined)
+  back.actions.execute(back.kaiyi({ ...draft, active: false }))
+  expect(reload(back.actions.checkpoint.state).run.team).toEqual(c.run.team)
+  const r = roadWindow(game, joined)
+  r.actions.execute(r.proceed(r.offers[0].key))
+  const start = reload(r.actions.checkpoint.state)
+  const input = journeyBattleInput(game, start)
+  expect(input.players[0]).toHaveProperty('team.length', 2)
+  const won = await win(start)
+  expect(won.run.team[0].hp).toBe(won.run.team[1].hp)
+  expect(won.run.team.map(m => m.skills)).toEqual(c.run.team.map(m => m.skills))
+  expect(won.run.kaiyi).toEqual(draft)
+})
+
+it('雷鸣炎破之战中途退出不会解锁或结束远征', async () => {
+  const { c, choose, game, reload } = thunderChallenge()
+  const start = choose(c, 'fight')
+  const battle = createHostBattle(catalog, journeyBattleInput(game, start))
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, system)
+  try {
+    await system.ready()
+    await system.waitForPendingDecision()
+    await system.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.profile.kaiyiUnlocked).toBeFalsy()
+    expect(lost.run).toMatchObject({ wins: c.run.wins, team: c.run.team, phase: { kind: 'road' } })
+    expect(roadWindow(game, lost).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await system.cleanup()
+  }
+})
+
+it('影灵兽在能源之潮认出两兄弟，凯伊能斩断影钩并继续追踪', () => {
+  const ctx = clueContext('shadow')
+  const shadow = event('trace-shadow')
+  const run = ctx.current.run
+  expect(shadow.invitationText?.(run)).toBeUndefined()
+  const { c } = thunderChallenge()
+  const [, ray, kaiser] = c.run.team
+  run.team = [ray, kaiser]
+  expect(shadow.invitationText?.(run)).toContain('叫醒我')
+  expect(shadow.offer(ctx)?.options.some(o => o.key === 'sever')).toBe(true)
+  run.kaiyi = { active: true, members: [ray.id, kaiser.id], moves: [{ member: ray.id, skill: ray.skills[0] }] }
+  const clue = shadow.offer(ctx)!
+  expect(clue.options.map(o => o.key)).toEqual(['track', 'decline'])
+  expect(clue.options[0].contract?.stages[0].title).toBe('影灵兽的试炼')
+  expect(clue.options[0].apply(ctx.current).run.nextRage).toBe(30)
+  expect(shadow.invitationText?.(run)).toContain('谁也别想先倒下')
+  run.kaiyi.active = false
+  expect(shadow.invitationText?.(run)).toContain('叫醒我')
+})
+
+it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再尝试合体', () => {
+  const { c, game } = thunderChallenge()
+  c.profile.kaiyiUnlocked = true
+  c.run.team.push(c.run.team.shift()!)
+  const [ray, fire] = c.run.team
+  c.run.lead = ray.id
+  c.run.kaiyi = {
+    members: [ray.id, fire.id],
+    active: true,
+    moves: [
+      { member: ray.id, skill: 'skill_shanguangji' },
+      { member: fire.id, skill: 'skill_huoquan' },
+    ],
+  }
+  const road = roadWindow(game, c)
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const input = journeyBattleInput(game, road.actions.checkpoint.state)
+  const battle = createHostBattle(catalog, { ...input, options: { ...input.options, dualElements: true } })
+  try {
+    expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
+    const actor = battle.playerA
+    expect(actor.activePet.elements).toEqual(['Electric', 'Fire'])
+    function cast(id: string, hit = true) {
+      const skill = actor.activePet.skills.find(s => s.baseId === id)!
+      actor.currentRage = actor.maxRage
+      battle.playerB.activePet.currentHp = 100000
+      const ctx = new UseSkillContext(new TurnContext(battle), actor, actor.activePet, skill.target, skill)
+      ctx.hitOverrides.push({ willHit: hit, priority: 1000 })
+      expect(battle.phaseManager.run(new SkillPhase(ctx)).success).toBe(true)
+      expect(ctx.landedHitCount).toBe(hit ? 1 : 0)
+      return battle.marks.filter(m => m.isActive).map(m => m.baseId)
+    }
+    expect(cast('skill_shanguangji', false)).not.toContain('mark_global_yanre')
+    expect(cast('skill_shanguangji')).toContain('mark_global_yanre')
+    const marks = cast('skill_huoquan')
+    expect(marks).toContain('mark_global_leibaotian')
+    expect(marks).not.toContain('mark_global_yanre')
+    expect(cast('skill_leimingyanpozhan')).toContain('mark_global_leibaotian')
+    expect(actor.team).toHaveLength(2)
+  } finally {
+    battle.cleanup()
+  }
+})

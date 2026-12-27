@@ -227,6 +227,7 @@ const events = new Map<string, Scenery>([
   ['phoenix-fishing', { place: valley, actor: fisher }],
   ['phoenix-kitchen', { place: maps.焰之森, actor: chef, prop: dish }],
   ['ray', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
+  ['thunder-fire', { place: maps.蛮神战场, mood: 'storm' }],
   ['kaiser', { place: maps.蛮神战场, species: 'pet_kaisa', mood: 'gold' }],
   ['bounty', { place: valley, actor: hunter, prop: egg }],
   ['kirin', { place: lake, actor: hunter, prop: egg }],

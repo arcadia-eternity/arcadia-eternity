@@ -1,3 +1,4 @@
+import { kaiyiPair, kaiyiTrial, kaiyiOpponents } from '../run/kaiyiPair'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
@@ -64,6 +65,22 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
     )
       throw Error('Invalid wild invitation')
     if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
+    if (
+      record.id === kaiyiTrial &&
+      (record.stages.length !== 1 ||
+        record.choice !== 'fight' ||
+        s.at !== record.since ||
+        chapterFor(s.at) !== 5 ||
+        s.form !== 'fixed' ||
+        s.recruit ||
+        s.wild ||
+        s.challenge ||
+        s.objective ||
+        JSON.stringify(s.roster) !== JSON.stringify(kaiyiOpponents) ||
+        (s.at === run.wins && !kaiyiPair(run.team)))
+    ) {
+      throw Error('Invalid thunder and fire challenge')
+    }
     if (s.twinGate) {
       const { pair, secondRecruit } = s.twinGate
       if (
@@ -105,6 +122,15 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
 }
 export function due(run: Run) {
   return run.trialBooking?.stages.find(s => s.at === run.wins) ?? run.contract?.stages.find(s => s.at === run.wins)
+}
+export function challengeTeam(run: Run) {
+  const stage = due(run)
+  if (stage && run.contract?.id === kaiyiTrial && run.contract.stages.includes(stage)) {
+    const pair = kaiyiPair(run.team)
+    if (!pair) throw Error('Missing thunder and fire challengers')
+    return pair
+  }
+  return twinGateTeam(run)
 }
 export function twinGateTeam(run: Run) {
   return due(run)?.twinGate?.pair.map(id => {

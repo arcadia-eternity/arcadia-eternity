@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { openingMember, type Run } from '@arcadia-eternity/expedition'
+import { activePair, openingMember, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { gameplayName } from '@/i18n/environment'
@@ -19,9 +19,12 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
+const pair = computed(() => activePair(props.run))
 const openers = computed(() => {
   const lead = openingMember(props.run)
-  const partner = props.doubles ? props.run.team.find(m => m.hp > 0 && m.id !== lead?.id) : undefined
+  const partner = props.doubles
+    ? props.run.team.find(m => m.hp > 0 && m.id !== lead?.id && m.id !== pair.value?.[1].id)
+    : undefined
   return [lead?.id, partner?.id]
 })
 function element(species: string) {
@@ -49,7 +52,8 @@ function element(species: string) {
       <span
         ><b>
           <Flag v-if="openers.includes(m.id)" aria-hidden="true" />
-          {{ openers.includes(m.id) ? '首发 · ' : '' }}{{ m.name }}
+          {{ openers.includes(m.id) ? '首发 · ' : '' }}{{ m.name
+          }}<small v-if="pair?.includes(m)"> · {{ pair[0] === m ? '凯伊' : '合体中' }}</small>
           <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
             genderLabels[m.gender].symbol
           }}</span>

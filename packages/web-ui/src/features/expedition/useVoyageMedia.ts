@@ -5,7 +5,8 @@ import {
   journey,
   openingMember,
   roadWindow,
-  twinGateTeam,
+  challengeTeam,
+  expeditionTeam,
   type Campaign,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
@@ -30,16 +31,17 @@ export function useVoyageMedia(
       preview.stop()
       return
     }
-    const pair = twinGateTeam(run)
+    const team = expeditionTeam(content, run)
+    const pair = challengeTeam(run)
     const first = run.phase.kind === 'battle' ? run.phase.encounter.lineup?.[0] : undefined
-    const lead = pair?.[0] ?? (first ? run.team.find(m => m.id === first) : openingMember(run))
+    const lead = pair?.[0] ?? (first ? run.team.find(m => m.id === first) : openingMember({ ...run, team }))
     if (!lead) {
       preview.stop()
       return
     }
     const species = new Set([lead.species])
     const addPair = (secondEnemy: string, ally?: string) => {
-      const partner = ally ?? run.team.find(m => m.hp > 0 && m.id !== lead.id)?.species
+      const partner = ally ?? team.find(m => m.hp > 0 && m.id !== lead.id)?.species
       if (partner) species.add(partner)
       species.add(secondEnemy)
     }

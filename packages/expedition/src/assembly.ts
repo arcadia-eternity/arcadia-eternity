@@ -1,3 +1,4 @@
+import { kaiyiExtension, thunderFireMark } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
@@ -47,6 +48,7 @@ import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
+  thunderFireMark,
   king,
   underworld,
   gemMark,
@@ -61,6 +63,7 @@ const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
+  kaiyiExtension,
   captureExtension,
   combatRelics,
   trialCounters,
@@ -74,7 +77,7 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.5',
+  revision: 'expedition.gems.6',
   actions: captureExtension.actions,
   policies: { ...bossPolicies, ...trainerPolicies },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),

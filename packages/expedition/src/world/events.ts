@@ -75,6 +75,7 @@ export interface RoadEvent {
   recruitOnMiss?: (choice: string) => boolean
   reward?: (c: Journey, stage: number, def: Stage, content: ExpeditionContent) => Journey
   invitationLabel?: string
+  invitationText?: (run: Run) => string | undefined
   allowNoSlot?: boolean
   rare?: boolean
   id: string
@@ -429,6 +430,7 @@ export function eventActions(
       },
     },
   )
+  const invitation = invite && content.events.find(def => def.id === invite.id)
   const event = invite
     ? {
         cast: undefined,
@@ -436,11 +438,11 @@ export function eventActions(
         location: invite.stage.location,
         id: invite.id,
         title: invite.stage.title,
-        text: invite.stage.detail,
+        text: invitation?.invitationText?.(current.run) ?? invite.stage.detail,
         options: [
           {
             key: 'accept',
-            label: content.events.find(def => def.id === invite.id)?.invitationLabel ?? '应战',
+            label: invitation?.invitationLabel ?? '应战',
             detail: invite.stage.acceptDetail,
           },
           { key: 'decline', label: '谢绝' },

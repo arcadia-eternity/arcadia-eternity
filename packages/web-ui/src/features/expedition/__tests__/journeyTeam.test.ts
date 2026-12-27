@@ -40,7 +40,7 @@ function prepare(initialMove?: string) {
     },
     props: {
       initialMove,
-      current: { run: { team, lead: 'a', relics: {} } },
+      current: { profile: {}, run: { team, lead: 'a', relics: {} } },
       content: {
         index: { getSkill: (id: string) => ({ category: id === 'ultimate' ? Category.Climax : 'normal' }) },
         companions: { hint: () => '' },

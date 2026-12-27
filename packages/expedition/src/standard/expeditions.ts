@@ -1,3 +1,4 @@
+import { kaiyiOpponents, kaiyiPair, kaiyiTrial } from '../run/kaiyiPair'
 import { knows, note, page, scout } from './series'
 import { reserve, reservedStop } from '../world/contracts'
 import { encounterFor } from '../world/roster'
@@ -478,4 +479,31 @@ const melody: RoadEvent = {
   },
 }
 
-export const expeditions: readonly RoadEvent[] = [grass, water, thunder, ray, kaiser, ingvar, melody]
+export const thunderFire: RoadEvent = {
+  id: kaiyiTrial,
+  timing: 'finalChallenge',
+  group: 'challenge',
+  rare: true,
+  offer({ current: { profile, run }, chapter, camp, openSlots }) {
+    if (chapter !== 5 || camp || openSlots[0] !== run.wins || profile.kaiyiUnlocked || !kaiyiPair(run.team)) return
+    return {
+      title: '雷鸣炎破之战',
+      cast: ['pet_leiyi', 'pet_kaisa'],
+      text: '凯萨数了数擂台对面的挑战者。「六个。你挑哪三个？」雷伊往前走了一步。「都交给我们俩。」',
+      options: [
+        accept('fight', '雷伊和凯萨联手应战', {
+          at: run.wins,
+          title: '雷鸣炎破之战',
+          location: '蛮神战场',
+          form: 'fixed',
+          roster: [...kaiyiOpponents],
+          detail: '双打 2 对 6，无替补，中途不休整。胜利永久解锁凯伊合体，失败可继续远征。',
+        }),
+        pass,
+      ],
+    }
+  },
+  reward: current => ({ ...current, profile: { ...current.profile, kaiyiUnlocked: true } }),
+}
+
+export const expeditions: readonly RoadEvent[] = [grass, water, thunder, ray, kaiser, ingvar, melody, thunderFire]

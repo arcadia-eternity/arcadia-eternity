@@ -44,7 +44,15 @@ export async function openExpeditionEnvironment(
   }
   try {
     signal.throwIfAborted()
-    const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    const { rules: originalRules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    const rules =
+      pack === 'standard'
+        ? {
+            schemaVersion: 2 as const,
+            ...originalRules,
+            mechanics: { ...originalRules?.mechanics, dualElements: true },
+          }
+        : originalRules
     if (rules?.mechanics?.format === 'doubles') throw Error('远征需要单打环境，请切换环境')
     advance?.()
     const environment = await local.readRuntime(signal)
@@ -65,7 +73,32 @@ export async function openExpeditionEnvironment(
       effectMarkRelations ?? local.content.effectMarkRelations,
       rules?.mechanics?.dualElements,
     )
-    detach = data.useLocalBattleContent(local.content, {
+    const display = {
+      ...local.content,
+      species: local.content.species.map(row =>
+        row.id === 'pet_kaiyi' ? { ...row, ...content.index.getSpecies(row.id) } : row,
+      ),
+    }
+    if (display.locales?.bundles['zh-CN']?.skill?.skill_leimingyanpozhan) {
+      const locale = display.locales.bundles['zh-CN']
+      display.locales = {
+        ...display.locales,
+        bundles: {
+          ...display.locales.bundles,
+          'zh-CN': {
+            ...locale,
+            skill: {
+              ...locale.skill,
+              skill_leimingyanpozhan: {
+                name: '雷鸣炎破斩',
+                description: '<guaranteedHit>必中</guaranteedHit> 凯伊的专属必杀技',
+              },
+            },
+          },
+        },
+      }
+    }
+    detach = data.useLocalBattleContent(display, {
       environmentId: local.environmentId,
       environmentVersion,
       pinned: true,

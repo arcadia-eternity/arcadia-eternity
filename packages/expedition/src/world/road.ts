@@ -1,3 +1,5 @@
+import { configureKaiyi } from '../run/kaiyi'
+import { kaiyiSetup } from '../run/state'
 import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
 import { initialEventPace } from './eventPacing'
@@ -184,6 +186,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         position < run.team.length && run.team.some((m, i) => m.id === key && i !== position),
     },
   )
+  const kaiyi = defineAction(
+    'road.kaiyi',
+    z.tuple([kaiyiSetup]),
+    (state: Journey, setup) => configureKaiyi(content, state, setup)!,
+    { canExecute: (state, setup) => !!configureKaiyi(content, state, setup) },
+  )
   const swapMoves = defineAction(
     'road.swap-moves',
     z.tuple([z.nanoid(), id, id]),
@@ -269,10 +277,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, reorder, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
+    [lead, reorder, kaiyi, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       !!state.run.recall ||
+      state.run.kaiyi !== c.run.kaiyi ||
       state.run.visit !== c.run.visit ||
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
@@ -289,6 +298,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     reunionPhoto: escort?.photo ?? false,
     lead,
     reorder,
+    kaiyi,
     swapMoves,
     equip,
     replaceNewMove,

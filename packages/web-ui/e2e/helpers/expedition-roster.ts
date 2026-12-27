@@ -424,3 +424,45 @@ export async function stageFullEscort() {
     await env.close()
   }
 }
+
+export async function stageKaiyi() {
+  const { createMember, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const c = jumpToRoad(
+      content,
+      launch(content, campaign, seed, [starterOptions(content, campaign.profile, 'dilan').choice]),
+      11,
+    )
+    for (const [family, name, skill] of [
+      ['kaisa', '凯萨', 'skill_huoquan'],
+      ['leiyi', '雷伊', 'skill_fengchidianche'],
+    ]) {
+      const member = createMember(content, family, {
+        species: 'pet_' + family,
+        name,
+        nature: 'Hardy',
+        level: 100,
+        skills: [skill],
+        ivs: individualValueSpread(31),
+      })
+      c.profile = collect(content, c.profile, { ...member, family }, 'capture')
+      c.run.team.unshift(member)
+    }
+    c.profile.kaiyiUnlocked = true
+    c.run.lead = c.run.team[0].id
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: [], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}

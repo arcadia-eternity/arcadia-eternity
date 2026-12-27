@@ -1,6 +1,9 @@
+import { expeditionTeam } from './kaiyi'
+import { activePair } from './kaiyiPair'
+import { thunderFireMark } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
-import { due, resolveContract, promisedMember, twinGateTeam } from '../world/contracts'
+import { due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
 import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
@@ -41,7 +44,7 @@ import {
 export { enterBattle } from './state'
 function ticket(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No battle to settle')
-  const pair = due(run)?.twinGate?.pair
+  const pair = challengeTeam(run)?.map(m => m.id)
   return identity(
     'battle',
     run.serial,
@@ -50,6 +53,7 @@ function ticket(run: Run) {
     run.wins,
     JSON.stringify(run.phase.encounter),
     ...(pair ?? []),
+    ...(run.kaiyi?.active ? [JSON.stringify(run.kaiyi)] : []),
   )
 }
 
@@ -132,14 +136,16 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     }
   }
   const bonuses = content?.rewards.benefits(run)
-  const pair = twinGateTeam(run)
+  const pair = challengeTeam(run)
   const lead = pair?.[0].id ?? openingMember(run)?.id
   if (!lead) throw Error('No survivors')
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
   const doubles = !!pair || isWildDouble(encounter)
-  const team = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
+  if (!content && activePair(run)) throw Error('Missing expedition content for Kaiyi')
+  const roster = pair ?? (content ? expeditionTeam(content, run) : run.team)
+  const team = doubles ? roster.filter(m => m.hp > 0) : roster
   const enemies = encounter.enemies
   const policy =
     run.themedTrainers === 2
@@ -158,6 +164,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     ],
     controllers: { [opponent]: policy },
     options: {
+      ...(content?.index.dualElements && { dualElements: true }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       ...(doubles && { format: 'doubles' }),
       timerConfig: { enabled: false },
@@ -180,6 +187,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 m.hp === 0
                   ? []
                   : [
+                      ...(m.species === 'pet_kaiyi' ? [{ baseId: thunderFireMark }] : []),
                       ...gemOpening(m),
                       ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
@@ -280,10 +288,12 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     throw Error('Invalid battle result')
   // A battle fusion occupies one slot but carries the final HP fraction for both participants.
   const team = new Map<string, (typeof side.team)[number]>()
-  const deployed = new Set(side.team.map(p => p.id))
+  const pair = challengeTeam(run)
+  const joined = pair ? undefined : activePair(run)
+  const deployed = new Set<string>(side.team.map(p => p.id))
   if (deployed.size !== side.team.length) throw Error('Participant mismatch')
   for (const result of side.team) {
-    const ids = result.fusion?.members ?? [result.id]
+    const ids = joined && result.id === joined[0].id ? joined.map(m => m.id) : (result.fusion?.members ?? [result.id])
     if (result.fusion && (ids.length !== 2 || ids.some(id => deployed.has(id)))) throw Error('Participant mismatch')
     for (const id of ids) {
       if (team.has(id)) throw Error('Participant mismatch')
@@ -291,7 +301,6 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     }
   }
   const doubles = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter)
-  const pair = twinGateTeam(run)
   const expected = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
   if (team.size !== expected.length) throw Error('Participant mismatch')
   const members = run.team.map(m => {
@@ -317,6 +326,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       nextRageCost: undefined,
       tailwind: undefined,
       team: members,
+      ...(run.kaiyi?.active && !activePair({ ...run, team: members }) && { kaiyi: { ...run.kaiyi, active: false } }),
     },
     side,
   )
@@ -334,9 +344,15 @@ export function observeBattle(
   let winner: string | null | undefined
   let settled = false
   const friendly = run.phase.kind === 'battle' && friendlyTeam(run, run.phase.encounter)
-  const evidence = friendly
-    ? { observe: () => {}, snapshot: () => [] }
-    : observeEvidence(run, content, twinGateTeam(run))
+  const slots = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter) ? 2 : 1
+  const starters =
+    challengeTeam(run) ??
+    (activePair(run)
+      ? expeditionTeam(content, run)
+          .filter(m => m.hp > 0)
+          .slice(0, slots)
+      : undefined)
+  const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
@@ -394,7 +410,7 @@ export function observeBattle(
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
-      if (due(c.run)?.twinGate && winner !== identity(key, 'player')) {
+      if (challengeTeam(c.run) && winner !== identity(key, 'player')) {
         // The gate closes, but the scheduled encounter and pre-challenge party are still available.
         const run: Run = {
           ...c.run,
