@@ -4,6 +4,13 @@
 
 各系统已覆盖的行为、仍缺的功能及复验入口见[发行核对表](./coverage.md)。
 
+## 远征专属内容
+
+- [凯伊](../../packs/expedition-assets/src/standard/kaiyi.ts)使用独立种族 `expedition:pet_kaiyi` 和必杀 `expedition:skill_leimingyanpozhan`。种族值、电火双属性、技能参数、描述和雷炎交织由远征定义。[展示目录](src/display.ts)从战斗索引读取数据，复用基础包的形象、动作和音效。
+- 雷伊、凯萨的远征学习表排除主线合体技。通关雷鸣炎破之战后，在整备队伍中合体。
+- 约瑟、撒旦和守护神的首领规则只在对应遭遇中应用，招募后的伙伴使用原包定义。同行收益由 [companions.ts](src/standard/companions.ts) 按特性和形态追加。
+- [等级适配](../../packs/expedition-assets/src/standard/adaptation.ts)沿用原效果 ID，在标准远征中调整面板门槛、连击次数和体重护盾的计算。调整基础包的相关效果时，运行 [适配测试](test/adaptation.test.ts) 对照普通环境与远征。
+
 ## 灯泡开发控制台
 
 用 `pnpm web:dev` 启动前端，打开 `/expedition?expeditionDev=1`。在浏览器开发者工具或 Playwright 的 `page.evaluate` 中调用 `window.expeditionDev`。生产版和 Toy 都不会挂载这个接口。调试页使用临时内存存档，不读写玩家的远征存档，也不会显示云档案入口。刷新页面即丢弃调试进度。
