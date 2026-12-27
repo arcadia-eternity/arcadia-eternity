@@ -36,6 +36,8 @@
   },
   "files": [
     "skins.json",
+    "workshop-cover.png",
+    "workshop-cover-thumb.png",
     "assets/**/*",
     "dist/**/*",
     "!dist/**/*.tsbuildinfo",
