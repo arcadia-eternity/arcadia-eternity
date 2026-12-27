@@ -5,6 +5,8 @@ import {
   fixedFusionOptions,
   frozenMembers,
   fusionOptions,
+  fusionGuard,
+  partnerOptions,
   fusionPartner,
   fusionView,
   separationOptions,
@@ -1980,24 +1982,40 @@ const operatorFactories: OperatorFactories = {
       if (bonus > 0) addAttributeModifier<Pet>(to, 'delta', bonus)(ctx, [pet])
     }
   },
-  requireFusionPartner: input => (ctx, selected) => {
-    const event = engine(ctx).parent
-    if (!(event instanceof DetermineSelectionsContext || event instanceof UseSkillContext))
-      throw new Error('Fusion check requires a selection or cast')
-    const partner = read(ctx, input)
-    for (const skill of selected) {
-      assertWriteTarget(ctx, skill)
-      if (skill.owner !== event.pet) continue
-      const available = fusionPartner(event.pet, partner)
-      if (event instanceof DetermineSelectionsContext) {
-        if (!available) event.disable(option => option.type === 'use-skill' && option.skill === skill.id)
-        else if (event.player.doubles)
-          (event.player.doubles.fusionPartners ??= new Map()).set(skill.id, available.species.id)
-      } else if (event.skill === skill && !available) event.available = false
+  requireFusionPartner: (input, config = {}) => {
+    const rules = fusionGuard.parse(config)
+    return (ctx, selected) => {
+      const event = engine(ctx).parent
+      if (!(event instanceof DetermineSelectionsContext || event instanceof UseSkillContext))
+        throw new Error('Fusion check requires a selection or cast')
+      const partner = read(ctx, input)
+      for (const skill of selected) {
+        assertWriteTarget(ctx, skill)
+        if (skill.owner !== event.pet) continue
+        const available = fusionPartner(event.pet, partner, rules.partnerPosition)
+        const field = available?.isActive()
+          ? {
+              partner: available.id,
+              action: rules.action ?? 'both',
+              speed: rules.speed ?? 'actor',
+              partnerRageCost: rules.partnerRageCost ?? 0,
+            }
+          : undefined
+        const legal = available && (!field || available.currentRage >= field.partnerRageCost)
+        if (event instanceof DetermineSelectionsContext) {
+          if (!legal) event.disable(option => option.type === 'use-skill' && option.skill === skill.id)
+          else if (event.player.doubles)
+            (event.player.doubles.fusionPartners ??= new Map()).set(skill.id, field ?? available.species.id)
+        } else if (event.skill === skill) {
+          if (!legal || (event.fieldPlan && event.fieldPlan.partner !== field?.partner)) event.available = false
+          else if (field) event.fieldPlan ??= field
+        }
+      }
     }
   },
   fuse: (input, ...args) => {
-    const [result, config] = args
+    const [result, config, policy] = args
+    const { partnerPosition } = partnerOptions.parse((typeof result === 'function' ? config : policy) ?? {})
     const build =
       typeof result === 'function'
         ? result
@@ -2007,12 +2025,13 @@ const operatorFactories: OperatorFactories = {
       if (selected.length !== 1) throw new Error('Fusion requires one initiator')
       const actor = selected[0]
       assertWriteTarget(ctx, actor)
-      const partner = fusionPartner(actor, read(ctx, input))
-      if (!partner || !actor.isActive()) return
+      const event = nearestContext(ctx, UseSkillContext)
+      const plan = event?.pet === actor ? event.fieldPlan : undefined
+      const partner = fusionPartner(actor, read(ctx, input), partnerPosition ?? (plan ? 'field' : 'reserve'))
+      if (!partner || !actor.isActive() || (plan && partner.id !== plan.partner)) return
       const options =
         typeof build === 'function' ? fusionOptions.parse(build(fusionView(actor), fusionView(partner))) : build
       const request = prepareFusion(engine(ctx), actor, partner, options)
-      const event = nearestContext(ctx, UseSkillContext)
       if (event) event.pendingFusion ??= request
       else completeFusion(request)
     }

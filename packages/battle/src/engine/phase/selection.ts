@@ -53,6 +53,7 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       // Clear previous selections
       this.battle.clearSelections()
       for (const player of [this.battle.playerA, this.battle.playerB]) {
+        player.doubles?.fusionPartners?.clear()
         for (const pet of player.activePets) {
           this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player, pet))
           if (this.battle.victor) return

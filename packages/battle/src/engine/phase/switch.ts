@@ -1,4 +1,4 @@
-import { completeSeparation } from '../fusion'
+import { canSwitchOut, completeSeparation } from '../fusion'
 import { changeRage } from './rage'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
@@ -18,7 +18,7 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
 
     // Check if new pet is available
     const oldPet = context.switchOutPet ?? player.activePet
-    if (oldPet === player.doubles?.ally && oldPet.isAlive) return
+    if (!canSwitchOut(oldPet) || (oldPet === player.doubles?.ally && oldPet.isAlive)) return
     if (
       !player.team.includes(context.switchInPet) ||
       !context.switchInPet.isAlive ||
@@ -43,9 +43,15 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
 
     // Apply switch in effects
-    if (player.doubles) {
+    const field = oldPet.fusionData?.field
+    if (field && (context.pendingSeparation || oldPet.isAlive)) {
+      completeSeparation(context.pendingSeparation ?? { joined: oldPet, options: {} }, context.switchInPet)
+      delete context.pendingSeparation
+    } else if (player.doubles) {
       const slots = player.doubles.slots
-      slots[slots.indexOf(oldPet)] = context.switchInPet
+      slots[field?.primary ?? slots.indexOf(oldPet)] = context.switchInPet
+      // After a KO the remaining position can be filled in the next replacement window.
+      if (field) delete oldPet.fusionData!.field
     }
     if (player.activePet === oldPet) player.activePet = context.switchInPet
 

@@ -201,6 +201,7 @@ export class UseSkillContext extends Context {
     return this.resolvedTargets?.hit
   }
 
+  declare fieldPlan?: import('./fusion').FieldPlan
   declare pendingFusion?: import('./fusion').FusionRequest
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
@@ -279,10 +280,13 @@ export class UseSkillContext extends Context {
   }
 
   updateActualTarget() {
-    const recipient =
+    const intended =
       this.triggered?.target ??
       this.targetOverride ??
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
+    // An explicit target may have joined its teammate since the action was locked.
+    const joined = intended.frozenBy && this.battle.petMap.get(intended.frozenBy)
+    const recipient = joined && joined.fusionData?.field ? joined : intended
     const selfStatus =
       this.category === Category.Status && this.skill.target === AttackTargetOpinion.self && recipient === this.pet
     let hit: Pet | undefined = recipient

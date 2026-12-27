@@ -16,7 +16,7 @@ import {
 import type { Battle } from './battle'
 import type { BattlePolicy } from './controller'
 import type { MarkInstance } from './mark'
-import { fusionPartner, reservedPartner } from './fusion'
+import { fusionPartner, reservedPartner, canSwitchOut, type FieldPlan } from './fusion'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import { isOfflineSimulation } from './simulation'
@@ -68,7 +68,7 @@ export class Player {
     secondAttributes: PlayerAttributeSystem
     firstSelection?: PlayerSelection
     rearDisabled?: PlayerSelection[]
-    fusionPartners?: Map<string, string>
+    fusionPartners?: Map<string, string | FieldPlan>
   }
 
   /** Called after registration, once instance IDs and both rosters have been validated. */
@@ -83,6 +83,7 @@ export class Player {
   get fieldPets(): Pet[] {
     if (!this.doubles) return [this.activePet]
     const [first, second] = this.doubles.slots
+    if (first === second) return [first]
     return this.activePet === first ? [first, second] : [second, first]
   }
 
@@ -111,7 +112,8 @@ export class Player {
   }
 
   rageAttributes(pet: Pet) {
-    return this.doubles && pet === this.doubles.slots[1] ? this.doubles.secondAttributes : this.attributeSystem
+    const secondary = pet.fusionData?.field ? pet.fusionData.field.primary === 1 : pet === this.doubles?.slots[1]
+    return this.doubles && secondary ? this.doubles.secondAttributes : this.attributeSystem
   }
 
   private messageCallbacks: Array<(message: BattleMessage) => void> = []
@@ -268,7 +270,9 @@ export class Player {
       .filter(skill => {
         if (!ignoreRage && skill.rage > pet.currentRage) return false
         const partner = this.doubles?.fusionPartners?.get(skill.id)
-        return !reserved || !partner || !!fusionPartner(pet, partner, reserved)
+        if (typeof partner === 'object')
+          return !(partner.action === 'both' && this.doubles?.firstSelection && pet !== this.activePet)
+        return !reserved || !partner || !!fusionPartner(pet, partner, 'reserve', reserved)
       })
       .map(
         skill =>
@@ -283,7 +287,7 @@ export class Player {
   }
 
   public getAvailableSwitch(actor = this.selectionPet): SwitchPetSelection[] {
-    if (actor === this.doubles?.ally && actor.isAlive) return []
+    if (!canSwitchOut(actor) || (actor === this.doubles?.ally && actor.isAlive)) return []
     const reserved = reservedPartner(actor)
     return this.reserves
       .filter(pet => pet.id !== reserved)

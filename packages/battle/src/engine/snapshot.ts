@@ -1,4 +1,4 @@
-import { fusionData } from './fusion'
+import { fusionData, jointAction, fieldPlan } from './fusion'
 import { readDeferredDamage } from './phase/skill'
 import { validateEffectStateSnapshot } from './content/effect-state'
 import { markParameterContract, normalizeMarkInstanceParams, sameMarkInstanceParams } from './content/mark-parameters'
@@ -675,6 +675,11 @@ function validateFusions(battle: Battle) {
       }
       consumed.add(id)
     }
+    if (
+      result.fusionData!.field &&
+      (!owner.doubles || owner.doubles.slots[0] !== result || owner.doubles.slots[1] !== result)
+    )
+      throw new Error('Invalid occupied fusion positions')
     const order = result.fusionData!.order
     const roster = owner.team.flatMap(p => p.fusion?.members ?? [p.id])
     if (
@@ -704,12 +709,12 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
     if (
       !pair ||
       !(pair.secondAttributes instanceof PlayerAttributeSystem) ||
-      player.team.length < 2 ||
+      player.team.length < (pair.slots?.[0]?.fusionData?.field ? 1 : 2) ||
       player.team.length > (pair.ally ? 7 : 6) ||
       new Set(player.team).size !== player.team.length ||
       !Array.isArray(pair.slots) ||
       pair.slots.length !== 2 ||
-      pair.slots[0] === pair.slots[1] ||
+      (pair.slots[0] === pair.slots[1]) !== !!pair.slots[0]?.fusionData?.field ||
       pair.slots.some(pet => !player.team.includes(pet) || !pet.appeared) ||
       !pair.slots.includes(player.activePet) ||
       (!player.activePet.isAlive && (boundary !== 'switch' || player.activePets.length > 0)) ||
@@ -729,7 +734,19 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
       if (player.controller || !player.team.includes(pair.ally) || (pair.ally.isAlive && !slots.includes(pair.ally)))
         throw new Error('Invalid doubles snapshot ally')
     }
+    if (pair.fusionPartners !== undefined) {
+      if (!(pair.fusionPartners instanceof Map)) throw new Error('Invalid fusion reservations')
+      for (const [skill, plan] of pair.fusionPartners) {
+        if (typeof skill !== 'string' || (typeof plan !== 'string' && !fieldPlan.safeParse(plan).success))
+          throw new Error('Invalid fusion reservation')
+      }
+    }
     const pets = player.decisionPets
+    if (jointAction(player, player.selection)) {
+      if (boundary || pair.firstSelection || pets.length !== 2 || !player.canSelect(player.selection!))
+        throw new Error('Invalid joint fusion choice')
+      continue
+    }
     if (player.selection?.type === 'action') {
       // The catalog-backed option itself is revalidated for both formats after this check.
       if (boundary || !pets.length || pair.firstSelection) throw new Error('Invalid doubles snapshot team action')
@@ -738,6 +755,7 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
     if (
       ((initial || !pets.length) && (pair.firstSelection || player.selection)) ||
       (pair.firstSelection && pets.length !== 2) ||
+      jointAction(player, pair.firstSelection) ||
       (!boundary && pair.ally && !player.selection && player.selectionPet === pair.ally) ||
       (player.selection && pets.length === 2 && !pair.firstSelection)
     )

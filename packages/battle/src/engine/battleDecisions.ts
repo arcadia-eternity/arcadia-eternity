@@ -1,3 +1,4 @@
+import { jointAction } from './fusion'
 import {
   bindSelectionWindow,
   selectionWindow,
@@ -216,6 +217,7 @@ export class BattleDecisions {
       player.doubles &&
       !player.doubles.firstSelection &&
       player.decisionPets.length === 2 &&
+      !jointAction(player, choice) &&
       choice.type !== 'action' &&
       choice.type !== 'surrender'
     )
