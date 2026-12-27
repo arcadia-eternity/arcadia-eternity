@@ -48,7 +48,7 @@ export const profileSchema = z
       .default([]),
     collection: z.record(id, entry),
     itemDiscoveries: z.array(id).refine(unique).optional(),
-    kaiyiUnlocked: z.literal(true).optional(),
+    unlockedFusions: z.array(id).refine(unique).optional(),
     yiteBrawlWins: count.optional(),
     originalTrialProgress: z.record(id, z.record(id, z.int().positive())).optional(),
     discoveries: z

@@ -453,7 +453,7 @@ export async function stageKaiyi() {
       c.profile = collect(content, c.profile, { ...member, family }, 'capture')
       c.run.team.unshift(member)
     }
-    c.profile.kaiyiUnlocked = true
+    c.profile.unlockedFusions = ['pet_kaiyi']
     c.run.lead = c.run.team[0].id
     c.run.phase = {
       kind: 'reward',

@@ -1,4 +1,5 @@
-import { kaiyiExtension, thunderFireMark } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
+import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
@@ -45,10 +46,11 @@ import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
+const forms = fusionExtension(standardFusions)
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
-  thunderFireMark,
+  ...forms.markIds,
   king,
   underworld,
   gemMark,
@@ -63,7 +65,7 @@ const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
-  kaiyiExtension,
+  forms,
   captureExtension,
   combatRelics,
   trialCounters,
@@ -86,6 +88,7 @@ export const expeditionExtension: HostCatalogExtension = {
 }
 
 export interface ExpeditionPack {
+  fusions?: readonly FusionRule[]
   experienceYields?: ReadonlyMap<string, number>
   trials?: ReadonlyMap<string, import('./profile/trials').SkillTrial>
   companions?: readonly import('./run/companions').Companion[]
@@ -165,5 +168,6 @@ export function prepareExpedition(
     pack.companions,
     pack.trials,
     pack.experienceYields,
+    pack.fusions,
   )
 }

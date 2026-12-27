@@ -119,7 +119,7 @@ function placePartner(
   return {
     ...run,
     team,
-    ...(run.kaiyi?.members.includes(choice) && { kaiyi: undefined }),
+    ...(run.fusion?.members.includes(choice) && { fusion: undefined }),
     lead: team[0].id,
     trialProgress:
       run.trialProgress &&

@@ -1,5 +1,4 @@
-import { kaiyiPair } from './run/kaiyiPair'
-import { kaiyiPool } from './run/kaiyi'
+import { validateFusion } from './run/fusion'
 import { restoreEventPace } from './world/eventPacing'
 import { validateEventPage } from './world/events'
 import { guardianSpecies, revivalEmblem } from './standard/growthEvents'
@@ -190,20 +189,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       (blessed.length && !run.spentInvites?.includes('revival-gift'))
     )
       throw Error('Invalid revival provenance')
-    if (run.kaiyi) {
-      const pair = kaiyiPair(run.team, run.kaiyi.members)
-      if (!profile.kaiyiUnlocked || !pair) throw Error('Unavailable Kaiyi pair')
-      const pool = kaiyiPool(content, pair)
-      for (const { member, skill } of run.kaiyi.moves) {
-        const source = pair.find(m => m.id === member)
-        if (
-          !source ||
-          content.index.getSkill(skill).category === Category.Climax ||
-          (!source.forgotten?.includes(skill) && !pool.some(p => p.member === member && p.skill === skill))
-        )
-          throw Error('Invalid Kaiyi move')
-      }
-    }
+    validateFusion(content, run, profile.unlockedFusions ?? [])
     const participants = [...run.team, ...others]
     if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
     for (const m of participants) validateMember(content, m, profile)

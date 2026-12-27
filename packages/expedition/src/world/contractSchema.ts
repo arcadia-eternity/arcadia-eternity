@@ -9,6 +9,7 @@ const skills = z
   .min(1)
   .max(maxEquippedSkills)
   .refine(keys => keys.length === new Set(keys).size)
+const pair = z.tuple([z.nanoid(), z.nanoid()]).refine(([first, second]) => first !== second)
 export const stage = z.strictObject({
   // The route cursor is the number of victories BEFORE this encounter.
   at: count.max(55),
@@ -20,9 +21,10 @@ export const stage = z.strictObject({
   form: z.enum(['natural', 'fixed']).optional(),
   moves: skills.optional(),
   recruit: id.optional(),
+  pair: pair.optional(),
   twinGate: z
     .strictObject({
-      pair: z.tuple([z.nanoid(), z.nanoid()]).refine(([first, second]) => first !== second),
+      pair,
       secondRecruit: id,
     })
     .optional(),

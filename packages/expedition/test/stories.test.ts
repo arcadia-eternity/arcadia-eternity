@@ -1,3 +1,4 @@
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { breaks } from '../src/world/registry'
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
@@ -16,7 +17,7 @@ import { BattleStatus, trainingLimits, individualValueSpread } from '@arcadia-et
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
   createMember,
-  kaiyiOptions,
+  fusionOptions,
   expeditionTeam,
   addCapsules,
   canThrowCapsule,
@@ -120,7 +121,7 @@ for (const { id, species } of groups as { id: string; species: string[] }[]) {
   })
 }
 const content = prepareExpedition(
-  { world, config: { ...config, families }, groups, events: standardEvents(new Map()) },
+  { world, config: { ...config, families }, groups, events: standardEvents(new Map()), fusions: standardFusions },
   data,
   index.revision,
   index.effectIds,
@@ -2548,21 +2549,21 @@ function thunderChallenge() {
 
 it('雷鸣炎破之战只派出雷伊和凯萨连续面对六只，胜利永久解锁合体', async () => {
   const { c, choose, game, reload, win } = thunderChallenge()
-  expect(kaiyiOptions(game, c)).toBeUndefined()
+  expect(fusionOptions(game, c)).toEqual([])
   const start = choose(c, 'fight')
   const input = journeyBattleInput(game, start)
   expect(input.options?.format).toBe('doubles')
   expect(input.players[0]).toMatchObject({ team: [{ species: 'pet_leiyi' }, { species: 'pet_kaisa' }] })
   expect(input.players[1]).toHaveProperty('team.length', 6)
   const won = await win(start)
-  expect(reload(won).profile.kaiyiUnlocked).toBe(true)
+  expect(reload(won).profile.unlockedFusions).toEqual(['pet_kaiyi'])
   expect(won.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
   expect(roadWindow(game, { ...c, profile: won.profile }, 'thunder-fire').event).toBeUndefined()
 })
 
 it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变原配招或体力', async () => {
   const { c, game, reload, win } = thunderChallenge()
-  c.profile.kaiyiUnlocked = true
+  c.profile.unlockedFusions = ['pet_kaiyi']
   c.run.team.push(c.run.team.shift()!)
   c.run.lead = c.run.team[0].id
   const [thunder, fire] = c.run.team
@@ -2572,14 +2573,22 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   fire.gems = { force: ['skill_huoquan'] }
   thunder.partnerGems = { resolve: 2 }
   fire.partnerGems = { resolve: 1, survival: 1 }
-  const options = kaiyiOptions(game, c)!
-  const draft = { members: [thunder.id, fire.id] as [string, string], moves: options.moves, active: true }
+  const options = fusionOptions(game, c)[0]
+  const draft = {
+    species: 'pet_kaiyi',
+    members: [thunder.id, fire.id] as [string, string],
+    moves: options.moves,
+    active: true,
+  }
   const w = roadWindow(game, c)
-  expect(w.actions.canExecute(w.kaiyi({ ...draft, moves: [{ member: fire.id, skill: 'skill_fengchidianche' }] }))).toBe(
-    false,
-  )
-  w.actions.execute(w.kaiyi(draft))
+  expect(
+    w.actions.canExecute(w.fusion({ ...draft, moves: [{ member: fire.id, skill: 'skill_fengchidianche' }] })),
+  ).toBe(false)
+  w.actions.execute(w.fusion(draft))
   const joined = reload(w.actions.checkpoint.state)
+  const locked = structuredClone(joined)
+  delete locked.profile.unlockedFusions
+  expect(() => reload(locked)).toThrow('Unavailable fusion pair')
   const [form, other] = expeditionTeam(game, joined.run)
   expect(form.skills).toEqual(['skill_fengchidianche', 'skill_huoquan', 'skill_leimingyanpozhan'])
   expect(form.gems).toEqual({ force: ['skill_fengchidianche', 'skill_huoquan'] })
@@ -2588,7 +2597,7 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   expect(form.hp).toBeGreaterThan(0.6)
   expect(form.hp).toBeLessThan(0.8)
   const back = roadWindow(game, joined)
-  back.actions.execute(back.kaiyi({ ...draft, active: false }))
+  back.actions.execute(back.fusion({ ...draft, active: false }))
   expect(reload(back.actions.checkpoint.state).run.team).toEqual(c.run.team)
   const r = roadWindow(game, joined)
   r.actions.execute(r.proceed(r.offers[0].key))
@@ -2598,7 +2607,7 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   const won = await win(start)
   expect(won.run.team[0].hp).toBe(won.run.team[1].hp)
   expect(won.run.team.map(m => m.skills)).toEqual(c.run.team.map(m => m.skills))
-  expect(won.run.kaiyi).toEqual(draft)
+  expect(won.run.fusion).toEqual(draft)
 })
 
 it('雷鸣炎破之战中途退出不会解锁或结束远征', async () => {
@@ -2612,7 +2621,7 @@ it('雷鸣炎破之战中途退出不会解锁或结束远征', async () => {
     await system.waitForPendingDecision()
     await system.submitAction({ type: 'surrender', player: battle.playerA.id })
     const lost = reload((await observer.settle(start)).campaign)
-    expect(lost.profile.kaiyiUnlocked).toBeFalsy()
+    expect(lost.profile.unlockedFusions).toBeFalsy()
     expect(lost.run).toMatchObject({ wins: c.run.wins, team: c.run.team, phase: { kind: 'road' } })
     expect(roadWindow(game, lost).event).toBeUndefined()
   } finally {
@@ -2631,23 +2640,29 @@ it('影灵兽在能源之潮认出两兄弟，凯伊能斩断影钩并继续追�
   run.team = [ray, kaiser]
   expect(shadow.invitationText?.(run)).toContain('叫醒我')
   expect(shadow.offer(ctx)?.options.some(o => o.key === 'sever')).toBe(true)
-  run.kaiyi = { active: true, members: [ray.id, kaiser.id], moves: [{ member: ray.id, skill: ray.skills[0] }] }
+  run.fusion = {
+    species: 'pet_kaiyi',
+    active: true,
+    members: [ray.id, kaiser.id],
+    moves: [{ member: ray.id, skill: ray.skills[0] }],
+  }
   const clue = shadow.offer(ctx)!
   expect(clue.options.map(o => o.key)).toEqual(['track', 'decline'])
   expect(clue.options[0].contract?.stages[0].title).toBe('影灵兽的试炼')
   expect(clue.options[0].apply(ctx.current).run.nextRage).toBe(30)
   expect(shadow.invitationText?.(run)).toContain('谁也别想先倒下')
-  run.kaiyi.active = false
+  run.fusion.active = false
   expect(shadow.invitationText?.(run)).toContain('叫醒我')
 })
 
 it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再尝试合体', () => {
   const { c, game } = thunderChallenge()
-  c.profile.kaiyiUnlocked = true
+  c.profile.unlockedFusions = ['pet_kaiyi']
   c.run.team.push(c.run.team.shift()!)
   const [ray, fire] = c.run.team
   c.run.lead = ray.id
-  c.run.kaiyi = {
+  c.run.fusion = {
+    species: 'pet_kaiyi',
     members: [ray.id, fire.id],
     active: true,
     moves: [
@@ -2682,5 +2697,40 @@ it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再�
     expect(actor.team).toHaveLength(2)
   } finally {
     battle.cleanup()
+  }
+})
+
+it('限定出战的护送战分开派出合体成员，战后保留原配置', async () => {
+  const { c, game, choose, reload } = sample('lantern-watch', 'grass')
+  const { c: pair } = thunderChallenge()
+  const [, ray, fire] = pair.run.team
+  c.run.team.push(ray, fire)
+  c.profile = { ...pair.profile, unlockedFusions: ['pet_kaiyi'] }
+  c.run.fusion = {
+    species: 'pet_kaiyi',
+    members: [ray.id, fire.id],
+    active: true,
+    moves: [{ member: ray.id, skill: ray.skills[0] }],
+  }
+  const entered = choose(
+    c,
+    'fight',
+    c.run.team.map(m => m.id),
+  )
+  const input = journeyBattleInput(game, entered)
+  const battle = createHostBattle(catalog, input)
+  expect(battle.playerA.team.slice(-2).map(m => m.id)).toEqual([ray.id, fire.id])
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, entered.run, system)
+  try {
+    await system.ready()
+    await system.waitForPendingDecision()
+    await system.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const result = reload((await observer.settle(entered)).campaign)
+    expect(result.run.fusion).toEqual(c.run.fusion)
+    expect(expeditionTeam(game, result.run).at(-1)?.species).toBe('pet_kaiyi')
+  } finally {
+    observer.dispose()
+    await system.cleanup()
   }
 })

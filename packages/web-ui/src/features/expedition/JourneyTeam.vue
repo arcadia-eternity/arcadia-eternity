@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import KaiyiLoadout from './KaiyiLoadout.vue'
+import FusionLoadout from './FusionLoadout.vue'
 import PartyPosition from './PartyPosition.vue'
 import HiddenLearning from './HiddenLearning.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
@@ -10,7 +10,7 @@ import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
 import { computed, ref } from 'vue'
 import {
-  kaiyiOptions,
+  fusionOptions,
   skillTrials,
   learnable,
   openingMember,
@@ -40,8 +40,9 @@ const run = computed(() => props.current.run)
 const opening = computed(() => openingMember(run.value))
 const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead)
 const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
-const fusion = computed(() => kaiyiOptions(props.content, props.current))
-const editing = ref(false)
+const fusions = computed(() => fusionOptions(props.content, props.current).filter(o => o.pair.includes(member.value)))
+const editing = ref<string>()
+const fusion = computed(() => fusions.value.find(o => o.rule.species === editing.value))
 const items = ref(false)
 const values = computed(() => buildStatSteps(member.value, data))
 const natureEffects = computed(() => {
@@ -119,12 +120,8 @@ function equip(move: string, old: string) {
       />
     </template>
     <nav aria-label="精灵资料">
-      <button
-        v-if="fusion && fusion.pair.includes(member) && fusion.pair.every(m => m.hp > 0)"
-        type="button"
-        @click="editing = true"
-      >
-        {{ fusion.active ? '凯伊 · 配招与解体' : '合体为凯伊' }}
+      <button v-for="option in fusions" :key="option.rule.species" type="button" @click="editing = option.rule.species">
+        {{ option.active ? option.rule.name + ' · 配招与解体' : '合体为' + option.rule.name }}
       </button>
       <button :aria-pressed="!items" @click="items = false">能力</button>
       <button :aria-pressed="items" @click="showItems">宝石与遗物</button>
@@ -230,15 +227,15 @@ function equip(move: string, old: string) {
       </section>
     </template>
   </ExpeditionBag>
-  <KaiyiLoadout
-    v-if="editing && fusion"
+  <FusionLoadout
+    v-if="fusion"
     :content="content"
     :options="fusion"
-    @close="editing = false"
+    @close="editing = undefined"
     @apply="
       setup => {
-        editing = false
-        emit('act', road.kaiyi(setup))
+        editing = undefined
+        emit('act', road.fusion(setup))
       }
     "
   />

@@ -1,5 +1,4 @@
-import { configureKaiyi } from '../run/kaiyi'
-import { kaiyiSetup } from '../run/state'
+import { configureFusion } from '../run/fusion'
 import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
 import { initialEventPace } from './eventPacing'
@@ -13,7 +12,7 @@ import { id } from '../profile/eggs'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
-import { moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
+import { fusionSetup, moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
@@ -186,11 +185,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         position < run.team.length && run.team.some((m, i) => m.id === key && i !== position),
     },
   )
-  const kaiyi = defineAction(
-    'road.kaiyi',
-    z.tuple([kaiyiSetup]),
-    (state: Journey, setup) => configureKaiyi(content, state, setup)!,
-    { canExecute: (state, setup) => !!configureKaiyi(content, state, setup) },
+  const fusion = defineAction(
+    'road.fusion',
+    z.tuple([fusionSetup]),
+    (state: Journey, setup) => configureFusion(content, state, setup)!,
+    { canExecute: (state, setup) => !!configureFusion(content, state, setup) },
   )
   const swapMoves = defineAction(
     'road.swap-moves',
@@ -277,11 +276,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, reorder, kaiyi, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
+    [lead, reorder, fusion, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       !!state.run.recall ||
-      state.run.kaiyi !== c.run.kaiyi ||
+      state.run.fusion !== c.run.fusion ||
       state.run.visit !== c.run.visit ||
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
@@ -298,7 +297,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     reunionPhoto: escort?.photo ?? false,
     lead,
     reorder,
-    kaiyi,
+    fusion,
     swapMoves,
     equip,
     replaceNewMove,

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import i18next from 'i18next'
 import { computed } from 'vue'
 import { activePair, openingMember, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
@@ -20,6 +21,11 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
 const pair = computed(() => activePair(props.run))
+const formName = computed(
+  () =>
+    props.run.fusion &&
+    i18next.t(props.run.fusion.species + '.name', { ns: 'species', nsSeparator: false, defaultValue: '合体中' }),
+)
 const openers = computed(() => {
   const lead = openingMember(props.run)
   const partner = props.doubles
@@ -53,7 +59,7 @@ function element(species: string) {
         ><b>
           <Flag v-if="openers.includes(m.id)" aria-hidden="true" />
           {{ openers.includes(m.id) ? '首发 · ' : '' }}{{ m.name
-          }}<small v-if="pair?.includes(m)"> · {{ pair[0] === m ? '凯伊' : '合体中' }}</small>
+          }}<small v-if="pair?.includes(m)"> · {{ pair[0] === m ? formName : '合体中' }}</small>
           <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
             genderLabels[m.gender].symbol
           }}</span>

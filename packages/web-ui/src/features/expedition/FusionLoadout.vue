@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import { computed, ref } from 'vue'
 import {
-  kaiyiMember,
+  fusionMember,
   standardPartnerGems,
   type ExpeditionContent,
-  type KaiyiSetup,
-  type kaiyiOptions,
+  type FusionSetup,
+  type FusionOption,
 } from '@arcadia-eternity/expedition'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
@@ -13,10 +14,11 @@ import PartnerArt from './PartnerArt.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
 import { skillName } from './labels'
 
-const props = defineProps<{ content: ExpeditionContent; options: NonNullable<ReturnType<typeof kaiyiOptions>> }>()
-const emit = defineEmits<{ close: []; apply: [setup: KaiyiSetup] }>()
+const props = defineProps<{ content: ExpeditionContent; options: FusionOption }>()
+const emit = defineEmits<{ close: []; apply: [setup: FusionSetup] }>()
+const limit = defaultEditorSkillSlots.normalMax
 const choices = ref([...props.options.moves])
-const form = computed(() => kaiyiMember(props.content, props.options.pair, choices.value))
+const form = computed(() => fusionMember(props.content, props.options, choices.value))
 const gems = computed(() => standardPartnerGems.filter(g => form.value.partnerGems?.[g.id]))
 function rank(member: string, skill: string) {
   return choices.value.findIndex(m => m.member === member && m.skill === skill) + 1
@@ -24,29 +26,35 @@ function rank(member: string, skill: string) {
 function toggle(member: string, skill: string) {
   const i = rank(member, skill)
   if (i) choices.value.splice(i - 1, 1)
-  else if (choices.value.length < 4 && !choices.value.some(m => m.skill === skill))
+  else if (choices.value.length < limit && !choices.value.some(m => m.skill === skill))
     choices.value.push({ member, skill })
 }
 function apply(active: boolean) {
   const [a, b] = props.options.pair
-  emit('apply', { members: [a.id, b.id], moves: choices.value.map(m => ({ ...m })), active })
+  const moves = active ? choices.value : props.options.moves
+  emit('apply', {
+    species: props.options.rule.species,
+    members: [a.id, b.id],
+    moves: moves.map(m => ({ ...m })),
+    active,
+  })
 }
 </script>
 <template>
-  <ExpeditionSelection title="雷伊与凯萨 · 合体" @close="emit('close')">
+  <ExpeditionSelection :title="options.pair.map(m => m.name).join('与') + ' · 合体'" @close="emit('close')">
     <div class="loadout">
       <aside>
         <ExpeditionMemberHeader :member="form" />
-        <PartnerArt species="pet_kaiyi" />
-        <h3>雷炎交织</h3>
-        <p>电系攻击命中后转为炎热，火系攻击命中后转为雷暴天。</p>
+        <PartnerArt :species="options.rule.species" />
+        <h3>{{ options.rule.trait.name }}</h3>
+        <p>{{ options.rule.trait.description }}</p>
         <p v-if="gems.length" class="chips">
           <span v-for="g in gems" :key="g.id">{{ g.name }} × {{ form.partnerGems?.[g.id] }}</span>
         </p>
         <ol>
           <li v-for="m in choices" :key="m.skill">{{ skillName(m.skill) }}</li>
         </ol>
-        <b>必杀 · 雷鸣炎破斩</b>
+        <b>必杀 · {{ skillName(options.rule.climax) }}</b>
       </aside>
       <section v-for="source in options.pair" :key="source.id">
         <h3>{{ source.name }}</h3>
@@ -56,7 +64,7 @@ function apply(active: boolean) {
             type="button"
             :aria-pressed="!!rank(source.id, choice.skill)"
             :disabled="
-              !rank(source.id, choice.skill) && (choices.length >= 4 || choices.some(m => m.skill === choice.skill))
+              !rank(source.id, choice.skill) && (choices.length >= limit || choices.some(m => m.skill === choice.skill))
             "
             @click="toggle(source.id, choice.skill)"
           >
@@ -72,21 +80,13 @@ function apply(active: boolean) {
     </div>
     <template #actions>
       <div class="controls">
-        <span>普通技能 {{ choices.length }} / 4 · 凯伊倒下时两只同时倒下</span>
-        <button
-          v-if="options.active"
-          type="button"
-          @click="
-            emit('apply', { members: [options.pair[0].id, options.pair[1].id], moves: options.moves, active: false })
-          "
-        >
-          解体
-        </button>
+        <span>普通技能 {{ choices.length }} / {{ limit }} · {{ form.name }}倒下时两只同时倒下</span>
+        <button v-if="options.active" type="button" @click="apply(false)">解体</button>
         <button type="button" :disabled="!choices.length" @click="apply(true)">
           {{ options.active ? '保存配招' : '合体' }}
         </button>
-      </div></template
-    >
+      </div>
+    </template>
   </ExpeditionSelection>
 </template>
 <style scoped>

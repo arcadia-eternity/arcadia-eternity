@@ -1,3 +1,5 @@
+import type { FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
+export type { FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import type { SkillTrial } from './profile/trials'
 import { registerCompanions, type Companion } from './run/companions'
 import { registerEvents, type RoadEvent } from './world/events'
@@ -5,7 +7,7 @@ import { compileWorld, type WorldDefinition } from './world/registry'
 import type { RewardCatalog } from './rewards/catalog'
 import { standardRewards } from './rewards/standard'
 import type { Profile } from './profile/profile'
-import { sha256Hex } from '@arcadia-eternity/const'
+import { Category, sha256Hex } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { z } from 'zod'
 import { id, tier } from './profile/eggs'
@@ -43,6 +45,7 @@ export function registerExpedition(
   companions: readonly Companion[] = [],
   trials: ReadonlyMap<string, SkillTrial> = new Map(),
   experienceYields?: ReadonlyMap<string, number>,
+  fusionRules: readonly FusionRule[] = [],
 ) {
   const rules = new Map(trials)
   for (const [key, rule] of rules) {
@@ -138,6 +141,15 @@ export function registerExpedition(
           gate.roster.filter(key => !!p.collection[key]).length >= gate.minimum))
     )
   }
+  const fusions = new Map<string, FusionRule>()
+  for (const rule of fusionRules) {
+    if (fusions.has(rule.species) || rule.partners.some(key => !bySpecies.has(key)) || bySpecies.has(rule.species))
+      throw Error('Invalid fusion species: ' + rule.species)
+    index.getSpecies(rule.species)
+    if (index.getSkill(rule.climax).category !== Category.Climax) throw Error('Invalid fusion climax: ' + rule.climax)
+    index.getMark(rule.openingMark)
+    fusions.set(rule.species, rule)
+  }
   const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined
   const revision = sha256Hex(
     JSON.stringify([
@@ -151,6 +163,7 @@ export function registerExpedition(
   return {
     world,
     experienceYields,
+    fusions: fusions as ReadonlyMap<string, FusionRule>,
     trial: (key: string) => rules.get(key),
     events: registerEvents(events),
     companions: registerCompanions(companions),

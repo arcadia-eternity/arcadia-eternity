@@ -69,6 +69,13 @@ export interface RoadEvent {
     build: (content: ExpeditionContent, run: Run) => Encounter
     onVictory?: (content: ExpeditionContent, current: Journey) => Journey
   }
+  // A fixed duo fights without reserves. Defeat returns to this road stop.
+  pairChallenge?: {
+    chapter: number
+    choice: string
+    partners: readonly [string, string]
+    roster: readonly string[]
+  }
   trial?: RegionalTrial
   contracts?: boolean
   once?: string

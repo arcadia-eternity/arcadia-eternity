@@ -76,27 +76,17 @@ export async function openExpeditionEnvironment(
     const display = {
       ...local.content,
       species: local.content.species.map(row =>
-        row.id === 'pet_kaiyi' ? { ...row, ...content.index.getSpecies(row.id) } : row,
+        content.fusions.has(row.id) ? { ...row, ...content.index.getSpecies(row.id) } : row,
       ),
     }
-    if (display.locales?.bundles['zh-CN']?.skill?.skill_leimingyanpozhan) {
-      const locale = display.locales.bundles['zh-CN']
-      display.locales = {
-        ...display.locales,
-        bundles: {
-          ...display.locales.bundles,
-          'zh-CN': {
-            ...locale,
-            skill: {
-              ...locale.skill,
-              skill_leimingyanpozhan: {
-                name: '雷鸣炎破斩',
-                description: '<guaranteedHit>必中</guaranteedHit> 凯伊的专属必杀技',
-              },
-            },
-          },
-        },
+    const locale = display.locales?.bundles['zh-CN']
+    if (display.locales && locale?.skill && content.fusions.size) {
+      const skill = { ...locale.skill }
+      for (const rule of content.fusions.values()) {
+        const entry = skill[rule.climax]
+        if (entry) skill[rule.climax] = { ...entry, description: rule.climaxDescription }
       }
+      display.locales = { ...display.locales, bundles: { ...display.locales.bundles, 'zh-CN': { ...locale, skill } } }
     }
     detach = data.useLocalBattleContent(display, {
       environmentId: local.environmentId,

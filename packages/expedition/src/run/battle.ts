@@ -1,6 +1,5 @@
-import { expeditionTeam } from './kaiyi'
-import { activePair } from './kaiyiPair'
-import { thunderFireMark } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
+import { deployParty, expeditionTeam } from './fusion'
+import { activePair } from './pairs'
 import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
 import { due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
@@ -53,7 +52,7 @@ function ticket(run: Run) {
     run.wins,
     JSON.stringify(run.phase.encounter),
     ...(pair ?? []),
-    ...(run.kaiyi?.active ? [JSON.stringify(run.kaiyi)] : []),
+    ...(run.fusion?.active ? [JSON.stringify(run.fusion)] : []),
   )
 }
 
@@ -143,9 +142,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
   const doubles = !!pair || isWildDouble(encounter)
-  if (!content && activePair(run)) throw Error('Missing expedition content for Kaiyi')
-  const roster = pair ?? (content ? expeditionTeam(content, run) : run.team)
-  const team = doubles ? roster.filter(m => m.hp > 0) : roster
+  const party = pair ? { team: pair } : deployParty(run, content)
+  const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
   const enemies = encounter.enemies
   const policy =
     run.themedTrainers === 2
@@ -187,7 +185,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 m.hp === 0
                   ? []
                   : [
-                      ...(m.species === 'pet_kaiyi' ? [{ baseId: thunderFireMark }] : []),
+                      ...(party.joined === m ? [{ baseId: party.openingMark }] : []),
                       ...gemOpening(m),
                       ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
@@ -326,7 +324,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       nextRageCost: undefined,
       tailwind: undefined,
       team: members,
-      ...(run.kaiyi?.active && !activePair({ ...run, team: members }) && { kaiyi: { ...run.kaiyi, active: false } }),
+      ...(run.fusion?.active && !activePair({ ...run, team: members }) && { fusion: { ...run.fusion, active: false } }),
     },
     side,
   )
@@ -375,7 +373,7 @@ export function observeBattle(
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
         const { ally, allyRole, lineup } = c.run.phase.encounter
         const doubles = !!(ally || lineup)
-        const result = carry({ ...c.run, team: friendly }, key, state, winner)
+        const result = carry({ ...c.run, team: friendly, fusion: undefined }, key, state, winner)
         const survivors = result.run.team.filter(m => m.hp > 0)
         // A player-controlled partner can finish the fight alone.
         const wiped = doubles && !survivors.some(m => allyRole === 'partner' || m.id !== ally?.id)

@@ -1,4 +1,4 @@
-import { kaiyiPair, kaiyiTrial, kaiyiOpponents } from '../run/kaiyiPair'
+import { findPair } from '../run/pairs'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
@@ -52,8 +52,9 @@ export function validateContract(content: ExpeditionContent, world: World, run: 
 function validateBooking(content: ExpeditionContent, world: World, run: Run, record: Run['contract']) {
   if (!record) return
   const { digest, ...data } = record
-  if (!content.events.some(e => e.id === record.id) || record.since > run.wins || fingerprint(run, data) !== digest)
-    throw Error('Invalid event contract')
+  const event = content.events.find(e => e.id === record.id)
+  if (!event || record.since > run.wins || fingerprint(run, data) !== digest) throw Error('Invalid event contract')
+  const challenge = event.pairChallenge
   const eligible = openSlots(world, run, record.since)
   let previous = -1
   for (const s of record.stages) {
@@ -65,21 +66,25 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
     )
       throw Error('Invalid wild invitation')
     if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
+    if (s.pair && !challenge) throw Error('Unexpected challenge participants')
+    const pair = challenge && s.at === run.wins ? findPair(run.team, challenge.partners) : undefined
     if (
-      record.id === kaiyiTrial &&
+      challenge &&
       (record.stages.length !== 1 ||
-        record.choice !== 'fight' ||
+        !s.pair ||
+        record.choice !== challenge.choice ||
         s.at !== record.since ||
-        chapterFor(s.at) !== 5 ||
+        chapterFor(s.at) !== challenge.chapter ||
         s.form !== 'fixed' ||
         s.recruit ||
         s.wild ||
         s.challenge ||
         s.objective ||
-        JSON.stringify(s.roster) !== JSON.stringify(kaiyiOpponents) ||
-        (s.at === run.wins && !kaiyiPair(run.team)))
+        s.roster.length !== challenge.roster.length ||
+        s.roster.some((key, i) => key !== challenge.roster[i]) ||
+        (s.at === run.wins && (!pair || s.pair.some((id, i) => pair[i].id !== id))))
     ) {
-      throw Error('Invalid thunder and fire challenge')
+      throw Error('Invalid pair challenge')
     }
     if (s.twinGate) {
       const { pair, secondRecruit } = s.twinGate
@@ -125,17 +130,15 @@ export function due(run: Run) {
 }
 export function challengeTeam(run: Run) {
   const stage = due(run)
-  if (stage && run.contract?.id === kaiyiTrial && run.contract.stages.includes(stage)) {
-    const pair = kaiyiPair(run.team)
-    if (!pair) throw Error('Missing thunder and fire challengers')
-    return pair
-  }
-  return twinGateTeam(run)
+  return participants(run, stage?.pair ?? stage?.twinGate?.pair)
 }
 export function twinGateTeam(run: Run) {
-  return due(run)?.twinGate?.pair.map(id => {
+  return participants(run, due(run)?.twinGate?.pair)
+}
+function participants(run: Run, ids?: readonly string[]) {
+  return ids?.map(id => {
     const member = run.team.find(m => m.id === id && m.hp > 0)
-    if (!member) throw Error('Unavailable Twin Gate participant')
+    if (!member) throw Error('Unavailable challenge participant')
     return member
   })
 }

@@ -218,8 +218,11 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (previous.campaign.run?.phase.kind === 'battle') {
-      if (!previous.campaign.profile.kaiyiUnlocked && updated.profile.kaiyiUnlocked) {
-        eventNotice.value = '已解锁凯伊 · 整备队伍时选择雷伊或凯萨合体'
+      const unlocked = updated.profile.unlockedFusions?.find(
+        key => !previous.campaign.profile.unlockedFusions?.includes(key),
+      )
+      if (unlocked) {
+        eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
       } else if (challenge && updated.run.visit?.choice === 'lost') {
         eventNotice.value = challenge + '挑战未通过'
       } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {

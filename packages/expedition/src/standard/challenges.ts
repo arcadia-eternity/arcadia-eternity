@@ -1,4 +1,5 @@
-import { activePair, kaiyiPair } from '../run/kaiyiPair'
+import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
+import { activePair, findPair } from '../run/pairs'
 import { Element } from '@arcadia-eternity/const'
 import { knows, page, scout } from './series'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
@@ -155,9 +156,9 @@ const clues: Record<
 }
 // LeiyiVSKaisa, 能源之潮. The guide shares the beast's soul and remembers the fight.
 function shadowReunion(run: EventContext['current']['run']) {
-  if (activePair(run))
+  if (run.fusion?.species === kaiyi.species && activePair(run))
     return '引路者的声音忽然变了。「凯萨……还想要我的力量吗？」凯伊脚下的两道影子挨到了一起。「雷伊，上回打完这家伙，你说往后就交给我了。」「你不也说了同样的话？」「哈！这回谁也别想先倒下！」'
-  if (kaiyiPair(run.team))
+  if (findPair(run.team, kaiyi.partners))
     return '引路者一开口，竟是影灵兽的声音。「凯萨，还记得我许给你的力量吗？」凯萨攥紧了拳头。雷伊刚要上前，凯萨却先笑了。「这次用不着你来叫醒我了，雷伊。一起上！」'
 }
 
@@ -385,7 +386,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       if (region === 'shadow') {
         text = '「怎么不走了？」你的影子回过头。一枚细小的倒钩从它脚下浮了出来。林子深处传来潮声。'
       }
-      if (region === 'shadow' && activePair(run)) {
+      if (region === 'shadow' && run.fusion?.species === kaiyi.species && activePair(run)) {
         text = '凯伊停在林边，地上却映出两道影子。倒钩刚碰上其中一道，另一道就沿着影线追向了能源之潮。'
         track.label = '雷鸣炎破斩 · 斩断影钩并追踪'
         track.detail = (run.nextRage ? '保留初怒加成' : '下一战初怒 +30') + ' · ' + notice(at)

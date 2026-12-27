@@ -1,3 +1,4 @@
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { standardRoster } from './roster'
 import { readEggPools } from './eggPools'
 import { readDepartureCosts } from './departureCosts'
@@ -162,6 +163,7 @@ export function standardPack(source: StandardSources) {
       })),
     }
     return {
+      fusions: standardFusions,
       experienceYields: new Map(
         [...byNumber].flatMap(([num, key]) => {
           const entry = originalExperience[num]
