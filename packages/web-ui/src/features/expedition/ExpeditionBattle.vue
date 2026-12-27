@@ -103,6 +103,7 @@ const ally = encounter?.ally
 const twinGate = !!encounter && !!twinGateTeam(departure.run)
 const friendlyName = encounter && (encounter.loaners || encounter.ally) ? encounter.id : undefined
 const eventLoss = ref('')
+let escortWipe: { revived?: string } | undefined
 const lossNotice = ref<HTMLElement>()
 // The next road stop can open a modal during this same render. Show the
 // non-interactive notice above it after the stop has mounted.
@@ -220,7 +221,10 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
         eventLoss.value = '双子之门挑战未通过'
       } else if (ally && updated.run.visit?.choice === 'lost') {
         const fell = store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
-        eventLoss.value = fell ? ally.name + '倒下了，事件失败' : '已退出「' + friendlyName + '」'
+        if (escortWipe) {
+          eventLoss.value =
+            '己方全倒，护送失败' + (escortWipe.revived ? ' · ' + escortWipe.revived + '以 1 HP 复活' : '')
+        } else eventLoss.value = fell ? ally.name + '倒下了，护送失败' : '已退出「' + friendlyName + '」'
       }
       hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
         const species = content.family(hatch.family).starter
@@ -273,7 +277,11 @@ watch(
   ended => {
     const result = observation
     if (!ended || !result || !active()) return
-    void transition(async current => (await result.settle(current)).campaign).finally(() => {
+    void transition(async current => {
+      const settled = await result.settle(current)
+      if ('escortWipe' in settled) escortWipe = settled.escortWipe
+      return settled.campaign
+    }).finally(() => {
       if (observation === result) {
         observation = undefined
         result.dispose()

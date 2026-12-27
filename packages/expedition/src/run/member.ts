@@ -1,4 +1,5 @@
-import { Gender, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
+import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import { Gender, maxEquippedSkills, StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { experienceAt } from './experience'
 import { count, id } from '../profile/eggs'
@@ -54,6 +55,11 @@ export const member = z.strictObject({
   hp: z.number().min(0).max(1),
 })
 export type Member = z.infer<typeof member>
+export function memberMaxHp(index: ContentIndex, m: Member) {
+  const base = index.getSpecies(m.species).baseStats.hp
+  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
+}
+
 export const team = z
   .array(
     member.refine(

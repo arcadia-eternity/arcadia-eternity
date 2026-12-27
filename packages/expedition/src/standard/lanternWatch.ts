@@ -62,7 +62,6 @@ export const lanternWatch: RoadEvent = {
           { key: 'leave', label: '挥手道别', apply: c => c },
         ],
       }
-    const full = run.team.filter(m => m.hp > 0).length > escortLineup.limit
     return {
       title,
       location,
@@ -75,8 +74,7 @@ export const lanternWatch: RoadEvent = {
           detail:
             '双打 Lv.' +
             level +
-            (full ? ' · 己方前 ' + escortLineup.limit + ' 只参战' : '') +
-            ' · 荧光蝶自主行动，不可换下。获胜可招募，它倒下则跳过事件。战后体力不变',
+            ' · 获胜可招募荧光蝶。荧光蝶倒下或己方全倒则护送失败。己方全倒时仅首发以 1 HP 复活，其余情况保留战前体力。',
           apply: c => c,
         },
         { key: 'pass', label: '绕路离开', apply: c => c },

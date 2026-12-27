@@ -1,3 +1,4 @@
+import { memberMaxHp } from '../run/member'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { growthReport } from '../run/report'
 import { advanceMember } from '../world/roster'
@@ -5,7 +6,7 @@ import { experienceOf, experienceProgress, raiseLevels } from '../run/experience
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
-import { StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
+import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
 import { applyNectar, nectarDurations, nectarNames, type Nectar } from '../run/nectar'
 import { capsule, type Journey, type Member, type Run } from '../run/state'
@@ -16,10 +17,6 @@ import { registerRewards, type Rarity, type Reward, type Economy } from './catal
 
 function modify(c: Journey, key: string, change: (m: Member) => Member): Journey {
   return { ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? change(m) : m)) } }
-}
-function memberMaxHp(index: ContentIndex, m: Member) {
-  const base = index.getSpecies(m.species).baseStats.hp
-  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
 }
 // Basis for free drops only. The fixed shop uses supplyFrom regardless of damage.
 const healing = {

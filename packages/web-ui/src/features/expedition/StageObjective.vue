@@ -14,7 +14,7 @@ const label = computed(() => {
   <aside v-if="encounter?.ally" class="stage-objective stacked ally" role="status">
     <span v-if="encounter.escortTurns">和{{ encounter.ally.name }}守住 {{ encounter.escortTurns }} 回合或击败对手</span>
     <span v-else>保护{{ encounter.ally.name }}</span>
-    <small>自主行动 · 不可换下 · 倒下则事件失败</small>
+    <small>友军自主行动，不可换下 · 友军倒下或己方全倒则护送失败</small>
   </aside>
   <aside v-else-if="label" class="stage-objective" role="status"><Aim />{{ label }}</aside>
   <aside v-else-if="forecast?.intent" class="stage-objective stacked forecast" role="status">

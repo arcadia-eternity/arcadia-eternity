@@ -27,7 +27,7 @@ export const encounter = z
     lineup: z
       .array(z.nanoid())
       .min(1)
-      .max(5)
+      .max(6)
       .refine(ids => new Set(ids).size === ids.length)
       .optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
@@ -253,7 +253,9 @@ export function moveMember(run: Run, id: string, position = 0): Run {
   return { ...run, team, lead: team[0].id }
 }
 
-export const escortLineup = { limit: 5, starters: 1 } as const
+// Checkpoints made before the extra ally slot have five participants at most.
+export const legacyEscortLimit = 5
+export const escortLineup = { limit: 6, starters: 1 } as const
 
 export function validLineup(run: Run, ids: string[], limit: number) {
   const living = run.team.filter(m => m.hp > 0)

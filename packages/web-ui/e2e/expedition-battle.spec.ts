@@ -287,3 +287,26 @@ test('a story ally keeps its own turn and stays on the field when the player swi
   expect(after.team).toEqual(before.team)
   expect(after.wins).toBe(before.wins)
 })
+
+test('six party members can fight alongside a fixed escort ally', async ({ page }) => {
+  test.setTimeout(120_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const last = await page.evaluate(
+    async path => (await import(path)).stageFullEscort(),
+    '/e2e/helpers/expedition-roster.ts',
+  )
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  await page.getByRole('button', { name: '换宠', exact: true }).click({ timeout: 45_000 })
+  const bench = page.locator('.battle-dock__pets')
+  await expect(bench.getByRole('button')).toHaveCount(7)
+  await expect(bench.getByRole('button', { name: '荧光蝶', exact: true })).toBeDisabled()
+  const reserve = bench.getByRole('button', { name: last, exact: true })
+  await expect(reserve).toBeInViewport({ ratio: 1 })
+  await reserve.click()
+  await expect(page.locator('.doubles-status.left [aria-current="true"]')).toHaveAttribute('data-fighter', last, {
+    timeout: 30_000,
+  })
+})

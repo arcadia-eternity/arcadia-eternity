@@ -336,6 +336,9 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
+.battle-dock__pets:has(> :nth-child(7)) {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
 .battle-dock__pets .size-35 {
   width: 80px;
   height: 80px;

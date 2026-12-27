@@ -19,7 +19,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { KnockoutAction } from './phase/switchSkill'
 import { enableHistory, historyOf, parentSequence, type HistoryOptions } from './history'
-import { prepareOpening, type BattleOpening } from './opening'
+import { doublesStarters, prepareOpening, type BattleOpening } from './opening'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
 import { initializeDecisionRng } from './decision-rng'
@@ -170,8 +170,10 @@ export class Battle extends Context {
     public readonly playerA: Player,
     public readonly playerB: Player,
     options?: {
-      /** Two active pets per player, no reserves. Defaults to singles. */
+      /** Two active pets per player. Defaults to singles. */
       format?: 'singles' | 'doubles'
+      /** Fixed autonomous starter, outside the six controllable slots. */
+      alliedPet?: string
       skillParameters?: import('@arcadia-eternity/const').SkillParameterPolicy
       matchups?: import('@arcadia-eternity/const').MatchupPolicy
       elementMultipliers?: Record<string, Record<string, number>>
@@ -225,7 +227,8 @@ export class Battle extends Context {
     // 初始化玩家计时器
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
     try {
-      if (options?.format === 'doubles') this.initializeDoubles()
+      if (options?.format === 'doubles') this.initializeDoubles(options.alliedPet, options.opening)
+      else if (options?.alliedPet !== undefined) throw Error('Expected an allied starter on a human doubles team')
       if (options?.opening !== undefined) prepareOpening(this, options.opening, resolveMark)
     } catch (error) {
       void this.cleanup()
@@ -233,20 +236,30 @@ export class Battle extends Context {
     }
   }
 
-  private initializeDoubles(): void {
+  private initializeDoubles(alliedPet?: string, opening?: BattleOpening): void {
     const players = [this.playerA, this.playerB]
+    const ally = alliedPet === undefined ? undefined : this.petMap.get(alliedPet)
+    const owner = ally?.owner
+    if (alliedPet !== undefined) {
+      if (!ally || !owner || owner.controller) throw Error('Expected an allied starter on a human doubles team')
+      const lead = owner.team.find(pet => pet.id === opening?.players?.[owner.id]?.activePet)
+      if (!doublesStarters(owner.team, lead).includes(ally)) throw Error('Expected an allied starter on the field')
+    }
     const pets = players.flatMap(player => player.team)
     if (
       this.playerA.id === this.playerB.id ||
-      players.some(player => player.team.length < 2 || player.team.length > 6) ||
+      players.some(player => player.team.length < 2 || player.team.length > (player === owner ? 7 : 6)) ||
       this.petMap.size !== pets.length ||
       pets.some(pet => !pet.isAlive || pet.currentHp <= 0)
     )
-      throw new Error('Doubles requires two distinct players with two to six living pets each')
+      throw new Error(
+        'Doubles requires two distinct players with two living starters and up to six controllable pets each',
+      )
     if (this.skillMap.size !== pets.flatMap(pet => pet.skills).length)
       throw new Error('Doubles requires unique skill instance IDs')
     if (!players.every(supportsDoublesActions)) throw new Error('Registered turn action does not support doubles')
     for (const player of players) player.enableDoubles(this.id)
+    if (owner && ally) owner.doubles!.ally = ally
   }
 
   public on<Type extends BattleMessageType>(type: Type, listener: (message: BattleMessage<Type>) => void) {

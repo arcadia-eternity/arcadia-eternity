@@ -577,7 +577,6 @@ export const guestStories: RoadEvent = {
       cast: story.species.length > 1 ? story.species : undefined,
     }
     if (kind === 'escort') {
-      const full = current.run.team.filter(m => m.hp > 0).length > escortLineup.limit
       return {
         ...base,
         text,
@@ -586,7 +585,7 @@ export const guestStories: RoadEvent = {
           {
             key: 'guard',
             label: story.label,
-            detail: `双打${full ? ' · 己方前 ' + escortLineup.limit + ' 只参战' : ''} · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下则结束事件，战后体力不变`,
+            detail: `双打 · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下或己方全倒则护送失败。己方全倒时仅首发以 1 HP 复活，其余情况保留战前体力。`,
             apply: c => c,
           },
           pass,

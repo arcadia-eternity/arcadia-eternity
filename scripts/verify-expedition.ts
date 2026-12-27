@@ -2,6 +2,7 @@ import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
 import { beginRecall } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
+import { memberMaxHp } from '../packages/expedition/src/run/member'
 import { due } from '../packages/expedition/src/world/contracts'
 import { verifyGrowth } from './verify-expedition-growth.ts'
 import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
@@ -126,7 +127,19 @@ async function fight(host: SandboxContent, content: ExpeditionContent, c: Journe
             : undefined
         await system.submitAction(retreat ?? chooseAction(battle.playerA, battlePolicies.offensive))
       }
-      return (await result.settle(c)).campaign
+      const settled = (await result.settle(c)).campaign
+      if (c.run.phase.kind === 'battle' && c.run.phase.encounter.ally) {
+        const player = battle.playerA
+        const party = player.team.filter(m => m !== player.doubles?.ally)
+        if (party.every(m => !m.isAlive)) {
+          assert.equal(settled.run.visit?.choice, 'lost')
+          assert.deepEqual(
+            settled.run.team,
+            c.run.team.map(m => ({ ...m, hp: m.id === party[0].id ? 1 / memberMaxHp(content.index, m) : 0 })),
+          )
+        } else assert.deepEqual(settled.run.team, c.run.team)
+      }
+      return settled
     } finally {
       result.dispose()
       await system.cleanup()
@@ -293,7 +306,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     if (e.loaners || e.ally) {
       const result = roundTrip(content, await fight(host, content, c))
       assert.equal(result.run.wins, c.run.wins)
-      assert.deepEqual(result.run.team, c.run.team)
+      if (e.loaners) assert.deepEqual(result.run.team, c.run.team)
       assert.deepEqual(result.profile, c.profile)
       const road = roadWindow(content, result)
       if (e.ally && result.run.visit?.choice === 'lost') {

@@ -66,7 +66,12 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
           const other = battle.getOpponent(player)
           const condition = battleObjective.parse(JSON.parse(params.read(battle.configSystem, source, 'objective')))
           if (ctx.trigger === At.OnDefeat) {
-            if (condition.kind === 'escort' && ctx.parent.target.id === condition.member) battle.declareVictory(other)
+            if (
+              condition.kind === 'escort' &&
+              (ctx.parent.target.id === condition.member ||
+                !player.team.some(p => p.id !== condition.member && p.isAlive))
+            )
+              battle.declareVictory(other)
             return
           }
           if (condition.kind !== 'retreat' && condition.kind !== 'escort') return

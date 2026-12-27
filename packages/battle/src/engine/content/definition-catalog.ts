@@ -295,6 +295,7 @@ export function createContentCatalog(
       raw: readonly unknown[],
       options: {
         aiPlayerIds?: readonly string[]
+        alliedPet?: string
         controllers?: Readonly<Record<string, string>>
         actions?: Readonly<Record<string, readonly string[]>>
         enhancementActive?: boolean
@@ -306,7 +307,7 @@ export function createContentCatalog(
       for (const [id, key] of Object.entries(options.controllers ?? {})) controllers.set(id, catalog.resolvePolicy(key))
       const players = raw.map(value => {
         const id = value && typeof value === 'object' && 'id' in value ? value.id : undefined
-        return playerSchemaFor(typeof id === 'string' ? controllers.get(id) : undefined).parse(value)
+        return playerSchemaFor(typeof id === 'string' ? controllers.get(id) : undefined, options.alliedPet).parse(value)
       })
       const actions = new Map<string, ReadonlyMap<string, RegisteredBattleAction>>()
       for (const [id, keys] of Object.entries(options.actions ?? {})) {
@@ -329,6 +330,7 @@ export function createContentCatalog(
       return players.map(player => {
         const instance = PlayerParser.parse(player, teamLookup, {
           controller: controllers.get(player.id),
+          alliedPet: options.alliedPet,
           individualValueMax: options.individualValueMax,
         })
         const enabled = actions.get(player.id)

@@ -655,7 +655,7 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
       !pair ||
       !(pair.secondAttributes instanceof PlayerAttributeSystem) ||
       player.team.length < 2 ||
-      player.team.length > 6 ||
+      player.team.length > (pair.ally ? 7 : 6) ||
       new Set(player.team).size !== player.team.length ||
       !Array.isArray(pair.slots) ||
       pair.slots.length !== 2 ||

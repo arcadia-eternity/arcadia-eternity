@@ -1,3 +1,4 @@
+import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
 import { due, resolveContract, promisedMember, twinGateTeam } from '../world/contracts'
 import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
@@ -27,7 +28,7 @@ import { award } from '../profile/progression'
 import { identity } from './party'
 import {
   afterCapture,
-  escortLineup,
+  legacyEscortLimit,
   isWildDouble,
   openingMember,
   standardLength,
@@ -67,7 +68,7 @@ function fighter({
   return structuredClone(fields)
 }
 
-// Both setup and settlement must see exactly the same six slots. The guest
+// Use the same order for setup and settlement. The guest
 // occupies the second field position without ever joining the saved party.
 function friendlyTeam(run: Run, encounter: Encounter) {
   if (!encounter.ally) return encounter.loaners
@@ -78,7 +79,7 @@ function friendlyTeam(run: Run, encounter: Encounter) {
         if (!member) throw Error('Invalid escort lineup')
         return member
       })
-    : run.team.filter(m => m.hp > 0).slice(0, escortLineup.limit)
+    : run.team.filter(m => m.hp > 0).slice(0, legacyEscortLimit)
   if (!lead) throw Error('No survivors')
   return [lead, encounter.ally, ...reserves]
 }
@@ -338,16 +339,32 @@ export function observeBattle(
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
         const { ally } = c.run.phase.encounter
         const result = carry({ ...c.run, team: friendly }, key, state, winner)
-        const won =
-          winner === identity(key, 'player') && (!ally || result.run.team.some(m => m.id === ally.id && m.hp > 0))
+        const survivors = result.run.team.filter(m => m.hp > 0)
+        const wiped = ally && !survivors.some(m => m.id !== ally.id)
+        const won = !wiped && winner === identity(key, 'player') && (!ally || survivors.some(m => m.id === ally.id))
+        let team = c.run.team
+        let escortWipe: { revived?: string } | undefined
+        if (wiped) {
+          // An older five-member lineup can leave a healthy sixth member on the road.
+          const participants = new Set(friendly.map(m => m.id))
+          const hasReserve = team.some(m => m.hp > 0 && !participants.has(m.id))
+          const lead = friendly[0]
+          team = team.map(m => {
+            if (!participants.has(m.id)) return m
+            const revive = !hasReserve && m.id === lead.id
+            return { ...m, hp: revive ? 1 / memberMaxHp(content.index, m) : 0 }
+          })
+          escortWipe = hasReserve ? {} : { revived: lead.name }
+        }
         const run: Run = {
           ...c.run,
+          team,
           phase: { kind: 'road' },
           // A failed escort is already resolved. Do not offer a second decision
           // or intercept the regular encounter on this same route slot.
           visit: ally && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
-        return { campaign: { ...c, run }, hatched: [] }
+        return { campaign: { ...c, run }, hatched: [], escortWipe }
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
       if (due(c.run)?.twinGate && winner !== identity(key, 'player')) {

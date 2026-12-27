@@ -402,3 +402,25 @@ export async function stageShadowTrial() {
     await env.close()
   }
 }
+
+export async function stageFullEscort() {
+  const { initialFamilies, launch, receiveGift, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'lantern-fight'
+    const campaign = standardCampaign(content, seed)
+    const starters = initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice)
+    let c = jumpToRoad(content, launch(content, campaign, seed, starters), 2)
+    for (const species of ['pet_abao', 'pet_xiaoxiaokui', 'pet_lulu']) {
+      c = receiveGift(content, c, species, '草目', { region: 'grass', location: species })
+    }
+    const road = roadWindow(content, c, 'lantern-watch')
+    road.actions.execute(road.choose('fight'))
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, road.actions.checkpoint.state)
+    return c.run.team[5].name
+  } finally {
+    await env.close()
+  }
+}

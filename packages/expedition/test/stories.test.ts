@@ -1545,7 +1545,7 @@ it.each(['hold', 'early', 'knockout'] as const)('settles the allied barrier defe
   const { game, c, choose } = guestVisit('water', '水脉守卫战', true)
   const road = roadWindow(game, c, 'guest-stories')
   expect(road.event?.options.map(o => o.key)).toEqual(['guard', 'pass'])
-  expect(road.event?.options[0].lineup).toEqual({ limit: 5, starters: 1 })
+  expect(road.event?.options[0].lineup).toEqual({ limit: 6, starters: 1 })
   expect(road.actions.canExecute(road.choose('pet_naipu'))).toBe(false)
   const skipped = choose(c, 'pass')
   expect(skipped.run.wins).toBe(c.run.wins)
@@ -2059,24 +2059,32 @@ it('only combines recall and a psychic invitation for a forgotten move', () => {
   expect(memory.contract?.stages[0].optional).toBe(true)
 })
 
-it('fields the first five living members in battle order without reordering the travelling party', () => {
+it('fields six living members and their ally in battle order without reordering the travelling party', () => {
   const { game, c, reload } = sample('lantern-watch', 'grass')
   const original = c.run.team[0]
   while (c.run.team.length < 6) c.run.team.push({ ...original, id: identity('lineup', c.run.team.length) })
   const road = roadWindow(game, c)
-  expect(road.event?.options.find(o => o.key === 'fight')?.lineup).toEqual({ limit: 5, starters: 1 })
+  expect(road.event?.options.find(o => o.key === 'fight')?.lineup).toEqual({ limit: 6, starters: 1 })
   const ids = c.run.team.map(m => m.id).reverse()
-  const chosen = ids.slice(0, 5)
-  for (const invalid of [ids, ids.slice(0, 4), [...ids.slice(0, 4), ids[0]], [...ids.slice(0, 4), identity('unknown')]])
+  const five = ids.slice(0, 5)
+  for (const invalid of [five, [...five, ids[0]], [...five, identity('unknown')], [...ids, ids[0]]])
     expect(road.actions.canExecute(road.choose('fight', invalid))).toBe(false)
-  expect(road.actions.canExecute(road.choose('pass', chosen))).toBe(false)
-  road.actions.execute(road.choose('fight', chosen))
+  expect(road.actions.canExecute(road.choose('pass', ids))).toBe(false)
+  road.actions.execute(road.choose('fight', ids))
   const entered = reload(road.actions.checkpoint.state)
   const input = journeyBattleInput(game, entered)
-  expect(input.players[0]).toMatchObject({ team: [ids[0], input.alliedPet, ...ids.slice(1, 5)].map(id => ({ id })) })
+  expect(input.players[0]).toMatchObject({ team: [ids[0], input.alliedPet, ...ids.slice(1)].map(id => ({ id })) })
   expect(entered.run.team).toEqual(c.run.team)
   if (entered.run.phase.kind !== 'battle') throw Error('Missing battle')
-  entered.run.phase.encounter.lineup![1] = identity('unknown')
+  entered.run.phase.encounter.lineup = five
+  expect(journeyBattleInput(game, reload(entered)).players[0]).toMatchObject({
+    team: [five[0], input.alliedPet, ...five.slice(1)].map(id => ({ id })),
+  })
+  delete entered.run.phase.encounter.lineup
+  expect(journeyBattleInput(game, reload(entered)).players[0]).toMatchObject({
+    team: [ids[5], input.alliedPet, ...ids.slice(1, 5).reverse()].map(id => ({ id })),
+  })
+  entered.run.phase.encounter.lineup = [...five, identity('unknown')]
   expect(() => reload(entered)).toThrow('Invalid escort lineup')
 })
 
@@ -2099,6 +2107,79 @@ it('uses the configured escort limit and restores an older watch without a saved
   const input = journeyBattleInput(solo, road.actions.checkpoint.state)
   expect(input.players[0]).toMatchObject({ team: [{ id: c.run.team[1].id }, { id: input.alliedPet }] })
 })
+
+it.each(['lantern', 'barrier'])(
+  'ends the %s escort on a party wipe and opens the next battle with only the chosen lead at 1 HP',
+  async kind => {
+    const { game, c } = kind === 'lantern' ? sample('lantern-watch', 'grass') : guestVisit('water', '水脉守卫战')
+    c.run.team.push(healthyReserve(game, c))
+    c.run.team.push({ ...c.run.team[0], id: identity('already-fainted'), hp: 0 })
+    const [reserve, lead] = c.run.team
+    c.run.nextRage = 30
+    const reload = (j: Journey) =>
+      journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, j)))).campaign)
+    const window = roadWindow(game, c, kind === 'barrier' ? 'guest-stories' : undefined)
+    window.actions.execute(window.choose(kind === 'barrier' ? 'guard' : 'fight', [lead.id, reserve.id]))
+    const entered = reload(window.actions.checkpoint.state)
+    const input = journeyBattleInput(game, entered)
+    for (const id of [lead.id, reserve.id]) input.options!.opening!.pets![id] = { hp: 1 }
+    // Fast, single-target attacks take out the human starter and then its replacement.
+    if (entered.run.phase.kind !== 'battle') throw Error('Missing escort')
+    const enemies = entered.run.phase.encounter.enemies.map(m => ({ ...m, skills: ['skill_kuaigong'] }))
+    const player = input.players[0] as { team: { id: string; skills: string[]; level: number }[] }
+    const replacement = player.team.find(m => m.id === reserve.id)!
+    replacement.skills = ['skill_kuaigong']
+    replacement.level = 100
+    const battle = createHostBattle(catalog, {
+      ...input,
+      players: [player, { ...(input.players[1] as object), team: enemies }],
+    })
+    const system = new LocalBattleSystem(battle, catalog)
+    const observer = observeBattle(game, entered.run, system)
+    try {
+      await system.ready()
+      for (const type of ['use-skill', 'switch-pet', 'use-skill']) {
+        const { selections } = await system.waitForPendingDecision()
+        const action = selections[0]?.find(a => a.type === type)
+        if (!action) throw Error('Missing escort action ' + type)
+        if (type === 'switch-pet') expect(action).toMatchObject({ pet: reserve.id })
+        await system.submitAction(action)
+      }
+      await system.waitForPendingDecision()
+      expect(battle.status).toBe(BattleStatus.Ended)
+      expect(battle.currentTurn).toBe(2)
+      expect(battle.playerA.team.filter(m => m.isAlive).map(m => m.id)).toEqual([input.alliedPet])
+      const result = await observer.settle(reload(entered))
+      expect(result).toMatchObject({ escortWipe: { revived: lead.name } })
+      const settled = reload(result.campaign)
+      expect(settled.run).toMatchObject({
+        wins: c.run.wins,
+        phase: { kind: 'road' },
+        visit: { choice: 'lost' },
+        nextRage: 30,
+      })
+      expect(settled.profile).toEqual(c.profile)
+      expect(settled.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
+      expect(settled.run.team.filter(m => m.hp > 0).map(m => m.id)).toEqual([lead.id])
+      const road = roadWindow(game, settled)
+      expect(road.event).toBeUndefined()
+      road.actions.execute(road.proceed(road.offers[0].key))
+      const next = createHostBattle(catalog, journeyBattleInput(game, reload(road.actions.checkpoint.state)))
+      const nextHost = new LocalBattleSystem(next, catalog)
+      try {
+        await nextHost.ready()
+        await nextHost.waitForPendingDecision()
+        expect(next.playerA.activePet.id).toBe(lead.id)
+        expect(next.playerA.team.map(m => m.currentHp)).toEqual([0, 1, 0])
+      } finally {
+        await nextHost.cleanup()
+      }
+    } finally {
+      observer.dispose()
+      await system.cleanup()
+    }
+  },
+)
 
 it('keeps the scheduled opponent when declining the lantern watch and rebuilds the same ally on reload', () => {
   const { game, c, choose, reload } = sample('lantern-watch', 'grass')
@@ -2284,7 +2365,7 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
     const ally = input.alliedPet!
     expect(input.options?.format).toBe('doubles')
     expect(input.actions).toBeUndefined()
-    const eligible = c.run.team.filter(m => m.hp > 0).slice(0, 5)
+    const eligible = c.run.team.filter(m => m.hp > 0)
     if (outcome === 'knockout') {
       // Start in lethal range to exercise a confirmed defeat before a replacement,
       // independent of the progression curve or the guest's randomly rolled moves.
@@ -2328,7 +2409,7 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
       if (outcome === 'knockout') {
         const team = end.players[0].team!
         expect(team.find(m => m.id === ally)?.currentHp).toBe(0)
-        expect(team.filter(m => m.currentHp > 0)).toHaveLength(5)
+        expect(team.filter(m => m.currentHp > 0)).toHaveLength(6)
       }
       const settled = reload((await observer.settle(entered)).campaign)
       expect(settled.profile).toEqual(c.profile)

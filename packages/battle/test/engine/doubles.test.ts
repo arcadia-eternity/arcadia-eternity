@@ -837,6 +837,38 @@ function escort(reserve = true, autonomousOpponent = false) {
   return battle
 }
 
+it('reserves the seventh doubles slot for a fixed ally on the human side only', async () => {
+  const alliedPet = 'a'.repeat(21)
+  const player = 'b'.repeat(21)
+  const ally = { ...member(20), id: alliedPet }
+  const team = [member(30), ally, ...Array.from({ length: 5 }, () => member(5))]
+  const players = [
+    { name: 'A', id: player, team },
+    { name: 'B', team: [member(10), member(0)] },
+  ]
+  const input = { players, alliedPet, options: { format: 'doubles' as const, timerConfig: { enabled: false } } }
+  expect(() => content.parsePlayers(players)).toThrow()
+  expect(() => createHostBattle(content, { ...input, alliedPet: undefined })).toThrow()
+  expect(() => createHostBattle(content, { ...input, controllers: { [player]: 'offensive' } })).toThrow()
+  expect(() =>
+    createHostBattle(content, { ...input, players: [players[0], { name: 'B', team: team.map(() => member(5)) }] }),
+  ).toThrow()
+  expect(() =>
+    createHostBattle(content, { ...input, players: [{ ...players[0], team: [...team, member(5)] }, players[1]] }),
+  ).toThrow()
+  const battle = createHostBattle(content, input)
+  const snapshot = content.snapshot(battle)
+  await battle.cleanup()
+  const restored = content.restore(snapshot)
+  battles.push(restored)
+  await start(restored)
+  const owner = restored.playerA
+  expect(owner.doubles?.ally?.id).toBe(alliedPet)
+  expect(owner.getAvailableSwitch(owner.team[0]).map(action => action.pet)).toEqual(
+    owner.team.slice(2).map(pet => pet.id),
+  )
+})
+
 it('keeps a fixed ally autonomous in either position across a human switch and a restored prompt', async () => {
   const battle = escort()
   const { playerA: a, playerB: b } = battle
