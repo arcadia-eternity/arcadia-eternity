@@ -7,6 +7,7 @@ import {
   targets,
   type BaseMark,
 } from '@arcadia-eternity/battle/authoring'
+import { onSkillHit } from '../../skills/skill-events'
 import { markOnHit } from '../apply-mark'
 
 export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
@@ -61,6 +62,17 @@ export function buildParalysis(resolved: ReadonlyMap<string, BaseMark>) {
         parameters,
         when: conditions.all(conditions.selfUsesSkill, conditions.chance(parameters.condition_1_percent)),
         apply: targets.opponentActive.apply(ops.addMark(resolved.get('mark_mabi')!)),
+      }
+    })(),
+    effect_skill_add_mark_opponent_mabi_25_percent: (() => {
+      const chance = numberParam({
+        default: 25,
+        markId: 'mark_mabi',
+        tags: ['skill_effect_probability', 'mark_mabi_chance'],
+      })
+      return {
+        ...onSkillHit(targets.skillTarget.apply(ops.addMark(resolved.get('mark_mabi')!)), conditions.chance(chance)),
+        parameters: { condition_1_percent: chance },
       }
     })(),
     effect_skill_add_mark_opponent_mabi_70_percent: (() => {

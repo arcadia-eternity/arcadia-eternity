@@ -162,10 +162,10 @@ mark_emblem_chuanliu:
   description: <mark>mark_shunliu</mark>时每次技能命中对手可恢复<rage>5点怒气</rage>，<mark>mark_niliu</mark>时自己造成的伤害增加<damage>10%</damage>
 mark_emblem_juexing:
   name: 觉醒
-  description: 使<mark>mark_leishenjuexing</mark>回合数+1
+  description: 使<mark>mark_leishenjuexing</mark>回合数+1。与持有阳炎的凯萨合体时获得<mark>mark_shunsha</mark>
 mark_emblem_yangyan:
   name: 阳炎
-  description: <mark>mark_global_yanre</mark>时所有技能<guaranteedHit>必中</guaranteedHit>
+  description: <mark>mark_global_yanre</mark>时所有技能<guaranteedHit>必中</guaranteedHit>。与持有觉醒的雷伊合体时获得<mark>mark_shunsha</mark>
 mark_emblem_dongqi:
   name: 冻气
   description: 具有<mark>mark_dongqifuti</mark>时暴击率增加5%

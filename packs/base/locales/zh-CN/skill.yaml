@@ -7955,3 +7955,18 @@ skill_zhongjiwuqi:
 skill_mingheyunxingyu:
   name: 冥河陨星雨
   description: 连击1~4次
+skill_leimingyanpozhan:
+  name: 雷鸣炎破斩
+  description: <guaranteedHit>必中</guaranteedHit> 单打中雷伊或凯萨使用时，需另一方在后备存活。命中后满体力<mark>mark_heti</mark>为凯伊，获得<rage>5点怒气</rage>和<mark>mark_leishenjuexing</mark>。凯伊使用时仅造成伤害
+skill_baoyan_100:
+  name: 爆炎
+  description: 暴击率增加20% 体力＜1/2时效果2倍
+skill_kaisazhiyan_130:
+  name: 凯萨之炎
+  description: <guaranteedHit>必中</guaranteedHit> 无视对手双防强化
+skill_shunleitianxian_160:
+  name: 瞬雷天闪
+  description: 25%使对手<mark>mark_mabi</mark>
+skill_jiguangren_140:
+  name: 极光刃
+  description: 清除对手强化
