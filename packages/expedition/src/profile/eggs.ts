@@ -12,6 +12,7 @@ export const pulls = { regular: 1, plus: 5, premium: 10, gold: 25 } as const
 export const hatchWins = { common: 10, rare: 25, epic: 50, legendary: 100, special: 50 } as const
 export const eggIvFloor = { common: 20, rare: 25, epic: 30, legendary: 31, special: 30 } satisfies Record<Tier, number>
 export const capacity = 99
+export const trainerEggDenominator = 5
 export const moveDenominator = {
   normal: { common: 36, rare: 24, epic: 12, legendary: 6, special: 12 },
   boosted: { common: 12, rare: 8, epic: 6, legendary: 4, special: 6 },
@@ -24,13 +25,15 @@ export const egg = z
     serial: count,
     tier,
     remaining: z.int().positive(),
-    source: z.union([machine, z.literal('candy')]),
+    source: z.union([machine, z.literal('candy'), z.literal('trainer')]),
     target: id.optional(),
   })
   .refine(
     e =>
       e.remaining <= hatchWins[e.tier] &&
-      (e.source === 'candy' ? !!e.target : !e.target || (e.source === 'legendary' && e.tier === 'legendary')),
+      (e.source === 'candy' || e.source === 'trainer'
+        ? !!e.target
+        : !e.target || (e.source === 'legendary' && e.tier === 'legendary')),
   )
 export type Egg = z.infer<typeof egg>
 

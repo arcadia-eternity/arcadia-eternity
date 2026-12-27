@@ -13,6 +13,7 @@ import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
 import { standardLength, campaignSchema, runSchema, type Campaign, type Member } from './run/state'
 import { departureCost } from './profile/progression'
+import { initialFamilies } from './standard/departure'
 
 const owner = z.strictObject({ platform: z.enum(['lamp', 'toy']), account: id })
 export type Owner = z.infer<typeof owner>
@@ -83,6 +84,7 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
   for (const note of profile.discoveries ?? []) if (!content.forSpecies(note.species)) throw Error('Unknown discovery')
   for (const egg of profile.eggs) {
     if (!egg.target) continue
+    if (egg.source === 'trainer' && !initialFamilies.some(id => id === egg.target)) throw Error('Invalid trainer egg')
     const offer = content.family(egg.target).egg
     if (offer?.tier !== egg.tier || (offer.requiresCollection && !profile.collection[egg.target]))
       throw Error('Invalid egg target')
@@ -117,6 +119,10 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
     if (run.report) {
       if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
+      const { trainerEgg, candyPerMember } = run.report
+      if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))
+        throw Error('Invalid trainer egg report')
+      if (candyPerMember && run.wins !== standardLength) throw Error('Invalid clear reward')
       for (const hatch of run.report.hatched) {
         const f = content.family(hatch.family)
         const record = profile.collection[f.id]
@@ -343,9 +349,9 @@ export function readCheckpoint(
 
   const old = legacyCheckpoint.parse(input)
   const { profile, attempts, run } = old.campaign
-  // Keep the promised family and never extend incubation when a candy egg changes tier.
+  // Keep the promised family and never extend incubation when a targeted egg changes tier.
   for (const egg of profile.eggs) {
-    if (egg.source !== 'candy' || !egg.target) continue
+    if ((egg.source !== 'candy' && egg.source !== 'trainer') || !egg.target) continue
     const offer = content.family(egg.target).egg
     if (offer && egg.tier !== offer.tier) {
       egg.tier = offer.tier

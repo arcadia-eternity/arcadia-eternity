@@ -2,6 +2,7 @@ import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
 import { acquisitionHint, originalTrialHints, trialDefinition } from './trials'
 import { initialFamilies } from '../standard/departure'
+import { trainerEggDenominator } from './eggs'
 
 const tiers = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 
@@ -35,7 +36,10 @@ export function collectionGuide(
   }
   return content.families.map(f => {
     const { forms, sources } = entries.get(f.id)!
-    if (initialFamilies.some(k => k === f.id)) sources.add('初始伙伴')
+    if (initialFamilies.some(k => k === f.id)) {
+      sources.add('初始伙伴')
+      if (f.egg) sources.add(`击败携带该进化线精灵的训练师 · 首次必掉精元蛋，之后 ${100 / trainerEggDenominator}%`)
+    }
     if (f.egg)
       sources.add(
         (f.egg.requiresCollection && !profile.collection[f.id] ? '收集后 · ' : '') + tiers[f.egg.tier] + '精元蛋',

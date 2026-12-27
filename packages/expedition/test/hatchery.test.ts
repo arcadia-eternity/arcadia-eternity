@@ -50,7 +50,7 @@ it('prioritizes unmet tiers only on a common roll and counts featured misses twi
   })
 })
 it('replays a paid draw exactly once and never accepts a partial batch', () => {
-  const p = award(fresh(), { kind: 'clear', starters: ['dilan'] })
+  const p = award(fresh(), { kind: 'clear', starters: ['dilan'], team: ['dilan'] })
   const cp = { window: 'account', sequence: 0, state: p }
   const open = () => openActionWindow(cp, [h.draw, h.exchange], () => false)
   const w = open()
@@ -131,8 +131,10 @@ it('applies per-stat maxima, ribbon rewards and exclusive candy spending without
   const paid = h.exchange.execute(p, ['dilan'])
   expect(paid.eggs[0]).toMatchObject({ target: 'dilan', remaining: 25 })
   expect(paid.collection.dilan.candy).toBe(0)
-  const win = { kind: 'clear', starters: ['dilan'] } as const
-  expect(award(award(p, win), win).tickets).toEqual({ regular: 0, plus: 1, premium: 1, gold: 1 })
+  const win = { kind: 'clear', starters: ['dilan'], team: ['dilan'] } as const
+  const twice = award(award(p, win), win)
+  expect(twice.tickets).toEqual({ regular: 0, plus: 1, premium: 1, gold: 1 })
+  expect(twice.collection.dilan.candy).toBe(p.collection.dilan.candy + 2)
 })
 it('validates base family ownership, trial exclusivity and loaded references before play', () => {
   for (const common of [['skill_dixiulazhinu'], ['skill_paida'], ['skill_unknown']]) {

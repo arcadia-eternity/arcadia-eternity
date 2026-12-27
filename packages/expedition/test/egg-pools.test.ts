@@ -4,6 +4,12 @@ import { readEggPools } from '../src/standard/eggPools'
 
 const source = readFileSync(new URL('../egg-pools.yaml', import.meta.url), 'utf8')
 
+it('uses the special egg tier for all three trainer partners', () => {
+  const pools = readEggPools(source)
+  for (const starter of ['pet_dilan', 'pet_xiuxiu', 'pet_laao'])
+    expect(pools.take(starter)).toEqual({ tier: 'special', weight: 1, candy: 5 })
+})
+
 it('keeps the racing dragons in epic and gates each trial beast individually', () => {
   const pools = readEggPools(source)
   for (const starter of ['leike', 'yingfei', 'masha', 'lanbo', 'shajie', 'lafa'])

@@ -1,6 +1,7 @@
 import type { ExpeditionContent } from '../content'
 import { experienceOf } from './experience'
 import { voucher } from '../profile/eggs'
+import { clearCandyPerMember } from '../profile/progression'
 import type { Acquisition, Profile } from '../profile/profile'
 import { adjustMoves } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
@@ -73,7 +74,10 @@ export function victoryReport(
       return gained > 0 ? [[key, gained] as const] : []
     }),
   )
+  const egg = profile.eggs.at(-1)
   return {
+    ...(egg?.source === 'trainer' && egg.serial >= before.profile.serial && { trainerEgg: egg.target }),
+    ...(profile.clears > before.profile.clears && { candyPerMember: clearCandyPerMember }),
     ...(Object.keys(items).length && { items }),
     income: after.coins - before.run.coins,
     tickets,

@@ -23,6 +23,8 @@ const news = computed(() => {
   for (const earned of props.run.otherUnlocks ?? [])
     add('解锁 ' + hiddenSkillName(props.content, earned.family, earned.skill))
   if (!report) return rows
+  if (report.trainerEgg) add(name(props.content.family(report.trainerEgg).starter) + '精元蛋 × 1', { asset: 'egg' })
+  if (report.candyPerMember) add('终战队员各获糖果 × ' + report.candyPerMember)
   for (const hatch of report.hatched) {
     const pet = name(props.content.family(hatch.family).starter)
     add('孵化 ' + pet + (hatch.hidden ? ' · ' + hiddenSkillName(props.content, hatch.family, hatch.hidden) : ''), {

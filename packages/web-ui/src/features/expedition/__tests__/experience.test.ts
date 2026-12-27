@@ -44,6 +44,20 @@ it('shows which evolved form inherits a hatch without changing the hatched speci
   wrapper.unmount()
 })
 
+it('distinguishes a trainer egg drop from a hatch and shows the per-member clear reward', async () => {
+  const content = {
+    world: { name: () => '拉奥' },
+    family: () => ({ starter: 'pet_laao' }),
+  } as unknown as ExpeditionContent
+  const report = { income: 0, tickets: {}, growth: [], hatched: [] }
+  const run = { phase: { kind: 'reward' }, report: { ...report, trainerEgg: 'laao' } } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
+  expect(wrapper.text()).toBe('拉奥精元蛋 × 1')
+  await wrapper.setProps({ run: { ...run, phase: { kind: 'cleared' }, report: { ...report, candyPerMember: 1 } } })
+  expect(wrapper.text()).toBe('终战队员各获糖果 × 1')
+  wrapper.unmount()
+})
+
 it('shows awarded experience in the victory summary even without a level change', () => {
   const content = { world: { name: () => '迪兰' } } as unknown as ExpeditionContent
   const run = {

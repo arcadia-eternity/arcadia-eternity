@@ -439,7 +439,13 @@ export function observeBattle(
       if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
       let profile = trial.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
-      if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
+      if (e.kind === 'trainer') profile = hatchery.trainerDrop(profile, e, key)
+      if (e.kind === 'final')
+        profile = award(profile, {
+          kind: 'clear',
+          starters: next.starters,
+          team: next.team.map(m => content.forSpecies(m.species)!.id),
+        })
       profile = discoverHeldItems(profile, next)
       const stage = due(c.run)
       if (stage) {

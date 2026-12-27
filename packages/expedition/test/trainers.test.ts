@@ -12,6 +12,8 @@ import { companionAmbush } from '../src/run/companions'
 import { standardCompanions } from '../src/standard/companions'
 import { companionEvents } from '../src/standard/companionEvents'
 import { collect, newProfile } from '../src/profile/profile'
+import { createHatchery } from '../src/profile/hatchery'
+import { capacity, hatchWins } from '../src/profile/eggs'
 import { habitats, type Site } from '../src/standard/habitats'
 import { trainerPolicies, localTrainers, trainerStop } from '../src/standard/trainers'
 import { roadWindow } from '../src/world/road'
@@ -172,6 +174,70 @@ const catalog = createContentCatalog(data, 'trainer-policy', createCatalog, ({ m
   nativeExports: createEffects({ sdk, marks, id: k => k }),
   policies: trainerPolicies,
 }))
+it('awards the actual novice partner after incubation and reports the new egg only once', async () => {
+  const c = journey()
+  c.run.team[0].skills = ['skill_paida']
+  const enemy = { ...companion('pet_xiuxiu'), level: 2 }
+  const current = enterBattle(c, { kind: 'trainer', trainer: 'novice', id: 'novice', enemies: [enemy] })
+  const host = new LocalBattleSystem(createHostBattle(catalog, battleInput(current.run, route)), catalog)
+  const settlement = observeBattle(route, current.run, host)
+  try {
+    await host.ready()
+    const pending = await host.waitForPendingDecision()
+    await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+    await host.waitForPendingDecision()
+    const next = (await settlement.settle(current)).campaign
+    expect(next.run.report?.trainerEgg).toBe('xiuxiu')
+    expect(next.profile.eggs).toEqual([
+      { serial: 0, source: 'trainer', target: 'xiuxiu', tier: 'rare', remaining: hatchWins.rare },
+    ])
+    expect(next.profile.tickets).toEqual(c.profile.tickets)
+    expect(next.profile.misses).toEqual(c.profile.misses)
+    await expect(settlement.settle(current)).rejects.toThrow('Stale battle result')
+  } finally {
+    settlement.dispose()
+    await host.cleanup()
+  }
+})
+
+it('shares the first trainer drop across forms and runs, with independent guarantees and deterministic repeats', () => {
+  const h = createHatchery(route)
+  const { profile } = journey()
+  const fight = (species: string) => ({
+    kind: 'trainer' as const,
+    id: 'visiting trainer',
+    trainer: 'finalist' as const,
+    enemies: [companion('pet_qilu'), companion(species, 'partner')],
+  })
+  const water = fight('pet_dilante')
+  const full = {
+    ...profile,
+    serial: capacity,
+    eggs: Array.from({ length: capacity }, (_, serial) => ({
+      serial,
+      source: 'moves' as const,
+      tier: 'common' as const,
+      remaining: 1,
+    })),
+  }
+  expect(h.trainerDrop(full, water, 'full')).toBe(full)
+  expect(h.trainerDrop(profile, fight('pet_lanmiao'), 'other')).toBe(profile)
+  expect(h.trainerDrop(profile, { ...water, trainer: undefined }, 'event')).toBe(profile)
+  const first = h.trainerDrop(profile, water, 'water')
+  const second = h.trainerDrop(first, fight('pet_xiuyier'), 'fire')
+  const third = h.trainerDrop(second, fight('pet_laao'), 'grass')
+  expect(third.eggs.map(egg => egg.target)).toEqual(['dilan', 'xiuxiu', 'laao'])
+  const hatched = h.victory(third, 100)
+  expect(hatched.hatched.map(pet => pet.family)).toEqual(['dilan', 'xiuxiu', 'laao'])
+  const repeat = fight('pet_didilan')
+  const rolls = Array.from({ length: 1000 }, (_, i) => h.trainerDrop(hatched.profile, repeat, 'run-' + i))
+  const hits = rolls.filter(p => p.eggs.length).length
+  expect(hits).toBeGreaterThan(150)
+  expect(hits).toBeLessThan(250)
+  for (const i of [0, 1, 2, 3, 4])
+    expect(h.trainerDrop(structuredClone(hatched.profile), repeat, 'run-' + i)).toEqual(rolls[i])
+})
+
 it.each([
   ['novice', 0],
   ['local', 2],

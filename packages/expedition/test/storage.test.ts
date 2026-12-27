@@ -139,21 +139,24 @@ it('imports old eggs without changing storage and isolates incompatible slots', 
   )
 })
 
-it('keeps the target and remaining wins when a candy egg moves up a tier', async () => {
-  const store = toyLocalStore('alice', new IDBFactory())
-  const first = await commitCheckpoint(store, content, null, {
-    profile: newProfile('existing'),
-    attempts: 0,
-    run: null,
-  })
-  first.revision = 'old'
-  first.campaign.profile.serial = 1
-  first.campaign.profile.eggs.push({ serial: 0, source: 'candy', target: 'dilan', tier: 'common', remaining: 4 })
-  const { profile } = readCheckpoint(content, store.owner, first).save.campaign
-  expect(profile.eggs[0]).toMatchObject({ tier: 'rare', remaining: 4 })
-  expect(first.campaign.profile.eggs[0].tier).toBe('common')
-  expect(createHatchery(content).victory(profile, 4).hatched[0].family).toBe('dilan')
-})
+it.each(['candy', 'trainer'] as const)(
+  'keeps the target and remaining wins when a %s egg moves up a tier',
+  async source => {
+    const store = toyLocalStore('alice', new IDBFactory())
+    const first = await commitCheckpoint(store, content, null, {
+      profile: newProfile('existing'),
+      attempts: 0,
+      run: null,
+    })
+    first.revision = 'old'
+    first.campaign.profile.serial = 1
+    first.campaign.profile.eggs.push({ serial: 0, source, target: 'dilan', tier: 'common', remaining: 4 })
+    const { profile } = readCheckpoint(content, store.owner, first).save.campaign
+    expect(profile.eggs[0]).toMatchObject({ tier: 'rare', remaining: 4 })
+    expect(first.campaign.profile.eggs[0].tier).toBe('common')
+    expect(createHatchery(content).victory(profile, 4).hatched[0].family).toBe('dilan')
+  },
+)
 
 it('bounds Toy history, isolates owners and retains the pre-download and pre-rollback branches', async () => {
   const db = new IDBFactory()

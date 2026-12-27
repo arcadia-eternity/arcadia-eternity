@@ -22,6 +22,7 @@ import {
   newProfile,
   observeBattle,
   runSchema,
+  standardLength,
   restore,
   type Journey,
   type Checkpoint,
@@ -141,6 +142,33 @@ it('restores a native decision and resolves identical wins before offering a cap
   expect(direct.campaign.run.phase.kind).toBe('capture')
   expect(direct.campaign.profile.wins).toBe(1)
   expect(await finish(c, true)).toEqual(direct)
+})
+it('pays candy to the final party including fainted recruits, keeping ribbons tied to departure', async () => {
+  const c = twoMembers()
+  c.run.wins = standardLength - 1
+  const recruit = createMember(content, 'late', {
+    name: '奇鲁',
+    species: 'pet_qilu',
+    level: 20,
+    nature: 'Hardy',
+    ivs: individualValueSpread(18),
+    skills: [index.getSpecies('pet_qilu').learnable_skills[0].skill_id],
+  })
+  c.profile = collect(content, c.profile, { family: 'qilu', nature: recruit.nature, ivs: recruit.ivs }, 'capture')
+  c.run.team[1] = { ...recruit, hp: 0 }
+  const opponent = wild(fresh()).run.phase
+  if (opponent.kind !== 'battle') throw Error('Missing opponent')
+  const battle = enterBattle(c, { kind: 'final', id: 'final', enemies: opponent.encounter.enemies })
+  const { campaign } = await finish(battle, true)
+  expect(campaign.run.phase.kind).toBe('cleared')
+  expect(campaign.run.report?.candyPerMember).toBe(1)
+  expect(campaign.profile.collection.dilan.candy).toBe(1)
+  expect(campaign.profile.collection.qilu.candy).toBe(2)
+  expect(campaign.profile.collection.xiuxiu.candy).toBe(c.profile.collection.xiuxiu.candy)
+  expect(campaign.profile.ribbons).toEqual(['dilan', 'xiuxiu'])
+  expect(campaign.profile.tickets.plus).toBe(2)
+  const saved = checkpointFor(content, scope, 1, campaign)
+  expect(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile).toEqual(campaign.profile)
 })
 it('reports hatches once through capture, reload and the market, and clears the report on departure', async () => {
   const c = wild(fresh())

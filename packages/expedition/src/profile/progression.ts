@@ -37,7 +37,9 @@ export function createDiscount(content: ExpeditionContent) {
   )
 }
 
-export type Milestone = { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[] }
+export const clearCandyPerMember = 1
+export type Milestone =
+  { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[]; team: readonly string[] }
 export function award(p: Profile, reward: Milestone): Profile {
   const tickets = { ...p.tickets }
   const discover = (profile: Profile) =>
@@ -53,7 +55,13 @@ export function award(p: Profile, reward: Milestone): Profile {
       if (!ribbons.has(key)) tickets.plus++
       ribbons.add(key)
     }
-    return discover({ ...p, clears: p.clears + 1, ribbons: [...ribbons], tickets })
+    const collection = { ...p.collection }
+    for (const key of reward.team) {
+      const entry = collection[key]
+      if (!entry) throw Error('Unknown clearing partner')
+      collection[key] = { ...entry, candy: entry.candy + clearCandyPerMember }
+    }
+    return discover({ ...p, collection, clears: p.clears + 1, ribbons: [...ribbons], tickets })
   }
   const repeat = p.defeated.includes(reward.id)
   tickets[reward.kind === 'leader' ? (repeat ? 'regular' : 'plus') : repeat ? 'plus' : 'premium']++
