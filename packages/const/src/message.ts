@@ -256,6 +256,8 @@ export interface BattleMessageData {
   }
   [BattleMessageType.PetSwitch]: {
     separated?: boolean
+    /** Empty slot. fromPet identifies the side and remains deployed. */
+    filling?: boolean
     player: playerId
     fromPet: petId
     toPet: petId

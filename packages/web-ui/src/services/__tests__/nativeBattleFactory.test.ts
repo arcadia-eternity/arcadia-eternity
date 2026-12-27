@@ -911,6 +911,7 @@ it.each(['singles', 'doubles'] as const)(
     const skill = 'test_merge'
     const result = 'test_joined'
     players[0].team[0].skills = [skill]
+    players[0].team[1].skills = ['skill_qili']
     for (const pet of players[1].team) pet.skills = ['skill_qili']
     const custom = {
       ...environment,
@@ -926,14 +927,15 @@ it.each(['singles', 'doubles'] as const)(
             sdkApi: 6 as const,
             packageId: 'test-fusion',
             source: `export function createCatalog() {
+          const partner=sdk.targets.selfTeam.where(p=>p.isAlive&&p.base.id==='pet_dilan').first()
           const guard=sdk.compileEffect({
             id:'test_guard',triggers:[sdk.EffectTrigger.OnDetermineSelections, sdk.EffectTrigger.BeforeUseSkillCheck],
-            apply:sdk.targets.sourceSkill.apply(sdk.ops.requireFusionPartner('pet_dilan',{partnerPosition:'either'})),
+            apply:sdk.targets.sourceSkill.apply(sdk.ops.requireFusionPartner(partner)),
           })
           const effect=sdk.compileEffect({
             id:'test_fuse',triggers:[sdk.EffectTrigger.SkillUseEnd],
             when:sdk.conditions.selfUsesSkill,
-            apply:sdk.targets.ownerPet.apply(sdk.ops.fuse('pet_dilan',(first,second)=>({
+            apply:sdk.targets.ownerPet.apply(sdk.ops.fuse(partner,(first,second)=>({
               species:'test_joined',skills:['skill_paida'],currentHp:first.level+second.level,marks:['test_split'],
             }))),
           })
@@ -1001,7 +1003,7 @@ it.each(['singles', 'doubles'] as const)(
     await system.ready()
     const team = (await system.getState(undefined, true)).players[0].team!
     const commands = format === 'doubles' ? [...players, players[1]] : players
-    for (const player of commands) {
+    for (const player of format === 'doubles' ? [players[0], ...commands] : commands) {
       const actions = await system.getAvailableSelection(player.id as playerId)
       const move = actions.find(choice => choice.type === 'use-skill')
       expect(move).toBeDefined()

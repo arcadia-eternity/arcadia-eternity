@@ -191,6 +191,11 @@ export function useBattleLogFormatter() {
       case BattleMessageType.PetSwitch: {
         const data = msg.data as { player: string; fromPet: string; toPet: string; currentHp: number }
         const joined = battleStore.getPetById(msg.data.toPet)
+        if (msg.data.filling) {
+          summary = getPetName(msg.data.toPet) + '补位'
+          content = playerName(data.player) + ' 的' + summary
+          break
+        }
         if (msg.data.separated) {
           summary = '解体后由' + getPetName(msg.data.toPet) + '出战'
           content = playerName(data.player) + ' 的精灵' + summary + '（剩余 HP ' + data.currentHp + '）'

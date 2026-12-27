@@ -144,8 +144,11 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       // A paid switch is scheduled as this player's action in TurnPhase.
       for (const choice of [player.doubles?.firstSelection, player.selection]) {
         if ((!combined && choice?.type === 'switch-pet') || choice?.type === 'switch-skill') {
-          const outgoing =
-            choice.type === 'switch-pet' && choice.actor ? battle.getPetByID(choice.actor) : player.activePet
+          const outgoing = player.isFillingVacancy
+            ? null
+            : choice.type === 'switch-pet' && choice.actor
+              ? battle.getPetByID(choice.actor)
+              : player.activePet
           const incoming = battle.getPetByID(choice.pet)
           battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(battle, player, incoming, outgoing)))
           if (battle.victor) return

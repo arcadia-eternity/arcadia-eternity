@@ -1012,7 +1012,11 @@ it('settles a temporary fusion to its original members and credits its initiator
         triggers: [sdk.EffectTrigger.SkillUseEnd],
         when: effectAuthoring.conditions.selfUsesSkill,
         apply: effectAuthoring.targets.ownerPet.apply(
-          effectAuthoring.ops.fuse(other.species, form, { skills: ['skill_shuipao'] }),
+          effectAuthoring.ops.fuse(
+            effectAuthoring.targets.selfTeam.where(p => p.id === other.id && p.isAlive).first(),
+            form,
+            { skills: ['skill_shuipao'] },
+          ),
         ),
       })
       return { ...base, effects: new Map([...base.effects, [join.id, join] as const]) }

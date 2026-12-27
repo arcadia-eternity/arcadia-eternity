@@ -93,6 +93,7 @@ export class TurnContext extends Context {
   public readonly contexts: Context[] = []
   public contextQueue: Context[] = []
   public readonly appledContexts: Context[] = []
+  declare fusionParticipants?: Set<Pet>
 
   constructor(public readonly parent: Battle) {
     super(parent)
@@ -201,7 +202,6 @@ export class UseSkillContext extends Context {
     return this.resolvedTargets?.hit
   }
 
-  declare fieldPlan?: import('./fusion').FieldPlan
   declare pendingFusion?: import('./fusion').FusionRequest
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
@@ -286,7 +286,7 @@ export class UseSkillContext extends Context {
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
     // An explicit target may have joined its teammate since the action was locked.
     const joined = intended.frozenBy && this.battle.petMap.get(intended.frozenBy)
-    const recipient = joined && joined.fusionData?.field ? joined : intended
+    const recipient = joined?.isActive() ? joined : intended
     const selfStatus =
       this.category === Category.Status && this.skill.target === AttackTargetOpinion.self && recipient === this.pet
     let hit: Pet | undefined = recipient
@@ -449,7 +449,7 @@ export class SwitchPetContext extends Context {
     public readonly parent: TurnContext | Battle,
     public origin: Player,
     public switchInPet: Pet,
-    outgoing = origin.activePet,
+    outgoing: Pet | null = origin.activePet,
   ) {
     super(parent)
     this.battle = parent.battle!

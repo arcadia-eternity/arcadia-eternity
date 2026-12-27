@@ -1,20 +1,5 @@
-import type {
-  FusionOptions,
-  FusionBuilder,
-  FusionGuard,
-  FusionPartnerOptions,
-  SeparationOptions,
-  SeparationBuilder,
-} from '../../fusion'
-export type {
-  FusionView,
-  FusionOptions,
-  FusionBuilder,
-  FusionGuard,
-  FusionPartnerOptions,
-  SeparationOptions,
-  SeparationBuilder,
-} from '../../fusion'
+import type { FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
+export type { FusionView, FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
 import type { EffectStateDefinition, EffectStateValues } from '../effect-state'
 type EffectStateKind = keyof EffectStateValues
 import type { DeferredDamageOptions } from '../../phase/skill'
@@ -558,15 +543,12 @@ export declare const ops: {
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
   /** Disable a fusion-only skill while no eligible partner is available. */
   readonly requireFusionPartner: (
-    partner: StringInput,
-    options?: FusionGuard,
+    partner: Value<Pet, Presence>,
   ) => Operator<SkillInstance, EffectTrigger.OnDetermineSelections | EffectTrigger.BeforeUseSkillCheck>
-  /** Fuse with a living reserve or a deployed teammate. Skill triggers commit after SkillUseEnd. */
+  /** Fuse a deployed pet with a living teammate selected by the effect. Skill triggers commit after SkillUseEnd. */
   readonly fuse: (
-    partner: StringInput,
-    ...result:
-      | [species: string, options: FusionOptions, partnerOptions?: FusionPartnerOptions]
-      | [build: FusionBuilder, partnerOptions?: FusionPartnerOptions]
+    partner: Value<Pet, Presence>,
+    ...result: [species: string, options: FusionOptions] | [build: FusionBuilder]
   ) => Operator<Pet>
   /** Restore the original pets, optionally choosing HP, retained marks, stages and field occupant. */
   readonly separate: (options?: SeparationOptions | SeparationBuilder) => Operator<Pet>

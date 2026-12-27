@@ -1,4 +1,4 @@
-import { canSwitchOut, completeSeparation } from '../fusion'
+import { completeSeparation } from '../fusion'
 import { changeRage } from './rage'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
@@ -17,12 +17,12 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     const player = context.origin
 
     // Check if new pet is available
-    const oldPet = context.switchOutPet ?? player.activePet
-    if (!canSwitchOut(oldPet) || (oldPet === player.doubles?.ally && oldPet.isAlive)) return
+    const oldPet = context.switchOutPet
+    if (oldPet === player.doubles?.ally && oldPet.isAlive) return
     if (
       !player.team.includes(context.switchInPet) ||
       !context.switchInPet.isAlive ||
-      !player.fieldPets.includes(oldPet)
+      (oldPet ? !player.fieldPets.includes(oldPet) : !player.isFillingVacancy)
     ) {
       this.battle.emitMessage(BattleMessageType.Error, {
         message: `${context.switchInPet.name} 无法出战！`,
@@ -39,19 +39,15 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     context.switchInPet.appeared = true
 
     // Apply switch out effects
-    battle.applyEffects(context, EffectTrigger.OnSwitchOut)
-    battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
+    if (oldPet) {
+      battle.applyEffects(context, EffectTrigger.OnSwitchOut)
+      battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
+    }
 
     // Apply switch in effects
-    const field = oldPet.fusionData?.field
-    if (field && (context.pendingSeparation || oldPet.isAlive)) {
-      completeSeparation(context.pendingSeparation ?? { joined: oldPet, options: {} }, context.switchInPet)
-      delete context.pendingSeparation
-    } else if (player.doubles) {
+    if (player.doubles) {
       const slots = player.doubles.slots
-      slots[field?.primary ?? slots.indexOf(oldPet)] = context.switchInPet
-      // After a KO the remaining position can be filled in the next replacement window.
-      if (field) delete oldPet.fusionData!.field
+      slots[slots.indexOf(oldPet)] = context.switchInPet
     }
     if (player.activePet === oldPet) player.activePet = context.switchInPet
 
@@ -63,7 +59,8 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     // Emit switch message
     battle.emitMessage(BattleMessageType.PetSwitch, {
       player: player.id,
-      fromPet: oldPet.id,
+      fromPet: oldPet?.id ?? player.activePet.id,
+      ...(!oldPet && { filling: true }),
       toPet: context.switchInPet.id,
       currentHp: context.switchInPet.currentHp,
     })

@@ -372,7 +372,8 @@ export class ConsoleUI {
         const fromPetName = this.getPetNameById(d.fromPet)
         const toPetName = this.getPetNameById(d.toPet)
         const playerName = this.getPlayerNameById(d.player)
-        console.log(`🔄 ${playerName} 更换精灵：${fromPetName} → ${toPetName}`)
+        if (d.filling) console.log(`🔄 ${playerName} 的${toPetName}补位`)
+        else console.log(`🔄 ${playerName} 更换精灵：${fromPetName} → ${toPetName}`)
         console.log(`   ${toPetName} 剩余HP: ${d.currentHp}`)
         break
       }

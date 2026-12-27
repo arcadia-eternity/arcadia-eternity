@@ -1,4 +1,4 @@
-import { completeFusion, fieldPartner } from '../fusion'
+import { completeFusion } from '../fusion'
 import { changeRage } from './rage'
 import { addMark } from './AddMarkPhase'
 import { z } from 'zod'
@@ -49,9 +49,6 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     context.updateActualTarget()
     battle.applyEffects(context, EffectTrigger.BeforeUseSkillCheck)
 
-    const plan = context.fieldPlan
-    const partner = plan && fieldPartner(context.pet, plan)
-    if (plan && !partner) context.available = false
     // Check if skill can be used
     if (context.pet.currentHp <= 0 || !context.pet.isAlive || !context.available || !context.actualTarget) {
       promoteSurvivors(battle)
@@ -100,11 +97,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     context.landedHitCount = 0
     try {
       // Consume rage
-      if (!context.triggered?.freeRage) {
-        changeRage(new RageContext(context, context.pet, 'skill', 'reduce', rage))
-        if (partner && plan?.partnerRageCost)
-          changeRage(new RageContext(context, partner, 'skill', 'reduce', plan.partnerRageCost))
-      }
+      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.pet, 'skill', 'reduce', rage))
 
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)

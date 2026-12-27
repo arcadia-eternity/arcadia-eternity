@@ -1,4 +1,3 @@
-import { jointAction } from '../fusion'
 import { changeRage } from './rage'
 import { EffectTrigger, BattleMessageType, type PlayerSelection } from '@arcadia-eternity/const'
 import { ContextPhase, InteractivePhase, PhaseState } from './base'
@@ -69,7 +68,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     const pets = player.activePets
     // A team action consumes the rear pet's window too. Tick its action clocks as
     // for an ordinary wait without recording a second input or preparing a second phase.
-    if ((player.selection?.type === 'action' || jointAction(player, player.selection)) && pets.length === 2 && !first)
+    if (player.selection?.type === 'action' && pets.length === 2)
       choices.push({ type: 'do-nothing', player: player.id, actor: pets[1].id })
     if (choices.length !== pets.length) throw new Error('Expected one choice per active pet')
     for (const [index, pet] of pets.entries()) {
@@ -101,7 +100,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     for (const { player, pet, phase } of scheduled) {
       if (battle.victor) return
       // Turn-start effects may have replaced the actor after the schedule was built.
-      if (battle.fusion && !player.team.includes(pet)) {
+      if (battle.fusion && (context.fusionParticipants?.has(pet) || !player.team.includes(pet))) {
         if (phase) context.contextQueue.pop()
         continue
       }
@@ -193,10 +192,7 @@ function prepareAction(turn: TurnContext, player: Player, pet: Pet, choice: Play
   switch (choice.type) {
     case 'use-skill': {
       const skill = turn.battle.getSkillByID(choice.skill)
-      const event = new UseSkillContext(turn, player, pet, skill.target, skill)
-      const plan = player.doubles?.fusionPartners?.get(skill.id)
-      if (typeof plan === 'object') event.fieldPlan = plan
-      return new SkillPhase(event)
+      return new SkillPhase(new UseSkillContext(turn, player, pet, skill.target, skill))
     }
     case 'switch-pet':
       return new SwitchPetPhase(new SwitchPetContext(turn, player, turn.battle.getPetByID(choice.pet), pet))
@@ -234,17 +230,7 @@ function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {
   const priorityA = first?.priority ?? 0
   const priorityB = second?.priority ?? 0
   if (priorityA !== priorityB) return priorityA > priorityB ? -1 : 1
-  return actionSpeed(b) - actionSpeed(a)
-}
-
-function actionSpeed(window: ScheduledWindow) {
-  const event = window.phase?.event
-  const speed = window.pet.actualStat.spe
-  if (event instanceof UseSkillContext && event.fieldPlan?.speed === 'slower') {
-    const partner = window.player.battle?.petMap.get(event.fieldPlan.partner)
-    if (partner) return Math.min(speed, partner.actualStat.spe)
-  }
-  return speed
+  return (second?.pet ?? b.pet).actualStat.spe - (first?.pet ?? a.pet).actualStat.spe
 }
 
 function nextTurn(battle: Battle): number {

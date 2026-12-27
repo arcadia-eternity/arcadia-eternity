@@ -255,7 +255,11 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     const execution = runningExecution
     assertExecution(execution)
     const doubles = !!currentPlayer.value?.activePets
-    const oldPetSprite = doubles ? (fighters.get(petSwitchMessage.data.fromPet) ?? null) : petSprites.value[side]
+    const oldPetSprite = petSwitchMessage.data.filling
+      ? null
+      : doubles
+        ? (fighters.get(petSwitchMessage.data.fromPet) ?? null)
+        : petSprites.value[side]
     const battleViewWidth = 1600 // 固定的战斗视图宽度
     const isLeft = side === 'left'
     const offScreenX = isLeft ? -battleViewWidth / 2 - 100 : battleViewWidth / 2 + 100

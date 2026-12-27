@@ -4,7 +4,7 @@ import { SwitchPetContext, AddMarkContext, EffectContext } from '../../src/engin
 import { addMark } from '../../src/engine/phase/AddMarkPhase'
 import { CreateStatStageMark } from '../../src/engine/mark'
 import { StatTypeWithoutHp } from '@arcadia-eternity/const'
-import type { FusionOptions, FusionBuilder, FusionGuard } from '../../src/engine/content/authoring/contracts'
+import type { FusionOptions, FusionBuilder } from '../../src/engine/content/authoring/contracts'
 import { defineEffects } from '../../src/engine/content/authoring/define-effects'
 import { ops, targets, conditions } from '../../src/engine/content/authoring/runtime'
 import { DetermineSelectionsPhase } from '../../src/engine/phase/selection'
@@ -36,10 +36,16 @@ function makeCatalog(
   input: ReturnType<typeof data>,
   revision: string,
   options: Options = defaults,
-  guard?: FusionGuard,
+  partner = targets.ownerPet
+    .flatMap(actor => {
+      const species = actor.base.id === 'alpha' ? 'beta' : 'alpha'
+      return (
+        actor.owner?.team.filter(p => p.isAlive && p.base.id === species && !actor.owner?.activePets.includes(p)) ?? []
+      )
+    })
+    .first(),
 ) {
   return createContentCatalog(input, revision, () => {
-    const partner = targets.ownerPet.select(p => (p.base.id === 'alpha' ? 'beta' : 'alpha')).first()
     const join = typeof options === 'function' ? ops.fuse(partner, options) : ops.fuse(partner, 'joined', options)
     const effects = defineEffects({
       split_rage: {
@@ -90,15 +96,11 @@ function makeCatalog(
       },
       check_partner: {
         triggers: [EffectTrigger.OnDetermineSelections, EffectTrigger.BeforeUseSkillCheck],
-        apply: targets.sourceSkill.apply(ops.requireFusionPartner(partner, guard)),
+        apply: targets.sourceSkill.apply(ops.requireFusionPartner(partner)),
       },
       join_at_end: {
         triggers: [EffectTrigger.TurnEnd],
-        apply: targets.ownerPet.apply(
-          typeof options === 'function'
-            ? ops.fuse(partner, options, { partnerPosition: guard?.partnerPosition })
-            : ops.fuse(partner, 'joined', options, { partnerPosition: guard?.partnerPosition }),
-        ),
+        apply: targets.ownerPet.apply(join),
       },
       join: {
         triggers: [EffectTrigger.SkillUseEnd],
@@ -336,7 +338,7 @@ it('未配置期限和锁定时可以换下，合体生命按双方总量折算'
   expect(a.getAvailableSwitch().map(s => s.pet)).toEqual([a.team[1].id])
 })
 
-it('双打只消耗后备，同一只后备不能被两位出战者同时选择', () => {
+it('效果限定后备时排除出战者，同一只后备不能被重复选择', () => {
   const catalog = makeCatalog(data(), 'doubles/fusion')
   const [a, b] = catalog.parsePlayers([
     { name: 'A', team: ['alpha', 'alpha', 'beta'].map(pet) },
@@ -357,7 +359,7 @@ it('双打只消耗后备，同一只后备不能被两位出战者同时选择'
   b.doubles!.firstSelection = { type: 'do-nothing', player: b.id, actor: b.team[0].id }
   b.selection = { type: 'do-nothing', player: b.id, actor: b.team[1].id }
   executeTurnOperation(new TurnContext(battle), battle)
-  expect(a.doubles!.slots[0].fusion?.members).toEqual([first.id, reserve.id])
+  expect(a.doubles!.slots[0]!.fusion?.members).toEqual([first.id, reserve.id])
   expect(a.doubles!.slots[1]).toBe(second)
   expect(a.team).toHaveLength(2)
 })
@@ -385,8 +387,8 @@ it('只读索引和运行目录拒绝非法属性，合体结果不可直接上�
     expect(() => makeCatalog(invalid, 'invalid')).toThrow()
   }
   expect(() => setup(undefined, ['joined'])).toThrow(/只能在战斗中/)
-  expect(() => ops.fuse('beta', 'joined', { skills: [] })).toThrow()
-  expect(() => ops.fuse('beta', 'joined', { skills: ['spark', 'spark'] })).toThrow()
+  expect(() => ops.fuse(targets.selfTeam.first(), 'joined', { skills: [] })).toThrow()
+  expect(() => ops.fuse(targets.selfTeam.first(), 'joined', { skills: ['spark', 'spark'] })).toThrow()
 })
 
 it('特性可以在回合结束独立触发合体，双方都不使用技能', () => {
@@ -609,7 +611,17 @@ it('换下时解体不占用新出战位置，未指定策略时恢复冻结状�
 })
 
 it('双打两组合体分别解体，恢复原顺序且不影响另一格', () => {
-  const catalog = makeCatalog(data(), 'double-pairs', { skills: ['spark'], marks: ['prevent'] })
+  const catalog = makeCatalog(
+    data(),
+    'double-pairs',
+    { skills: ['spark'], marks: ['prevent'] },
+    targets.ownerPet
+      .flatMap(actor => {
+        const partners = actor.owner?.team.filter(p => p.base.id === 'beta') ?? []
+        return actor.owner?.team[0] === actor ? partners.slice(-1) : partners
+      })
+      .first(),
+  )
   const [a, b] = catalog.parsePlayers([
     { name: 'A', team: ['alpha', 'alpha', 'beta', 'beta'].map(pet) },
     { name: 'B', team: ['alpha', 'beta'].map(pet) },
@@ -623,9 +635,10 @@ it('双打两组合体分别解体，恢复原顺序且不影响另一格', () =
   b.doubles!.firstSelection = { type: 'do-nothing', player: b.id, actor: b.team[0].id }
   b.selection = { type: 'do-nothing', player: b.id, actor: b.team[1].id }
   executeTurnOperation(new TurnContext(battle), battle)
-  const [left, right] = a.doubles!.slots
+  const [left, right] = a.doubles!.slots.map(p => p!)
   const ids = original.map(p => p.id)
-  expect([...left.fusion!.members, ...right.fusion!.members].sort()).toEqual([...ids].sort())
+  expect(left.fusion?.members).toEqual([ids[0], ids[3]])
+  expect(right.fusion?.members).toEqual([ids[1], ids[2]])
   const source = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, b.activePet.skills[0])
   // A stale reference to a frozen member cannot execute it.
   const hp = original[0].currentHp
@@ -637,21 +650,15 @@ it('双打两组合体分别解体，恢复原顺序且不影响另一格', () =
   setEffectHp(source, right, 0)
   expect(a.team.map(p => p.id)).toEqual(ids)
   expect(a.team.map(p => p.currentHp)).toEqual([1, 1, 1, 1])
-  expect(a.doubles!.slots.map(p => p.id)).toEqual(ids.slice(0, 2))
+  expect(a.doubles!.slots.map(p => p?.id)).toEqual(ids.slice(0, 2))
 })
 
-function fieldGame(
-  options: Options = { skills: ['spark', 'wait'] },
-  guard: FusionGuard = {},
-  team = ['alpha', 'beta'],
-  input = data(),
-) {
-  const catalog = makeCatalog(input, 'field', options, { partnerPosition: 'field', ...guard })
+function fieldGame(options: Options = { skills: ['spark', 'wait'] }, team = ['alpha', 'beta'], input = data()) {
+  const partner = targets.ownerPet
+    .flatMap(actor => actor.owner?.activePets.filter(p => p.id !== actor.id && p.base.id !== actor.base.id) ?? [])
+    .first()
+  const catalog = makeCatalog(input, 'field', options, partner)
   const members = team.map(pet)
-  if (guard.speed === 'slower') {
-    members[0].ivs = { ...stats, spe: 30 }
-    members[1].level = 90
-  }
   const [a, b] = catalog.parsePlayers([
     { name: 'A', team: members },
     { name: 'B', team: [pet('alpha'), pet('alpha')] },
@@ -687,24 +694,29 @@ async function reply(battle: Battle, move = 'wait') {
   await battle.waitForInputReady()
 }
 
-it('场上合体占两个站位，只收一个指令；中途存档重放保留怒气、选项和行动日志', async () => {
-  const { battle, catalog, a } = fieldGame(
-    (first, second) => ({ species: 'joined', skills: ['wait'], rage: first.rage + second.rage, marks: ['split'] }),
-    { partnerRageCost: 10 },
-  )
+it('场上合体只占一格，无后备时单独行动，选招和合体后的快照均能恢复', async () => {
+  const { battle, catalog, a } = fieldGame((first, second) => ({
+    species: 'joined',
+    skills: ['wait'],
+    rage: first.rage + second.rage,
+    marks: ['split'],
+  }))
   await openField(battle)
   const original = a.team.map(p => p.id)
   play(a, 'merge')
-  expect(battle.getAvailableSelection(a.id)).toEqual([])
+  expect(a.selectionPet).toBe(a.team[1])
   const partial = JSON.parse(JSON.stringify(catalog.snapshot(battle)))
+  const partnerSkill = a.team[1].skills[1]
+  play(a, 'spark')
   await reply(battle)
+  expect(partnerSkill.appeared).toBe(false)
   const joined = a.activePet
   expect(a.team).toHaveLength(1)
-  expect(a.doubles!.slots.map(p => p.id)).toEqual([joined.id, joined.id])
+  expect(a.doubles!.slots.map(p => p?.id)).toEqual([joined.id, undefined])
   expect(a.activePets).toEqual([joined])
   expect(a.fieldPets).toEqual([joined])
   expect(a.replacementPets).toEqual([])
-  expect(joined.currentRage).toBe(20 + 15 + 20 - 10 + 15)
+  expect(joined.currentRage).toBe(20 + 15 + 20 + 15)
   expect(battle.getState().players[0].activePets).toHaveLength(1)
   const expected = battle.getState()
   const log = battle.getActionLog()
@@ -713,7 +725,7 @@ it('场上合体占两个站位，只收一个指令；中途存档重放保留�
   const replay = catalog.restore(partial)
   battles.push(replay)
   await openField(replay)
-  expect(replay.getAvailableSelection(a.id)).toEqual([])
+  play(replay.playerA, 'spark')
   await reply(replay)
   expect(replay.getState()).toEqual(expected)
   expect(replay.getActionLog()).toEqual(log)
@@ -726,16 +738,16 @@ it('场上合体占两个站位，只收一个指令；中途存档重放保留�
   play(side)
   expect(restored.getAvailableSelection(a.id)).toEqual([])
   await reply(restored)
-  expect(side.activePet.currentRage).toBe(75)
+  expect(side.activePet.currentRage).toBe(85)
   play(side)
   await reply(restored)
-  expect(side.doubles!.slots.map(p => p.id)).toEqual(original)
+  expect(side.doubles!.slots.map(p => p?.id)).toEqual(original)
   expect(side.activePet.id).toBe(original[1])
-  expect(side.doubles!.slots.map(p => p.currentRage)).toEqual([50, 25])
+  expect(side.doubles!.slots.map(p => p?.currentRage)).toEqual([35 + 15, 20 + 15])
   expect(side.decisionPets).toHaveLength(2)
 })
-it('有后备时锁位不补位，后手立即打中新实体，致命伤解体恢复双打', async () => {
-  const { battle, a } = fieldGame({ skills: ['wait'], marks: ['prevent'] }, {}, ['alpha', 'beta', 'alpha'])
+it('后手立即打中新实体，致命伤解体恢复双打', async () => {
+  const { battle, a } = fieldGame({ skills: ['wait'], marks: ['prevent'] })
   await openField(battle)
   const ids = a.team.map(p => p.id)
   const attacker = battle.playerB.activePet
@@ -747,6 +759,7 @@ it('有后备时锁位不补位，后手立即打中新实体，致命伤解体�
     return event
   })
   play(a, 'merge')
+  play(a)
   await reply(battle, 'spark')
   for (const event of targeted) {
     event.updateActualTarget()
@@ -765,27 +778,84 @@ it('有后备时锁位不补位，后手立即打中新实体，致命伤解体�
   expect(a.team.map(p => p.id)).toEqual(ids)
   expect(a.activePets.map(p => p.currentHp)).toEqual([1, 1])
 })
-it('共同出手不能追加为副手行动，搭档怒气不足不可用', async () => {
-  const { a, battle } = fieldGame(undefined, { partnerRageCost: 21 })
+it('空位正常补入后备，恢复补位快照后解体不挤走队友', async () => {
+  const { a, battle, catalog } = fieldGame({ skills: ['wait'], marks: ['split', 'leave'] }, ['alpha', 'beta', 'beta'])
   await openField(battle)
-  expect(a.canSelect(a.getAvailableSkills()[0])).toBe(false)
-  play(a)
-  expect(
-    battle.getAvailableSelection(a.id).some(s => s.type === 'use-skill' && s.skill === a.team[1].skills[0].id),
-  ).toBe(false)
+  const [actor, partner, bench] = a.team
+  play(a, 'merge')
   play(a)
   await reply(battle)
-  expect(a.canSelect(a.getAvailableSkills()[0])).toBe(true)
-  play(a)
-  expect(
-    battle.getAvailableSelection(a.id).some(s => s.type === 'use-skill' && s.skill === a.team[1].skills[0].id),
-  ).toBe(false)
+  expect(battle.currentPhase).toBe(BattlePhase.SwitchPhase)
+  expect(a.activePet.fusion?.members).toEqual([actor.id, partner.id])
+  const saved = JSON.parse(JSON.stringify(catalog.snapshot(battle)))
+  await battle.cleanup()
+  const restored = catalog.restore(saved)
+  battles.push(restored)
+  await openField(restored)
+  const side = restored.playerA
+  const joined = side.activePet
+  const rage = joined.currentRage
+  const choices = restored.getAvailableSelection(side.id)
+  expect(choices).toMatchObject([{ type: 'switch-pet', pet: bench.id }, { type: 'surrender' }])
+  const entries: unknown[] = []
+  restored.registerListener(message => {
+    if (message.type === BattleMessageType.PetSwitch) entries.push(message.data)
+  })
+  expect(restored.setSelection(choices[0])).toBe(true)
+  await restored.waitForInputReady()
+  expect(entries).toMatchObject([{ filling: true, toPet: bench.id, fromPet: joined.id }])
+  expect(side.activePets.map(p => p.id)).toEqual([joined.id, bench.id])
+  expect(joined.currentRage).toBe(rage + 15)
+  for (let round = 0; round < 2; round++) {
+    play(side)
+    play(side)
+    await reply(restored)
+  }
+  expect(side.doubles!.slots.map(p => p?.id)).toEqual([partner.id, bench.id])
+  expect(side.getAvailableSwitch().map(s => s.pet)).toEqual([actor.id])
 })
+it('补位后可正常换下，换下效果解体时两只素材都回到后备', async () => {
+  const { a, battle } = fieldGame({ skills: ['wait'], marks: ['leave'] }, ['alpha', 'beta', 'alpha', 'beta'])
+  const [first, second, fill, substitute] = a.team
+  await openField(battle)
+  play(a, 'merge')
+  play(a)
+  await reply(battle)
+  const choose = (id: string) => {
+    const change = battle.getAvailableSelection(a.id).find(s => s.type === 'switch-pet' && s.pet === id)
+    expect(battle.setSelection(change!)).toBe(true)
+  }
+  choose(fill.id)
+  await battle.waitForInputReady()
+  expect(a.activePet.fusion?.members).toEqual([first.id, second.id])
+  choose(substitute.id)
+  play(a)
+  await reply(battle)
+  expect(a.doubles!.slots.map(p => p?.id)).toEqual([substitute.id, fill.id])
+  expect(a.getAvailableSwitch().map(s => s.pet)).toEqual([first.id, second.id])
+})
+
+it('同一回合合体又解体，不重新执行搭档原来的指令', async () => {
+  const input = data()
+  Object.assign(input.skills[2], { priority: -1 })
+  const { a, battle } = fieldGame({ skills: ['wait'], currentHp: 1, marks: ['prevent'] }, ['alpha', 'beta'], input)
+  const [first, second] = a.team
+  await openField(battle)
+  play(a, 'merge')
+  play(a, 'quake')
+  play(battle.playerB, 'spark')
+  play(battle.playerB)
+  await battle.waitForInputReady()
+  expect(a.activePets.map(p => p.id)).toEqual([first.id, second.id])
+  expect(second.skills[2].appeared).toBe(false)
+})
+
 it('合体倒下不解体时两格都能依次补位', async () => {
-  const { a, battle } = fieldGame({ skills: ['wait'], currentHp: 1 }, {}, ['alpha', 'beta', 'alpha', 'beta'])
+  const { a, battle } = fieldGame({ skills: ['wait'], currentHp: 1 }, ['alpha', 'beta', 'alpha', 'beta'])
   await openField(battle)
   const ids = a.team.slice(2).map(p => p.id)
   play(a, 'merge')
+  play(a)
   await reply(battle, 'spark')
   for (const id of ids) {
     expect(battle.currentPhase).toBe(BattlePhase.SwitchPhase)
@@ -796,33 +866,22 @@ it('合体倒下不解体时两格都能依次补位', async () => {
   expect(a.activePets.map(p => p.id).sort()).toEqual(ids.sort())
   expect(battle.currentPhase).toBe(BattlePhase.SelectionPhase)
 })
-it('可配置只消耗发起者行动，由副手发起，再换下解体', async () => {
-  const { a, battle } = fieldGame({ skills: ['wait'], switchOut: 'separate' }, { action: 'actor' }, [
-    'alpha',
-    'beta',
-    'alpha',
-  ])
+it('副手发起时保留搭档先前的行动，合体使用副手位置', async () => {
+  const input = data()
+  Object.assign(input.skills[0], { priority: -1 })
+  const { a, battle } = fieldGame(undefined, ['alpha', 'beta'], input)
   await openField(battle)
-  const [first, second, bench] = a.team
-  play(a)
+  const [first, second] = a.team
+  play(a, 'spark')
   play(a, 'merge')
   await reply(battle)
+  expect(first.skills[1].appeared).toBe(true)
   expect(a.activePet.fusion?.members).toEqual([second.id, first.id])
-  expect(a.activePet.fusionData?.field?.primary).toBe(1)
-  const action = battle.getAvailableSelection(a.id).find(s => s.type === 'switch-pet' && s.pet === bench.id)!
-  expect(battle.setSelection(action)).toBe(true)
-  await reply(battle)
-  expect(a.activePet).toBe(bench)
-  expect(a.doubles!.slots.map(p => p.id)).toEqual([first.id, bench.id])
-  expect(a.team.map(p => p.id)).toEqual([first.id, second.id, bench.id])
+  expect(a.doubles!.slots).toEqual([null, a.activePet])
 })
 
-it.each(['ko', 'switch', 'rage'])('出手前搭档失效，不改用同种后备，不扣怒、不攻击 %s', reason => {
-  const { a, b, battle } = fieldGame(undefined, { partnerPosition: 'either', partnerRageCost: 10 }, [
-    'alpha',
-    'beta',
-    'beta',
-  ])
+it.each(['ko', 'switch'])('出手前搭档失效，不改用同种后备，不扣怒、不攻击 %s', reason => {
+  const { a, b, battle } = fieldGame(undefined, ['alpha', 'beta', 'beta'])
   start(battle)
   const [actor, partner] = a.team
   const hp = b.activePet.currentHp
@@ -835,56 +894,19 @@ it.each(['ko', 'switch', 'rage'])('出手前搭档失效，不改用同种后备
   } else if (reason === 'switch') {
     const change = new SwitchPetContext(new TurnContext(battle), a, a.team[2], partner)
     expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
-  } else partner.currentRage = 1
+    a.doubles!.firstSelection = a.selection
+    a.selection = { type: 'do-nothing', player: a.id, actor: a.team[2].id }
+  }
   executeTurnOperation(new TurnContext(battle), battle)
   expect(a.activePet).toBe(actor)
   expect(actor.currentRage).toBe(20)
   expect(b.activePet.currentHp).toBe(hp)
 })
-it('双方共同出手可选较慢一方速度，且保留发起技能自身费用', async () => {
-  const source = data()
-  Object.assign(source.skills[0], { priority: 0, rage: 10 })
-  const { a, battle } = fieldGame(
-    { skills: ['wait'] },
-    { speed: 'slower', partnerRageCost: 15 },
-    ['beta', 'alpha'],
-    source,
-  )
-  const actions: string[] = []
-  battle.registerListener(m => {
-    if (m.type === BattleMessageType.SkillUse) actions.push(m.data.user)
-  })
-  await openField(battle)
-  const [actor, partner] = a.team
-  // The two opponents still act before the stronger attack when the partner is slower.
-  const { playerB } = battle
-  play(a, 'merge')
-  await reply(battle)
-  expect(actions).toHaveLength(3)
-  expect(actions).not.toContain(partner.id)
-  expect(actions.at(-1)).toBe(actor.id)
-  expect(actions.slice(0, 2).sort()).toEqual(playerB.team.map(p => p.id).sort())
-  expect(a.activePet.fusionData?.field?.rage).toEqual([25, 5])
-})
-it('场上找不到搭档时 either 使用后备并保留副手指令', async () => {
-  const { a, battle } = fieldGame(undefined, { partnerPosition: 'either' }, ['alpha', 'alpha', 'beta'])
-  await openField(battle)
-  const [first, second, reserve] = a.team
-  play(a, 'merge')
-  expect(a.selectionPet).toBe(second)
-  play(a)
-  await reply(battle)
-  expect(a.doubles!.slots[0].fusion?.members).toEqual([first.id, reserve.id])
-  expect(a.doubles!.slots[1]).toBe(second)
-  expect(a.activePets).toHaveLength(2)
-})
-
 it('双打特性可以直接找场上搭档，解体回调可按各自怒气上限重新分配', async () => {
   const input = data()
   Object.assign(input.marks[0], { effect: ['join_at_end'] })
   const { battle, a } = fieldGame(
     { skills: ['wait'], marks: ['split_rage'], rage: 40, ability: null },
-    {},
     ['alpha', 'beta'],
     input,
   )
@@ -896,5 +918,5 @@ it('双打特性可以直接找场上搭档，解体回调可按各自怒气上�
   expect(a.currentRage).toBe(55)
   play(a)
   await reply(battle)
-  expect(a.doubles!.slots.map(p => p.currentRage)).toEqual([69, 37])
+  expect(a.doubles!.slots.map(p => p?.currentRage)).toEqual([69, 37])
 })

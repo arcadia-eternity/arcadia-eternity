@@ -5,10 +5,8 @@ import {
   EffectTrigger,
   maxEquippedSkills,
   type petId,
-  type PlayerSelection,
 } from '@arcadia-eternity/const'
-import { AddMarkContext, SwitchPetContext, type EffectContext } from './context'
-import type { Player } from './player'
+import { AddMarkContext, SwitchPetContext, type EffectContext, type TurnContext } from './context'
 import { Pet } from './pet'
 import { StatLevelMarkInstanceImpl, type BaseMark } from './mark'
 import { rearmMarkClock } from './markClock'
@@ -23,30 +21,14 @@ const form = z.strictObject({
   element: id.optional(),
   elements: dualElementsSchema.optional(),
 })
-export const partnerOptions = z.strictObject({
-  partnerPosition: z.enum(['reserve', 'field', 'either']).optional(),
+const resources = z.strictObject({ rage: stat, maxRage: stat, deployed: z.boolean() })
+function captureResources(pet: Pet) {
+  return { rage: pet.currentRage, maxRage: pet.maxRage, deployed: pet.isActive() }
+}
+export const fusionData = form.extend({
+  order: z.array(id).min(2),
+  resources: z.tuple([resources, resources]),
 })
-export const fusionGuard = partnerOptions.extend({
-  action: z.enum(['both', 'actor']).optional(),
-  speed: z.enum(['slower', 'actor']).optional(),
-  partnerRageCost: stat.optional(),
-})
-export type FusionGuard = z.input<typeof fusionGuard>
-export type FusionPartnerOptions = z.input<typeof partnerOptions>
-export const fieldPlan = z.strictObject({
-  partner: id,
-  action: z.enum(['both', 'actor']),
-  speed: z.enum(['slower', 'actor']),
-  partnerRageCost: stat,
-})
-export type FieldPlan = z.output<typeof fieldPlan>
-const occupied = z.strictObject({
-  primary: z.union([z.literal(0), z.literal(1)]),
-  rage: z.tuple([stat, stat]),
-  maxRage: z.tuple([stat, stat]),
-  switchOut: z.enum(['locked', 'separate']),
-})
-export const fusionData = form.extend({ order: z.array(id).min(2), field: occupied.optional() })
 export type FusionData = z.output<typeof fusionData>
 export const fixedFusionOptions = form.extend({
   skills: z
@@ -58,13 +40,12 @@ export const fixedFusionOptions = form.extend({
   emblem: id.nullable().optional(),
   marks: z.array(id).optional(),
   maxHp: z.int().positive().optional(),
-  currentHp: z.int().positive().optional(),
   rage: stat.optional(),
-  switchOut: z.enum(['locked', 'separate']).optional(),
+  currentHp: z.int().positive().optional(),
 })
 export const fusionOptions = fixedFusionOptions.extend({ species: id })
 const recovery = z.strictObject({
-  hp: z.int().nonnegative().optional(),
+  hp: stat.optional(),
   rage: stat.optional(),
   marks: z.union([z.enum(['restore', 'clear']), z.array(id)]).optional(),
   stages: z.enum(['restore', 'clear']).optional(),
@@ -84,7 +65,6 @@ export type FusionOptions = Omit<z.input<typeof fusionOptions>, 'species' | 'ski
 /** Detached values only. These also cross the community effect sandbox. */
 export function fusionView(pet: Pet) {
   const joined = pet.frozenBy ? pet.owner?.battle?.petMap.get(pet.frozenBy) : undefined
-  const field = joined?.fusionData?.field
   const index = joined?.fusion?.members[0] === pet.id ? 0 : 1
   return {
     id: pet.id as string,
@@ -97,9 +77,7 @@ export function fusionView(pet: Pet) {
     ability: (pet.ability?.id as string | undefined) ?? null,
     emblem: (pet.emblem?.id as string | undefined) ?? null,
     currentHp: pet.currentHp,
-    rage: field?.rage[index] ?? pet.currentRage,
-    maxRage: field?.maxRage[index] ?? pet.maxRage,
-    deployed: !!field || pet.isActive(),
+    ...(joined?.fusionData?.resources[index] ?? captureResources(pet)),
     maxHp: pet.stat.maxHp,
     marks: pet.marks.map(mark => ({
       id: mark.baseId as string,
@@ -113,10 +91,10 @@ export type FusionView = Readonly<ReturnType<typeof fusionView>>
 export type FusionBuilder = (first: FusionView, second: FusionView) => FusionOptions & { species: string }
 export type SeparationBuilder = (joined: FusionView, first: FusionView, second: FusionView) => SeparationOptions
 export interface FusionRequest {
+  turn?: TurnContext
   source: EffectContext<EffectTrigger>
   actor: Pet
   partner: Pet
-  position: 'field' | 'reserve'
   options: z.output<typeof fusionOptions>
   species: Pet['species']
   skills: Pet['baseSkills']
@@ -129,60 +107,23 @@ export interface SeparationRequest {
   options: SeparationOptions
 }
 
-/** Both participants must be controllable. Prefer the deployed partner for 'either'. */
-export function fusionPartner(
-  actor: Pet,
-  partner: unknown,
-  position: FusionGuard['partnerPosition'] = 'reserve',
-  reserved?: string,
-): Pet | undefined {
+/** Effects select the exact instance. Never substitute another teammate of the same species. */
+export function fusionPartner(actor: Pet, partner: unknown): Pet | undefined {
   const owner = actor.owner
-  if (
-    !owner?.battle?.fusion ||
-    !actor.isAlive ||
-    actor.currentHp <= 0 ||
-    actor.fusion ||
-    actor === owner.doubles?.ally ||
-    !owner.team.includes(actor) ||
-    actor.species !== actor.originalSpecies
-  )
-    return
-  if (typeof partner !== 'string' || !partner) return
-  const field = owner.doubles?.slots
-  const eligible = (pet: Pet) =>
-    pet.id !== reserved &&
-    pet !== actor &&
-    pet.isAlive &&
-    pet.currentHp > 0 &&
-    !pet.fusion &&
-    pet !== owner.doubles?.ally &&
-    pet.species === pet.originalSpecies &&
-    pet.species.id === partner
-  if (position !== 'reserve' && field?.includes(actor)) {
-    const partnerOnField = field.find(eligible)
-    if (partnerOnField) return partnerOnField
+  if (!owner?.battle?.fusion || !actor.isActive() || !(partner instanceof Pet) || actor === partner) return
+  for (const pet of [actor, partner]) {
+    if (
+      pet.owner !== owner ||
+      !owner.team.includes(pet) ||
+      !pet.isAlive ||
+      pet.currentHp <= 0 ||
+      pet.fusion ||
+      pet === owner.doubles?.ally ||
+      pet.species !== pet.originalSpecies
+    )
+      return
   }
-  if (position !== 'field') return owner.team.find(pet => !field?.includes(pet) && eligible(pet))
-}
-
-export function jointAction(player: Player, choice?: PlayerSelection | null) {
-  if (choice?.type !== 'use-skill') return false
-  const plan = player.doubles?.fusionPartners?.get(choice.skill)
-  return typeof plan === 'object' && plan.action === 'both'
-}
-
-export function fieldPartner(actor: Pet, plan: FieldPlan) {
-  const partner = actor.owner?.doubles?.slots.find(p => p.id === plan.partner)
-  if (
-    partner &&
-    partner.currentRage >= plan.partnerRageCost &&
-    fusionPartner(actor, partner.species.id, 'field') === partner
-  )
-    return partner
-}
-
-export function canSwitchOut(pet: Pet) {
-  return !pet.isAlive || pet.fusionData?.field?.switchOut !== 'locked'
+  return partner
 }
 
 export function reservedPartner(actor: Pet) {
@@ -191,9 +132,7 @@ export function reservedPartner(actor: Pet) {
   if (!owner || !first || !('actor' in first) || first.actor === actor.id) return
   if (first.type === 'switch-pet') return first.pet
   if (first.type !== 'use-skill') return
-  const partner = owner.doubles?.fusionPartners?.get(first.skill)
-  const lead = owner.team.find(pet => pet.id === first.actor)
-  return lead && typeof partner === 'string' ? fusionPartner(lead, partner)?.id : undefined
+  return owner.doubles?.fusionPartners?.get(first.skill)
 }
 
 /** Resolve content while the requesting effect can still report a validation failure. */
@@ -218,25 +157,14 @@ export function prepareFusion(
     if (key && !Object.hasOwn(battle.elementMultipliers ?? {}, key)) throw new Error('Unknown fusion element: ' + key)
   }
   for (const mark of [ability, emblem, ...marks]) if (mark) assertMarkScope(mark, actor)
-  return {
-    source,
-    actor,
-    partner,
-    position: partner.isActive() ? 'field' : 'reserve',
-    options,
-    species,
-    skills,
-    ability,
-    emblem,
-    marks,
-  }
+  return { source, actor, partner, options, species, skills, ability, emblem, marks }
 }
 
 /** A cast finishes resolving against its original participants. */
 export function completeFusion({
+  turn,
   actor,
   partner,
-  position,
   options,
   source,
   species,
@@ -247,7 +175,7 @@ export function completeFusion({
 }: FusionRequest) {
   const owner = actor.owner
   const battle = owner?.battle
-  if (!owner || !battle || !actor.isActive() || fusionPartner(actor, partner.species.id, position) !== partner) return
+  if (!owner || !battle || !fusionPartner(actor, partner)) return
   const result = new Pet(
     species.id,
     battle.allocateRosterId('fusion') as petId,
@@ -268,26 +196,28 @@ export function completeFusion({
   result.fusion = { members: [actor.id, partner.id] }
   // Share the original order even when multiple pairs separate in a different order.
   const order = owner.team.find(p => p.fusionData)?.fusionData?.order ?? owner.team.map(p => p.id)
-  result.fusionData = { order, baseStats: options.baseStats, element: options.element, elements: options.elements }
+  result.fusionData = {
+    order,
+    resources: [captureResources(actor), captureResources(partner)],
+    baseStats: options.baseStats,
+    element: options.element,
+    elements: options.elements,
+  }
   result.appeared = true
   result.setOwner(owner, battle.emitter)
   const fraction = (actor.currentHp + partner.currentHp) / (actor.stat.maxHp + partner.stat.maxHp)
   const maxHp = result.stat.maxHp
   result.currentHp = Math.min(maxHp, options.currentHp ?? Math.max(1, Math.ceil(maxHp * fraction)))
-  if (position === 'field' && owner.doubles) {
-    result.fusionData.field = {
-      primary: owner.doubles.slots[0] === actor ? 0 : 1,
-      rage: [actor.currentRage, partner.currentRage],
-      maxRage: [actor.maxRage, partner.maxRage],
-      switchOut: options.switchOut ?? 'locked',
-    }
-  }
+  // Even an immediate separation cannot reinstate the old queued actions.
+  if (turn) (turn.fusionParticipants ??= new Set()).add(actor).add(partner)
   actor.frozenBy = partner.frozenBy = result.id
   owner.team[owner.team.indexOf(actor)] = result
   owner.team.splice(owner.team.indexOf(partner), 1)
   if (owner.doubles) {
-    if (result.fusionData.field) owner.doubles.slots = [result, result]
-    else owner.doubles.slots[owner.doubles.slots.indexOf(actor)] = result
+    const { slots } = owner.doubles
+    slots[slots.indexOf(actor)] = result
+    const other = slots.indexOf(partner)
+    if (other >= 0) slots[other] = null
   }
   if (owner.activePet === actor || owner.activePet === partner) owner.activePet = result
   if (options.rage !== undefined) result.currentRage = options.rage
@@ -337,13 +267,13 @@ function restoreMember(pet: Pet, options: SeparationOptions['first']) {
 }
 
 /** Restore the original instances without firing a second defeat or a voluntary switch. */
-export function completeSeparation({ joined, options }: SeparationRequest, incoming?: Pet) {
+export function completeSeparation({ joined, options }: SeparationRequest) {
   const owner = joined.owner
   const battle = owner?.battle
   const members = frozenMembers(joined)
   if (!owner || !battle || !members || !joined.fusionData || !owner.team.includes(joined)) return
   const [first, second] = members
-  const { order, field } = joined.fusionData
+  const { order, resources } = joined.fusionData
   const slot = owner.doubles?.slots.indexOf(joined) ?? -1
   const active = slot >= 0 || owner.activePet === joined
   for (const mark of [...joined.marks]) detachMark(battle, mark)
@@ -358,24 +288,18 @@ export function completeSeparation({ joined, options }: SeparationRequest, incom
   const rank = (p: Pet) => order.indexOf(p.fusion?.members[0] ?? p.id)
   owner.team.sort((a, b) => rank(a) - rank(b))
   if (!active) return
-  if (field && owner.doubles) {
-    const { primary, rage } = field
-    const slots = owner.doubles.slots
-    slots[primary] = first
-    slots[1 - primary] = second
-    first.currentRage = options.first?.rage ?? rage[0]
-    second.currentRage = options.second?.rage ?? rage[1]
-    if (incoming) {
-      slots[primary] = incoming
-      owner.activePet = incoming
-      return
-    }
-  }
   const preferred = options.active === 'second' ? second : first
   const next = preferred.isAlive ? preferred : (members.find(p => p.isAlive) ?? preferred)
   next.appeared = true
-  if (!field) {
-    if (slot >= 0 && owner.doubles) owner.doubles.slots[slot] = next
+  const slots = owner.doubles?.slots
+  if (slots && slot >= 0 && slots[1 - slot] === null) {
+    slots[slot] = first
+    slots[1 - slot] = second
+    first.appeared = second.appeared = true
+    first.currentRage = options.first?.rage ?? resources[0].rage
+    second.currentRage = options.second?.rage ?? resources[1].rage
+  } else {
+    if (slots && slot >= 0) slots[slot] = next
     const rage = (next === first ? options.first : options.second)?.rage
     if (rage !== undefined) next.currentRage = rage
   }
