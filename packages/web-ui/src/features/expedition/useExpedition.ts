@@ -170,6 +170,11 @@ export function useExpedition(devStore?: () => SaveStore) {
       }
       const cp = await commitCheckpoint(saves.value, env.content, current, stamp(next), battle, parked)
       if (current !== saved.value) return
+      // Leave the settled battle in the same render as the checkpoint that clears its run.
+      if (prior && !cp.campaign.run) {
+        encounter.value = undefined
+        if (view.value === 'journey') view.value = 'home'
+      }
       saved.value = cp
       return cp
     } catch (e) {
@@ -202,11 +207,8 @@ export function useExpedition(devStore?: () => SaveStore) {
   async function change(next: Campaign) {
     const current = saved.value
     const cp = await persist(next, current?.campaign.run === next.run ? current?.battle : undefined)
-    if (!cp || saved.value !== cp || current?.campaign.run === next.run) return
-    if (!next.run) {
-      encounter.value = undefined
-      if (current?.campaign.run && view.value === 'journey') view.value = 'home'
-    } else if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
+    if (!cp || saved.value !== cp || !next.run || current?.campaign.run === next.run) return
+    if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
     else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
   }
   async function depart(team: Starter[], seed: string) {

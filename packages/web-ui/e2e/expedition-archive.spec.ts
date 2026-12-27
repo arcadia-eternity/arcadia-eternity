@@ -68,6 +68,8 @@ test('collection guide renders search, filters and recruitment details', async (
 
 test('archives a played battle with a score and opens it from career records after reload', async ({ page }, info) => {
   test.setTimeout(120000)
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
   if (!process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA) await prepareLocalBattle(page)
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await page.goto('/expedition')
@@ -83,6 +85,10 @@ test('archives a played battle with a score and opens it from career records aft
   await page.locator('button.bg-orange-600').filter({ hasText: '投降' }).click()
   await expect(page.locator('.points strong')).toHaveText('0 分')
   await button('返回营地').click()
+  await expect(button('组建队伍')).toBeVisible()
+  await button('组建队伍').click()
+  await expect(button('出发')).toBeVisible()
+  expect(errors).toEqual([])
   await page.reload()
   await button('远征统计').click({ timeout: 45000 })
   await expect(page.getByText('最高评分')).toBeVisible()
