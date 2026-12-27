@@ -3,6 +3,7 @@ import type { ExpeditionContent } from '../content'
 import type { Encounter, Member, Run } from '../run/state'
 import type { BattleEvidence } from '../run/evidence'
 import type { Profile } from './profile'
+import { hiddenCandyPrice } from './progression'
 
 export interface TrialContext {
   content: ExpeditionContent
@@ -109,6 +110,7 @@ export function skillTrials(
         sources,
         hint,
         acquisition: run ? acquisitionHint(content, family, skill) : undefined,
+        candyPrice: hiddenCandyPrice(content, family.id, skill),
       },
     ]
   })

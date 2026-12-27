@@ -1,6 +1,8 @@
 import i18next from 'i18next'
 import { Gender } from '@arcadia-eternity/const'
 import {
+  acquisitionCandy,
+  clearCandyPerMember,
   capsuleChoices,
   capsuleSupply,
   type Run,
@@ -9,6 +11,8 @@ import {
   type Reward,
   type Member,
 } from '@arcadia-eternity/expedition'
+export const candySources = `同一家族共享糖果。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
+
 export const genderLabels = {
   [Gender.Male]: { symbol: '♂', name: '雄性' },
   [Gender.Female]: { symbol: '♀', name: '雌性' },

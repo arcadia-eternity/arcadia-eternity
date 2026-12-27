@@ -37,6 +37,38 @@ export function createDiscount(content: ExpeditionContent) {
   )
 }
 
+export function hiddenCandyPrice(content: ExpeditionContent, family: string, skill: string) {
+  const f = content.find(family)
+  if (!f || content.trial(skill)?.exclusive) return
+  if (f.common.includes(skill)) return 2
+  if (f.rare.includes(skill)) return 3
+}
+
+export function createHiddenUnlock(content: ExpeditionContent) {
+  return defineAction(
+    'collection.unlockHidden',
+    z.tuple([id, id]),
+    (p: Profile, family, skill): Profile => {
+      const entry = p.collection[family]
+      const price = hiddenCandyPrice(content, family, skill)!
+      return {
+        ...p,
+        collection: {
+          ...p.collection,
+          [family]: { ...entry, candy: entry.candy - price, hidden: [...entry.hidden, skill] },
+        },
+      }
+    },
+    {
+      canExecute: (p, family, skill) => {
+        const price = hiddenCandyPrice(content, family, skill)
+        const entry = p.collection[family]
+        return price !== undefined && entry?.candy >= price && !entry.hidden.includes(skill)
+      },
+    },
+  )
+}
+
 export const clearCandyPerMember = 1
 export type Milestone =
   { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[]; team: readonly string[] }

@@ -15,6 +15,7 @@ import {
   slots,
   initialFamilies,
   createDiscount,
+  createHiddenUnlock,
   createHatchery,
   departureCost,
   type ExpeditionContent,
@@ -26,7 +27,7 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
-import { genderLabels, skillName, stats } from './labels'
+import { candySources, genderLabels, skillName, stats } from './labels'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
@@ -46,6 +47,7 @@ const details = ref<HTMLElement>()
 provide(battleTooltipPortalKey, { container: ref(null), scale: ref(1), toggleOnTap: true })
 const preview = ref('')
 const pinned = ref('')
+const pendingUnlock = ref('')
 const detailPanel = ref<HTMLElement>()
 async function inspectMove(id: string) {
   preview.value = ''
@@ -80,6 +82,7 @@ const hint = computed(() =>
   content.companions.hint({ species: selected.value.species, ability: species.value.ability[0] }),
 )
 const reduction = createDiscount(content)
+const unlock = createHiddenUnlock(content)
 const { exchange } = createHatchery(content)
 const discount = computed(() => family.value.discounts[entry.value.discounts])
 const joined = computed(() => team.value.includes(current.value))
@@ -120,7 +123,7 @@ watch([query, element, fee, capturedOnly], () => {
   if (grid.value) grid.value.scrollTop = 0
 })
 watch(current, () => {
-  pinned.value = preview.value = ''
+  pendingUnlock.value = pinned.value = preview.value = ''
   if (details.value) details.value.scrollTop = 0
 })
 function clearFilters() {
@@ -329,7 +332,6 @@ function launch() {
         <div v-if="pinned || preview" ref="detailPanel" class="move-detail" :key="pinned || preview">
           <ExpeditionSkill :content="content" :move="pinned || preview" />
         </div>
-        <HiddenLearning :content="content" :profile="profile" :species="family.starter" />
         <div class="candy">
           <span>糖果 × {{ entry.candy }}</span>
           <button
@@ -346,7 +348,29 @@ function launch() {
           >
             兑蛋 −{{ family.egg.candy }}
           </button>
+          <small>{{ candySources }}</small>
         </div>
+        <HiddenLearning :key="current" :content="content" :profile="profile" :species="family.starter">
+          <template #default="{ skill, price }">
+            <button
+              class="unlock-toggle"
+              :aria-expanded="pendingUnlock === skill"
+              :aria-label="skillName(skill) + ' · ' + price + ' 颗糖果解锁'"
+              @click="pendingUnlock = pendingUnlock === skill ? '' : skill"
+            >
+              {{ pendingUnlock === skill ? '收起' : '糖果解锁 · ' + price + ' 颗' }}
+            </button>
+            <div v-if="pendingUnlock === skill" class="unlock">
+              <ExpeditionSkill :content="content" :move="skill" />
+              <button
+                :disabled="busy || !unlock.canExecute(profile, [current, skill])"
+                @click="emit('profile', unlock.execute(profile, [current, skill]))"
+              >
+                {{ entry.candy < price ? '还差 ' + (price - entry.candy) + ' 颗糖果' : '确认解锁 · 糖果 −' + price }}
+              </button>
+            </div>
+          </template>
+        </HiddenLearning>
       </div>
       <div class="actions">
         <select v-if="replacements.length" aria-label="替换队员" @change="swap">

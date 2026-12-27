@@ -1,5 +1,6 @@
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
+import { hiddenCandyPrice } from './progression'
 import { acquisitionHint, originalTrialHints, trialDefinition, trialHint } from './trials'
 import { initialFamilies } from '../standard/departure'
 import { trainerEggDenominator } from './eggs'
@@ -99,6 +100,7 @@ export function familyLearning(
       forms: content.hiddenForms(f.id, id),
       formHints,
       conditions: [...new Set(formHints.map(item => item.hint))],
+      candyPrice: hiddenCandyPrice(content, f.id, id),
       unlocked: hidden.includes(id),
     }
   })

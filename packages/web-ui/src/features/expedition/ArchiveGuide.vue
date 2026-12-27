@@ -7,7 +7,7 @@ import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
-import { skillName, stats } from './labels'
+import { candySources, skillName, stats } from './labels'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
@@ -222,6 +222,7 @@ onBeforeUnmount(() => observer?.disconnect())
         ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
         <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
       </p>
+      <p>{{ candySources }}</p>
       <section v-if="active.gate">
         <h3>
           终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
@@ -271,6 +272,7 @@ onBeforeUnmount(() => observer?.disconnect())
           </button>
           <ExpeditionSkill v-if="inspected === move.id" :content="content" :move="move.id" />
           <p v-if="move.hint">{{ move.hint }}</p>
+          <p v-if="move.candyPrice && !move.unlocked">组建队伍时可用 {{ move.candyPrice }} 颗糖果解锁</p>
           <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
         </li>
       </ul>

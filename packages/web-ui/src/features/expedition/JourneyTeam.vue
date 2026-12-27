@@ -128,6 +128,7 @@ function equip(move: string, old: string) {
               · {{ trial.forms.map(content.world.name).join('、') }}专属</small
             >
             · {{ trial.hint }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
+            <span v-if="trial.candyPrice">；或组队时用 {{ trial.candyPrice }} 颗糖果解锁</span>
           </summary>
           <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
         </details>

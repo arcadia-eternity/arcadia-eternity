@@ -90,6 +90,8 @@ export interface Acquisition {
   hidden?: string
 }
 
+export const acquisitionCandy = { starter: 0, capture: 1, hatch: 2 } as const
+
 export function collect(
   content: ExpeditionContent,
   p: Profile,
@@ -123,7 +125,7 @@ export function collect(
     ...(genders.size && { genders: [...genders] }),
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],
     hidden: [...new Set([...(previous?.hidden ?? []), ...(pet.hidden ? [pet.hidden] : [])])],
-    candy: (previous?.candy ?? 0) + (source === 'starter' ? 0 : source === 'hatch' ? 2 : 1),
+    candy: (previous?.candy ?? 0) + acquisitionCandy[source],
     discounts: previous?.discounts ?? 0,
     hatched: (previous?.hatched ?? 0) + Number(source === 'hatch'),
     captured: (previous?.captured ?? 0) + Number(source === 'capture'),
