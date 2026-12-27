@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { sdkPackages } from './release-batch.mjs'
+import { assertArcadiaEngineRange, environmentEngineRange } from './check-arcadia-engine-ranges.mjs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -15,6 +16,16 @@ const releaseManifest = '.release-please-manifest.json'
 const environmentDirectories = ['environment-default', 'environment-training-120', 'environment-random-battle']
 
 const readSource = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
+
+test('a published environment requires both its own mechanics and its pinned base', () => {
+  assert.equal(environmentEngineRange('^7.0.0', '^7.1.0'), '^7.1.0')
+  assert.equal(environmentEngineRange('^7.2.0', '^7.1.0'), '^7.2.0')
+  const overlap = environmentEngineRange('7.0.0 - 7.3.0 || 7.5.0', '>=7.1.0')
+  assertArcadiaEngineRange('7.1.0', overlap, 'environment')
+  assertArcadiaEngineRange('7.5.0', overlap, 'environment')
+  assert.throws(() => assertArcadiaEngineRange('7.0.1', overlap, 'environment'), /requires Arcadia/)
+  assert.throws(() => assertArcadiaEngineRange('7.4.0', overlap, 'environment'), /requires Arcadia/)
+})
 
 test('release configuration assigns Arcadia ranges, SDK pins and content versions to their owners', async () => {
   const config = JSON.parse(await readSource('.github/release-please-config.json'))

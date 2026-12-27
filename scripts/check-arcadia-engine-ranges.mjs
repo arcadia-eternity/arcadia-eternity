@@ -21,6 +21,19 @@ const baseDirectory = 'packs/base'
 const baseManifest = `${baseDirectory}/package.json`
 const slowManifest = 'examples/ugc/slow/package.json'
 
+// The pinned base can require a newer runtime than the recipe itself.
+export function environmentEngineRange(recipe, base) {
+  const semver = requireFromSdk('semver')
+  if (semver.subset(base, recipe)) return base
+  if (semver.subset(recipe, base)) return recipe
+  // Expand hyphen ranges before combining the alternatives from both manifests.
+  const alternatives = range => new semver.Range(range).set.map(comparators => comparators.join(' '))
+  const bases = alternatives(base)
+  return alternatives(recipe)
+    .flatMap(a => bases.map(b => `${a} ${b}`))
+    .join(' || ')
+}
+
 export function assertArcadiaEngineRange(version, range, source) {
   // The publish job installs only the dependencies needed to upload verified archives.
   const semver = requireFromSdk('semver')

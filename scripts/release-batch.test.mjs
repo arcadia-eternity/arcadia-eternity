@@ -60,6 +60,16 @@ test('one base release updates the three direct dependencies, stable and bundle 
   assert.equal(repeat.body, batch.body)
 })
 
+test('a base release takes its engine requirement into stable without changing the live channel early', () => {
+  const { get, changes } = fixture()
+  const path = base + '/package.json'
+  const pkg = JSON.parse(get(path))
+  pkg.engines.arcadia = '^7.42.0'
+  changes.set(path, format(pkg))
+  const batch = planBatch(read, get, body, '2026-12-22')
+  assert.equal(JSON.parse(batch.changes.get(stable)).stable.engine, pkg.engines.arcadia)
+})
+
 test('a single environment release does not bump its peers or the base', () => {
   const path = environments[0]
   const pkg = JSON.parse(read(path + '/package.json'))
@@ -68,6 +78,7 @@ test('a single environment release does not bump its peers or the base', () => {
     f === file ? format(versions) : f === path + '/package.json' ? format({ ...pkg, version: versions[path] }) : read(f)
   const batch = planBatch(read, get, '<details><summary>environment-default: 7.98.0</summary></details>', '2026-12-22')
   assert.deepEqual([...batch.changes.keys()].sort(), [bundle, stable].sort())
+  assert.equal(JSON.parse(batch.changes.get(stable)).stable.engine, JSON.parse(read(stable)).stable.engine)
   assert.equal(JSON.parse(batch.changes.get(stable)).stable.environments['builtin-server'].version, '7.98.0')
 })
 

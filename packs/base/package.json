@@ -11,7 +11,7 @@
       "en": "Base Pack"
     }
   },
-  "arcadiaSdkRange": "^7.5.0",
+  "arcadiaSdkRange": "^7.9.0",
   "arcadiaEternityPack": "dist/pack.json",
   "arcadiaSkins": "skins.json",
   "arcadia": {
@@ -80,6 +80,6 @@
     "@arcadia-eternity/pack-loader": "workspace:*"
   },
   "engines": {
-    "arcadia": "^7.0.0"
+    "arcadia": "^7.1.0"
   }
 }

@@ -227,6 +227,7 @@ export function releaseMetadataOnly(paths, { before, after }, cwd) {
     const tags = read(before, bundle)
     prior.stable.revision++
     if (newBase) {
+      prior.stable.engine = read(before, 'packs/base/package.json').engines.arcadia
       prior.stable.base.version = newBase
       tags['packs/base'] = 'data-pack-base-v' + newBase
       const lock = ':pnpm-lock.yaml'

@@ -9,7 +9,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
+import { assertArcadiaEngineRange, environmentEngineRange } from './check-arcadia-engine-ranges.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const registry = 'https://registry.npmjs.org'
@@ -61,7 +61,7 @@ if (combined || environment) {
         description: manifest.arcadiaEnvironment.name,
         repository: { ...basePackage.manifest.repository, directory: path },
         publishConfig: basePackage.manifest.publishConfig,
-        engines: manifest.engines ?? basePackage.manifest.engines,
+        engines: { ...manifest.engines },
         dependencies: {
           ...communityDependencies(manifest),
           [basePackage.manifest.name]: baseVersion(manifest),
@@ -193,12 +193,18 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
   await mkdir(output, { recursive: true })
   const records = []
   for (const { manifest, presetId } of packages) {
-    if (!presetId || (combined && manifest.dependencies[basePackage.manifest.name] === basePackage.manifest.version))
+    if (!presetId) continue
+    const pin = manifest.dependencies[basePackage.manifest.name]
+    const setBaseRange = base => {
+      manifest.engines.arcadia = environmentEngineRange(manifest.engines.arcadia ?? '*', base.engines.arcadia)
+    }
+    if (combined && pin === basePackage.manifest.version) {
+      setBaseRange(basePackage.manifest)
       continue
+    }
     // Validate against the exact published base, even when main already has newer content.
     const temp = await mkdtemp(join(tmpdir(), 'arcadia-released-base-'))
     try {
-      const pin = manifest.dependencies[basePackage.manifest.name]
       const archive = archiveName(basePackage.manifest.name, pin)
       if (process.env.RELEASE_BASE_ARCHIVE && environment) {
         assert.equal(pin, basePackage.manifest.version)
@@ -211,6 +217,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
       assert.equal(base.name, basePackage.manifest.name)
       assert.equal(base.version, pin)
       assertArcadiaEngineRange(engineVersion, base.engines?.arcadia, base.name)
+      setBaseRange(base)
       await validateRecipe(directory, { ...manifest.arcadiaEnvironment, packages: manifest.dependencies })
     } finally {
       await rm(temp, { recursive: true, force: true })
