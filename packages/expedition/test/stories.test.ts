@@ -1,12 +1,16 @@
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
+import { probabilityGems, resonanceGem } from '../src/standard/probability'
 import { breaks } from '../src/world/registry'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import {
   AddMarkContext,
   addMark,
   BattleStartPhase,
   changeRage,
+  DamageContext,
+  DamageType,
+  dealDamage,
   EffectContext,
   EffectTrigger,
   RageContext,
@@ -28,6 +32,7 @@ import {
   fusionOptions,
   expeditionTeam,
   expeditionDisplay,
+  internalPetMarks,
   addCapsules,
   canThrowCapsule,
   captureActionId,
@@ -43,6 +48,7 @@ import {
   observeBattle,
   prepareExpedition,
   recordCapture,
+  recallWindow,
   restore,
   roadWindow,
   standardCampaign,
@@ -55,6 +61,7 @@ import {
 import { discoverHeldItems } from '../src/profile/itemDiscoveries'
 import { visitingMerchant } from '../src/rewards/counters'
 import { guestReply } from '../src/standard/guestGifts'
+import { revivalEmblem } from '../src/standard/growthEvents'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
@@ -2580,6 +2587,7 @@ it('远征独立定义凯伊和必杀，仅沿用原形的媒体绑定', () => {
   const display = expeditionDisplay(content, {
     species: [{ id: species, presentation: art }],
     skills: [{ id: climax, presentation: { sfx: 'kaiyi.mp3' } }],
+    marks: [{ id: 'mark_heti', presentation: { icon: 'fusion.png' } }],
   })
   expect(display.species[0]).toMatchObject({
     id: rule.species,
@@ -2596,6 +2604,13 @@ it('远征独立定义凯伊和必杀，仅沿用原形的媒体绑定', () => {
     presentation: { sfx: 'kaiyi.mp3' },
   })
   expect(art.skills).toEqual({ [climax]: { action: '必杀' } })
+  expect(display.marks).toContainEqual({
+    id: rule.openingMark,
+    name: '雷炎交织',
+    description: rule.trait.description,
+    presentation: { icon: 'fusion.png' },
+  })
+  expect(internalPetMarks).not.toContain(rule.openingMark)
 })
 
 it('雷伊和凯萨的远征学习表与隐技池均不提供主线合体技', () => {
@@ -2820,6 +2835,154 @@ it('凯伊只能选两只当前装备的非必杀技，解体重组也不能带�
   expect(split.actions.canExecute(split.fusion(setup))).toBe(false)
 })
 
+it('凯伊在原位跟随回忆和升级换招，换掉未选技能不改配招', () => {
+  const { c, game, reload, choose } = thunderChallenge(true)
+  const [, ray, fire] = c.run.team
+  const flash = 'skill_shanguangji'
+  const charge = 'skill_chongdian'
+  const blade = 'skill_baiguangren'
+  ray.forgotten = [flash]
+  ray.skills.unshift(blade)
+  ray.gems = { force: [blade] }
+  const { rule, moves } = fusionOptions(game, c)[0]
+  c.run.fusion = { species: rule.species, members: [ray.id, fire.id], active: true, moves }
+  const mushroom = game.rewards.item('memory-mushroom')
+  const recall = recallWindow(game, mushroom.apply(c, ray.id, game.rewards.benefits(c.run), game))
+  recall.actions.execute(recall.learn(flash, blade))
+  const recalled = reload(recall.actions.checkpoint.state)
+  const selected = [flash, 'skill_huoquan', 'skill_fengchidianche', rule.climax]
+  const form = expeditionTeam(game, recalled.run)[1]
+  expect(form.skills).toEqual(selected)
+  expect(form.gems).toEqual({})
+  expect(recalled.run.team[1].gems).toEqual({ force: [blade] })
+  expect(c.run.fusion.moves[0].skill).toBe(blade)
+
+  const [rayNow, fireNow] = recalled.run.team.slice(1)
+  fireNow.skills.unshift('skill_baoyan')
+  recalled.run.report = {
+    income: 0,
+    tickets: {},
+    hatched: [],
+    growth: [rayNow, fireNow].map(m => ({
+      member: m.id,
+      species: m.species,
+      level: m.level,
+      moves: [m === rayNow ? charge : 'skill_huanghuo'],
+      equipped: [],
+    })),
+  }
+  const road = roadWindow(game, recalled)
+  road.actions.execute(road.replaceNewMove(fire.id, 'skill_huanghuo', 'skill_baoyan'))
+  expect(expeditionTeam(game, road.actions.checkpoint.state.run)[1].skills).toEqual(selected)
+  const next = roadWindow(game, reload(road.actions.checkpoint.state))
+  next.actions.execute(next.replaceNewMove(ray.id, charge, flash))
+  const ready = roadWindow(game, choose(next.actions.checkpoint.state, 'pass'))
+  ready.actions.execute(ready.proceed(ready.offers[0].key))
+  const input = journeyBattleInput(game, reload(ready.actions.checkpoint.state))
+  expect(input.players[0]).toHaveProperty('team.1.skills', [charge, ...selected.slice(1)])
+})
+
+it('凯伊解体后营地取消回忆不改配招，确认替换为必杀也不重新合体或继承必杀', () => {
+  const { c } = thunderChallenge(true)
+  const game = { ...content, events: [event('camp')] }
+  c.run.path = regions.slice(0, 5)
+  c.run.wins = breaks[5]
+  const [, ray, fire] = c.run.team
+  const climax = fire.skills.pop()!
+  const { rule, moves } = fusionOptions(game, c)[0]
+  c.run.fusion = { species: rule.species, members: [ray.id, fire.id], active: false, moves }
+  const camp = roadWindow(game, c)
+  camp.actions.execute(camp.choose('recall/' + fire.id))
+  const cancel = recallWindow(game, camp.actions.checkpoint.state)
+  cancel.actions.execute(cancel.stop())
+  expect(cancel.actions.checkpoint.state.run.fusion).toEqual(c.run.fusion)
+  const recall = recallWindow(game, camp.actions.checkpoint.state)
+  recall.actions.execute(recall.learn(climax, 'skill_huoquan'))
+  const done = recall.actions.checkpoint.state
+  expect(done.run.fusion?.active).toBe(false)
+  expect(done.run.team[2].skills).toEqual([climax])
+  expect(fusionOptions(game, done)[0].moves).toEqual([{ member: ray.id, skill: 'skill_fengchidianche' }])
+})
+
+it('合体后的传授不重复选中同招，也不会抢走原来源的宝石', () => {
+  const { c, game, reload } = thunderChallenge(true)
+  const [, ray, fire] = c.run.team
+  const punch = 'skill_huoquan'
+  fire.gems = { force: [punch] }
+  const { rule, moves } = fusionOptions(game, c)[0]
+  c.run.fusion = { species: rule.species, members: [ray.id, fire.id], active: true, moves }
+  const item = game.rewards.item('skill-transfer')
+  const learn = recallWindow(game, item.apply(c, ray.id, game.rewards.benefits(c.run), game))
+  learn.actions.execute(learn.learn(punch, 'skill_fengchidianche'))
+  const after = reload(learn.actions.checkpoint.state)
+  expect(after.run.team[1].taught).toEqual([punch])
+  expect(after.run.fusion?.moves).toEqual([{ member: fire.id, skill: punch }])
+  expect(expeditionTeam(game, after.run)[1]).toMatchObject({ skills: [punch, rule.climax], gems: { force: [punch] } })
+})
+
+it('合体后给原队员装宝石，凯伊实战只继承所选招式的加成，同种不屈取高，解体后各自保留', () => {
+  const { c, game, reload, choose } = thunderChallenge(true)
+  c.run.team.push(c.run.team.shift()!)
+  const [ray, fire] = c.run.team
+  c.run.lead = ray.id
+  ray.skills.unshift('skill_shanguangji')
+  ray.partnerGems = { survival: 1 }
+  fire.partnerGems = { survival: 1 }
+  const { rule, pool } = fusionOptions(game, c)[0]
+  const moves = pool.filter(m => m.skill !== 'skill_shanguangji')
+  const road = roadWindow(game, c)
+  road.actions.execute(road.fusion({ species: rule.species, members: [ray.id, fire.id], moves, active: true }))
+  let joined = reload(road.actions.checkpoint.state)
+  function socket(id: string, target: string) {
+    const item = game.rewards.item(id)
+    expect(item.targets(joined.run)).toContain(target)
+    joined = reload(item.apply(joined, target, game.rewards.benefits(joined.run)))
+  }
+  socket('aim.force', ray.id + '/skill_shanguangji')
+  socket('aim.efficient', ray.id + '/skill_fengchidianche')
+  socket('aim.haste', fire.id + '/skill_huoquan')
+  socket('partner.survival', fire.id)
+  expect(game.rewards.item('aim.heavy').targets(joined.run)).not.toContain(fire.id + '/skill_huoquan')
+  expect(expeditionTeam(game, joined.run)[0].gems).toEqual({
+    efficient: ['skill_fengchidianche'],
+    haste: ['skill_huoquan'],
+  })
+
+  const next = roadWindow(game, choose(joined, 'pass'))
+  next.actions.execute(next.proceed(next.offers[0].key))
+  const battle = createHostBattle(catalog, journeyBattleInput(game, reload(next.actions.checkpoint.state)))
+  try {
+    expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
+    const kaiyi = battle.playerA.activePet
+    expect(kaiyi.skills).toMatchObject([
+      { baseId: 'skill_fengchidianche', rage: 10 },
+      { baseId: 'skill_huoquan', rage: 25, priority: 1 },
+      { baseId: rule.climax, rage: 100 },
+    ])
+    const foe = battle.playerB.activePet
+    const skill = foe.skills[0]
+    for (const hp of [1, 1, 0]) {
+      const use = new UseSkillContext(new TurnContext(battle), battle.playerB, foe, skill.target, skill)
+      dealDamage(new DamageContext(use, skill, kaiyi, 10000, DamageType.Physical))
+      expect(kaiyi.currentHp).toBe(hp)
+    }
+  } finally {
+    battle.cleanup()
+  }
+
+  const back = roadWindow(game, joined)
+  back.actions.execute(back.fusion({ ...joined.run.fusion!, active: false }))
+  const split = reload(back.actions.checkpoint.state)
+  expect(expeditionTeam(game, split.run).slice(0, 2)).toMatchObject([
+    {
+      id: ray.id,
+      gems: { force: ['skill_shanguangji'], efficient: ['skill_fengchidianche'] },
+      partnerGems: { survival: 1 },
+    },
+    { id: fire.id, gems: { haste: ['skill_huoquan'] }, partnerGems: { survival: 2 } },
+  ])
+})
+
 it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变原配招或体力', async () => {
   const { c, game, reload, win, choose } = thunderChallenge(true)
   c.run.team.push(c.run.team.shift()!)
@@ -2939,12 +3102,51 @@ function kaiyiBattle() {
   return createHostBattle(catalog, { ...input, options: { ...input.options, dualElements: true } })
 }
 
+it.each([
+  [true, 65],
+  [false, 50],
+] as const)('凯伊继承共鸣宝石，传授的火海按本场双属性规则判定本系（双属性 %s）', (dualElements, chance) => {
+  const { c, game, choose } = thunderChallenge(true)
+  c.run.team.push(c.run.team.shift()!)
+  const [ray, fire] = c.run.team
+  c.run.lead = ray.id
+  fire.taught = ['skill_huohai']
+  fire.skills.unshift('skill_huohai')
+  fire.partnerGems = { resonance: 1 }
+  c.run.fusion = {
+    species: standardFusions[0].species,
+    members: [ray.id, fire.id],
+    active: true,
+    moves: [{ member: fire.id, skill: 'skill_huohai' }],
+  }
+  const [form] = expeditionTeam(game, c.run)
+  const rules = { ...game.index, dualElements }
+  expect(resonanceGem.available!(form, rules, c.run)).toBe(dualElements)
+  const star = probabilityGems([]).find(gem => gem.id === 'starlight')!
+  expect(star.detailFor!(form, 'skill_huohai', rules, c.run)).toContain(chance + '%')
+  const road = roadWindow(game, choose(c, 'pass'))
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const input = journeyBattleInput({ ...game, index: rules }, road.actions.checkpoint.state)
+  const battle = createHostBattle(catalog, input)
+  try {
+    expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
+    const skill = battle.playerA.activePet.skills[0]
+    expect(skill.baseId).toBe('skill_huohai')
+    const [gate] = sdk.skillParameters(skill, { role: 'triggerChance' })
+    expect(catalog.parametersFor(gate.effectId)!.read(battle.configSystem, gate.address, skill)).toBe(chance)
+  } finally {
+    battle.cleanup()
+  }
+})
+
 it('凯伊首发和换入时怒气保底 25，离场后不保护队友', () => {
   const battle = kaiyiBattle()
   try {
     expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
     const side = battle.playerA
     const [kaiyi, reserve] = side.team
+    const trait = () => kaiyi.marks.filter(m => m.isActive && m.baseId === standardFusions[0].openingMark)
+    expect(trait()).toHaveLength(1)
     const turn = new TurnContext(battle)
     expect(side.currentRage).toBe(25)
     side.currentRage = 70
@@ -2956,8 +3158,102 @@ it('凯伊首发和换入时怒气保底 25，离场后不保护队友', () => {
     changeRage(new RageContext(turn, side, 'effect', 'setting', 0))
     expect(side.currentRage).toBe(0)
     expect(battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(turn, side, kaiyi))).success).toBe(true)
+    expect(trait()).toHaveLength(1)
     expect(side.currentRage).toBe(25)
   } finally {
+    battle.cleanup()
+  }
+})
+
+it('合体后改戴复苏不再获得瞬杀，相同纹章只继承一次', () => {
+  const { c, game } = thunderChallenge(true)
+  const [, ray, fire] = c.run.team
+  ray.emblem = 'mark_emblem_juexing'
+  fire.emblem = 'mark_emblem_yangyan'
+  const { rule, moves } = fusionOptions(game, c)[0]
+  c.run.fusion = { species: rule.species, members: [ray.id, fire.id], active: true, moves }
+  expect(fusionOptions(game, c)[0].bonusMark).toBe('mark_shunsha')
+  for (const member of [fire, ray]) {
+    member.emblem = revivalEmblem
+    member.blessing = 'revival'
+    const [form] = fusionOptions(game, c)
+    expect(form.bonusMark).toBeUndefined()
+    expect(form.emblems).toEqual(member === fire ? ['mark_emblem_juexing', revivalEmblem] : [revivalEmblem])
+  }
+})
+
+it.each([false, true])('凯伊两枚纹章均生效，读档后攻击命中才有 5% 瞬杀（凯萨在前 %s）', async fireFirst => {
+  const { c, game, choose, reload } = thunderChallenge(true)
+  const [reserve, ray, fire] = c.run.team
+  ray.skills.unshift('skill_leishenjuexing', 'skill_shanguangji')
+  fire.skills.unshift('skill_huanghuo')
+  c.run.team = fireFirst ? [fire, ray, reserve] : [ray, fire, reserve]
+  c.run.lead = c.run.team[0].id
+  const { rule, pair, moves } = fusionOptions(game, c)[0]
+  c.run.fusion = { species: rule.species, members: [pair[0].id, pair[1].id], active: true, moves }
+  c.run.relics = { 'bare-ring': 1, 'emblem-hammer': 2 }
+  const emblem = game.rewards.item('emblem')
+  const equip = (state: Journey, target: string) =>
+    reload(emblem.apply(state, target, game.rewards.benefits(state.run)))
+  const single = equip(c, fire.id + '/mark_emblem_yangyan')
+  expect(fusionOptions(game, single)[0]).toMatchObject({ emblems: ['mark_emblem_yangyan'], bonusMark: undefined })
+  expect(expeditionTeam(game, single.run)[0].emblem).toBe('mark_emblem_yangyan')
+  const both = equip(single, ray.id + '/mark_emblem_juexing')
+  const expected = both.run.team.slice(0, 2).map(m => m.emblem)
+  expect(fusionOptions(game, both)[0]).toMatchObject({ emblems: expected, bonusMark: 'mark_shunsha' })
+  const road = roadWindow(game, choose(both, 'pass'))
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const input = journeyBattleInput(game, reload(road.actions.checkpoint.state))
+  expect(input.options?.opening?.pets?.[c.run.lead].marks).toContainEqual(
+    expect.objectContaining({ baseId: 'expedition/combat-relics', params: expect.objectContaining({ hpPercent: 30 }) }),
+  )
+  const start = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(start, catalog)
+  let snapshot
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    snapshot = catalog.snapshot(start)
+  } finally {
+    await host.cleanup()
+  }
+  const battle = catalog.restore(snapshot)
+  const random = vi.spyOn(battle, 'random').mockReturnValue(0.5)
+  try {
+    const side = battle.playerA
+    const [actor, bench] = side.team
+    for (const pet of [bench, actor]) {
+      expect(
+        battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(new TurnContext(battle), side, pet))).success,
+      ).toBe(true)
+    }
+    for (const id of [...expected, 'mark_shunsha', rule.openingMark])
+      expect(actor.marks.filter(m => m.isActive && m.baseId === id)).toHaveLength(1)
+    const foe = battle.playerB.activePet
+    foe.attributeSystem.updateBaseValue('maxHp', 100000)
+    foe.currentHp = foe.stat.maxHp
+    function cast(id: string, missPriority?: number) {
+      const skill = actor.skills.find(s => s.baseId === id)!
+      side.currentRage = side.maxRage
+      const ctx = new UseSkillContext(new TurnContext(battle), side, actor, skill.target, skill)
+      if (missPriority !== undefined) ctx.setSureMiss(missPriority)
+      expect(battle.phaseManager.run(new SkillPhase(ctx)).success).toBe(true)
+      return ctx.landedHitCount
+    }
+    cast('skill_leishenjuexing')
+    expect(actor.marks.find(m => m.baseId === 'mark_leishenjuexing')?.duration).toBe(4)
+    expect(cast('skill_huanghuo', 1)).toBe(0)
+    expect(cast('skill_shanguangji')).toBe(1)
+    random.mockReturnValue(0.05)
+    expect(cast('skill_huanghuo', 1)).toBe(1)
+    expect(foe.isAlive).toBe(true)
+    random.mockReturnValue(0.049)
+    expect(cast('skill_huanghuo', 100)).toBe(0)
+    expect(foe.isAlive).toBe(true)
+    expect(cast('skill_huanghuo')).toBe(1)
+    expect(foe.isAlive).toBe(false)
+  } finally {
+    random.mockRestore()
     battle.cleanup()
   }
 })

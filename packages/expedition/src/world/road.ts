@@ -16,7 +16,7 @@ import { fusionSetup, moveMember, runSchema, type Run, type Journey, type Campai
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { validateRoute } from './validate'
-import { adjustMoves, slots } from './slots'
+import { equipMemberMove, slots } from './slots'
 import { encounterFor, learnable, newlyLearnedMoves } from './roster'
 
 function requiredWorld(content: ExpeditionContent) {
@@ -213,9 +213,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     const target = state.run.team.find(m => m.id === key)
     if (!target || !learnable(content, state, target).includes(move)) return
     if (old && !newlyLearnedMoves(state.run, target).includes(move)) return
-    const next = adjustMoves(content.index, target, old, move)
-    if (!next) return
-    return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
+    const run = equipMemberMove(content, state.run, target, move, old)
+    if (run) return { ...state, run }
   }
   const equip = defineAction(
     'road.equip',

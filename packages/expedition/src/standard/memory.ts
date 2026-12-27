@@ -10,7 +10,7 @@ import type { Reward } from '../rewards/catalog'
 import { identity } from '../run/party'
 import type { Journey } from '../run/state'
 import { learnable } from '../world/roster'
-import { adjustMoves } from '../world/slots'
+import { adjustMoves, equipMemberMove } from '../world/slots'
 
 export function getRecallChoices(content: ExpeditionContent, c: Journey, key: string) {
   const m = c.run.team.find(p => p.id === key)
@@ -120,15 +120,11 @@ export function recallWindow(content: ExpeditionContent, c: Journey) {
         if (state.run.recall?.member !== member.id || state.run.recall.remaining !== recall.remaining)
           throw Error('Invalid recall')
       }
-      const next = adjustMoves(content.index, member, old ?? undefined, move)!
-      if (recall.transfer) next.taught = [...(member.taught ?? []), move]
-      const changed = refreshMarket(content, {
-        ...state,
-        run: { ...state.run, team: state.run.team.map(m => (m.id === next.id ? next : m)) },
-      })
+      const run = equipMemberMove(content, state.run, member, move, old ?? undefined)!
+      const changed = refreshMarket(content, { ...state, run })
       const remaining = recall.remaining - 1
-      if (!remaining || !getRecallChoices(content, changed, next.id).length) return finish(changed)
-      return { ...changed, run: { ...changed.run, recall: { member: next.id, remaining } } }
+      if (!remaining || !getRecallChoices(content, changed, member.id).length) return finish(changed)
+      return { ...changed, run: { ...changed.run, recall: { member: member.id, remaining } } }
     },
     {
       canExecute: (_, move, old) =>

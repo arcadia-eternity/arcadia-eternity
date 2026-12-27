@@ -16,8 +16,9 @@ export interface FusionRule {
   readonly climax: string
   readonly climaxName: string
   readonly climaxDescription: string
-  readonly mainline?: { readonly species: string; readonly climax: string }
+  readonly mainline?: { readonly species: string; readonly climax: string; readonly mark?: string }
   readonly openingMark: string
+  readonly emblemBonus?: { readonly required: readonly [string, string]; readonly mark: string }
   readonly trait: { name: string; description: string }
   readonly unlockNotice: string
 }

@@ -13,6 +13,7 @@ import {
   sha256Hex,
   type ContentIndex,
 } from '@arcadia-eternity/battle/engine'
+import { effectiveElements } from '@arcadia-eternity/const'
 import { gemEffect } from '../gemEffects'
 import type { SkillGem } from '../gems'
 import type { PartnerGem } from '../partnerGems'
@@ -43,7 +44,7 @@ function threshold(
   nameOf: (id: string) => string = id => id,
 ) {
   const skill = index.getSkill(skillId)
-  const same = skill.element === index.getSpecies(member.species).element
+  const same = effectiveElements(index.getSpecies(member.species), index.dualElements).includes(skill.element)
   const selected = targeted(skill)
   const glow = member.gems.starlight?.includes(skillId)
   const bonus = stardust(run) + (same ? 15 * (member.partnerGems?.resonance ?? 0) : 0)
@@ -129,19 +130,21 @@ export const resonanceGem: PartnerGem = {
   rarity: 'epic',
   describe: n => '本系招式自带的强化、弱化和部分异常效果触发率 +' + 15 * n + ' 个百分点',
   accepts: () => true,
-  available: (member, index, run) =>
-    member.skills.some(
+  available: (member, index, run) => {
+    const elements = effectiveElements(index.getSpecies(member.species), index.dualElements)
+    return member.skills.some(
       k =>
-        index.getSkill(k).element === index.getSpecies(member.species).element &&
+        elements.includes(index.getSkill(k).element) &&
         threshold(member, k, index, run, true).some(g => g.chance < 100),
-    ),
+    )
+  },
   effects: gemEffect<At.OnMarkCreated>('resonance', binding => ({
     triggers: [At.OnMarkCreated],
     apply(ctx) {
       const pet = ctx.read(sdk.targets.ownerPet.first())
       const source = ctx.read(sdk.targets.sourceMark.first())
       if (pet instanceof Pet && source instanceof MarkInstanceImpl)
-        boost(pet, source, 'resonance', 15 * binding.stacks(ctx), (_, element) => element === pet.element)
+        boost(pet, source, 'resonance', 15 * binding.stacks(ctx), (_, element) => pet.elements.includes(element))
     },
   })),
 }

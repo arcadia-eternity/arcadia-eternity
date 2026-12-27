@@ -11,6 +11,7 @@ import { rewardIcon } from './itemArt'
 import { computed, ref } from 'vue'
 import {
   fusionOptions,
+  expeditionTeam,
   skillTrials,
   learnable,
   openingMember,
@@ -18,6 +19,7 @@ import {
   type roadWindow,
   type Journey,
   type ExpeditionContent,
+  type FusionSetup,
 } from '@arcadia-eternity/expedition'
 import { useGameDataStore } from '@/stores/gameData'
 import { buildStatSteps, statList } from '@/utils/teamBuildComparison'
@@ -39,8 +41,15 @@ const data = useGameDataStore()
 const run = computed(() => props.current.run)
 const opening = computed(() => openingMember(run.value))
 const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead)
-const member = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
-const fusions = computed(() => fusionOptions(props.content, props.current).filter(o => o.pair.includes(member.value)))
+const team = computed(() => expeditionTeam(props.content, run.value))
+const original = computed(() => run.value.team.find(m => m.id === inspected.value) ?? run.value.team[0])
+const fusions = computed(() => fusionOptions(props.content, props.current).filter(o => o.pair.includes(original.value)))
+const active = computed(() => fusions.value.find(o => o.active))
+const joined = computed(() => team.value.find(m => m.species === active.value?.rule.species))
+// The form shares its first partner's ID. Only the originals can learn or reorder their own moves.
+const individual = ref(false)
+const form = computed(() => (individual.value || props.initialMove ? undefined : joined.value))
+const member = computed(() => form.value ?? original.value)
 const editing = ref<string>()
 const fusion = computed(() => fusions.value.find(o => o.rule.species === editing.value))
 const items = ref(false)
@@ -52,9 +61,9 @@ const natureEffects = computed(() => {
     return { stat, percent, tone: percent > 0 ? 'boost' : percent < 0 ? 'penalty' : undefined }
   })
 })
-const moves = computed(() => learnable(props.content, props.current, member.value))
+const moves = computed(() => (form.value ? [] : learnable(props.content, props.current, member.value)))
 const trials = computed(() =>
-  skillTrials(props.content, props.current.profile, member.value, props.current.run, skillName),
+  form.value ? [] : skillTrials(props.content, props.current.profile, member.value, props.current.run, skillName),
 )
 const occupied = computed(() => slots(props.content.index, member.value.skills))
 const options = computed(() =>
@@ -63,16 +72,21 @@ const options = computed(() =>
     return choices.equip || choices.replace.length ? [{ move, ...choices }] : []
   }),
 )
-const hint = computed(() => props.content.companions.hint(member.value))
+const hint = computed(() => !form.value && props.content.companions.hint(member.value))
 const item = props.content.rewards.item
-const inactive = computed(() =>
-  [...new Set(Object.values(member.value.gems).flat())].filter(s => !member.value.skills.includes(s)),
-)
+const gemMoves = computed(() => [...new Set(Object.values(member.value.gems).flat())])
 const sorting = ref(false)
 const picked = ref<{ index: number; move: string }>()
-function selectMember(id: string) {
+function selectMember(id: string, source = false) {
   inspected.value = id
+  individual.value = source
   sorting.value = false
+  picked.value = undefined
+}
+function applyFusion(setup: FusionSetup) {
+  editing.value = undefined
+  selectMember(setup.members[0])
+  emit('act', props.road.fusion(setup))
 }
 
 function showItems() {
@@ -111,11 +125,34 @@ function equip(move: string, old: string) {
       />
     </ExpeditionBag>
   </ExpeditionSelection>
-  <ExpeditionBag v-else :run="run" :member="member" :doubles="doubles" @select="selectMember">
+  <ExpeditionBag
+    v-else
+    :run="run"
+    :team="team"
+    :member="member"
+    :selected="joined?.id"
+    :fusion="form ? active : undefined"
+    :doubles="doubles"
+    @select="selectMember"
+  >
     <template #profile>
+      <div v-if="active && joined" class="forms" role="group" aria-label="合体与队员">
+        <button type="button" :aria-pressed="!!form" @click="selectMember(joined.id)">{{ joined.name }}</button>
+        <button
+          v-for="source in active.pair"
+          :key="source.id"
+          type="button"
+          :aria-pressed="!form && member.id === source.id"
+          @click="selectMember(source.id, true)"
+        >
+          {{ source.name }}
+        </button>
+      </div>
       <PartyPosition
+        v-if="!form"
         :position="run.team.indexOf(member)"
         :size="run.team.length"
+        :names="team.length < run.team.length ? run.team.map(m => m.name) : undefined"
         @move="emit('act', road.reorder(member.id, $event))"
       />
     </template>
@@ -141,7 +178,7 @@ function equip(move: string, old: string) {
           <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
         </details>
       </section>
-      <HiddenLearning v-else :content="content" :profile="current.profile" :species="member.species" />
+      <HiddenLearning v-else-if="!form" :content="content" :profile="current.profile" :species="member.species" />
       <table>
         <thead>
           <tr>
@@ -179,13 +216,14 @@ function equip(move: string, old: string) {
             occupied.climaxMax
           }}</small
         >
-        <button v-if="occupied.normal > 1" type="button" :aria-pressed="sorting" @click="toggleSorting">
+        <button v-if="!form && occupied.normal > 1" type="button" :aria-pressed="sorting" @click="toggleSorting">
           {{ sorting ? '完成' : '调整顺序' }}
         </button>
         <small v-if="sorting">{{ picked ? '选择要互换的技能' : '选择两个技能互换位置' }}</small>
       </h4>
+      <BagSlots v-if="form" :member="member" :content="content" />
       <BagSlots
-        v-if="sorting"
+        v-else-if="sorting"
         :member="member"
         :content="content"
         :selected="picked?.index"
@@ -195,18 +233,20 @@ function equip(move: string, old: string) {
       <BagMoves v-else :key="member.id" :content="content" :member="member" :options="options" @equip="equip" />
     </template>
     <template v-else>
-      <p v-if="!inactive.length && !Object.keys(member.partnerGems ?? {}).length && !Object.keys(run.relics).length">
+      <p v-if="!gemMoves.length && !Object.keys(member.partnerGems ?? {}).length && !Object.keys(run.relics).length">
         暂无宝石与遗物
       </p>
-      <p v-for="s in inactive" :key="s">
-        未装备 · {{ skillName(s) }} ·
-        {{
-          skillUpgrades(member, s)
-            .map(key => item(key).title)
-            .join('、')
-        }}
-      </p>
-      <template v-if="member.partnerGems">
+      <template v-if="gemMoves.length">
+        <h4>招式宝石</h4>
+        <div v-for="s in gemMoves" :key="s" class="traits">
+          <strong>{{ member.skills.includes(s) ? '' : '未装备 · ' }}{{ skillName(s) }}</strong>
+          <span v-for="key in skillUpgrades(member, s)" :key="key">
+            <ItemIcon :icon="rewardIcon(key, item(key).gem?.family)" />
+            {{ item(key).title }} · {{ item(key).detail }}
+          </span>
+        </div>
+      </template>
+      <template v-if="member.partnerGems && Object.keys(member.partnerGems).length">
         <h4>精灵宝石</h4>
         <div class="traits">
           <span v-for="(count, key) in member.partnerGems" :key="key">
@@ -227,23 +267,25 @@ function equip(move: string, old: string) {
       </section>
     </template>
   </ExpeditionBag>
-  <FusionLoadout
-    v-if="fusion"
-    :content="content"
-    :options="fusion"
-    @close="editing = undefined"
-    @apply="
-      setup => {
-        editing = undefined
-        emit('act', road.fusion(setup))
-      }
-    "
-  />
+  <FusionLoadout v-if="fusion" :content="content" :options="fusion" @close="editing = undefined" @apply="applyFusion" />
 </template>
 <style scoped>
 nav {
   display: flex;
   gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.forms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
+  width: min(100%, 16rem);
+  gap: 0.35rem;
+}
+.forms,
+.forms + select {
+  grid-column: 1 / -1;
+  justify-self: center;
 }
 .team-relics {
   grid-column: 1 / -1;

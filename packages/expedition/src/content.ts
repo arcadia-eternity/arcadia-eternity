@@ -148,6 +148,10 @@ export function registerExpedition(
     index.getSpecies(rule.species)
     if (index.getSkill(rule.climax).category !== Category.Climax) throw Error('Invalid fusion climax: ' + rule.climax)
     index.getMark(rule.openingMark)
+    if (rule.emblemBonus) {
+      for (const id of rule.emblemBonus.required) index.getMark(id)
+      index.getMark(rule.emblemBonus.mark)
+    }
     fusions.set(rule.species, rule)
   }
   const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined

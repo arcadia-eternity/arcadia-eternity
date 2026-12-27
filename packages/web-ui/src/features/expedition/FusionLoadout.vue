@@ -12,6 +12,7 @@ import ExpeditionSelection from './ExpeditionSelection.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
+import ExpeditionTraits from './ExpeditionTraits.vue'
 import { skillName } from './labels'
 
 const props = defineProps<{ content: ExpeditionContent; options: FusionOption }>()
@@ -46,8 +47,7 @@ function apply(active: boolean) {
       <aside>
         <ExpeditionMemberHeader :member="form" />
         <PartnerArt :species="options.rule.species" />
-        <h3>{{ options.rule.trait.name }}</h3>
-        <p>{{ options.rule.trait.description }}</p>
+        <ExpeditionTraits :fusion="options" />
         <p v-if="gems.length" class="chips">
           <span v-for="g in gems" :key="g.id">{{ g.name }} × {{ form.partnerGems?.[g.id] }}</span>
         </p>

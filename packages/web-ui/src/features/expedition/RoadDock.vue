@@ -5,6 +5,7 @@ import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, inject, ref, watch, watchPostEffect } from 'vue'
 import {
   encounterLevel,
+  expeditionTeam,
   newlyLearnedMoves,
   roadWindow,
   standardLength,
@@ -35,6 +36,7 @@ const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const run = computed(() => props.current.run)
+const team = computed(() => expeditionTeam(props.content, run.value))
 const forcedEvent = inject(forcedExpeditionEvent, undefined)
 const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
 const reveal = computed(() => road.value.revealEnemies)
@@ -274,7 +276,7 @@ function dismissBubble(key: string) {
       />
     </ExpeditionSelection>
     <div class="itinerary-body">
-      <ExpeditionParty compact :run="run" :doubles="doubles" :disabled="recalling" @select="manage" />
+      <ExpeditionParty compact :run="run" :team="team" :doubles="doubles" :disabled="recalling" @select="manage" />
       <slot />
       <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
         <li v-for="bubble in bubbles" :key="bubble.key" class="notice-bubble">

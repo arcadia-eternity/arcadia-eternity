@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Member, Run } from '@arcadia-eternity/expedition'
+import type { FusionOption, Member, Run } from '@arcadia-eternity/expedition'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import { provide, toRef } from 'vue'
 import { bagRun } from './labels'
@@ -11,7 +11,9 @@ import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
 const props = defineProps<{
   run: Run
+  team?: Member[]
   member: Member
+  fusion?: FusionOption
   doubles?: boolean
   selected?: string
   locked?: boolean
@@ -26,11 +28,12 @@ const emit = defineEmits<{ select: [id: string] }>()
     <aside class="profile">
       <div class="identity">
         <ExpeditionMemberHeader :member="member" :status="status" />
-        <PartnerArt :key="member.id" :species="member.species" />
+        <PartnerArt :key="member.species" :species="member.species" />
         <span>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</span>
         <slot name="profile" />
       </div>
       <ExpeditionTraits
+        :fusion="fusion"
         :abilities="member.ability ? [member.ability] : []"
         :emblems="member.emblem ? [member.emblem] : []"
       />
@@ -40,6 +43,7 @@ const emit = defineEmits<{ select: [id: string] }>()
     </div>
     <ExpeditionParty
       :run="run"
+      :team="team"
       :doubles="doubles"
       :selected="selected ?? member.id"
       :disabled="locked"

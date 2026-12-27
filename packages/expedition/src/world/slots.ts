@@ -1,6 +1,9 @@
 import { Category, defaultEditorSkillSlots as limits } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import type { ExpeditionContent } from '../content'
+import { replaceFusionMove } from '../run/fusion'
 import type { Member } from '../run/member'
+import type { Run } from '../run/state'
 import { attack } from '../standard/skillEffects'
 import { standardPartnerGems } from '../standard/partnerGems'
 
@@ -34,4 +37,13 @@ export function adjustMoves(index: ContentIndex, m: Member, old?: string, move?:
   const unequipped = (m.unequipped ?? []).filter(k => k !== move)
   if (old) (move ? forgotten : unequipped).push(old)
   return { ...m, skills, forgotten, unequipped }
+}
+
+export function equipMemberMove(content: ExpeditionContent, run: Run, member: Member, move: string, old?: string) {
+  const next = adjustMoves(content.index, member, old, move)
+  if (!next) return
+  if (run.recall?.transfer) next.taught = [...(member.taught ?? []), move]
+  const updated = { ...run, team: run.team.map(m => (m.id === member.id ? next : m)) }
+  if (old && run.fusion) updated.fusion = replaceFusionMove(content, run, member.id, old, move)
+  return updated
 }

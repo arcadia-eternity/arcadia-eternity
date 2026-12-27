@@ -34,9 +34,18 @@ function validMoves(pool: Choice[], moves: Choice[]) {
 export interface FusionOption {
   rule: FusionRule
   pair: Pair
+  emblems: string[]
+  bonusMark?: string
   pool: Choice[]
   moves: Choice[]
   active: boolean
+}
+
+function fusionParts(content: ExpeditionContent, rule: FusionRule, pair: Pair) {
+  const emblems = [...new Set(pair.flatMap(m => (m.emblem ? [m.emblem] : [])))]
+  const bonus = rule.emblemBonus
+  const bonusMark = bonus?.required.every(id => emblems.includes(id)) ? bonus.mark : undefined
+  return { rule, pair, emblems, bonusMark, pool: movePool(content, pair) }
 }
 
 export function fusionOptions(content: ExpeditionContent, c: Journey): FusionOption[] {
@@ -47,7 +56,8 @@ export function fusionOptions(content: ExpeditionContent, c: Journey): FusionOpt
     const saved = run.fusion?.species === species ? run.fusion : undefined
     const pair = findPair(run.team, rule.partners, saved?.members)
     if (!pair || pair.some(m => !m.hp)) return []
-    const pool = movePool(content, pair)
+    const parts = fusionParts(content, rule, pair)
+    const { pool } = parts
     const moves = usableMoves(pool, saved)
     if (!moves.length) {
       // Alternate the two equipped sets only for the first suggestion.
@@ -59,7 +69,7 @@ export function fusionOptions(content: ExpeditionContent, c: Journey): FusionOpt
       }
       if (!moves.length && pool.length) moves.push(pool[0])
     }
-    return [{ rule, pair, pool, moves, active: !!saved?.active }]
+    return [{ ...parts, moves, active: !!saved?.active }]
   })
 }
 
@@ -67,7 +77,22 @@ function resolveFusion(content: ExpeditionContent, run: Run, setup: FusionSetup)
   const rule = content.fusions.get(setup.species)
   if (!rule) return
   const pair = findPair(run.team, rule.partners, setup.members)
-  if (pair) return { rule, pair, pool: movePool(content, pair) }
+  if (pair) return fusionParts(content, rule, pair)
+}
+
+// Follow the source slot, preserving the other partner's binding (and gems) on a duplicate.
+export function replaceFusionMove(content: ExpeditionContent, run: Run, member: string, old: string, move: string) {
+  const setup = run.fusion
+  if (!setup?.members.includes(member)) return setup
+  const option = resolveFusion(content, run, setup)
+  if (!option) return setup
+  const moves = usableMoves(option.pool, setup)
+  const slot = moves.findIndex(m => m.member === member && m.skill === old)
+  if (slot < 0) return setup
+  if (content.index.getSkill(move).category === Category.Climax || moves.some(m => m.skill === move))
+    moves.splice(slot, 1)
+  else moves[slot] = { member, skill: move }
+  return moves.length ? { ...setup, moves } : setup
 }
 
 export function configureFusion(content: ExpeditionContent, c: Journey, setup: FusionSetup): Journey | undefined {
@@ -103,7 +128,7 @@ export function validateFusion(content: ExpeditionContent, run: Run, unlocked: r
 
 export function fusionMember(
   content: ExpeditionContent,
-  { rule, pair }: Pick<FusionOption, 'rule' | 'pair'>,
+  { rule, pair, emblems }: Pick<FusionOption, 'rule' | 'pair' | 'emblems'>,
   moves: Choice[],
 ): Member {
   const [first, second] = pair
@@ -140,6 +165,7 @@ export function fusionMember(
     height: first.height,
     weight: first.weight,
     nature: first.nature,
+    emblem: emblems[0],
     ivs,
     evs: first.evs,
     hp: (first.hp * a + second.hp * b) / (a + b),
@@ -159,7 +185,10 @@ export function deployParty(run: Run, content?: ExpeditionContent) {
   const joined = fusionMember(content, option, usableMoves(option.pool, run.fusion))
   const [first, second] = option.pair
   const team = run.team.filter(m => m !== second).map(m => (m === first ? joined : m))
-  return { team, joined, openingMark: option.rule.openingMark }
+  // The host equips the first emblem itself. Only additional marks belong in the opening.
+  const openingMarks = [option.rule.openingMark, ...option.emblems.slice(1)]
+  if (option.bonusMark) openingMarks.push(option.bonusMark)
+  return { team, joined, openingMarks }
 }
 
 export function expeditionTeam(content: ExpeditionContent, run: Run) {

@@ -4,9 +4,9 @@ type DisplayRow<P> = { id: string; presentation?: P }
 
 // Use the same validated prototypes as the host. Only presentation references
 // come from the installed catalog, never its combat values or localized rules.
-export function expeditionDisplay<P extends { skills?: Record<string, unknown> }, S>(
+export function expeditionDisplay<P extends { skills?: Record<string, unknown> }, S, M>(
   content: ExpeditionContent,
-  installed: { species: readonly DisplayRow<P>[]; skills: readonly DisplayRow<S>[] },
+  installed: { species: readonly DisplayRow<P>[]; skills: readonly DisplayRow<S>[]; marks: readonly DisplayRow<M>[] },
 ) {
   const forms = [...content.fusions.values()]
   const species = forms.map(rule => {
@@ -27,6 +27,10 @@ export function expeditionDisplay<P extends { skills?: Record<string, unknown> }
       presentation: installed.skills.find(row => row.id === rule.mainline?.climax)?.presentation,
     }
   })
-  const marks = forms.map(rule => ({ id: rule.openingMark, ...rule.trait }))
+  const marks = forms.map(rule => ({
+    id: rule.openingMark,
+    ...rule.trait,
+    presentation: installed.marks.find(row => row.id === rule.mainline?.mark)?.presentation,
+  }))
   return { species, skills, marks }
 }

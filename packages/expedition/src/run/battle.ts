@@ -185,7 +185,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 m.hp === 0
                   ? []
                   : [
-                      ...(party.joined === m ? [{ baseId: party.openingMark }] : []),
+                      ...(party.joined === m ? party.openingMarks.map(baseId => ({ baseId })) : []),
                       ...gemOpening(m),
                       ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),

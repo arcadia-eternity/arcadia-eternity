@@ -50,7 +50,6 @@ const forms = fusionExtension(standardFusions)
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
-  ...forms.markIds,
   king,
   underworld,
   gemMark,

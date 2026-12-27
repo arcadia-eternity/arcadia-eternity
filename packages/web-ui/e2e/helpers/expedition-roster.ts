@@ -438,28 +438,36 @@ export async function stageKaiyi() {
       launch(content, campaign, seed, [starterOptions(content, campaign.profile, 'dilan').choice]),
       11,
     )
-    for (const [family, name, skill] of [
-      ['kaisa', '凯萨', 'skill_huoquan'],
-      ['leiyi', '雷伊', 'skill_fengchidianche'],
-    ]) {
+    for (const [family, name, skills] of [
+      ['kaisa', '凯萨', ['skill_huoquan', 'skill_huanghuo', 'skill_yandihuangyanshan']],
+      ['leiyi', '雷伊', ['skill_fengchidianche', 'skill_jingleiqie', 'skill_shanguangji', 'skill_leishentianmingshan']],
+    ] as const) {
       const member = createMember(content, family, {
         species: 'pet_' + family,
         name,
         nature: 'Hardy',
         level: 100,
-        skills: [skill],
+        skills: [...skills],
         ivs: individualValueSpread(31),
       })
+      member.partnerGems = { survival: family === 'leiyi' ? 1 : 2 }
+      member.emblem = family === 'leiyi' ? 'mark_emblem_juexing' : 'mark_emblem_yangyan'
+      if (family === 'leiyi') {
+        member.forgotten = ['skill_baiguangren']
+        member.unequipped = ['skill_chongdian']
+        member.gems = { efficient: ['skill_fengchidianche'], force: ['skill_jingleiqie'] }
+      }
       c.profile = collect(content, c.profile, { ...member, family }, 'capture')
       c.run.team.unshift(member)
     }
     c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+    c.run.coins = 10000
     c.run.lead = c.run.team[0].id
     c.run.phase = {
       kind: 'reward',
       round: 0,
       sequence: 0,
-      offers: { free: ['nectar.sweet'], shelf: [], sold: [], bound: {} },
+      offers: { free: ['nectar.sweet'], shelf: ['memory-mushroom'], sold: [], bound: {} },
     }
     await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
   } finally {
