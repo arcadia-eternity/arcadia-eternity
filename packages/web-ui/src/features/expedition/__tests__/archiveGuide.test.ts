@@ -13,6 +13,7 @@ function mountGuide() {
     common: [],
     rare: [],
     trial: [],
+    ...(id === 'b' && { finale: { required: ['a'], roster: ['a'], minimum: 1 } }),
   }))
   const species = ['a', 'a2', 'b'].map((id, num) => ({
     id,
@@ -25,6 +26,7 @@ function mountGuide() {
   const content = {
     families,
     events: [],
+    canCapture: (_family: unknown, p: Profile) => !!(p.collection.a || p.collection.b),
     family: (key: string) => families.find(f => f.id === key),
     forSpecies: (id: string) => families.find(f => id.startsWith(f.id)),
     formsOf: (key: string) => species.filter(s => s.id.startsWith(key)).map(s => s.id),
@@ -45,6 +47,21 @@ function mountGuide() {
     },
   })
 }
+
+it('hides finale requirements only after the boss has been obtained', async () => {
+  const wrapper = mountGuide()
+  await wrapper.get('[data-family="b"]').trigger('click')
+  const sheet = wrapper.get('.book-sheet')
+  expect(sheet.text()).toContain('已满足招募条件')
+  const profile = wrapper.props('profile')
+  await wrapper.setProps({ profile: { ...profile, collection: {} } })
+  expect(sheet.get('[data-missing="a"]').text()).toBe('a')
+  await wrapper.setProps({ profile: { ...profile, collection: { b: profile.collection.a } } })
+  expect(sheet.text()).toContain('已获得')
+  expect(sheet.text()).not.toContain('终章招募')
+  expect(sheet.text()).not.toContain('已满足招募条件')
+  expect(sheet.find('[aria-label="缺失家族"]').exists()).toBe(false)
+})
 
 it('combines current costs, form elements, search and ownership and resets empty results', async () => {
   const wrapper = mountGuide()

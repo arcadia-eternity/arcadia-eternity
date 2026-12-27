@@ -264,7 +264,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
       </p>
       <p>{{ candySources }}</p>
-      <section v-if="active.gate">
+      <section v-if="active.gate && !entry">
         <h3>
           终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
         </h3>
