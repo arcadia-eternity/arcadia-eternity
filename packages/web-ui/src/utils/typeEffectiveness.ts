@@ -94,18 +94,3 @@ export function getSkillTypeEffectiveness(
   const multiplier = matchupMultiplier(chart, skill.element, target)
   return getTypeEffectivenessConfig(multiplier)
 }
-
-/**
- * 获取当前选择技能对目标的属性相性效果（用于精灵状态显示）
- */
-export function getCurrentSkillEffectiveness(
-  selectedSkill: SkillMessage | null,
-  targetPet: PetMessage,
-  chart = ELEMENT_CHART,
-): TypeEffectivenessConfig {
-  if (!selectedSkill || !selectedSkill.element || targetPet.isUnknown) {
-    return TYPE_EFFECTIVENESS_STYLES.normal
-  }
-
-  return getSkillTypeEffectiveness(selectedSkill, targetPet, chart)
-}
