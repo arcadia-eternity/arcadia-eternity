@@ -7,14 +7,16 @@ import {
   type ContentPrototypeData,
   type TrustedEffectFactory,
 } from '@arcadia-eternity/battle/engine'
-import type { effectId } from '@arcadia-eternity/const'
+import { AttackTargetOpinion, Category, type effectId } from '@arcadia-eternity/const'
 
 export interface FusionRule {
   readonly species: string
   readonly partners: readonly [string, string]
   readonly name: string
   readonly climax: string
+  readonly climaxName: string
   readonly climaxDescription: string
+  readonly mainline?: { readonly species: string; readonly climax: string }
   readonly openingMark: string
   readonly trait: { name: string; description: string }
   readonly unlockNotice: string
@@ -22,6 +24,11 @@ export interface FusionRule {
 
 export interface FusionBattleRule extends FusionRule {
   readonly elements: readonly [string, string]
+  readonly num: number
+  readonly baseStats: Record<'hp' | 'atk' | 'def' | 'spa' | 'spd' | 'spe', number>
+  readonly heightRange: readonly [number, number]
+  readonly weightRange: readonly [number, number]
+  readonly attack: { element: string; power: number; rage: number; accuracy: number; sureHit: boolean }
   readonly effectId: effectId
   readonly effect: (marks: ReadonlyMap<string, BaseMark>) => Effect<At>
 }
@@ -36,30 +43,56 @@ export function fusionExtension(rules: readonly FusionBattleRule[]) {
   const effectIds = [requireForm, ...rules.map(rule => rule.effectId)]
   if (
     species.size !== rules.length ||
+    skills.size !== rules.length ||
     new Set(markIds).size !== rules.length ||
     new Set(effectIds).size !== effectIds.length
   )
     throw Error('Duplicate expedition fusion')
+  // Mainline fusion triggers would bypass the expedition's pair challenge.
+  const triggers = new Map<string, Set<string>>()
+  for (const rule of rules) {
+    if (!rule.mainline) continue
+    for (const partner of rule.partners) {
+      const moves = triggers.get(partner) ?? new Set<string>()
+      moves.add(rule.mainline.climax)
+      triggers.set(partner, moves)
+    }
+  }
+  function partnerLearnset(row: unknown) {
+    if (!row || typeof row !== 'object' || !('id' in row) || typeof row.id !== 'string') return row
+    const omitted = triggers.get(row.id)
+    if (!omitted || !('learnable_skills' in row) || !Array.isArray(row.learnable_skills)) return row
+    return { ...row, learnable_skills: row.learnable_skills.filter(move => !omitted.has(move.skill_id)) }
+  }
   function extend(data: ContentPrototypeData): ContentPrototypeData {
     return {
       ...data,
-      species: data.species.map(row => {
-        if (!row || typeof row !== 'object' || !('id' in row) || typeof row.id !== 'string') return row
-        const rule = species.get(row.id)
-        if (!rule) return row
-        return {
-          ...row,
-          battleOnly: false,
+      species: [
+        ...data.species.map(partnerLearnset),
+        ...rules.map(rule => ({
+          id: rule.species,
+          num: rule.num,
           element: rule.elements[0],
           elements: [...rule.elements],
+          baseStats: { ...rule.baseStats },
+          genderRatio: 'Fusion',
+          heightRange: [...rule.heightRange],
+          weightRange: [...rule.weightRange],
+          ability: [],
+          emblem: [],
           learnable_skills: [{ skill_id: rule.climax, level: 1, hidden: false }],
-        }
-      }),
-      skills: data.skills.map(row =>
-        row && typeof row === 'object' && 'id' in row && typeof row.id === 'string' && skills.has(row.id)
-          ? { ...row, effect: [requireForm] }
-          : row,
-      ),
+        })),
+      ],
+      skills: [
+        ...data.skills,
+        ...rules.map(rule => ({
+          id: rule.climax,
+          category: Category.Climax,
+          target: AttackTargetOpinion.opponent,
+          ...rule.attack,
+          effect: [requireForm],
+        })),
+      ],
       marks: [
         ...data.marks,
         ...rules.map(rule => ({

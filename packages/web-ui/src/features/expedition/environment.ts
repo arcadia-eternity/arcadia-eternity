@@ -4,8 +4,10 @@ import { digest } from 'virtual:expedition/manifest'
 import CustomWorker from './customWorker?worker'
 import ExpeditionWorker from './worker?worker'
 import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
-import { prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
+import { expeditionDisplay, prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
 import { acquireLocalContent } from '@/services/localContent'
+import { linkMediaEnvironment } from '@/services/mediaRegistry'
+import { linkEnvironmentSkins } from '@/services/skins'
 import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
 import { useGameDataStore } from '@/stores/gameData'
 
@@ -26,6 +28,8 @@ export async function openExpeditionEnvironment(
   if (!local) throw new Error('远征需要已安装的对战环境')
   const pool = createBrowserBattleWorkers(() => (pack === 'standard' ? new ExpeditionWorker() : new CustomWorker()))
   let detach: (() => void) | undefined
+  let unlinkMedia: (() => void) | undefined
+  let unlinkSkins: (() => void) | undefined
   let closed = false
   let previous: Awaited<ReturnType<typeof pool.create>> | undefined
   let creating = false
@@ -38,6 +42,8 @@ export async function openExpeditionEnvironment(
       try {
         detach?.()
       } finally {
+        unlinkSkins?.()
+        unlinkMedia?.()
         await local?.release()
       }
     }
@@ -73,21 +79,15 @@ export async function openExpeditionEnvironment(
       effectMarkRelations ?? local.content.effectMarkRelations,
       rules?.mechanics?.dualElements,
     )
+    const additions = expeditionDisplay(content, local.content)
     const display = {
       ...local.content,
-      species: local.content.species.map(row =>
-        content.fusions.has(row.id) ? { ...row, ...content.index.getSpecies(row.id) } : row,
-      ),
+      species: [...local.content.species, ...additions.species],
+      skills: [...local.content.skills, ...additions.skills],
+      marks: [...local.content.marks, ...additions.marks],
     }
-    const locale = display.locales?.bundles['zh-CN']
-    if (display.locales && locale?.skill && content.fusions.size) {
-      const skill = { ...locale.skill }
-      for (const rule of content.fusions.values()) {
-        const entry = skill[rule.climax]
-        if (entry) skill[rule.climax] = { ...entry, description: rule.climaxDescription }
-      }
-      display.locales = { ...display.locales, bundles: { ...display.locales.bundles, 'zh-CN': { ...locale, skill } } }
-    }
+    unlinkMedia = linkMediaEnvironment(local.content, display)
+    unlinkSkins = linkEnvironmentSkins(local.content, display)
     detach = data.useLocalBattleContent(display, {
       environmentId: local.environmentId,
       environmentVersion,

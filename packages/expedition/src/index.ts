@@ -1,3 +1,4 @@
+export { expeditionDisplay } from './display'
 export { experienceAt, experienceProgress } from './run/experience'
 export { standardBattleBundle } from './standard/adaptation'
 export { guardianTraitInfo } from './standard/guardians'

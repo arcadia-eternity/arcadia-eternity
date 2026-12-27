@@ -22,11 +22,17 @@ import { config, data, groups, index } from './base'
 it('uses a different pair, form, elements and skill supplied by the content pack', () => {
   const effectId = 'test/pair' as effectId
   const rule = {
-    species: 'pet_akanasi',
+    species: 'test:pet_pair',
+    num: 3000,
+    baseStats: { hp: 101, atk: 102, def: 103, spa: 104, spd: 105, spe: 106 },
+    heightRange: [50, 60],
+    weightRange: [10, 15],
     partners: ['pet_dilan', 'pet_xiuxiu'],
     name: '测试合体',
     elements: ['Water', 'Grass'],
-    climax: 'skill_wujindaxuanwo',
+    climax: 'test:skill_pair',
+    climaxName: '测试必杀',
+    attack: { element: 'Water', power: 150, rage: 100, accuracy: 100, sureHit: true },
     climaxDescription: '测试必杀',
     openingMark: 'test/combined',
     trait: { name: '测试', description: '测试' },
