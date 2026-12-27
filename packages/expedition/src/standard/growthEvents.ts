@@ -138,6 +138,7 @@ const diet: RoadEvent = {
     const species = 'pet_kadunjiujiu_171'
     if (ctx.camp || ctx.region !== 'grass' || !ctx.content.forSpecies(species)) return
     const guest = join(ctx, species, bridge, 'jog', '陪它跑完最后一圈')
+    const leave: EventOption = { key: 'pass', label: '让它自己跑完', apply: c => c }
     const runners: EventOption[] = ctx.current.run.team.flatMap(m => {
       const room = trainingLimits.effortTotal - Object.values(m.evs).reduce((sum, n) => sum + n, 0)
       const gain = Math.min(20, room, trainingLimits.effort - m.evs.spe)
@@ -173,11 +174,12 @@ const diet: RoadEvent = {
                 'race',
                 '让队员领跑',
                 '「你们尽管冲！明天我就照这个速度练。」卡顿啾啾举起秒表。',
-                runners,
+                [...runners, leave],
                 '选一名队员提升速度学习力，卡顿啾啾留下训练',
               ),
             ]
           : []),
+        leave,
       ],
     }
   },

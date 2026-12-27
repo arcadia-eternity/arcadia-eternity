@@ -410,6 +410,8 @@ const forge: RoadEvent = {
         })
       if (options.length >= 2) break
     }
+    if (!options.length) return
+    options.push(pass)
     return { title: region === 'wind' ? '风涡工房' : '流动工房', text: '缇姆从废料里拆出一枚还能用的零件。', options }
   },
 }

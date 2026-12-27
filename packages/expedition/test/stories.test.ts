@@ -1097,6 +1097,40 @@ it('offers a laboratory scan without granting the guest or rerolling after resto
   expect(end.run.wins).toBe(c.run.wins + 1)
 })
 
+it.each([
+  ['fire-kiln', 'fire', undefined],
+  ['forge', 'fire', undefined],
+  ['friendship', 'grass', 'green'],
+  ['friendship', 'grass', 'orange'],
+  ['wooden-bridge', 'grass', 'race'],
+])('can walk away from %s before applying a reward', (id, region, branch) => {
+  const { c, choose } = sample(id, region)
+  for (const start of branch ? [c, choose(c, branch)] : [c]) {
+    const done = choose(start, 'pass')
+    expect(done.run.team).toEqual(c.run.team)
+    expect(done.profile).toEqual(c.profile)
+    expect(done.run.storyFlags).toEqual(c.run.storyFlags)
+    expect(done.run.eventPage).toBeUndefined()
+    expect(done.run.seenEvents).toContain(id)
+    expect(done.run.wins).toBe(c.run.wins + 1)
+  }
+})
+
+it.each([
+  ['fire-kiln', 'fire'],
+  ['friendship', 'grass'],
+  ['wooden-bridge', 'grass'],
+  ['garden', 'bug'],
+])('filters training at the total effort cap in %s', (id, region) => {
+  const { c, game } = sample(id, region)
+  const { effort, effortTotal } = trainingLimits
+  c.run.team[0].evs = { hp: 0, atk: 0, def: effort, spa: 0, spd: effortTotal - effort, spe: 0 }
+  const offer = roadWindow(game, c).event
+  if (id === 'wooden-bridge') expect(offer?.options.map(o => o.key)).toEqual(['jog', 'pass'])
+  else if (id === 'garden') expect(offer?.options.map(o => o.key)).toEqual(['weave', 'fruit'])
+  else expect(offer).toBeUndefined()
+})
+
 it('lets a runner train instead of taking the bridge recruit', () => {
   const { c, choose } = sample('wooden-bridge', 'grass')
   const race = choose(c, 'race')
@@ -1925,6 +1959,30 @@ it('recognizes the broken collar at the lab without adopting Yite', () => {
   expect(freed.run.team).toEqual(c.run.team)
   const ctx = clueContext('ground')
   expect(event('yite-research').offer({ ...ctx, current: freed })?.text).toContain('断开的项圈')
+})
+
+it('allows passing the second forge once, including from the move picker', () => {
+  const { c } = sample('forge', 'ground')
+  const id = 'imperial-blade-finish'
+  const game = { ...content, events: [event(id)] }
+  expect(roadWindow(game, c).event).toBeUndefined()
+  c.run.spentInvites = ['imperial-blade-ore/ground']
+  c.run.team[0].skills = ['skill_sashui', 'skill_paida', 'skill_haixiaolianji']
+  const root = roadWindow(game, c)
+  const picker = root.event!.options.find(o => o.key === 'forge' || o.key === 'temper')!
+  root.actions.execute(root.choose(picker.key))
+  const page = root.actions.checkpoint.state
+  expect(page.run.eventPage?.path).toEqual([picker.key])
+  for (const start of [c, page]) {
+    const road = roadWindow(game, start)
+    road.actions.execute(road.choose('pass'))
+    const done = road.actions.checkpoint.state
+    expect(done.run.team).toEqual(c.run.team)
+    expect(done.run.eventPage).toBeUndefined()
+    expect(done.run.spentInvites).toContain(id)
+    expect(done.run.wins).toBe(c.run.wins)
+    expect(roadWindow(game, done).event).toBeUndefined()
+  }
 })
 
 it.each([

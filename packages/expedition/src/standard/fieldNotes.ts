@@ -56,16 +56,17 @@ const friendship: RoadEvent = {
             green ? 'green' : 'orange',
             green ? '调出绿色花粉' : '调出橙色花粉',
             '呆呆葵在最后一排针孔旁按了朵小花。「要是它哪天回来了，一眼就能看见！」它把剩下的花粉捧给你。',
-            targets,
+            [...targets, pass],
             (green ? '速度' : '体力') + '学习力最多 +10 · 开通前往水脉的航线',
           ),
         )
     }
+    if (!options.length) return
     return {
       speaker: 'pet_daidaokui',
       title: '不曾见面的友谊',
       text: '荆棘林的老树上，一排花瓣挨着一排歪歪扭扭的针孔。最后几朵花旁边却空着。\n「小时候，我每天都来留个记号，给自己壮胆。后来，每天都有谁陪我留一个。」呆呆葵摆开三罐花粉。「它好久没来了。帮我调个它没见过的颜色吧？」',
-      options,
+      options: [...options, pass],
     }
   },
 }

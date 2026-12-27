@@ -517,7 +517,8 @@ const finishBlade: RoadEvent = {
           }
         })
       if (moves.length === 1) options.push(moves[0])
-      else if (moves.length) options.push(page(key, method, '工匠提起锤子。「只够打一招。给谁？」', moves, gem.detail))
+      else if (moves.length)
+        options.push(page(key, method, '工匠提起锤子。「只够打一招。给谁？」', [...moves, pass], gem.detail))
     }
     if (!options.length) return
     return {
@@ -526,7 +527,7 @@ const finishBlade: RoadEvent = {
         region === 'ground'
           ? '从火幻带来的烈火黑岩还烫着手。工匠在锻台上排开两把锤子，一轻一重。'
           : '地月的矿料在炉里裂开一道细缝。火苗钻进去，又从剑柄处冒了出来。',
-      options,
+      options: [...options, pass],
     }
   },
 }

@@ -1,6 +1,7 @@
 import { trainingLimits, StatType } from '@arcadia-eternity/const'
 import type { RoadEvent } from '../world/events'
 import { addCapsules, capsuleSupply } from '../run/capture'
+import { pass } from './expeditions'
 
 // The furnace consumes every heart immediately. It shares the effort limits,
 // and never creates a second inventory or a permanent stat bonus.
@@ -39,10 +40,11 @@ const kiln: RoadEvent = {
         ]
       })
     })
+    if (!options.length) return
     return {
       title: '火环熔炉',
       text: hearts > 1 ? '同行的火环又凝出一枚火环之心。' : '余烬里还留着一枚火环之心。',
-      options,
+      options: [...options, pass],
     }
   },
 }

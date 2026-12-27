@@ -3,6 +3,13 @@ import { expect, it } from 'vitest'
 import ItemIcon from '../ItemIcon.vue'
 import { eventOptionIcon, rewardIcon } from '../itemArt'
 
+it('shows the departure icon when skipping training', () => {
+  const leave = eventOptionIcon('camp', { key: 'leave' })
+  for (const event of ['fire-kiln', 'friendship', 'wooden-bridge']) {
+    expect(eventOptionIcon(event, { key: 'pass' })).toEqual(leave)
+  }
+})
+
 it('shows the bound emblem on rewards, counter duplicates and event options', () => {
   const markId = 'mark_emblem_zhuiji'
   for (const icon of [

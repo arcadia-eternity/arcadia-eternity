@@ -216,6 +216,7 @@ export function eventOptionIcon(
   const key = option.key
   if (option.emblem) return { asset: 'items-emblem', markId: option.emblem }
   if (option.rewardId) return rewardIcon(option.rewardId)
+  if (key === 'pass') return optionIcons.pass
   if (key === 'emblem') return rewardIcon('emblem')
   if (key.startsWith('heal-')) return rewardIcon('potion')
   if (key.startsWith('revive/')) return rewardIcon('revive.full')
