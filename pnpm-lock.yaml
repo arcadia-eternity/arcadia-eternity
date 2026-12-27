@@ -1102,6 +1102,8 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
 
+  packs/training-kit: {}
+
 packages:
 
   '@apideck/better-ajv-errors@0.3.7':

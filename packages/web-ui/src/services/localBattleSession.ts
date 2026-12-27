@@ -15,7 +15,8 @@ import {
 import type { SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/battle/sandbox'
 import { getBattleWorkers } from './sandboxBattleWorkers'
 import { readExplicitWebRuntime } from './preparedWebEnvironment'
-import { acquireLocalContent } from './localContent'
+import { acquireLocalContent, type LocalBattleContent as Content } from './localContent'
+import { attachTrainingKit, trainingKitId } from './trainingKit'
 
 type SessionState = 'configuring' | 'starting' | 'routing' | 'active' | 'disposed'
 type BattleStore = Pick<
@@ -28,7 +29,6 @@ interface Destination {
   navigate(): Promise<void | NavigationFailure>
 }
 type Prepared = Awaited<ReturnType<typeof createSandboxWebBattleSession>>
-type Content = NonNullable<Awaited<ReturnType<typeof acquireLocalContent>>>
 export type LocalBattleEnvironment = Pick<Content, 'gameplayRevision' | 'draftRevision' | 'rules'>
 interface Attempt {
   native: Prepared['system']
@@ -58,19 +58,38 @@ export class LocalBattleSession {
     return this.#state
   }
   /** The configuration and its eventual battle share one successful selection. */
-  prepareContent(data: Destination['data'], environmentId?: string): Promise<LocalBattleEnvironment | undefined> {
+  prepareContent(
+    data: Destination['data'],
+    environmentId?: string,
+    packages: string[] = [],
+  ): Promise<LocalBattleEnvironment | undefined> {
     this.#contentReady ??= (async () => {
-      const content = await acquireLocalContent(environmentId)
+      const { signal } = this.#configurationAbort
+      const kit = packages.includes(trainingKitId)
+      let content: Content | undefined = await acquireLocalContent(
+        environmentId,
+        packages.filter(id => id !== trainingKitId),
+        signal,
+      )
       if (this.state === 'disposed') {
         await content?.release()
         return
       }
-      if (!content) return
-      const { rules, effectMarkRelations, draftRevision, gameplayRevision } = content
+      if (!content) {
+        if (packages.length) throw Error('请先选择本地环境')
+        return
+      }
       try {
+        if (kit) content = await attachTrainingKit(content, signal)
+        if (signal.aborted) {
+          await content.release()
+          return
+        }
+        const { rules, effectMarkRelations } = content
         this.#restoreDisplay = data.useLocalBattleContent(content.content, {
           environmentId: content.environmentId,
           environmentVersion: content.environmentVersion,
+          packages: content.packages,
           pinned: true,
           rules,
           effectMarkRelations,
@@ -80,6 +99,7 @@ export class LocalBattleSession {
         throw error
       }
       this.#content = content
+      const { rules, draftRevision, gameplayRevision } = content
       return { rules, draftRevision, gameplayRevision }
     })().catch(error => {
       this.#contentReady = undefined

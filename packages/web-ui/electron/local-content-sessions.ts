@@ -42,7 +42,7 @@ interface ProjectLease {
 }
 
 interface LocalContentOptions {
-  library: { acquireProject(environmentId?: string): Promise<ProjectLease> }
+  library: { acquireProject(environmentId?: string, packages?: string[]): Promise<ProjectLease> }
   load(): Promise<LocalContentRuntime>
   assetUrl(token: string, hash: string): string
 }
@@ -169,21 +169,33 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
     {
       displayOnly = false,
       environmentId,
+      packages: extras,
     }: {
+      packages?: string[]
       displayOnly?: boolean
       environmentId?: string
     } = {},
   ) {
     assertOpen()
     if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
-    const acquired = await library.acquireProject(environmentId)
+    const acquired = extras?.length
+      ? await library.acquireProject(environmentId, extras)
+      : await library.acquireProject(environmentId)
     let leaseReleased = false
     const lease = {
       ...acquired,
       release: async () => {
         if (!leaseReleased) {
           leaseReleased = true
+          if (extras?.length) {
+            const project = cache.get(acquired.directory)
+            if (project) {
+              cache.delete(acquired.directory)
+              retired.add(project)
+            }
+          }
           await acquired.release()
+          if (extras?.length) await collect()
         }
       },
     }
@@ -286,7 +298,7 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
       }))
       sessions.set(token, { files, prepared, lease, owner, environment: prepared.sandbox, runtimeIdentity, packages })
       // Acquiring a fixed old configuration must not change the library's current selection.
-      if (activeDirectory === undefined) activeDirectory = lease.directory
+      if (!extras?.length && activeDirectory === undefined) activeDirectory = lease.directory
       await collect()
       assertOpen()
       if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
