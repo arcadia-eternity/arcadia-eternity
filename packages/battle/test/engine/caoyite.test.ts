@@ -42,10 +42,40 @@ it('根木截击仅在体力严格较低时威力翻倍 寸草春晖按当前体
   const { battle, owner, opponent, use } = petBattle('pet_caoyite', ['skill_cuncaochunhui', 'skill_genmujieji'])
   const pet = owner.activePet
   const foe = opponent.activePet
+  foe.attributeSystem.updateBaseValue('maxHp', 1000)
   pet.currentHp = foe.currentHp = 201
   expect(strike(battle, pet, foe, 100).hpLoss).toBe(132)
-  foe.currentHp = 201
-  expect(use('skill_genmujieji').power).toBe(70)
-  foe.currentHp = 202
-  expect(use('skill_genmujieji').power).toBe(140)
+  pet.currentHp = foe.currentHp = 400
+  vi.spyOn(battle, 'random').mockReturnValue(0.9)
+  const equal = use('skill_genmujieji')
+  expect(equal).toMatchObject({ category: 'Special', power: 60 })
+  expect(pet.currentHp).toBe(400 + Math.floor(equal.damageSummary!.totalHpLoss / 4))
+  pet.currentHp = 79
+  foe.currentHp = 80
+  const behind = use('skill_genmujieji')
+  expect(behind.power).toBe(120)
+  expect(behind.damageSummary!.totalHpLoss).toBe(80)
+  expect(pet.currentHp).toBe(99)
+})
+
+it('茂盛之环每次连击只回复一次，下一次出招可再次触发', () => {
+  const { battle, owner, opponent, use } = petBattle(
+    'pet_caoyite',
+    ['skill_shengmaozhihuan'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_shuiyite', skills: ['skill_yuansusanmangzhen'] }],
+  )
+  vi.spyOn(battle, 'random').mockReturnValue(0.9)
+  const pet = owner.activePet
+  pet.attributeSystem.updateBaseValue('maxHp', 3000)
+  pet.currentHp = 2000
+  use('skill_shengmaozhihuan')
+  for (let cast = 0; cast < 2; cast++) {
+    const before = pet.currentHp
+    const combo = use('skill_yuansusanmangzhen', opponent)
+    expect(combo.landedHitCount).toBe(3)
+    expect(pet.currentHp).toBe(before - combo.damageSummary!.totalHpLoss + 50)
+  }
 })

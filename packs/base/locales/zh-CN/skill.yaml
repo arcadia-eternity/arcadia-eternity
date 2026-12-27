@@ -7330,16 +7330,16 @@ skill_techaoshenzhanbo:
   description: <guaranteedHit>必中</guaranteedHit> 连击3次 {combineMultihitPower, select, true {20%} other {每次命中约7.17%}}<buff>同时强化自身特攻、物防各1级</buff>
 skill_shuimaibo:
   name: 水脉波
-  description: 使对手溺水
+  description: 使对手<mark>mark_nishui</mark>
 skill_shuizhichengchi:
   name: 水之城池
   description: 使对手获得<mark>mark_shuizhichengchi</mark>
 skill_lianyichuanji:
   name: 涟漪穿击
-  description: 对手溺水时暴击率提高50%
+  description: 对手<mark>mark_nishui</mark>时必定暴击
 skill_shuixingzhen:
   name: 水星阵
-  description: 对手每级强化增加20%暴击率
+  description: 无视对手的特防强化 对手每级强化使暴击率提高20%
 skill_tianshuiyimai:
   name: 天水一脉
   description: 附加对手怒气值的固伤
@@ -7354,7 +7354,7 @@ skill_shuizhilingyu:
   description: 使自身获得<mark>mark_shuizhilingyu</mark> 具有伊特领域时变为<mark>mark_shuitaolingyu</mark>
 skill_lingshuijian:
   name: 菱水箭
-  description: 具有<mark>mark_shuizhilingyu</mark>时威力2倍 具有<mark>mark_shuitaolingyu</mark>时额外解除自身弱化
+  description: 具有<mark>mark_shuizhilingyu</mark>时威力变为2倍 具有<mark>mark_shuitaolingyu</mark>时威力变为3倍并解除自身弱化
 skill_jiliuqianghua:
   name: 激流强化
   description: 强化自身特攻1级 50%额外弱化对手特防1级
@@ -7681,10 +7681,10 @@ skill_jingjizhan:
   description: 40%使对手<mark>mark_zhongdu</mark>
 skill_shengmaozhihuan:
   name: 盛茂之环
-  description: 受击时恢复自身50点体力 使自身获得<mark>mark_maoshengzhihuan</mark>
+  description: 使自身获得<mark>mark_maoshengzhihuan</mark>
 skill_genmujieji:
   name: 根木截击
-  description: 体力＜对手时威力2倍
+  description: 自身体力低于对手时威力翻倍 恢复造成伤害25%的体力
 skill_mangcixi:
   name: 芒刺袭
   description: 先制+1 35%弱化对手特防1级
@@ -7702,7 +7702,7 @@ skill_caozhilingyu:
   description: 使自身获得<mark>mark_caozhilingyu</mark> 具有伊特领域时变为<mark>mark_caomulingyu</mark>
 skill_jingjiluanwu:
   name: 荆棘乱舞
-  description: 具有<mark>mark_caozhilingyu</mark>时威力2倍 具有<mark>mark_caomulingyu</mark>时额外恢复造成伤害20%的体力
+  description: 具有<mark>mark_caozhilingyu</mark>时威力变为2倍 具有<mark>mark_caomulingyu</mark>时威力变为3倍并恢复造成伤害20%的体力
 skill_caomuzhixin:
   name: 草目之心
   description: 强化自身特攻1级 50%额外弱化对手特攻1级
@@ -7711,13 +7711,13 @@ skill_huoyuanzhan:
   description: 30%使对手<mark>mark_shaoshang</mark> 对手为火系时弱化对手物防1级
 skill_bumiezhihuo:
   name: 不灭之火
-  description: 使对手获得<mark>mark_bumiezhihuo</mark>
+  description: 使对手<mark>mark_shaoshang</mark>并获得<mark>mark_bumiezhihuo</mark>
 skill_relanglaixi:
   name: 热浪来袭
   description: 对手<mark>mark_shaoshang</mark>时不消耗怒气
 skill_huoyandao:
   name: 火焰刀
-  description: 连击2次 对手<mark>mark_shaoshang</mark>时40%连击3次
+  description: 连击2次 对手<mark>mark_shaoshang</mark>时改为连击3次，首次命中时解除其烧伤
 skill_jirefengbao:
   name: 极热风暴
   description: 恢复造成伤害25%的体力
@@ -7732,7 +7732,7 @@ skill_huozhilingyu:
   description: 使自身获得<mark>mark_huozhilingyu</mark> 具有伊特领域时变为<mark>mark_huoyanlingyu</mark>
 skill_huoyanchuansuo:
   name: 火焰穿梭
-  description: 具有<mark>mark_huozhilingyu</mark>时威力2倍 具有<mark>mark_huoyanlingyu</mark>时额外清除对手强化
+  description: 具有<mark>mark_huozhilingyu</mark>时威力变为2倍 具有<mark>mark_huoyanlingyu</mark>时威力变为3倍并清除对手强化
 skill_zhuoreranshao:
   name: 灼热燃烧
   description: 强化自身物攻1级 50%额外弱化对手物防1级
