@@ -10,7 +10,7 @@ export const nonStatusSkillUse = contexts.skillUse.condition((_, casts) =>
 )
 
 export function opponentHasElement(element: Element) {
-  return targets.opponentActive.condition((_, pets) => pets.some(pet => pet.element === element))
+  return targets.opponentActive.condition((_, pets) => pets.some(pet => pet.elements.includes(element)))
 }
 
 export const skillTargetsOpponent = contexts.skillUse.condition((_, casts) =>

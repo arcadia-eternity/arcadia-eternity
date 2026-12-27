@@ -32,6 +32,8 @@ export type NativeWebBattleConfig = Pick<
   | 'multiplicativeDamageBonuses'
   | 'selfStatusUsesOpponentEvasion'
   | 'baseEvasion'
+  | 'dualElements'
+  | 'fusion'
   | 'combineMultihitPower'
   | 'simultaneousSwitchSkills'
   | 'showHidden'
@@ -111,6 +113,8 @@ export async function createSandboxWebBattleSession(
       multiplicativeDamageBonuses: options.multiplicativeDamageBonuses,
       selfStatusUsesOpponentEvasion: options.selfStatusUsesOpponentEvasion,
       baseEvasion: options.baseEvasion,
+      dualElements: options.dualElements,
+      fusion: options.fusion,
       combineMultihitPower: options.combineMultihitPower,
       simultaneousSwitchSkills: options.simultaneousSwitchSkills,
       allowFaintSwitch: options.allowFaintSwitch,

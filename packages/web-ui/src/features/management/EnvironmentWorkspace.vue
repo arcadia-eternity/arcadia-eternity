@@ -838,6 +838,16 @@ function save() {
                   @update:model-value="value => setMechanics({ selfStatusUsesOpponentEvasion: value })"
                 />
                 <EnvironmentBooleanField
+                  label="双属性"
+                  :model-value="document.rules.mechanics?.dualElements ?? false"
+                  @update:model-value="value => setMechanics({ dualElements: value })"
+                />
+                <EnvironmentBooleanField
+                  label="合体"
+                  :model-value="document.rules.mechanics?.fusion ?? false"
+                  @update:model-value="value => setMechanics({ fusion: value })"
+                />
+                <EnvironmentBooleanField
                   label="连击合并威力"
                   :model-value="document.rules.mechanics?.combineMultihitPower ?? false"
                   @update:model-value="value => setMechanics({ combineMultihitPower: value })"

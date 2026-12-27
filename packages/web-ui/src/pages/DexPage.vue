@@ -108,6 +108,7 @@
 </template>
 
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { ref, computed, inject, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useGameDataStore } from '@/stores/gameData'
@@ -187,7 +188,11 @@ const filteredItems = computed(() => {
 
   // 属性过滤（仅对精灵和技能有效）
   if (selectedElement.value !== 'all' && (activeTab.value === 'species' || activeTab.value === 'skills')) {
-    items = items.filter(item => 'element' in item && item.element === selectedElement.value)
+    items = items.filter(
+      item =>
+        'element' in item &&
+        effectiveElements(item, gameDataStore.rules?.mechanics?.dualElements).includes(selectedElement.value),
+    )
   }
 
   // 分类过滤（仅对技能有效）

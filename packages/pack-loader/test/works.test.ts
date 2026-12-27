@@ -434,3 +434,27 @@ it('captures inputs before asynchronous hashing so identity and content cannot d
   expect(prepared.releases[0].project.id).toBe('snapshot')
   expect(prepared.manifest.policy.mode).toBe('original')
 })
+
+it('links dual-only species in a community release', async () => {
+  const draft = createDraft('pair', '组合')
+  for (const id of ['one', 'two', 'joined'])
+    draft.data.species.push({
+      id,
+      num: 1,
+      battleOnly: id === 'joined',
+      elements: ['Fire', 'Electric'],
+      baseStats: { hp: 100, atk: 100, def: 100, spa: 100, spd: 100, spe: 100 },
+      genderRatio: null,
+      heightRange: [1, 2],
+      weightRange: [1, 2],
+      ability: [],
+      emblem: [],
+      learnable_skills: [],
+    })
+  const release = await compileRelease(draft, '1.0.0', host)
+  const { content } = await prepareWorkEnvironment(host, [release], [release])
+  expect(content.getSpecies(runtimeId('pair', 'one') as never)).toMatchObject({
+    element: 'Fire',
+    elements: ['Fire', 'Electric'],
+  })
+})

@@ -1,4 +1,4 @@
-import { ELEMENT_CHART, Element } from '@arcadia-eternity/const'
+import { ELEMENT_CHART, matchupMultiplier } from '@arcadia-eternity/const'
 import type { SkillMessage, PetMessage } from '@arcadia-eternity/const'
 
 /**
@@ -56,16 +56,13 @@ function getTypeEffectivenessType(multiplier: number): TypeEffectivenessType {
   return 'normal'
 }
 
-/**
- * 计算技能对目标精灵的属性相性倍率
- */
-function calculateTypeEffectiveness(
-  skillElement: Element,
-  targetElement: Element,
-  chart: typeof ELEMENT_CHART,
-): number {
-  const effectiveness = chart[skillElement]?.[targetElement]
-  return effectiveness !== undefined ? effectiveness : 1
+type MatchupPet = Pick<PetMessage, 'element' | 'elements' | 'isUnknown'>
+
+export function getPetEffectiveness(user: MatchupPet, target: MatchupPet, chart = ELEMENT_CHART) {
+  if (user.isUnknown || target.isUnknown) return TYPE_EFFECTIVENESS_STYLES.normal
+  return getTypeEffectivenessConfig(
+    Math.max(...(user.elements ?? [user.element]).map(element => matchupMultiplier(chart, element, target))),
+  )
 }
 
 /**
@@ -87,14 +84,14 @@ function getTypeEffectivenessConfig(multiplier: number): TypeEffectivenessConfig
  */
 export function getSkillTypeEffectiveness(
   skill: SkillMessage,
-  target: PetMessage,
+  target: MatchupPet,
   chart = ELEMENT_CHART,
 ): TypeEffectivenessConfig {
   if (!skill.element || target.isUnknown) {
     return TYPE_EFFECTIVENESS_STYLES.normal
   }
 
-  const multiplier = calculateTypeEffectiveness(skill.element, target.element, chart)
+  const multiplier = matchupMultiplier(chart, skill.element, target)
   return getTypeEffectivenessConfig(multiplier)
 }
 

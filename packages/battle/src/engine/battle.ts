@@ -97,6 +97,8 @@ export class Battle extends Context {
   public readonly multiplicativeDamageBonuses: boolean
   public readonly selfStatusUsesOpponentEvasion: boolean
   public readonly baseEvasion: number
+  public readonly dualElements: boolean
+  public readonly fusion: boolean
   public readonly combineMultihitPower: boolean
   public simultaneousSwitchSkills: boolean
   /** Cached seat-private options for this particular knockout window. */
@@ -154,11 +156,21 @@ export class Battle extends Context {
   public readonly petMap: Map<string, Pet> = new Map() // ID -> Pet 实例
   public readonly skillMap: Map<string, SkillInstance> = new Map() // ID -> Skill 实例
   /** Runtime content lookup, rebound by the catalog on create and restore. */
+  public lookupMark?: (id: string) => import('./mark').BaseMark
   public lookupSkill?: (id: string) => BaseSkill
   public lookupSpecies?: (id: string) => Species
   private readonly unequippedSkills = new Set<SkillInstance>()
   private eventSequence = 0
   private sequenceId = 0
+
+  /** Runtime roster additions need stable IDs that also pass the team and action wire schemas. */
+  allocateRosterId(kind: 'fusion' | 'move' | 'innate'): string {
+    let id: string
+    do {
+      id = this.allocateEventId(kind).replace(':', '_').padEnd(21, '_')
+    } while (this.petMap.has(id) || this.skillMap.has(id))
+    return id
+  }
 
   /** Domain identities are independent of observer messages, phase IDs and battle RNG. */
   allocateEventId(kind: string): string {
@@ -182,6 +194,8 @@ export class Battle extends Context {
       multiplicativeDamageBonuses?: boolean
       selfStatusUsesOpponentEvasion?: boolean
       baseEvasion?: number
+      dualElements?: boolean
+      fusion?: boolean
       combineMultihitPower?: boolean
       simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
@@ -211,6 +225,8 @@ export class Battle extends Context {
     this.baseEvasion = options?.baseEvasion ?? 0
     if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
       throw new RangeError('Base evasion must be between 0 and 100')
+    this.dualElements = options?.dualElements === true
+    this.fusion = options?.fusion === true
     this.combineMultihitPower = options?.combineMultihitPower === true
     this.simultaneousSwitchSkills = options?.format !== 'doubles' && (options?.simultaneousSwitchSkills ?? false)
     this.allowFaintSwitch = options?.format !== 'doubles' && (options?.allowFaintSwitch ?? true)

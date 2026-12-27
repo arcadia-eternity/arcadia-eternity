@@ -121,7 +121,7 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
           ),
           originalSpecies: pet.originalSpeciesID,
           skinId: pet.skinId,
-          elements: [pet.element, ...skills.map(skill => skill.element)],
+          elements: [...(pet.elements ?? [pet.element]), ...skills.map(skill => skill.element)],
           skills: skills.map(skill => skill.baseId),
           marks: pet.marks?.map(mark => mark.baseId),
         }

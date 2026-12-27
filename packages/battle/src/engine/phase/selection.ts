@@ -11,6 +11,8 @@ export class DetermineSelectionsPhase extends ContextPhase<DetermineSelectionsCo
   }
 
   protected executeOperation(): void {
+    const reservations = this.event.player.doubles?.fusionPartners
+    if (reservations) for (const skill of this.event.pet.skills) reservations.delete(skill.id)
     this.battle.applyEffects(this.event, EffectTrigger.OnDetermineSelections)
     this.event.player.setDisabledSelections(this.event.disabledOptions, this.event.pet)
   }

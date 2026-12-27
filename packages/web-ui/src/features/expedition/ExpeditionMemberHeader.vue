@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { computed } from 'vue'
 import { experienceProgress, type Member } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
@@ -24,8 +25,10 @@ const species = computed(() => data.getSpecies(props.member.species))
       </div>
       <div class="facts">
         <template v-if="species">
-          <ElementIcon :element="species.element" :size="17" aria-hidden="true" />
-          <span>{{ gameplayName('element', species.element, data.getElement(species.element)?.name) }}</span>
+          <template v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)" :key="kind"
+            ><ElementIcon :element="kind" :size="17" aria-hidden="true" />
+            <span>{{ gameplayName('element', kind, data.getElement(kind)?.name) }}</span></template
+          >
         </template>
         <span>Lv.{{ member.level }}</span>
         <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>

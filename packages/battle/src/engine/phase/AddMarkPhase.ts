@@ -53,12 +53,13 @@ class AddMarkPhase extends ContextPhase<AddMarkContext> {
     const context = this.event
     const battle = this.battle
 
+    if (context.target instanceof Pet && context.target.frozenBy) return
     context.result = undefined
     context.validateCounts()
     resolveMarkApplication(context)
     // Apply OnBeforeAddMark effects
     battle.applyEffects(context, EffectTrigger.OnBeforeAddMark)
-    if (!context.available) {
+    if (!context.available || (context.target instanceof Pet && context.target.frozenBy)) {
       return
     }
     context.validateCounts()

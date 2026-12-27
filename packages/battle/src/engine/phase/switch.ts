@@ -1,3 +1,4 @@
+import { completeSeparation } from '../fusion'
 import { changeRage } from './rage'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
@@ -47,6 +48,11 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
       slots[slots.indexOf(oldPet)] = context.switchInPet
     }
     if (player.activePet === oldPet) player.activePet = context.switchInPet
+
+    if (context.pendingSeparation) {
+      completeSeparation(context.pendingSeparation)
+      delete context.pendingSeparation
+    }
 
     // Emit switch message
     battle.emitMessage(BattleMessageType.PetSwitch, {

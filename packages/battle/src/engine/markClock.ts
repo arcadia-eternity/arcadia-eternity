@@ -120,6 +120,7 @@ export function rearmMarkClock(battle: Battle, mark: MarkInstance): void {
 }
 
 export function canTickMark(mark: MarkInstance, round: number, boundary?: MarkActionBoundary): boolean {
+  if (mark.owner instanceof Pet && mark.owner.frozenBy) return false
   if (isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return false
   const binding = mark.actionClock
   if (!boundary) return !binding && round >= (mark.firstEligibleRound ?? 0)

@@ -46,7 +46,8 @@ function checkEntries(entries: Entry[]) {
     const group = entry.group ?? entry.species
     if (groups.has(group)) return
     groups.add(group)
-    if (entry.element && count(elements, entry.element) > 2) return
+    for (const element of entry.elements ?? (entry.element ? [entry.element] : []))
+      if (count(elements, element) > 2) return
     for (const attack of entry.weaknesses ?? []) if (count(weaknesses, attack) > 3) return
   }
   return { elements, weaknesses }
@@ -60,7 +61,7 @@ function coversWeaknesses(team: Member[], draft: Draft) {
     if (total < 2) continue
     const resists = entries.filter(entry => entry.resistances!.includes(attack))
     if (total >= 3 && !resists.length) return false
-    if (resists.some(entry => entry.element !== attack)) continue
+    if (resists.some(entry => !(entry.elements ?? [entry.element]).includes(attack))) continue
     if (!team.some(member => !member.entry.weaknesses!.includes(attack) && member.draft!.counters.includes(attack)))
       return false
   }

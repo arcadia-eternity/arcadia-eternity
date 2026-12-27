@@ -1,9 +1,11 @@
+import { createContentCatalog, effectAuthoring } from '@arcadia-eternity/battle/engine'
+import * as sdk from '@arcadia-eternity/battle/authoring'
 import { emblemReward } from '../src/standard/emblem'
 import { marketWindow, registerRewards, standardEconomy } from '../src'
 import { expect, it } from 'vitest'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { BattleStatus, individualValueSpread } from '@arcadia-eternity/const'
-import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
+import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import {
   addCapsules,
   battleInput,
@@ -978,4 +980,69 @@ it('keeps the chest pick through restore without rerolling or chaining', async (
   }
   expect(hits).toBeGreaterThan(0)
   expect(hits).toBeLessThan(100)
+})
+
+it('settles a temporary fusion to its original members and credits its initiator once', async () => {
+  const c = wild(twoMembers())
+  const definitions = structuredClone(data)
+  const [lead, other] = c.run.team
+  lead.skills = ['skill_paida']
+  other.hp = 0.5
+  const form = 'pet_test_joined'
+  definitions.species.push({
+    ...definitions.species.find((p: { id: string }) => p.id === lead.species),
+    id: form,
+    battleOnly: true,
+    ability: [],
+    emblem: [],
+  })
+  const move = definitions.skills.find((s: { id: string }) => s.id === 'skill_paida')
+  Object.assign(move, {
+    sureHit: true,
+    power: 1,
+    effect: ['test_join'],
+  })
+  const joined = createContentCatalog(
+    definitions,
+    'test-fusion',
+    marks => {
+      const base = createCatalog(marks)
+      const join = effectAuthoring.compileEffect({
+        id: 'test_join',
+        triggers: [sdk.EffectTrigger.SkillUseEnd],
+        when: effectAuthoring.conditions.selfUsesSkill,
+        apply: effectAuthoring.targets.ownerPet.apply(
+          effectAuthoring.ops.fuse(other.species, form, { skills: ['skill_shuipao'] }),
+        ),
+      })
+      return { ...base, effects: new Map([...base.effects, [join.id, join] as const]) }
+    },
+    context => ({ nativeExports: createEffects({ sdk, marks: context.marks, id: local => local }) }),
+  )
+  const input = battleInput(c.run)
+  const system = new LocalBattleSystem(
+    createHostBattle(joined, { ...input, options: { ...input.options, fusion: true } }),
+    joined,
+  )
+  const watch = observeBattle(content, c.run, system)
+  try {
+    await system.ready()
+    for (let i = 0; i < 10; i++) {
+      const pending = await system.waitForPendingDecision()
+      if ((await system.getState()).status === BattleStatus.Ended) break
+      const move = pending.selections[0].find(s => s.type === 'use-skill')
+      expect(move).toBeDefined()
+      await system.submitAction(move!)
+    }
+    const state = await system.getState(undefined, true)
+    const [result] = state.players[0].team!
+    expect(result.fusion?.members).toEqual([lead.id, other.id])
+    expect(watch.checkpoint().find(row => row.member === lead.id)?.defeats).toBe(1)
+    const { campaign } = await watch.settle(c)
+    expect(campaign.run.team.map(m => m.id)).toEqual([lead.id, other.id])
+    for (const member of campaign.run.team) expect(member.hp).toBeCloseTo(result.currentHp / result.maxHp)
+  } finally {
+    watch.dispose()
+    await system.cleanup()
+  }
 })

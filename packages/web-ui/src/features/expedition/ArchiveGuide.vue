@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
 import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
@@ -29,7 +30,11 @@ function cost(key: string) {
 }
 const prices = computed(() => [...new Set(guide.value.map(g => cost(g.family)))].sort((a, b) => a - b))
 const elements = computed(() => [
-  ...new Set(guide.value.flatMap(g => g.forms.map(id => props.content.index.getSpecies(id).element))),
+  ...new Set(
+    guide.value.flatMap(g =>
+      g.forms.flatMap(id => effectiveElements(props.content.index.getSpecies(id), data.rules?.mechanics?.dualElements)),
+    ),
+  ),
 ])
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -46,7 +51,7 @@ const matches = computed(() => {
     const id = g.forms.find(k => {
       const candidate = props.content.index.getSpecies(k)
       return (
-        (!element.value || candidate.element === element.value) &&
+        (!element.value || effectiveElements(candidate, data.rules?.mechanics?.dualElements).includes(element.value)) &&
         (world.name(k).toLowerCase().includes(term) || String(candidate.num).includes(term))
       )
     })
@@ -207,7 +212,14 @@ onBeforeUnmount(() => observer?.disconnect())
         <PartnerArt :species="form" />
         <div>
           <small>№ {{ species.num }} · {{ entry ? '已获得' : '未获得' }}</small>
-          <h2><ElementIcon :element="species.element" aria-hidden="true" />{{ world.name(form) }}</h2>
+          <h2>
+            <ElementIcon
+              v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)"
+              :key="kind"
+              :element="kind"
+              aria-hidden="true"
+            />{{ world.name(form) }}
+          </h2>
           <p v-if="entry?.origin">首次获得 · {{ entry.origin }}</p>
           <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
         </div>

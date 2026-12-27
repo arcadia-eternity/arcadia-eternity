@@ -16,6 +16,7 @@ import {
 import type { Battle } from './battle'
 import type { BattlePolicy } from './controller'
 import type { MarkInstance } from './mark'
+import { fusionPartner, reservedPartner } from './fusion'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import { isOfflineSimulation } from './simulation'
@@ -67,6 +68,7 @@ export class Player {
     secondAttributes: PlayerAttributeSystem
     firstSelection?: PlayerSelection
     rearDisabled?: PlayerSelection[]
+    fusionPartners?: Map<string, string>
   }
 
   /** Called after registration, once instance IDs and both rosters have been validated. */
@@ -261,8 +263,13 @@ export class Player {
   }
 
   public getAvailableSkills(ignoreRage = false, pet = this.selectionPet): UseSkillSelection[] {
+    const reserved = reservedPartner(pet)
     return pet.skills
-      .filter(skill => ignoreRage || skill.rage <= pet.currentRage)
+      .filter(skill => {
+        if (!ignoreRage && skill.rage > pet.currentRage) return false
+        const partner = this.doubles?.fusionPartners?.get(skill.id)
+        return !reserved || !partner || !!fusionPartner(pet, partner, reserved)
+      })
       .map(
         skill =>
           ({
@@ -277,8 +284,7 @@ export class Player {
 
   public getAvailableSwitch(actor = this.selectionPet): SwitchPetSelection[] {
     if (actor === this.doubles?.ally && actor.isAlive) return []
-    const first = this.doubles?.firstSelection
-    const reserved = first?.type === 'switch-pet' && first.actor !== actor.id ? first.pet : undefined
+    const reserved = reservedPartner(actor)
     return this.reserves
       .filter(pet => pet.id !== reserved)
       .map(pet => ({

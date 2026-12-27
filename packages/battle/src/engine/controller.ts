@@ -1,7 +1,7 @@
 import {
   BattlePhase,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   freezeBattleMessage,
   type BattleHistoryView,
   type MarkMessage,
@@ -111,10 +111,10 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
       skill.id,
       freezeBattleMessage({
         ...skill,
-        effectiveness: elementMultiplier(
+        effectiveness: matchupMultiplier(
           battle.elementMultipliers ?? ELEMENT_CHART,
           skill.element,
-          view.opponent.active.element,
+          view.opponent.active,
         ),
         operations: effects.flatMap(effectOperations),
         markRelations: effects.flatMap(effect =>

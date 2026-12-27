@@ -114,11 +114,13 @@ export function prepareExpedition(
   revision: string,
   effectIds?: readonly string[],
   relations?: import('@arcadia-eternity/const').EffectMarkRelations,
+  dualElements = false,
 ) {
   const index = createContentIndex(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
+      dualElements,
       effectIds: [...(effectIds ?? []), ...gemsFor(base.marks).effectIds, ...layers.flatMap(layer => layer.effectIds)],
     },
   )

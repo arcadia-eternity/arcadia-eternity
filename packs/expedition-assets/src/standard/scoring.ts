@@ -1,3 +1,4 @@
+import { hasElement } from '@arcadia-eternity/const'
 import { Category, type Element } from '@arcadia-eternity/const'
 
 interface Combatant {
@@ -41,7 +42,7 @@ export function scoreMove(
   const damage =
     (((0.4 * foe.level + 2) * (skill.power + (modifiers.power ?? 0)) * offense) / defense / 50 + 2) *
     effectiveness *
-    (skill.element === user.element ? 1.5 : 1)
+    (hasElement(user, skill.element) ? 1.5 : 1)
   const multihit = modifiers.hits ?? skill.multihit
   const hits = typeof multihit === 'number' ? multihit : (multihit[0] + multihit[1]) / 2
   const minimumHits = typeof multihit === 'number' ? multihit : multihit[0]

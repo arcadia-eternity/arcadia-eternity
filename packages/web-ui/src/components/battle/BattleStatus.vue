@@ -12,12 +12,12 @@ import PetIcon from '../PetIcon.vue'
 import Mark from './Mark.vue'
 import Tooltip from './Tooltip.vue'
 import ModifiedValue from './ModifiedValue.vue'
-import type { PlayerMessage, SkillMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
+import type { PlayerMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
 import ElementIcon from './ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
 import i18next from 'i18next'
-import { getCurrentSkillEffectiveness } from '@/utils/typeEffectiveness'
+import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 
 const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
@@ -118,12 +118,7 @@ const typeEffectivenessConfig = computed(() => {
     const opponentActivePet = battleStore.getPetById(opponent.activePet)
     if (!opponentActivePet) return { bgColor: '' }
 
-    // 创建虚拟技能，使用己方精灵的属性
-    const virtualSkill = {
-      element: pet.element,
-    } as SkillMessage
-
-    return getCurrentSkillEffectiveness(virtualSkill, opponentActivePet, gameDataStore.elementMultipliers)
+    return getPetEffectiveness(pet, opponentActivePet, gameDataStore.elementMultipliers)
   } else {
     // 敌方精灵：显示敌方精灵属性对己方精灵的效果
     const currentPlayer = battleStore.currentPlayer
@@ -132,12 +127,7 @@ const typeEffectivenessConfig = computed(() => {
     const currentActivePet = battleStore.getPetById(currentPlayer.activePet)
     if (!currentActivePet) return { bgColor: '' }
 
-    // 创建虚拟技能，使用敌方精灵的属性
-    const virtualSkill = {
-      element: pet.element,
-    } as SkillMessage
-
-    return getCurrentSkillEffectiveness(virtualSkill, currentActivePet, gameDataStore.elementMultipliers)
+    return getPetEffectiveness(pet, currentActivePet, gameDataStore.elementMultipliers)
   }
 })
 
@@ -266,12 +256,20 @@ const petStatsInfo = computed(() => {
         </div>
       </Tooltip>
 
-      <div class="battle-status__name">{{ activePet.name }}</div>
+      <div class="battle-status__name">
+        {{
+          activePet.fusion
+            ? i18next.t(activePet.speciesID + '.name', { ns: 'species', defaultValue: activePet.name })
+            : activePet.name
+        }}
+      </div>
       <div class="battle-status__level">
         <span>LV:</span>
         <ModifiedValue :value="activePet.level" :attribute-info="levelModifierInfo" size="sm" inline />
       </div>
-      <ElementIcon :element="activePet.element" :size="17" class="battle-status__element" />
+      <span class="battle-status__element flex">
+        <ElementIcon v-for="kind in activePet.elements ?? [activePet.element]" :key="kind" :element="kind" :size="17" />
+      </span>
 
       <HealthRageBar
         :boss-segments="bossSegments"

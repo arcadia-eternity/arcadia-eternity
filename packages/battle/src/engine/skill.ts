@@ -161,6 +161,9 @@ interface SkillOverrides {
 class SkillInstance implements EffectContainer, OwnedEntity<Pet | null>, Instance {
   temporaryEffects: TemporaryEffect[] = []
 
+  get isSuppressed() {
+    return !!this.owner?.frozenBy
+  }
   public owner: Pet | null = null
   public readonly id: skillId
   public readonly category: Category

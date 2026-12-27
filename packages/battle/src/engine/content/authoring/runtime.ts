@@ -1,3 +1,14 @@
+import {
+  completeFusion,
+  completeSeparation,
+  prepareFusion,
+  fixedFusionOptions,
+  frozenMembers,
+  fusionOptions,
+  fusionPartner,
+  fusionView,
+  separationOptions,
+} from '../../fusion'
 import { transferMarksWithStackBonus } from '../../phase/MarkTransferPhase'
 import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
@@ -1013,6 +1024,8 @@ function assertWriteTarget(ctx: Frame, input: unknown): void {
       : target instanceof Pet
         ? target.owner?.battle
         : owner && markOwnerBattle(owner)
+  if ((target instanceof Pet && target.frozenBy) || (owner instanceof Pet && owner.frozenBy))
+    throw new Error('Cannot change a frozen fusion member')
   if (battle !== engine(ctx).battle) throw new Error('Cross-battle or unowned write target')
 }
 /** Source identity survives detachment; only source lifecycle operations may use this exception. */
@@ -1965,6 +1978,64 @@ const operatorFactories: OperatorFactories = {
       const effort = Math.min(255, pet.evs[to] + pet.evs[from])
       const bonus = pet.calculateStatWithoutHp(stat, effort) - pet.calculateStatWithoutHp(stat)
       if (bonus > 0) addAttributeModifier<Pet>(to, 'delta', bonus)(ctx, [pet])
+    }
+  },
+  requireFusionPartner: input => (ctx, selected) => {
+    const event = engine(ctx).parent
+    if (!(event instanceof DetermineSelectionsContext || event instanceof UseSkillContext))
+      throw new Error('Fusion check requires a selection or cast')
+    const partner = read(ctx, input)
+    for (const skill of selected) {
+      assertWriteTarget(ctx, skill)
+      if (skill.owner !== event.pet) continue
+      const available = fusionPartner(event.pet, partner)
+      if (event instanceof DetermineSelectionsContext) {
+        if (!available) event.disable(option => option.type === 'use-skill' && option.skill === skill.id)
+        else if (event.player.doubles)
+          (event.player.doubles.fusionPartners ??= new Map()).set(skill.id, available.species.id)
+      } else if (event.skill === skill && !available) event.available = false
+    }
+  },
+  fuse: (input, ...args) => {
+    const [result, config] = args
+    const build =
+      typeof result === 'function'
+        ? result
+        : fusionOptions.parse({ ...fixedFusionOptions.parse(config), species: result })
+    return (ctx, selected) => {
+      if (!selected.length) return
+      if (selected.length !== 1) throw new Error('Fusion requires one initiator')
+      const actor = selected[0]
+      assertWriteTarget(ctx, actor)
+      const partner = fusionPartner(actor, read(ctx, input))
+      if (!partner || !actor.isActive()) return
+      const options =
+        typeof build === 'function' ? fusionOptions.parse(build(fusionView(actor), fusionView(partner))) : build
+      const request = prepareFusion(engine(ctx), actor, partner, options)
+      const event = nearestContext(ctx, UseSkillContext)
+      if (event) event.pendingFusion ??= request
+      else completeFusion(request)
+    }
+  },
+  separate: (config = {}) => {
+    const build = typeof config === 'function' ? config : separationOptions.parse(config)
+    return (ctx, selected) => {
+      for (const joined of selected) {
+        assertWriteTarget(ctx, joined)
+        const pair = frozenMembers(joined)
+        if (!pair) continue
+        const options =
+          typeof build === 'function'
+            ? separationOptions.parse(build(fusionView(joined), fusionView(pair[0]), fusionView(pair[1])))
+            : build
+        const request = { joined, options }
+        const event = nearestContext(ctx, DefeatContext)
+        const switching = nearestContext(ctx, SwitchPetContext)
+        if (event?.target === joined) event.pendingSeparation ??= request
+        else if (switching?.switchOutPet === joined && joined.owner?.fieldPets.includes(joined))
+          switching.pendingSeparation ??= request
+        else completeSeparation(request)
+      }
     }
   },
   transformPet: id => (ctx, selected) => {

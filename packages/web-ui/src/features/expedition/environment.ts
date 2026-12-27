@@ -63,6 +63,7 @@ export async function openExpeditionEnvironment(
       gameplayRevision ?? environment.revision,
       effectIds,
       effectMarkRelations ?? local.content.effectMarkRelations,
+      rules?.mechanics?.dualElements,
     )
     detach = data.useLocalBattleContent(local.content, {
       environmentId: local.environmentId,

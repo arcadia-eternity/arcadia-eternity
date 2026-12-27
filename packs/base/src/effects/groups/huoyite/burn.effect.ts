@@ -38,7 +38,7 @@ export class MultihitBurn {
         apply: targets.ownerPet.apply(ops.clearStatStages({ stats: [], strategy: 'negative' })),
       },
       effect_skill_lower_def_1_if_target_is_fire: beforeSkillHit(
-        targets.skillTarget.where(pet => pet.element === 'Fire').apply(ops.changeStatStage('def', -1)),
+        targets.skillTarget.where(pet => pet.elements.includes('Fire')).apply(ops.changeStatStage('def', -1)),
       ),
       effect_skill_add_mark_opponent_bumiezhihuo: markOnHit(
         targets.skillTarget,
@@ -49,7 +49,11 @@ export class MultihitBurn {
         when: ctx => ctx.parent.parent.type === 'turn' && !!ctx.parent.switchOutPet?.isAlive,
         apply: contexts.switchPet
           .select(event => event.switchInPet)
-          .where(pet => canBeBurned(pet) && !['Water', 'Ground', 'Desert', 'Trait'].includes(pet.element))
+          .where(
+            pet =>
+              canBeBurned(pet) &&
+              !pet.elements.some(element => ['Water', 'Ground', 'Desert', 'Trait'].includes(element)),
+          )
           .apply(burn),
       },
       effect_mark_waive_opposing_free_against_burn_skill_cost: {

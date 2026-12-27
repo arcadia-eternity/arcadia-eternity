@@ -1,5 +1,5 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
+import { effectiveElements, trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { id } from '../profile/eggs'
 import type { Family } from '../content'
@@ -163,7 +163,7 @@ export function compileWorld(
   return Object.freeze({
     spec,
     baseStatTotal: (species: string) => Object.values(index.getSpecies(species).baseStats).reduce((a, b) => a + b, 0),
-    element: (species: string) => index.getSpecies(species).element,
+    element: (species: string) => effectiveElements(index.getSpecies(species), index.dualElements)[0],
     region,
     story,
     name,

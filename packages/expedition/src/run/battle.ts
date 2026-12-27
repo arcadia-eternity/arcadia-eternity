@@ -278,11 +278,22 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     (winner !== null && winner !== player && winner !== rival)
   )
     throw Error('Invalid battle result')
-  const team = new Map(side.team.map(m => [String(m.id), m]))
+  // A battle fusion occupies one slot but carries the final HP fraction for both participants.
+  const team = new Map<string, (typeof side.team)[number]>()
+  const deployed = new Set(side.team.map(p => p.id))
+  if (deployed.size !== side.team.length) throw Error('Participant mismatch')
+  for (const result of side.team) {
+    const ids = result.fusion?.members ?? [result.id]
+    if (result.fusion && (ids.length !== 2 || ids.some(id => deployed.has(id)))) throw Error('Participant mismatch')
+    for (const id of ids) {
+      if (team.has(id)) throw Error('Participant mismatch')
+      team.set(id, result)
+    }
+  }
   const doubles = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter)
   const pair = twinGateTeam(run)
   const expected = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
-  if (team.size !== side.team.length || team.size !== expected.length) throw Error('Participant mismatch')
+  if (team.size !== expected.length) throw Error('Participant mismatch')
   const members = run.team.map(m => {
     if (!expected.includes(m)) return m
     const result = team.get(m.id)
@@ -459,7 +470,7 @@ export function observeBattle(
         1 + bonuses.incubation + content.companions.benefits(carried).incubation,
       )
       const player = state.players.find(p => p.id === winner)!
-      const active = player.activePet
+      const active = player.team?.find(pet => pet.id === player.activePet)?.fusion?.members[0] ?? player.activePet
       resolveTrialSpending(player, facts)
       // A catch is a victory. Knockout trials still require observed defeat evidence.
       const original = settleOriginalTrials(content, rewards.profile, rewarded, facts, true)

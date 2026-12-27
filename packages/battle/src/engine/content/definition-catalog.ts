@@ -358,6 +358,7 @@ export function createContentCatalog(
           config,
           id => marks.get(id),
         )
+        battle.lookupMark = id => required(marks, 'mark', id)
         battle.lookupSkill = id => required(skills, 'skill', id)
         battle.lookupSpecies = id => required(species, 'species', id)
         installed.set(battle, token)

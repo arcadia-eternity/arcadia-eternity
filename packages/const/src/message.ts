@@ -46,6 +46,8 @@ export interface PetMessage {
   speciesID: speciesId
   /** Equipment owner when a visible pet is wearing a skin in a different form. */
   originalSpeciesID?: speciesId
+  elements?: readonly string[]
+  fusion?: { members: [petId, petId] }
   skinId?: string
   element: Element
   level: number
@@ -253,6 +255,7 @@ export interface BattleMessageData {
     reason: 'all_pet_fainted' | 'surrender' | 'total_time_timeout' | 'direct_win'
   }
   [BattleMessageType.PetSwitch]: {
+    separated?: boolean
     player: playerId
     fromPet: petId
     toPet: petId

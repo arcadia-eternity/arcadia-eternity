@@ -99,6 +99,11 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     const acted = battle.format === 'doubles' ? new Set<Player>() : undefined
     for (const { player, pet, phase } of scheduled) {
       if (battle.victor) return
+      // Turn-start effects may have replaced the actor after the schedule was built.
+      if (battle.fusion && !player.team.includes(pet)) {
+        if (phase) context.contextQueue.pop()
+        continue
+      }
       if (player.doubles) {
         // A side with living reserves still gets a turn boundary before the replacement prompt.
         if (!battle.playerA.activePet.isAlive || !battle.playerB.activePet.isAlive) {

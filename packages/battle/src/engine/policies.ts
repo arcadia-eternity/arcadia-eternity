@@ -1,3 +1,4 @@
+import { hasElement } from '@arcadia-eternity/const'
 import type { BattlePolicy, DecisionAction, DecisionContext } from './controller'
 
 export type ActionEvaluator = (context: DecisionContext, action: DecisionAction) => number
@@ -51,7 +52,7 @@ export const attackScore: ActionEvaluator = (context, action) => {
     action.type === 'switch-skill' ? context.self.team.find(pet => pet.id === action.pet)! : context.self.active
   const hits = typeof skill.multihit === 'number' ? skill.multihit : (skill.multihit[0] + skill.multihit[1]) / 2
   const accuracy = skill.sureHit ? 1 : Math.max(0, Math.min(1, skill.accuracy / 100))
-  return skill.power * hits * accuracy * skill.effectiveness * (user.element === skill.element ? 1.5 : 1)
+  return skill.power * hits * accuracy * skill.effectiveness * (hasElement(user, skill.element) ? 1.5 : 1)
 }
 
 export const battlePolicies = Object.freeze({

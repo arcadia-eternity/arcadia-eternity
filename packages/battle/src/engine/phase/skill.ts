@@ -1,3 +1,4 @@
+import { completeFusion } from '../fusion'
 import { changeRage } from './rage'
 import { addMark } from './AddMarkPhase'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ import {
   BattleMessageType,
   DamageType,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   type DamageOrigin,
   type Element,
   IgnoreStageStrategy,
@@ -41,6 +42,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     const battle = this.battle
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
+    if (context.pet.frozenBy) return
     context.skill.appeared = true
 
     battle.applyEffects(context, EffectTrigger.OnSkillAttempt)
@@ -182,6 +184,11 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       })
     }
 
+    if (context.pendingFusion) {
+      completeFusion(context.pendingFusion)
+      delete context.pendingFusion
+    }
+
     // Each cast has its own message group; all follow-ups share the original action window.
     for (const request of context.followUpCasts) {
       const { skill } = request
@@ -217,13 +224,15 @@ export function calculateSkillDamage(battle: Battle, attacker: Pet, target: Pet,
   const typeMultiplier = Math.max(
     finiteMagnitude(formula.minimumTypeMultiplier ?? 0, 'minimum type multiplier'),
     finiteMagnitude(
-      elementMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target.element),
+      matchupMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target),
       'type multiplier',
     ),
   )
   const power = settleMagnitude(formula.power, 'skill power')
   const base = Math.floor(finiteMagnitude((((2 * target.level) / 5 + 2) * power * ratio) / 50 + 2, 'base skill damage'))
-  const stab = attacker.element === formula.element ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier') : 1
+  const stab = attacker.elements.includes(formula.element)
+    ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier')
+    : 1
   const critical = formula.crit ? finiteMagnitude(formula.critMultiplier, 'critical damage multiplier') : 1
   return {
     damageType,

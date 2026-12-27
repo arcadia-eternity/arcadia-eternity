@@ -139,8 +139,9 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center space-x-1">
                         <ElementIcon
-                          v-if="gameDataStore.getSpecies(pet.species)?.element"
-                          :element="gameDataStore.getSpecies(pet.species)?.element"
+                          v-for="kind in teamElements(pet.species)"
+                          :key="kind"
+                          :element="kind"
                           class="member-element w-3 h-3 flex-shrink-0"
                         />
                         <p class="text-xs font-medium text-(--el-text-color-primary) truncate">
@@ -348,15 +349,16 @@
                             class="flex items-center space-x-1 text-xs font-medium text-(--el-text-color-primary) truncate"
                           >
                             <ElementIcon
-                              v-if="item.element"
-                              :element="item.element"
+                              v-for="kind in item.elements"
+                              :key="kind"
+                              :element="kind"
                               class="member-element w-3 h-3 flex-shrink-0"
                             />
                             <span class="truncate">{{ item.label }}</span>
                           </div>
                           <div class="flex items-center space-x-1 text-xs text-(--el-text-color-secondary) truncate">
                             <span>#{{ item.num }}</span>
-                            <span>{{ item.element || '未知' }}</span>
+                            <span>{{ item.elements.join(' / ') || '未知' }}</span>
                           </div>
                         </div>
                       </div>
@@ -1390,6 +1392,7 @@
 </style>
 
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { gameplayName } from '@/i18n/environment'
 import type { TeamEditorDelegate } from './delegate'
 import { ref, computed, watch, nextTick } from 'vue'
@@ -1635,6 +1638,10 @@ const contentName = (id: string, ns: string | string[]) =>
   i18next.t(`${id}.name`, { ns, nsSeparator: false, defaultValue: id })
 
 // 新的下拉框选项计算属性
+function teamElements(id: string) {
+  const species = gameDataStore.getSpecies(id)
+  return species ? effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements) : []
+}
 const speciesOptions = computed(() => {
   const options = gameDataStore.teamSpeciesList.map(species => ({
     value: species.id,
@@ -1643,12 +1650,12 @@ const speciesOptions = computed(() => {
     presentation: species.presentation,
     label: contentName(species.id, 'species'),
     num: species.num,
-    element: species.element,
+    elements: effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements),
   }))
   options.sort((a, b) => a.num - b.num)
   const id = selectedPet.value?.species
   return id && !gameDataStore.getSpecies(id)
-    ? [{ value: id, label: `缺失精灵：${id}`, num: undefined, element: undefined, disabled: true }, ...options]
+    ? [{ value: id, label: `缺失精灵：${id}`, num: undefined, elements: [], disabled: true }, ...options]
     : options
 })
 

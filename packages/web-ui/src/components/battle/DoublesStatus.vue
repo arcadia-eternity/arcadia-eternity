@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import i18next from 'i18next'
 import { computed, inject } from 'vue'
 import type { PlayerMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
@@ -62,8 +63,12 @@ function fill(value: number, max: number) {
       </span>
       <span v-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
       <span v-else class="level">Lv. {{ pet.level }}</span>
-      <span class="name">{{ pet.name }}</span>
-      <ElementIcon class="element" :element="pet.element" :size="index ? 15 : 22" />
+      <span class="name">{{
+        pet.fusion ? i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) : pet.name
+      }}</span>
+      <span class="element flex"
+        ><ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="index ? 15 : 22"
+      /></span>
       <b class="hp-label">HP</b><b class="rage-label">怒</b>
       <BattleBarNumber class="hp-value" kind="hp" :value="`${pet.currentHp}/${pet.maxHp}`" />
       <BattleBarNumber class="rage-value" kind="rage" :value="`${rage}/${maxRage}`" />

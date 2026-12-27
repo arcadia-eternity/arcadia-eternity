@@ -11,7 +11,7 @@ import { useBattleStore } from '@/stores/battle'
 import { Z_INDEX } from '@/constants/zIndex'
 import i18next from 'i18next'
 import ContentDescription from '@/components/ContentDescription'
-import { getCurrentSkillEffectiveness } from '@/utils/typeEffectiveness'
+import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 
 const gameDataStore = useGameDataStore()
 const battleStore = useBattleStore()
@@ -79,6 +79,7 @@ const petDisplayName = computed(() => {
   if (isPetUnknown.value) {
     return i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
   }
+  if (props.pet.fusion) return speciesDisplayName.value
   return props.pet.name || i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
 })
 
@@ -200,15 +201,7 @@ const typeEffectivenessConfig = computed(() => {
   const opponentActivePet = battleStore.getPetById(opponent.activePet)
   if (!opponentActivePet) return { bgColor: '' }
 
-  // 创建一个虚拟的技能，使用当前PetButton精灵的属性
-  const virtualSkill = {
-    element: props.pet.element,
-    // 其他属性不重要，只需要element来计算属性相性
-  } as SkillMessage
-
-  // 显示当前PetButton精灵的属性技能对敌方精灵的属性相性效果
-  // 无论是否有选择技能都显示
-  return getCurrentSkillEffectiveness(virtualSkill, opponentActivePet, gameDataStore.elementMultipliers)
+  return getPetEffectiveness(props.pet, opponentActivePet, gameDataStore.elementMultipliers)
 })
 
 // 底部模式名字按钮的样式类（包含属性相性背景色）
@@ -308,7 +301,12 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
 
               <!-- 元素图标 -->
               <div class="absolute -top-3 -left-3" v-if="position === 'bottom'">
-                <ElementIcon :element="pet.element" class="size-15" />
+                <ElementIcon
+                  v-for="kind in pet.elements ?? [pet.element]"
+                  :key="kind"
+                  :element="kind"
+                  :class="pet.elements ? 'size-8' : 'size-15'"
+                />
               </div>
               <!-- 血条和等级容器 (绝对定位在底部) -->
               <div class="absolute bottom-0 left-0 right-0">
@@ -349,7 +347,13 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
         <div class="border-b border-white/20 pb-2">
           <!-- 精灵名称和属性图标 -->
           <div class="flex items-center gap-2 mb-2">
-            <ElementIcon v-if="!isPetUnknown" :element="pet.element" class="size-5 flex-shrink-0" />
+            <template v-if="!isPetUnknown"
+              ><ElementIcon
+                v-for="kind in pet.elements ?? [pet.element]"
+                :key="kind"
+                :element="kind"
+                class="size-5 flex-shrink-0"
+            /></template>
             <h3 class="text-cyan-300 font-bold">{{ petDisplayName }}</h3>
           </div>
 

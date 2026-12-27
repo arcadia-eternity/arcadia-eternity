@@ -1,4 +1,4 @@
-import type { SpeciesAuthorInput, SpeciesDataSet } from '../src'
+import type { SpeciesAuthorDefinition, SpeciesAuthorInput, SpeciesDataSet } from '../src'
 
 const species = {
   id: 'example:species',
@@ -38,3 +38,7 @@ fractionalLevel satisfies SpeciesAuthorInput<typeof fractionalLevel>
 declare const runtimeSpecies: SpeciesDataSet[number]
 // @ts-expect-error Runtime number fields do not carry literal evidence.
 runtimeSpecies satisfies SpeciesAuthorInput<typeof runtimeSpecies>
+
+const { element: _element, ...withoutElement } = species
+const dualOnly = { ...withoutElement, elements: ['Fire', 'Electric'] } as const satisfies SpeciesAuthorDefinition
+dualOnly satisfies SpeciesAuthorInput<typeof dualOnly>

@@ -1,6 +1,6 @@
 import type { BattlePolicy, DecisionContext, DecisionSkill } from '@arcadia-eternity/battle/engine'
 import { scoreMove } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
-import { ELEMENT_CHART, elementMultiplier } from '@arcadia-eternity/const'
+import { ELEMENT_CHART, matchupMultiplier } from '@arcadia-eternity/const'
 import { marksReady, requiredMarks } from './moveRequirements'
 import type { Encounter } from '../run/state'
 
@@ -14,14 +14,15 @@ export const leaderMoves: Readonly<Record<string, readonly string[]>> = {
 }
 const has = (pet: Fighter, id: string) => pet.marks.some(m => m.isActive && m.baseId === id)
 const health = (p: Fighter) => p.currentHp / Math.max(1, p.maxHp)
-const affinity = (p: Fighter, foe: Fighter) => elementMultiplier(ELEMENT_CHART, p.element, foe.element)
+const affinity = (p: Fighter, foe: Fighter) =>
+  Math.max(...(p.elements ?? [p.element]).map(element => matchupMultiplier(ELEMENT_CHART, element, foe)))
 
 function matchup(p: Fighter, foe: Fighter) {
   const coverage = Math.max(
     0,
     ...(p.skills ?? [])
       .filter(s => s.power > 0 && s.rage <= 40)
-      .map(s => elementMultiplier(ELEMENT_CHART, s.element, foe.element)),
+      .map(s => matchupMultiplier(ELEMENT_CHART, s.element, foe)),
   )
   return health(p) * 35 + Math.max(coverage, affinity(p, foe)) * 25 - affinity(foe, p) * 30
 }

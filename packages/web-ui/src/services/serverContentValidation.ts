@@ -29,9 +29,9 @@ import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arc
 // The display catalog is already resolved. Require the fields that consumers read directly.
 const speciesFields = SpeciesSchema.shape
 const statFields = speciesFields.baseStats.unwrap().shape
-const DisplaySpeciesSchema = SpeciesSchema.extend({
+const DisplaySpeciesSchema = SpeciesSchema.safeExtend({
   num: speciesFields.num.unwrap(),
-  element: speciesFields.element.unwrap(),
+  element: speciesFields.element.in.unwrap(),
   baseStats: z.object({
     hp: statFields.hp.unwrap(),
     atk: statFields.atk.unwrap(),

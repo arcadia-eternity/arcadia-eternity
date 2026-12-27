@@ -1,3 +1,4 @@
+import { fusionData } from './fusion'
 import { readDeferredDamage } from './phase/skill'
 import { validateEffectStateSnapshot } from './content/effect-state'
 import { markParameterContract, normalizeMarkInstanceParams, sameMarkInstanceParams } from './content/mark-parameters'
@@ -346,9 +347,9 @@ const ledger = {
   Battle: {
     ctor: Battle,
     fields:
-      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
+      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion dualElements fusion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
+      'lookupMark lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
@@ -365,7 +366,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared life attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared life fusion fusionData frozenBy attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -448,7 +449,7 @@ const markApplierSchema = z.strictObject({
 function ownsParameterTarget(battle: Battle, target: ParameterTarget) {
   if (target instanceof Player) return target === battle.playerA || target === battle.playerB
   const pet = target instanceof Pet ? target : target.owner
-  if (!pet || !ownsMarkTarget(battle, pet) || !pet.owner?.team.includes(pet)) return false
+  if (!pet || !ownsMarkTarget(battle, pet) || (!pet.frozenBy && !pet.owner?.team.includes(pet))) return false
   return target instanceof Pet || pet.skills.includes(target) || battle.skillMap.get(target.id) === target
 }
 
@@ -513,7 +514,12 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     battle.phaseManager.getPhasesByState(PhaseState.Failed).length
   )
     throw new Error('Snapshot cannot discard pending or failed phases')
-  for (const container of [...battle.getAllMarks(), ...[...battle.petMap.values()].flatMap(pet => pet.skills)]) {
+  for (const container of [
+    ...battle.marks,
+    ...battle.playerA.marks,
+    ...battle.playerB.marks,
+    ...[...battle.petMap.values()].flatMap(pet => [...pet.marks, ...pet.skills]),
+  ]) {
     const temporaryEffects = Reflect.get(container, 'temporaryEffects')
     if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
       throw new Error('Snapshot does not support active temporary effects')
@@ -636,6 +642,50 @@ export function snapshotBattle(
   }
   validateSnapshot(result, catalog)
   return result
+}
+
+function validateFusions(battle: Battle) {
+  const consumed = new Set<string>()
+  for (const result of battle.petMap.values()) {
+    const state = result.fusion
+    if (state === undefined && result.fusionData === undefined) continue
+    const owner = result.owner
+    if (
+      !battle.fusion ||
+      !owner?.team.includes(result) ||
+      !result.originalSpecies.battleOnly ||
+      !state ||
+      !Array.isArray(state.members) ||
+      state.members.length !== 2 ||
+      !fusionData.safeParse(result.fusionData).success
+    )
+      throw new Error('Invalid fusion state')
+    for (const id of state.members) {
+      const pet = battle.petMap.get(id)
+      if (
+        !pet ||
+        pet.owner !== owner ||
+        pet.frozenBy !== result.id ||
+        pet.fusion ||
+        !pet.isAlive ||
+        owner.team.includes(pet) ||
+        consumed.has(id)
+      ) {
+        throw new Error('Invalid fusion members')
+      }
+      consumed.add(id)
+    }
+    const order = result.fusionData!.order
+    const roster = owner.team.flatMap(p => p.fusion?.members ?? [p.id])
+    if (
+      new Set(order).size !== order.length ||
+      order.length !== roster.length ||
+      roster.some(id => !order.includes(id))
+    )
+      throw new Error('Invalid fusion order')
+  }
+  for (const pet of battle.petMap.values())
+    if (pet.frozenBy !== undefined && !consumed.has(pet.id)) throw new Error('Orphan frozen fusion member')
 }
 
 function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['boundary']): void {
@@ -920,6 +970,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       emitter,
       logger: createChildLogger('Battle'),
       unequippedSkills: new Set([...battle.skillMap.values()].filter(skill => !skill.owner?.skills.includes(skill))),
+      lookupMark: (id: string) => catalog.resolveContent(`mark:${id}`),
       lookupSkill: (id: string) => catalog.resolveContent(`skill:${id}`),
       lookupSpecies: (id: string) => catalog.resolveContent(`species:${id}`),
       rng: GameRng.fromState(data.rngState),
@@ -932,6 +983,11 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       cleanupPromise: undefined,
       messageCallbacks: [],
     })
+    for (const key of ['dualElements', 'fusion'] as const) {
+      if (battle[key] === undefined) set(battle, { [key]: false })
+      if (typeof battle[key] !== 'boolean') throw new Error('Invalid snapshot mechanic')
+    }
+    validateFusions(battle)
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
     for (const player of [battle.playerA, battle.playerB]) {
@@ -975,7 +1031,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             target.attribute !== key ||
             !targetOwner?.owner ||
             !players.includes(targetOwner.owner) ||
-            !targetOwner.owner.team.includes(targetOwner) ||
+            (!targetOwner.frozenBy && !targetOwner.owner.team.includes(targetOwner)) ||
             (entity instanceof SkillInstance &&
               !targetOwner.skills.includes(entity) &&
               battle.skillMap.get(entity.id) !== entity) ||
@@ -1320,7 +1376,9 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
-      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life'] : [])
+      const optional = new Set(
+        node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life', 'fusion', 'fusionData', 'frozenBy'] : [],
+      )
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
       if (node.kind === 'Player') {
         optional.add('doubles')
@@ -1337,6 +1395,8 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       }
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
+        optional.add('dualElements')
+        optional.add('fusion')
         optional.add('individualValueMax')
         optional.add('eventSequence')
         const sequence = node.fields.eventSequence

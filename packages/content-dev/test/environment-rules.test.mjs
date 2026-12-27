@@ -720,3 +720,17 @@ test('battle format is optional and a doubles environment admits only viable ros
     assert.doesNotThrow(() => assertEnvironmentTeam(input, [pet()]))
   }
 })
+
+test('dual elements and fusion are independent environment capabilities', () => {
+  for (const [flag, capability] of [
+    ['dualElements', 'battle.dual-elements.v1'],
+    ['fusion', 'battle.fusion.v1'],
+  ]) {
+    const prepared = prepareEnvironmentRules({ schemaVersion: 2, mechanics: { [flag]: true } })
+    assert.ok(prepared.requiredCapabilities.includes(capability))
+    assert.equal(prepared.rules.mechanics[flag], true)
+    assert.throws(() => validateEnvironmentRules({ schemaVersion: 2, mechanics: { [flag]: 1 } }), {
+      code: 'ENVIRONMENT_RULES_INVALID',
+    })
+  }
+})

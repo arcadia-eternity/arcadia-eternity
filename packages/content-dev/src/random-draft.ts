@@ -1,4 +1,4 @@
-import type { EnvironmentRules } from '@arcadia-eternity/const'
+import { hasElement, type EnvironmentRules } from '@arcadia-eternity/const'
 import { isRecord, type UnknownRecord } from './types.ts'
 
 type Team = NonNullable<EnvironmentRules['team']>
@@ -19,8 +19,9 @@ export function prepareRandomDraft(
   const builds = pool.flatMap(entry => {
     const { species, element } = entry
     if (!element) invalid(species)
+    const target = { element, elements: entry.elements }
     entry.resistances = [...attacks]
-      .filter(([, row]) => row[element] < 1)
+      .filter(([, row]) => (target.elements ?? [element]).reduce((n, type) => n * (row[type] ?? 1), 1) < 1)
       .map(([type]) => type)
       .sort()
     return (entry.sets ?? []).map(set => {
@@ -34,7 +35,9 @@ export function prepareRandomDraft(
       const matches = (selector: Selector) => {
         if (typeof selector === 'string') return ids.has(selector)
         if ('allOf' in selector) return selector.allOf.every(id => ids.has(id))
-        return (!selector.element || selector.element === element) && selector.attacks.some(type => types.has(type))
+        return (
+          (!selector.element || hasElement(target, selector.element)) && selector.attacks.some(type => types.has(type))
+        )
       }
       const rows = [...types].map(type => attacks.get(type)!)
       const counters = [...attacks.keys()].filter(target => rows.some(row => row[target] >= 2))

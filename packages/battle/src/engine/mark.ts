@@ -122,7 +122,7 @@ export class MarkInstanceImpl implements MarkInstance {
   public readonly instanceParams: MarkInstanceParams | undefined
   private suppression = new Signal(false)
   get isSuppressed(): boolean {
-    return this.suppression.value
+    return this.suppression.value || (this.owner instanceof Pet && !!this.owner.frozenBy)
   }
   set isSuppressed(value: boolean) {
     this.suppression.next(value)

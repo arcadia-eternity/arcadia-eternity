@@ -1,3 +1,5 @@
+import type { FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
+export type { FusionView, FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
 import type { EffectStateDefinition, EffectStateValues } from '../effect-state'
 type EffectStateKind = keyof EffectStateValues
 import type { DeferredDamageOptions } from '../../phase/skill'
@@ -324,7 +326,7 @@ export declare const conditions: {
   readonly ownerReceivesDamageRage: Condition
   /** Legacy checkSelf: compare source ownership with the subject of the direct event. */
   readonly sourceOwnsEvent: Condition
-  /** Source pet is the victim of a confirmed defeat. */
+  /** Source pet is the target of BeforeDefeat or OnDefeat. */
   readonly ownerIsDefeated: Condition
   /** Owner is the direct skill event's effect recipient, independent of the hit check. */
   readonly ownerIsSkillTarget: Condition
@@ -539,6 +541,17 @@ export declare const ops: {
   }) => Operator<ParameterTarget>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
+  /** Disable a fusion-only skill while no eligible partner is available. */
+  readonly requireFusionPartner: (
+    partner: StringInput,
+  ) => Operator<SkillInstance, EffectTrigger.OnDetermineSelections | EffectTrigger.BeforeUseSkillCheck>
+  /** Fuse a deployed pet with a living reserve. Skill triggers commit after SkillUseEnd. */
+  readonly fuse: (
+    partner: StringInput,
+    ...result: [species: string, options: FusionOptions] | [build: FusionBuilder]
+  ) => Operator<Pet>
+  /** Restore the original pets, optionally choosing HP, retained marks, stages and field occupant. */
+  readonly separate: (options?: SeparationOptions | SeparationBuilder) => Operator<Pet>
   /** Change form for the rest of this battle, preserving existing mark contributions. */
   readonly transformPet: (speciesId: string) => Operator<Pet>
   /** Replace an equipped skill in place, including its effects, for the rest of this battle. */

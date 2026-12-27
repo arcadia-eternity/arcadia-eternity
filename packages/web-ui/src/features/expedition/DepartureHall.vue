@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import PartyPosition from './PartyPosition.vue'
@@ -101,7 +102,9 @@ const roster = computed(() =>
     return { id, s, name: world.name(s.id), price: departureCost(content, props.profile, id) }
   }),
 )
-const elements = computed(() => Array.from(new Set(roster.value.map(o => o.s.element))))
+const elements = computed(() =>
+  Array.from(new Set(roster.value.flatMap(o => effectiveElements(o.s, data.rules?.mechanics?.dualElements)))),
+)
 const prices = computed(() => Array.from(new Set(roster.value.map(o => o.price))).sort((a, b) => a - b))
 watch(prices, values => {
   if (fee.value && fee.value !== 'available' && !values.includes(Number(fee.value))) fee.value = ''
@@ -109,7 +112,8 @@ watch(prices, values => {
 const results = computed(() =>
   roster.value.filter(o => {
     if (capturedOnly.value && !props.profile.collection[o.id].captured) return false
-    if (element.value && element.value !== o.s.element) return false
+    if (element.value && !effectiveElements(o.s, data.rules?.mechanics?.dualElements).includes(element.value))
+      return false
     if (
       fee.value === 'available'
         ? team.value.includes(o.id) || o.price > remaining.value || team.value.length >= 6
@@ -276,7 +280,12 @@ function launch() {
       <div ref="details" class="details">
         <PartnerArt :species="selected.species" />
         <div class="name">
-          <ElementIcon :element="species.element" :size="25" />
+          <ElementIcon
+            v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)"
+            :key="kind"
+            :element="kind"
+            :size="25"
+          />
           <h3>{{ selected.name }}</h3>
           <select v-if="selected.genders.length > 1" v-model="choice.gender" aria-label="性别">
             <option v-for="g in selected.genders" :key="g" :value="g">{{ genderLabels[g].name }}</option>

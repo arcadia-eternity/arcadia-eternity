@@ -413,15 +413,21 @@ function linkData(
         const linked = cloneJson(record)
         linked.id = runtimeId(work.project.namespace, record.id)
         const path = `data.${collection[kind]}.${record.id}`
-        if ((kind === 'species' || kind === 'skill') && typeof linked.element === 'string') {
-          const local = linkedElements.get(work.project.id + '/' + linked.element)
-          if (local) linked.element = local
-          else if (linked.element.includes(':')) {
-            const provider = namespacesInEnvironment.get(linked.element.split(':')[0])
+        const linkElement = (value: Json, field: string) => {
+          if (typeof value !== 'string') return value
+          const local = linkedElements.get(work.project.id + '/' + value)
+          if (local) return local
+          if (value.includes(':')) {
+            const provider = namespacesInEnvironment.get(value.split(':')[0])
             if (!provider || !accessible.has(provider))
-              fail('UNDECLARED_DEPENDENCY', path + '.element', '请先声明属性依赖', work.project.id)
+              fail('UNDECLARED_DEPENDENCY', path + '.' + field, '请先声明属性依赖', work.project.id)
           }
+          return value
         }
+        if ((kind === 'species' || kind === 'skill') && linked.element !== undefined)
+          linked.element = linkElement(linked.element, 'element')
+        if (kind === 'species' && Array.isArray(linked.elements))
+          linked.elements = linked.elements.map((value, i) => linkElement(value, 'elements.' + i))
         if (kind === 'species') {
           for (const field of ['ability', 'emblem'])
             if (Array.isArray(linked[field]))

@@ -4,6 +4,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import i18next from 'i18next'
 import {
+  matchupMultiplier,
   BattlePhase,
   BattleStatus as BattleStatusEnum,
   Category,
@@ -332,8 +333,9 @@ export function useBattleCommands({
     if (!opponentActivePet || !skill.element) return 1
 
     // 从ELEMENT_CHART获取克制倍率
-    const effectiveness = gameDataStore.elementMultipliers[skill.element]?.[opponentActivePet.element]
-    return effectiveness !== undefined ? effectiveness : 1
+    return opponentActivePet.isUnknown
+      ? 1
+      : matchupMultiplier(gameDataStore.elementMultipliers, skill.element, opponentActivePet)
   }
 
   const handleSkillClick = (skillId: string) => {

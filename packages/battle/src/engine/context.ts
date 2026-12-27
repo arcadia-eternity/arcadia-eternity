@@ -7,7 +7,7 @@ import {
   Category,
   DamageType,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   EffectTrigger,
   IgnoreStageStrategy,
   StackStrategy,
@@ -201,6 +201,7 @@ export class UseSkillContext extends Context {
     return this.resolvedTargets?.hit
   }
 
+  declare pendingFusion?: import('./fusion').FusionRequest
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
   /** Current strike during resolution, any landed hit / critical hit from AfterSkillHits onward. */
@@ -234,7 +235,7 @@ export class UseSkillContext extends Context {
   /** Current move against the opposing active slot, even for self-targeted status moves. */
   get opponentEffectiveness(): number {
     const opponent = this.battle.getOpponent(this.origin).activePet
-    return elementMultiplier(this.battle.elementMultipliers ?? ELEMENT_CHART, this.element, opponent.element)
+    return matchupMultiplier(this.battle.elementMultipliers ?? ELEMENT_CHART, this.element, opponent)
   }
 
   typeMultiplier = 1
@@ -436,6 +437,7 @@ export class UseSkillContext extends Context {
 }
 
 export class SwitchPetContext extends Context {
+  declare pendingSeparation?: import('./fusion').SeparationRequest
   readonly type = 'switch-pet'
   public readonly battle: Battle
   public switchOutPet: Pet | null = null // 被换出的宠物
@@ -451,13 +453,14 @@ export class SwitchPetContext extends Context {
   }
 }
 
-/** A confirmed knockout and its credited origin, available to OnDefeat reactions. */
+/** A potential knockout and its credited origin, shared by both defeat triggers. */
 export class DefeatContext extends Context {
+  declare pendingSeparation?: import('./fusion').SeparationRequest
   readonly type = 'defeat'
   public readonly battle: Battle
 
   constructor(
-    public readonly parent: DamageContext | EffectContext<EffectTrigger>,
+    public readonly parent: DamageContext | EffectContext<EffectTrigger> | TurnContext,
     public readonly target: Pet,
     public readonly killer?: Pet,
     public readonly skill?: SkillInstance,
@@ -1152,6 +1155,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.OnMiss]: UseSkillContext
   [EffectTrigger.AfterSkillHits]: UseSkillContext
   [EffectTrigger.AfterAttacked]: UseSkillContext
+  [EffectTrigger.BeforeDefeat]: DefeatContext
   [EffectTrigger.OnDefeat]: DefeatContext
   [EffectTrigger.SkillUseEnd]: UseSkillContext
 

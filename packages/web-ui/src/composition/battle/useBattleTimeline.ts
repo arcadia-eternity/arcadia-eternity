@@ -50,7 +50,11 @@ export function useBattleTimeline(
                 const category = skill ? gameDataStore.getSkill(skill.data.baseSkill)?.category : undefined
                 const execution = controller.beginAnimation({
                   messageType: firstMessage?.type ?? BattleMessageType.TurnAction,
-                  side: petId ? getTargetSide(petId) : 'left',
+                  side: switchMessage
+                    ? getTargetSide(switchMessage.data.fromPet)
+                    : petId
+                      ? getTargetSide(petId)
+                      : 'left',
                   petId,
                   skillId: skill?.data.skill,
                   sequenceId: firstMessage?.sequenceId ?? store.lastProcessedSequenceId,
@@ -166,7 +170,7 @@ export function useBattleTimeline(
                   await applyAnimationDelta(msg, execution)
                 } else {
                   // 对于 PetSwitch，状态更新由 switchPetAnimate 内部精确控制时机
-                  await switchPetAnimate(msg.data.toPet, getTargetSide(msg.data.toPet), msg as PetSwitchMessage)
+                  await switchPetAnimate(msg.data.toPet, getTargetSide(msg.data.fromPet), msg as PetSwitchMessage)
                 }
               } else {
                 const combatEventTypes: BattleMessageType[] = [

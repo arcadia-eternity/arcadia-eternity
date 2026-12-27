@@ -122,7 +122,8 @@ export class NiyaEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         priority: 0,
         when: ctx =>
-          ctx.parent.origin.skillElement === 'Ice' && ctx.read(targets.damageOriginPet.first())?.element === 'Ice',
+          ctx.parent.origin.skillElement === 'Ice' &&
+          ctx.read(targets.damageOriginPet.first())?.elements.includes('Ice') === true,
         apply: changeDamagePercent(35),
       },
       effect_mark_heal_self_half_shield_stacks_consumed: {
