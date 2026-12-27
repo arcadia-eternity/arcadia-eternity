@@ -1,7 +1,6 @@
-import { Category, Gender, defaultEditorSkillSlots } from '@arcadia-eternity/const'
+import { Category, Gender, StatType, defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import type { ExpeditionContent, FusionRule } from '../content'
 import { standardPartnerGems } from '../standard/partnerGems'
-import { ordinaryMoves } from '../world/roster'
 import { memberMaxHp, type Member } from './member'
 import { activePair, findPair, type Pair } from './pairs'
 import type { Journey, Run } from './state'
@@ -10,12 +9,11 @@ export type FusionSetup = NonNullable<Run['fusion']>
 type Choice = FusionSetup['moves'][number]
 
 function movePool(content: ExpeditionContent, pair: readonly Member[]): Choice[] {
-  return pair.flatMap(m => {
-    const moves = new Set([...m.skills, ...(m.unequipped ?? []), ...ordinaryMoves(content.index, m.species, m.level)])
-    return [...moves]
-      .filter(s => !m.forgotten?.includes(s) && content.index.getSkill(s).category !== Category.Climax)
-      .map(skill => ({ member: m.id, skill }))
-  })
+  return pair.flatMap(m =>
+    m.skills
+      .filter(skill => content.index.getSkill(skill).category !== Category.Climax)
+      .map(skill => ({ member: m.id, skill })),
+  )
 }
 
 function usableMoves(pool: Choice[], saved?: FusionSetup) {
@@ -90,12 +88,14 @@ export function validateFusion(content: ExpeditionContent, run: Run, unlocked: r
   const option = resolveFusion(content, run, setup)
   if (!option || !unlocked.includes(setup.species)) throw Error('Unavailable fusion pair')
   for (const move of setup.moves) {
-    // Move replacement can leave a remembered choice dormant until recalled.
+    // A partner can remove or replace a selected move during the run.
     const source = option.pair.find(m => m.id === move.member)
     if (
       !source ||
       content.index.getSkill(move.skill).category === Category.Climax ||
-      (!source.forgotten?.includes(move.skill) && !validMoves(option.pool, [move]))
+      (!source.forgotten?.includes(move.skill) &&
+        !source.unequipped?.includes(move.skill) &&
+        !validMoves(option.pool, [move]))
     )
       throw Error('Invalid fusion move')
   }
@@ -107,6 +107,8 @@ export function fusionMember(
   moves: Choice[],
 ): Member {
   const [first, second] = pair
+  const ivs = { ...first.ivs }
+  for (const stat of Object.values(StatType)) ivs[stat] = Math.max(first.ivs[stat], second.ivs[stat])
   const skills = [...moves.map(m => m.skill), rule.climax]
   const gems: Member['gems'] = {}
   for (const { member, skill } of moves) {
@@ -138,7 +140,7 @@ export function fusionMember(
     height: first.height,
     weight: first.weight,
     nature: first.nature,
-    ivs: first.ivs,
+    ivs,
     evs: first.evs,
     hp: (first.hp * a + second.hp * b) / (a + b),
     skills,

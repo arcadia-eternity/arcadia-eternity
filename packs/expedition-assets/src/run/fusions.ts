@@ -30,6 +30,7 @@ export interface FusionBattleRule extends FusionRule {
   readonly weightRange: readonly [number, number]
   readonly attack: { element: string; power: number; rage: number; accuracy: number; sureHit: boolean }
   readonly effectId: effectId
+  readonly inheritedAbility?: string
   readonly effect: (marks: ReadonlyMap<string, BaseMark>) => Effect<At>
 }
 
@@ -65,6 +66,22 @@ export function fusionExtension(rules: readonly FusionBattleRule[]) {
     return { ...row, learnable_skills: row.learnable_skills.filter(move => !omitted.has(move.skill_id)) }
   }
   function extend(data: ContentPrototypeData): ContentPrototypeData {
+    // A partial content pack may omit the partner and its ability.
+    function inheritedEffects(id?: string) {
+      if (!id) return []
+      for (const mark of data.marks) {
+        if (
+          mark &&
+          typeof mark === 'object' &&
+          'id' in mark &&
+          mark.id === id &&
+          'effect' in mark &&
+          Array.isArray(mark.effect)
+        )
+          return mark.effect
+      }
+      return []
+    }
     return {
       ...data,
       species: [
@@ -99,7 +116,7 @@ export function fusionExtension(rules: readonly FusionBattleRule[]) {
           id: rule.openingMark,
           scope: 'pet',
           config: { persistent: true, destroyable: false, keepOnSwitchOut: true },
-          effect: [rule.effectId],
+          effect: [rule.effectId, ...inheritedEffects(rule.inheritedAbility)],
         })),
       ],
     }

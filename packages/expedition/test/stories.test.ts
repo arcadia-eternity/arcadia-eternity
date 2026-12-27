@@ -3,7 +3,15 @@ import { breaks } from '../src/world/registry'
 import { expect, it } from 'vitest'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import {
+  AddMarkContext,
+  addMark,
   BattleStartPhase,
+  changeRage,
+  EffectContext,
+  EffectTrigger,
+  RageContext,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
   UseSkillContext,
   SkillPhase,
@@ -13,7 +21,7 @@ import {
   GameRng,
 } from '@arcadia-eternity/battle/engine'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
-import { BattleStatus, trainingLimits, individualValueSpread } from '@arcadia-eternity/const'
+import { BattleStatus, trainingLimits, individualValueSpread, type baseMarkId } from '@arcadia-eternity/const'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
 import {
   createMember,
@@ -52,6 +60,7 @@ import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
 import { loadout } from '../src/world/roster'
+import { adjustMoves } from '../src/world/slots'
 import { openSlots, promisedMember, reserve } from '../src/world/contracts'
 import { config, data, groups, index } from './base'
 
@@ -2744,6 +2753,73 @@ it('凯伊复战分开出战，胜利保留合体并获得一张高级扭蛋券�
   expect(roadWindow(game, next).event).toBeUndefined()
 })
 
+it('凯伊六项个体值分别取高，性格和努力值随队伍顺序变化', () => {
+  const { c, game, reload, choose } = thunderChallenge(true)
+  const [, ray, fire] = c.run.team
+  ray.ivs = { hp: 31, atk: 10, def: 29, spa: 12, spd: 27, spe: 14 }
+  fire.ivs = { hp: 9, atk: 30, def: 11, spa: 28, spd: 13, spe: 26 }
+  const ivs = { hp: 31, atk: 30, def: 29, spa: 28, spd: 27, spe: 26 }
+  fire.nature = 'Modest'
+  ray.evs.atk = 80
+  fire.evs.spa = 100
+  const original = structuredClone(c.run.team)
+  const { rule, moves } = fusionOptions(game, c)[0]
+  const road = roadWindow(game, c)
+  road.actions.execute(road.fusion({ species: rule.species, members: [ray.id, fire.id], moves, active: true }))
+  const joined = reload(road.actions.checkpoint.state)
+  expect(expeditionTeam(game, joined.run)[1]).toMatchObject({ ivs, nature: ray.nature, evs: ray.evs })
+  expect(joined.run.team).toEqual(original)
+
+  const reorder = roadWindow(game, joined)
+  reorder.actions.execute(reorder.reorder(fire.id, 1))
+  const swapped = reload(reorder.actions.checkpoint.state)
+  const expected = { species: rule.species, ivs, nature: fire.nature, evs: fire.evs }
+  expect(expeditionTeam(game, swapped.run)[1]).toMatchObject(expected)
+  const next = roadWindow(game, choose(swapped, 'pass'))
+  next.actions.execute(next.proceed(next.offers[0].key))
+  expect(journeyBattleInput(game, next.actions.checkpoint.state).players[0]).toHaveProperty(
+    'team.1',
+    expect.objectContaining(expected),
+  )
+})
+
+it('凯伊只能选两只当前装备的非必杀技，解体重组也不能带回卸下的技能', () => {
+  const { c, game, reload } = thunderChallenge(true)
+  const [, ray, fire] = c.run.team
+  const flash = { member: ray.id, skill: 'skill_shanguangji' }
+  const punch = { member: fire.id, skill: 'skill_huoquan' }
+  ray.unequipped = ['skill_chongdian']
+  const { pool, rule } = fusionOptions(game, c)[0]
+  expect(pool).toEqual([{ member: ray.id, skill: 'skill_fengchidianche' }, punch])
+  const setup = {
+    species: rule.species,
+    members: [ray.id, fire.id] as [string, string],
+    moves: [flash, punch],
+    active: true,
+  }
+  const road = roadWindow(game, c)
+  expect(road.actions.canExecute(road.fusion(setup))).toBe(false)
+  expect(() => reload({ ...c, run: { ...c.run, fusion: setup } })).toThrow('Invalid fusion move')
+  expect(
+    road.actions.canExecute(road.fusion({ ...setup, moves: [{ member: ray.id, skill: 'skill_chongdian' }] })),
+  ).toBe(false)
+  road.actions.execute(road.equip(ray.id, flash.skill))
+  const ready = roadWindow(game, reload(road.actions.checkpoint.state))
+  ready.actions.execute(ready.fusion(setup))
+  const joined = reload(ready.actions.checkpoint.state)
+  expect(expeditionTeam(game, joined.run).at(-1)?.skills).toEqual([flash.skill, punch.skill, rule.climax])
+
+  joined.run.team[1] = adjustMoves(game.index, joined.run.team[1], flash.skill)!
+  const restored = reload(joined)
+  expect(fusionOptions(game, restored)[0].moves).toEqual([punch])
+  expect(expeditionTeam(game, restored.run).at(-1)?.skills).toEqual([punch.skill, rule.climax])
+  const back = roadWindow(game, restored)
+  expect(back.actions.canExecute(back.fusion(setup))).toBe(false)
+  back.actions.execute(back.fusion({ ...setup, active: false, moves: [punch] }))
+  const split = roadWindow(game, reload(back.actions.checkpoint.state))
+  expect(split.actions.canExecute(split.fusion(setup))).toBe(false)
+})
+
 it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变原配招或体力', async () => {
   const { c, game, reload, win, choose } = thunderChallenge(true)
   c.run.team.push(c.run.team.shift()!)
@@ -2842,10 +2918,11 @@ it('影灵兽在能源之潮认出两兄弟，凯伊能斩断影钩并继续追�
   expect(shadow.invitationText?.(run)).toContain('叫醒我')
 })
 
-it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再尝试合体', () => {
+function kaiyiBattle() {
   const { c, game, choose } = thunderChallenge(true)
   c.run.team.push(c.run.team.shift()!)
   const [ray, fire] = c.run.team
+  ray.skills.push('skill_shanguangji')
   c.run.lead = ray.id
   c.run.fusion = {
     species: 'expedition:pet_kaiyi',
@@ -2859,7 +2936,55 @@ it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再�
   const road = roadWindow(game, choose(c, 'pass'))
   road.actions.execute(road.proceed(road.offers[0].key))
   const input = journeyBattleInput(game, road.actions.checkpoint.state)
-  const battle = createHostBattle(catalog, { ...input, options: { ...input.options, dualElements: true } })
+  return createHostBattle(catalog, { ...input, options: { ...input.options, dualElements: true } })
+}
+
+it('凯伊首发和换入时怒气保底 25，离场后不保护队友', () => {
+  const battle = kaiyiBattle()
+  try {
+    expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
+    const side = battle.playerA
+    const [kaiyi, reserve] = side.team
+    const turn = new TurnContext(battle)
+    expect(side.currentRage).toBe(25)
+    side.currentRage = 70
+    changeRage(new RageContext(turn, side, 'effect', 'reduce', 65))
+    expect(side.currentRage).toBe(25)
+    changeRage(new RageContext(turn, side, 'effect', 'setting', 0))
+    expect(side.currentRage).toBe(25)
+    expect(battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(turn, side, reserve))).success).toBe(true)
+    changeRage(new RageContext(turn, side, 'effect', 'setting', 0))
+    expect(side.currentRage).toBe(0)
+    expect(battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(turn, side, kaiyi))).success).toBe(true)
+    expect(side.currentRage).toBe(25)
+  } finally {
+    battle.cleanup()
+  }
+})
+
+it('凯伊怒气超过 50 才免疫异常，不免疫中毒', () => {
+  const battle = kaiyiBattle()
+  try {
+    expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
+    const side = battle.playerA
+    const pet = side.activePet
+    const ctx = new EffectContext(new TurnContext(battle), EffectTrigger.TurnStart, battle.playerB.activePet.skills[0])
+    function apply(id: string) {
+      addMark(new AddMarkContext(ctx, pet, catalog.getMark(id as baseMarkId), 1))
+      return pet.marks.some(mark => mark.isActive && mark.baseId === id)
+    }
+    side.currentRage = 51
+    expect(apply('mark_haipa')).toBe(false)
+    expect(apply('mark_zhongdu')).toBe(true)
+    side.currentRage = 50
+    expect(apply('mark_haipa')).toBe(true)
+  } finally {
+    battle.cleanup()
+  }
+})
+
+it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再尝试合体', () => {
+  const battle = kaiyiBattle()
   try {
     expect(battle.phaseManager.run(new BattleStartPhase(battle)).success).toBe(true)
     const actor = battle.playerA

@@ -25,7 +25,11 @@ export const kaiyi = {
   climaxDescription: '<guaranteedHit>必中</guaranteedHit> 凯伊的专属必杀技',
   unlockNotice: '已解锁凯伊 · 整备队伍时选择雷伊或凯萨合体',
   openingMark: 'expedition/thunder-fire',
-  trait: { name: '雷炎交织', description: '电系攻击命中后转为炎热，火系攻击命中后转为雷暴天。' },
+  trait: {
+    name: '雷炎交织',
+    description: '电系攻击命中后转为炎热，火系攻击命中后转为雷暴天。在场时怒气不低于 25 点，怒气超过 50 点时免疫异常。',
+  },
+  inheritedAbility: 'mark_ability_yandi',
   effectId: weather,
   effect: marks =>
     defineNativeEffect({
