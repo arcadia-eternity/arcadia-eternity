@@ -33,10 +33,9 @@ mechanics:
 import { conditions, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
 
 const partner = targets.ownerPet
-  .select(pet => {
-    if (pet.base.id === 'pet_a') return 'pet_b'
-    if (pet.base.id === 'pet_b') return 'pet_a'
-    return ''
+  .flatMap(actor => {
+    const species = actor.base.id === 'pet_a' ? 'pet_b' : actor.base.id === 'pet_b' ? 'pet_a' : undefined
+    return actor.owner?.team.filter(pet => pet.isAlive && pet.base.id === species && !pet.fusion) ?? []
   })
   .first()
 
@@ -78,69 +77,28 @@ effect:
 
 ```ts
 if (conditions.selfUsesSkill(ctx) && ctx.parent.landedHitCount > 0) {
-  targets.ownerPet.apply(ops.fuse(content.id('pet_b'), content.id('pet_joint'), { skills: [content.id('skill_a')] }))(
-    ctx,
-  )
+  const partner = targets.selfTeam.where(pet => pet.isAlive && pet.base.id === content.id('pet_b')).first()
+  targets.ownerPet.apply(ops.fuse(partner, content.id('pet_joint'), { skills: [content.id('skill_a')] }))(ctx)
 }
 ```
 
-如果只想让普通攻击附带合体，省略第一个效果。这样缺少搭档或未启用合体时，攻击仍会正常结算。两个操作的搭档参数都可直接传入种族 ID。结果技能列表包含 1 至 5 个不同的技能。只读目录不会执行效果代码，运行时会在替换队伍前解析结果种族和技能。
+`ops.requireFusionPartner` 和 `ops.fuse` 接收指向具体精灵的选择器。示例按队伍顺序取第一只匹配的搭档。想限定场上搭档时，从 `actor.owner?.activePets` 里选。想限定后备时，在队伍里排除 `activePets` 中的精灵。也可以直接用实例 ID 筛选。
 
-- 发起者和同队搭档必须存活、保持原形且尚未合体。默认按队伍顺序查找后备。自动行动的友军不能作为素材。
-- 示例在至少命中一次时请求合体。技能事件中的合体请求在本次技能结束后执行。合体占据发起者的场上位置，双方退出本场可用队伍，不触发击败。结果以新的战斗 ID 入场，保留双方来源，后手攻击可以命中新实体。
+- 发起者必须在场。两只精灵必须不同、同队、存活、保持原形且尚未合体。自动行动的友军不能参与合体。
+- 合体专用技能可用第一个效果检查搭档。双打选招时会记住具体搭档，出手前复查。搭档失效时不会改用另一只同种精灵。若普通攻击只附带合体，省略第一个效果，找不到搭档时攻击照常结算。
+- 技能中的合体请求在本次技能结束后执行。结果技能列表包含 1 至 5 个不同的技能。引擎会在替换队伍前解析结果种族和技能。特性和印记也可以独立调用 `ops.fuse`。
 
-## 双打场上合体
+## 双打出战位
 
-把以下两个效果挂到同一招。示例中，发起者支付技能本身的怒气，场上搭档另付 50。若要双方各付 50，技能的 `rage` 也填 50。技能命中后把两者的剩余怒气合并，最高为发起者的怒气上限。
+合体只占发起者的一个出战位。双方冻结，不触发击败。结果以新的战斗 ID 入场，后手攻击锁定的素材会指向合体。发起者按自己的速度、优先度和怒气消耗出招。搭档已经完成的行动保留，尚未执行的行动取消。
 
-```ts
-const fieldEffects = defineEffects({
-  effect_skill_require_field_partner: {
-    triggers: [EffectTrigger.OnDetermineSelections, EffectTrigger.BeforeUseSkillCheck],
-    apply: targets.sourceSkill.apply(
-      ops.requireFusionPartner(partner, {
-        partnerPosition: 'field',
-        action: 'both',
-        speed: 'slower',
-        partnerRageCost: 50,
-      }),
-    ),
-  },
-  effect_skill_join_field_after_hit: {
-    triggers: [EffectTrigger.SkillUseEnd],
-    when: ctx => conditions.selfUsesSkill(ctx) && ctx.parent.landedHitCount > 0,
-    apply: targets.ownerPet.apply(
-      ops.fuse(partner, (first, second) => ({
-        species: 'pet_joint',
-        skills: ['skill_a', 'skill_b'],
-        rage: Math.min(first.maxRage, first.rage + second.rage),
-        switchOut: 'separate',
-      })),
-    ),
-  },
-})
-```
+搭档原本在场时，空位在正常补位阶段由后备补上。没有后备时，下一回合只需给合体下达一条指令。搭档原本在后备时，另一名出战者照常行动。
 
-`ops.requireFusionPartner` 在选招时决定是否需要第二条指令，在出手时复查搭档。已经锁定的场上搭档倒下、被换走或怒气不足时，本次出招失败，双方都不扣怒。即使后备有同种精灵也不会改用它。出手后未命中仍支付费用，示例中的命中条件决定是否合体。
-
-| 选招选项          | 含义                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `partnerPosition` | 默认 `'reserve'` 只找后备。`'field'` 只找另一位出战者。`'either'` 优先找场上搭档，没有时再找后备                       |
-| `action`          | 场上默认 `'both'`，首位选招后同时锁定双方行动。改用 `'actor'` 可分别选招，已完成的行动保留，合体后未执行的素材行动跳过 |
-| `speed`           | 默认 `'actor'` 使用发起者的速度。`'slower'` 使用两者中较慢的速度。技能优先度照常生效                                   |
-| `partnerRageCost` | 场上搭档的额外怒气消耗，默认 0。后备不支付费用                                                                         |
-
-技能中的 `ops.fuse` 会沿用这次出招锁定的场上搭档。独立触发的特性或印记可以写 `ops.fuse(partner, build, { partnerPosition: 'field' })` 或 `ops.fuse(partner, 'pet_joint', { skills: ['skill_a'] }, { partnerPosition: 'field' })`。独立触发不会追溯修改已经提交的选招。回调通过 `second.deployed` 区分场上与后备搭档。
-
-场上合体占据两个站位，只行动一次、只获得一次回合怒气。后手技能锁定任一素材时都会命中合体。没有后备补入被占用的站位。合体的 `rage` 默认沿用发起者所在位置的怒气。解体默认恢复各自冻结时的怒气，也可以用 `ops.separate(joined => ({ first: { rage: Math.ceil(joined.rage / 2) }, second: { rage: Math.floor(joined.rage / 2) } }))` 重新分配。
-
-- 场上合体的 `switchOut` 默认 `'locked'`。选 `'separate'` 时，换下会让替补接管发起者位置，搭档恢复到另一格。`OnOwnerSwitchOut` 仍可指定恢复策略。
-- 场上直接解体时双方回到原位，`active` 选择前排。若合体倒下且没有效果解体，素材继续冻结，存活后备依次补位。
-- 与后备合体只占一个站位，另一位队友照常行动，换下规则仍由普通效果控制。
+解体时，另一格仍空着就让双方归位，`active` 决定前排，怒气默认恢复到冻结时的值。另一格有队友时，`active` 指定的素材接替合体并沿用该位置的怒气，另一只回到后备。效果可以给回到场上的素材分别指定 `rage`。
 
 ## 合体时保存什么
 
-`first` 是发起者，`second` 是搭档。回调读取双方的战斗数据副本，包含 ID、种族、等级、种族值、属性、技能 ID、特性、纹章、生命值和印记。印记提供 ID、层数和剩余时间，能力等级还提供对应的能力和有符号等级。引擎只保存结算结果，回放无需序列化回调。
+`first` 是发起者，`second` 是搭档。回调读取双方的战斗数据副本，包含 ID、种族、等级、种族值、属性、技能 ID、特性、纹章、生命值、怒气、怒气上限、是否在场（`deployed`）和印记。印记提供 ID、层数和剩余时间，能力等级还提供对应的能力和有符号等级。引擎只保存结算结果，回放无需序列化回调。
 
 两只素材保留原实例，暂时移出可用队伍。技能、印记、能力等级和效果状态都保存在战斗快照中。冻结期间它们不触发效果，印记暂停计时，来源于它们的修正暂停生效。合体使用新实例，合体期间得到的印记不会自动转给素材。
 
@@ -151,6 +109,7 @@ const fieldEffects = defineEffects({
 | `ability`、`emblem`   | 各取结果种族的第一项。传 `null` 可明确取消                                                             |
 | `maxHp`               | 根据合体种族值计算                                                                                     |
 | `currentHp`           | 用两只素材的当前生命总和除以生命上限总和，按比例折算并向上取整。指定值不能超过合体上限，超出部分会截去 |
+| `rage`                | 沿用发起者所在位置的怒气                                                                               |
 | `marks`               | 不额外添加印记。指定时按顺序走普通印记施加流程                                                         |
 
 ## 解体和击败
@@ -178,7 +137,7 @@ const exitEffects = defineEffects({
 ```
 
 - 每只素材可单独设置 `hp`、`rage`、`marks` 和 `stages`。生命限制在 0 到自身上限，0 表示倒下，不额外派发击败。能力等级与普通印记都支持 `'restore'` 和 `'clear'`。普通印记还可传要保留的 ID 列表，清理不会移除素材的特性和纹章。
-- `active` 可选 `'first'` 或 `'second'`。指定者倒下时优先派另一只存活的素材。两只都倒下时走正常补位或战斗结束流程。后备解体不改变当前出战者，双打只替换合体占据的位置。
+- `active` 可选 `'first'` 或 `'second'`。指定者倒下时优先派另一只存活的素材。两只都倒下时走正常补位或战斗结束流程。后备解体不改变当前出战者。
 - `BeforeDefeat` 解体替代本次击败，不记击败奖励。改用 `OnDefeat` 则先记录一次合体被击败，等该阶段的效果都执行完再解体。同一阶段对同一合体只采纳首个解体请求。两处都不处理时，倒下的是合体，素材继续冻结。
 - 在 `OnOwnerSwitchOut` 调用 `ops.separate()` 可以换下即解体。已选替补正常出战。若要禁止主动换下，给印记挂 `OnDetermineSelections` 效果，在轮到持有者且存活时用 `ops.disableSelections(option => option.type === 'switch-pet')` 限制选项。
 - 远征按单场合体结算。已解体时分别回写两只素材的生命，仍合体时按合体最后的生命比例回写双方。合体期间的击败记给发起者一次。结果种族和技能不会写入远征队伍。
