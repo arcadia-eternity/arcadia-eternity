@@ -86,11 +86,13 @@
         {{ errorMessage }}
       </div>
     </div>
+    <SupportButton v-if="isStaticMode" />
   </div>
 </template>
 
 <script setup lang="ts">
 import BattleOptionsEditor from '@/components/battle/BattleOptionsEditor.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import TeamLibrarySelect from '@/components/team/TeamLibrarySelect.vue'
 import type { TeamLibraryDelegate } from '@/components/team/library'
 import { battleOptions } from '@/services/battleConfiguration'

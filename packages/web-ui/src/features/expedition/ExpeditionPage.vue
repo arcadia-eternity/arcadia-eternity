@@ -7,6 +7,7 @@ import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { prepareAppOffline } from '@/app/registerWorker'
 import { computed, provide, onMounted, onUnmounted, watch, onErrorCaptured } from 'vue'
@@ -278,6 +279,7 @@ async function confirmAbandon(serial: number) {
             <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
           </button>
         </div>
+        <SupportButton expedition />
       </div>
     </div>
     <DepartureHall

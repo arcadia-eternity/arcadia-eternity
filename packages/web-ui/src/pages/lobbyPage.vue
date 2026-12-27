@@ -85,7 +85,10 @@
       </a>
     </nav>
 
-    <footer class="mb-6 text-sm text-gray-600">QQ 群 805146068</footer>
+    <footer class="mb-6 flex flex-wrap items-center justify-center gap-x-4 text-sm text-gray-600">
+      QQ 群 805146068
+      <SupportButton />
+    </footer>
 
     <!-- 创建房间对话框 -->
     <el-dialog v-model="showCreateRoomDialog" title="创建私人房间" destroy-on-close width="min(500px, 92vw)">
@@ -165,6 +168,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import ServerConnection from '@/features/servers/ServerConnection.vue'
 import MatchmakingPanel from '@/components/MatchmakingPanel.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
