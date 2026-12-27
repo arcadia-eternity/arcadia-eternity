@@ -36,7 +36,8 @@ function open() {
         <button type="button" aria-label="关闭赞助与感谢" @click="dialog?.close()"><Close /></button>
       </header>
       <div v-if="visible" class="content">
-        <p>谢谢你支持灯泡和阿卡迪亚远征！</p>
+        <p v-if="!toy && !isDesktop && selected" class="payment-note">付款时请备注可公开的昵称或「匿名」。</p>
+        <p v-else>谢谢你支持灯泡和阿卡迪亚远征！</p>
         <div v-if="toy || !isDesktop" class="channels">
           <ToyCharge v-if="toy" :min-price="toyChargeMinPrice" />
           <template v-else-if="selected">
@@ -172,6 +173,11 @@ li {
 .content {
   padding: 20px;
   overflow-y: auto;
+}
+.payment-note {
+  font-size: 14px;
+  font-weight: 600;
+  text-wrap: balance;
 }
 .support-dialog[open] {
   display: flex;
