@@ -2,7 +2,7 @@ import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
 import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
-import { due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
+import { beforeChapterLeader, due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
 import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
@@ -418,6 +418,11 @@ export function observeBattle(
         }
         return { campaign: { ...c, run }, hatched: [] }
       }
+      // A last-chance invitation is additional. Leave the leader and its route rewards intact.
+      if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
+        const run: Run = { ...carried, contract: undefined, phase: { kind: 'road' } }
+        return { campaign: resolveContract(content, c.run, { ...c, run }), hatched: [] }
+      }
       const facts = evidence.snapshot()
       const rival = state.players.find(p => p.id === identity(key, 'rival'))
       carried.statistics = battleStatistics(
@@ -523,6 +528,13 @@ export function observeBattle(
         next = earned.run
         if (!stage.wild) {
           next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
+          // Compare only the event grant so a simultaneous hatch isn't counted twice.
+          if (profile.collection !== settled.profile.collection) {
+            for (const [family, entry] of Object.entries(profile.collection)) {
+              const gained = entry.candy - (settled.profile.collection[family]?.candy ?? 0)
+              if (gained > 0) (next.report.eventCandy ??= {})[family] = gained
+            }
+          }
           if (sources.length) next.report.relics = sources
           const contract = c.run.contract
           const recruit =

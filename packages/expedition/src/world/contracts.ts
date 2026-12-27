@@ -9,6 +9,11 @@ import { encounterFor } from './roster'
 
 import { plan, type Booking } from './contractSchema'
 
+// A pair completed after the last open wild slot can still fight before the leader.
+export function beforeChapterLeader(wins: number) {
+  return wins + 1 === breaks[chapterFor(wins) + 1]
+}
+
 export function openSlots(world: World, run: Run, from = run.wins) {
   if (!run.path || from >= 56) return []
   const chapter = chapterFor(from)
@@ -56,6 +61,7 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
   if (!event || record.since > run.wins || fingerprint(run, data) !== digest) throw Error('Invalid event contract')
   const challenge = event.pairChallenge
   const eligible = openSlots(world, run, record.since)
+  if (challenge && beforeChapterLeader(record.since)) eligible.push(record.since)
   let previous = -1
   for (const s of record.stages) {
     if (s.at <= previous || !eligible.includes(s.at)) throw Error('Invalid event reservation')

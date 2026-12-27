@@ -1,7 +1,9 @@
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { findPair } from '../run/pairs'
+import { discoverExpeditionItems } from '../profile/itemDiscoveries'
 import { knows, note, page, scout } from './series'
 import { reserve, reservedStop } from '../world/contracts'
+import { chapterFor } from '../world/schedule'
 import { encounterFor } from '../world/roster'
 import { join } from './growthEvents'
 import { GameRng } from '@arcadia-eternity/battle/engine'
@@ -489,6 +491,11 @@ const thunderTrial = {
 export const thunderFire: RoadEvent = {
   id: 'thunder-fire',
   pairChallenge: thunderTrial,
+  milestone: (run, profile) =>
+    chapterFor(run.wins) === thunderTrial.chapter &&
+    !profile.unlockedFusions?.includes(kaiyi.species) &&
+    !!findPair(run.team, thunderTrial.partners),
+  replacesWild: true,
   timing: 'finalChallenge',
   group: 'challenge',
   rare: true,
@@ -499,7 +506,6 @@ export const thunderFire: RoadEvent = {
       !content.fusions.has(kaiyi.species) ||
       camp ||
       openSlots[0] !== run.wins ||
-      profile.unlockedFusions?.includes(kaiyi.species) ||
       !pair
     )
       return
@@ -515,19 +521,29 @@ export const thunderFire: RoadEvent = {
           form: 'fixed',
           pair: [pair[0].id, pair[1].id],
           roster: [...thunderTrial.roster],
-          detail: '双打 2 对 6，无替补，中途不休整。胜利永久解锁凯伊合体，失败可继续远征。',
+          detail: profile.unlockedFusions?.includes(kaiyi.species)
+            ? '雷伊和凯萨分开出战。双打 2 对 6，无替补，中途不休整。获胜得高级扭蛋券 ×1，两只各得 1 颗糖果。失败可继续远征。'
+            : '双打 2 对 6，无替补，中途不休整。胜利永久解锁凯伊合体，失败可继续远征。',
         }),
         pass,
       ],
     }
   },
-  reward: current => ({
-    ...current,
-    profile: {
-      ...current.profile,
-      unlockedFusions: [...new Set([...(current.profile.unlockedFusions ?? []), kaiyi.species])],
-    },
-  }),
+  reward(current, _stage, _def, content) {
+    const { profile } = current
+    const unlocked = profile.unlockedFusions ?? []
+    if (!unlocked.includes(kaiyi.species))
+      return { ...current, profile: { ...profile, unlockedFusions: [...unlocked, kaiyi.species] } }
+
+    const tickets = { ...profile.tickets, premium: profile.tickets.premium + 1 }
+    const collection = { ...profile.collection }
+    for (const species of thunderTrial.partners) {
+      const family = content.forSpecies(species)!.id
+      const entry = collection[family]
+      collection[family] = { ...entry, candy: entry.candy + 1 }
+    }
+    return { ...current, profile: discoverExpeditionItems({ ...profile, tickets, collection }, ['voucher.premium']) }
+  },
 }
 
 export const expeditions: readonly RoadEvent[] = [grass, water, thunder, ray, kaiser, ingvar, melody, thunderFire]

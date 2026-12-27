@@ -114,6 +114,7 @@ const victoryReport = z.strictObject({
   tickets: z.partialRecord(voucher, z.int().positive()),
   trainerEgg: id.optional(),
   candyPerMember: count.positive().optional(),
+  eventCandy: z.record(id, count.positive()).optional(),
   hatched: z.array(z.strictObject({ family: id, hidden: id.optional() })).max(capacity),
   growth: z
     .array(

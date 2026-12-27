@@ -58,6 +58,20 @@ it('distinguishes a trainer egg drop from a hatch and shows the per-member clear
   wrapper.unmount()
 })
 
+it('shows both family candies and the ten-pull voucher for a rematch', () => {
+  const content = {
+    world: { name: (id: string) => (id === 'pet_leiyi' ? '雷伊' : '凯萨') },
+    family: (id: string) => ({ starter: 'pet_' + id }),
+  } as unknown as ExpeditionContent
+  const run = {
+    phase: { kind: 'reward' },
+    report: { income: 0, tickets: { premium: 1 }, eventCandy: { leiyi: 1, kaisa: 1 }, growth: [], hatched: [] },
+  } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
+  expect(wrapper.findAll('li').map(row => row.text())).toEqual(['雷伊糖果 × 1', '凯萨糖果 × 1', '10 连券 × 1'])
+  wrapper.unmount()
+})
+
 it('shows awarded experience in the victory summary even without a level change', () => {
   const content = { world: { name: () => '迪兰' } } as unknown as ExpeditionContent
   const run = {

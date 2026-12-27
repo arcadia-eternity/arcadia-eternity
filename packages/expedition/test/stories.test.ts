@@ -769,7 +769,7 @@ it.each(['orange', 'green'])('carries %s pollen to the border and settles the re
   expect(marked.run.friendship).toBeUndefined()
   const both = { ...game, events: [event('friendship'), event('friendship-reunion')] }
   marked.run.wins = 11
-  expect(event('friendship-reunion').milestone!({ ...marked.run, path: ['grass', 'fire'] })).toBe(false)
+  expect(event('friendship-reunion').milestone!({ ...marked.run, path: ['grass', 'fire'] }, marked.profile)).toBe(false)
   marked.run.path = ['grass', 'water']
   const road = roadWindow(both, marked)
   expect(road.event?.text).toContain(color === 'green' ? '绿色' : '橙色')
@@ -2536,8 +2536,9 @@ it.each(['knockout', 'victory', 'surrender'] as const)(
   },
 )
 
-function thunderChallenge() {
+function thunderChallenge(unlocked = false) {
   return sample('thunder-fire', 'wind', undefined, undefined, c => {
+    if (unlocked) c.profile.unlockedFusions = ['expedition:pet_kaiyi']
     for (const [family, skill] of [
       ['leiyi', 'skill_fengchidianche'],
       ['kaisa', 'skill_huoquan'],
@@ -2599,9 +2600,77 @@ it('雷伊和凯萨的远征学习表与隐技池均不提供主线合体技', (
   }
 })
 
+it('第六章两人都存活时雷鸣炎破之战不受事件冷却影响，谢绝后不再出现', () => {
+  const { c, game, choose, reload } = thunderChallenge()
+  c.run.eventPace = { gap: 0, history: ['challenge'] }
+  const [first, second] = openSlots(game.world!, c.run, breaks[5] + 1)
+  const earlier = structuredClone(c)
+  earlier.run.path = regions.slice(0, 5)
+  earlier.run.wins = breaks[4] + 1
+  expect(roadWindow(game, earlier).event).toBeUndefined()
+  c.run.wins = first
+  const missing = structuredClone(c)
+  missing.run.team.pop()
+  expect(roadWindow(game, missing).event).toBeUndefined()
+  for (const m of c.run.team.slice(1)) {
+    m.hp = 0
+    expect(roadWindow(game, c).event).toBeUndefined()
+    m.hp = 0.1
+  }
+  expect(roadWindow(content, reload(c)).event?.id).toBe('thunder-fire')
+  const passed = choose(c, 'pass')
+  expect(passed.run.seenEvents).toContain('thunder-fire')
+  for (const wins of [second, breaks[6] - 1]) {
+    passed.run.wins = wins
+    expect(roadWindow(game, reload(passed)).event).toBeUndefined()
+  }
+})
+
+it.each(['fight', 'pass'] as const)('第六章最后才凑齐时在首领前补邀，保留原定首领：%s', async choice => {
+  const { c, game, choose, reload } = thunderChallenge()
+  c.run.wins = breaks[6] - 1
+  c.run.eventPace = { gap: 0, history: [] }
+  expect(openSlots(game.world!, c.run)).toEqual([])
+  const road = roadWindow(game, c)
+  expect(road.event?.id).toBe('thunder-fire')
+  const leader = road.offers[0].stop
+  expect(leader.kind).toBe('leader')
+  let next = choose(c, choice)
+  if (choice === 'fight') {
+    const input = journeyBattleInput(game, next)
+    expect(journeyBattleInput(game, reload(next))).toEqual(input)
+    expect(input.players[0]).toHaveProperty('team.length', 2)
+    expect(input.players[1]).toHaveProperty('team.length', 6)
+    const battle = createHostBattle(catalog, { ...input, controllers: {} })
+    const system = new LocalBattleSystem(battle, catalog)
+    const observer = observeBattle(game, next.run, system)
+    try {
+      await system.ready()
+      await system.waitForPendingDecision()
+      await system.submitAction({ type: 'surrender', player: battle.playerB.id })
+      next = reload((await observer.settle(next)).campaign)
+      expect(next.profile.unlockedFusions).toEqual(['expedition:pet_kaiyi'])
+    } finally {
+      observer.dispose()
+      await system.cleanup()
+    }
+  }
+  expect(next.run.wins).toBe(c.run.wins)
+  expect(next.run.contract).toBeUndefined()
+  const after = roadWindow(game, next)
+  expect(after.event).toBeUndefined()
+  expect(after.offers[0].stop).toEqual(leader)
+  after.actions.execute(after.proceed(after.offers[0].key))
+  expect(reload(after.actions.checkpoint.state).run.phase).toMatchObject({
+    kind: 'battle',
+    encounter: { kind: 'leader' },
+  })
+})
+
 it('雷鸣炎破之战只派出雷伊和凯萨连续面对六只，胜利永久解锁合体', async () => {
   const { c, choose, game, reload, win } = thunderChallenge()
   expect(fusionOptions(game, c)).toEqual([])
+  expect(roadWindow(game, c).event?.options[0].detail).toContain('永久解锁')
   const start = choose(c, 'fight')
   const input = journeyBattleInput(game, start)
   expect(input.options?.format).toBe('doubles')
@@ -2609,13 +2678,74 @@ it('雷鸣炎破之战只派出雷伊和凯萨连续面对六只，胜利永久�
   expect(input.players[1]).toHaveProperty('team.length', 6)
   const won = await win(start)
   expect(reload(won).profile.unlockedFusions).toEqual(['expedition:pet_kaiyi'])
+  expect(won.profile.tickets).toEqual(c.profile.tickets)
+  expect(won.run.report?.eventCandy).toBeUndefined()
+  for (const key of ['leiyi', 'kaisa']) expect(won.profile.collection[key].candy).toBe(c.profile.collection[key].candy)
   expect(won.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
-  expect(roadWindow(game, { ...c, profile: won.profile }, 'thunder-fire').event).toBeUndefined()
+  expect(won.run.seenEvents).toContain('thunder-fire')
+
+  const market = marketWindow(game, won)
+  market.actions.execute(market.pass())
+  const next = reload(market.actions.checkpoint.state)
+  const { pair, moves, rule, active } = fusionOptions(game, next)[0]
+  expect(active).toBe(false)
+  const road = roadWindow(game, next)
+  road.actions.execute(road.fusion({ species: rule.species, members: [pair[0].id, pair[1].id], moves, active: true }))
+  expect(expeditionTeam(game, reload(road.actions.checkpoint.state).run).at(-1)?.species).toBe(rule.species)
+})
+
+it('已解锁凯伊时复战受普通事件冷却限制，首领前不补邀，谢绝不发奖', () => {
+  const { c, game, choose } = thunderChallenge(true)
+  const passed = choose(c, 'pass')
+  expect(passed.profile).toEqual(c.profile)
+  expect(passed.run.seenEvents).toContain('thunder-fire')
+  expect(passed.run.eventPace).toMatchObject({ gap: 0, history: ['challenge'] })
+  c.run.eventPace = { gap: 0, history: ['challenge'] }
+  expect(roadWindow(game, c).event).toBeUndefined()
+  c.run.wins = breaks[6] - 1
+  c.run.eventPace = { gap: 25, history: [] }
+  expect(roadWindow(game, c).event).toBeUndefined()
+})
+
+it('凯伊复战分开出战，胜利保留合体并获得一张高级扭蛋券和两只各一颗糖果', async () => {
+  const { c, choose, game, reload, win } = thunderChallenge(true)
+  const { pair, moves, rule } = fusionOptions(game, c)[0]
+  const road = roadWindow(game, c)
+  road.actions.execute(road.fusion({ species: rule.species, members: [pair[0].id, pair[1].id], moves, active: true }))
+  const joined = reload(road.actions.checkpoint.state)
+  const invite = roadWindow(game, joined).event
+  expect(invite?.id).toBe('thunder-fire')
+  expect(invite?.options[0].detail).toContain('分开出战')
+  expect(invite?.options[0].detail).not.toContain('解锁')
+  expect(invite?.options[0].detail).toContain('高级扭蛋券 ×1')
+  expect(invite?.options[0].detail).toContain('各得 1 颗糖果')
+  const start = choose(joined, 'fight')
+  const input = journeyBattleInput(game, start)
+  expect(input.players[0]).toMatchObject({ team: [{ species: 'pet_leiyi' }, { species: 'pet_kaisa' }] })
+  expect(input.players[1]).toHaveProperty('team.length', 6)
+  const won = await win(start)
+  expect(won.profile.unlockedFusions).toEqual([rule.species])
+  expect(won.profile.tickets).toEqual({ ...c.profile.tickets, premium: c.profile.tickets.premium + 1 })
+  expect(won.profile.itemDiscoveries).toContain('voucher.premium')
+  for (const key of ['leiyi', 'kaisa'])
+    expect(won.profile.collection[key].candy).toBe(c.profile.collection[key].candy + 1)
+  expect(won.profile.collection.dilan.candy).toBe(c.profile.collection.dilan.candy)
+  expect(won.run.report?.tickets).toEqual({ premium: 1 })
+  expect(won.run.report?.eventCandy).toEqual({ leiyi: 1, kaisa: 1 })
+  expect(won.run.fusion).toEqual(joined.run.fusion)
+  expect(expeditionTeam(game, won.run).at(-1)?.species).toBe(rule.species)
+  const market = marketWindow(game, won)
+  market.actions.execute(market.pass())
+  const next = reload(market.actions.checkpoint.state)
+  const [later] = openSlots(game.world!, next.run)
+  expect(later).toBeDefined()
+  next.run.wins = later
+  next.run.eventPace = { gap: 25, history: [] }
+  expect(roadWindow(game, next).event).toBeUndefined()
 })
 
 it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变原配招或体力', async () => {
-  const { c, game, reload, win } = thunderChallenge()
-  c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+  const { c, game, reload, win, choose } = thunderChallenge(true)
   c.run.team.push(c.run.team.shift()!)
   c.run.lead = c.run.team[0].id
   const [thunder, fire] = c.run.team
@@ -2651,7 +2781,7 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   const back = roadWindow(game, joined)
   back.actions.execute(back.fusion({ ...draft, active: false }))
   expect(reload(back.actions.checkpoint.state).run.team).toEqual(c.run.team)
-  const r = roadWindow(game, joined)
+  const r = roadWindow(game, choose(joined, 'pass'))
   r.actions.execute(r.proceed(r.offers[0].key))
   const start = reload(r.actions.checkpoint.state)
   const input = journeyBattleInput(game, start)
@@ -2662,8 +2792,8 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   expect(won.run.fusion).toEqual(draft)
 })
 
-it('雷鸣炎破之战中途退出不会解锁或结束远征', async () => {
-  const { c, choose, game, reload } = thunderChallenge()
+it.each([false, true])('雷鸣炎破之战读档可重打，投降后不发奖且本局不再邀战，已解锁 %s', async unlocked => {
+  const { c, choose, game, reload } = thunderChallenge(unlocked)
   const start = choose(c, 'fight')
   const battle = createHostBattle(catalog, journeyBattleInput(game, start))
   const system = new LocalBattleSystem(battle, catalog)
@@ -2671,11 +2801,16 @@ it('雷鸣炎破之战中途退出不会解锁或结束远征', async () => {
   try {
     await system.ready()
     await system.waitForPendingDecision()
+    await system.submitAction(chooseAction(battle.playerA, battlePolicies.offensive))
+    await system.waitForPendingDecision()
+    expect(journeyBattleInput(game, reload(start))).toEqual(journeyBattleInput(game, choose(c, 'fight')))
     await system.submitAction({ type: 'surrender', player: battle.playerA.id })
     const lost = reload((await observer.settle(start)).campaign)
-    expect(lost.profile.unlockedFusions).toBeFalsy()
+    expect(lost.profile).toEqual(c.profile)
     expect(lost.run).toMatchObject({ wins: c.run.wins, team: c.run.team, phase: { kind: 'road' } })
     expect(roadWindow(game, lost).event).toBeUndefined()
+    lost.run.wins = breaks[6] - 1
+    expect(roadWindow(game, reload(lost)).event).toBeUndefined()
   } finally {
     observer.dispose()
     await system.cleanup()
@@ -2708,8 +2843,7 @@ it('影灵兽在能源之潮认出两兄弟，凯伊能斩断影钩并继续追�
 })
 
 it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再尝试合体', () => {
-  const { c, game } = thunderChallenge()
-  c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+  const { c, game, choose } = thunderChallenge(true)
   c.run.team.push(c.run.team.shift()!)
   const [ray, fire] = c.run.team
   c.run.lead = ray.id
@@ -2722,7 +2856,7 @@ it('远征凯伊电火双本系，电火攻击命中切换天气，必杀不再�
       { member: fire.id, skill: 'skill_huoquan' },
     ],
   }
-  const road = roadWindow(game, c)
+  const road = roadWindow(game, choose(c, 'pass'))
   road.actions.execute(road.proceed(road.offers[0].key))
   const input = journeyBattleInput(game, road.actions.checkpoint.state)
   const battle = createHostBattle(catalog, { ...input, options: { ...input.options, dualElements: true } })

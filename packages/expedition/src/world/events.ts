@@ -1,7 +1,7 @@
 import { eventChance, initialEventPace, pickEvent, type EventGroup, type EventTiming } from './eventPacing'
 import { regionRecovery } from './roster'
 import { companionAmbush, rollAmbush } from '../run/companions'
-import { due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
+import { beforeChapterLeader, due, reserve, reservation, openSlots, reservedStop, validateContract } from './contracts'
 import type { Booking, Stage } from './contractSchema'
 export type { Stage } from './contractSchema'
 import { GameRng } from '@arcadia-eternity/battle/engine'
@@ -60,7 +60,7 @@ export interface RoadEvent {
   /** This milestone needs an ordinary wild stop and consumes it on resolution. */
   replacesWild?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
-  milestone?: (run: Run) => boolean
+  milestone?: (run: Run, profile: Journey['profile']) => boolean
   // The match replaces neither the scheduled opponent nor the expedition party.
   friendly?: {
     seenKey?: string
@@ -178,7 +178,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
   const milestones = new Set(
     run.phase.kind === 'road'
       ? content.events
-          .filter(def => def.milestone?.(run) && !run.spentInvites?.includes(def.once ?? def.id))
+          .filter(def => def.milestone?.(run, current.profile) && !run.spentInvites?.includes(def.once ?? def.id))
           .map(def => def.id)
       : [],
   )
@@ -199,12 +199,14 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
     if (requested ? def.id !== requested : def.trial || (!scheduled && !milestones.has(def.id))) return []
     if (!result && !def.repeatable && run.seenEvents?.includes(def.id)) return []
     if (def.once && run.spentInvites?.includes(def.once)) return []
-    if (!eligible && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
+    const beforeLeader = def.pairChallenge && milestones.has(def.id) && beforeChapterLeader(run.wins)
+    if (!eligible && !beforeLeader && (def.replacesWild || (def.ambush && !def.allowNoSlot))) return []
+    const eventSlots = beforeLeader ? [run.wins] : slots
     const offer = def.offer({
       content,
       world,
       current,
-      openSlots: slots,
+      openSlots: eventSlots,
       region,
       chapter,
       camp,
@@ -229,7 +231,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         if (
           o.contract &&
           ((o.contract.once && run.spentInvites?.includes(o.contract.once)) ||
-            !o.contract.stages.every(s => slots.includes(s.at)))
+            !o.contract.stages.every(s => eventSlots.includes(s.at)))
         )
           return []
         if (!result && friendly?.lineup && o.key === friendly.choice)

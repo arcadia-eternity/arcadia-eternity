@@ -124,6 +124,8 @@ export function restore(content: ExpeditionContent, scope: Owner, input: unknown
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))
         throw Error('Invalid trainer egg report')
       if (candyPerMember && run.wins !== standardLength) throw Error('Invalid clear reward')
+      for (const family of Object.keys(run.report.eventCandy ?? {}))
+        if (!content.find(family) || !profile.collection[family]) throw Error('Invalid event candy reward')
       for (const hatch of run.report.hatched) {
         const f = content.family(hatch.family)
         const record = profile.collection[f.id]
