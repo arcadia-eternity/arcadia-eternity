@@ -130,6 +130,7 @@
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
+    "browserslist-useragent-regexp": "^5.0.1",
     "cross-env": "^10.1.0",
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",

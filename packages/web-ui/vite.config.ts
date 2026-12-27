@@ -5,6 +5,8 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import legacy from '@vitejs/plugin-legacy'
+import { browserCheck } from './scripts/browser-check.ts'
+import { modernTargets } from './scripts/browser-targets.ts'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { expeditionPlugin } from './scripts/expedition-bundle.ts'
@@ -50,7 +52,9 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       normalizePath(fileURLToPath(new URL('./src/stores/' + name + '.ts', import.meta.url))),
     ),
   )
-  const browserOnly = command === 'build' && process.env.ARCADIA_DESKTOP_RENDERER !== '1'
+  const desktop = process.env.ARCADIA_DESKTOP_RENDERER === '1'
+  const browserOnly = command === 'build' && !desktop
+  const checkBrowser = !desktop && (toy || !staticMode)
   const env = loadEnv(mode, process.cwd())
   const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
@@ -207,10 +211,11 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             modifyURLPrefix: toy ? { 'toy.html': 'index.html' } : {},
           },
         }),
+      checkBrowser && browserCheck(),
       // Web and Toy share the same module-capable WebView baseline.
       browserOnly &&
         legacy({
-          modernTargets: ['Chrome >= 100', 'iOS >= 16', 'Safari >= 16'],
+          modernTargets,
           modernPolyfills: true,
           renderLegacyChunks: false,
         }),

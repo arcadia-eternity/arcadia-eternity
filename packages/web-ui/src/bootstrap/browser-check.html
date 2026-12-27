@@ -1,0 +1,205 @@
+<style>
+  #browser-check {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 9999;
+    overflow: auto;
+    display: flex;
+    box-sizing: border-box;
+    padding: 16px;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: radial-gradient(ellipse at top, #13425c, #092336 75%);
+    color: #eaf7ff;
+    font:
+      15px/1.6 system-ui,
+      sans-serif;
+  }
+  #browser-check[hidden] {
+    display: none;
+  }
+  #browser-check section {
+    margin: auto;
+    width: 100%;
+    max-width: 25rem;
+    box-sizing: border-box;
+    padding: 22px;
+    border: 1px solid #3a667f;
+    border-radius: 16px;
+    background: #0c2a40;
+    box-shadow: 0 12px 40px #00142470;
+    overflow-wrap: anywhere;
+  }
+  #browser-check h1 {
+    font:
+      bold 21px/1.4 system-ui,
+      sans-serif;
+    margin: 0 0 12px;
+  }
+  #browser-check span {
+    color: #a6c8dc;
+    margin-right: 12px;
+  }
+  #browser-check p {
+    margin: 12px 0;
+  }
+  #browser-check nav {
+    display: flex;
+    flex-wrap: wrap;
+    margin: -4px;
+  }
+  #browser-check button {
+    flex: auto;
+    padding: 10px 8px;
+    margin: 4px;
+    border: 1px solid #52829b;
+    border-radius: 9px;
+    font: inherit;
+    cursor: pointer;
+    background: #153b53;
+    color: inherit;
+  }
+  #browser-check #browser-guide {
+    background: #85e2ff;
+    color: #092336;
+    font-weight: bold;
+  }
+  @media (max-height: 400px) {
+    #browser-check {
+      padding: 8px 24px;
+      padding-inline: max(24px, env(safe-area-inset-left)) max(24px, env(safe-area-inset-right));
+    }
+    #browser-check section {
+      padding: 12px 18px;
+      max-width: 32rem;
+    }
+    #browser-check h1,
+    #browser-check p {
+      margin: 4px 0;
+    }
+  }
+  @media (orientation: portrait) {
+    #browser-check.toy {
+      padding: 92px 12px 80px;
+    }
+  }
+</style>
+<main id="browser-check" aria-labelledby="browser-title" hidden>
+  <section>
+    <h1 id="browser-title">当前浏览器版本过低</h1>
+    <div><span>当前环境</span><strong id="browser-current"></strong></div>
+    <div><span>最低要求</span><strong id="browser-minimum"></strong></div>
+    <p id="browser-advice"></p>
+    <p id="browser-steps" hidden></p>
+    <nav>
+      <button id="browser-guide" aria-controls="browser-steps" aria-expanded="false">查看升级指南</button>
+      <button id="browser-continue">仍然尝试进入</button>
+    </nav>
+  </section>
+</main>
+<script>
+  // Keep this classic script independent of modules, the app and its polyfills.
+  ;(function () {
+    var minimum = __MINIMUM__
+    var supported = __SUPPORTED__
+    var ua = navigator.userAgent
+    var panel = document.getElementById('browser-check')
+    if (window.arcadiaDesktop || window.arcadiaRemotePlay || window.arcadiaAuthorPreview) {
+      panel.parentNode.removeChild(panel)
+      return
+    }
+    var ios = /(?:iPhone|iPad|iPod|CPU)\b.*?\bOS[ +](\d+(?:[._]\d+)?)/i.exec(ua)
+    var android = /Android/i.test(ua)
+    var embedded = /; wv\)|BiliApp|BiliHarmony|MicroMessenger|\bVia\//i.test(ua)
+    var kind, match, current, token
+    // Select just the authoritative token. In-app and iOS browser marketing
+    // versions do not describe the installed WebKit / Chromium runtime.
+    if (ios) {
+      kind = 'iOS'
+      var version = ios[1].replace('_', '.')
+      token = 'CPU OS ' + version
+      current = 'iOS ' + version
+      match = /Version\/(\d+\.\d+).* Safari\//.exec(ua)
+      if (match && !embedded && !/CriOS|EdgiOS|FxiOS/.test(ua)) current = 'Safari ' + match[1] + ' / ' + current
+    } else if ((match = /\bEdg(?:e|A)?\/(\d+(?:\.\d+)?)/.exec(ua))) {
+      kind = 'Edge'
+      token = 'Edg/' + match[1]
+    } else if ((match = /\bFirefox\/(\d+(?:\.\d+)?)/.exec(ua))) {
+      kind = 'Firefox'
+      token = match[0]
+    } else if ((match = /\bChrom(?:e|ium)\/(\d+(?:\.\d+)?)/.exec(ua))) {
+      kind = 'Chrome'
+      token = match[0]
+      if (android && embedded) current = 'Android WebView / Chromium ' + match[1]
+    } else if (/Macintosh|X11/.test(ua) && (match = /Version\/(\d+\.\d+).* Safari\//.exec(ua))) {
+      kind = 'Safari'
+      token = 'Macintosh Version/' + match[1] + ' Safari/'
+    }
+
+    var missing = typeof CompressionStream !== 'function' || typeof DecompressionStream !== 'function'
+    // The generated expressions require a minor version even on reduced UAs.
+    var outdated = kind && !supported[kind].test(token + '.0')
+    if (!outdated && !missing) {
+      panel.parentNode.removeChild(panel)
+      return
+    }
+    if (!outdated) document.getElementById('browser-title').textContent = '当前浏览器缺少压缩功能'
+    document.getElementById('browser-current').textContent = current || (kind ? kind + ' ' + match[1] : '未知浏览器')
+    document.getElementById('browser-minimum').textContent = outdated
+      ? kind + ' ' + minimum[kind]
+      : '支持数据压缩与解压'
+    var advice = '请升级浏览器，或使用最新版 Chrome、Edge 或 Firefox。'
+    var steps = '打开浏览器菜单，在「帮助」的「关于」页面检查更新，完成后重启浏览器。'
+    if (kind === 'iOS') {
+      advice = '前往「设置 → 通用 → 软件更新」。'
+      steps = '接入电源并连接无线局域网，轻点「立即更新」。更新后重新打开当前应用。'
+    } else if (android) {
+      advice = embedded ? '请更新当前应用和 Android 系统 WebView。' : '请在应用商店更新浏览器。'
+      steps = embedded
+        ? '在应用商店更新 Android System WebView 和 Chrome，重启应用。也可以用最新版浏览器打开。'
+        : '搜索当前浏览器并选择「更新」。如果没有可用更新，请检查系统更新。'
+    } else if (kind === 'Safari') {
+      advice = '请通过 macOS 软件更新升级 Safari。'
+      steps = '打开苹果菜单，在「系统设置」或「系统偏好设置」中搜索「软件更新」，安装可用更新。'
+    }
+    if (__TOY__ && (embedded || /\bmobile=1\b/.test(location.search))) panel.className = 'toy'
+    document.getElementById('browser-advice').textContent = advice
+    var guide = document.getElementById('browser-guide')
+    var detail = document.getElementById('browser-steps')
+    detail.textContent = steps
+    guide.onclick = function () {
+      detail.hidden = !detail.hidden
+      guide.setAttribute('aria-expanded', String(!detail.hidden))
+      guide.textContent = detail.hidden ? '查看升级指南' : '收起升级指南'
+    }
+    // Even a browser too old to evaluate the module below can show the guide.
+    document.getElementById('browser-continue').onclick = function () {
+      document.getElementById('browser-advice').textContent = '当前浏览器无法启动，请升级后重试。'
+    }
+    panel.hidden = false
+  })()
+</script>
+<script type="module">
+  var panel = document.getElementById('browser-check')
+  function start() {
+    if (panel) {
+      var button = document.getElementById('browser-continue')
+      button.disabled = true
+      button.textContent = '正在启动…'
+    }
+    import(__ENTRY__)
+      .then(function () {
+        if (panel) panel.remove()
+      })
+      .catch(function (error) {
+        console.error('Browser startup failed', error)
+        if (panel) document.getElementById('browser-advice').textContent = '启动失败，请升级后重试。'
+        else document.getElementById('app').textContent = '启动失败，请刷新页面后重试。'
+      })
+  }
+  if (panel) document.getElementById('browser-continue').onclick = start
+  else start()
+</script>
