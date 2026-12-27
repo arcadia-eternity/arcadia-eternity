@@ -581,15 +581,7 @@ export const guestStories: RoadEvent = {
         ...base,
         text,
         speaker: guardian,
-        options: [
-          {
-            key: 'guard',
-            label: story.label,
-            detail: `双打 · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下或己方全倒则护送失败。己方全倒时仅首发以 1 HP 复活，其余情况保留战前体力。`,
-            apply: c => c,
-          },
-          pass,
-        ],
+        options: [{ key: 'guard', label: story.label, apply: c => c }, pass],
       }
     }
     const options = story.species.map(species => {

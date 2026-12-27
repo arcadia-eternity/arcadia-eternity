@@ -50,7 +50,7 @@ export const lanternWatch: RoadEvent = {
       !ctx.content.forSpecies(rival)
     )
       return
-    const { location, level } = schedule(ctx.world, run, run.path!)[0]
+    const { location } = schedule(ctx.world, run, run.path!)[0]
     if (run.visit?.id === id && run.visit.wins === run.wins && run.visit.result === 'won')
       return {
         title,
@@ -68,15 +68,7 @@ export const lanternWatch: RoadEvent = {
       speaker,
       text: '两只小小恶魔一路吹灭路灯。到了最后一盏，腮帮子都吹酸了，灯还亮着。凑近一看，灯罩里有只荧光蝶，正拼命扇着翅膀。\n「还有两个小家伙没跟上。能帮我挡一会儿吗？」',
       options: [
-        {
-          key: 'fight',
-          label: '和荧光蝶并肩作战',
-          detail:
-            '双打 Lv.' +
-            level +
-            ' · 获胜可招募荧光蝶。荧光蝶倒下或己方全倒则护送失败。己方全倒时仅首发以 1 HP 复活，其余情况保留战前体力。',
-          apply: c => c,
-        },
+        { key: 'fight', label: '和荧光蝶并肩作战', apply: c => c },
         { key: 'pass', label: '绕路离开', apply: c => c },
       ],
     }
