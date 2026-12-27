@@ -67,6 +67,15 @@ function open() {
             </a>
           </template>
         </div>
+        <a
+          v-if="!toy && !isDesktop"
+          class="ledger"
+          href="https://docs.qq.com/sheet/DSWxwTkFkbVZidEFL?tab=000001"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          财务公示账本
+        </a>
         <section v-if="sponsors.length">
           <h3>赞助名单</h3>
           <ul>
@@ -226,6 +235,21 @@ ul {
   display: block;
   width: 100%;
   max-width: none;
+}
+.ledger {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1266c4;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.expedition .ledger {
+  color: #90e5ff;
+}
+.ledger + section {
+  margin-top: 0;
 }
 @media (min-width: 480px) and (max-height: 510px) {
   .support-dialog {
