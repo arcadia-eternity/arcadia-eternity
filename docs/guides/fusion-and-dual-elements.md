@@ -1,12 +1,17 @@
-# 在环境中启用双属性和合体
+# 双属性环境设置与合体效果
 
-两个开关分别生效，省略时都关闭。在环境管理的机制设置中勾选，或在环境的 `rules` 下填写以下字段。
+官方的“默认环境”“120 资质 · 原作复刻”和“随机对战”都使用单属性规则。标准远征目前也保持单属性，可以独立开启双属性。基础包和社区包可以先补充双属性定义，现有环境仍按单属性回退。
+
+合体由 effect 触发，无需环境开关。合体形态与普通精灵遵循相同的属性规则。
+
+## 在指定环境开启双属性
+
+在环境管理的机制设置中勾选“双属性”，或在该环境的 `rules` 下配置以下字段。省略 `dualElements` 时默认关闭。
 
 ```yaml
 schemaVersion: 2
 mechanics:
   dualElements: true
-  fusion: true
 ```
 
 ## 给精灵加第二套属性
@@ -142,4 +147,4 @@ const exitEffects = defineEffects({
 - 在 `OnOwnerSwitchOut` 调用 `ops.separate()` 可以换下即解体。已选替补正常出战。若要禁止主动换下，给印记挂 `OnDetermineSelections` 效果，在轮到持有者且存活时用 `ops.disableSelections(option => option.type === 'switch-pet')` 限制选项。
 - 远征按单场合体结算。已解体时分别回写两只素材的生命，仍合体时按合体最后的生命比例回写双方。合体期间的击败记给发起者一次。结果种族和技能不会写入远征队伍。
 
-联机协议版本为 17。新环境能力为 `battle.dual-elements.v1` 和 `battle.fusion.v1`。使用新字段前请同步客户端、服务器和内容构建工具。
+联机协议版本为 17。配置双属性时会声明 `battle.dual-elements.v1`。内容作者可以在环境的 `requires.capabilities` 中声明需要支持合体的引擎（`battle.fusion.v1`），这项声明只用于兼容性检查。使用新字段前请同步客户端、服务器和内容构建工具。
