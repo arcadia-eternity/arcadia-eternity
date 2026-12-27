@@ -34,7 +34,7 @@ function commitBatch(head, changes) {
   }
 }
 
-if (import.meta.main) {
+function runRelease() {
   const args = process.argv.slice(2)
   const sdk = args[0] === '--sdk'
   if (sdk) args.shift()
@@ -62,6 +62,13 @@ if (import.meta.main) {
     )
     git('fetch', 'origin', 'main', target)
     const main = git('rev-parse', 'origin/main')
+    if (mode === '--prepare' && process.env.GITHUB_SHA !== main) {
+      // A newer push has its own preparation job. Never update its PR from an older checkout.
+      assert.equal(process.env.GITHUB_SHA, git('rev-parse', 'HEAD'))
+      git('merge-base', '--is-ancestor', 'HEAD', main)
+      console.log('main 已前进，由新提交的工作流同步发行 PR')
+      return
+    }
     const head = git('rev-parse', 'origin/' + target)
     assert.equal(pr.headRefOid, head)
     const start = git('merge-base', main, head)
@@ -103,7 +110,6 @@ if (import.meta.main) {
     )
     console.log(pr.url)
     if (mode === '--prepare') {
-      assert.equal(process.env.GITHUB_SHA, main)
       const sha = batch.changes.size ? commitBatch(head, batch.changes) : head
       if (batch.body !== pr.body) {
         assert.equal(git('ls-remote', 'origin', 'refs/heads/' + branch).split('\t')[0], sha)
@@ -125,3 +131,5 @@ if (import.meta.main) {
     }
   }
 }
+
+if (import.meta.main) runRelease()

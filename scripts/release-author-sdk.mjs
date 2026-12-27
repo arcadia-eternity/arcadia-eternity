@@ -302,6 +302,8 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
       )
       assert.equal(packed.arcadiaEternityPack, 'dist/pack.json')
       assert.ok(files.includes('package/dist/pack.json'), 'base pack: missing compiled manifest')
+      for (const cover of ['workshop-cover.png', 'workshop-cover-thumb.png'])
+        assert.ok(files.includes(`package/${cover}`), `base pack: missing ${cover}`)
       assert.deepEqual(
         files.filter(file => /^package\/(?:data|locales|src)\//.test(file) || file === 'package/pack.json'),
         [],

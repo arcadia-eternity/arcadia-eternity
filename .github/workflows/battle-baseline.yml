@@ -98,7 +98,8 @@ jobs:
       - name: Build workspace packages once for all shards
         run: |
           pnpm build:package
-          tar -czf "$RUNNER_TEMP/workspace.tar.gz" packages/*/dist packs/*/dist packs/base/skins.json
+          tar -czf "$RUNNER_TEMP/workspace.tar.gz" packages/*/dist packs/*/dist \
+            packs/base/skins.json packs/base/workshop-cover-thumb.png
       - name: Lint workspace sources, scripts and tests
         run: pnpm lint:workspace
       - name: Check non-web packages, root CLI, scripts and examples

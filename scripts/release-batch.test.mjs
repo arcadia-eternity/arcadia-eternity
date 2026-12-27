@@ -132,6 +132,7 @@ test('prepares the release branch in a separate index and submits only the revie
   git('config', 'user.name', 'test')
   git('config', 'user.email', 'test@example.test')
   git('remote', 'add', 'origin', remote)
+  git('commit', '--allow-empty', '-qm', 'previous main')
   const { get, changes } = fixture()
   const plan = planBatch(read, get, body, '2026-12-22')
   for (const path of new Set([...changes.keys(), ...plan.changes.keys(), ...sdkFiles])) {
@@ -194,6 +195,15 @@ esac
   assert.equal(read(join(dir, 'merge')).trim(), 'pr merge 2 --squash --match-head-commit ' + sdkHead)
   assert.equal(read(join(dir, 'body')), body)
   assert.throws(() => run('--merge'))
+  // Another push reached main before preparation of the previous revision started.
+  const originalHead = git('rev-parse', 'origin/' + branch)
+  git('switch', '--detach', 'main~')
+  assert.match(run('--prepare').toString(), /main 已前进/)
+  git('switch', '--detach', sdkBranch)
+  assert.throws(() => run('--prepare'))
+  assert.equal(git('ls-remote', 'origin', 'refs/heads/' + branch).split('\t')[0], originalHead)
+  assert.equal(read(join(dir, 'body')), body)
+  git('switch', 'main')
   run('--prepare')
   const sha = git('rev-parse', 'origin/' + branch)
   assert.equal(git('status', '--porcelain'), '')
