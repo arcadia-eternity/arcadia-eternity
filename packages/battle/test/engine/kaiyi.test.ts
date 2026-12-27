@@ -122,6 +122,27 @@ it('缺少搭档、搭档阵亡和双打都无法发动，选招后重新检查'
   }
 })
 
+it.each(['pet_dilan', 'pet_leiyi', 'pet_kaisa', 'pet_kaiyi'])('迪兰获得雷鸣炎破斩并处于 %s 形态时不能发动', form => {
+  const { battle, owner, opponent, use } = petBattle(reserve.species, [climax], undefined, undefined, [thunder, fire])
+  const actor = owner.activePet
+  actor.base = battle.lookupSpecies!(form)
+  owner.currentRage = 100
+  const hp = opponent.activePet.currentHp
+  expect(selections(battle).some(s => s.type === 'use-skill')).toBe(false)
+  expect(use(climax).available).toBe(false)
+  expect(opponent.activePet.currentHp).toBe(hp)
+  expect(owner.activePet).toBe(actor)
+  expect(owner.team).toHaveLength(3)
+})
+
+it('选招后变成凯伊也不能绕过出手前的使用者检查', () => {
+  const { battle, owner, opponent, use } = setup()
+  expect(selections(battle).some(s => s.type === 'use-skill')).toBe(true)
+  owner.activePet.base = battle.lookupSpecies!('pet_kaiyi')
+  expect(use(climax).available).toBe(false)
+  expect(opponent.activePet.currentHp).toBe(10000)
+})
+
 it.each(['expiry', 'defeat'])('合体结束 %s 后原队伍两只都阵亡，后备可补位', reason => {
   const { battle, owner, opponent } = setup()
   const original = [...owner.team]

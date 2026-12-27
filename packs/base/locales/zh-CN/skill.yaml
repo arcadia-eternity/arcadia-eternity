@@ -7957,7 +7957,7 @@ skill_mingheyunxingyu:
   description: 连击1~4次
 skill_leimingyanpozhan:
   name: 雷鸣炎破斩
-  description: <guaranteedHit>必中</guaranteedHit> 单打中雷伊或凯萨使用时，需另一方在后备存活。命中后满体力<mark>mark_heti</mark>为凯伊，获得<rage>5点怒气</rage>和<mark>mark_leishenjuexing</mark>。凯伊使用时仅造成伤害
+  description: <guaranteedHit>必中</guaranteedHit> 仅限原形的雷伊、凯萨和合体后的凯伊使用。单打中雷伊或凯萨需另一方在后备存活，命中后满体力<mark>mark_heti</mark>为凯伊，获得<rage>5点怒气</rage>和<mark>mark_leishenjuexing</mark>。凯伊使用时仅造成伤害
 skill_baoyan_100:
   name: 爆炎
   description: 暴击率增加20% 体力＜1/2时效果2倍

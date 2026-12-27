@@ -1,12 +1,30 @@
-import { conditions, defineEffects, EffectTrigger, numberParam, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  defineEffects,
+  EffectTrigger,
+  numberParam,
+  ops,
+  targets,
+  type Pet,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
 import { onSkillHit } from '../../shared/skills/skill-events'
+
+function isFusedKaiyi(actor: Pet) {
+  return !!actor.fusion && actor.base === actor.originalSpecies && actor.base.id === 'pet_kaiyi'
+}
+
+const partnerSpecies = new Map([
+  ['pet_leiyi', 'pet_kaisa'],
+  ['pet_kaisa', 'pet_leiyi'],
+])
 
 const partner = targets.ownerPet
   .flatMap(actor => {
     const side = actor.owner
-    if (side?.battle?.format !== 'singles') return []
-    const other = actor.base.id === 'pet_leiyi' ? 'pet_kaisa' : actor.base.id === 'pet_kaisa' ? 'pet_leiyi' : undefined
+    if (side?.battle?.format !== 'singles' || actor.fusion || actor.base !== actor.originalSpecies) return []
+    const other = partnerSpecies.get(actor.originalSpecies.id)
+    if (!other) return []
     return side.team.filter(
       pet =>
         pet.base.id === other && pet.isAlive && pet.currentHp > 0 && !pet.fusion && pet.base === pet.originalSpecies,
@@ -29,7 +47,7 @@ export class FusionEffects {
     return defineEffects({
       effect_skill_require_living_thunder_fire_partner_in_singles: {
         triggers: [EffectTrigger.OnDetermineSelections, EffectTrigger.BeforeUseSkillCheck],
-        when: ctx => ctx.parent.pet.base.id !== 'pet_kaiyi',
+        when: ctx => !isFusedKaiyi(ctx.parent.pet),
         apply: targets.sourceSkill.apply(ops.requireFusionPartner(partner)),
       },
       effect_skill_fuse_thunder_fire_pair_after_hit: {
