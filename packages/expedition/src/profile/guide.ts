@@ -14,15 +14,11 @@ export function collectionGuide(
 ) {
   const world = content.world
   if (!world) throw Error('Missing expedition schedule')
-  const entries = new Map(content.families.map(f => [f.id, { forms: [f.starter], sources: new Set<string>() }]))
-  for (const s of content.index.species) {
-    const f = content.forSpecies(s.id)
-    if (f && s.id !== f.starter) entries.get(f.id)!.forms.push(s.id)
-  }
+  const sourcesByFamily = new Map(content.families.map(f => [f.id, new Set<string>()]))
   function add(species: string, source: string) {
     const family = content.forSpecies(species)
     if (!family) throw Error('Unknown recruitment source: ' + species)
-    entries.get(family.id)!.sources.add(source)
+    sourcesByFamily.get(family.id)!.add(source)
   }
   for (const region of world.spec.regions) {
     for (const site of [...region.common, ...region.uncommon]) add(site.species, region.name + ' · ' + site.location)
@@ -36,7 +32,8 @@ export function collectionGuide(
     add(s.final.species, s.title + ' · ' + s.final.location)
   }
   return content.families.map(f => {
-    const { forms, sources } = entries.get(f.id)!
+    const sources = sourcesByFamily.get(f.id)!
+    const forms = [f.starter, ...content.formsOf(f.id).filter(id => id !== f.starter && content.forSpecies(id) === f)]
     if (initialFamilies.some(k => k === f.id)) {
       sources.add('初始伙伴')
       if (f.egg) sources.add(`击败携带该进化线精灵的训练师 · 首次必掉精元蛋，之后 ${100 / trainerEggDenominator}%`)

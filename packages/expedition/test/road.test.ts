@@ -436,6 +436,14 @@ it.each([false, true])('evolves a max-level gift on placement, full party %s', f
   })
 })
 
+it('lists playable forms in family order even when the content index loads final forms first', () => {
+  const reversed = { ...game, index: { ...game.index, species: [...game.index.species].reverse() } }
+  const guide = collectionGuide(reversed, newProfile('empty'))
+
+  expect(guide.find(entry => entry.family === 'dilan')?.forms).toEqual(['pet_dilan', 'pet_didilan', 'pet_dilante'])
+  expect(guide.find(entry => entry.family === 'sadan')?.forms).toEqual(['pet_sadan'])
+})
+
 it('derives locked and unlocked guides from acquisition lines and actual gates', () => {
   const c = start()
   const guide = collectionGuide(game, c.profile)
