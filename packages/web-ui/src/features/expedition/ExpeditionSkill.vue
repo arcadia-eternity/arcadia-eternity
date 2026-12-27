@@ -7,10 +7,14 @@ import { Category } from '@arcadia-eternity/const'
 import type { ExpeditionContent, GemPreview, Member, Run } from '@arcadia-eternity/expedition'
 import { Aim, DArrowRight, MagicStick, Odometer, Sunny } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
+import ExpeditionMark from './ExpeditionMark.vue'
+import { SkillMarkRelationService } from '@/services/skillMarkRelationService'
+import { compileRichDescription } from '@/i18n/richDescription'
+import { contentLanguage, serverText } from '@/i18n/serverContent'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
-import { bagRun, withRelicCost, skillName, skillUpgrades } from './labels'
+import { bagRun, emblemName, withRelicCost, skillName, skillUpgrades } from './labels'
 
 const props = defineProps<{
   content: ExpeditionContent
@@ -40,6 +44,25 @@ const value = computed(() =>
   ),
 )
 const description = computed(() => i18next.t(props.move + '.description', { ns: 'skill', defaultValue: '' }))
+const related = computed(() => {
+  const relations = new SkillMarkRelationService(
+    data.skills.byId,
+    data.marks.byId,
+    data.effectMarkRelations,
+  ).skillMarkRelations(props.move)
+  if (!relations.length) return []
+  const inline = new Set<string>()
+  try {
+    compileRichDescription(
+      serverText('skill', props.move, 'description') ?? description.value,
+      contentLanguage.value,
+      inline,
+    )
+  } catch {
+    inline.clear()
+  }
+  return [...new Set(relations.map(r => r.markId))].filter(id => !inline.has(id) && emblemName(id) !== id)
+})
 const element = computed(() => gameplayName('element', skill.value.element, data.getElement(skill.value.element)?.name))
 const category = computed(() =>
   i18next.t('category.' + skill.value.category, { ns: 'battle', defaultValue: skill.value.category }),
@@ -64,11 +87,23 @@ const category = computed(() =>
       <span><DArrowRight aria-hidden="true" />先制 {{ value.priority }}</span>
     </span>
     <ContentDescription
+      :mark-reference="ExpeditionMark"
       namespace="skill"
       :content-id="move"
       :fallback="description"
       :context="{ skill: { ...skill, ...value } }"
     />
+    <component
+      v-if="related.length"
+      :is="related.length > 3 ? 'details' : 'span'"
+      :key="move"
+      class="related"
+      @click.stop
+    >
+      <summary v-if="related.length > 3">相关印记（{{ related.length }}）</summary>
+      <span v-else>相关印记</span>
+      <ExpeditionMark v-for="id in related" :key="id" :id="id" />
+    </component>
     <span v-for="id in member ? skillUpgrades(member, move) : []" :key="id" class="skill-upgrade">
       <MagicStick aria-hidden="true" />
       <ItemIcon :icon="rewardIcon(id, content.rewards.item(id).gem?.family)" />
@@ -82,6 +117,16 @@ const category = computed(() =>
   display: grid;
   gap: 0.2rem;
   text-align: left;
+}
+.related {
+  font-size: 0.92em;
+  color: #c3ddeb;
+}
+.related summary {
+  cursor: pointer;
+}
+.related > :deep(.inline-block) {
+  margin-inline-start: 0.5em;
 }
 .skill-tags,
 .skill-metrics {

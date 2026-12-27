@@ -48,6 +48,12 @@ export interface Benefits {
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export interface Reward {
+  readonly chip?: {
+    readonly from: readonly string[]
+    readonly to: string
+    readonly level: number
+    readonly stone: string
+  }
   readonly ivGain?: readonly [number, number]
   /** Regional preference within one category and tier, never a new category roll. */
   readonly favored?: (run: Run) => boolean

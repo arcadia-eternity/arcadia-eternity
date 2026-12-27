@@ -18,6 +18,8 @@ function mountGuide() {
     id,
     num,
     element: id === 'a2' ? 'Fire' : 'Water',
+    ability: [],
+    emblem: [],
     learnable_skills: [{ level: num + 2, skill_id: id + '-move' }],
   }))
   const content = {
@@ -26,7 +28,12 @@ function mountGuide() {
     family: (key: string) => families.find(f => f.id === key),
     forSpecies: (id: string) => families.find(f => id.startsWith(f.id)),
     formsOf: (key: string) => species.filter(s => s.id.startsWith(key)).map(s => s.id),
-    world: { name: (id: string) => id, spec: { regions: [], invitations: [], stories: [] } },
+    rewards: { findItem: () => undefined },
+    branchForms: () => undefined,
+    world: {
+      name: (id: string) => id,
+      spec: { growth: [{ from: 'a', to: 'a2', level: 20 }], regions: [], invitations: [], stories: [] },
+    },
     index: { species, getSpecies: (id: string) => species.find(s => s.id === id) },
   } as unknown as ExpeditionContent
   const profile = { collection: { a: { discounts: 1, best: {}, hidden: [] } } } as unknown as Profile
@@ -66,6 +73,7 @@ it('shows family prices, reopens on selection and switches level skills with the
   expect(wrapper.text()).toContain('原价 5 费')
   await wrapper.get('.book-moves button').trigger('click')
   expect(wrapper.get('expedition-skill-stub').attributes('move')).toBe('a-move')
+  expect(wrapper.get('.book-forms button:last-child').text()).toContain('Lv.20 自动进化')
   await wrapper.get('.book-forms button:last-child').trigger('click')
   expect(wrapper.get('.book-moves').text()).toContain('Lv.3')
   expect(wrapper.find('expedition-skill-stub').exists()).toBe(false)

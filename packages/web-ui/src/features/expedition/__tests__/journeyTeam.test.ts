@@ -31,6 +31,8 @@ function prepare(initialMove?: string) {
     global: {
       stubs: {
         ExpeditionSelection: { template: '<div><slot/></div>' },
+        MarkIcon: true,
+        Tooltip: { template: '<div><slot name="trigger" /></div>' },
         ContentDescription: { props: ['fallback'], template: '<div>{{ fallback }}</div>' },
         ExpeditionSkill: true,
         ExpeditionMemberHeader: true,

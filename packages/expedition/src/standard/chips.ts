@@ -50,12 +50,7 @@ const regions = new Map<string, readonly string[]>([
   ['pet_falali', ['wind']],
 ])
 
-interface Chip {
-  stone: string
-  from: string[]
-  to: string
-  level: number
-}
+type Chip = NonNullable<Reward['chip']>
 
 // EvolvFlag 13, 17, 18, 19, 26, 27 from PetConfig. The second step of
 // 英菲 is a natural evolution, never a consumable reward.
@@ -181,6 +176,7 @@ function chipDefinitions(index: ContentIndex, levels: ChipLevels): Chip[] {
 
 export function chipRewards(index: ContentIndex, nameOf: (species: string) => string, levels: ChipLevels): Reward[] {
   return chipDefinitions(index, levels).map(chip => ({
+    chip,
     id: 'chip.' + chip.to,
     category: 'chip',
     favored: run => run.wins <= 56 && !!regions.get(chip.to)?.includes(run.path?.at(-1) ?? ''),

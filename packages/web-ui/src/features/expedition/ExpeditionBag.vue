@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Member, Run } from '@arcadia-eternity/expedition'
-import ContentDescription from '@/components/ContentDescription'
-import { computed, provide, toRef } from 'vue'
-import { bagRun, emblemName, emblemDescription } from './labels'
+import ExpeditionTraits from './ExpeditionTraits.vue'
+import { provide, toRef } from 'vue'
+import { bagRun } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
@@ -18,10 +18,6 @@ const props = defineProps<{
   status?: string
   eligible?: string[]
 }>()
-const traits = computed(() => [
-  ...(props.member.ability ? [{ label: '特性', id: props.member.ability }] : []),
-  { label: '纹章', id: props.member.emblem },
-])
 provide(bagRun, toRef(props, 'run'))
 const emit = defineEmits<{ select: [id: string] }>()
 </script>
@@ -34,18 +30,10 @@ const emit = defineEmits<{ select: [id: string] }>()
         <span>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</span>
         <slot name="profile" />
       </div>
-      <div class="traits">
-        <div v-for="trait in traits" :key="trait.label">
-          {{ trait.label }} <strong>{{ trait.id ? emblemName(trait.id) : '无' }}</strong>
-          <ContentDescription
-            v-if="trait.id"
-            namespace="mark"
-            :content-id="trait.id"
-            :fallback="emblemDescription(trait.id)"
-            :context="{ mark: data.getMark(trait.id) }"
-          />
-        </div>
-      </div>
+      <ExpeditionTraits
+        :abilities="member.ability ? [member.ability] : []"
+        :emblems="member.emblem ? [member.emblem] : []"
+      />
     </aside>
     <div class="sheet">
       <slot />
@@ -86,9 +74,6 @@ const emit = defineEmits<{ select: [id: string] }>()
 .squad > .party-strip :deep(button[aria-pressed='true']) {
   box-shadow: inset 0 -3px #54ebff;
 }
-.profile .identity {
-  gap: 1rem;
-}
 .profile,
 .sheet {
   overflow: auto;
@@ -98,9 +83,6 @@ const emit = defineEmits<{ select: [id: string] }>()
   padding: 0.75rem;
   background: #132e48;
   border-radius: 1rem;
-}
-.profile .identity {
-  flex-direction: column;
 }
 .profile .identity :slotted(button) {
   margin: 0;
@@ -117,23 +99,27 @@ const emit = defineEmits<{ select: [id: string] }>()
 .identity {
   display: flex;
   align-items: center;
-  gap: 12px;
   flex-wrap: wrap;
 }
-.traits {
-  margin: 8px 0;
-  display: grid;
-  gap: 0.75rem;
-  overflow-wrap: anywhere;
-}
-.traits strong {
-  color: #9eedff;
-}
-.traits .content-description {
-  margin-top: 0.2rem;
-  color: #d1e2ef;
-  font-size: 0.92em;
-  line-height: 1.5;
+@media (width >= 730px) {
+  .profile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .profile .identity {
+    display: contents;
+  }
+  .identity > * {
+    align-self: center;
+  }
+  .profile .traits,
+  .identity > :not(.partner-art) {
+    flex-shrink: 0;
+  }
+  .profile .partner-art {
+    min-height: 6rem;
+  }
 }
 @media (width < 730px) {
   .squad {

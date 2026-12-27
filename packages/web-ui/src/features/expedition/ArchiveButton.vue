@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import './archive.css'
 import { archiveMusic } from './voyageAudio'
-import { ref, nextTick, inject, watchEffect } from 'vue'
+import { battleTooltipPortalKey } from '@/symbol/battleTooltip'
+import { ref, nextTick, inject, provide, watchEffect } from 'vue'
 import type { ExpeditionContent, Profile, Run } from '@arcadia-eternity/expedition'
 import StatisticsPage from './StatisticsPage.vue'
 import { Histogram, Collection, ArrowLeft } from '@element-plus/icons-vue'
@@ -28,7 +29,8 @@ watchEffect(cleanup => {
 })
 const tab = ref<'species' | 'items' | 'chart'>('species')
 const developerMode = inject(expeditionDeveloperMode, false)
-const dialog = ref<HTMLDialogElement>()
+const dialog = ref<HTMLDialogElement | null>(null)
+provide(battleTooltipPortalKey, { container: dialog, scale: ref(1), toggleOnTap: true })
 async function open() {
   tab.value = 'species'
   visible.value = true

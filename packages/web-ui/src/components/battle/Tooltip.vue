@@ -5,6 +5,7 @@ import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/batt
 
 interface Props {
   portal?: boolean
+  flipAbove?: boolean
   interactive?: boolean
   previewOnTap?: boolean
   position?: 'top' | 'bottom' | 'left' | 'right'
@@ -49,6 +50,8 @@ const showTooltip = ref(!!props.show && !tooltipsDisabled.value)
 const tooltipRef = useTemplateRef('tooltipRef')
 const triggerRef = useTemplateRef('triggerRef')
 const portalPoint = ref({ x: 0, y: 0, scale: 1 })
+const flipped = ref(false)
+const placement = computed(() => (flipped.value ? 'top' : props.position))
 
 function detailBounds(container?: HTMLElement | null) {
   const host = container?.getBoundingClientRect()
@@ -97,7 +100,9 @@ const adjustTooltipPosition = async () => {
     const height = tooltip.offsetHeight * scale
     let x = anchor.left + (anchor.width - width) / 2
     let y = anchor.bottom + gap
-    if (props.position === 'top') y = anchor.top - height - gap
+    const above = anchor.top - height - gap
+    flipped.value = props.flipAbove && props.position === 'bottom' && y + height > bottom && above >= top
+    if (placement.value === 'top') y = above
     if (props.position === 'left' || props.position === 'right') {
       x = props.position === 'left' ? anchor.left - width - gap : anchor.right + gap
       y = anchor.top + (anchor.height - height) / 2
@@ -173,8 +178,8 @@ const tooltipStyle = computed(() => {
 
 const arrowClasses = computed(() => {
   return {
-    'top-0 left-1/2 -translate-x-1/2 -mt-2.5': props.position === 'bottom',
-    'bottom-0 left-1/2 -translate-x-1/2 -mb-2.5': props.position === 'top',
+    'top-0 left-1/2 -translate-x-1/2 -mt-2.5': placement.value === 'bottom',
+    'bottom-0 left-1/2 -translate-x-1/2 -mb-2.5': placement.value === 'top',
     'right-0 top-1/2 -translate-y-1/2 -mr-2.5': props.position === 'left',
     'left-0 top-1/2 -translate-y-1/2 -ml-2.5': props.position === 'right',
   }
@@ -360,8 +365,8 @@ onUnmounted(() => {
               <div
                 class="w-full h-full bg-black/90"
                 :class="{
-                  'clip-path-triangle-bottom': props.position === 'top',
-                  'clip-path-triangle-top': props.position === 'bottom',
+                  'clip-path-triangle-bottom': placement === 'top',
+                  'clip-path-triangle-top': placement === 'bottom',
                   'clip-path-triangle-right': props.position === 'left',
                   'clip-path-triangle-left': props.position === 'right',
                 }"

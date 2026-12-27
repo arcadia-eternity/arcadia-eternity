@@ -9,6 +9,7 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
 import { candySources, skillName, stats } from './labels'
+import ExpeditionTraits from './ExpeditionTraits.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
@@ -73,6 +74,17 @@ const hiddenMoves = computed(() =>
 )
 const species = computed(() => props.content.index.getSpecies(form.value))
 const family = computed(() => props.content.family(chosen.value))
+const growth = new Map(world.spec.growth.map(edge => [edge.to, edge.level]))
+const stages = computed(() =>
+  active.value.forms.map(id => {
+    const chip = props.content.rewards.findItem('chip.' + id)?.chip
+    return { id, level: chip?.level ?? growth.get(id), chip }
+  }),
+)
+const restoreChip = computed(() => {
+  const chip = stages.value[0].chip
+  return chip?.from.includes(form.value) ? chip : undefined
+})
 const nextDiscount = computed(() => family.value.discounts[entry.value?.discounts ?? 0])
 const learned = computed(() =>
   species.value.learnable_skills.filter(move => !move.hidden).sort((a, b) => a.level - b.level),
@@ -224,11 +236,28 @@ onBeforeUnmount(() => observer?.disconnect())
           <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
         </div>
       </div>
-      <div v-if="active.forms.length > 1" class="book-forms" role="group" aria-label="家族形态">
-        <button v-for="id in active.forms" :key="id" :aria-pressed="form === id" @click="form = id">
+      <div
+        v-if="stages.length > 1"
+        class="book-forms book-stages"
+        :class="{ branched: content.branchForms(chosen) }"
+        role="group"
+        aria-label="家族形态"
+      >
+        <button
+          v-for="{ id, level, chip } in stages"
+          :key="id"
+          :aria-pressed="form === id"
+          :aria-label="world.name(id)"
+          @click="form = id"
+        >
           {{ world.name(id) }}
+          <small v-if="id === family.starter">初始形态</small>
+          <small v-else-if="level">Lv.{{ level }} {{ chip ? chip.stone + '之芯' : '自动进化' }}</small>
         </button>
       </div>
+      <p v-if="restoreChip">
+        Lv.{{ restoreChip.level }} 使用{{ restoreChip.stone }}之芯可恢复为{{ world.name(family.starter) }}
+      </p>
       <p>
         出发费用 <strong>{{ cost(chosen) }} 费</strong
         ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
@@ -261,6 +290,7 @@ onBeforeUnmount(() => observer?.disconnect())
           </div>
         </dl>
       </template>
+      <ExpeditionTraits :abilities="species.ability" :emblems="species.emblem" />
       <h3>升级技能</h3>
       <p v-if="!learned.length">暂无升级技能</p>
       <div class="book-moves">
