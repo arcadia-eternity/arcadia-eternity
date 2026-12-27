@@ -67,6 +67,7 @@ export interface RoadEvent {
     choice: string
     lineup?: EventOption['lineup']
     build: (content: ExpeditionContent, run: Run) => Encounter
+    onVictory?: (content: ExpeditionContent, current: Journey) => Journey
   }
   trial?: RegionalTrial
   contracts?: boolean

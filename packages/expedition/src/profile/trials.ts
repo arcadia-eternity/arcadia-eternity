@@ -30,6 +30,7 @@ export interface SkillTrial {
   learners?: readonly string[]
   teamForms?: readonly string[]
   hint: string
+  profileProgress?: (profile: Profile) => string
   exclusive?: boolean
   participants?: boolean
   original?: ReadonlyMap<string, readonly OriginalTrial[]>
@@ -44,6 +45,9 @@ const challenge: SkillTrial = {
 }
 export function trialDefinition(content: ExpeditionContent, skill: string) {
   return content.trial(skill) ?? challenge
+}
+export function trialHint(rule: SkillTrial, profile: Profile) {
+  return rule.profileProgress ? rule.hint + ' · ' + rule.profileProgress(profile) : rule.hint
 }
 export function trialSkills(content: ExpeditionContent, f: ReturnType<ExpeditionContent['family']>) {
   return [...f.common.filter(id => content.trial(id)), ...f.rare.filter(id => content.trial(id)), ...f.trial]
@@ -91,7 +95,7 @@ export function skillTrials(
       ? ''
       : run && rule.progress
         ? rule.hint + ' · ' + done + '/' + rule.progress.goal
-        : rule.hint
+        : trialHint(rule, profile)
     const extra = sources.flatMap(id => originalTrialHints(rule, profile, id, skill, skillName, true))
     if (!expedition && !extra.length) return []
     const hint = [...new Set([expedition, ...extra].filter(Boolean))].join('；或')

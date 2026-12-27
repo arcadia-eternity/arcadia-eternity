@@ -5,6 +5,7 @@ import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
 import { standardRoster } from './roster'
 import { originalTrials, objectives } from './originalTrials.generated'
+import { yiteBrawlGoal } from './yiteBrawlTrial'
 
 function climax(member: Member, { facts, content }: TrialContext) {
   const finisher = facts.find(row => row.member === member.id)?.finisher
@@ -160,9 +161,11 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_yitedaluandou',
     {
       learners: ['pet_zhanyite'],
-      hint: '在场通过终章守关战',
+      hint: `在「伊特大乱斗」事件中累计获胜 ${yiteBrawlGoal} 场，并解锁战伊特`,
+      profileProgress: profile => `${profile.yiteBrawlWins ?? 0}/${yiteBrawlGoal}`,
       exclusive: true,
-      accepts: (_, e) => e.kind === 'champion',
+      // The friendly match and evolution chip settle this trial outside ordinary battles.
+      accepts: () => false,
     },
   ],
   [

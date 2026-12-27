@@ -215,6 +215,25 @@ it('shares domain progress but only teaches the current form its own domain', ()
   expect(content.hiddenForms('yite', 'skill_yitedaluandou')).toEqual(['pet_zhanyite'])
 })
 
+it('requires the original knockout goal to unlock Yite Brawl through ordinary battles', () => {
+  const c = start()
+  const skill = 'skill_yitedaluandou'
+  const move = 'skill_zhankuangshankongpo'
+  const m = fighter('pet_zhanyite', [move])
+  const run = { ...c.run, team: [m], lead: m.id }
+  const champion = settleTrials(content, c.profile, run, m.id, { ...trainer, kind: 'champion', enemies: [enemy] })
+  expect(champion.profile.collection.yite.hidden).not.toContain(skill)
+  const prior = { ...c.profile, originalTrialProgress: { [m.species]: { [skill]: 49 } } }
+  const short = settleOriginalTrials(content, prior, run, [evidence(m.id, [move])], true)
+  expect(short.profile.collection.yite.hidden).not.toContain(skill)
+  const original = settleOriginalTrials(content, short.profile, run, [evidence(m.id, [move], move)], true)
+  expect(original.profile.collection.yite.hidden).toContain(skill)
+  expect(original.profile.yiteBrawlWins).toBeUndefined()
+  const saved = checkpointFor(content, scope, 1, { ...c, profile: original.profile })
+  const restored = restore(content, scope, JSON.parse(JSON.stringify(saved)))
+  expect(restored.campaign.profile.collection.yite.hidden).toContain(skill)
+})
+
 it('counts original victories from low levels, persists them, and unlocks without changing acquisition tiers', () => {
   const c = start()
   const m = { ...fighter('pet_dilante', ['skill_paida']), level: 8 }

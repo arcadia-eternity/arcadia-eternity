@@ -364,7 +364,9 @@ export function observeBattle(
           // or intercept the regular encounter on this same route slot.
           visit: ally && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
-        return { campaign: { ...c, run }, hatched: [], escortWipe }
+        const campaign = { ...c, run }
+        const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory
+        return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
       if (due(c.run)?.twinGate && winner !== identity(key, 'player')) {

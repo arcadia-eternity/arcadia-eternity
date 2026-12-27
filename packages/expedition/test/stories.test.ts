@@ -2318,6 +2318,7 @@ it.each([true, false])('settles the borrowed Yite team without spending a route 
   c.run.tailwind = true
   const pass = choose(c, 'pass')
   expect(pass.run.wins).toBe(c.run.wins)
+  expect(pass.profile.yiteBrawlWins).toBeUndefined()
   expect(roadWindow(game, pass).event).toBeUndefined()
   const entered = choose(c, 'play')
   const input = journeyBattleInput(game, entered)
@@ -2345,7 +2346,7 @@ it.each([true, false])('settles the borrowed Yite team without spending a route 
     await system.submitAction({ type: 'surrender', player: players[won ? 1 : 0].id })
     const settled = reload((await observer.settle(entered)).campaign)
     expect(observer.checkpoint()).toEqual([])
-    expect(settled.profile).toEqual(entered.profile)
+    expect(settled.profile).toEqual(won ? { ...entered.profile, yiteBrawlWins: 1 } : entered.profile)
     expect(settled.run).toEqual({
       ...entered.run,
       phase: { kind: 'road' },
@@ -2369,6 +2370,7 @@ it.each([true, false])('settles the borrowed Yite team without spending a route 
       expect(replaced.run.wins).toBe(c.run.wins)
     } else expect(road.event?.options.map(o => o.key)).toEqual(['leave'])
     const after = choose(settled, won ? 'tickets' : 'leave')
+    expect(after.profile.yiteBrawlWins).toBe(won ? 1 : undefined)
     expect(after.profile.tickets.regular).toBe(c.profile.tickets.regular + (won ? 3 : 0))
     expect(after.run.eventPace).toEqual(entered.run.eventPace)
     const next = roadWindow(game, after)

@@ -5,6 +5,7 @@ import type { Reward } from '../rewards/catalog'
 import { ordinaryMoves } from '../world/roster'
 import { growthReport } from '../run/report'
 import { selectLoadout } from '../world/slots'
+import { unlockYiteBrawl } from './yiteBrawlTrial'
 
 // ItemConfig 200301–305, 200308–312, 200331–333, 200352, 200360,
 // 200368, 206541, 206547, 206556. Only explicit family branches are eligible.
@@ -143,7 +144,7 @@ function change(
           ],
         }
       : report
-  return {
+  const next = {
     ...c,
     run: {
       ...c.run,
@@ -151,6 +152,7 @@ function change(
       ...(nextReport && { report: nextReport }),
     },
   }
+  return content && chip.to === 'pet_zhanyite' ? unlockYiteBrawl(content, next) : next
 }
 
 export type ChipLevels = ReadonlyMap<string, { from: string; level: number }>

@@ -13,9 +13,13 @@ import {
   checkpointFor,
   restore,
   newlyLearnedMoves,
+  familyLearning,
+  journey,
+  skillTrials,
   type Journey,
 } from '../src'
 import { chipRewards, naturalGrowth } from '../src/standard/chips'
+import { winYiteBrawl } from '../src/standard/yiteBrawlTrial'
 import { hiddenTiers, installedTrials } from '../src/standard/trials'
 import { getRecallChoices, transferChoices } from '../src/standard/memory'
 import { resolveRoster } from '../src/standard/resolveRoster'
@@ -179,6 +183,43 @@ it('offers unlocked branch moves on each evolution and keeps transferred moves i
   student.forgotten = [wind]
   expect(recall(second)).toContain(wind)
   expect(recall(change(second, 'yite'))).toContain(wind)
+})
+
+it.each(['wins first', 'form first', 'past form'] as const)('unlocks Yite Brawl after both milestones: %s', order => {
+  const skill = 'skill_yitedaluandou'
+  const c = make('yite', 24)
+  c.run.slotRules = 1
+  c.run.wins = 8
+  const evolve = (state: Journey) =>
+    rewards.item('chip.pet_zhanyite').apply(state, c.run.lead, rewards.benefits(state.run), content)
+  const reload = (state: Journey) =>
+    journey(restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 1, state)))).campaign)
+  let state = c
+  for (let win = 1; win <= 4; win++) state = reload(winYiteBrawl(content, state))
+  const guide = familyLearning(content, state.profile, 'pet_zhanyite', id => id).find(move => move.id === skill)!
+  expect(guide.hint).toBe('在「伊特大乱斗」事件中累计获胜 5 场，并解锁战伊特 · 4/5')
+  expect(guide.conditions).toContain('用skill_zhankuangshankongpo击败对手 · 0/50')
+  expect(skillTrials(content, state.profile, state.run.team[0]).find(t => t.skill === skill)?.hint).toContain(
+    guide.hint,
+  )
+  if (order === 'wins first') {
+    state = reload(winYiteBrawl(content, state))
+    expect(state.profile.collection.yite.hidden).not.toContain(skill)
+    state = evolve(state)
+  } else {
+    if (order === 'past form') state.profile.itemDiscoveries = ['chip.pet_zhanyite']
+    else state = evolve(state)
+    expect(state.profile.collection.yite.hidden).not.toContain(skill)
+    state = winYiteBrawl(content, state)
+  }
+  const saved = reload(state)
+  expect(saved.profile.yiteBrawlWins).toBe(5)
+  expect(saved.profile.collection.yite.hidden).toEqual([skill])
+  expect(saved.run.unlock).toEqual({ family: 'yite', skill, wins: 8 })
+  const member = saved.run.team[0]
+  expect(newlyLearnedMoves(saved.run, member).includes(skill)).toBe(order !== 'past form')
+  expect(learnable(content, saved, member).includes(skill)).toBe(order !== 'past form')
+  expect(winYiteBrawl(content, saved)).toEqual(saved)
 })
 
 it('keeps a pre-existing loadout intact even when the family cannot now grant it', () => {

@@ -8,6 +8,7 @@ import { loadout } from '../world/roster'
 import { yiteStones } from './chips'
 import { join } from './growthEvents'
 import { page } from './series'
+import { winYiteBrawl } from './yiteBrawlTrial'
 
 const id = 'yite-brawl'
 const title = '伊特大乱斗'
@@ -68,6 +69,7 @@ export const yiteBrawl: RoadEvent = {
   recruits: [{ species: 'pet_yite', source: origin }],
   friendly: {
     choice: 'play',
+    onVictory: winYiteBrawl,
     build(content, run) {
       const seed = identity(run.seed, id, run.wins)
       const level = 60
@@ -109,7 +111,10 @@ export const yiteBrawl: RoadEvent = {
       return {
         title,
         speaker,
-        text: '战伊特把一枚伊特奖章按进你手里。「好身手！下回再来，记得把这招教给我。趁电伊特还没收摊，快去挑奖品！」',
+        text:
+          run.unlock?.skill === 'skill_yitedaluandou'
+            ? '战伊特把第五枚伊特奖章按进你手里。「五胜啦！这招『伊特大乱斗』，现在就教给你！」'
+            : '战伊特把一枚伊特奖章按进你手里。「好身手！下回再来，记得把这招教给我。趁电伊特还没收摊，快去挑奖品！」',
         options: prizes(ctx),
       }
     if (result === 'lost')

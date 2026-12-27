@@ -1,6 +1,6 @@
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
-import { acquisitionHint, originalTrialHints, trialDefinition } from './trials'
+import { acquisitionHint, originalTrialHints, trialDefinition, trialHint } from './trials'
 import { initialFamilies } from '../standard/departure'
 import { trainerEggDenominator } from './eggs'
 
@@ -78,7 +78,9 @@ export function familyLearning(
   return [...f.common, ...f.rare, ...f.trial].map(id => {
     const rule = f.trial.includes(id) || content.trial(id) ? trialDefinition(content, id) : undefined
     const acquisition = acquisitionHint(content, f, id)
-    const hint = [acquisition, rule?.hint].filter(Boolean).join('；或')
+    const hint = [acquisition, rule && !hidden.includes(id) ? trialHint(rule, profile) : rule?.hint]
+      .filter(Boolean)
+      .join('；或')
     const formHints = rule
       ? forms.flatMap(species =>
           originalTrialHints(
