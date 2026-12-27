@@ -20,7 +20,7 @@ import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScen
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
-import TwinGateParty from './TwinGateParty.vue'
+import BattleLineup from './BattleLineup.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -40,7 +40,23 @@ const road = computed(() => roadWindow(props.content, props.current, forcedEvent
 const reveal = computed(() => road.value.revealEnemies)
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.merchant ?? road.value.event)
-const pickingPair = computed(() => event.value?.options.some(o => o.pair))
+const preparing = ref<string>()
+const backOption = computed(() => {
+  const options = event.value?.options
+  return options?.length === 2 ? options.find(o => o.returnToRoot) : undefined
+})
+const fight = computed(() =>
+  event.value?.options.find(o => o.lineup && (o.key === preparing.value || backOption.value)),
+)
+function pickOption(key: string) {
+  const option = event.value?.options.find(o => o.key === key)
+  if (option?.lineup && run.value.team.filter(m => m.hp > 0).length > 1) preparing.value = key
+  else act(eventAction(key))
+}
+function leaveLineup() {
+  if (backOption.value) act(eventAction(backOption.value.key))
+  else preparing.value = undefined
+}
 const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
 const contract = computed(() => road.value.contract)
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
@@ -70,6 +86,7 @@ const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
 
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
+  preparing.value = undefined
   chipOwner.value = ''
   eventDismissed.value = false
 })
@@ -368,14 +385,14 @@ function dismissBubble(key: string) {
           ref="eventDialog"
           class="event-dialog"
           :aria-label="event.title"
-          @cancel.prevent="eventDismissed = true"
+          @cancel.prevent="fight ? leaveLineup() : (eventDismissed = true)"
         >
           <RoadVignette
             interactive
             fullscreen
             show-options-immediately
             class="event"
-            :class="{ 'picking-pair': pickingPair }"
+            :class="{ 'picking-lineup': fight }"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
             :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
@@ -393,7 +410,16 @@ function dismissBubble(key: string) {
                 {{ objectiveText(run, contract.stage.objective) }}
               </strong>
             </template>
-            <TwinGateParty v-if="pickingPair" :run="run" :options="event.options" @choose="act(eventAction($event))" />
+            <BattleLineup
+              v-if="fight?.lineup"
+              :key="fight.key"
+              :run="run"
+              :lineup="fight.lineup"
+              :back-label="backOption?.label ?? '返回'"
+              :busy="busy"
+              @back="leaveLineup"
+              @confirm="act(road.choose(fight.key, $event))"
+            />
             <div v-else :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
                 <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
@@ -410,7 +436,7 @@ function dismissBubble(key: string) {
                 v-for="option in visibleOptions"
                 :key="option.key"
                 :disabled="!road.actions.canExecute(eventAction(option.key))"
-                @click="act(eventAction(option.key))"
+                @click="pickOption(option.key)"
               >
                 <ItemIcon :class="{ 'chip-icon': option.chip }" :icon="eventOptionIcon(event.id, option)" />
                 {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
@@ -812,16 +838,16 @@ svg {
   gap: 8px;
 }
 @media (orientation: landscape) and (max-height: 520px) {
-  .event.picking-pair {
+  .event.picking-lineup {
     grid-template-rows: minmax(48px, 1fr) auto;
   }
-  .event.picking-pair :deep(.portraits) {
+  .event.picking-lineup :deep(.portraits) {
     min-height: 0;
   }
-  .event.picking-pair :deep(.dialogue) {
+  .event.picking-lineup :deep(.dialogue) {
     padding: 6px 12px;
   }
-  .event.picking-pair :deep(.dialogue-copy) {
+  .event.picking-lineup :deep(.dialogue-copy) {
     padding: 8px 12px;
   }
 }

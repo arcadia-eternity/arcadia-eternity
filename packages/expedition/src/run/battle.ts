@@ -27,6 +27,7 @@ import { award } from '../profile/progression'
 import { identity } from './party'
 import {
   afterCapture,
+  escortLineup,
   isWildDouble,
   openingMember,
   standardLength,
@@ -70,9 +71,16 @@ function fighter({
 // occupies the second field position without ever joining the saved party.
 function friendlyTeam(run: Run, encounter: Encounter) {
   if (!encounter.ally) return encounter.loaners
-  const [lead, ...reserves] = run.team.filter(m => m.hp > 0)
+  const { lineup } = encounter
+  const [lead, ...reserves] = lineup
+    ? lineup.map(id => {
+        const member = run.team.find(m => m.id === id && m.hp > 0)
+        if (!member) throw Error('Invalid escort lineup')
+        return member
+      })
+    : run.team.filter(m => m.hp > 0).slice(0, escortLineup.limit)
   if (!lead) throw Error('No survivors')
-  return [lead, encounter.ally, ...reserves.slice(0, 4)]
+  return [lead, encounter.ally, ...reserves]
 }
 
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {

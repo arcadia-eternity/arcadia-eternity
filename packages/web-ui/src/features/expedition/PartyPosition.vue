@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ position: number; size: number }>()
+defineProps<{ position: number; size: number; numbered?: boolean }>()
 defineEmits<{ move: [position: number] }>()
 </script>
 
@@ -11,7 +11,7 @@ defineEmits<{ move: [position: number] }>()
     @change="$emit('move', Number(($event.target as HTMLSelectElement).value))"
   >
     <option v-for="n in size" :key="n" :value="n - 1">
-      {{ n === 1 ? (position === 0 ? '第 1 位' : '设为首发') : '第 ' + n + ' 位' }}
+      {{ n === 1 && position !== 0 && !numbered ? '设为首发' : '第 ' + n + ' 位' }}
     </option>
   </select>
 </template>

@@ -134,9 +134,9 @@ function sample(id: string, region: string, find: (s: Journey) => boolean = () =
       if (!find(c)) continue
       const reload = (j: Journey) =>
         journey(restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 3, j)))).campaign)
-      function choose(j: Journey, key: string) {
+      function choose(j: Journey, key: string, ids?: string[]) {
         const road = roadWindow(game, j)
-        road.actions.execute(road.choose(key))
+        road.actions.execute(ids ? road.choose(key, ids) : road.choose(key))
         return reload(road.actions.checkpoint.state)
       }
       async function win(current: Journey, moves: string[] = []) {
@@ -443,18 +443,23 @@ it('offers one Twin Gate on a single open slot, only with two healthy members', 
       for (const option of gates) {
         seen.add(option.label)
         if (option.key === 'twins') {
-          const pairs = option.next!.options.filter(o => o.pair)
-          expect(pairs).toHaveLength(count * (count - 1))
-          for (const o of pairs) {
-            expect(o.contract!.stages).toHaveLength(1)
-            expect(o.contract!.stages[0]).toMatchObject({
-              at: c.run.wins,
-              form: 'fixed',
-              roster: ['pet_kaluote', 'pet_kateluo'],
-              recruit: 'pet_kaluo',
-              twinGate: { pair: o.pair, secondRecruit: 'pet_kate' },
-            })
-          }
+          const fight = option.next!.options.find(o => o.lineup)!
+          expect(fight.lineup).toEqual({ limit: 2, starters: 2 })
+          const living = c.run.team.filter(m => m.hp > 0)
+          for (const first of living)
+            for (const second of living) {
+              if (first === second) continue
+              const pair = [first.id, second.id]
+              expect(fight.bookLineup!(pair).stages).toMatchObject([
+                {
+                  at: c.run.wins,
+                  form: 'fixed',
+                  roster: ['pet_kaluote', 'pet_kateluo'],
+                  recruit: 'pet_kaluo',
+                  twinGate: { pair, secondRecruit: 'pet_kate' },
+                },
+              ])
+            }
         } else expect(option.contract!.stages).toHaveLength(1)
       }
     }
@@ -482,7 +487,7 @@ function twinGate(full = false) {
   const page = choose(c, 'twins')
   const road = roadWindow(game, page)
   const pair = [c.run.team[2].id, c.run.team[1].id]
-  const option = road.event!.options.find(o => o.pair?.[0] === pair[0] && o.pair[1] === pair[1])!
+  const option = road.event!.options.find(o => o.lineup)!
   return { ...sampleGate, page, road, pair, option }
 }
 
@@ -492,8 +497,8 @@ it('binds both doubles slots to the selected members and rejects incomplete or t
   expect(choose(page, 'back')).toEqual(c)
   expect(road.actions.canExecute(road.proceed(road.offers[0].key))).toBe(false)
   for (const ids of [[pair[0]], [pair[0], pair[0]], [pair[1], c.run.team[3].id], [...pair, c.run.team[0].id]])
-    expect(road.actions.canExecute(road.choose(ids.join('/')))).toBe(false)
-  const start = choose(page, option.key)
+    expect(road.actions.canExecute(road.choose(option.key, ids))).toBe(false)
+  const start = choose(page, option.key, pair)
   const input = journeyBattleInput(game, start)
   expect(input.options?.format).toBe('doubles')
   expect(input.alliedPet).toBeUndefined()
@@ -512,7 +517,7 @@ it('binds both doubles slots to the selected members and rejects incomplete or t
 
 it.each([false, true])('wins a single Twin Gate match and resumes both recruitment decisions (full %s)', async full => {
   const { c, game, choose, reload, win, page, pair, option } = twinGate(full)
-  const won = await win(choose(page, option.key))
+  const won = await win(choose(page, option.key, pair))
   expect(won.run.previousLead).toBe(pair[0])
   expect(Object.keys(won.run.statistics!.fighters!).sort()).toEqual([...pair].sort())
   expect(won.run.team.map(m => m.id)).toEqual(c.run.team.map(m => m.id))
@@ -547,7 +552,7 @@ it('returns to the same route when the selected pair falls, even with a healthy 
     }
   page.run.nextRage = 30
   const stop = roadWindow(game, page).offers[0].stop
-  const start = choose(page, option.key)
+  const start = choose(page, option.key, pair)
   const battle = createHostBattle(catalog, journeyBattleInput(game, start))
   const system = new LocalBattleSystem(battle, catalog)
   const observer = observeBattle(game, start.run, system)
@@ -1540,6 +1545,7 @@ it.each(['hold', 'early', 'knockout'] as const)('settles the allied barrier defe
   const { game, c, choose } = guestVisit('water', '水脉守卫战', true)
   const road = roadWindow(game, c, 'guest-stories')
   expect(road.event?.options.map(o => o.key)).toEqual(['guard', 'pass'])
+  expect(road.event?.options[0].lineup).toEqual({ limit: 5, starters: 1 })
   expect(road.actions.canExecute(road.choose('pet_naipu'))).toBe(false)
   const skipped = choose(c, 'pass')
   expect(skipped.run.wins).toBe(c.run.wins)
@@ -2051,6 +2057,47 @@ it('only combines recall and a psychic invitation for a forgotten move', () => {
   expect(memory.skill).toBe(member.forgotten[0])
   expect(memory.apply(ctx.current).run).toMatchObject({ recall: { member: member.id, remaining: 1 }, nextRageCost: 15 })
   expect(memory.contract?.stages[0].optional).toBe(true)
+})
+
+it('fields the first five living members in battle order without reordering the travelling party', () => {
+  const { game, c, reload } = sample('lantern-watch', 'grass')
+  const original = c.run.team[0]
+  while (c.run.team.length < 6) c.run.team.push({ ...original, id: identity('lineup', c.run.team.length) })
+  const road = roadWindow(game, c)
+  expect(road.event?.options.find(o => o.key === 'fight')?.lineup).toEqual({ limit: 5, starters: 1 })
+  const ids = c.run.team.map(m => m.id).reverse()
+  const chosen = ids.slice(0, 5)
+  for (const invalid of [ids, ids.slice(0, 4), [...ids.slice(0, 4), ids[0]], [...ids.slice(0, 4), identity('unknown')]])
+    expect(road.actions.canExecute(road.choose('fight', invalid))).toBe(false)
+  expect(road.actions.canExecute(road.choose('pass', chosen))).toBe(false)
+  road.actions.execute(road.choose('fight', chosen))
+  const entered = reload(road.actions.checkpoint.state)
+  const input = journeyBattleInput(game, entered)
+  expect(input.players[0]).toMatchObject({ team: [ids[0], input.alliedPet, ...ids.slice(1, 5)].map(id => ({ id })) })
+  expect(entered.run.team).toEqual(c.run.team)
+  if (entered.run.phase.kind !== 'battle') throw Error('Missing battle')
+  entered.run.phase.encounter.lineup![1] = identity('unknown')
+  expect(() => reload(entered)).toThrow('Invalid escort lineup')
+})
+
+it('uses the configured escort limit and restores an older watch without a saved lineup', () => {
+  const watch = event('lantern-watch')
+  const { game, c, choose, reload } = sample('lantern-watch', 'grass')
+  c.run.team.push(healthyReserve(game, c))
+  const legacy = choose(c, 'fight')
+  if (legacy.run.phase.kind !== 'battle') throw Error('Missing battle')
+  delete legacy.run.phase.encounter.lineup
+  const original = journeyBattleInput(game, reload(legacy))
+  expect(original.players[0]).toMatchObject({
+    team: [{ id: c.run.team[0].id }, { id: original.alliedPet }, { id: c.run.team[1].id }],
+  })
+
+  const solo = { ...game, events: [{ ...watch, friendly: { ...watch.friendly!, lineup: { limit: 1, starters: 1 } } }] }
+  const road = roadWindow(solo, c)
+  expect(road.event?.options[0].lineup?.limit).toBe(1)
+  road.actions.execute(road.choose('fight', [c.run.team[1].id]))
+  const input = journeyBattleInput(solo, road.actions.checkpoint.state)
+  expect(input.players[0]).toMatchObject({ team: [{ id: c.run.team[1].id }, { id: input.alliedPet }] })
 })
 
 it('keeps the scheduled opponent when declining the lantern watch and rebuilds the same ally on reload', () => {

@@ -24,6 +24,12 @@ export const encounter = z
     loaners: team.optional(),
     ally: member.optional(),
     escortTurns: z.int().min(1).max(100).optional(),
+    lineup: z
+      .array(z.nanoid())
+      .min(1)
+      .max(5)
+      .refine(ids => new Set(ids).size === ids.length)
+      .optional(),
     enemies: team.refine(s => s.every(m => m.hp > 0)),
     capture: z
       .strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional(), secondHidden: id.optional() })
@@ -31,7 +37,7 @@ export const encounter = z
   })
   .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
   .refine(e => !e.ally || (e.kind === 'trainer' && !e.loaners && e.ally.hp === 1 && e.enemies.length >= 2))
-  .refine(e => !e.escortTurns || !!e.ally)
+  .refine(e => (!e.escortTurns && !e.lineup) || !!e.ally)
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(
@@ -243,6 +249,18 @@ export function moveMember(run: Run, id: string, position = 0): Run {
   const [member] = team.splice(from, 1)
   team.splice(position, 0, member)
   return { ...run, team, lead: team[0].id }
+}
+
+export const escortLineup = { limit: 5, starters: 1 } as const
+
+export function validLineup(run: Run, ids: string[], limit: number) {
+  const living = run.team.filter(m => m.hp > 0)
+  return (
+    ids.length > 0 &&
+    ids.length === Math.min(limit, living.length) &&
+    new Set(ids).size === ids.length &&
+    ids.every(id => living.some(m => m.id === id))
+  )
 }
 
 export function openingMember(run: Run): Member | undefined {

@@ -1,4 +1,4 @@
-import { encounter } from '../run/state'
+import { encounter, escortLineup } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { encounterFor } from '../world/roster'
 import { schedule } from '../world/schedule'
@@ -16,6 +16,7 @@ export const lanternWatch: RoadEvent = {
   timing: 'adventure',
   recruits: [{ species: speaker, source: origin }],
   friendly: {
+    lineup: escortLineup,
     choice: 'fight',
     build(content, run) {
       const { region, location, level } = schedule(content.world!, run, run.path!)[0]
@@ -61,7 +62,7 @@ export const lanternWatch: RoadEvent = {
           { key: 'leave', label: '挥手道别', apply: c => c },
         ],
       }
-    const full = run.team.filter(m => m.hp > 0).length === 6
+    const full = run.team.filter(m => m.hp > 0).length > escortLineup.limit
     return {
       title,
       location,
@@ -74,7 +75,7 @@ export const lanternWatch: RoadEvent = {
           detail:
             '双打 Lv.' +
             level +
-            (full ? ' · 己方前 5 只参战' : '') +
+            (full ? ' · 己方前 ' + escortLineup.limit + ' 只参战' : '') +
             ' · 荧光蝶自主行动，不可换下。获胜可招募，它倒下则跳过事件。战后体力不变',
           apply: c => c,
         },

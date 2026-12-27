@@ -1,6 +1,6 @@
 import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
-import type { Run } from '../run/state'
+import { validLineup, type Run } from '../run/state'
 import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
 import { trialPositions } from './regionalTrial'
@@ -78,7 +78,11 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
     if (r.phase.encounter.loaners || r.phase.encounter.ally || friendly) {
-      if (!friendly || saved !== JSON.stringify(friendly.build(content, r))) throw Error('Invalid friendly roster')
+      const { lineup, ...roster } = r.phase.encounter
+      if (!friendly || JSON.stringify(roster) !== JSON.stringify(friendly.build(content, r)))
+        throw Error('Invalid friendly roster')
+      if (lineup && (!friendly.lineup || !validLineup(r, lineup, friendly.lineup.limit)))
+        throw Error('Invalid escort lineup')
       return
     }
     const battle = eventBattle(content, world, r)

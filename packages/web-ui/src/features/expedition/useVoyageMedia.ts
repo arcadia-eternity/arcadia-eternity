@@ -31,7 +31,8 @@ export function useVoyageMedia(
       return
     }
     const pair = twinGateTeam(run)
-    const lead = pair?.[0] ?? openingMember(run)
+    const first = run.phase.kind === 'battle' ? run.phase.encounter.lineup?.[0] : undefined
+    const lead = pair?.[0] ?? (first ? run.team.find(m => m.id === first) : openingMember(run))
     if (!lead) {
       preview.stop()
       return

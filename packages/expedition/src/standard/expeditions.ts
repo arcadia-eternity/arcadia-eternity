@@ -395,22 +395,21 @@ const ingvar: RoadEvent = {
         detail: gate.roster.map(world.name).join('、') + ' · 胜后招募' + gate.recruits.map(world.name).join('、'),
       }
       if (gate.name !== '双子之门') return accept(key, gate.name, stage)
-      // Only complete, ordered pairs are legal terminal actions. Keep the expedition order intact.
-      const options = healthy.flatMap(first =>
-        healthy
-          .filter(m => m !== first)
-          .map(second => {
-            const pair: [string, string] = [first.id, second.id]
-            return {
-              ...accept(pair.join('/'), first.name + '、' + second.name, {
-                ...stage,
-                form: 'fixed',
-                twinGate: { pair, secondRecruit: gate.recruits[1] },
-              }),
-              pair,
-            }
-          }),
-      )
+      const fight: EventOption = {
+        key: 'fight',
+        label: '双打出战',
+        lineup: { limit: 2, starters: 2 },
+        bookLineup: ([first, second]) => ({
+          stages: [
+            {
+              ...stage,
+              form: 'fixed',
+              twinGate: { pair: [first, second], secondRecruit: gate.recruits[1] },
+            },
+          ],
+        }),
+        apply: keep,
+      }
       return {
         key: 'twins',
         label: gate.name,
@@ -420,7 +419,7 @@ const ingvar: RoadEvent = {
           title: gate.name,
           cast: gate.roster,
           text: '卡罗特和卡特罗各按住一扇门。「挑两只精灵，跟我们打一场！」\n双打无替补。战败后体力不变，远征继续。',
-          options: [...options, { key: 'back', label: '重选门印', returnToRoot: true, apply: keep }],
+          options: [fight, { key: 'back', label: '重选门印', returnToRoot: true, apply: keep }],
         },
       }
     }

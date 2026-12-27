@@ -11,7 +11,7 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
-import { enterBattle, type Journey, type Run, type Encounter } from '../run/state'
+import { enterBattle, validLineup, type Journey, type Run, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import type { RegionalTrial } from './regionalTrial'
 import { chapterFor, schedule, type Stop } from './schedule'
@@ -28,7 +28,9 @@ export interface EventOption {
   }
   returnToRoot?: boolean
   chip?: { member: string; species: string }
-  pair?: [string, string]
+  // Only the ordered participants enter this battle. The travelling party stays intact.
+  lineup?: { limit: number; starters: number }
+  bookLineup?: (ids: string[]) => Booking
   disabled?: boolean
   contract?: Booking
   key: string
@@ -60,7 +62,12 @@ export interface RoadEvent {
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
   // The match replaces neither the scheduled opponent nor the expedition party.
-  friendly?: { seenKey?: string; choice: string; build: (content: ExpeditionContent, run: Run) => Encounter }
+  friendly?: {
+    seenKey?: string
+    choice: string
+    lineup?: EventOption['lineup']
+    build: (content: ExpeditionContent, run: Run) => Encounter
+  }
   trial?: RegionalTrial
   contracts?: boolean
   once?: string
@@ -191,6 +198,9 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
       rng: new GameRng(identity(seed, def.id)),
     })
     if (!offer?.options.length || (offer.seenKey && run.seenEvents?.includes(offer.seenKey))) return []
+    // A regional event can mix friendly matches with ordinary contracts.
+    const friendly =
+      !def.friendly?.seenKey || def.friendly.seenKey === offer.seenKey || result ? def.friendly : undefined
     function available(choices: EventOption[], depth: number): EventOption[] {
       const keys = new Set<string>()
       return choices.flatMap(o => {
@@ -209,6 +219,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
             !o.contract.stages.every(s => slots.includes(s.at)))
         )
           return []
+        if (!result && friendly?.lineup && o.key === friendly.choice) return [{ ...o, lineup: friendly.lineup }]
         return [o]
       })
     }
@@ -221,8 +232,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         id: def.id,
         timing: def.timing,
         group: def.group ?? 'story',
-        // A regional event can mix friendly matches with ordinary contracts.
-        friendly: !def.friendly?.seenKey || def.friendly.seenKey === offer.seenKey || result ? def.friendly : undefined,
+        friendly,
         ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
         trial: !!def.trial,
         once: def.once,
@@ -332,10 +342,10 @@ export function eventActions(
     return run
   }
   const options = new Map(encounter?.options.filter(o => !o.disabled).map(o => [o.key, o]))
-  const choose = defineAction(
+  const choose = defineAction<'road.event', [string, string[]?], Journey, Journey>(
     'road.event',
-    z.tuple([id]),
-    (state: Journey, key): Journey => {
+    z.union([z.tuple([id]), z.tuple([id, z.array(z.nanoid()).min(1).max(6)])]),
+    (state: Journey, key, ids?: string[]): Journey => {
       if (invite) {
         if (key === 'accept') return engage(state, reservedStop(world, state.run)!)
         if (invite.trial) return { ...state, run: skip(state.run) }
@@ -370,10 +380,20 @@ export function eventActions(
           run: { ...state.run, recall: { ...recall, pending: { event: encounter!.id, choice: key } } },
         }
       }
-      const next = resolveOption(content, world, base, encounter!, option)
+      const lineup = option.lineup
+        ? (ids ??
+          base.run.team
+            .filter(m => m.hp > 0)
+            .slice(0, option.lineup.limit)
+            .map(m => m.id))
+        : undefined
+      const chosen = option.bookLineup && lineup ? { ...option, contract: option.bookLineup(lineup) } : option
+      const next = resolveOption(content, world, base, encounter!, chosen)
       if (encounter!.friendly) {
-        if (!state.run.visit?.result && key === encounter!.friendly.choice)
-          return enterBattle(next, encounter!.friendly.build(content, next.run))
+        if (!state.run.visit?.result && key === encounter!.friendly.choice) {
+          const battle = encounter!.friendly.build(content, next.run)
+          return enterBattle(next, lineup ? { ...battle, lineup } : battle)
+        }
         return next
       }
       if (encounter!.trial && next.run.trialBooking?.stages[0].at !== next.run.wins) return next
@@ -394,8 +414,14 @@ export function eventActions(
       }
     },
     {
-      canExecute: (state, key) =>
-        state.run === current.run && (invite ? key === 'accept' || key === 'decline' : options.has(key)),
+      canExecute: (state, key, ids?: string[]) => {
+        if (state.run !== current.run) return false
+        if (invite) return !ids && (key === 'accept' || key === 'decline')
+        const option = options.get(key)
+        if (!option?.lineup) return !!option && !ids
+        const { limit, starters } = option.lineup
+        return state.run.team.filter(m => m.hp > 0).length >= starters && (!ids || validLineup(state.run, ids, limit))
+      },
     },
   )
   const event = invite
@@ -413,7 +439,7 @@ export function eventActions(
             detail: invite.stage.acceptDetail ?? invite.stage.location,
           },
           { key: 'decline', label: '谢绝', detail: '沿原路前进' },
-        ] as Omit<EventOption, 'apply' | 'contract' | 'next'>[],
+        ] as Omit<EventOption, 'apply' | 'contract' | 'next' | 'bookLineup'>[],
       }
     : encounter && {
         cast: encounter.cast,
@@ -422,12 +448,14 @@ export function eventActions(
         id: encounter.id,
         title: encounter.title,
         text: encounter.text,
-        options: encounter.options.map(({ apply: _apply, contract: _contract, next: _next, ...option }) => ({
-          ...option,
-          detail:
-            companionAmbush(content, world, current.run, encounter.id, option, openSlot(world, current.run)) ??
-            option.detail,
-        })),
+        options: encounter.options.map(
+          ({ apply: _apply, contract: _contract, next: _next, bookLineup: _book, ...option }) => ({
+            ...option,
+            detail:
+              companionAmbush(content, world, current.run, encounter.id, option, openSlot(world, current.run)) ??
+              option.detail,
+          }),
+        ),
       }
   return { choose, event, skip, occupiesSlot, trialPrompt: encounter?.trial }
 }

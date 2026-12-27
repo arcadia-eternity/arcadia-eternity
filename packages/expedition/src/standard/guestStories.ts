@@ -6,7 +6,7 @@ import { duelChoices, guestPrize } from './guestDuels'
 import type { Profile } from '../profile/profile'
 import { page, scout } from './series'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
-import { encounter } from '../run/state'
+import { encounter, escortLineup } from '../run/state'
 import { encounterFor, loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { accept, pass } from './expeditions'
@@ -510,6 +510,7 @@ export const guestStories: RoadEvent = {
   repeatable: true,
   reward: guestPrize,
   friendly: {
+    lineup: escortLineup,
     seenKey: 'guest/' + barrier.species[0],
     choice: 'guard',
     build(content, run) {
@@ -576,7 +577,7 @@ export const guestStories: RoadEvent = {
       cast: story.species.length > 1 ? story.species : undefined,
     }
     if (kind === 'escort') {
-      const full = current.run.team.filter(m => m.hp > 0).length === 6
+      const full = current.run.team.filter(m => m.hp > 0).length > escortLineup.limit
       return {
         ...base,
         text,
@@ -585,7 +586,7 @@ export const guestStories: RoadEvent = {
           {
             key: 'guard',
             label: story.label,
-            detail: `双打${full ? ' · 己方前 5 只参战' : ''} · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下则结束事件，战后体力不变`,
+            detail: `双打${full ? ' · 己方前 ' + escortLineup.limit + ' 只参战' : ''} · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下则结束事件，战后体力不变`,
             apply: c => c,
           },
           pass,
