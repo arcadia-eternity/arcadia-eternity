@@ -6,7 +6,8 @@ import { duelChoices, guestPrize } from './guestDuels'
 import type { Profile } from '../profile/profile'
 import { page, scout } from './series'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
-import { loadout } from '../world/roster'
+import { encounter } from '../run/state'
+import { encounterFor, loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { accept, pass } from './expeditions'
 import { habitats } from './habitats'
@@ -22,12 +23,25 @@ interface Story {
   squad?: string
   region: string
   species: string[]
-  kind: 'catch' | 'duel' | 'gift'
+  kind: 'catch' | 'duel' | 'gift' | 'escort'
   location: string
   title: string
   text: string
   label: string
 }
+
+const barrier: Story = {
+  region: 'water',
+  species: ['pet_naipu'],
+  kind: 'escort',
+  location: '脉流之瀑',
+  title: '水脉守卫战',
+  timing: 'adventure',
+  text: '两只精灵在黑水里挣扎，一头撞上了结界。耐普图隆迎着水流站稳了脚跟。「你守左边，我守右边。再撑一会儿，清水就要下来了！」',
+  label: '和耐普图隆并肩作战',
+}
+const guardian = 'pet_naiputulong'
+const guardTurns = 3
 const stories: Story[] = [
   {
     region: 'ground',
@@ -61,17 +75,7 @@ const stories: Story[] = [
     text: '海葵打了个大喷嚏，整条街的招牌都在晃。',
     label: '迎战海葵',
   },
-  {
-    region: 'water',
-    species: ['pet_naipu'],
-    foe: 'pet_naiputulong',
-    kind: 'duel',
-    location: '脉流之瀑',
-    title: '水脉守卫战',
-    timing: 'adventure',
-    text: '瀑布底下，结界只剩薄薄一层。耐普图隆腾不出手。「那两个孩子沾了污水。帮我拦一会儿，等我净化水源！」',
-    label: '直接接受耐普图隆的试炼',
-  },
+  barrier,
   {
     region: 'grass',
     dream: true,
@@ -505,6 +509,22 @@ export const guestStories: RoadEvent = {
   group: 'guest',
   repeatable: true,
   reward: guestPrize,
+  friendly: {
+    seenKey: 'guest/' + barrier.species[0],
+    choice: 'guard',
+    build(content, run) {
+      const world = content.world!
+      const { region, level } = schedule(world, run, run.path!)[0]
+      const stop = { id: barrier.title, location: barrier.location, region, level }
+      const fight = encounterFor(content, run, {
+        ...stop,
+        kind: 'trainer',
+        roster: ['pet_haikui', world.grow('pet_haixiaokui', level)],
+      })
+      const [ally] = encounterFor(content, run, { ...stop, kind: 'wild', roster: [guardian] }).enemies
+      return encounter.parse({ ...fight, ally, escortTurns: guardTurns })
+    },
+  },
   recruitOnMiss: choice => choice === 'wager',
   contracts: true,
   recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
@@ -512,6 +532,20 @@ export const guestStories: RoadEvent = {
     const { region, camp, world, current, content, rng, openSlots } = ctx
     const at = openSlots[0]
     if (camp || at === undefined) return
+    const visit = current.run.visit
+    if (
+      visit?.id === 'guest-stories' &&
+      visit.choice === 'guard' &&
+      visit.wins === current.run.wins &&
+      visit.result === 'won'
+    )
+      return {
+        title: barrier.title,
+        location: barrier.location,
+        speaker: guardian,
+        text: '黑水褪去，两只精灵打了个滚，顺流游远了。耐普图隆朝你身后扬了扬下巴。「喂，左边归你守。怎么还漏了一只？」一只耐普正悄悄跟在你脚边。',
+        options: [join(ctx, barrier.species[0], source(barrier), 'join', '带耐普一起走', barrier.location), pass],
+      }
     // Reconstruct a saved guest dialogue using the original draw pool. New dreams start at camp.
     const legacyDream =
       current.run.eventPage?.id === 'guest-stories' &&
@@ -535,6 +569,29 @@ export const guestStories: RoadEvent = {
         : weightedChoice(candidates, rng, s => timingWeight(s.timing, current.run.wins + 1))
     const { title, text, kind } = story
     const location = story.dream ? title : story.location
+    const base = {
+      title,
+      location: story.location,
+      seenKey: 'guest/' + story.species[0],
+      cast: story.species.length > 1 ? story.species : undefined,
+    }
+    if (kind === 'escort') {
+      const full = current.run.team.filter(m => m.hp > 0).length === 6
+      return {
+        ...base,
+        text,
+        speaker: guardian,
+        options: [
+          {
+            key: 'guard',
+            label: story.label,
+            detail: `双打${full ? ' · 己方前 5 只参战' : ''} · 守住 ${guardTurns} 回合或击败对手，可招募耐普。耐普图隆倒下则结束事件，战后体力不变`,
+            apply: c => c,
+          },
+          pass,
+        ],
+      }
+    }
     const options = story.species.map(species => {
       const name = world.name(species)
       const label = story.label + (story.species.length > 1 ? ' · ' + name : '')
@@ -550,12 +607,6 @@ export const guestStories: RoadEvent = {
       if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
       return wildGuest(ctx, species, title, location, label, at, story.fixedForm)
     })
-    const base = {
-      title,
-      location: story.location,
-      seenKey: 'guest/' + story.species[0],
-      cast: story.species.length > 1 ? story.species : undefined,
-    }
     const [guest] = options
     const { run } = current
     const branch = (...extra: EventOption[]) => ({ ...base, text, options: [...options, ...extra, pass] })

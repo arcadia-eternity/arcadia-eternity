@@ -21,10 +21,13 @@ const encoded = z.string().max(2048).prefault('')
 const schema = z.strictObject({ objective: encoded })
 // Escort is confined to a standalone event battle. Ordinary protection
 // contracts are still evaluated for rewards after the battle.
-const battleObjective = z.union([objectiveSchema, z.strictObject({ kind: z.literal('escort'), member: z.nanoid() })])
+const battleObjective = z.union([
+  objectiveSchema,
+  z.strictObject({ kind: z.literal('escort'), member: z.nanoid(), turns: z.int().min(1).max(100).optional() }),
+])
 
-export function escortOpening(member: string) {
-  return { baseId: objectiveMark, params: { objective: JSON.stringify({ kind: 'escort', member }) } }
+export function escortOpening(member: string, turns?: number) {
+  return { baseId: objectiveMark, params: { objective: JSON.stringify({ kind: 'escort', member, turns }) } }
 }
 
 export function extendObjectives(data: ContentPrototypeData): ContentPrototypeData {
@@ -66,7 +69,9 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
             if (condition.kind === 'escort' && ctx.parent.target.id === condition.member) battle.declareVictory(other)
             return
           }
-          if (condition.kind !== 'retreat' || battle.currentTurn < condition.turns) return
+          if (condition.kind !== 'retreat' && condition.kind !== 'escort') return
+          if (!condition.turns || battle.currentTurn < condition.turns) return
+          if (condition.kind === 'escort' && !player.team.some(p => p.id === condition.member && p.isAlive)) return
           if (player.team.some(p => p.isAlive) && other.team.some(p => p.isAlive)) battle.declareVictory(player)
         },
       }),

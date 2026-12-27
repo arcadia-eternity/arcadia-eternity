@@ -60,7 +60,7 @@ export interface RoadEvent {
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run) => boolean
   // The match replaces neither the scheduled opponent nor the expedition party.
-  friendly?: { choice: string; build: (content: ExpeditionContent, run: Run) => Encounter }
+  friendly?: { seenKey?: string; choice: string; build: (content: ExpeditionContent, run: Run) => Encounter }
   trial?: RegionalTrial
   contracts?: boolean
   once?: string
@@ -221,7 +221,8 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         id: def.id,
         timing: def.timing,
         group: def.group ?? 'story',
-        friendly: def.friendly,
+        // A regional event can mix friendly matches with ordinary contracts.
+        friendly: !def.friendly?.seenKey || def.friendly.seenKey === offer.seenKey || result ? def.friendly : undefined,
         ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
         trial: !!def.trial,
         once: def.once,

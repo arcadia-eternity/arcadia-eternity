@@ -69,7 +69,11 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     throw Error('Invalid event visit')
   const visit = r.visit
   const match = visit && visit.wins === r.wins ? content.events.find(e => e.id === visit.id)?.friendly : undefined
-  const friendly = match && match.choice === visit?.choice && r.seenEvents?.includes(visit.id) ? match : undefined
+  // Existing saves may have booked the same choice as a regular contract.
+  const friendly =
+    match && match.choice === visit?.choice && !due(r) && r.seenEvents?.includes(match.seenKey ?? visit.id)
+      ? match
+      : undefined
   if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)

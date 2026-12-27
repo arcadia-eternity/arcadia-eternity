@@ -46,17 +46,6 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
     ]
   }
   switch (duel.key) {
-    case 'pet_naipu':
-      return [
-        duel,
-        accept('guard', '替耐普图隆守住结界', {
-          ...stage,
-          roster: ['pet_haikui', 'pet_haixiaokui'],
-          objective: { kind: 'retreat', turns: 3 },
-          detail: '拦住两只精灵 3 回合或击败它们 · 招募' + world.name(duel.key),
-        }),
-        pass,
-      ]
     case 'pet_haixiaokui':
       return [
         duel,

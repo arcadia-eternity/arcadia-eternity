@@ -119,6 +119,10 @@ it('places the lantern watch on the current route and distinguishes its ally fro
   const view = mount(StageObjective, { props: { run } })
   expect(view.get('[role=status]').text()).toContain('保护荧光蝶')
   expect(view.text()).toMatch(/自主行动.*不可换下.*倒下则事件失败/)
+  await view.setProps({
+    run: { ...run, phase: { kind: 'battle', encounter: { ally: { name: '耐普图隆' }, escortTurns: 3 } } } as Run,
+  })
+  expect(view.get('[role=status]').text()).toContain('和耐普图隆守住 3 回合或击败对手')
   await view.setProps({ run: { ...run, phase: { kind: 'road' } } })
   expect(view.get('[role=status]').text()).toBe('保护迪兰')
   view.unmount()

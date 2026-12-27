@@ -98,7 +98,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
         ...(ally && {
           format: 'doubles',
           opening: {
-            players: { [player]: { marks: [escortOpening(ally.id)] } },
+            players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns)] } },
             // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
             pets: Object.fromEntries(
               participants

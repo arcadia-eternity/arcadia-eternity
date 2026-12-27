@@ -164,6 +164,35 @@ export function verifyInvitations(content: ExpeditionContent) {
       } else {
         const e = road.event
         if (e?.id === 'guest-stories') {
+          if (e.title === '水脉守卫战' && guests.has('pet_naipu')) {
+            assert.deepEqual(
+              e.options.map(o => o.key),
+              ['guard', 'pass'],
+            )
+            road.actions.execute(road.choose('guard'))
+            const entered = restored(road.actions.checkpoint.state)
+            const { phase, visit } = entered.run
+            assert(phase.kind === 'battle' && visit)
+            assert.equal(phase.encounter.ally?.species, 'pet_naiputulong')
+            assert.equal(phase.encounter.escortTurns, 3)
+            const level = schedule(world, c.run, path)[0].level
+            assert.deepEqual(
+              phase.encounter.enemies.map(m => m.species),
+              ['pet_haikui', evolved('pet_haixiaokui', level)],
+            )
+            const victory = restored({
+              ...entered,
+              run: { ...entered.run, phase: { kind: 'road' }, visit: { ...visit, result: 'won' } },
+            })
+            const reward = roadWindow(content, victory)
+            reward.actions.execute(reward.choose('join'))
+            const joined = restored(reward.actions.checkpoint.state)
+            const partner = joined.run.team.at(-1)!
+            assert.equal(partner.species, evolved('pet_naipu', partner.level))
+            assert.equal(joined.run.wins, wins)
+            guests.delete('pet_naipu')
+            continue
+          }
           for (const { key } of e.options) {
             if (!guests.has(key)) continue
             assert(key !== 'pet_gusi' && key !== 'pet_hema')
@@ -190,7 +219,6 @@ export function verifyInvitations(content: ExpeditionContent) {
               assert.notEqual(key, 'pet_xiaoyuetu')
               const stage = result.run.contract!.stages[0]
               const opponents: Record<string, string> = {
-                pet_naipu: 'pet_naiputulong',
                 pet_haixiaokui: 'pet_haikui',
                 pet_fenfen: 'pet_geleifen',
                 pet_sasa: 'pet_saber',

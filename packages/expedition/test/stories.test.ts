@@ -1486,9 +1486,16 @@ it.each([27, 28, 80])('uses the battle level for barrier defense at level %i acr
   const { run } = defense.choose(defense.c, 'guard')
   expect(run.phase).toMatchObject({
     kind: 'battle',
-    encounter: { enemies: [{ species: 'pet_haikui' }, { species: level < 28 ? 'pet_haixiaokui' : 'pet_haikui' }] },
+    encounter: {
+      ally: { species: 'pet_naiputulong', level },
+      enemies: [
+        { species: 'pet_haikui', level },
+        { species: level < 28 ? 'pet_haixiaokui' : 'pet_haikui', level },
+      ],
+      escortTurns: 3,
+    },
   })
-  expect(run.contract!.stages[0].recruit).toBe('pet_naipu')
+  expect(run.contract).toBeUndefined()
   expect(game.world!.grow('pet_lulu', level)).toBe(level >= 41 ? 'pet_lubohali' : 'pet_luboli')
   const hunt = guestVisit('ground', '酒鬼胖胖', false, game)
   const caught = hunt.choose(hunt.c, 'pet_pangpang').run
@@ -1502,15 +1509,97 @@ it.each([27, 28, 80])('uses the battle level for barrier defense at level %i acr
   })
 })
 
-it('reserves the barrier defense with the same promised recruit as the duel', () => {
-  const { c, choose } = guestVisit('water', '水脉守卫战')
-  const guard = choose(c, 'guard')
-  expect(guard.run.contract!.stages[0]).toMatchObject({
-    objective: { kind: 'retreat', turns: 3 },
-    recruit: 'pet_naipu',
-    roster: ['pet_haikui', 'pet_haixiaokui'],
+it.each(['guard', 'pet_naipu'])('resumes a previously booked barrier battle for %s', choice => {
+  const { game, c } = guestVisit('water', '水脉守卫战')
+  const id = 'guest-stories'
+  const guard = choice === 'guard'
+  c.run.seenEvents = ['guest/pet_naipu']
+  c.run.visit = { id, choice, wins: c.run.wins }
+  c.run.contract = reserve(c.run, id, choice, {
+    stages: [
+      {
+        at: c.run.wins,
+        title: '水脉守卫战',
+        location: '脉流之瀑',
+        detail: '招募耐普',
+        roster: guard ? ['pet_haikui', 'pet_haixiaokui'] : ['pet_naiputulong'],
+        recruit: 'pet_naipu',
+        ...(guard && { objective: { kind: 'retreat', turns: 3 } }),
+      },
+    ],
   })
-  expect(choose(c, 'pet_naipu').run.contract!.stages[0].roster).toEqual(['pet_naiputulong'])
+  const road = roadWindow(game, c)
+  road.actions.execute(road.proceed(road.offers[0].key))
+  const saved = checkpointFor(game, owner, 1, road.actions.checkpoint.state)
+  const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
+  expect(journeyBattleInput(game, loaded).alliedPet).toBeUndefined()
+  expect(promisedMember(game, loaded.run)?.species).toBe('pet_naipu')
+})
+
+it.each(['hold', 'early', 'knockout'] as const)('settles the allied barrier defense after %s', async outcome => {
+  const { game, c, choose } = guestVisit('water', '水脉守卫战', true)
+  const road = roadWindow(game, c, 'guest-stories')
+  expect(road.event?.options.map(o => o.key)).toEqual(['guard', 'pass'])
+  expect(road.actions.canExecute(road.choose('pet_naipu'))).toBe(false)
+  const skipped = choose(c, 'pass')
+  expect(skipped.run.wins).toBe(c.run.wins)
+  expect(skipped.run.seenEvents).toEqual(['guest/pet_naipu'])
+  const entered = choose(c, 'guard')
+  const input = journeyBattleInput(game, entered)
+  expect(input.options?.format).toBe('doubles')
+  const opening = input.options!.opening!
+  if (outcome === 'knockout') {
+    opening.pets![input.alliedPet!] = { hp: 1 }
+    Object.values(opening.players!)[0].activePet = input.alliedPet!
+  }
+  if (outcome === 'early') {
+    if (entered.run.phase.kind !== 'battle') throw Error('Missing barrier defense')
+    for (const foe of entered.run.phase.encounter.enemies) opening.pets![foe.id] = { hp: 1 }
+  }
+  const battle = createHostBattle(catalog, input)
+  const player = battle.playerA
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, entered.run, system)
+  try {
+    await system.ready()
+    for (let turn = 1; turn <= 3; turn++) {
+      const { selections } = await system.waitForPendingDecision()
+      if ((await system.getState()).status === BattleStatus.Ended) break
+      expect(player.activePets.map(p => p.id)).toContain(input.alliedPet)
+      const action = selections[0].find(a => a.type === (outcome === 'early' ? 'use-skill' : 'switch-pet'))
+      if (!action || !('actor' in action)) throw Error('Missing player action')
+      expect(action.actor).not.toBe(input.alliedPet)
+      await system.submitAction(action)
+    }
+    const settled = (await observer.settle(entered)).campaign
+    const end = await system.getState(undefined, true)
+    expect(settled.run.team).toEqual(c.run.team)
+    expect(settled.run.wins).toBe(c.run.wins)
+    if (outcome === 'knockout') {
+      expect(end.players[0].team!.find(m => m.id === input.alliedPet)?.currentHp).toBe(0)
+      expect(settled.run.visit?.choice).toBe('lost')
+      expect(roadWindow(game, settled).event).toBeUndefined()
+      expect(settled.profile).toEqual(c.profile)
+      return
+    }
+    if (outcome === 'early') expect(end.currentTurn).toBeLessThan(3)
+    else expect(end.currentTurn).toBe(3)
+    expect(end.players[1].team!.some(m => m.currentHp > 0)).toBe(outcome === 'hold')
+    expect(settled.run.visit?.result).toBe('won')
+    const victory = journey(
+      restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 2, settled)))).campaign,
+    )
+    expect(roadWindow(game, victory).event?.options.map(o => o.key)).toEqual(['join', 'pass'])
+    const joined = choose(victory, 'join')
+    expect(joined.run.team.at(-1)?.species).toBe('pet_naipu')
+    expect(joined.run.seenEvents).toEqual(['guest/pet_naipu'])
+    expect(joined.run.wins).toBe(c.run.wins)
+    expect(roadWindow(game, joined).offers[0].stop).toEqual(road.offers[0].stop)
+    expect(roadWindow(game, joined).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await system.cleanup()
+  }
 })
 
 it.each([

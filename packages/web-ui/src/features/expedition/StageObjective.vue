@@ -4,15 +4,16 @@ import { Aim } from '@element-plus/icons-vue'
 import type { Run } from '@arcadia-eternity/expedition'
 import { objectiveText } from './roadScene'
 const props = defineProps<{ run: Run; forecast?: { field?: string; intent?: string } }>()
-const ally = computed(() => (props.run.phase.kind === 'battle' ? props.run.phase.encounter.ally : undefined))
+const encounter = computed(() => (props.run.phase.kind === 'battle' ? props.run.phase.encounter : undefined))
 const label = computed(() => {
   const stage = props.run.contract?.stages.find(s => s.at === props.run.wins)
   return objectiveText(props.run, stage?.objective)
 })
 </script>
 <template>
-  <aside v-if="ally" class="stage-objective stacked ally" role="status">
-    <span>保护{{ ally.name }}</span>
+  <aside v-if="encounter?.ally" class="stage-objective stacked ally" role="status">
+    <span v-if="encounter.escortTurns">和{{ encounter.ally.name }}守住 {{ encounter.escortTurns }} 回合或击败对手</span>
+    <span v-else>保护{{ encounter.ally.name }}</span>
     <small>自主行动 · 不可换下 · 倒下则事件失败</small>
   </aside>
   <aside v-else-if="label" class="stage-objective" role="status"><Aim />{{ label }}</aside>
