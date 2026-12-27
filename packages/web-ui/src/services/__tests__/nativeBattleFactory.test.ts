@@ -995,7 +995,6 @@ it.each(['singles', 'doubles'] as const)(
       format,
       environment: custom,
       dualElements: true,
-      fusion: true,
       rngSeed: 201,
       timerConfig: { enabled: false },
     })

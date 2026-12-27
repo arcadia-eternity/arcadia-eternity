@@ -190,7 +190,6 @@ export const EnvironmentRulesSchema = z
         selfStatusUsesOpponentEvasion: z.boolean().optional(),
         baseEvasion: z.number().min(0).max(100).optional(),
         dualElements: z.boolean().optional(),
-        fusion: z.boolean().optional(),
         combineMultihitPower: z.boolean().optional(),
         simultaneousSwitchSkills: z.boolean().optional(),
         timer: z
@@ -290,7 +289,6 @@ export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, '
     selfStatusUsesOpponentEvasion,
     baseEvasion,
     dualElements,
-    fusion,
     combineMultihitPower,
   } = rules?.mechanics ?? {}
   return {
@@ -299,7 +297,6 @@ export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, '
     ...(selfStatusUsesOpponentEvasion !== undefined && { selfStatusUsesOpponentEvasion }),
     ...(baseEvasion !== undefined && { baseEvasion }),
     ...(dualElements !== undefined && { dualElements }),
-    ...(fusion !== undefined && { fusion }),
     ...(combineMultihitPower !== undefined && { combineMultihitPower }),
     ...(format !== 'doubles' && rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
     ...(timer && { timerConfig: { ...DEFAULT_TIMER_CONFIG, ...timer } }),

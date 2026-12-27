@@ -100,7 +100,7 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     for (const { player, pet, phase } of scheduled) {
       if (battle.victor) return
       // Turn-start effects may have replaced the actor after the schedule was built.
-      if (battle.fusion && (context.fusionParticipants?.has(pet) || !player.team.includes(pet))) {
+      if (context.fusionParticipants?.has(pet) || !player.team.includes(pet)) {
         if (phase) context.contextQueue.pop()
         continue
       }

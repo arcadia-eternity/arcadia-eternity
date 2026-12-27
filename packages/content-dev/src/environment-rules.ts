@@ -79,14 +79,17 @@ const capabilityFields = {
   'battle.switch-skills.v1': (rules: EnvironmentRules) => rules.mechanics?.simultaneousSwitchSkills !== undefined,
   'battle.base-evasion.v1': (rules: EnvironmentRules) => rules.mechanics?.baseEvasion !== undefined,
   'battle.dual-elements.v1': (rules: EnvironmentRules) => rules.mechanics?.dualElements !== undefined,
-  'battle.fusion.v1': (rules: EnvironmentRules) => rules.mechanics?.fusion !== undefined,
   'battle.combine-multihit-power.v1': (rules: EnvironmentRules) => rules.mechanics?.combineMultihitPower !== undefined,
   'battle.damage-bonuses.v1': (rules: EnvironmentRules) => rules.mechanics?.multiplicativeDamageBonuses !== undefined,
   'battle.self-status-evasion.v1': (rules: EnvironmentRules) =>
     rules.mechanics?.selfStatusUsesOpponentEvasion !== undefined,
   'battle.faint-switch.v1': (rules: EnvironmentRules) => rules.mechanics?.allowFaintSwitch !== undefined,
 }
-export const environmentCapabilities = Object.freeze(['rules.composition.v1', ...Object.keys(capabilityFields)])
+export const environmentCapabilities = Object.freeze([
+  'rules.composition.v1',
+  'battle.fusion.v1',
+  ...Object.keys(capabilityFields),
+])
 const currentHost = { engine: '4', sdk: String(effectSdkApiVersion), capabilities: environmentCapabilities }
 export function assertEnvironmentRequirements(input?: unknown, host = currentHost): void {
   const parsed = EnvironmentRequirementsSchema.safeParse(input === undefined ? {} : input)

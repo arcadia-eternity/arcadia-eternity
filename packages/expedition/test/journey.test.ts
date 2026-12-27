@@ -1024,10 +1024,7 @@ it('settles a temporary fusion to its original members and credits its initiator
     context => ({ nativeExports: createEffects({ sdk, marks: context.marks, id: local => local }) }),
   )
   const input = battleInput(c.run)
-  const system = new LocalBattleSystem(
-    createHostBattle(joined, { ...input, options: { ...input.options, fusion: true } }),
-    joined,
-  )
+  const system = new LocalBattleSystem(createHostBattle(joined, input), joined)
   const watch = observeBattle(content, c.run, system)
   try {
     await system.ready()

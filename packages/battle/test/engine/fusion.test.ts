@@ -184,11 +184,7 @@ function pet(species: string) {
     skills: ['merge', 'spark', 'quake', 'wait'],
   }
 }
-function setup(
-  mechanics = { dualElements: true, fusion: true },
-  team = ['alpha', 'beta', 'alpha'],
-  options: Options = defaults,
-) {
+function setup(mechanics = { dualElements: true }, team = ['alpha', 'beta', 'alpha'], options: Options = defaults) {
   const catalog = makeCatalog(data(), 'fusion/v1', options)
   const [a, b] = catalog.parsePlayers([
     { name: 'A', team: team.map(pet) },
@@ -224,7 +220,7 @@ function turn(battle: Battle, left?: string, right?: string) {
   return ctx.appledContexts.filter((cast): cast is UseSkillContext => cast instanceof UseSkillContext)
 }
 
-it('未配置环境时保留单属性和原阵容，双属性定义可独立回退', () => {
+it('没有环境开关时效果可以合体，素材和合体都按单属性回退', () => {
   expect(effectiveElements({ elements: ['Fire', 'Electric'] })).toEqual(['Fire'])
   expect(effectiveElements({ element: 'Normal', elements: ['Fire', 'Electric'] })).toEqual(['Normal'])
   const catalog = makeCatalog(data(), 'defaults')
@@ -236,8 +232,12 @@ it('未配置环境时保留单属性和原阵容，双属性定义可独立回�
   battles.push(battle)
   start(battle)
   expect(a.activePet.elements).toEqual(['Fire'])
-  expect(a.canSelect(a.getAvailableSkills()[0])).toBe(false)
-  expect(a.team).toHaveLength(2)
+  expect(a.canSelect(a.getAvailableSkills()[0])).toBe(true)
+  const members = a.team.map(p => p.id)
+  turn(battle, 'merge')
+  expect(a.activePet.fusion?.members).toEqual(members)
+  expect(a.activePet.elements).toEqual(['Normal'])
+  expect(a.activePet.toMessage(a.id).elements).toBeUndefined()
 })
 
 it('整次技能未命中时保留双方和原有印记', () => {
@@ -248,7 +248,7 @@ it('整次技能未命中时保留双方和原有印记', () => {
     { name: 'A', team: [pet('alpha'), pet('beta')] },
     { name: 'B', team: [pet('beta')] },
   ])
-  const battle = catalog.createBattle(a, b, { fusion: true, timerConfig: { enabled: false } })
+  const battle = catalog.createBattle(a, b, { timerConfig: { enabled: false } })
   battles.push(battle)
   start(battle)
   const lead = a.activePet
@@ -260,7 +260,7 @@ it('整次技能未命中时保留双方和原有印记', () => {
 })
 
 it.each([true, false])('双属性开关决定回退、本系和防守倍率 %s', dualElements => {
-  const { battle, a, b } = setup({ dualElements, fusion: false })
+  const { battle, a, b } = setup({ dualElements })
   start(battle)
   expect(a.activePet.elements).toEqual(dualElements ? ['Fire', 'Electric'] : ['Fire'])
   expect(a.team[2].toMessage(b.id)).not.toHaveProperty('elements')
@@ -277,7 +277,7 @@ it.each([
   ['alpha', 'beta'],
   ['beta', 'alpha'],
 ])('从 %s 发动与 %s 的合体，后手打中新实体，满两回合才倒下', (lead, partner) => {
-  const { battle, a, b } = setup({ dualElements: false, fusion: true }, [lead, partner, 'alpha'])
+  const { battle, a, b } = setup({ dualElements: false }, [lead, partner, 'alpha'])
   start(battle)
   const members = a.team.slice(0, 2)
   const fainted: string[] = []
@@ -306,11 +306,8 @@ it.each([
   expect(a.getAvailableSwitch().map(s => s.pet)).toEqual([a.team[1].id])
 })
 
-it.each(['disabled', 'absent', 'fainted'])('合体不可用时不提供选项，强制请求不能造成伤害 %s', reason => {
-  const { battle, a, b } = setup(
-    { dualElements: true, fusion: reason !== 'disabled' },
-    reason === 'absent' ? ['alpha'] : ['alpha', 'beta'],
-  )
+it.each(['absent', 'fainted'])('合体不可用时不提供选项，强制请求不能造成伤害 %s', reason => {
+  const { battle, a, b } = setup(undefined, reason === 'absent' ? ['alpha'] : ['alpha', 'beta'])
   start(battle)
   if (reason === 'fainted') {
     a.team[1].currentHp = 0
@@ -344,7 +341,7 @@ it('效果限定后备时排除出战者，同一只后备不能被重复选择'
     { name: 'A', team: ['alpha', 'alpha', 'beta'].map(pet) },
     { name: 'B', team: ['alpha', 'beta'].map(pet) },
   ])
-  const battle = catalog.createBattle(a, b, { format: 'doubles', fusion: true, timerConfig: { enabled: false } })
+  const battle = catalog.createBattle(a, b, { format: 'doubles', timerConfig: { enabled: false } })
   battles.push(battle)
   start(battle)
   const [first, second, reserve] = a.team
@@ -399,7 +396,7 @@ it('特性可以在回合结束独立触发合体，双方都不使用技能', (
     { name: 'A', team: [pet('alpha'), pet('beta')] },
     { name: 'B', team: [pet('alpha')] },
   ])
-  const battle = catalog.createBattle(a, b, { fusion: true, timerConfig: { enabled: false } })
+  const battle = catalog.createBattle(a, b, { timerConfig: { enabled: false } })
   battles.push(battle)
   start(battle)
   turn(battle)
@@ -416,7 +413,7 @@ it('普通攻击只挂合体效果时没有搭档也能正常结算', () => {
     { name: 'A', team: [pet('alpha')] },
     { name: 'B', team: [pet('beta')] },
   ])
-  const battle = catalog.createBattle(a, b, { fusion: true, timerConfig: { enabled: false } })
+  const battle = catalog.createBattle(a, b, { timerConfig: { enabled: false } })
   battles.push(battle)
   start(battle)
   expect(a.canSelect(a.getAvailableSkills()[0])).toBe(true)
@@ -451,6 +448,8 @@ it('真实选招后快照恢复保留双方来源、属性、技能和剩余期�
     const hp = b.activePet.currentHp
     await battle.cleanup()
     await running
+    // Previously saved battles may still carry the retired flag.
+    before.nodes[before.root.ref].fields.fusion = false
     const replay = catalog.restore(before)
     try {
       turn(replay, 'merge', 'spark')
@@ -626,7 +625,7 @@ it('双打两组合体分别解体，恢复原顺序且不影响另一格', () =
     { name: 'A', team: ['alpha', 'alpha', 'beta', 'beta'].map(pet) },
     { name: 'B', team: ['alpha', 'beta'].map(pet) },
   ])
-  const battle = catalog.createBattle(a, b, { format: 'doubles', fusion: true, timerConfig: { enabled: false } })
+  const battle = catalog.createBattle(a, b, { format: 'doubles', timerConfig: { enabled: false } })
   battles.push(battle)
   start(battle)
   const original = [...a.team]
@@ -665,7 +664,6 @@ function fieldGame(options: Options = { skills: ['spark', 'wait'] }, team = ['al
   ])
   const battle = catalog.createBattle(a, b, {
     format: 'doubles',
-    fusion: true,
     timerConfig: { enabled: false },
     rngSeed: 201,
   })

@@ -347,7 +347,7 @@ const ledger = {
   Battle: {
     ctor: Battle,
     fields:
-      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion dualElements fusion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
+      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion dualElements combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
       'lookupMark lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
   },
@@ -651,7 +651,6 @@ function validateFusions(battle: Battle) {
     if (state === undefined && result.fusionData === undefined) continue
     const owner = result.owner
     if (
-      !battle.fusion ||
       !owner?.team.includes(result) ||
       !result.originalSpecies.battleOnly ||
       !state ||
@@ -712,7 +711,7 @@ function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['bound
       pair.slots[0] === pair.slots[1] ||
       pair.slots.some(pet =>
         pet === null
-          ? initial || !battle.fusion || !player.team.some(member => member.fusion)
+          ? initial || !player.team.some(member => member.fusion)
           : !player.team.includes(pet) || !pet.appeared,
       ) ||
       !pair.slots.includes(player.activePet) ||
@@ -893,7 +892,12 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
           player.turnActions = catalog.resolveActions(ids)
         })
       }
-      if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
+      if (node.kind === 'Battle') {
+        if (fields.individualValueMax === undefined) fields.individualValueMax = 31
+        if (fields.fusion !== undefined && typeof fields.fusion !== 'boolean')
+          throw new Error('Invalid snapshot mechanic')
+        delete fields.fusion
+      }
       if (node.kind === 'BaseStatLevelMark') {
         // The wire field predates the typed accessor.
         const { initialLevel, ...base } = fields
@@ -993,10 +997,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       cleanupPromise: undefined,
       messageCallbacks: [],
     })
-    for (const key of ['dualElements', 'fusion'] as const) {
-      if (battle[key] === undefined) set(battle, { [key]: false })
-      if (typeof battle[key] !== 'boolean') throw new Error('Invalid snapshot mechanic')
-    }
+    if (battle.dualElements === undefined) set(battle, { dualElements: false })
+    if (typeof battle.dualElements !== 'boolean') throw new Error('Invalid snapshot mechanic')
     validateFusions(battle)
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
@@ -1374,6 +1376,7 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         ...spec.fields.split(' '),
         ...(node.kind === 'Battle'
           ? [
+              'fusion', // Legacy battle flag, ignored on restore.
               'rngState',
               'decisionRngState',
               'timerConfig',
@@ -1406,7 +1409,6 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('dualElements')
-        optional.add('fusion')
         optional.add('individualValueMax')
         optional.add('eventSequence')
         const sequence = node.fields.eventSequence

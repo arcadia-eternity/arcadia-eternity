@@ -110,7 +110,7 @@ export interface SeparationRequest {
 /** Effects select the exact instance. Never substitute another teammate of the same species. */
 export function fusionPartner(actor: Pet, partner: unknown): Pet | undefined {
   const owner = actor.owner
-  if (!owner?.battle?.fusion || !actor.isActive() || !(partner instanceof Pet) || actor === partner) return
+  if (!owner?.battle || !actor.isActive() || !(partner instanceof Pet) || actor === partner) return
   for (const pet of [actor, partner]) {
     if (
       pet.owner !== owner ||

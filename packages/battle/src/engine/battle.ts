@@ -98,7 +98,6 @@ export class Battle extends Context {
   public readonly selfStatusUsesOpponentEvasion: boolean
   public readonly baseEvasion: number
   public readonly dualElements: boolean
-  public readonly fusion: boolean
   public readonly combineMultihitPower: boolean
   public simultaneousSwitchSkills: boolean
   /** Cached seat-private options for this particular knockout window. */
@@ -195,7 +194,6 @@ export class Battle extends Context {
       selfStatusUsesOpponentEvasion?: boolean
       baseEvasion?: number
       dualElements?: boolean
-      fusion?: boolean
       combineMultihitPower?: boolean
       simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
@@ -226,7 +224,6 @@ export class Battle extends Context {
     if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
       throw new RangeError('Base evasion must be between 0 and 100')
     this.dualElements = options?.dualElements === true
-    this.fusion = options?.fusion === true
     this.combineMultihitPower = options?.combineMultihitPower === true
     this.simultaneousSwitchSkills = options?.format !== 'doubles' && (options?.simultaneousSwitchSkills ?? false)
     this.allowFaintSwitch = options?.format !== 'doubles' && (options?.allowFaintSwitch ?? true)
