@@ -20,7 +20,7 @@ export function campDreams(ctx: EventContext): EventOption[] {
     options.push({
       key: 'dream',
       label: '入梦 · ' + name,
-      detail: '「还惦记白天那只' + name + '呀？闭上眼睛，想想它的样子。」 · 替换下一场野战',
+      detail: '替换下一场野战',
       apply: c => ({
         ...c,
         run: { ...c.run, dream: { wins: run.wins, species: missed.species, source: missed.wins } },
@@ -76,7 +76,6 @@ export function campDreams(ctx: EventContext): EventOption[] {
   options.unshift({
     key: 'night',
     label: grass ? '跟' + guide.name + '去看看小小葵' : '跟' + guide.name + '去溪边看看',
-    detail: grass ? '小小葵的梦境' : '乌达的梦境',
     apply: c => c,
     next: {
       speaker: guide.species,

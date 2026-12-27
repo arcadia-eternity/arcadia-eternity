@@ -181,9 +181,9 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const choices = def.alternative(ctx)
       const name = ctx.world.name(site.species)
       const warning = guardianWarning(site.species)
-      const detail = [site.location, warning, '全队倒下则结束远征', '胜利后全队复活并回满体力，可招募' + name]
-        .filter(Boolean)
-        .join(' · ')
+      const danger = '全队倒下则结束远征'
+      const detail = [warning, danger].filter(Boolean).join(' · ')
+      const notice = (battle: number) => '第 ' + (battle + 1) + ' 战前可谢绝 · ' + danger
       const stage: Stage = {
         at,
         title: region === 'shadow' ? '影灵兽的试炼' : name + '的试炼',
@@ -198,7 +198,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const track: EventOption = {
         key: 'track',
         label: def.track,
-        detail: '第 ' + (at + 1) + ' 战前可谢绝 · ' + detail,
+        detail: notice(at),
         contract: { stages: [stage] },
         apply: c => (def.price ? { ...c, run: { ...c.run, nextRageCost: def.price } } : c),
       }
@@ -206,21 +206,19 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         track.detail += ' · 吉吉侦察本区'
         track.apply = c => scout(c, ctx.chapter)
       }
-      let text = detail
+      let text = hints[region]
       const decline: EventOption = { key: 'decline', label: '谢绝', apply: c => c }
       const wounded = run.team.filter(m => m.hp < 1).sort((a, b) => a.hp - b.hp)[0]
       if (region === 'grass') {
         text =
           '「哟呵呵呵！替我站了这么多回岗，今天就把主人留下的半册日志交给你。」夹页上画着一条近路，背面密密麻麻全是巡逻记号。'
-        text += '\n' + detail
         track.label = '沿近路去祭台'
-        track.detail = '第 ' + (at + 1) + ' 战前可谢绝'
         const later = ctx.openSlots.find(n => n > at)
         if (later !== undefined && (run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
           choices.push({
             key: 'patrol',
             label: '先走巡逻线',
-            detail: '侦察本区剩余野生遭遇 · 第 ' + (later + 1) + ' 战前可谢绝',
+            detail: '侦察本区 · ' + notice(later),
             contract: { stages: [{ ...stage, at: later }] },
             apply: c => scout(c, ctx.chapter),
           })
@@ -239,13 +237,13 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 {
                   key: 'ash',
                   label: '等炉火熄灭，沿灰烬走',
-                  detail: '不扣初怒 · 第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+                  detail: '不扣初怒 · ' + notice(later),
                   contract: { stages: [{ ...stage, at: later }] },
                   apply: c => c,
                 },
                 decline,
               ],
-              '可延后试炼，保留初怒' + (choices.length ? ' · 放弃本次改造' : ''),
+              choices.length ? '放弃本次改造' : undefined,
             ),
           )
       }
@@ -270,7 +268,6 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 ...choices,
                 decline,
               ],
-              '可借顺风立即挑战',
             ),
           )
       }
@@ -305,7 +302,6 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 '回应熟悉的招式声',
                 '门后传来练招的声音。「这段记忆不是我的。」梵拉让开一步。「是你的伙伴把它带进来的。」',
                 [...memories, track, decline],
-                '下一战初怒 −15 · 可同时回忆和预约试炼',
               ),
             )
         }
@@ -347,7 +343,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             ...track,
             key: 'late',
             label: '跟下一班驼队',
-            detail: '第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            detail: notice(later),
             contract: { stages: [{ ...stage, at: later }] },
           }
           choices.push(
@@ -356,7 +352,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
               '查阅驼队班次',
               '「头班驼队走得急。没准备好就等下一班。」',
               [track, delay, decline],
-              '可延后至第 ' + (later + 1) + ' 战' + (choices.length ? ' · 放弃改造' : ''),
+              choices.length ? '放弃本次改造' : undefined,
             ),
           )
         }
@@ -390,7 +386,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             ...track,
             key: 'reflect',
             label: '把镜面对准队伍，借出倒影',
-            detail: '下一战首发速度 +1 级 · 延后至第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            detail: '下一战首发速度 +1 级 · ' + notice(later),
             contract: {
               stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' }],
             },
@@ -454,8 +450,7 @@ const purgatory: RoadEvent = {
     const stop = schedule(world, run, run.path!)[0]
     const recruit = world.form(site.species, stop.level)
     const title = world.name(site.species)
-    const detail =
-      site.location + ' · ' + sinWarnings[site.location] + ' · 胜利招募 ' + world.name(recruit) + ' Lv.' + stop.level
+    const detail = site.location + ' · ' + sinWarnings[site.location]
     const stage: Stage = {
       at: run.wins,
       title,
@@ -471,7 +466,7 @@ const purgatory: RoadEvent = {
           {
             key: 'box',
             label: '打开暗黑魔盒',
-            detail: '本战迎战' + world.name(dark.species) + ' · 胜利获得普通扭蛋券',
+            detail: '立即对战',
             apply: c => c,
             contract: {
               stages: [
@@ -479,7 +474,7 @@ const purgatory: RoadEvent = {
                   at: run.wins,
                   title: '暗黑魔盒',
                   location: '地下黑市',
-                  detail: '胜利获得普通扭蛋券',
+                  detail: '暗黑魔盒',
                   roster: [dark.species],
                 },
               ],
@@ -513,7 +508,7 @@ const keeper: RoadEvent = {
     if (!sites.length) return
     const site = sites[rng.nextInt(0, sites.length - 1)]
     const name = world.name(site.species)
-    const detail = site.location + ' · 胜利招募' + name
+    const detail = site.location
     return {
       title: '能源之树的邀约',
       speaker: site.species,

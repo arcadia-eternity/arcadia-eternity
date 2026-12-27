@@ -27,9 +27,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       ...stage,
       objective,
       roster: foe ? [foe] : stage.roster,
-      detail: objective
-        ? stage.detail + ' · ' + rule + '额外获普通扭蛋券 ×1'
-        : rule + ' · ' + stage.detail + '及普通扭蛋券 ×1',
+      detail: rule,
     })
   }
   function named(member: NonNullable<typeof lead>, label: string): EventOption[] {
@@ -39,7 +37,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
         ...duel,
         key: 'lead-' + member.id,
         label: label + member.name + '首发',
-        detail: stage.detail + ' · 指定首发取胜额外获普通扭蛋券 ×1',
+        detail: undefined,
         apply: c => ({ ...c, run: moveMember(c.run, member.id) }),
       },
       pass,
@@ -57,17 +55,16 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
             {
               ...duel,
               label: '趁风停追上海葵',
-              detail: stage.detail + ' · 本战首发速度 +1 级',
+              detail: '本战首发速度 +1 级',
               apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
             },
             {
               key: 'roofs',
               label: '登上屋顶找花粉的来路',
-              detail: '侦察本区剩余野生遭遇 · 放弃招募',
+              detail: '侦察本区剩余野生遭遇',
               apply: c => scout(c, ctx.chapter),
             },
           ],
-          '查找喷嚏的起因',
         ),
         pass,
       ]
@@ -83,7 +80,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
           ...second.contract!.stages[0],
           at: later,
           optional: true,
-          detail: '第 ' + (later + 1) + ' 战再迎战' + world.name(second.key) + ' · ' + second.detail,
+          detail: '第二场的对手是' + world.name(second.key) + '。',
         })
       })
       return [
@@ -94,7 +91,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
           '签下两场比赛',
           '裁判把两张名牌递过来。「先挑对手。第二场开赛前，我会再问你一次。」',
           [...legs, pass],
-          '两次招募机会 · 第二场可谢绝',
+          '第二场可谢绝',
         ),
         pass,
       ]
@@ -122,20 +119,20 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
             return {
               ...race,
               label: '电光起跑 · 兰博',
-              detail: '本战初怒 +30（不叠加） · ' + race.detail,
+              detail: '本战初怒 +30（不叠加）',
               apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
             }
           case 'pet_shajie':
             return accept(race.key, '守住沙圈 · 沙捷', {
               ...rivalStage,
               objective: { kind: 'retreat', turns: 4 },
-              detail: '撑过 4 回合或取胜即可招募沙捷',
+              detail: '撑过 4 回合或取胜',
             })
           case 'pet_lafa':
             return accept(race.key, '追风竞速 · 拉法', {
               ...rivalStage,
               objective: { kind: 'limit', turns: 6 },
-              detail: '6 回合内取胜招募拉法',
+              detail: '6 回合内取胜',
             })
           default:
             return { ...race, label: '水上自由赛 · 玛莎' }
@@ -146,22 +143,16 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
     case 'pet_safu':
       return [
         duel,
-        page(
-          'rules',
-          '翻到请柬背面',
-          '「红印趁钟声未停取胜。黑印只管守住门口，钟响就算过关。」',
-          [
-            wager('按下红印', '4 回合内取胜', { kind: 'limit', turns: 4 }),
-            accept('black', '按下黑印', {
-              ...stage,
-              roster: [duel.key, duel.key],
-              objective: { kind: 'retreat', turns: 4 },
-              detail: '面对两名守卫，撑过 4 回合或取胜即可招募',
-            }),
-            pass,
-          ],
-          '选择限时战或守门战',
-        ),
+        page('rules', '翻到请柬背面', '「红印趁钟声未停取胜。黑印只管守住门口，钟响就算过关。」', [
+          wager('按下红印', '4 回合内取胜', { kind: 'limit', turns: 4 }),
+          accept('black', '按下黑印', {
+            ...stage,
+            roster: [duel.key, duel.key],
+            objective: { kind: 'retreat', turns: 4 },
+            detail: '面对两名守卫，撑过 4 回合或取胜',
+          }),
+          pass,
+        ]),
         pass,
       ]
     case 'pet_pade':

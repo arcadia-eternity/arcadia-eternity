@@ -28,13 +28,12 @@ const prophecy: RoadEvent = {
     const restore: EventOption = {
       key: 'restore',
       label: '留下「治好我的身体」',
-      detail: '下一区可选草目试炼 · 或为一名伤员恢复 50% 体力',
+      detail: '下一区可去草目',
       apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'prophecy', chapter: ctx.chapter + 1 } } }),
     }
     const trade: EventOption = {
       key: 'trade',
-      label: '用残页换一张扭蛋券',
-      detail: '普通扭蛋券 ×1',
+      label: '用残页换一张普通扭蛋券',
       apply: c => ({
         ...c,
         profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
@@ -54,13 +53,12 @@ const prophecy: RoadEvent = {
             {
               key: 'power',
               label: '拓下「给我力量」',
-              detail: '下一区可选草目试炼 · 或使下一战初怒 +30（不叠加）',
+              detail: '下一区可去草目',
               apply: c => note(restore.apply(c), 'prophecy-power'),
             },
             trade,
             pass,
           ],
-          '另一行可换取初怒，仍可前往草目',
         ),
         trade,
         pass,
@@ -86,13 +84,11 @@ const prophecyArrival: RoadEvent = {
     const canTrack =
       ctx.chapter >= firstTrialChapter && grass && site?.species === guardianSpecies && at !== undefined && !claimed
     if (canTrack) {
-      const detail = [guardianWarning(guardianSpecies), '全队倒下则结束远征', '胜利后全队复活并回满体力，可招募目灵兽']
-        .filter(Boolean)
-        .join(' · ')
+      const detail = [guardianWarning(guardianSpecies), '全队倒下则结束远征'].filter(Boolean).join(' · ')
       choices.push({
         key: 'track',
         label: '把残页嵌回目灵祭台',
-        detail: '第 ' + (at + 1) + ' 战前可谢绝 · ' + detail,
+        detail: '第 ' + (at + 1) + ' 战前可谢绝 · 全队倒下则结束远征',
         apply: c => c,
         contract: {
           once: 'trace-grass',
@@ -170,7 +166,8 @@ const determination: RoadEvent = {
       challenge: true,
       recruit: 'pet_ailixisi',
       objective: { kind: 'limit', turns: 10 },
-      detail: '10 回合内取胜招募艾丽希斯',
+      detail: '艾丽希斯张开双翼，湖水再次涨了起来。',
+      acceptDetail: '10 回合内取胜',
     }
     const first: Stage = {
       at: slots[0],
@@ -188,7 +185,8 @@ const determination: RoadEvent = {
       {
         ...final,
         objective: { kind: 'limit', turns: 15 },
-        detail: '「又——回来——好。」15 回合内取胜招募艾丽希斯',
+        detail: '「又——回来——好。」',
+        acceptDetail: '15 回合内取胜',
       },
     )
     return {
@@ -202,7 +200,6 @@ const determination: RoadEvent = {
           '扶起岸边的小赛尔',
           '「你再去一次，我就跟上。」他把手伸给你。艾丽希斯收起翅膀，湖水退下去一截。「等——你们——」',
           [insist, challenge, pass],
-          '初试坚持更久，终试多给 5 回合',
         ),
         pass,
       ],
@@ -236,7 +233,7 @@ const champions: RoadEvent = {
       title: world.name(hammer),
       roster: [hammer],
       recruit: 'pet_mogu',
-      detail: '再胜巨锤莫古，招募莫古',
+      detail: '击败巨锤莫古',
     }
     // Never push a trainer or a reserved encounter out of the way.
     const partner =
@@ -247,7 +244,7 @@ const champions: RoadEvent = {
             title: '三八双雄',
             roster: [bird, hammer],
             recruit: 'pet_mogu',
-            detail: '一场内依次击败沙皇鸟、巨锤莫古，招募莫古',
+            detail: '一战中依次击败两名对手',
           })
     const options: EventOption[] = [partner]
     const emblem = content.rewards.items.find(item => item.id === 'emblem')
@@ -269,10 +266,10 @@ const champions: RoadEvent = {
           {
             ...first,
             at: slots[1],
-            detail:
-              '第 ' + (slots[1] + 1) + ' 战击败沙皇鸟，为' + recipient.name + '装备纹章；不再适配时改发普通扭蛋券 ×1',
+            detail: '击败沙皇鸟',
           },
         ),
+        detail: '两战 · 首战撑过 3 回合或取胜 · ' + recipient.name,
         emblem: mark,
         apply: c => note(c, 'champion-mark/' + target),
       })
@@ -285,7 +282,7 @@ const champions: RoadEvent = {
         accept('relay', '让' + veteran.name + '带路，直奔牢门', {
           ...last,
           objective: { kind: 'protect', member: veteran.id },
-          detail: '只战巨锤莫古 · ' + veteran.name + '存活至胜利可招募莫古',
+          detail: '只战巨锤莫古 · ' + veteran.name + '存活至胜利',
         }),
       )
     return {
@@ -329,7 +326,7 @@ const dawn: RoadEvent = {
         {
           key: 'read',
           label: '看他如何熬过第七夜',
-          detail: '登记撒旦异闻 · 优质扭蛋券 ×1',
+          detail: '优质扭蛋券 ×1',
           apply(c) {
             const next = remember(c, 'pet_sadan', note)
             return {
@@ -341,7 +338,7 @@ const dawn: RoadEvent = {
         {
           key: 'shadow',
           label: '沿他的影子看清前路',
-          detail: '登记撒旦异闻 · 侦察本区剩余野生遭遇 · 下一战初怒 +30（不叠加）',
+          detail: '侦察本区 · 下一战初怒 +30（不叠加）',
           apply(c) {
             const next = scout(remember(c, 'pet_sadan', note), ctx.chapter)
             return { ...next, run: { ...next.run, nextRage: 30 } }
@@ -376,7 +373,7 @@ const bait: RoadEvent = {
         {
           key: 'take',
           label: '挂上金粉饵',
-          detail: '经过赤链山脉后收画 · 登记米咔异闻',
+          detail: '赤链山脉收竿',
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), baitFlag] },
@@ -453,7 +450,6 @@ const imperialBlade: RoadEvent = {
     if (current.run.path!.includes(other)) return
     const [rough] = upgrade(ctx)
     const forge = other === 'fire' ? '火幻的熔炉' : '地月的锻台'
-    const finish = bladeFinish(other)
     return {
       title: '帝王之剑 · 第一块矿料',
       text:
@@ -466,7 +462,6 @@ const imperialBlade: RoadEvent = {
         {
           key: 'take',
           label: '保留整块矿料',
-          detail: '抵达' + forge + '后为适用招式选择火种或' + finish.name,
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), bladeMaterial + '/' + other] },
@@ -563,7 +558,7 @@ const yiteTrail: RoadEvent = {
       {
         key: 'collar',
         label: '摘下项圈，送伊特离开',
-        detail: '登记伊特异闻 · 日后实验室可为适配队员找回初始形态',
+        detail: '解锁形态还原',
         apply: c => remember(c, 'pet_yite', yiteMemory),
       },
     ]
@@ -580,7 +575,6 @@ const yiteTrail: RoadEvent = {
         '沿碎钻追到地铁站',
         '暗伊特把项圈推过去。「跟哥哥回博士那儿去。」伊特往你身后缩了缩。「我不想再泡进那个大水缸了。醒来以后，连昨天都不记得。」',
         [...records, ...choices, pass],
-        '听伊特说完，再决定去留',
       ),
     )
     return {

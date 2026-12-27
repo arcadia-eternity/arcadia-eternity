@@ -596,7 +596,7 @@ export const guestStories: RoadEvent = {
         roster: story.squad ? Array<string>(6).fill(story.squad) : [story.foe ?? species],
         recruit: species,
       }
-      if (kind === 'duel') return accept(species, label, { ...stage, detail: '胜利后招募' + name })
+      if (kind === 'duel') return accept(species, label, { ...stage, detail: label })
       return wildGuest(ctx, species, title, location, label, at, story.fixedForm)
     })
     const [guest] = options
@@ -609,7 +609,7 @@ export const guestStories: RoadEvent = {
         return branch({
           ...practice,
           key: 'practice',
-          detail: '领取普通胶囊 ×' + amount + ' · 改为捕捉战，胜后不保证招募',
+          detail: '普通胶囊 ×' + amount + ' · 捕捉战',
           apply: c => ({
             ...c,
             run: { ...c.run, capsules: { ...c.run.capsules, regular: c.run.capsules.regular + amount } },
@@ -628,7 +628,6 @@ export const guestStories: RoadEvent = {
             { ...guest, label: '追进古斯的梦里' },
             ...(wounded ? [tend('rest', '让同伴在叶子下补一觉')] : [follow('trail', '记下荆棘间的小路')]),
           ],
-          '看清荆棘下藏着什么，再决定是否捕捉',
         ),
       )
     if (guest.key === 'pet_hema') {
@@ -655,12 +654,8 @@ export const guestStories: RoadEvent = {
             ...delayed.contract!.stages[0],
             optional: true,
             title: barrel ? '空了一半的果汁桶' : '第四条街的脚步',
-            detail:
-              (barrel ? '桶盖终于被顶开了。' : '南瓜灯熄了，脚步还在。') +
-              delayed.detail +
-              ' · 第 ' +
-              (later + 1) +
-              ' 战可谢绝',
+            detail: barrel ? '桶盖终于被顶开了。' : '南瓜灯熄了，脚步还在。',
+            acceptDetail: delayed.detail,
           }),
         )
       }
@@ -669,7 +664,7 @@ export const guestStories: RoadEvent = {
       return branch({
         key: 'portrait',
         label: '松线等金鱼小米跃出水面',
-        detail: '收下纪念画，登记米咔异闻 · 放弃捕捉',
+        detail: '放弃捕捉',
         apply: c => remember(c, 'pet_mika', '赤链山脉 · 金鱼小米与劳动节米咔'),
       })
     }
@@ -684,7 +679,7 @@ export const guestStories: RoadEvent = {
       const feed = join(ctx, guest.key, source(story), 'feed', '留一袋干粮给米米', location)
       return branch({
         ...feed,
-        detail: feed.detail + ' · 下一战初怒 −15',
+        detail: '下一战初怒 −15',
         apply: c => {
           const next = feed.apply(c)
           return { ...next, run: { ...next.run, nextRageCost: 15 } }
@@ -693,21 +688,15 @@ export const guestStories: RoadEvent = {
     }
     if (guest.key === 'pet_moumou' && run.capsules.regular < 99)
       return branch(
-        page(
-          'circle',
-          '再等一圈',
-          '第四圈只转了一半。浮标突然逆着水流往岸边跑，线另一头还缠着一个胶囊袋。',
-          [
-            { ...guest, label: '松开袋口，收线捕捉' },
-            {
-              key: 'bag',
-              label: '剪线捞起胶囊袋',
-              detail: '普通胶囊 ×' + Math.min(99 - run.capsules.regular, capsuleSupply.regular.amount) + ' · 放弃捕捉',
-              apply: c => addCapsules(c, 'regular'),
-            },
-          ],
-          '看清水下的东西再收线',
-        ),
+        page('circle', '再等一圈', '第四圈只转了一半。浮标突然逆着水流往岸边跑，线另一头还缠着一个胶囊袋。', [
+          { ...guest, label: '松开袋口，收线捕捉' },
+          {
+            key: 'bag',
+            label: '剪线捞起胶囊袋',
+            detail: '普通胶囊 ×' + Math.min(99 - run.capsules.regular, capsuleSupply.regular.amount) + ' · 放弃捕捉',
+            apply: c => addCapsules(c, 'regular'),
+          },
+        ]),
       )
     if (guest.key === 'pet_xiuxiu_344') return branch(follow('thread', '不碰绒球，沿彩线找巢'))
     if (guest.key === 'pet_yide' && content.forSpecies('pet_yite')) {
@@ -731,7 +720,7 @@ export const guestStories: RoadEvent = {
       const correct: EventOption = {
         ...guest,
         label: moon ? '一弯月亮' : '一根胡萝卜',
-        detail: '猜中同行并侦察本区 · 猜错可补画',
+        detail: undefined,
         apply: c => scout(guest.apply(c), ctx.chapter),
       }
       const retry = page(
@@ -743,11 +732,10 @@ export const guestStories: RoadEvent = {
           {
             key: 'sketch',
             label: '请它画下沿途足迹',
-            detail: '侦察本区剩余野生遭遇 · 放弃招募',
+            detail: '侦察本区剩余野生遭遇',
             apply: c => scout(c, ctx.chapter),
           },
         ],
-        correct.detail,
       )
       return { ...base, text: clue, options: moon ? [correct, retry, pass] : [retry, correct, pass] }
     }
@@ -783,7 +771,7 @@ export const guestStories: RoadEvent = {
           ? (secondMoon ? '月面！' : '云面！') + '云缝里透出一束月光，照亮了券上的一串小脚印。「喂，别抄近路！」'
           : (secondMoon ? '又是月面。' : '又是云面。') + '骰子滚回起点。暗月兔叼起扭蛋券，一头钻进了影子里。',
         [both ? double : { ...pass, label: '收起骰子，继续赶路' }],
-        '50% 加速捕捉战并获得普通扭蛋券 ×1 · 50% 空手离开',
+        '有一半机会失去赌注',
       )
       return {
         ...base,
@@ -798,7 +786,6 @@ export const guestStories: RoadEvent = {
               ? '月面朝上，脚印亮了起来。暗月兔把券往前推了推。「再掷出云面，它也归你。又是月面，我可就跑啦！」'
               : '云面朝上，扭蛋券飘进你手里。「再掷出月面，我就带你走近路。又是云面，券得还我！」',
             [moon ? bonus : ticket, again],
-            '月面 50% · 捕捉战首发速度 +1 级 / 云面 50% · 只拿普通扭蛋券 ×1',
           ),
           pass,
         ],
@@ -810,21 +797,15 @@ export const guestStories: RoadEvent = {
         text,
         options: [
           guest,
-          page(
-            'wait',
-            '假装没看见',
-            '试管架后探出一颗脑袋。「换你躲了！脚步轻一点，趁我数到三之前跑出去！」',
-            [
-              { ...guest, label: '带嘟嘟一起找' },
-              {
-                key: 'seek',
-                label: '踮脚溜出实验室',
-                detail: '下一战首发速度 +1 级 · 放弃招募',
-                apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
-              },
-            ],
-            '听听嘟嘟的提议',
-          ),
+          page('wait', '假装没看见', '试管架后探出一颗脑袋。「换你躲了！脚步轻一点，趁我数到三之前跑出去！」', [
+            { ...guest, label: '带嘟嘟一起找' },
+            {
+              key: 'seek',
+              label: '踮脚溜出实验室',
+              detail: '下一战首发速度 +1 级',
+              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+            },
+          ]),
           pass,
         ],
       }
@@ -855,7 +836,7 @@ function wildGuest(
     wild: true,
     moves,
     recruitMoves: moves,
-    detail: ctx.world.name(target) + ' · 战中或战后可捕捉',
+    detail: '捕捉战',
   })
 }
 export function redBaitCatch(ctx: EventContext) {
@@ -886,7 +867,7 @@ export const fishingLesson: RoadEvent = {
         {
           key: 'complete',
           label: '钓起赤色小鱼留作鱼饵',
-          detail: '永久解锁火幻垂钓 · 可捕捉火花仔',
+          detail: '解锁火幻垂钓',
           apply: c => remember(c, fishingPartner, fishingTitle),
         },
         {

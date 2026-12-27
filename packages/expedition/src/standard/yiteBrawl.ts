@@ -127,7 +127,7 @@ export const yiteBrawl: RoadEvent = {
         {
           key: 'play',
           label: '抽签上场！',
-          detail: '随机伊特 Lv.60 · 3 对 3 · 胜得伊特奖章，落败无损失 · 不占战次',
+          detail: '随机伊特 Lv.60 · 3 对 3',
           apply: c => c,
         },
         { key: 'pass', label: '我就看看', apply: c => c },

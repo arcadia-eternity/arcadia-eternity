@@ -27,11 +27,11 @@ export function join(
   label: string,
   location = origin,
 ): EventOption {
-  const { content, current, world, region } = ctx
+  const { content, current, region } = ctx
   return {
     key,
     label,
-    detail: world.name(species) + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 可替换队员或仅收藏'),
+    detail: current.run.team.length === 6 ? '队伍已满，可替换队员或仅收藏' : undefined,
     apply: c => receiveGift(content, c, species, origin, { region, location }),
   }
 }
@@ -147,7 +147,7 @@ const diet: RoadEvent = {
         {
           key: 'race-' + m.id,
           label: m.name + ' · 冲过终点',
-          detail: '速度学习力 +' + gain + ' · 放弃招募',
+          detail: '速度学习力 +' + gain,
           apply: (c: Journey) =>
             remember(
               {
@@ -175,7 +175,7 @@ const diet: RoadEvent = {
                 '让队员领跑',
                 '「你们尽管冲！明天我就照这个速度练。」卡顿啾啾举起秒表。',
                 [...runners, leave],
-                '选一名队员提升速度学习力，卡顿啾啾留下训练',
+                '提升一名队员的速度学习力',
               ),
             ]
           : []),
@@ -196,7 +196,7 @@ const mirage: RoadEvent = {
       key: 'follow',
       label: '循着水迹追去',
       skill: 'skill_shuimaibo',
-      detail: '会水脉波的沙伊特 · 战中或战后可捕捉',
+      detail: '捕捉战',
       contract: {
         stages: [
           {
@@ -228,12 +228,11 @@ const mirage: RoadEvent = {
             {
               key: 'warn',
               label: '在岔路立块警示牌',
-              detail: '旅人标出本区剩余野生遭遇 · 放弃捕捉',
+              detail: '侦察本区 · 放弃捕捉',
               apply: c => scout(c, chapter),
             },
             { ...follow, label: '绕开蛇尾，追上沙伊特' },
           ],
-          '识破骗局后可换取路标或继续捕捉',
         ),
       ],
     }

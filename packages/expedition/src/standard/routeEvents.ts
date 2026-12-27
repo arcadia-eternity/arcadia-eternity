@@ -32,7 +32,7 @@ const iceMail: RoadEvent = {
     const rescue: EventOption = {
       key: 'rescue',
       label: '收好信和热源',
-      detail: '下次可去冰沁 · 首战 Lv.' + level + ' · 抵达后可把热源交给向导或伤员',
+      detail: '下次可去冰沁 · 首战 Lv.' + level,
       apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'ice', chapter: c.run.path!.length } } }),
     }
     const warm: EventOption[] = run.team
@@ -40,7 +40,7 @@ const iceMail: RoadEvent = {
       .map(m => ({
         key: 'warm-' + m.id,
         label: '现在把热源交给' + m.name,
-        detail: (m.hp ? '恢复 50% 体力' : '复活至 50% 体力') + ' · 保留冰沁航线，抵达后无热源',
+        detail: (m.hp ? '恢复 50% 体力' : '复活至 50% 体力') + ' · 消耗热源，保留航线',
         apply: c => {
           const next = note(rescue.apply(c), 'ice-heat-spent')
           return {
@@ -64,7 +64,6 @@ const iceMail: RoadEvent = {
                 '请洛水撒上夜明珠粉',
                 '「目……之……魂……冰封……」字迹一闪就消失了。洛水把石头塞回你手里。「这点热气只够救一个人。等到了北方，就没现在这么暖了。」',
                 [...warm, rescue, pass],
-                '显出求援信的字迹，可立即用热源救治一名队员',
               ),
             ]
           : []),
@@ -93,7 +92,7 @@ const iceArrival: RoadEvent = {
       rescue.push({
         key: 'guide',
         label: '把热源递给冻僵的向导',
-        detail: '向导带路，侦察本区 · 遇到冰封神殿时帮忙破冰',
+        detail: '侦察本区',
         apply: c => note(scout(c, ctx.chapter), 'ice-guide'),
       })
     return {
@@ -135,7 +134,7 @@ const traveller: RoadEvent = {
     const travel: EventOption = {
       key: 'travel',
       label: '答应带阿宝去草目',
-      detail: '下次选区可去草目 · 到访后可邀请阿宝同行',
+      detail: '下次选区可去草目',
       apply: c => ({ ...c, run: { ...c.run, routeErrand: { kind: 'traveller', chapter: c.run.path!.length } } }),
     }
     return {
@@ -157,7 +156,6 @@ const traveller: RoadEvent = {
             },
             travel,
           ],
-          '查看阿宝的河滩记录',
         ),
         pass,
       ],
@@ -188,7 +186,7 @@ const travellerArrival: RoadEvent = {
     const sale: EventOption = {
       key: 'sell',
       label: reached ? '把两枚挂件都卖给巴尔卡' : '平分样品的货款',
-      detail: '分得 ' + proceeds + ' 赛尔豆 · 阿宝独自旅行',
+      detail: '分得 ' + proceeds + ' 赛尔豆',
       apply: c => ({ ...c, run: { ...c.run, coins: c.run.coins + proceeds } }),
     }
     if (!reached)
@@ -228,7 +226,6 @@ const travellerArrival: RoadEvent = {
           '请巴尔卡试戴',
           '「这东西挂在我身上……不奇怪吗？」巴尔卡对着水面照了半天。「好吧，两个我都要。」阿宝悄悄问你：「那你那一枚呢？」',
           [sale, gift, invite],
-          '可卖掉两枚挂件，分得 300 赛尔豆',
         ),
       ],
     }

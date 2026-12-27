@@ -436,9 +436,9 @@ export function eventActions(
           {
             key: 'accept',
             label: content.events.find(def => def.id === invite.id)?.invitationLabel ?? '应战',
-            detail: invite.stage.acceptDetail ?? invite.stage.location,
+            detail: invite.stage.acceptDetail,
           },
-          { key: 'decline', label: '谢绝', detail: '沿原路前进' },
+          { key: 'decline', label: '谢绝' },
         ] as Omit<EventOption, 'apply' | 'contract' | 'next' | 'bookLineup'>[],
       }
     : encounter && {

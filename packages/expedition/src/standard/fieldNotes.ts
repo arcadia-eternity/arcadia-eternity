@@ -91,7 +91,6 @@ const reunion: RoadEvent = {
       {
         key: 'pollen',
         label: '让它们再多待一会儿',
-        detail: '传说遗物 · 花粉记号 · 每场战斗首次主动换宠时，换入的精灵恢复 15% 最大体力',
         apply: c => ({ ...c, run: content.rewards.grantRelic(c.run, 'pollen-mark') }),
       },
     ]
@@ -192,7 +191,7 @@ const starlight: RoadEvent = {
   id: 'starlight',
   timing: 'localMeeting',
   once: 'starlight',
-  offer({ camp, content, region, current, chapter }) {
+  offer({ camp, content, region }) {
     if (camp || region !== 'bug' || !content.forSpecies(ladybug)) return
     const record = '后花园 · 星小瓢把掉队的同伴接回瓢群，叶间的光点拼成了一幅星图。'
     return {
@@ -203,19 +202,11 @@ const starlight: RoadEvent = {
         {
           key: 'pollen',
           label: '循着花粉授粉',
-          detail:
-            current.run.wildDoubles && chapter < 5
-              ? '出口收取花蜜 · 可治疗队员、积攒怒气或引来野生精灵'
-              : '出口收取花蜜 · 治疗一名队员或为下一战积攒怒气',
           apply: c => ({ ...c, run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), pollen] } }),
         },
         {
           key: 'escort',
           label: '托起叶片，送它追上瓢群',
-          detail:
-            (current.profile.discoveries?.some(n => n.species === ladybug && n.source === record)
-              ? ''
-              : '登记星小瓢异闻 · ') + '出口跟随星光，下一战首发速度 +1 级',
           apply: c => note(remember(c, ladybug, record), 'starlight-escort'),
         },
         pass,
@@ -285,7 +276,7 @@ const bloom: RoadEvent = {
               {
                 key: 'nectar',
                 label: '把花蜜酿成出发前的甜饮',
-                detail: '下一战初怒 +30 · 不再分食',
+                detail: '下一战初怒 +30',
                 apply: (c: typeof current) => ({ ...c, run: { ...c.run, nextRage: 30 as const } }),
               },
             ]

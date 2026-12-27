@@ -67,7 +67,7 @@ const bounty: RoadEvent = {
         recruit: species,
         recruitHidden: move,
         recruitMoves: gift || undefined,
-        detail: '战胜后招募' + name + (move ? ' · 解锁隐技' : ''),
+        detail: '邀请' + name + '同行',
       }),
       skill: move,
     })
@@ -88,7 +88,6 @@ const bounty: RoadEvent = {
             ...options,
             pass,
           ],
-          '辨认信号，可放弃战斗换取侦察',
         ),
       )
     return {
@@ -149,7 +148,7 @@ const kirin: RoadEvent = {
           location: '赏金猎人营地',
           roster: [target],
           recruit: 'pet_yuandan',
-          detail: '对战' + world.name(target) + '时用出' + names + '两种属性的招式，胜后招募元蛋',
+          detail: '对战' + world.name(target) + '时用出' + names + '两种属性的招式并取胜',
           objective: { kind: 'elements', elements },
         }),
         pass,

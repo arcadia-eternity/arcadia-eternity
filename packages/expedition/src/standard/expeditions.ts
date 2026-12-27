@@ -18,10 +18,13 @@ export function storySlots({ openSlots, rng }: EventContext) {
 }
 
 export function accept(key: string, label: string, ...stages: Stage[]): EventOption {
+  const [first] = stages
+  // Later dialogue belongs to its own invitation.
+  const detail = first.optional ? '第 ' + (first.at + 1) + ' 战前可谢绝' : first.detail
   return {
     key,
     label,
-    detail: stages.map(s => (s.optional ? '可选 · ' : '') + s.detail).join(' → '),
+    detail: detail === label ? undefined : detail,
     apply: keep,
     contract: { stages },
   }
@@ -60,14 +63,14 @@ const grass: RoadEvent = {
         optional: true,
         roster: ['pet_qingfeng'],
         recruit: 'pet_qingfeng',
-        detail: '蜂蛹认出了车头的铃声。循声追击巴卢特，胜后招募青蜂',
+        detail: '蜂蛹认出了车头的铃声。巴卢特还没走远。',
       })
     const uniform: EventOption[] = []
     if (knows(ctx.current.run, 'uniform')) {
-      const release = join(ctx, 'pet_fengyong', '信奉广场 · 囚车', 'free', '穿制服改名册，免战救出蜂蛹')
+      const release = join(ctx, 'pet_fengyong', '信奉广场 · 囚车', 'free', '穿上制服，改写名册')
       uniform.push({
         ...release,
-        detail: release.detail + ' · 消耗制服',
+        detail: '消耗制服',
         apply(c) {
           const next = release.apply(c)
           return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== 'uniform') } }
@@ -83,7 +86,7 @@ const grass: RoadEvent = {
         {
           key: 'pass',
           label: '跟车找到岗哨',
-          detail: '侦察本区 · 记住水源之心的押运记号',
+          detail: '侦察本区',
           apply: (c: Journey) => note(scout(c, ctx.chapter), 'convoy'),
         },
       ],
@@ -112,14 +115,14 @@ const water: RoadEvent = {
           title: '帝国士官',
           roster: ['pet_batu'],
           recruit: 'pet_xiaoba',
-          detail: '击败巴图，救出小巴',
+          detail: '迎战巴图',
         }),
         accept('upstream', '突袭上游', {
           ...stop,
           title: '缇娜',
           roster: ['pet_zidian'],
           recruit: 'pet_azi',
-          detail: '击败紫电，救出阿紫',
+          detail: '迎战紫电',
         }),
         pass,
       ].map((o: EventOption) => {
@@ -141,7 +144,7 @@ function rayDuel(at: number): Stage {
     location: '时镜之岛',
     roster: ['pet_leiyi'],
     recruit: 'pet_leiyi',
-    detail: '与雷伊切磋，取胜后同行',
+    detail: '与雷伊切磋',
   }
 }
 const thunder: RoadEvent = {
@@ -164,13 +167,13 @@ const thunder: RoadEvent = {
         location: region === 'bug' ? '虫穴地牢' : '时镜之岛',
         roster: ['pet_zhongjiadujiao', 'pet_batu'],
         recruit: 'pet_dayandujiao',
-        detail: '挡住重甲独角和巴图 3 回合，带走大眼独角',
+        detail: '撑过 3 回合或取胜',
         objective: { kind: 'retreat', turns: 3 },
       },
     ]
     if (openSlots.length > 1) {
       const duel = rayDuel(openSlots[1])
-      stages.push({ ...duel, optional: true, detail: '第 ' + (duel.at + 1) + ' 战' + duel.detail })
+      stages.push({ ...duel, optional: true })
     }
     const escape = accept('escape', '掩护大眼独角撤离', ...stages)
     const options = [escape]
@@ -182,9 +185,9 @@ const thunder: RoadEvent = {
         {
           ...stages[0],
           objective: undefined,
-          detail: '击败重甲独角和巴图，救出大眼独角',
+          detail: '击败两名卫兵',
         },
-        { ...rayDuel(next), optional: true, detail: '紧接下一战挑战雷伊，取胜后同行' },
+        { ...rayDuel(next), optional: true, detail: '雷伊在前方等你。' },
       )
       options.push(
         page(
@@ -192,7 +195,6 @@ const thunder: RoadEvent = {
           '顺着独角咬住的电线看去',
           '巴蒂：「电线另一头接着召唤器！把它砸了，雷伊就自由了。可卫兵都守在那儿……」',
           [rush, escape, pass],
-          '击败全部卫兵，可在下一战挑战雷伊',
         ),
       )
     }
@@ -219,7 +221,7 @@ const ray: RoadEvent = {
         ...duel,
         key: 'rush',
         label: '趁闪电亮起抢跑',
-        detail: '本战首发速度 +1 级，初怒 −15 · 取胜后雷伊同行',
+        detail: '本战首发速度 +1 级 · 初怒 −15',
         apply: c => ({ ...c, run: { ...c.run, tailwind: true, nextRageCost: 15 } }),
       })
     return {
@@ -244,7 +246,7 @@ const kaiser: RoadEvent = {
       location: '蛮神战场',
       roster: ['pet_kaisa'],
       recruit: 'pet_kaisa',
-      detail: '战胜凯萨后同行',
+      detail: '自行安排首发',
     })
     const options = [duel]
     const target = run.team.find(m => m.hp > 0 && m.id !== openingMember(run)?.id)
@@ -253,7 +255,7 @@ const kaiser: RoadEvent = {
         ...duel,
         key: 'lead-' + target.id,
         label: '让' + target.name + '首发',
-        detail: '以指定首发取胜额外获得普通扭蛋券 ×1 · 凯萨同行',
+        detail: undefined,
         apply: c => ({ ...c, run: moveMember(c.run, target.id) }),
       })
     return {
@@ -303,7 +305,7 @@ export const invasion: RoadEvent = {
       title: target[0],
       location: '微光湖畔',
       roster: [target[1]],
-      detail: '击败' + target[0] + '，获扭蛋券 ×1',
+      detail: '迎战' + target[0],
     }
     const chase: Stage = {
       at: openSlots[1],
@@ -317,7 +319,7 @@ export const invasion: RoadEvent = {
       optional: true,
       // PetConfig dictionary 2561 identifies the apparition as the guide.
       detail: '树根下伸出一只手。「叫我引路者就好。」你低头一看，自己的影子已经牵住了它。',
-      acceptDetail: '影灵兽受击时会生成影钩 · 战胜后可招募',
+      acceptDetail: '影灵兽受击时会生成影钩',
     }
     const pursue = accept('rescue', '循影救援', rescue, chase)
     const sever = accept('sever', '斩断影线，只救湖畔', rescue)
@@ -340,7 +342,6 @@ export const invasion: RoadEvent = {
             },
             pursue,
           ],
-          '选择是否切断追踪线索',
         ),
         pass,
       ],
@@ -392,12 +393,13 @@ const ingvar: RoadEvent = {
         location: gate.name,
         roster: [...gate.roster],
         recruit: gate.recruits[0],
-        detail: gate.roster.map(world.name).join('、') + ' · 胜后招募' + gate.recruits.map(world.name).join('、'),
+        detail: gate.roster.map(world.name).join('、'),
       }
       if (gate.name !== '双子之门') return accept(key, gate.name, stage)
       const fight: EventOption = {
         key: 'fight',
         label: '双打出战',
+        detail: '无替补',
         lineup: { limit: 2, starters: 2 },
         bookLineup: ([first, second]) => ({
           stages: [
@@ -413,12 +415,12 @@ const ingvar: RoadEvent = {
       return {
         key: 'twins',
         label: gate.name,
-        detail: '限两只双打 · ' + stage.detail,
+        detail: '双打 · 限两只',
         apply: keep,
         next: {
           title: gate.name,
           cast: gate.roster,
-          text: '卡罗特和卡特罗各按住一扇门。「挑两只精灵，跟我们打一场！」\n双打无替补。战败后体力不变，远征继续。',
+          text: '卡罗特和卡特罗各按住一扇门。「挑两只精灵，跟我们打一场！」',
           options: [fight, { key: 'back', label: '重选门印', returnToRoot: true, apply: keep }],
         },
       }
@@ -449,7 +451,7 @@ const melody: RoadEvent = {
           location: '目灵祭台',
           roster: ['pet_xiaoemo'],
           recruit: 'pet_lilumu',
-          detail: singer.name + '首发并存活至击败小恶魔，可招募利路姆',
+          detail: singer.name + '首发并存活至胜利',
           objective: { kind: 'protect', member: singer.id },
         }),
         apply: c => ({ ...c, run: moveMember(c.run, singer.id) }),

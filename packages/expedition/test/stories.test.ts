@@ -1210,6 +1210,10 @@ it.each([
     c.run.wins = openSlots(game.world!, c.run, 2)[0]
     const start = roadWindow(game, c, 'guest-stories')
     if (start.event?.title !== title) continue
+    if (choice === 'redraw') {
+      // Neither answer should hint at which one starts another dialogue.
+      for (const answer of start.event.options.slice(0, 2)) expect(answer.detail).toBeUndefined()
+    }
     start.actions.execute(start.choose(choice))
     const middle = start.actions.checkpoint.state
     const restored = journey(
@@ -2026,6 +2030,9 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
     s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
     inRegion('thunder-rescue', 'bug'),
   )
+  const choices = roadWindow(game, c).event!.options
+  expect(choices.find(o => o.key === 'escape')?.detail).toBe('撑过 3 回合或取胜')
+  expect(choices.find(o => o.key === 'wire')!.detail).toBeUndefined()
   const wire = choose(c, 'wire')
   expect(wire.run.contract).toBeUndefined()
   expect(choose(wire, 'escape').run.contract?.stages[0].objective).toEqual({ kind: 'retreat', turns: 3 })
@@ -2037,6 +2044,7 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
   market.actions.execute(market.pass())
   const duel = reload(market.actions.checkpoint.state)
   expect(duel.run.team.at(-1)?.species).toBe('pet_dayandujiao')
+  expect(roadWindow(game, duel).event?.text).toContain('雷伊')
   expect(choose(duel, 'decline').run.contract).toBeUndefined()
   expect(choose(duel, 'accept').run.phase).toMatchObject({
     kind: 'battle',
