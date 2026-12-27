@@ -10,7 +10,7 @@ defineProps<{ expedition?: boolean }>()
 const toy = import.meta.env.MODE === 'expedition-toy'
 const dialog = ref<HTMLDialogElement>()
 const visible = ref(false)
-const selected = ref(webPaymentCodes[0])
+const selected = ref(toy ? undefined : webPaymentCodes[0])
 const base = import.meta.env.BASE_URL
 function open() {
   visible.value = true
@@ -58,7 +58,12 @@ function open() {
               :download="selected.file"
               :aria-label="'保存' + selected.label + '收款码'"
             >
-              <img :key="selected.file" :src="base + 'support/' + selected.file" :alt="selected.label + '收款码'" />
+              <img
+                :key="selected.file"
+                :src="base + 'support/' + selected.file"
+                :alt="selected.label + '收款码'"
+                :style="selected.frame"
+              />
             </a>
           </template>
         </div>
@@ -220,17 +225,7 @@ ul {
 .payment-card img {
   display: block;
   width: 100%;
-}
-/* Frame the QR and payee on each poster. Saving still returns the complete original. */
-.payment-card[download='alipay.jpg'] img {
-  width: 160%;
   max-width: none;
-  margin: -58% -30% -80%;
-}
-.payment-card[download='wechat.jpg'] img {
-  width: 150%;
-  max-width: none;
-  margin: -33% -25% -59%;
 }
 @media (min-width: 480px) and (max-height: 510px) {
   .support-dialog {

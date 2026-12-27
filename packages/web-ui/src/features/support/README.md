@@ -4,5 +4,6 @@
 
 在 [support.ts](./support.ts) 分别启用赞助渠道。
 
-- 网页版在 `packages/web-ui/public/support/` 保存支付宝和微信支付原图。点击收款码可下载原图。更换海报时检查 [SupportButton.vue](./SupportButton.vue) 中对应的显示范围，确认二维码、白边和收款人完整可见。Toy 构建不复制 public 目录。桌面客户端只展示名单。
+- 网页版在 `packages/web-ui/public/support/` 保存支付宝和微信支付原图。点击收款码可下载原图。更换海报时检查 `webPaymentCodes` 里的 `frame`，确认二维码、白边和收款人完整可见。桌面客户端只展示名单。
+- Toy 只使用 B 站充电 SDK，不放站外直链、账本链接或收款码。同步到名单的内容仅限昵称。
 - B 站开通包月充电后，把 `toyChargeMinPrice` 设为实际档位的整数分值。留空使用 `null`。玩家点击后才会打开 B 站收银台，打开面板不等于完成付款。名单仍由维护者手动更新。
