@@ -1,3 +1,4 @@
+import { verifyKnights } from './verify-expedition-knights'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import assert from 'node:assert/strict'
@@ -364,7 +365,9 @@ export function verifyInvitations(content: ExpeditionContent) {
   verifySharedPurgatoryProgress(content, restored)
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
-  return new Set([...seen].map(id => content.forSpecies(id)!.id))
+  const families = verifyKnights(content, restored)
+  for (const id of seen) families.add(content.forSpecies(id)!.id)
+  return families
 }
 
 // Find both orders on legal paths, then carry the actual choice and save

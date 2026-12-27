@@ -68,10 +68,14 @@ function fighter({
   return structuredClone(fields)
 }
 
-// Use the same order for setup and settlement. The guest
-// occupies the second field position without ever joining the saved party.
+// Use the same order for setup and settlement. Only borrowed guests take an extra slot.
 function friendlyTeam(run: Run, encounter: Encounter) {
-  if (!encounter.ally) return encounter.loaners
+  if (!encounter.ally && !encounter.lineup) return encounter.loaners
+  if (encounter.ally && encounter.allyRole === 'partner') {
+    const lead = openingMember(run)
+    if (!lead) throw Error('No survivors')
+    return [lead, encounter.ally]
+  }
   const { lineup } = encounter
   const [lead, ...reserves] = lineup
     ? lineup.map(id => {
@@ -81,7 +85,7 @@ function friendlyTeam(run: Run, encounter: Encounter) {
       })
     : run.team.filter(m => m.hp > 0).slice(0, legacyEscortLimit)
   if (!lead) throw Error('No survivors')
-  return [lead, encounter.ally, ...reserves]
+  return encounter.ally ? [lead, encounter.ally, ...reserves] : [lead, ...reserves]
 }
 
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
@@ -93,21 +97,26 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     const player = identity(key, 'player')
     const opponent = identity(key, 'rival')
     const ally = encounter.ally
-    const benefits = ally && content?.rewards.benefits(run)
+    const autonomous = ally && encounter.allyRole !== 'partner'
+    const doubles = !!(ally || encounter.lineup)
+    const benefits = doubles && content?.rewards.benefits(run)
     return {
       players: [
         { id: player, name: '远征队', team: participants.map(fighter) },
         { id: opponent, name: encounter.id, team: encounter.enemies.map(fighter) },
       ],
-      ...(ally && { alliedPet: ally.id }),
+      ...(autonomous && { alliedPet: ally.id }),
       controllers: { [opponent]: 'offensive' },
       options: {
         rngSeed: identity(key, 'friendly'),
         timerConfig: { enabled: false },
-        ...(ally && {
+        ...(doubles && {
           format: 'doubles',
           opening: {
-            players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns)] } },
+            ...(ally &&
+              encounter.allyRole !== 'partner' && {
+                players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns, encounter.allyRole)] } },
+              }),
             // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
             pets: Object.fromEntries(
               participants
@@ -337,11 +346,16 @@ export function observeBattle(
       if (friendly) {
         const visit = c.run.visit
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
-        const { ally } = c.run.phase.encounter
+        const { ally, allyRole, lineup } = c.run.phase.encounter
+        const doubles = !!(ally || lineup)
         const result = carry({ ...c.run, team: friendly }, key, state, winner)
         const survivors = result.run.team.filter(m => m.hp > 0)
-        const wiped = ally && !survivors.some(m => m.id !== ally.id)
-        const won = !wiped && winner === identity(key, 'player') && (!ally || survivors.some(m => m.id === ally.id))
+        // A player-controlled partner can finish the fight alone.
+        const wiped = doubles && !survivors.some(m => allyRole === 'partner' || m.id !== ally?.id)
+        const won =
+          !wiped &&
+          winner === identity(key, 'player') &&
+          (!ally || allyRole !== undefined || survivors.some(m => m.id === ally.id))
         let team = c.run.team
         let escortWipe: { revived?: string } | undefined
         if (wiped) {
@@ -362,7 +376,7 @@ export function observeBattle(
           phase: { kind: 'road' },
           // A failed escort is already resolved. Do not offer a second decision
           // or intercept the regular encounter on this same route slot.
-          visit: ally && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
+          visit: doubles && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
         }
         const campaign = { ...c, run }
         const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory

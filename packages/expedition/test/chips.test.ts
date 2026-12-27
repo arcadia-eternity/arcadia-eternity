@@ -42,12 +42,7 @@ const hidden = hiddenTiers(
       .map(s => s.skill_id),
   ),
 )
-const selected = resolveRoster(
-  { yite: standardRoster.yite },
-  index,
-  { groups, relations },
-  { groups: [], relations: [] },
-)
+const selected = resolveRoster({ yite: standardRoster.yite }, index, { groups, relations }, {})
 const added = ['nigu', 'lanbo', 'lafa', 'yingfei', 'yite']
 const rewards = registerRewards({ ...standardEconomy, weights: { ...standardEconomy.weights, chip: 1 }, items: chips })
 function register(branchGroups: unknown[]) {

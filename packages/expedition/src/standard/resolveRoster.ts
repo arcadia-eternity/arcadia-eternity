@@ -18,10 +18,10 @@ export function resolveRoster(
   roster: Readonly<Record<string, readonly string[]>>,
   index: Pick<ContentIndex, 'getSpecies'>,
   baseGroups: unknown,
-  purgatoryGroups: unknown,
+  communityGroups: unknown,
 ) {
   const base = baseMetadata.parse(baseGroups)
-  const purgatory = baseMetadata.parse(purgatoryGroups)
+  const extensions = z.record(id, baseMetadata).parse(communityGroups)
   const groups = Object.entries(roster).map(([id, species]) => ({ id, species }))
   const familyBySpecies = new Map<string, string>()
   const byNumber = new Map<number, string>()
@@ -36,10 +36,11 @@ export function resolveRoster(
     }
   }
 
-  const ns = 'seven-purgatories-community:'
   const relations = [
     ...base.relations,
-    ...purgatory.relations.map(r => ({ ...r, from: ns + r.from, to: ns + r.to })),
+    ...Object.entries(extensions).flatMap(([namespace, group]) =>
+      group.relations.map(r => ({ ...r, from: namespace + ':' + r.from, to: namespace + ':' + r.to })),
+    ),
   ].filter(r => familyBySpecies.has(r.from) && familyBySpecies.has(r.to))
   const evolution = relations.filter(r => r.kind === 'evolution')
   const branches = new Map(relations.filter(r => r.kind === 'branch').map(r => [r.from, r.to]))

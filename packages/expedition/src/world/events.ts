@@ -11,7 +11,7 @@ import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
 import { identity } from '../run/party'
-import { enterBattle, validLineup, type Journey, type Run, type Encounter } from '../run/state'
+import { enterBattle, lineupOrder, validLineup, type Journey, type Run, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import type { RegionalTrial } from './regionalTrial'
 import { chapterFor, schedule, type Stop } from './schedule'
@@ -29,7 +29,7 @@ export interface EventOption {
   returnToRoot?: boolean
   chip?: { member: string; species: string }
   // Only the ordered participants enter this battle. The travelling party stays intact.
-  lineup?: { limit: number; starters: number }
+  lineup?: { limit: number; starters: number; fixedLead?: string }
   bookLineup?: (ids: string[]) => Booking
   disabled?: boolean
   contract?: Booking
@@ -65,7 +65,7 @@ export interface RoadEvent {
   friendly?: {
     seenKey?: string
     choice: string
-    lineup?: EventOption['lineup']
+    lineup?: EventOption['lineup'] | ((run: Run) => EventOption['lineup'])
     build: (content: ExpeditionContent, run: Run) => Encounter
     onVictory?: (content: ExpeditionContent, current: Journey) => Journey
   }
@@ -98,6 +98,10 @@ export interface RoadEvent {
         location?: string
       }
     | undefined
+}
+
+export function friendlyLineup(match: NonNullable<RoadEvent['friendly']>, run: Run) {
+  return typeof match.lineup === 'function' ? match.lineup(run) : match.lineup
 }
 
 export function registerEvents(events: readonly RoadEvent[]) {
@@ -220,7 +224,8 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
             !o.contract.stages.every(s => slots.includes(s.at)))
         )
           return []
-        if (!result && friendly?.lineup && o.key === friendly.choice) return [{ ...o, lineup: friendly.lineup }]
+        if (!result && friendly?.lineup && o.key === friendly.choice)
+          return [{ ...o, lineup: friendlyLineup(friendly, run) }]
         return [o]
       })
     }
@@ -382,11 +387,7 @@ export function eventActions(
         }
       }
       const lineup = option.lineup
-        ? (ids ??
-          base.run.team
-            .filter(m => m.hp > 0)
-            .slice(0, option.lineup.limit)
-            .map(m => m.id))
+        ? (ids ?? lineupOrder(base.run, option.lineup.fixedLead).slice(0, option.lineup.limit))
         : undefined
       const chosen = option.bookLineup && lineup ? { ...option, contract: option.bookLineup(lineup) } : option
       const next = resolveOption(content, world, base, encounter!, chosen)
@@ -420,8 +421,11 @@ export function eventActions(
         if (invite) return !ids && (key === 'accept' || key === 'decline')
         const option = options.get(key)
         if (!option?.lineup) return !!option && !ids
-        const { limit, starters } = option.lineup
-        return state.run.team.filter(m => m.hp > 0).length >= starters && (!ids || validLineup(state.run, ids, limit))
+        const { limit, starters, fixedLead } = option.lineup
+        return (
+          state.run.team.filter(m => m.hp > 0).length >= starters &&
+          (!ids || validLineup(state.run, ids, limit, fixedLead))
+        )
       },
     },
   )

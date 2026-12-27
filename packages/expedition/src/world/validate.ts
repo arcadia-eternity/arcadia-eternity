@@ -6,7 +6,7 @@ import { drawStory } from '../run/party'
 import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
 import { chapterFor, routeExits, savedStops, schedule } from './schedule'
-import { eventBattle } from './events'
+import { eventBattle, friendlyLineup } from './events'
 import { encounterFor } from './roster'
 
 export function validateRoute(content: ExpeditionContent, r: Run) {
@@ -77,14 +77,16 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
-    if (r.phase.encounter.loaners || r.phase.encounter.ally || friendly) {
+    if (r.phase.encounter.loaners || r.phase.encounter.ally || r.phase.encounter.lineup || friendly) {
       const { lineup, ...roster } = r.phase.encounter
       if (!friendly || JSON.stringify(roster) !== JSON.stringify(friendly.build(content, r)))
         throw Error('Invalid friendly roster')
+      const selection = friendlyLineup(friendly, r)
+      if (selection?.fixedLead && !lineup) throw Error('Missing required starter')
       if (lineup) {
-        const limit = friendly.lineup?.limit
-        const legacy = limit === 6 && lineup.length === legacyEscortLimit
-        if (!limit || !validLineup(r, lineup, legacy ? legacyEscortLimit : limit)) throw Error('Invalid escort lineup')
+        const legacy = roster.ally && selection?.limit === 6 && lineup.length === legacyEscortLimit
+        if (!selection || !validLineup(r, lineup, legacy ? legacyEscortLimit : selection.limit, selection.fixedLead))
+          throw Error('Invalid escort lineup')
       }
       return
     }

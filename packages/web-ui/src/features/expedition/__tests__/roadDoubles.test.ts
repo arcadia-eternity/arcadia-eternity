@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 import { Gender } from '@arcadia-eternity/const'
 import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
 import RoadDock from '../RoadDock.vue'
+import BattleLineup from '../BattleLineup.vue'
 
 vi.mock('@/stores/gameData', () => ({
   useGameDataStore: () => ({ getSpecies: () => undefined, getNature: () => undefined }),
@@ -57,4 +58,24 @@ it('previews both wild opponents and both living openers without leaking opponen
   expect(view.findAll('.path-opponent')).toHaveLength(1)
   expect(view.findAll('.scan')).toHaveLength(0)
   view.unmount()
+})
+
+it('keeps the required opener in front while choosing its doubles partner', async () => {
+  const team = ['迪兰', '休咻', '伊鲁达'].map(name => ({ name, id: name, level: 40, hp: 1 }))
+  const view = shallowMount(BattleLineup, {
+    props: {
+      run: { team } as unknown as Journey['run'],
+      lineup: { fixedLead: '伊鲁达', starters: 2, limit: 2 },
+      backLabel: '返回',
+    },
+    global: { stubs: { PartyPosition: false } },
+  })
+  const rows = view.findAll('li')
+  expect(rows[0].text()).toMatch(/伊鲁达.*固定首发/)
+  expect(rows[0].find('select').exists()).toBe(false)
+  expect(rows[2].findAll('option').map(o => o.text())).toEqual(['第 2 位', '第 3 位'])
+  await rows[2].get('select').setValue('1')
+  await view.get('.go').trigger('click')
+  expect(view.emitted('confirm')).toEqual([[['伊鲁达', '休咻']]])
+  expect(team.map(m => m.name)).toEqual(['迪兰', '休咻', '伊鲁达'])
 })

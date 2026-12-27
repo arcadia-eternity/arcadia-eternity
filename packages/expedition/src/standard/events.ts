@@ -1,3 +1,4 @@
+import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
 import { lanternWatch } from './lanternWatch'
@@ -501,6 +502,8 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...growthEvents,
     yiteBrawl,
     lanternWatch,
+    ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),
+    ...(families?.has('phantom-knights-community:pet_jufeng') ? [phantomKnights] : []),
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]

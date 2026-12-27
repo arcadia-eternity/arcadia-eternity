@@ -32,6 +32,13 @@
       "resolved": "https://registry.npmjs.org/@arcadia-eternity/southern-soul-beasts-community/-/southern-soul-beasts-community-0.1.10.tgz"
     },
     {
+      "name": "@arcadia-eternity/phantom-knights-community",
+      "version": "0.1.1",
+      "integrity": "sha512-v+rutrsqJtaA1zM/AyatIjYXd+DH8tbTF7HpyVeZQ3q0fy3CLWpXIv0VWcT20pob0iS+uszpHXwN0jshfJ/KhA==",
+      "namespace": "phantom-knights-community",
+      "resolved": "https://registry.npmjs.org/@arcadia-eternity/phantom-knights-community/-/phantom-knights-community-0.1.1.tgz"
+    },
+    {
       "name": "@arcadia-eternity/expedition-phantom",
       "version": "1.0.1",
       "namespace": "expedition-phantom",

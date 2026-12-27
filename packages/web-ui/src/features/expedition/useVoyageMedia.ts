@@ -46,8 +46,10 @@ export function useVoyageMedia(
     if (run.phase.kind === 'battle') {
       const { encounter } = run.phase
       species.add(encounter.enemies[0].species)
-      if (pair || encounter.ally || isWildDouble(encounter))
-        addPair(encounter.enemies[1].species, pair?.[1].species ?? encounter.ally?.species)
+      if (pair || encounter.ally || encounter.lineup || isWildDouble(encounter)) {
+        const partner = pair?.[1] ?? encounter.ally ?? run.team.find(m => m.id === encounter.lineup?.[1])
+        addPair(encounter.enemies[1].species, partner?.species)
+      }
     } else {
       for (const { stop } of roadWindow(content, journey(campaign)).offers) {
         species.add(stop.roster[0])

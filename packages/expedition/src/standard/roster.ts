@@ -234,4 +234,19 @@ export const standardRoster: Readonly<Record<string, readonly string[]>> = {
     'seven-purgatories-community:pet_yilipu',
     'seven-purgatories-community:pet_yilidan',
   ],
+  'phantom-knights-community:jufeng': [
+    'phantom-knights-community:pet_jufeng',
+    'phantom-knights-community:pet_shiweijufeng',
+    'phantom-knights-community:pet_huanyingjufeng',
+  ],
+  'phantom-knights-community:zhouyu': [
+    'phantom-knights-community:pet_zhouyu',
+    'phantom-knights-community:pet_shaezhouyu',
+    'phantom-knights-community:pet_huanchizhouyu',
+  ],
+  'phantom-knights-community:leidian': [
+    'phantom-knights-community:pet_leidian',
+    'phantom-knights-community:pet_lijiaoleidian',
+    'phantom-knights-community:pet_huantileidian',
+  ],
 }

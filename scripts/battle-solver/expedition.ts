@@ -20,7 +20,7 @@ import {
   type ExpeditionContent,
   type Journey,
 } from '../../packages/expedition/src'
-import { readPurgatoryGroups, withExpeditionProject } from '../expedition-release'
+import { readCommunityGroups, withExpeditionProject } from '../expedition-release'
 import { nativeScenario, type Scenario } from './solver'
 
 export interface Variant {
@@ -62,7 +62,7 @@ export async function withExpeditionSolver<T>(
     try {
       const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
       const pack = standardPack({
-        purgatoryGroups: await readPurgatoryGroups(root),
+        communityGroups: await readCommunityGroups(root),
         eggPools: await readFile(new URL('../../packages/expedition/egg-pools.yaml', import.meta.url), 'utf8'),
         departureCosts: await readFile(
           new URL('../../packages/expedition/departure-costs.yaml', import.meta.url),

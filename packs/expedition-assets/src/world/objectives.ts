@@ -23,10 +23,13 @@ const schema = z.strictObject({ objective: encoded })
 // contracts are still evaluated for rewards after the battle.
 const battleObjective = z.union([
   objectiveSchema,
+  z.strictObject({ kind: z.literal('support'), member: z.nanoid() }),
   z.strictObject({ kind: z.literal('escort'), member: z.nanoid(), turns: z.int().min(1).max(100).optional() }),
 ])
 
-export function escortOpening(member: string, turns?: number) {
+export function escortOpening(member: string, turns?: number, role?: 'support') {
+  if (role === 'support')
+    return { baseId: objectiveMark, params: { objective: JSON.stringify({ kind: role, member }) } }
   return { baseId: objectiveMark, params: { objective: JSON.stringify({ kind: 'escort', member, turns }) } }
 }
 
@@ -67,8 +70,8 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
           const condition = battleObjective.parse(JSON.parse(params.read(battle.configSystem, source, 'objective')))
           if (ctx.trigger === At.OnDefeat) {
             if (
-              condition.kind === 'escort' &&
-              (ctx.parent.target.id === condition.member ||
+              (condition.kind === 'escort' || condition.kind === 'support') &&
+              ((condition.kind === 'escort' && ctx.parent.target.id === condition.member) ||
                 !player.team.some(p => p.id !== condition.member && p.isAlive))
             )
               battle.declareVictory(other)

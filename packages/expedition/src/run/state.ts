@@ -23,6 +23,8 @@ export const encounter = z
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
     loaners: team.optional(),
     ally: member.optional(),
+    // Older allied encounters always require the guest to survive.
+    allyRole: z.enum(['support', 'partner']).optional(),
     escortTurns: z.int().min(1).max(100).optional(),
     lineup: z
       .array(z.nanoid())
@@ -37,7 +39,12 @@ export const encounter = z
   })
   .refine(e => !e.loaners || (e.kind === 'trainer' && e.loaners.every(m => m.hp === 1)))
   .refine(e => !e.ally || (e.kind === 'trainer' && !e.loaners && e.ally.hp === 1 && e.enemies.length >= 2))
-  .refine(e => (!e.escortTurns && !e.lineup) || !!e.ally)
+  .refine(e => !e.allyRole || (!!e.ally && !e.escortTurns))
+  .refine(e => e.allyRole !== 'partner' || !e.lineup)
+  .refine(e => !e.escortTurns || !!e.ally)
+  .refine(
+    e => !e.lineup || !!e.ally || (e.kind === 'trainer' && !e.loaners && e.lineup.length >= 2 && e.enemies.length >= 2),
+  )
   .refine(e => !e.trainer || e.kind === 'trainer')
   .refine(e => !e.invitation || (!e.capture && e.kind === 'leader' && e.enemies.length === 1))
   .refine(
@@ -257,10 +264,18 @@ export function moveMember(run: Run, id: string, position = 0): Run {
 export const legacyEscortLimit = 5
 export const escortLineup = { limit: 6, starters: 1 } as const
 
-export function validLineup(run: Run, ids: string[], limit: number) {
+export function lineupOrder(run: Run, fixedLead?: string) {
+  const ids = run.team.filter(m => m.hp > 0).map(m => m.id)
+  if (!fixedLead) return ids
+  if (!ids.includes(fixedLead)) throw Error('Missing required starter')
+  return [fixedLead, ...ids.filter(id => id !== fixedLead)]
+}
+
+export function validLineup(run: Run, ids: string[], limit: number, fixedLead?: string) {
   const living = run.team.filter(m => m.hp > 0)
   return (
     ids.length > 0 &&
+    (!fixedLead || ids[0] === fixedLead) &&
     ids.length === Math.min(limit, living.length) &&
     new Set(ids).size === ids.length &&
     ids.every(id => living.some(m => m.id === id))

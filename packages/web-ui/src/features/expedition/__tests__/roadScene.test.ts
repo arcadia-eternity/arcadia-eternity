@@ -123,6 +123,23 @@ it('places the lantern watch on the current route and distinguishes its ally fro
     run: { ...run, phase: { kind: 'battle', encounter: { ally: { name: '耐普图隆' }, escortTurns: 3 } } } as Run,
   })
   expect(view.get('[role=status]').text()).toContain('和耐普图隆守住 3 回合或击败对手')
+  await view.setProps({
+    run: {
+      ...run,
+      phase: { kind: 'battle', encounter: { id: '幻灵骑士团', ally: { name: '伊鲁达' }, allyRole: 'support' } },
+    } as Run,
+  })
+  expect(view.get('[role=status]').text()).toContain('击败幻灵骑士团')
+  expect(view.text()).toContain('倒下后仍可继续战斗')
+  expect(view.text()).not.toContain('护送失败')
+  await view.setProps({
+    run: {
+      ...run,
+      phase: { kind: 'battle', encounter: { id: '幻翼幽冥和它的影子', ally: { name: '伊鲁达' }, allyRole: 'partner' } },
+    } as Run,
+  })
+  expect(view.text()).toContain('由你指挥首发和伊鲁达')
+  expect(view.text()).not.toMatch(/自主行动|护送失败/)
   await view.setProps({ run: { ...run, phase: { kind: 'road' } } })
   expect(view.get('[role=status]').text()).toBe('保护迪兰')
   view.unmount()

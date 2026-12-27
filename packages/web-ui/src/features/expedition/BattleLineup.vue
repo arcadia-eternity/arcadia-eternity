@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { EventOption, Run } from '@arcadia-eternity/expedition'
+import { lineupOrder, type EventOption, type Run } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { memberHpLabel } from './memberHp'
@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ confirm: [ids: string[]]; back: [] }>()
 const data = useGameDataStore()
-const order = ref(props.run.team.filter(m => m.hp > 0).map(m => m.id))
+const order = ref(lineupOrder(props.run, props.lineup.fixedLead))
 const members = computed(() => [
   ...order.value.map(id => props.run.team.find(m => m.id === id)!),
   ...props.run.team.filter(m => !m.hp),
@@ -40,11 +40,13 @@ function move(from: number, to: number) {
           <b>{{ member.name }}</b>
           <span>Lv.{{ member.level }} · {{ memberHpLabel(member, data) }}</span>
         </div>
-        <em>{{
+        <em v-if="member.id === lineup.fixedLead">固定首发</em>
+        <em v-else>{{
           !member.hp ? '已倒下' : index >= lineup.limit ? '不参战' : index < lineup.starters ? '首发' : '替补'
         }}</em>
         <PartyPosition
-          v-if="member.hp"
+          v-if="member.hp && member.id !== lineup.fixedLead"
+          :first="lineup.fixedLead ? 1 : 0"
           :aria-label="'调整' + member.name + '的出战顺序'"
           numbered
           :position="index"

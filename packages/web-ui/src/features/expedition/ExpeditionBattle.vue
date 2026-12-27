@@ -101,7 +101,8 @@ const farewell = ref(shadowTrial)
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
 const ally = encounter?.ally
 const twinGate = !!encounter && !!twinGateTeam(departure.run)
-const friendlyName = encounter && (encounter.loaners || encounter.ally) ? encounter.id : undefined
+const friendlyDoubles = !!(ally || encounter?.lineup)
+const friendlyName = encounter && (encounter.loaners || friendlyDoubles) ? encounter.id : undefined
 const eventLoss = ref('')
 let escortWipe: { revived?: string } | undefined
 const lossNotice = ref<HTMLElement>()
@@ -113,7 +114,7 @@ watch(lossNotice, async notice => {
 })
 function skipKnockout() {
   // An ally can fall while our own active pet is still standing.
-  if (ally) return store.victor !== store.playerId
+  if (ally && !encounter?.allyRole) return store.victor !== store.playerId
   return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 }
 const battleNumber = departure.run.wins + 1
@@ -219,12 +220,14 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (previous.campaign.run?.phase.kind === 'battle') {
       if (twinGate && updated.run.visit?.choice === 'lost') {
         eventLoss.value = '双子之门挑战未通过'
-      } else if (ally && updated.run.visit?.choice === 'lost') {
-        const fell = store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
+      } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
+        const escort = ally && !encounter?.allyRole
+        const fell = escort && store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
         if (escortWipe) {
           eventLoss.value =
-            '己方全倒，护送失败' + (escortWipe.revived ? ' · ' + escortWipe.revived + '以 1 HP 复活' : '')
-        } else eventLoss.value = fell ? ally.name + '倒下了，护送失败' : '已退出「' + friendlyName + '」'
+            (escort ? '己方全倒，护送失败' : '出战精灵全倒，挑战未通过') +
+            (escortWipe.revived ? ' · ' + escortWipe.revived + '以 1 HP 复活' : '')
+        } else eventLoss.value = fell && ally ? ally.name + '倒下了，护送失败' : '已退出「' + friendlyName + '」'
       }
       hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
         const species = content.family(hatch.family).starter
