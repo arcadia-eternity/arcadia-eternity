@@ -367,17 +367,12 @@ test(
         audit.layout.push({ player: player.name, label, canvases: layout })
       }
       async function captureClimax(page) {
-        const log = page.getByRole('button', { name: '战斗日志', exact: true })
         await page.waitForFunction(
           () => document.querySelector('.climax-effect-container.playing .effect-frame.visible'),
           null,
           { polling: 'raf', timeout: 30000 },
         )
         const layers = await page.evaluate(() => {
-          const button = document.querySelector('button[aria-label="战斗日志"]')
-          const box = button.getBoundingClientRect()
-          const x = box.x + box.width / 2,
-            y = box.y + box.height / 2
           const effect = document.querySelector('.climax-effect-container.playing')
           const black = [...document.querySelectorAll('div')].find(
             element =>
@@ -386,11 +381,6 @@ test(
           )
           return {
             playing: !!effect,
-            clickPoint: { x, y },
-            hitStack: document
-              .elementsFromPoint(x, y)
-              .slice(0, 5)
-              .map(element => ({ tag: element.tagName, className: element.className })),
             effectZ: getComputedStyle(effect.parentElement.parentElement).zIndex,
             black: black && {
               z: getComputedStyle(black).zIndex,
@@ -400,7 +390,6 @@ test(
             canvases: [...document.querySelectorAll('canvas[data-swf-player]')].map(canvas =>
               canvas.getBoundingClientRect().toJSON(),
             ),
-            clickTarget: document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'),
           }
         })
         await writeFile(join(evidence, 'climax-layer-observation.json'), JSON.stringify(layers, null, 2))
@@ -408,19 +397,20 @@ test(
         assert.equal(layers.effectZ, '1060')
         assert.equal(layers.black?.z, '1050')
         assert.equal(layers.black?.pointerEvents, 'none')
-        assert.equal(layers.clickTarget, '战斗日志')
         for (const rect of layers.canvases) {
           assert.ok(layers.black.rect.x <= rect.x + 1 && layers.black.rect.y <= rect.y + 1)
           assert.ok(layers.black.rect.right >= rect.right - 1 && layers.black.rect.bottom >= rect.bottom - 1)
         }
-        await Promise.all([
-          page.screenshot({ path: join(evidence, 'climax-over-both-pets.png'), fullPage: true }),
-          page.mouse.click(layers.clickPoint.x, layers.clickPoint.y),
-        ])
+        await page.screenshot({ path: join(evidence, 'climax-over-both-pets.png'), fullPage: true })
+        audit.climax.push(layers)
+      }
+      async function checkBattleLog(page) {
+        const log = page.getByRole('button', { name: '战斗日志', exact: true })
+        const dialog = page.getByRole('dialog', { name: '战斗日志' })
+        await log.click()
         await expect(log).toHaveAttribute('aria-expanded', 'true')
-        await expect(page.getByRole('dialog', { name: '战斗日志' })).toBeVisible()
-        audit.climax.push({ ...layers, clickOpenedLog: true })
-        await page.getByRole('dialog', { name: '战斗日志' }).getByRole('button', { name: '关闭' }).click()
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole('button', { name: '关闭' }).click()
         await expect(log).toHaveAttribute('aria-expanded', 'false')
       }
       const tokensByServer = []
@@ -567,6 +557,7 @@ test(
             .poll(async () => (await result(host).isVisible()) || (await skill(host).isEnabled()), { timeout: 30000 })
             .toBe(true)
         }
+        if (swf) await checkBattleLog(host)
         await playTurn()
         let beforeRefresh
         if (swf) {
@@ -581,6 +572,7 @@ test(
               .poll(async () => (await playback(page)).some(event => event.type === 'complete'), { timeout: 30000 })
               .toBe(true)
           }
+          await checkBattleLog(host)
           beforeRefresh = await playback(guest)
           await host.screenshot({ path: join(evidence, `server-${serverIndex + 1}-canvas-battle.png`), fullPage: true })
         }

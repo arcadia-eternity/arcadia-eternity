@@ -6,8 +6,9 @@ import { objectiveSchema } from '@arcadia-eternity/expedition-assets/battle/worl
 
 const savedSkills = z.array(id)
 const savedPair = z.tuple([z.nanoid(), z.nanoid()])
-const twinGate = z.strictObject({ pair: savedPair, secondRecruit: id })
-const savedStage = z.strictObject({
+const savedObjective = z.union(objectiveSchema.options.map(option => option.strip()))
+const twinGate = z.object({ pair: savedPair, secondRecruit: id })
+const savedStage = z.object({
   // The route cursor is the number of victories BEFORE this encounter.
   at: count,
   title: id,
@@ -25,9 +26,9 @@ const savedStage = z.strictObject({
   wild: z.boolean().optional(),
   optional: z.boolean().optional(),
   challenge: z.boolean().optional(),
-  objective: objectiveSchema.optional(),
+  objective: savedObjective.optional(),
 })
-const savedPlan = z.strictObject({
+const savedPlan = z.object({
   id,
   choice: id,
   since: count,
@@ -40,16 +41,17 @@ const skills = savedSkills
   .max(maxEquippedSkills)
   .refine(keys => keys.length === new Set(keys).size)
 const pair = savedPair.refine(([first, second]) => first !== second)
-export const stage = savedStage.extend({
+export const stage = savedStage.strict().extend({
+  objective: objectiveSchema.optional(),
   at: count.max(55),
   roster: savedStage.shape.roster.max(6),
   moves: skills.optional(),
   pair: pair.optional(),
-  twinGate: twinGate.extend({ pair }).optional(),
+  twinGate: twinGate.strict().extend({ pair }).optional(),
   recruitMoves: skills.optional(),
 })
 export type Stage = z.infer<typeof stage>
-export const plan = savedPlan.extend({
+export const plan = savedPlan.strict().extend({
   since: count.max(55),
   stages: z.array(stage).min(1).max(8),
 })

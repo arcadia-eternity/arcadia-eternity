@@ -8,7 +8,8 @@ export const nectarNames: Record<Nectar, string> = { sweet: '香甜花蜜', hone
 function nectarSchema(mode: 'play' | 'audit') {
   const remaining = (key: Nectar) =>
     (mode === 'audit' ? z.int().positive().max(nectarDurations[key]) : z.int().nonnegative()).optional()
-  return z.strictObject({
+  const object = mode === 'audit' ? z.strictObject : z.object
+  return object({
     sweet: remaining('sweet'),
     honey: remaining('honey'),
     gardenia: remaining('gardenia'),

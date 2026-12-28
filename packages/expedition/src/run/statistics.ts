@@ -3,36 +3,42 @@ import { count, id } from '../profile/eggs'
 import type { BattleEvidence } from './evidence'
 import type { Run, Encounter } from './state'
 
-const fighter = z.strictObject({
-  species: id,
-  battles: count,
-  defeats: count,
-  damage: count,
-  peak: count,
-  taken: count,
-  healed: count,
-  crits: count,
-  falls: count,
-  switches: count,
-  casts: z.record(id, count),
-})
-export const statistics = z.strictObject({
-  throws: count.optional(),
-  captures: count.optional(),
-  purchases: count.optional(),
-  spent: count.optional(),
-  refreshes: count.optional(),
-  choices: z.record(id, z.strictObject({ shown: count, picked: count })).optional(),
-  started: count.optional(),
-  updated: count.optional(),
-  elapsed: count.optional(),
-  battles: count.optional(),
-  turns: count.optional(),
-  longest: count.optional(),
-  fighters: z.record(z.nanoid(), fighter).optional(),
-  bosses: z.array(z.strictObject({ species: id, won: z.boolean() })).optional(),
-  lostTo: id.optional(),
-})
+function statisticsSchema(audit: boolean) {
+  const object = audit ? z.strictObject : z.object
+  const fighter = object({
+    species: id,
+    battles: count,
+    defeats: count,
+    damage: count,
+    peak: count,
+    taken: count,
+    healed: count,
+    crits: count,
+    falls: count,
+    switches: count,
+    casts: z.record(id, count),
+  })
+  return object({
+    throws: count.optional(),
+    captures: count.optional(),
+    purchases: count.optional(),
+    spent: count.optional(),
+    refreshes: count.optional(),
+    choices: z.record(id, object({ shown: count, picked: count })).optional(),
+    started: count.optional(),
+    updated: count.optional(),
+    elapsed: count.optional(),
+    battles: count.optional(),
+    turns: count.optional(),
+    longest: count.optional(),
+    fighters: z.record(z.nanoid(), fighter).optional(),
+    bosses: z.array(object({ species: id, won: z.boolean() })).optional(),
+    lostTo: id.optional(),
+  })
+}
+export const statistics = statisticsSchema(false)
+export const auditStatistics = statisticsSchema(true)
+
 export function battleStatistics(
   run: Run,
   encounter: Encounter,

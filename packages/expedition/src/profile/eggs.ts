@@ -7,6 +7,11 @@ export const voucher = z.enum(['regular', 'plus', 'premium', 'gold'])
 export const machine = z.enum(['moves', 'legendary'])
 export type Machine = z.infer<typeof machine>
 export const count = z.int().nonnegative()
+// A finite z.record rejects extra keys. Only read the counters the game uses.
+export function savedCounts<K extends string>(keys: readonly K[], value = count) {
+  const shape = Object.fromEntries(keys.map(key => [key, value])) as Record<K, typeof value>
+  return z.object(shape)
+}
 export const id = z.string().trim().min(1).max(256)
 export const pulls = { regular: 1, plus: 5, premium: 10, gold: 25 } as const
 export const hatchWins = { common: 10, rare: 25, epic: 50, legendary: 100, special: 50 } as const

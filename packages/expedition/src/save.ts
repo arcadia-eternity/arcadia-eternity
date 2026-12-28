@@ -25,11 +25,13 @@ import {
 import { departureCost } from './profile/progression'
 import { initialFamilies } from './standard/departure'
 
-const owner = z.strictObject({ platform: z.enum(['lamp', 'toy']), account: id })
+const owner = z.object({ platform: z.enum(['lamp', 'toy']), account: id })
 export type Owner = z.infer<typeof owner>
 export const expeditionSaveLimit = 3
-const savedRun = z.strictObject({ run: runSchema })
-const checkpoint = z.strictObject({
+// IndexedDB can retain retired fields even when their value is undefined.
+// Read the fields we use and reserve unknown-key errors for the developer audit.
+const savedRun = z.object({ run: runSchema })
+const checkpoint = z.object({
   format: z.literal('arcadia.expedition'),
   version: z.literal(1),
   owner,
@@ -38,7 +40,9 @@ const checkpoint = z.strictObject({
   campaign: campaignSchema,
   parked: z.array(savedRun).min(1).max(expeditionSaveLimit).optional(),
 })
-const auditCheckpoint = checkpoint.extend({
+const auditCheckpoint = z.strictObject({
+  ...checkpoint.shape,
+  owner: owner.strict(),
   campaign: auditCampaignSchema,
   parked: z
     .array(z.strictObject({ run: auditRunSchema }))

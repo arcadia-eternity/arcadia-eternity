@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.4.7](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-training-120-v7.4.6...environment-training-120-v7.4.7) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **content:** 更新三个官方环境和远征的社区包，带入双打修复 ([18f1f2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1f2ba99ac189244fb93b6b38db23d14dc81c4))
+
 ## [7.4.6](https://github.com/arcadia-eternity/arcadia-eternity/compare/environment-training-120-v7.4.5...environment-training-120-v7.4.6) (2026-12-28)
 
 * 更新基础包至 7.5.0

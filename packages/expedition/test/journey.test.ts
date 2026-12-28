@@ -20,6 +20,7 @@ import {
   depart,
   enterBattle,
   expeditionSlots,
+  readCheckpoint,
   selectExpedition,
   journey,
   newProfile,
@@ -879,6 +880,27 @@ it('increases the emblem category weight per sensor without introducing an inval
   })
   expect(counts[1]).toBeGreaterThan(counts[0])
   expect(counts[2]).toBeGreaterThan(counts[1])
+})
+
+it('opens all three Toy runs when IndexedDB retained obsolete battle fields', () => {
+  const owner = { platform: 'toy', account: 'player' } as const
+  const first = wild(fresh())
+  const second = wild(depart(content, { ...first, run: null }, 'second', [start], rules))
+  const third = depart(content, { ...second, run: null }, 'third', [start], rules)
+  const current = checkpointFor(content, owner, 5, third, [{ run: first.run }, { run: second.run }])
+  // IndexedDB retains explicit undefined properties that a JSON round trip drops.
+  const parked = current.parked!.map(({ run }) => ({
+    battle: undefined,
+    run: { ...run, phase: { ...run.phase, extra: true }, capsules: { ...run.capsules, extra: 1 } },
+  }))
+  const stored = structuredClone({ ...current, parked })
+  expect(() => restore(content, owner, stored, 'audit')).toThrow(/unrecognized_keys/)
+  expect(readCheckpoint(content, owner, stored)).toEqual({ save: current, losses: [] })
+  const migrated = readCheckpoint(content, owner, { ...stored, revision: 'previous', battle: undefined })
+  expect(migrated).toEqual({ save: current, losses: [] })
+  const resumed = selectExpedition(migrated.save, first.run.serial)
+  const saved = checkpointFor(content, owner, 6, resumed.campaign, resumed.parked)
+  expect(expeditionSlots(saved)).toEqual(expeditionSlots(current))
 })
 
 it('keeps exploration checkpoints separate while sharing profile and history', () => {
