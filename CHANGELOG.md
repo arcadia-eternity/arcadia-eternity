@@ -1,5 +1,14 @@
 # Changelog
 
+## [7.15.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.0...arcadia-eternity-v7.15.1) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **content:** 更新三个官方环境和远征的社区包，带入双打修复 ([18f1f2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1f2ba99ac189244fb93b6b38db23d14dc81c4))
+* **expedition:** 读档时忽略多余字段，保留各个槽位的远征进度 ([aa1bdc9](https://github.com/arcadia-eternity/arcadia-eternity/commit/aa1bdc929415fa755b2c872d984f35a7955dacbf))
+* **web:** 恢复受击和必杀时整个战斗界面的震屏效果 ([a3f2ce0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3f2ce00c15a2990649205d3125f0b0f9f53b477))
+
 ## [7.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.3...arcadia-eternity-v7.15.0) (2026-12-28)
 
 
