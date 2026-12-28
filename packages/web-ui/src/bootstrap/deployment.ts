@@ -1,5 +1,5 @@
 import { parseDeploymentConfig, type DeploymentConfig } from './deploymentConfig'
-export { parseDeploymentConfig, type DeploymentConfig } from './deploymentConfig'
+export { parseDeploymentConfig }
 
 let config: DeploymentConfig | undefined
 let desktopSelection = false
