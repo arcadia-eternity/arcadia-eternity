@@ -66,7 +66,9 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       const players = [this.battle.playerA, this.battle.playerB]
       const seats = players.map(player => player.id)
       this.battle.timerManager.startNewTurn(seats)
+      if (this.battle.isBattleEnded()) return
       collectDecisions(players)
+      if (this.battle.isBattleEnded()) return
       this.battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
     })
     this.battle.timerManager.finishDecisionPhase()

@@ -6,13 +6,15 @@ import {
   readNatureCatalog,
 } from '@arcadia-eternity/const'
 import { freezeContent } from './immutable'
+import { validateMultihit } from '../multihit'
+import { validateMarkConfigCounts } from '../numericDomain'
 import {
   normalizeBehaviorDefinitions,
   normalizeBehaviorUses,
   validateBehaviorMetadata,
   validateBehaviorContract,
 } from './behaviors'
-import { MarkSchema } from './schema/mark'
+import { MarkSchema, requirePetMark } from './schema/mark'
 import { SkillSchema } from './schema/skill'
 import { SpeciesSchema } from './schema/species'
 
@@ -43,8 +45,16 @@ export function createContentIndex(
   validateElementReferences(data)
   const stages = new Map(readEnhancementStages(data.enhancements).map(entry => [entry.id, freezeContent(entry)]))
   const natures = new Map(readNatureCatalog(data.natures).map(entry => [entry.id, freezeContent(entry)]))
-  const marks = index(data.marks, 'mark', raw => MarkSchema.parse(raw))
-  const skills = index(data.skills, 'skill', raw => SkillSchema.parse(raw))
+  const marks = index(data.marks, 'mark', raw => {
+    const mark = MarkSchema.parse(raw)
+    validateMarkConfigCounts(mark.config, `Mark ${mark.id}.config`, '.')
+    return mark
+  })
+  const skills = index(data.skills, 'skill', raw => {
+    const skill = SkillSchema.parse(raw)
+    if (skill.multihit !== undefined) validateMultihit(skill.multihit, `Skill ${skill.id}.multihit`)
+    return skill
+  })
   const species = index(data.species, 'species', raw => SpeciesSchema.parse(raw))
   const required = <T>(items: ReadonlyMap<string, T>, kind: string, id: string): T => {
     const value = items.get(id)
@@ -75,7 +85,9 @@ export function createContentIndex(
   for (const entry of species.values()) {
     for (const skill of entry.inheritance?.skills ?? []) required(skills, 'skill', skill)
     for (const skill of entry.learnable_skills) required(skills, 'skill', skill.skill_id)
-    for (const mark of [...entry.ability, ...entry.emblem]) required(marks, 'mark', mark)
+    for (const field of ['ability', 'emblem'] as const)
+      for (const [i, id] of entry[field].entries())
+        requirePetMark(required(marks, 'mark', id), `Species ${entry.id}.${field}[${i}]`)
   }
   return Object.freeze({
     revision,

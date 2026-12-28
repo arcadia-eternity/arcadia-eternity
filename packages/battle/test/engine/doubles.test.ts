@@ -400,6 +400,29 @@ it('keeps the player clock running until both inputs arrive and autofills missin
   ).toEqual([...a.team, ...b.team].map(pet => pet.id).sort())
 })
 
+it('keeps a timely first slot and autofills only the missing slot when the second input arrives late', async () => {
+  vi.useFakeTimers()
+  const battle = create({ timed: true })
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const timeout = vi.fn()
+  battle.onTimerEvent('timerTimeout', timeout)
+  choose(b)
+  choose(b)
+  const first = choose(a)
+  const options = battle.getAvailableSelection(a.id)
+  vi.setSystemTime(Date.now() + 3000)
+  expect(battle.setSelection(options[1])).toBe(false)
+  await battle.waitForInputReady()
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: a.id, type: 'turn' }))
+  expect(
+    battle
+      .getActionLog()
+      .filter(entry => entry.selection.player === a.id)
+      .map(entry => entry.selection),
+  ).toEqual([first, options[0]])
+})
+
 it('passes a separate decision view to each controlled pet', async () => {
   const battle = create()
   const b = battle.playerB

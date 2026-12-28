@@ -1,7 +1,7 @@
-import { removeMark } from './RemoveMarkPhase'
+import { removeMarkOnSwitch } from './RemoveMarkPhase'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import type { Battle } from '../battle'
-import { RemoveMarkContext, type SwitchPetContext } from '../context'
+import type { SwitchPetContext } from '../context'
 import type { Pet } from '../pet'
 import { SynchronousPhase } from './base'
 import { transferMarks } from './MarkTransferPhase'
@@ -36,9 +36,7 @@ export class MarkSwitchOutPhase extends SynchronousPhase<SwitchPetContext> {
       if (config.transferOnSwitch && context.switchInPet) {
         transferMarks(context, context.switchInPet, mark)
       } else if (!config.keepOnSwitchOut) {
-        removeMark(new RemoveMarkContext(context, mark))
-        const index = pet.marks.indexOf(mark)
-        if (index !== -1) pet.marks.splice(index, 1)
+        removeMarkOnSwitch(context, mark)
       }
     }
   }

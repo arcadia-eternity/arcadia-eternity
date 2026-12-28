@@ -73,6 +73,8 @@ export interface PlayerTimerState {
   remainingTurnTime: number // 剩余回合时间(秒)
   remainingTotalTime: number // 剩余总时间(秒)
   lastUpdateTime: number // 最后更新时间戳
+  /** True while animations suspend the running clock. Older hosts omit this on refresh. */
+  hasActiveAnimations?: boolean
 }
 
 /**

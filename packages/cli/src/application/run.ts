@@ -89,6 +89,7 @@ export async function runBattle(
     options.signal.addEventListener('abort', wake, { once: true })
   })
   const inputs: RecordedInput[] = []
+  let actions = 0
   let initial: BattleRuntimeSnapshot | undefined
   let completion: Promise<'finished'> | undefined
   let initialState: BattleState
@@ -122,7 +123,18 @@ export async function runBattle(
       }
     throw error
   }
+  let codec = inputCodec(initialState)
+  let rosterChanged = false
   const unsubscribe = runtime.BattleEvent(event => {
+    if (event.type === BattleMessageType.PetSwitch) {
+      // Count every arrival, even if a fusion ends the battle or separates before the next prompt.
+      codec.register(
+        initialState.players.findIndex(player => player.id === event.data.player),
+        event.data.toPet,
+      )
+      rosterChanged = true
+    }
+    if (event.type === BattleMessageType.TeamSelectionComplete) rosterChanged = true
     if (event.type === BattleMessageType.BattleEnd) end = event.data
   })
   try {
@@ -135,11 +147,13 @@ export async function runBattle(
           'Saved checkpoint does not match effective initial teams, configuration or seed',
           3,
         )
+      initialState = await runtime.getState(undefined, true)
+      codec = inputCodec(initialState)
     }
-    initialState = await runtime.getState(undefined, true)
-    const codec = inputCodec(initialState)
     if (options.captureReplay || options.replay) initial = await runtime.createRuntimeSnapshot()
     runtime.onInputAccepted(({ selection, turn, phase, window }) => {
+      actions++
+      if (!initial) return
       const input = codec.encode(selection, turn, phase)
       // Preserve the shape of legacy recordings when replaying them.
       if (!options.replay || options.replay.inputs[inputs.length]?.window !== undefined) input.window = window
@@ -180,10 +194,14 @@ export async function runBattle(
           reason = end?.reason ?? 'finished'
           break
         }
-        if (outcome.turn >= spec.maxTurns || inputs.length >= spec.maxActions) {
+        if (outcome.turn >= spec.maxTurns || actions >= spec.maxActions) {
           status = 'truncated'
           reason = outcome.turn >= spec.maxTurns ? 'MAX_TURNS' : 'MAX_ACTIONS'
           break
+        }
+        if (initial && rosterChanged) {
+          codec.update(await runtime.getState(undefined, true))
+          rosterChanged = false
         }
         const pending = outcome.selections
           .map((choices, seat) => ({ choices, seat }))
@@ -216,7 +234,7 @@ export async function runBattle(
           let submitted = false
           for (const { choices, seat } of pending) {
             if (options.humans?.includes(seat)) continue
-            if (inputs.length >= spec.maxActions) break
+            if (actions >= spec.maxActions) break
             const skills = choices.filter(choice => choice.type === 'use-skill')
             const candidates = skills.length ? skills : choices.filter(choice => choice.type !== 'surrender')
             if (!candidates.length) throw new Error('No non-surrender legal action')
@@ -272,7 +290,7 @@ export async function runBattle(
     await workers?.dispose()
     await completion?.catch(() => undefined)
   }
-  const rosters = inputCodec(initialState).rosters
+  codec.update(finalState)
   const state = finalState
   const result: RunResult = {
     seed: spec.seed,
@@ -280,7 +298,7 @@ export async function runBattle(
     strategy: 'legal-skills-v1',
     status,
     turns: state.currentTurn,
-    actions: inputs.length,
+    actions,
     winner:
       status === 'completed' && end?.winner
         ? initialState.players.findIndex(player => player.id === end!.winner)
@@ -290,9 +308,9 @@ export async function runBattle(
     players: state.players.map((player, seat) => ({
       seat,
       rage: player.rage,
-      active: rosters[seat].findIndex(pet => pet.id === player.activePet),
+      active: player.activePet ? codec.slot(seat, player.activePet) : -1,
       team: (player.team ?? []).map(pet => ({
-        slot: rosters[seat].findIndex(original => original.id === pet.id),
+        slot: codec.slot(seat, pet.id),
         species: pet.speciesID,
         hp: pet.currentHp,
         maxHp: pet.maxHp,

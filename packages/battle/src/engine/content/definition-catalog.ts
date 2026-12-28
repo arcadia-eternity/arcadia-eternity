@@ -42,7 +42,7 @@ import { MarkParser } from './parsers/mark'
 import { SkillParser } from './parsers/skill'
 import { SpeciesParser } from './parsers/species'
 import { PlayerParser } from './parsers/player'
-import { MarkSchema } from './schema/mark'
+import { MarkSchema, requirePetMark } from './schema/mark'
 import { SkillSchema } from './schema/skill'
 import { playerSchemaFor } from './schema/player'
 import { SpeciesSchema } from './schema/species'
@@ -148,9 +148,7 @@ export function createContentCatalog(
   const teamLookup = {
     ...lookup,
     getMark(id) {
-      const mark = lookup.getMark(id)
-      if (mark.scope && mark.scope !== 'pet') throw new Error(`Mark ${id} cannot be equipped by a pet`)
-      return mark
+      return requirePetMark(lookup.getMark(id))
     },
     getSpecies(id) {
       const definition = lookup.getSpecies(id)

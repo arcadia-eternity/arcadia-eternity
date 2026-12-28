@@ -108,7 +108,9 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       if (restored) return battle.timerManager.activateRestoredState()
       const seats = playersNeedingSwitch.map(player => player.id)
       battle.timerManager.startSwitchPhase(seats)
+      if (battle.isBattleEnded()) return
       collectDecisions(playersNeedingSwitch)
+      if (battle.isBattleEnded()) return
       if (combined) {
         battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
         return

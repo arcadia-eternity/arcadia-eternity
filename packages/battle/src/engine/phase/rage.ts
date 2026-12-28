@@ -13,52 +13,26 @@ class RagePhase extends ContextPhase<RageContext> {
     const battle = this.battle
 
     const before = context.pet.currentRage
-    let spent = 0
-
-    switch (context.modifiedType) {
-      case 'setting': {
-        battle.applyEffects(context, EffectTrigger.BeforeRageSet)
-        const previous = context.pet.currentRage
-        context.pet.currentRage = Math.max(
-          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
-          settleMagnitude(context.value, 'rage assignment'),
-        )
-        context.resolve(previous)
-        break
-      }
-      case 'add': {
-        battle.applyEffects(context, EffectTrigger.BeforeRageGain)
-        if (!context.available) {
-          context.resolve(context.pet.currentRage, 'cancelled')
-          return
-        }
-        const balance = context.pet.currentRage
-        context.pet.currentRage = Math.max(
-          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
-          finiteMagnitude(balance + calculateRageChange(context), 'rage balance'),
-        )
-        context.resolve(balance)
-        battle.applyEffects(context, EffectTrigger.OnRageGain)
-        break
-      }
-      case 'reduce': {
-        battle.applyEffects(context, EffectTrigger.BeforeRageLoss)
-        if (!context.available) {
-          context.resolve(context.pet.currentRage, 'cancelled')
-          return
-        }
-        const rageBeforePayment = context.pet.currentRage
-        context.pet.currentRage = Math.max(
-          settleMagnitude(context.minimumBalance, 'minimum rage balance'),
-          finiteMagnitude(rageBeforePayment - calculateRageChange(context), 'rage balance'),
-        )
-        spent = context.resolve(rageBeforePayment).spent
-        battle.applyEffects(context, EffectTrigger.OnRageLoss)
-        break
-      }
-      default:
-        throw new Error(`Invalid rage change operation: ${context.modifiedType}`)
+    const operation = context.modifiedType
+    if (operation === 'setting') battle.applyEffects(context, EffectTrigger.BeforeRageSet)
+    else if (operation === 'add') battle.applyEffects(context, EffectTrigger.BeforeRageGain)
+    else if (operation === 'reduce') battle.applyEffects(context, EffectTrigger.BeforeRageLoss)
+    else throw new Error(`Invalid rage change operation: ${operation}`)
+    const balance = context.pet.currentRage
+    if (!context.available) {
+      context.resolve(balance, 'cancelled')
+      return
     }
+
+    const minimum = settleMagnitude(context.minimumBalance, 'minimum rage balance')
+    const next =
+      operation === 'setting'
+        ? settleMagnitude(context.value, 'rage assignment')
+        : finiteMagnitude(balance + (operation === 'add' ? 1 : -1) * calculateRageChange(context), 'rage balance')
+    context.pet.currentRage = Math.max(minimum, next)
+    const { spent } = context.resolve(balance)
+    if (operation === 'add') battle.applyEffects(context, EffectTrigger.OnRageGain)
+    else if (operation === 'reduce') battle.applyEffects(context, EffectTrigger.OnRageLoss)
 
     battle.emitMessage(BattleMessageType.RageChange, {
       player: context.target.id,

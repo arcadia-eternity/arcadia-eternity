@@ -196,6 +196,52 @@ it('prepares only immutable metadata and code artifacts without creating an Aren
     vm.mockRestore()
   }
 })
+async function prepareWithPrototypeMetadata({
+  multihit = 2,
+  config = {},
+  scope,
+  slot = 'ability',
+}: {
+  multihit?: number | readonly [number, number]
+  config?: { duration?: number; maxStacks?: number; defaultStacks?: number }
+  scope?: 'pet' | 'player' | 'battle'
+  slot?: 'ability' | 'emblem'
+}) {
+  const dir = await mkdtemp(join(root, 'metadata-'))
+  await cp(environment, dir, { recursive: true })
+  const sample = {
+    ...data,
+    skills: [{ ...data.skills[0], multihit }, data.skills[1]],
+    marks: [{ ...data.marks[0], scope, config: { ...data.marks[0].config, ...config } }],
+    species: [{ ...data.species[0], [slot]: [ref('mark', 'slow')] }],
+  }
+  await writeFile(join(dir, 'node_modules/@arcadia-test/slow/content.json'), JSON.stringify({ data: sample }))
+  return prepare(dir)
+}
+it.each([
+  [{ multihit: 1.5 }, /slow:strike\.multihit.*safe integer/],
+  [{ multihit: [1, 2.5] }, /slow:strike\.multihit upper endpoint.*safe integer/],
+  [{ multihit: [0, Number.MAX_SAFE_INTEGER] }, /slow:strike\.multihit range is invalid/],
+  [{ config: { duration: -2 } }, /slow:slow\.config\.duration.*>= -1/],
+  [{ config: { maxStacks: -1 } }, /slow:slow\.config\.maxStacks.*>= 0/],
+  [{ scope: 'battle' }, /slow:pet\.ability\[0\].*slow:slow cannot be equipped/],
+  [{ scope: 'player', slot: 'emblem' }, /slow:pet\.emblem\[0\].*slow:slow cannot be equipped/],
+] as const)('rejects invalid prototype metadata at static preparation: %j', async (fields, message) => {
+  await expect(prepareWithPrototypeMetadata(fields)).rejects.toThrow(message)
+})
+it.each([
+  { multihit: [1, 2], config: { duration: -1, defaultStacks: 0, maxStacks: 0 } },
+  { multihit: 2, scope: 'pet', slot: 'emblem', config: { duration: 0 } },
+] as const)('accepts valid prototype metadata both statically and in the Worker: %j', async fields => {
+  const prepared = await prepareWithPrototypeMetadata(fields)
+  const workers = createNodeBattleWorkerManager()
+  try {
+    const lease = await workers.prepareEnvironment(prepared.sandbox, undefined)
+    await lease.cleanup()
+  } finally {
+    await workers.dispose()
+  }
+})
 it.each([
   [
     'module initialization',

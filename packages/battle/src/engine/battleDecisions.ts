@@ -120,11 +120,11 @@ export class BattleDecisions {
 
   // Front order changes after each attack. Fill the allied slot either before the
   // prompt or immediately after the human's choice, never opening it to input.
-  collectAllyAction(player: Player) {
+  collectAllyAction(player: Player, now = Date.now()) {
     if (!this.allyPending(player)) return
     if (player.battle !== this.battle || !this.active?.window.submit(chooseAllyAction(player)))
       throw new Error('Allied selection rejected')
-    if (player.selection) this.battle.timerManager.handlePlayerSelectionChange(player.id, true)
+    if (player.selection) this.battle.timerManager.handlePlayerSelectionChange(player.id, true, now)
   }
 
   private canChoose(player: Player): boolean {
@@ -168,6 +168,8 @@ export class BattleDecisions {
   submit(selection: PlayerSelection, expectedWindow?: string): boolean {
     const { battle } = this
     battle.assertRunning()
+    const now = Date.now()
+    if (!battle.timerManager.settleDeadlines(now, selection.player)) return false
     const choice = this.resolve(selection, expectedWindow)
     if (!choice) return false
     // A restored checkpoint accepts input immediately, even before the async phase resumes its wait.
@@ -177,8 +179,8 @@ export class BattleDecisions {
     const accepted = decision.window.submit(choice)
     if (accepted && choice.type !== 'surrender') {
       const player = battle.getPlayerByID(choice.player)
-      if (player.selection) battle.timerManager.handlePlayerSelectionChange(choice.player, true)
-      else if (player.doubles?.ally) this.collectAllyAction(player)
+      if (player.selection) battle.timerManager.handlePlayerSelectionChange(choice.player, true, now)
+      else if (player.doubles?.ally) this.collectAllyAction(player, now)
     }
     return accepted
   }

@@ -5,7 +5,13 @@ import {
   type CleanStageStrategy,
   type StatTypeWithoutHp,
 } from '@arcadia-eternity/const'
-import { AddMarkContext, RemoveMarkContext, type EffectContext, type TurnContext } from '../context'
+import {
+  AddMarkContext,
+  RemoveMarkContext,
+  type EffectContext,
+  type SwitchPetContext,
+  type TurnContext,
+} from '../context'
 import { BaseStatLevelMark, StatLevelMarkInstanceImpl, type MarkInstance } from '../mark'
 import { computedStageLevel, requireBattleInteger, type ComputedStageLevel } from '../numericDomain'
 import { Pet } from '../pet'
@@ -17,16 +23,22 @@ export function removeMark(context: RemoveMarkContext): void {
   context.battle.phaseManager.run(new RemoveMarkPhase(context))
 }
 
+/** Switch retention is independent of dispel immunity. Run the normal destruction hooks and detach once. */
+export function removeMarkOnSwitch(context: SwitchPetContext, mark: MarkInstance): void {
+  context.battle.phaseManager.run(new RemoveMarkPhase(new RemoveMarkContext(context, mark), { force: true }))
+}
+
 /** Finish the destruction selected by the duration phase. */
 export function removeExpiredMark(turn: TurnContext, mark: MarkInstance, force: boolean): void {
-  turn.battle.phaseManager.run(new RemoveMarkPhase(new RemoveMarkContext(turn, mark, 'expiry'), true, force))
+  turn.battle.phaseManager.run(
+    new RemoveMarkPhase(new RemoveMarkContext(turn, mark, 'expiry'), { expiry: true, force }),
+  )
 }
 
 class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
   constructor(
     context: RemoveMarkContext,
-    private readonly expiry = false,
-    private readonly force = false,
+    private readonly options: { expiry?: boolean; force?: boolean } = {},
   ) {
     super(context)
   }
@@ -37,7 +49,7 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
 
     if (mark.owner instanceof Pet && mark.owner.frozenBy) return
     if (!mark.isActive || removingMarks.has(mark)) return
-    if (this.expiry !== expiringMarks.has(mark) || (!this.force && !mark.config.destroyable)) return
+    if (!!this.options.expiry !== expiringMarks.has(mark) || (!this.options.force && !mark.config.destroyable)) return
 
     removingMarks.add(mark)
     try {
@@ -60,7 +72,7 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
 
     // Emit mark destroy message
     battle.emitMessage(BattleMessageType.MarkDestroy, {
-      reason: this.expiry ? 'expiry' : mark.stack === 0 ? 'depleted' : 'remove',
+      reason: this.options.expiry ? 'expiry' : mark.stack === 0 ? 'depleted' : 'remove',
       mark: mark.id,
       baseMarkId: mark.baseId,
       ...markTarget(owner),

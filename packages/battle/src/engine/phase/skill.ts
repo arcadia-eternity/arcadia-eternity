@@ -117,6 +117,8 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       let landedCrit = false
       for (; context.currentHitCount <= context.multihitResult; context.currentHitCount++) {
         if (!context.pet.isAlive || !context.actualTarget.isAlive) break
+        // Charge the attempt independently of damage evaluation, including misses and status moves.
+        battle.executionBudget.chargeComputation()
         if (!firstStrike) {
           context.updateHitResult()
           context.updateCritResult()
@@ -219,7 +221,9 @@ export function calculateSkillDamage(battle: Battle, attacker: Pet, target: Pet,
   const defense = target.getEffectiveStat(false, formula.ignoreStageStrategy)
   const physical =
     formula.category === Category.Physical || (formula.category === Category.Climax && attack.atk > attack.spa)
-  const ratio = finiteMagnitude(physical ? attack.atk / defense.def : attack.spa / defense.spd, 'attack-defense ratio')
+  // An effective defense of zero stays observable as zero. Only the damage divisor has a floor of one.
+  const divisor = Math.max(1, requireBattleInteger(physical ? defense.def : defense.spd, 'Effective defense', 0))
+  const ratio = finiteMagnitude((physical ? attack.atk : attack.spa) / divisor, 'attack-defense ratio')
   const damageType = physical ? DamageType.Physical : DamageType.Special
   const typeMultiplier = Math.max(
     finiteMagnitude(formula.minimumTypeMultiplier ?? 0, 'minimum type multiplier'),

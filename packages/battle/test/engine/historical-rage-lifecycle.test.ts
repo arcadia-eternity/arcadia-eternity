@@ -7,6 +7,7 @@ import {
   RageContext,
   TurnContext,
   defineNativeEffect,
+  effectAuthoring,
   setGlobalLogger,
   type Battle,
   type effectId,
@@ -82,7 +83,7 @@ it('before hooks can re-enable a context initially marked unavailable, as in lat
   changeRage(rage)
   expect(a.currentRage).toBe(50)
 })
-it('setting bypasses gain/loss hooks and retains its message even for unavailable contexts', () => {
+it.each([true, false])('setting bypasses gain/loss hooks and commits only when available=%s', available => {
   const { battle, a } = fixture()
   const observeHook = vi.fn()
   a.activePet.skills[0].effects.push(
@@ -102,12 +103,46 @@ it('setting bypasses gain/loss hooks and retains its message even for unavailabl
     if (m.type === BattleMessageType.RageChange) changes.push([m.data.before, m.data.after])
   })
   const rage = new RageContext(new TurnContext(battle), a, 'effect', 'setting', 17)
-  rage.available = false
+  rage.available = available
   changeRage(rage)
-  expect(a.currentRage).toBe(17)
+  expect(a.currentRage).toBe(available ? 17 : 40)
   expect(observeHook).not.toHaveBeenCalled()
-  expect(changes).toEqual([[40, 17]])
+  expect(changes).toEqual(available ? [[40, 17]] : [])
+  expect(rage.result).toMatchObject({ status: available ? 'committed' : 'cancelled', spent: 0 })
 })
+
+it.each(['add', 'reduce', 'setting'] as const)(
+  'cancels %s after the authored before hook without undoing prior writes',
+  operation => {
+    const { battle, a } = fixture()
+    const { compileEffect, contexts, ops } = effectAuthoring
+    const triggers = [EffectTrigger.BeforeRageSet, EffectTrigger.BeforeRageGain, EffectTrigger.BeforeRageLoss] as const
+    a.activePet.skills[0].effects.push(
+      defineNativeEffect({
+        id: 'fixture/earlier-write' as effectId,
+        triggers: [...triggers],
+        priority: 10,
+        apply({ parent }) {
+          parent.pet.currentRage = 35
+        },
+      }),
+      compileEffect({
+        id: 'fixture/cancel-rage',
+        triggers: [...triggers],
+        apply: contexts.rage.apply(ops.disableContext()),
+      }),
+    )
+    const changes: unknown[] = []
+    battle.registerListener(m => {
+      if (m.type === BattleMessageType.RageChange) changes.push(m.data)
+    })
+    const rage = new RageContext(new TurnContext(battle), a, 'effect', operation, 20)
+    changeRage(rage)
+    expect(rage.result).toEqual({ before: 35, after: 35, spent: 0, operation, status: 'cancelled' })
+    expect(a.currentRage).toBe(35)
+    expect(changes).toEqual([])
+  },
+)
 it('a discount larger than the requested loss spends zero rage', () => {
   const { battle, a } = fixture()
   const loss = new RageContext(new TurnContext(battle), a, 'effect', 'reduce', 3, [0, -5])

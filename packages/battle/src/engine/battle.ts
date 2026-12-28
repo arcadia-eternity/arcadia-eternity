@@ -562,7 +562,7 @@ export class Battle extends Context {
       this.pendingForcedSwitches.length === 0 &&
       !this.pendingFaintSwitch &&
       !this.isInitialSwitchPhase &&
-      this.phaseManager.getAllPhases().length === 0
+      !this.phaseManager.hasRegisteredPhases()
     )
   }
   public isSnapshotBoundary(): boolean {

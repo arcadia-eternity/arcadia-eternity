@@ -3,7 +3,7 @@ import { NativePlayerSchema } from '@arcadia-eternity/battle/engine'
 import { createLoader, prepareContent, type CliPreparedContent } from './prepare'
 import { runBattle } from './run'
 import { CliError, message } from '../reporting/errors'
-import type { Replay } from './types'
+import type { Replay, RunResult } from './types'
 
 function validate(value: unknown): asserts value is Replay {
   const r = value as Replay | null
@@ -49,6 +49,33 @@ function firstDifference(actual: unknown, expected: unknown, path = 'result'): s
   }
   return path
 }
+
+// Early v1 recordings could end on the fusion hit, before a new skill was used.
+// Their result used -1 for every pet outside the original roster.
+function matchesLegacyResult(actual: RunResult, saved: Pick<Replay, 'spec' | 'inputs' | 'expected'>) {
+  const legacy = structuredClone(actual)
+  for (const player of legacy.players) {
+    const length = saved.spec.teams[player.seat].team.length
+    if (
+      saved.inputs.some(
+        input =>
+          input.seat === player.seat &&
+          [input.actor, input.pet, input.skill?.pet].some(slot => slot !== undefined && slot >= length),
+      )
+    )
+      return false
+    if (player.active >= length) player.active = -1
+    for (const pet of player.team) if (pet.slot >= length) pet.slot = -1
+  }
+  return isDeepStrictEqual(legacy, saved.expected)
+}
+
+export function verifyReplayResult(result: RunResult, saved: Pick<Replay, 'spec' | 'inputs' | 'expected'>) {
+  const difference = firstDifference(result, saved.expected)
+  if (difference && !matchesLegacyResult(result, saved))
+    throw new CliError('REPLAY_RESULT', `Replay differs at ${difference}`, 3)
+}
+
 async function prepareRecordedContent({ works, data, packs, revision }: Replay['environment']) {
   if (!works && packs.length > 1 && revision.startsWith('arcadia.work-environment/')) {
     const shipped = await prepareContent('builtin:workspace', process.cwd())
@@ -111,8 +138,7 @@ export async function replay(value: unknown, signal: AbortSignal, selected?: Cli
         report: { format: 'arcadia.cli.replay-result', version: 1, verified: false, result: run.result },
         exitCode: 130,
       }
-    const difference = firstDifference(run.result, value.expected)
-    if (difference) throw new CliError('REPLAY_RESULT', `Replay differs at ${difference}`, 3)
+    verifyReplayResult(run.result, value)
     return {
       report: { format: 'arcadia.cli.replay-result', version: 1, verified: true, result: run.result },
       exitCode: 0,

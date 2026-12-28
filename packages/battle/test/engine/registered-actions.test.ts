@@ -80,6 +80,7 @@ afterEach(async () => {
 })
 
 async function start(battle: Battle, resume = false) {
+  battle.phaseManager.enablePhaseHistory()
   running.set(
     battle,
     (resume ? battle.resumeBattle() : battle.startBattle()).catch(error => {
@@ -353,6 +354,7 @@ class RecruitPhase extends InteractivePhase<Expedition, NonNullable<Progress['pe
 
 it('hands a settled capture to local prompts and resumes at naming without replaying the turn or slot prompt', async () => {
   const battle = encounter()
+  battle.phaseManager.enablePhaseHistory()
   const host = new LocalBattleSystem(battle, content)
   const accepted: unknown[] = []
   host.onInputAccepted(({ selection }) => accepted.push(selection))
