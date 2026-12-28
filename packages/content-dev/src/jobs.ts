@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { AuthorWorkspace, WorkspaceError, diagnostic } from './workspace.ts'
-import { JobJournal } from './job-journal.ts'
+import { JobJournal, splitsSurrogatePair } from './job-journal.ts'
 import { DebugEnvironments } from './debug-environments.ts'
 import { siblingModulePath } from './module-path.ts'
 
@@ -57,6 +57,7 @@ export interface Job {
   output: string
   outputCursor: number
   diagnostics: JobDiagnostic[]
+  omittedDiagnostics?: number
   createdAt: number
   finishedAt?: string
   result?: JobResult
@@ -105,7 +106,7 @@ function jobSummary(job: Job, details = false) {
     environmentId: job.environmentId,
     createdAt: job.createdAt,
     ...(job.finishedAt ? { finishedAt: job.finishedAt } : {}),
-    diagnosticCount: job.diagnostics.length,
+    diagnosticCount: job.diagnostics.length + (job.omittedDiagnostics ?? 0),
     outputStartCursor: job.outputCursor - job.output.length,
     outputCursor: job.outputCursor,
   }
@@ -115,7 +116,9 @@ function jobSummary(job: Job, details = false) {
       message: typeof item.message === 'string' ? item.message.slice(0, 4000) : item.message,
     }))
     summary.diagnosticsTruncated =
-      job.diagnostics.length > 100 || job.diagnostics.some(item => item.message?.length > 4000)
+      !!job.omittedDiagnostics ||
+      job.diagnostics.length > 100 ||
+      job.diagnostics.some(item => item.message?.length > 4000)
     const result = resultSummary(job.result)
     if (result) summary.result = result
   }
@@ -409,7 +412,9 @@ export class AuthorJobs {
     const start = end - text.length
     if (cursor > end) queryError('日志游标超出当前输出')
     const first = Math.max(cursor, start)
-    const nextCursor = Math.min(first + limit, end)
+    let nextCursor = Math.min(first + limit, end)
+    // Always advance by a complete code point, even for a one-unit request.
+    if (splitsSurrogatePair(text, nextCursor - start)) nextCursor += limit === 1 ? 1 : -1
     return {
       jobId,
       text: text.slice(first - start, nextCursor - start),
@@ -641,7 +646,9 @@ export class AuthorJobs {
       const output = (text: string) => {
         if (!text) return
         job.outputCursor += text.length
-        job.output = (job.output + text).slice(-outputLimit)
+        const combined = job.output + text
+        const start = Math.max(0, combined.length - outputLimit)
+        job.output = combined.slice(splitsSurrogatePair(combined, start) ? start + 1 : start)
         this.#notify()
         if ((!preview || ready) && (!release || testedArchive)) return
         buffer += text

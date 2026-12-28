@@ -13,8 +13,8 @@ export {
 } from './official-environments.ts'
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, join, resolve } from 'node:path'
+import { link, lstat, mkdir, readFile, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { basename, join, resolve, win32 } from 'node:path'
 import writeFileAtomic from 'write-file-atomic'
 import semver from 'semver'
 import { catalogMaterialDigest, inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
@@ -96,6 +96,8 @@ type EnvironmentContentCatalog = z.infer<typeof contentCatalogSchema>
 export type PreparedRuleComposition = z.infer<typeof compositionSchema>
 
 export interface EnvironmentInstallation {
+  /** Identifies the management operation that installed this exact revision. */
+  installationOperationId?: string
   updatePreview?: {
     token: string
     changes: { name: string; before?: string; after?: string; source?: string }[]
@@ -128,6 +130,8 @@ export interface UnavailableInstallation {
   reason: string
 }
 export interface PrepareEnvironmentInput {
+  installationOperationId?: string
+  onCommitted?: (receipt: Pick<EnvironmentInstallation, 'draftRevision' | 'contentRevision'>) => Promise<void>
   releaseUpdate?:
     { preview: true; registration?: Parameters<typeof registerExternalEnvironment>[1] } | { token: string }
   dependencyUpdate?: DependencySelection | { token: string }
@@ -220,6 +224,15 @@ export interface WorkspaceSnapshotCapture {
   snapshot: WorkspaceSnapshot
   stamp: WorkspaceSnapshotStamp
 }
+export interface WorkspaceRestoreOptions {
+  mode: 'restore' | 'clone'
+  allowContentRevisionChange?: boolean
+}
+export interface WorkspaceRestoreResult {
+  workspaceId: string
+  installationIds: Record<string, string>
+  contentRevisionChanges?: { environmentId: string; previous: string; current: string }[]
+}
 export interface ContentWorkspace {
   readonly root: string
   readonly workspaceId: string
@@ -256,9 +269,9 @@ export interface ContentWorkspace {
   isSnapshotCurrent(stamp: WorkspaceSnapshotStamp): Promise<boolean>
   restoreSnapshot(
     snapshot: WorkspaceSnapshot,
-    input: { mode: 'restore' | 'clone' },
+    input: WorkspaceRestoreOptions,
     preparer: StaticPreparer,
-  ): Promise<{ workspaceId: string; installationIds: Record<string, string> }>
+  ): Promise<WorkspaceRestoreResult>
   importEnvironment(
     bundle: EnvironmentExport,
     input: {
@@ -271,7 +284,7 @@ export interface ContentWorkspace {
     },
     preparer: StaticPreparer,
   ): Promise<EnvironmentInstallation>
-  recoverImport(importId: string): Promise<EnvironmentInstallation>
+  recoverImport(importId: string, expected?: ImportTarget): Promise<EnvironmentInstallation>
   forgetImport(importId: string, input?: { discard?: boolean }): Promise<void>
   reconcile(): Promise<{
     workspaceId: string
@@ -300,6 +313,53 @@ const checkId = (id: unknown, pattern = uuid): string => {
   if (typeof id !== 'string' || !pattern.test(id)) throw contentError('RESOURCE_ID_INVALID')
   return id
 }
+
+const importReceipt = z.object({
+  environmentId: z.string().regex(envId),
+  staging: z.string(),
+  expectedRevision: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+  completed: z.boolean(),
+})
+type ImportReceipt = z.infer<typeof importReceipt>
+type ImportTarget = Pick<ImportReceipt, 'environmentId' | 'expectedRevision'>
+
+async function readImportReceipt(root: string, file: string): Promise<ImportReceipt> {
+  const value = await readJson(file).catch(error => {
+    if (error instanceof SyntaxError || errorCode(error) === 'WORKSPACE_FILE_INVALID')
+      throw contentError('IMPORT_INTENT_INVALID')
+    throw error
+  })
+  const parsed = importReceipt.safeParse(value)
+  if (!parsed.success) throw contentError('IMPORT_INTENT_INVALID')
+  const { staging } = parsed.data
+  // Older Windows writers stored the absolute path. Accept only the exact
+  // path this owner would have generated, never a basename from another root.
+  const name = win32.basename(staging)
+  if (
+    !name.startsWith('prepare-') ||
+    !uuid.test(name.slice(8)) ||
+    (staging !== name && staging !== win32.join(root, 'staging', name))
+  )
+    throw contentError('IMPORT_INTENT_INVALID')
+  return { ...parsed.data, staging: name }
+}
+
+async function publishImportReceipt(root: string, file: string, receipt: ImportReceipt) {
+  // A crash must leave no partial file in imports, including during acknowledgement.
+  const temporary = join(root, 'staging', randomUUID())
+  try {
+    await writeFile(temporary, json(receipt), { flag: 'wx', mode: 0o600, flush: true })
+    if (receipt.completed) await rename(temporary, file)
+    else await link(temporary, file)
+  } finally {
+    // Once linked the intent pins its prepared directory, even if unlinking fails.
+    await rm(temporary, { force: true }).catch(error => console.warn('IMPORT_TEMP_CLEANUP_FAILED', errorCode(error)))
+  }
+}
+
 // 4.8.0 wrote a single slot in both workspace metadata and backups.
 function readBuiltinEnvironmentIds(value: object): Record<string, string> {
   if ('builtinEnvironmentIds' in value && value.builtinEnvironmentIds !== undefined) {
@@ -506,7 +566,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if (!metadata || 'builtin120EnvironmentId' in metadata || metadata.hostBaseDeclarations !== 1)
         await workspace.#saveMetadata()
       // Recover an interrupted directory replacement before exposing projects.
-      for (const name of await readdir(join(root, 'staging'))) {
+      const staging = await readdir(join(root, 'staging'))
+      for (const name of staging) {
         if (!name.startsWith('replaced-') || !envId.test(name.slice(9))) continue
         const previous = join(root, 'staging', name)
         const target = workspace.#directory(name.slice(9))
@@ -517,6 +578,9 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         if (current) await rm(previous, { recursive: true })
         else await rename(previous, target)
       }
+      // Only copies from expired readers are disposable before the management
+      // service has reconciled the import receipts with its operation journal.
+      await workspace.#cleanupAbandonedReads(staging)
       return workspace
     } catch (error) {
       await workspace.close({ force: true })
@@ -852,6 +916,8 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       PrepareEnvironmentInput,
       | 'signal'
       | 'beforeCommit'
+      | 'installationOperationId'
+      | 'onCommitted'
       | 'onProgress'
       | 'seedDirectory'
       | 'environmentPackage'
@@ -916,13 +982,17 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if (input.expectedContent && result.contentRevision !== input.expectedContent)
         throw contentError('REVISION_CONFLICT')
       const text = await readFile(join(staging, 'package.json'), 'utf8')
+      const draftRevision = sha256Hex(text)
       await writeFile(
         join(staging, '.arcadia-prepared.json'),
         json({
           format: 'arcadia.environment-installation/1',
           installationId: document.id,
           document,
-          draftRevision: sha256Hex(text),
+          draftRevision,
+          ...(input.installationOperationId
+            ? { installationOperationId: checkId(input.installationOperationId, /^[a-f0-9]{64}$/) }
+            : {}),
           contentRevision: result.contentRevision,
           environmentVersion: result.environmentVersion,
           packages: result.packages,
@@ -939,16 +1009,12 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       if (input.importId) {
         checkId(input.importId, /^[a-f0-9]{64}$/)
         const receipt = join(this.root, 'imports', input.importId + '.json')
-        await writeFile(
-          receipt,
-          json({
-            environmentId: document.id,
-            staging: staging.slice(staging.lastIndexOf('/') + 1),
-            expectedRevision: input.expectedRevision ?? null,
-            completed: false,
-          }),
-          { flag: 'wx' },
-        )
+        await publishImportReceipt(this.root, receipt, {
+          environmentId: document.id,
+          staging: basename(staging),
+          expectedRevision: input.expectedRevision ?? null,
+          completed: false,
+        })
         retainStaging = true
       }
       await input.beforeCommit?.()
@@ -1037,7 +1103,11 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       await input.onProgress?.({ stage: 'committing' })
       signal.throwIfAborted()
       await this.#archiveRemovedDeclarations(document.id)
-      if (input.importId) return this.#finishImport(input.importId)
+      if (input.importId)
+        return this.#finishImport(input.importId, {
+          environmentId: document.id,
+          expectedRevision: input.expectedRevision ?? null,
+        })
       try {
         await rename(target, previous)
         moved = true
@@ -1058,7 +1128,12 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
         if (moved) await rename(previous, target)
         throw error
       }
-      await rm(previous, { recursive: true, force: true })
+      // The new directory is authoritative now. A lost acknowledgement must not roll it back.
+      try {
+        await input.onCommitted?.({ draftRevision, contentRevision: result.contentRevision })
+      } finally {
+        await rm(previous, { recursive: true, force: true })
+      }
       return this.#installation(document.id)
     } finally {
       if (!retainStaging) await rm(staging, { recursive: true, force: true })
@@ -1194,7 +1269,10 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
   }
   async #snapshot(): Promise<WorkspaceSnapshot> {
     for (const name of await readdir(join(this.root, 'imports'))) {
-      const receipt = await readJson(join(this.root, 'imports', name))
+      const receipt = await readImportReceipt(this.root, join(this.root, 'imports', name)).catch(error => {
+        if (errorCode(error) === 'IMPORT_INTENT_INVALID') throw contentError('WORKSPACE_SNAPSHOT_UNSETTLED')
+        throw error
+      })
       if (!receipt.completed) throw contentError('WORKSPACE_SNAPSHOT_UNSETTLED')
     }
     const drafts: WorkspaceSnapshot['drafts'] = await this.#listDrafts()
@@ -1250,7 +1328,11 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       return sha256Hex(json(await this.#snapshot())) === expected
     })
   }
-  restoreSnapshot(snapshot: WorkspaceSnapshot, { mode }: { mode: 'restore' | 'clone' }, preparer: StaticPreparer) {
+  restoreSnapshot(
+    snapshot: WorkspaceSnapshot,
+    { mode, allowContentRevisionChange }: WorkspaceRestoreOptions,
+    preparer: StaticPreparer,
+  ) {
     return this.#exclusive(async () => {
       if (
         snapshot?.format !== 'arcadia.workspace-snapshot/2' ||
@@ -1270,6 +1352,7 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       )
       if (drafts.size !== snapshot.drafts.length) throw contentError('WORKSPACE_SNAPSHOT_INVALID')
       const ids = new Set<string>()
+      const contentRevisionChanges: NonNullable<WorkspaceRestoreResult['contentRevisionChanges']> = []
       for (const entry of snapshot.installations) {
         const id = entry.version.environmentId
         if (!drafts.has(id) || ids.has(id) || entry.version.installationId !== id)
@@ -1293,6 +1376,16 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
           if (applied.id !== id) throw contentError('WORKSPACE_SNAPSHOT_INVALID')
           const result = await preparer({ directory: staging, draft: applied })
           await inspectNpmProject(staging)
+          if (result.contentRevision !== entry.version.contentRevision) {
+            const change = {
+              environmentId: id,
+              previous: entry.version.contentRevision,
+              current: result.contentRevision,
+            }
+            if (mode === 'restore' && allowContentRevisionChange !== true)
+              throw contentError('CONTENT_REVISION_MISMATCH', 'CONTENT_REVISION_MISMATCH ' + JSON.stringify(change))
+            contentRevisionChanges.push(change)
+          }
           await writeFile(join(staging, 'package.json'), manifestText)
           await writeFile(
             join(staging, '.arcadia-prepared.json'),
@@ -1325,7 +1418,11 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       this.builtinEnvironmentAliases = builtinEnvironmentAliases
       this.builtinEnvironmentIds = builtinEnvironmentIds
       await this.#saveMetadata()
-      return { workspaceId: this.workspaceId, installationIds: Object.fromEntries([...ids].map(id => [id, id])) }
+      return {
+        workspaceId: this.workspaceId,
+        installationIds: Object.fromEntries([...ids].map(id => [id, id])),
+        ...(contentRevisionChanges.length && { contentRevisionChanges }),
+      }
     }, true)
   }
   importEnvironment(
@@ -1392,68 +1489,105 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       }
     }, true)
   }
-  async #finishImport(id: string): Promise<EnvironmentInstallation> {
+  async #importStaging(id: string, receipt: ImportReceipt) {
+    const directory = join(this.root, 'staging', receipt.staging)
+    try {
+      if ((await realpath(directory)) !== directory) throw contentError('IMPORT_INTENT_INVALID')
+      const prepared = await readJson(join(directory, '.arcadia-prepared.json'))
+      if (
+        !isRecord(prepared) ||
+        prepared.format !== 'arcadia.environment-installation/1' ||
+        prepared.importId !== id ||
+        prepared.installationId !== receipt.environmentId
+      )
+        throw contentError('IMPORT_INTENT_INVALID')
+      return directory
+    } catch (error) {
+      if (
+        error instanceof SyntaxError ||
+        ['ENOENT', 'ENOTDIR', 'ELOOP', 'WORKSPACE_FILE_INVALID'].includes(errorCode(error) ?? '')
+      )
+        throw contentError('IMPORT_INTENT_INVALID')
+      throw error
+    }
+  }
+  async #finishImport(id: string, expected?: ImportTarget): Promise<EnvironmentInstallation> {
     checkId(id, /^[a-f0-9]{64}$/)
     const file = join(this.root, 'imports', id + '.json')
-    const receipt = await readJson(file)
-    const environmentId = checkId(receipt.environmentId, envId)
-    if (typeof receipt.staging !== 'string' || !/^prepare-[0-9a-f-]{36}$/.test(receipt.staging))
+    const receipt = await readImportReceipt(this.root, file)
+    const { environmentId } = receipt
+    if (
+      expected &&
+      (expected.environmentId !== environmentId || expected.expectedRevision !== receipt.expectedRevision)
+    )
       throw contentError('IMPORT_INTENT_INVALID')
     const target = this.#directory(environmentId)
+    const existing = await lstat(target).catch(error => {
+      if (errorCode(error) !== 'ENOENT') throw error
+      return undefined
+    })
+    if (existing && (!existing.isDirectory() || (await realpath(target)) !== target))
+      throw contentError('WORKSPACE_PATH_INVALID')
     const metadata = await readJson(join(target, '.arcadia-prepared.json')).catch(error => {
       if (errorCode(error) !== 'ENOENT') throw error
       return undefined
     })
     if (receipt.completed || metadata?.importId === id) {
-      if (!receipt.completed) await writeFileAtomic(file, json({ ...receipt, completed: true }))
-      return this.#installation(environmentId)
+      if (metadata?.importId !== id) throw contentError('IMPORT_INTENT_INVALID')
+      const installation = await this.#installation(environmentId)
+      if (!receipt.completed) await publishImportReceipt(this.root, file, { ...receipt, completed: true })
+      return installation
     }
-    const current = await this.#draft(environmentId).catch(error => {
-      if (errorCode(error) !== 'ENOENT') throw error
-      return undefined
-    })
+    // A directory missing its manifest must not be treated as an empty slot.
+    const current = existing ? await this.#draft(environmentId) : undefined
     if ((current?.revision ?? null) !== receipt.expectedRevision) throw contentError('REVISION_CONFLICT')
     if (current && (await isExternalEnvironment(this.root, environmentId))) throw contentError('ENVIRONMENT_READ_ONLY')
-    const staging = join(this.root, 'staging', receipt.staging)
-    const prepared = await readJson(join(staging, '.arcadia-prepared.json'))
-    if (prepared.importId !== id || prepared.installationId !== environmentId)
+    const staging = await this.#importStaging(id, receipt)
+    const prepared = await this.#installation(environmentId, staging)
+    const manifest = join(staging, 'package.json')
+    if (
+      (await realpath(manifest)) !== manifest ||
+      prepared.draftRevision !== sha256Hex(await readFile(manifest, 'utf8'))
+    )
       throw contentError('IMPORT_INTENT_INVALID')
     await this.#archiveRemovedDeclarations(environmentId)
     const previous = join(this.root, 'staging', `replaced-${environmentId}`)
-    let moved = false
-    try {
-      await rename(target, previous)
-      moved = true
-    } catch (error) {
-      if (errorCode(error) !== 'ENOENT') throw error
-    }
+    if (current) await rename(target, previous)
     try {
       await rename(staging, target)
     } catch (error) {
-      if (moved) await rename(previous, target)
+      if (current) await rename(previous, target)
       throw error
     }
-    await writeFileAtomic(file, json({ ...receipt, completed: true }))
-    await rm(previous, { recursive: true, force: true })
+    await publishImportReceipt(this.root, file, { ...receipt, completed: true })
+    if (current) await rm(previous, { recursive: true, force: true })
     return this.#installation(environmentId)
   }
-  recoverImport(id: string) {
-    return this.#exclusive(() => this.#finishImport(id), true)
+  recoverImport(id: string, expected?: ImportTarget) {
+    return this.#exclusive(() => this.#finishImport(id, expected), true)
   }
   forgetImport(id: string, { discard = false }: { discard?: boolean } = {}) {
     return this.#exclusive(async () => {
       checkId(id, /^[a-f0-9]{64}$/)
       const file = join(this.root, 'imports', id + '.json')
-      const receipt = await readJson(file).catch(error => {
-        if (errorCode(error) !== 'ENOENT') throw error
-        return undefined
-      })
-      if (!receipt) return
-      if (!receipt.completed && !discard) throw contentError('IMPORT_NOT_COMPLETED')
-      if (discard && !receipt.completed) {
-        if (typeof receipt.staging !== 'string' || !/^prepare-[0-9a-f-]{36}$/.test(receipt.staging))
-          throw contentError('IMPORT_INTENT_INVALID')
-        await rm(join(this.root, 'staging', receipt.staging), { recursive: true, force: true })
+      try {
+        const receipt = await readImportReceipt(this.root, file)
+        if (!receipt.completed && !discard) throw contentError('IMPORT_NOT_COMPLETED')
+        if (discard) {
+          if (receipt.completed) throw contentError('IMPORT_INTENT_INVALID')
+          const directory = await this.#importStaging(id, receipt)
+          await rm(directory, { recursive: true, force: true })
+        }
+      } catch (error) {
+        if (errorCode(error) === 'ENOENT') return
+        if (!discard || errorCode(error) !== 'IMPORT_INTENT_INVALID') throw error
+        // Only the operation journal can authorize discard. Keep the original
+        // bytes and do not follow a path whose ownership we could not establish.
+        const quarantine = join(this.root, 'quarantine')
+        await regularDirectory(quarantine)
+        await rename(file, join(quarantine, `import-${id}-${randomUUID()}.json`))
+        console.warn('IMPORT_INTENT_QUARANTINED', id)
+        return
       }
       await rm(file)
     }, true)
@@ -1465,24 +1599,38 @@ class ContentWorkspaceImplementation implements OwnedContentWorkspace {
       abandoned: await readdir(join(this.root, 'staging')),
     }))
   }
+  async #expiredStaging(name: string) {
+    if (name.startsWith('read-') && this.#leases.has(name.slice(5))) return false
+    const info = await lstat(join(this.root, 'staging', name))
+    if (info.isSymbolicLink() || (name.startsWith('read-') && !info.isDirectory())) return false
+    return Date.now() - info.mtimeMs >= (this.#options.stagingRetentionMs ?? 24 * 3600 * 1000)
+  }
+  async #cleanupAbandonedReads(names: string[]) {
+    let deletionsLeft = 32
+    for (const name of names) {
+      if (!name.startsWith('read-') || !uuid.test(name.slice(5))) continue
+      try {
+        if (!(await this.#expiredStaging(name))) continue
+        deletionsLeft--
+        await rm(join(this.root, 'staging', name), { recursive: true, force: true })
+      } catch (error) {
+        console.warn('WORKSPACE_LEASE_CLEANUP_FAILED', name, errorCode(error))
+      }
+      if (!deletionsLeft) break
+    }
+  }
   cleanupStaging() {
     return this.#exclusive(async () => {
       const retained = new Set<string>()
       for (const plan of this.#updates.values()) retained.add(basename(plan.directory))
       for (const file of await readdir(join(this.root, 'imports'))) {
-        const receipt = await readJson(join(this.root, 'imports', file))
-        if (!receipt.completed && typeof receipt.staging === 'string') retained.add(receipt.staging)
+        const receipt = await readImportReceipt(this.root, join(this.root, 'imports', file))
+        if (!receipt.completed) retained.add(receipt.staging)
       }
       const names: string[] = []
       for (const name of await readdir(join(this.root, 'staging'))) {
-        if (name.startsWith('read-') && this.#leases.has(name.slice(5))) continue
         if (retained.has(name) || !/^(?:(?:prepare|import|restore|read)-)?[a-f0-9-]{36}$/.test(name)) continue
-        const info = await lstat(join(this.root, 'staging', name))
-        if (
-          !info.isSymbolicLink() &&
-          Date.now() - info.mtimeMs >= (this.#options.stagingRetentionMs ?? 24 * 3600 * 1000)
-        )
-          names.push(name)
+        if (await this.#expiredStaging(name)) names.push(name)
       }
       for (const name of names) await rm(join(this.root, 'staging', name), { recursive: true, force: true })
       return names

@@ -1,8 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, readFile, writeFile, rm, symlink } from 'node:fs/promises'
+import fs, { mkdtemp, mkdir, readFile, readdir, writeFile, rm, symlink, utimes } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { syncBuiltinESMExports } from 'node:module'
+import { promisify } from 'node:util'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, win32 } from 'node:path'
 import { ContentWorkspace, synchronizeShippedEnvironments } from '../src/content-workspace.ts'
 
 const document = { schemaVersion: 1, id: 'main', name: 'Main', packages: {}, sources: [] }
@@ -578,6 +582,191 @@ test('untrusted material cannot escape the project directory', async t => {
     workspace.prepareEnvironment({ environmentId: 'main', expectedRevision: draft.revision }, prepare),
     { code: 'MATERIAL_PATH_ESCAPE' },
   )
+})
+
+test('partial intent writes and acknowledgements never publish torn JSON or overwrite the first import', async t => {
+  const { open } = await fixture(t)
+  const workspace = await open()
+  await ready(workspace)
+  const bundle = await workspace.exportEnvironment('main')
+  const importId = '1'.repeat(64)
+  const imports = join(workspace.root, 'imports')
+  const file = join(imports, importId + '.json')
+  const original = fs.writeFile
+  let failAt = 'intent'
+  const intercepted = t.mock.method(fs, 'writeFile', async (path, bytes, options) => {
+    if (dirname(path) === join(workspace.root, 'staging') && options?.flag === 'wx') {
+      const receipt = JSON.parse(bytes)
+      assert.equal(options.flush, true)
+      assert.match(receipt.staging, /^prepare-[0-9a-f-]{36}$/)
+      if (failAt === (receipt.completed ? 'ack' : 'intent')) {
+        await original(path, bytes.slice(0, 9), options)
+        if (receipt.completed) assert.equal(JSON.parse(await readFile(file)).completed, false)
+        else assert.deepEqual(await readdir(imports), [])
+        throw Object.assign(new Error('partial write'), { code: 'ENOSPC' })
+      }
+    }
+    return original(path, bytes, options)
+  })
+  syncBuiltinESMExports()
+  try {
+    const run = environmentId => workspace.importEnvironment(bundle, { environmentId, importId }, prepare)
+    await assert.rejects(run('copy'), { code: 'ENOSPC' })
+    assert.deepEqual(await readdir(imports), [])
+    assert.deepEqual(await readdir(join(workspace.root, 'staging')), [])
+    assert.equal((await workspace.captureSnapshot()).snapshot.installations.length, 1)
+    failAt = 'ack'
+    const [first, duplicate] = await Promise.allSettled([run('copy'), run('duplicate')])
+    assert.equal(first.reason.code, 'ENOSPC')
+    assert.equal(duplicate.reason.code, 'EEXIST')
+    assert.equal(JSON.parse(await readFile(file)).environmentId, 'copy')
+    await assert.rejects(workspace.getDraft('duplicate'), { code: 'ENOENT' })
+    await assert.rejects(workspace.captureSnapshot(), { code: 'WORKSPACE_SNAPSHOT_UNSETTLED' })
+  } finally {
+    intercepted.mock.restore()
+    syncBuiltinESMExports()
+  }
+  await workspace.close()
+  const reopened = await open()
+  assert.equal((await reopened.recoverImport(importId)).environmentId, 'copy')
+  assert.equal((await reopened.captureSnapshot()).snapshot.installations.length, 2)
+})
+
+test('legacy Windows intents recover only matching staged installations and survive cleanup until resolved', async t => {
+  const { open } = await fixture(t)
+  const workspace = await open({ stagingRetentionMs: 0 })
+  await ready(workspace)
+  const bundle = await workspace.exportEnvironment('main')
+  const importId = '2'.repeat(64)
+  const file = join(workspace.root, 'imports', importId + '.json')
+  const expected = { environmentId: 'copy', expectedRevision: null }
+  await assert.rejects(
+    workspace.importEnvironment(
+      bundle,
+      {
+        ...expected,
+        importId,
+        beforeCommit: async () => {
+          throw new Error('interrupted')
+        },
+      },
+      prepare,
+    ),
+    /interrupted/,
+  )
+  const receipt = JSON.parse(await readFile(file))
+  const legacy = { ...receipt, staging: win32.join(workspace.root, 'staging', receipt.staging) }
+  await writeFile(
+    file,
+    JSON.stringify({ ...legacy, staging: win32.join(workspace.root, 'other', 'staging', receipt.staging) }),
+  )
+  await assert.rejects(workspace.recoverImport(importId, expected), { code: 'IMPORT_INTENT_INVALID' })
+  await writeFile(file, JSON.stringify(legacy))
+  assert.deepEqual(await workspace.cleanupStaging(), [])
+  await workspace.close()
+  const reopened = await open()
+  const staging = join(reopened.root, 'staging', receipt.staging)
+  const prepared = join(staging, '.arcadia-prepared.json')
+  const metadata = JSON.parse(await readFile(prepared))
+  await writeFile(prepared, JSON.stringify({ ...metadata, importId: '3'.repeat(64) }))
+  await assert.rejects(reopened.recoverImport(importId, expected), { code: 'IMPORT_INTENT_INVALID' })
+  await writeFile(prepared, JSON.stringify(metadata))
+  await assert.rejects(reopened.recoverImport(importId, { ...expected, expectedRevision: 'f'.repeat(64) }), {
+    code: 'IMPORT_INTENT_INVALID',
+  })
+  const manifest = join(staging, 'package.json')
+  const original = await readFile(manifest, 'utf8')
+  await writeFile(manifest, original + '\n')
+  await assert.rejects(reopened.recoverImport(importId, expected), { code: 'IMPORT_INTENT_INVALID' })
+  await writeFile(manifest, original)
+  await assert.rejects(reopened.getDraft('copy'), { code: 'ENOENT' })
+  const conflict = await reopened.saveDraft({ document: { ...document, id: 'copy' }, expectedRevision: null })
+  await assert.rejects(reopened.recoverImport(importId, expected), { code: 'REVISION_CONFLICT' })
+  await reopened.deleteDraft({ environmentId: 'copy', expectedRevision: conflict.revision })
+  assert.equal((await reopened.recoverImport(importId, expected)).environmentId, 'copy')
+  assert.deepEqual(JSON.parse(await readFile(file)), { ...receipt, completed: true })
+  await reopened.forgetImport(importId)
+  assert.equal((await reopened.captureSnapshot()).snapshot.installations.length, 2)
+})
+
+test('discard checks ownership before deleting a Windows staging directory', async t => {
+  const { open } = await fixture(t)
+  const workspace = await open()
+  await ready(workspace)
+  const bundle = await workspace.exportEnvironment('main')
+  const importId = '4'.repeat(64)
+  await assert.rejects(
+    workspace.importEnvironment(
+      bundle,
+      {
+        importId,
+        environmentId: 'copy',
+        beforeCommit: async () => {
+          throw new Error('cancelled')
+        },
+      },
+      prepare,
+    ),
+    /cancelled/,
+  )
+  const receiptFile = id => join(workspace.root, 'imports', id + '.json')
+  const receipt = JSON.parse(await readFile(receiptFile(importId)))
+  const legacy = JSON.stringify({ ...receipt, staging: win32.join(workspace.root, 'staging', receipt.staging) })
+  const mismatched = '5'.repeat(64)
+  await writeFile(receiptFile(mismatched), legacy)
+  await writeFile(receiptFile(importId), legacy)
+  await workspace.forgetImport(mismatched, { discard: true })
+  assert.deepEqual(await readdir(join(workspace.root, 'staging')), [receipt.staging])
+  await workspace.forgetImport(importId, { discard: true })
+  assert.deepEqual(await readdir(join(workspace.root, 'staging')), [])
+  assert.equal((await workspace.captureSnapshot()).snapshot.installations.length, 1)
+})
+
+test('opening the next write owner reclaims expired read copies after process exit, independent of import recovery', async t => {
+  const { open, root } = await fixture(t)
+  const workspace = await open()
+  await ready(workspace)
+  const expired = new Date(Date.now() - 48 * 3600_000)
+  const lease = await workspace.acquire('main')
+  try {
+    await utimes(lease.directory, expired, expired)
+    assert.deepEqual(await workspace.cleanupStaging(), [])
+  } finally {
+    await lease.release()
+  }
+  await workspace.close()
+  const program = `
+    import { ContentWorkspace } from '${new URL('../src/content-workspace.ts', import.meta.url)}'
+    const workspace = await ContentWorkspace.open(process.argv[1])
+    await workspace.acquire('main')
+    process.exit(0)
+  `
+  await promisify(execFile)(process.execPath, ['--input-type=module', '-e', program, workspace.root])
+  const staging = join(workspace.root, 'staging')
+  const copies = await readdir(staging)
+  assert.equal(copies.length, 1)
+  assert.match(copies[0], /^read-/)
+  await utimes(join(staging, copies[0]), expired, expired)
+  const fresh = 'read-' + randomUUID()
+  const prepared = 'prepare-' + randomUUID()
+  const linked = 'read-' + randomUUID()
+  await mkdir(join(staging, fresh))
+  await mkdir(join(staging, prepared))
+  await utimes(join(staging, prepared), expired, expired)
+  const outside = join(root, 'outside')
+  await mkdir(outside)
+  await symlink(outside, join(staging, linked), 'junction')
+  await writeFile(join(workspace.root, 'imports', 'a'.repeat(64) + '.json'), '{')
+  for (let i = 0; i < 2; i++) {
+    const owner = await open()
+    assert.deepEqual((await readdir(staging)).sort(), [fresh, prepared, linked].sort())
+    assert.deepEqual(await readdir(outside), [])
+    await assert.rejects(owner.captureSnapshot(), { code: 'WORKSPACE_SNAPSHOT_UNSETTLED' })
+    await owner.close()
+  }
+  await open({ stagingRetentionMs: 0 })
+  assert.deepEqual((await readdir(staging)).sort(), [prepared, linked].sort())
+  assert.deepEqual(await readdir(outside), [])
 })
 
 test('interrupted committed imports retain recoverable intent and cannot enter a backup', async t => {

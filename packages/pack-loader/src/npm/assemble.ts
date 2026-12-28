@@ -6,6 +6,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import type { EffectModuleArtifact, SandboxEnvironment } from '@arcadia-eternity/battle/sandbox/effects'
 import { compileRelease, prepareWorkEnvironment } from '../works/compiler'
+import { captureHost } from '../works/captured-host'
 import { cloneJson, digestJson, fail, runtimeId, type Json, type WorkHost, type WorkRelease } from '../works/model'
 import { bindEffectEnvironment } from '../effect-environment'
 import type { InstalledNpmPackage, NpmProjectInspection } from './inspect'
@@ -54,6 +55,7 @@ export async function assembleInstallation(
   policyInput: Readonly<Record<string, Json>>,
   readEffect: (pkg: InstalledNpmPackage) => Promise<EffectModuleArtifact>,
   readAsset: (pkg: InstalledNpmPackage, hash: string, path: string) => Promise<Uint8Array>,
+  checkpoint?: () => Promise<void>,
 ) {
   // Admission controls preparation and execution. The same package selection
   // retains its material identity when a different host admits it.
@@ -96,6 +98,7 @@ export async function assembleInstallation(
     }),
   })
   const artifacts: SandboxEnvironment['modules'][number][] = [...(host.effectModules ?? [])]
+  if (checkpoint) await checkpoint()
   for (const pkg of contentPackages) {
     const manifest = pkg.manifest!
     if (!manifest.effects && !manifest.effectArtifact) continue
@@ -103,8 +106,10 @@ export async function assembleInstallation(
     // also have a compiler. A declared artifact never silently falls back to source.
     const artifact = await readEffect(pkg)
     artifacts.push({ artifact, namespace: manifest.namespace, role: 'behaviors' })
+    if (checkpoint) await checkpoint()
   }
-  const combinedHost: WorkHost<ContentIndex> = {
+  const effectIds = host.effectIds?.slice()
+  const combinedHost: WorkHost<ContentIndex> = captureHost({
     ...host,
     build,
     allowedExports: [
@@ -119,8 +124,9 @@ export async function assembleInstallation(
       ),
     ],
     createContent: (data, revision) =>
-      createContentIndex(data, revision, { templates: host.templates, effectIds: host.effectIds }),
-  }
+      createContentIndex(data, revision, { templates: combinedHost.templates, effectIds }),
+  })
+  if (checkpoint) await checkpoint()
   const byName = new Map(contentPackages.map(pkg => [pkg.name, pkg]))
   const dependenciesByName = new Map(installation.members.map(member => [member.name, member.dependencies]))
   const releases = new Map<string, WorkRelease>(),
@@ -160,16 +166,21 @@ export async function assembleInstallation(
     const release = await compileRelease(draft, pkg.version, combinedHost, [...releases.values()], blobs)
     visiting.delete(pkg.location)
     releases.set(pkg.location, release)
+    if (checkpoint) await checkpoint()
     return release
   }
   for (const pkg of contentPackages) await compile(pkg)
-  const prepared = await prepareWorkEnvironment(combinedHost, [...releases.values()], [], {
-    ...policy,
-    npmInstallation: installation.digest,
-  })
+  const prepared = await prepareWorkEnvironment(
+    combinedHost,
+    [...releases.values()],
+    [],
+    { ...policy, npmInstallation: installation.digest },
+    checkpoint,
+  )
+  if (checkpoint) await checkpoint()
   const sandbox = await bindEffectEnvironment(
     prepared.content,
-    { ...prepared.data, behaviors: [...host.templates, ...(prepared.data.behaviors ?? [])] },
+    { ...prepared.data, behaviors: [...combinedHost.templates, ...(prepared.data.behaviors ?? [])] },
     prepared.revision,
     artifacts,
   )

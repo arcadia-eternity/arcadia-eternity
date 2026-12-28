@@ -6,6 +6,7 @@ import {
   type ContentPrototypeData,
 } from '@arcadia-eternity/battle/engine'
 import { parse as parseVersion } from 'semver'
+import { captureHost } from './captured-host'
 import {
   WorkError,
   canonical,
@@ -533,21 +534,12 @@ export async function compileRelease(
   return freeze({ ...payload, digest: await digestJson(payload) })
 }
 
-function captureHost<Content>(host: WorkHost<Content>): WorkHost<Content> {
-  return {
-    ...host,
-    base: cloneJson(host.base),
-    build: freeze(cloneJson(host.build)),
-    templates: cloneJson(host.templates),
-    ...(host.allowedExports ? { allowedExports: [...host.allowedExports] } : {}),
-  }
-}
-
 export async function prepareWorkEnvironment<Content>(
   host: WorkHost<Content>,
   selected: readonly WorkRelease[],
   installed: readonly WorkRelease[] = [],
   policy: Readonly<Record<string, Json>> = {},
+  checkpoint?: () => Promise<void>,
 ) {
   if (
     host.build.formatVersion !== 1 ||
@@ -560,6 +552,7 @@ export async function prepareWorkEnvironment<Content>(
   installed = cloneJson(installed)
   policy = cloneJson(policy)
   const releases = await resolveReleases(selected, installed)
+  if (checkpoint) await checkpoint()
   const roots = [...new Map(selected.map(release => [release.project.id, release])).values()]
     .map(release => ({ projectId: release.project.id, version: release.releaseVersion, digest: release.digest }))
     .sort((a, b) => (a.projectId < b.projectId ? -1 : 1))
@@ -583,6 +576,7 @@ export async function prepareWorkEnvironment<Content>(
     ].sort(),
   })
   const revision = `arcadia.work-environment/1:${await digestJson(manifest)}`
+  if (checkpoint) await checkpoint()
   try {
     const data = freeze(linkData(capturedHost, releases))
     const content = capturedHost.createContent(data, revision)

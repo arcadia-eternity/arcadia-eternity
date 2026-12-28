@@ -81,6 +81,6 @@ node --test scripts/content-structure.test.mjs
 
 ## 当前范围
 
-基础内容包保持 `private: true`。可信代码由 Node／Electron／CLI 宿主通过批准的[npm 内容包](npm-content.md)加载，网页读取服务器公开目录与资源。作者工具与 SDK 尚未正式公开发布到 npm；安装、项目导出与运行环境分别维护。任意 TS 回调中的固定内容 ID 仍需作者核对，不会因文件整理而自动重写。
+基础包随客户端和官方内容发版，创作 SDK 单独发版，流程见[版本与发行工作流](../VERSION_MANAGEMENT.md)。Node／Electron／CLI 宿主只加载获准的 [npm 内容包](npm-content.md)，网页读取服务器公开的目录与资源。文件整理不会自动重写 TypeScript 回调中的固定内容 ID，作者仍需逐项核对。
 
 构建顺序为 battle、基础内容包和加载器、宿主。根构建命令与相关 CI、网页启动入口已包含基础包。开发监听会在代码变化后刷新相应构建身份。
