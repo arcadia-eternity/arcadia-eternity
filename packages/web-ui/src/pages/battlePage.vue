@@ -87,7 +87,7 @@ const {
 const isReplayMode = computed(() => props.replayMode)
 
 const isSpectatorMode = computed(() => props.spectatorMode || route.query.spectate === 'true')
-const stage = useBattleStage(props, uiScale)
+const stage = useBattleStage(props)
 provide(logMessagesKey, store.log)
 const { effectiveMotion, animating, emitter, battleRenderer, climaxEffectSide, cancelSpriteWaits, resetBattleEffects } =
   stage
@@ -300,7 +300,7 @@ const navigateToHome = async () => {
     <div data-testid="battle-actions-ready" :data-ready="battleActionsReady ? 'true' : 'false'" class="sr-only">
       {{ battleActionsReady ? 'ready' : 'pending' }}
     </div>
-    <div class="absolute inset-0">
+    <div ref="battleCameraRef" class="battle-camera">
       <div
         class="battle-shell"
         :data-motion="effectiveMotion"
@@ -474,128 +474,126 @@ const navigateToHome = async () => {
             <button type="button" class="battle-control" @click="enterBattle">重试</button>
             <DebugExport />
           </div>
-          <div ref="battleCameraRef" class="battle-camera">
+          <div
+            ref="battleViewRef"
+            class="battle-scene"
+            :style="{
+              transformOrigin: 'center center',
+              opacity: isFullyLoaded ? 1 : 0,
+              transition: 'opacity 0.5s ease-in-out',
+            }"
+          >
             <div
-              ref="battleViewRef"
-              class="battle-scene"
+              ref="backgroundContainerRef"
+              class="battle-stage__backdrop"
               :style="{
-                transformOrigin: 'center center',
-                opacity: isFullyLoaded ? 1 : 0,
-                transition: 'opacity 0.5s ease-in-out',
+                backgroundImage: degradedResources.includes('战斗场景')
+                  ? 'none'
+                  : background
+                    ? `url(${background})`
+                    : 'none',
               }"
-            >
+            ></div>
+            <div
+              v-show="climaxEffectSide"
+              class="absolute inset-0 bg-black pointer-events-none"
+              :class="Z_INDEX_CLASS.CLIMAX_BLACK_SCREEN"
+            />
+            <img
+              v-show="showKoBanner"
+              ref="koBannerRef"
+              :src="koImage"
+              alt="KO Banner"
+              class="absolute left-1/2 top-1/2 max-w-[80%] max-h-[80%] object-contain"
+              :class="Z_INDEX_CLASS.KO_BANNER"
+            />
+            <div class="battle-scenery">
+              <!-- 精灵容器 - 绝对定位相对于整个battleView，不受其他元素挤压 -->
               <div
-                ref="backgroundContainerRef"
-                class="battle-stage__backdrop"
-                :style="{
-                  backgroundImage: degradedResources.includes('战斗场景')
-                    ? 'none'
-                    : background
-                      ? `url(${background})`
-                      : 'none',
-                }"
-              ></div>
-              <div
-                v-show="climaxEffectSide"
-                class="absolute inset-0 bg-black pointer-events-none"
-                :class="Z_INDEX_CLASS.CLIMAX_BLACK_SCREEN"
-              />
-              <img
-                v-show="showKoBanner"
-                ref="koBannerRef"
-                :src="koImage"
-                alt="KO Banner"
-                class="absolute left-1/2 top-1/2 max-w-[80%] max-h-[80%] object-contain"
-                :class="Z_INDEX_CLASS.KO_BANNER"
-              />
-              <div class="battle-scenery">
-                <!-- 精灵容器 - 绝对定位相对于整个battleView，不受其他元素挤压 -->
-                <div
-                  class="absolute inset-0 pointer-events-none"
-                  :style="{ visibility: petsShown ? undefined : 'hidden' }"
-                >
-                  <template v-if="currentPlayer?.activePets">
-                    <!-- Moving a keyed iframe reloads its document. Keep DOM order independent of front/rear. -->
-                    <div
-                      v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
-                      :key="`${resourceAttempt}:${fighter.id}`"
-                      class="double-sprite absolute inset-0"
-                      :class="[fighter.side, { rear: fighter.rear, acting: actingPet?.id === fighter.id }]"
-                      :data-pet="store.getPetById(fighter.id)?.name"
-                    >
-                      <PetSprite
-                        :ref="sprite => stage.bindFighter(fighter.id, sprite)"
-                        :image-only="battleRenderer === 'image'"
-                        :allow-recovery="!animating"
-                        :reverse="fighter.side === 'right'"
-                        :skin="fighter.skin"
-                        :presentation="fighter.presentation"
-                        :next-presentation="
-                          !fighter.rear && spriteTransition?.side === fighter.side
-                            ? spriteTransition.nextPresentation
-                            : undefined
-                        "
-                        @hit="emitter.emit('attack-hit', { side: fighter.side, state: $event.state })"
-                        @animate-start="emitter.emit('animation-start', { side: fighter.side, state: $event.state })"
-                        @animate-complete="
-                          emitter.emit('animation-complete', { side: fighter.side, state: $event.state })
-                        "
-                      />
-                    </div>
-                  </template>
-                  <template v-else>
-                    <!-- 左侧精灵 - 绝对定位在画面左侧 -->
-                    <PetSprite
-                      :key="`left-${resourceAttempt}`"
-                      ref="leftPetRef"
-                      :image-only="battleRenderer === 'image'"
-                      :allow-recovery="!animating"
-                      :skin="leftSkin"
-                      :presentation="leftPetSpriteAsset"
-                      :next-presentation="
-                        spriteTransition?.side === 'left' ? spriteTransition.nextPresentation : undefined
-                      "
-                      class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
-                      :class="Z_INDEX_CLASS.PET_SPRITE"
-                      @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
-                      @animate-start="emitter.emit('animation-start', { side: 'left', state: $event.state })"
-                      @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
-                    />
-                    <!-- 右侧精灵 - 绝对定位在画面右侧 -->
-                    <PetSprite
-                      :key="`right-${resourceAttempt}`"
-                      ref="rightPetRef"
-                      :image-only="battleRenderer === 'image'"
-                      :allow-recovery="!animating"
-                      :skin="rightSkin"
-                      :presentation="rightPetSpriteAsset"
-                      :next-presentation="
-                        spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
-                      "
-                      :reverse="true"
-                      class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
-                      :class="Z_INDEX_CLASS.PET_SPRITE"
-                      @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
-                      @animate-start="emitter.emit('animation-start', { side: 'right', state: $event.state })"
-                      @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
-                    />
-                  </template>
-                  <!-- Climax特效 - 绝对定位在对应精灵位置 -->
+                class="absolute inset-0 pointer-events-none"
+                :style="{ visibility: petsShown ? undefined : 'hidden' }"
+              >
+                <template v-if="currentPlayer?.activePets">
+                  <!-- Moving a keyed iframe reloads its document. Keep DOM order independent of front/rear. -->
                   <div
-                    v-show="climaxEffectSide"
-                    class="absolute pointer-events-none w-[1600px] h-[1600px] top-1/2 -translate-x-1/2 -translate-y-1/2"
-                    :class="Z_INDEX_CLASS.CLIMAX_EFFECT"
-                    :style="{ left: climaxEffectSide === 'left' ? '33.33%' : '66.67%' }"
+                    v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
+                    :key="`${resourceAttempt}:${fighter.id}`"
+                    class="double-sprite absolute inset-0"
+                    :class="[fighter.side, { rear: fighter.rear, acting: actingPet?.id === fighter.id }]"
+                    :data-pet="store.getPetById(fighter.id)?.name"
                   >
-                    <div class="relative w-full h-full">
-                      <ClimaxEffectAnimation
-                        ref="climaxEffectRef"
-                        :auto-play="false"
-                        :loop="false"
-                        :frame-duration="30"
-                        :flip-horizontal="climaxEffectSide === 'right'"
-                      />
-                    </div>
+                    <PetSprite
+                      :ref="sprite => stage.bindFighter(fighter.id, sprite)"
+                      :image-only="battleRenderer === 'image'"
+                      :allow-recovery="!animating"
+                      :reverse="fighter.side === 'right'"
+                      :skin="fighter.skin"
+                      :presentation="fighter.presentation"
+                      :next-presentation="
+                        !fighter.rear && spriteTransition?.side === fighter.side
+                          ? spriteTransition.nextPresentation
+                          : undefined
+                      "
+                      @hit="emitter.emit('attack-hit', { side: fighter.side, state: $event.state })"
+                      @animate-start="emitter.emit('animation-start', { side: fighter.side, state: $event.state })"
+                      @animate-complete="
+                        emitter.emit('animation-complete', { side: fighter.side, state: $event.state })
+                      "
+                    />
+                  </div>
+                </template>
+                <template v-else>
+                  <!-- 左侧精灵 - 绝对定位在画面左侧 -->
+                  <PetSprite
+                    :key="`left-${resourceAttempt}`"
+                    ref="leftPetRef"
+                    :image-only="battleRenderer === 'image'"
+                    :allow-recovery="!animating"
+                    :skin="leftSkin"
+                    :presentation="leftPetSpriteAsset"
+                    :next-presentation="
+                      spriteTransition?.side === 'left' ? spriteTransition.nextPresentation : undefined
+                    "
+                    class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
+                    :class="Z_INDEX_CLASS.PET_SPRITE"
+                    @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
+                    @animate-start="emitter.emit('animation-start', { side: 'left', state: $event.state })"
+                    @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
+                  />
+                  <!-- 右侧精灵 - 绝对定位在画面右侧 -->
+                  <PetSprite
+                    :key="`right-${resourceAttempt}`"
+                    ref="rightPetRef"
+                    :image-only="battleRenderer === 'image'"
+                    :allow-recovery="!animating"
+                    :skin="rightSkin"
+                    :presentation="rightPetSpriteAsset"
+                    :next-presentation="
+                      spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
+                    "
+                    :reverse="true"
+                    class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
+                    :class="Z_INDEX_CLASS.PET_SPRITE"
+                    @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
+                    @animate-start="emitter.emit('animation-start', { side: 'right', state: $event.state })"
+                    @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
+                  />
+                </template>
+                <!-- Climax特效 - 绝对定位在对应精灵位置 -->
+                <div
+                  v-show="climaxEffectSide"
+                  class="absolute pointer-events-none w-[1600px] h-[1600px] top-1/2 -translate-x-1/2 -translate-y-1/2"
+                  :class="Z_INDEX_CLASS.CLIMAX_EFFECT"
+                  :style="{ left: climaxEffectSide === 'left' ? '33.33%' : '66.67%' }"
+                >
+                  <div class="relative w-full h-full">
+                    <ClimaxEffectAnimation
+                      ref="climaxEffectRef"
+                      :auto-play="false"
+                      :loop="false"
+                      :frame-duration="30"
+                      :flip-horizontal="climaxEffectSide === 'right'"
+                    />
                   </div>
                 </div>
               </div>
