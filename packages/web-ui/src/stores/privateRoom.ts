@@ -1879,6 +1879,15 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     },
   )
 
+  // The route guard consumes isBattleEnd and disposes the interface without a surrender.
+  // Resetting first would clear that flag and prompt to leave an already closed battle.
+  const stopClosedBattle = async (battle: ReturnType<typeof useBattleStore>) => {
+    battle.availableActions = []
+    battle.waitingForResponse = false
+    battle.isBattleEnd = true
+    if (router.currentRoute.value.name !== 'Battle') await battle.resetBattleWithoutSurrender()
+  }
+
   // Only an explicit null from the seat lookup confirms a closure missed while offline.
   // Do not interpret a timeout, a failed join or a stale lookup as a closed room.
   const readSeatRoom = async (isCurrent: () => boolean) => {
@@ -1905,13 +1914,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     if (battle.isOfflineBattle || battle.battleEndReceived || battle.isBattleEnd) return null
     if (clientRoomId) battleClientStore.resetState()
     if (roomId && (battle.battleSource === 'online' || route.name === 'Battle')) {
-      battle.availableActions = []
-      battle.waitingForResponse = false
-      battle.isBattleEnd = true
-      // The navigation guard consumes isBattleEnd and disposes the battle without surrender.
-      // Resetting first would clear that flag and prompt to leave an already closed battle.
+      await stopClosedBattle(battle)
       if (route.name === 'Battle') await router.replace('/')
-      else await battle.resetBattleWithoutSurrender()
     }
     if (route.name === 'PrivateRoom' && router.currentRoute.value === route && !currentRoom.value)
       await router.replace('/')
@@ -2063,7 +2067,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
           await teardownPeerTransport()
           break
         }
-        await Promise.all([battle.resetBattleWithoutSurrender(), teardownPeerTransport()])
+        await Promise.all([stopClosedBattle(battle), teardownPeerTransport()])
         if (
           currentRoom.value?.id !== room.id ||
           (currentRoom.value.battleRoomId && currentRoom.value.battleRoomId !== result.battleRoomId)

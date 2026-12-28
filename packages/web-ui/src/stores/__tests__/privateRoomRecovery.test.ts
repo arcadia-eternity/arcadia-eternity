@@ -332,6 +332,28 @@ it('stops polling a room left by the opponent after an explicit empty seat respo
   }
 })
 
+it('lets the route guard dispose an aborted P2P battle without a second confirmation or surrender', async () => {
+  const { rooms, battle, emit, packets } = setup()
+  await rooms.resumeActiveBattle()
+  const room = rooms.currentRoom!
+  room.config.battleMode = 'p2p'
+  Object.assign(mocks.route, { name: 'Battle', path: '/battle', query: { privateRoom: 'true', p2p: 'true' } })
+  const reset = vi.spyOn(battle, 'resetBattle')
+  mocks.push.mockImplementationOnce(async () => {
+    const to = { name: 'PrivateRoom', meta: {}, query: {} } as RouteLocationNormalized
+    return battleGuard(to, mocks.route as RouteLocationNormalized)
+  })
+  emit('privateRoomEvent', {
+    type: 'battleFinished',
+    data: { battleResult: { battleRoomId: room.battleRoomId, winner: null, reason: 'environment_runtime_failed' } },
+  })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(mocks.push).toHaveBeenLastCalledWith('/room/' + room.config.roomCode)
+  expect(reset).toHaveBeenCalledOnce()
+  expect(battle.battleInterface).toBeNull()
+  expect(packets.some(packet => packet.data[0] === 'submitPlayerSelection')).toBe(false)
+})
+
 it('retains the delivered result if the seat is released on normal settlement', async () => {
   const { rooms, battle, replies, emit } = setup()
   await rooms.resumeActiveBattle()
