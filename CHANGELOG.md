@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.15.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.2...arcadia-eternity-v7.15.3) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** 联网优先加载最新网页，协议落后时提示更新客户端 ([07c90cc](https://github.com/arcadia-eternity/arcadia-eternity/commit/07c90cc2e910b60c2db7a8baa4db1a63df74e3c7))
+
 ## [7.15.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.1...arcadia-eternity-v7.15.2) (2026-12-28)
 
 
