@@ -57,6 +57,14 @@ Playwright 需先安装 Chromium：
 pnpm --filter @arcadia-eternity/web-ui exec playwright install chromium
 ```
 
+远征的 WebKit 检查使用配套网页构建和临时回环服务。脚本模拟 iPhone 触摸和系统固定音量，验证横竖屏组队、静音设置持久化，以及停服断网后重载并从战前恢复。iPhone 外放、锁屏恢复和安全区布局仍需真机验收。
+
+```sh
+pnpm exec playwright install webkit
+pnpm build:web-distribution
+node scripts/verify-expedition-webkit.mjs
+```
+
 生产静态离线检查使用实际构建：
 
 ```sh
