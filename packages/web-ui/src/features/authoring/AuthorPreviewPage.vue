@@ -848,6 +848,11 @@ onBeforeUnmount(() => {
 .side-selection :deep(.team-library-select) {
   width: 100%;
   font-size: 12px;
+  white-space: nowrap;
+}
+.side-selection :deep(.el-select) {
+  flex: 1;
+  min-width: 0;
 }
 .editor-toolbar {
   display: flex;

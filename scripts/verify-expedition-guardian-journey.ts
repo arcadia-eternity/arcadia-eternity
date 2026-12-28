@@ -234,7 +234,7 @@ export async function verifyGuardianJourney(
           nature,
           ivs,
           name: world.name(species),
-          skills: loadout(content.index, species, level, true),
+          skills: loadout(content.index, species, level),
         })
         member.emblem = content.index.getSpecies(species).emblem[0]
         const profile = collect(content, c.profile, { family: content.forSpecies(species)!.id, nature, ivs }, 'capture')
@@ -295,7 +295,7 @@ export async function verifyGuardianJourney(
         hp: 1,
         // Survive the low-HP spear and retaliate during the depleted-hook window.
         ...(region === 'shadow' && m.species === 'pet_dilante' && { partnerGems: { survival: 1, berserk: 1 } }),
-        skills: loadout(content.index, m.species, m.level, true),
+        skills: loadout(content.index, m.species, m.level),
       }
     })
     c = save({ ...c, run: { ...c.run, team } })
@@ -324,6 +324,13 @@ export async function verifyGuardianJourney(
           team: c.run.team.map(m => ({ ...m, partnerGems: { survival: 1, berserk: 1 } })),
         },
       })
+    if (region === 'grass') {
+      // Keep the fire opener ahead of the guardian's healing after the first phase.
+      const gem = content.rewards.item('aim.force')
+      const target = leader.id + '/skill_nuhuomenggong'
+      assert(gem.targets(c.run).includes(target))
+      c = save(gem.apply(c, target, content.rewards.benefits(c.run)))
+    }
     const trial = choose(c, 'accept')
     assert.deepEqual(trial.run.team, c.run.team)
     assert(trial.run.phase.kind === 'battle')

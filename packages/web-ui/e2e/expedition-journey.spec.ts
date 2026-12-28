@@ -1,4 +1,5 @@
 import { expect, test, type Page } from 'playwright/test'
+import type { Run } from '@arcadia-eternity/expedition'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 async function watchRoadBackground(page: Page) {
@@ -822,7 +823,9 @@ test('shows the guide and the shadow forecast at the booked trial', async ({ pag
   await expect(page.getByText(/我和它共用一个灵魂/)).toBeVisible()
   await page.getByRole('button', { name: /应战/ }).click()
   const preview = page.locator('.stage-objective.forecast')
+  const round = page.locator('.battle-hud__round strong')
   await expect(preview).toContainText('勾魂掠夺', { timeout: 45000 })
+  await expect(round).toHaveText('1')
   await expect(preview).toContainText('如影随形')
   await expect(page.locator('[data-skill-base-id]:enabled').first()).toBeVisible()
   await expect(page.getByRole('button', { name: '极暗领域印记详情' })).toBeVisible()
@@ -837,11 +840,14 @@ test('shows the guide and the shadow forecast at the booked trial', async ({ pag
   const waterfall = page.locator('[data-skill-base-id="skill_feiliupubu"]')
   await waterfall.click()
   await expect(preview).toContainText('暗影追踪')
+  await expect(round).toHaveText('2')
   await waterfall.click()
   await expect(preview).toContainText('预计解除 4 层追踪')
+  await expect(round).toHaveText('3')
   await expect(page.getByRole('button', { name: '极暗守护印记详情' })).toBeVisible()
   await waterfall.click()
   await expect(preview).toContainText('暗影之矛')
+  await expect(round).toHaveText('4')
   await expect(page.getByRole('button', { name: '暗影追踪印记详情' })).toHaveCount(0)
   await waterfall.click()
   await expect(page.locator('.guide-farewell')).toContainText('里面还挺宽敞的')
@@ -868,6 +874,9 @@ test('凯伊合体配招存档后进入战斗', async ({ page }) => {
   await expect(page.locator('.loadout aside .traits .exp-mark')).toHaveText(marks)
   const choices = page.locator('.loadout section > button')
   await expect(choices.locator('.skill-facts > strong')).toHaveText(['风驰电掣', '惊雷切', '闪光击', '火拳', '荒火'])
+  // Apply the ring after the move's own gem, both in the editor and on the field.
+  await expect(choices.filter({ hasText: '风驰电掣' }).locator('.skill-metrics')).toContainText('怒耗 8')
+  await expect(choices.filter({ hasText: '惊雷切' }).locator('.skill-metrics')).toContainText('怒耗 12')
   await expect(page.locator('.loadout button[aria-pressed=true]')).toHaveCount(4)
   const flash = choices.filter({ hasText: '闪光击' })
   await expect(flash).toBeDisabled()
@@ -888,6 +897,7 @@ test('凯伊合体配招存档后进入战斗', async ({ page }) => {
   await expect(profile.locator('.member-header strong')).toHaveText('凯伊')
   await expect(profile.locator('.traits .exp-mark')).toHaveText(marks)
   await expect(bag.locator('.slots .skill-facts > strong')).toHaveText(['风驰电掣', '火拳', '闪光击', '雷鸣炎破斩'])
+  await expect(bag.locator('.slots .skill-metrics').first()).toContainText('怒耗 8')
   await button('宝石与遗物').click()
   const gems = bag.locator('.sheet')
   await expect(gems).toContainText('省力宝石')
@@ -923,6 +933,7 @@ test('凯伊合体配招存档后进入战斗', async ({ page }) => {
   await page.getByRole('button', { name: /香甜花蜜/ }).click()
   await button('下一战').click()
   await expect(page.locator('[data-skill-base-id="skill_fengchidianche"]')).toBeEnabled({ timeout: 30000 })
+  await expect(page.locator('[data-skill-base-id="skill_fengchidianche"]')).toHaveAttribute('aria-label', /怒气 8 ·/)
   await expect(page.locator('[data-skill-base-id="skill_baiguangren"]')).toBeEnabled()
   await expect(page.locator('[data-skill-base-id="skill_shanguangji"]')).toHaveCount(0)
   await expect(page.locator('[data-skill-base-id="skill_huoquan"]')).toBeEnabled()
@@ -932,4 +943,88 @@ test('凯伊合体配招存档后进入战斗', async ({ page }) => {
   await trait.hover()
   await expect(page.getByText(/怒气超过 50 点时免疫异常/).first()).toBeVisible()
   expect(errors).toEqual([])
+})
+
+async function openEffortEvent(page: Page, event: string) {
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const path = '/e2e/helpers/expedition-roster.ts'
+  await page.evaluate(async ([url, id]) => (await import(url)).stageRoadEvent(false, id), [path, event])
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const saved = () => page.evaluate(async url => (await import(url)).currentExpeditionRun() as Promise<Run>, path)
+  const before = await saved()
+  const panel = page.getByRole('region', { name: '分配学习力' })
+  const members = panel.getByRole('group', { name: '选择队员' }).getByRole('button')
+  const confirm = panel.getByRole('button', { name: /确认分配/ })
+  const checkGains = async (target: number, gains: Partial<Run['team'][number]['evs']>) => {
+    await expect.poll(async () => (await saved()).visit?.id).toBe(event)
+    const after = await saved()
+    expect(after.team).toEqual(
+      before.team.map((member, index) => (index === target ? { ...member, evs: { ...member.evs, ...gains } } : member)),
+    )
+  }
+  return { panel, members, confirm, before, saved, checkGains }
+}
+
+test('Phoenix Cup lets players review both effort fruits and change the recipient before committing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const { panel, members, confirm, before, saved, checkGains } = await openEffortEvent(page, 'garden')
+  const solo = page.getByRole('button', { name: /单独交花参评/ })
+  await solo.click()
+  await members.nth(1).click()
+  await expect(panel).toContainText(/物攻\s*\+60\s*0\s*变为\s*60\s*\/\s*255/)
+  await expect(panel).toContainText(/特攻\s*\+60\s*0\s*变为\s*60\s*\/\s*255/)
+  await expect(panel).toContainText(/总学习力\s*0\s*增加至\s*120\s*\/\s*510/)
+  await panel.getByRole('button', { name: '返回', exact: true }).click()
+  await expect(solo).toBeVisible()
+  expect(await saved()).toEqual(before)
+  await solo.click()
+  await members.nth(2).click()
+  await expect(confirm).toContainText(before.team[2].name)
+  await confirm.click()
+  await checkGains(2, { atk: 60, spa: 60 })
+})
+
+test.describe('touch effort allocation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } })
+
+  test('changing members at the kiln clears the selected stat before confirming', async ({ page }) => {
+    test.setTimeout(90_000)
+    const { panel, members, confirm, before, saved, checkGains } = await openEffortEvent(page, 'fire-kiln')
+    await expect(confirm).toBeDisabled()
+    await panel.getByRole('button', { name: /物攻\s*\+10\s*0\s*变为\s*10\s*\/\s*255/ }).tap()
+    await expect(confirm).toBeEnabled()
+    await members.nth(1).tap()
+    await expect(confirm).toBeDisabled()
+    await panel.getByRole('button', { name: /特攻\s*\+10\s*0\s*变为\s*10\s*\/\s*255/ }).tap()
+    await expect(panel).toContainText(/总学习力\s*0\s*增加至\s*10\s*\/\s*510/)
+    await expect(confirm).toContainText(before.team[1].name)
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    expect(await saved()).toEqual(before)
+    await confirm.tap()
+    await checkGains(1, { spa: 10 })
+  })
+
+  test('going back from pollen preserves the encounter and lets players switch colors', async ({ page }) => {
+    test.setTimeout(90_000)
+    const { panel, members, confirm, before, saved, checkGains } = await openEffortEvent(page, 'friendship')
+    await page.getByRole('button', { name: /调出绿色花粉/ }).tap()
+    await members.nth(1).tap()
+    await expect(panel).toContainText(/速度\s*\+10\s*0\s*变为\s*10\s*\/\s*255/)
+    await panel.getByRole('button', { name: '返回', exact: true }).tap()
+    const orange = page.getByRole('button', { name: /调出橙色花粉/ })
+    await expect(orange).toBeVisible()
+    expect((await saved()).team).toEqual(before.team)
+    await orange.tap()
+    await page.setViewportSize({ width: 844, height: 390 })
+    await members.nth(2).tap()
+    await expect(panel).toContainText(/体力\s*\+10\s*0\s*变为\s*10\s*\/\s*255/)
+    await expect(confirm).toBeInViewport({ ratio: 1 })
+    await confirm.tap()
+    await checkGains(2, { hp: 10 })
+  })
 })

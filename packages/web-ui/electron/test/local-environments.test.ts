@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ContentWorkspace, resolveEnvironmentPackageChange } from '../../../content-dev/src/content-workspace.ts'
 import { LocalEnvironments } from '../local-environments.ts'
+import { parsePackageSources } from '../workshop.ts'
 import { AuthorWorkspaces } from '../author-workspaces.ts'
 import * as authorApi from '@arcadia-eternity/content-sdk/workspace'
 import { PlayerBattleEnvironments } from '../player-battle-environment.ts'
@@ -62,6 +63,7 @@ async function fixture(t) {
       library,
       validate,
       resolvePackageChange: resolveEnvironmentPackageChange,
+      parsePackageSources,
       ...options,
     })
     instances.push(api)
@@ -510,6 +512,7 @@ test('local add-package accepts a new version declaration and applies it atomica
     name: 'sample',
     version: '^1.0.0',
     selectedPackage: { name: 'sample', version: '1.0.0' },
+    packageSources: { npmRegistry: 'https://registry.npmmirror.com/' },
     expectedRevision: saved.revision,
   }
   await assert.rejects(api.request({ ...input, enabled: true }), { code: 'INVALID_REQUEST' })
@@ -517,10 +520,27 @@ test('local add-package accepts a new version declaration and applies it atomica
   const started = await api.request(input)
   assert.equal((await complete(api, started.operationId)).status, 'succeeded')
   assert.deepEqual(f.requests[0].options.dependencyUpdate, { versions: { sample: '1.0.0' } })
+  assert.equal(f.requests[0].options.offline, true)
+  assert.deepEqual(f.requests[0].options.packageSources, input.packageSources)
   assert.equal((await workspace.getDraft(document.id)).document.packages.sample, '^1.0.0')
   const revision = (await workspace.getDraft(document.id)).revision
   await assert.rejects(api.request(input), { code: 'REVISION_CONFLICT' })
   assert.equal((await workspace.getDraft(document.id)).revision, revision)
+})
+
+test('new local environments use the selected registry cache without authorizing downloads', async t => {
+  const f = await fixture(t)
+  const api = f.open()
+  const input = { action: 'apply', document, expectedRevision: null, allowDownload: false }
+  await assert.rejects(
+    api.request({ ...input, packageSources: { npmRegistry: 'http://registry.invalid/' } }),
+    /WORKSHOP_REQUEST_INVALID/,
+  )
+  assert.equal(f.requests.length, 0)
+  const started = await api.request({ ...input, packageSources: { npmRegistry: 'https://registry.example/npm' } })
+  assert.equal((await complete(api, started.operationId)).status, 'succeeded')
+  assert.equal(f.requests[0].options.offline, true)
+  assert.deepEqual(f.requests[0].options.packageSources, { npmRegistry: 'https://registry.example/npm/' })
 })
 
 test('archives legacy removed declarations before rewriting an environment', async t => {

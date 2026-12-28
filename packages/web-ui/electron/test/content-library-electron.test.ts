@@ -62,8 +62,6 @@ test(
         dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] })
       }, tarball)
       const page = await application.firstWindow({ timeout: 20000 })
-      // Match the ordinary browser smoke fixture: scene readiness is independent of the CDN.
-      await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
       await page.route('**/png/battleBackground/*.png', route =>
         route.fulfill({
           contentType: 'image/svg+xml',
@@ -101,6 +99,9 @@ test(
       await expect(page.getByRole('button', { name: '本地使用中', exact: true })).toBeVisible()
       // Personal editing and the ordinary local page consume the selected environment.
       await page.evaluate(async () => {
+        const settingsPath = '/src/stores/gameSetting.ts'
+        const { useGameSettingStore } = await import(settingsPath)
+        useGameSettingStore().battleRenderer = 'image'
         const path = '/src/stores/petStorage.ts'
         const { usePetStorageStore } = await import(path)
         const store = usePetStorageStore()
@@ -125,6 +126,8 @@ test(
           })
         )
           throw new Error('Invalid local UGC team fixture')
+        const profilePath = '/src/services/profile.ts'
+        await (await import(profilePath)).flushProfile()
       })
       await page.goto(rendererUrl + '/team-builder')
       await expect(page.getByRole('heading', { name: '队伍编辑器', exact: true })).toBeVisible()
@@ -177,7 +180,10 @@ test(
         await (await import(path)).useBattleStore().resetBattleWithoutSurrender()
       })
       await page.goto(rendererUrl + '/environments?target=local')
-      await page.locator('main').getByRole('button', { name: '创作', exact: true }).click()
+      await page
+        .getByRole('navigation', { name: '环境导航' })
+        .getByRole('button', { name: '本地包库', exact: true })
+        .click()
       await page.locator('.package-select').filter({ hasText: pkg.title }).click()
       await page.screenshot({ path: join(output, 'installed.png'), fullPage: true })
       const current = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())

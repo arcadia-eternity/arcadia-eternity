@@ -486,6 +486,10 @@ function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem
     if (fallback.has('level')) requireBattleInteger(fallback.get('level'), 'Snapshot stat stage level fallback')
   }
 }
+function assertNoTemporaryEffects({ temporaryEffects }: SkillInstance | MarkInstance) {
+  if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
+    throw new Error('Snapshot does not support active temporary effects')
+}
 function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
   if (hasOpenMarkActions(battle)) throw new Error('Snapshot cannot discard a resolving action window')
   const initial = boundary === 'initial',
@@ -519,11 +523,8 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     ...battle.playerA.marks,
     ...battle.playerB.marks,
     ...[...battle.petMap.values()].flatMap(pet => [...pet.marks, ...pet.skills]),
-  ]) {
-    const temporaryEffects = Reflect.get(container, 'temporaryEffects')
-    if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
-      throw new Error('Snapshot does not support active temporary effects')
-  }
+  ])
+    assertNoTemporaryEffects(container)
 }
 
 export function snapshotBattle(
@@ -857,13 +858,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             const type = node.fields.type as string
             if (type === 'PetAttributeSystem') object = new PetAttributeSystem()
             else if (type === 'PlayerAttributeSystem') object = new PlayerAttributeSystem()
-            // Older snapshots identified mark, skill and composable attribute stores separately.
-            else if (
-              ['AttributeSystem', 'MarkAttributeSystem', 'SkillAttributeSystem', 'ComposableAttributeSystem'].includes(
-                type,
-              )
-            )
-              object = new AttributeSystem()
+            else if (type === 'AttributeSystem') object = new AttributeSystem()
             else throw new Error(`Unsupported snapshot attribute system: ${type}`)
             break
           }
@@ -891,12 +886,6 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
           if (!Array.isArray(ids)) throw new Error('Invalid turn action list')
           player.turnActions = catalog.resolveActions(ids)
         })
-      }
-      if (node.kind === 'Battle') {
-        if (fields.individualValueMax === undefined) fields.individualValueMax = 31
-        if (fields.fusion !== undefined && typeof fields.fusion !== 'boolean')
-          throw new Error('Invalid snapshot mechanic')
-        delete fields.fusion
       }
       if (node.kind === 'BaseStatLevelMark') {
         // The wire field predates the typed accessor.
@@ -1003,9 +992,6 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
     for (const player of [battle.playerA, battle.playerB]) {
-      // Earlier two-pet checkpoints used the roster itself as the two fixed slots.
-      if (player.doubles && player.doubles.slots === undefined && player.team.length === 2)
-        player.doubles.slots = [player.team[0], player.team[1]]
       if (player.marks === undefined) player.marks = []
       if (!Array.isArray(player.marks) || new Set(player.marks).size !== player.marks.length)
         throw new Error('Invalid player marks')
@@ -1085,14 +1071,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       for (const [scope, entries] of state.scopedModifiers)
         for (const [key, modifiers] of entries) for (const modifier of modifiers) validate(key, modifier, scope)
     }
-    for (const object of objects) {
-      if (object instanceof SkillInstance || object instanceof MarkInstanceImpl) {
-        const temporaryEffects = Reflect.get(object, 'temporaryEffects')
-        if (temporaryEffects === undefined) set(object, { temporaryEffects: [] })
-        else if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
-          throw new Error('Snapshot does not support active temporary effects')
-      }
-    }
+    for (const object of objects)
+      if (object instanceof SkillInstance || object instanceof MarkInstanceImpl) assertNoTemporaryEffects(object)
     for (const { object, state } of attributes) object.restoreSnapshotModifiers(state)
     for (const holder of [battle, battle.playerA, battle.playerB, ...battle.petMap.values()]) {
       for (const mark of holder.marks) {
@@ -1135,11 +1115,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             typeof binding.actorId !== 'string'
           )
             throw new Error('Invalid action duration clock binding')
-          let actorId = binding.actorId
-          if (clock.kind === 'petAction' && clock.bind === 'source' && !playerIds.includes(actorId)) {
-            // Snapshots from before scheduled windows stored the applying pet here.
-            actorId = battle.petMap.get(actorId)?.owner?.id ?? actorId
-          }
+          const { actorId } = binding
           if (usesPetWindow(clock) ? !battle.petMap.has(actorId) : !playerIds.includes(actorId))
             throw new Error('Invalid action duration clock binding')
           binding = Object.freeze({ kind: binding.kind, actorId })
@@ -1376,7 +1352,6 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         ...spec.fields.split(' '),
         ...(node.kind === 'Battle'
           ? [
-              'fusion', // Legacy battle flag, ignored on restore.
               'rngState',
               'decisionRngState',
               'timerConfig',
@@ -1409,10 +1384,8 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
         optional.add('dualElements')
-        optional.add('individualValueMax')
-        optional.add('eventSequence')
         const sequence = node.fields.eventSequence
-        if (sequence !== undefined && (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0))
+        if (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0)
           throw new Error('Invalid snapshot event sequence')
       }
       if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
@@ -1421,8 +1394,6 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         optional.add('actionClock')
         optional.add('firstEligibleRound')
       }
-      if (['SkillInstance', 'MarkInstanceImpl', 'StatLevelMarkInstanceImpl'].includes(node.kind))
-        optional.add('temporaryEffects')
       if (spec.fields.split(' ').some(key => !optional.has(key) && !Object.hasOwn(node.fields, key)))
         throw new Error('Missing snapshot domain field')
     }

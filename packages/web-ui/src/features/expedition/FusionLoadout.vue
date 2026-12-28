@@ -45,7 +45,7 @@ function apply(active: boolean) {
   <ExpeditionSelection :title="options.pair.map(m => m.name).join('与') + ' · 合体'" @close="emit('close')">
     <div class="loadout">
       <aside>
-        <ExpeditionMemberHeader :member="form" />
+        <ExpeditionMemberHeader :member="form" fusion />
         <PartnerArt :species="options.rule.species" />
         <ExpeditionTraits :fusion="options" />
         <p v-if="gems.length" class="chips">

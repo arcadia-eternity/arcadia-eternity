@@ -169,19 +169,8 @@ const guardian: RoadEvent = {
       options,
     }
   },
-  ambush({ world, stop, rng, choice }) {
-    if (stop.region !== 'grass' || !['pursue', 'track'].includes(choice) || rng.nextInt(0, 1) === 0) return
-    // Rebuild the precise pre-contract ambush when loading an existing fight.
-    // New expeditions can only choose 'pursue'.
-    if (choice === 'track') {
-      const guards = rng.shuffle([...world.region(stop.region).common]).slice(0, 2)
-      return {
-        name: '萨伦帝国伏兵',
-        location: '异蘑谷',
-        form: 'fixed',
-        roster: guards.map(g => world.form(g.species, stop.level)),
-      }
-    }
+  ambush({ stop, rng, choice }) {
+    if (stop.region !== 'grass' || choice !== 'pursue' || rng.nextInt(0, 1) === 0) return
     return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: ['pet_zhongjiadujiao', 'pet_qingfeng'] }
   },
 }

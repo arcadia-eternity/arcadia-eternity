@@ -45,7 +45,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const environment = shallowRef<ExpeditionEnvironment>()
   const saves = shallowRef<SaveStore>()
   const saved = shallowRef<Checkpoint>()
-  // Keep the original mount key through turn snapshots, capture and post-battle actions.
+  // Keep the original mount key through capture and post-battle actions.
   const encounter = shallowRef<Checkpoint>()
   const view = ref<'home' | 'party' | 'hatchery' | 'journey'>('home')
   const steps = startupSteps(usesWebInstallation)
@@ -56,7 +56,8 @@ export function useExpedition(devStore?: () => SaveStore) {
   }))
   const busy = ref(false)
   const error = ref('')
-  const stamp = usePlayClock(saved, view, error)
+  // Seeded console runs are isolated in memory. Keep wall time and its local cache out of them.
+  const stamp = devStore ? (next: Campaign) => next : usePlayClock(saved, view, error)
   const incompatible = shallowRef<ReturnType<typeof readCheckpoint>>()
   const campaign = computed(() => saved.value?.campaign)
   const slots = computed(() => (saved.value ? expeditionSlots(saved.value) : []))
@@ -140,7 +141,7 @@ export function useExpedition(devStore?: () => SaveStore) {
     busy.value = true
     try {
       const { save } = expected
-      const cp = await commitCheckpoint(store, env.content, save, save.campaign, save.battle, save.parked)
+      const cp = await commitCheckpoint(store, env.content, save, save.campaign)
       if (incompatible.value !== expected) return
       saved.value = cp
       incompatible.value = undefined
@@ -156,7 +157,7 @@ export function useExpedition(devStore?: () => SaveStore) {
     encounter.value = phase && ['battle', 'capture', 'recruit'].includes(phase) ? cp : undefined
     view.value = 'journey'
   }
-  async function persist(next: Campaign, battle?: Checkpoint['battle'], parked?: Checkpoint['parked']) {
+  async function persist(next: Campaign, parked?: Checkpoint['parked']) {
     const current = saved.value
     const env = environment.value
     if (!current || !env || !saves.value || busy.value || error.value) return
@@ -168,7 +169,7 @@ export function useExpedition(devStore?: () => SaveStore) {
         const timed = stamp(current.campaign).run!
         parked = parked.map(slot => (slot.run.serial === timed.serial ? { ...slot, run: timed } : slot))
       }
-      const cp = await commitCheckpoint(saves.value, env.content, current, stamp(next), battle, parked)
+      const cp = await commitCheckpoint(saves.value, env.content, current, stamp(next), parked)
       if (current !== saved.value) return
       // Leave the settled battle in the same render as the checkpoint that clears its run.
       if (prior && !cp.campaign.run) {
@@ -188,8 +189,8 @@ export function useExpedition(devStore?: () => SaveStore) {
     if (!current || serial === undefined || busy.value) return
     if (current.campaign.run?.serial === serial) return enterJourney(current)
     if (view.value !== 'home') return
-    const { campaign, battle, parked } = selectExpedition(current, serial)
-    const cp = await persist(campaign, battle, parked)
+    const { campaign, parked } = selectExpedition(current, serial)
+    const cp = await persist(campaign, parked)
     if (cp && saved.value === cp) enterJourney(cp)
   }
   async function abandon(serial: number, expected: Checkpoint) {
@@ -200,13 +201,12 @@ export function useExpedition(devStore?: () => SaveStore) {
     if (!finished(slot.run)) profile.abandoned = (profile.abandoned ?? 0) + 1
     await persist(
       { ...expected.campaign, profile, run: active ? null : expected.campaign.run },
-      active ? undefined : expected.battle,
       (expected.parked ?? []).filter(slot => slot.run.serial !== serial),
     )
   }
   async function change(next: Campaign) {
     const current = saved.value
-    const cp = await persist(next, current?.campaign.run === next.run ? current?.battle : undefined)
+    const cp = await persist(next)
     if (!cp || saved.value !== cp || !next.run || current?.campaign.run === next.run) return
     if (next.run.phase.kind === 'battle' || next.run.phase.kind === 'recruit') enterJourney(cp)
     else if (next.run.phase.kind === 'road' && view.value === 'party') view.value = 'journey'
@@ -218,7 +218,7 @@ export function useExpedition(devStore?: () => SaveStore) {
       const next = launch(environment.value.content, campaign, seed, team)
       const now = Date.now()
       next.run.statistics = { started: now, updated: now, elapsed: 0 }
-      const cp = await persist(next, undefined, parked)
+      const cp = await persist(next, parked)
       if (cp && saved.value === cp) enterJourney(cp)
     } catch (e) {
       fail(e)
@@ -226,7 +226,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   }
   async function pause() {
     if (busy.value || !saved.value) return
-    if (!(await persist(saved.value.campaign, saved.value.battle))) return
+    if (!(await persist(saved.value.campaign))) return
     encounter.value = undefined
     view.value = 'home'
   }

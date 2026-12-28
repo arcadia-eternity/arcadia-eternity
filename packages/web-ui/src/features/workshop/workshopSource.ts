@@ -120,7 +120,7 @@ function desktopSource(api: NonNullable<NonNullable<typeof window.arcadiaDesktop
       report?.({ stage: 'acquiring', name: input.name })
       return call({
         ...input,
-        packageSources: readPackageSources(),
+        packageSources: input.packageSources ?? readPackageSources(),
         ...(destination && input.name === '@arcadia-eternity/data-pack-base' && { baseDestination: destination }),
       })
     },

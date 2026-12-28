@@ -47,6 +47,7 @@ export interface Benefits {
   extraRecall: number
 }
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
+export type ValidationMode = 'play' | 'audit'
 export interface Reward {
   readonly chip?: {
     readonly from: readonly string[]
@@ -75,7 +76,7 @@ export interface Reward {
     readonly family: string
     readonly detailFor?: (m: Member, k: string, r: Run) => string | undefined
     readonly id: string
-    readonly validate: (member: Member, skill: string) => void
+    readonly validate: (member: Member, skill: string, mode?: ValidationMode) => void
     readonly preview: (member: Member, skill: string, add?: boolean) => GemPreview
   }
   readonly title?: string
@@ -84,7 +85,7 @@ export interface Reward {
   readonly bind?: {
     mode: 'single' | 'choice'
     group: (target: string) => string
-    accepts: (run: Run, target: string) => boolean
+    accepts: (run: Run, target: string, mode?: ValidationMode) => boolean
   }
   readonly offerWhen?: (target: string) => boolean
   readonly validTargets?: (c: Journey, content: import('../content').ExpeditionContent) => readonly string[]

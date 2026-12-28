@@ -208,7 +208,7 @@ it('defaults tied gender weights to male except for genderless species', () => {
   expect(mostLikelyGender('Fusion')).toBe(Gender.Fusion)
 })
 
-it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
+it('uses four normal slots and one climax and rejects a fifth normal', () => {
   const c = start()
   const fifth = [...normals, hidden]
   expect(fits(index, fifth)).toBe(false)
@@ -222,21 +222,19 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
   ).toThrow(/普通/)
   c.run.team[0].skills = fifth
   expect(() => restored(c)).toThrow(/普通/)
-  delete c.run.slotRules
-  expect(restored(c).run.team[0].skills).toEqual(fifth)
 })
-it('preserves legacy unequipped moves and their gems across evolution and equipping', () => {
+it('preserves unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
   c.run.team[0].partnerGems = { resolve: 1 }
   c.run.team[0].gems = { heavy: [old] }
-  const legacy = restored({
+  const unequipped = restored({
     ...c,
     run: {
       ...c.run,
       team: [{ ...c.run.team[0], skills: normals.slice(1), unequipped: [old] }],
     },
   })
-  const grown = grow(content, legacy.run)
+  const grown = grow(content, unequipped.run)
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
   const afterSave = restored({ ...c, run: grown })
@@ -318,7 +316,8 @@ it('rolls only native wild emblems deterministically, carries them on capture an
   const target = rolls[i]
   expect(target.emblem).toBe('mark_emblem_zhuiji')
   expect(encounterFor(content, { ...c.run, seed: String(i) }, stop).enemies[0]).toEqual(target)
-  expect(encounterFor(content, { seed: String(i), wins: 0 }, stop).enemies[0].emblem).toBeUndefined()
+  const scripted = encounterFor(content, { ...c.run, seed: String(i) }, { ...stop, capture: undefined })
+  expect(scripted.enemies[0].emblem).toBeUndefined()
   const taken = recordCapture(content, c, target, 1)
   const phase = captureWindow(content, taken)
   phase.actions.execute(phase.recruit('append'))
@@ -543,7 +542,6 @@ it('learns a natural climax beside four occupied normal slots', () => {
   const c = start()
   const m = c.run.team[0]
   m.level = 70
-  m.autoLearn = false
   m.skills = [...normals]
   const evolved = grow(content, c.run).team[0]
   expect(evolved.species).toBe('pet_dilante')

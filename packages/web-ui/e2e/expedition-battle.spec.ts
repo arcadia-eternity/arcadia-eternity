@@ -44,7 +44,7 @@ test('restarts an interrupted battle with the pre-battle inventory and turn', as
   await expect(capture).toBeEnabled()
   await capture.click()
   await expect(page.getByRole('button', { name: '普通精灵胶囊 × 4' })).toBeEnabled()
-  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, snapshot: false })
+  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, stock: 5 })
   await page.goto('/expedition')
   await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
   const resumed = await openBattle(page, true)

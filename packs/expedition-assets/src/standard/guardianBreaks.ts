@@ -75,7 +75,6 @@ export const reactions: Record<string, ReturnType<typeof trial>> = {
   [south + 'yuanhunshou']: trial('psychic', 4, 'Timid', 'spa', 'spe', 'hp', 2),
 }
 
-// Keep the original spent, shield and casting bits. No deferred skills.
 // Six high bits remember which challengers have had an action, by team slot.
 const spentMask = 3 << 4,
   shield = 1 << 10,
@@ -101,9 +100,10 @@ function active(pet: Pet, key: string) {
   return pet.marks.find(m => m.isActive && !m.isSuppressed && m.baseId.endsWith(':mark_' + key))
 }
 
-// Separate counters from spent/reaction flags in older saved encounters.
+// The opening mark starts at one. OnBattleStart sets the fire counter.
 const counterBase = (1 << 16) + 1
-const heatOf = (stack: number) => (stack < counterBase ? 50 : stack - counterBase)
+const startingHeat = 50
+const heatOf = (stack: number) => (stack === 1 ? startingHeat : stack - counterBase)
 export const tideTurn = (t: number) => t === 5 || t === 10 || (t >= 15 && t % 3 === 0)
 export const freezeTurn = (t: number) => t >= 6 && (t - 6) % 5 === 0
 export const frostTurn = (t: number) => t === 6 || t === 11 || t === 14
@@ -198,7 +198,7 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
         ctx.trigger === EffectTrigger.OnBattleStart ||
         (kind === 'psychic' && ctx.trigger === EffectTrigger.TurnStart)
       ) {
-        if (kind === 'fire') mark.stack = counterBase + 50
+        if (kind === 'fire') mark.stack = counterBase + startingHeat
         if (kind === 'psychic') {
           const existing = pet.marks.find(m => m.isActive && m.baseId === prefix + 'mark_fuhelichang')
           if (existing) {

@@ -37,11 +37,12 @@ test('cross-entry reads tolerate concurrently pruned history and retain live can
   const journal = new JobJournal(root),
     activeId = randomUUID(),
     completed = []
-  await journal.save({ jobId: activeId, createdAt: 1, state: 'succeeded', diagnostics: [] }, true)
+  const job = { state: 'succeeded', phase: 'finished', diagnostics: [], output: '', outputCursor: 0 }
+  await journal.save({ ...job, jobId: activeId, createdAt: 1 }, true)
   for (let i = 0; i < 60; i++) {
     const id = randomUUID()
     completed.push(id)
-    await journal.save({ jobId: id, createdAt: i + 2, state: 'succeeded', diagnostics: [] }, false)
+    await journal.save({ ...job, jobId: id, createdAt: i + 2 }, false)
   }
   const [records] = await Promise.all([journal.read(), Promise.all(completed.map(id => journal.remove(id)))])
   assert.ok(records.some(receipt => receipt.job.jobId === activeId && receipt.live))

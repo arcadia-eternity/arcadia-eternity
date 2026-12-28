@@ -25,6 +25,7 @@ it.each([
     environmentPackage: installed,
     environmentVersion: 'previous',
     gameplayRevision: 'previous',
+    editRevision: 'edit-1',
     direct: [installed],
     packages: [
       installed,

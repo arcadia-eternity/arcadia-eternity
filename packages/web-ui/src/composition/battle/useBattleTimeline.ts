@@ -190,7 +190,8 @@ export function useBattleTimeline(
                   // 处理其他非战斗事件相关的消息 (PetSwitch 已在上面单独处理)
                   switch (msg.type) {
                     case BattleMessageType.TurnAction:
-                      if (!props.replayMode) panelState.value = PanelState.SKILLS
+                      // A doubles turn contains multiple prompts. The command dock follows the acting pet.
+                      if (!props.replayMode && !currentPlayer.value?.activePets) panelState.value = PanelState.SKILLS
                       break
                     case BattleMessageType.ForcedSwitch:
                       // 确保 msg.data 和 msg.data.player 存在

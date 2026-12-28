@@ -19,7 +19,7 @@ import {
 } from '../packages/expedition/src'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
-import { exits, schedule } from '../packages/expedition/src/world/schedule'
+import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
 import { openSlots, promisedMember } from '../packages/expedition/src/world/contracts'
@@ -124,10 +124,12 @@ export function verifyInvitations(content: ExpeditionContent) {
         guests.delete(dream)
       }
       const trialPlan = regionalTrial(content, staged.run, path)?.plan
+      if (chapter < firstTrialChapter) assert.equal(trialPlan, undefined)
       const wins = trialPlan?.at ?? openSlots(world, { ...staged.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
       const c = { ...staged, run: { ...staged.run, path: [...path], wins, trialPlan } }
       const road = roadWindow(content, c)
+      if (chapter < firstTrialChapter) assert(!road.event?.id.startsWith('trace-'))
       if (road.event?.id === 'quest-leads') {
         const title = road.event.title
         const declined = roadWindow(content, c)
@@ -139,13 +141,6 @@ export function verifyInvitations(content: ExpeditionContent) {
         withFala.profile = unlocked.profile
         leadsSeen.add(title)
         continue
-      }
-      if (chapter < 1) {
-        assert(!road.event?.id.startsWith('trace-'))
-        const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
-        const trial = world.region(region).trial
-        if (trial)
-          assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
       }
       let selected: Journey
       if (road.event?.id === 'trace-grass') {

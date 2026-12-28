@@ -23,6 +23,7 @@ import { scoreMove } from './scoring'
 
 export const liberation = 'expedition/liberation'
 export const awakening = 'expedition/awakening'
+export const underworld = 'expedition/underworld'
 export const plannerId = 'expedition/finale-plan' as effectId
 export const finaleEffectId = 'expedition/finale' as effectId
 export const finaleLevel = 105

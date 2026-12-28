@@ -190,7 +190,7 @@ export async function stageMultiLineEvent() {
 }
 
 export async function stageCombatEvent() {
-  return stageRoadEvent(true)
+  return stageRoadEvent(true, 'grass-defense')
 }
 
 function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
@@ -201,7 +201,7 @@ function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
   return preview.actions.checkpoint.state
 }
 
-export async function stageRoadEvent(combat: boolean, target?: string) {
+export async function stageRoadEvent(combat: boolean, target: string) {
   const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -220,12 +220,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
         const road = roadWindow(content, c)
         const event = road.event
-        if (
-          !event ||
-          road.merchant ||
-          (target ? event.id !== target : event.id !== 'traveller' && event.id !== 'invasion')
-        )
-          continue
+        if (!event || road.merchant || event.id !== target) continue
         let label = event.title
         if (combat) {
           const option = event.options.find(o => {
@@ -238,7 +233,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         return label
       }
     }
-    throw new Error(combat ? 'Expected a road event with a battle option' : 'Expected a multi-line road event')
+    throw new Error(`Expected ${target}${combat ? ' with a battle option' : ''}`)
   } finally {
     await env.close()
   }
@@ -461,6 +456,7 @@ export async function stageKaiyi() {
       c.run.team.unshift(member)
     }
     c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+    c.run.relics['infinite-ring'] = 1
     c.run.coins = 10000
     c.run.lead = c.run.team[0].id
     c.run.phase = {

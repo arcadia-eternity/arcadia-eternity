@@ -138,7 +138,6 @@ const boss = computed(() => {
     departure.run,
     opponentPet.value,
     store.battleState.currentTurn,
-    store.opponent.rage,
     store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
   )
 })
@@ -265,7 +264,6 @@ onMounted(async () => {
     })
     lifetime.signal.throwIfAborted()
     observation = observeBattle(content, run, host)
-    if (save.value.battle) await host.restoreRuntimeSnapshot(save.value.battle)
     const player = (await host.getState(undefined, true)).players[0].id
     lifetime.signal.throwIfAborted()
     await store.initBattle(host, player, 'local', active)

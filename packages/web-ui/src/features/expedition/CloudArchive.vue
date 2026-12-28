@@ -150,7 +150,6 @@ async function confirm() {
         props.content,
         props.local,
         candidate.save.campaign,
-        candidate.save.battle,
         candidate.save.parked ?? null,
         'download',
       )
@@ -165,7 +164,6 @@ async function confirm() {
         props.content,
         props.local,
         save.campaign,
-        save.battle,
         save.parked ?? null,
         'rollback',
       )

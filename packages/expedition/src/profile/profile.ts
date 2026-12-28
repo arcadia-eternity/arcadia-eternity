@@ -9,8 +9,6 @@ export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
 const entry = z.strictObject({
   origin: id.optional(),
-  // Reserve the collection flag without accepting a shiny acquisition or rolling odds.
-  shiny: z.literal(false).optional(),
   lastStarter: z.strictObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) }).optional(),
   genders: z.array(z.enum(Gender)).min(1).refine(unique).optional(),
   best: ivs,

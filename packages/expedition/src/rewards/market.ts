@@ -4,12 +4,12 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
-import { counters, merchantSlot, visitingMerchant, type Counter } from './counters'
+import { counters, visitingMerchant, type Counter } from './counters'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
 import { capsule, type Journey, type Run } from '../run/state'
-import type { Rarity, Reward, RewardCatalog } from './catalog'
+import type { Rarity, Reward, RewardCatalog, ValidationMode } from './catalog'
 
 type Market = Extract<Run['phase'], { kind: 'reward' }>
 function phase(r: Run) {
@@ -71,7 +71,7 @@ function locked(board: Board, key: string) {
 }
 
 // A price or a purchase can change eligibility, never the targets shown on a dealt card.
-export function validateBindings(catalog: RewardCatalog, run: Run, board: Board) {
+export function validateBindings(catalog: RewardCatalog, run: Run, board: Board, mode: ValidationMode = 'play') {
   const used = new Set<string>()
   const keys = [...board.free, ...board.shelf]
   const p = phase(run)
@@ -106,7 +106,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     throw Error('Invalid merchant board')
   if (
     p.counter &&
-    (!merchantSlot(run) ||
+    ((mode === 'audit' && !visitingMerchant(run)) ||
       board.shelf.length > counters[p.counter].size ||
       board.shelf.some(k => !counters[p.counter!].accepts(catalog.item(k))))
   )
@@ -130,7 +130,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     if (
       used.has(group) ||
       new Set(targets).size !== targets.length ||
-      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t)))
+      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t, mode)))
     )
       throw Error('Invalid reward targets')
     used.add(group)

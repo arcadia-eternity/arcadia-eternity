@@ -266,8 +266,14 @@ function equip(move: string, old: string) {
         </div>
       </section>
     </template>
+    <FusionLoadout
+      v-if="fusion"
+      :content="content"
+      :options="fusion"
+      @close="editing = undefined"
+      @apply="applyFusion"
+    />
   </ExpeditionBag>
-  <FusionLoadout v-if="fusion" :content="content" :options="fusion" @close="editing = undefined" @apply="applyFusion" />
 </template>
 <style scoped>
 nav {

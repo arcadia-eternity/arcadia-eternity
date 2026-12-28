@@ -37,7 +37,7 @@ const runtime = z.strictObject({
   active: z.boolean(),
   selections: z.array(z.tuple([z.string().min(1), z.boolean()])).max(2),
   players: z.array(clock).length(2),
-  animations: z.array(animation).optional(),
+  animations: z.array(animation),
   pendingTurnReset: z.array(z.string().min(1)).min(1).max(2).optional(),
   pendingTurnResetApplied: z.literal(true).optional(),
 })
@@ -81,7 +81,7 @@ export function readTimerRuntime(
       (player.remainingTotalTime === null && player.config.totalTimeLimit)
     )
       throw new Error('Timer snapshot limit mismatch')
-  const animations = saved.animations ?? []
+  const { animations } = saved
   if (
     new Set(animations.map(item => item.id)).size !== animations.length ||
     animations.some(item => !ids.has(item.ownerId) || item.startTime > saved.capturedAt)

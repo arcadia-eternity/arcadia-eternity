@@ -5,10 +5,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { parseLockedGit } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', current: '0.1.1' }
+const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', version: '0.1.13' }
 
 test(
   'actual Electron window installs a community workshop release, adds it to an environment and keeps it after restart',
@@ -77,7 +76,7 @@ test(
       const versions = detail.getByRole('combobox', { name: '版本' })
       await expect(versions).toBeEnabled()
       await detail.locator('.version-select').click()
-      await page.getByRole('option', { name: pack.current, exact: true }).click()
+      await page.getByRole('option', { name: pack.version, exact: true }).click()
       await detail.getByRole('combobox', { name: '目标环境' }).selectOption(copy.document.id)
       await detail.getByRole('button', { name: '加入环境', exact: true }).click()
       await expect(detail.getByText(`${pack.title} 已加入本地客户端环境「${copy.document.name}」`)).toBeVisible({
@@ -105,25 +104,29 @@ test(
         )
         return ready?.members?.find(item => item.name === pack.name && item.direct)?.version
       }
-      await expect.poll(() => member(page), { timeout: 240000 }).toBe(pack.current)
+      await expect.poll(() => member(page), { timeout: 240000 }).toBe(pack.version)
       t.diagnostic('native prompts: ' + JSON.stringify(await prompts(application)))
       await application.close()
 
       ;({ application, page } = await launch())
       await page.goto(origin + '/environments?target=local')
-      await expect.poll(() => member(page)).toBe(pack.current)
+      await expect.poll(() => member(page)).toBe(pack.version)
       const lock = JSON.parse(
         await readFile(
           join(root, 'data', 'local-environments', 'environments', copy.document.id, 'package-lock.json'),
           'utf8',
         ),
       )
-      assert.equal(
-        parseLockedGit(lock.packages[`node_modules/${pack.name}`].resolved)?.repository,
-        'https://github.com/arcadia-eternity/joseph-community-pack',
+      const locked = lock.packages[`node_modules/${pack.name}`]
+      assert.equal(locked.version, pack.version)
+      const archive = `${pack.name}/-/joseph-community-${pack.version}.tgz`
+      assert.ok(
+        [`https://registry.npmmirror.com/${archive}`, `https://registry.npmjs.org/${archive}`].includes(
+          locked.resolved,
+        ),
       )
       const library = await page.evaluate(() => window.arcadiaDesktop.listContentPackages())
-      assert.ok(library.packages.some(item => item.name === pack.name && item.version === pack.current))
+      assert.ok(library.packages.some(item => item.name === pack.name && item.version === pack.version))
       t.diagnostic('Live registry → npm → library → environment apply → restart passed')
     } catch (error) {
       const failed = await snapshot(page).catch(() => undefined)

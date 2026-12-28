@@ -50,7 +50,14 @@ test(
   'desktop publishes an editable environment from its own editor without listing a pack project',
   { skip: !enabled, timeout: 120000 },
   async () => {
-    await desktop(async ({ page, expect }) => {
+    await desktop(async ({ app, page, expect }) => {
+      await app.evaluate(({ dialog }) => {
+        const original = dialog.showMessageBox.bind(dialog)
+        dialog.showMessageBox = ((window, options) => {
+          const response = options?.buttons?.indexOf('允许此环境使用') ?? -1
+          return response < 0 ? original(window, options) : Promise.resolve({ response, checkboxChecked: false })
+        }) as typeof dialog.showMessageBox
+      })
       await page.goto(new URL('/environments', page.url()).href)
       const publish = page.getByRole('button', { name: '发布新版本', exact: true })
       const copy = page.getByRole('button', { name: '复制环境', exact: true })
@@ -75,6 +82,7 @@ test(
       await expect(page.locator('.brand')).toContainText('发行验收二')
       await page.goto(new URL('/creation', page.url()).href)
       await expect(page.getByRole('button', { name: '新建内容包', exact: true })).toBeVisible()
+      await expect(page.getByRole('region', { name: '内容包项目' })).toContainText('本机还没有创作项目。')
       await expect(page.locator('.package-list')).not.toContainText('发行验收')
     })
   },

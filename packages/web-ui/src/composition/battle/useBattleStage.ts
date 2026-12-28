@@ -44,7 +44,10 @@ type AnimationEvents = {
   'animation-start': SpriteAnimationEvent
   'animation-complete': SpriteAnimationEvent
 }
-export function useBattleStage(props: { readonly replayMode: boolean; readonly sceneBackground?: string }) {
+export function useBattleStage(
+  props: { readonly replayMode: boolean; readonly sceneBackground?: string },
+  uiScale: Readonly<Ref<number>>,
+) {
   const media = useBattleMedia(() => props.sceneBackground)
   const {
     leftSkin,
@@ -105,8 +108,9 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     else fighters.delete(id)
   }
   const animating = ref(false)
-  const battleViewScale = computed(() => battleViewStore.scale)
-  const climax = useClimaxIntro(battleCameraRef, battleViewScale, effectiveMotion, gsapTo)
+  // The stage inherits the shell's scale. Keep the command dock outside the moving camera.
+  const cameraScale = computed(() => battleViewStore.scale / uiScale.value)
+  const climax = useClimaxIntro(battleCameraRef, cameraScale, effectiveMotion, gsapTo)
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
   const leftPetRef = computed(() =>
@@ -134,7 +138,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     store,
     currentPlayer,
     opponentPlayer,
-    battleViewScale,
+    cameraScale,
     backgroundContainerRef as Ref<HTMLElement | null>,
     () => animationController?.gsapManager,
     effectiveMotion,

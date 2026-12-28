@@ -84,7 +84,11 @@ export interface ArcadiaDesktopApi {
   localServer?: (input: import('./localServer').LocalServerRequest) => Promise<import('./localServer').LocalServerSnapshot>
   getLocalBattleStatus?: () => Promise<LocalBattleHostStatus>
   installContentPackageFile?: (options?: { offline?: boolean }) => Promise<string | null>
-  installNpmContentPackage?: (options: { spec: string; offline?: boolean }) => Promise<string>
+  installNpmContentPackage?: (options: {
+    spec: string
+    offline?: boolean
+    packageSources: import('./workshop').WorkshopPackageSources
+  }) => Promise<string>
   getLocalServerPort: () => Promise<number | null>
   hasMediaCache?: (scope: string, url: string, limit: number, ownScope: boolean) => Promise<boolean>
   readMediaCache?: (scope: string, url: string, limit: number, originalUrl?: string) => Promise<Uint8Array | null>

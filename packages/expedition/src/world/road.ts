@@ -44,10 +44,8 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     run: {
       ...journey.run,
       wildNatures: 1 as const,
-      wildMoves: 1 as const,
       wildDoubles: 1 as const,
       eventPace: initialEventPace(),
-      slotRules: 1 as const,
       ...(spec.revision === 'standard-route-1' && { themedTrainers: 2 as const, openingPool: 1 as const }),
       ...(content.events.some(e => e.contracts) && { contracts: 1 as const }),
     },

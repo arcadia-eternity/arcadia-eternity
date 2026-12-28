@@ -109,18 +109,12 @@ it.each([false, true])(
     try {
       const normal = selectedSkin(base.species, base.key)
       const active = selectedSkin('flower', base.key, base.species)
+      expect(normal?.species).toBe(base.species)
+      expect(active?.species).toBe('flower')
       expect(active?.cry).toMatch(/^arcadia-resource:/)
       expect(active?.cry).not.toEqual(normal?.cry)
       expect(selectedSkin('fruit', base.key, base.species)?.cry).toEqual(normal?.cry)
       expect(selectedSkin('flower', base.key, 'another')).toBeUndefined()
-      // Older clients match the current species directly. Older servers drop the ID after transforming.
-      const legacySkins = new Map([[base.key, normal]])
-      const legacyLookup = (species: string, key: string) => {
-        const skin = legacySkins.get(key)
-        return skin?.species === species ? skin : undefined
-      }
-      expect(legacyLookup(base.species, base.key)).toBeDefined()
-      expect(legacyLookup('flower', base.key)).toBeUndefined()
       expect(selectedSkin('flower', undefined)).toBeUndefined()
       expect(selectedSkin('flower', base.key)).toBeUndefined()
       const pet = transformed ? { species: 'flower', originalSpecies: base.species } : { species: base.species }

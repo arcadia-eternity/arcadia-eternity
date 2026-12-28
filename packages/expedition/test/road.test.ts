@@ -208,6 +208,16 @@ it('opens a separate merchant stall after supplies and resumes the road after le
   const saved = checkpointFor(game, owner, 1, after)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign)
   expect(loaded).toEqual(after)
+  expect(restore(game, owner, saved, 'audit')).toEqual(saved)
+
+  // Players can finish an open stall even if its scheduled stop changes.
+  const shifted = { ...after, run: { ...after.run, wins: wins + 1, merchantVisitedAt: wins + 1 } }
+  expect(visitingMerchant(shifted.run)).toBe(false)
+  const open = checkpointFor(game, owner, 1, shifted)
+  const resumedShop = marketWindow(game, journey(restore(game, owner, open).campaign))
+  expect(resumedShop.actions.canExecute(resumedShop.pass())).toBe(true)
+  expect(() => restore(game, owner, open, 'audit')).toThrow('Invalid merchant counter')
+
   const specialty = marketWindow(game, loaded)
   expect(specialty.actions.canExecute(specialty.reroll())).toBe(false)
   const enhanced = {
@@ -483,7 +493,7 @@ it('lists form-specific unlock conditions alongside hatch and capture sources be
   })
 })
 
-it('archives the final build exactly once and recovers older pending summaries without replaying progress', () => {
+it('archives the final build exactly once without replaying progress', () => {
   const c = start()
   for (let wins = 0; wins < 60; wins++) {
     c.run.wins = wins
@@ -496,9 +506,6 @@ it('archives the final build exactly once and recovers older pending summaries w
   const archived = archiveJourney(c)
   expect(archiveJourney(archived)).toBe(archived)
   const save = checkpointFor(game, owner, 1, archived)
-  const old = JSON.parse(JSON.stringify(save))
-  delete old.campaign.profile.history
-  expect(restore(game, owner, old)).toEqual(save)
   expect(restore(game, owner, save).campaign.profile.history).toHaveLength(1)
   const newer = launch(game, archived, 'again', [starterOptions(game, c.profile, 'dilan').choice])
   expect(newer.run.team[0].level).toBe(spec.startLevel)
@@ -1338,35 +1345,6 @@ it('exposes the selected encounter location before a player picks an option', ()
   expect(roadWindow(route, c, 'site-test').event).toMatchObject({ id: 'site-test', location: '实验室' })
 })
 
-it('honors a second-region clue already scheduled in an older save', async () => {
-  const { standardEvents } = await import('../src/standard/events')
-  const route = register(
-    spec,
-    standardEvents(new Map()).filter(e => e.trial && north.includes(e.trial.region)),
-  )
-  const c = start()
-  c.run.contracts = 1
-  c.run.path = thirdChapterTrial(c).run.path.slice(0, 2)
-  const [at, battle] = openSlots(route.world!, c.run, 11)
-  const id = 'trace-' + c.run.path[1]
-  c.run.wins = at
-  expect(roadWindow(route, c, id).event?.id).not.toBe(id)
-  c.run.trialPlan = { id, at, battle }
-  const saved = checkpointFor(route, owner, 1, c)
-  const restored = journey(restore(route, owner, JSON.parse(JSON.stringify(saved))).campaign)
-  const clue = roadWindow(route, restored)
-  expect(clue.event?.id).toBe(id)
-  clue.actions.execute(clue.choose('track'))
-  const booked = clue.actions.checkpoint.state
-  expect(booked.run.trialBooking?.stages[0].at).toBe(battle)
-  booked.run.wins = battle
-  const challenge = roadWindow(route, booked)
-  expect(challenge.event?.text).not.toContain('全队倒下')
-  expect(challenge.event?.options[0].detail).toContain('全队倒下则结束远征')
-  challenge.actions.execute(challenge.choose('accept'))
-  expect(challenge.actions.checkpoint.state.run.phase.kind).toBe('battle')
-})
-
 it('keeps a marked exit through restore and shares the clue stop with a regular event', async () => {
   const { standardEvents } = await import('../src/standard/events')
   const route = register(spec, [
@@ -1432,6 +1410,11 @@ it('keeps a marked exit through restore and shares the clue stop with a regular 
     booked.run.wins = plan.battle
     const challenge = roadWindow(route, booked)
     expect(challenge.contract?.arrived).toBe(true)
+    expect(challenge.event?.text).not.toContain('全队倒下')
+    expect(challenge.event?.options[0].detail).toContain('全队倒下则结束远征')
+    const accept = roadWindow(route, booked)
+    accept.actions.execute(accept.choose('accept'))
+    expect(accept.actions.checkpoint.state.run.phase.kind).toBe('battle')
     challenge.actions.execute(challenge.choose('decline'))
     expect(roadWindow(route, challenge.actions.checkpoint.state).event?.id).toBe('ordinary')
     return
@@ -1703,18 +1686,13 @@ it('keeps the compatible encounter when another slot and an archived team are ob
   const road = roadWindow(game, start())
   road.actions.execute(road.proceed(road.offers[0].key))
   const next = road.actions.checkpoint.state
-  const old = checkpointFor({ ...game, revision: 'old' }, owner, 3, next, {
-    format: 'runtime',
-    version: 1,
-    payload: 'old',
-  })
+  const old = checkpointFor({ ...game, revision: 'old' }, owner, 3, next)
   const loaded = readCheckpoint(game, owner, {
     ...old,
     parked: [{ run: { serial: 2 } }],
     campaign: { ...old.campaign, profile: { ...old.campaign.profile, history: [{ serial: 3 }] } },
   })
-  expect(loaded.losses.sort()).toEqual(['battle', 'history', 'runs'])
-  expect(loaded.save.battle).toBeUndefined()
+  expect(loaded.losses.sort()).toEqual(['history', 'runs'])
   expect(loaded.save.parked).toBeUndefined()
   expect(loaded.save.campaign).toEqual(old.campaign)
   expect(journeyBattleInput(game, journey(loaded.save.campaign))).toEqual(journeyBattleInput(game, next))

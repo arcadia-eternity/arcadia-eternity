@@ -38,15 +38,10 @@ function doubleBattle(
   roster: string[],
   role: 'partner' | 'support',
 ): RoadEvent['friendly'] {
-  function lead(run: Run) {
-    // Restore a battle already started with the older borrowed Yiluda.
-    if (run.phase.kind === 'battle' && run.phase.encounter.ally?.species === ally) return
-    return ownYiluda(run)
-  }
   return {
     choice,
     lineup(run) {
-      const member = lead(run)
+      const member = ownYiluda(run)
       if (!member) return role === 'support' ? escortLineup : undefined
       if (needsPartner(run)) return
       return { fixedLead: member.id, limit: role === 'partner' ? 2 : 6, starters: 2 }
@@ -55,7 +50,7 @@ function doubleBattle(
       const { region, level } = schedule(content.world!, run, run.path!)[0]
       const stop = { id: name, region, location: place, level }
       const fight = encounterFor(content, run, { ...stop, kind: 'trainer', roster })
-      const member = lead(run)
+      const member = ownYiluda(run)
       if (member && !needsPartner(run)) return fight
       const [guest] = encounterFor(content, run, { ...stop, kind: 'wild', roster: [member ? yida : ally] }).enemies
       return encounter.parse({ ...fight, ally: guest, allyRole: member ? 'partner' : role })

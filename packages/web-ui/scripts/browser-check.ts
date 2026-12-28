@@ -26,7 +26,7 @@ export function browserCheck() {
         // and module preloads. Delay evaluation of the entire graph, including Vue.
         let url: string | undefined
         const page = html.replace(/<script type="module"[^>]* src="([^"]+)"><\/script>/g, (tag, src: string) => {
-          if (!src.endsWith('/' + entry)) return tag
+          if (!src.split(/[?#]/, 1)[0].endsWith('/' + entry)) return tag
           url = src
           return '<link rel="modulepreload" crossorigin href="' + src + '">'
         })

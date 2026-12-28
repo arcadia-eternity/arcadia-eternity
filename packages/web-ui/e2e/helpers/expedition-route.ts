@@ -103,7 +103,7 @@ export async function start(pack: { groups: unknown; config: unknown; missFirst:
       const player = store.currentPlayer
       return {
         sequence: cp.sequence,
-        snapshot: !!cp.battle,
+        stock: cp.campaign.run?.capsules.regular,
         turn: store.battleState?.currentTurn,
         hp: player?.team?.[0]?.currentHp,
         rage: player?.currentRage,

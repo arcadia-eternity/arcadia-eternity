@@ -9,9 +9,9 @@ import { gameplayName } from '@/i18n/environment'
 import { genderLabels } from './labels'
 import { memberHpLabel } from './memberHp'
 
-const props = defineProps<{ member: Member; status?: string }>()
+const props = defineProps<{ member: Member; status?: string; fusion?: boolean }>()
 const data = useGameDataStore()
-const xp = computed(() => experienceProgress(props.member))
+const xp = computed(() => (props.fusion ? undefined : experienceProgress(props.member)))
 const species = computed(() => data.getSpecies(props.member.species))
 </script>
 
@@ -33,7 +33,7 @@ const species = computed(() => data.getSpecies(props.member.species))
         <span>Lv.{{ member.level }}</span>
         <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
       </div>
-      <div v-if="xp.required" class="exp">
+      <div v-if="xp?.required" class="exp">
         <progress aria-label="升级经验" :value="xp.current" :max="xp.required" />
         <span>经验 {{ xp.current }} / {{ xp.required }}</span>
       </div>

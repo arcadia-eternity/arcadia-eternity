@@ -27,7 +27,7 @@ const emit = defineEmits<{ select: [id: string] }>()
   <div class="squad" :class="{ locked }">
     <aside class="profile">
       <div class="identity">
-        <ExpeditionMemberHeader :member="member" :status="status" />
+        <ExpeditionMemberHeader :member="member" :status="status" :fusion="!!fusion" />
         <PartnerArt :key="member.species" :species="member.species" />
         <span>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</span>
         <slot name="profile" />

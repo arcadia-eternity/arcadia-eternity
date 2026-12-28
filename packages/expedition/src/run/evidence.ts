@@ -1,4 +1,3 @@
-import { z } from 'zod'
 import { patch } from 'jsondiffpatch'
 import {
   BattleMessageType as Event,
@@ -10,68 +9,51 @@ import {
   type BattleState,
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
-import { count, id } from '../profile/eggs'
 import { isWildDouble, type Member, type Run } from './state'
 
-const record = z.strictObject({
-  member: z.nanoid(),
-  defeats: count,
-  // Optional so a pre-trial checkpoint can resume without fabricated history.
-  blood: z.literal(true).optional(),
-  bombs: z.array(z.nanoid()).optional(),
-  history: z.array(id).optional(),
-  gains: z.record(id, count).optional(),
-  peak: count.optional(),
-  taken: count.optional(),
-  healed: count.optional(),
-  crits: count.optional(),
-  knockouts: count.optional(),
-  damage: count.optional(),
-  largest: count.optional(),
-  light: count.optional(),
-  order: z.enum(['first', 'last']).optional(),
-  foeTurn: count.optional(),
-  rage: count.optional(),
-  endMarks: z.array(id).optional(),
-  initiative: z.boolean().optional(),
-  flying: z.boolean().optional(),
-  falls: z.array(id).optional(),
-  finishes: z
-    .array(
-      z.strictObject({
-        at: count,
-        skill: id.optional(),
-        self: z.array(id),
-        foe: z.array(id),
-        flags: z.array(id),
-      }),
-    )
-    .optional(),
-  defeated: z.array(z.nanoid()).optional(),
-  lowHpDefeats: z.partialRecord(z.enum(['4', '8']), count).optional(),
-  fullHpDefeats: count.optional(),
-  loweredDefeats: count.optional(),
-  maxAttackDefeats: count.optional(),
-  comboDefeats: count.optional(),
-  lastTurn: count.optional(),
-  weatherDefeats: z.array(z.strictObject({ mark: id, skill: id.optional() })).optional(),
-  switchedIn: count.optional(),
-  openingDefeat: z.literal(true).optional(),
-  casts: z.record(id, count).optional(),
-  direct: z.array(id),
-  finisher: id.optional(),
-  effects: z.array(id).optional(),
-  indirect: count,
-  shieldDamage: count,
-  moves: z.array(id),
-})
-export const evidence = z
-  .array(record)
-  .max(6)
-  .refine(rows => new Set(rows.map(r => r.member)).size === rows.length)
-// Debits are read from host-owned marks once at settlement. Never accept a
-// second, mutable copy of these values from a saved battle checkpoint.
-export type BattleEvidence = (z.infer<typeof record> & { spent?: Record<string, number> })[]
+export type BattleEvidence = {
+  member: string
+  defeats: number
+  blood?: true
+  bombs?: string[]
+  history?: string[]
+  gains?: Record<string, number>
+  peak?: number
+  taken?: number
+  healed?: number
+  crits?: number
+  knockouts?: number
+  damage?: number
+  largest?: number
+  light?: number
+  order?: 'first' | 'last'
+  foeTurn?: number
+  rage?: number
+  endMarks?: string[]
+  initiative?: boolean
+  flying?: boolean
+  falls?: string[]
+  finishes?: { at: number; skill?: string; self: string[]; foe: string[]; flags: string[] }[]
+  defeated?: string[]
+  lowHpDefeats?: Partial<Record<4 | 8, number>>
+  fullHpDefeats?: number
+  loweredDefeats?: number
+  maxAttackDefeats?: number
+  comboDefeats?: number
+  lastTurn?: number
+  weatherDefeats?: { mark: string; skill?: string }[]
+  switchedIn?: number
+  openingDefeat?: true
+  casts?: Record<string, number>
+  direct: string[]
+  finisher?: string
+  effects?: string[]
+  indirect: number
+  shieldDamage: number
+  moves: string[]
+  // Debits are read from host-owned marks once at settlement.
+  spent?: Record<string, number>
+}[]
 
 // Only resolved engine events are counted. A hit reaching zero HP is not proof of a defeat.
 export function observeEvidence(run: Run, content?: ExpeditionContent, lineup?: readonly Member[]) {
@@ -79,7 +61,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent, lineup?: 
     content?.index.marks.filter(m => m.tags?.some(t => t === 'status' || t === 'exceptional')).map(m => m.id),
   )
   if (run.phase.kind !== 'battle') throw Error('No encounter')
-  const rows: BattleEvidence = structuredClone(run.phase.evidence ?? [])
+  const rows: BattleEvidence = []
   const foes = new Set(run.phase.encounter.enemies.map(m => m.id))
   const opponents = run.phase.encounter.enemies
   const pending = new Map<string, { origin: DamageOrigin; crit: boolean; full: boolean }>()

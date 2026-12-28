@@ -125,6 +125,7 @@ test('MCP reconnect discovers retained jobs without repeating log payloads', asy
       jobId,
       kind: 'check',
       state: 'succeeded',
+      phase: 'finished',
       stale: false,
       sourceRevision,
       createdAt: Date.now(),

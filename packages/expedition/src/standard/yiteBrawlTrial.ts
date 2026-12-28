@@ -1,5 +1,5 @@
 import type { ExpeditionContent } from '../content'
-import { growthReport } from '../run/report'
+import { updateGrowthReport } from '../run/report'
 import type { Journey } from '../run/state'
 
 export const yiteBrawlGoal = 5
@@ -32,17 +32,7 @@ export function unlockYiteBrawl(content: ExpeditionContent, c: Journey): Journey
   const next = { ...run }
   if (run.unlock) next.otherUnlocks = [...(run.otherUnlocks ?? []), unlock]
   else next.unlock = unlock
-  if (members.length && run.slotRules) {
-    const report = run.report ?? { income: 0, tickets: {}, hatched: [], growth: [] }
-    const growth = [...report.growth]
-    for (const member of members) {
-      const index = growth.findIndex(row => row.member === member.id)
-      const row = growthReport(content, member, member, growth[index], [skill])
-      if (index < 0) growth.push(row)
-      else growth[index] = row
-    }
-    next.report = { ...report, growth }
-  }
+  for (const member of members) next.report = updateGrowthReport(content, next, member, member, [skill])
   return {
     ...c,
     profile: {

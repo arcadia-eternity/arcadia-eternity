@@ -27,6 +27,25 @@ it('shows partial progress after a catch without leveling and hides the meter at
   wrapper.unmount()
 })
 
+it('shows experience only on the two partners when switching between them and their fusion', async () => {
+  const member = { name: '凯伊', species: 'expedition:pet_kaiyi', gender: 'Fusion', level: 50, hp: 1 } as Member
+  const props = { member, fusion: true }
+  const wrapper = mount(ExpeditionMemberHeader, { props })
+  expect(wrapper.text()).toContain('Lv.50')
+  expect(wrapper.find('progress').exists()).toBe(false)
+  for (const [species, name, progress] of [
+    ['pet_leiyi', '雷伊', 73],
+    ['pet_kaisa', '凯萨', 96],
+  ] as const) {
+    await wrapper.setProps({
+      member: { ...member, species, name, gender: 'Male', experience: experienceAt(50) + progress } as Member,
+      fusion: false,
+    })
+    expect(wrapper.get('progress').element.value).toBe(progress)
+  }
+  wrapper.unmount()
+})
+
 it('shows which evolved form inherits a hatch without changing the hatched species', () => {
   const content = {
     world: { name: (id: string) => (id === 'pet_yite' ? '伊特' : '冰伊特') },
@@ -80,7 +99,7 @@ it('shows awarded experience in the victory summary even without a level change'
       income: 0,
       tickets: {},
       hatched: [],
-      growth: [{ species: 'pet_dilan', level: 8, experienceGain: 93, moves: [], equipped: [] }],
+      growth: [{ member: 'd'.repeat(21), species: 'pet_dilan', level: 8, experienceGain: 93, moves: [], equipped: [] }],
     },
   } as unknown as Run
   const wrapper = mount(VictoryNews, { props: { content, run } })

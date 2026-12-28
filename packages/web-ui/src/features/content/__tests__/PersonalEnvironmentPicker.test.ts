@@ -238,7 +238,15 @@ describe('personal challenge environment picker', () => {
 
   it('selects a browser installation even when the saved-room database is unavailable', async () => {
     vi.spyOn(saved, 'listSavedRoomEnvironments').mockRejectedValue(new Error('unavailable'))
-    const info = { id: 'workshop:cup', name: '杯赛', environmentVersion: 'cup', gameplayRevision: 'game', packages: [] }
+    const info = {
+      id: 'workshop:cup',
+      name: '杯赛',
+      environmentVersion: 'cup',
+      gameplayRevision: 'game',
+      editRevision: 'edit-1',
+      direct: [],
+      packages: [],
+    }
     vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([info])
     const read = vi.spyOn(library, 'readBrowserInstallation').mockResolvedValue({
       info,

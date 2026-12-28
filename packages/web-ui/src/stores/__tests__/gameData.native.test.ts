@@ -297,6 +297,29 @@ it.each(['different-version', undefined])(
   },
 )
 
+it('keeps the author battle locale when setup unmounts across separate Pinia action proxies', async () => {
+  const store = useGameDataStore()
+  const id = 'project:strike'
+  const content = {
+    species: [],
+    skills: [{ ...data.skills[0], id }],
+    marks: [],
+    locales: { defaultLocale: 'zh-CN', bundles: { 'zh-CN': { skill: { [id]: { name: '霜击' } } } } },
+  }
+  const setup = new Proxy(store, {}).useLocalBattleContent(content)
+  const battle = new Proxy(store, {}).useLocalBattleContent(content, { pinned: true })
+  try {
+    setup()
+    await store.whenReady()
+    expect(serverText('skill', id, 'name')).toBe('霜击')
+    expect(store.getSkill(id)?.id).toBe(id)
+    expect(loadMetadata).not.toHaveBeenCalled()
+  } finally {
+    battle()
+  }
+  expect(serverText('skill', id, 'name')).toBeUndefined()
+})
+
 it('overlapping trials released out of order never resurrect disposed content', async () => {
   const store = useGameDataStore()
   await store.initialize()

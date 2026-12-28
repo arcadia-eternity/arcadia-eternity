@@ -137,8 +137,12 @@ export function compareServerSettings(desired: ServerSettings, runtime: ServerSe
   const pendingRestart: string[] = []
   for (const key of ['host', 'port', 'publicOrigin'] as const)
     if (desired[key] !== runtime[key]) pendingRestart.push(key)
-  if (JSON.stringify([...desired.corsOrigins].sort()) !== JSON.stringify([...runtime.corsOrigins].sort()))
-    pendingRestart.push('corsOrigins')
+  // The listener also allows its own public origin when it was omitted from the saved list.
+  const implicitOrigin = desired.publicOrigin === runtime.publicOrigin ? runtime.publicOrigin : undefined
+  const origins = (settings: ServerSettings) => new Set(settings.corsOrigins.filter(value => value !== implicitOrigin))
+  const wanted = origins(desired)
+  const active = origins(runtime)
+  if (wanted.size !== active.size || [...wanted].some(value => !active.has(value))) pendingRestart.push('corsOrigins')
   for (const key of capacityKeys)
     if (
       desired.battleCapacity[key as keyof BattleCapacityOptions] !==

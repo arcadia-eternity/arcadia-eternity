@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packTar } from 'modern-tar'
 import { zipSync } from 'fflate'
-import { OFFICIAL_WORKSHOP_SITES, type WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
+import { npmProject, routeWorkshopIndex } from './helpers/workshop-index'
 import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
 import type { Release } from '../src/services/webInstallationStore'
 import { inc, rcompare } from 'semver'
@@ -26,38 +27,6 @@ async function packageArchive(manifest: Record<string, unknown>, extra: Record<s
 }
 
 const sri = (bytes: Uint8Array) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
-
-function npmProject(name: string, kind: 'package' | 'environment', title: string): WorkshopProject {
-  return {
-    id: name.split('/')[1]!,
-    name,
-    kind,
-    title,
-    source: { type: 'npm' },
-    official: true,
-    featured: true,
-    summary: title,
-    tags: [],
-    authors: [],
-    license: 'MIT',
-  }
-}
-
-async function routeWorkshopIndex(page: Page, projects: WorkshopProject[]) {
-  for (const site of OFFICIAL_WORKSHOP_SITES)
-    await page.route(site + 'index.json', route =>
-      route.fulfill({
-        json: {
-          type: 'index',
-          spec: 2,
-          registry: 'official',
-          generatedAt: new Date().toISOString(),
-          projects,
-          revocations: [],
-        },
-      }),
-    )
-}
 
 function websiteUpgrade(release: Release) {
   const recipe = release.packages?.find(pkg => pkg.id === release.defaultEnvironment)
@@ -1351,6 +1320,7 @@ test('installs an npm environment atomically, then plays it after reload without
 test('edits and uninstalls one browser copy without changing its identical sibling', async ({ page }) => {
   test.setTimeout(90_000)
   await prepareLocalBattle(page)
+  await routeWorkshopIndex(page, [npmProject('@arcadia-eternity/data-pack-base', 'package', '基础内容包')])
   await page.goto('/environments', { waitUntil: 'domcontentloaded' })
   await page.evaluate(async () => {
     const libraryPath = '/src/services/browserWorkshopLibrary.ts'
@@ -1366,12 +1336,13 @@ test('edits and uninstalls one browser copy without changing its identical sibli
       resources: catalog.resources,
       rules: catalog.rules,
     }
-    // Use legacy metadata without an edit revision or a direct dependency receipt.
     for (const id of ['one', 'two']) {
       await saveBrowserEnvironment(
         {
           id: 'workshop:' + id,
           name: id,
+          editRevision: 'initial-' + id,
+          direct: [],
           packages: catalog.packages,
           environmentVersion: 'e'.repeat(64),
           gameplayRevision: catalog.gameplayRevision,
@@ -1429,7 +1400,7 @@ test('edits and uninstalls one browser copy without changing its identical sibli
     page.evaluate(async staleRevision => {
       const path = '/src/services/browserWorkshopLibrary.ts'
       await (await import(path)).deleteBrowserEnvironment('workshop:two', staleRevision)
-    }, one.version),
+    }, 'initial-two'),
   ).rejects.toThrow('环境已更改')
   await detail.getByRole('button', { name: '编辑', exact: true }).click()
   await editor.getByLabel('名称', { exact: true }).fill('双人练习')
@@ -1592,7 +1563,15 @@ test('scopes optional skin archives to the installed environment after reload', 
         assets,
       )
       await saveBrowserEnvironment(
-        { id, name: '杯赛', environmentVersion: 'base', gameplayRevision: 'rules', packages: [] },
+        {
+          id,
+          name: '杯赛',
+          environmentVersion: 'base',
+          gameplayRevision: 'rules',
+          editRevision: 'edit',
+          direct: [],
+          packages: [],
+        },
         { content: { species: [], marks: [], skills: [] }, rules: { schemaVersion: 2 }, assets, resources: [], skins },
         null,
       )
@@ -1638,7 +1617,7 @@ test('scopes optional skin archives to the installed environment after reload', 
     room.release()
     const after = current()
     setServerContentText(null)
-    await deleteBrowserEnvironment(id, 'base')
+    await deleteBrowserEnvironment(id, 'edit')
     return { shared, before, active, override, restored, roomScale, after }
   }, id)
   const base = '@arcadia-eternity/data-pack-base'

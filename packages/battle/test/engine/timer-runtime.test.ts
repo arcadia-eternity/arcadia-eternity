@@ -424,20 +424,6 @@ it('does not schedule an animation removed by a completion observer during activ
   expect(vi.getTimerCount()).toBe(2) // The two player intervals; neither animation still has a timeout.
 })
 
-it('reads the enabled timer snapshot shape published before animation state was added', async () => {
-  const f = await fixture()
-  const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
-  const runtime = saved.nodes[saved.nodes[saved.root.ref].fields.timerRuntime.ref]
-  delete runtime.fields.animations
-  delete runtime.fields.pendingTurnReset
-  delete runtime.fields.pendingTurnResetApplied
-  await f.battle.cleanup()
-  const restored = restoreBattle(saved, catalogFor(f))
-  battles.push(restored)
-  expect(restored.getPlayerTimerState(f.a.id)?.remainingTurnTime).toBe(30)
-  expect(vi.getTimerCount()).toBe(0)
-})
-
 for (const corruption of ['foreign-owner', 'duplicate-animation', 'reset-without-animations', 'future-start'] as const)
   it(`rejects invalid animation runtime without timers or registrations: ${corruption}`, async () => {
     const f = await fixture()

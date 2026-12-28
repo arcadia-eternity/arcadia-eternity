@@ -102,7 +102,12 @@ const emit = defineEmits<{
   navigate: [key: string, edit?: boolean]
   packageAccepted: []
   removePackage: [environment: ManagedEnvironment, name: string, cascade: boolean]
-  save: [document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string]
+  save: [
+    document: ManagedEnvironmentDocument,
+    expectedRevision: string | null,
+    copyFrom?: string,
+    copyFromRevision?: string,
+  ]
   use: [version: ManagedEnvironmentInstallation, executionPolicy?: 'server' | 'peer']
   export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection, includeMedia?: boolean]
   delete: [version: ManagedEnvironmentInstallation]
@@ -148,6 +153,7 @@ const editableSources = computed({
 const activeTab = ref('packages')
 const editorSession = ref(0)
 const editingFromId = ref<string>()
+const copyFromRevision = ref<string>()
 const packageList = ref<HTMLElement>()
 const validatePackages = ref(false)
 function packageIssue(index: number, field: 'name' | 'version') {
@@ -345,6 +351,11 @@ async function edit(environment?: ManagedEnvironment, duplicate = false) {
     }
   }
   editingFromId.value = environment?.document.id
+  // Keep the revision that supplied the copied rules even if the installation list refreshes.
+  copyFromRevision.value =
+    duplicate && environment && currentVersion.value?.environmentId === environment.document.id
+      ? environment.revision
+      : undefined
   createOnServer.value = false
   revision.value = environment?.revision ?? null
   document.value = environment
@@ -431,16 +442,12 @@ function save() {
     emit('createOnServer', result)
     return
   }
-  emit(
-    'save',
-    result,
-    revision.value,
-    ...(revision.value === null &&
-    editingFromId.value &&
-    (props.browserInstallation || rows.some(row => row.version.startsWith('file:candidates/')))
-      ? ([editingFromId.value] as const)
-      : []),
-  )
+  if (revision.value === null && editingFromId.value) {
+    if (copyFromRevision.value) return emit('save', result, null, editingFromId.value, copyFromRevision.value)
+    if (props.browserInstallation || rows.some(row => row.version.startsWith('file:candidates/')))
+      return emit('save', result, null, editingFromId.value)
+  }
+  emit('save', result, revision.value)
 }
 </script>
 

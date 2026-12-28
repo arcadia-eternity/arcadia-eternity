@@ -83,7 +83,7 @@ export const yiteBrawl: RoadEvent = {
             level,
             nature: 'Hardy',
             ivs: individualValueSpread(31),
-            skills: loadout(content.index, species, level, true),
+            skills: loadout(content.index, species, level),
           }),
         )
       return encounter.parse({

@@ -1,6 +1,6 @@
 import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../run/experience'
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
-import { Category, individualValueSpread, maxEquippedSkills, StatType, trainingLimits } from '@arcadia-eternity/const'
+import { Category, individualValueSpread, StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { createMember, identity } from '../run/party'
 import type { BattleEvidence } from '../run/evidence'
@@ -8,7 +8,6 @@ import { encounter, type Encounter, type Journey, type Member, type Run } from '
 import { selectLoadout, fits } from './slots'
 import { canRecommend } from '../standard/emblem'
 import { enemyMoves } from '../standard/enemyMoves'
-import { trainerLoadout } from '../standard/trainers'
 import type { Stop } from './schedule'
 import { breaks } from './registry'
 
@@ -34,19 +33,16 @@ function learnOrdinary(index: ContentIndex, m: Member, species: string, level: n
   )
   return selectLoadout(index, pool, m.skills)
 }
-export function loadout(index: ContentIndex, species: string, level: number, strict: boolean) {
+export function loadout(index: ContentIndex, species: string, level: number) {
   const pool = ordinaryMoves(index, species, level)
-  const latest = strict ? selectLoadout(index, [...pool].reverse()).reverse() : pool.slice(-maxEquippedSkills)
+  const latest = selectLoadout(index, [...pool].reverse()).reverse()
   const attack = (move: string) => {
     const s = index.getSkill(move)
     return s.power > 0 && s.rage <= 20
   }
   if (!latest.some(attack)) {
     const opener = pool.reverse().find(attack)
-    if (opener) {
-      if (strict) return selectLoadout(index, latest.slice().reverse(), [opener])
-      latest[0] = opener
-    }
+    if (opener) return selectLoadout(index, latest.reverse(), [opener])
   }
   if (!latest.length) throw Error('No usable moves: ' + species)
   return latest
@@ -54,8 +50,7 @@ export function loadout(index: ContentIndex, species: string, level: number, str
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildMoves' | 'wildNatures' | 'slotRules'> &
-    Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildNatures'> & Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -66,14 +61,11 @@ export function encounterFor(
     const ivs = individualValueSpread(0)
     for (const k of Object.values(StatType)) ivs[k] = rng.nextInt(0, 31)
     const level = stop.level
-    const tactical = run.themedTrainers === 2 && !stop.moves
-    let skills =
-      stop.moves ??
-      (tactical
-        ? []
-        : trainerLoadout(content.index, stop, species, i, loadout(content.index, species, level, !!run.slotRules)))
+    const tactical = (run.themedTrainers || stop.trainer) && !stop.moves
+    let skills = stop.moves ?? (tactical ? [] : loadout(content.index, species, level))
     let bonusMove: string | undefined
-    if (run.wildMoves && stop.kind === 'wild' && stop.capture && !stop.moves) {
+    const catchable = stop.kind === 'wild' && stop.capture && !stop.moves
+    if (catchable) {
       const family = content.forSpecies(species)!
       const natural = content.index
         .getSpecies(species)
@@ -87,21 +79,18 @@ export function encounterFor(
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         if (tactical) bonusMove = choice
         else {
-          const slot =
-            skills.length < maxEquippedSkills && (!run.slotRules || fits(content.index, [...skills, choice]))
-              ? skills.length
-              : skills.findIndex(
-                  (_, i) =>
-                    (!run.slotRules ||
-                      fits(
-                        content.index,
-                        skills.map((v, j) => (i === j ? choice : v)),
-                      )) &&
-                    skills.some(
-                      (id, j) =>
-                        j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
-                    ),
-                )
+          const slot = fits(content.index, [...skills, choice])
+            ? skills.length
+            : skills.findIndex(
+                (_, i) =>
+                  fits(
+                    content.index,
+                    skills.map((v, j) => (i === j ? choice : v)),
+                  ) &&
+                  skills.some(
+                    (id, j) => j !== i && content.index.getSkill(id).power > 0 && content.index.getSkill(id).rage <= 20,
+                  ),
+              )
           if (slot >= 0) {
             skills[slot] = choice
             hidden[i] = choice
@@ -135,7 +124,7 @@ export function encounterFor(
       nature: natures[rng.nextInt(0, natures.length - 1)],
       skills,
     })
-    if (run.slotRules && stop.kind === 'wild' && stop.capture && !stop.moves) {
+    if (catchable) {
       const eligible = content.index.getSpecies(species).emblem.filter(k => canRecommend(k))
       const draw = new GameRng(identity(seed, 'wild-emblem'))
       if (eligible.length && draw.nextInt(1, 4) === 1) enemy.emblem = eligible[draw.nextInt(0, eligible.length - 1)]
@@ -164,9 +153,7 @@ export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
   const family = content.forSpecies(m.species)
   if (!family) throw Error('Unknown team member')
   const hidden = c.profile.collection[family.id].hidden.filter(id => content.canInherit(m.species, id))
-  const extras = c.run.slotRules
-    ? [...(m.unequipped ?? []), ...newlyLearnedMoves(c.run, m).filter(move => hidden.includes(move))]
-    : hidden
+  const extras = [...(m.unequipped ?? []), ...newlyLearnedMoves(c.run, m).filter(move => hidden.includes(move))]
   return [...new Set([...ordinaryMoves(content.index, m.species, m.level), ...extras])].filter(
     move => !m.skills.includes(move) && !m.forgotten?.includes(move),
   )
@@ -177,12 +164,7 @@ export function newlyLearnedMoves(run: Run, member: Member) {
     ...new Set(
       run.report?.growth
         .filter(
-          growth =>
-            growth.species === member.species &&
-            growth.level === member.level &&
-            (growth.member === member.id ||
-              (!growth.member &&
-                run.team.filter(m => m.species === growth.species && m.level === growth.level).length === 1)),
+          growth => growth.member === member.id && growth.species === member.species && growth.level === member.level,
         )
         .flatMap(growth => growth.moves),
     ),

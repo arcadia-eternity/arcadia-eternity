@@ -584,6 +584,7 @@ function getWorkshop() {
 let localEnvironments: LocalEnvironments | undefined
 function getLocalEnvironments() {
   localEnvironments ??= new LocalEnvironments({
+    parsePackageSources,
     openBuiltin: async () => {
       await getManagementWorkspaceOwner().ready()
       return builtinEnvironment
@@ -1553,7 +1554,12 @@ function setupIpcHandlers() {
   })
   handle('desktop:install-npm-content-package', (event, options: DesktopInput<'installNpmContentPackage'>) => {
     requireLocalBattleCaller(event)
-    return getContentLibrary().installNpm(options?.spec, options?.offline === true)
+    return getContentLibrary().installNpm(
+      options?.spec,
+      options?.offline === true,
+      undefined,
+      parsePackageSources(options?.packageSources),
+    )
   })
   handle('desktop:content-package-action', async (event, input: ContentPackageAction) => {
     requireLocalBattleCaller(event)

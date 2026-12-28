@@ -58,7 +58,7 @@ function digest(files: Map<string, Uint8Array>) {
 
 async function snapshot(id: string, revision: string) {
   const prior = await readBrowserInstallation(id)
-  if ((prior.info.editRevision ?? prior.info.environmentVersion) !== revision) throw Error('环境已更改，请刷新后重试')
+  if (prior.info.editRevision !== revision) throw Error('环境已更改，请刷新后重试')
   return prior
 }
 

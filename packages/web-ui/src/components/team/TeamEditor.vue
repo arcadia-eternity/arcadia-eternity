@@ -1166,9 +1166,9 @@
   height: 14px;
 }
 .workbench.compact {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'roster' 'nav' 'detail';
-  padding: 0;
+  grid-template-columns: 246px minmax(0, 1fr);
+  grid-template-areas: 'roster nav' 'roster detail';
+  padding-block: 0;
 }
 .compact .roster {
   position: static;
@@ -1224,7 +1224,8 @@
   .head-inner h1 {
     font-size: 17px;
   }
-  .workbench:not(.compact) {
+  .workbench,
+  .workbench.compact {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'roster' 'nav' 'detail';
     gap: 8px;

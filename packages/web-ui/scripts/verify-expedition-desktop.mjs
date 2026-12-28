@@ -63,11 +63,12 @@ async function session({ executable, argsPrefix, profileDir, installedRoot }, re
     await next.click()
     if (!resume) {
       await button('出发').click()
-      await page.locator('.path-choice').first().click()
+      await button('下一战').click()
     }
-    const round = page.locator('.battle-hud__round')
+    const round = page.locator('.battle-hud__round strong')
     const move = page.locator('[data-skill-base-id]:enabled').first()
     await expect(move).toBeVisible({ timeout: 90000 })
+    await expect(round).toHaveText('1')
     const label = await page.locator('.battle-status--right .battle-status__name').innerText()
     assert.ok(label.trim())
     const state = {
@@ -78,12 +79,14 @@ async function session({ executable, argsPrefix, profileDir, installedRoot }, re
         .evaluateAll(nodes => nodes.map(n => n.dataset.skillBaseId)),
     }
     if (resume) {
+      const secondRound = round.filter({ hasText: /^2$/ })
+      const supplies = page.getByRole('heading', { name: '战后补给', exact: true })
       await move.click()
       await expect
         .poll(
           async () => {
-            if ((await button('放弃捕捉').isVisible()) || (await button('商店').isVisible())) return 'settled'
-            return (await move.isVisible()) && (await round.innerText()) !== state.round ? 'decision' : 'pending'
+            if ((await button('放弃捕捉').isVisible()) || (await supplies.isVisible())) return 'settled'
+            return (await secondRound.isVisible()) && (await move.isVisible()) ? 'decision' : 'pending'
           },
           { timeout: 60000 },
         )

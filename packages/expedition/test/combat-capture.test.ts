@@ -212,7 +212,7 @@ it.each([
   }
 })
 
-it.each([0, 1])('keeps the actual survivor in wild doubles after knocking out slot %i and restoring', async knocked => {
+it.each([0, 1])('captures the actual survivor in wild doubles after knocking out slot %i', async knocked => {
   const c = start(0.00001)
   const member = (seed: string, skills: string[], level: number) =>
     createMember(content, seed, {
@@ -244,9 +244,8 @@ it.each([0, 1])('keeps the actual survivor in wild doubles after knocking out sl
   const [opponent] = Object.keys(input.controllers!)
   input.options!.opening!.players![opponent] = { activePet: enemies[knocked].id }
   input.options!.opening!.pets![enemies[knocked].id].hp = 1
-  const make = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
-  let host = make()
-  let observer = observeBattle(content, pair.run, host)
+  const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const observer = observeBattle(content, pair.run, host)
   const choices = async () => (await host.waitForPendingDecision()).selections[0]
   try {
     await host.ready()
@@ -265,15 +264,6 @@ it.each([0, 1])('keeps the actual survivor in wild doubles after knocking out sl
     expect(next.currentTurn).toBe(2)
     expect(next.players[1].activePet).toBe(survivor.id)
     expect(inventory(next.players[0]).count('regular')).toBe(4)
-    const snapshot = await host.createRuntimeSnapshot()
-    if (pair.run.phase.kind !== 'battle') throw Error()
-    pair.run.phase.evidence = observer.checkpoint()
-    observer.dispose()
-    await host.cleanup()
-    host = make()
-    observer = observeBattle(content, pair.run, host)
-    await host.restoreRuntimeSnapshot(snapshot)
-    await host.ready()
     await host.submitAction((await choices()).find(s => s.type === 'action' && s.option === 'master')!)
     const { campaign } = await observer.settle(pair)
     expect(campaign.run.phase).toMatchObject({

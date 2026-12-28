@@ -1,5 +1,5 @@
-import { trainingLimits } from '@arcadia-eternity/const'
-import { page, scout } from './series'
+import { StatType } from '@arcadia-eternity/const'
+import { back, page, scout, train } from './series'
 import { receiveGift } from '../run/capture'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import type { Journey } from '../run/state'
@@ -140,26 +140,15 @@ const diet: RoadEvent = {
     const guest = join(ctx, species, bridge, 'jog', '陪它跑完最后一圈')
     const leave: EventOption = { key: 'pass', label: '让它自己跑完', apply: c => c }
     const runners: EventOption[] = ctx.current.run.team.flatMap(m => {
-      const room = trainingLimits.effortTotal - Object.values(m.evs).reduce((sum, n) => sum + n, 0)
-      const gain = Math.min(20, room, trainingLimits.effort - m.evs.spe)
-      if (!m.hp || gain <= 0) return []
+      const training = train(m, StatType.spe, 20)
+      if (!m.hp || !training) return []
       return [
         {
           key: 'race-' + m.id,
           label: m.name + ' · 冲过终点',
-          detail: '速度学习力 +' + gain,
-          apply: (c: Journey) =>
-            remember(
-              {
-                ...c,
-                run: {
-                  ...c.run,
-                  team: c.run.team.map(t => (t.id === m.id ? { ...t, evs: { ...t.evs, spe: t.evs.spe + gain } } : t)),
-                },
-              },
-              species,
-              bridge,
-            ),
+          detail: '速度学习力 +' + training.gain,
+          effort: training.effort,
+          apply: (c: Journey) => remember(training.apply(c), species, bridge),
         },
       ]
     })
@@ -174,7 +163,7 @@ const diet: RoadEvent = {
                 'race',
                 '让队员领跑',
                 '「你们尽管冲！明天我就照这个速度练。」卡顿啾啾举起秒表。',
-                [...runners, leave],
+                [...runners, back, leave],
                 '提升一名队员的速度学习力',
               ),
             ]

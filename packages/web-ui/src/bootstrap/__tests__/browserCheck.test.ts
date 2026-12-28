@@ -25,6 +25,17 @@ const android = 'Mozilla/5.0 (Linux; Android 12; Pixel Build/ABC; wv) AppleWebKi
 
 describe('browser startup requirements', () => {
   it.each([
+    ['index.html', '/src/bootstrap/entry.ts'],
+    ['toy.html', './src/features/expedition/toy.ts'],
+  ])('keeps the Vite refresh URL for both preload and startup in %s', (file, entry) => {
+    const url = entry + '?t=1798392712229'
+    const source = readFileSync(file, 'utf8').replace(entry, url)
+    const result = handler(source, { filename: '/' + file, path: '/' + file })
+    expect(result).toContain(`rel="modulepreload" crossorigin href="${url}"`)
+    expect(result).toContain(`import("${url}")`)
+  })
+
+  it.each([
     [iphone('15_4', 'Version/15.4'), 'iOS 16.4'],
     [iphone('16_3_1', 'Version/16.3'), 'iOS 16.4'],
     [iphone('16_3', 'CriOS/130.0'), 'iOS 16.4'],

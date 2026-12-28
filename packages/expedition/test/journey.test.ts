@@ -8,6 +8,7 @@ import { BattleStatus, individualValueSpread } from '@arcadia-eternity/const'
 import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import {
   addCapsules,
+  archiveJourney,
   battleInput,
   captureWindow,
   recordCapture,
@@ -100,15 +101,11 @@ async function finish(c: Journey, restoreAtWindow = false, switchTo?: string) {
     await system.waitForPendingDecision()
     if (restoreAtWindow) {
       const snapshot = await system.createRuntimeSnapshot()
-      if (c.run.phase.kind !== 'battle') throw Error('Missing battle')
-      c = { ...c, run: { ...c.run, phase: { ...c.run.phase, evidence: watch.checkpoint() } } }
-      const cp = restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 0, c, snapshot))))
       watch.dispose()
       await system.cleanup()
-      c = journey(cp.campaign)
       system = host(c)
       watch = observeBattle(content, c.run, system)
-      await system.restoreRuntimeSnapshot(cp.battle!)
+      await system.restoreRuntimeSnapshot(snapshot)
       await system.ready()
     }
     for (let i = 0; i < 20; i++) {
@@ -886,43 +883,37 @@ it('increases the emblem category weight per sensor without introducing an inval
 
 it('keeps exploration checkpoints separate while sharing profile and history', () => {
   const first = wild(fresh())
-  const battle = { format: 'runtime', version: 1, payload: 'first-battle' }
-  const legacy = checkpointFor(content, scope, 0, first, battle)
-  expect(legacy.parked).toBeUndefined()
+  const initial = checkpointFor(content, scope, 0, first)
+  expect(initial.parked).toBeUndefined()
 
-  const paused = selectExpedition(legacy, null)
+  const paused = selectExpedition(initial, null)
   const second = depart(content, paused.campaign, 'second', [start], rules)
-  const both = checkpointFor(content, scope, 1, second, undefined, paused.parked)
+  const both = checkpointFor(content, scope, 1, second, paused.parked)
   expect(expeditionSlots(both).map(slot => slot.run.serial)).toEqual([0, 1])
   const settled = checkpointFor(
     content,
     scope,
     2,
-    { ...second, run: { ...second.run, phase: { kind: 'failed' } } },
-    undefined,
+    archiveJourney({ ...second, run: { ...second.run, phase: { kind: 'failed' } } }),
     both.parked,
   )
   const resumed = selectExpedition(settled, 0)
   expect(resumed.campaign.run).toEqual(first.run)
-  expect(resumed.battle).toEqual(battle)
   expect(resumed.campaign.profile.history.map(row => row.serial)).toEqual([1])
 
   const firstSettled = checkpointFor(
     content,
     scope,
     3,
-    { ...resumed.campaign, run: { ...first.run, phase: { kind: 'failed' } } },
-    undefined,
+    archiveJourney({ ...resumed.campaign, run: { ...first.run, phase: { kind: 'failed' } } }),
     resumed.parked,
   )
   expect(firstSettled.campaign.profile.history.map(row => row.serial)).toEqual([1, 0])
 
-  const surviving = checkpointFor(content, scope, 4, { ...firstSettled.campaign, run: null }, undefined, resumed.parked)
+  const surviving = checkpointFor(content, scope, 4, { ...firstSettled.campaign, run: null }, resumed.parked)
   expect(expeditionSlots(surviving).map(slot => slot.run.serial)).toEqual([1])
   expect(surviving.campaign.profile).toEqual(firstSettled.campaign.profile)
-  expect(() => checkpointFor(content, scope, 5, second, undefined, [{ run: second.run }])).toThrow(
-    'Invalid expedition slots',
-  )
+  expect(() => checkpointFor(content, scope, 5, second, [{ run: second.run }])).toThrow('Invalid expedition slots')
 })
 
 it('keeps an actual captured move and does not grant another on a repeated non-egg catch', () => {

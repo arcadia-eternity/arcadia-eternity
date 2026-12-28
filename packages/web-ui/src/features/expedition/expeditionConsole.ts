@@ -49,7 +49,17 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
   provide(forcedExpeditionEvent, forced)
   watch(
     expedition.saved,
-    () => {
+    (next, previous) => {
+      // A branch and its return action still belong to the forced event.
+      const run = next?.campaign.run
+      const page = previous?.campaign.run?.eventPage
+      if (
+        forced.value &&
+        run?.phase.kind === 'road' &&
+        (run.eventPage?.id === forced.value ||
+          (page?.id === forced.value && run.wins === page.wins && run.visit?.wins !== run.wins))
+      )
+        return
       forced.value = undefined
     },
     { flush: 'sync' },

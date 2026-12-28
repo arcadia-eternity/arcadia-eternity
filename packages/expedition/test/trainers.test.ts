@@ -135,8 +135,7 @@ function companion(species: string, seed = 'ally') {
 }
 it('keeps trainer roles off the wild deck, respects announced slots and equips legal local signatures in all 11 areas', () => {
   const { run } = journey()
-  run.themedTrainers = 1
-  run.slotRules = 1
+  run.themedTrainers = 2
   expect(Object.keys(localTrainers).sort()).toEqual(regions.map(r => r.id).sort())
   for (const area of regions) {
     const path = ['fire', 'grass', area.id]
@@ -151,10 +150,10 @@ it('keeps trainer roles off the wild deck, respects announced slots and equips l
     expect(e.enemies[0].skills.slice(0, 2)).toEqual(captain.opening)
     expect(e.enemies.every(m => fits(index, m.skills))).toBe(true)
     expect(schedule(world, JSON.parse(JSON.stringify(run)), path)[0]).toEqual(trainer)
-    const previous = { ...run, themedTrainers: undefined }
-    expect(schedule(world, previous, path)[0].trainer).toBeUndefined()
+    const unthemed = { ...run, themedTrainers: undefined }
+    expect(schedule(world, unthemed, path)[0].trainer).toBeUndefined()
     const promise = clue(world, run, path)
-    expect(promise).toEqual(clue(world, previous, path))
+    expect(promise).toEqual(clue(world, unthemed, path))
     if (area.uncommon.length) {
       expect(promise).toBeDefined()
       const [next] = schedule(world, { ...run, wins: promise!.battle - 1 }, path)
@@ -244,13 +243,13 @@ it.each([
 ] as const)('restores the native %s decision at turn two', async (role, chapter) => {
   const c = journey()
   c.run.wins = chapter * 10 + 3
-  c.run.themedTrainers = 1
+  c.run.themedTrainers = 2
   const path = chapter ? ['fire', 'grass', 'water'] : ['water']
   const stop = schedule(world, c.run, path)[0]
   expect(stop.trainer).toBe(role)
   const e = encounterFor(route, c.run, stop)
   const input = battleInput(enterBattle(c, e).run, route)
-  expect(Object.values(input.controllers ?? {})).toEqual(['expedition/trainer/' + role])
+  expect(Object.values(input.controllers ?? {})).toEqual(['expedition/tactics/' + role])
   const observed: string[] = []
   const make = () => {
     const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
@@ -276,12 +275,16 @@ it.each([
     await stay()
     if (role === 'local') expect(observed).toEqual(['skill_ruodiangongji'])
     const snapshot = await host.createRuntimeSnapshot()
+    const firstTurn = observed.length
+    await stay()
+    const secondTurn = observed.splice(firstTurn)
+    expect(secondTurn).toHaveLength(1)
     await host.cleanup()
     host = make()
     await host.restoreRuntimeSnapshot(snapshot)
     await host.ready()
     await stay()
-    expect(observed.at(-1)).toBe(role === 'local' ? 'skill_haixiaolianji' : 'switch:' + e.enemies[1].id)
+    expect(observed.slice(firstTurn)).toEqual(secondTurn)
   } finally {
     await host.cleanup()
   }
@@ -460,7 +463,7 @@ it('delays high-stat wild and trainer picks without rewriting saved encounters o
   expect(legacy).toEqual(new Set(['wild', 'trainer']))
 })
 
-it('expands standard trainer slots without changing legacy schedules or repeating species', () => {
+it('scales standard trainer teams by chapter without repeating species', () => {
   const { run } = journey()
   const path = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
   const expanded = { ...world, spec: { ...world.spec, chapters: standardProgression.chapters } }
@@ -475,7 +478,7 @@ it('expands standard trainer slots without changing legacy schedules or repeatin
     [44, 5],
     [52, 6],
   ]) {
-    const position = { ...run, wins: wave - 1, themedTrainers: 2 as const, slotRules: 1 as const }
+    const position = { ...run, wins: wave - 1, themedTrainers: 2 as const }
     const [stop] = schedule(expanded, position, path)
     expect(stop.roster, String(wave)).toHaveLength(count)
     expect(new Set(stop.roster).size).toBe(count)
@@ -483,17 +486,17 @@ it('expands standard trainer slots without changing legacy schedules or repeatin
     const e = encounterFor(route, position, stop)
     expect(e.enemies.every(m => fits(index, m.skills))).toBe(true)
     expect(encounterFor(route, JSON.parse(JSON.stringify(position)), stop)).toEqual(e)
-    expect(schedule(expanded, { ...position, themedTrainers: 1 }, path)[0].roster.length).toBeLessThanOrEqual(3)
   }
 })
-it('retains the four guards and fills the gate with two distinct reserves only on new runs', () => {
+it('fills the standard gate with two distinct reserves and keeps custom guards unchanged', () => {
   const { run } = journey()
   const guards = ['pet_dilante', 'pet_xiuluosi', 'pet_laaoye', 'pet_qingfeng']
   const finale = { ...world, story: (id: string) => ({ ...world.story(id), guards, guardCount: 4 }) }
   const [stop] = schedule(finale, { ...run, wins: 58, themedTrainers: 2 }, [])
   expect(stop.roster).toHaveLength(6)
   expect(new Set(stop.roster.slice(0, 4))).toEqual(new Set(guards))
-  expect(schedule(finale, { ...run, wins: 58, themedTrainers: 1 }, [])[0].roster).toHaveLength(4)
+  expect(new Set(stop.roster).size).toBe(6)
+  expect(new Set(schedule(finale, { ...run, wins: 58 }, [])[0].roster)).toEqual(new Set(guards))
 })
 it('equips a cheap bee mark source with consumers even after learning the climax', () => {
   const { run } = journey()
@@ -506,7 +509,7 @@ it('equips a cheap bee mark source with consumers even after learning the climax
       roster: ['pet_qingfeng'],
       level,
     }
-    const [bee] = encounterFor(route, { ...run, themedTrainers: 2, slotRules: 1 }, stop).enemies
+    const [bee] = encounterFor(route, { ...run, themedTrainers: 2 }, stop).enemies
     expect(bee.skills).toContain('skill_fengwenzhike')
     expect(
       bee.skills.some(id =>
@@ -626,7 +629,7 @@ it('keeps a usable opener across standard habitat forms and level breakpoints', 
       }
       if (!options.some(attack)) continue
       const stop = { kind: 'wild' as const, id: 'test', region: 'test', location: 'test', roster: [species], level }
-      const [pet] = encounterFor(route, { ...run, themedTrainers: 2, slotRules: 1 }, stop).enemies
+      const [pet] = encounterFor(route, { ...run, themedTrainers: 2 }, stop).enemies
       expect(pet.skills.some(attack), species + ' ' + level).toBe(true)
       expect(fits(index, pet.skills) && pet.skills.every(id => options.includes(id))).toBe(true)
     }

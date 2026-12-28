@@ -104,7 +104,7 @@
               :disabled="switchingServer || privateRoomStore.isLoading"
               class="w-full"
               aria-label="选择对战环境"
-              :placeholder="environmentsLoading ? '正在加载环境' : '暂无可用环境'"
+              :placeholder="environmentsLoading ? '正在加载环境' : '选择对战环境'"
               data-testid="room-environment-select"
             >
               <el-option v-if="useServerDefault" label="服务器默认环境" :value="serverDefault" />

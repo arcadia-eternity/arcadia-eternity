@@ -1,7 +1,6 @@
 import { timingWeight, weightedChoice, type EventTiming } from '../world/eventPacing'
 import { giftChoices, guestAlternatives } from './guestGifts'
 import { addCapsules, capsuleSupply } from '../run/capture'
-import { Element } from '@arcadia-eternity/const'
 import { duelChoices, guestPrize } from './guestDuels'
 import type { Profile } from '../profile/profile'
 import { page, scout } from './series'
@@ -17,7 +16,6 @@ import { join, remember } from './growthEvents'
 interface Story {
   timing: EventTiming
   fixedForm?: boolean
-  dream?: boolean
   requiresBait?: boolean
   foe?: string
   squad?: string
@@ -76,28 +74,6 @@ const stories: Story[] = [
     label: '迎战海葵',
   },
   barrier,
-  {
-    region: 'grass',
-    dream: true,
-    species: ['pet_gusi'],
-    kind: 'catch',
-    location: '荆棘林',
-    title: '小小葵的梦境',
-    timing: 'steady',
-    text: '夜深了，法拉掀开一片叶子。小小葵梦里的荆棘正一圈圈收紧。',
-    label: '跟法拉入梦',
-  },
-  {
-    region: 'water',
-    dream: true,
-    species: ['pet_hema'],
-    kind: 'catch',
-    location: '幻彩珊瑚',
-    title: '乌达的梦境',
-    timing: 'steady',
-    text: '法拉带你潜入白雾。乌达仰着头，想跟荷玛学飞。',
-    label: '追上荷玛',
-  },
   {
     region: 'wind',
     species: ['pet_salan'],
@@ -498,9 +474,7 @@ const source = (story: Story) =>
   [
     habitats.find(h => h.id === story.region)!.name,
     story.location,
-    story.title +
-      (story.requiresBait ? '（先完成草目钓鱼爱好者）' : '') +
-      (story.dream ? '（夜间营地，需法拉或其进化形态在队）' : ''),
+    story.title + (story.requiresBait ? '（先完成草目钓鱼爱好者）' : ''),
   ].join(' · ')
 
 // A single regional roll keeps large groups from crowding out other road events.
@@ -528,7 +502,11 @@ export const guestStories: RoadEvent = {
   },
   recruitOnMiss: choice => choice === 'wager',
   contracts: true,
-  recruits: stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
+  recruits: [
+    ...stories.flatMap(story => story.species.map(species => ({ species, source: source(story) }))),
+    { species: 'pet_gusi', source: '草目氏族 · 荆棘林 · 小小葵的梦境（夜间营地，需法拉或其进化形态在队）' },
+    { species: 'pet_hema', source: '水脉氏族 · 幻彩珊瑚 · 乌达的梦境（夜间营地，需法拉或其进化形态在队）' },
+  ],
   offer(ctx) {
     const { region, camp, world, current, content, rng, openSlots } = ctx
     const at = openSlots[0]
@@ -547,32 +525,36 @@ export const guestStories: RoadEvent = {
         text: '黑水褪去，两只精灵打了个滚，顺流游远了。耐普图隆朝你身后扬了扬下巴。「喂，左边归你守。怎么还漏了一只？」一只耐普正悄悄跟在你脚边。',
         options: [join(ctx, barrier.species[0], source(barrier), 'join', '带耐普一起走', barrier.location), pass],
       }
-    // Reconstruct a saved guest dialogue using the original draw pool. New dreams start at camp.
-    const legacyDream =
-      current.run.eventPage?.id === 'guest-stories' &&
-      !current.run.eventPage.campDreams &&
-      current.run.team.some(m => content.forSpecies(m.species)?.starter === 'pet_fala')
     const local = stories.filter(
       s =>
         !current.run.seenEvents?.includes('guest/' + s.species[0]) &&
         s.region === region &&
-        (!s.dream || legacyDream) &&
         (!s.requiresBait || hasBait(current.profile)),
     )
-    const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
-    const candidates = unseen.length ? unseen : local
-    if (!candidates.length) return
-    // Replaying an open dialogue must recover the same story and choice path.
+    if (!local.length) return
     const pageState = current.run.eventPage
-    const story =
-      pageState && !pageState.weightedGuests
-        ? rng.shuffle(candidates)[0]
-        : weightedChoice(candidates, rng, s => timingWeight(s.timing, current.run.wins + 1))
-    const { title, text, kind } = story
-    const location = story.dream ? title : story.location
+    const weighted = !pageState || pageState.weightedGuests
+    let guestDraw = pageState?.guest
+    let story: Story | undefined
+    if (guestDraw) {
+      const { species, draws } = guestDraw
+      story = local.find(s => s.species[0] === species)
+      if (!story || (weighted ? draws !== 1 : draws >= local.length)) return
+      // Preserve subsequent dice and clues. The original shuffle used one draw per swap.
+      for (let i = 0; i < draws; i++) rng.next()
+    } else {
+      const unseen = local.filter(s => s.species.some(id => !current.profile.collection[content.forSpecies(id)!.id]))
+      const candidates = unseen.length ? unseen : local
+      story = weighted
+        ? weightedChoice(candidates, rng, s => timingWeight(s.timing, current.run.wins + 1))
+        : rng.shuffle(candidates)[0]
+      guestDraw = { species: story.species[0], draws: weighted ? 1 : candidates.length - 1 }
+    }
+    const { title, text, kind, location } = story
     const base = {
       title,
-      location: story.location,
+      location,
+      guest: guestDraw,
       seenKey: 'guest/' + story.species[0],
       cast: story.species.length > 1 ? story.species : undefined,
     }
@@ -617,33 +599,7 @@ export const guestStories: RoadEvent = {
         })
     }
     if (kind === 'duel') return { ...base, text, options: story.squad ? [...options, pass] : duelChoices(ctx, options) }
-    const { wounded, tend, follow } = guestAlternatives(ctx)
-    if (guest.key === 'pet_gusi')
-      return branch(
-        page(
-          'wake',
-          '轻轻叫醒小小葵',
-          '小小葵翻了个身。荆棘松开了，叶子背后蜷着一只古斯。法拉压低声音。「快选，天要亮了。」',
-          [
-            { ...guest, label: '追进古斯的梦里' },
-            ...(wounded ? [tend('rest', '让同伴在叶子下补一觉')] : [follow('trail', '记下荆棘间的小路')]),
-          ],
-        ),
-      )
-    if (guest.key === 'pet_hema') {
-      const flier = run.team.find(
-        m => m.hp > 0 && m.skills.some(id => content.index.getSkill(id).element === Element.Flying),
-      )
-      if (flier)
-        return branch({
-          ...guest,
-          key: 'teach',
-          label: '让' + flier.name + '示范飞行',
-          detail: guest.detail + ' · 本战首发速度 +1 级',
-          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
-        })
-      return branch(follow('watch', '陪乌达从云上看清前路'))
-    }
+    const { follow } = guestAlternatives(ctx)
     if (guest.key === 'pet_pangpang' || guest.key === 'pet_abu') {
       const later = openSlots.find(n => n >= at + 2)
       if (later !== undefined) {
@@ -825,7 +781,7 @@ function wildGuest(
   const run = { ...ctx.current.run, wins: at }
   const level = schedule(ctx.world, run, run.path!)[0].level
   const target = fixed ? species : ctx.world.grow(species, level)
-  const moves = loadout(ctx.content.index, target, level, !!run.slotRules)
+  const moves = loadout(ctx.content.index, target, level)
   return accept(species, label, {
     at,
     title,

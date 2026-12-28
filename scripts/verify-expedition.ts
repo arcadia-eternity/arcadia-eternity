@@ -1,7 +1,7 @@
 import { fullKnightParty, knightChallenge, tunnelChallenge } from './verify-expedition-knights.ts'
 import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
-import { beginRecall } from '../packages/expedition/src/standard/memory'
+import { beginRecall, getRecallChoices } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
 import { memberMaxHp } from '../packages/expedition/src/run/member'
 import { due } from '../packages/expedition/src/world/contracts'
@@ -11,7 +11,7 @@ import { verifyPhantom } from './verify-expedition-phantom.ts'
 import { verifyTrialRoutes } from './verify-expedition-trials.ts'
 import { verifyInvitations } from './verify-expedition-invitations.ts'
 import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
-import { verifyGuardians } from './verify-expedition-guardians.ts'
+import { verifyBarrier, verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
@@ -95,7 +95,7 @@ assert(positionals.length <= 1)
 const owner = { platform: 'lamp', account: 'verification' } as const
 function roundTrip(content: ExpeditionContent, c: Journey) {
   const save = checkpointFor(content, owner, c.run.wins, c)
-  return journey(restore(content, owner, JSON.parse(JSON.stringify(save))).campaign)
+  return journey(restore(content, owner, JSON.parse(JSON.stringify(save)), 'audit').campaign)
 }
 
 // This exercises legal player inputs against the native opponent. It measures reachability only.
@@ -142,7 +142,7 @@ async function fight(
           const rival = battle.playerB
           const pet = rival.activePet.toMessage(rival.id, true)
           assert.equal(pet.level, 105, 'Final boss battle level')
-          const status = bossStatus(c.run, pet, battle.currentTurn, rival.currentRage)
+          const status = bossStatus(c.run, pet, battle.currentTurn)
           assert(status, 'Missing final boss')
           console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
         }
@@ -266,7 +266,7 @@ function shop(content: ExpeditionContent, c: Journey) {
 function resolveRecall(content: ExpeditionContent, state: Journey): Journey {
   if (!state.run.recall) return state
   const choice = recallWindow(content, state)
-  const add = choice.choices.find(v => !v.replace.length)
+  const add = choice.choices.find(v => v.equip)
   choice.actions.execute(add ? choice.learn(add.move, null) : choice.stop())
   return resolveRecall(content, choice.actions.checkpoint.state)
 }
@@ -278,10 +278,19 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
       road.event.options.find(o => o.skill) ??
       road.event.options.find(o => o.emblem && !c.run.team.find(m => o.key.startsWith(m.id + '/'))?.emblem) ??
       road.event.options[0]
-    road.actions.execute(road.choose(choice.key))
+    // A cancelled camp mushroom reopens the same menu. Only start it if we can learn a move.
+    const skip =
+      choice.key.startsWith('recall/') &&
+      !getRecallChoices(content, c, choice.key.slice('recall/'.length)).some(v => v.equip)
+    road.actions.execute(road.choose(skip ? 'leave' : choice.key))
     const next = roundTrip(content, resolveRecall(content, road.actions.checkpoint.state))
     assert.equal(next.run.wins - c.run.wins, (next.run.peacefulStops ?? 0) - (c.run.peacefulStops ?? 0))
     if (next.run.phase.kind === 'battle') return next
+    if (next.run.phase.kind === 'recruit' && next.run.phase.gift) {
+      const offer = captureWindow(content, next)
+      offer.actions.execute(offer.recruit('keep'))
+      return outfit(content, roundTrip(content, offer.actions.checkpoint.state))
+    }
     return outfit(content, next)
   }
   const { actions } = road
@@ -311,7 +320,12 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
     const strength = (id: string) => evaluate(m, id).strength
     for (const move of learnable(content, c, m)) {
       const equip = road.equip(m.id, move)
-      if (strength(move) > 0 && actions.canExecute(equip)) actions.execute(equip)
+      if (strength(move) <= 0) continue
+      if (actions.canExecute(equip)) actions.execute(equip)
+      else {
+        const old = road.moveOptions(m, move).replace.sort((a, b) => strength(a) - strength(b))[0]
+        if (old && strength(move) > strength(old)) actions.execute(road.replaceNewMove(m.id, move, old))
+      }
     }
   }
   const lead = actions.checkpoint.state.run.team.filter(m => m.hp > 0).sort((a, b) => best(b) - best(a))[0]
@@ -642,11 +656,9 @@ function checkSchedules(
         seed,
         wins,
         story,
-        wildMoves: 1 as const,
         contracts: 1 as const,
         themedTrainers: 2 as const,
         openingPool: 1 as const,
-        slotRules: 1 as const,
       }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
@@ -942,6 +954,7 @@ async function main(root: string) {
         return
       }
       await verifyInvasion(content, host)
+      await verifyBarrier(host, content)
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)

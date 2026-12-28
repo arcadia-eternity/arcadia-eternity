@@ -93,7 +93,6 @@ useDiagnosticSection('expedition', () => ({
   revision: revision(content.value?.revision),
   sequence: saved.value?.sequence,
   slots: slots.value.length,
-  snapshot: !!saved.value?.battle,
   phase: phase(),
   wins: campaign.value?.run?.wins,
   sync: syncStatus.value,

@@ -1,5 +1,6 @@
+import { trainingLimits, type StatType } from '@arcadia-eternity/const'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
-import type { Journey, Run } from '../run/state'
+import type { Journey, Member, Run } from '../run/state'
 import { loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -13,6 +14,23 @@ export function scout(c: Journey, chapter: number): Journey {
 }
 export function page(key: string, label: string, text: string, options: EventOption[], detail?: string): EventOption {
   return { key, label, detail, next: { text, options }, apply: c => c }
+}
+export const back: EventOption = { key: 'back', label: '返回', returnToRoot: true, apply: c => c }
+
+export function train(member: Member, stat: StatType, amount: number) {
+  const room = trainingLimits.effortTotal - Object.values(member.evs).reduce((sum, n) => sum + n, 0)
+  const gain = Math.min(amount, room, trainingLimits.effort - member.evs[stat])
+  if (gain <= 0) return
+  return {
+    gain,
+    effort: { member: member.id, gains: { [stat]: gain } },
+    apply(c: Journey) {
+      const team = c.run.team.map(m =>
+        m.id === member.id ? { ...m, evs: { ...m.evs, [stat]: m.evs[stat] + gain } } : m,
+      )
+      return { ...c, run: { ...c.run, team } }
+    },
+  }
 }
 
 export function contest(ctx: EventContext, id: string, place: string, guest: EventOption) {
@@ -88,16 +106,23 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
     )
     const fruit = rewards.findItem('training.10')
     if (fruit) {
-      const attrs = ['atk', 'spa']
-      const member = run.team.find(m => attrs.every(stat => fruit.targets(run).includes(m.id + '/' + stat)))
-      if (member)
+      const attrs = ['atk', 'spa'] as const
+      const targets = new Set(fruit.targets(run))
+      for (const [index, member] of run.team.entries()) {
+        if (!attrs.every(stat => targets.has(member.id + '/' + stat))) continue
+        // Both fruits use the same effort budget. Apply them in order for the preview too.
+        const apply = (c: Journey) =>
+          attrs.reduce((s, stat) => fruit.apply(s, member.id + '/' + stat, rewards.benefits(s.run)), c)
+        const after = apply(ctx.current).run.team[index].evs
         options.push({
-          key: 'solo',
+          key: 'solo-' + member.id,
           label: '单独交花参评',
-          detail: member.name + ' · 物攻、特攻各一份初级学习力果实',
+          detail: '物攻、特攻各一份初级学习力果实',
           rewardId: fruit.id,
-          apply: c => attrs.reduce((s, stat) => fruit.apply(s, member.id + '/' + stat, rewards.benefits(s.run)), c),
+          effort: { member: member.id, gains: { atk: after.atk - member.evs.atk, spa: after.spa - member.evs.spa } },
+          apply,
         })
+      }
     }
   } else {
     speaker = 'pet_loulansi'
@@ -217,7 +242,7 @@ export const stoneDoor: RoadEvent = {
         apply: c => scout(c, chapter),
       })
     const level = schedule(world, run, run.path!)[0].level
-    const moves = loadout(content.index, species, level, !!run.slotRules)
+    const moves = loadout(content.index, species, level)
     options.push({
       key: 'duel',
       label: '挑战砂吉塔',

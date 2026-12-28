@@ -7,7 +7,6 @@ import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectiv
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
-import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
 import { validateRoute } from '../world/validate'
@@ -30,7 +29,6 @@ import { award } from '../profile/progression'
 import { identity } from './party'
 import {
   afterCapture,
-  legacyEscortLimit,
   isWildDouble,
   openingMember,
   standardLength,
@@ -60,7 +58,6 @@ function fighter({
   hp: _hp,
   experience: _experience,
   blessing: _blessing,
-  autoLearn: _autoLearn,
   taught: _taught,
   forgotten: _forgotten,
   unequipped: _unequipped,
@@ -79,15 +76,12 @@ function friendlyTeam(run: Run, encounter: Encounter) {
     if (!lead) throw Error('No survivors')
     return [lead, encounter.ally]
   }
-  const { lineup } = encounter
-  const [lead, ...reserves] = lineup
-    ? lineup.map(id => {
-        const member = run.team.find(m => m.id === id && m.hp > 0)
-        if (!member) throw Error('Invalid escort lineup')
-        return member
-      })
-    : run.team.filter(m => m.hp > 0).slice(0, legacyEscortLimit)
-  if (!lead) throw Error('No survivors')
+  if (!encounter.lineup) throw Error('Missing escort lineup')
+  const [lead, ...reserves] = encounter.lineup.map(id => {
+    const member = run.team.find(m => m.id === id && m.hp > 0)
+    if (!member) throw Error('Invalid escort lineup')
+    return member
+  })
   return encounter.ally ? [lead, encounter.ally, ...reserves] : [lead, ...reserves]
 }
 
@@ -146,13 +140,11 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
   const enemies = encounter.enemies
   const policy =
-    run.themedTrainers === 2
+    run.themedTrainers || encounter.trainer
       ? tacticsId(
           encounter.trainer ?? (encounter.kind === 'champion' || encounter.kind === 'leader' ? encounter.kind : 'wild'),
         )
-      : encounter.trainer
-        ? trainerPolicy(encounter.trainer)
-        : 'offensive'
+      : 'offensive'
   const player = identity(key, 'player'),
     opponent = identity(key, 'rival')
   return {
@@ -222,7 +214,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
     const target = e.enemies[0]
     const opponent = identity(ticket(run), 'rival')
     const level = guardianLevel(run)
-    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy(run)
+    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy
     const spec =
       'divisions' in boss
         ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
@@ -384,7 +376,7 @@ export function observeBattle(
         let team = c.run.team
         let escortWipe: { revived?: string } | undefined
         if (wiped) {
-          // An older five-member lineup can leave a healthy sixth member on the road.
+          // Limited battles can leave healthy reserves outside the lineup.
           const participants = new Set(friendly.map(m => m.id))
           const hasReserve = team.some(m => m.hp > 0 && !participants.has(m.id))
           const lead = friendly[0]

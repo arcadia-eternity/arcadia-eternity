@@ -448,8 +448,6 @@ it('真实选招后快照恢复保留双方来源、属性、技能和剩余期�
     const hp = b.activePet.currentHp
     await battle.cleanup()
     await running
-    // Previously saved battles may still carry the retired flag.
-    before.nodes[before.root.ref].fields.fusion = false
     const replay = catalog.restore(before)
     try {
       turn(replay, 'merge', 'spark')

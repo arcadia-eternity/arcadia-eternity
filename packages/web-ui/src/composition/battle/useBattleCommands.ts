@@ -87,9 +87,19 @@ export function useBattleCommands({
     return offer && 'actor' in offer && offer.actor ? store.getPetById(offer.actor) : undefined
   })
   const replacing = computed(() => !!actingPet.value && store.battleState?.currentPhase === BattlePhase.SwitchPhase)
-  watch(actingPet, pet => {
-    if (pet) panelState.value = replacing.value ? PanelState.PETS : PanelState.SKILLS
-  })
+  // The bench can already be open when the first prompt arrives. Animation and
+  // submission temporarily hide the actor, so compare the last two actual prompts.
+  let lastActor: petId | undefined
+  watch(
+    [() => actingPet.value?.id, replacing],
+    ([actor, forced]) => {
+      if (!actor) return
+      if (forced) panelState.value = PanelState.PETS
+      else if (lastActor && actor !== lastActor) panelState.value = PanelState.SKILLS
+      lastActor = actor
+    },
+    { immediate: true },
+  )
   const battleActionsReady = computed(() => turnActions.value.length > 0)
   const registeredActions = computed(() => turnActions.value.filter(a => a.type === 'action'))
   function submitRegistered(action: RegisteredActionSelection) {

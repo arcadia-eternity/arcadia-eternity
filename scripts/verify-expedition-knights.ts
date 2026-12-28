@@ -70,7 +70,7 @@ export function fullKnightParty(content: ExpeditionContent, state: Journey) {
   const level = state.run.team[0].level
   full.run.team = full.run.team.map(member => {
     const grown = advanceMember(content, member, experienceAt(level))
-    return { ...grown, skills: loadout(content.index, grown.species, level, true) }
+    return { ...grown, skills: loadout(content.index, grown.species, level) }
   })
   return full
 }

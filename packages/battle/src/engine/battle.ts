@@ -173,7 +173,7 @@ export class Battle extends Context {
 
   /** Domain identities are independent of observer messages, phase IDs and battle RNG. */
   allocateEventId(kind: string): string {
-    this.eventSequence = (this.eventSequence ?? 0) + 1
+    this.eventSequence++
     return `${kind}:${this.eventSequence}`
   }
 

@@ -6,6 +6,7 @@ import type { Booking, Stage } from './contractSchema'
 export type { Stage } from './contractSchema'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { defineAction } from '@arcadia-eternity/battle/systems'
+import type { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
@@ -28,6 +29,8 @@ export interface EventOption {
   }
   returnToRoot?: boolean
   chip?: { member: string; species: string }
+  /** Actual gains after applying reward modifiers and individual and total caps. */
+  effort?: { member: string; gains: Partial<Record<StatType, number>> }
   // Only the ordered participants enter this battle. The travelling party stays intact.
   lineup?: { limit: number; starters: number; fixedLead?: string }
   bookLineup?: (ids: string[]) => Booking
@@ -93,7 +96,7 @@ export interface RoadEvent {
     stop: Stop
     rng: GameRng
     choice: string
-  }) => { name: string; location: string; roster: string[]; form?: Stage['form'] } | undefined
+  }) => { name: string; location: string; roster: string[] } | undefined
   recruits?: readonly { species: string; source: string }[]
   offer: (context: EventContext) =>
     | {
@@ -101,6 +104,7 @@ export interface RoadEvent {
         text: string
         options: EventOption[]
         seenKey?: string
+        guest?: NonNullable<Run['eventPage']>['guest']
         cast?: readonly string[]
         speaker?: string
         location?: string
@@ -270,7 +274,7 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
   const run = current.run
   if (page.wins !== run.wins || run.phase.kind !== 'road') throw Error('Invalid event page')
   const root = drawRoot(content, world, current, page.id)
-  if (!root) throw Error('Missing event page')
+  if (!root || (page.guest && !root.guest)) throw Error('Missing event page')
   let offer = root
   for (const key of page.path) {
     const next = offer.options.find(o => o.key === key)?.next
@@ -280,10 +284,13 @@ function draw(content: ExpeditionContent, world: World, current: Journey, forced
   return offer
 }
 
-export function validateEventPage(content: ExpeditionContent, current: Journey) {
-  if (!current.run.eventPage) return
+export function restoreEventPage(content: ExpeditionContent, current: Journey) {
+  const page = current.run.eventPage
+  if (!page) return
   if (!content.world) throw Error('Missing event world')
-  draw(content, content.world, current)
+  // Resolve open pages against their own saved profile before another slot changes the collection.
+  const event = draw(content, content.world, current)
+  if (event?.guest) page.guest = event.guest
 }
 
 type Visit = Pick<RoadEvent, 'id' | 'once' | 'repeatable'> & {
@@ -378,8 +385,7 @@ export function eventActions(
             ...state.run,
             eventPage: {
               id: encounter!.id,
-              ...(encounter!.id === 'guest-stories' &&
-                (!state.run.eventPage || state.run.eventPage.campDreams) && { campDreams: true as const }),
+              ...(encounter!.guest && { guest: encounter!.guest }),
               ...(encounter!.id === 'guest-stories' &&
                 (!state.run.eventPage || state.run.eventPage.weightedGuests) && { weightedGuests: true as const }),
               wins: state.run.wins,

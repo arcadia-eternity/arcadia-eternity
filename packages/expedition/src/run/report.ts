@@ -9,7 +9,7 @@ import type { Journey, Run, Member } from './state'
 
 type Growth = NonNullable<Run['report']>['growth'][number]
 
-export function growthReport(
+function growthReport(
   content: ExpeditionContent,
   prev: Member,
   m: Member,
@@ -34,6 +34,22 @@ export function growthReport(
     moves,
     equipped: moves.filter(k => m.skills.includes(k)),
   }
+}
+
+// A recruit can replace a participant between victory and the next shop action.
+// Keep the latest growth of each remaining member, including newly joined ones.
+export function updateGrowthReport(
+  content: ExpeditionContent,
+  run: Run,
+  before: Member,
+  after: Member,
+  learned: string[] = [],
+): NonNullable<Run['report']> {
+  const report = run.report ?? { income: 0, tickets: {}, hatched: [], growth: [] }
+  const prior = report.growth.find(row => row.member === after.id)
+  const growth = report.growth.filter(row => row.member !== after.id && run.team.some(m => m.id === row.member))
+  growth.push(growthReport(content, before, after, prior, learned))
+  return { ...report, growth }
 }
 
 type TrialMoves = readonly { member: string; skill: string }[]

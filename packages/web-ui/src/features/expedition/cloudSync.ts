@@ -65,7 +65,7 @@ export async function inspectSync(
     }
     if (current.losses.length) return 'conflict'
     const cloudState = (cp: Checkpoint) =>
-      JSON.stringify([{ ...cp.campaign, profile: { ...cp.campaign.profile, history: [] } }, cp.battle, cp.parked])
+      JSON.stringify([{ ...cp.campaign, profile: { ...cp.campaign.profile, history: [] } }, cp.parked])
     if (!base) {
       if (local.sequence === 0 && !local.campaign.attempts && !local.campaign.profile.serial) return 'download'
       return cloudState(local) === cloudState(remote) ? 'equal' : 'conflict'

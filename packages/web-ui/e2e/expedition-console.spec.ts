@@ -23,6 +23,7 @@ test('the development console replays a seeded expedition in an isolated checkpo
   expect(result.battle).toBe('battle')
   expect(result.cleared).toBe(true)
   expect(result.second).toEqual(result.first)
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('expedition-dev')))).toEqual([])
 
   await page.goto('/expedition')
   await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45_000 })

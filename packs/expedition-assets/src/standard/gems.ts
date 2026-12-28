@@ -23,8 +23,8 @@ const ordinaryGems: readonly SkillGem[] = [
     name: '校准',
     detail: '基础命中率 +10 个百分点，最高 100%',
     rarity: 'common',
-    accepts: s =>
-      s.category !== Category.Climax && s.target !== AttackTargetOpinion.self && !s.sureHit && s.accuracy < 100,
+    accepts: s => s.category !== Category.Climax && s.target !== AttackTargetOpinion.self,
+    socketWhen: s => !s.sureHit && s.accuracy < 100,
     adjustments: [{ attribute: 'accuracy', mode: 'delta', value: 10, ceiling: 100 }],
   },
   {
@@ -32,7 +32,8 @@ const ordinaryGems: readonly SkillGem[] = [
     name: '省力',
     detail: '怒耗 −5',
     rarity: 'common',
-    accepts: s => s.category !== Category.Climax && s.rage >= 10,
+    accepts: s => s.category !== Category.Climax && s.rage >= 5,
+    socketWhen: s => s.rage >= 10,
     adjustments: [{ attribute: 'rage', mode: 'delta', value: -5 }],
   },
   {
@@ -40,7 +41,8 @@ const ordinaryGems: readonly SkillGem[] = [
     name: '回流',
     detail: '至少命中一段时回复 10 点怒气，每次出招只回复一次',
     rarity: 'common',
-    accepts: s => attack(s) && s.power <= 75,
+    accepts: attack,
+    socketWhen: s => s.power <= 75,
     afterHits: ctx => {
       if (ctx.parent.landedHitCount > 0) changeRage(new RageContext(ctx, ctx.parent.origin, 'effect', 'add', 10))
     },
@@ -51,7 +53,8 @@ const ordinaryGems: readonly SkillGem[] = [
     detail: '威力 +50% · 先制 −1',
     exclusive: 'initiative',
     rarity: 'rare',
-    accepts: s => attack(s) && !s.priority,
+    accepts: attack,
+    socketWhen: s => !s.priority,
     offerWhen: canAmplify,
     adjustments: [
       { attribute: 'power', mode: 'percent', value: 50 },
@@ -64,7 +67,8 @@ const ordinaryGems: readonly SkillGem[] = [
     detail: '先制 +1 · 怒耗 +15',
     exclusive: 'initiative',
     rarity: 'epic',
-    accepts: s => attack(s) && !s.priority && s.rage + 15 <= MAX_RAGE,
+    accepts: s => attack(s) && s.rage + 15 <= MAX_RAGE,
+    socketWhen: s => !s.priority,
     adjustments: [
       { attribute: 'priority', mode: 'delta', value: 1 },
       { attribute: 'rage', mode: 'delta', value: 15 },

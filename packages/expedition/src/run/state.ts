@@ -2,7 +2,6 @@ import { statistics } from '../run/statistics'
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { contract } from '../world/contractSchema'
-import { evidence } from './evidence'
 import { nectars } from './nectar'
 import { capacity, count, id, voucher } from '../profile/eggs'
 import { team, member, standardLength, type Member } from './member'
@@ -23,7 +22,7 @@ export const encounter = z
     kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
     loaners: team.optional(),
     ally: member.optional(),
-    // Older allied encounters always require the guest to survive.
+    // Escort guests must survive. Support and player-controlled partners may faint.
     allyRole: z.enum(['support', 'partner']).optional(),
     escortTurns: z.int().min(1).max(100).optional(),
     lineup: z
@@ -57,7 +56,7 @@ export const encounter = z
 export type Encounter = z.infer<typeof encounter>
 const phase = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('road') }),
-  z.strictObject({ kind: z.literal('battle'), encounter, evidence: evidence.optional() }),
+  z.strictObject({ kind: z.literal('battle'), encounter }),
   z.strictObject({
     kind: z.literal('capture'),
     target: member,
@@ -120,7 +119,7 @@ const victoryReport = z.strictObject({
     .array(
       z.strictObject({
         species: id,
-        member: z.nanoid().optional(),
+        member: z.nanoid(),
         from: id.optional(),
         level: z.int().positive().max(trainingLimits.level),
         experienceGain: count.optional(),
@@ -155,12 +154,13 @@ export const runSchema = z
     starters: z.array(id).min(1).max(6),
     wins: count.max(standardLength), // Completed itinerary slots, including peaceful events.
     peacefulStops: count.positive().max(56).optional(),
-    wildMoves: z.literal(1).optional(),
     wildDoubles: z.literal(1).optional(),
     nectars: nectars.optional(),
     openingPool: z.literal(1).optional(),
-    themedTrainers: z.literal([1, 2]).optional(),
+    themedTrainers: z.literal(2).optional(),
     wildNatures: z.literal(1).optional(),
+    // Already present in released saves. All journeys now use these rules.
+    wildMoves: z.literal(1).optional(),
     slotRules: z.literal(1).optional(),
     recall: z
       .strictObject({
@@ -183,6 +183,7 @@ export const runSchema = z
       .strictObject({
         id,
         weightedGuests: z.literal(true).optional(),
+        guest: z.strictObject({ species: id, draws: count }).optional(),
         campDreams: z.literal(true).optional(),
         wins: count.max(55),
         path: z.array(id).min(1).max(4),
@@ -249,7 +250,6 @@ export const runSchema = z
     )
       return false
     if (r.savedPick && r.savedPick.wins > r.wins) return false
-    if (r.phase.kind === 'battle' && r.phase.evidence?.some(row => !r.team.some(m => m.id === row.member))) return false
     if (!r.team.some(m => m.id === r.lead) || (k !== 'failed' && !r.team.some(m => m.hp > 0))) return false
     if (r.wins === standardLength && !['capture', 'recruit', 'cleared'].includes(k)) return false
     if (!r.wins && ['capture', 'recruit', 'reward'].includes(k)) return false
@@ -272,8 +272,6 @@ export function moveMember(run: Run, id: string, position = 0): Run {
   return { ...run, team, lead: team[0].id }
 }
 
-// Checkpoints made before the extra ally slot have five participants at most.
-export const legacyEscortLimit = 5
 export const escortLineup = { limit: 6, starters: 1 } as const
 
 export function lineupOrder(run: Run, fixedLead?: string) {

@@ -87,6 +87,23 @@ it('accepts explicit origin removal, capacity zero limits, IPv6, and exact-origi
   ])
 })
 
+it('recognizes the listener’s implicit public origin after restart and flags other CORS changes', () => {
+  const publicOrigin = 'https://play.example.test'
+  const desired = normalizeServerSettings({
+    publicOrigin,
+    corsOrigins: ['arcadia-client://app', 'https://lan.example'],
+  })
+  const runtime = normalizeServerSettings({ publicOrigin, corsOrigins: [publicOrigin, ...desired.corsOrigins] })
+  expect(compareServerSettings(desired, runtime)).toEqual({ requiresRestart: false, pendingRestart: [] })
+  for (const corsOrigins of [['arcadia-client://app'], [...desired.corsOrigins, 'https://other.example']]) {
+    expect(compareServerSettings(patchServerSettings(desired, { corsOrigins }), runtime)).toEqual({
+      requiresRestart: true,
+      pendingRestart: ['corsOrigins'],
+    })
+  }
+  expect(desired.corsOrigins).toEqual(['arcadia-client://app', 'https://lan.example'])
+})
+
 it('keeps private desktop listeners and account callback-origin invariants valid at save time', () => {
   const desktop = normalizeServerSettings({ host: '127.0.0.1', corsOrigins: ['null'] }, { desktopLocal: true })
   expect(() => patchServerSettings(desktop, { host: '0.0.0.0' }, { desktopLocal: true })).toThrow('host')

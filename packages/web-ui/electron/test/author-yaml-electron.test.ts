@@ -70,7 +70,7 @@ test(
       await page.getByRole('navigation', { name: '项目视图' }).getByRole('link', { name: '内容编辑' }).click()
       await page.locator('nav').getByRole('button', { name: /^印记/ }).click()
       await page.locator('.content-card').filter({ hasText: 'second' }).click()
-      const duration = page.getByLabel('持续回合（-1 为无限）', { exact: true })
+      const duration = page.getByLabel('持续次数', { exact: true })
       await expect(duration).toHaveValue('3')
       await expect(duration).toBeDisabled()
       await page.locator('.sharing summary').click()

@@ -47,8 +47,6 @@ const bounty: RoadEvent = {
           detail: stage.detail + (bonus ? ' · 詹姆斯额外获得扭蛋券 ×1' : ''),
         }),
       )
-    // The glow is a temporary sign that identifies the quarry. It never
-    // changes the profile's shiny flag or bypasses a family trial.
     const hidden = [...rng.shuffle([...family.rare]), ...rng.shuffle([...family.common])].filter(
       id => !content.trial(id)?.exclusive,
     )

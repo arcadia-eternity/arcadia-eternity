@@ -168,8 +168,8 @@ export class TimerManager {
     this.currentPhase = saved.phase
     this.isActive = saved.active
     this.playerSelectionStatus = new Map(saved.selections.map(([id, selected]) => [id as playerId, selected]))
-    this.animationTracker.restoreRuntimeState(saved.animations ?? [])
-    const deadline = saved.animations?.length
+    this.animationTracker.restoreRuntimeState(saved.animations)
+    const deadline = saved.animations.length
       ? Math.max(...saved.animations.map(animation => animation.startTime + animation.expectedDuration + 1000))
       : undefined
     this.pendingTurnReset = saved.pendingTurnReset

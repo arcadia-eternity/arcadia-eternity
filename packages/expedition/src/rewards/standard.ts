@@ -1,6 +1,6 @@
 import { memberMaxHp } from '../run/member'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { growthReport } from '../run/report'
+import { updateGrowthReport } from '../run/report'
 import { advanceMember } from '../world/roster'
 import { experienceOf, experienceProgress, raiseLevels } from '../run/experience'
 import { GameRng } from '@arcadia-eternity/battle/engine'
@@ -236,14 +236,7 @@ function trainingReward(
             )
       const next = advanceMember(content, before, total)
       const result = modify(c, target, () => next)
-      const report = result.run.report
-      if (!content?.world || !report) return result
-      const old = report.growth.find(row => row.member === target)
-      const row = growthReport(content, before, next, old)
-      const growth = report.growth.filter(
-        g => g.member !== target && (!g.member || result.run.team.some(m => m.id === g.member)),
-      )
-      result.run.report = { ...report, growth: [...growth, row] }
+      if (content?.world && result.run.report) result.run.report = updateGrowthReport(content, result.run, before, next)
       return result
     },
   }

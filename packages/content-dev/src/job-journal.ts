@@ -66,12 +66,18 @@ export class JobJournal {
         typeof receipt.pid !== 'number' ||
         !Number.isInteger(receipt.pid) ||
         receipt.pid <= 0 ||
+        typeof job.state !== 'string' ||
+        typeof job.phase !== 'string' ||
+        !Number.isSafeInteger(job.createdAt) ||
+        typeof job.output !== 'string' ||
+        typeof job.outputCursor !== 'number' ||
+        !Number.isSafeInteger(job.outputCursor) ||
+        job.outputCursor < job.output.length ||
         !Array.isArray(job.diagnostics)
       )
         continue
       const live = receipt.live === true
-      const state = typeof job.state === 'string' ? job.state : ''
-      if (live || ['queued', 'running'].includes(state)) {
+      if (live || ['queued', 'running'].includes(job.state)) {
         try {
           process.kill(receipt.pid, 0)
         } catch (error) {
@@ -86,7 +92,7 @@ export class JobJournal {
       }
       records.push({ pid: receipt.pid, live, job: job as unknown as JournalJob })
     }
-    const ordered = records.sort((a, b) => (a.job.createdAt ?? 0) - (b.job.createdAt ?? 0))
+    const ordered = records.sort((a, b) => a.job.createdAt - b.job.createdAt)
     const active = (receipt: JobReceipt) => receipt.live || ['queued', 'running'].includes(receipt.job.state)
     const history = new Set(ordered.filter(receipt => !active(receipt)).slice(-30))
     return ordered.filter(receipt => active(receipt) || history.has(receipt))

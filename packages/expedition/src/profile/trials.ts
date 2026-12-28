@@ -396,31 +396,6 @@ export function achieveTrial(...args: Parameters<typeof settleTrials>) {
 }
 
 export function validateTrials(content: ExpeditionContent, run: Run, profile: Profile) {
-  if (run.phase.kind === 'battle') {
-    const enemies = new Set(run.phase.encounter.enemies.map(e => e.id))
-    for (const row of run.phase.evidence ?? []) {
-      if (
-        row.defeated?.some(id => !enemies.has(id)) ||
-        row.bombs?.some(id => !enemies.has(id)) ||
-        (row.finishes?.length ?? 0) > row.defeats ||
-        row.finishes?.some(f => f.at > (row.history?.length ?? 0) || (f.skill && !row.direct.includes(f.skill))) ||
-        row.history?.some(id => !row.moves.includes(id)) ||
-        (row.defeated?.length ?? 0) > row.defeats ||
-        (row.weatherDefeats?.length ?? 0) > row.defeats ||
-        [
-          ...Object.values(row.lowHpDefeats ?? {}),
-          row.fullHpDefeats,
-          row.loweredDefeats,
-          row.maxAttackDefeats,
-          row.comboDefeats,
-        ].some(count => (count ?? 0) > row.defeats) ||
-        row.weatherDefeats?.some(hit => hit.skill && !row.direct.includes(hit.skill)) ||
-        (row.openingDefeat && !row.defeats) ||
-        Object.keys(row.casts ?? {}).some(skill => !row.moves.includes(skill))
-      )
-        throw Error('Invalid battle evidence')
-    }
-  }
   if (!run.unlock && run.otherUnlocks) throw Error('Orphan trial unlocks')
   const seen = new Set<string>()
   for (const unlock of run.unlock ? [run.unlock, ...(run.otherUnlocks ?? [])] : []) {

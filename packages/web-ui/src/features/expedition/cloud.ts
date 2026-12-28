@@ -162,7 +162,7 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
             history: combineHistory(source.campaign.profile.history, merged.campaign.profile.history),
           },
         }
-        return commitCheckpoint(store, content, source, campaign, merged.battle, merged.parked ?? null, 'merge')
+        return commitCheckpoint(store, content, source, campaign, merged.parked ?? null, 'merge')
       }
       const campaign = {
         ...remote.campaign,
@@ -171,7 +171,7 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
           history: combineHistory(source.campaign.profile.history, remote.campaign.profile.history),
         },
       }
-      return commitCheckpoint(store, content, source, campaign, remote.battle, remote.parked ?? null, 'download')
+      return commitCheckpoint(store, content, source, campaign, remote.parked ?? null, 'download')
     },
   }
 }

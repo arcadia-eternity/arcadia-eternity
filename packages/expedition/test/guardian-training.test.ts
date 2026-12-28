@@ -80,10 +80,18 @@ describe('invitation fields', () => {
     ])
       expect(notice('sand', turn)).toContain(amount + ' 点')
   })
-  it('does not read old spent bits as stored heat or a recent freeze', () => {
-    for (const state of [1, 17, 33, 49]) {
-      expect(fieldNotice('fire', 7, state, 500)).toBe('炎爆 50/100')
-      expect(recentlyFrozen(state, 7)).toBe(false)
-    }
+  it('shows the opening heat, a ready burst and the spent counter', () => {
+    const base = (1 << 16) + 1
+    expect(fieldNotice('fire', 1, 1, 500)).toBe('炎爆 50/100')
+    expect(fieldNotice('fire', 1, base + 50, 500)).toBe('炎爆 50/100')
+    expect(fieldNotice('fire', 7, base + 100, 500)).toContain('炎爆就绪')
+    expect(fieldNotice('fire', 8, base, 500)).toBe('炎爆 0/100')
+  })
+  it('prevents consecutive freezes only through the turn after the last one', () => {
+    const frozenAtSix = (1 << 16) + 1 + 6
+    expect(recentlyFrozen(1, 6)).toBe(false)
+    expect(recentlyFrozen(frozenAtSix, 6)).toBe(true)
+    expect(recentlyFrozen(frozenAtSix, 7)).toBe(true)
+    expect(recentlyFrozen(frozenAtSix, 8)).toBe(false)
   })
 })

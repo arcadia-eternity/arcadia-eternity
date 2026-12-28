@@ -46,10 +46,8 @@ const climaxEffectImages: Record<number, string> = {
 interface AnimationFrame {
   id: number
   visible: boolean
-  offsetX: number // X轴偏移量 (px) - 兼容旧版本
-  offsetY: number // Y轴偏移量 (px) - 兼容旧版本
-  offsetXPercent?: number // X轴偏移量 (%)
-  offsetYPercent?: number // Y轴偏移量 (%)
+  offsetXPercent: number
+  offsetYPercent: number
   scale: number // 缩放比例 (1.0 = 原始大小)
   rotation: number // 旋转角度 (度)
   description: string
@@ -79,8 +77,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 90,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: 7.808764940239044,
     offsetYPercent: -2.0717131474103585,
     scale: 1,
@@ -90,8 +86,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 91,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: 7.091633466135457,
     offsetYPercent: -7.968127490039841,
     scale: 1,
@@ -101,8 +95,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 92,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: -0.1593625498007969,
     offsetYPercent: -0.1593625498007968,
     scale: 0.5,
@@ -112,8 +104,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 93,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: 3.426294820717132,
     offsetYPercent: -11.235059760956174,
     scale: 1,
@@ -123,8 +113,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 94,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: -0.2390438247011952,
     offsetYPercent: 0,
     scale: 0.25,
@@ -134,8 +122,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 95,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: 14.581673306772906,
     offsetYPercent: -14.581673306772906,
     scale: 1,
@@ -145,8 +131,6 @@ const animationFrames = ref<AnimationFrame[]>([
   {
     id: 96,
     visible: false,
-    offsetX: 0,
-    offsetY: 0,
     offsetXPercent: 0,
     offsetYPercent: 0,
     scale: 1,
@@ -176,26 +160,9 @@ const getContainerStyle = () => {
 }
 
 // 获取帧容器样式
-const getFrameStyle = (frame: AnimationFrame) => {
-  // 优先使用百分比偏移，如果没有则使用像素偏移转换为百分比
-  let offsetXPercent: number
-  let offsetYPercent: number
-
-  if (frame.offsetXPercent !== undefined && frame.offsetYPercent !== undefined) {
-    // 使用百分比偏移
-    offsetXPercent = frame.offsetXPercent
-    offsetYPercent = frame.offsetYPercent
-  } else {
-    // 将像素偏移转换为百分比偏移（兼容旧版本）
-    const originalSize = 1255
-    offsetXPercent = (frame.offsetX / originalSize) * 100
-    offsetYPercent = (frame.offsetY / originalSize) * 100
-  }
-
-  return {
-    transform: `translate(-50%, -50%) translate(${offsetXPercent}%, ${offsetYPercent}%)`,
-  }
-}
+const getFrameStyle = ({ offsetXPercent, offsetYPercent }: AnimationFrame) => ({
+  transform: `translate(-50%, -50%) translate(${offsetXPercent}%, ${offsetYPercent}%)`,
+})
 
 // 获取图片样式
 const getImageStyle = (frame: AnimationFrame) => {

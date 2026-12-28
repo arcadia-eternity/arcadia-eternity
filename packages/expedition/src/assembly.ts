@@ -26,10 +26,11 @@ import {
 import {
   awakening,
   liberation,
+  underworld,
   plannerId,
   finaleEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/standard/finale'
-import { bossPolicies, king, underworld } from './standard/bosses'
+import { bossPolicies } from './standard/bosses'
 import {
   extendBosses,
   bossEffects,
@@ -50,7 +51,6 @@ const forms = fusionExtension(standardFusions)
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
-  king,
   underworld,
   gemMark,
   guardian,

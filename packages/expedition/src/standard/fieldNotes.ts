@@ -1,7 +1,7 @@
-import { StatType, trainingLimits } from '@arcadia-eternity/const'
+import { StatType } from '@arcadia-eternity/const'
 import type { Run, Journey } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
-import { knows, note, page, scout } from './series'
+import { back, knows, note, page, scout, train } from './series'
 import { pass } from './expeditions'
 import { join, remember } from './growthEvents'
 import { breaks } from '../world/registry'
@@ -30,23 +30,15 @@ const friendship: RoadEvent = {
         return green ? note(marked, greenMark) : marked
       }
       const targets: EventOption[] = run.team.flatMap(m => {
-        const gain = effort(m, stat)
-        if (gain <= 0) return []
+        const training = train(m, stat, 10)
+        if (!training) return []
         return [
           {
             key: m.id,
             label: m.name,
-            detail: (green ? '速度' : '体力') + '学习力 +' + gain,
-            apply: (c: Journey) =>
-              paint({
-                ...c,
-                run: {
-                  ...c.run,
-                  team: c.run.team.map(t =>
-                    t.id === m.id ? { ...t, evs: { ...t.evs, [stat]: t.evs[stat] + gain } } : t,
-                  ),
-                },
-              }),
+            detail: (green ? '速度' : '体力') + '学习力 +' + training.gain,
+            effort: training.effort,
+            apply: (c: Journey) => paint(training.apply(c)),
           },
         ]
       })
@@ -56,7 +48,7 @@ const friendship: RoadEvent = {
             green ? 'green' : 'orange',
             green ? '调出绿色花粉' : '调出橙色花粉',
             '呆呆葵在最后一排针孔旁按了朵小花。「要是它哪天回来了，一眼就能看见！」它把剩下的花粉捧给你。',
-            [...targets, pass],
+            [...targets, back, pass],
             (green ? '速度' : '体力') + '学习力最多 +10 · 开通前往水脉的航线',
           ),
         )
@@ -124,11 +116,6 @@ const reunion: RoadEvent = {
   },
 }
 
-function effort(m: Run['team'][number], stat: StatType.hp | StatType.spe) {
-  const capacity = trainingLimits.effortTotal - Object.values(m.evs).reduce((a, b) => a + b, 0)
-  return Math.min(10, capacity, trainingLimits.effort - m.evs[stat])
-}
-
 // Finish letters already sent in earlier saves.
 const answered = (run: Run) => !!run.friendship && run.wins >= run.friendship.at
 const response: RoadEvent = {
@@ -140,22 +127,17 @@ const response: RoadEvent = {
     const target = run.team.find(m => m.id === run.friendship?.member)
     const green = knows(run, greenMark)
     const stat = green ? StatType.spe : StatType.hp
-    const amount = target ? effort(target, stat) : 0
+    const training = target && train(target, stat, 10)
     const options: EventOption[] = [
       {
         key: 'read',
         label: '收起回信',
-        detail: amount > 0 ? target!.name + (green ? ' · 速度学习力 +' : ' · 体力学习力 +') + amount : undefined,
-        apply: c => ({
-          ...c,
-          run: {
-            ...c.run,
-            friendship: undefined,
-            team: c.run.team.map(m =>
-              m.id === target?.id && amount > 0 ? { ...m, evs: { ...m.evs, [stat]: m.evs[stat] + amount } } : m,
-            ),
-          },
-        }),
+        detail: training ? target!.name + (green ? ' · 速度学习力 +' : ' · 体力学习力 +') + training.gain : undefined,
+        effort: training?.effort,
+        apply(c) {
+          const next = training ? training.apply(c) : c
+          return { ...next, run: { ...next.run, friendship: undefined } }
+        },
       },
     ]
     let text = '两个花粉记号挨在一起。信上画了一条小路，绕过荆棘，一直通到你们脚下。'
@@ -165,7 +147,7 @@ const response: RoadEvent = {
         key: 'pollen',
         label: '用信上的花粉包扎',
         detail:
-          target.name + (target.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + (amount > 0 ? ' · 放弃学习力' : ''),
+          target.name + (target.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + (training ? ' · 放弃学习力' : ''),
         apply: c => ({
           ...c,
           run: {

@@ -90,6 +90,7 @@ interface DisplaySources {
   entries: DisplaySource[]
   active: DisplaySource | undefined
 }
+// Pinia devtools wraps each action in a fresh proxy. The underlying $state stays shared.
 const displays = new WeakMap<GameDataState, DisplaySources>()
 
 function showCatalog(state: GameDataState, catalog: DisplayCatalog) {
@@ -169,15 +170,15 @@ function detachDisplay(state: GameDataState, source: DisplaySource) {
   void source.release?.().catch(console.error)
 }
 
-const localMetadataReleases = new WeakMap<object, () => Promise<void>>()
+const localMetadataReleases = new WeakMap<GameDataState, () => Promise<void>>()
 
 // Bootstrap and the mounted battle page share initialization. Display-scope changes
 // invalidate pending local commits even when the loader itself cannot be cancelled.
 const metadataScopes = new WeakMap<
-  object,
+  GameDataState,
   { generation: number; pending?: { ready: Promise<void>; cancel: () => void } }
 >()
-function metadataScope(store: object) {
+function metadataScope(store: GameDataState) {
   let scope = metadataScopes.get(store)
   if (!scope) {
     scope = { generation: 0 }
@@ -185,7 +186,7 @@ function metadataScope(store: object) {
   }
   return scope
 }
-function invalidateMetadata(store: object) {
+function invalidateMetadata(store: GameDataState) {
   const scope = metadataScope(store)
   scope.generation++
   scope.pending?.cancel()
@@ -254,12 +255,12 @@ export const useGameDataStore = defineStore('gameData', {
     async refreshInstalledCatalog() {
       const { content, packages } = await readPreparedWebCatalog()
       const catalog = this.buildDisplayCatalog(content, { packages })
-      const displaysForStore = displays.get(this)
+      const displaysForStore = displays.get(this.$state)
       if (displaysForStore) {
         displaysForStore.base = catalog
         this.serverFallback = catalog
       }
-      if (!displaysForStore?.active) showCatalog(this, catalog)
+      if (!displaysForStore?.active) showCatalog(this.$state, catalog)
     },
     useLocalBattleContent(
       content: ServerEnvironmentContent,
@@ -270,24 +271,24 @@ export const useGameDataStore = defineStore('gameData', {
         pinned: options.pinned,
         catalog: this.buildDisplayCatalog(content, options),
       }
-      invalidateMetadata(this)
-      attachDisplay(this, source)
-      return () => detachDisplay(this, source)
+      invalidateMetadata(this.$state)
+      attachDisplay(this.$state, source)
+      return () => detachDisplay(this.$state, source)
     },
 
     reset() {
-      const sources = displays.get(this)
-      displays.delete(this)
+      const sources = displays.get(this.$state)
+      displays.delete(this.$state)
       for (const entry of sources?.entries ?? []) void entry.release?.().catch(console.error)
       this.environmentId = undefined
       this.environmentVersion = undefined
       this.defaultEnvironmentName = undefined
       this.defaultGameplayRevision = undefined
       void localMetadataReleases
-        .get(this)?.()
+        .get(this.$state)?.()
         .catch(error => console.warn('本地内容释放失败', error))
-      localMetadataReleases.delete(this)
-      invalidateMetadata(this)
+      localMetadataReleases.delete(this.$state)
+      invalidateMetadata(this.$state)
       setServerContentText(null)
       this.rules = undefined
       this.packages = []
@@ -334,23 +335,23 @@ export const useGameDataStore = defineStore('gameData', {
       options: DisplayOptions & { owner?: ServerDisplay } = {},
     ) {
       const catalog = this.buildDisplayCatalog(content, { ...options, remote: options.remote ?? true })
-      invalidateMetadata(this)
-      attachDisplay(this, { owner: options.owner ?? 'room', catalog })
+      invalidateMetadata(this.$state)
+      attachDisplay(this.$state, { owner: options.owner ?? 'room', catalog })
     },
 
     reconcileLocalInstallations(installations: ManagedEnvironmentInstallation[]) {
-      const installed = displays.get(this)?.entries.find(entry => entry.owner === 'installed')
+      const installed = displays.get(this.$state)?.entries.find(entry => entry.owner === 'installed')
       if (
         installed &&
         !installations.some(
           item => item.status === 'ready' && item.environmentVersion === installed.catalog.environmentVersion,
         )
       )
-        detachDisplay(this, installed)
+        detachDisplay(this.$state, installed)
     },
 
     clearServerEnvironment(owner: ServerDisplay = 'room') {
-      const sources = displays.get(this)
+      const sources = displays.get(this.$state)
       const source = sources?.entries.find(entry => entry.owner === owner)
       if (!sources || !source) return
       if (source.handover) return source.handover
@@ -362,7 +363,7 @@ export const useGameDataStore = defineStore('gameData', {
         sources.entries.some(entry => entry !== source && entry.catalog.environmentVersion === version) ||
         (!getDesktopApi() && !hasPreparedWebEnvironment() && typeof indexedDB === 'undefined')
       ) {
-        detachDisplay(this, source)
+        detachDisplay(this.$state, source)
         return
       }
 
@@ -374,7 +375,7 @@ export const useGameDataStore = defineStore('gameData', {
           local = await acquireLocalContentVersion(version, source.catalog.environmentId)
           if (
             !local ||
-            displays.get(this) !== sources ||
+            displays.get(this.$state) !== sources ||
             sources.active !== source ||
             !sources.entries.includes(source)
           )
@@ -386,12 +387,12 @@ export const useGameDataStore = defineStore('gameData', {
             packages: local.packages,
             effectMarkRelations: local.effectMarkRelations,
           })
-          attachDisplay(this, { owner: 'installed', catalog, release: local.release })
+          attachDisplay(this.$state, { owner: 'installed', catalog, release: local.release })
           local = undefined
         } catch {
           // This version may only have been available on the server.
         } finally {
-          detachDisplay(this, source)
+          detachDisplay(this.$state, source)
           await local?.release().catch(console.error)
         }
       })()
@@ -402,7 +403,7 @@ export const useGameDataStore = defineStore('gameData', {
     async initialize(options?: { forceReload?: boolean }) {
       const forceReload = options?.forceReload === true
       if (this.loaded && !forceReload) return
-      const scope = metadataScope(this)
+      const scope = metadataScope(this.$state)
       if (!forceReload && scope.pending) return scope.pending.ready
       if (forceReload) this.reset()
       const generation = scope.generation
@@ -434,8 +435,8 @@ export const useGameDataStore = defineStore('gameData', {
             this.environmentVersion = captured.environmentVersion
             this.defaultEnvironmentName = captured.environmentName ?? captured.environmentId
             this.defaultGameplayRevision = captured.gameplayRevision
-            const previous = localMetadataReleases.get(this)
-            localMetadataReleases.set(this, captured.release)
+            const previous = localMetadataReleases.get(this.$state)
+            localMetadataReleases.set(this.$state, captured.release)
             setServerContentText(captured.content, false)
             await previous?.()
             return
@@ -503,14 +504,14 @@ export const useGameDataStore = defineStore('gameData', {
     /** Consumers follow a scope replacement; only this store owns cancellation. */
     async whenReady(): Promise<void> {
       for (;;) {
-        const generation = metadataScope(this).generation
+        const generation = metadataScope(this.$state).generation
         try {
           await this.initialize()
           return
         } catch (error) {
           if (
             !(error instanceof DOMException && error.name === 'AbortError') ||
-            metadataScope(this).generation === generation
+            metadataScope(this.$state).generation === generation
           )
             throw error
         }
@@ -522,8 +523,8 @@ export const useGameDataStore = defineStore('gameData', {
     },
 
     async loadFromPackRef(packRef: string, current?: () => boolean) {
-      const generation = metadataScope(this).generation
-      const isCurrent = current ?? (() => metadataScope(this).generation === generation)
+      const generation = metadataScope(this.$state).generation
+      const isCurrent = current ?? (() => metadataScope(this.$state).generation === generation)
       const loader = createMetadataLoader()
       const result = await loader.loadMetadata(packRef, {
         source: 'http',

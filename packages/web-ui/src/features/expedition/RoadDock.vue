@@ -22,6 +22,7 @@ import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
 import BattleLineup from './BattleLineup.vue'
+import EventEffort from './EventEffort.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -50,9 +51,35 @@ const backOption = computed(() => {
 const fight = computed(() =>
   event.value?.options.find(o => o.lineup && (o.key === preparing.value || backOption.value)),
 )
+const effortChoices = computed(
+  () =>
+    event.value?.options.flatMap(o =>
+      o.effort && road.value.actions.canExecute(eventAction(o.key)) ? [{ key: o.key, ...o.effort }] : [],
+    ) ?? [],
+)
+const effortEntry = computed(() => event.value?.options.find(o => o.key === effortChoices.value[0]?.key))
+const effortPass = computed(() => {
+  const options = event.value?.options
+  return options?.every(o => o.effort || o.returnToRoot || o.key === 'pass')
+    ? options.find(o => o.key === 'pass')
+    : undefined
+})
+const effortBack = computed(() => event.value?.options.find(o => o.returnToRoot))
+const pickingEffort = computed(
+  () => effortEntry.value && (effortPass.value || preparing.value === effortEntry.value.key),
+)
+function leaveEffort() {
+  if (effortBack.value) act(eventAction(effortBack.value.key))
+  else preparing.value = undefined
+}
+function cancelEvent() {
+  if (fight.value) leaveLineup()
+  else if (pickingEffort.value && (effortBack.value || !effortPass.value)) leaveEffort()
+  else eventDismissed.value = true
+}
 function pickOption(key: string) {
   const option = event.value?.options.find(o => o.key === key)
-  if (option?.lineup && run.value.team.filter(m => m.hp > 0).length > 1) preparing.value = key
+  if (option?.effort || (option?.lineup && run.value.team.filter(m => m.hp > 0).length > 1)) preparing.value = key
   else act(eventAction(key))
 }
 function leaveLineup() {
@@ -99,7 +126,9 @@ const chipMenus = computed(() =>
   }),
 )
 const visibleOptions = computed(() =>
-  event.value?.options.filter(o => (chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip)),
+  event.value?.options.filter(o =>
+    chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip && (!o.effort || o === effortEntry.value),
+  ),
 )
 const kinds = { wild: '野生', trainer: '训练师', leader: '首领', champion: '守关', final: '终局' }
 const selectedRoute = ref('')
@@ -388,14 +417,14 @@ function dismissBubble(key: string) {
           ref="eventDialog"
           class="event-dialog"
           :aria-label="event.title"
-          @cancel.prevent="fight ? leaveLineup() : (eventDismissed = true)"
+          @cancel.prevent="cancelEvent"
         >
           <RoadVignette
             interactive
             fullscreen
             show-options-immediately
             class="event"
-            :class="{ 'picking-lineup': fight }"
+            :class="{ 'picking-lineup': fight || pickingEffort }"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
             :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
@@ -423,6 +452,21 @@ function dismissBubble(key: string) {
               @back="leaveLineup"
               @confirm="act(road.choose(fight.key, $event))"
             />
+            <EventEffort
+              v-else-if="pickingEffort"
+              :run="run"
+              :choices="effortChoices"
+              :busy="busy"
+              :detail="event.id === 'fire-kiln' || !effortPass ? effortEntry?.detail : undefined"
+              @confirm="act(eventAction($event))"
+            >
+              <button v-if="effortBack || !effortPass" type="button" :disabled="busy" @click="leaveEffort">
+                {{ effortBack?.label ?? '返回' }}
+              </button>
+              <button v-if="effortPass" type="button" :disabled="busy" @click="act(eventAction(effortPass.key))">
+                {{ effortPass.label }}
+              </button>
+            </EventEffort>
             <div v-else :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
                 <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
