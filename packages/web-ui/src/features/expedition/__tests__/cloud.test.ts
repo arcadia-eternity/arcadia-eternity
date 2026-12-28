@@ -16,7 +16,7 @@ import {
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
-import { inspectSync, pauseForRollback } from '../cloudSync'
+import { checkToyRestore, inspectSync, pauseForRollback } from '../cloudSync'
 import { inspectSlot } from '../cloud'
 import { parseSaveFile, serializeSaveFile } from '../saveFile'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
@@ -733,6 +733,48 @@ function syncMetadata() {
     },
   }
 }
+
+it('protects the confirmed local Toy branch if a delayed manifest replaces it after readback', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account, 'toy', 'left')
+  const b = await device(slot.owner.account, 'toy', 'right')
+  const left = syncMetadata()
+  const right = syncMetadata()
+  const paused = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let hold = true
+  host.write.mockImplementation(async data => {
+    if (hold && Object.values(data).some(value => value.includes('arcadia-expedition-cloud'))) {
+      hold = false
+      paused.resolve()
+      await resume.promise
+    }
+    Object.assign(host.records, data)
+  })
+  for (const d of [a, b]) {
+    d.local = await commitCheckpoint(d.store, content, d.local, { ...d.local.campaign, attempts: 1 })
+  }
+  const inspectLeft = () => inspectSync(content, a.store, a.local, slot, left)
+  const first = await inspectLeft()
+  const second = await inspectSync(content, b.store, b.local, slot, right)
+  expect([first.decision, second.decision]).toEqual(['upload', 'upload'])
+  const delayed = second.upload()
+  await paused.promise
+  try {
+    await first.upload()
+    await checkToyRestore(a.store, async () => slot, left)
+  } finally {
+    resume.resolve()
+    await delayed
+  }
+  await expect(checkToyRestore(a.store, async () => slot, left)).rejects.toThrow('云端存档已变化')
+  const current = await inspectLeft()
+  expect(current.decision).toBe('conflict')
+  expect(current.revision).toBe(1)
+  expect(current.remote?.campaign.profile.seed).toBe('right')
+  expect(await a.store.read()).toEqual(a.local)
+})
 
 it('relinks an acknowledged-late Toy upload but requires explicit sync after rollback', async () => {
   const d = await device('alice')
