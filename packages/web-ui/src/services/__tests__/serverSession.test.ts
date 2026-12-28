@@ -44,10 +44,16 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const requester = () => vi.fn<typeof fetch>()
 
 describe('server session identity boundaries', () => {
+  it('requests a client update only for a newer server protocol, before sending a profile', async () => {
+    const request = requester().mockResolvedValueOnce(json({ ...info, protocolVersion: PROTOCOL_VERSION + 1 }))
+    const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
+    await expect(client.ensure(profile)).rejects.toThrow('请更新客户端')
+    expect(request).toHaveBeenCalledTimes(1)
+  })
   it('rejects a server with the previous protocol before opening a session', async () => {
     const request = requester().mockResolvedValueOnce(json({ ...info, protocolVersion: PROTOCOL_VERSION - 1 }))
     const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
-    await expect(client.ensure(profile)).rejects.toThrow('服务器协议版本不兼容')
+    await expect(client.ensure(profile)).rejects.toThrow('服务器协议版本不兼容，请等待服务器更新')
     expect(request).toHaveBeenCalledTimes(1)
   })
   it('clears retired in-memory credentials even when storage removal fails', async () => {

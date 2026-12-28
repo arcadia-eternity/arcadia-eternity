@@ -3,18 +3,33 @@ import { Workbox } from 'workbox-window'
 let registration: Promise<ServiceWorkerRegistration | undefined> | undefined
 let waitingWorker: ServiceWorker | undefined
 const updateReadyListeners = new Set<(ready: boolean) => void>()
-let updateReady = false
 let controllerChangedDuringBattle = false
 
-function setUpdateReady(ready: boolean) {
-  updateReady = ready
-  for (const listener of updateReadyListeners) listener(ready)
+function setWaitingWorker(worker?: ServiceWorker) {
+  waitingWorker = worker
+  for (const listener of updateReadyListeners) listener(!!worker)
 }
 
 export function subscribeToAppUpdate(listener: (ready: boolean) => void) {
   updateReadyListeners.add(listener)
-  listener(updateReady)
+  listener(!!waitingWorker)
   return () => updateReadyListeners.delete(listener)
+}
+
+export async function checkAppUpdate() {
+  const current = await registration
+  if (!current || !navigator.serviceWorker.controller) return 'reload'
+  if (!current.waiting && !current.installing) await current.update()
+  const installing = current.installing
+  if (installing?.state === 'installing') {
+    await new Promise<void>(resolve => installing.addEventListener('statechange', () => resolve(), { once: true }))
+  }
+  if (current.waiting) {
+    setWaitingWorker(current.waiting)
+    return 'ready'
+  }
+  if (installing?.state === 'redundant') throw new Error('更新下载失败')
+  return 'current'
 }
 
 export function applyAppUpdate() {
@@ -35,21 +50,26 @@ export function applyAppUpdateAfterBattle() {
 export function prepareAppOffline() {
   if (registration || !window.isSecureContext || !('serviceWorker' in navigator) || !navigator.onLine) return
   const root = new URL(import.meta.env.BASE_URL, location.href)
-  const hadController = Boolean(navigator.serviceWorker.controller)
-  const worker = new Workbox(new URL('sw.js', root).href, { scope: root.pathname })
+  let hadController = Boolean(navigator.serviceWorker.controller)
+  const worker = new Workbox(new URL('sw.js', root).href, { scope: root.pathname, updateViaCache: 'none' })
   worker.addEventListener('waiting', event => {
-    waitingWorker = event.sw as ServiceWorker
-    setUpdateReady(true)
+    setWaitingWorker(event.sw as ServiceWorker)
   })
   worker.addEventListener('controlling', () => {
-    if (!hadController) return
+    setWaitingWorker()
+    if (!hadController) {
+      hadController = true
+      return
+    }
     if (window.location.pathname === '/battle') {
       controllerChangedDuringBattle = true
       return
     }
     window.location.reload()
   })
-  worker.addEventListener('redundant', () => {
+  worker.addEventListener('redundant', event => {
+    if (event.sw && event.sw !== waitingWorker) return
+    setWaitingWorker()
     registration = undefined
   })
   registration = worker.register({ immediate: true }).catch(error => {

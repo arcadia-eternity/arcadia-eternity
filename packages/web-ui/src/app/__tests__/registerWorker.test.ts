@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { applyAppUpdate, applyAppUpdateAfterBattle, prepareAppOffline, subscribeToAppUpdate } from '../registerWorker'
+import {
+  applyAppUpdate,
+  applyAppUpdateAfterBattle,
+  checkAppUpdate,
+  prepareAppOffline,
+  subscribeToAppUpdate,
+} from '../registerWorker'
 
 const register = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 const workerInstances: EventTarget[] = []
@@ -55,13 +61,15 @@ it('waits for the user to apply an update and reloads after it takes control', (
   unsubscribe()
 })
 
-it('does not reload on first install', () => {
+it('skips only the first install and reloads after a later update in the same tab', () => {
   vi.stubGlobal('navigator', { serviceWorker: { controller: null }, onLine: true })
   const reload = vi.fn()
   vi.stubGlobal('location', { href: 'https://example.test/', pathname: '/', reload })
   prepareAppOffline()
   workerInstances.at(-1)!.dispatchEvent(new Event('controlling'))
   expect(reload).not.toHaveBeenCalled()
+  workerInstances.at(-1)!.dispatchEvent(new Event('controlling'))
+  expect(reload).toHaveBeenCalledOnce()
 })
 
 it('does not apply an update before the user requests it', () => {
@@ -79,4 +87,27 @@ it('defers a controller change from another tab until battle exit', () => {
   expect(reload).not.toHaveBeenCalled()
   applyAppUpdateAfterBattle()
   expect(reload).toHaveBeenCalledOnce()
+})
+
+it('checks an active PWA again on protocol mismatch and waits for consent before refreshing', async () => {
+  const next = { postMessage: vi.fn() }
+  const active = { waiting: null as typeof next | null, update: vi.fn() }
+  active.update.mockImplementation(async () => {
+    active.waiting = next
+  })
+  register.mockResolvedValueOnce(active)
+  prepareAppOffline()
+  expect(await checkAppUpdate()).toBe('ready')
+  expect(await checkAppUpdate()).toBe('ready')
+  expect(active.update).toHaveBeenCalledOnce()
+  expect(next.postMessage).not.toHaveBeenCalled()
+  expect(applyAppUpdate()).toBe(true)
+  expect(next.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+})
+
+it('does not promise an update if the host still serves the installed build', async () => {
+  register.mockResolvedValueOnce({ update: vi.fn() })
+  prepareAppOffline()
+  expect(await checkAppUpdate()).toBe('current')
+  expect(applyAppUpdate()).toBe(false)
 })

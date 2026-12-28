@@ -1,4 +1,5 @@
-import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { assertServerProtocol } from './serverProtocol'
+import { environmentPaths } from '@arcadia-eternity/protocol'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
   resolveSkillParameters,
@@ -122,8 +123,8 @@ export function validateMetadataTree(value: unknown): void {
 export function validateEnvironmentDescriptor(value: unknown): asserts value is ServerEnvironmentDescriptor {
   validateMetadataTree(value)
   const descriptor = value as ServerEnvironmentDescriptor
-  if (descriptor?.protocolVersion !== PROTOCOL_VERSION || descriptor?.runtime?.kind !== 'native-v4')
-    throw new Error('服务器环境协议不兼容')
+  assertServerProtocol(descriptor?.protocolVersion, '服务器环境协议不兼容')
+  if (descriptor.runtime?.kind !== 'native-v4') throw new Error('服务器环境协议不兼容')
   const colors = descriptor.shieldColors
   if (
     colors !== undefined &&

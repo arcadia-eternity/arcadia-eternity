@@ -67,6 +67,7 @@ vi.mock('@arcadia-eternity/client', () => ({
 }))
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => reactive(mocks.auth) }))
 vi.mock('@/stores/player', () => ({ usePlayerStore: () => ({ id: 'profile', name: 'Player' }) }))
+import { ClientUpdateRequiredError } from '@/services/serverProtocol'
 import { useBattleClientStore } from '../battleClient'
 
 beforeEach(() => {
@@ -180,4 +181,16 @@ it('shares an in-flight connection across manual and automatic requests', async 
   await Promise.all([first, second])
   expect(mocks.auth.ensureSession).toHaveBeenCalledTimes(1)
   expect(store.isConnecting).toBe(false)
+})
+
+it('clears the client update prompt when retrying with a compatible server', async () => {
+  const store = useBattleClientStore()
+  store.initialize()
+  mocks.auth.ensureSession.mockRejectedValueOnce(new ClientUpdateRequiredError('请更新客户端'))
+  await expect(store.connect()).rejects.toThrow('请更新客户端')
+  expect(store.clientUpdateRequired).toBe(true)
+  expect(store.connectionError).toBe('请更新客户端')
+  await store.connect()
+  expect(store.clientUpdateRequired).toBe(false)
+  expect(store.connectionError).toBe('')
 })

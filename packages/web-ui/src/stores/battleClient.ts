@@ -18,6 +18,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
+import { ClientUpdateRequiredError } from '@/services/serverProtocol'
 import { useAuthStore } from './auth'
 import { usePlayerStore } from './player'
 import { checkBackendSelection } from '@/bootstrap/deployment'
@@ -233,14 +234,16 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     assertCurrent()
   }
 
-  const connectionError = ref('')
+  const connectionFailure = shallowRef<Error>()
+  const connectionError = computed(() => connectionFailure.value?.message ?? '')
+  const clientUpdateRequired = computed(() => connectionFailure.value instanceof ClientUpdateRequiredError)
   const isConnecting = ref(false)
   let connectionTask: Promise<void> | null = null
   const connect = (): Promise<void> => {
     if (profileSwitching.value) return Promise.reject(new Error('正在切换个人资料'))
     if (connectionTask) return connectionTask
     isConnecting.value = true
-    connectionError.value = ''
+    connectionFailure.value = undefined
     const generation = connectionGeneration
     const start = profileInitialized()
       ? holdProfileConnection().then(async release => {
@@ -259,7 +262,8 @@ export const useBattleClientStore = defineStore('battleClient', () => {
           releaseProfile?.()
           releaseProfile = undefined
         }
-        if (connectionTask === task) connectionError.value = error instanceof Error ? error.message : '连接失败，请重试'
+        if (connectionTask === task)
+          connectionFailure.value = error instanceof Error ? error : new Error('连接失败，请重试')
         throw error
       })
       .finally(() => {
@@ -275,7 +279,7 @@ export const useBattleClientStore = defineStore('battleClient', () => {
   const disconnect = () => {
     connectionTask = null
     isConnecting.value = false
-    connectionError.value = ''
+    connectionFailure.value = undefined
     connectionGeneration++
     for (const controller of warmupControllers) controller.abort()
     warmupControllers.clear()
@@ -601,6 +605,7 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     markInitComplete,
     isConnecting,
     connectionError,
+    clientUpdateRequired,
     joinMatchmaking,
     cancelMatchmaking,
     sendplayerSelection,
