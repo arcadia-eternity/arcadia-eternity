@@ -1,8 +1,8 @@
-import { statistics } from '../run/statistics'
+import { auditStatistics, statistics } from '../run/statistics'
 import type { ExpeditionContent } from '../content'
 import { Gender, individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
-import { auditEgg, capacity, count, egg, id, pity, voucher, zeroPity } from './eggs'
+import { auditEgg, capacity, count, egg, id, pity, savedCounts, voucher, zeroPity } from './eggs'
 
 import { auditTeam, ivs, savedStats, team, standardLength } from '../run/member'
 export { ivs } from '../run/member'
@@ -43,6 +43,7 @@ export const historyRecord = z.looseObject({
 const auditHistory = historyRecord
   .strict()
   .extend({
+    statistics: auditStatistics.optional(),
     path: historyRecord.shape.path.max(6),
     wins: count.max(standardLength),
     peacefulStops: count.positive().max(56).optional(),
@@ -64,7 +65,7 @@ export const profileSchema = z.looseObject({
   yiteBrawlWins: count.optional(),
   originalTrialProgress: z.record(id, z.record(id, count)).optional(),
   discoveries: z.array(discovery).optional(),
-  tickets: z.record(voucher, count),
+  tickets: savedCounts(voucher.options),
   eggs: z.array(egg),
   serial: count,
   misses: pity,
@@ -77,6 +78,7 @@ export const profileSchema = z.looseObject({
 export const auditProfileSchema = profileSchema
   .strict()
   .extend({
+    tickets: z.record(voucher, count),
     history: z
       .array(auditHistory)
       .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))

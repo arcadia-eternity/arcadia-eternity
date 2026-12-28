@@ -2,10 +2,10 @@ import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { Gender, maxEquippedSkills, StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { experienceAt } from './experience'
-import { count, id } from '../profile/eggs'
+import { count, id, savedCounts } from '../profile/eggs'
 
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
-export const savedStats = z.record(z.enum(StatType), count)
+export const savedStats = savedCounts(Object.values(StatType))
 export const standardLength = 60
 export const member = z.looseObject({
   id: z.nanoid(),

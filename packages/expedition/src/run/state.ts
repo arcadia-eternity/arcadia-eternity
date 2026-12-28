@@ -1,9 +1,9 @@
-import { statistics } from '../run/statistics'
+import { auditStatistics, statistics } from '../run/statistics'
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { contract, savedContract } from '../world/contractSchema'
 import { nectars, savedNectars } from './nectar'
-import { capacity, count, id, voucher } from '../profile/eggs'
+import { capacity, count, id, savedCounts, voucher } from '../profile/eggs'
 import { auditTeam, auditMember, team, member, standardLength, type Member } from './member'
 export { member, standardLength, type Member } from './member'
 import { profileSchema, auditProfileSchema } from '../profile/profile'
@@ -14,7 +14,7 @@ export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
 // Stored data describes the encounter already in progress. The generation rules
 // below apply to new encounters and developer audits.
-const savedEncounter = z.strictObject({
+const savedEncounter = z.object({
   id,
   location: id.optional(),
   region: id.optional(),
@@ -28,10 +28,11 @@ const savedEncounter = z.strictObject({
   escortTurns: count.optional(),
   lineup: z.array(z.nanoid()).optional(),
   enemies: team,
-  capture: z.strictObject({ baseChance: z.number(), hidden: id.optional(), secondHidden: id.optional() }).optional(),
+  capture: z.object({ baseChance: z.number(), hidden: id.optional(), secondHidden: id.optional() }).optional(),
 })
 
 export const encounter = savedEncounter
+  .strict()
   .extend({
     escortTurns: z.int().min(1).max(100).optional(),
     loaners: auditTeam.optional(),
@@ -66,26 +67,27 @@ export const encounter = savedEncounter
   )
 export type Encounter = z.infer<typeof encounter>
 function phaseSchema(audit: boolean) {
+  const object = audit ? z.strictObject : z.object
   const target = audit ? auditMember : member
   return z.discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('road') }),
-    z.strictObject({ kind: z.literal('battle'), encounter: audit ? encounter : savedEncounter }),
-    z.strictObject({
+    object({ kind: z.literal('road') }),
+    object({ kind: z.literal('battle'), encounter: audit ? encounter : savedEncounter }),
+    object({
       kind: z.literal('capture'),
       target,
       baseChance: audit ? z.number().positive().max(1) : z.number(),
       hidden: id.optional(),
       attempt: count,
     }),
-    z.strictObject({
+    object({
       kind: z.literal('recruit'),
       wildPair: z.literal(true).optional(),
       target,
       attempt: count,
       hidden: id.optional(),
-      gift: z.strictObject({ region: id, location: id }).optional(),
+      gift: object({ region: id, location: id }).optional(),
     }),
-    z.strictObject({
+    object({
       kind: z.literal('reward'),
       round: count,
       extraPick: z.literal(true).optional(),
@@ -93,48 +95,49 @@ function phaseSchema(audit: boolean) {
       merchant: z.literal(true).optional(),
       counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
       sequence: count,
-      offers: z
-        .strictObject({
-          free: z.array(id),
-          resolvedFree: z
-            .array(
-              z.strictObject({
-                key: id,
-                target: z.string().min(1).max(512).optional(),
-                claimed: z.literal(true).optional(),
-              }),
-            )
-            .min(1)
-            .optional(),
-          treasure: id.optional(),
-          refined: z.array(id).optional(),
-          shelf: z.array(id),
-          sold: z.array(id),
-          bound: z.record(id, z.string().min(1).max(512)),
-          choices: z.record(id, z.array(z.string().min(1).max(512)).min(1)).optional(),
-        })
-        .optional(),
+      offers: object({
+        free: z.array(id),
+        resolvedFree: z
+          .array(
+            object({
+              key: id,
+              target: z.string().min(1).max(512).optional(),
+              claimed: z.literal(true).optional(),
+            }),
+          )
+          .min(1)
+          .optional(),
+        treasure: id.optional(),
+        refined: z.array(id).optional(),
+        shelf: z.array(id),
+        sold: z.array(id),
+        bound: z.record(id, z.string().min(1).max(512)),
+        choices: z.record(id, z.array(z.string().min(1).max(512)).min(1)).optional(),
+      }).optional(),
     }),
-    z.strictObject({ kind: z.literal('failed') }),
-    z.strictObject({ kind: z.literal('cleared') }),
+    object({ kind: z.literal('failed') }),
+    object({ kind: z.literal('cleared') }),
   ])
 }
 // Facts from the most recent victory, including newly learned moves eligible for replacement.
 function victoryReport(audit: boolean) {
+  const object = audit ? z.strictObject : z.object
   function list<T extends z.ZodType>(entry: T, limit: number) {
     return audit ? z.array(entry).max(limit) : z.array(entry)
   }
-  return z.strictObject({
+  return object({
     income: count,
     relics: z.array(id).optional(),
     items: z.record(id, z.int().positive()).optional(),
-    tickets: z.partialRecord(voucher, z.int().positive()),
+    tickets: audit
+      ? z.partialRecord(voucher, count.positive())
+      : savedCounts(voucher.options, count.positive()).partial(),
     trainerEgg: id.optional(),
     candyPerMember: count.positive().optional(),
     eventCandy: z.record(id, count.positive()).optional(),
-    hatched: list(z.strictObject({ family: id, hidden: id.optional() }), capacity),
+    hatched: list(object({ family: id, hidden: id.optional() }), capacity),
     growth: list(
-      z.strictObject({
+      object({
         species: id,
         member: z.nanoid(),
         from: id.optional(),
@@ -147,27 +150,29 @@ function victoryReport(audit: boolean) {
     ),
   })
 }
-const savedFusion = z.strictObject({
+const savedFusion = z.object({
   species: id,
   members: z.tuple([z.nanoid(), z.nanoid()]),
   active: z.boolean(),
-  moves: z.array(z.strictObject({ member: z.nanoid(), skill: id })),
+  moves: z.array(z.object({ member: z.nanoid(), skill: id })),
 })
-export const fusionSetup = savedFusion.extend({
-  moves: savedFusion.shape.moves
+export const fusionSetup = savedFusion.strict().extend({
+  moves: z
+    .array(savedFusion.shape.moves.element.strict())
     .min(1)
     .max(defaultEditorSkillSlots.normalMax)
     .refine(moves => new Set(moves.map(m => m.skill)).size === moves.length),
 })
 function runFields(audit: boolean) {
+  const object = audit ? z.strictObject : z.object
   const wins = (limit: number) => (audit ? count.max(limit) : count)
-  const trialUnlock = z.strictObject({ wins: wins(standardLength), family: id, skill: id })
+  const trialUnlock = object({ wins: wins(standardLength), family: id, skill: id })
   const unique = z.array(id).refine(keys => keys.length === new Set(keys).size)
   const eventHistory = z.array(z.enum(['story', 'guest', 'challenge', 'service']))
   const flags = audit ? unique.max(56) : z.array(id)
-  return z.strictObject({
+  return object({
     seed: id,
-    statistics: statistics.optional(),
+    statistics: (audit ? auditStatistics : statistics).optional(),
     serial: count,
     story: id,
     path: (audit ? z.array(id).max(6) : z.array(id)).optional(),
@@ -183,35 +188,29 @@ function runFields(audit: boolean) {
     // Already present in released saves. All journeys now use these rules.
     wildMoves: z.literal(1).optional(),
     slotRules: z.literal(1).optional(),
-    recall: z
-      .strictObject({
-        transfer: z.literal(true).optional(),
-        pending: z.union([z.enum(['free', 'shop', 'supply']), z.strictObject({ event: id, choice: id })]).optional(),
-        member: z.nanoid(),
-        remaining: audit ? z.int().min(1).max(3) : count,
-      })
-      .optional(),
+    recall: object({
+      transfer: z.literal(true).optional(),
+      pending: z.union([z.enum(['free', 'shop', 'supply']), object({ event: id, choice: id })]).optional(),
+      member: z.nanoid(),
+      remaining: audit ? z.int().min(1).max(3) : count,
+    }).optional(),
     contracts: z.literal(1).optional(),
     contract: (audit ? contract : savedContract).optional(),
-    trialPlan: z.strictObject({ id, at: wins(55), battle: wins(55) }).optional(),
+    trialPlan: object({ id, at: wins(55), battle: wins(55) }).optional(),
     trialBooking: (audit ? contract : savedContract).optional(),
     storyFlags: flags.optional(),
-    eventPage: z
-      .strictObject({
-        id,
-        weightedGuests: z.literal(true).optional(),
-        guest: z.strictObject({ species: id, draws: count }).optional(),
-        campDreams: z.literal(true).optional(),
-        wins: wins(55),
-        path: audit ? z.array(id).min(1).max(4) : z.array(id),
-      })
-      .optional(),
-    eventPace: z
-      .strictObject({
-        gap: wins(58),
-        history: audit ? eventHistory.max(56) : eventHistory,
-      })
-      .optional(),
+    eventPage: object({
+      id,
+      weightedGuests: z.literal(true).optional(),
+      guest: object({ species: id, draws: count }).optional(),
+      campDreams: z.literal(true).optional(),
+      wins: wins(55),
+      path: audit ? z.array(id).min(1).max(4) : z.array(id),
+    }).optional(),
+    eventPace: object({
+      gap: wins(58),
+      history: audit ? eventHistory.max(56) : eventHistory,
+    }).optional(),
     seenEvents: flags.optional(),
     spentInvites: flags.optional(),
     treasureWin: (audit ? count.positive().max(56) : count).optional(),
@@ -219,30 +218,32 @@ function runFields(audit: boolean) {
     nextRageCost: z.literal(15).optional(),
     tailwind: z.literal(true).optional(),
     scoutedUntil: wins(56).optional(),
-    routeErrand: z
-      .strictObject({ kind: z.enum(['ice', 'traveller', 'prophecy']), chapter: audit ? z.int().min(1).max(3) : count })
-      .optional(),
-    friendship: z.strictObject({ at: audit ? count.min(2).max(54) : count, member: z.nanoid() }).optional(),
+    routeErrand: object({
+      kind: z.enum(['ice', 'traveller', 'prophecy']),
+      chapter: audit ? z.int().min(1).max(3) : count,
+    }).optional(),
+    friendship: object({ at: audit ? count.min(2).max(54) : count, member: z.nanoid() }).optional(),
     report: victoryReport(audit).optional(),
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
     merchantVisitedAt: wins(56).optional(),
-    visit: z.strictObject({ wins: wins(56), id, choice: id, result: z.enum(['won', 'lost']).optional() }).optional(),
-    missed: z.strictObject({ wins: wins(56), species: id }).optional(),
-    dream: z.strictObject({ wins: wins(48), species: id, source: z.union([wins(48), z.literal('camp')]) }).optional(),
+    visit: object({ wins: wins(56), id, choice: id, result: z.enum(['won', 'lost']).optional() }).optional(),
+    missed: object({ wins: wins(56), species: id }).optional(),
+    dream: object({ wins: wins(48), species: id, source: z.union([wins(48), z.literal('camp')]) }).optional(),
     team: audit ? auditTeam : team,
     fusion: (audit ? fusionSetup : savedFusion).optional(),
     lead: z.nanoid(),
     coins: count,
     previousLead: z.nanoid().optional(),
-    regionalReroll: z
-      .strictObject({ since: wins(55), usedAt: (audit ? count.positive().max(59) : count).optional() })
-      .optional(),
-    savedPick: z.strictObject({ wins: wins(59), used: z.boolean() }).optional(),
+    regionalReroll: object({
+      since: wins(55),
+      usedAt: (audit ? count.positive().max(59) : count).optional(),
+    }).optional(),
+    savedPick: object({ wins: wins(59), used: z.boolean() }).optional(),
     nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
-    capsules: audit ? stock : z.record(capsule, count),
+    capsules: audit ? stock : savedCounts(capsule.options),
     phase: phaseSchema(audit),
   })
 }
@@ -309,8 +310,8 @@ export function openingMember(run: Run): Member | undefined {
 export function isWildDouble(encounter: Encounter) {
   return encounter.kind === 'wild' && encounter.enemies.length === 2
 }
-export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
-export const auditCampaignSchema = campaignSchema.extend({
+export const campaignSchema = z.object({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
+export const auditCampaignSchema = campaignSchema.strict().extend({
   profile: auditProfileSchema,
   run: auditRunSchema.nullable(),
 })
