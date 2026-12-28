@@ -1,49 +1,24 @@
-export interface DeploymentConfig {
-  schemaVersion: 1
-  backendOrigin: string
-  autoConnect?: boolean
-  allowServerSelection?: boolean
-}
+import { parseDeploymentConfig, type DeploymentConfig } from './deploymentConfig'
+export { parseDeploymentConfig, type DeploymentConfig } from './deploymentConfig'
+
 let config: DeploymentConfig | undefined
 let desktopSelection = false
+let managementWindow = false
 
-export function parseDeploymentConfig(value: unknown, siteOrigin: string): DeploymentConfig {
-  if (!value || typeof value !== 'object') throw new Error('缺少客户端部署配置')
-  const input = value as Record<string, unknown>
-  if (input.schemaVersion !== 1 || typeof input.backendOrigin !== 'string' || !input.backendOrigin.trim())
-    throw new Error('客户端部署配置版本或服务器地址无效')
-  if (input.autoConnect !== undefined && typeof input.autoConnect !== 'boolean')
-    throw new Error('自动连接默认值必须是布尔值')
-  if (input.allowServerSelection !== undefined && typeof input.allowServerSelection !== 'boolean')
-    throw new Error('切服设置必须是布尔值')
-  const url = new URL(input.backendOrigin, siteOrigin)
-  if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.pathname !== '/' ||
-    url.search ||
-    url.hash
-  )
-    throw new Error('部署服务器地址必须是 HTTP 或 HTTPS 主机地址')
-  if (new URL(siteOrigin).protocol === 'https:' && url.protocol !== 'https:')
-    throw new Error('HTTPS 站点必须配对 HTTPS 服务器')
-  return {
-    schemaVersion: 1,
-    backendOrigin: url.origin,
-    autoConnect: input.autoConnect,
-    allowServerSelection: input.allowServerSelection === true,
-  }
+/** Only the isolated host bridge sets the window purpose. Web configuration and URLs cannot change it. */
+export function isManagementWindow() {
+  return managementWindow
 }
 
 export async function loadDeploymentConfig(): Promise<void> {
   config = undefined
   desktopSelection = false
-  const remote = (window as typeof window & { arcadiaRemotePlay?: { getBootConfig(): Promise<DeploymentConfig> } })
-    .arcadiaRemotePlay
+  managementWindow = false
+  const remote = window.arcadiaRemotePlay
   if (remote) {
     const supplied = await remote.getBootConfig()
     config = parseDeploymentConfig({ ...supplied, allowServerSelection: false }, supplied.backendOrigin)
+    managementWindow = supplied.purpose === 'management'
     return
   }
   const desktop = window.arcadiaDesktop as typeof window.arcadiaDesktop & {
@@ -59,9 +34,22 @@ export async function loadDeploymentConfig(): Promise<void> {
     config = { schemaVersion: 1, backendOrigin: 'http://offline.invalid' }
     return
   }
-  const response = await fetch('/arcadia-client.json', { cache: 'no-store', redirect: 'error' })
-  if (!response.ok) throw new Error(`无法读取客户端部署配置 (${response.status})`)
-  config = parseDeploymentConfig(await response.json(), window.location.origin)
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 15_000)
+  try {
+    const response = await fetch('/arcadia-client.json', {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error(`无法读取客户端部署配置 (${response.status})`)
+    config = parseDeploymentConfig(await response.json(), window.location.origin)
+  } catch (error) {
+    if (controller.signal.aborted) throw new Error('读取客户端部署配置超时')
+    throw error
+  } finally {
+    clearTimeout(timeout)
+  }
 }
 
 export function getBackendOrigin(): string {

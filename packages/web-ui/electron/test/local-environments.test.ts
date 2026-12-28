@@ -570,7 +570,8 @@ test('recovering an interrupted import archives legacy declarations before repla
     async () => ({ contentRevision: 'test', packages: [] }),
   )
   const directory = join(workspace.root, 'environments', document.id)
-  const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+  const preparedManifest = await readFile(join(directory, 'package.json'), 'utf8')
+  const manifest = JSON.parse(preparedManifest)
   manifest.arcadiaEnvironment.disabled = { packages: { old: '^1' }, sources: [] }
   const original = JSON.stringify(manifest)
   await writeFile(join(directory, 'package.json'), original)
@@ -579,8 +580,8 @@ test('recovering an interrupted import archives legacy declarations before repla
   const staging = 'prepare-' + randomUUID()
   const stagedDirectory = join(workspace.root, 'staging', staging)
   await cp(directory, stagedDirectory, { recursive: true })
-  delete manifest.arcadiaEnvironment.disabled
-  await writeFile(join(stagedDirectory, 'package.json'), JSON.stringify(manifest))
+  // Staging must match the exact bytes hashed by the preparation receipt.
+  await writeFile(join(stagedDirectory, 'package.json'), preparedManifest)
   const metadata = JSON.parse(await readFile(join(stagedDirectory, '.arcadia-prepared.json'), 'utf8'))
   await writeFile(join(stagedDirectory, '.arcadia-prepared.json'), JSON.stringify({ ...metadata, importId }))
   await writeFile(

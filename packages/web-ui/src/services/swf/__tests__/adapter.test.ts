@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as schema from '@arcadia-eternity/schema'
 import { createSwfPlayer } from '../adapter'
 import * as assets from '../assets'
 import type { SwfCommand, SwfFrame } from '../protocol'
@@ -97,6 +98,62 @@ function harness() {
 }
 
 describe('owned desktop canvas playback', () => {
+  it.each(['container', 'movie', 'sent'] as const)('rejects a load disposed during %s', async phase => {
+    const h = harness()
+    const rejected = expect(h.load()).rejects.toThrow('Playback disposed')
+    if (phase === 'movie') await Promise.resolve()
+    if (phase === 'sent') await vi.waitFor(() => expect(h.sent).toHaveLength(1))
+    h.player.dispose()
+    await rejected
+    expect(h.bridge.create).toHaveBeenCalledTimes(phase === 'sent' ? 1 : 0)
+    expect(h.bridge.dispose).toHaveBeenCalledTimes(phase === 'sent' ? 1 : 0)
+    expect(h.events).not.toHaveBeenCalled()
+  })
+
+  it('rejects slow validation that finishes after the next movie has already started', async () => {
+    const h = harness()
+    let finish!: () => void
+    vi.spyOn(schema, 'validateSwfFile').mockImplementationOnce(
+      () =>
+        new Promise<void>(resolve => {
+          finish = resolve
+        }),
+    )
+    const rejected = expect(h.load()).rejects.toThrow('Playback replaced')
+    const replacement = h.load()
+    await vi.waitFor(() => expect(h.sent).toHaveLength(1))
+    finish()
+    await rejected
+    h.ready()
+    h.frame(h.image())
+    await expect(replacement).resolves.toEqual(['待机', '物理攻击'])
+    expect(h.bridge.create).toHaveBeenCalledOnce()
+    expect(h.bridge.dispose).not.toHaveBeenCalled()
+    h.player.dispose()
+  })
+
+  it('ignores a failed send from a replaced load', async () => {
+    const h = harness()
+    let failSend!: (error: Error) => void
+    h.bridge.send.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          failSend = reject
+        }),
+    )
+    const rejected = expect(h.load()).rejects.toThrow('Playback replaced')
+    await vi.waitFor(() => expect(h.bridge.send).toHaveBeenCalledOnce())
+    const replacement = h.load()
+    await rejected
+    await vi.waitFor(() => expect(h.sent).toHaveLength(1))
+    failSend(new Error('stale'))
+    h.ready()
+    h.frame(h.image())
+    await expect(replacement).resolves.toEqual(['待机', '物理攻击'])
+    expect(h.bridge.dispose).not.toHaveBeenCalled()
+    h.player.dispose()
+  })
+
   it('waits for native creation, matching ready AND a drawn full frame; uses logical layout without modal hiding', async () => {
     const h = harness()
     let finishCreate!: () => void

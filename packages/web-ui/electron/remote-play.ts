@@ -29,6 +29,7 @@ interface RemoteWindowRecord {
   config: {
     schemaVersion: 1
     mode: 'remote-play'
+    purpose: 'play' | 'management'
     backendOrigin: string
     sessionId: string
     autoConnect?: false
@@ -224,6 +225,7 @@ export function createRemotePlayController({
       config: {
         schemaVersion: 1,
         mode: 'remote-play',
+        purpose: mode,
         backendOrigin,
         sessionId,
         ...(mode === 'play' ? { profile } : {}),

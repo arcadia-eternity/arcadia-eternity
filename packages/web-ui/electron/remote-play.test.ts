@@ -87,6 +87,7 @@ test('remote partitions are disposable, frame-authorized and never share manager
   const first = current
   const event = { sender: first.webContents, senderFrame: first.webContents.mainFrame }
   assert.equal(controller.getBootConfig(event).backendOrigin, 'https://server-a.test')
+  assert.equal(controller.getBootConfig(event).purpose, 'play')
   assert.throws(() => controller.getBootConfig({ ...event, senderFrame: { url: 'https://ui.test/' } }))
   assert.equal(first.options.webPreferences.sandbox, true)
   assert.equal(first.options.webPreferences.webSecurity, true)
@@ -126,10 +127,27 @@ test('remote partitions are disposable, frame-authorized and never share manager
   assert.ok(!sessions[0].name.startsWith('persist:'))
   assert.throws(() => controller.getBootConfig({ sender: {}, senderFrame: {} }))
   await assert.rejects(controller.open('http://127.0.0.1:8103'))
+  const play = current
+  await controller.open('https://server-b.test', { mode: 'management' })
+  const management = { sender: current.webContents, senderFrame: current.webContents.mainFrame }
+  const boot = controller.getBootConfig(management)
+  assert.equal(boot.purpose, 'management')
+  assert.equal(boot.autoConnect, false)
+  assert.ok(!('profile' in boot))
+  assert.equal(play.isDestroyed(), false)
+  assert.notEqual(sessions[1].name, sessions[2].name)
+  assert.ok(!sessions[2].name.startsWith('persist:'))
+  let blocked = false
+  sessions[2].emit('will-download', { preventDefault: () => (blocked = true) })
+  assert.equal(blocked, true)
+  controller.close(management)
+  await Promise.resolve()
+  assert.throws(() => controller.getBootConfig(management))
+  assert.equal(play.isDestroyed(), false)
   const stopped = assert.rejects(controller.open('https://server-c.test'), /正在退出/)
   assert.equal(await controller.prepareQuit(), true)
   await stopped
-  assert.equal(sessions.length, 2)
+  assert.equal(sessions.length, 3)
   controller.destroy()
   class FailedWindow extends Window {
     async loadURL() {

@@ -80,6 +80,36 @@ async function open(request: (input: ManagementIpcRequest) => Promise<{ status: 
 }
 
 describe('whole-server backup controls', () => {
+  it.each([true, false])('offers browser recovery only for a live backup in an isolated window (%s)', async live => {
+    vi.stubGlobal('arcadiaRemotePlay', {})
+    const operation = completed()
+    if (!live) Object.assign(operation.result as object, { expiresAt: Date.now() - 1000 })
+    const request = vi.fn(async (url: string) =>
+      Response.json(rows(new URL(url).pathname.replace('/api/management/v1', ''), [operation], cap('remote'))),
+    )
+    vi.stubGlobal('fetch', request)
+    const page = mount(ManagementConsole, {
+      props: { managementWindow: true },
+      global: { stubs: { RouterLink: RouterLinkStub } },
+    })
+    pages.push(page)
+    await flushPromises()
+    await button(page, '操作记录与备份').trigger('click')
+    expect(page.text()).not.toContain('下载服务器备份')
+    expect(page.text()).not.toContain('返回游戏')
+    expect(button(page, '创建服务器备份').exists()).toBe(true)
+    const address = page.find<HTMLInputElement>('input[aria-label="管理页地址"]')
+    expect(address.exists()).toBe(live)
+    if (live) {
+      expect(address.element.value).toBe('https://paired.example/management?target=server&tab=tasks')
+      expect(page.text()).toContain('重新登录管理后台')
+      await address.trigger('focus')
+      expect(address.element.selectionEnd).toBe(address.element.value.length)
+    } else expect(button(page, '备份文件已过期').attributes('disabled')).toBeDefined()
+    expect(request.mock.calls.some(([url]) => url.includes('/backups/'))).toBe(false)
+    expect(createObjectURL).not.toHaveBeenCalled()
+  })
+
   it('starts a durable task explicitly, downloads only on request, and revokes its object URL on unmount', async () => {
     let operations: ManagementOperation[] = []
     const request = vi.fn(async (input: ManagementIpcRequest) => {
@@ -121,6 +151,20 @@ describe('whole-server backup controls', () => {
     page.unmount()
     pages.splice(pages.indexOf(page), 1)
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:backup-download')
+  })
+
+  it('does not offer cancellation or replay once an environment has been installed', async () => {
+    const operations: ManagementOperation[] = [
+      { id: 'applying', kind: 'environment.apply', status: 'running', committed: true },
+      { id: 'saved', kind: 'environment.apply', status: 'failed', committed: true },
+    ]
+    const page = await open(async input => ({ status: 200, body: rows(input.path, operations) }))
+    await button(page, '操作记录与备份').trigger('click')
+    const tasks = page.get('[aria-label="管理任务"]').text()
+    expect(tasks).toContain('applying')
+    expect(tasks).toContain('saved')
+    expect(tasks).not.toContain('取消任务')
+    expect(tasks).not.toContain('重试任务')
   })
 
   it.each(['feature', 'backup', 'export'])(

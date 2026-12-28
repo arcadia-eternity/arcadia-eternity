@@ -86,10 +86,10 @@ watch(compact, () => {
             }"
             ><ElButton text>环境</ElButton></RouterLink
           >
-          <RouterLink to="/servers">
+          <RouterLink v-if="!managementWindow" to="/servers">
             <ElButton text>返回服务器页</ElButton>
           </RouterLink>
-          <RouterLink to="/">
+          <RouterLink v-if="!managementWindow" to="/">
             <ElButton text>返回游戏</ElButton>
           </RouterLink>
           <ElButton v-if="capabilities" :loading="loading" :disabled="busy" @click="state.refresh">刷新</ElButton>

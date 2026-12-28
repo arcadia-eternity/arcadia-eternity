@@ -87,12 +87,16 @@ export function useManagementConsole(
   const server = computed(() => servers.value.find(item => item.id === capabilities.value?.serverId))
   const workspaceId = computed(() => capabilities.value?.workspaceId)
   const isAdministrator = computed(() => capabilities.value?.isAdministrator === true)
+  // Every remote Electron partition cancels will-download, including a play window visiting management.
+  const externalDownloadPage = computed(() => {
+    const context = client.value?.context
+    if (!window.arcadiaRemotePlay || context?.transport !== 'http') return
+    const page = scope === 'server' ? '/management?target=server&tab=tasks' : '/environments?target=server'
+    return new URL(page, context.endpoint).href
+  })
   const canBackup = computed(
     () =>
-      scope === 'server' &&
-      !!capabilities.value?.supportedFeatures.includes('server.backup') &&
-      isAdministrator.value &&
-      isAdministrator.value,
+      scope === 'server' && !!capabilities.value?.supportedFeatures.includes('server.backup') && isAdministrator.value,
   )
   function clear() {
     capabilities.value = undefined
@@ -443,6 +447,7 @@ export function useManagementConsole(
       epoch = generation
     if (
       !canBackup.value ||
+      externalDownloadPage.value ||
       busy.value ||
       !info ||
       info.expiresAt <= Date.now() ||
@@ -479,6 +484,7 @@ export function useManagementConsole(
     notice,
     isAdministrator,
     canBackup,
+    externalDownloadPage,
     setClient,
     restoreSession,
     refresh,

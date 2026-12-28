@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, type Component } from 'vue'
 import { createPinia } from 'pinia'
 import { createPersistedState } from 'pinia-plugin-persistedstate'
 import I18NextVue from 'i18next-vue'
@@ -15,24 +15,26 @@ import { prepareSwfEntry } from './services/swf/assets'
 import { isDesktop, isStaticMode } from './utils/env'
 import { localDataStorage } from './services/localStorage'
 import { initializeProfile } from './services/profile'
+import { isManagementWindow } from './bootstrap/deployment'
 
 async function bootstrap() {
   if (isStaticMode) await prepareSwfEntry()
 
-  if (!window.arcadiaAuthorPreview) await initializeProfile()
+  if (!window.arcadiaAuthorPreview && !isManagementWindow()) await initializeProfile()
 
-  const app = createApp(
-    import.meta.env.VITE_BROWSER_ONLY !== '1' && window.arcadiaAuthorPreview
-      ? (await import('./features/authoring/AuthorPreviewShell.vue')).default
-      : App,
-  )
+  let shell: Component = App
+  if (import.meta.env.VITE_BROWSER_ONLY !== '1') {
+    if (window.arcadiaAuthorPreview) shell = (await import('./features/authoring/AuthorPreviewShell.vue')).default
+    else if (isManagementWindow()) shell = (await import('./features/management/ManagementWindow.vue')).default
+  }
+  const app = createApp(shell)
   const pinia = createPinia()
   initI18n()
   pinia.use(createPersistedState({ storage: localDataStorage }))
 
   app.use(pinia)
   app.use(installDiagnostics)
-  app.use(installMediaPreload, pinia, router)
+  if (!isManagementWindow()) app.use(installMediaPreload, pinia, router)
   app.use(router)
   app.use(I18NextVue, { i18next })
 
@@ -65,6 +67,7 @@ async function bootstrap() {
   }
 
   app.mount('#app')
+  if (isManagementWindow()) return
   if (!isDesktop && !window.arcadiaAuthorPreview)
     window.addEventListener('arcadia-web-content-updated', async () => {
       const { useGameDataStore } = await import('./stores/gameData')

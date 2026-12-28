@@ -117,7 +117,7 @@ export const useAuthStore = defineStore('auth', {
         reason => {
           if (clients.get(key) !== client || this.serverGeneration !== generation) return
           this.session = client.session
-          this.identities = []
+          this.identities = client.identities
           this.invalidationReason = reason
           window.dispatchEvent(new CustomEvent('server-session-invalidated', { detail: { reason } }))
         },
@@ -125,10 +125,7 @@ export const useAuthStore = defineStore('auth', {
       )
       clients.set(key, client)
     },
-    async withClient<T>(
-      operation: (client: ServerSessionClient) => Promise<T>,
-      commit?: (result: T) => void,
-    ): Promise<T> {
+    async withClient<T>(operation: (client: ServerSessionClient) => Promise<T>): Promise<T> {
       this.initialize()
       const key = toRaw(this.$state)
       const client = clients.get(key)
@@ -138,7 +135,6 @@ export const useAuthStore = defineStore('auth', {
       try {
         const result = await operation(client)
         if (!current()) throw new Error('会话操作已取消')
-        commit?.(result)
         return result
       } catch (error) {
         if (!current()) throw new Error('会话操作已取消')
@@ -146,6 +142,7 @@ export const useAuthStore = defineStore('auth', {
       } finally {
         if (current()) {
           this.session = client.session
+          this.identities = client.identities
           this.serverInfo = client.info
         }
       }
@@ -162,15 +159,10 @@ export const useAuthStore = defineStore('auth', {
       if (this.serverUrl === endpoint && this.isAccount) return this.session?.token
     },
     async refreshAccountContext(): Promise<void> {
-      await this.withClient(
-        async client => {
-          const { session } = await client.refresh()
-          return session?.principal.kind === 'account' ? await client.listIdentities() : []
-        },
-        identities => {
-          this.identities = identities
-        },
-      )
+      await this.withClient(async client => {
+        const { session } = await client.refresh()
+        if (session?.principal.kind === 'account') await client.listIdentities()
+      })
     },
     async loginWithAccount(profile: LocalProfile, proof: unknown): Promise<ServerSession> {
       return this.withClient(client => client.login(profile, proof))
@@ -179,70 +171,36 @@ export const useAuthStore = defineStore('auth', {
       return this.withClient(client => client.requestEmailCode(email, intent))
     },
     async completeEmailCode(challengeId: string, code: string, intent: AccountIntent, profile: LocalProfile) {
-      const { result } = await this.withClient(
-        async client => {
-          const result = await client.completeEmailCode(challengeId, code, intent, profile)
-          const identities = Array.isArray(result) ? result : await client.listIdentities()
-          return { result, identities }
-        },
-        value => {
-          this.identities = value.identities
-        },
-      )
-      return result
+      return this.withClient(async client => {
+        const result = await client.completeEmailCode(challengeId, code, intent, profile)
+        if (!Array.isArray(result)) await client.listIdentities()
+        return result
+      })
     },
-    async startGitHub(intent: AccountIntent): Promise<string> {
-      return this.withClient(client => client.startGitHub(intent))
+    async startGitHub(intent: AccountIntent, signal?: AbortSignal): Promise<string> {
+      return this.withClient(client => client.startGitHub(intent, signal))
     },
     async completeGitHub(state: string, code: string, profile: LocalProfile) {
-      const { result } = await this.withClient(
-        async client => {
-          const result = await client.completeGitHub(state, code, profile)
-          const identities = Array.isArray(result) ? result : await client.listIdentities()
-          return { result, identities }
-        },
-        value => {
-          this.identities = value.identities
-        },
-      )
-      return result
+      return this.withClient(async client => {
+        const result = await client.completeGitHub(state, code, profile)
+        if (!Array.isArray(result)) await client.listIdentities()
+        return result
+      })
     },
     async loadIdentities(): Promise<void> {
-      await this.withClient(
-        client => client.listIdentities(),
-        identities => {
-          this.identities = identities
-        },
-      )
+      await this.withClient(client => client.listIdentities())
     },
     async unlinkIdentity(identity: AccountIdentity): Promise<void> {
-      await this.withClient(
-        async client => {
-          await client.unlinkIdentity(identity)
-          return client.listIdentities()
-        },
-        identities => {
-          this.identities = identities
-        },
-      )
+      await this.withClient(async client => {
+        await client.unlinkIdentity(identity)
+        await client.listIdentities()
+      })
     },
     async deactivateAccount(): Promise<void> {
-      await this.withClient(
-        client => client.deactivateAccount(),
-        () => {
-          this.session = null
-          this.identities = []
-        },
-      )
+      await this.withClient(client => client.deactivateAccount())
     },
     async logout(): Promise<void> {
-      await this.withClient(
-        client => client.logout(),
-        () => {
-          this.session = null
-          this.identities = []
-        },
-      )
+      await this.withClient(client => client.logout())
     },
     getAccessToken(expectedGeneration?: number): string | null {
       if (expectedGeneration !== undefined && expectedGeneration !== this.serverGeneration) return null

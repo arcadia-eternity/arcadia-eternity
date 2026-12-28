@@ -162,7 +162,15 @@ declare global {
   setTeamDraftPending?(pending: boolean): void
       updateProfileDraft?: (data: import('@arcadia-eternity/local-profile').ProfileData) => Promise<void>
       requestProfileSave?: (input: { data: import('@arcadia-eternity/local-profile').ProfileData; expectedRevision: number | null }) => Promise<void>
-      getBootConfig(): Promise<{ schemaVersion: 1; mode: 'remote-play'; backendOrigin: string; sessionId: string; profile?: import('@arcadia-eternity/local-profile').ProfileSnapshot }>
+      getBootConfig(): Promise<{
+        schemaVersion: 1
+        mode: 'remote-play'
+        purpose: 'play' | 'management'
+        backendOrigin: string
+        sessionId: string
+        autoConnect?: false
+        profile?: import('@arcadia-eternity/local-profile').ProfileSnapshot | null
+      }>
       close(): Promise<void>
     }
   }

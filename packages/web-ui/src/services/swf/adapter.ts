@@ -47,6 +47,7 @@ function usesSwiftShader() {
 export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler): SwfPlayer {
   const instance = crypto.randomUUID()
   let task = 0,
+    loadSequence = 0,
     seq = 0,
     incoming = 0,
     disposed = false,
@@ -94,7 +95,10 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
     const key = JSON.stringify(bounds)
     if (lastBounds !== key) {
       lastBounds = key
-      void desktop.bounds(bounds).catch(() => fail('Desktop playback bounds unavailable'))
+      const owner = task
+      void desktop.bounds(bounds).catch(() => {
+        if (owner === task) fail('Desktop playback bounds unavailable')
+      })
     }
   }
   const updateNativeBounds = () => {
@@ -231,15 +235,23 @@ export function createSwfPlayer(element: HTMLElement, onEvent: SwfEventHandler):
   const command = (value: Omit<SwfCommand, 'v' | 'instance' | 'task' | 'seq'>) =>
     ({ v: 1 as const, instance, task, seq: ++seq, ...value }) as SwfCommand
   const send = (value: SwfCommand) => {
-    if (desktop) void desktop.send(value).catch(() => fail('Desktop playback unavailable'))
+    if (desktop)
+      void desktop.send(value).catch(() => {
+        if (value.task === task) fail('Desktop playback unavailable')
+      })
     else port?.postMessage(value)
   }
   const unexpectedNavigation = () => fail('Playback document navigated')
   return {
     async load(bytes: SwfBytes) {
       if (disposed) throw new Error('Playback disposed')
-      await validateSwfFile(bytes.container)
-      await validateSwfFile(bytes.movie)
+      // Validation may finish out of order. Only the newest request can replace the active task.
+      const sequence = ++loadSequence
+      for (const file of [bytes.container, bytes.movie]) {
+        await validateSwfFile(file)
+        if (disposed) throw new Error('Playback disposed')
+        if (sequence !== loadSequence) throw new Error('Playback replaced')
+      }
       reject?.(new Error('Playback replaced'))
       cleanup()
       task++

@@ -81,6 +81,28 @@ interface PendingGitHubAuthorization {
   expiresAt: number
 }
 
+function isServerSession(value: unknown): value is ServerSession {
+  const record = (part: unknown): part is Record<string, unknown> => typeof part === 'object' && part !== null
+  const text = (part: unknown) => typeof part === 'string' && part.trim().length > 0 && !/\p{Cc}/u.test(part)
+  if (!record(value) || !record(value.profile) || !record(value.principal)) return false
+  const { principal, profile } = value
+  return (
+    [value.serverId, value.bootId, value.sessionId, value.seatId, value.token, profile.id, profile.name].every(text) &&
+    Number.isFinite(value.expiresAt) &&
+    ((principal.kind === 'account' && text(principal.accountId)) ||
+      (principal.kind === 'guest' && text(principal.guestId)))
+  )
+}
+
+function sameAccount(a: ServerSession | null, b: ServerSession | null): boolean {
+  return (
+    a?.principal.kind === 'account' &&
+    b?.principal.kind === 'account' &&
+    a.serverId === b.serverId &&
+    a.principal.accountId === b.principal.accountId
+  )
+}
+
 /** Remove one-time authorization values synchronously before any network call or telemetry. */
 export function consumeOAuthCallback(
   location: Pick<Location, 'href'>,
@@ -124,6 +146,8 @@ export class ServerSessionClient {
   readonly baseUrl: string
   info: ServerInfo | null = null
   session: ServerSession | null = null
+  identities: AccountIdentity[] = []
+  private identityListRequest = 0
   private pending: Promise<ServerSession> | null = null
   private restoring?: { epoch: number; task: Promise<ServerSession | null> }
   private identityEpoch = 0
@@ -147,7 +171,7 @@ export class ServerSessionClient {
     return `server-github:${encodeURIComponent(this.baseUrl)}:${encodeURIComponent(serverId)}`
   }
 
-  private async call<T>(path: string, init?: RequestInit): Promise<T> {
+  private async call<T>(path: string, init?: RequestInit, expectedStatus?: number): Promise<T> {
     if (this.disposed) throw new Error('会话操作已取消')
     const signals = [this.aborter.signal, AbortSignal.timeout(15_000)]
     if (init?.signal) signals.push(init.signal)
@@ -165,7 +189,7 @@ export class ServerSessionClient {
         headers: { 'Content-Type': 'application/json', ...init?.headers },
       })
       this.assertOpen()
-      if (!response.ok) {
+      if (!response.ok || (expectedStatus !== undefined && response.status !== expectedStatus)) {
         const body: unknown = await response.json().catch(() => null)
         this.assertOpen()
         const code =
@@ -200,7 +224,7 @@ export class ServerSessionClient {
         clearServerCredentials(this.storage, this.baseUrl)
       }
     } finally {
-      this.session = null
+      this.replaceSession(null)
       this.info = null
     }
   }
@@ -209,18 +233,51 @@ export class ServerSessionClient {
     if (this.disposed) throw new Error('会话操作已取消')
   }
 
+  private replaceSession(next: ServerSession | null): void {
+    // A restored seat may belong to the same account even after a server restart.
+    if (!sameAccount(this.session, next)) {
+      this.identityListRequest++
+      this.identities = []
+    }
+    this.session = next
+  }
+
+  /** Bind reads and link responses to the account that issued the request. */
+  private beginIdentityListRequest() {
+    const owner = this.session
+    const request = ++this.identityListRequest
+    return (identities: AccountIdentity[]) => {
+      if (request !== this.identityListRequest || !sameAccount(owner, this.session)) return []
+      this.identities = identities
+      return identities
+    }
+  }
+
+  private readSavedSession(serverId: string): ServerSession | null {
+    const key = this.key(serverId)
+    const raw = this.storage.getItem(key)
+    if (raw === null) return null
+    try {
+      const saved: unknown = JSON.parse(raw)
+      if (isServerSession(saved) && saved.serverId === serverId) return saved
+    } catch {
+      // Invalid JSON and incomplete records both fall through to browser recovery.
+    }
+    this.storage.removeItem(key)
+    return null
+  }
+
   private save(session: ServerSession): ServerSession {
     this.assertOpen()
     if (
       !this.info ||
+      !isServerSession(session) ||
       session.serverId !== this.info.serverId ||
-      session.bootId !== this.info.bootId ||
-      !session.token ||
-      !session.seatId
+      session.bootId !== this.info.bootId
     ) {
       throw new Error('服务器返回了不匹配的会话')
     }
-    this.session = session
+    this.replaceSession(session)
     this.storage.setItem(this.key(session.serverId), JSON.stringify(session))
     return session
   }
@@ -228,7 +285,7 @@ export class ServerSessionClient {
   private invalidate(reason: string): void {
     this.assertOpen()
     if (this.session) this.storage.removeItem(this.key(this.session.serverId))
-    this.session = null
+    this.replaceSession(null)
     this.onInvalidated(reason)
   }
 
@@ -311,14 +368,7 @@ export class ServerSessionClient {
     this.assertCurrent(epoch)
     if (this.info && this.info.serverId !== info.serverId) this.invalidate('服务器身份已更换，原房间已失效')
     this.info = info
-    if (!this.session) {
-      try {
-        const saved = JSON.parse(this.storage.getItem(this.key(info.serverId)) || 'null') as ServerSession | null
-        if (saved?.serverId === info.serverId && saved.token && saved.seatId) this.session = saved
-      } catch {
-        this.storage.removeItem(this.key(info.serverId))
-      }
-    }
+    if (!this.session) this.replaceSession(this.readSavedSession(info.serverId))
     if (this.session?.bootId !== info.bootId && this.session && this.session.principal.kind !== 'account') {
       this.invalidate('服务器已重启，原房间已失效，请重新创建或加入房间')
     }
@@ -391,8 +441,27 @@ export class ServerSessionClient {
     return { Authorization: `Bearer ${this.session.token}` }
   }
 
+  private async revokeSession(token: string, forgetBrowser = false): Promise<void> {
+    try {
+      await this.call<void>(
+        '/session',
+        {
+          method: 'DELETE',
+          ...(forgetBrowser && this.browserRequest),
+          ...(forgetBrowser && this.browserLogin && { body: JSON.stringify({ forgetBrowser: true }) }),
+          headers: { Authorization: `Bearer ${token}` },
+        },
+        204,
+      )
+    } catch (error) {
+      // DELETE checks the persisted login before reporting an already invalid seat.
+      if (!(error instanceof SessionRequestError && error.status === 401 && error.code === 'INVALID_SESSION'))
+        throw error
+    }
+  }
+
   private async adoptAccountSession(next: ServerSession): Promise<ServerSession> {
-    if (next.principal.kind !== 'account') throw new Error('服务器未返回账号会话')
+    if (!isServerSession(next) || next.principal.kind !== 'account') throw new Error('服务器未返回账号会话')
     const epoch = this.identityEpoch
     await this.confirmBoot(next, epoch)
     this.assertCurrent(epoch)
@@ -400,19 +469,11 @@ export class ServerSessionClient {
     const previous = this.session
     if (previous) {
       try {
-        await this.call<void>('/session', {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${previous.token}` },
-        })
+        await this.revokeSession(previous.token)
       } catch (error) {
-        if (!(error instanceof SessionRequestError) || ![401, 403, 410].includes(error.status)) {
-          // Do not silently leave a new credential behind when the old seat cannot be revoked.
-          await this.call<void>('/session', {
-            method: 'DELETE',
-            headers: { Authorization: `Bearer ${next.token}` },
-          }).catch(() => {})
-          throw error
-        }
+        // Do not silently leave a new credential behind when the old seat cannot be revoked.
+        await this.revokeSession(next.token).catch(() => {})
+        throw error
       }
       this.invalidate('已切换服务器身份，原房间席位已撤销')
     }
@@ -451,6 +512,7 @@ export class ServerSessionClient {
     // Keep the code unconsumed until the current boot has been observed. This also prevents a
     // stale account session from being used for identity linking after a server restart.
     await this.refresh()
+    const commit = intent === 'link' ? this.beginIdentityListRequest() : undefined
     const result = await this.call<AccountIdentityListResponse | AccountSessionResponse>('/auth/email/complete', {
       ...(intent === 'login' && this.browserRequest),
       method: 'POST',
@@ -461,15 +523,17 @@ export class ServerSessionClient {
           : { challengeId, code, intent },
       ),
     })
-    if (intent === 'link') return (result as AccountIdentityListResponse).identities
+    if (commit) return commit((result as AccountIdentityListResponse).identities)
     return this.adoptAccountSession((result as AccountSessionResponse).session)
   }
 
-  async startGitHub(intent: AccountIntent): Promise<string> {
+  async startGitHub(intent: AccountIntent, signal?: AbortSignal): Promise<string> {
     if (!this.info) await this.refresh()
     this.assertOpen()
+    signal?.throwIfAborted()
     if (!this.info!.accountProviders?.includes('github')) throw new Error('此服务器未启用 GitHub 登录')
     const result = await this.call<OAuthAuthorizationResponse>('/auth/github/authorizations', {
+      signal,
       method: 'POST',
       headers: intent === 'link' ? this.accountHeaders() : undefined,
       body: JSON.stringify({ intent }),
@@ -481,6 +545,7 @@ export class ServerSessionClient {
       expiresAt: result.expiresAt,
     }
     this.assertOpen()
+    signal?.throwIfAborted()
     this.storage.setItem(this.githubKey(this.info!.serverId), JSON.stringify(pending))
     return result.authorizationUrl
   }
@@ -499,6 +564,7 @@ export class ServerSessionClient {
       throw new Error('登录请求已失效，请从本页重新发起')
     }
     const { intent, browserSecret } = pending
+    const commit = intent === 'link' ? this.beginIdentityListRequest() : undefined
     let result: AccountIdentityListResponse | AccountSessionResponse
     try {
       result = await this.call<AccountIdentityListResponse | AccountSessionResponse>('/auth/github/complete', {
@@ -521,17 +587,18 @@ export class ServerSessionClient {
     }
     this.assertOpen()
     this.storage.removeItem(key)
-    if (intent === 'link') return (result as AccountIdentityListResponse).identities
+    if (commit) return commit((result as AccountIdentityListResponse).identities)
     return this.adoptAccountSession((result as AccountSessionResponse).session)
   }
 
   async listIdentities(): Promise<AccountIdentity[]> {
     const previous = this.session
+    const commit = this.beginIdentityListRequest()
     const read = async () => {
       const response = await this.call<AccountIdentityListResponse>('/account/identities', {
         headers: this.accountHeaders(),
       })
-      return response.identities
+      return commit(response.identities)
     }
     try {
       return await read()
@@ -546,12 +613,7 @@ export class ServerSessionClient {
       )
         throw error
       const { session } = await this.refresh()
-      if (
-        session?.principal.kind !== 'account' ||
-        session.serverId !== previous.serverId ||
-        session.principal.accountId !== previous.principal.accountId
-      )
-        throw error
+      if (!sameAccount(previous, session)) throw error
       return read()
     }
   }
@@ -574,16 +636,7 @@ export class ServerSessionClient {
     this.identityEpoch += 1
     if (!this.session) return
     // Only drop local credentials after the server confirms revocation (or they are already invalid).
-    try {
-      await this.call<void>('/session', {
-        method: 'DELETE',
-        ...this.browserRequest,
-        ...(this.browserLogin && { body: JSON.stringify({ forgetBrowser: true }) }),
-        headers: { Authorization: `Bearer ${this.session.token}` },
-      })
-    } catch (error) {
-      if (!(error instanceof SessionRequestError) || ![401, 403, 410].includes(error.status)) throw error
-    }
+    await this.revokeSession(this.session.token, true)
     this.invalidate('已退出服务器会话，原席位权限已撤销')
   }
 }

@@ -161,6 +161,36 @@ test('child borrows one desktop workspace and prepares a persistent environment 
   assert.equal((await f.owner.ready()).workspaceId, proxy.workspaceId, 'proxy close keeps desktop owner alive')
 })
 
+test('desktop owner confirms the installed revision over IPC only after replacement', async t => {
+  const f = await fixture(t),
+    { proxy } = await f.connect()
+  const draft = await proxy.saveDraft({ document, expectedRevision: null })
+  const installationOperationId = 'd'.repeat(64)
+  const stages = []
+  const version = await proxy.prepareEnvironment(
+    {
+      environmentId: document.id,
+      expectedRevision: draft.revision,
+      projectDirectory: f.project,
+      installationOperationId,
+      beforeCommit: async () => {
+        stages.push('authorized')
+      },
+      onCommitted: async receipt => {
+        const saved = JSON.parse(await readFile(join(f.root, 'environments/main/.arcadia-prepared.json'), 'utf8'))
+        assert.equal(saved.installationOperationId, installationOperationId)
+        stages.push(receipt)
+      },
+    },
+    prepare,
+  )
+  assert.deepEqual(stages, [
+    'authorized',
+    { draftRevision: version.draftRevision, contentRevision: version.contentRevision },
+  ])
+  assert.equal((await proxy.getInstallation('main')).installationOperationId, installationOperationId)
+})
+
 test('runtime and persistent references roundtrip and protect shared materials until explicit release', async t => {
   const f = await fixture(t),
     { proxy, connection } = await f.connect()

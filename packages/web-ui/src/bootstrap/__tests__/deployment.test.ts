@@ -2,8 +2,12 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 
 afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.resetModules()
+  document.body.replaceChildren()
   delete window.arcadiaDesktop
   delete (window as typeof window & { arcadiaRemotePlay?: unknown }).arcadiaRemotePlay
   sessionStorage.clear()
@@ -25,8 +29,44 @@ it('binds all browser endpoints before stores initialize and ignores historical 
   expect(deployment.canSelectBackend()).toBe(false)
   expect(() => auth.checkServerUrl('https://attacker.test')).toThrow('配对')
   expect(() => auth.setServerUrl('https://attacker.test')).toThrow('配对')
-  expect(request).toHaveBeenCalledWith('/arcadia-client.json', { cache: 'no-store', redirect: 'error' })
+  expect(request).toHaveBeenCalledWith('/arcadia-client.json', {
+    cache: 'no-store',
+    redirect: 'error',
+    signal: expect.any(AbortSignal),
+  })
 })
+
+it.each(['headers', 'body'])('offers a reload if deployment %s stall and never guesses a backend', async phase => {
+  vi.useFakeTimers()
+  vi.stubEnv('VITE_BROWSER_ONLY', '1')
+  vi.stubEnv('VITE_STATIC_MODE', '0')
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  document.body.innerHTML = '<div id="app"></div>'
+  vi.stubGlobal('fetch', async (_url: string, { signal }: { signal: AbortSignal }) => {
+    if (phase === 'headers')
+      return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+    return new Response(
+      new ReadableStream({
+        start(stream) {
+          stream.enqueue(new TextEncoder().encode('{'))
+          signal.addEventListener('abort', () => stream.error(signal.reason))
+        },
+      }),
+    )
+  })
+  await import('../entry')
+  await vi.advanceTimersByTimeAsync(14_999)
+  expect(document.querySelector('[role="alert"]')).toBeNull()
+  await vi.advanceTimersByTimeAsync(1)
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('读取客户端部署配置超时')
+  expect(document.querySelector('[role="alert"] button')?.textContent).toBe('重新加载')
+  const deployment = await import('../deployment')
+  expect(() => deployment.getBackendOrigin()).toThrow('尚未加载')
+  vi.stubGlobal('fetch', async () => Response.json({ schemaVersion: 1, backendOrigin: 'https://paired.test' }))
+  await deployment.loadDeploymentConfig()
+  expect(deployment.getBackendOrigin()).toBe('https://paired.test')
+})
+
 it('rejects missing, invalid, mixed-content and credentialed configuration', async () => {
   const { parseDeploymentConfig } = await import('../deployment')
   for (const backendOrigin of ['', 'ftp://host', 'https://name:secret@host', 'https://host/api', 'http://host']) {
