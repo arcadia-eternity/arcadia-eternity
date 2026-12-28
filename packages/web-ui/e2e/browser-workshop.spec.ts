@@ -764,6 +764,9 @@ test('a blocked workshop upgrade releases all readers and can retry after closin
   )
   const path = '/src/services/browserWorkshopLibrary.ts'
   const errors = await page.evaluate(async path => {
+    // The bare fixture bypasses index.html, which normally installs the Vite defines.
+    const client = '/@vite/client'
+    await import(client)
     const library = await import(path)
     const results = await Promise.allSettled([
       library.listBrowserPackages(),
