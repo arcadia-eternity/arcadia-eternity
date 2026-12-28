@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   createHost: vi.fn(),
   preparePeer: vi.fn(),
   gameData: { loaded: true, clearServerEnvironment: vi.fn(), applyServerEnvironment: vi.fn() },
-  transports: [] as Array<{ change(state: string): void }>,
+  transports: [] as Array<{ change(state: string): void; config?: RTCConfiguration }>,
   client: {
     playerId: 'host',
     serverUrl: 'https://server-a.test',
@@ -58,7 +58,9 @@ vi.mock('@/p2p/p2pBattleSystem', () => ({ createP2PHostBattleSystem: mocks.creat
 vi.mock('@/p2p/webRtcPeerTransport', () => ({
   WebRTCPeerTransport: class {
     listeners = new Set<(state: string) => void>()
-    constructor() {
+    readonly config?: RTCConfiguration
+    constructor(options: { config?: RTCConfiguration }) {
+      this.config = options.config
       mocks.transports.push(this)
     }
     onStateChange(listener: (state: string) => void) {
@@ -143,7 +145,44 @@ beforeEach(() => {
   store.currentRoom = room() as typeof store.currentRoom
 })
 afterEach(() => {
+  vi.unstubAllEnvs()
   store.cleanup()
+})
+
+it.each([
+  [undefined, []],
+  ['', []],
+  [
+    'stun:first.example:3478,  , stun:second.example:3478 ',
+    [{ urls: ['stun:first.example:3478', 'stun:second.example:3478'] }],
+  ],
+] as const)('only uses explicitly configured STUN servers for private battles (%s)', async (urls, iceServers) => {
+  vi.stubEnv('VITE_ROOM_STUN_URLS', urls)
+  const starting = start()
+  try {
+    await vi.waitFor(() => expect(mocks.transports).toHaveLength(1))
+    expect(mocks.transports[0].config?.iceServers ?? []).toEqual(iceServers)
+  } finally {
+    await store.leaveRoom()
+    await starting
+  }
+})
+
+it.each(['auto', 'relay'] as const)('keeps %s battles on relay when STUN is configured', async mode => {
+  vi.stubEnv('VITE_ROOM_STUN_URLS', 'stun:room.example:3478')
+  vi.stubEnv('VITE_P2P_TRANSPORT', undefined)
+  const captured = room()
+  captured.config.p2pTransport = mode
+  mocks.client.getPrivateRoomInfo.mockResolvedValue(captured)
+  store.currentRoom = captured
+  const starting = start()
+  try {
+    await vi.waitFor(() => expect(mocks.createHost).toHaveBeenCalledOnce())
+    expect(mocks.transports).toHaveLength(0)
+  } finally {
+    await store.leaveRoom()
+    await starting
+  }
 })
 
 it('aborts a restored host seat once without replaying a battle, then starts a new battle ID', async () => {

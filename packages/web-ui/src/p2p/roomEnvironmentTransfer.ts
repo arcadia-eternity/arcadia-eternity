@@ -1,5 +1,6 @@
 import type { RoomEnvironmentSignalEvent } from '@arcadia-eternity/protocol'
 import { PERSONAL_ENVIRONMENT_MAX_BYTES } from '../services/personalEnvironment'
+import { roomIceConfiguration } from './roomIce'
 
 type Description = RoomEnvironmentSignalEvent['description']
 const chunkSize = 16 * 1024
@@ -39,11 +40,7 @@ export class RoomEnvironmentTransfer {
   })
 
   constructor() {
-    const urls = (import.meta.env.VITE_ROOM_STUN_URLS ?? 'stun:stun.cloudflare.com:3478')
-      .split(',')
-      .map((url: string) => url.trim())
-      .filter(Boolean)
-    this.pc = new RTCPeerConnection({ iceServers: urls.length ? [{ urls }] : [] })
+    this.pc = new RTCPeerConnection(roomIceConfiguration('environment'))
     this.pc.onconnectionstatechange = () => {
       if (this.pc.connectionState === 'failed') this.close(unavailable())
     }

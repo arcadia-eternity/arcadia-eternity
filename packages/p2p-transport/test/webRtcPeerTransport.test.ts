@@ -101,6 +101,7 @@ class FakeRTCPeerConnection {
   }
 
   async addIceCandidate(candidate: RTCIceCandidateInit): Promise<void> {
+    if (!this.remoteDescription) throw new DOMException('Missing remote description', 'InvalidStateError')
     this.addedCandidates.push(candidate)
   }
 
@@ -209,17 +210,41 @@ describe('WebRTCPeerTransport', () => {
     await host.connect({ role: 'host', remotePeerId: 'peer' })
     await peer.connect({ role: 'peer', remotePeerId: 'host' })
 
-    const offer = hostSignals.find(signal => signal.kind === 'offer')
-    expect(offer).toBeTruthy()
-
-    await peer.handleSignal(offer!)
-    const answer = peerSignals.find(signal => signal.kind === 'answer')
-    expect(answer).toBeTruthy()
-
-    await host.handleSignal(answer!)
+    // The fake gathers ICE inside setLocalDescription, before its promise settles.
+    expect(hostSignals.map(signal => signal.kind)).toEqual(['offer', 'ice-candidate'])
+    for (const signal of hostSignals) await peer.handleSignal(signal)
+    expect(peerSignals.map(signal => signal.kind)).toEqual(['answer', 'ice-candidate'])
+    for (const signal of peerSignals) await host.handleSignal(signal)
 
     expect(host.getState()).toBe('connected')
     expect(peer.getState()).toBe('connected')
+  })
+
+  test('buffers early ICE from older peers until the matching remote description and forgets it on reconnect', async () => {
+    const host = new WebRTCPeerTransport({ localPeerId: 'host' })
+    const peer = new WebRTCPeerTransport({ localPeerId: 'peer' })
+    const options = { role: 'host', remotePeerId: 'peer' } as const
+    await host.connect(options)
+    const ice = (candidate: string): PeerTransportSignal => ({
+      kind: 'ice-candidate',
+      payload: { candidate, sdpMLineIndex: 0 },
+    })
+    await host.handleSignal(ice('retired'))
+    await host.connect(options)
+    await peer.connect({ role: 'peer', remotePeerId: 'host' })
+    const [, current, remote] = FakeRTCPeerConnection.instances
+    await host.handleSignal(ice('peer-first'))
+    await host.handleSignal(ice('peer-second'))
+    await peer.handleSignal(ice('host'))
+    expect(current.addedCandidates).toEqual([])
+    expect(remote.addedCandidates).toEqual([])
+    await peer.handleSignal({ kind: 'offer', payload: { type: 'offer', sdp: 'fake-offer' } })
+    await host.handleSignal({ kind: 'answer', payload: { type: 'answer', sdp: 'fake-answer' } })
+    await host.handleSignal(ice('peer-late'))
+    expect(current.addedCandidates.map(item => item.candidate)).toEqual(['peer-first', 'peer-second', 'peer-late'])
+    expect(remote.addedCandidates.map(item => item.candidate)).toEqual(['host'])
+    await host.close()
+    await peer.close()
   })
 
   test('messages flow over the data channel after signaling completes', async () => {

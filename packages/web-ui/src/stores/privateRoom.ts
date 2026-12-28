@@ -59,6 +59,7 @@ import { listServerEnvironments, prepareServerEnvironment } from '@/services/ser
 import { preparePeerEnvironment } from '@/services/peerEnvironment'
 import { RoomRelayReceiver, sendRoomEnvironment } from '@/p2p/roomEnvironmentRelay'
 import { RoomEnvironmentTransfer } from '@/p2p/roomEnvironmentTransfer'
+import { roomIceConfiguration } from '@/p2p/roomIce'
 import {
   encodePersonalEnvironmentBundle,
   parsePersonalEnvironmentBundle,
@@ -1377,6 +1378,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         ? new ServerRelayPeerTransport()
         : new BrowserWebRTCPeerTransport({
             localPeerId: buildRoomPeerTransportId(currentRoom.value.config.roomCode, battleClientStore.playerId),
+            config: roomIceConfiguration('battle'),
           })
     transport.onStateChange(state => {
       if (peerTransport !== transport) return

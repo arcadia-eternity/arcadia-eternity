@@ -12,6 +12,9 @@ export interface WebRTCPeerTransportOptions {
   channelLabel?: string
 }
 
+// A peer may never send SDP. Bound the temporary queue for that connection.
+const maxEarlyCandidates = 64
+
 export class WebRTCPeerTransport extends PeerTransportEvents implements SignalingPeerTransport {
   readonly name = 'webrtc'
 
@@ -21,6 +24,7 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
   private peerConnection?: RTCPeerConnection
   private dataChannel?: RTCDataChannel
   private pendingMessages: PeerTransportMessage[] = []
+  private earlyRemoteCandidates: RTCIceCandidateInit[] = []
 
   constructor(options: WebRTCPeerTransportOptions) {
     super()
@@ -41,9 +45,7 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
       this.attachDataChannel(dataChannel)
       const offer = await peerConnection.createOffer()
       if (this.peerConnection !== peerConnection) return
-      await peerConnection.setLocalDescription(offer)
-      if (this.peerConnection !== peerConnection) return
-      this.emitLocalDescription('offer', peerConnection.localDescription)
+      await this.publishDescription(peerConnection, 'offer', offer)
       return
     }
 
@@ -58,26 +60,27 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
     const peerConnection = this.peerConnection
     if (!peerConnection) return
 
-    if (signal.kind === 'offer') {
+    if (signal.kind === 'offer' || signal.kind === 'answer') {
       await peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
       if (this.peerConnection !== peerConnection) return
+      for (const candidate of this.earlyRemoteCandidates.splice(0)) {
+        await peerConnection.addIceCandidate(candidate)
+        if (this.peerConnection !== peerConnection) return
+      }
+      if (signal.kind === 'answer') return
       const answer = await peerConnection.createAnswer()
       if (this.peerConnection !== peerConnection) return
-      await peerConnection.setLocalDescription(answer)
-      if (this.peerConnection !== peerConnection) return
-      this.emitLocalDescription('answer', peerConnection.localDescription)
+      await this.publishDescription(peerConnection, 'answer', answer)
       return
     }
 
-    if (signal.kind === 'answer') {
-      await peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
-      return
-    }
-
-    if (signal.kind === 'ice-candidate') {
-      const candidate = signal.payload
-      if (!candidate) return
-      await peerConnection.addIceCandidate(this.asIceCandidate(signal.payload))
+    if (signal.kind === 'ice-candidate' && signal.payload) {
+      const candidate = this.asIceCandidate(signal.payload)
+      if (!peerConnection.remoteDescription) {
+        if (this.earlyRemoteCandidates.length < maxEarlyCandidates) this.earlyRemoteCandidates.push(candidate)
+        return
+      }
+      await peerConnection.addIceCandidate(candidate)
     }
   }
 
@@ -104,19 +107,6 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
 
   private createPeerConnection(): RTCPeerConnection {
     const peerConnection = new RTCPeerConnection(this.options.config)
-    peerConnection.onicecandidate = event => {
-      if (this.peerConnection !== peerConnection) return
-      const candidate = event.candidate
-      if (!candidate) {
-        return
-      }
-      this.signals.forEach(handler =>
-        handler({
-          kind: 'ice-candidate',
-          payload: candidate.toJSON ? candidate.toJSON() : candidate,
-        }),
-      )
-    }
     peerConnection.onconnectionstatechange = () => {
       if (this.peerConnection !== peerConnection) return
       const state = peerConnection.connectionState
@@ -197,14 +187,32 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
     )
   }
 
-  private emitLocalDescription(kind: 'offer' | 'answer', description: RTCSessionDescription | null): void {
-    if (!description) return
-    this.signals.forEach(handler =>
-      handler({
-        kind,
-        payload: description.toJSON ? description.toJSON() : description,
-      }),
-    )
+  private async publishDescription(
+    connection: RTCPeerConnection,
+    kind: 'offer' | 'answer',
+    local: RTCSessionDescriptionInit,
+  ): Promise<void> {
+    // Some implementations gather ICE while setLocalDescription is pending.
+    // Older peers apply each candidate immediately and need SDP first.
+    let early: PeerTransportSignal[] | undefined = []
+    connection.onicecandidate = ({ candidate }) => {
+      if (!candidate || this.peerConnection !== connection) return
+      const signal: PeerTransportSignal = {
+        kind: 'ice-candidate',
+        payload: candidate.toJSON ? candidate.toJSON() : candidate,
+      }
+      if (early) early.push(signal)
+      else this.signals.emit(signal)
+    }
+    await connection.setLocalDescription(local)
+    const description = connection.localDescription
+    if (this.peerConnection !== connection || !description) return
+    this.signals.emit({ kind, payload: description.toJSON ? description.toJSON() : description })
+    for (const signal of early) {
+      if (this.peerConnection !== connection) return
+      this.signals.emit(signal)
+    }
+    early = undefined
   }
 
   private flushPendingMessages(): void {
@@ -247,6 +255,7 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
 
   private destroyPeerConnection(): void {
     this.pendingMessages = []
+    this.earlyRemoteCandidates = []
     const channel = this.dataChannel
     this.dataChannel = undefined
     channel?.close()
