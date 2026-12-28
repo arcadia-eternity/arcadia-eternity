@@ -1,5 +1,30 @@
 # Changelog
 
+## [7.9.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.8.0...content-sdk-v7.9.0) (2026-12-28)
+
+
+### ✨ Features
+
+* **battle:** 支持双打场上合体和效果控制的共同行动、怒气与解体 ([eae1c7c](https://github.com/arcadia-eternity/arcadia-eternity/commit/eae1c7cd5850092b6442270c8db61be1d6c21841))
+* **battle:** 支持环境双属性与效果驱动的合体、冻结和解体 ([bb4dfe9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bb4dfe9d595c97fa8dc9418234284d3e51a05c80))
+* **expedition:** 加入固定友军双打和「最后一盏灯」护送事件 ([aad5f41](https://github.com/arcadia-eternity/arcadia-eternity/commit/aad5f41db1bade8795bd6973e08a1fe939a2bbf8))
+* **expedition:** 护送战允许六只精灵参战，全倒后首发以 1 HP 复活 ([5d0509a](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d0509abaa115d90fb1b8f4112fbd160956a3eb6))
+* **expedition:** 接入幻灵骑士团与伊鲁达的两场双打事件 ([2f4a9e5](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f4a9e5db41d5309b8b2f2fc3ef8c6a38d937462))
+* **expedition:** 普通野战支持双打、整队捕捉和三种花蜜诱饵 ([b1b6fb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1b6fb9b72e5b4fe876a35ec473991b178ecb074))
+* **web:** 支持本地对战临时附加内容包并提供独立训练沙包 ([bc3f28a](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc3f28af54a105a45163053cf3952d08e0ce8aed))
+
+
+### 🐛 Bug Fixes
+
+* **content:** 限制合体基础包及配套环境的最低引擎和 SDK 版本 ([2b9d35c](https://github.com/arcadia-eternity/arcadia-eternity/commit/2b9d35c5712ce9b72ba4fa5304597bdcdce73074))
+* 修复远征存档、护盾与学习力交互，清理开发期兼容逻辑 ([d54d42c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d54d42c272c34534b00bb7c6d4b41d61563be391))
+
+
+### ♻️ Code Refactoring
+
+* **battle:** 由效果选择合体搭档，统一只占一个出战位 ([2b52585](https://github.com/arcadia-eternity/arcadia-eternity/commit/2b52585b4d5e369b113f9152a9ed42b20ed2b908))
+* **battle:** 移除合体环境开关，由效果直接触发合体 ([dda926c](https://github.com/arcadia-eternity/arcadia-eternity/commit/dda926ce695ac7f638c854d835cb61d447fc964c))
+
 ## [7.8.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/content-sdk-v7.7.1...content-sdk-v7.8.0) (2026-12-26)
 
 
