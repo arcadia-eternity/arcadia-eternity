@@ -14,7 +14,7 @@
 - id: mark_huixuanguangren
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: true
   effect:
@@ -23,7 +23,7 @@
   config:
     durationClock: { kind: petAction, bind: owner }
     duration: 3
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: false
   effect:

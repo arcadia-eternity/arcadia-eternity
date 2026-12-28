@@ -31,11 +31,7 @@ export function buildPassivePower() {
     effect_ability_fennu_power_boost_10_percent_when_rage_between_50_and_70: {
       triggers: [EffectTrigger.BeforeUseSkillCheck],
       priority: 0,
-      when: conditions.all(
-        conditions.ownerUsesSkill,
-        atLeast(targets.selfPlayer.select(player => player.currentRage).first(), 50),
-        below(targets.selfPlayer.select(player => player.currentRage).first(), 70),
-      ),
+      when: conditions.all(conditions.ownerUsesSkill, atLeast(ownerPetValues.rage, 50), below(ownerPetValues.rage, 70)),
       apply: contexts.skillUse.apply(ops.amplifyPower(1.1)),
     },
     effect_ability_fennu_power_boost_15_percent_when_rage_gt_70: {
@@ -43,24 +39,15 @@ export function buildPassivePower() {
       priority: 0,
       when: conditions.all(
         conditions.ownerUsesSkill,
-        atLeast(targets.selfPlayer.select(player => player.currentRage).first(), 70),
-        below(
-          targets.selfPlayer.select(player => player.currentRage).first(),
-          targets.selfPlayer.select(player => player.maxRage).first(),
-        ),
+        atLeast(ownerPetValues.rage, 70),
+        below(ownerPetValues.rage, ownerPetValues.maxRage),
       ),
       apply: contexts.skillUse.apply(ops.amplifyPower(1.15)),
     },
     effect_ability_fennu_power_boost_25_percent_when_full_rage: {
       triggers: [EffectTrigger.BeforeUseSkillCheck],
       priority: 0,
-      when: conditions.all(
-        conditions.ownerUsesSkill,
-        equalTo(
-          targets.selfPlayer.select(player => player.currentRage).first(),
-          targets.selfPlayer.select(player => player.maxRage).first(),
-        ),
-      ),
+      when: conditions.all(conditions.ownerUsesSkill, equalTo(ownerPetValues.rage, ownerPetValues.maxRage)),
       apply: contexts.skillUse.apply(ops.amplifyPower(1.25)),
     },
     effect_ability_fire_power_boost_below_25_percent: {

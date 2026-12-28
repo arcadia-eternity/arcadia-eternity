@@ -33,7 +33,6 @@ import {
   listBrowserEnvironments,
   isExternalBrowserEnvironment,
   readBrowserInstallation,
-  browserDirectPackages,
   type BrowserEnvironmentMaterial,
 } from '@/services/browserWorkshopLibrary'
 import { readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
@@ -71,12 +70,14 @@ const baseCatalog = shallowRef<Awaited<ReturnType<typeof readPreparedWebCatalog>
 const baseInstallation = computed(() => {
   const base = baseCatalog.value
   if (base?.packages?.length !== 1 || base.packages[0]?.name !== '@arcadia-eternity/data-pack-base') return
+  const revision = base.environmentVersion ?? base.gameplayRevision
   return browserWorkspaceSnapshot(
     {
       id: 'workshop:base',
       name: '基础内容包',
       packages: base.packages,
-      environmentVersion: base.environmentVersion ?? base.gameplayRevision,
+      environmentVersion: revision,
+      editRevision: revision,
       gameplayRevision: base.gameplayRevision,
       direct: [],
     },
@@ -125,7 +126,7 @@ const releaseTargets = computed<EnvironmentReleaseTarget[]>(() =>
   environments.value.flatMap(row => {
     const entry = row.entry
     if (!row.installedRevision || !entry || !isExternalBrowserEnvironment(entry)) return []
-    const packages = entry.environmentPackage ? [entry.environmentPackage] : browserDirectPackages(entry)
+    const packages = entry.environmentPackage ? [entry.environmentPackage] : entry.direct
     return packages.map(pkg => ({
       id: entry.id,
       name: entry.name,
@@ -291,7 +292,7 @@ watch(selected, async (environment, _, onCleanup) => {
     if (environment.installedRevision) {
       const captured = await readBrowserInstallation(environment.id)
       if (signal.aborted) return
-      if ((captured.info.editRevision ?? captured.info.environmentVersion) !== environment.installedRevision) {
+      if (captured.info.editRevision !== environment.installedRevision) {
         await refresh()
         return
       }
@@ -373,7 +374,7 @@ async function refresh(background = false) {
         environmentName: doc.name,
         isDefault:
           isExternalBrowserEnvironment(doc) && doc.environmentPackage?.name === '@arcadia-eternity/environment-default',
-        installedRevision: doc.editRevision ?? doc.environmentVersion,
+        installedRevision: doc.editRevision,
       }))
     } else {
       const server = useAuthStore().serverUrl

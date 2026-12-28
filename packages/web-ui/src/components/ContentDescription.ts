@@ -1,4 +1,4 @@
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, type Component, type PropType } from 'vue'
 import { useTranslation } from 'i18next-vue'
 import { serverText, contentLanguage } from '@/i18n/serverContent'
 import {
@@ -19,6 +19,7 @@ const ContentDescription = defineComponent({
     namespace: { type: String, required: true },
     contentId: { type: String, required: true },
     fallback: { type: String, default: '' },
+    markReference: Object as PropType<Component>,
     depth: { type: Number, default: 0 },
     context: { type: Object as PropType<Record<string, unknown>>, default: () => ({}) },
   },
@@ -38,6 +39,7 @@ const ContentDescription = defineComponent({
           'div',
           { class: 'content-description' },
           formatRichDescription(value, i18next.language || 'zh-CN', values, id => {
+            if (props.markReference) return h(props.markReference, { id })
             const mark = data.getMark(id)
             const kind = descriptionMarkKind(mark?.tags)
             const appearance = { class: descriptionStyles[kind], 'data-description-kind': kind }

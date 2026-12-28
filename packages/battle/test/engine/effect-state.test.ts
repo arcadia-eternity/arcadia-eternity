@@ -5,6 +5,7 @@ import {
   transferMarks,
   AddMarkContext,
   BaseMark,
+  BattleMessageType,
   Effect,
   EffectContext,
   EffectTrigger,
@@ -19,6 +20,7 @@ import {
   type effectId,
 } from '../../engine'
 import { defineEffectState, getEffectState, setEffectState } from '../../engine'
+import { markCounters } from '../../authoring'
 import { makeScenario } from './scenario'
 
 const battles: Battle[] = []
@@ -99,6 +101,37 @@ it('round trips state through a fresh battle snapshot and retains definition con
       if (value === JSON.stringify(['number', 0])) node.fields[key] = JSON.stringify(['number', 'wrong'])
   await restored.cleanup()
   expect(() => restoreBattle(invalid, catalog)).toThrow(/state/i)
+})
+
+it('publishes only opted-in numeric mark state on change without spending stacks', () => {
+  const f = fixture()
+  const changes: unknown[] = []
+  f.battle.registerListener(message => {
+    if (message.type === BattleMessageType.MarkUpdate) changes.push(message.data.mark)
+  })
+  addMark(new AddMarkContext(context(f.battle), f.a.activePet, f.debuff))
+  const mark = f.a.activePet.marks.find(mark => mark.base === f.debuff)!
+  const ctx = context(f.battle, mark)
+  const initial = mark.toMessage()
+  setEffectState(ctx, hits, 20)
+  expect(mark.toMessage()).toEqual(initial)
+  expect(initial).not.toHaveProperty('counters')
+  setEffectState(ctx, markCounters.storedDamage, 120)
+  setEffectState(ctx, markCounters.storedDamage, 120)
+  setEffectState(ctx, markCounters.storedDamage, 0)
+  expect(changes).toEqual([
+    { ...initial, counters: { storedDamage: 120 } },
+    { ...initial, counters: { storedDamage: 0 } },
+  ])
+  expect(getEffectState(ctx, hits)).toBe(20)
+  expect(mark.stack).toBe(initial.stack)
+  expect(() => setEffectState(ctx, markCounters.pendingDamage, -1)).toThrow(/counter/)
+  expect(() => setEffectState(ctx, markCounters.pendingSpeedDrop, 0.5)).toThrow(/counter/)
+  expect(() => setEffectState(context(f.battle), markCounters.storedDamage, 1)).toThrow(/counter/)
+  removeMark(new RemoveMarkContext(ctx, mark))
+  addMark(new AddMarkContext(context(f.battle), f.a.activePet, f.debuff))
+  const replacement = f.a.activePet.marks.find(m => m.base === f.debuff)!
+  expect(replacement.toMessage()).not.toHaveProperty('counters')
 })
 
 it('releases a destroyed mark scope and does not transfer its state to a replacement instance', () => {

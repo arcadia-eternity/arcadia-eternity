@@ -1,3 +1,5 @@
+import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
+import { activePair, findPair } from '../run/pairs'
 import { Element } from '@arcadia-eternity/const'
 import { knows, page, scout } from './series'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
@@ -55,6 +57,7 @@ const hints: Record<string, string> = {
   fly: '萨伯尔兵团捡到三根发光的羽毛，有一根逆风飞向空岛。',
   wind: '流离街的雷达上，瞳之门的钥匙亮了起来。',
   bug: '匹喏曹听见石像里有东西在响。是失散的蚀之珠！',
+  shadow: '影月林里，你停下脚步。你的影子却又往前走了两步。',
   psychic: '梵拉请求你进入他的内心，找回昔日并肩作战的伙伴。',
 }
 
@@ -70,6 +73,8 @@ const arrivals: Record<string, string> = {
   fly: '刚铎的战锤又响了一声。三根羽毛同时飞回翼灵兽的翅尖，它在云下冲你招了招翅膀。',
   wind: '钥匙转到底，流离街消失了。瞳之门后，一只眼睛正透过锁孔看你。',
   bug: '镜面合拢，蚀之珠映出蚀魂兽。你敲了敲镜面，里面也敲了两下。第三下，镜子碎了。',
+  shadow:
+    '「你一路上总在回头。是在找我吗？」潮水退去，一只精灵从你的影子里钻了出来。「影灵兽？唔……我和它共用一个灵魂。叫我引路者就好。」',
   psychic: '「小赛尔，帮我打败它！」梵拉的声音从背后传来。原魂兽身边，另一个梵拉也开了口。「快走！」',
 }
 
@@ -117,6 +122,21 @@ const clues: Record<
           ],
   },
   bug: { title: '树洞魔镜', track: '留下魔镜 · 两战后复原蚀之珠', alternative: healing('碎镜疗伤'), wait: 2 },
+  shadow: {
+    title: '影月林 · 引路者',
+    track: '跟着影子去能源之潮',
+    alternative: ({ current }) =>
+      current.run.nextRage
+        ? []
+        : [
+            {
+              key: 'sever',
+              label: '斩断影线',
+              detail: '下一战初怒 +30 · 放弃追踪',
+              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+            },
+          ],
+  },
   psychic: {
     title: '超能广场 · 梵拉的请求',
     track: '进入内心世界',
@@ -134,22 +154,28 @@ const clues: Record<
         })),
   },
 }
+// LeiyiVSKaisa, 能源之潮. The guide shares the beast's soul and remembers the fight.
+function shadowReunion(run: EventContext['current']['run']) {
+  if (run.fusion?.species === kaiyi.species && activePair(run))
+    return '引路者的声音忽然变了。「凯萨……还想要我的力量吗？」凯伊脚下的两道影子挨到了一起。「雷伊，上回打完这家伙，你说往后就交给我了。」「你不也说了同样的话？」「哈！这回谁也别想先倒下！」'
+  if (findPair(run.team, kaiyi.partners))
+    return '引路者一开口，竟是影灵兽的声音。「凯萨，还记得我许给你的力量吗？」凯萨攥紧了拳头。雷伊刚要上前，凯萨却先笑了。「这次用不着你来叫醒我了，雷伊。一起上！」'
+}
+
 function clue(region: string, def: (typeof clues)[string]): RoadEvent {
   return {
     id: 'trace-' + region,
+    invitationText: region === 'shadow' ? shadowReunion : undefined,
     once: 'trace-' + region,
     contracts: true,
-    trial: { region, hint: hints[region], wait: def.wait },
+    trial: {
+      region,
+      hint: hints[region],
+      wait: def.wait,
+      previousInvite: region === 'shadow' ? 'invasion' : undefined,
+    },
     offer(ctx) {
-      const plan = ctx.current.run.trialPlan
-      const scheduled = plan?.id === 'trace-' + region && plan.at === ctx.current.run.wins
-      if (
-        (ctx.chapter < firstTrialChapter && !scheduled) ||
-        ctx.camp ||
-        !ctx.current.run.contracts ||
-        ctx.region !== region
-      )
-        return
+      if (ctx.chapter < firstTrialChapter || ctx.camp || !ctx.current.run.contracts || ctx.region !== region) return
       const site = ctx.world.region(region).trial
       if (!site) return
       const { run } = ctx.current
@@ -158,12 +184,12 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const choices = def.alternative(ctx)
       const name = ctx.world.name(site.species)
       const warning = guardianWarning(site.species)
-      const detail = [site.location, warning, '全队倒下则结束远征', '胜利后全队复活并回满体力，可招募' + name]
-        .filter(Boolean)
-        .join(' · ')
+      const danger = '全队倒下则结束远征'
+      const detail = [warning, danger].filter(Boolean).join(' · ')
+      const notice = (battle: number) => '第 ' + (battle + 1) + ' 战前可谢绝 · ' + danger
       const stage: Stage = {
         at,
-        title: name + '的试炼',
+        title: region === 'shadow' ? '影灵兽的试炼' : name + '的试炼',
         detail: arrivals[region],
         acceptDetail: detail,
         location: site.location,
@@ -175,7 +201,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       const track: EventOption = {
         key: 'track',
         label: def.track,
-        detail: '第 ' + (at + 1) + ' 战前可谢绝 · ' + detail,
+        detail: notice(at),
         contract: { stages: [stage] },
         apply: c => (def.price ? { ...c, run: { ...c.run, nextRageCost: def.price } } : c),
       }
@@ -183,21 +209,19 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         track.detail += ' · 吉吉侦察本区'
         track.apply = c => scout(c, ctx.chapter)
       }
-      let text = detail
+      let text = hints[region]
       const decline: EventOption = { key: 'decline', label: '谢绝', apply: c => c }
       const wounded = run.team.filter(m => m.hp < 1).sort((a, b) => a.hp - b.hp)[0]
       if (region === 'grass') {
         text =
           '「哟呵呵呵！替我站了这么多回岗，今天就把主人留下的半册日志交给你。」夹页上画着一条近路，背面密密麻麻全是巡逻记号。'
-        text += '\n' + detail
         track.label = '沿近路去祭台'
-        track.detail = '第 ' + (at + 1) + ' 战前可谢绝'
         const later = ctx.openSlots.find(n => n > at)
         if (later !== undefined && (run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
           choices.push({
             key: 'patrol',
             label: '先走巡逻线',
-            detail: '侦察本区剩余野生遭遇 · 第 ' + (later + 1) + ' 战前可谢绝',
+            detail: '侦察本区 · ' + notice(later),
             contract: { stages: [{ ...stage, at: later }] },
             apply: c => scout(c, ctx.chapter),
           })
@@ -216,13 +240,13 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 {
                   key: 'ash',
                   label: '等炉火熄灭，沿灰烬走',
-                  detail: '不扣初怒 · 第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+                  detail: '不扣初怒 · ' + notice(later),
                   contract: { stages: [{ ...stage, at: later }] },
                   apply: c => c,
                 },
                 decline,
               ],
-              '可延后试炼，保留初怒' + (choices.length ? ' · 放弃本次改造' : ''),
+              choices.length ? '放弃本次改造' : undefined,
             ),
           )
       }
@@ -247,7 +271,6 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 ...choices,
                 decline,
               ],
-              '可借顺风立即挑战',
             ),
           )
       }
@@ -282,7 +305,6 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 '回应熟悉的招式声',
                 '门后传来练招的声音。「这段记忆不是我的。」梵拉让开一步。「是你的伙伴把它带进来的。」',
                 [...memories, track, decline],
-                '下一战初怒 −15 · 可同时回忆和预约试炼',
               ),
             )
         }
@@ -324,7 +346,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             ...track,
             key: 'late',
             label: '跟下一班驼队',
-            detail: '第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            detail: notice(later),
             contract: { stages: [{ ...stage, at: later }] },
           }
           choices.push(
@@ -333,7 +355,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
               '查阅驼队班次',
               '「头班驼队走得急。没准备好就等下一班。」',
               [track, delay, decline],
-              '可延后至第 ' + (later + 1) + ' 战' + (choices.length ? ' · 放弃改造' : ''),
+              choices.length ? '放弃本次改造' : undefined,
             ),
           )
         }
@@ -353,6 +375,16 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             },
           })
       }
+      if (region === 'shadow') {
+        text = '「怎么不走了？」你的影子回过头。一枚细小的倒钩从它脚下浮了出来。林子深处传来潮声。'
+      }
+      if (region === 'shadow' && run.fusion?.species === kaiyi.species && activePair(run)) {
+        text = '凯伊停在林边，地上却映出两道影子。倒钩刚碰上其中一道，另一道就沿着影线追向了能源之潮。'
+        track.label = '雷鸣炎破斩 · 斩断影钩并追踪'
+        track.detail = (run.nextRage ? '保留初怒加成' : '下一战初怒 +30') + ' · ' + notice(at)
+        track.apply = c => ({ ...c, run: { ...c.run, nextRage: 30 } })
+        choices.length = 0
+      }
       if (region === 'wind') {
         text = '时间的齿轮咬住空间的轮轴，雷达上的光点停了。钥匙在屏幕上转了半圈，整条流离街都眨了一下眼。'
       }
@@ -364,7 +396,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             ...track,
             key: 'reflect',
             label: '把镜面对准队伍，借出倒影',
-            detail: '下一战首发速度 +1 级 · 延后至第 ' + (later + 1) + ' 战前可谢绝 · ' + detail,
+            detail: '下一战首发速度 +1 级 · ' + notice(later),
             contract: {
               stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' }],
             },
@@ -428,8 +460,7 @@ const purgatory: RoadEvent = {
     const stop = schedule(world, run, run.path!)[0]
     const recruit = world.form(site.species, stop.level)
     const title = world.name(site.species)
-    const detail =
-      site.location + ' · ' + sinWarnings[site.location] + ' · 胜利招募 ' + world.name(recruit) + ' Lv.' + stop.level
+    const detail = site.location + ' · ' + sinWarnings[site.location]
     const stage: Stage = {
       at: run.wins,
       title,
@@ -445,7 +476,7 @@ const purgatory: RoadEvent = {
           {
             key: 'box',
             label: '打开暗黑魔盒',
-            detail: '本战迎战' + world.name(dark.species) + ' · 胜利获得普通扭蛋券',
+            detail: '立即对战',
             apply: c => c,
             contract: {
               stages: [
@@ -453,7 +484,7 @@ const purgatory: RoadEvent = {
                   at: run.wins,
                   title: '暗黑魔盒',
                   location: '地下黑市',
-                  detail: '胜利获得普通扭蛋券',
+                  detail: '暗黑魔盒',
                   roster: [dark.species],
                 },
               ],
@@ -487,7 +518,7 @@ const keeper: RoadEvent = {
     if (!sites.length) return
     const site = sites[rng.nextInt(0, sites.length - 1)]
     const name = world.name(site.species)
-    const detail = site.location + ' · 胜利招募' + name
+    const detail = site.location
     return {
       title: '能源之树的邀约',
       speaker: site.species,

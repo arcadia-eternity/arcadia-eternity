@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createSingleProcessApp } from '../../server/src/runtime/app'
 import { createNpmFixture } from '../../server/test/fixtures/npm'
+import { expectProductionRequests } from './helpers/production-requests'
 
 test.skip(process.env.PLAYWRIGHT_SWF_BATTLE !== '1', 'Requires the built paired website and live original SWF endpoint')
 const originalUrls = [1, 2].map(number => `https://seer2-pet-resource.yuuinih.com/public/fight/${number}.swf`)
@@ -63,14 +64,14 @@ async function formTeam(page: Page, species: string) {
   await page.getByRole('link', { name: '编辑队伍', exact: true }).click()
   await expect(page.getByRole('heading', { name: '队伍编辑器', exact: true })).toBeVisible()
   await page.getByRole('button', { name: '添加精灵', exact: true }).click()
-  const selector = page.locator('.el-select').first()
+  const selector = page.locator('[data-team-field="species"]')
   await selector.click()
   await selector.locator('input[role=combobox]').fill(species)
   await page.getByRole('option', { name: new RegExp(species) }).click()
+  await page.getByRole('button', { name: '确认更换种族' }).click()
   await expect(page.getByPlaceholder('输入精灵名称')).toHaveValue(species)
-  await page.getByRole('button', { name: '保存', exact: true }).click()
-  await page.getByRole('link', { name: '返回房间', exact: true }).click()
-  await page.getByTestId('room-team-selector').getByTestId('team-option-0').click()
+  await page.getByRole('button', { name: '用于本场', exact: true }).click()
+  await expect(page).toHaveURL(/\/room\//)
 }
 async function expectOriginalPlayers(page: Page) {
   await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0, { timeout: 45000 })
@@ -89,7 +90,7 @@ test('two production clients play original SWFs through a real battle, refresh, 
   browser,
 }, testInfo) => {
   const root = fileURLToPath(new URL('../../../', import.meta.url))
-  const fixture = await createNpmFixture({ presentation: true, remoteUrl: originalUrls[0] })
+  const fixture = await createNpmFixture({ presentation: true, includeCatalog: true, remoteUrl: originalUrls[0] })
   const app = createSingleProcessApp({ host: '127.0.0.1', port: 0, webRoot: resolve(root, 'dist/web') })
   const contexts = await Promise.all([browser.newContext(), browser.newContext()])
   let pages: Page[] = []
@@ -98,21 +99,24 @@ test('two production clients play original SWFs through a real battle, refresh, 
     const content = JSON.parse(await readFile(contentPath, 'utf8'))
     content.data.species[0].baseStats.hp = 30
     content.data.species[0].name = '原作一号'
-    content.data.species[0].presentation.battle.source = originalUrls[0]
     const second = structuredClone(content.data.species[0])
     second.id = 'pet-two'
     second.num = 2
     second.name = '原作二号'
-    second.presentation.battle.source = originalUrls[1]
     content.data.species.push(second)
     content.data.skills[0].power = 60
     content.data.skills[0].name = '原作冲击'
     await writeFile(contentPath, JSON.stringify(content))
     const presentationPath = join(fixture.installedDirectory, 'dist/presentation.json')
     const presentation = JSON.parse(await readFile(presentationPath, 'utf8'))
+    const binding = structuredClone(presentation.bindings[0])
+    binding.id = 'pet-two-display'
+    binding.target.id = second.id
+    binding.battle.source = 'animation-two'
+    presentation.bindings.push(binding)
     presentation.resources.push({
       kind: 'http',
-      id: originalUrls[1],
+      id: binding.battle.source,
       source: originalUrls[1],
       mime: 'application/x-shockwave-flash',
     })
@@ -141,12 +145,11 @@ test('two production clients play original SWFs through a real battle, refresh, 
     await observeClient(host, origin, 'Host')
     await observeClient(guest, origin, 'Guest')
     await host.getByTestId('create-private-room-button').click()
-    const timer = host.getByRole('dialog').getByRole('switch').first()
-    if ((await timer.getAttribute('aria-checked')) === 'true') await timer.click()
+    await expect(host.getByRole('dialog').getByRole('radio', { name: '服务器对战' })).toBeChecked()
     await host.getByTestId('room-environment-select').click()
-    await host.getByRole('option', { name: '@arcadia-example/slow 1.0.0', exact: true }).click()
+    await host.getByRole('option', { name: /@arcadia-example\/slow 1\.0\.0/ }).click()
     await host.getByTestId('confirm-create-private-room-button').click()
-    await expect(host).toHaveURL(/\/room\/[A-Za-z0-9]+/, { timeout: 30000 })
+    await expect(host).toHaveURL(/\/room\/[A-Z0-9_-]{6}$/, { timeout: 30000 })
     await guest.goto(host.url())
     for (const page of pages) await expect(page.getByText('玩家 (2/2)')).toBeVisible()
     await formTeam(host, '原作一号')
@@ -215,7 +218,7 @@ test('two production clients play original SWFs through a real battle, refresh, 
     )
     for (const event of finalPlayback[0].filter(event => event.type === 'ready'))
       expect(disposal.some(command => command.instance === event.instance)).toBe(true)
-    expect(requests.some(url => /\/src\/|\/node_modules\/|\.tgz(?:[?#]|$)|\.ts(?:[?#]|$)/.test(url))).toBe(false)
+    await expectProductionRequests(root, origin, requests)
     for (const source of originalUrls)
       expect(
         mediaResponses.filter(response => response.url === source && response.status === 200).length,

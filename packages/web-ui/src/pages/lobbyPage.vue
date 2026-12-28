@@ -85,7 +85,10 @@
       </a>
     </nav>
 
-    <footer class="mb-6 text-sm text-gray-600">QQ 群 805146068</footer>
+    <footer class="mb-6 flex flex-wrap items-center justify-center gap-x-4 text-sm text-gray-600">
+      QQ 群 805146068
+      <SupportButton />
+    </footer>
 
     <!-- 创建房间对话框 -->
     <el-dialog v-model="showCreateRoomDialog" title="创建私人房间" destroy-on-close width="min(500px, 92vw)">
@@ -101,7 +104,7 @@
               :disabled="switchingServer || privateRoomStore.isLoading"
               class="w-full"
               aria-label="选择对战环境"
-              :placeholder="environmentsLoading ? '正在加载环境' : '暂无可用环境'"
+              :placeholder="environmentsLoading ? '正在加载环境' : '选择对战环境'"
               data-testid="room-environment-select"
             >
               <el-option v-if="useServerDefault" label="服务器默认环境" :value="serverDefault" />
@@ -165,6 +168,7 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import ServerConnection from '@/features/servers/ServerConnection.vue'
 import MatchmakingPanel from '@/components/MatchmakingPanel.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'
@@ -265,7 +269,8 @@ type RoomEnvironmentEntry = EnvironmentLocation & { isDefault?: boolean; publish
 const published = computed(() =>
   availableEnvironments.value.map(env => ({
     id: env.id,
-    name: roomEnvironmentLabel(env),
+    name:
+      env.rules?.mechanics?.format === 'doubles' ? `${roomEnvironmentLabel(env)} · 双打` : roomEnvironmentLabel(env),
     environmentVersion: env.environmentVersion,
     source: '服务器',
     published: true,

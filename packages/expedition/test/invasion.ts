@@ -100,6 +100,8 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
   )
   const route = { ...content, events: content.events.filter(e => e.id === 'invasion') }
   assert.equal(route.events.length, 1)
+  // Generate pre-trial saves, then restore them with the current event registry.
+  const legacy = { ...content, events: [invasion] }
   const reached = new Set<string>()
   for (let n = 0; n < 128 && reached.size < 2; n++) {
     const c = launch(route, profile, 'energy-tree-' + n, starters)
@@ -112,9 +114,10 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       c.run.wins = i
       const available = openSlots(world, c.run)
       if (available[0] !== i || !available.some(at => at >= i + 2)) continue
-      const actions = roadWindow(route, c)
+      const actions = roadWindow(legacy, c)
       if (actions.event?.id !== 'invasion') continue
-      const inspect = roadWindow(route, c)
+      assert(!roadWindow(route, c).event)
+      const inspect = roadWindow(legacy, c)
       inspect.actions.execute(inspect.choose('hooks'))
       const page = restored(route, inspect.actions.checkpoint.state)
       assert.equal(page.run.wins, i)
@@ -124,7 +127,7 @@ export async function verifyInvasion(content: ExpeditionContent, host: SandboxCo
       assert.equal(severed.run.contract?.stages.length, 1)
       assert.equal(severed.run.nextRage, 30)
       assert.equal(severed.run.phase.kind, 'battle')
-      const refusal = roadWindow(route, c)
+      const refusal = roadWindow(legacy, c)
       refusal.actions.execute(refusal.choose('pass'))
       const safe = restored(route, refusal.actions.checkpoint.state)
       assert(!safe.run.contract)

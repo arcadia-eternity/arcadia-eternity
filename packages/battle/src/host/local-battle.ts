@@ -98,6 +98,8 @@ export class LocalBattleSystem implements IBattleSystem {
     private readonly content: NativeBattleContent,
     options: NativeBattleHostOptions = {},
   ) {
+    if (battle.format === 'doubles' && options.teamSelection?.enabled)
+      throw new Error('Doubles requires two preselected starters')
     this.options = structuredClone(options)
     this.preparation = this.createPreparation(battle)
     this.reconnect = new ReconnectGrace(player => {
@@ -330,10 +332,12 @@ export class LocalBattleSystem implements IBattleSystem {
       status: battle.status,
       phase: battle.currentPhase,
       turn: battle.currentTurn,
+      ...(battle.format === 'doubles' && { format: battle.format }),
       allowFaintSwitch: battle.allowFaintSwitch,
       ...(battle.multiplicativeDamageBonuses && { multiplicativeDamageBonuses: true }),
       ...(battle.selfStatusUsesOpponentEvasion && { selfStatusUsesOpponentEvasion: true }),
       ...(battle.baseEvasion && { baseEvasion: battle.baseEvasion }),
+      ...(battle.dualElements && { dualElements: true }),
       ...(battle.combineMultihitPower && { combineMultihitPower: true }),
       ...(battle.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
       showHidden: battle.showHidden,
@@ -344,6 +348,7 @@ export class LocalBattleSystem implements IBattleSystem {
       reconnect: saved.reconnect,
       players: [battle.playerA, battle.playerB].map((player, index) => ({
         ...(controllers[index] && { controller: controllers[index] }),
+        ...(player.doubles?.ally && { alliedPet: player.team.indexOf(player.doubles.ally) }),
         name: player.name,
         rage: player.currentRage,
         active: player.team.indexOf(player.activePet),
@@ -410,6 +415,11 @@ export class LocalBattleSystem implements IBattleSystem {
     const restored = this.content.restore(payload.battle)
     const previous = this.battle
     try {
+      if (
+        previous.playerA.doubles?.ally?.id !== restored.playerA.doubles?.ally?.id ||
+        previous.playerB.doubles?.ally?.id !== restored.playerB.doubles?.ally?.id
+      )
+        throw new Error('Mismatched allied pet')
       for (const pet of [...restored.playerA.team, ...restored.playerB.team]) {
         const id = payload.appearances?.[pet.id]
         if (typeof id === 'string' && id.length <= 257 && skinIdPattern.test(id)) assignSkin(pet, id)

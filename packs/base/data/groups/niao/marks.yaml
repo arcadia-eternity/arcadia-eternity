@@ -11,7 +11,7 @@
     maxStacks: 1
     stackable: true
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_xukongdun
   effect:
     - effect_mark_block_exceptional_during_initiative_window
@@ -22,7 +22,7 @@
     maxStacks: 1
     stackable: true
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_guibu
   effect:
     - effect_mark_raise_evasion_30_during_counting_round
@@ -59,7 +59,7 @@
     maxStacks: 1
     stackable: true
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_ability_chuqiao
   config:
     persistent: true

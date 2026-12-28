@@ -12,6 +12,7 @@ import type { Battle, BattleActionRecord } from './battle'
 import { SynchronousPhase } from './phase/base'
 import { executeSelection } from './phase/battleActions'
 import { sameSelection, type Player } from './player'
+import { chooseAllyAction } from './controller'
 
 interface Decision {
   window: ActionWindow<PlayerSelection>
@@ -99,16 +100,36 @@ export class BattleDecisions {
 
   clearSelections() {
     const { battle } = this
-    battle.playerA.selection = null
-    battle.playerB.selection = null
+    for (const player of [battle.playerA, battle.playerB]) {
+      player.selection = null
+      if (player.doubles) player.doubles.firstSelection = undefined
+    }
 
     battle.timerManager.handlePlayerSelectionChange(battle.playerA.id, false)
     battle.timerManager.handlePlayerSelectionChange(battle.playerB.id, false)
   }
 
+  private allyPending(player: Player): boolean {
+    return (
+      !!player.doubles?.ally &&
+      !player.selection &&
+      this.battle.currentPhase === BattlePhase.SelectionPhase &&
+      player.selectionPet === player.doubles.ally
+    )
+  }
+
+  // Front order changes after each attack. Fill the allied slot either before the
+  // prompt or immediately after the human's choice, never opening it to input.
+  collectAllyAction(player: Player) {
+    if (!this.allyPending(player)) return
+    if (player.battle !== this.battle || !this.active?.window.submit(chooseAllyAction(player)))
+      throw new Error('Allied selection rejected')
+    if (player.selection) this.battle.timerManager.handlePlayerSelectionChange(player.id, true)
+  }
+
   private canChoose(player: Player): boolean {
     const { battle } = this
-    if (player.selection) return false
+    if (player.selection || this.allyPending(player)) return false
     if (battle.switchSkillOptions) return true
     return (
       !battle.simultaneousSwitchSkills || battle.currentPhase !== BattlePhase.SwitchPhase || !!battle.lockedSwitchSkills
@@ -133,7 +154,10 @@ export class BattleDecisions {
     if (this.active && !this.active.window.isOpen) return
     if (battle.status !== BattleStatus.OnBattle) return
     if (battle.currentPhase !== BattlePhase.SelectionPhase && battle.currentPhase !== BattlePhase.SwitchPhase) return
-    const committed = Number(!!battle.playerA.selection) + Number(!!battle.playerB.selection)
+    const committed = [battle.playerA, battle.playerB].reduce(
+      (count, player) => count + Number(!!player.selection) + Number(!!player.doubles?.firstSelection),
+      0,
+    )
     return `${battle.currentTurn}/${battle.currentPhase}/${this.log.length - committed}`
   }
 
@@ -151,7 +175,11 @@ export class BattleDecisions {
       this.active ??
       this.open(battle.currentPhase === BattlePhase.SwitchPhase ? battle.switchDecisionPlayers() : undefined)
     const accepted = decision.window.submit(choice)
-    if (accepted && choice.type !== 'surrender') battle.timerManager.handlePlayerSelectionChange(choice.player, true)
+    if (accepted && choice.type !== 'surrender') {
+      const player = battle.getPlayerByID(choice.player)
+      if (player.selection) battle.timerManager.handlePlayerSelectionChange(choice.player, true)
+      else if (player.doubles?.ally) this.collectAllyAction(player)
+    }
     return accepted
   }
 
@@ -183,7 +211,16 @@ export class BattleDecisions {
     const player = this.battle.getPlayerByID(choice.player)
     // A surrender emits BattleEnd synchronously; listeners must already see the input.
     if (choice.type === 'surrender') this.recordSelection(choice)
-    executeSelection(player, choice)
+    // Team actions lock the seat immediately. Otherwise collect both slots in front-to-rear order.
+    if (
+      player.doubles &&
+      !player.doubles.firstSelection &&
+      player.decisionPets.length === 2 &&
+      choice.type !== 'action' &&
+      choice.type !== 'surrender'
+    )
+      player.doubles.firstSelection = { ...choice }
+    else executeSelection(player, choice)
     if (choice.type !== 'surrender') this.recordSelection(choice)
     return true
   }
@@ -191,6 +228,7 @@ export class BattleDecisions {
   replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
     this.battle.assertRunning()
     if (
+      player.doubles ||
       !player.controller ||
       player.battle !== this.battle ||
       !player.selection ||

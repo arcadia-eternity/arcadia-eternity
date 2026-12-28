@@ -11,6 +11,7 @@ const pins = lock.packages
 const base = '@arcadia-eternity/data-pack-base'
 const archives: Record<string, () => Promise<{ default: string }>> = {
   'expedition-phantom': () => import('./shipped/expedition-phantom.tgz'),
+  'phantom-knights-community': () => import('./shipped/phantom-knights.tgz'),
   'joseph-community': () => import('./shipped/joseph.tgz'),
   'northern-spirit-beasts-community': () => import('./shipped/northern-spirit-beasts.tgz'),
   'southern-soul-beasts-community': () => import('./shipped/southern-soul-beasts.tgz'),
@@ -176,6 +177,31 @@ export async function matchesShippedRecipe(document: { packages: Record<string, 
 
 type BundledPin = { name: string; version: string; integrity: string; namespace: string; resolved: string }
 
+async function verifiedArchive(pin: BundledPin, load: (namespace: string) => Promise<Uint8Array>) {
+  const encoded = bundled.additional[pin.integrity]
+  const bytes =
+    downloaded.get(pin.integrity) ??
+    (typeof encoded === 'string' ? Uint8Array.from(atob(encoded), c => c.charCodeAt(0)) : await load(pin.namespace))
+  if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)
+    throw Error('SHIPPED_INTEGRITY_MISMATCH: ' + pin.name)
+  return bytes
+}
+
+/** Return only the original archives selected by this npm lock. Never resolve a new release. */
+export function readShippedArchives(
+  packages: Record<string, { version?: string; resolved?: string; integrity?: string }>,
+) {
+  const selected = new Map<string, BundledPin>()
+  for (const { packages: pins } of approved) {
+    for (const pin of pins) {
+      const entry = packages['node_modules/' + pin.name]
+      if (entry?.version === pin.version && entry.resolved === pin.resolved && entry.integrity === pin.integrity)
+        selected.set(pin.integrity, pin)
+    }
+  }
+  return Promise.all([...selected.values()].map(pin => verifiedArchive(pin, embeddedArchive)))
+}
+
 // The web build supplies local asset bytes. Node and bundled CLIs keep their
 // embedded archives. Both paths verify the exact same pins before unpacking.
 export function createBundledPackReader(load: (namespace: string) => Promise<Uint8Array>) {
@@ -187,14 +213,7 @@ export function createBundledPackReader(load: (namespace: string) => Promise<Uin
   async function readBundledPacks<T extends BundledPin>(packs: readonly T[]) {
     return Promise.all(
       packs.map(async pin => {
-        const encoded = bundled.additional[pin.integrity]
-        const bytes =
-          downloaded.get(pin.integrity) ??
-          (typeof encoded === 'string'
-            ? Uint8Array.from(atob(encoded), c => c.charCodeAt(0))
-            : await load(pin.namespace))
-        if ('sha512-' + btoa(String.fromCharCode(...sha512(bytes))) !== pin.integrity)
-          throw Error('SHIPPED_INTEGRITY_MISMATCH: ' + pin.name)
+        const bytes = await verifiedArchive(pin, load)
         const files = new Map<string, Uint8Array>()
         for (const { header, data } of await unpackTar(gunzipSync(bytes), { strict: true })) {
           const path = header.name.slice('package/'.length)

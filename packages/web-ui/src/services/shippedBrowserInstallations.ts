@@ -8,7 +8,6 @@ import semver from 'semver'
 import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } from './preparedWebEnvironment'
 import { readWebInstallation, readWebBase, usesWebInstallation } from './webInstallation'
 import {
-  browserDirectPackages,
   isExternalBrowserEnvironment,
   type BrowserEnvironmentInfo,
   type BrowserEnvironmentMaterial,
@@ -40,7 +39,7 @@ export function newerShippedRecipe(
     })
   )
     return
-  const direct = browserDirectPackages(info)
+  const direct = info.direct
   const extras = info.packages.filter(pkg => pkg.name !== installed.name && pkg.name !== baseName)
   if (
     direct.length !== 1 ||

@@ -8,6 +8,7 @@ import {
   targets,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { rageCap } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
@@ -87,10 +88,10 @@ export class HealingAndPoisonThresholdEffects {
         actions.sequence(healQuarter, extendRecovery),
       ),
       effect_skill_add_damage_equal_to_opponent_current_rage: skillDamageBonus(
-        targets.opponentPlayer.first().map(player => player.currentRage),
+        contexts.damage.first().map(hit => hit.target.currentRage),
       ),
       effect_skill_add_damage_equal_to_opponent_missing_rage: skillDamageBonus(
-        targets.opponentPlayer.first().map(player => player.maxRage - player.currentRage),
+        contexts.damage.first().map(hit => rageCap(hit.target) - hit.target.currentRage),
       ),
       effect_skill_add_mark_self_round_accuracy_bonus_20_on_hit: markOnHit(targets.ownerPet, accuracy),
       effect_mark_add_skill_accuracy_20: afterSkillCheck(contexts.skillUse.apply(ops.addAccuracy(20))),

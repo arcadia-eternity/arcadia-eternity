@@ -52,9 +52,10 @@ export const advancedGems: readonly SkillGem[] = [
   {
     id: 'breakthrough',
     name: '破势',
-    detail: '抢先命中时削弱目标最高的正能力等级 1 级',
+    detail: '本回合最先出招时，首次命中先削减目标最高的一项强化 1 级，再造成伤害',
     rarity: 'rare',
-    accepts: s => attack(s) && (s.priority ?? 0) > 0,
+    accepts: attack,
+    socketWhen: s => (s.priority ?? 0) > 0,
     effects: gemEffect<At.BeforeHit>('breakthrough', binding => ({
       triggers: [At.BeforeHit],
       when: conditions.all(bound(binding), conditions.firstSkillThisTurn),
@@ -77,7 +78,7 @@ export const advancedGems: readonly SkillGem[] = [
   {
     id: 'spark',
     name: '火种',
-    detail: '每段命中有 15% 概率烧伤，已有烧伤不刷新',
+    detail: '每段命中有 15% 概率使目标烧伤。火系免疫，已有烧伤不刷新',
     rarity: 'rare',
     accepts: multi,
     offerWhen: canAmplify,
@@ -95,9 +96,10 @@ export const advancedGems: readonly SkillGem[] = [
   {
     id: 'overload',
     name: '过载',
-    detail: '威力翻倍，每战只能出招一次',
+    detail: '威力 +100%。本招每战限用一次，落空也计次',
     rarity: 'legendary',
-    accepts: s => attack(s) && !s.priority && !multi(s),
+    accepts: s => attack(s) && !multi(s),
+    socketWhen: s => !s.priority,
     offerWhen: noBurst,
     exclusive: 'initiative',
     adjustments: [{ attribute: 'power', mode: 'percent', value: 100 }],
@@ -125,7 +127,7 @@ export const advancedGems: readonly SkillGem[] = [
   {
     id: 'echo',
     name: '回响',
-    detail: '每战首次主动命中且双方仍在场时，免怒再用一次',
+    detail: '主动命中后，若双方仍在场且本招未触发追击，对原目标免怒再用一次。每战限一次',
     rarity: 'legendary',
     accepts: attack,
     offerWhen: repeatable,

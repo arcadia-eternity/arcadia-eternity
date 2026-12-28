@@ -1,5 +1,6 @@
+import { trainingLimits, type StatType } from '@arcadia-eternity/const'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
-import type { Journey, Run } from '../run/state'
+import type { Journey, Member, Run } from '../run/state'
 import { loadout } from '../world/roster'
 import { schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -14,6 +15,23 @@ export function scout(c: Journey, chapter: number): Journey {
 export function page(key: string, label: string, text: string, options: EventOption[], detail?: string): EventOption {
   return { key, label, detail, next: { text, options }, apply: c => c }
 }
+export const back: EventOption = { key: 'back', label: '返回', returnToRoot: true, apply: c => c }
+
+export function train(member: Member, stat: StatType, amount: number) {
+  const room = trainingLimits.effortTotal - Object.values(member.evs).reduce((sum, n) => sum + n, 0)
+  const gain = Math.min(amount, room, trainingLimits.effort - member.evs[stat])
+  if (gain <= 0) return
+  return {
+    gain,
+    effort: { member: member.id, gains: { [stat]: gain } },
+    apply(c: Journey) {
+      const team = c.run.team.map(m =>
+        m.id === member.id ? { ...m, evs: { ...m.evs, [stat]: m.evs[stat] + gain } } : m,
+      )
+      return { ...c, run: { ...c.run, team } }
+    },
+  }
+}
 
 export function contest(ctx: EventContext, id: string, place: string, guest: EventOption) {
   const {
@@ -27,7 +45,6 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
     if (!openSlots.length || (!medal && !invite)) return option
     return {
       ...option,
-      detail: [option.detail, medal ? '冠军奖章' : '', '决赛邀请'].filter(Boolean).join(' · '),
       apply: c => (medal ? note(option.apply(c), 'medal-' + id) : option.apply(c)),
       contract: {
         stages: [
@@ -39,11 +56,10 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
             roster: ['pet_fennisidi'],
             recruit: 'pet_fenni',
             objective: { kind: 'limit', turns: 10 },
-            detail:
-              (medal
-                ? '芬尼斯蒂把奖章翻到背面。「现在，裁判就看不见你得过几次第一了。请。」'
-                : '芬尼斯蒂收起双翼。「你似乎比冠军还忙。留一场给我，如何？」') +
-              '10 回合内取胜招募芬尼，谢绝保留分赛奖励。',
+            detail: medal
+              ? '芬尼斯蒂把奖章翻到背面。「现在，裁判就看不见你得过几次第一了。请。」'
+              : '芬尼斯蒂收起双翼。「你似乎比冠军还忙。留一场给我，如何？」',
+            acceptDetail: '10 回合内取胜',
           },
         ],
       },
@@ -75,7 +91,6 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
           ? '哨声刚响，秤杆就翘上了天。瑞克克忙着解绳子，头也没抬。「第一？你快帮我拧一下瓶盖！」'
           : '鱼尾拍破了网底。瑞克克倒出瓶子里的水，一张扭蛋券粘在了你的手背上。',
         [result],
-        '50% 冠军奖章与决赛邀请 · 50% 普通扭蛋券',
       ),
     )
     if (knows(run, 'buoy-knot'))
@@ -85,26 +100,29 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
     text =
       '两支队伍把旗子插进了同一个花盆。碧芙莱收了屏。「又要我保佑哪边赢呀？」两队的花环各缺半圈，拼在一起倒正合适。'
     options.push(
-      page(
-        'weave',
-        '摘下旗子，合编花环',
-        '碧芙莱挑出一朵歪了的花，重新别好。「这回站近点儿。你们两边都得看得见。」',
-        [finalist({ key: 'share', label: '两队一起领奖', apply: c => c })],
-        '合队夺冠 · 决赛邀请',
-      ),
+      page('weave', '摘下旗子，合编花环', '碧芙莱挑出一朵歪了的花，重新别好。「这回站近点儿。你们两边都得看得见。」', [
+        finalist({ key: 'share', label: '两队一起领奖', apply: c => c }),
+      ]),
     )
     const fruit = rewards.findItem('training.10')
     if (fruit) {
-      const attrs = ['atk', 'spa']
-      const member = run.team.find(m => attrs.every(stat => fruit.targets(run).includes(m.id + '/' + stat)))
-      if (member)
+      const attrs = ['atk', 'spa'] as const
+      const targets = new Set(fruit.targets(run))
+      for (const [index, member] of run.team.entries()) {
+        if (!attrs.every(stat => targets.has(member.id + '/' + stat))) continue
+        // Both fruits use the same effort budget. Apply them in order for the preview too.
+        const apply = (c: Journey) =>
+          attrs.reduce((s, stat) => fruit.apply(s, member.id + '/' + stat, rewards.benefits(s.run)), c)
+        const after = apply(ctx.current).run.team[index].evs
         options.push({
-          key: 'solo',
+          key: 'solo-' + member.id,
           label: '单独交花参评',
-          detail: member.name + ' · 物攻、特攻各一份初级学习力果实',
+          detail: '物攻、特攻各一份初级学习力果实',
           rewardId: fruit.id,
-          apply: c => attrs.reduce((s, stat) => fruit.apply(s, member.id + '/' + stat, rewards.benefits(s.run)), c),
+          effort: { member: member.id, gains: { atk: after.atk - member.evs.atk, spa: after.spa - member.evs.spa } },
+          apply,
         })
+      }
     }
   } else {
     speaker = 'pet_loulansi'
@@ -176,7 +194,7 @@ export const stoneDoor: RoadEvent = {
           {
             key: 'guide-' + i,
             label: '把第三件留给吉吉',
-            detail: '获得' + item.title + ' · 侦察本区并记下向导人情',
+            detail: '获得' + item.title + ' · 侦察本区',
             apply: c => scout(note(take(c), 'guide-favor'), chapter),
           },
           {
@@ -213,10 +231,6 @@ export const stoneDoor: RoadEvent = {
           '趁它弯腰，引到门前',
           '宝石隔着肚皮连成一线，石门开了。吉吉导游：「一人一半。说好的，你先挑！」',
           split,
-          loot
-            .slice(0, 2)
-            .map(r => r.title)
-            .join(' / ') + ' · 二选一',
         ),
       )
     }
@@ -228,11 +242,11 @@ export const stoneDoor: RoadEvent = {
         apply: c => scout(c, chapter),
       })
     const level = schedule(world, run, run.path!)[0].level
-    const moves = loadout(content.index, species, level, !!run.slotRules)
+    const moves = loadout(content.index, species, level)
     options.push({
       key: 'duel',
       label: '挑战砂吉塔',
-      detail: '放弃分宝 · 战中或战后可捕捉',
+      detail: '捕捉战 · 放弃分宝',
       contract: {
         stages: [
           {

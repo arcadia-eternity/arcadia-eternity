@@ -15,6 +15,7 @@ import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../
 import { modifyAppliedMark } from '../../shared/marks/mark-application'
 import { requireMark } from '../../shared/marks/mark-queries'
 import { afterSkillCheck, beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
+import { skillTargetsOpponent } from '../../shared/skills/skill-queries'
 
 const deathMark = 'mark_sishenbiaoji'
 const quickStep = 'mark_shunbu'
@@ -39,11 +40,11 @@ export class DeathMarkEffects {
       effect_emblem_extend_death_mark_until_battle_end: modifyAppliedMark(deathMark, 'duration', 'override', -1),
       effect_skill_add_35_strike_damage_against_death_mark: skillDamageBonus(35, marked),
       effect_skill_add_target_current_rage_to_strike_damage_against_death_mark: skillDamageBonus(
-        target.first().map(pet => pet.owner?.currentRage ?? 0),
+        target.first().map(pet => pet.currentRage),
         marked,
       ),
       effect_skill_add_self_current_rage_to_strike_damage_against_death_mark: skillDamageBonus(
-        targets.selfPlayer.first().map(player => player.currentRage),
+        owner.first().map(pet => pet.currentRage),
         marked,
       ),
       effect_skill_guarantee_hit_against_death_mark: afterSkillCheck(contexts.skillUse.apply(ops.setSureHit()), marked),
@@ -67,7 +68,8 @@ export class DeathMarkEffects {
         when: ctx =>
           ctx.parent.mark.owner === ctx.read(owner.first()) &&
           ctx.parent.mark.baseId === quickStep &&
-          contexts.nearestSkillUse(ctx)?.defeated === true,
+          contexts.nearestSkillUse(ctx)?.defeated === true &&
+          skillTargetsOpponent(ctx),
         apply: contexts.consumeStack.apply(ops.disableContext()),
       },
       effect_skill_deal_50_extra_damage_to_target_above_half_hp: beforeSkillHit(

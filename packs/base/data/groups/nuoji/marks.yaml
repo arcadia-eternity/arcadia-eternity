@@ -63,7 +63,7 @@
     persistent: false
     stackable: false
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_add_dongfeng_on_duration_end
 - id: mark_ability_nuoji

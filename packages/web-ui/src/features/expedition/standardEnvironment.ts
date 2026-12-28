@@ -4,7 +4,7 @@ import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { readExtensions } from './startup'
 import { standardPack } from '@arcadia-eternity/expedition'
 import { releaseMedia } from './releaseMedia'
-import purgatoryGroups from 'virtual:expedition/purgatory-groups'
+import communityGroups from 'virtual:expedition/community-groups'
 import groups from '@arcadia-eternity/data-pack-base/content-groups.json'
 import eggPools from '../../../../expedition/egg-pools.yaml?raw'
 import departureCosts from '../../../../expedition/departure-costs.yaml?raw'
@@ -58,7 +58,7 @@ export function standardSource(display: ServerEnvironmentContent, data: ContentP
     departureCosts,
     eggPools,
     baseGroups: groups,
-    purgatoryGroups,
+    communityGroups,
     markName: key => {
       const row = locale?.mark?.[key]
       return row && typeof row === 'object' && 'name' in row && typeof row.name === 'string' ? row.name : key

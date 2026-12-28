@@ -17,6 +17,7 @@ const curves = {
   growth: [85, 160, 140, 80, 45, 30],
   adventure: [45, 110, 150, 135, 90, 65],
   challenge: [20, 60, 110, 150, 150, 120],
+  finalChallenge: [0, 0, 0, 0, 0, 900],
   legend: [10, 30, 75, 120, 170, 180],
   localMeeting: [135, 75],
   localAdventure: [110, 110],

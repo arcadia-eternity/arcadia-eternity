@@ -180,6 +180,19 @@
 }
 .battle-shell.battle-portrait .battle-dock__log {
   grid-area: 1/1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.battle-portrait .battle-actor {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--battle-gold);
+  font-size: 13px;
+  font-weight: 500;
 }
 .battle-summary {
   display: block;

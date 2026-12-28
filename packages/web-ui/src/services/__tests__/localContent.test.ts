@@ -13,6 +13,8 @@ it.each([false, true])(
       name: '杯赛',
       environmentVersion: 'cup-1',
       gameplayRevision: 'game',
+      editRevision: 'edit-1',
+      direct: [],
       packages: [],
     }
     vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([entry])

@@ -1,3 +1,4 @@
+import { verifyKnights } from './verify-expedition-knights'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import assert from 'node:assert/strict'
@@ -18,7 +19,7 @@ import {
 } from '../packages/expedition/src'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
-import { exits, schedule } from '../packages/expedition/src/world/schedule'
+import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
 import { openSlots, promisedMember } from '../packages/expedition/src/world/contracts'
@@ -33,10 +34,13 @@ export function verifyInvitations(content: ExpeditionContent) {
       species = edge.to
     return species
   }
+  assert.deepEqual(world.region('shadow').trial, {
+    species: 'expedition-phantom:pet_yinglingdehuanshi',
+    location: '能源之潮',
+  })
   const targets = new Set([
     ...world.spec.invitations.map(s => s.species),
     ...world.spec.regions.flatMap(r => (r.trial ? [r.trial.species] : [])),
-    ...content.events.filter(e => e.id === 'invasion').flatMap(e => e.recruits?.map(r => r.species) ?? []),
   ])
   const guests = new Set(content.events.find(e => e.id === 'guest-stories')?.recruits?.map(r => r.species))
   assert.equal(guests.size, 53)
@@ -120,10 +124,12 @@ export function verifyInvitations(content: ExpeditionContent) {
         guests.delete(dream)
       }
       const trialPlan = regionalTrial(content, staged.run, path)?.plan
+      if (chapter < firstTrialChapter) assert.equal(trialPlan, undefined)
       const wins = trialPlan?.at ?? openSlots(world, { ...staged.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
       const c = { ...staged, run: { ...staged.run, path: [...path], wins, trialPlan } }
       const road = roadWindow(content, c)
+      if (chapter < firstTrialChapter) assert(!road.event?.id.startsWith('trace-'))
       if (road.event?.id === 'quest-leads') {
         const title = road.event.title
         const declined = roadWindow(content, c)
@@ -135,13 +141,6 @@ export function verifyInvitations(content: ExpeditionContent) {
         withFala.profile = unlocked.profile
         leadsSeen.add(title)
         continue
-      }
-      if (chapter < 1) {
-        assert(!road.event?.id.startsWith('trace-'))
-        const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
-        const trial = world.region(region).trial
-        if (trial)
-          assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
       }
       let selected: Journey
       if (road.event?.id === 'trace-grass') {
@@ -161,6 +160,35 @@ export function verifyInvitations(content: ExpeditionContent) {
       } else {
         const e = road.event
         if (e?.id === 'guest-stories') {
+          if (e.title === '水脉守卫战' && guests.has('pet_naipu')) {
+            assert.deepEqual(
+              e.options.map(o => o.key),
+              ['guard', 'pass'],
+            )
+            road.actions.execute(road.choose('guard'))
+            const entered = restored(road.actions.checkpoint.state)
+            const { phase, visit } = entered.run
+            assert(phase.kind === 'battle' && visit)
+            assert.equal(phase.encounter.ally?.species, 'pet_naiputulong')
+            assert.equal(phase.encounter.escortTurns, 3)
+            const level = schedule(world, c.run, path)[0].level
+            assert.deepEqual(
+              phase.encounter.enemies.map(m => m.species),
+              ['pet_haikui', evolved('pet_haixiaokui', level)],
+            )
+            const victory = restored({
+              ...entered,
+              run: { ...entered.run, phase: { kind: 'road' }, visit: { ...visit, result: 'won' } },
+            })
+            const reward = roadWindow(content, victory)
+            reward.actions.execute(reward.choose('join'))
+            const joined = restored(reward.actions.checkpoint.state)
+            const partner = joined.run.team.at(-1)!
+            assert.equal(partner.species, evolved('pet_naipu', partner.level))
+            assert.equal(joined.run.wins, wins)
+            guests.delete('pet_naipu')
+            continue
+          }
           for (const { key } of e.options) {
             if (!guests.has(key)) continue
             assert(key !== 'pet_gusi' && key !== 'pet_hema')
@@ -187,7 +215,6 @@ export function verifyInvitations(content: ExpeditionContent) {
               assert.notEqual(key, 'pet_xiaoyuetu')
               const stage = result.run.contract!.stages[0]
               const opponents: Record<string, string> = {
-                pet_naipu: 'pet_naiputulong',
                 pet_haixiaokui: 'pet_haikui',
                 pet_fenfen: 'pet_geleifen',
                 pet_sasa: 'pet_saber',
@@ -242,8 +269,7 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           continue
         }
-        if (!e || !(e.id.startsWith('trace-') || ['purgatory-invitation', 'tree-keeper', 'invasion'].includes(e.id)))
-          continue
+        if (!e || !(e.id.startsWith('trace-') || ['purgatory-invitation', 'tree-keeper'].includes(e.id))) continue
         const route = routes.get(e.id)
         if (route && e.options.some(o => o.key === route[0])) {
           const alt = roadWindow(content, c)
@@ -279,7 +305,7 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           routes.delete(e.id)
         }
-        const option = e.options.find(o => ['accept', 'track', 'rescue'].includes(o.key))
+        const option = e.options.find(o => ['accept', 'track'].includes(o.key))
         assert(option)
         road.actions.execute(road.choose(option.key))
         selected = road.actions.checkpoint.state
@@ -334,7 +360,9 @@ export function verifyInvitations(content: ExpeditionContent) {
   verifySharedPurgatoryProgress(content, restored)
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
-  return new Set([...seen].map(id => content.forSpecies(id)!.id))
+  const families = verifyKnights(content, restored)
+  for (const id of seen) families.add(content.forSpecies(id)!.id)
+  return families
 }
 
 // Find both orders on legal paths, then carry the actual choice and save

@@ -4,7 +4,7 @@
 - id: mark_biansu
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_add_1_priority_except_biansutuji

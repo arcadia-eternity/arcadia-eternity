@@ -14,8 +14,24 @@ import { ownerHasMark, sourceMarkStacks } from '../../marks/mark-queries'
 import { changeDamageAmount, changeDamagePercent } from '../damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, physicalDamage, specialDamage } from '../damage-conditions'
 
+function weatherDamageBonus(...elements: string[]) {
+  return {
+    triggers: [EffectTrigger.OnBeforeCalculateDamage] as const,
+    priority: 0,
+    when: conditions.all(
+      nonEffectStrikeDamage,
+      contexts.damage.condition((_, damage) =>
+        damage.some(({ origin }) => origin.skillElement !== undefined && elements.includes(origin.skillElement)),
+      ),
+    ),
+    apply: changeDamagePercent(35),
+  }
+}
+
 export function buildMarkModifiers() {
   return defineEffects({
+    effect_mark_increase_ground_skill_damage_35_percent: weatherDamageBonus('Ground'),
+    effect_mark_increase_psychic_or_mystery_skill_damage_35_percent: weatherDamageBonus('Psychic', 'Mystery'),
     effect_mark_buxieanguang_reduce_light_damage_half: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
@@ -166,8 +182,8 @@ export function buildMarkModifiers() {
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
         const element = ctx.read(contexts.damageSkill.select(event => event.element).first())
-        const own = ctx.read(targets.ownerPet.select(pet => pet.element).first())
-        return element !== undefined && own !== undefined && element === own
+        const own = ctx.read(targets.ownerPet.first())?.elements
+        return element !== undefined && own !== undefined && own.includes(element)
       }),
       apply: changeDamagePercent(10),
     },
@@ -176,8 +192,8 @@ export function buildMarkModifiers() {
       priority: 0,
       when: conditions.all(conditions.selfUsesSkill, (ctx: EffectFrame) => {
         const element = ctx.read(contexts.damageSkill.select(event => event.element).first())
-        const own = ctx.read(targets.ownerPet.select(pet => pet.element).first())
-        return element !== undefined && own !== undefined && element === own
+        const own = ctx.read(targets.ownerPet.first())?.elements
+        return element !== undefined && own !== undefined && own.includes(element)
       }),
       apply: changeDamagePercent(20),
     },

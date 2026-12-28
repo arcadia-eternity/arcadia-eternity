@@ -1,3 +1,4 @@
+import { configureFusion } from '../run/fusion'
 import { merchantStalls } from '../rewards/market'
 import { reservation, reservedStop } from './contracts'
 import { initialEventPace } from './eventPacing'
@@ -11,11 +12,10 @@ import { id } from '../profile/eggs'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
-import { moveMember, runSchema, type Run, type Journey, type Campaign } from '../run/state'
+import { fusionSetup, moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
-import { validateRoute } from './validate'
-import { adjustMoves, slots } from './slots'
+import { equipMemberMove, slots } from './slots'
 import { encounterFor, learnable, newlyLearnedMoves } from './roster'
 
 function requiredWorld(content: ExpeditionContent) {
@@ -30,8 +30,11 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     level: spec.startLevel,
   })
   const collection = { ...journey.profile.collection }
-  for (const { family, nature, skills } of choices) {
-    collection[family] = { ...collection[family], lastStarter: { nature, skills: [...skills] } }
+  for (const { family, nature, gender, skills } of choices) {
+    collection[family] = {
+      ...collection[family],
+      lastStarter: { nature, ...(gender && { gender }), skills: [...skills] },
+    }
   }
   // Already launched saves retain their original deterministic wild loadouts.
   return {
@@ -40,9 +43,8 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
     run: {
       ...journey.run,
       wildNatures: 1 as const,
-      wildMoves: 1 as const,
+      wildDoubles: 1 as const,
       eventPace: initialEventPace(),
-      slotRules: 1 as const,
       ...(spec.revision === 'standard-route-1' && { themedTrainers: 2 as const, openingPool: 1 as const }),
       ...(content.events.some(e => e.contracts) && { contracts: 1 as const }),
     },
@@ -81,27 +83,31 @@ export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey
 export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?: string) {
   const world = requiredWorld(content)
   if (c.run.recall || c.run.phase.kind !== 'road') throw Error('Not on the road')
-  validateRoute(content, c.run)
   const bonuses = content.rewards.benefits(c.run)
   const escort = seahorseJourney(c.run)
   const contract = reservation(c.run)
   const forced = contract?.arrived && !contract.stage.optional ? reservedStop(world, c.run) : undefined
+  const bindings = new Map<string, { path: string[]; trial: ReturnType<typeof regionalTrial>; encounter: Encounter }>()
   const offers = routes(world, c.run, bonuses.mapRoutes).flatMap(path =>
     (forced ? [forced] : schedule(world, c.run, path)).map(stop => {
       const key = identity(c.run.seed, c.run.story, c.run.wins, JSON.stringify(path), JSON.stringify(stop))
       const chapter = chapterFor(c.run.wins)
       const trial = path.length > c.run.path!.length ? regionalTrial(content, c.run, path) : undefined
+      const encounter = encounterFor(content, c.run, stop)
+      bindings.set(key, { path: [...path], trial, encounter })
       const area = chapter < 6 ? world.region(path[chapter]) : undefined
       const preview = area ? schedule(world, { ...c.run, wins: breaks[chapter + 1] - 1 }, path)[0] : undefined
-      const enemy = bonuses.scan && stop.kind === 'wild' ? encounterFor(content, c.run, stop).enemies[0] : undefined
-      const best = enemy && c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
-      const scan =
-        enemy &&
-        Object.entries(enemy.ivs).map(([stat, value]) => ({
-          stat,
-          value,
-          improves: !best || value > best[stat as keyof typeof best],
-        }))
+      const scans =
+        bonuses.scan && stop.kind === 'wild'
+          ? encounter.enemies.map(enemy => {
+              const best = c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
+              return Object.entries(enemy.ivs).map(([stat, value]) => ({
+                stat,
+                value,
+                improves: !best || value > best[stat as keyof typeof best],
+              }))
+            })
+          : []
       // A scout report covers the chapter ending at the saved boundary.
       const until = c.run.scoutedUntil
       const scouted =
@@ -124,15 +130,13 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         stop,
         scouted,
         preview,
-        scan,
+        scan: scans.at(0),
+        secondScan: scans.at(1),
         scout,
         clue: clue(world, c.run, path),
         region: area?.name ?? stop.region,
       }
     }),
-  )
-  const bindings = new Map(
-    offers.map(o => [o.key, { path: [...o.path], trial: o.trial, encounter: encounterFor(content, c.run, o.stop) }]),
   )
   const proceed = defineAction(
     'road.proceed',
@@ -177,6 +181,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
         position < run.team.length && run.team.some((m, i) => m.id === key && i !== position),
     },
   )
+  const fusion = defineAction(
+    'road.fusion',
+    z.tuple([fusionSetup]),
+    (state: Journey, setup) => configureFusion(content, state, setup)!,
+    { canExecute: (state, setup) => !!configureFusion(content, state, setup) },
+  )
   const swapMoves = defineAction(
     'road.swap-moves',
     z.tuple([z.nanoid(), id, id]),
@@ -199,9 +209,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     const target = state.run.team.find(m => m.id === key)
     if (!target || !learnable(content, state, target).includes(move)) return
     if (old && !newlyLearnedMoves(state.run, target).includes(move)) return
-    const next = adjustMoves(content.index, target, old, move)
-    if (!next) return
-    return { ...state, run: { ...state.run, team: state.run.team.map(m => (m === target ? next : m)) } }
+    const run = equipMemberMove(content, state.run, target, move, old)
+    if (run) return { ...state, run }
   }
   const equip = defineAction(
     'road.equip',
@@ -230,7 +239,8 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     (next, stop) => enterBattle(next, encounterFor(content, next.run, stop)),
     forcedEvent,
   )
-  const stalls = forcedEvent || c.run.eventPage ? [] : merchantStalls(content, c)
+  // Resolve a friendly match before opening a merchant on the same stop.
+  const stalls = forcedEvent || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
@@ -261,10 +271,11 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
   )
   const actions = openActionWindow(
     { window, sequence: 0, state: c },
-    [lead, reorder, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
+    [lead, reorder, fusion, swapMoves, equip, replaceNewMove, proceed, choose, visitMerchant, cancelContract],
     state =>
       state.run.phase.kind !== 'road' ||
       !!state.run.recall ||
+      state.run.fusion !== c.run.fusion ||
       state.run.visit !== c.run.visit ||
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
@@ -281,6 +292,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     reunionPhoto: escort?.photo ?? false,
     lead,
     reorder,
+    fusion,
     swapMoves,
     equip,
     replaceNewMove,

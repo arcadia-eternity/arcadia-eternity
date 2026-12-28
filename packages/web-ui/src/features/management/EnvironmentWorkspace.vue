@@ -102,7 +102,12 @@ const emit = defineEmits<{
   navigate: [key: string, edit?: boolean]
   packageAccepted: []
   removePackage: [environment: ManagedEnvironment, name: string, cascade: boolean]
-  save: [document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string]
+  save: [
+    document: ManagedEnvironmentDocument,
+    expectedRevision: string | null,
+    copyFrom?: string,
+    copyFromRevision?: string,
+  ]
   use: [version: ManagedEnvironmentInstallation, executionPolicy?: 'server' | 'peer']
   export: [version: ManagedEnvironmentInstallation, selection: EnvironmentExportSelection, includeMedia?: boolean]
   delete: [version: ManagedEnvironmentInstallation]
@@ -148,6 +153,7 @@ const editableSources = computed({
 const activeTab = ref('packages')
 const editorSession = ref(0)
 const editingFromId = ref<string>()
+const copyFromRevision = ref<string>()
 const packageList = ref<HTMLElement>()
 const validatePackages = ref(false)
 function packageIssue(index: number, field: 'name' | 'version') {
@@ -345,6 +351,11 @@ async function edit(environment?: ManagedEnvironment, duplicate = false) {
     }
   }
   editingFromId.value = environment?.document.id
+  // Keep the revision that supplied the copied rules even if the installation list refreshes.
+  copyFromRevision.value =
+    duplicate && environment && currentVersion.value?.environmentId === environment.document.id
+      ? environment.revision
+      : undefined
   createOnServer.value = false
   revision.value = environment?.revision ?? null
   document.value = environment
@@ -431,16 +442,12 @@ function save() {
     emit('createOnServer', result)
     return
   }
-  emit(
-    'save',
-    result,
-    revision.value,
-    ...(revision.value === null &&
-    editingFromId.value &&
-    (props.browserInstallation || rows.some(row => row.version.startsWith('file:candidates/')))
-      ? ([editingFromId.value] as const)
-      : []),
-  )
+  if (revision.value === null && editingFromId.value) {
+    if (copyFromRevision.value) return emit('save', result, null, editingFromId.value, copyFromRevision.value)
+    if (props.browserInstallation || rows.some(row => row.version.startsWith('file:candidates/')))
+      return emit('save', result, null, editingFromId.value)
+  }
+  emit('save', result, revision.value)
 }
 </script>
 
@@ -793,7 +800,7 @@ function save() {
                 </ElFormItem>
                 <ElFormItem label="队伍最少数量">
                   <ElInputNumber
-                    :min="1"
+                    :min="document.rules.mechanics?.format === 'doubles' ? 2 : 1"
                     :max="6"
                     :precision="0"
                     controls-position="right"
@@ -804,7 +811,7 @@ function save() {
                 </ElFormItem>
                 <ElFormItem label="队伍最多数量">
                   <ElInputNumber
-                    :min="1"
+                    :min="document.rules.mechanics?.format === 'doubles' ? 2 : 1"
                     :max="6"
                     :precision="0"
                     controls-position="right"
@@ -816,11 +823,13 @@ function save() {
               </div>
               <div class="field-row boolean-fields">
                 <EnvironmentBooleanField
+                  v-if="document.rules.mechanics?.format !== 'doubles'"
                   label="击破奖励换宠"
                   :model-value="document.rules.mechanics?.allowFaintSwitch ?? true"
                   @update:model-value="value => setMechanics({ allowFaintSwitch: value })"
                 />
                 <EnvironmentBooleanField
+                  v-if="document.rules.mechanics?.format !== 'doubles'"
                   label="击破后换宠时选招"
                   :model-value="document.rules.mechanics?.simultaneousSwitchSkills ?? false"
                   @update:model-value="value => setMechanics({ simultaneousSwitchSkills: value })"
@@ -834,6 +843,11 @@ function save() {
                   label="自身属性技能受对手闪避影响"
                   :model-value="document.rules.mechanics?.selfStatusUsesOpponentEvasion ?? false"
                   @update:model-value="value => setMechanics({ selfStatusUsesOpponentEvasion: value })"
+                />
+                <EnvironmentBooleanField
+                  label="双属性"
+                  :model-value="document.rules.mechanics?.dualElements ?? false"
+                  @update:model-value="value => setMechanics({ dualElements: value })"
                 />
                 <EnvironmentBooleanField
                   label="连击合并威力"

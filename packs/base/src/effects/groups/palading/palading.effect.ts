@@ -122,7 +122,7 @@ export class PaladingEffects {
       },
       /** 拯救之火: heal the opponent for 100 and remove 35 rage from them. */
       effect_skill_heal_opponent_100_and_reduce_opponent_rage_35: onSkillHit(
-        actions.sequence(targets.opponentActive.apply(ops.heal(100)), targets.opponentActive.apply(ops.reduceRage(35))),
+        actions.sequence(targets.skillTarget.apply(ops.heal(100)), targets.skillTarget.apply(ops.reduceRage(35))),
       ),
       /** 救赎之火: grant the persistent 救赎 state (heal trigger lives on the mark). */
       effect_skill_add_mark_self_jiushu: markOnHit(targets.ownerPet, jiushu),

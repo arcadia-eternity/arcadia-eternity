@@ -15,7 +15,8 @@ import { originalTrials, objectives } from '../packages/expedition/src/standard/
 import { fits } from '../packages/expedition/src/world/slots'
 import assert from 'node:assert/strict'
 import { type ExpeditionContent, type Encounter } from '../packages/expedition/src'
-import { installedTrials, hiddenTiers } from '../packages/expedition/src/standard/trials.ts'
+import { standardRoster } from '../packages/expedition/src/standard/roster.ts'
+import { hiddenTiers } from '../packages/expedition/src/standard/trials.ts'
 
 // Audit the shipped learnsets, not a hand-maintained list of branch moves.
 // The battle schedules supply real opponents for all four king trials.
@@ -26,19 +27,24 @@ export function verifyTrialRoutes(
 ) {
   verifyAcquisition(content)
   const { index } = content
-  const trials = installedTrials(index)
+  const trials = new Map(
+    index.skills.flatMap(({ id }) => {
+      const rule = content.trial(id)
+      return rule ? [[id, rule] as const] : []
+    }),
+  )
+  assert.deepEqual(
+    content.families.map(f => [f.id, content.formsOf(f.id)]),
+    Object.entries(standardRoster),
+  )
+  const roster = Object.values(standardRoster).flat().map(index.getSpecies)
   const guide = collectionGuide(content, newProfile('trial-audit'))
   const marks = new Set(index.marks.map(m => m.id))
   const forms = new Set<string>()
   const packages = new Map<string, Set<string>>()
-  const ordinary = new Set(
-    index.species
-      .filter(p => !p.battleOnly)
-      .flatMap(p => p.learnable_skills.filter(m => !m.hidden).map(m => m.skill_id)),
-  )
+  const ordinary = new Set(roster.flatMap(p => p.learnable_skills.filter(m => !m.hidden).map(m => m.skill_id)))
   const providers = new Map<string, Set<string>>()
-  for (const s of index.species) {
-    if (!content.forSpecies(s.id) || s.battleOnly) continue
+  for (const s of roster) {
     for (const m of s.learnable_skills) {
       const skill = index.getSkill(m.skill_id)
       for (const k of [...(skill.effect ?? []), skillMarkRelationKey(skill.id)]) {
@@ -81,8 +87,8 @@ export function verifyTrialRoutes(
     providers.set(ns + 'mark_' + source, new Set([skill.id]))
   }
   const missing = new Set<string>()
-  for (const pet of index.species) {
-    if (pet.battleOnly) continue
+  for (const pet of roster) {
+    assert(!pet.battleOnly, 'Battle-only learner ' + pet.id)
     const family = content.forSpecies(pet.id)
     assert(family, 'Unregistered learner ' + pet.id)
     const learnset = new Set(pet.learnable_skills.map(m => m.skill_id))
@@ -201,7 +207,7 @@ export function verifyTrialRoutes(
   let total = 0
   const registered = new Set<string>()
   for (const family of content.families) {
-    const skills = index.species
+    const skills = roster
       .filter(s => content.forSpecies(s.id) === family)
       .flatMap(s => s.learnable_skills.filter(m => m.hidden).map(m => m.skill_id))
     const sorted = [...new Set(skills)].sort()

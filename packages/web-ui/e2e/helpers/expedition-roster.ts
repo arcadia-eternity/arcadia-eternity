@@ -3,14 +3,51 @@ import {
   commitCheckpoint,
   standardCampaign,
   roadWindow,
+  type Checkpoint,
   type ExpeditionContent,
   type Journey,
 } from '@arcadia-eternity/expedition'
 import { breaks } from '../../../expedition/src/world/registry'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
 import { openExpeditionEnvironment } from '@/features/expedition/environment'
 import { usePlayerStore } from '@/stores/player'
+
+export async function currentExpeditionRun() {
+  const save = (await lampLocalStore(usePlayerStore().id).read()) as Checkpoint
+  return save.campaign.run!
+}
+
+// This ordinary encounter rolls a single with one nectar. Claiming the other
+// nectar in the shop must update the preview and the actual encounter together.
+export async function stageWildDouble() {
+  const { experienceAt, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const { advanceMember } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const starters = ['dilan', 'xiuxiu'].map(k => starterOptions(content, campaign.profile, k).choice)
+    const c = jumpToRoad(content, launch(content, campaign, seed, starters), 11)
+    c.run.team = c.run.team.map(member => advanceMember(content, member, experienceAt(100)))
+    c.run.team[0].skills = ['skill_shuipao']
+    c.run.team[1].skills = ['skill_jiasu']
+    c.run.relics.scanner = 1
+    c.run.nectars = { honey: 5 }
+    c.run.capsules.master = 1
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: [], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}
 
 // Only used in a fresh Playwright context. Use the shipped families and real acquisition rules.
 export async function fullCollection() {
@@ -30,6 +67,14 @@ export async function fullCollection() {
       'capture',
     )
     campaign.profile.collection.dilan.hidden.push('skill_yanmo')
+    for (const gender of [Gender.Male, Gender.Female]) {
+      campaign.profile = collect(
+        content,
+        campaign.profile,
+        { family: 'xiaoxiaokui', gender, nature: 'Hardy', ivs: individualValueSpread(24) },
+        'capture',
+      )
+    }
     for (const family of content.families) {
       if (family.finale || campaign.profile.collection[family.id]) continue
       campaign.profile = collect(
@@ -145,7 +190,7 @@ export async function stageMultiLineEvent() {
 }
 
 export async function stageCombatEvent() {
-  return stageRoadEvent(true)
+  return stageRoadEvent(true, 'grass-defense')
 }
 
 function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
@@ -156,7 +201,7 @@ function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
   return preview.actions.checkpoint.state
 }
 
-export async function stageRoadEvent(combat: boolean, target?: string) {
+export async function stageRoadEvent(combat: boolean, target: string) {
   const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -175,12 +220,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
         const road = roadWindow(content, c)
         const event = road.event
-        if (
-          !event ||
-          road.merchant ||
-          (target ? event.id !== target : event.id !== 'traveller' && event.id !== 'invasion')
-        )
-          continue
+        if (!event || road.merchant || event.id !== target) continue
         let label = event.title
         if (combat) {
           const option = event.options.find(o => {
@@ -193,7 +233,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         return label
       }
     }
-    throw new Error(combat ? 'Expected a road event with a battle option' : 'Expected a multi-line road event')
+    throw new Error(`Expected ${target}${combat ? ' with a battle option' : ''}`)
   } finally {
     await env.close()
   }
@@ -301,6 +341,131 @@ export async function stageFullTeamEventRecruitment() {
       location: 'grass',
     })
     await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, recruited)
+  } finally {
+    await env.close()
+  }
+}
+
+// Stage the accepted invitation, retaining its real booking and battle seed.
+export async function stageShadowTrial() {
+  const { launch, starterOptions, initialFamilies } = await import('@arcadia-eternity/expedition')
+  const { grow, loadout } = await import('../../../expedition/src/world/roster')
+  const { regionalTrial } = await import('../../../expedition/src/world/regionalTrial')
+  const { exits } = await import('../../../expedition/src/world/schedule')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'guardian-later-0'
+    const campaign = standardCampaign(content, seed)
+    const c = launch(
+      content,
+      campaign,
+      seed,
+      initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
+    )
+    const path: string[] = []
+    while (path.length < 3) {
+      const next = exits(content.world!, seed, path)
+      path.push(next.includes('shadow') ? 'shadow' : next[0])
+    }
+    const trialPlan = regionalTrial(content, c.run, path)!.plan
+    while (c.run.wins < trialPlan.battle) c.run = grow(content, { ...c.run, wins: c.run.wins + 1 })
+    c.run = {
+      ...c.run,
+      path,
+      trialPlan,
+      wins: trialPlan.at,
+      eventPace: { gap: 0, history: ['story', 'story', 'story', 'story'] },
+    }
+    for (const member of c.run.team) {
+      if (member.species === 'pet_dilante') member.partnerGems = { survival: 1, berserk: 1 }
+      member.skills = loadout(content.index, member.species, member.level, true)
+      member.ivs = individualValueSpread(31)
+      const base = content.index.getSpecies(member.species).baseStats
+      member.evs[base.atk > base.spa ? 'atk' : 'spa'] = 252
+      member.evs.spe = 252
+      member.evs.hp = 6
+    }
+    const road = roadWindow(content, c)
+    road.actions.execute(road.choose('track'))
+    const tracked = road.actions.checkpoint.state
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, {
+      ...tracked,
+      run: { ...tracked.run, wins: trialPlan.battle },
+    })
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageFullEscort() {
+  const { initialFamilies, launch, receiveGift, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'lantern-fight'
+    const campaign = standardCampaign(content, seed)
+    const starters = initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice)
+    let c = jumpToRoad(content, launch(content, campaign, seed, starters), 2)
+    for (const species of ['pet_abao', 'pet_xiaoxiaokui', 'pet_lulu']) {
+      c = receiveGift(content, c, species, '草目', { region: 'grass', location: species })
+    }
+    const road = roadWindow(content, c, 'lantern-watch')
+    road.actions.execute(road.choose('fight'))
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, road.actions.checkpoint.state)
+    return c.run.team[5].name
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageKaiyi() {
+  const { createMember, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const c = jumpToRoad(
+      content,
+      launch(content, campaign, seed, [starterOptions(content, campaign.profile, 'dilan').choice]),
+      11,
+    )
+    for (const [family, name, skills] of [
+      ['kaisa', '凯萨', ['skill_huoquan', 'skill_huanghuo', 'skill_yandihuangyanshan']],
+      ['leiyi', '雷伊', ['skill_fengchidianche', 'skill_jingleiqie', 'skill_shanguangji', 'skill_leishentianmingshan']],
+    ] as const) {
+      const member = createMember(content, family, {
+        species: 'pet_' + family,
+        name,
+        nature: 'Hardy',
+        level: 100,
+        skills: [...skills],
+        ivs: individualValueSpread(31),
+      })
+      member.partnerGems = { survival: family === 'leiyi' ? 1 : 2 }
+      member.emblem = family === 'leiyi' ? 'mark_emblem_juexing' : 'mark_emblem_yangyan'
+      if (family === 'leiyi') {
+        member.forgotten = ['skill_baiguangren']
+        member.unequipped = ['skill_chongdian']
+        member.gems = { efficient: ['skill_fengchidianche'], force: ['skill_jingleiqie'] }
+      }
+      c.profile = collect(content, c.profile, { ...member, family }, 'capture')
+      c.run.team.unshift(member)
+    }
+    c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+    c.run.relics['infinite-ring'] = 1
+    c.run.coins = 10000
+    c.run.lead = c.run.team[0].id
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: ['memory-mushroom'], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
   } finally {
     await env.close()
   }

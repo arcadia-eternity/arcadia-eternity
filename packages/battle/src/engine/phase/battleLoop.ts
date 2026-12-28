@@ -3,9 +3,9 @@ import { InteractivePhase } from './base'
 import { BattleSwitchPhase } from './battleSwitch'
 import { SelectionPhase } from './selection'
 import { applyLockedSwitchSkills } from './switchSkill'
-import { TurnPhase } from './turn'
+import { addTurnRage, TurnPhase } from './turn'
 import type { Battle } from '../battle'
-import type { Context } from '../context'
+import { type Context, TurnContext } from '../context'
 
 /**
  * BattleLoopPhase manages the main battle loop after initialization
@@ -46,6 +46,13 @@ export class BattleLoopPhase extends InteractivePhase<Context> {
 
         battle.assertRunning()
         if (battle.isBattleEnded()) break
+
+        // FightController applies pending replacements before startNextTurn.
+        // Resuming a selection skips this boundary, resuming a replacement crosses it once.
+        if (battle.format === 'doubles' && battle.currentTurn > 0) {
+          battle.executionBudget.run(battle.currentTurn, () => addTurnRage(new TurnContext(battle)))
+          if (battle.isBattleEnded()) break
+        }
 
         // Phase 2: Collect player actions
         battle.currentPhase = BattlePhase.SelectionPhase

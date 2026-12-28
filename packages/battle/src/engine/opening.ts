@@ -39,6 +39,12 @@ export function pendingOpening(battle: Battle) {
   return pending.get(battle)?.input
 }
 
+export function doublesStarters(team: readonly Pet[], lead: Pet = team[0]): [Pet, Pet] {
+  const partner = team.find(pet => pet !== lead)
+  if (!partner) throw new Error('Doubles requires two living starters')
+  return [lead, partner]
+}
+
 export function prepareOpening(battle: Battle, input: unknown, resolveMark?: (id: string) => unknown) {
   const opening = openingSchema.parse(input)
   const players = [battle.playerA, battle.playerB]
@@ -84,6 +90,7 @@ export function prepareOpening(battle: Battle, input: unknown, resolveMark?: (id
     if (setup?.activePet && !player.team.some(pet => pet.id === setup.activePet))
       throw new Error('Opening starter must belong to its player')
     if (player.team.some(pet => opening.pets?.[pet.id]?.hp === 0)) {
+      if (player.doubles) throw new Error('Doubles requires two living starters')
       if (!setup?.activePet || opening.pets?.[setup.activePet]?.hp === 0)
         throw new Error('Opening with fainted pets requires a living starter')
     }
@@ -104,11 +111,12 @@ export function installOpening(battle: Battle) {
   const created: MarkInstance[] = []
   for (const player of [battle.playerA, battle.playerB]) {
     const setup = plan.input.players?.[player.id]
-    if (setup?.rage !== undefined) player.currentRage = setup.rage
+    if (setup?.rage !== undefined) for (const pet of player.activePets) pet.currentRage = setup.rage
     const starter = player.team.find(pet => pet.id === setup?.activePet)
     if (starter) {
       player.activePet = starter
-      for (const pet of player.team) pet.appeared = pet === starter
+      if (player.doubles) player.doubles.slots = doublesStarters(player.team, starter)
+      for (const pet of player.team) pet.appeared = player.fieldPets.includes(pet)
     }
     for (const pet of player.team) {
       const rules = plan.input.pets?.[pet.id]?.life

@@ -10,6 +10,7 @@ import {
   type Condition,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
+import { rageCap } from '../../shared/attributes/pet-values'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { damageSkillElement, nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
@@ -59,8 +60,8 @@ export class HealthThresholdAttackEffects {
     const armor = requireMark(marks, 'mark_yinengkui')
     const paralysis = requireMark(marks, 'mark_tanhuan')
     const revengeBonus = values.combine(
-      targets.opponentPlayer.select(player => player.currentRage).first(),
-      targets.opponentPlayer.select(player => player.maxRage).first(),
+      contexts.damage.select(hit => hit.target.currentRage).first(),
+      contexts.damage.select(hit => rageCap(hit.target)).first(),
       (rage, maxRage) => {
         if (rage === maxRage) return 25
         if (rage > 70) return 15
@@ -96,7 +97,7 @@ export class HealthThresholdAttackEffects {
             results.some(result => result.hpBefore * 2 < (ctx.read(contexts.damage.first())?.target.stat.maxHp ?? 0)),
           ),
         ),
-        apply: targets.opponentActive.apply(ops.reduceRage(10)),
+        apply: contexts.damage.select(hit => hit.target).apply(ops.reduceRage(10)),
       },
       effect_skill_sure_crit_if_opponent_hp_below_quarter: sureCritWhen(opponentHp((hp, maxHp) => hp * 4 < maxHp)),
       effect_skill_ignore_shield_if_opponent_hp_above_quarter: afterSkillCheck(

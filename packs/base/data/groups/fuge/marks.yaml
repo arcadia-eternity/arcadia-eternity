@@ -12,7 +12,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_ability_dusu

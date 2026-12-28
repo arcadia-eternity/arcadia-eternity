@@ -55,6 +55,7 @@ weather = {
     "炎热": "yanre",
     "夜幕": "yemu",
     "暴风雪": "baofengxue",
+    "古战场": "guzhanchang",
 }
 
 
@@ -75,14 +76,14 @@ def condition(tip, learned):
         return ["victories", int(match[1])]
     if match := re.fullmatch(r"在(?:试炼之战普通模式|勇士之战普通模式|双子之战)中获得(\d+)(?:次|场)胜利", rest):
         return ["victories", int(match[1])]
-    if match := re.fullmatch(r"在(雨天|晴天|炎热|夜幕|暴风雪)(?:的)?(?:环境|状态)下(.+)", rest):
+    if match := re.fullmatch(rf"在({'|'.join(weather)})(?:的)?(?:环境|状态)下(.+)", rest):
         field = "mark_global_" + weather[match[1]]
         task = match[2]
         if task in ("战胜对手", "击败对手"):
             return ["weatherDefeat", 1, field]
         if count := re.fullmatch(r"击败(?:在)?对手(\d+)次", task):
             return ["weatherDefeat", int(count[1]), field]
-        if strike := re.fullmatch(r"使用(.+?)(?:击败|败)对手(\d+)次", task):
+        if strike := re.fullmatch(r"使用(.+?)(?:击败|败)(?:不低于\d+级的)?对手(\d+)次", task):
             move = resolve_move(strike[1], learned)
             if move:
                 return ["weatherDefeat", int(strike[2]), field, move]

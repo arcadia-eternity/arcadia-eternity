@@ -10,6 +10,7 @@ export interface RegionalTrial {
   region: string
   hint: string
   wait?: number
+  previousInvite?: string
 }
 
 // Only regions actually entered count. Passing up a marked exit never resets pity.
@@ -41,6 +42,7 @@ export function regionalTrial(content: ExpeditionContent, run: Run, path: string
   if (!world || !run.contracts || chapter < firstTrialChapter || chapter >= 6) return
   const event = content.events.find(e => e.trial?.region === region)
   if (!event?.trial || !world.region(region).trial || run.spentInvites?.includes(event.id)) return
+  if (event.trial.previousInvite && run.spentInvites?.includes(event.trial.previousInvite)) return
   const chance = trialChance(run, path, !!content.companions.benefits(run).lucky)
   const rng = new GameRng(identity(run.seed, 'regional-trial', chapter, region))
   if (rng.nextInt(1, 10000) > chance * 100) return

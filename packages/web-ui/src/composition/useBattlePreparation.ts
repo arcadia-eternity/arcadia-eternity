@@ -1,3 +1,4 @@
+import { traceError } from '@/services/diagnostics'
 import { computed, ref } from 'vue'
 
 type PreparationState = 'pending' | 'loading' | 'ready' | 'degraded' | 'error'
@@ -66,6 +67,7 @@ export function useBattlePreparation() {
         task.state = 'ready'
       } catch (cause) {
         if (run !== generation) return
+        traceError('battle-prepare', cause)
         task.state = job.required ? 'error' : 'degraded'
         if (job.required) {
           error.value = cause instanceof Error ? cause.message : `${job.label}失败`

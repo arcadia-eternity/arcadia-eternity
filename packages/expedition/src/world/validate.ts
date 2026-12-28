@@ -1,12 +1,12 @@
 import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
-import type { Run } from '../run/state'
+import { validLineup, type Run } from '../run/state'
 import { eventPartner } from '../run/capture'
 import { drawStory } from '../run/party'
 import { trialPositions } from './regionalTrial'
 import { breaks } from './registry'
-import { chapterFor, routeExits, savedStops, schedule } from './schedule'
-import { eventBattle } from './events'
+import { chapterFor, firstTrialChapter, routeExits, savedStops, schedule } from './schedule'
+import { eventBattle, friendlyLineup } from './events'
 import { encounterFor } from './roster'
 
 export function validateRoute(content: ExpeditionContent, r: Run) {
@@ -35,8 +35,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
       !r.contracts ||
       r.trialBooking ||
       !trial ||
-      // Older saves can already have a clue scheduled in the second region.
-      chapter < 1 ||
+      chapter < firstTrialChapter ||
       trial.region !== path[chapter] ||
       plan.at < r.wins ||
       r.spentInvites?.includes(plan.id) ||
@@ -69,12 +68,21 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     throw Error('Invalid event visit')
   const visit = r.visit
   const match = visit && visit.wins === r.wins ? content.events.find(e => e.id === visit.id)?.friendly : undefined
-  const friendly = match && match.choice === visit?.choice && r.seenEvents?.includes(visit.id) ? match : undefined
+  // Existing saves may have booked the same choice as a regular contract.
+  const friendly =
+    match && match.choice === visit?.choice && !due(r) && r.seenEvents?.includes(match.seenKey ?? visit.id)
+      ? match
+      : undefined
   if (visit?.result && (!friendly || r.phase.kind !== 'road')) throw Error('Invalid friendly result')
   if (r.phase.kind === 'battle') {
     const saved = JSON.stringify(r.phase.encounter)
-    if (r.phase.encounter.loaners || friendly) {
-      if (!friendly || saved !== JSON.stringify(friendly.build(content, r))) throw Error('Invalid friendly roster')
+    if (r.phase.encounter.loaners || r.phase.encounter.ally || r.phase.encounter.lineup || friendly) {
+      const { lineup, ...roster } = r.phase.encounter
+      if (!friendly || JSON.stringify(roster) !== JSON.stringify(friendly.build(content, r)))
+        throw Error('Invalid friendly roster')
+      const selection = friendlyLineup(friendly, r)
+      if (selection ? !lineup || !validLineup(r, lineup, selection.limit, selection.fixedLead) : lineup)
+        throw Error('Invalid escort lineup')
       return
     }
     const battle = eventBattle(content, world, r)
@@ -83,6 +91,8 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
       throw Error('Encounter does not belong to this route')
   }
   const phase = r.phase
+  const wildPair = phase.kind === 'recruit' && phase.wildPair
+  if (wildPair && (phase.gift || !phase.attempt || !r.wildDoubles)) throw Error('Invalid double capture')
   // A road gift can arrive at camp, after a peaceful stop or alongside an optional invitation.
   if (phase.kind === 'recruit' && phase.gift) {
     const visit = r.visit
@@ -109,7 +119,9 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
     const previous = { ...r, wins: r.wins - 1 }
     const stage = due(previous)
     if (stage) {
-      const promised = promisedMember(content, previous)
+      if (wildPair) throw Error('Invalid reserved recruit')
+      const second = stage.twinGate?.secondRecruit === phase.target.species
+      const promised = promisedMember(content, previous, second ? 'second' : 'first')
       const valid = stage.wild
         ? phase.kind === 'capture'
           ? !phase.hidden
@@ -119,9 +131,17 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
         throw Error('Invalid reserved recruit')
       return
     }
-    const valid = savedStops(world, previous, path).some(stop => {
+    const valid = savedStops(world, previous, path, wildPair ? 'settled' : 'saved').some(stop => {
       if (!stop.capture && !(stop.invitation && phase.kind === 'recruit')) return false
       const expected = encounterFor(content, previous, stop)
+      if (wildPair) {
+        if (stop.kind !== 'wild' || expected.enemies.length !== 2) return false
+        return expected.enemies.some(
+          (target, i) =>
+            JSON.stringify(target) === JSON.stringify(phase.target) &&
+            (!phase.hidden || phase.hidden === (i === 0 ? expected.capture?.hidden : expected.capture?.secondHidden)),
+        )
+      }
       if (phase.kind === 'capture' && phase.hidden !== expected.capture?.hidden) return false
       const [target] = expected.enemies
       return JSON.stringify(target) === JSON.stringify(phase.target)

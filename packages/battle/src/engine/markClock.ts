@@ -76,7 +76,8 @@ export function assertDeferredMarkClock(
 // Application or refresh excludes the mark from every scheduled window already open.
 export interface MarkActionBoundary {
   readonly pet: Pet
-  readonly playerId: string
+  /** Only the first live action per side advances player and source-side clocks. */
+  readonly playerId?: string
   readonly excluded: WeakSet<MarkInstance>
 }
 
@@ -119,6 +120,7 @@ export function rearmMarkClock(battle: Battle, mark: MarkInstance): void {
 }
 
 export function canTickMark(mark: MarkInstance, round: number, boundary?: MarkActionBoundary): boolean {
+  if (mark.owner instanceof Pet && mark.owner.frozenBy) return false
   if (isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return false
   const binding = mark.actionClock
   if (!boundary) return !binding && round >= (mark.firstEligibleRound ?? 0)

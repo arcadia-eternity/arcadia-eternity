@@ -99,7 +99,7 @@ export class XiaoxiaoemoEffects {
         when: conditions.all(conditions.selfUsesSkill, opponentHasContract),
         apply: contexts.skillUse.apply(ops.addMultihitResult(2)),
       },
-      effect_skill_add_opponent_rage_10_on_hit: onSkillHit(opponentActive.apply(ops.addRage(10))),
+      effect_skill_add_opponent_rage_10_on_hit: onSkillHit(targets.skillTarget.apply(ops.addRage(10))),
       effect_skill_heal_self_60_if_hp_lt_opponent_on_hit: onSkillHit(
         ownerActive.apply(ops.heal(60)),
         ownerHpBelowOpponent,

@@ -23,3 +23,23 @@ context.ops.setEffectState(hits, previous + 1)
 用两个独立对局验证隔离：在第一局连续命中两次，第二局的同名技能仍从零开始。还需要支持存档时，在等待输入的位置保存并恢复，再触发一次，核对计数继续增长。模块变量、类静态计数器和长期保存的回调上下文无法表达这种实例归属。
 
 要验证印记参数和快照恢复，可直接对照[模板的场景测试](../test/scenarios.md)。
+
+## 在战斗中显示印记计数
+
+印记把需要公开的数值写入 `sdk.markCounters` 中的字段。它们与普通状态共用实例存储，初值为零。每个字段只能写入非负安全整数。
+
+| 字段               | 含义                               |
+| ------------------ | ---------------------------------- |
+| `storedDamage`     | 已经储存的伤害点数                 |
+| `pendingDamage`    | 下一只出场精灵将承受的伤害点数     |
+| `pendingSpeedDrop` | 下一只出场精灵将受到的速度弱化级数 |
+
+例如，印记在受击后记录伤害，在释放时清零。伤害计算期间只读，可在命中回调中清零。
+
+```ts
+const field = sdk.markCounters.storedDamage
+const previous = context.getEffectState(field)
+context.ops.setEffectState(field, Math.min(2400, previous + damage))
+```
+
+首次写入后，战斗消息的 `mark.counters` 和印记详情会显示对应数值。写入零保留印记和零值提示。创建和叠加时使用原有消息，其余时机只在数值变化时发送印记更新。自定义私有字段不会发往客户端。真正能叠加、消耗的层数和护盾量仍使用 `stack`。

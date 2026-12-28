@@ -1,0 +1,68 @@
+import { expect, test } from 'playwright/test'
+import type { Run } from '@arcadia-eternity/expedition'
+import { prepareLocalBattle } from './helpers/local-battle-fixture'
+
+test('Twin Gate fields only the chosen pair and surrender returns to the same route', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await prepareLocalBattle(page)
+  await page.addInitScript(() => localStorage.setItem('gameSetting.battleMotion', '"reduced"'))
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const resume = () => page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  const path = '/e2e/helpers/expedition-roster.ts'
+  const savedRun = () => page.evaluate(async url => (await import(url)).currentExpeditionRun() as Promise<Run>, path)
+  await page.goto('/local-battle')
+  await expect(button('开始本地对战')).toBeEnabled({ timeout: 30_000 })
+  await page.evaluate(async url => (await import(url)).stageTwinGate(), '/e2e/helpers/expedition-twin-gate.ts')
+  await page.goto('/expedition')
+  await resume()
+  const party = page.getByRole('region', { name: '本场出战顺序' })
+  const start = button('确认出战')
+  await expect(party).toContainText('前 2 位')
+  await expect(party.getByRole('listitem')).toHaveCount(4)
+  await expect(party.getByRole('combobox')).toHaveCount(3)
+  await expect(party.locator('em')).toHaveText(['首发', '首发', '不参战', '已倒下'])
+  const desktop = page.viewportSize()!
+  for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }, desktop]) {
+    await page.setViewportSize(size)
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await expect(party.getByRole('combobox').last()).toBeInViewport({ ratio: 1 })
+  }
+  const before = await savedRun()
+  await expect(start).toBeEnabled()
+  await party.getByRole('combobox').nth(2).selectOption('0')
+  await party.getByRole('combobox').nth(2).selectOption('1')
+  await expect(party.locator('b')).toHaveText([2, 1, 0, 3].map(i => before.team[i].name))
+  expect((await savedRun()).team).toEqual(before.team)
+  await start.click()
+
+  const [first, second] = [before.team[2].name, before.team[1].name]
+  const acting = page.locator('.doubles-status.left [aria-current="true"]')
+  await expect(acting).toHaveAttribute('data-fighter', first, { timeout: 45_000 })
+  await page.reload()
+  await resume()
+  await expect(acting).toHaveAttribute('data-fighter', first, { timeout: 45_000 })
+  await expect(page.locator('.doubles-status.left .name')).toHaveText([first, second])
+  await expect(page.locator('.doubles-status.right .name')).toHaveText(['卡罗特', '卡特罗'])
+  await expect(button('捕捉')).toHaveCount(0)
+  await button('换宠').click()
+  const bench = page.locator('.battle-dock__pets')
+  await expect(bench.getByRole('button')).toHaveCount(2)
+  for (const name of [first, second]) await expect(bench.getByRole('button', { name, exact: true })).toBeDisabled()
+  await button('战斗').click()
+  await page.locator('[data-testid="skill-button"]:enabled').first().click()
+  await expect(acting).toHaveAttribute('data-fighter', second)
+  await page.getByTestId('surrender-button').click()
+  await button('投降').click()
+  await expect(page.getByRole('status').filter({ hasText: '远征继续' })).toBeVisible()
+  const after = await savedRun()
+  expect(after.phase.kind).toBe('road')
+  expect(after.wins).toBe(before.wins)
+  expect(after.path).toEqual(before.path)
+  expect(after.team).toEqual(before.team)
+  await button('下一战').click()
+  await expect(page.getByTestId('surrender-button')).toBeEnabled({ timeout: 45_000 })
+  expect((await savedRun()).phase).toMatchObject({ kind: 'battle', encounter: { kind: 'wild' } })
+  expect(errors).toEqual([])
+})

@@ -22,7 +22,7 @@ export function descriptionMarkKind(tags: readonly string[] = []): 'markName' | 
 }
 
 /** Validate every branch, including tags hidden behind an inactive ICU select/plural option. */
-export function compileRichDescription(template: string, language: string): IntlMessageFormat {
+export function compileRichDescription(template: string, language: string, markIds?: Set<string>): IntlMessageFormat {
   if (/\[(?:[\da-f]{6}|[\da-f]{8})\][\s\S]*?\[-\]/i.test(template))
     throw new Error('Legacy description color markup: use semantic tags')
   const message = new IntlMessageFormat(template, language)
@@ -31,6 +31,11 @@ export function compileRichDescription(template: string, language: string): Intl
       if ('children' in element) {
         if (element.value !== 'mark' && !Object.hasOwn(descriptionStyles, element.value))
           throw new Error(`Unsupported description tag: <${element.value}>`)
+        if (markIds && element.value === 'mark' && element.children.length === 1) {
+          const child = element.children[0]!
+          // ICU literal only. A variable name is not a mark ID.
+          if (child.type === 0) markIds.add(child.value.trim())
+        }
         check(element.children)
       } else if ('options' in element) {
         for (const option of Object.values(element.options)) check(option.value)

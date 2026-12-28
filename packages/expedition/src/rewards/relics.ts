@@ -6,7 +6,7 @@ type NamedRelic = Relic & { label: string }
 const growth: NamedRelic[] = [
   {
     id: 'medical-amp',
-    label: '医疗增幅器 · 招式与药剂治疗 +20%',
+    label: '医疗增幅器 · 招式自疗和体力药剂的回复量 +20%',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {
@@ -15,7 +15,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'flywheel',
-    label: '飞旋阵芯片 · 常规换场怒气损失 -50%',
+    label: '飞旋阵芯片 · 主动换宠时怒气损失减少 50%',
     rarity: 'epic',
     limit: 2,
     contribute: (b, n) => {
@@ -24,7 +24,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'barrier',
-    label: '能量屏障 · 获得的护盾 +25%',
+    label: '能量屏障 · 获得的护盾值 +25%',
     rarity: 'common',
     limit: 3,
     contribute: (b, n) => {
@@ -33,7 +33,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'bare-ring',
-    label: '素环 · 未戴纹章体力上限 +15%',
+    label: '素环 · 未装备纹章的队员体力上限 +15%',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
@@ -42,7 +42,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'emblem-hammer',
-    label: '铸纹锤 · 戴纹章体力上限 +15%',
+    label: '铸纹锤 · 已装备纹章的队员体力上限 +15%',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
@@ -51,7 +51,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'stardust',
-    label: '星星碎片 · 原生有利效果触发率 +5%',
+    label: '星星碎片 · 全队招式自带的强化、弱化和部分异常效果触发率 +5 个百分点',
     rarity: 'epic',
     limit: 4,
     contribute: (b, n) => {
@@ -60,7 +60,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'memory-spores',
-    label: '记忆孢子 · 每个回忆蘑菇可多回忆一招',
+    label: '记忆孢子 · 战后奖励或商店的回忆蘑菇可让同一只精灵多回忆一招',
     rarity: 'rare',
     limit: 2,
     contribute: (b, n) => {
@@ -69,7 +69,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'duplicator',
-    label: '魔能精炼器 · 奖励和商店刷新时，宝石升一档的概率每层 +30%，最高升至神话',
+    label: '魔能精炼器 · 奖励和商店抽到宝石时，改抽高一档同类宝石的概率每层 +30 个百分点',
     rarity: 'legendary',
     limit: 3,
     contribute: (b, n) => {
@@ -78,7 +78,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'effort-amplifier',
-    label: '学习力增幅器 · 学习力果实 +50%',
+    label: '学习力增幅器 · 使用学习力果实获得的学习力 +50%',
     rarity: 'common',
     limit: 5,
     contribute: (b, n) => {
@@ -88,7 +88,7 @@ const growth: NamedRelic[] = [
   {
     id: 'experience-share',
     favored: run => run.wins <= breaks[2] && !run.relics['experience-share'],
-    label: '学习装置 · 每层将 10% 战斗经验从参战平分转为全队共享',
+    label: '学习装置 · 全队共享的战斗经验占比 +10 个百分点，参战队员平分的份额相应减少',
     rarity: 'rare',
     limit: 2,
     contribute: (b, n) => {
@@ -115,7 +115,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'emblem-sensor',
-    label: '纹章感应器 · 纹章石权重 +50%',
+    label: '纹章感应器 · 奖励和商店中纹章的抽取权重 +50%',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
@@ -136,7 +136,7 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'atlas',
-    label: '星图 · 展开相邻航线',
+    label: '星图 · 开放所有可达的相邻航线',
     rarity: 'rare',
     limit: 1,
     available: r => r.wins <= 30,
@@ -146,7 +146,7 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'scanner',
-    label: '资质扫描仪 · 显示敌方阵容和野生资质',
+    label: '资质扫描仪 · 显示敌方阵容和野生精灵资质，标出超过收藏最高值的属性',
     rarity: 'rare',
     limit: 1,
     available: r => r.wins < 55,
@@ -156,7 +156,7 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'potential',
-    label: '潜能探测器 · 野生隐技概率 +50%',
+    label: '潜能探测器 · 野生精灵携带普通隐技的概率每层增加基础值的 50%',
     rarity: 'epic',
     limit: 4,
     available: r => r.wins < 55,
@@ -166,7 +166,7 @@ const travel: NamedRelic[] = [
   },
   {
     id: 'homebell',
-    label: '归巢铃 · 每区过半时复活一位倒下的队员，恢复 30% 体力',
+    label: '归巢铃 · 每区过半时，按队伍顺序每层复活一名倒下的队员，恢复 30% 最大体力',
     rarity: 'epic',
     limit: 2,
     available: r => r.wins < 52,
@@ -178,7 +178,7 @@ const travel: NamedRelic[] = [
 const teamwork: NamedRelic[] = [
   {
     id: 'dew',
-    label: '晨露 · 未参战队员战后恢复 5%',
+    label: '晨露 · 战后，未参战的存活队员恢复 5% 最大体力',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {
@@ -187,7 +187,7 @@ const teamwork: NamedRelic[] = [
   },
   {
     id: 'baton',
-    label: '接力棒 · 更换首发开场怒气 +25',
+    label: '接力棒 · 首发与上一战不同时，开场怒气 +25',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
@@ -207,7 +207,7 @@ const teamwork: NamedRelic[] = [
 const trade: NamedRelic[] = [
   {
     id: 'extension',
-    label: '扩展货架 · 下次进店起随机商品 +1',
+    label: '扩展货架 · 从下次战后补给起，随机商品 +1',
     rarity: 'epic',
     limit: 2,
     available: r => r.wins < 59,
@@ -218,7 +218,7 @@ const trade: NamedRelic[] = [
   {
     id: 'coin-bell',
     earnings: (_, bounty) => bounty > 0,
-    label: '招财铃 · 击败对手后胜利额外获得 ¼ 基础收入',
+    label: '招财铃 · 本战击败过敌方精灵，获胜时额外获得 25% 基础收入',
     rarity: 'common',
     limit: 3,
     available: r => r.wins < 59,
@@ -227,11 +227,13 @@ const trade: NamedRelic[] = [
     },
   },
 ]
+export const hourglassOverflow = 3
+
 const commerce: NamedRelic[] = [
   {
     id: 'treasure-bowl',
     earnings: (pay, bounty) => pay + bounty > 0,
-    label: '聚宝盆 · 收入 +20%',
+    label: '聚宝盆 · 战斗结算和赛尔豆袋的收入 +20%',
     rarity: 'rare',
     limit: 5,
     milestones: [20],
@@ -252,19 +254,19 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'hourglass',
-    label: '时沙之瓶 · 可锁品质重抽',
+    label: '时沙之瓶 · 可付费按原品质重抽免费奖励和未购的随机商品。在沙爪提前获得时，每区首次普通重抽免费',
     rarity: 'legendary',
     limit: 1,
     fixedOnly: true,
     milestones: [40],
-    overflowIncome: 3,
+    overflowIncome: hourglassOverflow,
     contribute: b => {
       b.lockQuality = true
     },
   },
   {
     id: 'gold-capsule',
-    label: '黄金胶囊 · 奖励候选 +1',
+    label: '黄金胶囊 · 战后免费奖励的候选数量 +1',
     rarity: 'rare',
     limit: 2,
     fixedOnly: true,
@@ -275,7 +277,7 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'guild-card',
-    label: '会员卡 · 折扣 15%',
+    label: '会员卡 · 商店商品价格降低 15%',
     rarity: 'epic',
     limit: 3,
     contribute: (b, n) => {
@@ -284,7 +286,7 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'lucky-coin',
-    label: '幸运币 · 重抽返还率 +20%',
+    label: '幸运币 · 付费重抽时，全额退款概率每层 +20 个百分点，重抽次数照计',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {
@@ -293,7 +295,7 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'incubator',
-    label: '孵化器 · 孵化进度 +1',
+    label: '孵化器 · 每胜一场，孵化进度额外 +1',
     rarity: 'epic',
     limit: 2,
     contribute: (b, n) => {
@@ -302,7 +304,7 @@ const commerce: NamedRelic[] = [
   },
   {
     id: 'advanced-catcher',
-    label: '捕捉器 · 捕捉率 +10%',
+    label: '捕捉器 · 基础捕捉率 +10 个百分点，最高 100%',
     rarity: 'rare',
     limit: 3,
     contribute: (b, n) => {
@@ -349,7 +351,7 @@ const treasures: NamedRelic[] = [
   },
   {
     id: 'dawn-feather',
-    label: '破晓之羽 · 每只精灵每战首次攻击招式先制 +1',
+    label: '破晓之羽 · 每只精灵每战首次主动使用攻击招式时，先制 +1',
     rarity: 'legendary',
     limit: 1,
     contribute: b => {
@@ -376,7 +378,7 @@ const treasures: NamedRelic[] = [
   },
   {
     id: 'infinite-ring',
-    label: '无限星环 · 所有招式怒耗降低 25%，向上取整',
+    label: '无限星环 · 所有招式怒耗降至原来的 75%，向上取整',
     rarity: 'mythic',
     limit: 1,
     contribute: b => {
@@ -385,7 +387,7 @@ const treasures: NamedRelic[] = [
   },
   {
     id: 'prism',
-    label: '万象棱镜 · 获得招式宝石时有 35% 概率为另一只适配精灵的随机适配招式镶嵌同款宝石',
+    label: '万象棱镜 · 镶嵌招式宝石时，有 35% 概率复制给另一名队员，随机镶嵌到适用招式上',
     rarity: 'mythic',
     limit: 1,
     contribute: b => {

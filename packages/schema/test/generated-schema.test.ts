@@ -1,3 +1,4 @@
+import { parseWithErrors } from '../src/utils'
 import { expect, test } from 'vitest'
 import { z } from 'zod'
 import mark from '../schema/mark.schema.json'
@@ -49,4 +50,15 @@ test('attaches UI hints without replacing the supplied schema', () => {
   expect(withUIHint(schema, hint)).toBe(schema)
   expect(getUIHint(schema)).toEqual(hint)
   expect(z.toJSONSchema(schema)).toMatchObject({ uiHint: hint })
+})
+
+test('dual-only definitions fall back to the first element unless an explicit fallback exists', () => {
+  const pair = { id: 'dual', elements: ['Fire', 'Electric'] }
+  expect(parseWithErrors(SpeciesSchema, pair).element).toBe('Fire')
+  expect(parseWithErrors(SpeciesSchema, { ...pair, element: 'Normal' }).element).toBe('Normal')
+  expect(parseWithErrors(SpeciesSchema, { id: 'legacy' }).element).toBe('Normal')
+  expect(SpeciesSchema.safeParse({ ...pair, element: '' }).success).toBe(false)
+  expect(SpeciesSchema.safeParse({ ...pair, elements: ['Fire', 'Fire'] }).success).toBe(false)
+  expect(species.items.required).not.toContain('element')
+  expect(species.items.properties.elements).toMatchObject({ minItems: 2, maxItems: 2, uniqueItems: true })
 })

@@ -257,7 +257,11 @@ class P2PHostBattleSystem implements IBattleSystem {
       if (this.ended || message.payload.selection.player !== this.remotePlayerId) return
       const decision = this.remoteDecision
       await this.localSystem.submitAction(message.payload.selection, message.payload.expectedWindow)
-      if (decision === this.remoteDecision) this.clearRemoteDecision()
+      if (decision === this.remoteDecision) {
+        // A doubles seat may still owe a second input in the same window.
+        if ('actor' in message.payload.selection && message.payload.selection.actor) this.openRemoteDecision()
+        else this.clearRemoteDecision()
+      }
       return
     }
 
@@ -288,6 +292,7 @@ class P2PHostBattleSystem implements IBattleSystem {
       .getAvailableSelection(this.remotePlayerId)
       .then(availableSelections => {
         if (this.remoteDecision === decision) {
+          if (!availableSelections.length) return this.clearRemoteDecision()
           this.sendBackgroundMessage('p2p-battle-selection-update', {
             viewerId: this.remotePlayerId,
             availableSelections,

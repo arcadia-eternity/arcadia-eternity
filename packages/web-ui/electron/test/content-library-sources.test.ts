@@ -652,3 +652,46 @@ test('public release URL uses the library review and requests execution only for
   await validateProject(lease.directory)
   await lease.release()
 })
+
+test(
+  'temporary battle packages require admission, retain the installation and release staging',
+  { timeout: 90000 },
+  async t => {
+    let permitted = true
+    let effects: string[] = []
+    const f = await fixture(t, {
+      authorizeEnvironment: (_, entries) => {
+        effects = entries.map(entry => entry.name)
+        return permitted
+      },
+    })
+    await f.library.installFile(f.source.archive, true)
+    const addon = await contentPackage(f.root, '@sample/battle-extra')
+    const id = await f.library.installFile(addon.archive, true)
+    const document = environment([f.source.name])
+    const base = await f.library.prepareEnvironmentProject(document, { offline: true })
+    t.after(() => base.release())
+    const captured = { directory: base.directory, document, members: [{ name: f.source.name }] }
+    const original = await readFile(join(base.directory, 'package-lock.json'))
+    const before = await f.library.list()
+    permitted = false
+    await assert.rejects(f.library.attachBattlePackages(captured, [id]), /未授权/)
+    assert.deepEqual(effects, [addon.name])
+    permitted = true
+    const staged = await f.library.attachBattlePackages(captured, [id])
+    try {
+      const prepared = await validateProject(staged.directory)
+      assert.deepEqual(prepared.members.map(row => row.name).sort(), [addon.name, f.source.name])
+      await assert.rejects(f.library.attachBattlePackages(captured, [id, id]), /已存在/)
+    } finally {
+      await staged.release()
+    }
+    await assert.rejects(readFile(join(staged.directory, 'package.json')), { code: 'ENOENT' })
+    assert.deepEqual(await readFile(join(base.directory, 'package-lock.json')), original)
+    assert.deepEqual(selection(await f.library.list()), selection(before))
+    assert.deepEqual(
+      (await readdir(f.libraryRoot)).filter(name => name.startsWith('battle-')),
+      [],
+    )
+  },
+)

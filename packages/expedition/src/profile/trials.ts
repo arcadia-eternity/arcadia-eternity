@@ -3,6 +3,7 @@ import type { ExpeditionContent } from '../content'
 import type { Encounter, Member, Run } from '../run/state'
 import type { BattleEvidence } from '../run/evidence'
 import type { Profile } from './profile'
+import { hiddenCandyPrice } from './progression'
 
 export interface TrialContext {
   content: ExpeditionContent
@@ -30,6 +31,7 @@ export interface SkillTrial {
   learners?: readonly string[]
   teamForms?: readonly string[]
   hint: string
+  profileProgress?: (profile: Profile) => string
   exclusive?: boolean
   participants?: boolean
   original?: ReadonlyMap<string, readonly OriginalTrial[]>
@@ -44,6 +46,9 @@ const challenge: SkillTrial = {
 }
 export function trialDefinition(content: ExpeditionContent, skill: string) {
   return content.trial(skill) ?? challenge
+}
+export function trialHint(rule: SkillTrial, profile: Profile) {
+  return rule.profileProgress ? rule.hint + ' · ' + rule.profileProgress(profile) : rule.hint
 }
 export function trialSkills(content: ExpeditionContent, f: ReturnType<ExpeditionContent['family']>) {
   return [...f.common.filter(id => content.trial(id)), ...f.rare.filter(id => content.trial(id)), ...f.trial]
@@ -91,7 +96,7 @@ export function skillTrials(
       ? ''
       : run && rule.progress
         ? rule.hint + ' · ' + done + '/' + rule.progress.goal
-        : rule.hint
+        : trialHint(rule, profile)
     const extra = sources.flatMap(id => originalTrialHints(rule, profile, id, skill, skillName, true))
     if (!expedition && !extra.length) return []
     const hint = [...new Set([expedition, ...extra].filter(Boolean))].join('；或')
@@ -101,9 +106,11 @@ export function skillTrials(
         skill,
         ...rule,
         eligible,
+        forms: content.hiddenForms(family.id, skill),
         sources,
         hint,
         acquisition: run ? acquisitionHint(content, family, skill) : undefined,
+        candyPrice: hiddenCandyPrice(content, family.id, skill),
       },
     ]
   })
@@ -164,6 +171,7 @@ function originalHint(trial: OriginalTrial, done: number | undefined, skillName:
         ['mark_global_yanre', '炎热'],
         ['mark_global_yemu', '夜幕'],
         ['mark_global_baofengxue', '暴风雪'],
+        ['mark_global_guzhanchang', '古战场'],
       ]).get(trial.mark) ?? trial.mark
     return weather + '时' + (name ? '用' + name : '') + '击倒对手' + count
   }
@@ -281,7 +289,7 @@ export function settleOriginalTrials(
               ...profile,
               collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
             }
-            learned.push({ member: member.id, skill })
+            if (content.canInherit(member.species, skill)) learned.push({ member: member.id, skill })
             unlocked.push({ family, skill, wins: run.wins })
             break sourcesLoop
           }
@@ -362,7 +370,7 @@ export function settleTrials(
         ...profile,
         collection: { ...profile.collection, [family]: { ...entry, hidden: [...entry.hidden, skill] } },
       }
-      learned.push({ member: m.id, skill })
+      if (content.canInherit(m.species, skill)) learned.push({ member: m.id, skill })
       unlocked.push({ family, skill, wins: run.wins })
     }
   }
@@ -388,31 +396,6 @@ export function achieveTrial(...args: Parameters<typeof settleTrials>) {
 }
 
 export function validateTrials(content: ExpeditionContent, run: Run, profile: Profile) {
-  if (run.phase.kind === 'battle') {
-    const enemies = new Set(run.phase.encounter.enemies.map(e => e.id))
-    for (const row of run.phase.evidence ?? []) {
-      if (
-        row.defeated?.some(id => !enemies.has(id)) ||
-        row.bombs?.some(id => !enemies.has(id)) ||
-        (row.finishes?.length ?? 0) > row.defeats ||
-        row.finishes?.some(f => f.at > (row.history?.length ?? 0) || (f.skill && !row.direct.includes(f.skill))) ||
-        row.history?.some(id => !row.moves.includes(id)) ||
-        (row.defeated?.length ?? 0) > row.defeats ||
-        (row.weatherDefeats?.length ?? 0) > row.defeats ||
-        [
-          ...Object.values(row.lowHpDefeats ?? {}),
-          row.fullHpDefeats,
-          row.loweredDefeats,
-          row.maxAttackDefeats,
-          row.comboDefeats,
-        ].some(count => (count ?? 0) > row.defeats) ||
-        row.weatherDefeats?.some(hit => hit.skill && !row.direct.includes(hit.skill)) ||
-        (row.openingDefeat && !row.defeats) ||
-        Object.keys(row.casts ?? {}).some(skill => !row.moves.includes(skill))
-      )
-        throw Error('Invalid battle evidence')
-    }
-  }
   if (!run.unlock && run.otherUnlocks) throw Error('Orphan trial unlocks')
   const seen = new Set<string>()
   for (const unlock of run.unlock ? [run.unlock, ...(run.otherUnlocks ?? [])] : []) {

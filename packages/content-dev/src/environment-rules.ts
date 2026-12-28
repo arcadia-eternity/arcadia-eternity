@@ -5,6 +5,8 @@ import { readSkillParameterCatalog, resolveSkillParameters, requireElementChart 
 import { resolveDeclaredRules } from './rule-composition.ts'
 import { prepareRandomDraft } from './random-draft.ts'
 import {
+  dualElementsSchema,
+  matchupMultiplier,
   effectSdkApiVersion,
   individualValueSpread,
   readNatureCatalog,
@@ -71,17 +73,23 @@ const capabilityFields = {
   'training.enhancement.v1': (rules: EnvironmentRules) => rules.mechanics?.enhancement,
   'battle.skill-parameters.v1': (rules: EnvironmentRules) => rules.skillParameters,
   'battle.type-chart.v1': (rules: EnvironmentRules) => rules.matchups,
+  'battle.format.v1': (rules: EnvironmentRules) => rules.mechanics?.format,
   'battle.timer.v1': (rules: EnvironmentRules) => rules.mechanics?.timer,
   'battle.team-selection.v1': (rules: EnvironmentRules) => rules.mechanics?.teamSelection,
   'battle.switch-skills.v1': (rules: EnvironmentRules) => rules.mechanics?.simultaneousSwitchSkills !== undefined,
   'battle.base-evasion.v1': (rules: EnvironmentRules) => rules.mechanics?.baseEvasion !== undefined,
+  'battle.dual-elements.v1': (rules: EnvironmentRules) => rules.mechanics?.dualElements !== undefined,
   'battle.combine-multihit-power.v1': (rules: EnvironmentRules) => rules.mechanics?.combineMultihitPower !== undefined,
   'battle.damage-bonuses.v1': (rules: EnvironmentRules) => rules.mechanics?.multiplicativeDamageBonuses !== undefined,
   'battle.self-status-evasion.v1': (rules: EnvironmentRules) =>
     rules.mechanics?.selfStatusUsesOpponentEvasion !== undefined,
   'battle.faint-switch.v1': (rules: EnvironmentRules) => rules.mechanics?.allowFaintSwitch !== undefined,
 }
-export const environmentCapabilities = Object.freeze(['rules.composition.v1', ...Object.keys(capabilityFields)])
+export const environmentCapabilities = Object.freeze([
+  'rules.composition.v1',
+  'battle.fusion.v1',
+  ...Object.keys(capabilityFields),
+])
 const currentHost = { engine: '4', sdk: String(effectSdkApiVersion), capabilities: environmentCapabilities }
 export function assertEnvironmentRequirements(input?: unknown, host = currentHost): void {
   const parsed = EnvironmentRequirementsSchema.safeParse(input === undefined ? {} : input)
@@ -346,21 +354,30 @@ function prepareRandomPool(
     if (presets.has(preset.id)) fail(`DUPLICATE_PET_PRESET: ${preset.id}`)
     presets.set(preset.id, preset)
   }
-  const elements = new Set(
-    pool
-      .map(entry => species.get(entry.species)?.element)
-      .filter((value): value is string => typeof value === 'string'),
+  const defenses = new Map(
+    pool.flatMap(({ species: id }) => {
+      const row = species.get(id)
+      const pair = row?.elements === undefined ? undefined : dualElementsSchema.parse(row.elements)
+      const fallback = typeof row?.element === 'string' ? row.element : pair?.[0]
+      if (!fallback) return []
+      const elements = rules.mechanics?.dualElements ? pair : undefined
+      return [[id, { element: elements?.[0] ?? fallback, elements }] as const]
+    }),
   )
-  const attacks = Object.entries(chart).filter(([, row]) => [...elements].some(element => (row[element] ?? 1) <= 1))
+  const attacks = Object.entries(chart).filter(([attack]) =>
+    [...defenses.values()].some(target => matchupMultiplier(chart, attack, target) <= 1),
+  )
   const defaults = resolveEnvironmentMechanics(rules).individualValues
   for (const entry of pool) {
     const definition = species.get(entry.species)
     if (!definition) fail('ENVIRONMENT_REFERENCE_MISSING')
-    if (typeof definition.element === 'string') {
-      const element = definition.element
-      entry.element = element
+    const target = defenses.get(entry.species)
+    if (target) {
+      entry.element = target.element
+      if (target.elements) entry.elements = target.elements
+      else delete entry.elements
       entry.weaknesses = attacks
-        .filter(([, row]) => (row[element] ?? 1) >= 2)
+        .filter(([attack]) => matchupMultiplier(chart, attack, target) >= 2)
         .map(([attack]) => attack)
         .sort()
     }

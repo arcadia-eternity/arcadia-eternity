@@ -79,7 +79,7 @@ export class ElementalEmpowermentEffects {
       effect_skill_burn_opponent_35_percent_if_fire_empowered: burnWhileEmpowered(35),
       effect_skill_add_15_rage_if_opponent_not_at_full_hp: beforeSkillHit(
         targets.ownerPet.apply(ops.addRage(15)),
-        targets.opponentActive.condition((_, pets) => pets.some(pet => pet.currentHp < pet.stat.maxHp)),
+        targets.skillTarget.condition((_, pets) => pets.some(pet => pet.currentHp < pet.stat.maxHp)),
       ),
       effect_skill_add_fixed_damage_40_if_first: skillDamageBonus(40, conditions.firstSkillThisTurn),
       effect_skill_raise_random_combat_stat_1_stage: {

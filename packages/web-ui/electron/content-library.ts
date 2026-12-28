@@ -34,6 +34,7 @@ import type {
   ManagedProjectsOptions,
 } from '@arcadia-eternity/content-sdk/managed-projects'
 import type {
+  copyBattlePackage,
   copyEnvironmentMember,
   copyGitEnvironmentMember,
   inspectInstalledProject,
@@ -154,6 +155,7 @@ interface LibraryOptions {
   packageUpdates?: PackageUpdates
   sources?: unknown
   createManagedProjects?: (root: string, options: ManagedProjectsOptions) => ManagedProjects | Promise<ManagedProjects>
+  copyBattle?: typeof copyBattlePackage
   copyMember?: typeof copyEnvironmentMember
   copyGitMember?: typeof copyGitEnvironmentMember
   inspectInstalledProject?: typeof inspectInstalledProject
@@ -397,6 +399,7 @@ export class ContentLibrary {
   declare run: RunContentCommand
   declare host: LibraryOptions['host']
   declare withDefaultArchive: LibraryOptions['withDefaultArchive']
+  private readonly copyBattle: typeof copyBattlePackage
   declare copyMember: typeof copyEnvironmentMember
   declare copyGitMember: typeof copyGitEnvironmentMember
   declare inspectInstalledProject: typeof inspectInstalledProject
@@ -425,6 +428,7 @@ export class ContentLibrary {
     packageUpdates,
     sources = {},
     createManagedProjects,
+    copyBattle,
     copyMember,
     copyGitMember,
     inspectInstalledProject,
@@ -445,6 +449,12 @@ export class ContentLibrary {
     this.run = run
     this.host = host
     this.withDefaultArchive = withDefaultArchive
+    this.copyBattle =
+      copyBattle ??
+      (async (...args) => {
+        const { copyBattlePackage } = await import('@arcadia-eternity/content-sdk/management-workspace')
+        return copyBattlePackage(...args)
+      })
     this.copyMember =
       copyMember ??
       (async (...args) => {
@@ -1570,6 +1580,52 @@ export class ContentLibrary {
     }))
     return plan.entry.id
   }
+  /** Stage installed packages against the captured installation, never its editable draft. */
+  async attachBattlePackages(
+    base: { directory: string; document: EnvironmentDocument; members?: { name: string }[] },
+    ids: string[],
+  ) {
+    return this.#exclusive(async () => {
+      const entries = ids.map(id => {
+        const entry = this.#state.installed.find(item => item.id === id)
+        if (!entry || entry.bundled || entry.error) throw Error('附加包已不可用，请重新选择')
+        return entry
+      })
+      const signal = this.#controller.signal
+      const staging = await mkdtemp(join(this.root, 'battle-'))
+      const release = () => rm(staging, { recursive: true, force: true })
+      try {
+        let directory = base.directory
+        let inspection: NpmProjectInspection | undefined
+        for (const entry of entries) {
+          const next = await mkdtemp(join(staging, 'project-'))
+          inspection = await this.copyBattle(await this.#directory(entry.id), entry.name, directory, next, signal)
+          if (
+            !inspection.members.some(
+              row => row.name === entry.name && row.version === entry.version && row.namespace === entry.namespace,
+            )
+          )
+            throw Error('附加包版本或身份已更改：' + entry.name)
+          if (directory !== base.directory) await rm(directory, { recursive: true, force: true })
+          directory = next
+        }
+        if (!inspection) throw Error('请选择附加包')
+        const existing = new Set(base.members?.map(row => row.name))
+        const effects = inspection.packages.filter(
+          pkg =>
+            !existing.has(pkg.name) && !pkg.officialHost && (pkg.manifest?.effects || pkg.manifest?.effectArtifact),
+        )
+        if (effects.length && !(await this.authorizeEnvironment?.(base.document, effects, signal)))
+          throw Error('未授权本机环境使用这些效果')
+        signal.throwIfAborted()
+        return { directory, release }
+      } catch (error) {
+        await release()
+        throw error
+      }
+    })
+  }
+
   /** Prepare a named management environment without changing local-play selection.
    * Material resolution depends only on explicit declarations and registered sources.
    */

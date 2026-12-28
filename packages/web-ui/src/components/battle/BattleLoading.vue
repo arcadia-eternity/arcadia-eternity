@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+
 import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import type { PetMessage, PlayerMessage } from '@arcadia-eternity/const'
@@ -248,6 +250,7 @@ onUnmounted(() => clearInterval(tipTimer))
         <p>{{ error }}</p>
         <button type="button" class="battle-control" @click="restart">重试</button>
         <button type="button" class="battle-control" @click="emit('exit')">返回</button>
+        <DebugExport />
       </div>
     </div>
   </section>

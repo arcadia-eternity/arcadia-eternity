@@ -232,6 +232,9 @@ groups:
   - id: kaisa
     species:
       - pet_kaisa
+  - id: kaiyi
+    species:
+      - pet_kaiyi
   - id: dongqigui
     species:
       - pet_dongqigui
@@ -669,6 +672,10 @@ groups:
       - pet_youming
       - pet_chiyiyouming
       - pet_huanyiyouming
+  - id: yida
+    species:
+      - pet_yida
+      - pet_yiluda
   - id: hetong
     species:
       - pet_hetong
@@ -739,6 +746,11 @@ groups:
   - id: salaier
     species:
       - pet_salaier
+  - id: xiluo
+    species:
+      - pet_xiluo
+      - pet_jijiaxiluo
+      - pet_wuzhuangxiluo
 relations:
   - from: pet_dilan
     to: pet_didilan
@@ -1519,6 +1531,10 @@ relations:
     to: pet_huanyiyouming
     kind: evolution
     level: 38
+  - from: pet_yida
+    to: pet_yiluda
+    kind: evolution
+    level: 28
   - from: pet_hetong
     to: pet_lvwenhetong
     kind: evolution
@@ -1615,3 +1631,11 @@ relations:
     to: pet_fanerni
     kind: evolution
     level: 30
+  - from: pet_xiluo
+    to: pet_jijiaxiluo
+    kind: evolution
+    level: 23
+  - from: pet_jijiaxiluo
+    to: pet_wuzhuangxiluo
+    kind: evolution
+    level: 43

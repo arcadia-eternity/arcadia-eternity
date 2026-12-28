@@ -33,7 +33,7 @@
   config:
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     destroyable: true
   effect:
     - effect_mark_reduce_next_incoming_attack_damage_35_percent_if_opponent_dealt_strike

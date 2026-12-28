@@ -32,6 +32,7 @@ function receipt(overrides = {}) {
     jobId: randomUUID(),
     kind: 'test',
     state: 'succeeded',
+    phase: 'finished',
     stale: false,
     sourceRevision: 'revision',
     contentRevision: 'revision',
@@ -39,7 +40,7 @@ function receipt(overrides = {}) {
     createdAt: Date.now(),
     diagnostics: [],
     output: '',
-    outputCursor: 0,
+    outputCursor: overrides.output?.length ?? 0,
     ...overrides,
   }
 }
@@ -73,6 +74,9 @@ test('reconnected sessions discover paginated compact jobs and retain candidate 
   assert.equal(filtered.items[0].jobId, first.jobId)
   assert.equal(filtered.nextOffset, null)
   const details = await jobs.queryJob({ jobId: first.jobId })
+  assert.equal(details.phase, first.phase)
+  assert.equal(details.outputStartCursor, 0)
+  assert.equal(details.outputCursor, first.output.length)
   assert.equal('output' in details, false)
   assert.equal(details.diagnosticCount, 101)
   assert.equal(details.diagnostics.length, 100)
@@ -116,21 +120,9 @@ test('log cursors remain monotonic after truncation and reconnect without duplic
   await assert.rejects(jobs.readJobOutput({ jobId: job.jobId, cursor: 116 }), { code: 'TASK_QUERY_INVALID' })
 })
 
-test('legacy receipts start their log cursor at zero', async t => {
-  const { jobs, journal } = await fixture(t)
-  const job = receipt({ output: 'old output' })
-  delete job.outputCursor
-  await journal.save(job, false)
-  const result = await jobs.readJobOutput({ jobId: job.jobId, limit: 3 })
-  assert.equal(result.cursor, 0)
-  assert.equal(result.nextCursor, 3)
-  assert.equal(result.endCursor, 10)
-  assert.equal(result.text, 'old')
-})
-
 test('waiting observes peer progress without repeatedly hashing the source tree', async t => {
   const { jobs, journal, workspace } = await fixture(t)
-  const job = receipt({ state: 'running', output: 'start', outputCursor: 5 })
+  const job = receipt({ state: 'running', phase: 'testing', output: 'start', outputCursor: 5 })
   await journal.save(job, false)
   workspace.revisionCalls = 0
   const pending = jobs.queryJob({ jobId: job.jobId, waitMs: 1000, afterCursor: 5 })
@@ -149,7 +141,7 @@ test('waiting observes peer progress without repeatedly hashing the source tree'
 
 test('wait duration is bounded and closing wakes a pending reader', async t => {
   const { jobs, journal } = await fixture(t)
-  const job = receipt({ state: 'running' })
+  const job = receipt({ state: 'running', phase: 'testing' })
   await journal.save(job, false)
   let started = Date.now()
   const unchanged = await jobs.queryJob({ jobId: job.jobId, waitMs: 40 })

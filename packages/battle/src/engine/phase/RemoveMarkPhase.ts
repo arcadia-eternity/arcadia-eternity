@@ -35,6 +35,7 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
     const context = this.event
     const mark = context.mark
 
+    if (mark.owner instanceof Pet && mark.owner.frozenBy) return
     if (!mark.isActive || removingMarks.has(mark)) return
     if (this.expiry !== expiringMarks.has(mark) || (!this.force && !mark.config.destroyable)) return
 
@@ -55,27 +56,7 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
     battle.applyEffects(context, EffectTrigger.OnMarkDestroy, mark)
     battle.applyEffects(context, EffectTrigger.OnRemoveMark)
 
-    // Mark as inactive
-    mark.isActive = false
-    mark.deferredDamage = undefined
-
-    mark.attributeModifierCleanups.forEach(cleanup => cleanup())
-    mark.attributeModifierCleanups.length = 0
-    if (mark.owner instanceof Pet) mark.owner.attributeSystem.removeModifiersFromSource(mark.id)
-    if (mark instanceof StatLevelMarkInstanceImpl) {
-      unbindStatStage(mark)
-    }
-
-    // Clean up any transformations caused by this mark
-    battle.transformationSystem.cleanupMarkTransformations(mark)
-
-    // Remove mark from owner's marks array
-    if (owner) {
-      owner.marks = owner.marks.filter(m => m !== mark)
-      mark.owner = null
-    }
-
-    battle.configSystem.releaseScope(mark)
+    detachMark(battle, mark, owner)
 
     // Emit mark destroy message
     battle.emitMessage(BattleMessageType.MarkDestroy, {
@@ -85,6 +66,30 @@ class RemoveMarkPhase extends ContextPhase<RemoveMarkContext> {
       ...markTarget(owner),
     })
   }
+}
+
+/** Release bindings when the owning entity ceases to participate, without triggering dispel effects. */
+export function detachMark(battle: RemoveMarkContext['battle'], mark: MarkInstance, owner = mark.owner) {
+  mark.isActive = false
+  mark.deferredDamage = undefined
+
+  mark.attributeModifierCleanups.forEach(cleanup => cleanup())
+  mark.attributeModifierCleanups.length = 0
+  if (mark.owner instanceof Pet) mark.owner.attributeSystem.removeModifiersFromSource(mark.id)
+  if (mark instanceof StatLevelMarkInstanceImpl) {
+    unbindStatStage(mark)
+  }
+
+  // Clean up any transformations caused by this mark
+  battle.transformationSystem.cleanupMarkTransformations(mark)
+
+  // Remove mark from owner's marks array
+  if (owner) {
+    owner.marks = owner.marks.filter(m => m !== mark)
+    mark.owner = null
+  }
+
+  battle.configSystem.releaseScope(mark)
 }
 
 export function unbindStatStage(mark: StatLevelMarkInstanceImpl): void {

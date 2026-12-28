@@ -50,7 +50,7 @@ export class AbuEffects {
 
     return defineEffects({
       effect_ability_drain_opponent_rage_10_on_first_skill_hit: onSkillHit(
-        targets.opponentPlayer.apply(ops.reduceRage(10)),
+        opponentActive.apply(ops.reduceRage(10)),
         conditions.firstSkillThisTurn,
         conditions.ownerIsActive,
         ownerHasAbility.condition(checks.exists()),

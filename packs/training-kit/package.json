@@ -1,0 +1,26 @@
+{
+  "name": "@arcadia-eternity/training-kit",
+  "version": "1.0.0",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "files": [
+    "content.json",
+    "presentation.json",
+    "dummy.png"
+  ],
+  "arcadiaDisplayName": {
+    "defaultLocale": "zh-CN",
+    "names": {
+      "zh-CN": "训练工具包",
+      "en": "Training Kit"
+    }
+  },
+  "arcadia": {
+    "formatVersion": 1,
+    "projectId": "training-kit",
+    "namespace": "training-kit",
+    "content": "content.json",
+    "presentation": "presentation.json"
+  }
+}

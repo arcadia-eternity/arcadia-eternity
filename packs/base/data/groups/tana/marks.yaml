@@ -5,7 +5,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     duration: -1
   effect:

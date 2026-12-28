@@ -8,7 +8,6 @@
       "num": { "default": 0, "type": "number" },
       "battleOnly": { "type": "boolean" },
       "element": {
-        "default": "Normal",
         "type": "string",
         "minLength": 1,
         "maxLength": 256,
@@ -38,6 +37,13 @@
           "ElfKing"
         ]
       },
+      "elements": {
+        "minItems": 2,
+        "maxItems": 2,
+        "type": "array",
+        "items": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "uniqueItems": true
+      },
       "baseStats": {
         "default": { "hp": 100, "atk": 100, "spa": 100, "def": 100, "spd": 100, "spe": 100 },
         "uiHint": { "display": "inline" },
@@ -62,7 +68,8 @@
             "minItems": 2,
             "maxItems": 2
           },
-          { "type": "null" }
+          { "type": "null" },
+          { "type": "string", "const": "Fusion" }
         ]
       },
       "heightRange": {
@@ -109,7 +116,6 @@
     "required": [
       "id",
       "num",
-      "element",
       "baseStats",
       "genderRatio",
       "heightRange",
@@ -117,6 +123,7 @@
       "learnable_skills",
       "ability",
       "emblem"
-    ]
+    ],
+    "anyOf": [{ "required": ["element"] }, { "required": ["elements"] }]
   }
 }

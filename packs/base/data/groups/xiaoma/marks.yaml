@@ -14,7 +14,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_qianglifenshen
@@ -46,7 +46,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
   tags:
@@ -63,7 +63,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_fenshen_shanbi

@@ -25,7 +25,7 @@ import { createLocalContentLibraryClient } from './contentLibraryClient'
 import { listBrowserPackages, readBrowserPackage, deleteBrowserPackage } from '@/services/browserWorkshopLibrary'
 import type { BrowserPackageInput } from '../workshop/browserPackageSource'
 import { createWorkshopSource } from '@/features/workshop/workshopSource'
-import { workshopVersionSource } from '@/types/workshop'
+import { workshopVersionSource, type WorkshopPackageSources } from '@/types/workshop'
 import {
   matchesWorkshopSource,
   parseExactPackageSpec,
@@ -388,26 +388,31 @@ async function acquire(input: BrowserPackageInput) {
   if (warning) ElMessage.warning(warning)
   return id
 }
-async function join(target: PackageEnvironmentTarget, pkg: InstalledContentPackage) {
+async function join(
+  target: PackageEnvironmentTarget,
+  pkg: InstalledContentPackage,
+  packageSources: WorkshopPackageSources,
+) {
   if (browser) {
     const { joinBrowserPackage } = await import('../workshop/browserPackageLibrary')
     return joinBrowserPackage(target, { pkg, tree: await readBrowserPackage(pkg.id) }, report)
   }
-  const result = await joinLocalPackage(target, pkg, !offline.value, report)
+  const result = await joinLocalPackage(target, pkg, !offline.value, report, packageSources)
   if (result.selected && !isRemoteContentActive()) await gameData.reload()
   return result
 }
-async function installSource(source: () => Promise<string | null>) {
+async function installSource(source: (packageSources: WorkshopPackageSources) => Promise<string | null>) {
   const target = libraryOnly.value ? undefined : installTarget.value
   if (!local || (!libraryOnly.value && !target)) return
   await run(async () => {
     report({ stage: 'acquiring', name: pendingJoin.value?.label ?? target?.name })
-    const id = await source()
+    const packageSources = readPackageSources()
+    const id = await source(packageSources)
     if (!id) return
     await refresh()
     const pkg = snapshot.value?.packages.find(item => item.id === id && !item.error)
     if (!pkg) throw new Error('找不到已获取的内容包')
-    const joined = target ? await join(target, pkg) : undefined
+    const joined = target ? await join(target, pkg, packageSources) : undefined
     if (disposed) return
     adding.value = false
     mode.value = 'installed'
@@ -482,9 +487,9 @@ async function inspectNpm() {
     })
     return
   }
-  await installSource(async () => {
+  await installSource(async packageSources => {
     const spec = npmSpec.value.trim()
-    if (!browser) return libraryClient!.installNpm({ spec, offline: offline.value })
+    if (!browser) return libraryClient!.installNpm({ spec, offline: offline.value, packageSources })
     if (!offline.value) return acquire({ kind: 'npm', spec })
     const pkg = (await listBrowserPackages()).find(item => item.source.kind === 'npm' && item.source.spec === spec)
     if (!pkg) throw Error('包库中没有此版本')

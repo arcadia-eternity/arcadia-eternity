@@ -4,15 +4,7 @@ import { ownerPetValues } from '../attributes/pet-values'
 import { onMarkReceived } from '../marks/mark-application'
 import { applyingMark } from '../marks/mark-queries'
 // Reviewed native behavior; edit this TypeScript source directly.
-import {
-  actions,
-  conditions,
-  contexts,
-  defineEffects,
-  EffectTrigger,
-  ops,
-  targets,
-} from '@arcadia-eternity/battle/authoring'
+import { actions, conditions, contexts, defineEffects, EffectTrigger, ops } from '@arcadia-eternity/battle/authoring'
 @effectGroup({ id: 'event-cancellation.generated' })
 export class EventCancellationGeneratedEffects {
   static build() {
@@ -22,7 +14,7 @@ export class EventCancellationGeneratedEffects {
         priority: 0,
         when: conditions.all(
           conditions.ownerReceivesMark,
-          above(targets.selfPlayer.select(player => player.currentRage).first(), 50),
+          above(ownerPetValues.rage, 50),
           contexts.addMark.condition((_ctx, events) => events.some(event => event.baseMark.tags[0] === 'exceptional')),
         ),
         apply: actions.sequence(contexts.addMark.apply(ops.disableContext())),

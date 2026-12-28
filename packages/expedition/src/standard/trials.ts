@@ -1,9 +1,11 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { Category } from '@arcadia-eternity/const'
+import { effectiveElements, Category } from '@arcadia-eternity/const'
 import type { OriginalTrial, SkillTrial, TrialContext } from '../profile/trials'
 import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
+import { standardRoster } from './roster'
 import { originalTrials, objectives } from './originalTrials.generated'
+import { yiteBrawlGoal } from './yiteBrawlTrial'
 
 function climax(member: Member, { facts, content }: TrialContext) {
   const finisher = facts.find(row => row.member === member.id)?.finisher
@@ -45,7 +47,11 @@ const royal: [string, SkillTrial][] = [
       !!facts
         .find(f => f.member === m.id)
         ?.defeated?.some(id =>
-          e.enemies.some(enemy => enemy.id === id && content.index.getSpecies(enemy.species).element === element),
+          e.enemies.some(
+            enemy =>
+              enemy.id === id &&
+              effectiveElements(content.index.getSpecies(enemy.species), content.index.dualElements).includes(element),
+          ),
         ),
   },
 ])
@@ -159,9 +165,11 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_yitedaluandou',
     {
       learners: ['pet_zhanyite'],
-      hint: '在场通过终章守关战',
+      hint: `在「伊特大乱斗」事件中累计获胜 ${yiteBrawlGoal} 场，并解锁战伊特`,
+      profileProgress: profile => `${profile.yiteBrawlWins ?? 0}/${yiteBrawlGoal}`,
       exclusive: true,
-      accepts: (_, e) => e.kind === 'champion',
+      // The friendly match and evolution chip settle this trial outside ordinary battles.
+      accepts: () => false,
     },
   ],
   [
@@ -237,11 +245,14 @@ export function hiddenTiers(index: ContentIndex, hidden: readonly string[]) {
   return { common, rare, trial }
 }
 
-export function installedTrials(index: ContentIndex) {
-  const rules = new Map(trialRules)
-  const keys = new Set(index.skills.map(s => s.id))
-  for (const [id, rule] of royal) if (keys.has(id)) rules.set(id, rule)
-  const species = new Map(index.species.filter(s => !s.battleOnly).map(s => [s.id, s]))
+export function installedTrials(index: ContentIndex, forms: Iterable<string> = Object.values(standardRoster).flat()) {
+  const selected = new Set(forms)
+  const species = new Map(index.species.filter(s => selected.has(s.id) && !s.battleOnly).map(s => [s.id, s]))
+  const rules = new Map<string, SkillTrial>()
+  for (const [id, rule] of [...trialRules, ...royal]) {
+    const learners = rule.learners?.filter(form => species.has(form))
+    if (learners?.length) rules.set(id, { ...rule, learners })
+  }
   const originals = new Map<string, Map<string, OriginalTrial[]>>()
   for (const [form, skill, , kind, goal, argument, other] of originalTrials) {
     const member = species.get(form)

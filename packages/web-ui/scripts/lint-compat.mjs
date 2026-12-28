@@ -1,10 +1,47 @@
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import { ESLint } from 'eslint'
 import bcd from '@mdn/browser-compat-data' with { type: 'json' }
 import compat from 'eslint-plugin-compat'
-import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
+import { configureVueProject, defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescript'
+import { minimum, modernTargets } from './browser-targets.ts'
 
-const chrome = 100
+const targets = {
+  chrome: minimum.Chrome,
+  chrome_android: minimum.Chrome,
+  webview_android: minimum.Chrome,
+  edge: minimum.Edge,
+  firefox: minimum.Firefox,
+  safari: minimum.Safari,
+  safari_ios: minimum.iOS,
+}
+
+// BCD uses dotted versions, including upper bounds such as '≤37'.
+function atMost(version, target) {
+  if (typeof version !== 'string') return version === true
+  const parts = version.replace(/^≤/, '').split('.').map(Number)
+  const floor = target.split('.').map(Number)
+  for (const [i, part] of parts.entries()) {
+    if (part !== (floor[i] ?? 0)) return part < (floor[i] ?? 0)
+  }
+  return true
+}
+
+function unsupported(support, target) {
+  if (!support) return false
+  const versions = [support].flat().filter(s => !s.flags && !s.prefix && !s.alternative_name)
+  return !versions.some(s => atMost(s.version_added, target) && !atMost(s.version_removed, target))
+}
+
+// Check the constructors too. The static-method scan cannot see a missing
+// compression stream and a UA-only check cannot guarantee actual availability.
+for (const api of ['CompressionStream', 'DecompressionStream']) {
+  for (const [name, target] of Object.entries(targets)) {
+    const support = bcd.api[api][api].__compat.support[name]
+    assert.ok(support && !unsupported(support, target), name + ' ' + target + ' requires ' + api)
+  }
+}
+
 // Keep this list specific to methods supplied in both the page and worker realms.
 const installed = process.argv.includes('--audit')
   ? []
@@ -27,15 +64,14 @@ function unsupportedMethods(records, dom, polyfills) {
       if (dom && !key.endsWith('_static')) continue
       const property = key.replace(/_static$/, '')
       if (polyfills.includes(object + '.' + property)) continue
-      const support = method?.__compat?.support?.chrome
-      if (!support) continue
-      const versions = [support].flat().filter(s => !s.flags && !s.prefix && !s.alternative_name)
-      if (versions.some(s => s.version_added === true || parseFloat(s.version_added) <= chrome)) continue
-      if (!versions.length) continue
+      const missing = Object.entries(targets)
+        .filter(([name, target]) => unsupported(method?.__compat?.support?.[name], target))
+        .map(([name, target]) => name + ' ' + target)
+      if (!missing.length) continue
       restrictions.push({
         object,
         property,
-        message: 'Not available in Chrome ' + chrome + '. Check the page and worker polyfills.',
+        message: 'Not available in ' + missing.join(', ') + '. Check the page and worker polyfills.',
       })
     }
   }
@@ -45,7 +81,7 @@ function unsupportedMethods(records, dom, polyfills) {
 function compatibility(polyfills) {
   return {
     plugins: { compat },
-    settings: { browsers: ['Chrome ' + chrome], lintAllEsApis: true, polyfills },
+    settings: { browsers: modernTargets, lintAllEsApis: true, polyfills },
     rules: {
       'compat/compat': 'error',
       'no-restricted-properties': [
@@ -59,6 +95,8 @@ function compatibility(polyfills) {
 
 // Standalone animation workers have no page or battle bootstrap.
 const animation = 'packages/web-ui/src/services/animation/*.worker.ts'
+// Avoid scanning unrelated build trees and linked workspaces for Vue SFCs.
+configureVueProject({ rootDir: resolve('packages/web-ui/src') })
 const eslint = new ESLint({
   overrideConfigFile: true,
   overrideConfig: defineConfigWithVueTs(
@@ -91,5 +129,5 @@ const results = await eslint.lintFiles([
 ])
 const formatter = await eslint.loadFormatter('stylish')
 console.log(formatter.format(results))
-console.log('Chrome ' + chrome + ': checked ' + results.length + ' source files')
+console.log(modernTargets.join(', ') + ': checked ' + results.length + ' source files')
 if (results.some(result => result.errorCount || result.warningCount)) process.exitCode = 1

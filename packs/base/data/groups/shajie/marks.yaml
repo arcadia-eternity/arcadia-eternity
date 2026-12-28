@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_reflect_half_physical_skill_damage
 - id: mark_shabao

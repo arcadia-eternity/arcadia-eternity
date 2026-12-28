@@ -54,25 +54,24 @@ for (const kind of ['browser', 'file'])
       }
     })
   })
-it('reads old v2 snapshots regardless of digest and writes only revisions and data', async () => {
+it('ignores field order on import and preserves the pre-import recovery point across edits', async () => {
   const storage = new BrowserProfileStorage(new IDBFactory())
   const repository = new ProfileRepository(storage)
-  const data = defaultData('局域网玩家')
-  const legacy = { revision: 1, data, digest: 'obsolete' }
-  await storage.commit(null, { version: 2, current: legacy, recovery: legacy })
-  expect((await repository.open())?.current).toEqual({ revision: 1, data })
+  const original = await repository.create({ name: '局域网玩家' })
+  const backup = await repository.exportBackup(defaultData('导入玩家'))
+  const plan = await repository.inspectImport(JSON.stringify(backup))
+  const { data } = await repository.commitImport({ ...plan, decision: 'restore' })
   const reordered = { settings: data.settings, library: data.library, profile: data.profile }
-  const backup = await repository.exportBackup(reordered)
-  expect((await repository.inspectImport(JSON.stringify(backup))).unchanged).toBe(true)
+  expect((await repository.inspectImport(JSON.stringify({ ...backup, data: reordered }))).unchanged).toBe(true)
   const updated = await repository.update({
-    expectedRevision: 1,
+    expectedRevision: 2,
     data: { ...data, profile: { ...data.profile, name: '访客' } },
   })
-  expect(updated.revision).toBe(2)
+  expect(updated.revision).toBe(3)
   expect(await storage.read()).toEqual({
     version: 2,
-    current: { revision: 2, data: updated.data },
-    recovery: { revision: 1, data },
+    current: { revision: 3, data: updated.data },
+    recovery: original,
   })
 })
 it('exchanges a browser backup with a file repository without losing settings or unresolved references', async () => {

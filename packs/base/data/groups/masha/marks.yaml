@@ -13,7 +13,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_zhiyuzhiquan
   tags: [duration:self-buff, beneficial]
   effect:
@@ -27,7 +27,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_ability_qianzhi
   config:
     persistent: true

@@ -5,6 +5,7 @@ import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, inject, ref, watch, watchPostEffect } from 'vue'
 import {
   encounterLevel,
+  expeditionTeam,
   newlyLearnedMoves,
   roadWindow,
   standardLength,
@@ -20,6 +21,8 @@ import { eventScene, storyCue, objectiveText, journeyBackdrop } from './roadScen
 import ArchiveButton from './ArchiveButton.vue'
 import { forcedExpeditionEvent } from './expeditionConsole'
 import ExpeditionParty from './ExpeditionParty.vue'
+import BattleLineup from './BattleLineup.vue'
+import EventEffort from './EventEffort.vue'
 import ExpeditionSelection from './ExpeditionSelection.vue'
 import JourneyTeam from './JourneyTeam.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -34,11 +37,55 @@ const emit = defineEmits<{ change: [next: Journey]; leaveSupply: [] }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const run = computed(() => props.current.run)
+const team = computed(() => expeditionTeam(props.content, run.value))
 const forcedEvent = inject(forcedExpeditionEvent, undefined)
 const road = computed(() => roadWindow(props.content, props.current, forcedEvent?.value))
 const reveal = computed(() => road.value.revealEnemies)
 const forecast = computed(() => road.value.forecast)
 const event = computed(() => road.value.merchant ?? road.value.event)
+const preparing = ref<string>()
+const backOption = computed(() => {
+  const options = event.value?.options
+  return options?.length === 2 ? options.find(o => o.returnToRoot) : undefined
+})
+const fight = computed(() =>
+  event.value?.options.find(o => o.lineup && (o.key === preparing.value || backOption.value)),
+)
+const effortChoices = computed(
+  () =>
+    event.value?.options.flatMap(o =>
+      o.effort && road.value.actions.canExecute(eventAction(o.key)) ? [{ key: o.key, ...o.effort }] : [],
+    ) ?? [],
+)
+const effortEntry = computed(() => event.value?.options.find(o => o.key === effortChoices.value[0]?.key))
+const effortPass = computed(() => {
+  const options = event.value?.options
+  return options?.every(o => o.effort || o.returnToRoot || o.key === 'pass')
+    ? options.find(o => o.key === 'pass')
+    : undefined
+})
+const effortBack = computed(() => event.value?.options.find(o => o.returnToRoot))
+const pickingEffort = computed(
+  () => effortEntry.value && (effortPass.value || preparing.value === effortEntry.value.key),
+)
+function leaveEffort() {
+  if (effortBack.value) act(eventAction(effortBack.value.key))
+  else preparing.value = undefined
+}
+function cancelEvent() {
+  if (fight.value) leaveLineup()
+  else if (pickingEffort.value && (effortBack.value || !effortPass.value)) leaveEffort()
+  else eventDismissed.value = true
+}
+function pickOption(key: string) {
+  const option = event.value?.options.find(o => o.key === key)
+  if (option?.effort || (option?.lineup && run.value.team.filter(m => m.hp > 0).length > 1)) preparing.value = key
+  else act(eventAction(key))
+}
+function leaveLineup() {
+  if (backOption.value) act(eventAction(backOption.value.key))
+  else preparing.value = undefined
+}
 const eventAfterSupply = computed(() => props.supplyOpen && !!event.value)
 const contract = computed(() => road.value.contract)
 const cue = computed(() => storyCue(run.value.story, run.value.wins))
@@ -68,6 +115,7 @@ const eventDialog = ref<HTMLDialogElement>()
 watch(eventDialog, dialog => dialog?.showModal(), { flush: 'post' })
 
 watch([() => event.value?.id, () => run.value.wins, () => forcedEvent?.value], () => {
+  preparing.value = undefined
   chipOwner.value = ''
   eventDismissed.value = false
 })
@@ -78,13 +126,19 @@ const chipMenus = computed(() =>
   }),
 )
 const visibleOptions = computed(() =>
-  event.value?.options.filter(o => (chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip)),
+  event.value?.options.filter(o =>
+    chipOwner.value ? o.chip?.member === chipOwner.value : !o.chip && (!o.effort || o === effortEntry.value),
+  ),
 )
 const kinds = { wild: '野生', trainer: '训练师', leader: '首领', champion: '守关', final: '终局' }
 const selectedRoute = ref('')
 const offer = computed(() =>
   road.value.offers.length === 1 ? road.value.offers[0] : road.value.offers.find(o => o.key === selectedRoute.value),
 )
+function wildPair(stop: (typeof road.value.offers)[number]['stop']) {
+  return stop.kind === 'wild' && stop.roster.length === 2
+}
+const doubles = computed(() => !event.value && !!offer.value && wildPair(offer.value.stop))
 const canStart = computed(() => !props.recalling && !showEvent.value && (event.value || offer.value))
 function startBattle() {
   if (!canStart.value) return
@@ -196,6 +250,7 @@ const bubbles = computed(() => {
   if (report) {
     const itemCount = Object.values(report.items ?? {}).reduce((sum, count) => sum + count, 0)
     const loot = [
+      ...(report.trainerEgg ? [world.name(props.content.family(report.trainerEgg).starter) + '精元蛋 × 1'] : []),
       ...(itemCount ? ['道具 × ' + itemCount] : []),
       ...(report.income > 0 ? ['赛尔豆 +' + report.income] : []),
       ...(report.hatched.length ? ['孵化 ' + report.hatched.length + ' 只精灵'] : []),
@@ -233,16 +288,24 @@ function dismissBubble(key: string) {
       :content="content"
       :current="current"
       :road="road"
+      :doubles="doubles"
       :initial-member="inspected"
       :initial-move="preferredMove"
       @act="manageAction"
       @close="managing = false"
     />
     <ExpeditionSelection v-else-if="managing" title="整备队伍" @close="managing = false">
-      <JourneyTeam :content="content" :current="current" :road="road" :initial-member="inspected" @act="manageAction" />
+      <JourneyTeam
+        :content="content"
+        :current="current"
+        :road="road"
+        :doubles="doubles"
+        :initial-member="inspected"
+        @act="manageAction"
+      />
     </ExpeditionSelection>
     <div class="itinerary-body">
-      <ExpeditionParty compact :run="run" :disabled="recalling" @select="manage" />
+      <ExpeditionParty compact :run="run" :team="team" :doubles="doubles" :disabled="recalling" @select="manage" />
       <slot />
       <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
         <li v-for="bubble in bubbles" :key="bubble.key" class="notice-bubble">
@@ -337,7 +400,10 @@ function dismissBubble(key: string) {
           :aria-pressed="offer?.key === o.key"
           @click="selectedRoute = o.key"
         >
-          <b><ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}</b>
+          <b>
+            <ItemIcon :icon="eventOptionIcon('route', { key: 'map' })" /> {{ o.region }} · {{ o.stop.location }}
+            <strong v-if="wildPair(o.stop)">双打</strong>
+          </b>
           <small v-if="reveal"
             >{{ o.stop.roster.map(world.name).join('、') }} Lv.{{ encounterLevel(run, o.stop) }}</small
           >
@@ -351,16 +417,23 @@ function dismissBubble(key: string) {
           ref="eventDialog"
           class="event-dialog"
           :aria-label="event.title"
-          @cancel.prevent="eventDismissed = true"
+          @cancel.prevent="cancelEvent"
         >
           <RoadVignette
             interactive
             fullscreen
             show-options-immediately
             class="event"
+            :class="{ 'picking-lineup': fight || pickingEffort }"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
-            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
+            :scene="
+              eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1), {
+                team,
+                visit: run.visit,
+                wins: run.wins,
+              })
+            "
             :title="event.title"
             :text="event.text"
             :cast="event.cast"
@@ -375,7 +448,32 @@ function dismissBubble(key: string) {
                 {{ objectiveText(run, contract.stage.objective) }}
               </strong>
             </template>
-            <div :key="chipOwner" class="exp-options">
+            <BattleLineup
+              v-if="fight?.lineup"
+              :key="fight.key"
+              :run="run"
+              :lineup="fight.lineup"
+              :back-label="backOption?.label ?? '返回'"
+              :busy="busy"
+              @back="leaveLineup"
+              @confirm="act(road.choose(fight.key, $event))"
+            />
+            <EventEffort
+              v-else-if="pickingEffort"
+              :run="run"
+              :choices="effortChoices"
+              :busy="busy"
+              :detail="event.id === 'fire-kiln' || !effortPass ? effortEntry?.detail : undefined"
+              @confirm="act(eventAction($event))"
+            >
+              <button v-if="effortBack || !effortPass" type="button" :disabled="busy" @click="leaveEffort">
+                {{ effortBack?.label ?? '返回' }}
+              </button>
+              <button v-if="effortPass" type="button" :disabled="busy" @click="act(eventAction(effortPass.key))">
+                {{ effortPass.label }}
+              </button>
+            </EventEffort>
+            <div v-else :key="chipOwner" class="exp-options">
               <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
                 <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
                 {{ event.id === 'camp' ? '返回营地选项' : '返回奖品选项' }}
@@ -391,7 +489,7 @@ function dismissBubble(key: string) {
                 v-for="option in visibleOptions"
                 :key="option.key"
                 :disabled="!road.actions.canExecute(eventAction(option.key))"
-                @click="act(eventAction(option.key))"
+                @click="pickOption(option.key)"
               >
                 <ItemIcon :class="{ 'chip-icon': option.chip }" :icon="eventOptionIcon(event.id, option)" />
                 {{ option.label }}<small v-if="option.skill">{{ skillName(option.skill) }}</small
@@ -407,13 +505,17 @@ function dismissBubble(key: string) {
           :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
         >
           <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
-          <PartnerArt v-if="reveal" :species="offer.stop.roster[0]" class="path-opponent" />
+          <template v-if="reveal">
+            <PartnerArt :species="offer.stop.roster[0]" class="path-opponent" :class="{ paired: doubles }" />
+            <PartnerArt v-if="doubles" :species="offer.stop.roster[1]" class="path-opponent" />
+          </template>
           <span class="path-details"
-            ><em>{{ offer.region }} · {{ offer.stop.location }}</em>
+            ><em>{{ offer.region }} · {{ offer.stop.location }}<strong v-if="doubles">双打</strong></em>
             <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
-              }}　{{ offer.stop.roster.map(world.name).join('、') }}　Lv.{{ encounterLevel(run, offer.stop) }}</b
+              }}<template v-if="!offer.secondScan">　{{ offer.stop.roster.map(world.name).join('、') }}</template
+              >　Lv.{{ encounterLevel(run, offer.stop) }}</b
             >
             <small
               v-if="
@@ -424,11 +526,14 @@ function dismissBubble(key: string) {
               "
               >首领 · {{ world.name(offer.preview.roster[0]) }}</small
             >
-            <small v-if="offer.scan"
-              ><span v-for="row in offer.scan" :key="row.stat"
-                >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑ ' : ' ' }}</span
-              ></small
-            >
+            <template v-for="(scan, i) in [offer.scan, offer.secondScan]" :key="i">
+              <small v-if="scan" class="scan">
+                <strong v-if="offer.secondScan">{{ world.name(offer.stop.roster[i]) }}</strong>
+                <span v-for="row in scan" :key="row.stat"
+                  >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑' : '' }}</span
+                >
+              </small>
+            </template>
             <small v-if="offer.trial && road.offers.length === 1" class="trial-hint">{{ offer.trial.hint }}</small>
             <small v-if="offer.scout">{{ offer.scout }}</small>
             <small v-if="offer.stop.region === 'water' && road.passengers === 1">护送目的地 · 狂暴漩涡</small>
@@ -694,6 +799,32 @@ function dismissBubble(key: string) {
   height: 76%;
   z-index: -2;
 }
+.path-opponent.paired {
+  right: 50%;
+}
+.path-choice:has(.paired) {
+  --pair-height: clamp(4em, 10cqh, 6em);
+  grid-template-columns: minmax(0, 1fr);
+  padding-block-start: var(--pair-height);
+}
+.path-choice:has(.paired) .path-opponent {
+  height: var(--pair-height);
+  top: 0;
+}
+.path-choice:has(.paired) b {
+  display: inline-block;
+  margin: 0 0 0 0.7em;
+}
+.path-choice:has(.paired) .scan > * {
+  margin-inline-end: 0.3em;
+}
+.path-details em strong {
+  margin-inline-start: 0.7em;
+}
+.scan > * {
+  display: inline-block;
+  margin-inline-end: 0.5em;
+}
 .path-details {
   min-width: 0;
 }
@@ -702,7 +833,6 @@ function dismissBubble(key: string) {
   color: #c2d9ed;
   font-size: 0.9em;
 }
-.path-choice strong,
 .warning p,
 .contract h3,
 .finale li {
@@ -759,6 +889,20 @@ svg {
 .event .exp-options {
   margin-top: 0.65em;
   gap: 8px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .event.picking-lineup {
+    grid-template-rows: minmax(48px, 1fr) auto;
+  }
+  .event.picking-lineup :deep(.portraits) {
+    min-height: 0;
+  }
+  .event.picking-lineup :deep(.dialogue) {
+    padding: 6px 12px;
+  }
+  .event.picking-lineup :deep(.dialogue-copy) {
+    padding: 8px 12px;
+  }
 }
 .event button {
   flex: 1 0 auto;

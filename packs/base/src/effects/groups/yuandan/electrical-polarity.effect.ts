@@ -75,7 +75,22 @@ export class ElectricalPolarity {
       effect_skill_apply_three_turn_attack_damage_cap_100: markOnHit(targets.ownerPet, coat),
       effect_skill_reduce_target_rage_10_if_opposite_polarities: onSkillHit(
         targets.skillTarget.apply(ops.reduceRage(10)),
-        opposite,
+        conditions.any(
+          conditions.all(
+            positive,
+            targets.skillTargetMarks
+              .byMarkId(negativeId)
+              .where(mark => mark.isActive)
+              .condition(checks.exists()),
+          ),
+          conditions.all(
+            negative,
+            targets.skillTargetMarks
+              .byMarkId(positiveId)
+              .where(mark => mark.isActive)
+              .condition(checks.exists()),
+          ),
+        ),
       ),
       effect_skill_heal_13_percent_if_negative_attacks_positive: onSkillHit(
         targets.ownerPet.apply(ops.healByMaxHp(13)),

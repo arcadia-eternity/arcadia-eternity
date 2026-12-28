@@ -14,7 +14,7 @@
 - id: mark_zhaomingdan
   config:
     duration: 5
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: false
   effect:

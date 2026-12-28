@@ -67,7 +67,6 @@ import {
 import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } from '@/services/preparedWebEnvironment'
 import {
   browserDeclarations,
-  browserDirectPackages,
   isExternalBrowserEnvironment,
   listBrowserEnvironments,
   readBrowserInstallation,
@@ -130,8 +129,7 @@ export async function editTransferredEnvironment(request: BrowserEditRequest) {
     expectedRevision === null && info.environmentPackage && material.lockfile && material.transferFiles
   if ((!material.imported && !copyInstalled) || canonical(document.packages) !== canonical(browserDeclarations(info)))
     return
-  if ((info.editRevision ?? info.environmentVersion) !== (expectedRevision ?? copyFrom?.revision))
-    throw Error('环境已修改，请刷新后重试')
+  if (info.editRevision !== (expectedRevision ?? copyFrom?.revision)) throw Error('环境已修改，请刷新后重试')
   const { EnvironmentDocumentV2Schema } = await import('@arcadia-eternity/content-sdk/environment-transfer')
   const next = await applyLocalRules(material, EnvironmentDocumentV2Schema.parse(document))
   await saveBrowserEnvironment({ ...info, ...next.info, external: false }, next.material, expectedRevision)
@@ -140,7 +138,7 @@ export async function editTransferredEnvironment(request: BrowserEditRequest) {
 
 async function readInstallInputs(id: string, revision: string) {
   const { info, material } = await readBrowserInstallation(id)
-  if ((info.editRevision ?? info.environmentVersion) !== revision) throw new Error('环境已更改，请重新选择。')
+  if (info.editRevision !== revision) throw new Error('环境已更改，请重新选择。')
   return {
     info,
     declaration: material.declaration,
@@ -192,7 +190,7 @@ export async function installBrowserProject(
     destination = planPackageJoin(destination, {
       id: prior.info.id,
       name: prior.info.name,
-      revision: prior.info.editRevision ?? prior.info.environmentVersion,
+      revision: prior.info.editRevision,
       copyOnJoin: isExternalBrowserEnvironment(prior.info),
     }).destination
   const joined = workshopDependencySpec(target.project, target.version)
@@ -333,7 +331,7 @@ async function prepareBrowserProject(
     (baseSpec
       ? await resolveBrowserBase(view, validRange(baseSpec) ?? '*', priorBaseVersion, updateDependencies)
       : (priorBaseVersion ?? webBaseVersion))
-  const direct = prior ? browserDirectPackages(prior.info) : []
+  const direct = prior ? prior.info.direct : []
   const previous = preview && selected && prior ? browserDeclarations(prior.info) : undefined
   const previousPins = previous && prior?.lockfile ? readNpmLock(prior.lockfile).packages : undefined
   const retained = new Map<string, WorkshopGraphPackage>()

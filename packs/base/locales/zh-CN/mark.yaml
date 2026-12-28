@@ -531,7 +531,7 @@ mark_yingfeng:
   description: 闪避下次攻击 <mark>mark_global_yemu</mark>下闪避成功使自己获得3回合<heal>恢复50点体力</heal>
 mark_buxieanguang:
   name: 不谐暗光
-  description: 受到光系伤害减半 持续1回合
+  description: 受到光系伤害减半
 mark_shandianshoushu:
   name: 闪电守护【🛡️】
   description: 抵挡<shield>150点伤害</shield>
@@ -1644,6 +1644,9 @@ mark_huanying:
 mark_huanyingshouge:
   name: 幻影收割
   description: 使幻影收割每层增加<damage>40点威力</damage> 最多120点
+mark_baopu:
+  name: 爆瀑
+  description: 每层使苍白之瀑增加20点威力 最多120点 换场保留层数
 mark_kele:
   name: 可乐
   description: 使自己下一次攻击时能够<heal>恢复造成伤害50%的体力</heal>
@@ -1778,7 +1781,7 @@ mark_jingxiaguodu:
   description: 使对手受到的攻击技能伤害增加35点
 mark_maoshengzhihuan:
   name: 茂盛之环
-  description: 受击时恢复自身50点体力 每3回合恢复50点体力 受到攻击伤害降低20点
+  description: 每段攻击伤害降低20点 每次攻击首次命中时恢复50点体力 每3回合恢复50点体力
 mark_caozhilingyu:
   name: 草之领域
   description: 自身恢复量增加20% 对手造成伤害减少10%
@@ -1857,3 +1860,12 @@ mark_busi_lianghuihe:
 mark_zhuzhouweinue:
   name: 助纣为虐
   description: 主动换场时下一只精灵继承50%的<mark>mark_xienian</mark>
+mark_salunjunhuo:
+  name: 萨伦军火
+  description: 攻击技能每次命中有30%概率附加<damage>60点固伤</damage>
+mark_heti:
+  name: 合体
+  description: 从下回合起持续5回合，期间无法主动换场。到期或凯伊被击败时，雷伊与凯萨同时阵亡
+mark_shunsha:
+  name: 瞬杀
+  description: 攻击技能命中时有5%概率秒杀对手

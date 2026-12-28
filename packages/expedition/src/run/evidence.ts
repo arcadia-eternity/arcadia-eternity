@@ -1,88 +1,74 @@
-import { z } from 'zod'
 import { patch } from 'jsondiffpatch'
 import {
   BattleMessageType as Event,
   ELEMENT_CHART,
-  elementMultiplier,
+  hasElement,
+  matchupMultiplier,
   type BattleMessage,
   type DamageOrigin,
   type BattleState,
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
-import { count, id } from '../profile/eggs'
-import { openingMember, type Run } from './state'
+import { isWildDouble, type Member, type Run } from './state'
 
-const record = z.strictObject({
-  member: z.nanoid(),
-  defeats: count,
-  // Optional so a pre-trial checkpoint can resume without fabricated history.
-  blood: z.literal(true).optional(),
-  bombs: z.array(z.nanoid()).optional(),
-  history: z.array(id).optional(),
-  gains: z.record(id, count).optional(),
-  peak: count.optional(),
-  taken: count.optional(),
-  healed: count.optional(),
-  crits: count.optional(),
-  knockouts: count.optional(),
-  damage: count.optional(),
-  largest: count.optional(),
-  light: count.optional(),
-  order: z.enum(['first', 'last']).optional(),
-  foeTurn: count.optional(),
-  rage: count.optional(),
-  endMarks: z.array(id).optional(),
-  initiative: z.boolean().optional(),
-  flying: z.boolean().optional(),
-  falls: z.array(id).optional(),
-  finishes: z
-    .array(
-      z.strictObject({
-        at: count,
-        skill: id.optional(),
-        self: z.array(id),
-        foe: z.array(id),
-        flags: z.array(id),
-      }),
-    )
-    .optional(),
-  defeated: z.array(z.nanoid()).optional(),
-  lowHpDefeats: z.partialRecord(z.enum(['4', '8']), count).optional(),
-  fullHpDefeats: count.optional(),
-  loweredDefeats: count.optional(),
-  maxAttackDefeats: count.optional(),
-  comboDefeats: count.optional(),
-  lastTurn: count.optional(),
-  weatherDefeats: z.array(z.strictObject({ mark: id, skill: id.optional() })).optional(),
-  switchedIn: count.optional(),
-  openingDefeat: z.literal(true).optional(),
-  casts: z.record(id, count).optional(),
-  direct: z.array(id),
-  finisher: id.optional(),
-  effects: z.array(id).optional(),
-  indirect: count,
-  shieldDamage: count,
-  moves: z.array(id),
-})
-export const evidence = z
-  .array(record)
-  .max(6)
-  .refine(rows => new Set(rows.map(r => r.member)).size === rows.length)
-// Debits are read from host-owned marks once at settlement. Never accept a
-// second, mutable copy of these values from a saved battle checkpoint.
-export type BattleEvidence = (z.infer<typeof record> & { spent?: Record<string, number> })[]
+export type BattleEvidence = {
+  member: string
+  defeats: number
+  blood?: true
+  bombs?: string[]
+  history?: string[]
+  gains?: Record<string, number>
+  peak?: number
+  taken?: number
+  healed?: number
+  crits?: number
+  knockouts?: number
+  damage?: number
+  largest?: number
+  light?: number
+  order?: 'first' | 'last'
+  foeTurn?: number
+  rage?: number
+  endMarks?: string[]
+  initiative?: boolean
+  flying?: boolean
+  falls?: string[]
+  finishes?: { at: number; skill?: string; self: string[]; foe: string[]; flags: string[] }[]
+  defeated?: string[]
+  lowHpDefeats?: Partial<Record<4 | 8, number>>
+  fullHpDefeats?: number
+  loweredDefeats?: number
+  maxAttackDefeats?: number
+  comboDefeats?: number
+  lastTurn?: number
+  weatherDefeats?: { mark: string; skill?: string }[]
+  switchedIn?: number
+  openingDefeat?: true
+  casts?: Record<string, number>
+  direct: string[]
+  finisher?: string
+  effects?: string[]
+  indirect: number
+  shieldDamage: number
+  moves: string[]
+  // Debits are read from host-owned marks once at settlement.
+  spent?: Record<string, number>
+}[]
 
 // Only resolved engine events are counted. A hit reaching zero HP is not proof of a defeat.
-export function observeEvidence(run: Run, content?: ExpeditionContent) {
+export function observeEvidence(run: Run, content?: ExpeditionContent, lineup?: readonly Member[]) {
   const ailments = new Set(
     content?.index.marks.filter(m => m.tags?.some(t => t === 'status' || t === 'exceptional')).map(m => m.id),
   )
   if (run.phase.kind !== 'battle') throw Error('No encounter')
-  const rows: BattleEvidence = structuredClone(run.phase.evidence ?? [])
+  const rows: BattleEvidence = []
   const foes = new Set(run.phase.encounter.enemies.map(m => m.id))
   const opponents = run.phase.encounter.enemies
   const pending = new Map<string, { origin: DamageOrigin; crit: boolean; full: boolean }>()
   const findPet = (key: string) => field.players.flatMap(p => p.team ?? []).find(p => p.id === key)
+  // A fusion earns one set of battle achievements, credited to its initiator.
+  const participant = (key: string) => findPet(key)?.fusion?.members[0] ?? key
+  const isFoe = (key: string) => foes.has(participant(key))
   const marks = (key: string): string[] =>
     findPet(key)
       ?.marks.filter(m => m.isActive && m.stack > 0)
@@ -93,6 +79,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
   // Weather is global. Participant marks and rage follow the player projection.
   const field: Pick<BattleState, 'marks' | 'players'> = { marks: [], players: [] }
   function member(key: string) {
+    key = participant(key)
     const known = rows.find(r => r.member === key)
     if (known) return known
     if (!run.team.some(m => m.id === key)) return
@@ -100,28 +87,38 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
     rows.push(row)
     return row
   }
-  const lead = openingMember(run)
-  if (lead) member(lead.id)
+  const count = isWildDouble(run.phase.encounter) ? 2 : 1
+  const starters = lineup ?? run.team.filter(m => m.hp > 0).slice(0, count)
+  for (const starter of starters) member(starter.id)
   function observe(message: BattleMessage) {
     const delta = message.stateDelta
     if (delta && 'marks' in delta) patch(field, { marks: delta.marks })
     if (delta && 'players' in delta) patch(field, { players: delta.players })
-    const side = field.players.find(p => run.team.some(m => m.id === p.activePet))
-    const foe = field.players.find(p => foes.has(p.activePet))
-    if (side && foe && findPet(foe.activePet)?.element === 'Flying') {
-      const row = member(side.activePet)
-      if (row) row.flying = true
+    const side = field.players.find(p => run.team.some(m => m.id === participant(p.activePet)))
+    const foe = field.players.find(p => isFoe(p.activePet))
+    const deployed = side?.activePets ?? (side ? [{ id: side.activePet, rage: side.rage }] : [])
+    if (
+      foe &&
+      (foe.activePets ?? [{ id: foe.activePet }]).some(p => {
+        const target = findPet(p.id)
+        return target && hasElement(target, 'Flying')
+      })
+    ) {
+      for (const pet of deployed) {
+        const row = member(pet.id)
+        if (row) row.flying = true
+      }
     }
     switch (message.type) {
       case Event.MarkApply: {
         const { target, baseMarkId, mark } = message.data
-        if (baseMarkId === 'mark_jishengzhadan' && mark.isActive && foes.has(target)) {
-          const actor = rows.find(r => r.member === mark.appliedBy?.petId)
-          if (actor && mark.appliedBy?.skillId === 'skill_jishengzhadan' && !actor.bombs?.includes(target))
-            (actor.bombs ??= []).push(target)
+        if (baseMarkId === 'mark_jishengzhadan' && mark.isActive && isFoe(target)) {
+          const actor = rows.find(r => mark.appliedBy?.petId && r.member === participant(mark.appliedBy.petId))
+          if (actor && mark.appliedBy?.skillId === 'skill_jishengzhadan' && !actor.bombs?.includes(participant(target)))
+            (actor.bombs ??= []).push(participant(target))
         }
         if (!['mark_benghuai', 'mark_linghunchuqiao', 'mark_hunmi'].includes(baseMarkId) || !mark.isActive) break
-        const row = rows.find(r => r.member === target)
+        const row = rows.find(r => r.member === participant(target))
         if (row) {
           const gains = (row.gains ??= {})
           gains[baseMarkId] = (gains[baseMarkId] ?? 0) + 1
@@ -131,8 +128,10 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
       case Event.BattleEnd:
         for (const row of rows) {
           row.lastTurn = message.turn ?? 0
-          row.endMarks = marks(row.member)
-          if (side?.activePet === row.member) row.rage = side.rage
+          const current = side?.team?.find(p => p.fusion?.members[0] === row.member)
+          row.endMarks = marks(current?.id ?? row.member)
+          const pet = deployed.find(p => participant(p.id) === row.member)
+          if (pet) row.rage = pet.rage
         }
         break
       case Event.PetSwitch: {
@@ -141,9 +140,11 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         break
       }
       case Event.SkillUse: {
-        if (foes.has(message.data.user) && side) {
-          const active = member(side.activePet)
-          if (active) active.foeTurn = message.turn
+        if (isFoe(message.data.user) && side) {
+          for (const pet of deployed) {
+            const active = member(pet.id)
+            if (active) active.foeTurn = message.turn
+          }
         }
         const row = member(message.data.user)
         if (row) {
@@ -158,7 +159,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         break
       }
       case Event.Heal: {
-        const row = rows.find(r => r.member === message.data.target)
+        const row = rows.find(r => r.member === participant(message.data.target))
         if (row && message.data.actualAmount) row.healed = (row.healed ?? 0) + message.data.actualAmount
         break
       }
@@ -166,7 +167,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         const { result, target } = message.data
         if (!result) break
         const amount = Math.max(0, result.hpBefore - result.hpAfter)
-        const recipient = rows.find(r => r.member === target)
+        const recipient = rows.find(r => r.member === participant(target))
         if (recipient) recipient.taken = (recipient.taken ?? 0) + amount
         const owner = result.origin.petId
         if (
@@ -175,10 +176,10 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
           result.hpBefore > 1 &&
           result.hpAfter === 1
         ) {
-          const actor = rows.find(r => r.member === target)
+          const actor = rows.find(r => r.member === participant(target))
           if (actor?.moves.includes('skill_shixue')) actor.blood = true
         }
-        if (foes.has(target)) {
+        if (isFoe(target)) {
           const source = owner && member(owner)
           if (source) {
             source.peak = Math.max(source.peak ?? 0, amount)
@@ -186,8 +187,8 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
             source.shieldDamage += result.shieldAbsorbed
             source.damage = (source.damage ?? 0) + amount
           }
-        } else if (owner && foes.has(owner) && result.origin.trigger === 'skill' && amount) {
-          const row = rows.find(r => r.member === target)
+        } else if (owner && isFoe(owner) && result.origin.trigger === 'skill' && amount) {
+          const row = rows.find(r => r.member === participant(target))
           if (row) {
             row.largest = Math.max(row.largest ?? 0, amount)
             if (amount < 50) row.light = (row.light ?? 0) + 1
@@ -210,10 +211,10 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         const blow = pending.get(pet)
         const cause = blow?.origin
         pending.delete(pet)
-        if (!foes.has(pet)) {
-          const victim = rows.find(r => r.member === pet)
+        if (!isFoe(pet)) {
+          const victim = rows.find(r => r.member === participant(pet))
           if (victim) victim.knockouts = (victim.knockouts ?? 0) + 1
-          if (victim && killer && foes.has(killer)) {
+          if (victim && killer && isFoe(killer)) {
             const falls = (victim.falls ??= [])
             falls.push('lost')
             if (raised(marks(killer))) falls.push('boostLoss')
@@ -252,14 +253,14 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         const self = marks(killer),
           target = marks(pet)
         const flags: string[] = []
-        const enemy = opponents.find(e => e.id === pet)
+        const enemy = opponents.find(e => e.id === participant(pet))
         if (enemy) flags.push(enemy.gender, enemy.species)
-        const defending = findPet(pet)?.element
-        if (defending === 'Fire') flags.push('Fire')
-        if (attacker && defending && elementMultiplier(ELEMENT_CHART, attacker.element, defending) < 1)
+        const defending = findPet(pet)
+        if (defending && hasElement(defending, 'Fire')) flags.push('Fire')
+        if (attacker && defending && matchupMultiplier(ELEMENT_CHART, attacker.element, defending) < 1)
           flags.push('resisted')
         if (lowered(target)) flags.push('foeDown')
-        if (row.bombs?.includes(pet)) flags.push('bomb')
+        if (row.bombs?.includes(participant(pet))) flags.push('bomb')
         if (raised(target)) flags.push('foeUp')
         if (raised(self)) flags.push('up')
         if (target.includes('stat_stage_spe_down')) flags.push('slow')
@@ -312,7 +313,7 @@ export function observeEvidence(run: Run, content?: ExpeditionContent) {
         ;(row.finishes ??= []).push({ at: row.history?.length ?? 0, self, foe: target, flags, ...(skill && { skill }) })
         if (activeWeather) (row.weatherDefeats ??= []).push({ mark: activeWeather.baseId, ...(skill && { skill }) })
         if (message.turn === 1) row.openingDefeat = true
-        ;(row.defeated ??= []).push(pet)
+        ;(row.defeated ??= []).push(participant(pet))
         if (cause?.petId === killer) {
           if (cause.trigger === 'skill' && cause.skillId) {
             row.direct.push(cause.skillId)

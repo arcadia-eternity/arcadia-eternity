@@ -6,7 +6,9 @@ import {
   collect,
   createDiscount,
   createHatchery,
+  createHiddenUnlock,
   departureCost,
+  familyLearning,
   newProfile,
   profileSchema,
   registerExpedition,
@@ -50,7 +52,7 @@ it('prioritizes unmet tiers only on a common roll and counts featured misses twi
   })
 })
 it('replays a paid draw exactly once and never accepts a partial batch', () => {
-  const p = award(fresh(), { kind: 'clear', starters: ['dilan'] })
+  const p = award(fresh(), { kind: 'clear', starters: ['dilan'], team: ['dilan'] })
   const cp = { window: 'account', sequence: 0, state: p }
   const open = () => openActionWindow(cp, [h.draw, h.exchange], () => false)
   const w = open()
@@ -131,8 +133,36 @@ it('applies per-stat maxima, ribbon rewards and exclusive candy spending without
   const paid = h.exchange.execute(p, ['dilan'])
   expect(paid.eggs[0]).toMatchObject({ target: 'dilan', remaining: 25 })
   expect(paid.collection.dilan.candy).toBe(0)
-  const win = { kind: 'clear', starters: ['dilan'] } as const
-  expect(award(award(p, win), win).tickets).toEqual({ regular: 0, plus: 1, premium: 1, gold: 1 })
+  const win = { kind: 'clear', starters: ['dilan'], team: ['dilan'] } as const
+  const twice = award(award(p, win), win)
+  expect(twice.tickets).toEqual({ regular: 0, plus: 1, premium: 1, gold: 1 })
+  expect(twice.collection.dilan.candy).toBe(p.collection.dilan.candy + 2)
+})
+it('charges the selected family once per move and keeps exclusive trials locked', () => {
+  const unlock = createHiddenUnlock(content)
+  const skill = 'skill_shuihuajianshe'
+  const early = collect(content, fresh(), dilan, 'capture')
+  expect(early.collection.dilan.candy).toBe(1)
+  expect(() => unlock.execute(early, ['dilan', skill])).toThrow()
+  const ready = collect(content, collect(content, early, dilan, 'hatch'), dilan, 'hatch')
+  const offers = familyLearning(content, ready, 'pet_dilan', id => id)
+  expect(offers.filter(m => m.candyPrice === 2).map(m => m.id)).toEqual(content.family('dilan').common)
+  expect(offers.filter(m => m.candyPrice === 3).map(m => m.id)).toEqual(content.family('dilan').rare)
+  const rare = 'skill_ruodianbiaoji'
+  const two = collect(content, fresh(), dilan, 'hatch')
+  expect(() => unlock.execute(two, ['dilan', rare])).toThrow()
+  for (const id of ['skill_dixiulazhinu', 'skill_paida', 'unknown']) {
+    expect(unlock.canExecute(ready, ['dilan', id])).toBe(false)
+    expect(() => unlock.execute(ready, ['dilan', id])).toThrow()
+  }
+  expect(() => unlock.execute(newProfile('empty'), ['dilan', skill])).toThrow()
+  const paid = unlock.execute(ready, ['dilan', skill])
+  expect(paid.collection.dilan).toEqual({ ...ready.collection.dilan, hidden: [skill], candy: 3 })
+  expect(ready.collection.dilan).toMatchObject({ hidden: [], candy: 5 })
+  expect(() => unlock.execute(paid, ['dilan', skill])).toThrow()
+  expect(unlock.canExecute(paid, ['dilan', 'skill_yanmo'])).toBe(true)
+  const both = unlock.execute(paid, ['dilan', rare])
+  expect(both.collection.dilan).toEqual({ ...ready.collection.dilan, hidden: [skill, rare], candy: 0 })
 })
 it('validates base family ownership, trial exclusivity and loaded references before play', () => {
   for (const common of [['skill_dixiulazhinu'], ['skill_paida'], ['skill_unknown']]) {

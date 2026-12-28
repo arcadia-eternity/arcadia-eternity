@@ -1,3 +1,4 @@
+import { fusionData } from './fusion'
 import { readDeferredDamage } from './phase/skill'
 import { validateEffectStateSnapshot } from './content/effect-state'
 import { markParameterContract, normalizeMarkInstanceParams, sameMarkInstanceParams } from './content/mark-parameters'
@@ -6,12 +7,12 @@ import { z } from 'zod'
 import { BattleStatus, BattlePhase, type EffectTrigger, type Events } from '@arcadia-eternity/const'
 import { Battle } from './battle'
 import { Player, sameSelection } from './player'
-import type { RegisteredBattleAction } from './phase/battleActions'
+import { supportsDoublesActions, type RegisteredBattleAction } from './phase/battleActions'
 import type { BattlePolicy } from './controller'
 import { battlePolicies } from './policies'
 import { assertMarkScope, ownsMarkTarget } from './markOwner'
 import { lifeState } from './life'
-import { pendingOpening, prepareOpening } from './opening'
+import { doublesStarters, pendingOpening, prepareOpening } from './opening'
 import { Pet } from './pet'
 import { BaseSkill, SkillInstance } from './skill'
 import { historyOf, restoreHistory } from './history'
@@ -346,14 +347,14 @@ const ledger = {
   Battle: {
     ctor: Battle,
     fields:
-      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
+      'type lastStateMessage id elementMultipliers individualValueMax enhancementActive multiplicativeDamageBonuses selfStatusUsesOpponentEvasion baseEvasion dualElements combineMultihitPower allowFaintSwitch simultaneousSwitchSkills switchSkillOptions lockedSwitchSkills showHidden configSystem actionLog status currentPhase currentTurn lastKiller marks victor pendingForcedSwitches pendingFaintSwitch isInitialSwitchPhase petMap skillMap eventSequence sequenceId playerA playerB',
     runtime:
-      'lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
+      'lookupMark lookupSkill lookupSpecies unequippedSkills executionBudget battle parent logger phaseManager timerManager transformationSystem emitter rng cancelled _isStarting messageCallbacks input restoredSelection cleanupPromise',
   },
   Player: {
     ctor: Player,
     fields:
-      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks controller turnActions',
+      'lastStateMessage selection disabledSelections activePet attributeSystem name id team marks doubles controller turnActions',
     runtime: 'emitter battle owner messageCallbacks',
   },
   AIPlayer: {
@@ -365,7 +366,7 @@ const ledger = {
   Pet: {
     ctor: Pet,
     fields:
-      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared life attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
+      'gender baseCritRate baseAccuracy baseRageObtainEfficiency element isAlive owner marks skills _base appeared life fusion fusionData frozenBy attributeSystem name id originalSpecies level evs ivs nature natureMultipliers enhancementBonus baseSkills ability emblem weight height maxHp currentAbility currentEmblem',
     runtime: 'emitter',
   },
   SkillInstance: {
@@ -448,7 +449,7 @@ const markApplierSchema = z.strictObject({
 function ownsParameterTarget(battle: Battle, target: ParameterTarget) {
   if (target instanceof Player) return target === battle.playerA || target === battle.playerB
   const pet = target instanceof Pet ? target : target.owner
-  if (!pet || !ownsMarkTarget(battle, pet) || !pet.owner?.team.includes(pet)) return false
+  if (!pet || !ownsMarkTarget(battle, pet) || (!pet.frozenBy && !pet.owner?.team.includes(pet))) return false
   return target instanceof Pet || pet.skills.includes(target) || battle.skillMap.get(target.id) === target
 }
 
@@ -485,6 +486,10 @@ function validateSnapshotCounts(value: unknown, stateOf: (store: AttributeSystem
     if (fallback.has('level')) requireBattleInteger(fallback.get('level'), 'Snapshot stat stage level fallback')
   }
 }
+function assertNoTemporaryEffects({ temporaryEffects }: SkillInstance | MarkInstance) {
+  if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
+    throw new Error('Snapshot does not support active temporary effects')
+}
 function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
   if (hasOpenMarkActions(battle)) throw new Error('Snapshot cannot discard a resolving action window')
   const initial = boundary === 'initial',
@@ -513,11 +518,13 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     battle.phaseManager.getPhasesByState(PhaseState.Failed).length
   )
     throw new Error('Snapshot cannot discard pending or failed phases')
-  for (const container of [...battle.getAllMarks(), ...[...battle.petMap.values()].flatMap(pet => pet.skills)]) {
-    const temporaryEffects = Reflect.get(container, 'temporaryEffects')
-    if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
-      throw new Error('Snapshot does not support active temporary effects')
-  }
+  for (const container of [
+    ...battle.marks,
+    ...battle.playerA.marks,
+    ...battle.playerB.marks,
+    ...[...battle.petMap.values()].flatMap(pet => [...pet.marks, ...pet.skills]),
+  ])
+    assertNoTemporaryEffects(container)
 }
 
 export function snapshotBattle(
@@ -638,6 +645,125 @@ export function snapshotBattle(
   return result
 }
 
+function validateFusions(battle: Battle) {
+  const consumed = new Set<string>()
+  for (const result of battle.petMap.values()) {
+    const state = result.fusion
+    if (state === undefined && result.fusionData === undefined) continue
+    const owner = result.owner
+    if (
+      !owner?.team.includes(result) ||
+      !result.originalSpecies.battleOnly ||
+      !state ||
+      !Array.isArray(state.members) ||
+      state.members.length !== 2 ||
+      !fusionData.safeParse(result.fusionData).success
+    )
+      throw new Error('Invalid fusion state')
+    for (const id of state.members) {
+      const pet = battle.petMap.get(id)
+      if (
+        !pet ||
+        pet.owner !== owner ||
+        pet.frozenBy !== result.id ||
+        pet.fusion ||
+        !pet.isAlive ||
+        owner.team.includes(pet) ||
+        consumed.has(id)
+      ) {
+        throw new Error('Invalid fusion members')
+      }
+      consumed.add(id)
+    }
+    const order = result.fusionData!.order
+    const roster = owner.team.flatMap(p => p.fusion?.members ?? [p.id])
+    if (
+      new Set(order).size !== order.length ||
+      order.length !== roster.length ||
+      roster.some(id => !order.includes(id))
+    )
+      throw new Error('Invalid fusion order')
+  }
+  for (const pet of battle.petMap.values())
+    if (pet.frozenBy !== undefined && !consumed.has(pet.id)) throw new Error('Orphan frozen fusion member')
+}
+
+function validateDoublesSnapshot(battle: Battle, boundary: BattleSnapshot['boundary']): void {
+  if (!battle.playerA.doubles && !battle.playerB.doubles) return
+  const initial = boundary === 'initial'
+  if (boundary === 'team-selection' || battle.allowFaintSwitch || battle.simultaneousSwitchSkills)
+    throw new Error('Invalid doubles snapshot phase')
+  const sides = [battle.playerA, battle.playerB]
+  if (
+    battle.playerA.id === battle.playerB.id ||
+    new Set(sides.flatMap(player => [player.attributeSystem, player.doubles?.secondAttributes])).size !== 4
+  )
+    throw new Error('Invalid doubles snapshot identities')
+  for (const player of sides) {
+    const pair = player.doubles
+    if (
+      !pair ||
+      !(pair.secondAttributes instanceof PlayerAttributeSystem) ||
+      (initial && player.team.length < 2) ||
+      player.team.length > (pair.ally ? 7 : 6) ||
+      new Set(player.team).size !== player.team.length ||
+      !Array.isArray(pair.slots) ||
+      pair.slots.length !== 2 ||
+      pair.slots[0] === pair.slots[1] ||
+      pair.slots.some(pet =>
+        pet === null
+          ? initial || !player.team.some(member => member.fusion)
+          : !player.team.includes(pet) || !pet.appeared,
+      ) ||
+      !pair.slots.includes(player.activePet) ||
+      (!player.activePet.isAlive && (boundary !== 'switch' || player.activePets.length > 0)) ||
+      (boundary !== 'switch' && player.replacementPets.length > 0) ||
+      player.team.some(pet => pet.owner !== player || battle.petMap.get(pet.id) !== pet || (initial && !pet.isAlive)) ||
+      !supportsDoublesActions(player)
+    )
+      throw new Error('Invalid doubles snapshot roster')
+    if (pair.ally !== undefined) {
+      const lead = initial ? pendingOpening(battle)?.players?.[player.id]?.activePet : undefined
+      const slots = lead
+        ? doublesStarters(
+            player.team,
+            player.team.find(pet => pet.id === lead),
+          )
+        : pair.slots
+      if (player.controller || !player.team.includes(pair.ally) || (pair.ally.isAlive && !slots.includes(pair.ally)))
+        throw new Error('Invalid doubles snapshot ally')
+    }
+    if (pair.fusionPartners !== undefined) {
+      if (!(pair.fusionPartners instanceof Map)) throw new Error('Invalid fusion reservations')
+      for (const [skill, partner] of pair.fusionPartners) {
+        if (typeof skill !== 'string' || typeof partner !== 'string') throw new Error('Invalid fusion reservation')
+      }
+    }
+    const pets = player.decisionPets
+    if (player.selection?.type === 'action') {
+      // The catalog-backed option itself is revalidated for both formats after this check.
+      if (boundary || !pets.length || pair.firstSelection) throw new Error('Invalid doubles snapshot team action')
+      continue
+    }
+    if (
+      ((initial || !pets.length) && (pair.firstSelection || player.selection)) ||
+      (pair.firstSelection && pets.length !== 2) ||
+      (!boundary && pair.ally && !player.selection && player.selectionPet === pair.ally) ||
+      (player.selection && pets.length === 2 && !pair.firstSelection)
+    )
+      throw new Error('Invalid doubles snapshot choices')
+    for (const [index, pet] of pets.entries()) {
+      const choice = index === 0 && pets.length === 2 ? pair.firstSelection : player.selection
+      if (!choice) continue
+      if (
+        (choice.type !== 'use-skill' && choice.type !== 'do-nothing' && choice.type !== 'switch-pet') ||
+        !player.getAvailableSelection(pet).some(option => sameSelection(option, choice))
+      )
+        throw new Error('Invalid doubles snapshot choice')
+    }
+  }
+}
+
 export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle {
   const snapshot = validateSnapshot(input, catalog)
   const objects: unknown[] = [],
@@ -732,13 +858,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             const type = node.fields.type as string
             if (type === 'PetAttributeSystem') object = new PetAttributeSystem()
             else if (type === 'PlayerAttributeSystem') object = new PlayerAttributeSystem()
-            // Older snapshots identified mark, skill and composable attribute stores separately.
-            else if (
-              ['AttributeSystem', 'MarkAttributeSystem', 'SkillAttributeSystem', 'ComposableAttributeSystem'].includes(
-                type,
-              )
-            )
-              object = new AttributeSystem()
+            else if (type === 'AttributeSystem') object = new AttributeSystem()
             else throw new Error(`Unsupported snapshot attribute system: ${type}`)
             break
           }
@@ -767,7 +887,6 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
           player.turnActions = catalog.resolveActions(ids)
         })
       }
-      if (node.kind === 'Battle' && fields.individualValueMax === undefined) fields.individualValueMax = 31
       if (node.kind === 'BaseStatLevelMark') {
         // The wire field predates the typed accessor.
         const { initialLevel, ...base } = fields
@@ -854,6 +973,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       emitter,
       logger: createChildLogger('Battle'),
       unequippedSkills: new Set([...battle.skillMap.values()].filter(skill => !skill.owner?.skills.includes(skill))),
+      lookupMark: (id: string) => catalog.resolveContent(`mark:${id}`),
       lookupSkill: (id: string) => catalog.resolveContent(`skill:${id}`),
       lookupSpecies: (id: string) => catalog.resolveContent(`species:${id}`),
       rng: GameRng.fromState(data.rngState),
@@ -866,6 +986,9 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       cleanupPromise: undefined,
       messageCallbacks: [],
     })
+    if (battle.dualElements === undefined) set(battle, { dualElements: false })
+    if (typeof battle.dualElements !== 'boolean') throw new Error('Invalid snapshot mechanic')
+    validateFusions(battle)
     if (data.decisionRngState !== undefined) initializeDecisionRng(battle, data.rngState.seed, data.decisionRngState)
     if (data.timerConfig.enabled) battle.timerManager.restoreRuntimeState(data.timerRuntime)
     for (const player of [battle.playerA, battle.playerB]) {
@@ -906,7 +1029,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             target.attribute !== key ||
             !targetOwner?.owner ||
             !players.includes(targetOwner.owner) ||
-            !targetOwner.owner.team.includes(targetOwner) ||
+            (!targetOwner.frozenBy && !targetOwner.owner.team.includes(targetOwner)) ||
             (entity instanceof SkillInstance &&
               !targetOwner.skills.includes(entity) &&
               battle.skillMap.get(entity.id) !== entity) ||
@@ -948,14 +1071,8 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
       for (const [scope, entries] of state.scopedModifiers)
         for (const [key, modifiers] of entries) for (const modifier of modifiers) validate(key, modifier, scope)
     }
-    for (const object of objects) {
-      if (object instanceof SkillInstance || object instanceof MarkInstanceImpl) {
-        const temporaryEffects = Reflect.get(object, 'temporaryEffects')
-        if (temporaryEffects === undefined) set(object, { temporaryEffects: [] })
-        else if (!Array.isArray(temporaryEffects) || temporaryEffects.length)
-          throw new Error('Snapshot does not support active temporary effects')
-      }
-    }
+    for (const object of objects)
+      if (object instanceof SkillInstance || object instanceof MarkInstanceImpl) assertNoTemporaryEffects(object)
     for (const { object, state } of attributes) object.restoreSnapshotModifiers(state)
     for (const holder of [battle, battle.playerA, battle.playerB, ...battle.petMap.values()]) {
       for (const mark of holder.marks) {
@@ -998,11 +1115,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
             typeof binding.actorId !== 'string'
           )
             throw new Error('Invalid action duration clock binding')
-          let actorId = binding.actorId
-          if (clock.kind === 'petAction' && clock.bind === 'source' && !playerIds.includes(actorId)) {
-            // Snapshots from before scheduled windows stored the applying pet here.
-            actorId = battle.petMap.get(actorId)?.owner?.id ?? actorId
-          }
+          const { actorId } = binding
           if (usesPetWindow(clock) ? !battle.petMap.has(actorId) : !playerIds.includes(actorId))
             throw new Error('Invalid action duration clock binding')
           binding = Object.freeze({ kind: binding.kind, actorId })
@@ -1096,6 +1209,7 @@ export function restoreBattle(input: unknown, catalog: SnapshotCatalog): Battle 
     battle.executionBudget.assertActive()
     set(battle, { executionBudget: savedBudget })
     if (data.historyState !== undefined) restoreHistory(battle, data.historyState)
+    validateDoublesSnapshot(battle, snapshot.boundary)
     for (const player of [battle.playerA, battle.playerB]) {
       const choice = player.selection
       if (choice?.type !== 'action') continue
@@ -1250,9 +1364,12 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
           : []),
       ])
       if (Object.keys(node.fields).some(key => !allowed.has(key))) throw new Error('Unknown snapshot domain field')
-      const optional = new Set(node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life'] : [])
+      const optional = new Set(
+        node.kind === 'Pet' ? ['currentAbility', 'currentEmblem', 'life', 'fusion', 'fusionData', 'frozenBy'] : [],
+      )
       if (node.kind === 'Player' || node.kind === 'AIPlayer') optional.add('marks')
       if (node.kind === 'Player') {
+        optional.add('doubles')
         optional.add('controller')
         optional.add('turnActions')
         if (node.fields.controller !== undefined && typeof node.fields.controller !== 'string')
@@ -1266,10 +1383,9 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
       }
       if (node.kind === 'BaseMark' || node.kind === 'BaseStatLevelMark') optional.add('scope')
       if (node.kind === 'Battle') {
-        optional.add('individualValueMax')
-        optional.add('eventSequence')
+        optional.add('dualElements')
         const sequence = node.fields.eventSequence
-        if (sequence !== undefined && (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0))
+        if (typeof sequence !== 'number' || !Number.isSafeInteger(sequence) || sequence < 0)
           throw new Error('Invalid snapshot event sequence')
       }
       if (node.kind === 'MarkInstanceImpl' || node.kind === 'StatLevelMarkInstanceImpl') {
@@ -1278,8 +1394,6 @@ function validateSnapshot(input: unknown, catalog: SnapshotCatalog): BattleSnaps
         optional.add('actionClock')
         optional.add('firstEligibleRound')
       }
-      if (['SkillInstance', 'MarkInstanceImpl', 'StatLevelMarkInstanceImpl'].includes(node.kind))
-        optional.add('temporaryEffects')
       if (spec.fields.split(' ').some(key => !optional.has(key) && !Object.hasOwn(node.fields, key)))
         throw new Error('Missing snapshot domain field')
     }

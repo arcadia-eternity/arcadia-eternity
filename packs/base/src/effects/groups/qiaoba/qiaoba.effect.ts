@@ -130,7 +130,7 @@ export class QiaobaEffects {
         apply: changeDamagePercent(50),
       },
       effect_mark_remove_self_lanbo_when_baozou_ends: {
-        triggers: [EffectTrigger.OnOwnerSwitchOut, EffectTrigger.OnMarkDestroy],
+        triggers: [EffectTrigger.OnMarkDestroy],
         apply: activeOwnerMarks(BLUE_WAVE).apply(ops.removeMark()),
       },
       effect_mark_evade_targeted_skill_after_check: {

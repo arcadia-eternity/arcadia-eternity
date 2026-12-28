@@ -11,11 +11,15 @@ const locked = computed(() =>
 
 <template>
   <details v-if="locked.length" class="learning">
-    <summary>隐藏技能学习方式</summary>
+    <summary>隐藏技能学习方式<span v-if="$slots.default && locked.some(m => m.candyPrice)"> · 糖果解锁</span></summary>
     <div v-for="move in locked" :key="move.id">
       <strong>{{ skillName(move.id) }}</strong>
+      <small v-if="move.forms && content.world"> · {{ move.forms.map(content.world.name).join('、') }}专属</small>
       <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
       <p v-if="move.hint">{{ move.hint }}</p>
+      <slot v-if="move.candyPrice" :skill="move.id" :price="move.candyPrice">
+        <p>组建队伍时可用 {{ move.candyPrice }} 颗糖果解锁</p>
+      </slot>
     </div>
   </details>
 </template>

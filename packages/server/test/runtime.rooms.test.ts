@@ -614,3 +614,84 @@ it.each([true, false])(
   },
   30_000,
 )
+
+it.each(['singles', 'doubles'] as const)(
+  'negotiates %s and accepts all required inputs in one server decision window',
+  async format => {
+    const {
+      app,
+      url,
+      users: [a, b],
+    } = await setup()
+    const runtimeId = app.environments.descriptor().id
+    const rules = { schemaVersion: 2 as const, mechanics: { format } }
+    app.environments.setPublication([{ runtimeId, enabled: true, public: true, matchmaking: true, rules }], runtimeId)
+    const doubles = format === 'doubles'
+    const endpoint = url + '/api/v1/environments'
+    const headers = { Accept: 'application/vnd.arcadia.summary+json' }
+    const legacy = await (await fetch(endpoint)).json()
+    const summaries = await (await fetch(endpoint, { headers })).json()
+    const updated = await (await fetch(endpoint + '?doubles=1', { headers })).json()
+    expect(updated.environments[0].rules.mechanics.format).toBe(format)
+    for (const { environments } of [legacy, summaries]) {
+      if (doubles) expect(environments).toEqual([])
+      else expect(environments[0].rules.mechanics).not.toHaveProperty('format')
+    }
+    // A singles client knows only the original catalog and readiness payload.
+    const [entry] = doubles ? updated.environments : legacy.environments
+    const acceptance = {
+      environmentId: entry.id,
+      protocolVersion: entry.protocolVersion,
+      gameplayRevision: entry.gameplayRevision,
+      resourceRevision: entry.resourceRevision,
+      resourcesReady: true,
+    }
+    const environment = doubles ? { ...acceptance, doubles: true } : acceptance
+    const { roomCode } = await success<{ roomCode: string }>(a.socket, 'createPrivateRoom', {
+      environmentId: entry.id,
+      config: { timerConfig: { enabled: false } },
+    })
+    await success(b.socket, 'joinPrivateRoom', { roomCode })
+    const room = await success<PrivateRoomInfo>(b.socket, 'getCurrentPrivateRoom')
+    expect(room.environment?.rules).toEqual(entry.rules)
+    if (doubles) {
+      expect(await ack(b.socket, 'togglePrivateRoomReady', { team: legalTeam, environment: acceptance })).toMatchObject(
+        { code: 'CLIENT_PROTOCOL_MISMATCH' },
+      )
+      expect(await ack(b.socket, 'togglePrivateRoomReady', { team: legalTeam.slice(0, 1), environment })).toMatchObject(
+        { code: 'ENVIRONMENT_TEAM_REJECTED' },
+      )
+    }
+    await success(b.socket, 'togglePrivateRoomReady', { team: legalTeam, environment })
+    await success(a.socket, 'startPrivateRoomBattle', { hostTeam: legalTeam, environment })
+    await success(a.socket, 'ready')
+    await success(b.socket, 'ready')
+    const state = await success<BattleState>(a.socket, 'getState')
+    for (const [index, { socket }] of [a, b].entries()) {
+      const active = state.players[index].activePets
+      if (doubles) expect(active).toHaveLength(2)
+      else expect(active).toBeUndefined()
+      let window: string | undefined
+      for (let slot = 0; slot < (doubles ? 2 : 1); slot++) {
+        const reply = await ack<PlayerSelection[]>(socket, 'getAvailableSelection')
+        if (reply.status !== 'SUCCESS') throw Error(reply.code)
+        if (slot === 0) window = reply.window
+        expect(window).toBeTruthy()
+        expect(reply.window).toBe(window)
+        const move = reply.data.find(choice => choice.type === 'use-skill')!
+        if (doubles) expect(move.actor).toBe(active![slot].id)
+        else expect(move).not.toHaveProperty('actor')
+        await success(socket, 'submitPlayerSelection', {
+          ...move,
+          expectedWindow: window,
+          expectedTurn: state.currentTurn,
+          requestId: 'action-' + slot,
+        })
+      }
+    }
+    await vi.waitFor(async () =>
+      expect((await success<BattleState>(a.socket, 'getState')).currentTurn).toBeGreaterThan(state.currentTurn),
+    )
+  },
+  30000,
+)

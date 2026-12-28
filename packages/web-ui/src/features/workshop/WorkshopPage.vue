@@ -6,11 +6,7 @@ import PackageTargetPicker from '../content/PackageTargetPicker.vue'
 import { environmentCopyName, type PackageEnvironmentTarget } from '../content/packageTarget'
 import { joinLocalPackage } from '../content/localEnvironmentPackages'
 import { createLocalContentLibraryClient } from '../content/contentLibraryClient'
-import {
-  browserDirectPackages,
-  isExternalBrowserEnvironment,
-  listBrowserEnvironments,
-} from '@/services/browserWorkshopLibrary'
+import { isExternalBrowserEnvironment, listBrowserEnvironments } from '@/services/browserWorkshopLibrary'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
 import '@/features/management/managementStyles'
 import {
@@ -256,15 +252,14 @@ async function loadInstalledEnvironments(project: WorkshopProject): Promise<Inst
   const environments = await listBrowserEnvironments()
   return environments.flatMap(environment => {
     if (!isExternalBrowserEnvironment(environment)) return []
-    const pkg =
-      environment.environmentPackage ?? browserDirectPackages(environment).find(item => item.name === project.name)
+    const pkg = environment.environmentPackage ?? environment.direct.find(item => item.name === project.name)
     return pkg?.name === project.name
       ? [
           {
             id: environment.id,
             name: environment.name,
             version: pkg.version,
-            revision: environment.editRevision ?? environment.environmentVersion,
+            revision: environment.editRevision,
             ...(pkg.resolved && { resolved: pkg.resolved }),
           },
         ]
@@ -375,9 +370,12 @@ async function install() {
     const choice =
       project.kind === 'package' && !libraryOnly.value && packageTarget.value ? { ...packageTarget.value } : undefined
     if (project.kind === 'package' && !choice && !libraryOnly.value) throw new Error('请选择目标环境')
+    // npm's offline metadata cache is keyed by the registry used to acquire the package.
+    const packageSources = source.installTarget === 'desktop' ? readPackageSources() : undefined
     const result = await source.install(
       {
         action: 'install',
+        ...(packageSources && { packageSources }),
         ...(registry.value !== 'official' && { registry: registry.value }),
         name: project.name,
         version: release.value.version,
@@ -400,7 +398,7 @@ async function install() {
         item => item.id === result.packageId && !item.error,
       )
       if (!pkg) throw new Error('找不到已获取的内容包')
-      const joined = await joinLocalPackage(choice, pkg, false, report)
+      const joined = await joinLocalPackage(choice, pkg, false, report, packageSources)
       if (joined.selected && !isRemoteContentActive()) await useGameDataStore().reload()
       installed.value = { environmentId: joined.id }
     } else {

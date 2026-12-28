@@ -8,6 +8,7 @@ const RuntimeEntityIdSchema = z
 
 export const UseSkillSelectionSchema = z.strictObject({
   type: z.literal('use-skill'),
+  actor: RuntimeEntityIdSchema.optional(),
   player: RuntimeEntityIdSchema,
   skill: z.string(),
   target: AttackTargetOpinionSchema,
@@ -15,12 +16,14 @@ export const UseSkillSelectionSchema = z.strictObject({
 
 export const SwitchPetSelectionSchema = z.strictObject({
   type: z.literal('switch-pet'),
+  actor: RuntimeEntityIdSchema.optional(),
   player: RuntimeEntityIdSchema,
   pet: RuntimeEntityIdSchema,
 })
 
 export const DoNothingSelectionSchema = z.strictObject({
   type: z.literal('do-nothing'),
+  actor: RuntimeEntityIdSchema.optional(),
   player: RuntimeEntityIdSchema,
 })
 

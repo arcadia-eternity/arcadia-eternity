@@ -5,6 +5,8 @@ import {
   Category,
   ELEMENT_MAP,
   getMarkDurationRemaining,
+  formatMarkCounters,
+  selectionWindow,
   type BattleMessage,
   type BattleState,
   type MarkMessage,
@@ -20,6 +22,11 @@ import { marked } from 'marked'
 import { markedTerminal } from 'marked-terminal'
 import * as jsondiffpatch from 'jsondiffpatch'
 import type { Delta } from 'jsondiffpatch'
+
+function markCountText(mark: MarkMessage) {
+  const counters = formatMarkCounters(mark.counters)
+  return counters ? `（${counters}）` : `×${mark.stack}`
+}
 
 function markDurationText(mark: MarkMessage): string | undefined {
   const clock = mark.durationClock ?? mark.config.durationClock
@@ -211,8 +218,12 @@ export class ConsoleUI {
     // 玩家信息
     this.battleState.players.forEach(player => {
       console.log(`\n=== ${player.name} ===`)
-      console.log(`怒气值：${player.rage}/100`)
-      this.renderActivePet(this.getPetById(player.activePet)!)
+      const active = player.activePets ?? [{ id: player.activePet, rage: player.rage, maxRage: 100 }]
+      active.forEach(({ id, rage, maxRage }, index) => {
+        const position = player.activePets ? (index === 0 ? '主位 ' : '副位 ') : ''
+        console.log(`${position}怒气值：${rage}/${maxRage}`)
+        this.renderActivePet(this.getPetById(id)!)
+      })
       console.log(`剩余可战斗精灵：${player.teamAlives}`)
     })
 
@@ -228,7 +239,7 @@ export class ConsoleUI {
     const elementEmoji = this.getElementEmoji(pet.element)
     const marks = pet.marks.map(mark => {
       const duration = markDurationText(mark)
-      return `\n    ${this.getMarkNameById(mark.id)}×${mark.stack}${duration ? ` (${duration})` : ''} ${this.getMarkDescriptionById(mark.id)}`
+      return `\n    ${this.getMarkNameById(mark.id)}${markCountText(mark)}${duration ? ` (${duration})` : ''} ${this.getMarkDescriptionById(mark.id)}`
     })
 
     console.log(
@@ -250,7 +261,7 @@ export class ConsoleUI {
     console.log('\n=== 印记效果 ===')
     this.battleState!.marks.forEach(mark => {
       const durationInfo = markDurationText(mark) ?? '持续生效'
-      console.log(`◈ ${this.getMarkNameById(mark.id)} ×${mark.stack} (${durationInfo})`)
+      console.log(`◈ ${this.getMarkNameById(mark.id)} ${markCountText(mark)} (${durationInfo})`)
     })
   }
 
@@ -361,7 +372,8 @@ export class ConsoleUI {
         const fromPetName = this.getPetNameById(d.fromPet)
         const toPetName = this.getPetNameById(d.toPet)
         const playerName = this.getPlayerNameById(d.player)
-        console.log(`🔄 ${playerName} 更换精灵：${fromPetName} → ${toPetName}`)
+        if (d.filling) console.log(`🔄 ${playerName} 的${toPetName}补位`)
+        else console.log(`🔄 ${playerName} 更换精灵：${fromPetName} → ${toPetName}`)
         console.log(`   ${toPetName} 剩余HP: ${d.currentHp}`)
         break
       }
@@ -385,7 +397,8 @@ export class ConsoleUI {
       case BattleMessageType.MarkApply: {
         const d = message.data
         const targetName = this.getMarkTargetName(d)
-        console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记`)
+        const counters = formatMarkCounters(d.mark.counters)
+        console.log(`🔖 ${targetName} 被施加【${message.data.baseMarkId}】印记` + (counters ? `，${counters}` : ''))
         break
       }
 
@@ -489,7 +502,7 @@ export class ConsoleUI {
         const d = message.data
         const targetName = this.getMarkTargetName(d)
         console.log(
-          `🔄 ${targetName} 的【${d.mark.id}】印记更新：层数 ${d.mark.stack}，${markDurationText(d.mark) ?? '持续生效'}`,
+          `🔄 ${targetName} 的【${d.mark.id}】印记更新 ${markCountText(d.mark)}，${markDurationText(d.mark) ?? '持续生效'}`,
         )
         break
       }
@@ -730,6 +743,9 @@ export class ConsoleUI {
     await this.renderTimerInfo(playerId)
 
     const selections = await this.battleInterface.getAvailableSelection(playerId)
+    const action = selections.find(option => 'actor' in option)
+    if (action && 'actor' in action && action.actor)
+      console.log(`行动精灵：${this.findPet(action.actor)?.name ?? action.actor}`)
     this.showSelectionMenu(selections)
 
     const choice = await this.prompt('请选择操作: ')
@@ -738,6 +754,11 @@ export class ConsoleUI {
     if (this.closed) return
     if (selection) {
       await this.battleInterface.submitAction(selection)
+      const window = selectionWindow(selection)
+      if ('actor' in selection && selection.actor && window !== undefined) {
+        const next = await this.battleInterface.getAvailableSelection(playerId)
+        if (next.length && selectionWindow(next[0]) === window) await this.handlePlayerInput(playerId)
+      }
     } else {
       console.log('无效选择！')
       await this.handlePlayerInput(playerId)

@@ -110,7 +110,7 @@ export class MaliceEffects {
       effect_skill_apply_heimu_if_miwang: onSkillHit(target.apply(ops.addMark(mark('mark_heimu'))), deluded),
       effect_mark_disable_voluntary_switch: {
         triggers: [EffectTrigger.OnDetermineSelections],
-        when: ctx => ctx.parent.player.activePet === ctx.read(owner.first()),
+        when: ctx => ctx.parent.pet === ctx.read(owner.first()),
         apply: targets.selfPlayer.apply(ops.disableSelections(option => option.type === 'switch-pet')),
       },
       effect_skill_halve_power_without_xienian: multiplySkillPower(0.5, conditions.not(hasMalice)),

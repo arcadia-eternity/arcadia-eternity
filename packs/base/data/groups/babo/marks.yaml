@@ -34,14 +34,14 @@
     - effect_mark_add_owner_spa_35_on_created
   config:
     persistent: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     stackable: false
 - id: mark_xuanzhuan
   effect:
     - effect_mark_add_owner_def_35_on_created
   config:
     persistent: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     stackable: false
 - id: mark_ability_boyi
   config:

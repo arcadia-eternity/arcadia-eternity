@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: -1
     persistent: false
 - id: mark_danding
@@ -20,7 +20,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: -1
     persistent: false
 - id: mark_jiaolv
@@ -31,7 +31,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: -1
     persistent: false
 - id: mark_kailiu

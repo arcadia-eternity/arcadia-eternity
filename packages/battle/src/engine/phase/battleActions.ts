@@ -8,6 +8,8 @@ import type { Player } from '../player'
 /** Only the battle scheduler needs to translate a locked extension choice into a phase. */
 interface RegisteredPlan {
   readonly id: string
+  /** A team action replaces both choices and is bound to the current front pet. */
+  readonly doubles?: 'team'
   options(player: Player): readonly string[]
   prepare(
     turn: TurnContext,
@@ -18,8 +20,16 @@ interface RegisteredPlan {
 
 export type RegisteredBattleAction = Action<Player, void, string> & RegisteredPlan
 
+export function supportsDoublesActions(player: Player): boolean {
+  if (player.turnActions) {
+    for (const action of player.turnActions.values()) if (action.doubles !== 'team') return false
+  }
+  return true
+}
+
 export function defineBattleAction({
   id,
+  doubles,
   options,
   prepare,
   canExecute,
@@ -28,6 +38,7 @@ export function defineBattleAction({
 }): RegisteredBattleAction {
   // Turn choices have concrete identities so marks can disable individual options.
   const available = (player: Player) => {
+    if (player.doubles && (doubles !== 'team' || player.doubles.firstSelection)) return []
     const candidates = options(player)
     return canExecute ? candidates.filter(option => canExecute(player, option)) : candidates
   }
@@ -39,7 +50,7 @@ export function defineBattleAction({
     },
     { options: available, canExecute: (player, option) => available(player).includes(option) },
   )
-  return Object.freeze({ ...action, options: available, prepare })
+  return Object.freeze({ ...action, doubles, options: available, prepare })
 }
 
 // Battle.setSelection validates the current seat and window, including combined replacement choices.
@@ -90,12 +101,12 @@ export function executeSelection(player: Player, choice: PlayerSelection) {
   }
 }
 
-export function turnOptions(player: Player): PlayerSelection[] {
-  const skills = actions['use-skill'].options!(player)
-  const switches = actions['switch-pet'].options!(player)
+export function turnOptions(player: Player, pet = player.selectionPet): PlayerSelection[] {
+  const skills = player.doubles ? player.getAvailableSkills(false, pet) : actions['use-skill'].options!(player)
+  const switches = player.doubles ? player.getAvailableSwitch(pet) : actions['switch-pet'].options!(player)
   const options: PlayerSelection[] = [...skills, ...switches]
-  if (!skills.length) options.push({ type: 'do-nothing', player: player.id })
-  if (!player.battle?.lockedSwitchSkills && player.turnActions) {
+  if (!skills.length) options.push({ type: 'do-nothing', player: player.id, ...(player.doubles && { actor: pet.id }) })
+  if (pet === player.activePet && !player.battle?.lockedSwitchSkills && player.turnActions) {
     for (const [action, definition] of player.turnActions) {
       const seen = new Set<string>()
       for (const option of definition.options(player)) {

@@ -48,8 +48,14 @@ function fixture() {
   const steadyId = 'mark_danding'
   const restlessId = 'mark_jiaolv'
   const evasionId = 'mark_kailiu'
-  const sharedMarkIds = [chargedId, steadyId, restlessId, 'mark_qiji', 'mark_dingwei', 'mark_taobi', 'mark_hunluan']
-  const marks = new Map(sharedMarkIds.map(id => [id, new BaseMark(id as baseMarkId, [], config)]))
+  const cycleIds = [chargedId, steadyId, restlessId]
+  const sharedMarkIds = [...cycleIds, 'mark_qiji', 'mark_dingwei', 'mark_taobi', 'mark_hunluan']
+  const marks = new Map(
+    sharedMarkIds.map(id => [
+      id,
+      new BaseMark(id as baseMarkId, [], { ...config, keepOnSwitchOut: cycleIds.includes(id) }),
+    ]),
+  )
   marks.set(
     evasionId,
     new BaseMark(evasionId as baseMarkId, [], {
@@ -116,9 +122,7 @@ function fixture() {
     return context
   }
   const activePhases = () =>
-    owner.marks
-      .filter(mark => mark.isActive && sharedMarkIds.slice(0, 3).includes(mark.baseId))
-      .map(mark => mark.baseId)
+    owner.marks.filter(mark => mark.isActive && cycleIds.includes(mark.baseId)).map(mark => mark.baseId)
   const end = () => {
     const turn = new TurnContext(battle)
     battle.applyEffects(turn, EffectTrigger.TurnEnd)
@@ -161,16 +165,23 @@ it('advances through exactly one state and pays the previous state reward once p
   expect(f.a.currentRage).toBe(5)
 })
 
-it('restarts the cycle after switching out and back in', () => {
+it('pauses the cycle and healing on the bench and resumes on return', () => {
   const f = fixture()
   f.end()
   expect(f.activePhases()).toEqual([f.steadyId])
   const switchTo = (pet: typeof f.owner) =>
     f.battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(new TurnContext(f.battle), f.a, pet)))
   switchTo(f.a.team.find(pet => pet !== f.owner)!)
-  expect(f.activePhases()).toEqual([])
+  const hp = f.owner.currentHp - 50
+  f.owner.currentHp = hp
+  f.end()
+  expect(f.activePhases()).toEqual([f.steadyId])
+  expect(f.owner.currentHp).toBe(hp)
   switchTo(f.owner)
-  expect(f.activePhases()).toEqual([f.chargedId])
+  expect(f.activePhases()).toEqual([f.steadyId])
+  f.end()
+  expect(f.activePhases()).toEqual([f.restlessId])
+  expect(f.owner.currentHp).toBe(hp + 20)
 })
 
 it('gates attack evasion until the next round and requires the matching state', () => {
@@ -213,15 +224,16 @@ it('restarts after a reset strike without losing the current round healing', () 
   expect(f.activePhases()).toEqual([f.chargedId])
 })
 
-it('clears the pending reset when the owner leaves and enters again', () => {
+it('keeps the pending reset until the next active turn end', () => {
   const f = fixture()
   f.end()
   f.cast(f.a, f.skill(f.a, 'skill_bogutazhinu'))
   const switchTo = (pet: typeof f.owner) =>
     f.battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(new TurnContext(f.battle), f.a, pet)))
   switchTo(f.a.team.find(pet => pet !== f.owner)!)
-  switchTo(f.owner)
-  expect(f.activePhases()).toEqual([f.chargedId])
   f.end()
+  switchTo(f.owner)
   expect(f.activePhases()).toEqual([f.steadyId])
+  f.end()
+  expect(f.activePhases()).toEqual([f.chargedId])
 })

@@ -20,7 +20,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_block_special_attack_damage_above_5_8_max_hp
 - id: mark_tegongshanghaijianshao

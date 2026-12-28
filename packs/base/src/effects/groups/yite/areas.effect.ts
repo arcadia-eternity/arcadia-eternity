@@ -75,6 +75,10 @@ export class YiteAreas {
     function doubleIn(basic: string, advanced: string) {
       return multiplySkillPower(2, conditions.any(ownerHasActiveMark(basic), ownerHasActiveMark(advanced)))
     }
+    function doubleOrTripleIn(basic: string, advanced: string) {
+      const upgraded = ownerHasActiveMark(advanced)
+      return multiplySkillPower(values.choose(upgraded, 3, 2), conditions.any(ownerHasActiveMark(basic), upgraded))
+    }
     return defineEffects({
       effect_skill_add_ground_area_or_upgrade: area('mark_dizhilingyu', 'mark_dihelingyu'),
       effect_skill_add_dragon_area_or_upgrade: area('mark_longzhilingyu', 'mark_longxilingyu'),
@@ -90,9 +94,9 @@ export class YiteAreas {
         values.choose(eitherSideHasArea('mark_chaonenglingyu'), 4, 2),
         conditions.any(eitherSideHasArea('mark_chaozhilingyu'), eitherSideHasArea('mark_chaonenglingyu')),
       ),
-      effect_skill_double_power_in_water_area: doubleIn('mark_shuizhilingyu', 'mark_shuitaolingyu'),
-      effect_skill_double_power_in_grass_area: doubleIn('mark_caozhilingyu', 'mark_caomulingyu'),
-      effect_skill_double_power_in_fire_area: doubleIn('mark_huozhilingyu', 'mark_huoyanlingyu'),
+      effect_skill_double_or_triple_power_in_water_area: doubleOrTripleIn('mark_shuizhilingyu', 'mark_shuitaolingyu'),
+      effect_skill_double_or_triple_power_in_grass_area: doubleOrTripleIn('mark_caozhilingyu', 'mark_caomulingyu'),
+      effect_skill_double_or_triple_power_in_fire_area: doubleOrTripleIn('mark_huozhilingyu', 'mark_huoyanlingyu'),
       effect_skill_drain_fifth_in_caomu_area: {
         triggers: [EffectTrigger.OnDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, ownerHasActiveMark('mark_caomulingyu')),

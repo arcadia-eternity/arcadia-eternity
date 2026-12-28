@@ -41,8 +41,7 @@ export function mergeToy(content: ExpeditionContent, base: Checkpoint, local: Ch
     ...(Math.max(left.playMs, right.playMs) && { playMs: Math.max(left.playMs, right.playMs) }),
   }
 
-  // Selecting a parked run is device-local. Compare the whole run and its
-  // opaque battle snapshot as one unit, including deletion vs. modification.
+  // Selecting a parked run is device-local. Treat each run as a unit, including deletion vs. modification.
   const [before, a, b] = [base, local, remote].map(save => new Map(expeditionSlots(save).map(s => [s.run.serial, s])))
   const merged = new Map(a)
   for (const id of new Set([...before.keys(), ...a.keys(), ...b.keys()])) {
@@ -61,7 +60,6 @@ export function mergeToy(content: ExpeditionContent, base: Checkpoint, local: Ch
     local.owner,
     local.sequence + 1,
     { profile, attempts: shared.attempts, run: active?.run ?? null },
-    active?.battle,
     parked,
   )
 }

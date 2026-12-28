@@ -13,6 +13,7 @@ import {
   EffectTrigger,
   numberParam,
   ops,
+  targets,
 } from '@arcadia-eternity/battle/authoring'
 import { legacyMultihit } from './legacy-multihit'
 @effectGroup({ id: 'multihit.generated' })
@@ -48,6 +49,13 @@ export class MultihitGeneratedEffects {
         ),
         apply: actions.sequence(contexts.skillUse.apply(ops.addMultihitResult(2))),
       },
+      effect_skill_set_hits_to_living_opponents: afterSkillCheck(
+        contexts.skillUse.apply(
+          legacyMultihit.setMultihit(
+            targets.opponentPlayer.select(player => player.team.filter(pet => pet.isAlive).length).first(),
+          ),
+        ),
+      ),
       effect_skill_add_hit_result_ruodian: {
         triggers: [EffectTrigger.BeforeMultiHit],
         when: conditions.selfUsesSkill,

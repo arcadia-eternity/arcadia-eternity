@@ -169,13 +169,32 @@ export function matchesEffectParameter(source: SkillInstance | MarkInstance, add
 }
 
 const attributes = new WeakMap<ConfigModifier, Modifier>()
+const targetPreview = 'rage:target-preview'
+
+// A mark on the opposing lead can preview a discount for selection. The skill's
+// BeforeUseSkillCheck effect decides the actual discount against its resolved target.
+export function appliesToCastCost(modifier: Modifier) {
+  return !modifier.source?.tags.includes(targetPreview)
+}
 
 export function matchingSkillModifiers(skill: SkillInstance, attribute: string): Modifier[] {
-  const config = skill.owner?.owner?.battle?.configSystem
+  const side = skill.owner?.owner
+  const battle = side?.battle
+  const config = battle?.configSystem
   const matches: Modifier[] = []
-  if (!config) return matches
+  if (!side || !battle || !config) return matches
   for (const rule of config.scopedRules(`skillAttribute:${attribute}`, skill.owner ?? undefined)) {
     if (!rule.skillFilter || !matchesSource(skill, rule.skillFilter)) continue
+    const source = rule.source
+    if (
+      side.doubles &&
+      attribute === 'rage' &&
+      source &&
+      'tags' in source &&
+      source.tags.includes(targetPreview) &&
+      source.owner !== battle.getOpponent(side).activePet
+    )
+      continue
     const { markRelation } = rule.skillFilter
     if (markRelation) {
       const matches = (effect: object) => effectHasRelation(effect, skill.base, markRelation)
@@ -183,7 +202,7 @@ export function matchingSkillModifiers(skill: SkillInstance, attribute: string):
     }
     let modifier = attributes.get(rule)
     if (!modifier) {
-      const { type, source, id, priority } = rule
+      const { type, id, priority } = rule
       const value = rule.value.value
       if (
         typeof value !== 'number' ||

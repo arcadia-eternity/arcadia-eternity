@@ -19,6 +19,7 @@ const chef = 'chef'
 const hunter = 'hunter'
 const fisher = 'fisher'
 const npc = {
+  克拉克: 'npc-6_0',
   巴蒂: 'npc-10_0',
   巴蒂惊讶: 'npc-10_2',
   多罗: 'npc-11_0',
@@ -30,13 +31,13 @@ const npc = {
   汪总管: 'npc-43_0',
   吉吉: 'npc-45_0',
   神爪财团老板: 'npc-56_0',
+  六番队长: 'npc-136_0',
   萨伯尔兵团长: 'npc-83_0',
   长腿的稻草人: 'npc-475_0',
   梵拉: 'npc-1032_0',
 }
 const ray = 'ray'
 const seahorse = 'seahorse'
-const soldier = 'soldier'
 const key = 'key'
 const egg = 'egg'
 const sand = 'sand'
@@ -59,6 +60,8 @@ export function objectiveText(
 
 export interface Scenery {
   place?: string
+  // Horizontal focal point (percent) when the fullscreen portrait layout crops the map.
+  focusX?: number
   actor?: string
   companions?: readonly string[]
   cast?: readonly string[]
@@ -72,6 +75,7 @@ export interface Scenery {
 const maps = {
   实验室: 'map-20',
   游戏室: 'map-80',
+  英格瓦要塞: 'map-81',
   碧玉森林: 'map-101',
   权力之帐: 'map-110',
   异蘑世界: 'map-121',
@@ -112,6 +116,7 @@ const maps = {
   黄金之路: 'map-360',
   海市蜃楼: 'map-370',
   沙之迷穴: 'map-380',
+  双子之门: 'map-420',
   地铁站: 'map-480',
   地道之路: 'map-510',
   乌黑矿坑: 'map-520',
@@ -180,7 +185,15 @@ const events = new Map<string, Scenery>([
   ['quest-leads', { place: maps.水仙溪口, actor: fisher }],
   ['fire-bait', { place: maps.赤链山脉, actor: fisher }],
   ['fire-fishing', { place: maps.赤链山脉, species: 'pet_mika' }],
-  ['yite-brawl', { place: maps.沙爪氏族主城, species: 'pet_zhanyite' }],
+  [
+    'time-traveler-yiluda',
+    { place: maps.幻空通道, focusX: 45, portraits: { pet_yida: { scale: 0.56 }, pet_yiluda: { facing: 'right' } } },
+  ],
+  [
+    'phantom-knights',
+    { place: maps.时镜之岛, focusX: 32, prop: 'items-400187', portraits: { pet_yida: { scale: 0.56 } } },
+  ],
+  ['yite-brawl', { place: maps.沙爪氏族主城, focusX: 50, species: 'pet_zhanyite' }],
   ['yite-research', { place: maps.实验室, species: 'pet_yite' }],
   ['wooden-bridge', { place: maps.朽木桥, species: 'pet_kadunjiujiu_171' }],
   ['sand-shock', { place: maps.黄金之路, species: 'pet_shayite' }],
@@ -212,9 +225,10 @@ const events = new Map<string, Scenery>([
   ['trace-wind', { place: maps.流离街 }],
   ['trace-bug', { place: maps.虫林小径 }],
   ['trace-psychic', { place: maps.超能广场, actor: npc.梵拉, mood: 'dusk' }],
+  ['trace-shadow', { place: maps.影月林, focusX: 84, mood: 'dusk', prop: shadow }],
   ['kitchen', { place: kitchen, actor: chef, prop: dish }],
   ['false-guardian', { place: maps.朽木桥, actor: npc.多罗, companions: [npc.巴蒂惊讶] }],
-  ['sand-bottle', { place: track, species: 'pet_luboli', prop: sand }],
+  ['sand-bottle', { place: track, focusX: 50, species: 'pet_lulu', prop: sand }],
   ['bottle', { place: valley, species: 'pet_ruike', prop: wish }],
   ['garden', { place: maps.水仙溪口, species: 'pet_bifu' }],
   ['forge', { place: maps.风涡工房, prop: oracle }],
@@ -226,10 +240,11 @@ const events = new Map<string, Scenery>([
   ['phoenix-fishing', { place: valley, actor: fisher }],
   ['phoenix-kitchen', { place: maps.焰之森, actor: chef, prop: dish }],
   ['ray', { place: maps.时镜之岛, actor: ray, mood: 'storm' }],
+  ['thunder-fire', { place: maps.蛮神战场, focusX: 74, mood: 'storm' }],
   ['kaiser', { place: maps.蛮神战场, species: 'pet_kaisa', mood: 'gold' }],
   ['bounty', { place: valley, actor: hunter, prop: egg }],
   ['kirin', { place: lake, actor: hunter, prop: egg }],
-  ['ingvar', { backdrop: 'bg:ingvar', actor: soldier }],
+  ['ingvar', { place: maps.英格瓦要塞, focusX: 50, actor: npc.六番队长 }],
   ['bazaar', { place: bazaar, actor: npc.神爪财团老板 }],
   ['melody', { place: altar, prop: oracle, mood: 'gold' }],
 ])
@@ -292,6 +307,15 @@ export function journeyBackdrop(region?: string, location?: string) {
 
 function regionalEventScene(id: string, region?: string): Scenery | undefined {
   if (id === 'visiting-merchant') return { place: journeyBackdrop(region), actor: npc.汪总管 }
+  if (id === 'lantern-watch')
+    return {
+      place: journeyBackdrop(region),
+      species: 'pet_yingguangdie',
+      focusX: 50,
+      portraits: { pet_xiaoxiaoemo: { scale: 0.68 } },
+      prop: 'items-601523',
+      mood: 'dusk',
+    }
   if (!region) return
   if (id === 'imperial-blade' || id === 'imperial-blade-finish')
     return { place: region === 'ground' ? maps.乌黑矿坑 : maps.烈焰峡谷, mood: 'gold' }
@@ -307,7 +331,19 @@ const pageActors = new Map([
   ['thunder-rescue/wire', npc.巴蒂惊讶],
 ])
 
-export function eventScene(id: string, speaker?: string, location?: string, region?: string, page?: string): Scenery {
+export function eventScene(
+  id: string,
+  speaker?: string,
+  location?: string,
+  region?: string,
+  page?: string,
+  context?: {
+    team: readonly Pick<Run['team'][number], 'species' | 'hp'>[]
+    visit?: Run['visit']
+    wins: number
+  },
+): Scenery {
+  if (id === 'ingvar' && page === 'twins') return { place: maps.双子之门, focusX: 50 }
   const scene =
     regionalEventScene(id, region) ??
     events.get(id) ??
@@ -315,6 +351,23 @@ export function eventScene(id: string, speaker?: string, location?: string, regi
   const place = location ? backdropByLocation.get(location) : undefined
   const guestScenery = id === 'guest-stories' && location ? guestSceneryByLocation.get(location) : undefined
   const art = guestScenery ?? (place ? { ...scene, place, backdrop: undefined } : scene)
+  if (id === 'guest-stories' && speaker === 'pet_naiputulong' && location === '脉流之瀑')
+    return { ...art, focusX: 35, species: speaker, portraits: { pet_naipu: { scale: 0.54 } } }
+  const visit = context?.visit
+  if (id === 'yite-brawl' && visit?.id === id && visit.wins === context?.wins && visit.result === 'won')
+    return { ...art, prop: 'items-400128' }
+  const present = (species: string) => context?.team.some(m => m.species === species && m.hp > 0)
+  if (id === 'time-traveler-yiluda' && speaker === 'pet_yida')
+    return { ...art, species: speaker, portraits: present(speaker) ? undefined : { pet_yida: { scale: 0.56 } } }
+  if (id === 'time-traveler-yiluda' && context && speaker === 'pet_yiluda' && !present(speaker) && !present('pet_yida'))
+    return { ...art, species: speaker, prop: npc.克拉克 }
+  if (id === 'trace-shadow') {
+    const form = 'expedition:pet_kaiyi'
+    const partners = ['pet_leiyi', 'pet_kaisa']
+    if (!speaker) return present(form) ? { ...art, species: form } : art
+    const party = present(form) ? [form] : partners.every(present) ? partners : []
+    return { ...art, focusX: 50, species: speaker, cast: [...party, speaker] }
+  }
   if (id === 'camp' && page === 'night' && speaker) {
     if (location === '小小葵的梦境') return { ...art, cast: [speaker, 'pet_xiaoxiaokui', 'pet_gusi'] }
     if (location === '乌达的梦境') return { ...art, cast: [speaker, 'pet_wuda', 'pet_hema'] }

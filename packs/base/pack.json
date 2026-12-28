@@ -78,6 +78,7 @@
       "groups/naipu/marks.yaml",
       "groups/leiyi/marks.yaml",
       "groups/kaisa/marks.yaml",
+      "groups/kaiyi/marks.yaml",
       "groups/dongqigui/marks.yaml",
       "groups/duoli/marks.yaml",
       "groups/saobatou/marks.yaml",
@@ -200,11 +201,13 @@
       "groups/huayan/marks.yaml",
       "groups/dimu/marks.yaml",
       "groups/youming/marks.yaml",
+      "groups/yida/marks.yaml",
       "groups/hetong/marks.yaml",
       "groups/balusi/marks.yaml",
       "groups/tete/marks.yaml",
       "groups/fanni/marks.yaml",
-      "groups/salaier/marks.yaml"
+      "groups/salaier/marks.yaml",
+      "groups/xiluo/marks.yaml"
     ],
     "skills": [
       "shared/skills.yaml",
@@ -263,6 +266,7 @@
       "groups/naipu/skills.yaml",
       "groups/leiyi/skills.yaml",
       "groups/kaisa/skills.yaml",
+      "groups/kaiyi/skills.yaml",
       "groups/dongqigui/skills.yaml",
       "groups/duoli/skills.yaml",
       "groups/saobatou/skills.yaml",
@@ -385,11 +389,13 @@
       "groups/huayan/skills.yaml",
       "groups/dimu/skills.yaml",
       "groups/youming/skills.yaml",
+      "groups/yida/skills.yaml",
       "groups/hetong/skills.yaml",
       "groups/balusi/skills.yaml",
       "groups/tete/skills.yaml",
       "groups/fanni/skills.yaml",
-      "groups/salaier/skills.yaml"
+      "groups/salaier/skills.yaml",
+      "groups/xiluo/skills.yaml"
     ],
     "species": [
       "groups/dilan/species.0000.yaml",
@@ -448,6 +454,7 @@
       "groups/naipu/species.0053.yaml",
       "groups/leiyi/species.0054.yaml",
       "groups/kaisa/species.0055.yaml",
+      "groups/kaiyi/species.0240.yaml",
       "groups/dongqigui/species.0056.yaml",
       "groups/duoli/species.0057.yaml",
       "groups/saobatou/species.0058.yaml",
@@ -570,11 +577,13 @@
       "groups/huayan/species.0220.yaml",
       "groups/dimu/species.0221.yaml",
       "groups/youming/species.0224.yaml",
+      "groups/yida/species.0225.yaml",
       "groups/hetong/species.0229.yaml",
       "groups/balusi/species.0235.yaml",
       "groups/tete/species.0236.yaml",
       "groups/fanni/species.0237.yaml",
-      "groups/salaier/species.0238.yaml"
+      "groups/salaier/species.0238.yaml",
+      "groups/xiluo/species.0239.yaml"
     ]
   },
   "locales": {

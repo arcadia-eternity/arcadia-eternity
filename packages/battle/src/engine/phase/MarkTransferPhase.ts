@@ -67,6 +67,7 @@ class MarkTransferPhase extends SynchronousPhase<SwitchPetContext | EffectContex
 
     marks.forEach(mark => {
       const source = mark.owner
+      if ((source instanceof Pet && source.frozenBy) || (target instanceof Pet && target.frozenBy)) return
       if (!mark.isActive || !source || isMarkBeingRemoved(mark) || marksPendingTransfer.has(mark)) return
       if (!ownsMarkTarget(battle, source) || !ownsMarkTarget(battle, target)) throw new Error('Foreign mark target')
       assertMarkScope(mark.base, target, mark.config.isShield)

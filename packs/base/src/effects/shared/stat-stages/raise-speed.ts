@@ -2,9 +2,9 @@ import { conditions, defineEffects, ops, targets } from '@arcadia-eternity/battl
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { below } from '../attributes/number-conditions'
 import { opponentActiveValues, ownerPetValues } from '../attributes/pet-values'
-import { opponentHasMark, ownerHasMark } from '../marks/mark-queries'
+import { ownerHasMark } from '../marks/mark-queries'
 import { evenUse } from '../skills/consecutive-uses'
-import { beforeSkillHit } from '../skills/skill-events'
+import { beforeSkillHit, skillDefeatsOpponent } from '../skills/skill-events'
 import { chanceToChangeStage } from './chance-on-hit'
 import { directSkillUse, stageProbabilities } from './probabilities'
 
@@ -59,7 +59,10 @@ export function buildRaiseSpeed() {
     effect_skill_raise_spe_1_stage_if_opponent_has_tongjiling_on_defeated: {
       triggers: [EffectTrigger.OnDefeat],
       priority: 0,
-      when: conditions.all(conditions.selfUsesSkill, opponentHasMark('mark_tongjiling')),
+      markRelations: [{ operation: 'check', target: 'opponent', markId: 'mark_tongjiling' }],
+      when: conditions.all(skillDefeatsOpponent, ctx =>
+        ctx.parent.target.marks.some(mark => mark.baseId === 'mark_tongjiling'),
+      ),
       apply: targets.ownerPet.apply(ops.changeStatStage('spe', 1)),
     },
     effect_skill_raise_spe_1_stage_if_zhandoulingyu: beforeSkillHit(

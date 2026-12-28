@@ -18,7 +18,7 @@
     duration: -1
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_deal_50_damage_on_special_skill_hit
 - id: mark_sanhaofengqiu
@@ -26,7 +26,7 @@
     duration: -1
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_set_physical_skill_damage_floor_100
 - id: mark_bahaofengqiu
@@ -34,7 +34,7 @@
     duration: -1
     persistent: true
     stackable: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_heal_self_one_sixth_max_hp_on_status_skill_hit
 - id: mark_ability_fengsu

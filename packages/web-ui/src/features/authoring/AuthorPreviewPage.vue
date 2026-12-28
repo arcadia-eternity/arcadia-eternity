@@ -452,7 +452,9 @@ onBeforeUnmount(() => {
               v-model:battle-config="battleConfig"
               v-model:timer-config="timerConfig"
               :environment-timer="!!data.rules?.mechanics?.timer"
-              :environment-selection="!!data.rules?.mechanics?.teamSelection"
+              :environment-selection="
+                data.rules?.mechanics?.format === 'doubles' || !!data.rules?.mechanics?.teamSelection
+              "
             />
           </div>
         </details>
@@ -846,6 +848,11 @@ onBeforeUnmount(() => {
 .side-selection :deep(.team-library-select) {
   width: 100%;
   font-size: 12px;
+  white-space: nowrap;
+}
+.side-selection :deep(.el-select) {
+  flex: 1;
+  min-width: 0;
 }
 .editor-toolbar {
   display: flex;

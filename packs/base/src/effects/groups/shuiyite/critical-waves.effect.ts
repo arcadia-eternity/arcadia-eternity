@@ -5,7 +5,7 @@ import { criticalDamage, nonEffectStrikeDamage } from '../../shared/damage/damag
 import { markOnHit } from '../../shared/marks/apply-mark'
 import { targetHasMark, requireMark } from '../../shared/marks/mark-queries'
 import { canBeDrowned } from '../../shared/marks/status-targets'
-import { afterSkillCheck } from '../../shared/skills/skill-events'
+import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 import { stageLevel } from '../../shared/stat-stages/positive-stages'
 
 @effectGroup({ id: 'critical-waves' })
@@ -36,9 +36,12 @@ export class CriticalWaves {
         when: incomingCrit,
         apply: changeDamagePercent(50),
       },
-      effect_skill_gain_50_crit_if_drowning: afterSkillCheck(
-        contexts.skillUse.apply(ops.addCritRate(50)),
+      effect_skill_sure_crit_if_target_drowning: afterSkillCheck(
+        contexts.skillUse.apply(ops.setSureCrit()),
         targetHasMark('mark_nishui'),
+      ),
+      effect_skill_ignore_positive_defense_stages: beforeSkillHit(
+        contexts.skillUse.apply(ops.setIgnoreStageStrategy('positive')),
       ),
       effect_skill_gain_20_crit_per_target_boost: afterSkillCheck(contexts.skillUse.apply(ops.addCritRate(bonus))),
     })

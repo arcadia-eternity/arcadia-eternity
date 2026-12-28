@@ -4,14 +4,14 @@
 - id: mark_jiancijiaqiao
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_reflect_half_attack_hp_loss_max_284_add_15_rage_and_remove_self
 - id: mark_daocijiaqiao
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_reduce_next_skill_damage_50_percent
@@ -19,7 +19,7 @@
 - id: mark_baonujiaqiao
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: true
   effect:
     - effect_mark_prevent_attack_damage_percent_equal_to_rage_consume_1_stack
@@ -29,7 +29,7 @@
     durationClock: { kind: globalRound }
     # 原客户端印记 3172 的回合数由战斗包下发，此处暂用项目值。
     duration: 3
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     persistent: false
   effect:
     - effect_mark_add_rage_10_per_turn

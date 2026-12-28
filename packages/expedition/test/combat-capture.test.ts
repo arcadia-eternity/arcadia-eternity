@@ -211,3 +211,82 @@ it.each([
     await host.cleanup()
   }
 })
+
+it.each([0, 1])('captures the actual survivor in wild doubles after knocking out slot %i', async knocked => {
+  const c = start(0.00001)
+  const member = (seed: string, skills: string[], level: number) =>
+    createMember(content, seed, {
+      name: '迪兰',
+      species: 'pet_dilan',
+      level,
+      nature: 'Hardy',
+      skills,
+      ivs: individualValueSpread(20),
+    })
+  const fallen = { ...member('fallen', ['skill_shuipao'], 20), hp: 0 }
+  const support = member('support', ['skill_qili'], 30)
+  c.run.team = [fallen, ...c.run.team, support]
+  const enemies = [member('left', ['skill_shuihuajianshe'], 5), member('right', ['skill_yanmo'], 5)]
+  const survivor = enemies[1 - knocked]
+  const pair = enterBattle(
+    { ...c, run: { ...c.run, phase: { kind: 'road' }, wildDoubles: 1, nectars: { sweet: 1, honey: 2 } } },
+    {
+      kind: 'wild',
+      id: 'meadow',
+      enemies,
+      capture: { baseChance: 0.00001, hidden: enemies[0].skills[0], secondHidden: enemies[1].skills[0] },
+    },
+  )
+  const input = journeyBattleInput(content, pair)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.players[0]).toMatchObject({ team: pair.run.team.slice(1).map(({ id }) => ({ id })) })
+  // Orient either enemy in front for a deterministic first knockout.
+  const [opponent] = Object.keys(input.controllers!)
+  input.options!.opening!.players![opponent] = { activePet: enemies[knocked].id }
+  input.options!.opening!.pets![enemies[knocked].id].hp = 1
+  const host = new LocalBattleSystem(createHostBattle(catalog, input), catalog)
+  const observer = observeBattle(content, pair.run, host)
+  const choices = async () => (await host.waitForPendingDecision()).selections[0]
+  try {
+    await host.ready()
+    for (let i = 0; i < 2; i++) {
+      const options = await choices()
+      expect(options.some(s => s.type === 'action')).toBe(false)
+      await host.submitAction(options.find(s => s.type === 'use-skill')!)
+    }
+    const turn = await choices()
+    expect((await host.getState(undefined, true)).players[1].teamAlives).toBe(1)
+    const ball = turn.find(s => s.type === 'action' && s.option === 'regular')
+    expect(ball).toBeDefined()
+    await host.submitAction(ball!)
+    await choices()
+    const next = await host.getState(undefined, true)
+    expect(next.currentTurn).toBe(2)
+    expect(next.players[1].activePet).toBe(survivor.id)
+    expect(inventory(next.players[0]).count('regular')).toBe(4)
+    await host.submitAction((await choices()).find(s => s.type === 'action' && s.option === 'master')!)
+    const { campaign } = await observer.settle(pair)
+    expect(campaign.run.phase).toMatchObject({
+      kind: 'recruit',
+      wildPair: true,
+      attempt: 2,
+      target: survivor,
+      hidden: survivor.skills[0],
+    })
+    expect(campaign.profile.collection.dilan.hidden).toEqual([survivor.skills[0]])
+    expect(campaign.run.nectars).toEqual({ honey: 1 })
+    expect(campaign.run.statistics).toMatchObject({ captures: 1, throws: 2, battles: 1 })
+    expect(Object.keys(campaign.run.statistics!.fighters!).sort()).toEqual(
+      pair.run.team
+        .slice(1)
+        .map(m => m.id)
+        .sort(),
+    )
+    expect(campaign.run.team[0]).toEqual(fallen)
+    expect(campaign.run.wins).toBe(1)
+    expect(campaign.run.capsules.master).toBe(0)
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})

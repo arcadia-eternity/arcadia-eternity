@@ -17,7 +17,7 @@ import { nonEffectStrikeDamage, skillDamageBonus } from '../../shared/damage/dam
 import { ownerHasActiveMark, requireMark } from '../../shared/marks/mark-queries'
 import { markCount } from '../../shared/marks/apply-mark'
 import { modifySkills } from '../../shared/skills/skill-modifiers'
-import { nonStatusSkillUse } from '../../shared/skills/skill-queries'
+import { nonStatusSkillUse, skillTargetsOpponent } from '../../shared/skills/skill-queries'
 import { combatStats as stageStats, stageOperations } from '../../shared/stat-stages/stage-operations'
 
 const PIGMENT = 'mark_ranliao'
@@ -68,9 +68,6 @@ export class ShenbimaliangEffects {
     const onHit = (condition?: Condition) => (condition ? conditions.all(selfHit, condition) : selfHit)
     const applyPigment = ownerPet.apply(ops.addMark(pigment))
     const applyInspiration = ownerPet.apply(ops.addMark(inspiration))
-    const opponentIsTarget = targets.skillTarget.condition((ctx, pets) =>
-      pets.some(pet => pet.id !== ctx.read(ownerPet.first())?.id),
-    )
     const ownerStatuses = ownerMarks
       .byMark({ tag: ['status', 'exceptional'] })
       .where(mark => mark.isActive)
@@ -132,13 +129,13 @@ export class ShenbimaliangEffects {
       effect_skill_copy_1_random_positive_stat_stage_from_target_if_ranliao: {
         operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
-        when: onHit(conditions.all(hasPigment, opponentIsTarget)),
+        when: onHit(conditions.all(hasPigment, skillTargetsOpponent)),
         apply: copyRandomPositiveStages(1),
       },
       effect_skill_copy_2_random_positive_stat_stages_from_target_if_ranliao_and_linggan: {
         operations: stageOperations('self', 'up'),
         triggers: [EffectTrigger.BeforeHit],
-        when: onHit(conditions.all(hasBoth, opponentIsTarget)),
+        when: onHit(conditions.all(hasBoth, skillTargetsOpponent)),
         apply: copyRandomPositiveStages(2),
       },
       effect_skill_add_mark_self_next_round_evasion_30_if_linggan: {

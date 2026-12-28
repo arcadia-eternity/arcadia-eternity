@@ -1,12 +1,14 @@
+import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
+import { lanternWatch } from './lanternWatch'
 import { guestReply } from './guestGifts'
 import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
 import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
 import { join, researchOptions, growthEvents } from './growthEvents'
-import { expeditions, pass, invasion, phantom } from './expeditions'
+import { expeditions, pass, savedInvasion, phantom } from './expeditions'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
@@ -16,7 +18,7 @@ import { routeEvents } from './routeEvents'
 import { remainingEvents } from './remainingEvents'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
-import { exits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
+import { exits, routeExits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
 import type { Member, Journey } from '../run/state'
 
 function change(c: Journey, key: string, apply: (member: Member) => Member) {
@@ -66,46 +68,62 @@ const kitchen: RoadEvent = {
     }
   },
 }
+const warmHeart = 'warm-heart'
+function campHeart({ current: { run }, content, world, rng }: EventContext): EventOption | undefined {
+  if (
+    run.wins >= 40 ||
+    run.relics.hourglass ||
+    run.seenEvents?.includes(sandBottle.id) ||
+    knows(run, warmHeart) ||
+    !content.forSpecies('pet_lulu') ||
+    run.team.some(m => m.species === 'pet_lulu')
+  )
+    return
+  // At the last camp before the bottle milestone, only offer a heart if sand is still reachable.
+  if (run.wins === 30 && !routeExits(world, run, run.path!, content.rewards.benefits(run).mapRoutes).includes('sand'))
+    return
+  if (rng.nextInt(0, 1) === 0) return
+  return {
+    key: warmHeart,
+    label: '在篝火旁凝聚温暖之心',
+    detail: '沙爪可用',
+    apply: c => note(c, warmHeart),
+  }
+}
 const sandBottle: RoadEvent = {
   id: 'sand-bottle',
   timing: 'growth',
   rare: true,
-  recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念' }],
+  milestone: run => !!knows(run, warmHeart) && run.path?.at(-1) === 'sand' && !run.seenEvents?.includes('sand-bottle'),
+  replacesWild: true,
+  recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念（携带篝火营地的温暖之心）' }],
   offer(ctx) {
-    const { world, content, current, region, camp } = ctx
+    const { content, current, region, camp } = ctx
     if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
     const options: EventOption[] = [
       {
         key: 'keep',
         label: '留下时沙之瓶',
-        detail: '提前锁品质 · 每区一次免费普通重抽',
+        detail: '重抽时保留品质 · 每区首次普通重抽免费',
         apply: c => ({
           ...c,
           run: { ...content.rewards.grantRelic(c.run, 'hourglass'), regionalReroll: { since: c.run.wins } },
         }),
       },
     ]
-    const species = 'pet_luboli'
-    const form = content.index.getSpecies(species)
-    const name = world.name(species)
-    for (const member of current.run.team) {
-      if (member.species !== 'pet_lulu') continue
+    if (!current.run.team.some(m => m.species === 'pet_lulu')) {
+      const guest = share(ctx, 'guest', '唤醒鲁鲁', 'pet_lulu')
+      const ready = knows(current.run, warmHeart)
       options.push({
-        key: member.id,
-        label: '唤醒' + member.name,
-        detail: '进化为' + name + ' · 消耗瓶中沙',
-        apply: c =>
-          change(c, member.id, m => ({
-            ...m,
-            species,
-            name,
-            ability: form.ability[0],
-            blessing: undefined,
-            emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
-          })),
+        ...guest,
+        disabled: !ready,
+        detail: ready ? '消耗温暖之心 ×1' : '需要温暖之心',
+        apply(c) {
+          const next = guest.apply(c)
+          return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== warmHeart) } }
+        },
       })
     }
-    if (options.length === 1) options.push(share(ctx, 'guest', '收集六颗温暖之心，唤醒鲁鲁', 'pet_lulu'))
     return { title: '时沙之瓶的思念', text: '三八跑道线上，鲁鲁伸出手，指向兰德留下的那瓶沙。', options }
   },
 }
@@ -127,7 +145,7 @@ const guardian: RoadEvent = {
       options.push({
         key: 'pursue',
         label: '追到异蘑谷',
-        detail: '缴获制服 · 50% 遭遇帝国伏兵' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
+        detail: '可能遭遇伏兵',
         apply: c => note(c, 'uniform'),
       })
     if (
@@ -141,7 +159,6 @@ const guardian: RoadEvent = {
           '让法拉重现梦境',
           '多罗：「它过桥的时候，地上连个脚印都没有！」桥洞下，重甲独角和青蜂正等着你们。',
           [...options],
-          '查看伏兵阵容',
         ),
       )
     return {
@@ -152,19 +169,8 @@ const guardian: RoadEvent = {
       options,
     }
   },
-  ambush({ world, stop, rng, choice }) {
-    if (stop.region !== 'grass' || !['pursue', 'track'].includes(choice) || rng.nextInt(0, 1) === 0) return
-    // Rebuild the precise pre-contract ambush when loading an existing fight.
-    // New expeditions can only choose 'pursue'.
-    if (choice === 'track') {
-      const guards = rng.shuffle([...world.region(stop.region).common]).slice(0, 2)
-      return {
-        name: '萨伦帝国伏兵',
-        location: '异蘑谷',
-        form: 'fixed',
-        roster: guards.map(g => world.form(g.species, stop.level)),
-      }
-    }
+  ambush({ stop, rng, choice }) {
+    if (stop.region !== 'grass' || choice !== 'pursue' || rng.nextInt(0, 1) === 0) return
     return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: ['pet_zhongjiadujiao', 'pet_qingfeng'] }
   },
 }
@@ -185,13 +191,13 @@ const seahorse: RoadEvent = {
     const escort: EventOption = {
       key: 'escort',
       label: '吹一声，沿岸慢慢找',
-      detail: '锁定水脉 · 五兄弟团聚后可打捞八音盒',
+      detail: '锁定水脉',
       apply: remember(seahorseEscort),
     }
     const guide: EventOption = {
       key: 'guide',
       label: '把哨子交给向导',
-      detail: '自由选路 · 下次扎营收到合照',
+      detail: '自由选路',
       apply: remember(seahorseGuide),
     }
     const options = [escort]
@@ -205,7 +211,7 @@ const seahorse: RoadEvent = {
             {
               key: 'rapids',
               label: '吹两声，走急流',
-              detail: '锁定水脉 · 首战首发速度 +1 级 · 错过八音盒',
+              detail: '锁定水脉 · 首战首发速度 +1 级',
               apply(c) {
                 const next = note(escort.apply(c), 'seahorse-rapids')
                 return { ...next, run: { ...next.run, tailwind: true } }
@@ -214,7 +220,6 @@ const seahorse: RoadEvent = {
             escort,
             guide,
           ],
-          '可走急流，换取首战速度',
         ),
       )
     options.push(guide)
@@ -265,7 +270,7 @@ const bottle: RoadEvent = {
             {
               key: 'play',
               label: '把曲子送给兰德',
-              detail: '普通扭蛋券 ×1 · 把瓶子和海图留给瑞克克',
+              detail: '把瓶子和海图留给瑞克克',
               apply: c => ({
                 ...c,
                 profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
@@ -273,7 +278,6 @@ const bottle: RoadEvent = {
             },
             ...options,
           ],
-          '听听瓶中最后一个愿望，可改领普通扭蛋券',
         ),
       )
     }
@@ -389,6 +393,8 @@ const forge: RoadEvent = {
         })
       if (options.length >= 2) break
     }
+    if (!options.length) return
+    options.push(pass)
     return { title: region === 'wind' ? '风涡工房' : '流动工房', text: '缇姆从废料里拆出一枚还能用的零件。', options }
   },
 }
@@ -416,6 +422,8 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
       if (!camp) return
       const { run } = current
       const options = campDreams(ctx)
+      const heart = campHeart(ctx)
+      if (heart) options.push(heart)
       options.push(...researchOptions(ctx))
       for (const m of run.team) {
         if (getRecallChoices(content, current, m.id).length)
@@ -439,7 +447,7 @@ function campEvent(chipLevels: ChipLevels): RoadEvent {
             rewardId: chip.id,
             label: m.name + ' · ' + chip.title,
             detail: chip.detail,
-            apply: c => chip.apply(c, key, content.rewards.benefits(c.run)),
+            apply: c => chip.apply(c, key, content.rewards.benefits(c.run), content),
           })
         }
       }
@@ -472,7 +480,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     forge,
     shelter,
     ...expeditions,
-    ...(families?.has(phantom) ? [invasion] : []),
+    ...(families?.has(phantom) ? [savedInvasion] : []),
     ...bountyEvents,
     ...challengeEvents,
     ...companionEvents,
@@ -482,6 +490,9 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...remainingEvents,
     ...growthEvents,
     yiteBrawl,
+    lanternWatch,
+    ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),
+    ...(families?.has('phantom-knights-community:pet_jufeng') ? [phantomKnights] : []),
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]

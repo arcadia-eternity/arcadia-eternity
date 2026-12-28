@@ -114,10 +114,16 @@ async function chooseCup() {
 }
 
 it('filters projects, lists live versions, and installs a package from its Git source', async () => {
-  const { workshop } = desktop(input => {
+  const { workshop, localEnvironment } = desktop(input => {
     if (input.action === 'registries') return { registries: [{ id: 'official', site: 'x', official: true }] }
     if (input.action === 'view') return summary()
-    if (input.action === 'install') return { packageId: 'pkg-1' }
+    if (input.action === 'install') {
+      // A settings change during acquisition must not switch the registry for this offline join.
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => (key === 'arcadia.package-sources.use-mirrors' ? 'false' : null),
+      })
+      return { packageId: 'pkg-1' }
+    }
   })
   const page = mount(WorkshopPage, { props: { source: createWorkshopSource() }, attachTo: document.body })
   await flushPromises()
@@ -153,6 +159,18 @@ it('filters projects, lists live versions, and installs a package from its Git s
     name: '@demo/forest',
     version: '1.0.0',
     expectedSource: 'https://github.com/demo/forest',
+  })
+  expect(localEnvironment).toHaveBeenCalledWith({
+    action: 'add-package',
+    environmentId: 'cup',
+    expectedRevision: 'v1',
+    name: '@demo/forest',
+    version: '1.0.0',
+    allowDownload: false,
+    packageSources: {
+      npmRegistry: 'https://registry.npmmirror.com/',
+      githubGitMirror: 'https://gitclone.com/github.com/',
+    },
   })
   expect(document.body.textContent).toContain('森林 已加入本地客户端环境「杯赛」')
   bodyButton('查看环境').click()
@@ -193,6 +211,10 @@ it('copies a read-only desktop environment before joining a workshop package', a
       copyFromRevision: 'v1',
       expectedRevision: null,
       allowDownload: false,
+      packageSources: {
+        npmRegistry: 'https://registry.npmmirror.com/',
+        githubGitMirror: 'https://gitclone.com/github.com/',
+      },
       document: {
         ...source.document,
         id: expect.stringMatching(/^cup-copy-/),

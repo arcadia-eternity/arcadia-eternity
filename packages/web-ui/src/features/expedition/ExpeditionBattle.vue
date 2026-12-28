@@ -9,10 +9,11 @@ import pursuitIcon from './guardian-marks/pursuit.webp'
 import schemeIcon from './guardian-marks/scheme.webp'
 import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { clockKey } from './playClock'
-import { inject, computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
   journeyBattleInput,
+  challengeTeam,
   bossStatus,
   expeditionBackground,
   internalPetMarks,
@@ -39,10 +40,12 @@ import CapsuleFlight from './CapsuleFlight.vue'
 import CaptureBackdrop from './CaptureBackdrop.vue'
 import { useCapsuleFlight } from './useCapsuleFlight'
 import EggReveal, { type Reveal } from './EggReveal.vue'
-import { skillName } from './labels'
+import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import StageObjective from './StageObjective.vue'
+import RoadVignette from './RoadVignette.vue'
+import { eventScene } from './roadScene'
 import CaptureDock from './CaptureDock.vue'
 import type { ExpeditionEnvironment } from './environment'
 
@@ -76,8 +79,6 @@ function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
   return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
 }
-const caughtInBattle = () =>
-  store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 const lifetime = new AbortController()
 let disposed = false
 const active = () => !disposed
@@ -92,10 +93,30 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
-const friendlyName =
-  departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
-    ? departure.run.phase.encounter.id
-    : undefined
+const shadowTrial =
+  departure.run.phase.kind === 'battle' &&
+  departure.run.trialBooking?.id === 'trace-shadow' &&
+  departure.run.trialBooking.stages[0].at === departure.run.wins
+const farewell = ref(shadowTrial)
+const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
+const ally = encounter?.ally
+const challenge = encounter && challengeTeam(departure.run) ? encounter.id : undefined
+const friendlyDoubles = !!(ally || encounter?.lineup)
+const friendlyName = encounter && (encounter.loaners || friendlyDoubles) ? encounter.id : undefined
+const eventNotice = ref('')
+let escortWipe: { revived?: string } | undefined
+const lossNotice = ref<HTMLElement>()
+// The next road stop can open a modal during this same render. Show the
+// non-interactive notice above it after the stop has mounted.
+watch(lossNotice, async notice => {
+  await nextTick()
+  if (notice?.isConnected) notice.showPopover?.()
+})
+function skipKnockout() {
+  // An ally can fall while our own active pet is still standing.
+  if (ally && !encounter?.allyRole) return store.victor !== store.playerId
+  return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
+}
 const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
@@ -117,9 +138,12 @@ const boss = computed(() => {
     departure.run,
     opponentPet.value,
     store.battleState.currentTurn,
-    store.opponent.rage,
     store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
   )
+})
+const shadowForecast = computed(() => {
+  if (!shadowTrial || store.waitingForResponse || !store.availableActions.some(a => a.type === 'use-skill')) return
+  return boss.value
 })
 provide(battleMarkPresentation, id => {
   const mark = trialMarks.find(m => m.id === id)
@@ -138,11 +162,15 @@ const bossSegments = computed(() => {
 })
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
-const tabs = computed(() => [
-  ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
-    ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
-    : []),
-])
+const tabs = computed(() => {
+  if (!stock.value?.present || !capsuleChoices.some(i => stock.value?.count(i.key))) return []
+  // A doubles throw takes both actions. Only the first decision may offer it,
+  // and only after the other wild opponent has fallen.
+  const doubles = !!store.opponent?.activePets
+  if (doubles && !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)) return []
+  const actionLabel = doubles && opponentPet.value ? '全队投掷 · ' + opponentPet.value.name : undefined
+  return [{ id: 'capture', label: '捕捉', icon: 'capsule', actionLabel }] as const
+})
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
 }
@@ -189,12 +217,28 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (previous.campaign.run?.phase.kind === 'battle') {
+      const unlocked = updated.profile.unlockedFusions?.find(
+        key => !previous.campaign.profile.unlockedFusions?.includes(key),
+      )
+      if (unlocked) {
+        eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
+      } else if (challenge && updated.run.visit?.choice === 'lost') {
+        eventNotice.value = challenge + '挑战未通过'
+      } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
+        const escort = ally && !encounter?.allyRole
+        const fell = escort && store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
+        if (escortWipe) {
+          eventNotice.value =
+            (escort ? '己方全倒，护送失败' : '出战精灵全倒，挑战未通过') +
+            (escortWipe.revived ? ' · ' + escortWipe.revived + '以 1 HP 复活' : '')
+        } else eventNotice.value = fell && ally ? ally.name + '倒下了，护送失败' : '已退出「' + friendlyName + '」'
+      }
       hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
         const species = content.family(hatch.family).starter
         return {
           species,
           label: content.world?.name(species) ?? species,
-          detail: hatch.hidden ? skillName(hatch.hidden) : undefined,
+          detail: hatch.hidden ? hiddenSkillName(content, hatch.family, hatch.hidden) : undefined,
         }
       })
     }
@@ -220,7 +264,6 @@ onMounted(async () => {
     })
     lifetime.signal.throwIfAborted()
     observation = observeBattle(content, run, host)
-    if (save.value.battle) await host.restoreRuntimeSnapshot(save.value.battle)
     const player = (await host.getState(undefined, true)).players[0].id
     lifetime.signal.throwIfAborted()
     await store.initBattle(host, player, 'local', active)
@@ -240,7 +283,11 @@ watch(
   ended => {
     const result = observation
     if (!ended || !result || !active()) return
-    void transition(async current => (await result.settle(current)).campaign).finally(() => {
+    void transition(async current => {
+      const settled = await result.settle(current)
+      if ('escortWipe' in settled) escortWipe = settled.escortWipe
+      return settled.campaign
+    }).finally(() => {
       if (observation === result) {
         observation = undefined
         result.dispose()
@@ -277,6 +324,17 @@ onBeforeUnmount(() => {
 <template>
   <DefineOutcome>
     <EggReveal v-if="hatches.length" hatching :results="hatches" @done="hatches = []" />
+    <RoadVignette
+      v-else-if="farewell && save.campaign.run?.phase.kind === 'recruit'"
+      class="guide-farewell"
+      :scene="eventScene('trace-shadow', save.campaign.run.phase.target.species, '能源之潮')"
+      title="能源之潮"
+      text="最后一枚影钩落进水里。「奇怪。明明是我在给你带路，怎么走着走着，倒成了我跟着你？」它低头看了看你的影子。「里面还挺宽敞的。」"
+      fullscreen
+      interactive
+    >
+      <button class="battle-control" @click="farewell = false">继续</button>
+    </RoadVignette>
     <CaptureDock
       v-else-if="save.campaign.run && ['capture', 'recruit'].includes(save.campaign.run.phase.kind)"
       :busy="busy"
@@ -288,16 +346,27 @@ onBeforeUnmount(() => {
     />
     <Teleport v-else-if="showInterlude" :to="settledTarget ?? screen?.$el" :disabled="!settledTarget && !screen">
       <slot name="settled" :checkpoint="save" />
+      <aside
+        v-if="eventNotice"
+        ref="lossNotice"
+        popover="manual"
+        role="status"
+        class="ally-loss"
+        @animationend="eventNotice = ''"
+      >
+        {{ eventNotice }} · 远征继续
+      </aside>
     </Teleport>
   </DefineOutcome>
   <BattlePage
     :boss-segments="bossSegments"
+    :allied-pet="ally?.id"
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
-    :skip-knockout="caughtInBattle"
+    :skip-knockout="skipKnockout"
     :scene-background="sceneBackground"
     hide-skins
     skip-loading-screen
@@ -349,13 +418,51 @@ onBeforeUnmount(() => {
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" />
+    <StageObjective :run="departure.run" :forecast="shadowForecast" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 </template>
 <style scoped>
+.ally-loss {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top)) 0 auto;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 95vw;
+  z-index: 9999;
+  font-size: clamp(14px, 1.4vw, 20px);
+  color: var(--battle-gold);
+  font-weight: 700;
+  text-align: center;
+  background: #07192ef5;
+  padding: 0.6em 1.1em;
+  border: 1px solid #77acbf;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: fade-loss 3.5s both;
+}
+@keyframes fade-loss {
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.guide-farewell {
+  font-size: 26px;
+}
+.guide-farewell button {
+  margin-top: 0.6em;
+  padding: 0.4em 1.5em;
+  font-size: inherit;
+}
+.battle-portrait .guide-farewell {
+  font-size: 16px;
+}
 .capture-badge {
   position: absolute;
   right: 0;

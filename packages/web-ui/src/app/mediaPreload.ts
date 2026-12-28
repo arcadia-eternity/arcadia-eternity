@@ -30,6 +30,7 @@ function preferredMediaTeam(storage: ReturnType<typeof usePetStorageStore>) {
 }
 
 export function installMediaPreload(app: App, pinia: Pinia, router?: Router) {
+  if (window.arcadiaAuthorPreview) return
   const storage = usePetStorageStore(pinia)
   const settings = useGameSettingStore(pinia)
   const page = computed(() => router?.currentRoute.value.name)

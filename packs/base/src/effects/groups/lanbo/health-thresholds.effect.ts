@@ -43,7 +43,7 @@ export class LanboEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, ctx => {
           const user = ctx.read(targets.ownerPet.first())
-          const opponent = ctx.read(targets.opponentPlayer.first())
+          const opponent = ctx.read(contexts.damage.first())?.target
           return !!user && !!opponent && user.currentRage < opponent.currentRage
         }),
         apply: changeDamagePercent(10),

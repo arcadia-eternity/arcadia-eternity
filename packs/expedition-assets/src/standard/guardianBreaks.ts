@@ -12,6 +12,7 @@ import {
   UseSkillContext,
   addMark,
   changeRage,
+  consumeMarkStacks,
   defineNativeEffect,
   heal,
   type TrustedEffectFactory,
@@ -31,7 +32,7 @@ export const breakEffectId = 'expedition/guardian-reaction' as effectId
 const north = 'northern-spirit-beasts-community:pet_'
 const south = 'southern-soul-beasts-community:pet_'
 type Stat = keyof typeof StatTypeWithoutHp
-type Kind = 'grass' | 'water' | 'fire' | 'sand' | 'ground' | 'ice' | 'fly' | 'wind' | 'bug' | 'psychic'
+type Kind = 'grass' | 'water' | 'fire' | 'sand' | 'ground' | 'ice' | 'fly' | 'wind' | 'bug' | 'psychic' | 'shadow'
 // First two stats receive 252 each, the third receives the remaining six.
 function trial(
   kind: Kind,
@@ -70,10 +71,10 @@ export const reactions: Record<string, ReturnType<typeof trial>> = {
   [north + 'yilingshou']: trial('fly', 4, 'Timid', 'spa', 'spe', 'hp', 2.5),
   [south + 'tonghunshou']: trial('wind', 4, 'Modest', 'spa', 'spe', 'hp', 1.75),
   [south + 'shihunshou']: trial('bug', 4, 'Calm', 'def', 'spd', 'hp', 1.5),
+  'expedition-phantom:pet_yinglingdehuanshi': trial('shadow', 4, 'Modest', 'spa', 'spe', 'hp', 1.5),
   [south + 'yuanhunshou']: trial('psychic', 4, 'Timid', 'spa', 'spe', 'hp', 2),
 }
 
-// Keep the original spent, shield and casting bits. No deferred skills.
 // Six high bits remember which challengers have had an action, by team slot.
 const spentMask = 3 << 4,
   shield = 1 << 10,
@@ -99,9 +100,10 @@ function active(pet: Pet, key: string) {
   return pet.marks.find(m => m.isActive && !m.isSuppressed && m.baseId.endsWith(':mark_' + key))
 }
 
-// Separate counters from spent/reaction flags in older saved encounters.
+// The opening mark starts at one. OnBattleStart sets the fire counter.
 const counterBase = (1 << 16) + 1
-const heatOf = (stack: number) => (stack < counterBase ? 50 : stack - counterBase)
+const startingHeat = 50
+const heatOf = (stack: number) => (stack === 1 ? startingHeat : stack - counterBase)
 export const tideTurn = (t: number) => t === 5 || t === 10 || (t >= 15 && t % 3 === 0)
 export const freezeTurn = (t: number) => t >= 6 && (t - 6) % 5 === 0
 export const frostTurn = (t: number) => t === 6 || t === 11 || t === 14
@@ -146,6 +148,8 @@ export function fieldNotice(kind: Kind, t: number, state: number, maxHp: number)
                 : '冻伤与烧伤'
     case 'bug':
       return '虫巢 · 第 ' + next(t, 3) + ' 回合全队寄生 +2'
+    case 'shadow':
+      return '如影随形 · 每消耗 1 枚影钩，解除 1 层追踪'
     case 'psychic':
       return ((state - 1) & spentMask) >= 32 ? '复合力场' : '复合力场 · 半血扭曲'
   }
@@ -162,6 +166,7 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
       EffectTrigger.BeforeUseSkillCheck,
       EffectTrigger.AfterUseSkillCheck,
       EffectTrigger.OnHit,
+      EffectTrigger.OnConsumeStack,
       EffectTrigger.OnBeforeCalculateDamage,
       EffectTrigger.SkillUseEnd,
     ],
@@ -177,6 +182,13 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
         opponent = ctx.battle.getOpponent(owner),
         target = opponent.activePet
       const prefix = pet.species.id.split(':')[0] + ':'
+      if (ctx.trigger === EffectTrigger.OnConsumeStack) {
+        const { mark: paid, actualAmount } = ctx.parent
+        if (kind !== 'shadow' || paid.owner !== pet || paid.baseId !== prefix + 'mark_yinggou') return
+        const pursuit = target.marks.find(m => m.isActive && m.baseId === prefix + 'mark_anyingzhuizong')
+        if (pursuit) consumeMarkStacks(ctx, pursuit, actualAmount)
+        return
+      }
       const attach = (recipient: Pet, id: string, amount = 1) => {
         const base = marks.get(id)
         if (!base) throw Error('Missing guardian mark ' + id)
@@ -186,7 +198,7 @@ export function breakEffect(marks: Parameters<TrustedEffectFactory>[0]) {
         ctx.trigger === EffectTrigger.OnBattleStart ||
         (kind === 'psychic' && ctx.trigger === EffectTrigger.TurnStart)
       ) {
-        if (kind === 'fire') mark.stack = counterBase + 50
+        if (kind === 'fire') mark.stack = counterBase + startingHeat
         if (kind === 'psychic') {
           const existing = pet.marks.find(m => m.isActive && m.baseId === prefix + 'mark_fuhelichang')
           if (existing) {

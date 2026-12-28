@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_double_next_physical_skill_power
 - id: mark_tizhongzengjia

@@ -16,7 +16,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_tuoli
   effect:
     - effect_mark_reduce_2_priority_during_counting_round
@@ -43,7 +43,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_youzhengbianma
   effect:
     - effect_mark_increase_accuracy_50
@@ -56,7 +56,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_guoshixinjian
   effect:
     - effect_mark_reduce_accuracy_25

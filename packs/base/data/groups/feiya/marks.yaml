@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_reduce_damage_30_percent
 - id: mark_fenshenhying
@@ -20,7 +20,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_increase_evasion_10_percent
 - id: mark_ability_feixiang

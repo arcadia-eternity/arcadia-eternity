@@ -30,6 +30,8 @@ export enum EffectTrigger {
   AfterSkillHits = 'AfterSkillHits',
   /** 保留的枚举值。当前原生效果调度器没有对应的派发阶段。 */
   AfterAttacked = 'AfterAttacked',
+  /** 生命归零后、确认击败前触发。在此解体可替代本次击败。 */
+  BeforeDefeat = 'BeforeDefeat',
   /** 目标被确认击倒时触发，可读取倒下的精灵和归属的击倒者。 */
   OnDefeat = 'OnDefeat',
   /** 本次出招经过印记清理、生成伤害汇总后触发。 */

@@ -9,7 +9,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
   effect:
     - effect_mark_next_skill_sure_hit
     - effect_mark_next_strike_damage_increase_85_percent
@@ -35,7 +35,7 @@
     stackable: false
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:

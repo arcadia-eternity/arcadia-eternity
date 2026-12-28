@@ -2,6 +2,7 @@ import { computed, hasInjectionContext, inject, toRaw, type InjectionKey, type R
 import {
   BattleMessageType,
   DamageType,
+  formatMarkCounters,
   type baseMarkId,
   type baseSkillId,
   type BattleMessageData,
@@ -105,6 +106,7 @@ export function useBattleLogFormatter() {
   // 获取精灵名称
   function getPetName(petId: petId): string {
     const pet = battleStore.getPetById(petId)
+    if (pet?.fusion) return i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) || pet.name
     return pet?.name || petId
   }
 
@@ -188,6 +190,22 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.PetSwitch: {
         const data = msg.data as { player: string; fromPet: string; toPet: string; currentHp: number }
+        const joined = battleStore.getPetById(msg.data.toPet)
+        if (msg.data.filling) {
+          summary = getPetName(msg.data.toPet) + '补位'
+          content = playerName(data.player) + ' 的' + summary
+          break
+        }
+        if (msg.data.separated) {
+          summary = '解体后由' + getPetName(msg.data.toPet) + '出战'
+          content = playerName(data.player) + ' 的精灵' + summary + '（剩余 HP ' + data.currentHp + '）'
+          break
+        }
+        if (joined?.fusion?.members[0] === msg.data.fromPet) {
+          summary = '合体为' + getPetName(msg.data.toPet)
+          content = playerName(data.player) + ' 的精灵' + summary + '（剩余 HP ' + data.currentHp + '）'
+          break
+        }
         summary = getPetName(msg.data.fromPet) + ' → ' + getPetName(msg.data.toPet)
         content = `${playerName(data.player)} 更换精灵：${getPetName(
           data.fromPet as petId,
@@ -220,7 +238,10 @@ export function useBattleLogFormatter() {
       case BattleMessageType.MarkApply: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkApply]
         summary = getMarkTargetName(data) + ' 获得 ' + getMarkName(data.mark.baseId)
-        content = `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记`
+        const counters = formatMarkCounters(data.mark.counters)
+        content =
+          `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记` +
+          (counters ? `，${counters}` : '')
         break
       }
       case BattleMessageType.BattleEnd:
@@ -278,7 +299,8 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.MarkUpdate: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkUpdate]
-        content = `${getMarkTargetName(data)} 的【${getMarkName(data.mark.baseId)}】更新为 ${data.mark.stack} 层`
+        const counters = formatMarkCounters(data.mark.counters)
+        content = `${getMarkTargetName(data)} 的【${getMarkName(data.mark.baseId)}】${counters || `更新为 ${data.mark.stack} 层`}`
         break
       }
       case BattleMessageType.EffectApply: {

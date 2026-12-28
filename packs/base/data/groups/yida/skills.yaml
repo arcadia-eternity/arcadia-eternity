@@ -1,0 +1,147 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+# @metaType skill
+# @version 1.0.0
+- id: skill_chongjibo
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 75
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_reduce_opponent_def_1_stage_5_percent
+- id: skill_jiaoyuezhili
+  element: Fighting
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 10
+  effect:
+    - effect_skill_raise_spa_1_stage
+- id: skill_yueyinzhixi
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 70
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_spend_25_hp_for_50_power
+- id: skill_jiaoyuemianxi
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 75
+  accuracy: 95
+  rage: 20
+  effect:
+    - effect_skill_heal_self_quarter_if_hp_below_half
+- id: skill_liepozhan
+  element: Fighting
+  category: Physical
+  target: opponent
+  power: 80
+  accuracy: 95
+  rage: 20
+  effect:
+    - effect_skill_reduce_opponent_spd_1_stage_35_percent_else_add_50_damage
+- id: skill_yueshenchongci
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 60
+  accuracy: 100
+  rage: 20
+  priority: 1
+  sureHit: true
+- id: skill_xinyuetouchui
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 85
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_add_power_50_if_self_bleeding
+- id: skill_zhanyixilai
+  element: Fighting
+  category: Status
+  target: self
+  power: 0
+  accuracy: 95
+  rage: 15
+  effect:
+    - effect_skill_set_field_guzhanchang
+- id: skill_shengjieyueguang
+  element: Fighting
+  category: Status
+  target: opponent
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_opponent_clear_stage
+    - effect_skill_clear_status
+- id: skill_yuezhijianglin
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 95
+  accuracy: 95
+  rage: 25
+  effect:
+    - effect_skill_drain_quarter_double_below_quarter_hp
+- id: skill_liepochong
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 100
+  accuracy: 100
+  rage: 20
+  sureHit: true
+- id: skill_liepozhanyuexi
+  element: Fighting
+  category: Climax
+  target: opponent
+  power: 170
+  accuracy: 100
+  rage: 100
+  sureHit: true
+  effect:
+    - effect_skill_add_self_current_hp_34_percent_damage_up_to_190
+- id: skill_yueyinbaoxi
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 70
+  accuracy: 95
+  rage: 45
+  effect:
+    - effect_skill_add_fixed_damage_30_per_living_ally_max_150
+- id: skill_cangmangjiaoyue
+  element: Fighting
+  category: Status
+  target: self
+  power: 0
+  accuracy: 100
+  rage: 20
+  effect:
+    - effect_skill_raise_spe_1_stage
+    - effect_skill_raise_spd_1_stage_if_hp_below_half
+- id: skill_cangbaizhipu
+  element: Fighting
+  category: Special
+  target: opponent
+  power: 80
+  accuracy: 95
+  rage: 40
+- id: skill_xinyuedaji
+  element: Normal
+  category: Special
+  target: opponent
+  power: 25
+  accuracy: 95
+  rage: 35
+  effect:
+    - effect_skill_set_hits_to_living_opponents

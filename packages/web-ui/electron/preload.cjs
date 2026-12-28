@@ -25,7 +25,8 @@ const desktopApi = {
   openRemotePlay: input => ipcRenderer.invoke('desktop:open-remote-play', input),
   listContentPackages: () => ipcRenderer.invoke('desktop:list-content-packages'),
   refreshOfficialEnvironments: () => ipcRenderer.invoke('desktop:refresh-official-environments'),
-  prepareLocalContent: environmentId => ipcRenderer.invoke('desktop:prepare-local-content', environmentId),
+  prepareLocalContent: (environmentId, packages) =>
+    ipcRenderer.invoke('desktop:prepare-local-content', environmentId, packages),
   readLocalRuntime: token => ipcRenderer.invoke('desktop:read-local-runtime', token),
   captureWorkshopRoom: input => ipcRenderer.invoke('desktop:capture-workshop-room', input),
   capturePersonalEnvironment: environmentId =>

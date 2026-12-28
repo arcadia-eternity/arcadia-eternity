@@ -231,6 +231,33 @@
 .book-forms button {
   font-size: 0.93em;
 }
+.book-stages:not(.branched) button {
+  flex: 1 1 0;
+}
+.book-stages.branched {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5em), 1fr));
+}
+.book-stages button {
+  flex-direction: column;
+  padding-inline: 0.25em;
+  gap: 0.1em;
+}
+.book-stages.branched button:first-child {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  gap: 0.6em;
+}
+.book-stages small {
+  font-weight: 500;
+  font-size: 0.85em;
+  word-break: keep-all;
+}
+.book-sheet > .traits {
+  margin-top: 1em;
+  border-block: 1px solid #477293;
+  padding-block: 0.7em;
+}
 .book-values {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

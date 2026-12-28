@@ -14,7 +14,7 @@
   config:
     stackable: true
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     isShield: true
     maxStacks: 100
     persistent: true

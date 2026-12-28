@@ -9,6 +9,7 @@ import {
   type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { above, below } from '../../attributes/number-conditions'
+import { ownerPetValues, opponentActiveValues } from '../../attributes/pet-values'
 import { fieldHasMark, opponentHasMark, ownerHasMark } from '../../marks/mark-queries'
 import { onSkillHit } from '../../skills/skill-events'
 import { afterOpponentSkill, nonStatusSkillUse } from '../../skills/skill-queries'
@@ -18,13 +19,7 @@ export function buildPassiveVitalActions() {
     effect_ability_add_rage_15_if_rage_lt_opponent_at_turn_end: {
       triggers: [EffectTrigger.TurnEnd],
       priority: 0,
-      when: conditions.all(
-        conditions.ownerIsActive,
-        below(
-          targets.selfPlayer.select(player => player.currentRage).first(),
-          targets.opponentPlayer.select(player => player.currentRage).first(),
-        ),
-      ),
+      when: conditions.all(conditions.ownerIsActive, below(ownerPetValues.rage, opponentActiveValues.rage)),
       apply: actions.sequence(targets.ownerPet.apply(ops.addRage(15))),
     },
     effect_ability_add_rage_5_when_attack_opponent_has_tongjiling: onSkillHit(
@@ -44,20 +39,14 @@ export function buildPassiveVitalActions() {
     },
     effect_ability_heal_1_8_max_hp_when_rage_gt_opponent: onSkillHit(
       actions.sequence(targets.ownerPet.apply(ops.healByMaxHp(12.5))),
-      above(
-        targets.selfPlayer.select(player => player.currentRage).first(),
-        targets.opponentPlayer.select(player => player.currentRage).first(),
-      ),
+      above(ownerPetValues.rage, opponentActiveValues.rage),
     ),
     effect_ability_heal_half_damage_when_rage_lt_opponent: {
       triggers: [EffectTrigger.OnDamage],
       priority: 0,
       when: conditions.all(
         conditions.selfUsesSkill,
-        below(
-          targets.selfPlayer.select(player => player.currentRage).first(),
-          targets.opponentPlayer.select(player => player.currentRage).first(),
-        ),
+        below(ownerPetValues.rage, contexts.damage.select(hit => hit.target.currentRage).first()),
       ),
       apply: actions.sequence(targets.ownerPet.apply(ops.lifesteal(50))),
     },
@@ -68,7 +57,7 @@ export function buildPassiveVitalActions() {
       apply: actions.sequence(targets.opponentActive.apply(ops.dealDamage(25))),
     },
     effect_ability_reduce_opponent_rage_5_when_last_attack_opponent_has_kaowen: onSkillHit(
-      actions.sequence(targets.opponentActive.apply(ops.reduceRage(5))),
+      targets.opponentActive.apply(ops.reduceRage(5)),
       afterOpponentSkill,
       opponentHasMark('mark_kaowen'),
     ),

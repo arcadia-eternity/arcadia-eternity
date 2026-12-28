@@ -871,3 +871,167 @@ it('projects base evasion and resolves a single combined 音波飞弹 in the Wor
     off()
   }
 }, 30_000)
+
+it('sends the second doubles decision to the P2P peer without waiting for a new turn', async () => {
+  const f = fixture()
+  const transports = [new InMemoryPeerTransport(), new InMemoryPeerTransport()]
+  const bridge = await connectBattlePeers(transports, f.players)
+  const [a, b] = f.players.map(player => player.id as playerId)
+  const host = await createP2PHostBattleSystem({
+    localPlayerId: a,
+    remotePlayerId: b,
+    localPlayerName: 'A',
+    remotePlayerName: 'B',
+    localTeam: f.players[0].team,
+    remoteTeam: f.players[1].team,
+    dataStore: f.data,
+    transport: transports[0],
+    bridge: bridge(transports[0]),
+    battleConfig: { environment, format: 'doubles', rngSeed: 201, timerConfig: { enabled: false } },
+  })
+  const peer = new P2PPeerBattleSystem(b, bridge(transports[1]), transports[1])
+  peers.push(peer, host)
+  await host.ready()
+  await peer.ready()
+  const active = (await host.getState(b)).players[1].activePets!
+  expect(active).toHaveLength(2)
+  const move = async () => (await peer.getAvailableSelection()).find(choice => choice.type === 'use-skill')
+  for (const pet of active) {
+    await vi.waitFor(async () => expect((await move())?.actor).toBe(pet.id))
+    await peer.submitAction((await move())!)
+  }
+  await vi.waitFor(async () => expect(await peer.getAvailableSelection()).toEqual([]))
+  expect(await host.getAvailableSelection(b)).toEqual([])
+}, 30000)
+
+it.each(['singles', 'doubles'] as const)(
+  'dual-only fusion in the sandbox Worker (%s)',
+  async format => {
+    const { players, data } = fixture()
+    const skill = 'test_merge'
+    const result = 'test_joined'
+    players[0].team[0].skills = [skill]
+    players[0].team[1].skills = ['skill_qili']
+    for (const pet of players[1].team) pet.skills = ['skill_qili']
+    const custom = {
+      ...environment,
+      revision: environment.revision + '/fusion',
+      modules: [
+        ...environment.modules,
+        {
+          role: 'catalog' as const,
+          namespace: '',
+          artifact: {
+            format: 'arcadia.effect-module' as const,
+            version: 1 as const,
+            sdkApi: 6 as const,
+            packageId: 'test-fusion',
+            source: `export function createCatalog() {
+          const partner=sdk.targets.selfTeam.where(p=>p.isAlive&&p.base.id==='pet_dilan').first()
+          const guard=sdk.compileEffect({
+            id:'test_guard',triggers:[sdk.EffectTrigger.OnDetermineSelections, sdk.EffectTrigger.BeforeUseSkillCheck],
+            apply:sdk.targets.sourceSkill.apply(sdk.ops.requireFusionPartner(partner)),
+          })
+          const effect=sdk.compileEffect({
+            id:'test_fuse',triggers:[sdk.EffectTrigger.SkillUseEnd],
+            when:sdk.conditions.selfUsesSkill,
+            apply:sdk.targets.ownerPet.apply(sdk.ops.fuse(partner,(first,second)=>({
+              species:'test_joined',skills:['skill_paida'],currentHp:first.level+second.level,marks:['test_split'],
+            }))),
+          })
+          const split=sdk.compileEffect({
+            id:'test_separate',triggers:[sdk.EffectTrigger.OnMarkDurationEnd],
+            apply:sdk.targets.ownerPet.apply(sdk.ops.separate((joined,first,second)=>({
+              first:{hp:first.level},second:{hp:second.level},active:'second',
+            }))),
+          })
+          return {effects:new Map([[effect.id,effect],[guard.id,guard],[split.id,split]]),parameters:new Map()}
+        }`,
+          },
+        },
+      ],
+      data: {
+        ...environment.data,
+        marks: [
+          ...environment.data.marks,
+          {
+            id: 'test_split',
+            effect: ['test_separate'],
+            config: { duration: 1, persistent: false, durationClock: { kind: 'globalRound', start: 'nextRound' } },
+          },
+        ],
+        species: [
+          ...environment.data.species,
+          {
+            id: result,
+            battleOnly: true,
+            num: 0,
+            elements: ['Fire', 'Electric'],
+            genderRatio: 'Fusion',
+            baseStats: { hp: 100, atk: 100, def: 100, spa: 100, spd: 100, spe: 100 },
+            weightRange: [1, 2],
+            heightRange: [1, 2],
+            ability: [],
+            emblem: [],
+            learnable_skills: [],
+          },
+        ],
+        skills: [
+          ...environment.data.skills,
+          {
+            id: skill,
+            element: 'Normal',
+            category: 'Status',
+            power: 0,
+            rage: 0,
+            accuracy: 100,
+            sureHit: true,
+            effect: ['test_guard', 'test_fuse'],
+          },
+        ],
+      },
+    }
+    const { system } = await createSandboxWebBattleSession(players[0], players[1], data, {
+      format,
+      environment: custom,
+      dualElements: true,
+      rngSeed: 201,
+      timerConfig: { enabled: false },
+    })
+    peers.push(system)
+    await system.ready()
+    const team = (await system.getState(undefined, true)).players[0].team!
+    const commands = format === 'doubles' ? [...players, players[1]] : players
+    for (const player of format === 'doubles' ? [players[0], ...commands] : commands) {
+      const actions = await system.getAvailableSelection(player.id as playerId)
+      const move = actions.find(choice => choice.type === 'use-skill')
+      expect(move).toBeDefined()
+      await system.submitAction(move!)
+    }
+    await vi.waitFor(async () => {
+      const side = (await system.getState(undefined, true)).players[0]
+      expect(side.team).toHaveLength(1)
+      if (format === 'doubles') expect(side.activePets).toHaveLength(1)
+      expect(side.team![0]).toMatchObject({
+        id: side.activePet,
+        speciesID: result,
+        element: 'Fire',
+        elements: ['Fire', 'Electric'],
+        fusion: { members: team.map(pet => pet.id) },
+        currentHp: team[0].level + team[1].level,
+      })
+    })
+    for (const player of commands) {
+      const actions = await system.getAvailableSelection(player.id as playerId)
+      await system.submitAction(actions.find(choice => choice.type === 'use-skill')!)
+    }
+    await vi.waitFor(async () => {
+      const side = (await system.getState(undefined, true)).players[0]
+      expect(side.team!.map(p => p.id)).toEqual(team.map(p => p.id))
+      expect(side.activePet).toBe(team[1].id)
+      if (format === 'doubles') expect(side.activePets).toHaveLength(2)
+      expect(side.team!.map(p => p.currentHp)).toEqual(team.map(p => p.level))
+    })
+  },
+  30_000,
+)

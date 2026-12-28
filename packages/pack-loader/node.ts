@@ -4,6 +4,7 @@ import { NativePackLoader } from './src/native-loader'
 export { readNpmAdmission } from './src/npm/admission'
 export {
   readEmbeddedArchives,
+  readShippedArchives,
   matchesShippedPacks,
   matchesShippedRecipe,
   readShippedPacks,

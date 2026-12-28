@@ -1,19 +1,21 @@
+import { deployParty, expeditionTeam } from './fusion'
+import { activePair } from './pairs'
+import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
-import { due, resolveContract, promisedMember } from '../world/contracts'
-import { objectiveOpening, tailwindMark } from '../world/objectives'
+import { beforeChapterLeader, due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
+import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
 import { treasureEligible } from '../standard/treasure'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
-import { trainerPolicy } from '../standard/trainers'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
-import { validateRoute } from '../world/validate'
 import { archiveJourney } from './history'
 import { learnTrialMoves, victoryReport } from './report'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
+import { tickNectars } from './nectar'
 import { relicOpening } from '../standard/combatRelics'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
@@ -24,19 +26,37 @@ import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
-import { afterCapture, openingMember, standardLength, type Journey, type Member, type Run } from './state'
+import {
+  afterCapture,
+  isWildDouble,
+  openingMember,
+  standardLength,
+  type Encounter,
+  type Journey,
+  type Member,
+  type Run,
+} from './state'
 
 export { enterBattle } from './state'
 function ticket(run: Run) {
   if (run.phase.kind !== 'battle') throw Error('No battle to settle')
-  return identity('battle', run.serial, run.seed, run.story, run.wins, JSON.stringify(run.phase.encounter))
+  const pair = challengeTeam(run)?.map(m => m.id)
+  return identity(
+    'battle',
+    run.serial,
+    run.seed,
+    run.story,
+    run.wins,
+    JSON.stringify(run.phase.encounter),
+    ...(pair ?? []),
+    ...(run.fusion?.active ? [JSON.stringify(run.fusion)] : []),
+  )
 }
 
 function fighter({
   hp: _hp,
   experience: _experience,
   blessing: _blessing,
-  autoLearn: _autoLearn,
   taught: _taught,
   forgotten: _forgotten,
   unequipped: _unequipped,
@@ -47,38 +67,83 @@ function fighter({
   return structuredClone(fields)
 }
 
+// Use the same order for setup and settlement. Only borrowed guests take an extra slot.
+function friendlyTeam(run: Run, encounter: Encounter) {
+  if (!encounter.ally && !encounter.lineup) return encounter.loaners
+  if (encounter.ally && encounter.allyRole === 'partner') {
+    const lead = openingMember(run)
+    if (!lead) throw Error('No survivors')
+    return [lead, encounter.ally]
+  }
+  if (!encounter.lineup) throw Error('Missing escort lineup')
+  const [lead, ...reserves] = encounter.lineup.map(id => {
+    const member = run.team.find(m => m.id === id && m.hp > 0)
+    if (!member) throw Error('Invalid escort lineup')
+    return member
+  })
+  return encounter.ally ? [lead, encounter.ally, ...reserves] : [lead, ...reserves]
+}
+
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
-  const match = run.phase.encounter
-  if (match.loaners) {
+  const encounter = run.phase.encounter
+  const participants = friendlyTeam(run, encounter)
+  if (participants) {
+    const player = identity(key, 'player')
     const opponent = identity(key, 'rival')
+    const ally = encounter.ally
+    const autonomous = ally && encounter.allyRole !== 'partner'
+    const doubles = !!(ally || encounter.lineup)
+    const benefits = doubles && content?.rewards.benefits(run)
     return {
       players: [
-        { id: identity(key, 'player'), name: '远征队', team: match.loaners.map(fighter) },
-        { id: opponent, name: match.id, team: match.enemies.map(fighter) },
+        { id: player, name: '远征队', team: participants.map(fighter) },
+        { id: opponent, name: encounter.id, team: encounter.enemies.map(fighter) },
       ],
+      ...(autonomous && { alliedPet: ally.id }),
       controllers: { [opponent]: 'offensive' },
-      options: { rngSeed: identity(key, 'friendly'), timerConfig: { enabled: false } },
+      options: {
+        rngSeed: identity(key, 'friendly'),
+        timerConfig: { enabled: false },
+        ...(doubles && {
+          format: 'doubles',
+          opening: {
+            ...(ally &&
+              encounter.allyRole !== 'partner' && {
+                players: { [player]: { marks: [escortOpening(ally.id, encounter.escortTurns, encounter.allyRole)] } },
+              }),
+            // Keep equipped bonuses, but save one-shot effects for the scheduled encounter.
+            pets: Object.fromEntries(
+              participants
+                .filter(m => m !== ally)
+                .map(m => [
+                  m.id,
+                  { hp: { ratio: m.hp }, marks: [...gemOpening(m), ...(benefits ? relicOpening(m, benefits) : [])] },
+                ]),
+            ),
+          },
+        }),
+      },
     }
   }
   const bonuses = content?.rewards.benefits(run)
-  const lead = openingMember(run)?.id
+  const pair = challengeTeam(run)
+  const lead = pair?.[0].id ?? openingMember(run)?.id
   if (!lead) throw Error('No survivors')
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
   const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
-  const team = run.team,
-    enemies = run.phase.encounter.enemies
-  const encounter = run.phase.encounter
+  const doubles = !!pair || isWildDouble(encounter)
+  const party = pair ? { team: pair } : deployParty(run, content)
+  const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
+  const enemies = encounter.enemies
   const policy =
-    run.themedTrainers === 2
+    run.themedTrainers || encounter.trainer
       ? tacticsId(
           encounter.trainer ?? (encounter.kind === 'champion' || encounter.kind === 'leader' ? encounter.kind : 'wild'),
         )
-      : encounter.trainer
-        ? trainerPolicy(encounter.trainer)
-        : 'offensive'
+      : 'offensive'
   const player = identity(key, 'player'),
     opponent = identity(key, 'rival')
   return {
@@ -88,7 +153,9 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     ],
     controllers: { [opponent]: policy },
     options: {
+      ...(content?.index.dualElements && { dualElements: true }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
+      ...(doubles && { format: 'doubles' }),
       timerConfig: { enabled: false },
       opening: {
         players: {
@@ -109,6 +176,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                 m.hp === 0
                   ? []
                   : [
+                      ...(party.joined === m ? party.openingMarks.map(baseId => ({ baseId })) : []),
                       ...gemOpening(m),
                       ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
@@ -121,16 +189,21 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     },
   }
 }
-export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
-  if (c.run.phase.kind !== 'battle') return false
+function catchableEnemies(content: ExpeditionContent, c: Journey) {
+  if (c.run.phase.kind !== 'battle') return []
   const e = c.run.phase.encounter
-  const family = content.forSpecies(e.enemies[0].species)
   // Story and SPT victories must be earned before their recruitment window opens.
-  return !!(e.kind === 'wild' && family && e.capture && content.canCapture(family, c.profile, e.kind))
+  if (e.kind !== 'wild' || !e.capture) return []
+  return e.enemies.filter(enemy => {
+    const family = content.forSpecies(enemy.species)
+    return family && content.canCapture(family, c.profile, 'wild')
+  })
+}
+export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
+  return catchableEnemies(content, c).length > 0
 }
 export function journeyBattleInput(content: ExpeditionContent, c: Journey): HostBattleInput {
   const { run } = c
-  validateRoute(content, run)
   const input = battleInput(run, content)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
@@ -139,7 +212,7 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
     const target = e.enemies[0]
     const opponent = identity(ticket(run), 'rival')
     const level = guardianLevel(run)
-    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy(run)
+    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy
     const spec =
       'divisions' in boss
         ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
@@ -165,13 +238,17 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
       },
     }
   }
-  const eligible = canThrowCapsule(content, c)
-  if (!eligible || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
+  const eligible = catchableEnemies(content, c)
+  if (!eligible.length || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
   const chance = Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100)
   const player = identity(ticket(run), 'player')
   const marks = [
     ...(input.options?.opening?.players?.[player]?.marks ?? []),
-    ...captureOpening(run, e.enemies[0].id, chance),
+    ...captureOpening(
+      run,
+      eligible.map(m => m.id),
+      chance,
+    ),
   ]
   return {
     ...input,
@@ -197,9 +274,25 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     (winner !== null && winner !== player && winner !== rival)
   )
     throw Error('Invalid battle result')
-  const team = new Map(side.team.map(m => [String(m.id), m]))
-  if (team.size !== side.team.length || team.size !== run.team.length) throw Error('Participant mismatch')
+  // A battle fusion occupies one slot but carries the final HP fraction for both participants.
+  const team = new Map<string, (typeof side.team)[number]>()
+  const pair = challengeTeam(run)
+  const joined = pair ? undefined : activePair(run)
+  const deployed = new Set<string>(side.team.map(p => p.id))
+  if (deployed.size !== side.team.length) throw Error('Participant mismatch')
+  for (const result of side.team) {
+    const ids = joined && result.id === joined[0].id ? joined.map(m => m.id) : (result.fusion?.members ?? [result.id])
+    if (result.fusion && (ids.length !== 2 || ids.some(id => deployed.has(id)))) throw Error('Participant mismatch')
+    for (const id of ids) {
+      if (team.has(id)) throw Error('Participant mismatch')
+      team.set(id, result)
+    }
+  }
+  const doubles = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter)
+  const expected = pair ?? (doubles ? run.team.filter(m => m.hp > 0) : run.team)
+  if (team.size !== expected.length) throw Error('Participant mismatch')
   const members = run.team.map(m => {
+    if (!expected.includes(m)) return m
     const result = team.get(m.id)
     if (
       !result ||
@@ -212,15 +305,16 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
       throw Error('Invalid battle HP')
     return { ...m, hp: result.currentHp / result.maxHp }
   })
-  if (winner === player && !members.some(m => m.hp > 0)) throw Error('No survivors')
+  if (winner === player && !side.team.some(m => m.currentHp > 0)) throw Error('No survivors')
   return reconcileCapsules(
     {
       ...run,
-      previousLead: openingMember(run)?.id,
+      previousLead: pair?.[0].id ?? openingMember(run)?.id,
       nextRage: undefined,
       nextRageCost: undefined,
       tailwind: undefined,
       team: members,
+      ...(run.fusion?.active && !activePair({ ...run, team: members }) && { fusion: { ...run.fusion, active: false } }),
     },
     side,
   )
@@ -237,8 +331,16 @@ export function observeBattle(
   const hatchery = createHatchery(content)
   let winner: string | null | undefined
   let settled = false
-  const friendly = run.phase.kind === 'battle' && !!run.phase.encounter.loaners
-  const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content)
+  const friendly = run.phase.kind === 'battle' && friendlyTeam(run, run.phase.encounter)
+  const slots = run.phase.kind === 'battle' && isWildDouble(run.phase.encounter) ? 2 : 1
+  const starters =
+    challengeTeam(run) ??
+    (activePair(run)
+      ? expeditionTeam(content, run)
+          .filter(m => m.hp > 0)
+          .slice(0, slots)
+      : undefined)
+  const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
@@ -256,28 +358,70 @@ export function observeBattle(
       if (winner === undefined) throw Error('Missing battle end')
       if (settled) throw Error('Stale battle result')
       settled = true
-      const loaners = c.run.phase.encounter.loaners
-      if (loaners) {
+      if (friendly) {
         const visit = c.run.visit
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')
-        // Validate the host result against the borrowed roster. Nothing carries back.
-        carry({ ...c.run, team: loaners, lead: loaners[0].id }, key, state, winner)
+        const { ally, allyRole, lineup } = c.run.phase.encounter
+        const doubles = !!(ally || lineup)
+        const result = carry({ ...c.run, team: friendly, fusion: undefined }, key, state, winner)
+        const survivors = result.run.team.filter(m => m.hp > 0)
+        // A player-controlled partner can finish the fight alone.
+        const wiped = doubles && !survivors.some(m => allyRole === 'partner' || m.id !== ally?.id)
+        const won =
+          !wiped &&
+          winner === identity(key, 'player') &&
+          (!ally || allyRole !== undefined || survivors.some(m => m.id === ally.id))
+        let team = c.run.team
+        let escortWipe: { revived?: string } | undefined
+        if (wiped) {
+          // Limited battles can leave healthy reserves outside the lineup.
+          const participants = new Set(friendly.map(m => m.id))
+          const hasReserve = team.some(m => m.hp > 0 && !participants.has(m.id))
+          const lead = friendly[0]
+          team = team.map(m => {
+            if (!participants.has(m.id)) return m
+            const revive = !hasReserve && m.id === lead.id
+            return { ...m, hp: revive ? 1 / memberMaxHp(content.index, m) : 0 }
+          })
+          escortWipe = hasReserve ? {} : { revived: lead.name }
+        }
         const run: Run = {
           ...c.run,
+          team,
           phase: { kind: 'road' },
-          visit: { ...visit, result: winner === identity(key, 'player') ? 'won' : 'lost' },
+          // A failed escort is already resolved. Do not offer a second decision
+          // or intercept the regular encounter on this same route slot.
+          visit: doubles && !won ? { ...visit, choice: 'lost' } : { ...visit, result: won ? 'won' : 'lost' },
+        }
+        const campaign = { ...c, run }
+        const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory
+        return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
+      }
+      const { run: carried, captured } = carry(c.run, key, state, winner)
+      if (challengeTeam(c.run) && winner !== identity(key, 'player')) {
+        // The gate closes, but the scheduled encounter and pre-challenge party are still available.
+        const run: Run = {
+          ...c.run,
+          contract: undefined,
+          visit: { wins: c.run.wins, id: c.run.contract!.id, choice: 'lost' },
+          phase: { kind: 'road' },
         }
         return { campaign: { ...c, run }, hatched: [] }
       }
-      const { run: carried, captured } = carry(c.run, key, state, winner)
+      // A last-chance invitation is additional. Leave the leader and its route rewards intact.
+      if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
+        const run: Run = { ...carried, contract: undefined, phase: { kind: 'road' } }
+        return { campaign: resolveContract(content, c.run, { ...c, run }), hatched: [] }
+      }
       const facts = evidence.snapshot()
+      const rival = state.players.find(p => p.id === identity(key, 'rival'))
       carried.statistics = battleStatistics(
         carried,
         c.run.phase.encounter,
         facts,
         state.currentTurn,
         winner === identity(key, 'player'),
-        state.players.find(p => p.id === identity(key, 'rival'))?.activePet,
+        rival?.activePet,
       )
       const used =
         Object.values(c.run.capsules).reduce((a, b) => a + b, 0) -
@@ -296,7 +440,7 @@ export function observeBattle(
         bonuses,
         sources,
       } = content.rewards.victory(
-        { ...carried, wins: carried.wins + 1 },
+        { ...tickNectars(carried), wins: carried.wins + 1 },
         e.kind,
         content.companions.income(carried),
         facts,
@@ -335,7 +479,7 @@ export function observeBattle(
         1 + bonuses.incubation + content.companions.benefits(carried).incubation,
       )
       const player = state.players.find(p => p.id === winner)!
-      const active = player.activePet
+      const active = player.team?.find(pet => pet.id === player.activePet)?.fusion?.members[0] ?? player.activePet
       resolveTrialSpending(player, facts)
       // A catch is a victory. Knockout trials still require observed defeat evidence.
       const original = settleOriginalTrials(content, rewards.profile, rewarded, facts, true)
@@ -348,7 +492,13 @@ export function observeBattle(
       if (unlocked.length > 1) next.otherUnlocks = unlocked.slice(1)
       let profile = trial.profile
       if (e.kind === 'leader' || e.kind === 'champion') profile = award(profile, { kind: e.kind, id: e.id })
-      if (e.kind === 'final') profile = award(profile, { kind: 'clear', starters: next.starters })
+      if (e.kind === 'trainer') profile = hatchery.trainerDrop(profile, e, key)
+      if (e.kind === 'final')
+        profile = award(profile, {
+          kind: 'clear',
+          starters: next.starters,
+          team: next.team.map(m => content.forSpecies(m.species)!.id),
+        })
       profile = discoverHeldItems(profile, next)
       const stage = due(c.run)
       if (stage) {
@@ -368,6 +518,13 @@ export function observeBattle(
         next = earned.run
         if (!stage.wild) {
           next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
+          // Compare only the event grant so a simultaneous hatch isn't counted twice.
+          if (profile.collection !== settled.profile.collection) {
+            for (const [family, entry] of Object.entries(profile.collection)) {
+              const gained = entry.candy - (settled.profile.collection[family]?.candy ?? 0)
+              if (gained > 0) (next.report.eventCandy ??= {})[family] = gained
+            }
+          }
           if (sources.length) next.report.relics = sources
           const contract = c.run.contract
           const recruit =
@@ -384,32 +541,35 @@ export function observeBattle(
           }
         }
       }
-      const target = stage?.wild ? promisedMember(content, c.run)! : e.enemies[0]
       next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
       if (sources.length) next.report.relics = sources
+      const target = stage?.wild ? promisedMember(content, c.run)! : e.enemies[0]
       if (e.invitation)
         return { campaign: recordCapture(content, { ...c, run: next, profile }, target, 0), hatched: rewards.hatched }
+      if (captured) {
+        const pair = isWildDouble(e)
+        if (pair && rival?.teamAlives !== 1) throw Error('Invalid double capture')
+        const caught = pair ? e.enemies.find(m => m.id === rival?.activePet) : target
+        if (!e.capture || !caught || !catchableEnemies(content, c).some(m => m.id === caught.id))
+          throw Error('Capture unavailable')
+        if (used < 1) throw Error('Capture without a capsule')
+        const hidden = caught === e.enemies[1] ? e.capture.secondHidden : e.capture.hidden
+        return {
+          campaign: recordCapture(content, { ...c, profile, run: next }, caught, used, hidden),
+          hatched: rewards.hatched,
+        }
+      }
       const family = content.forSpecies(target.species)
       // Route wildlife can be caught before it faints. Reserved targets and the
       // finale encounters keep their post-battle opportunity.
-      const postBattleCapture = !content.world || e.kind !== 'wild' || stage?.wild || chapterFor(run.wins) === 6
+      const postBattleCapture =
+        !isWildDouble(e) && (!content.world || e.kind !== 'wild' || stage?.wild || chapterFor(run.wins) === 6)
       const capture =
         postBattleCapture &&
         e.capture &&
         family &&
         content.canCapture(family, profile, e.kind) &&
         Object.values(next.capsules).some(Boolean)
-      if (captured) {
-        if (!e.capture || !canThrowCapsule(content, c)) throw Error('Capture unavailable')
-        const spent =
-          Object.values(c.run.capsules).reduce((a, b) => a + b, 0) -
-          Object.values(next.capsules).reduce((a, b) => a + b, 0)
-        if (spent < 1) throw Error('Capture without a capsule')
-        return {
-          campaign: recordCapture(content, { ...c, profile, run: next }, target, spent, e.capture.hidden),
-          hatched: rewards.hatched,
-        }
-      }
       const phase: Run['phase'] =
         capture && e.capture
           ? {

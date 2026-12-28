@@ -375,6 +375,9 @@ export async function createPersonalEnvironmentBundle(
     ...(capture.assets !== undefined ? { assets: capture.assets } : {}),
   }) as PersonalEnvironmentCapture
   const rules = validateEnvironmentRules(inputRules ?? fixed.rules)
+  // Personal room snapshots are always played online. Encode singles in the legacy
+  // representation before hashing so older peers can verify the same document.
+  if (rules.mechanics?.format === 'singles') delete rules.mechanics.format
   validateEnvironmentContent(fixed.content)
   checkedAssets(fixed.assets)
   const portableAssets = normalizedAssets(fixed.assets)
@@ -464,6 +467,7 @@ export async function parsePersonalEnvironmentBundle(
       content,
       acceptance: {
         environmentId: reference.descriptor.id,
+        ...(reference.rules?.mechanics?.format === 'doubles' && { doubles: true }),
         protocolVersion: PROTOCOL_VERSION,
         resourceRevision: reference.descriptor.resourceRevision,
         peerRevision: bundle.environment.revision,

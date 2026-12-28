@@ -63,7 +63,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_fennu
   effect:
     - effect_mark_deal_opponent_50_fixed_damage_once_per_round_after_skill
@@ -76,7 +76,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_qianglihuifu
   effect:
     - effect_mark_heal_owner_50_60_70_on_turn_end
@@ -89,7 +89,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_ability_dangwei
   config:
     persistent: true

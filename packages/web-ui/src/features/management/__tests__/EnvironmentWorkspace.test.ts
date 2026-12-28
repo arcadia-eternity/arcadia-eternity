@@ -134,6 +134,29 @@ describe('shared environment workspace', () => {
     expect(revision).toBeNull()
     expect(builtin.document.name).toBe('好友环境')
   })
+  it('keeps the prepared environment as the offline source when adding a local package to a copy', async () => {
+    const builtin = { ...environment(), builtin: true }
+    const { page } = open({ environments: [builtin], installations: [version(builtin)] })
+    await button(page, '复制环境').trigger('click')
+    await page.setProps({ pendingPackage: { id: 'local', name: '@test/slow', version: '1.0.0' } })
+    const refreshed = { ...builtin, revision: 'draft-8' }
+    await page.setProps({ environments: [refreshed], installations: [version(refreshed)] })
+    await page.get('form.environment-editor').trigger('submit')
+    expect(page.emitted('save')).toEqual([
+      [
+        expect.objectContaining({ packages: { '@test/ice': '1.2.3', '@test/slow': '1.0.0' } }),
+        null,
+        'friends',
+        'draft-7',
+      ],
+    ])
+  })
+  it('copies an unprepared draft without requesting an installation', async () => {
+    const { page } = open({ installations: [] })
+    await button(page, '复制环境').trigger('click')
+    await page.get('form.environment-editor').trigger('submit')
+    expect(page.emitted('save')).toEqual([[expect.objectContaining({ name: '好友环境 副本' }), null]])
+  })
   it('edits reactive input without changing the source and preserves rules and compatibility requirements', async () => {
     const { page, draft } = open()
     await button(page, '编辑').trigger('click')
@@ -808,4 +831,23 @@ it('saves battle clock and team selection as explicit environment controls', asy
   const reset = page.emitted('save')![1]![0] as ManagedEnvironment['document']
   expect(reset.rules.mechanics?.timer?.enabled).toBe(false)
   expect(reset.rules.mechanics?.teamSelection?.enabled).toBe(false)
+})
+
+it('saves doubles and restores the legacy singles rules when switched back', async () => {
+  const { page } = open()
+  await button(page, '编辑').trigger('click')
+  await openTab(page, '对战机制')
+  await page.get('[aria-label="团队选择"] input[value="true"]').setValue()
+  const select = (value: string) => page.get('[aria-label="对战模式"] input[value="' + value + '"]').setValue()
+  await select('doubles')
+  expect(page.find('[aria-label="团队选择"]').exists()).toBe(false)
+  await page.get('form.environment-editor').trigger('submit')
+  const saved = (index: number) => (page.emitted('save')![index]![0] as ManagedEnvironment['document']).rules
+  expect(saved(0)).toMatchObject({
+    schemaVersion: 2,
+    mechanics: { format: 'doubles', teamSelection: { enabled: false } },
+  })
+  await select('singles')
+  await page.get('form.environment-editor').trigger('submit')
+  expect(saved(1).mechanics).not.toHaveProperty('format')
 })

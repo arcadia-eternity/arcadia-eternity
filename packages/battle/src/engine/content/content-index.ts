@@ -20,7 +20,11 @@ import { SpeciesSchema } from './schema/species'
 export function createContentIndex(
   data: ContentPrototypeData,
   revision: string,
-  options: { readonly effectIds?: readonly string[]; readonly templates?: readonly unknown[] } = {},
+  options: {
+    readonly dualElements?: boolean
+    readonly effectIds?: readonly string[]
+    readonly templates?: readonly unknown[]
+  } = {},
 ) {
   const templates = normalizeBehaviorDefinitions(options.templates ?? [])
   const definitions = normalizeBehaviorDefinitions([...templates, ...(data.behaviors ?? [])])
@@ -75,6 +79,7 @@ export function createContentIndex(
   }
   return Object.freeze({
     revision,
+    dualElements: options.dualElements === true,
     effectIds: Object.freeze([...new Set([...effectIds, ...behaviorIds])]),
     marks: Object.freeze([...marks.values()]),
     skills: Object.freeze([...skills.values()]),

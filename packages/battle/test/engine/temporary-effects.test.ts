@@ -107,7 +107,6 @@ it('rejects active phase lifetimes at checkpoints and round trips after cleanup'
   await run
   const fresh = new SnapshotCatalog('temporary/1')
   for (const effect of baseEffects) fresh.registerEffect(effect.id, effect)
-  for (const node of data.nodes) if (node.fields) delete node.fields.temporaryEffects
   const restored = restoreBattle(data, fresh)
   battles.push(restored)
   const targets = [restored.playerA.activePet.skills[0], restored.playerA.activePet.marks[0], restored.marks[0]]

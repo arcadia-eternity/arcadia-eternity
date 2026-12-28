@@ -17,8 +17,20 @@ import {
   readNpmAdmission,
   type PreparedNpmEnvironment,
 } from '@arcadia-eternity/pack-loader/node'
-import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import type {
+  ServerEnvironmentContent,
+  ServerEnvironmentDescriptor,
+  ServerEnvironmentListing,
+} from '@arcadia-eternity/protocol'
 import { createServerRuntime, loadServerBase, type ServerRuntime } from './native'
+
+// Room and descriptor requests predate format negotiation. Omission means singles on the wire.
+// Keep the revision of the original document and never mutate a leased descriptor.
+export function compatibleDescriptor<T extends ServerEnvironmentListing>(entry: T): T {
+  if (entry.rules?.mechanics?.format !== 'singles') return entry
+  const { format: _format, ...mechanics } = entry.rules.mechanics
+  return { ...entry, rules: { ...entry.rules, mechanics } }
+}
 
 interface Environment {
   presentationRevision: string

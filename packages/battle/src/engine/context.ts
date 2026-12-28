@@ -6,6 +6,8 @@ import {
   AttackTargetOpinion,
   Category,
   DamageType,
+  ELEMENT_CHART,
+  matchupMultiplier,
   EffectTrigger,
   IgnoreStageStrategy,
   StackStrategy,
@@ -26,6 +28,7 @@ import type { Battle } from './battle'
 import type { MarkOwner } from './markOwner'
 import { BaseMark, BaseStatLevelMark, type MarkInstance } from './mark'
 import { Pet } from './pet'
+import { appliesToCastCost } from './skillModifiers'
 import { Player } from './player'
 import { SkillInstance } from './skill'
 import type { Effect } from './effect'
@@ -69,6 +72,7 @@ export class DetermineSelectionsContext extends Context {
     public readonly battle: Battle,
     public readonly player: Player,
     options: PlayerSelection[],
+    public readonly pet = player.activePet,
   ) {
     super(battle)
     this.options = Object.freeze(options.map(option => Object.freeze({ ...option })))
@@ -89,6 +93,7 @@ export class TurnContext extends Context {
   public readonly contexts: Context[] = []
   public contextQueue: Context[] = []
   public readonly appledContexts: Context[] = []
+  declare fusionParticipants?: Set<Pet>
 
   constructor(public readonly parent: Battle) {
     super(parent)
@@ -118,6 +123,13 @@ export interface TriggeredSkillCast {
   readonly skill: SkillInstance
   readonly target?: Pet
   readonly freeRage: boolean
+}
+
+// A preview can become stale between locking an action and resolving its target.
+function castCost(skill: SkillInstance) {
+  return skill.owner?.owner?.doubles
+    ? (skill.attributeSystem.getCurrentValue('rage', appliesToCastCost) as number)
+    : skill.rage
 }
 
 export class UseSkillContext extends Context {
@@ -190,6 +202,7 @@ export class UseSkillContext extends Context {
     return this.resolvedTargets?.hit
   }
 
+  declare pendingFusion?: import('./fusion').FusionRequest
   readonly followUpCasts: TriggeredSkillCast[] = []
   private targetOverride?: Pet
   /** Current strike during resolution, any landed hit / critical hit from AfterSkillHits onward. */
@@ -220,6 +233,12 @@ export class UseSkillContext extends Context {
   damageSummary?: { readonly hits: readonly DamageResult[]; readonly totalHpLoss: number }
 
   damageType: DamageType = DamageType.Physical
+  /** Current move against the opposing active slot, even for self-targeted status moves. */
+  get opponentEffectiveness(): number {
+    const opponent = this.battle.getOpponent(this.origin).activePet
+    return matchupMultiplier(this.battle.elementMultipliers ?? ELEMENT_CHART, this.element, opponent)
+  }
+
   typeMultiplier = 1
   minimumTypeMultiplier?: number
   stabMultiplier = 1.5
@@ -252,7 +271,7 @@ export class UseSkillContext extends Context {
     this.power = skill.power
     this.accuracy = skill.accuracy
     this.actorAccuracy = this.petAccuracy = pet.stat.accuracy
-    this.rage = triggered?.freeRage ? 0 : skill.rage
+    this.rage = triggered?.freeRage ? 0 : castCost(skill)
     this.actorCritRate = this.critRate = pet.stat.critRate
     this.skillSureHit = skill.sureHit
     this.skillSureCrit = skill.sureCrit
@@ -261,10 +280,13 @@ export class UseSkillContext extends Context {
   }
 
   updateActualTarget() {
-    const recipient =
+    const intended =
       this.triggered?.target ??
       this.targetOverride ??
       (this.skill.target === AttackTargetOpinion.opponent ? this.battle.getOpponent(this.origin).activePet : this.pet)
+    // An explicit target may have joined its teammate since the action was locked.
+    const joined = intended.frozenBy && this.battle.petMap.get(intended.frozenBy)
+    const recipient = joined?.isActive() ? joined : intended
     const selfStatus =
       this.category === Category.Status && this.skill.target === AttackTargetOpinion.self && recipient === this.pet
     let hit: Pet | undefined = recipient
@@ -324,7 +346,7 @@ export class UseSkillContext extends Context {
     this.skill = skill
     if (updateConfig) {
       this.power = skill.power
-      this.rage = skill.rage
+      this.rage = castCost(skill)
       this.category = skill.category
       this.element = skill.element
       this.accuracy = skill.accuracy
@@ -419,6 +441,7 @@ export class UseSkillContext extends Context {
 }
 
 export class SwitchPetContext extends Context {
+  declare pendingSeparation?: import('./fusion').SeparationRequest
   readonly type = 'switch-pet'
   public readonly battle: Battle
   public switchOutPet: Pet | null = null // 被换出的宠物
@@ -426,20 +449,22 @@ export class SwitchPetContext extends Context {
     public readonly parent: TurnContext | Battle,
     public origin: Player,
     public switchInPet: Pet,
+    outgoing: Pet | null = origin.activePet,
   ) {
     super(parent)
     this.battle = parent.battle!
-    this.switchOutPet = this.origin.activePet
+    this.switchOutPet = outgoing
   }
 }
 
-/** A confirmed knockout and its credited origin, available to OnDefeat reactions. */
+/** A potential knockout and its credited origin, shared by both defeat triggers. */
 export class DefeatContext extends Context {
+  declare pendingSeparation?: import('./fusion').SeparationRequest
   readonly type = 'defeat'
   public readonly battle: Battle
 
   constructor(
-    public readonly parent: DamageContext | EffectContext<EffectTrigger>,
+    public readonly parent: DamageContext | EffectContext<EffectTrigger> | TurnContext,
     public readonly target: Pet,
     public readonly killer?: Pet,
     public readonly skill?: SkillInstance,
@@ -461,7 +486,7 @@ export class RageContext extends Context {
   readonly type = 'rage-cost'
   result?: RageResult
   resolve(before: number, status: 'committed' | 'cancelled' = 'committed') {
-    const after = this.target.currentRage
+    const after = this.pet.currentRage
     this.rageSpent = this.modifiedType === 'reduce' ? Math.max(0, before - after) : 0
     this.rageChangeResult = this.modifiedType === 'add' ? after - before : this.rageSpent
     this.result = Object.freeze({ before, after, spent: this.rageSpent, operation: this.modifiedType, status })
@@ -474,6 +499,8 @@ export class RageContext extends Context {
   public rageChangeResult = 0
   minimumBalance = 0
   gainLimit = Infinity
+  readonly target: Player
+  readonly pet: Pet
   constructor(
     public readonly parent:
       | UseSkillContext
@@ -482,7 +509,7 @@ export class RageContext extends Context {
       | TurnContext
       | SwitchPetContext
       | RegisteredActionContext,
-    public target: Player,
+    recipient: Player | Pet,
     public reason: 'turn' | 'damage' | 'skill' | 'skillHit' | 'switch' | 'effect',
     public modifiedType: 'setting' | 'add' | 'reduce',
     public value: number,
@@ -490,6 +517,10 @@ export class RageContext extends Context {
   ) {
     super(parent)
     this.battle = parent.battle
+    const player = recipient instanceof Pet ? recipient.owner : recipient
+    if (!player) throw new Error('Rage requires an owned pet')
+    this.target = player
+    this.pet = player.doubles && recipient instanceof Pet ? recipient : player.activePet
   }
 
   /** Gain limits compose by minimum and apply after every numeric modifier. */
@@ -1128,6 +1159,7 @@ type V1TriggerContextMap = {
   [EffectTrigger.OnMiss]: UseSkillContext
   [EffectTrigger.AfterSkillHits]: UseSkillContext
   [EffectTrigger.AfterAttacked]: UseSkillContext
+  [EffectTrigger.BeforeDefeat]: DefeatContext
   [EffectTrigger.OnDefeat]: DefeatContext
   [EffectTrigger.SkillUseEnd]: UseSkillContext
 

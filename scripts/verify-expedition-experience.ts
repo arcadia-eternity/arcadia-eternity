@@ -25,7 +25,7 @@ export function fullParty(content: ExpeditionContent, c: Journey) {
         nature,
         ivs,
         level,
-        skills: loadout(content.index, species, level, true),
+        skills: loadout(content.index, species, level),
       }),
     )
   }

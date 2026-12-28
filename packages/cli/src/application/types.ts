@@ -24,6 +24,7 @@ export interface RecordedInput {
   type: PlayerSelection['type']
   action?: string
   option?: string
+  actor?: number
   pet?: number
   skill?: { pet: number; slot: number }
   target?: string

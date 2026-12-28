@@ -12,11 +12,11 @@ export class PlayerParser {
   static parse(
     rawData: unknown,
     repository: Pick<PrototypeLookup, 'getSpecies' | 'getSkill' | 'getMark' | 'getNature' | 'getEnhancement'>,
-    options: { controller?: BattlePolicy; individualValueMax?: number } = {},
+    options: { controller?: BattlePolicy; alliedPet?: string; individualValueMax?: number } = {},
   ): Player {
     let validated: ReturnType<typeof PlayerSchema.parse>
     try {
-      validated = playerSchemaFor(options.controller).parse(rawData)
+      validated = playerSchemaFor(options.controller, options.alliedPet).parse(rawData)
     } catch (error) {
       if (error instanceof ZodError) {
         const validationError = fromZodError(error, {

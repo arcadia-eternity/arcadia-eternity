@@ -18,7 +18,8 @@ import { capsule, capsuleSupply, type Capsule } from './capsules'
 export const captureActionId = 'expedition/throw-capsule'
 const bag = 'expedition/capture-permit'
 const setup = 'expedition/bind-capture' as effectId
-const target = z.string().max(21).prefault('')
+// Keep the existing scalar mark slot for snapshots. Nano IDs never contain commas.
+const target = z.string().max(43).prefault('')
 const chance = z.number().min(0).max(1).prefault(0)
 const spec = z.strictObject({ target, chance })
 const open = 1,
@@ -46,7 +47,8 @@ function eligible(player: Player, key: string) {
   if (!item || permit?.stack !== open || !source || source.stack <= 0 || !player.activePet.isAlive) return
   const enemy = player.battle!.getOpponent(player)
   const target = enemy.activePet
-  if (enemy.team.length !== 1 || !target.isAlive || target.id !== permit.instanceParams?.target) return
+  if (!target.isAlive || enemy.team.some(pet => pet !== target && pet.isAlive)) return
+  if (!String(permit.instanceParams?.target).split(',').includes(target.id)) return
   return { item, source, permit, target }
 }
 
@@ -74,6 +76,7 @@ class ThrowCapsulePhase extends ContextPhase<RegisteredActionContext> {
 }
 const captureAction = defineBattleAction({
   id: captureActionId,
+  doubles: 'team',
   options: p => capsuleChoices.filter(i => eligible(p, i.key)).map(i => i.key),
   prepare: (turn, player, choice) => new ThrowCapsulePhase(new RegisteredActionContext(turn, player, choice, 10)),
 })
@@ -121,9 +124,9 @@ export const captureExtension: Omit<HostCatalogExtension, 'revision'> & { effect
     }
   },
 }
-export function captureOpening(run: Run, target: string, chance: number): InitialMark[] {
+export function captureOpening(run: Run, targets: readonly string[], chance: number): InitialMark[] {
   return [
-    { baseId: bag, stack: open, params: { target, chance } },
+    { baseId: bag, stack: open, params: { target: targets.join(','), chance } },
     ...capsuleChoices.flatMap(i => {
       const count = run.capsules[i.key]
       return count ? [{ baseId: i.mark, stack: count }] : []

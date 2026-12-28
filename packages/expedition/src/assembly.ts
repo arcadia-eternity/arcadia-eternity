@@ -1,3 +1,5 @@
+import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
@@ -24,10 +26,11 @@ import {
 import {
   awakening,
   liberation,
+  underworld,
   plannerId,
   finaleEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/standard/finale'
-import { bossPolicies, king, underworld } from './standard/bosses'
+import { bossPolicies } from './standard/bosses'
 import {
   extendBosses,
   bossEffects,
@@ -44,10 +47,10 @@ import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
+const forms = fusionExtension(standardFusions)
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
-  king,
   underworld,
   gemMark,
   guardian,
@@ -61,6 +64,7 @@ const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
+  forms,
   captureExtension,
   combatRelics,
   trialCounters,
@@ -74,7 +78,7 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.5',
+  revision: 'expedition.gems.6',
   actions: captureExtension.actions,
   policies: { ...bossPolicies, ...trainerPolicies },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
@@ -83,6 +87,7 @@ export const expeditionExtension: HostCatalogExtension = {
 }
 
 export interface ExpeditionPack {
+  fusions?: readonly FusionRule[]
   experienceYields?: ReadonlyMap<string, number>
   trials?: ReadonlyMap<string, import('./profile/trials').SkillTrial>
   companions?: readonly import('./run/companions').Companion[]
@@ -114,11 +119,13 @@ export function prepareExpedition(
   revision: string,
   effectIds?: readonly string[],
   relations?: import('@arcadia-eternity/const').EffectMarkRelations,
+  dualElements = false,
 ) {
   const index = createContentIndex(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
+      dualElements,
       effectIds: [...(effectIds ?? []), ...gemsFor(base.marks).effectIds, ...layers.flatMap(layer => layer.effectIds)],
     },
   )
@@ -160,5 +167,6 @@ export function prepareExpedition(
     pack.companions,
     pack.trials,
     pack.experienceYields,
+    pack.fusions,
   )
 }

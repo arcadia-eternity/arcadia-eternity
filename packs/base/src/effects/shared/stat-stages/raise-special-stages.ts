@@ -19,6 +19,10 @@ export function buildRaiseSpecialStages() {
       when: conditions.all(conditions.selfUsesSkill, ownerHasMark('mark_shijianfaze')),
       apply: targets.ownerPet.apply(ops.changeStatStage('spa', 2)),
     },
+    effect_skill_raise_spd_1_stage_if_hp_below_half: beforeSkillHit(
+      targets.ownerPet.apply(ops.changeStatStage('spd', 1)),
+      ownerPetValues.hpBelowFraction(2),
+    ),
     effect_skill_raise_spa_1_stage: {
       priority: 0,
       triggers: [EffectTrigger.BeforeHit],

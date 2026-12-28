@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sdkPackages } from './release-batch.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -19,6 +20,19 @@ const releaseManifest = '.release-please-manifest.json'
 const baseDirectory = 'packs/base'
 const baseManifest = `${baseDirectory}/package.json`
 const slowManifest = 'examples/ugc/slow/package.json'
+
+// The pinned base can require a newer runtime than the recipe itself.
+export function environmentEngineRange(recipe, base) {
+  const semver = requireFromSdk('semver')
+  if (semver.subset(base, recipe)) return base
+  if (semver.subset(recipe, base)) return recipe
+  // Expand hyphen ranges before combining the alternatives from both manifests.
+  const alternatives = range => new semver.Range(range).set.map(comparators => comparators.join(' '))
+  const bases = alternatives(base)
+  return alternatives(recipe)
+    .flatMap(a => bases.map(b => `${a} ${b}`))
+    .join(' || ')
+}
 
 export function assertArcadiaEngineRange(version, range, source) {
   // The publish job installs only the dependencies needed to upload verified archives.
@@ -61,7 +75,7 @@ async function checkRanges(directory, baseCommit) {
   const candidate = await readJson(releaseManifest)
   if (candidate['packs/base']) {
     assert.equal(clientVersion, candidate['.'], 'Client version disagrees with manifest')
-    for (const path of ['battle', 'const', 'schema', 'interface', 'protocol', 'pack-loader', 'content-dev']) {
+    for (const path of sdkPackages) {
       const file = 'packages/' + path + '/package.json'
       assert.equal((await readJson(file)).version, candidate.packages, file + ': SDK version mismatch')
     }

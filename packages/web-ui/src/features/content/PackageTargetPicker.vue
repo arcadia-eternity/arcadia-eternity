@@ -42,7 +42,7 @@ async function load() {
         : (await listBrowserEnvironments()).map(e => ({
             id: e.id,
             name: e.name,
-            revision: e.editRevision ?? e.environmentVersion,
+            revision: e.editRevision,
             copyOnJoin: isExternalBrowserEnvironment(e),
           }))
     if (!props.existingOnly && !loaded.value.some(item => !item.copyOnJoin)) selected.value = '+'

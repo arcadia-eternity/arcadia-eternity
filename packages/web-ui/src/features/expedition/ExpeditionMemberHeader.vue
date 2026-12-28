@@ -1,15 +1,17 @@
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { computed } from 'vue'
 import { experienceProgress, type Member } from '@arcadia-eternity/expedition'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
+import { genderLabels } from './labels'
 import { memberHpLabel } from './memberHp'
 
-const props = defineProps<{ member: Member; status?: string }>()
+const props = defineProps<{ member: Member; status?: string; fusion?: boolean }>()
 const data = useGameDataStore()
-const xp = computed(() => experienceProgress(props.member))
+const xp = computed(() => (props.fusion ? undefined : experienceProgress(props.member)))
 const species = computed(() => data.getSpecies(props.member.species))
 </script>
 
@@ -19,16 +21,19 @@ const species = computed(() => data.getSpecies(props.member.species))
     <div>
       <div class="name">
         <span v-if="status" class="status">{{ status }}</span><strong>{{ member.name }}</strong>
+        <span>{{ genderLabels[member.gender].name }}</span>
       </div>
       <div class="facts">
         <template v-if="species">
-          <ElementIcon :element="species.element" :size="17" aria-hidden="true" />
-          <span>{{ gameplayName('element', species.element, data.getElement(species.element)?.name) }}</span>
+          <template v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)" :key="kind"
+            ><ElementIcon :element="kind" :size="17" aria-hidden="true" />
+            <span>{{ gameplayName('element', kind, data.getElement(kind)?.name) }}</span></template
+          >
         </template>
         <span>Lv.{{ member.level }}</span>
         <span>{{ memberHpLabel(member, data) }} <template v-if="!member.hp"> · 已倒下</template></span>
       </div>
-      <div v-if="xp.required" class="exp">
+      <div v-if="xp?.required" class="exp">
         <progress aria-label="升级经验" :value="xp.current" :max="xp.required" />
         <span>经验 {{ xp.current }} / {{ xp.required }}</span>
       </div>

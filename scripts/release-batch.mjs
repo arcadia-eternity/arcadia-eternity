@@ -1,6 +1,10 @@
-// Finish the single Release Please PR while all versions still refer to the same tree.
+// Finish the client and official content PR independently of the SDK release.
 import { baseName, baseVersion, officialContentDirectories } from './stage-released-base.mjs'
 import assert from 'node:assert/strict'
+
+// Publish dependencies before their consumers. Protocol is also a public entry point.
+export const sdkPackages = ['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev']
+
 const manifest = '.release-please-manifest.json'
 const channel = 'releases/stable.json'
 const bundle = 'packs/bundled-releases.json'
@@ -39,7 +43,9 @@ export function planBatch(before, read, body, date) {
   const added = []
   if (changed(base)) {
     assert.match(selected, /^\d+\.\d+\.\d+$/)
-    assert.equal(json(base + '/package.json').version, selected)
+    const pkg = json(base + '/package.json')
+    assert.equal(pkg.version, selected)
+    stable.engine = pkg.engines.arcadia
     stable.base.version = selected
     bundled[base] = 'data-pack-base-v' + selected
     set('pnpm-lock.yaml', updateBaseLinks(read('pnpm-lock.yaml'), selected))

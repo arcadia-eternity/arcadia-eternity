@@ -29,7 +29,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_duyafenshen
@@ -59,7 +59,7 @@
     stackStrategy: refresh
     destroyable: true
     isShield: false
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     inheritOnFaint: false
 - id: mark_ability_huantong

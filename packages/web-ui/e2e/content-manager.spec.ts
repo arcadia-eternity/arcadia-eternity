@@ -230,7 +230,7 @@ test('browser content is read-only and desktop authoring and host routes stay cl
   await page.route('**/api/management/v1/**', route =>
     route.fulfill({ status: 401, json: { error: { code: 'MANAGEMENT_UNAUTHENTICATED' } } }),
   )
-  await page.route('**/api/v1/environments', route =>
+  await page.route('**/api/v1/environments?doubles=1', route =>
     route.fulfill({
       json: {
         protocolVersion: PROTOCOL_VERSION,
@@ -305,7 +305,7 @@ test('browser content is read-only and desktop authoring and host routes stay cl
 test('environment import and export use the environment entry and stay scoped to the selected location', async ({
   page,
 }, testInfo) => {
-  await page.route('**/api/v1/environments', route =>
+  await page.route('**/api/v1/environments?doubles=1', route =>
     route.fulfill({
       json: {
         protocolVersion: PROTOCOL_VERSION,

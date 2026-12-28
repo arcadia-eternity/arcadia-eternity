@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import YAML from 'yaml'
 import type { MarkSchemaType, SkillSchemaType } from '@arcadia-eternity/schema'
 import { buildDisplayCatalog } from '@arcadia-eternity/pack-loader/native'
+import { setServerContentText } from '@/i18n/serverContent'
 import { validateEnvironmentContent } from '../serverContentValidation'
 import { SkillMarkRelationService, type EffectMarkRelations } from '../skillMarkRelationService'
 
@@ -21,6 +22,31 @@ const marks = index(manifest.data.marks.flatMap(file => read<MarkSchemaType>(`da
 const skills = index(manifest.data.skills.flatMap(file => read<SkillSchemaType>(`data/${file}`)))
 
 describe('native effect presentation relations', () => {
+  it('shows explicit community links without inventing operations or duplicating known relations', () => {
+    const id = 'example:skill_fire'
+    const skill = { ...skills.skill_huohai!, id, tags: [] }
+    const service = new SkillMarkRelationService({ [id]: skill }, marks, officialEffectMarkRelations)
+    const display = (description: string) => {
+      setServerContentText({ species: [], skills: [{ ...skill, description }], marks: [] })
+      return service.analyzeSkillMarkRelations(id).relatedMarks
+    }
+    try {
+      const links = display(
+        '<mark>mark_shaoshang</mark> <mark>mark_liuxie</mark> <mark>mark_liuxie</mark> <mark>missing</mark>',
+      )
+      expect(links.map(row => [row.markId, row.relationType])).toEqual([
+        ['mark_shaoshang', 'adds'],
+        ['mark_liuxie', 'references'],
+      ])
+      expect(service.skillMarkRelations(id, { markId: 'mark_liuxie' })).toEqual([])
+      expect(service.analyzeMarkSkillRelations('mark_liuxie')).toEqual([id])
+      expect(display('<mark>mark_liuxie</mark><bad>x</bad>')).toHaveLength(1)
+      expect(display('流血')).toHaveLength(1)
+    } finally {
+      setServerContentText(null)
+    }
+  })
+
   it('resolves current skill and reverse mark relations without executable effect definitions', () => {
     const service = new SkillMarkRelationService(skills, marks, officialEffectMarkRelations)
     for (const skillId of Object.keys(skills)) {

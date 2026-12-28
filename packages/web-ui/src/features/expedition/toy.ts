@@ -1,4 +1,5 @@
 import '@/bootstrap/abortSignal'
+import { installDiagnostics } from '@/services/diagnostics'
 import { installMediaPreload } from '@/app/mediaPreload'
 import { loadDeploymentConfig } from '@/bootstrap/deployment'
 import { createApp } from 'vue'
@@ -17,6 +18,7 @@ initI18n()
 const app = createApp(ExpeditionPage)
 const pinia = createPinia()
 app.use(pinia)
+app.use(installDiagnostics)
 app.use(installMediaPreload, pinia)
 app.use(createRouter({ history: createWebHashHistory(), routes: [{ path: '/', component: ExpeditionPage }] }))
 app.use(I18NextVue, { i18next })

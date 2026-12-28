@@ -74,7 +74,12 @@ export class CyclicCombatStateEffects {
       effect_ability_start_three_state_cycle_on_entry: {
         triggers: [EffectTrigger.OnBattleStart, EffectTrigger.OnSwitchIn],
         when: ctx =>
-          ctx.trigger === EffectTrigger.OnBattleStart ? conditions.ownerIsActive(ctx) : conditions.ownerSwitchesIn(ctx),
+          (ctx.trigger === EffectTrigger.OnBattleStart
+            ? conditions.ownerIsActive(ctx)
+            : conditions.ownerSwitchesIn(ctx)) &&
+          !hasCharged(ctx) &&
+          !hasSteady(ctx) &&
+          !hasRestless(ctx),
         apply: resetCycle,
       },
       effect_ability_advance_three_state_cycle_at_turn_end: {

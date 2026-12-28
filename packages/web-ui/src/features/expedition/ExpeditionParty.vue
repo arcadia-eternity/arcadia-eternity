@@ -1,26 +1,43 @@
 <script setup lang="ts">
-import { openingMember, type Run } from '@arcadia-eternity/expedition'
+import { computed } from 'vue'
+import { effectiveElements } from '@arcadia-eternity/const'
+import { activePair, type Member, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
+import { genderLabels } from './labels'
 import { memberHpLabel } from './memberHp'
 
-defineProps<{ run: Run; selected?: string; disabled?: boolean; eligible?: string[]; compact?: boolean }>()
+const props = defineProps<{
+  run: Run
+  team?: Member[]
+  selected?: string
+  disabled?: boolean
+  eligible?: string[]
+  compact?: boolean
+  doubles?: boolean
+}>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
-function element(species: string) {
-  const id = data.getSpecies(species)?.element
-  return id && gameplayName('element', id, data.getElement(id)?.name)
+// Rewards and replacements still target individual party members.
+const pair = computed(() => (props.team ? undefined : activePair(props.run)))
+const members = computed(() => props.team ?? props.run.team)
+const openers = computed(() =>
+  members.value.filter(m => m.hp > 0 && m !== pair.value?.[1]).slice(0, props.doubles ? 2 : 1),
+)
+function elements(id: string) {
+  const species = data.getSpecies(id)
+  return species ? effectiveElements(species, data.rules?.mechanics?.dualElements) : []
 }
 </script>
 
 <template>
   <div class="party-strip" :class="{ compact }" role="group" aria-label="当前队伍">
     <button
-      v-for="m in run.team"
-      :key="m.id"
+      v-for="m in members"
+      :key="m.id + m.species"
       :aria-pressed="selected === m.id"
       :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"
@@ -34,19 +51,19 @@ function element(species: string) {
       />
       <span
         ><b>
-          <Flag v-if="m.id === openingMember(run)?.id" aria-hidden="true" />
-          {{ m.id === openingMember(run)?.id ? '首发 · ' : '' }}{{ m.name }}
+          <Flag v-if="openers.includes(m)" aria-hidden="true" />
+          {{ openers.includes(m) ? '首发 · ' : '' }}{{ m.name }}<small v-if="pair?.includes(m)"> · 合体中</small>
+          <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
+            genderLabels[m.gender].symbol
+          }}</span>
         </b>
         <small>
-          <ElementIcon
-            v-if="data.getSpecies(m.species)"
-            :element="data.getSpecies(m.species)!.element"
-            :size="16"
-            aria-hidden="true"
-          />
-          {{ element(m.species) }}
+          <template v-for="element in elements(m.species)" :key="element">
+            <ElementIcon :element="element" :size="16" aria-hidden="true" />
+            {{ gameplayName('element', element, data.getElement(element)?.name) }}
+          </template>
           <WarningFilled v-if="!m.hp" class="fainted" aria-hidden="true" />
-          {{ memberHpLabel(m, data) }}
+          <span>{{ memberHpLabel(m, data) }}</span>
         </small>
         <meter min="0" max="1" :value="m.hp" aria-hidden="true"
       /></span>
@@ -91,6 +108,9 @@ function element(species: string) {
   width: 1em;
   height: 1em;
   color: #9cd4ff;
+}
+.party-strip small > span {
+  white-space: nowrap;
 }
 .party-strip .fainted {
   color: #ffb0a2;

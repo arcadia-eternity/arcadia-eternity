@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import { createOfficialContentIndex } from '@arcadia-eternity/data-pack-base/metadata'
-import { registerExpedition, type Family } from '../src/content'
+import { registerExpedition, type ExpeditionContent, type Family } from '../src/content'
+import type { Campaign } from '../src/run/state'
+import { restore } from '../src/save'
 const base = new URL('../../../packs/base/', import.meta.url)
 export const data = JSON.parse(readFileSync(new URL('dist/content.json', base), 'utf8')).data
 export const index = createOfficialContentIndex(data, 'base-integration')
@@ -38,3 +40,9 @@ export const config = {
   ],
 }
 export const content = registerExpedition(index, groups, config)
+
+export function auditCampaign(game: ExpeditionContent, campaign: Campaign) {
+  const owner = { platform: 'lamp', account: 'audit' } as const
+  const save = { format: 'arcadia.expedition', version: 1, owner, sequence: 1, revision: game.revision, campaign }
+  restore(game, owner, save, 'audit')
+}

@@ -53,7 +53,7 @@ export class HpGapStrikeEffects {
         triggers: [EffectTrigger.OnBeforeCalculateDamage],
         when: conditions.all(conditions.selfUsesSkill, nonEffectStrikeDamage, ctx => {
           const owner = ctx.read(targets.ownerPet.first())
-          const opponent = ctx.read(targets.opponentPlayer.first())
+          const opponent = ctx.read(contexts.damage.first())?.target
           return owner !== undefined && opponent !== undefined && owner.currentRage > opponent.currentRage
         }),
         apply: changeDamagePercent(10),

@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+import { useDiagnosticSection } from '@/services/diagnostics'
+
 import '@/assets/battle-theme.css'
 import '@/assets/battle-portrait.css'
 import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
 import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
 import BattleLogDetail from '@/components/battle/BattleLogDetail.vue'
+import DoublesStatus from '@/components/battle/DoublesStatus.vue'
 import BattleStatus from '@/components/battle/BattleStatus.vue'
 import TrainingPanel from '@/components/battle/TrainingPanel.vue'
 import TeamSelectionPanel from '@/components/battle/TeamSelectionPanel.vue'
@@ -23,6 +27,7 @@ import { useBattleStage } from '@/composition/battle/useBattleStage'
 import { useBattleTimeline } from '@/composition/battle/useBattleTimeline'
 import { useBattleStartup } from '@/composition/battle/useBattleStartup'
 import { useBattleFinish } from '@/composition/battle/useBattleFinish'
+import { BattlePhase } from '@arcadia-eternity/const'
 import { computed, provide, ref, useTemplateRef } from 'vue'
 import i18next from 'i18next'
 import koImage from '@/assets/images/battle-ko.svg'
@@ -39,6 +44,7 @@ import { useRoute, useRouter } from 'vue-router'
 interface Props {
   hideSkins?: boolean
   bossSegments?: number
+  alliedPet?: string
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -81,12 +87,13 @@ const {
 const isReplayMode = computed(() => props.replayMode)
 
 const isSpectatorMode = computed(() => props.spectatorMode || route.query.spectate === 'true')
-const stage = useBattleStage(props)
+const stage = useBattleStage(props, uiScale)
 provide(logMessagesKey, store.log)
 const { effectiveMotion, animating, emitter, battleRenderer, climaxEffectSide, cancelSpriteWaits, resetBattleEffects } =
   stage
 const {
   background,
+  field,
   leftPlayerPets,
   rightPlayerPets,
   leftPetSpriteAsset,
@@ -110,6 +117,8 @@ const isWaitingForOpponent = computed(() => store.waitingForResponse)
 const battleEntered = ref(props.replayMode)
 const {
   availableSkills,
+  actingPet,
+  replacing,
   battleActionsReady,
   canSurrender,
   currentPlayerTeam,
@@ -159,7 +168,23 @@ const isTrainingPanelOpen = ref(false)
 const currentPlayer = computed(() => store.currentPlayer)
 const opponentPlayer = computed(() => store.opponent)
 const globalMarks = computed(() => store.battleState?.marks ?? [])
+const alliedIds = computed(
+  () =>
+    currentPlayer.value?.activePets?.map(entry => entry.id) ??
+    (currentPlayer.value ? [currentPlayer.value.activePet] : []),
+)
+const opposingIds = computed(
+  () =>
+    opponentPlayer.value?.activePets?.map(entry => entry.id) ??
+    (opponentPlayer.value ? [opponentPlayer.value.activePet] : []),
+)
 const currentTurn = computed(() => store.battleState?.currentTurn ?? 0)
+const hudTurn = computed(() => {
+  // The engine increments currentTurn at execution, after both players have chosen.
+  if (!isReplayMode.value && store.battleState?.currentPhase === BattlePhase.SelectionPhase)
+    return currentTurn.value + 1
+  return Math.max(1, currentTurn.value)
+})
 
 const timeline = useBattleTimeline(stage, props, panelState)
 const {
@@ -185,6 +210,27 @@ const {
   setupDisconnectHandlers,
   snapshotSelection,
 })
+useDiagnosticSection('battle', () => ({
+  source: store.battleSource,
+  spectator: isSpectatorMode.value,
+  turn: currentTurn.value,
+  phase: store.battleState?.currentPhase,
+  status: store.battleState?.status,
+  sequence: store.lastProcessedSequenceId,
+  waiting: isWaitingForOpponent.value,
+  actions: store.availableActions.length,
+  animating: animating.value,
+  reconnecting: reconnecting.value,
+  renderer: battleRenderer.value,
+  motion: effectiveMotion.value,
+  loading: overallProgress.value,
+  degraded: degradedResources.value.length,
+  tasks: loadingTasks.value
+    .filter(task => task.state !== 'ready')
+    .map(task => task.id + '=' + task.state)
+    .join(' '),
+  error: !!(loadingError.value || startupError.value || store.errorMessage),
+}))
 provide(
   battleTooltipsDisabledKey,
   computed(
@@ -224,6 +270,10 @@ const navigateToMatchmaking = async () => {
     await returnToPreviewSetup(router, previewEndpoint.value)
     return
   }
+  if (isLocalBattle.value && currentPlayer.value?.activePets) {
+    await router.push({ path: '/local-battle', query: { autoStart: '1' } })
+    return
+  }
   router.push(isLocalBattle.value ? '/local-battle' : { name: 'Lobby' })
 }
 
@@ -250,7 +300,7 @@ const navigateToHome = async () => {
     <div data-testid="battle-actions-ready" :data-ready="battleActionsReady ? 'true' : 'false'" class="sr-only">
       {{ battleActionsReady ? 'ready' : 'pending' }}
     </div>
-    <div ref="battleCameraRef" class="battle-camera">
+    <div class="absolute inset-0">
       <div
         class="battle-shell"
         :data-motion="effectiveMotion"
@@ -323,8 +373,15 @@ const navigateToHome = async () => {
             :class="{ 'battle-hud--boss': hudSegments }"
             :style="{ opacity: isFullyLoaded ? 1 : 0 }"
           >
+            <DoublesStatus
+              v-if="currentPlayer?.activePets"
+              :player="currentPlayer"
+              side="left"
+              :actor="actingPet?.id"
+              :allied-pet="alliedPet"
+            />
             <BattleStatus
-              v-if="currentPlayer"
+              v-else-if="currentPlayer"
               :player="currentPlayer"
               side="left"
               :portrait="portrait"
@@ -334,7 +391,7 @@ const navigateToHome = async () => {
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
                   <span>{{ i18next.t('turn', { ns: 'battle' }) }}</span>
-                  <strong>{{ currentTurn || 1 }}</strong>
+                  <strong>{{ hudTurn }}</strong>
                 </div>
                 <slot name="progress" />
                 <div v-if="!isReplayMode && !isSpectatorMode" class="battle-hud__timers">
@@ -354,8 +411,13 @@ const navigateToHome = async () => {
                 />
               </div>
             </div>
+            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right">
+              <template v-if="$slots['opponent-badge']" #portrait-badge="{ pet }">
+                <slot name="opponent-badge" :pet="pet" />
+              </template>
+            </DoublesStatus>
             <BattleStatus
-              v-if="opponentPlayer"
+              v-else-if="opponentPlayer"
               :player="opponentPlayer"
               side="right"
               :portrait="portrait"
@@ -386,7 +448,7 @@ const navigateToHome = async () => {
                 :key="pet.id"
                 :pet="pet"
                 :disabled="!isPetSelectable(pet.id) || isWaitingForOpponent || isSpectatorMode || isReplayMode"
-                :is-active="pet.id === currentPlayer?.activePet"
+                :is-active="alliedIds.includes(pet.id)"
                 position="left"
                 @click="handlePetSelect"
               />
@@ -399,7 +461,7 @@ const navigateToHome = async () => {
                 :key="pet.id"
                 :pet="pet"
                 :disabled="true"
-                :is-active="pet.id === opponentPlayer?.activePet"
+                :is-active="opposingIds.includes(pet.id)"
                 position="right"
               />
             </div>
@@ -410,95 +472,130 @@ const navigateToHome = async () => {
           <div v-if="startupError" class="battle-degraded battle-degraded--error" role="alert">
             {{ startupError }}
             <button type="button" class="battle-control" @click="enterBattle">重试</button>
+            <DebugExport />
           </div>
-          <div
-            ref="battleViewRef"
-            class="battle-scene"
-            :style="{
-              transformOrigin: 'center center',
-              opacity: isFullyLoaded ? 1 : 0,
-              transition: 'opacity 0.5s ease-in-out',
-            }"
-          >
+          <div ref="battleCameraRef" class="battle-camera">
             <div
-              ref="backgroundContainerRef"
-              class="battle-stage__backdrop"
+              ref="battleViewRef"
+              class="battle-scene"
               :style="{
-                backgroundImage: degradedResources.includes('战斗场景')
-                  ? 'none'
-                  : background
-                    ? `url(${background})`
-                    : 'none',
+                transformOrigin: 'center center',
+                opacity: isFullyLoaded ? 1 : 0,
+                transition: 'opacity 0.5s ease-in-out',
               }"
-            ></div>
-            <div
-              v-show="climaxEffectSide"
-              class="absolute inset-0 bg-black pointer-events-none"
-              :class="Z_INDEX_CLASS.CLIMAX_BLACK_SCREEN"
-            />
-            <img
-              v-show="showKoBanner"
-              ref="koBannerRef"
-              :src="koImage"
-              alt="KO Banner"
-              class="absolute left-1/2 top-1/2 max-w-[80%] max-h-[80%] object-contain"
-              :class="Z_INDEX_CLASS.KO_BANNER"
-            />
-            <div class="battle-scenery">
-              <!-- 精灵容器 - 绝对定位相对于整个battleView，不受其他元素挤压 -->
+            >
               <div
-                class="absolute inset-0 pointer-events-none"
-                :style="{ visibility: petsShown ? undefined : 'hidden' }"
-              >
-                <!-- 左侧精灵 - 绝对定位在画面左侧 -->
-                <PetSprite
-                  :key="`left-${resourceAttempt}`"
-                  ref="leftPetRef"
-                  :image-only="battleRenderer === 'image'"
-                  :allow-recovery="!animating"
-                  :skin="leftSkin"
-                  :presentation="leftPetSpriteAsset"
-                  :next-presentation="spriteTransition?.side === 'left' ? spriteTransition.nextPresentation : undefined"
-                  class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
-                  :class="Z_INDEX_CLASS.PET_SPRITE"
-                  @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
-                  @animate-start="emitter.emit('animation-start', { side: 'left', state: $event.state })"
-                  @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
-                />
-                <!-- 右侧精灵 - 绝对定位在画面右侧 -->
-                <PetSprite
-                  :key="`right-${resourceAttempt}`"
-                  ref="rightPetRef"
-                  :image-only="battleRenderer === 'image'"
-                  :allow-recovery="!animating"
-                  :skin="rightSkin"
-                  :presentation="rightPetSpriteAsset"
-                  :next-presentation="
-                    spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
-                  "
-                  :reverse="true"
-                  class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
-                  :class="Z_INDEX_CLASS.PET_SPRITE"
-                  @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
-                  @animate-start="emitter.emit('animation-start', { side: 'right', state: $event.state })"
-                  @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
-                />
-
-                <!-- Climax特效 - 绝对定位在对应精灵位置 -->
+                ref="backgroundContainerRef"
+                class="battle-stage__backdrop"
+                :style="{
+                  backgroundImage: degradedResources.includes('战斗场景')
+                    ? 'none'
+                    : background
+                      ? `url(${background})`
+                      : 'none',
+                }"
+              ></div>
+              <div
+                v-show="climaxEffectSide"
+                class="absolute inset-0 bg-black pointer-events-none"
+                :class="Z_INDEX_CLASS.CLIMAX_BLACK_SCREEN"
+              />
+              <img
+                v-show="showKoBanner"
+                ref="koBannerRef"
+                :src="koImage"
+                alt="KO Banner"
+                class="absolute left-1/2 top-1/2 max-w-[80%] max-h-[80%] object-contain"
+                :class="Z_INDEX_CLASS.KO_BANNER"
+              />
+              <div class="battle-scenery">
+                <!-- 精灵容器 - 绝对定位相对于整个battleView，不受其他元素挤压 -->
                 <div
-                  v-show="climaxEffectSide"
-                  class="absolute pointer-events-none w-[1600px] h-[1600px] top-1/2 -translate-x-1/2 -translate-y-1/2"
-                  :class="Z_INDEX_CLASS.CLIMAX_EFFECT"
-                  :style="{ left: climaxEffectSide === 'left' ? '33.33%' : '66.67%' }"
+                  class="absolute inset-0 pointer-events-none"
+                  :style="{ visibility: petsShown ? undefined : 'hidden' }"
                 >
-                  <div class="relative w-full h-full">
-                    <ClimaxEffectAnimation
-                      ref="climaxEffectRef"
-                      :auto-play="false"
-                      :loop="false"
-                      :frame-duration="30"
-                      :flip-horizontal="climaxEffectSide === 'right'"
+                  <template v-if="currentPlayer?.activePets">
+                    <!-- Moving a keyed iframe reloads its document. Keep DOM order independent of front/rear. -->
+                    <div
+                      v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
+                      :key="`${resourceAttempt}:${fighter.id}`"
+                      class="double-sprite absolute inset-0"
+                      :class="[fighter.side, { rear: fighter.rear, acting: actingPet?.id === fighter.id }]"
+                      :data-pet="store.getPetById(fighter.id)?.name"
+                    >
+                      <PetSprite
+                        :ref="sprite => stage.bindFighter(fighter.id, sprite)"
+                        :image-only="battleRenderer === 'image'"
+                        :allow-recovery="!animating"
+                        :reverse="fighter.side === 'right'"
+                        :skin="fighter.skin"
+                        :presentation="fighter.presentation"
+                        :next-presentation="
+                          !fighter.rear && spriteTransition?.side === fighter.side
+                            ? spriteTransition.nextPresentation
+                            : undefined
+                        "
+                        @hit="emitter.emit('attack-hit', { side: fighter.side, state: $event.state })"
+                        @animate-start="emitter.emit('animation-start', { side: fighter.side, state: $event.state })"
+                        @animate-complete="
+                          emitter.emit('animation-complete', { side: fighter.side, state: $event.state })
+                        "
+                      />
+                    </div>
+                  </template>
+                  <template v-else>
+                    <!-- 左侧精灵 - 绝对定位在画面左侧 -->
+                    <PetSprite
+                      :key="`left-${resourceAttempt}`"
+                      ref="leftPetRef"
+                      :image-only="battleRenderer === 'image'"
+                      :allow-recovery="!animating"
+                      :skin="leftSkin"
+                      :presentation="leftPetSpriteAsset"
+                      :next-presentation="
+                        spriteTransition?.side === 'left' ? spriteTransition.nextPresentation : undefined
+                      "
+                      class="absolute left-0 top-1/2 -translate-y-1/2 pointer-events-none"
+                      :class="Z_INDEX_CLASS.PET_SPRITE"
+                      @hit="emitter.emit('attack-hit', { side: 'left', state: $event.state })"
+                      @animate-start="emitter.emit('animation-start', { side: 'left', state: $event.state })"
+                      @animate-complete="emitter.emit('animation-complete', { side: 'left', state: $event.state })"
                     />
+                    <!-- 右侧精灵 - 绝对定位在画面右侧 -->
+                    <PetSprite
+                      :key="`right-${resourceAttempt}`"
+                      ref="rightPetRef"
+                      :image-only="battleRenderer === 'image'"
+                      :allow-recovery="!animating"
+                      :skin="rightSkin"
+                      :presentation="rightPetSpriteAsset"
+                      :next-presentation="
+                        spriteTransition?.side === 'right' ? spriteTransition.nextPresentation : undefined
+                      "
+                      :reverse="true"
+                      class="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none"
+                      :class="Z_INDEX_CLASS.PET_SPRITE"
+                      @hit="emitter.emit('attack-hit', { side: 'right', state: $event.state })"
+                      @animate-start="emitter.emit('animation-start', { side: 'right', state: $event.state })"
+                      @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
+                    />
+                  </template>
+                  <!-- Climax特效 - 绝对定位在对应精灵位置 -->
+                  <div
+                    v-show="climaxEffectSide"
+                    class="absolute pointer-events-none w-[1600px] h-[1600px] top-1/2 -translate-x-1/2 -translate-y-1/2"
+                    :class="Z_INDEX_CLASS.CLIMAX_EFFECT"
+                    :style="{ left: climaxEffectSide === 'left' ? '33.33%' : '66.67%' }"
+                  >
+                    <div class="relative w-full h-full">
+                      <ClimaxEffectAnimation
+                        ref="climaxEffectRef"
+                        :auto-play="false"
+                        :loop="false"
+                        :frame-duration="30"
+                        :flip-horizontal="climaxEffectSide === 'right'"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -552,8 +649,10 @@ const navigateToHome = async () => {
           :opponents="rightPlayerPets"
           :ally-alive="currentPlayer?.teamAlives"
           :enemy-alive="opponentPlayer?.teamAlives"
-          :ally-active="currentPlayer?.activePet"
-          :enemy-active="opponentPlayer?.activePet"
+          :ally-active="alliedIds"
+          :enemy-active="opposingIds"
+          :acting-pet="actingPet"
+          :replacing="replacing"
           :tabs="props.commandTabs"
           :panel="panelState"
           :skills="availableSkills"

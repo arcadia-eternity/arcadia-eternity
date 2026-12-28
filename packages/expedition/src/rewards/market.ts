@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
-import { counters, merchantSlot, visitingMerchant, type Counter } from './counters'
+import { counters, visitingMerchant, type Counter } from './counters'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
 import { identity } from '../run/party'
@@ -106,7 +106,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     throw Error('Invalid merchant board')
   if (
     p.counter &&
-    (!merchantSlot(run) ||
+    (!visitingMerchant(run) ||
       board.shelf.length > counters[p.counter].size ||
       board.shelf.some(k => !counters[p.counter!].accepts(catalog.item(k))))
   )
@@ -130,7 +130,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     if (
       used.has(group) ||
       new Set(targets).size !== targets.length ||
-      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t)))
+      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t, 'audit')))
     )
       throw Error('Invalid reward targets')
     used.add(group)
@@ -298,8 +298,8 @@ function copyOffer(board: Board, previous: Board, key: string) {
   if (previous.choices?.[key]) (board.choices ??= {})[key] = previous.choices[key]
 }
 
-// Reserve the shelf and every slot not yet dealt. If a tier has no legal
-// replacement the original offer, including its chosen recipient, survives.
+// Keep the rarity of every replaceable free offer and unsold shelf offer. If
+// a tier has no legal replacement the original offer and recipient survive.
 function qualityDeal(content: ExpeditionContent, c: Journey) {
   const catalog = content.rewards
   if (phase(c.run).extraPick || !catalog.benefits(c.run).lockQuality) return
@@ -307,24 +307,39 @@ function qualityDeal(content: ExpeditionContent, c: Journey) {
   const old = offers(c.run)
   const board = structuredClone(old)
   removeTreasure(board)
-  const ordinary = [...board.free]
   let units = 0
-  for (const [i, key] of ordinary.entries()) {
-    const tier = catalog.item(key).rarity
-    board.free.splice(i, 1)
-    forget(board, key)
-    roll(content, c, board, ordinary.length, false, p.round + 1, d => d.rarity === tier && !old.free.includes(d.id))
-    if (board.free.length === ordinary.length) {
-      const replacement = board.free.pop()!
-      board.free.splice(i, 0, replacement)
-      units += lockedRates[tier]
-    } else {
-      board.free.splice(i, 0, key)
-      copyOffer(board, old, key)
+  for (const shelf of [false, true]) {
+    const original = [...(shelf ? old.shelf : old.free)]
+    const result = shelf ? board.shelf : board.free
+    for (const [i, key] of original.entries()) {
+      if (shelf && old.sold.includes(key)) continue
+      const tier = catalog.item(key).rarity
+      result.splice(i, 1)
+      forget(board, key)
+      roll(
+        content,
+        c,
+        board,
+        original.length,
+        shelf,
+        p.round + 1,
+        d =>
+          d.rarity === tier &&
+          !(shelf ? old.shelf : old.free).includes(d.id) &&
+          (!shelf || !p.counter || counters[p.counter].accepts(d)),
+        shelf && !!p.counter,
+      )
+      if (result.length === original.length) {
+        const replacement = result.pop()!
+        result.splice(i, 0, replacement)
+        units += lockedRates[tier]
+      } else {
+        result.splice(i, 0, key)
+        copyOffer(board, old, key)
+      }
     }
   }
   if (!units) return
-  validateBindings(catalog, c.run, board)
   const cost = Math.ceil(catalog.base(c.run.wins) * Math.max(2, units) * 2 ** p.round)
   return { board, cost }
 }
@@ -358,7 +373,6 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
   }
   const shelfSize = rewards.shelfSize + rewards.benefits(c.run).shelfSlots
   if (!p.offers && shelfSize) roll(content, c, board, shelfSize, true, 0)
-  validateBindings(rewards, c.run, board)
   return update(c, { ...p, round, offers: board })
 }
 function removeTreasure(board: Board) {
@@ -434,7 +448,6 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
     }
     slot++
   }
-  validateBindings(content.rewards, c.run, board)
   return update(c, { ...p, offers: board })
 }
 
@@ -449,7 +462,6 @@ export function merchantStalls(content: ExpeditionContent, c: Journey) {
       { ...c, run: { ...c.run, merchantVisitedAt: c.run.wins } },
       { kind: 'reward', round: 0, sequence: 0, merchant: true, counter: key, offers: board },
     )
-    validateBindings(content.rewards, next.run, board)
     return [{ key, title: stall.title, size: board.shelf.length, next }]
   })
 }
@@ -642,7 +654,6 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       const board: Board = { free: [key], shelf: old.shelf, sold: old.sold, bound: {} }
       for (const keep of [...board.shelf, key]) copyOffer(board, old, keep)
       roll(content, c, board, old.free.length - Number(!!old.treasure), false, -1)
-      validateBindings(catalog, c.run, board)
       return update(
         { ...c, run: { ...c.run, savedPick: { wins: c.run.wins, used: true } } },
         { ...p, sequence: p.sequence + 1, offers: board },

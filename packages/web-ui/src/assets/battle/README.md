@@ -17,3 +17,5 @@ Reference: https://github.com/arcadia-star/seer2-fight-ui/tree/1c9d524e89b367fd5
 `status-chrome.svg` is an original vector design for the old status layout, with a chamfered indigo portrait bezel and a stepped gauge shelf. The layout and 40-frame meter behavior reference the old PVE controllers and the #228, #369 and #647 placements in `UI_Arena.swf`. The gauge shelf and fills are 48 px longer than the original placements. The fill paths in `HealthRageBar.vue` are hand-authored, the meters interpolate between the 24 fps frames on every display refresh, and the HP, rage and level labels use CSS text. The panel and fills contain no exported artwork or embedded rasters.
 
 远征胶囊图标的来源见 `packs/expedition-assets/assets/README.md`。
+
+`doubles/` 用本地客户端 `res/ui/UI_Arena.swf` 的矢量图层。主位底板、体力、怒气分别为 #655、#634、#691，副位为 #716、#196、#520，HP 和怒气标识使用文字。保留首帧的路径与渐变，移除导出器元数据并补齐 viewBox。位置参考 `DoubleFightStatusPanel`、`DoubleFighterStatusBar`、`SubFighterStatusBar`，体力和怒气按实时比例裁切，数字复用 `numbers/`。 选招箭头 `indicator.svg` 来自同一文件的 `UI_Indicator`（#693，图形 #692），由 CSS 实现上下浮动，减少动态效果时保持静止。

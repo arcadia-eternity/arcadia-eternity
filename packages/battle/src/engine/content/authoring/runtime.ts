@@ -1,3 +1,14 @@
+import {
+  completeFusion,
+  completeSeparation,
+  prepareFusion,
+  fixedFusionOptions,
+  frozenMembers,
+  fusionOptions,
+  fusionPartner,
+  fusionView,
+  separationOptions,
+} from '../../fusion'
 import { transferMarksWithStackBonus } from '../../phase/MarkTransferPhase'
 import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
@@ -758,7 +769,12 @@ export const conditions: typeof C.conditions = {
     return !!skill && engine(ctx).source.owner !== skill.pet
   },
   ownerReceivesRage(ctx) {
-    return ctx.parent instanceof RageContext && ownerPlayer(ctx) === ctx.parent.target
+    const event = ctx.parent
+    return (
+      event instanceof RageContext &&
+      ownerPlayer(ctx) === event.target &&
+      (!event.target.doubles || !owner(ctx) || owner(ctx) === event.pet)
+    )
   },
   ownerReceivesDamageRage(ctx) {
     const event = ctx.parent,
@@ -783,7 +799,7 @@ export const conditions: typeof C.conditions = {
       event.parent instanceof DamageContext &&
       sourceOwner instanceof Pet
     )
-      return sourceOwner.owner === event.target
+      return event.target.doubles ? sourceOwner === event.pet : sourceOwner.owner === event.target
     if (event instanceof EffectContext) return sourceOwner === event.source.owner
     if (event instanceof SwitchPetContext) return sourceOwner === event.switchInPet
     if (event instanceof StackContext) return sourceOwner === event.existingMark.owner
@@ -1008,6 +1024,8 @@ function assertWriteTarget(ctx: Frame, input: unknown): void {
       : target instanceof Pet
         ? target.owner?.battle
         : owner && markOwnerBattle(owner)
+  if ((target instanceof Pet && target.frozenBy) || (owner instanceof Pet && owner.frozenBy))
+    throw new Error('Cannot change a frozen fusion member')
   if (battle !== engine(ctx).battle) throw new Error('Cross-battle or unowned write target')
 }
 /** Source identity survives detachment; only source lifecycle operations may use this exception. */
@@ -1383,8 +1401,7 @@ const operatorFactories: OperatorFactories = {
   setRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', 'setting', n))
+      if (target instanceof Player || target.owner) changeRage(new RageContext(source, target, 'effect', 'setting', n))
     }),
   setIgnoreShield: () => (ctx, selected) => {
     for (const event of selected) if (event.battle !== engine(ctx).battle) throw new Error('Cross-battle skill context')
@@ -1577,10 +1594,10 @@ const operatorFactories: OperatorFactories = {
     const factor = readDamageAmount(ctx, coefficient)
     if (factor === undefined) return
     const cast = selected[0]
-    const player = cast.origin
-    if (player.currentRage <= 0) return
-    if (!Number.isFinite(player.maxRage * factor)) throw new Error('Rage damage bonus must be finite')
-    const payment = new RageContext(frame, player, 'effect', 'reduce', player.currentRage)
+    const caster = cast.pet
+    if (caster.currentRage <= 0) return
+    if (!Number.isFinite(caster.maxRage * factor)) throw new Error('Rage damage bonus must be finite')
+    const payment = new RageContext(frame, caster, 'effect', 'reduce', caster.currentRage)
     changeRage(payment)
     if (payment.rageSpent > 0) {
       cast.paidDamageBonuses.push({ sourceId: damageRuleId(frame), delta: Math.floor(payment.rageSpent * factor) })
@@ -1675,14 +1692,13 @@ const operatorFactories: OperatorFactories = {
   addRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', n < 0 ? 'reduce' : 'add', Math.abs(n)))
+      if (target instanceof Player || target.owner)
+        changeRage(new RageContext(source, target, 'effect', n < 0 ? 'reduce' : 'add', Math.abs(n)))
     }),
   reduceRage: amount =>
     numeric(amount, (ctx, target, n) => {
       const source = engine(ctx)
-      const player = target instanceof Player ? target : target.owner
-      if (player) changeRage(new RageContext(source, player, 'effect', 'reduce', n))
+      if (target instanceof Player || target.owner) changeRage(new RageContext(source, target, 'effect', 'reduce', n))
     }),
   removeMark: () => (ctx, selected) => {
     for (const mark of selected) if (mark.isActive) assertMarkLifecycleTarget(ctx, mark)
@@ -1962,6 +1978,68 @@ const operatorFactories: OperatorFactories = {
       const effort = Math.min(255, pet.evs[to] + pet.evs[from])
       const bonus = pet.calculateStatWithoutHp(stat, effort) - pet.calculateStatWithoutHp(stat)
       if (bonus > 0) addAttributeModifier<Pet>(to, 'delta', bonus)(ctx, [pet])
+    }
+  },
+  requireFusionPartner: input => (ctx, selected) => {
+    const event = engine(ctx).parent
+    if (!(event instanceof DetermineSelectionsContext || event instanceof UseSkillContext))
+      throw new Error('Fusion check requires a selection or cast')
+    const partner = read(ctx, input)
+    for (const skill of selected) {
+      assertWriteTarget(ctx, skill)
+      if (skill.owner !== event.pet) continue
+      const available = fusionPartner(event.pet, partner)
+      if (event instanceof DetermineSelectionsContext) {
+        if (!available) event.disable(option => option.type === 'use-skill' && option.skill === skill.id)
+        else if (event.player.doubles) (event.player.doubles.fusionPartners ??= new Map()).set(skill.id, available.id)
+      } else if (event.skill === skill) {
+        const reserved = event.pet.owner?.doubles?.fusionPartners?.get(skill.id)
+        if (!available || (reserved && available.id !== reserved)) event.available = false
+      }
+    }
+  },
+  fuse: (input, ...args) => {
+    const [result, config] = args
+    const build =
+      typeof result === 'function'
+        ? result
+        : fusionOptions.parse({ ...fixedFusionOptions.parse(config), species: result })
+    return (ctx, selected) => {
+      if (!selected.length) return
+      if (selected.length !== 1) throw new Error('Fusion requires one initiator')
+      const actor = selected[0]
+      assertWriteTarget(ctx, actor)
+      const partner = fusionPartner(actor, read(ctx, input))
+      const event = nearestContext(ctx, UseSkillContext)
+      const reserved = event && actor.owner?.doubles?.fusionPartners?.get(event.skill.id)
+      if (!partner || (reserved && partner.id !== reserved)) return
+      const options =
+        typeof build === 'function' ? fusionOptions.parse(build(fusionView(actor), fusionView(partner))) : build
+      const request = prepareFusion(engine(ctx), actor, partner, options)
+      request.turn = nearestContext(ctx, TurnContext)
+      if (event) event.pendingFusion ??= request
+      else completeFusion(request)
+    }
+  },
+  separate: (config = {}) => {
+    const build = typeof config === 'function' ? config : separationOptions.parse(config)
+    return (ctx, selected) => {
+      for (const joined of selected) {
+        assertWriteTarget(ctx, joined)
+        const pair = frozenMembers(joined)
+        if (!pair) continue
+        const options =
+          typeof build === 'function'
+            ? separationOptions.parse(build(fusionView(joined), fusionView(pair[0]), fusionView(pair[1])))
+            : build
+        const request = { joined, options }
+        const event = nearestContext(ctx, DefeatContext)
+        const switching = nearestContext(ctx, SwitchPetContext)
+        if (event?.target === joined) event.pendingSeparation ??= request
+        else if (switching?.switchOutPet === joined && joined.owner?.fieldPets.includes(joined))
+          switching.pendingSeparation ??= request
+        else completeSeparation(request)
+      }
     }
   },
   transformPet: id => (ctx, selected) => {

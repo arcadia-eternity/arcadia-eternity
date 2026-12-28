@@ -32,6 +32,16 @@ export function registeredMediaEnvironment(content: MediaCatalog): MediaEnvironm
   return environments.get(key)!
 }
 
+// A derived display catalog borrows the installation's resources and cache scope.
+export function linkMediaEnvironment(source: MediaCatalog, target: MediaCatalog) {
+  const environment = registeredMediaEnvironment(source)
+  const key = toRaw(target)
+  environments.set(key, environment)
+  return () => {
+    if (environments.get(key) === environment) environments.delete(key)
+  }
+}
+
 export function registerMediaEnvironment(
   content: MediaCatalog,
   scope: string,

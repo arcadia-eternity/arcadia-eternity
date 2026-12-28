@@ -49,7 +49,7 @@
     stackStrategy: refresh
     maxStacks: 1
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:

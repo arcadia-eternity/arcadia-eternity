@@ -14,9 +14,13 @@ export const withExpeditionProject = <T>(run: (directory: string) => Promise<T>)
 
 // Only the host's checked-out base and integrity-verified shipped archives enter
 // this build. Never accept source text from an installed environment or a save.
-export async function readPurgatoryGroups(root: string): Promise<unknown> {
-  const file = resolve(root, 'node_modules/@arcadia-eternity/seven-purgatories-community/dist/content-groups.json')
-  return JSON.parse(await readFile(file, 'utf8'))
+export async function readCommunityGroups(root: string): Promise<unknown> {
+  const groups: Record<string, unknown> = {}
+  for (const namespace of ['seven-purgatories-community', 'phantom-knights-community']) {
+    const file = resolve(root, 'node_modules/@arcadia-eternity', namespace, 'dist/content-groups.json')
+    groups[namespace] = JSON.parse(await readFile(file, 'utf8'))
+  }
+  return groups
 }
 
 export async function expeditionRelease() {
@@ -58,7 +62,7 @@ export async function expeditionRelease() {
         digest: environmentDigest(env.sandbox),
         modules,
         swfs: [...hashes].sort(),
-        purgatoryGroups: await readPurgatoryGroups(root),
+        communityGroups: await readCommunityGroups(root),
       }
     } finally {
       await env.dispose()

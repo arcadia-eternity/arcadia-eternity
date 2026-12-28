@@ -1,4 +1,37 @@
+import { z } from 'zod'
 import { Element, ELEMENT_CHART, ELEMENT_MAP } from './element'
+
+const elementId = z.string().min(1).max(256)
+export const dualElementsSchema = z
+  .array(elementId)
+  .length(2)
+  .refine(pair => pair[0] !== pair[1], '双属性不能重复')
+  .meta({ uniqueItems: true })
+
+export interface ElementSource {
+  element: string
+  elements?: readonly string[]
+}
+
+/** Species definitions retain their single-element fallback. Messages contain only effective elements. */
+export function effectiveElements(species: Partial<ElementSource>, enabled = false): readonly string[] {
+  return enabled && species.elements?.length
+    ? species.elements
+    : [species.element ?? species.elements?.[0] ?? Element.Normal]
+}
+
+export function hasElement(pet: ElementSource, element: string) {
+  return pet.elements?.includes(element) ?? pet.element === element
+}
+
+export function matchupMultiplier(
+  chart: Record<string, Record<string, number>>,
+  attack: string,
+  target: ElementSource,
+) {
+  const row = chart[attack]
+  return target.elements?.reduce((total, defense) => total * (row?.[defense] ?? 1), 1) ?? row?.[target.element] ?? 1
+}
 
 export interface MatchupCell {
   attack: string
@@ -123,7 +156,11 @@ export function validateElementReferences(
   const ids = new Set(elements.map(element => element.id))
   for (const records of [data.species, data.skills]) {
     for (const row of records) {
-      const record = row as { element?: string; id?: string } | null
+      const record = row as { element?: string; elements?: string[]; id?: string } | null
+      if (records === data.species && record?.elements !== undefined) {
+        for (const element of dualElementsSchema.parse(record.elements))
+          if (!ids.has(element)) throw new Error('UNKNOWN_ELEMENT: ' + record.id + ' → ' + element)
+      }
       if (record?.element !== undefined && !ids.has(record.element))
         throw new Error('UNKNOWN_ELEMENT: ' + record.id + ' → ' + record.element)
     }

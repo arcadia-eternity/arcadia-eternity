@@ -100,7 +100,7 @@ function skillHealing(heal: HealContext) {
   return heal.source.baseId === gemMark && heal.parent.parent instanceof UseSkillContext
 }
 
-// Store one-shot flags in the persistent mark. Stack 1 is unused, 2 is the legacy pollen flag.
+// Each bit of stack - 1 records a one-shot effect.
 const used = { pollen: 1, relay: 2, status: 4, attack: 8, entry: 16, defeat: 32 }
 function spent(mark: { stack: number }, flag: number) {
   return !!((mark.stack - 1) & flag)
@@ -322,9 +322,20 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
             case At.OnBeforeHeal:
               ctx.parent.addModified(read('healPercent'), 0)
               return
-            case At.OnBeforeAddMark:
-              ctx.parent.setStack(Math.floor((ctx.parent.stack * (100 + read('shieldPercent'))) / 100))
+            case At.OnBeforeAddMark: {
+              const shield = ctx.parent
+              const percent = 100 + read('shieldPercent')
+              const boost = (value: number) => Math.floor((value * percent) / 100)
+              const stack = boost(shield.stack)
+              if (stack === shield.stack) return
+              // Recasts use the first instance's cap, even when a later cast grants a stronger shield.
+              if (shield.config?.stackable ?? shield.baseMark.config.stackable) {
+                const limit = shield.config?.maxStacks ?? shield.baseMark.config.maxStacks
+                shield.setMaxStack(Math.min(Number.MAX_SAFE_INTEGER, boost(limit)))
+              }
+              shield.setStack(stack)
               return
+            }
             case At.BeforeRageLoss:
               ctx.parent.addModified(-read('switchRefund'), 0)
           }

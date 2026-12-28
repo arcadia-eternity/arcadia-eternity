@@ -50,6 +50,15 @@
           <el-tag>{{
             privateRoomStore.currentRoom.config.battleMode === 'p2p' ? '房主运行对战' : '服务器对战'
           }}</el-tag>
+          <el-tag
+            v-if="
+              (
+                privateRoomStore.currentRoom.personalEnvironment?.rules ??
+                privateRoomStore.currentRoom.environment?.rules
+              )?.mechanics?.format === 'doubles'
+            "
+            >双打</el-tag
+          >
           <span v-if="privateRoomStore.currentRoom.environment" class="text-sm">
             环境版本
             <code>{{

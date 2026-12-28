@@ -1,7 +1,8 @@
 import { it, expect } from 'vitest'
-import { individualValueSpread } from '@arcadia-eternity/const'
+import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import {
   checkpointFor,
+  readCheckpoint,
   gemOpening,
   defineSkillGems,
   standardGems,
@@ -22,6 +23,7 @@ import {
   recordCapture,
   captureWindow,
   starterOptions,
+  mostLikelyGender,
   type WorldDefinition,
   type Journey,
 } from '../src'
@@ -30,7 +32,7 @@ import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
 import { experienceAt } from '../src/run/experience'
 import { advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
-import { groups, index, config, data } from './base'
+import { auditCampaign, groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
 const areas = [...north, 'wind', 'bug']
@@ -136,7 +138,77 @@ it('remembers each departure loadout independently of captures, drafts and later
   saved.collection.dilan.lastStarter = { nature: 'missing', skills: ['missing'] }
   expect(starterOptions(content, saved, 'dilan').choice).toEqual(starterOptions(content, profile, 'dilan').choice)
 })
-it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
+it('remembers captured genders even when declining a recruit, and only launches unlocked choices', () => {
+  const c = start()
+  const target = createMember(content, 'wild', {
+    species: 'pet_qilu',
+    name: '奇鲁',
+    level: 15,
+    nature: 'Hardy',
+    skills: ordinaryMoves(index, 'pet_qilu', 15),
+    ivs: individualValueSpread(20),
+  })
+  function catchAndDecline(current: Journey, gender: Gender) {
+    const window = captureWindow(content, recordCapture(content, current, { ...target, gender }, 1))
+    window.actions.execute(window.recruit('keep'))
+    return window.actions.checkpoint.state
+  }
+  const first = catchAndDecline(c, Gender.Male)
+  const options = starterOptions(content, first.profile, 'qilu')
+  expect(options.genders).toEqual([Gender.Male])
+  expect(options.choice.gender).toBe(Gender.Male)
+  const choice = { ...options.choice, gender: Gender.Female }
+  expect(() => launch(content, { ...first, run: null }, 'locked', [choice])).toThrow(/Locked starter gender/)
+  const both = catchAndDecline(catchAndDecline(first, Gender.Male), Gender.Female)
+  const next = restored(launch(content, { ...both, run: null }, 'next', [choice]))
+  expect(next.run.team[0].gender).toBe(Gender.Female)
+  const saved = starterOptions(content, next.profile, 'qilu')
+  expect(saved.genders).toEqual([Gender.Male, Gender.Female])
+  expect(saved.choice).toEqual(choice)
+})
+
+it('uses the most likely gender for old catches and keeps existing gender records and team members', () => {
+  const c = start()
+  const pet = { family: 'qilu', ivs: individualValueSpread(20), nature: 'Hardy' }
+  c.profile = collect(content, c.profile, pet, 'capture')
+  c.profile = collect(content, c.profile, { ...pet, family: 'lanmiao', gender: Gender.Female }, 'capture')
+  const recruit = createMember(content, 'wild', {
+    name: '奇鲁',
+    nature: pet.nature,
+    skills: ordinaryMoves(index, 'pet_qilu', 15),
+    species: 'pet_qilu',
+    level: 15,
+    ivs: pet.ivs,
+  })
+  c.run.team.push({ ...recruit, gender: Gender.Male })
+  const old = checkpointFor(content, account, 1, c)
+  for (const revision of [content.revision, 'older']) {
+    const { save } = readCheckpoint(content, account, { ...old, revision })
+    const { profile, run } = save.campaign
+    expect(profile.collection.qilu.genders).toEqual([Gender.Female])
+    expect(profile.collection.lanmiao.genders).toEqual([Gender.Female])
+    expect(profile.collection.dilan.genders).toBeUndefined()
+    expect(run?.team[1].gender).toBe(Gender.Male)
+    const { choice } = starterOptions(content, profile, 'qilu')
+    expect(choice.gender).toBe(Gender.Female)
+    const next = launch(content, { ...save.campaign, run: null }, 'next', [choice])
+    expect(next.run.team[0].gender).toBe(Gender.Female)
+    const updated = collect(content, profile, { ...pet, gender: Gender.Male }, 'capture')
+    expect(updated.collection.qilu.genders).toEqual([Gender.Female, Gender.Male])
+  }
+  expect(old.campaign.profile.collection.qilu.genders).toBeUndefined()
+})
+
+it('defaults tied gender weights to male except for genderless species', () => {
+  expect(mostLikelyGender([5, 5])).toBe(Gender.Male)
+  expect(mostLikelyGender([3, 7])).toBe(Gender.Male)
+  expect(mostLikelyGender([8, 2])).toBe(Gender.Female)
+  expect(mostLikelyGender([0, 0])).toBe(Gender.NoGender)
+  expect(mostLikelyGender(null)).toBe(Gender.NoGender)
+  expect(mostLikelyGender('Fusion')).toBe(Gender.Fusion)
+})
+
+it('uses four normal slots and one climax and rejects a fifth normal', () => {
   const c = start()
   const fifth = [...normals, hidden]
   expect(fits(index, fifth)).toBe(false)
@@ -149,22 +221,20 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
     ]),
   ).toThrow(/普通/)
   c.run.team[0].skills = fifth
-  expect(() => restored(c)).toThrow(/普通/)
-  delete c.run.slotRules
-  expect(restored(c).run.team[0].skills).toEqual(fifth)
+  expect(() => auditCampaign(content, c)).toThrow(/普通/)
 })
-it('preserves legacy unequipped moves and their gems across evolution and equipping', () => {
+it('preserves unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
   c.run.team[0].partnerGems = { resolve: 1 }
   c.run.team[0].gems = { heavy: [old] }
-  const legacy = restored({
+  const unequipped = restored({
     ...c,
     run: {
       ...c.run,
       team: [{ ...c.run.team[0], skills: normals.slice(1), unequipped: [old] }],
     },
   })
-  const grown = grow(content, legacy.run)
+  const grown = grow(content, unequipped.run)
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
   const afterSave = restored({ ...c, run: grown })
@@ -191,7 +261,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   shop.actions.execute(shop.take('memory-mushroom', target))
   const granted = restored(shop.actions.checkpoint.state)
   expect(() =>
-    restored({ ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
+    auditCampaign(content, { ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
   ).toThrow(/Invalid recall/)
   const first = recallWindow(content, granted)
   const cancel = recallWindow(content, granted)
@@ -246,7 +316,8 @@ it('rolls only native wild emblems deterministically, carries them on capture an
   const target = rolls[i]
   expect(target.emblem).toBe('mark_emblem_zhuiji')
   expect(encounterFor(content, { ...c.run, seed: String(i) }, stop).enemies[0]).toEqual(target)
-  expect(encounterFor(content, { seed: String(i), wins: 0 }, stop).enemies[0].emblem).toBeUndefined()
+  const scripted = encounterFor(content, { ...c.run, seed: String(i) }, { ...stop, capture: undefined })
+  expect(scripted.enemies[0].emblem).toBeUndefined()
   const taken = recordCapture(content, c, target, 1)
   const phase = captureWindow(content, taken)
   phase.actions.execute(phase.recruit('append'))
@@ -471,7 +542,6 @@ it('learns a natural climax beside four occupied normal slots', () => {
   const c = start()
   const m = c.run.team[0]
   m.level = 70
-  m.autoLearn = false
   m.skills = [...normals]
   const evolved = grow(content, c.run).team[0]
   expect(evolved.species).toBe('pet_dilante')

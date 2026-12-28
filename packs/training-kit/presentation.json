@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "defaultLocale": "zh-CN",
+  "locales": {
+    "zh-CN": {
+      "species": {
+        "dummy": {
+          "name": "训练沙包"
+        }
+      }
+    },
+    "en": {
+      "species": {
+        "dummy": {
+          "name": "Training Dummy"
+        }
+      }
+    }
+  },
+  "resources": [
+    {
+      "kind": "file",
+      "id": "dummy",
+      "source": "dummy.png",
+      "mime": "image/png",
+      "bytes": 1093109,
+      "sha256": "b8ef9f3a82ce56a80c94c61bfe0485c61d0171473d83cb0a42f0b5a368fa43f4"
+    }
+  ],
+  "bindings": [
+    {
+      "id": "species.dummy",
+      "target": {
+        "kind": "species",
+        "id": "dummy"
+      },
+      "icon": "dummy",
+      "portrait": "dummy",
+      "battle": {
+        "renderer": "image",
+        "source": "dummy"
+      }
+    }
+  ]
+}

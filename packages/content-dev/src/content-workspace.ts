@@ -40,6 +40,7 @@ import {
 } from './environment-sharing.ts'
 import { environmentShareMaterials, hostBaseName, migrateHostBaseDeclarations } from './environment-host-base.ts'
 export {
+  copyBattlePackage,
   copyEnvironmentMember,
   copyGitEnvironmentMember,
   inspectInstalledProject,

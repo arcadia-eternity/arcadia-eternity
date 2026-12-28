@@ -1,14 +1,33 @@
 import i18next from 'i18next'
+import { Gender } from '@arcadia-eternity/const'
 import {
+  acquisitionCandy,
+  clearCandyPerMember,
   capsuleChoices,
   capsuleSupply,
   type Run,
+  type ExpeditionContent,
   type GemPreview,
   type Reward,
   type Member,
 } from '@arcadia-eternity/expedition'
+export const candySources = `同一家族共享糖果。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
+
+export const genderLabels = {
+  [Gender.Male]: { symbol: '♂', name: '雄性' },
+  [Gender.Female]: { symbol: '♀', name: '雌性' },
+  [Gender.NoGender]: { symbol: '⚲', name: '无性别' },
+  [Gender.Fusion]: { symbol: '⚥', name: '合体' },
+}
+
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
+}
+export function hiddenSkillName(content: ExpeditionContent, family: string, id: string) {
+  const forms = content.hiddenForms(family, id)
+  return forms && content.world
+    ? skillName(id) + '（' + forms.map(content.world.name).join('、') + '专属）'
+    : skillName(id)
 }
 const markNamespaces = ['mark', 'mark_ability', 'mark_emblem', 'mark_global']
 export function emblemDescription(key: string) {

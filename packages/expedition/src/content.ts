@@ -1,3 +1,5 @@
+import type { FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
+export type { FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import type { SkillTrial } from './profile/trials'
 import { registerCompanions, type Companion } from './run/companions'
 import { registerEvents, type RoadEvent } from './world/events'
@@ -5,7 +7,7 @@ import { compileWorld, type WorldDefinition } from './world/registry'
 import type { RewardCatalog } from './rewards/catalog'
 import { standardRewards } from './rewards/standard'
 import type { Profile } from './profile/profile'
-import { sha256Hex } from '@arcadia-eternity/const'
+import { Category, sha256Hex } from '@arcadia-eternity/const'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import { z } from 'zod'
 import { id, tier } from './profile/eggs'
@@ -31,7 +33,7 @@ const definition = z.strictObject({
     .optional(),
 })
 export type Family = z.infer<typeof definition>
-const groupsSchema = z.array(z.object({ id, species: ids }))
+const groupsSchema = z.array(z.object({ id, species: ids, branches: ids.optional() }))
 export function registerExpedition(
   index: ContentIndex,
   groups: unknown,
@@ -43,6 +45,7 @@ export function registerExpedition(
   companions: readonly Companion[] = [],
   trials: ReadonlyMap<string, SkillTrial> = new Map(),
   experienceYields?: ReadonlyMap<string, number>,
+  fusionRules: readonly FusionRule[] = [],
 ) {
   const rules = new Map(trials)
   for (const [key, rule] of rules) {
@@ -59,12 +62,16 @@ export function registerExpedition(
     else regular.push(n)
   }
   const source = new Map<string, string[]>()
+  const branches = new Map<string, readonly string[]>()
   for (const group of groupsSchema.parse(groups)) {
     if (source.has(group.id)) throw Error('Duplicate family: ' + group.id)
     source.set(group.id, group.species)
+    if (group.branches) branches.set(group.id, Object.freeze(group.branches))
   }
   const byId = new Map<string, Family>(),
     bySpecies = new Map<string, Family>()
+  // Only forked families restrict inherited moves. Linear lines keep the starter pool.
+  const restricted = new Map<string, Map<string, readonly string[]>>()
   for (const family of config.families) {
     const species = source.get(family.id)
     if (!species?.includes(family.starter) || byId.has(family.id) || index.getSpecies(family.starter).battleOnly)
@@ -77,8 +84,23 @@ export function registerExpedition(
       bySpecies.set(member, family)
       for (const skill of record.learnable_skills) if (skill.hidden) hidden.add(skill.skill_id)
     }
+    const ends = branches.get(family.id)
+    if (ends) {
+      if (!ends.length || ends.some(form => bySpecies.get(form) !== family || form === family.starter))
+        throw Error('Invalid branch forms: ' + family.id)
+      restricted.set(family.id, new Map())
+    }
     for (const skill of [...family.common, ...family.rare, ...family.trial]) {
       if (!hidden.delete(skill)) throw Error('Invalid or duplicated hidden move: ' + skill)
+      if (ends) {
+        const team = rules.get(skill)?.teamForms
+        const users = ends.filter(
+          form =>
+            team?.includes(form) || index.getSpecies(form).learnable_skills.some(m => m.hidden && m.skill_id === skill),
+        )
+        if (!users.length) throw Error('Missing branch learner: ' + skill)
+        restricted.get(family.id)!.set(skill, Object.freeze(users))
+      }
     }
     if (family.rare.length && !family.common.length) throw Error('Missing regular hidden moves')
     for (const [i, discount] of family.discounts.entries())
@@ -119,6 +141,19 @@ export function registerExpedition(
           gate.roster.filter(key => !!p.collection[key]).length >= gate.minimum))
     )
   }
+  const fusions = new Map<string, FusionRule>()
+  for (const rule of fusionRules) {
+    if (fusions.has(rule.species) || rule.partners.some(key => !bySpecies.has(key)) || bySpecies.has(rule.species))
+      throw Error('Invalid fusion species: ' + rule.species)
+    index.getSpecies(rule.species)
+    if (index.getSkill(rule.climax).category !== Category.Climax) throw Error('Invalid fusion climax: ' + rule.climax)
+    index.getMark(rule.openingMark)
+    if (rule.emblemBonus) {
+      for (const id of rule.emblemBonus.required) index.getMark(id)
+      index.getMark(rule.emblemBonus.mark)
+    }
+    fusions.set(rule.species, rule)
+  }
   const world = definitionInput ? compileWorld(index, key => bySpecies.get(key), definitionInput, nameOf) : undefined
   const revision = sha256Hex(
     JSON.stringify([
@@ -132,6 +167,7 @@ export function registerExpedition(
   return {
     world,
     experienceYields,
+    fusions: fusions as ReadonlyMap<string, FusionRule>,
     trial: (key: string) => rules.get(key),
     events: registerEvents(events),
     companions: registerCompanions(companions),
@@ -139,6 +175,13 @@ export function registerExpedition(
     rewards,
     index,
     revision,
+    branchForms: (family: string) => branches.get(family),
+    hiddenForms: (family: string, skill: string) => restricted.get(family)?.get(skill),
+    canInherit: (species: string, skill: string) =>
+      restricted
+        .get(bySpecies.get(species)?.id ?? '')
+        ?.get(skill)
+        ?.includes(species) ?? true,
     formsOf: (family: string): readonly string[] => [...(source.get(family) ?? [])],
     wildNaturePools: { regular: Object.freeze(regular), doubleBoost: Object.freeze(doubleBoost) },
     natures: Object.freeze(config.natures),

@@ -1,9 +1,32 @@
 import { checkOpponentSkin, installOpponentSkin, selectUninstalledSkin } from './helpers/online-skin'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
+import { npmProject, routeWorkshopIndex } from './helpers/workshop-index'
+import { createSingleProcessApp } from '../../server/src/runtime/app'
 
 test.setTimeout(180_000)
 
 const requestedTransport = (process.env.PLAYWRIGHT_P2P_TRANSPORT ?? 'relay') as 'relay' | 'webrtc' | 'auto'
+
+// The CLI publishes server-only environments. The bundled runtime also serves peer materials.
+let peerServer: ReturnType<typeof createSingleProcessApp> | undefined
+
+async function openPeerLobby(context: BrowserContext) {
+  if (!process.env.PLAYWRIGHT_BASE_URL) {
+    if (!peerServer) {
+      const origin = new URL(test.info().project.use.baseURL!).origin
+      peerServer = createSingleProcessApp({ host: '127.0.0.1', port: 0, corsOrigins: [origin] })
+      await peerServer.start()
+      expect(peerServer.environments.list().find(entry => entry.isDefault)?.peerRevision).toBeTruthy()
+    }
+    const backendOrigin = `http://127.0.0.1:${peerServer.address!.port}`
+    await context.route('**/arcadia-client.json', route => route.fulfill({ json: { schemaVersion: 1, backendOrigin } }))
+  }
+  return openFreshLobby(context)
+}
+
+test.afterAll(async () => {
+  await peerServer?.stop()
+})
 
 const ALLOWED_CONSOLE_PATTERNS = [
   /未找到标记图片/i,
@@ -49,6 +72,9 @@ async function logStage(page: Page, stage: string) {
 }
 
 async function openFreshLobby(context: BrowserContext) {
+  if (!process.env.PLAYWRIGHT_BASE_URL) {
+    await routeWorkshopIndex(context, [npmProject('@arcadia-eternity/data-pack-base', 'package', '基础内容包')])
+  }
   const page = await context.newPage()
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
   const { unexpectedConsoleErrors, debugConsole } = collectUnexpectedConsole(page)
@@ -224,33 +250,35 @@ async function waitForBattleInteractionReady(page: Page, timeout = 60_000) {
     .toBeGreaterThan(0)
 }
 
-test('merges versioned snapshots from the previous room library and preserves unversioned entries', async ({
-  context,
-}) => {
+test('merges saved room snapshots by installation version and preserves unversioned entries', async ({ context }) => {
   const { page } = await openFreshLobby(context)
+  const createRoom = page.getByTestId('create-private-room-button')
+  await createRoom.click()
+  const dialog = page.getByRole('dialog', { name: '创建私人房间' })
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(dialog).toBeHidden()
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('arcadia.personal-environments', 1)
-      open.onupgradeneeded = () => {
-        const store = open.result.createObjectStore('snapshots', { keyPath: 'id' })
-        store.createIndex('labels', ['name', 'id'])
-        const version = 'a'.repeat(64)
-        store.add({ id: '1'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
-        store.add({ id: '2'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
-        store.add({ id: '3'.repeat(64), name: '旧杯赛' })
-      }
+      const open = indexedDB.open('arcadia.personal-environments')
       open.onerror = () => reject(open.error)
       open.onsuccess = () => {
+        const tx = open.result.transaction('snapshots', 'readwrite')
+        tx.oncomplete = () => resolve()
+        tx.onabort = () => reject(tx.error)
+        const store = tx.objectStore('snapshots')
+        const version = 'a'.repeat(64)
+        store.add({ id: '1'.repeat(64), name: '测试杯赛', share: { installationVersion: version } })
+        store.add({ id: '2'.repeat(64), name: '测试杯赛', share: { installationVersion: version } })
+        store.add({ id: '3'.repeat(64), name: '测试杯赛' })
         open.result.close()
-        resolve()
       }
     })
   })
-  await page.getByTestId('create-private-room-button').click()
+  await createRoom.click()
   await page.getByTestId('room-environment-select').click()
-  const cups = page.getByRole('option', { name: /旧杯赛/ })
+  const cups = page.getByRole('option', { name: /测试杯赛/ })
   await expect(cups).toHaveCount(2)
-  await expect(cups).toHaveText(['旧杯赛 · aaaaaaaaaaaa', '旧杯赛 · 333333333333'])
+  await expect(cups).toHaveText(['测试杯赛 · aaaaaaaaaaaa', '测试杯赛 · 333333333333'])
 })
 
 test('a browser host can create a room with an installed environment', async ({ context }) => {
@@ -331,12 +359,12 @@ test('online private room can be created and joined by two guests', async ({ bro
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -361,12 +389,12 @@ test('online private room can start a p2p battle', async ({ browser }) => {
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -420,12 +448,12 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -502,12 +530,12 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   await installOpponentSkin(guestPage)
   const roomCode = await createPrivateRoom(hostPage)

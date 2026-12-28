@@ -1,21 +1,22 @@
+import { memberMaxHp } from '../run/member'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { growthReport } from '../run/report'
+import { updateGrowthReport } from '../run/report'
 import { advanceMember } from '../world/roster'
 import { experienceOf, experienceProgress, raiseLevels } from '../run/experience'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
-import { StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
+import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
-import { capsule, type Journey, type Member } from '../run/state'
+import { applyNectar, nectarDurations, nectarNames, type Nectar } from '../run/nectar'
+import { capsule, type Journey, type Member, type Run } from '../run/state'
+import { due } from '../world/contracts'
+import { breaks, type World } from '../world/registry'
+import { chapterFor, schedule } from '../world/schedule'
 import { registerRewards, type Rarity, type Reward, type Economy } from './catalog'
 
 function modify(c: Journey, key: string, change: (m: Member) => Member): Journey {
   return { ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? change(m) : m)) } }
-}
-function memberMaxHp(index: ContentIndex, m: Member) {
-  const base = index.getSpecies(m.species).baseStats.hp
-  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
 }
 // Basis for free drops only. The fixed shop uses supplyFrom regardless of damage.
 const healing = {
@@ -235,16 +236,44 @@ function trainingReward(
             )
       const next = advanceMember(content, before, total)
       const result = modify(c, target, () => next)
-      const report = result.run.report
-      if (!content?.world || !report) return result
-      const old = report.growth.find(row => row.member === target)
-      const row = growthReport(content, before, next, old)
-      const growth = report.growth.filter(
-        g => g.member !== target && (!g.member || result.run.team.some(m => m.id === g.member)),
-      )
-      result.run.report = { ...report, growth: [...growth, row] }
+      if (content?.world && result.run.report) result.run.report = updateGrowthReport(content, result.run, before, next)
       return result
     },
+  }
+}
+function nectar(key: Nectar, rarity: Rarity): Reward {
+  const duration = nectarDurations[key]
+  function targets(run: Run, world?: World) {
+    if (
+      !run.wildDoubles ||
+      run.wins < breaks[1] ||
+      run.nectars?.[key] === duration ||
+      run.team.filter(m => m.hp > 0).length < 2
+    )
+      return []
+    // The chapter leader and finale cannot be wild doubles. Do not sell a
+    // bottle that would expire entirely on reserved or non-wild encounters.
+    const end = Math.min(run.wins + duration, breaks[6] - 1)
+    for (let wins = run.wins; wins < end; wins++) {
+      const chapter = chapterFor(wins)
+      if (!world || !run.path?.[chapter]) return ['party'] // Next region not yet chosen.
+      const position = { ...run, wins }
+      const stage = due(position)
+      if (stage && !stage.optional) continue
+      if (world.region(run.path[chapter]).common.length > 1 && schedule(world, position, run.path)[0].ordinary)
+        return ['party']
+    }
+    return []
+  }
+  return {
+    id: 'nectar.' + key,
+    title: nectarNames[key],
+    category: 'nectar',
+    rarity,
+    detail: `接下来 ${duration} 场战斗，普通野战双打概率 ×4。同种刷新，异种叠乘。`,
+    targets: run => targets(run),
+    validTargets: ({ run }, content) => targets(run, content.world),
+    apply: c => ({ ...c, run: applyNectar(c.run, key) }),
   }
 }
 const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
@@ -261,6 +290,7 @@ export const standardEconomy: Economy = {
     effort: 3,
     relic: 12,
     medicine: 12,
+    nectar: 3,
     money: 8,
     gem: 4,
     ...Object.fromEntries(capsule.options.map(k => ['capsule.' + k, capsuleSupply[k].weight])),
@@ -332,6 +362,9 @@ export const standardEconomy: Economy = {
     effort('training.40', 160, '高级学习力果实', 'epic'),
     effort('training.255', trainingLimits.effort, '至尊学习力果实', 'legendary'),
     trainingReward('training.level', '升级果', 'common', { levels: 1 }),
+    nectar('sweet', 'common'),
+    nectar('honey', 'rare'),
+    nectar('gardenia', 'epic'),
     ...capsule.options.map((key, i): Reward => ({
       id: 'capsule.' + key,
       category: 'capsule.' + key,

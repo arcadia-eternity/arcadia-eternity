@@ -18,7 +18,7 @@
     maxStacks: 1
     stackable: true
     stackStrategy: refresh
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     durationClock:
       kind: globalRound
   effect:

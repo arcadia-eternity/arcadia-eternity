@@ -40,7 +40,7 @@ export class RainAndSpringEffects {
         triggers: [EffectTrigger.BeforeUseSkillCheck, EffectTrigger.OnRageLoss, EffectTrigger.OnHit],
         when: ctx => {
           if (ctx.trigger === EffectTrigger.OnRageLoss)
-            return ctx.parent.reason === 'skill' && ctx.parent.target === ctx.read(targets.ownerPet.first())?.owner
+            return ctx.parent.reason === 'skill' && conditions.ownerReceivesRage(ctx)
           return conditions.selfUsesSkill(ctx) && skillCategory('Special')(ctx)
         },
         apply: ctx => {

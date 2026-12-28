@@ -4,7 +4,7 @@
 - id: mark_bengdaitishen
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: true
   effect:
@@ -15,7 +15,7 @@
     stackable: true
     stackStrategy: refresh
     duration: 3
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     persistent: false
   effect:

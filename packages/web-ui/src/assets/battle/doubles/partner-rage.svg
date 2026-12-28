@@ -1,0 +1,10 @@
+<svg preserveAspectRatio="none" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 69.0 5.0" xmlns="http://www.w3.org/2000/svg">
+  <g transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+    <use height="8.0" transform="matrix(1.0, 0.0, 0.0, 0.625, 0.0, 0.0)" width="69.0" xlink:href="#shape0"/>
+  </g>
+  <defs>
+    <g id="shape0" transform="matrix(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)">
+      <path d="M69.0 0.0 L68.95 0.15 61.1 7.75 61.1 7.95 60.9 7.95 60.85 8.0 29.2 8.0 29.2 7.95 0.0 7.95 0.0 0.1 7.1 0.1 7.1 0.05 29.2 0.0 29.2 0.05 69.0 0.0" fill="#fbc003" fill-rule="evenodd" stroke="none"/>
+    </g>
+  </defs>
+</svg>

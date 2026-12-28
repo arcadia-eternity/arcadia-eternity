@@ -15,13 +15,13 @@ interface Player {
 type Side = 'left' | 'right'
 type Motion = 'standard' | 'simple' | 'reduced'
 
-/** Effects use canvas coordinates; a separate camera moves the entire scaled interface. */
+/** Effects use canvas coordinates. Camera movement stays inside the battle stage. */
 export function useBattleAnimations(
   battleViewRef: Ref<HTMLElement | null>,
   store: ReturnType<typeof useBattleStore>,
   currentPlayer: ComputedRef<Player | null | undefined>,
   opponentPlayer: ComputedRef<Player | null | undefined>,
-  battleViewScale: ComputedRef<number>,
+  cameraScale: ComputedRef<number>,
   backgroundContainerRef?: Ref<HTMLElement | null>,
   getManager?: () => AnimationGsapManager | undefined,
   motion?: ComputedRef<Motion>,
@@ -206,7 +206,7 @@ export function useBattleAnimations(
   function shakeCamera(side: Side, intensity = 3, quick = false) {
     const root = (cameraRef?.value ?? battleViewRef.value) as (HTMLElement & { _climaxShakeAnimation?: unknown }) | null
     if (mode.value !== 'standard' || !root || root._climaxShakeAnimation) return
-    const amplitude = intensity * (cameraRef ? battleViewScale.value : 1)
+    const amplitude = intensity * (cameraRef ? cameraScale.value : 1)
     cameraShake?.kill()
     cameraShake = timeline()
       .to(root, {

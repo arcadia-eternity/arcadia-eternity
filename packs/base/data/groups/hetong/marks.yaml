@@ -9,7 +9,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
 - id: mark_liejiu
   effect:
@@ -19,7 +19,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
 - id: mark_xushui
   effect:
@@ -29,7 +29,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     duration: 5
     durationClock:
@@ -42,7 +42,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     maxStacks: 1
     duration: 2
     durationClock:

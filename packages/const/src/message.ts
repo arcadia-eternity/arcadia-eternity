@@ -18,7 +18,7 @@ import {
 } from './const'
 import { Element } from './element'
 import type { Delta } from 'jsondiffpatch'
-import type { MarkConfig, MarkDurationClock } from './mark'
+import type { MarkConfig, MarkCounters, MarkDurationClock } from './mark'
 
 export interface SkillMessage {
   isUnknown: boolean
@@ -46,6 +46,8 @@ export interface PetMessage {
   speciesID: speciesId
   /** Equipment owner when a visible pet is wearing a skin in a different form. */
   originalSpeciesID?: speciesId
+  elements?: readonly string[]
+  fusion?: { members: [petId, petId] }
   skinId?: string
   element: Element
   level: number
@@ -67,6 +69,7 @@ export interface MarkApplier {
 }
 
 export interface MarkMessage {
+  counters?: MarkCounters
   id: markId
   appliedBy?: MarkApplier
   baseId: baseMarkId
@@ -85,6 +88,8 @@ export interface PlayerMessage {
   rage: number
   maxRage: number
   activePet: petId
+  /** Engine doubles only, front first. */
+  activePets?: { id: petId; rage: number; maxRage: number }[]
   team?: PetMessage[]
   teamAlives: number
   modifierState?: EntityModifierState // 修改器状态信息
@@ -250,6 +255,9 @@ export interface BattleMessageData {
     reason: 'all_pet_fainted' | 'surrender' | 'total_time_timeout' | 'direct_win'
   }
   [BattleMessageType.PetSwitch]: {
+    separated?: boolean
+    /** Empty slot. fromPet identifies the side and remains deployed. */
+    filling?: boolean
     player: playerId
     fromPet: petId
     toPet: petId

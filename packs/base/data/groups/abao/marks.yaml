@@ -6,6 +6,7 @@
   config:
     durationClock: { kind: globalRound }
     persistent: false
+    keepOnSwitchOut: true
     stackable: true
     stackStrategy: refresh
     destroyable: true
@@ -18,6 +19,7 @@
   config:
     durationClock: { kind: globalRound }
     persistent: false
+    keepOnSwitchOut: true
     stackable: true
     stackStrategy: refresh
     destroyable: true

@@ -148,12 +148,16 @@ test(
       const recovered = await owner.evaluate(() => window.qa.create({ instance: 'pet-2' }))
       assert.ok(recovered.processId > 0)
       await owner.evaluate(() => window.qa.create({ instance: 'opponent' }))
+      await owner.evaluate(() => window.qa.create({ instance: 'partner' }))
+      await owner.evaluate(() => window.qa.create({ instance: 'opponent-partner' }))
       await owner.evaluate(() => window.qa.create({ instance: 'incoming-form' }))
       await assert.rejects(
         owner.evaluate(() => window.qa.create({ instance: 'extra' })),
         /SWF instance limit/,
       )
       await owner.evaluate(() => window.qa.dispose({ instance: 'incoming-form' }))
+      await owner.evaluate(() => window.qa.dispose({ instance: 'opponent-partner' }))
+      await owner.evaluate(() => window.qa.dispose({ instance: 'partner' }))
       await owner.evaluate(() => window.qa.dispose({ instance: 'opponent' }))
       await owner.evaluate(() => window.qa.dispose({ instance: 'pet-2' }))
       assert.equal(await application.evaluate(() => owner.listenerCount('closed')), baselineListeners)

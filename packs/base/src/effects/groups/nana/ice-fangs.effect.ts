@@ -75,7 +75,7 @@ export class IceFangEffects {
       ),
       effect_skill_frostbite_fire_fighting_dragon_or_elfking_target: onSkillHit(
         targets.skillTarget
-          .where(pet => ['Fire', 'Fighting', 'Dragon', 'ElfKing'].includes(pet.element))
+          .where(pet => pet.elements.some(element => ['Fire', 'Fighting', 'Dragon', 'ElfKing'].includes(element)))
           .apply(ops.addMark(frostbite)),
       ),
       effect_skill_sure_crit_if_target_hp_below_100: afterSkillCheck(

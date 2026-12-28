@@ -1798,6 +1798,7 @@
 </style>
 
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import { gameplayName } from '@/i18n/environment'
 import { ref, computed, nextTick, watch, onMounted, onUnmounted, type ComponentPublicInstance } from 'vue'
 import { onLongPress, useEventListener } from '@vueuse/core'
@@ -2042,7 +2043,7 @@ const availableElements = computed(() => {
   petStorage.storage.forEach(pet => {
     const species = gameDataStore.getSpecies(pet.species)
     if (species?.element) {
-      elements.add(species.element)
+      for (const type of effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements)) elements.add(type)
     }
   })
 
@@ -2084,7 +2085,10 @@ const filteredPets = computed(() => {
   if (filters.value.element) {
     pets = pets.filter(pet => {
       const species = gameDataStore.getSpecies(pet.species)
-      return species?.element === filters.value.element
+      return (
+        species &&
+        effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements).includes(filters.value.element)
+      )
     })
   }
 

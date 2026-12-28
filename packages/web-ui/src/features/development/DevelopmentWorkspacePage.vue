@@ -83,13 +83,13 @@ const recordProblem = computed(() => {
 const skills = computed(() => entries('skill'))
 const marks = computed(() => entries('mark'))
 const keyFor = (item: Pick<ReferenceOption, 'projectId' | 'id'>) => JSON.stringify([item.projectId, item.id])
-const optionsFor = (local: ContentRecord[], external: ReferenceOption[]): ReferenceOption[] => [
+const optionsFor = (local: ContentRecord[], externalOptions: ReferenceOption[]): ReferenceOption[] => [
   ...local.map(item => ({
     projectId: project.value!.projectId,
     id: item.id,
     label: `${string(item.name) || item.id} · 本包`,
   })),
-  ...external.filter(item => item.projectId !== project.value?.projectId),
+  ...externalOptions.filter(item => item.projectId !== project.value?.projectId),
 ]
 const skillOptions = computed(() => (project.value ? optionsFor(skills.value, externalSkills.value) : []))
 const markOptions = computed(() => (project.value ? optionsFor(marks.value, externalMarks.value) : []))

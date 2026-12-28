@@ -15,6 +15,7 @@ import {
   SkillDataSetSchema,
   SkillDefinitionSchema,
   SpeciesDataSetSchema,
+  SpeciesDefinitionSchema,
 } from '..'
 
 const SCHEMA_MAP = {
@@ -48,6 +49,14 @@ async function generateJsonSchema() {
         // Keep the existing base-pack editor requirements and element completions.
         if (zodSchema === SkillDefinitionSchema) {
           jsonSchema.required = ['id', 'element', 'category', 'power', 'rage', 'accuracy']
+        }
+        if (zodSchema === SpeciesDefinitionSchema) {
+          jsonSchema.required = jsonSchema.required?.filter(key => key !== 'element')
+          jsonSchema.anyOf = [{ required: ['element'] }, { required: ['elements'] }]
+        }
+        if (zodSchema === SpeciesDefinitionSchema.shape.element) {
+          delete jsonSchema.default
+          Object.assign(jsonSchema, { minLength: 1, maxLength: 256, enum: Object.values(Element) })
         }
         if (zodSchema === ElementSchema) jsonSchema.enum = Object.values(Element)
         if ((name === 'skill' || name === 'mark') && jsonSchema.type === 'integer') {

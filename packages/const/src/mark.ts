@@ -40,3 +40,19 @@ export type MarkConfig = {
   mutexGroup?: string
   [id: string]: unknown
 }
+
+/** Public mark values in their own units, independent of consumable stacks. */
+export interface MarkCounters {
+  storedDamage?: number
+  pendingDamage?: number
+  pendingSpeedDrop?: number
+}
+
+export function formatMarkCounters(counters?: MarkCounters): string {
+  if (!counters) return ''
+  const parts: string[] = []
+  if (counters.storedDamage !== undefined) parts.push(`已储存伤害 ${counters.storedDamage} 点`)
+  if (counters.pendingDamage !== undefined) parts.push(`下次入场承受 ${counters.pendingDamage} 点伤害`)
+  if (counters.pendingSpeedDrop !== undefined) parts.push(`下次入场速度弱化 ${counters.pendingSpeedDrop} 级`)
+  return parts.join('，')
+}

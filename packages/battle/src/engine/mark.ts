@@ -1,5 +1,6 @@
 import type { DeferredDamage } from './phase/skill'
 import { initializeOwnerRelations } from './values/relations'
+import { readMarkCounters } from './content/mark-counters'
 import { markSwitchConfig } from './eventModifiers'
 import { assertMarkScope, markOwnerBattle, type MarkOwner, type MarkScope } from './markOwner'
 import { normalizeMarkInstanceParams, type MarkInstanceParams } from './content/mark-parameters'
@@ -121,7 +122,7 @@ export class MarkInstanceImpl implements MarkInstance {
   public readonly instanceParams: MarkInstanceParams | undefined
   private suppression = new Signal(false)
   get isSuppressed(): boolean {
-    return this.suppression.value
+    return this.suppression.value || (this.owner instanceof Pet && !!this.owner.frozenBy)
   }
   set isSuppressed(value: boolean) {
     this.suppression.next(value)
@@ -252,8 +253,10 @@ export class MarkInstanceImpl implements MarkInstance {
   toMessage(): MarkMessage {
     const appliedBy = this.appliedBy
     const battle = markOwnerBattle(this.owner)
+    const counters = battle && readMarkCounters(battle.configSystem, this)
     return {
       id: this.id,
+      ...(counters && { counters }),
       ...(appliedBy && {
         appliedBy:
           appliedBy.skillSequenceId === undefined

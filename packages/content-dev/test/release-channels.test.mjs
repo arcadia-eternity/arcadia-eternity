@@ -2,12 +2,25 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
+import semver from 'semver'
+import loader from '@arcadia-eternity/pack-loader/package.json' with { type: 'json' }
 import { channelUrl } from '../src/release-channels.ts'
-import { fetchChannelCatalog, findChannelBaseUpdate } from '../src/registry-releases.ts'
+import { fetchChannelCatalog, findChannelBaseUpdate, selectPackageUpdate } from '../src/registry-releases.ts'
 
 const base = '@arcadia-eternity/data-pack-base'
 const registry = 'https://registry.npmjs.org/'
 const sri = name => 'sha512-' + createHash('sha512').update(name).digest('base64')
+
+test('hosts without fusion cannot select the official base or satisfy its Battle dependency', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../../../packs/base/package.json', import.meta.url), 'utf8'))
+  const { version } = pkg
+  const dist = { integrity: sri(base), tarball: registry + base + '/-/data-pack-base-' + version + '.tgz' }
+  const metadata = { name: base, 'dist-tags': { latest: version }, versions: { [version]: { ...pkg, dist } } }
+  assert.equal(selectPackageUpdate(metadata, base, '0.0.0', '7.0.1'), null)
+  assert.equal(selectPackageUpdate(metadata, base, '0.0.0', loader.arcadiaEngineVersion)?.version, version)
+  assert.equal(semver.intersects(pkg.arcadiaSdkRange, '<7.9.0'), false)
+})
+
 async function fixture(t) {
   const responses = new Map()
   const release = { revision: 1, engine: '^7', base: { version: '7.3.0' }, environments: {} }

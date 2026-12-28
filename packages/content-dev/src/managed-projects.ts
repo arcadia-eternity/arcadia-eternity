@@ -20,6 +20,7 @@ import {
   inspectNpmProject,
   matchesShippedPacks,
   npmProcessEnvironment,
+  readShippedArchives,
   resolveNpmInvocation,
   withShippedEnvironmentProject,
   withShippedCatalogArchive,
@@ -871,6 +872,20 @@ export class ManagedProjects {
         if (!resolvedArchives.has('file:candidates/' + file)) await rm(join(directory, 'candidates', file))
 
       await input.onProgress?.({ stage: 'installing' })
+      // Shipped environments are staged directly, so npm has not cached their pinned tarballs.
+      if (this.#options.offline) {
+        const archives = await readShippedArchives(nextLock.packages)
+        if (archives.length) {
+          const cacheInputs = await mkdtemp(join(directory, 'shipped-'))
+          const files = archives.map((_, i) => join(cacheInputs, i + '.tgz'))
+          try {
+            for (const [i, bytes] of archives.entries()) await writeFile(files[i]!, bytes)
+            await this.#npm(['cache', 'add', ...files, '--offline', '--ignore-scripts'], directory, signal)
+          } finally {
+            await rm(cacheInputs, { recursive: true, force: true })
+          }
+        }
+      }
       await this.#npm(
         [
           'ci',

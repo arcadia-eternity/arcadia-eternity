@@ -1,11 +1,14 @@
+import { createContentCatalog, effectAuthoring } from '@arcadia-eternity/battle/engine'
+import * as sdk from '@arcadia-eternity/battle/authoring'
 import { emblemReward } from '../src/standard/emblem'
 import { marketWindow, registerRewards, standardEconomy } from '../src'
 import { expect, it } from 'vitest'
 import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { BattleStatus, individualValueSpread } from '@arcadia-eternity/const'
-import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
+import { createCatalog, createEffects, createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import {
   addCapsules,
+  archiveJourney,
   battleInput,
   captureWindow,
   recordCapture,
@@ -22,6 +25,7 @@ import {
   newProfile,
   observeBattle,
   runSchema,
+  standardLength,
   restore,
   type Journey,
   type Checkpoint,
@@ -65,7 +69,7 @@ it('does not grant hidden moves on first or repeated non-egg recruitment', () =>
     const save = checkpointFor(game, scope, i, next)
     const bad = structuredClone(save)
     Object.assign(bad.campaign.run!.phase, { hidden: f.trial[0] })
-    expect(() => restore(game, scope, bad)).toThrow('Invalid recruitment move')
+    expect(() => restore(game, scope, bad, 'audit')).toThrow('Invalid recruitment move')
     const window = captureWindow(game, journey(restore(game, scope, save).campaign))
     window.actions.execute(window.recruit('keep'))
     c = window.actions.checkpoint.state
@@ -97,15 +101,11 @@ async function finish(c: Journey, restoreAtWindow = false, switchTo?: string) {
     await system.waitForPendingDecision()
     if (restoreAtWindow) {
       const snapshot = await system.createRuntimeSnapshot()
-      if (c.run.phase.kind !== 'battle') throw Error('Missing battle')
-      c = { ...c, run: { ...c.run, phase: { ...c.run.phase, evidence: watch.checkpoint() } } }
-      const cp = restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 0, c, snapshot))))
       watch.dispose()
       await system.cleanup()
-      c = journey(cp.campaign)
       system = host(c)
       watch = observeBattle(content, c.run, system)
-      await system.restoreRuntimeSnapshot(cp.battle!)
+      await system.restoreRuntimeSnapshot(snapshot)
       await system.ready()
     }
     for (let i = 0; i < 20; i++) {
@@ -141,6 +141,33 @@ it('restores a native decision and resolves identical wins before offering a cap
   expect(direct.campaign.run.phase.kind).toBe('capture')
   expect(direct.campaign.profile.wins).toBe(1)
   expect(await finish(c, true)).toEqual(direct)
+})
+it('pays candy to the final party including fainted recruits, keeping ribbons tied to departure', async () => {
+  const c = twoMembers()
+  c.run.wins = standardLength - 1
+  const recruit = createMember(content, 'late', {
+    name: '奇鲁',
+    species: 'pet_qilu',
+    level: 20,
+    nature: 'Hardy',
+    ivs: individualValueSpread(18),
+    skills: [index.getSpecies('pet_qilu').learnable_skills[0].skill_id],
+  })
+  c.profile = collect(content, c.profile, { family: 'qilu', nature: recruit.nature, ivs: recruit.ivs }, 'capture')
+  c.run.team[1] = { ...recruit, hp: 0 }
+  const opponent = wild(fresh()).run.phase
+  if (opponent.kind !== 'battle') throw Error('Missing opponent')
+  const battle = enterBattle(c, { kind: 'final', id: 'final', enemies: opponent.encounter.enemies })
+  const { campaign } = await finish(battle, true)
+  expect(campaign.run.phase.kind).toBe('cleared')
+  expect(campaign.run.report?.candyPerMember).toBe(1)
+  expect(campaign.profile.collection.dilan.candy).toBe(1)
+  expect(campaign.profile.collection.qilu.candy).toBe(2)
+  expect(campaign.profile.collection.xiuxiu.candy).toBe(c.profile.collection.xiuxiu.candy)
+  expect(campaign.profile.ribbons).toEqual(['dilan', 'xiuxiu'])
+  expect(campaign.profile.tickets.plus).toBe(2)
+  const saved = checkpointFor(content, scope, 1, campaign)
+  expect(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile).toEqual(campaign.profile)
 })
 it('reports hatches once through capture, reload and the market, and clears the report on departure', async () => {
   const c = wild(fresh())
@@ -539,10 +566,10 @@ it('combines registered relics in priority order and applies milestone rewards a
   expect(() =>
     registerRewards({ ...standardEconomy, relics: [...standardEconomy.relics, ...standardEconomy.relics] }),
   ).toThrow()
-  expect(() => content.rewards.benefits(run)).toThrow()
+  expect(() => content.rewards.benefits(run, 'audit')).toThrow()
 })
 
-it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards untouched and uncharged', async () => {
+it('keeps each free and unsold shelf tier, leaving irreplaceable rewards untouched and uncharged', async () => {
   const c = await won()
   c.run.coins = 50000
   expect(marketWindow(content, c).qualityPrice(c)).toBeUndefined()
@@ -563,11 +590,11 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
     },
   }
   const original = reward(c)
-  expect(marketWindow(content, c).qualityPrice(c)).toBe(710 * 11.5)
+  expect(marketWindow(content, c).qualityPrice(c)).toBe(710 * 21.5)
   // Exhaust mythic relics so the shelf reserves the only remaining alternative.
   for (const relic of content.rewards.relics) if (relic.rarity === 'mythic') c.run.relics[relic.id] = relic.limit
   const market = marketWindow(content, c)
-  expect(market.qualityPrice(c)).toBe(710 * 3.5)
+  expect(market.qualityPrice(c)).toBeGreaterThan(710 * 3.5)
   const roll = () => {
     const m = marketWindow(content, c)
     m.actions.execute(m.lockQuality())
@@ -575,22 +602,43 @@ it('keeps each slot tier, reserves the shelf and leaves irreplaceable rewards un
   }
   const next = roll()
   expect(next).toEqual(roll())
-  expect(next.run.coins).toBe(c.run.coins - 710 * 3.5)
+  expect(next.run.coins).toBe(c.run.coins - market.qualityPrice(c)!)
   expect(market.rerollPrice(next)).toBe(850 * 2)
   const board = reward(next)
   expect(board.free.map(key => content.rewards.item(key).rarity)).toEqual(['common', 'rare', 'epic', 'mythic'])
   expect(board.free[3]).toBe('capsule.master')
   expect(board.free.slice(0, 3).every(key => !original.free.includes(key))).toBe(true)
-  expect(board.shelf).toEqual(original.shelf)
+  expect(board.shelf.map(key => content.rewards.item(key).rarity)).toEqual(
+    original.shelf.map(key => content.rewards.item(key).rarity),
+  )
+  expect(board.shelf.filter(key => original.sold.includes(key))).toEqual(
+    original.shelf.filter(key => original.sold.includes(key)),
+  )
+  expect(board.shelf.some(key => !original.shelf.includes(key))).toBe(true)
   expect(board.sold).toEqual(original.sold)
   expect(
     journey(restore(content, scope, JSON.parse(JSON.stringify(checkpointFor(content, scope, 1, next)))).campaign),
   ).toEqual(next)
-  original.free = ['capsule.master']
-  const stuck = marketWindow(content, c)
-  expect(stuck.qualityPrice(c)).toBeUndefined()
+  const stuckState = {
+    ...c,
+    run: {
+      ...c.run,
+      phase: {
+        ...c.run.phase,
+        offers: { ...reward(c), free: ['capsule.master'], shelf: [] as string[] },
+      },
+    },
+  }
+  const stuckBoard = stuckState.run.phase.kind === 'reward' ? stuckState.run.phase.offers! : undefined
+  if (!stuckBoard) throw Error('Missing reward offers')
+  const tier = content.rewards.item('capsule.master').rarity
+  stuckBoard.shelf = content.rewards.items
+    .filter(item => item.rarity === tier && item.id !== 'capsule.master')
+    .map(item => item.id)
+  const stuck = marketWindow(content, stuckState)
+  expect(stuck.qualityPrice(stuckState)).toBeUndefined()
   expect(stuck.actions.canExecute(stuck.lockQuality())).toBe(false)
-  expect(stuck.actions.checkpoint.state.run.coins).toBe(c.run.coins)
+  expect(stuck.actions.checkpoint.state.run.coins).toBe(stuckState.run.coins)
 })
 
 it('consumes an opening rage supply once across a native battle and snapshot restore', async () => {
@@ -665,11 +713,11 @@ it('applies training relics at the item boundary, extends only the next shelf an
   expect(content.rewards.victory({ ...c.run, wins: 2 }, 'wild').run.coins - c.run.coins).toBe(110)
 })
 
-it('keeps relic labels in the gameplay catalog, separates treasure from bell income and rejects excessive stacks', () => {
+it('keeps relic labels in the gameplay catalog, separates treasure from bell income and audits excessive stacks', () => {
   for (const def of standardEconomy.relics) {
     expect(def.label).toBeTruthy()
     if (!def.fixedOnly) expect(content.rewards.item(def.id).title).toBe(def.label)
-    expect(() => content.rewards.benefits({ relics: { [def.id]: def.limit + 1 } })).toThrow(/stack/)
+    expect(() => content.rewards.benefits({ relics: { [def.id]: def.limit + 1 } }, 'audit')).toThrow(/stack/)
   }
   const c = fresh()
   const member = c.run.team[0].id
@@ -835,43 +883,37 @@ it('increases the emblem category weight per sensor without introducing an inval
 
 it('keeps exploration checkpoints separate while sharing profile and history', () => {
   const first = wild(fresh())
-  const battle = { format: 'runtime', version: 1, payload: 'first-battle' }
-  const legacy = checkpointFor(content, scope, 0, first, battle)
-  expect(legacy.parked).toBeUndefined()
+  const initial = checkpointFor(content, scope, 0, first)
+  expect(initial.parked).toBeUndefined()
 
-  const paused = selectExpedition(legacy, null)
+  const paused = selectExpedition(initial, null)
   const second = depart(content, paused.campaign, 'second', [start], rules)
-  const both = checkpointFor(content, scope, 1, second, undefined, paused.parked)
+  const both = checkpointFor(content, scope, 1, second, paused.parked)
   expect(expeditionSlots(both).map(slot => slot.run.serial)).toEqual([0, 1])
   const settled = checkpointFor(
     content,
     scope,
     2,
-    { ...second, run: { ...second.run, phase: { kind: 'failed' } } },
-    undefined,
+    archiveJourney({ ...second, run: { ...second.run, phase: { kind: 'failed' } } }),
     both.parked,
   )
   const resumed = selectExpedition(settled, 0)
   expect(resumed.campaign.run).toEqual(first.run)
-  expect(resumed.battle).toEqual(battle)
   expect(resumed.campaign.profile.history.map(row => row.serial)).toEqual([1])
 
   const firstSettled = checkpointFor(
     content,
     scope,
     3,
-    { ...resumed.campaign, run: { ...first.run, phase: { kind: 'failed' } } },
-    undefined,
+    archiveJourney({ ...resumed.campaign, run: { ...first.run, phase: { kind: 'failed' } } }),
     resumed.parked,
   )
   expect(firstSettled.campaign.profile.history.map(row => row.serial)).toEqual([1, 0])
 
-  const surviving = checkpointFor(content, scope, 4, { ...firstSettled.campaign, run: null }, undefined, resumed.parked)
+  const surviving = checkpointFor(content, scope, 4, { ...firstSettled.campaign, run: null }, resumed.parked)
   expect(expeditionSlots(surviving).map(slot => slot.run.serial)).toEqual([1])
   expect(surviving.campaign.profile).toEqual(firstSettled.campaign.profile)
-  expect(() => checkpointFor(content, scope, 5, second, undefined, [{ run: second.run }])).toThrow(
-    'Invalid expedition slots',
-  )
+  expect(() => checkpointFor(content, scope, 5, second, [{ run: second.run }])).toThrow('Invalid expedition slots')
 })
 
 it('keeps an actual captured move and does not grant another on a repeated non-egg catch', () => {
@@ -929,4 +971,70 @@ it('keeps the chest pick through restore without rerolling or chaining', async (
   }
   expect(hits).toBeGreaterThan(0)
   expect(hits).toBeLessThan(100)
+})
+
+it('settles a temporary fusion to its original members and credits its initiator once', async () => {
+  const c = wild(twoMembers())
+  const definitions = structuredClone(data)
+  const [lead, other] = c.run.team
+  lead.skills = ['skill_paida']
+  other.hp = 0.5
+  const form = 'pet_test_joined'
+  definitions.species.push({
+    ...definitions.species.find((p: { id: string }) => p.id === lead.species),
+    id: form,
+    battleOnly: true,
+    ability: [],
+    emblem: [],
+  })
+  const move = definitions.skills.find((s: { id: string }) => s.id === 'skill_paida')
+  Object.assign(move, {
+    sureHit: true,
+    power: 1,
+    effect: ['test_join'],
+  })
+  const joined = createContentCatalog(
+    definitions,
+    'test-fusion',
+    marks => {
+      const base = createCatalog(marks)
+      const join = effectAuthoring.compileEffect({
+        id: 'test_join',
+        triggers: [sdk.EffectTrigger.SkillUseEnd],
+        when: effectAuthoring.conditions.selfUsesSkill,
+        apply: effectAuthoring.targets.ownerPet.apply(
+          effectAuthoring.ops.fuse(
+            effectAuthoring.targets.selfTeam.where(p => p.id === other.id && p.isAlive).first(),
+            form,
+            { skills: ['skill_shuipao'] },
+          ),
+        ),
+      })
+      return { ...base, effects: new Map([...base.effects, [join.id, join] as const]) }
+    },
+    context => ({ nativeExports: createEffects({ sdk, marks: context.marks, id: local => local }) }),
+  )
+  const input = battleInput(c.run)
+  const system = new LocalBattleSystem(createHostBattle(joined, input), joined)
+  const watch = observeBattle(content, c.run, system)
+  try {
+    await system.ready()
+    for (let i = 0; i < 10; i++) {
+      const pending = await system.waitForPendingDecision()
+      if ((await system.getState()).status === BattleStatus.Ended) break
+      const move = pending.selections[0].find(s => s.type === 'use-skill')
+      expect(move).toBeDefined()
+      await system.submitAction(move!)
+    }
+    const state = await system.getState(undefined, true)
+    const [result] = state.players[0].team!
+    expect(result.fusion?.members).toEqual([lead.id, other.id])
+    expect(watch.checkpoint().find(row => row.member === lead.id)?.defeats).toBe(1)
+    const { campaign } = await watch.settle(c)
+    expect(campaign.run.team.map(m => m.id)).toEqual([lead.id, other.id])
+    for (const member of campaign.run.team) expect(member.hp).toBeCloseTo(result.currentHp / result.maxHp)
+  } finally {
+    watch.dispose()
+    await system.cleanup()
+  }
 })

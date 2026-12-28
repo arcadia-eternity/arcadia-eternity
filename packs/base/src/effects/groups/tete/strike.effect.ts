@@ -111,7 +111,10 @@ export class MothStrikes {
       },
       effect_skill_double_power_and_hit_fire_flying_ice_shadow_fighting: afterSkillCheck(
         actions.sequence(contexts.skillUse.apply(ops.amplifyPower(2)), contexts.skillUse.apply(ops.setSureHit())),
-        ctx => ['Fire', 'Flying', 'Ice', 'Shadow', 'Fighting'].includes(ctx.parent.actualTarget?.element ?? ''),
+        ctx =>
+          ctx.parent.actualTarget?.elements.some(element =>
+            ['Fire', 'Flying', 'Ice', 'Shadow', 'Fighting'].includes(element),
+          ) ?? false,
       ),
       effect_skill_add_mark_self_baofazhiming: markOnHit(owner, mark('mark_baofazhiming')),
       effect_mark_add_100_crit_to_next_skill: { ...nextSkill, apply: contexts.skillUse.apply(ops.addCritRate(100)) },

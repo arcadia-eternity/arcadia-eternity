@@ -36,7 +36,7 @@ const effect = compileEffect({
   // Keep the threshold at collection time and read the amount when the action runs.
   when: conditions.all(
     conditions.selfUsesSkill,
-    targets.selfPlayer.condition((_ctx, players) => players.some(player => player.currentRage < 40)),
+    targets.ownerPet.condition((_, pets) => pets.some(pet => pet.currentRage < 40)),
   ),
   apply: targets.ownerPet.apply(ops.addRage(amount)),
 })

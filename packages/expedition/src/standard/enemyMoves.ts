@@ -1,5 +1,5 @@
 import type { ContentIndex, GameRng } from '@arcadia-eternity/battle/engine'
-import { Category, skillMarkRelationKey } from '@arcadia-eternity/const'
+import { effectiveElements, Category, skillMarkRelationKey } from '@arcadia-eternity/const'
 import { officialEffectMarkRelations, officialSkillPresets } from '@arcadia-eternity/data-pack-base/metadata'
 import { requiredMarks } from './moveRequirements'
 import { fits } from '../world/slots'
@@ -54,7 +54,11 @@ export function enemyMoves(
     const score =
       (template.includes(id) ? 140 : 0) +
       rng.nextInt(0, 15) +
-      (move.power * hits * accuracy * (move.element === pet.element ? 1.5 : 1) * offense) /
+      (move.power *
+        hits *
+        accuracy *
+        (effectiveElements(pet, index.dualElements).includes(move.element) ? 1.5 : 1) *
+        offense) /
         Math.max(1, pet.baseStats.atk, pet.baseStats.spa) +
       (move.category === Category.Status ? 75 : 0) -
       move.rage * 0.35

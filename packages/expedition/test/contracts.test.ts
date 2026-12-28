@@ -27,7 +27,7 @@ import { due, openSlots } from '../src/world/contracts'
 import { guestStories } from '../src/standard/guestStories'
 import { schedule } from '../src/world/schedule'
 import type { RoadEvent, Stage } from '../src/world/events'
-import { config, groups, data, index } from './base'
+import { auditCampaign, config, groups, data, index } from './base'
 
 const area = ['grass', 'water', 'fire', 'ice', 'wind', 'bug']
 const site = (species: string) => ({ species, location: species })
@@ -209,7 +209,7 @@ it('reserves only ordinary wild stops, releases declined pursuit and restores se
   expect(() => road.actions.execute(road.choose('start'))).toThrow()
   const changed = structuredClone(start)
   changed.run.contract!.stages[1].at = 7
-  expect(() => reload(changed)).toThrow(/contract/)
+  expect(() => auditCampaign(content, changed)).toThrow(/contract/)
   const first = await fight(start, true)
   expect(first.run.wins).toBe(start.run.wins + 1)
   expect(first.run.coins - start.run.coins).toBe(17 + content.rewards.base(first.run.wins) * 2)

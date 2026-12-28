@@ -1,3 +1,4 @@
+import { findPair } from '../run/pairs'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
@@ -7,6 +8,11 @@ import { chapterFor, schedule, type Stop } from './schedule'
 import { encounterFor } from './roster'
 
 import { plan, type Booking } from './contractSchema'
+
+// A pair completed after the last open wild slot can still fight before the leader.
+export function beforeChapterLeader(wins: number) {
+  return wins + 1 === breaks[chapterFor(wins) + 1]
+}
 
 export function openSlots(world: World, run: Run, from = run.wins) {
   if (!run.path || from >= 56) return []
@@ -51,9 +57,11 @@ export function validateContract(content: ExpeditionContent, world: World, run: 
 function validateBooking(content: ExpeditionContent, world: World, run: Run, record: Run['contract']) {
   if (!record) return
   const { digest, ...data } = record
-  if (!content.events.some(e => e.id === record.id) || record.since > run.wins || fingerprint(run, data) !== digest)
-    throw Error('Invalid event contract')
+  const event = content.events.find(e => e.id === record.id)
+  if (!event || record.since > run.wins || fingerprint(run, data) !== digest) throw Error('Invalid event contract')
+  const challenge = event.pairChallenge
   const eligible = openSlots(world, run, record.since)
+  if (challenge && beforeChapterLeader(record.since)) eligible.push(record.since)
   let previous = -1
   for (const s of record.stages) {
     if (s.at <= previous || !eligible.includes(s.at)) throw Error('Invalid event reservation')
@@ -64,17 +72,55 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
     )
       throw Error('Invalid wild invitation')
     if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
+    if (s.pair && !challenge) throw Error('Unexpected challenge participants')
+    const pair = challenge && s.at === run.wins ? findPair(run.team, challenge.partners) : undefined
+    if (
+      challenge &&
+      (record.stages.length !== 1 ||
+        !s.pair ||
+        record.choice !== challenge.choice ||
+        s.at !== record.since ||
+        chapterFor(s.at) !== challenge.chapter ||
+        s.form !== 'fixed' ||
+        s.recruit ||
+        s.wild ||
+        s.challenge ||
+        s.objective ||
+        s.roster.length !== challenge.roster.length ||
+        s.roster.some((key, i) => key !== challenge.roster[i]) ||
+        (s.at === run.wins && (!pair || s.pair.some((id, i) => pair[i].id !== id))))
+    ) {
+      throw Error('Invalid pair challenge')
+    }
+    if (s.twinGate) {
+      const { pair, secondRecruit } = s.twinGate
+      if (
+        record.id !== 'ingvar' ||
+        record.stages.length !== 1 ||
+        s.at !== record.since ||
+        s.roster.length !== 2 ||
+        s.challenge ||
+        s.wild ||
+        !s.recruit ||
+        s.recruit === secondRecruit ||
+        (s.at === run.wins && pair.some(id => !run.team.some(m => m.id === id && m.hp > 0)))
+      )
+        throw Error('Invalid Twin Gate challenge')
+    }
     for (const key of s.roster) content.index.getSpecies(key)
     for (const move of [...(s.moves ?? []), ...(s.recruitMoves ?? [])]) content.index.getSkill(move)
-    if (s.recruit) {
-      const line = content.forSpecies(s.recruit)
-      if (!line || line.finale || content.index.getSpecies(s.recruit).battleOnly) throw Error('Invalid event recruit')
+    if (!s.recruit && (s.recruitHidden || s.recruitMoves)) throw Error('Missing event recruit')
+    for (const species of [s.recruit, s.twinGate?.secondRecruit]) {
+      if (!species) continue
+      const line = content.forSpecies(species)
+      if (!line || line.finale || content.index.getSpecies(species).battleOnly) throw Error('Invalid event recruit')
       if (
+        species === s.recruit &&
         s.recruitHidden &&
         (content.trial(s.recruitHidden)?.exclusive || ![...line.common, ...line.rare].includes(s.recruitHidden))
       )
         throw Error('Invalid event hidden move')
-    } else if (s.recruitHidden || s.recruitMoves) throw Error('Missing event recruit')
+    }
     const objective = s.objective
     if (
       objective?.kind === 'protect' &&
@@ -87,6 +133,20 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
 }
 export function due(run: Run) {
   return run.trialBooking?.stages.find(s => s.at === run.wins) ?? run.contract?.stages.find(s => s.at === run.wins)
+}
+export function challengeTeam(run: Run) {
+  const stage = due(run)
+  return participants(run, stage?.pair ?? stage?.twinGate?.pair)
+}
+export function twinGateTeam(run: Run) {
+  return participants(run, due(run)?.twinGate?.pair)
+}
+function participants(run: Run, ids?: readonly string[]) {
+  return ids?.map(id => {
+    const member = run.team.find(m => m.id === id && m.hp > 0)
+    if (!member) throw Error('Unavailable challenge participant')
+    return member
+  })
 }
 export function reservation(run: Run) {
   const regular = upcoming(run, run.contract)
@@ -123,13 +183,14 @@ export function reservedStop(world: World, run: Run): Stop | undefined {
     ...(s.challenge && s.recruit && s.roster.length === 1 && { invitation: true as const }),
   }
 }
-export function promisedMember(content: ExpeditionContent, run: Run) {
+export function promisedMember(content: ExpeditionContent, run: Run, slot: 'first' | 'second' = 'first') {
   const s = due(run)
-  if (!s?.recruit) return
+  const species = slot === 'first' ? s?.recruit : s?.twinGate?.secondRecruit
+  if (!s || !species) return
   const world = content.world!
   const stop = reservedStop(world, run)!
   const local = schedule(world, run, run.path!)[0]
-  return encounterFor(content, run, { ...stop, roster: [s.recruit], moves: s.recruitMoves, level: local.level })
+  return encounterFor(content, run, { ...stop, roster: [species], moves: s.recruitMoves, level: local.level })
     .enemies[0]
 }
 export function resolveContract(content: ExpeditionContent, prior: Run, current: Journey) {

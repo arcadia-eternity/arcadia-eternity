@@ -1,7 +1,7 @@
 import {
   BattlePhase,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   freezeBattleMessage,
   type BattleHistoryView,
   type MarkMessage,
@@ -19,6 +19,7 @@ import { effectiveEffects } from './effect'
 import { decisionRandomInt } from './decision-rng'
 import { historyOf } from './history'
 import { sameSelection, type Player } from './player'
+import { battlePolicies } from './policies'
 
 export type DecisionAction = Readonly<Exclude<PlayerSelection, { type: 'surrender' | 'team-selection' }>>
 export type DecisionSkill = ReadonlyDeep<SkillMessage> & {
@@ -51,7 +52,15 @@ export interface BattlePolicy {
 function side(player: Player, viewer: Player): Side {
   const message = player.toMessage(viewer.id, false)
   const team = message.team!
-  return { ...message, team, active: team.find(pet => pet.id === message.activePet)! }
+  const actor = player === viewer ? player.selectionPet : player.activePet
+  return {
+    ...message,
+    team,
+    activePet: actor.id,
+    rage: actor.currentRage,
+    maxRage: player.rageAttributes(actor).getMaxRage(),
+    active: team.find(pet => pet.id === actor.id)!,
+  }
 }
 
 function decisionWindow(player: Player): DecisionContext['window'] {
@@ -67,6 +76,10 @@ export function chooseAction(player: Player, policy = player.controller): Decisi
 
 export function chooseTrainingAction(player: Player): DecisionAction {
   return chooseFrom(player, player.controller, player.getAvailableSelection())
+}
+
+export function chooseAllyAction(player: Player): DecisionAction {
+  return chooseFrom(player, battlePolicies.offensive, player.getAvailableSelection())
 }
 
 function chooseFrom(player: Player, policy: Player['controller'], candidates: PlayerSelection[]): DecisionAction {
@@ -98,10 +111,10 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
       skill.id,
       freezeBattleMessage({
         ...skill,
-        effectiveness: elementMultiplier(
+        effectiveness: matchupMultiplier(
           battle.elementMultipliers ?? ELEMENT_CHART,
           skill.element,
-          view.opponent.active.element,
+          view.opponent.active,
         ),
         operations: effects.flatMap(effectOperations),
         markRelations: effects.flatMap(effect =>
@@ -144,8 +157,11 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
 
 export function collectDecisions(players: readonly Player[]) {
   for (const player of players) {
+    if (player.doubles?.ally) player.battle!.collectAllyAction(player)
     if (!player.controller || player.selection) continue
-    const action = chooseAction(player)
-    if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+    do {
+      const action = chooseAction(player)
+      if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+    } while (player.doubles && !player.selection)
   }
 }

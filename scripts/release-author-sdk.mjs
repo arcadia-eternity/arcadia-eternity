@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { sdkPackages } from './release-batch.mjs'
 import { sha256Hex } from '../packages/const/src/sha256.ts'
 import { baseVersion, communityDependencies, officialContentDirectories } from './stage-released-base.mjs'
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promi
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assertArcadiaEngineRange } from './check-arcadia-engine-ranges.mjs'
+import { assertArcadiaEngineRange, environmentEngineRange } from './check-arcadia-engine-ranges.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const registry = 'https://registry.npmjs.org'
@@ -24,12 +25,7 @@ if (tagged) assert.ok(['content-sdk', 'data-pack-base', ...environments].include
 const environment = environments.includes(component) ? component : undefined
 const combined = requested === 'pack-content'
 const contentRelease = combined || !!environment || requested === 'pack-base' || component === 'data-pack-base'
-const directories = [
-  ...['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
-    name => `packages/${name}`,
-  ),
-  'packs/base',
-]
+const directories = [...sdkPackages.map(name => `packages/${name}`), 'packs/base']
 const workspace = await Promise.all(
   directories.map(async directory => ({
     directory: join(root, directory),
@@ -65,7 +61,7 @@ if (combined || environment) {
         description: manifest.arcadiaEnvironment.name,
         repository: { ...basePackage.manifest.repository, directory: path },
         publishConfig: basePackage.manifest.publishConfig,
-        engines: manifest.engines ?? basePackage.manifest.engines,
+        engines: { ...manifest.engines },
         dependencies: {
           ...communityDependencies(manifest),
           [basePackage.manifest.name]: baseVersion(manifest),
@@ -197,12 +193,18 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
   await mkdir(output, { recursive: true })
   const records = []
   for (const { manifest, presetId } of packages) {
-    if (!presetId || (combined && manifest.dependencies[basePackage.manifest.name] === basePackage.manifest.version))
+    if (!presetId) continue
+    const pin = manifest.dependencies[basePackage.manifest.name]
+    const setBaseRange = base => {
+      manifest.engines.arcadia = environmentEngineRange(manifest.engines.arcadia ?? '*', base.engines.arcadia)
+    }
+    if (combined && pin === basePackage.manifest.version) {
+      setBaseRange(basePackage.manifest)
       continue
+    }
     // Validate against the exact published base, even when main already has newer content.
     const temp = await mkdtemp(join(tmpdir(), 'arcadia-released-base-'))
     try {
-      const pin = manifest.dependencies[basePackage.manifest.name]
       const archive = archiveName(basePackage.manifest.name, pin)
       if (process.env.RELEASE_BASE_ARCHIVE && environment) {
         assert.equal(pin, basePackage.manifest.version)
@@ -215,6 +217,7 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
       assert.equal(base.name, basePackage.manifest.name)
       assert.equal(base.version, pin)
       assertArcadiaEngineRange(engineVersion, base.engines?.arcadia, base.name)
+      setBaseRange(base)
       await validateRecipe(directory, { ...manifest.arcadiaEnvironment, packages: manifest.dependencies })
     } finally {
       await rm(temp, { recursive: true, force: true })
@@ -306,6 +309,8 @@ if (['pack', 'pack-base', 'pack-content', 'pack-release'].includes(requested)) {
       )
       assert.equal(packed.arcadiaEternityPack, 'dist/pack.json')
       assert.ok(files.includes('package/dist/pack.json'), 'base pack: missing compiled manifest')
+      for (const cover of ['workshop-cover.png', 'workshop-cover-thumb.png'])
+        assert.ok(files.includes(`package/${cover}`), `base pack: missing ${cover}`)
       assert.deepEqual(
         files.filter(file => /^package\/(?:data|locales|src)\//.test(file) || file === 'package/pack.json'),
         [],

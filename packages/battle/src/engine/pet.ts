@@ -12,6 +12,8 @@ import {
   Nature,
   NatureMap,
   trainingStat,
+  type markId,
+  type skillId,
   type petId,
   type PetMessage,
   RAGE_PER_TURN,
@@ -34,6 +36,7 @@ export interface Species extends Prototype {
   num: number //用于原游戏内的序号
   battleOnly?: boolean
   element: Element
+  elements?: readonly string[]
   baseStats: StatOutBattle
   genderRatio: [number, number] | 'Fusion' | null
   heightRange: [number, number]
@@ -52,6 +55,22 @@ export class Pet implements OwnedEntity, Instance {
   public readonly baseCritRate: number = 7 // 暴击率默认为7%
   public readonly baseAccuracy: number = 100 // 命中率默认为100%
   public readonly baseRageObtainEfficiency: number = 1
+  get elements(): readonly Element[] {
+    const elements = this.formElements
+    return this.owner?.battle?.dualElements && elements ? elements : [this.element]
+  }
+  declare fusion?: PetMessage['fusion']
+  declare fusionData?: import('./fusion').FusionData
+  declare frozenBy?: petId
+  private get formElements() {
+    return this.form?.elements ?? (this.form?.element ? undefined : this.species.elements)
+  }
+  private get form() {
+    return this.species === this.originalSpecies ? this.fusionData : undefined
+  }
+  get baseStats(): StatOutBattle {
+    return this.form?.baseStats ? { ...this.base.baseStats, ...this.form.baseStats } : this.base.baseStats
+  }
   public element: Element
   public isAlive: boolean = true
   public owner: Player | null
@@ -110,6 +129,15 @@ export class Pet implements OwnedEntity, Instance {
 
   set base(newBase: Species) {
     this._base = newBase
+    this.refreshElement()
+  }
+
+  private refreshElement() {
+    const elements = this.formElements
+    this.element =
+      this.owner?.battle?.dualElements && elements
+        ? elements[0]
+        : (this.form?.element ?? this.form?.elements?.[0] ?? this.species.element)
   }
 
   get species(): Species {
@@ -129,16 +157,25 @@ export class Pet implements OwnedEntity, Instance {
     return this.attributeSystem.getEffectiveStats()
   }
 
+  get maxRage() {
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return 0
+    return this.owner?.rageAttributes(this).getMaxRage() ?? 0
+  }
+
   get currentRage() {
-    return this.owner?.currentRage ?? 0
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return 0
+    return this.owner?.rageAttributes(this).getCurrentRage() ?? 0
   }
 
   set currentRage(value) {
-    if (this.owner) this.owner.currentRage = value
+    if (this.owner?.doubles && !this.owner.doubles.slots.includes(this)) return
+    this.owner?.rageAttributes(this).setCurrentRage(value)
   }
 
   public isActive() {
-    return this.owner?.activePet === this
+    return this.owner?.doubles
+      ? this.isAlive && this.owner.doubles.slots.includes(this)
+      : this.owner?.activePet === this
   }
 
   private calculateStat(type: StatTypeOnBattle): number {
@@ -153,7 +190,7 @@ export class Pet implements OwnedEntity, Instance {
   calculateStatWithoutHp(type: StatTypeWithoutHp, effort = this.evs[type]): number {
     return trainingStat(
       type,
-      this.base.baseStats[type],
+      this.baseStats[type],
       this.level,
       this.ivs[type],
       effort,
@@ -203,7 +240,7 @@ export class Pet implements OwnedEntity, Instance {
     if (this.maxHp !== undefined) return floorNonnegativeBattleInteger(this.maxHp)
     return trainingStat(
       'hp',
-      this.base.baseStats.hp,
+      this.baseStats.hp,
       this.level,
       this.ivs.hp,
       this.evs.hp,
@@ -219,6 +256,7 @@ export class Pet implements OwnedEntity, Instance {
     }
 
     this.owner = player
+    this.refreshElement()
     this.emitter = emitter
 
     // Set battleId for attribute system if player has a battle
@@ -228,7 +266,13 @@ export class Pet implements OwnedEntity, Instance {
 
     // 只在第一次设置owner时初始化技能
     if (this.skills.length === 0) {
-      this.skills = this.baseSkills.map(s => new SkillInstance(s))
+      this.skills = this.baseSkills.map(
+        s =>
+          new SkillInstance(
+            s,
+            this.fusion && player.battle ? { id: player.battle.allocateRosterId('move') as skillId } : undefined,
+          ),
+      )
       this.skills.forEach(skill => {
         skill.setOwner(this)
         // Set battleId for skill attribute systems
@@ -250,12 +294,14 @@ export class Pet implements OwnedEntity, Instance {
     // Initialize attribute system with calculated stats
     this.attributeSystem.initializePetAttributes(baseStats, baseStats.maxHp)
 
+    const markIdentity = () =>
+      this.fusion && player.battle ? { id: player.battle.allocateRosterId('innate') as markId } : undefined
     // 防止重复添加特性和纹章印记
     if (this.ability) {
       // 检查是否已经存在相同的特性印记
       const existingAbilityMark = this.marks.find(mark => mark.base.id === this.ability!.id)
       if (!existingAbilityMark) {
-        const abilityMark = this.ability.createInstance()
+        const abilityMark = this.ability.createInstance(markIdentity())
         abilityMark.setOwner(this, emitter)
         this.marks.push(abilityMark)
       }
@@ -264,7 +310,7 @@ export class Pet implements OwnedEntity, Instance {
       // 检查是否已经存在相同的纹章印记
       const existingEmblemMark = this.marks.find(mark => mark.base.id === this.emblem!.id)
       if (!existingEmblemMark) {
-        const emblemMark = this.emblem.createInstance()
+        const emblemMark = this.emblem.createInstance(markIdentity())
         emblemMark.setOwner(this, emitter)
         this.marks.push(emblemMark)
       }
@@ -391,6 +437,8 @@ export class Pet implements OwnedEntity, Instance {
       name: shouldShowDetails ? this.name : '',
       id: this.id,
       speciesID: shouldShowDetails ? this.species.id : ('' as speciesId),
+      ...(shouldShowDetails && this.elements.length > 1 && { elements: [...this.elements] }),
+      ...(shouldShowDetails && this.fusion && { fusion: structuredClone(this.fusion) }),
       element: shouldShowDetails ? this.element : Element.Normal,
       level: shouldShowDetails ? this.level : 0,
       ...(shouldShowDetails && this.life && { boundaries: boundaries(this.life, this.stat.maxHp) }),

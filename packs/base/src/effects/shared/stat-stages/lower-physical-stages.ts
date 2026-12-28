@@ -2,7 +2,7 @@ import { combineMultihitPower } from '../skills/skill-queries'
 import { conditions, defineEffects, numberParam, ops, targets, values } from '@arcadia-eternity/battle/authoring'
 import { EffectTrigger } from '@arcadia-eternity/const'
 import { below } from '../attributes/number-conditions'
-import { opponentActiveValues } from '../attributes/pet-values'
+import { opponentActiveValues, ownerPetValues } from '../attributes/pet-values'
 import { ownerHasMark } from '../marks/mark-queries'
 import { beforeSkillHit } from '../skills/skill-events'
 import { chanceToChangeStage } from './chance-on-hit'
@@ -111,7 +111,7 @@ export function buildLowerPhysicalStages() {
     ),
     effect_skill_reduce_opponent_def_1_stage_if_rage_lt_30: beforeSkillHit(
       targets.opponentActive.apply(ops.changeStatStage('def', -1)),
-      below(targets.selfPlayer.select(player => player.currentRage).first(), 30),
+      below(ownerPetValues.rage, 30),
     ),
     effect_skill_reduce_opponent_def_1_stage_if_wuzhezhixin: beforeSkillHit(
       targets.opponentActive.apply(ops.changeStatStage('def', -1)),

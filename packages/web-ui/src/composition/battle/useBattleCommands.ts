@@ -4,6 +4,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import i18next from 'i18next'
 import {
+  matchupMultiplier,
   BattlePhase,
   BattleStatus as BattleStatusEnum,
   Category,
@@ -80,6 +81,24 @@ export function useBattleCommands({
     !isSpectatorMode.value
       ? store.availableActions
       : [],
+  )
+  const actingPet = computed(() => {
+    const offer = turnActions.value.find(action => 'actor' in action && action.actor)
+    return offer && 'actor' in offer && offer.actor ? store.getPetById(offer.actor) : undefined
+  })
+  const replacing = computed(() => !!actingPet.value && store.battleState?.currentPhase === BattlePhase.SwitchPhase)
+  // The bench can already be open when the first prompt arrives. Animation and
+  // submission temporarily hide the actor, so compare the last two actual prompts.
+  let lastActor: petId | undefined
+  watch(
+    [() => actingPet.value?.id, replacing],
+    ([actor, forced]) => {
+      if (!actor) return
+      if (forced) panelState.value = PanelState.PETS
+      else if (lastActor && actor !== lastActor) panelState.value = PanelState.SKILLS
+      lastActor = actor
+    },
+    { immediate: true },
   )
   const battleActionsReady = computed(() => turnActions.value.length > 0)
   const registeredActions = computed(() => turnActions.value.filter(a => a.type === 'action'))
@@ -200,7 +219,7 @@ export function useBattleCommands({
   const availableSkills = computed<SkillMessage[]>(() => {
     if (!currentPlayer.value?.activePet || (switchSkills.value.length && !plan.value)) return []
 
-    const petId = draftPet.value ?? currentPlayer.value.activePet
+    const petId = draftPet.value ?? actingPet.value?.id ?? currentPlayer.value.activePet
     const skills = store.getPetById(petId)?.skills?.filter(skill => !skill.isUnknown) ?? []
 
     // 初始化或更新技能顺序缓存
@@ -324,8 +343,9 @@ export function useBattleCommands({
     if (!opponentActivePet || !skill.element) return 1
 
     // 从ELEMENT_CHART获取克制倍率
-    const effectiveness = gameDataStore.elementMultipliers[skill.element]?.[opponentActivePet.element]
-    return effectiveness !== undefined ? effectiveness : 1
+    return opponentActivePet.isUnknown
+      ? 1
+      : matchupMultiplier(gameDataStore.elementMultipliers, skill.element, opponentActivePet)
   }
 
   const handleSkillClick = (skillId: string) => {
@@ -353,7 +373,7 @@ export function useBattleCommands({
     }
 
     // 击破奖励回合时，如果点击的是当前在场精灵，则执行空过操作
-    if (waitAction.value && petId === currentPlayer.value?.activePet) {
+    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
       store.sendplayerSelection(waitAction.value)
       panelState.value = PanelState.SKILLS
     }
@@ -450,7 +470,7 @@ export function useBattleCommands({
     }
 
     // 击破奖励回合时，当前在场精灵也可以被选择（用于空过）
-    if (waitAction.value && petId === currentPlayer.value?.activePet) {
+    if (!actingPet.value && waitAction.value && petId === currentPlayer.value?.activePet) {
       return true
     }
 
@@ -472,6 +492,8 @@ export function useBattleCommands({
   onUnmounted(() => handleCustomConfirm(false))
   return {
     availableSkills,
+    actingPet,
+    replacing,
     registeredActions,
     submitRegistered,
     battleActionsReady,

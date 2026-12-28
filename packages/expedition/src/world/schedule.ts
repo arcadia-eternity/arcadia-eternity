@@ -1,10 +1,15 @@
+import { activePair } from '../run/pairs'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { trainerStop } from '../standard/trainers'
+import { wildDoubleChance } from '../run/nectar'
 import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
 import { breaks, type Site, type World, type WorldDefinition } from './registry'
 
-type Position = Pick<Run, 'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts'>
+type Position = Pick<
+  Run,
+  'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles' | 'nectars'
+> & { team?: Run['team']; fusion?: Run['fusion'] }
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -99,18 +104,17 @@ function ending(world: World, position: Position, path: string[]): Stop {
     }
   if (offset === 2) {
     // Keep the two rare encounters unchanged. Prefer reserves that were not just encountered.
-    const roster =
-      position.themedTrainers === 2
-        ? [
-            ...new Set([
-              ...draw('guard').shuffle([...s.guards]),
-              ...draw('rare')
-                .shuffle([...s.rare])
-                .reverse()
-                .map(site => world.form(site.species, level)),
-            ]),
-          ].slice(0, 6)
-        : guards
+    const roster = position.themedTrainers
+      ? [
+          ...new Set([
+            ...draw('guard').shuffle([...s.guards]),
+            ...draw('rare')
+              .shuffle([...s.rare])
+              .reverse()
+              .map(site => world.form(site.species, level)),
+          ]),
+        ].slice(0, 6)
+      : guards
     return { region, id: s.guardSite, location: s.guardSite, kind: 'champion', roster, level }
   }
   const rare = draw('rare')
@@ -154,15 +158,20 @@ export function scheduledLevel(spec: WorldDefinition, slot: number) {
 }
 
 export function schedule(world: World, position: Position, path: string[]): Stop[] {
-  return routeStops(world, position, path, false)
+  return routeStops(world, position, path, 'live')
 }
 
 // A pending battle or recruit from an older save must still validate against its original offers.
-export function savedStops(world: World, position: Position, path: string[]): Stop[] {
-  return routeStops(world, position, path, true)
+export function savedStops(
+  world: World,
+  position: Position,
+  path: string[],
+  mode: 'saved' | 'settled' = 'saved',
+): Stop[] {
+  return routeStops(world, position, path, mode)
 }
 
-function routeStops(world: World, position: Position, path: string[], restoring: boolean): Stop[] {
+function routeStops(world: World, position: Position, path: string[], mode: 'live' | 'saved' | 'settled'): Stop[] {
   const { wins, seed } = position
   const chapter = chapterFor(wins)
   if (chapter === 6) return [ending(world, position, path)]
@@ -190,18 +199,7 @@ function routeStops(world: World, position: Position, path: string[], restoring:
   const allowedSite = (site: Site) => eligible(world.form(site.species, level))
   if (tuning.trainers.includes(local)) {
     if (position.themedTrainers)
-      return [
-        trainerStop(
-          world,
-          path,
-          chapter,
-          local,
-          level,
-          rng('trainer-' + local),
-          position.themedTrainers === 2,
-          eligible,
-        ),
-      ]
+      return [trainerStop(world, path, chapter, local, level, rng('trainer-' + local), eligible)]
     const picks = rng('trainer-' + local)
       .shuffle([...area.common, ...area.uncommon])
       .filter(allowedSite)
@@ -256,9 +254,25 @@ function routeStops(world: World, position: Position, path: string[], restoring:
         roster: [position.dream.species],
       },
     ]
+  if (position.wildDoubles && chapter > 0 && wild.ordinary && common.length > 1 && position.team) {
+    // A double already won can have consumed the last nectar or lost a party member.
+    // Recreate the partner independently of the roll and the chapter's original deck.
+    const doubles =
+      mode === 'settled'
+        ? position.team.length > 1
+        : position.team.filter(m => m.hp > 0).length >
+            (activePair({ team: position.team, fusion: position.fusion }) ? 2 : 1) &&
+          rng('wild-double-' + local).next() < wildDoubleChance(position)
+    if (doubles) {
+      // Region pools already contain distinct families, including before evolution.
+      const others = common.filter(s => s !== site)
+      const partner = others[rng('wild-partner-' + local).nextInt(0, others.length - 1)]
+      wild.roster.push(world.form(partner.species, level))
+    }
+  }
   const options = [wild]
   if (!position.contracts && local === length - 1) {
-    const candidates = area.trial && (restoring || chapter >= firstTrialChapter) ? [area.trial] : []
+    const candidates = area.trial && (mode !== 'live' || chapter >= firstTrialChapter) ? [area.trial] : []
     if (world.spec.invitations.length) candidates.push(rng('challenge').shuffle([...world.spec.invitations])[0])
     for (const trial of candidates)
       options.push({ ...single(trial, tuning.challenge), kind: 'leader', invitation: true })

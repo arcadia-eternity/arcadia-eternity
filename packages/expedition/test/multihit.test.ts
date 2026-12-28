@@ -112,6 +112,14 @@ function duel(
   return { player, pet, battle, target, use, strikes, costs, gains, powers, attacker }
 }
 
+it('keeps an existing 回流 refund after 水星阵 exceeds the new socket limit', () => {
+  const battle = duel('skill_shuixingzhen', ['reflux'], { species: 'pet_shuiyite' })
+  battle.use(undefined, false)
+  expect(battle.gains).toEqual([])
+  battle.use()
+  expect(battle.gains).toEqual([10])
+})
+
 it('resolves actual weakness stacks before appended strikes and rechecks the consumed resource for echo', () => {
   const d = duel('skill_haixiaolianji', ['salvo', 'echo'], {
     target: [{ baseId: 'mark_ruodianjihao', stack: 2 }],
@@ -162,7 +170,7 @@ it('excludes hazardous recasts and offers conditional hits without promising an 
   const accepts = (key: string, move: string) => {
     const gem = standardGems(data.marks).find(g => g.id === key)!
     const entry = index.getSkill(move)
-    return gem.accepts(entry) && (gem.offerWhen?.(entry) ?? true)
+    return gem.accepts(entry) && (gem.socketWhen?.(entry) ?? true) && (gem.offerWhen?.(entry) ?? true)
   }
   for (const move of [
     'skill_haixiaolianji',

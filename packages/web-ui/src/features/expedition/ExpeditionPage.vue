@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import DebugExport from '@/components/DebugExport.vue'
+import { revision, traceEvent, traceError, useDiagnosticSection } from '@/services/diagnostics'
 import { distribution } from '@/services/mediaDistribution'
 import { duration, date } from './statistics'
 import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { prepareAppOffline } from '@/app/registerWorker'
-import { computed, provide, onMounted, onUnmounted } from 'vue'
+import { computed, provide, onMounted, onUnmounted, watch, onErrorCaptured } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
@@ -79,6 +82,27 @@ onMounted(() => {
 })
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
+if (!hasLobby) onErrorCaptured(reason => traceError('vue', reason))
+const phase = () => campaign.value?.run?.phase.kind
+useDiagnosticSection('expedition', () => ({
+  view: view.value,
+  loading: !saved.value ? loading.value.label : undefined,
+  error: !!error.value,
+  busy: busy.value,
+  migration: !!incompatible.value,
+  revision: revision(content.value?.revision),
+  sequence: saved.value?.sequence,
+  slots: slots.value.length,
+  phase: phase(),
+  wins: campaign.value?.run?.wins,
+  sync: syncStatus.value,
+}))
+watch(
+  [view, phase, () => saved.value?.sequence],
+  ([page, stage, sequence]) => traceEvent('expedition', { page, stage, sequence, wins: campaign.value?.run?.wins }),
+  { immediate: true },
+)
+
 const { notice, analyser, interact } = useVoyageAudio(
   () => view.value,
   () => campaign.value?.run,
@@ -142,9 +166,11 @@ async function confirmAbandon(serial: number) {
     <div v-if="error" class="voyage-center" role="alert">
       <p>{{ error }}</p>
       <button :disabled="busy" @click="reload">重新读取</button>
+      <DebugExport />
       <router-link v-if="hasLobby" to="/">返回大厅</router-link>
     </div>
     <div v-else-if="incompatible" class="voyage-home">
+      <div class="camp-tools"><GameSettings /></div>
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <h1>
         <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
@@ -162,6 +188,7 @@ async function confirmAbandon(serial: number) {
       class="voyage-center launch"
       role="status"
     >
+      <div class="camp-tools"><GameSettings /></div>
       <svg class="ridge" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
         <path
           fill="#175276"
@@ -251,6 +278,7 @@ async function confirmAbandon(serial: number) {
             <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
           </button>
         </div>
+        <SupportButton expedition />
       </div>
     </div>
     <DepartureHall

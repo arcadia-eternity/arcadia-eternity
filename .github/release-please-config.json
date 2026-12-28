@@ -33,6 +33,8 @@
     "packages": {
       "release-type": "simple",
       "component": "content-sdk",
+      "separate-pull-requests": true,
+      "make-latest": false,
       "extra-files": [
         {
           "type": "json",
@@ -81,6 +83,10 @@
         }
       ],
       "exclude-paths": [
+        "packages/battle/test",
+        "packages/content-dev/test",
+        "packages/pack-loader/test",
+        "packages/schema/test",
         "packages/cli",
         "packages/client",
         "packages/console",
@@ -140,7 +146,7 @@
   "skip-github-release": false,
   "skip-github-pull-request": false,
   "separate-pull-requests": false,
-  "always-update": false,
+  "always-update": true,
   "include-v-in-tag": true,
   "changelog-sections": [
     {

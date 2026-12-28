@@ -26,11 +26,11 @@ export interface BrowserEnvironmentInfo {
   name: string
   environmentVersion: string
   gameplayRevision: string
-  editRevision?: string
+  editRevision: string
   previousEnvironmentVersions?: string[]
   external?: boolean
   environmentPackage?: { name: string; version: string; resolved?: string }
-  direct?: BrowserEnvironmentInfo['packages']
+  direct: BrowserEnvironmentInfo['packages']
   dependencySpecs?: Record<string, string>
   packages: (ContentPackageSummary & { resolved?: string })[]
 }
@@ -202,10 +202,10 @@ async function initializeBrowserWorkspace(refresh?: AbortSignal) {
       const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
       if (!incoming) continue
       const previous = await readInstallation(info.id)
-      if (!previous || installationRevision(previous.info) !== installationRevision(info)) continue
+      if (!previous || previous.info.editRevision !== info.editRevision) continue
       try {
         const next = await updateShippedInstallation(previous, incoming)
-        await updateBrowserEnvironmentRelease(next.info, next.material, installationRevision(info))
+        await updateBrowserEnvironmentRelease(next.info, next.material, info.editRevision)
       } catch (error) {
         // Keep the previous revision if its rules cannot be prepared, or it changed in another tab.
         console.warn('无法自动更新浏览器环境', info.id, error)
@@ -289,25 +289,12 @@ export async function readBrowserInstallation(id: string) {
   return installed
 }
 
-function installationRevision(info: BrowserEnvironmentInfo) {
-  return info.editRevision ?? info.environmentVersion
-}
-
-export function browserDirectPackages(info: BrowserEnvironmentInfo) {
-  // Earlier releases stored the selected workshop project first in the receipt.
-  return info.direct ?? info.packages.slice(0, 1)
-}
-
 /** Declared dependencies. Earlier receipts only kept the installed releases. */
 export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string, string> {
   const base = info.packages.find(pkg => pkg.name === baseName)
   const declarations = info.dependencySpecs
     ? { ...info.dependencySpecs }
-    : Object.fromEntries(
-        browserDirectPackages(info)
-          .filter(pkg => pkg.name !== baseName)
-          .map(pkg => [pkg.name, pkg.version]),
-      )
+    : Object.fromEntries(info.direct.filter(pkg => pkg.name !== baseName).map(pkg => [pkg.name, pkg.version]))
   if (base && !Object.hasOwn(declarations, baseName)) declarations[baseName] = '^' + base.version
   return declarations
 }
@@ -328,7 +315,7 @@ async function changeBrowserInstallation(
     const request = tx.objectStore('environments').get(id)
     request.onsuccess = () => {
       const info = request.result as BrowserEnvironmentInfo | undefined
-      if (!info || installationRevision(info) !== expectedRevision) tx.abort()
+      if (!info || info.editRevision !== expectedRevision) tx.abort()
       else if (!allowReadOnly && isExternalBrowserEnvironment(info)) {
         readOnly = true
         tx.abort()
@@ -488,8 +475,8 @@ export function browserWorkspaceSnapshot(
   material?: BrowserEnvironmentMaterial,
   content: ServerEnvironmentContent | undefined = material?.content,
 ) {
-  const direct = browserDirectPackages(entry)
-  const revision = entry.editRevision ?? entry.environmentVersion
+  const direct = entry.direct
+  const revision = entry.editRevision
   const document: ManagedEnvironmentDocument = {
     schemaVersion: 2,
     id: entry.id.slice('workshop:'.length),

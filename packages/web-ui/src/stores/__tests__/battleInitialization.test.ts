@@ -211,6 +211,19 @@ it('reads legacy field messages and resolves side mark identities without a pet 
     data: { target: 'battle', mark: field },
   } as const
   expect(format(legacy).content).toContain('战场')
+  expect(format(legacy).content).toContain('1 层')
+  const stored = { ...field, counters: { storedDamage: 0 } }
+  const update = format({ ...legacy, data: { ...legacy.data, mark: stored } }).content
+  expect(update).toContain('已储存伤害 0 点')
+  expect(update).not.toContain('1 层')
+  const pending = { ...side, counters: { pendingDamage: 120, pendingSpeedDrop: 3 } }
+  const applied = format({
+    ...legacy,
+    type: BattleMessageType.MarkApply,
+    data: { target: 'battle', targetPlayerId: id, baseMarkId: side.baseId, mark: pending },
+  })
+  expect(applied.content).toContain('下次入场承受 120 点伤害')
+  expect(applied.content).toContain('下次入场速度弱化 3 级')
   expect(store.getMarkInfo(field.id)).toEqual(field)
   store.installBattleSnapshot({ ...state(2), players: [{ ...player, marks: [side] }], marks: [field] })
   expect(store.getMarkInfo(side.id)).toEqual(side)

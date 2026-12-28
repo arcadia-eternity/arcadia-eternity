@@ -9,7 +9,7 @@
     stackable: true
     maxStacks: 2
     stackStrategy: max
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_siweikongjian
   effect:
     - effect_mark_prevent_owner_healing

@@ -37,6 +37,31 @@ it.each(['pet_caoyite', 'pet_shuiyite', 'pet_huoyite'])('%s 的元素三芒阵�
   expect(use(skill, owner, null)).toMatchObject({ power: 85, rage: 100, multihitResult: 3, landedHitCount: 3 })
 })
 
+it('菱水箭仅在水涛领域命中时解除自身弱化', () => {
+  const { owner, opponent, use } = petBattle(
+    'pet_shuiyite',
+    ['skill_shuizhilingyu', 'skill_yitelingyu', 'skill_lingshuijian'],
+    undefined,
+    undefined,
+    [],
+    [{ species: 'pet_kuqilu', skills: ['skill_shuaitui'] }],
+  )
+  const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 5000)
+  target.currentHp = target.stat.maxHp
+  use('skill_shuaitui', opponent)
+  expect(use('skill_lingshuijian')).toMatchObject({ element: 'Water', category: 'Special', power: 50 })
+  use('skill_shuizhilingyu')
+  expect(use('skill_lingshuijian').power).toBe(100)
+  expect(stacks(owner.activePet, 'stat_stage_spa_down')).toBe(1)
+  use('skill_yitelingyu')
+  use('skill_shuizhilingyu')
+  use('skill_lingshuijian', owner, false)
+  expect(stacks(owner.activePet, 'stat_stage_spa_down')).toBe(1)
+  expect(use('skill_lingshuijian').power).toBe(150)
+  expect(stacks(owner.activePet, 'stat_stage_spa_down')).toBeUndefined()
+})
+
 it('草目领域提升回复和减伤并使荆棘乱舞按实际扣血吸取体力', () => {
   const { battle, owner, opponent, use } = petBattle('pet_caoyite', [
     'skill_caozhilingyu',
@@ -45,6 +70,9 @@ it('草目领域提升回复和减伤并使荆棘乱舞按实际扣血吸取体�
   ])
   const pet = owner.activePet
   const target = opponent.activePet
+  target.attributeSystem.updateBaseValue('maxHp', 5000)
+  target.currentHp = target.stat.maxHp
+  expect(use('skill_jingjiluanwu')).toMatchObject({ element: 'Grass', category: 'Special', power: 50 })
   expect(strike(battle, target, pet, 100).hpLoss).toBe(90)
   use('skill_caozhilingyu')
   expect(strike(battle, target, pet, 100).hpLoss).toBe(80)
@@ -55,7 +83,7 @@ it('草目领域提升回复和减伤并使荆棘乱舞按实际扣血吸取体�
   use('skill_caozhilingyu')
   expect(strike(battle, target, pet, 100).hpLoss).toBe(70)
   target.currentHp = 50
-  expect(use('skill_jingjiluanwu').power).toBe(100)
+  expect(use('skill_jingjiluanwu').power).toBe(150)
   expect(pet.currentHp).toBe(44)
 })
 
@@ -68,6 +96,9 @@ it('火系领域每回合转移5或10怒气 只有火焰领域的穿梭清除强
     [],
     [{ species: 'pet_luni', skills: ['skill_jiasu'] }],
   )
+  opponent.activePet.attributeSystem.updateBaseValue('maxHp', 5000)
+  opponent.activePet.currentHp = opponent.activePet.stat.maxHp
+  expect(use('skill_huoyanchuansuo')).toMatchObject({ element: 'Fire', category: 'Physical', power: 50 })
   use('skill_jiasu', opponent)
   for (const amount of [5, 10]) {
     if (amount === 10) use('skill_yitelingyu')
@@ -77,7 +108,7 @@ it('火系领域每回合转移5或10怒气 只有火焰领域的穿梭清除强
     expect(owner.currentRage).toBe(40 + owner.activePet.stat.ragePerTurn + amount)
     expect(opponent.currentRage).toBe(40 + opponent.activePet.stat.ragePerTurn - amount)
     opponent.activePet.currentHp = opponent.activePet.stat.maxHp
-    expect(use('skill_huoyanchuansuo').power).toBe(100)
+    expect(use('skill_huoyanchuansuo').power).toBe(amount === 5 ? 100 : 150)
     expect(stacks(opponent.activePet, 'stat_stage_spe_up')).toBe(amount === 5 ? 1 : undefined)
   }
 })
@@ -134,7 +165,7 @@ it('drains once per turn and spends a nova only for the consuming attack', () =>
   expect(stacks(opponent.activePet, 'mark_shenzhixinxing')).toBeUndefined()
 })
 
-it('grants the correct dimensional shield, bleeds only on break and clears defense changes on exit', () => {
+it('retains the remaining dimensional shield across switches, suspends area defenses and bleeds only on break', () => {
   const reserve = { species: 'pet_luni', skills: ['skill_jiasu'] }
   const { battle, owner, opponent, use } = petBattle(
     'pet_teyite',
@@ -171,12 +202,15 @@ it('grants the correct dimensional shield, bleeds only on break and clears defen
   expect(foe.stat.def).toBe(defense - 80)
   use('skill_ciyuanpingzhang')
   expect(stacks(ally, 'mark_ciyuanpingzhang')).toBe(200)
+  strike(battle, foe, ally, 60)
+  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBe(140)
   const change = new SwitchPetContext(new TurnContext(battle), owner, owner.team[1]!)
   expect(battle.phaseManager.run(new SwitchPetPhase(change)).success).toBe(true)
   expect(foe.stat.def).toBe(defense)
   expect(ally.stat.spd).toBe(specialDefense)
   expect(stacks(ally, 'mark_tezhilingyu_advanced')).toBe(1)
-  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBeUndefined()
+  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBe(140)
+  expect(stacks(owner.activePet, 'mark_ciyuanpingzhang')).toBeUndefined()
   const swapOpponent = new SwitchPetContext(new TurnContext(battle), opponent, incoming)
   expect(battle.phaseManager.run(new SwitchPetPhase(swapOpponent)).success).toBe(true)
   expect(incoming.stat.def).toBe(reserveDefense)
@@ -185,6 +219,10 @@ it('grants the correct dimensional shield, bleeds only on break and clears defen
   expect(ally.stat.spd).toBe(specialDefense + 80)
   expect(foe.stat.def).toBe(defense)
   expect(incoming.stat.def).toBe(reserveDefense - 80)
+  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBe(140)
+  expect(strike(battle, incoming, ally, 140).hpLoss).toBe(0)
+  expect(stacks(ally, 'mark_ciyuanpingzhang')).toBeUndefined()
+  expect(stacks(incoming, 'mark_liuxie')).toBe(50)
 })
 
 it('超伊特接力伊特领域后可直接升级，对方超能斩也享受倍率并扣除领域威力', () => {

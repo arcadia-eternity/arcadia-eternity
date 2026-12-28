@@ -1,5 +1,14 @@
-import { conditions, contexts, defineEffects, EffectTrigger, ops, targets } from '@arcadia-eternity/battle/authoring'
+import {
+  conditions,
+  contexts,
+  defineEffects,
+  EffectTrigger,
+  ops,
+  targets,
+  values,
+} from '@arcadia-eternity/battle/authoring'
 import { effectGroup } from '@arcadia-eternity/battle/effect-loading'
+import { ownerPetValues } from '../attributes/pet-values'
 import { ruleConsumedSourceMark } from '../marks/mark-queries'
 import { nonStatusSkillUse } from '../skills/skill-queries'
 
@@ -21,6 +30,11 @@ export const officialDamageBenefitEffects = defineEffects({
     triggers: [EffectTrigger.OnConsumeStack],
     when: ruleConsumedSourceMark,
     apply: targets.ownerPet.apply(ops.reduceRage(targets.ownerPet.first().map(pet => Math.floor(pet.currentRage / 2)))),
+  },
+  effect_skill_drain_quarter_double_below_quarter_hp: {
+    triggers: [EffectTrigger.OnDamage],
+    when: conditions.selfUsesSkill,
+    apply: targets.ownerPet.apply(ops.lifesteal(values.choose(ownerPetValues.hpBelowFraction(4), 50, 25))),
   },
   effect_skill_heal_25_percent_damage_dealt: {
     triggers: [EffectTrigger.OnDamage],

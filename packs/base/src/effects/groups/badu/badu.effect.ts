@@ -105,7 +105,7 @@ export class BaduEffects {
         targets.ownerPet.apply(ops.addMark(lihunlinggui, { stack: 1 })),
       ),
       effect_mark_reflect_half_attack_hp_loss_max_284_drain_opponent_rage_10_and_consume: {
-        operations: ['dealDamage', { operation: 'reduceRage', target: 'opponentPlayer' }, 'removeMark'],
+        operations: ['dealDamage', 'reduceRage', 'removeMark'],
         triggers: [EffectTrigger.OnDamage],
         priority: 0,
         when: conditions.all(conditions.selfBeDamaged, physicalOrSpecialDamage),
@@ -113,7 +113,7 @@ export class BaduEffects {
           const reflected = ctx.read(reflectedDamage) ?? 0
           if (reflected > 0) {
             targets.damageOriginPet.apply(ops.dealDamage(reflected))(ctx)
-            targets.opponentPlayer.apply(ops.reduceRage(10))(ctx)
+            targets.damageOriginPet.apply(ops.reduceRage(10))(ctx)
           }
           targets.sourceMark.apply(ops.removeMark())(ctx)
         }) satisfies Action<EffectTrigger.OnDamage>,

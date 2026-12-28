@@ -5,6 +5,7 @@ import type { BattleStage } from './useBattleStage'
 import type { useBattleTimeline } from './useBattleTimeline'
 import type { useBattleCommands } from './useBattleCommands'
 import { BattleStatus as BattleStatusEnum, type BattleState } from '@arcadia-eternity/const'
+import { traceError } from '@/services/diagnostics'
 import { useBattlePreparation, withDeadline } from '@/composition/useBattlePreparation'
 import { useMusic } from '@/composition/music'
 import { useBattleStore } from '@/stores/battle'
@@ -93,7 +94,8 @@ export function useBattleStartup({
       // Hidden opponents are revealed after the player-ready handshake.
       if (activePet && !activePet.isUnknown && !sprite) throw new Error('首发精灵资源尚未初始化')
     }
-    const starters = sides.flatMap(({ sprite }) => {
+    const sprites = currentPlayer.value?.activePets ? [...stage.fighters.values()] : sides.map(({ sprite }) => sprite)
+    const starters = sprites.flatMap(sprite => {
       if (!sprite || (revealedOnly && preparedStarters.has(sprite.ready))) return []
       preparedStarters.add(sprite.ready)
       return [sprite.ready, sprite.movieReady]
@@ -269,7 +271,10 @@ export function useBattleStartup({
       }
       battleEntered.value = true
     } catch (cause) {
-      if (!battleDisposed) startupError.value = cause instanceof Error ? cause.message : '对战连接失败'
+      if (!battleDisposed) {
+        traceError('battle-start', cause)
+        startupError.value = cause instanceof Error ? cause.message : '对战连接失败'
+      }
     } finally {
       startupRunning = false
     }

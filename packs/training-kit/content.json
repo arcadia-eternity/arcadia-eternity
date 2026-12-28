@@ -1,0 +1,21 @@
+{
+  "data": {
+    "species": [
+      {
+        "id": "dummy",
+        "num": 1,
+        "element": "Normal",
+        "baseStats": { "hp": 500, "atk": 1, "spa": 1, "def": 100, "spd": 100, "spe": 1 },
+        "genderRatio": null,
+        "heightRange": [100, 101],
+        "weightRange": [50, 51],
+        "learnable_skills": [],
+        "ability": [],
+        "emblem": []
+      }
+    ],
+    "skills": [],
+    "marks": [],
+    "behaviors": []
+  }
+}

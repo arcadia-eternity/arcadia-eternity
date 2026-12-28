@@ -21,7 +21,7 @@
   config:
     durationClock: { kind: globalRound }
     duration: 5
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     maxStacks: 1
     persistent: false
@@ -30,7 +30,7 @@
 - id: mark_tanhuangbaozha
   config:
     duration: -1
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     transferOnSwitch: false
     maxStacks: 1
     persistent: true

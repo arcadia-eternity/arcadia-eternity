@@ -125,12 +125,12 @@ it('imports old eggs without changing storage and isolates incompatible slots', 
   expect(partial.save.campaign).toEqual(first.campaign)
   expect(() => readCheckpoint(content, store.owner, { ...broken, revision: content.revision })).toThrow()
   expect(() => readCheckpoint(content, { ...store.owner, account: 'other' }, first)).toThrow('Wrong save owner')
-  expect(() =>
-    readCheckpoint(content, store.owner, {
-      ...first,
-      campaign: { ...first.campaign, profile: { ...profile, serial: 0 } },
-    }),
-  ).toThrow()
+  const olderSerial = readCheckpoint(content, store.owner, {
+    ...first,
+    campaign: { ...first.campaign, profile: { ...profile, serial: 0 } },
+  })
+  expect(olderSerial.save.campaign.profile.eggs).toEqual(profile.eggs)
+  expect(() => restore(content, store.owner, olderSerial.save, 'audit')).toThrow()
   expect(await store.read()).toEqual(first)
   const updated = await commitCheckpoint(store, content, migrated.save, migrated.save.campaign)
   expect(updated.sequence).toBe(first.sequence + 1)
@@ -139,21 +139,24 @@ it('imports old eggs without changing storage and isolates incompatible slots', 
   )
 })
 
-it('keeps the target and remaining wins when a candy egg moves up a tier', async () => {
-  const store = toyLocalStore('alice', new IDBFactory())
-  const first = await commitCheckpoint(store, content, null, {
-    profile: newProfile('existing'),
-    attempts: 0,
-    run: null,
-  })
-  first.revision = 'old'
-  first.campaign.profile.serial = 1
-  first.campaign.profile.eggs.push({ serial: 0, source: 'candy', target: 'dilan', tier: 'common', remaining: 4 })
-  const { profile } = readCheckpoint(content, store.owner, first).save.campaign
-  expect(profile.eggs[0]).toMatchObject({ tier: 'rare', remaining: 4 })
-  expect(first.campaign.profile.eggs[0].tier).toBe('common')
-  expect(createHatchery(content).victory(profile, 4).hatched[0].family).toBe('dilan')
-})
+it.each(['candy', 'trainer'] as const)(
+  'keeps the target and remaining wins when a %s egg moves up a tier',
+  async source => {
+    const store = toyLocalStore('alice', new IDBFactory())
+    const first = await commitCheckpoint(store, content, null, {
+      profile: newProfile('existing'),
+      attempts: 0,
+      run: null,
+    })
+    first.revision = 'old'
+    first.campaign.profile.serial = 1
+    first.campaign.profile.eggs.push({ serial: 0, source, target: 'dilan', tier: 'common', remaining: 4 })
+    const { profile } = readCheckpoint(content, store.owner, first).save.campaign
+    expect(profile.eggs[0]).toMatchObject({ tier: 'rare', remaining: 4 })
+    expect(first.campaign.profile.eggs[0].tier).toBe('common')
+    expect(createHatchery(content).victory(profile, 4).hatched[0].family).toBe('dilan')
+  },
+)
 
 it('bounds Toy history, isolates owners and retains the pre-download and pre-rollback branches', async () => {
   const db = new IDBFactory()
@@ -166,7 +169,6 @@ it('bounds Toy history, isolates owners and retains the pre-download and pre-rol
       content,
       head,
       { ...campaign, attempts },
-      undefined,
       null,
       attempts === 2 ? 'download' : undefined,
     )
@@ -174,11 +176,11 @@ it('bounds Toy history, isolates owners and retains the pre-download and pre-rol
   const list = await toyHistory(content, 'alice', db)
   expect(list.map(v => v.save.sequence)).toEqual([9, 8, 7, 6, 5, 1])
   expect(await toyHistory(content, 'bob', db)).toEqual([])
-  const restored = await commitCheckpoint(store, content, head, list[5].save.campaign, undefined, null, 'rollback')
+  const restored = await commitCheckpoint(store, content, head, list[5].save.campaign, null, 'rollback')
   expect(restored.sequence).toBe(11)
   expect(restored.campaign.attempts).toBe(1)
   await expect(commitCheckpoint(store, content, head, campaign)).rejects.toThrow('Stale')
   expect((await toyHistory(content, 'alice', db))[0]).toMatchObject({ backup: 'rollback', save: head })
-  await commitCheckpoint(store, content, restored, head.campaign, undefined, null, 'merge')
+  await commitCheckpoint(store, content, restored, head.campaign, null, 'merge')
   expect((await toyHistory(content, 'alice', db))[0]).toMatchObject({ backup: 'merge', save: restored })
 })

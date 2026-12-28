@@ -36,7 +36,16 @@ export function initializeOwnerRelations(source: { owner: unknown }): void {
 
 export function initializePetRelations(pet: Pet): void {
   initializeOwnerRelations(pet)
+  if (collections.has(pet)) return
   initializeMarkCollection(pet)
+  // Invalidate live modifiers from both marks and skills when a pair leaves or returns.
+  const frozen = new Signal(pet.frozenBy)
+  Object.defineProperty(pet, 'frozenBy', {
+    enumerable: true,
+    configurable: true,
+    get: () => frozen.value,
+    set: (id: Pet['frozenBy']) => frozen.next(id),
+  })
 }
 
 function initializeMarkCollection(holder: Pet | Player): void {

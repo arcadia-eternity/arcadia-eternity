@@ -1176,26 +1176,10 @@ it.each([petSource, playerSource])(
       kind: clock.kind,
       actorId: a.id,
     })
-    if (clock.kind === 'petAction') {
-      const run = (battle: Battle) => {
-        const messages = listen(battle)
-        advanceDeferredTurn(battle, 'switch')
-        expect(messages.filter(message => message.type === BattleMessageType.Damage)).toHaveLength(1)
-        expect(battle.marks).toHaveLength(0)
-        return messages
-      }
-      const expected = run(restored)
-      await restored.cleanup()
-      const legacy = structuredClone(saved)
-      const legacyBinding = legacy.nodes.find(
-        (node: { fields: Record<string, unknown> }) => node.fields.kind === clock.kind && node.fields.actorId,
-      )
-      legacyBinding.fields.actorId = a.activePet.id
-      const migrated = restoreBattle(legacy, catalog)
-      battles.push(migrated)
-      expect(migrated.marks[0]?.actionClock).toEqual({ kind: clock.kind, actorId: a.id })
-      expect(run(migrated)).toEqual(expected)
-    }
+    const messages = listen(restored)
+    advanceDeferredTurn(restored, 'switch')
+    expect(messages.filter(message => message.type === BattleMessageType.Damage)).toHaveLength(1)
+    expect(restored.marks).toHaveLength(0)
   },
 )
 

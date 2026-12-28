@@ -162,11 +162,15 @@ tiers:
     - pet_huoyuansu # 火元素
     - pet_caoyuansu # 草元素
     - pet_youming # 幽冥、翅翼幽冥、幻翼幽冥
+    - pet_yida # 伊达、伊鲁达
     - pet_ailisi # 爱丽斯
     - pet_tete # 特特、特米、特米提
     - pet_fanni # 梵尼、梵尔尼
     - pet_fenni # 芬尼、芬尼斯、芬尼斯蒂
     - pet_salaier # 撒莱尔
+    - { starter: phantom-knights-community:pet_jufeng, requiresCollection: true } # 飓风、狮尾飓风、幻影飓风
+    - { starter: phantom-knights-community:pet_zhouyu, requiresCollection: true } # 骤雨、鲨颚骤雨、幻齿骤雨
+    - { starter: phantom-knights-community:pet_leidian, requiresCollection: true } # 雷电、利角雷电、幻蹄雷电
     - { starter: pet_ailu, requiresCollection: true } # 埃鲁、埃鲁达克
     - { starter: pet_aixi, requiresCollection: true } # 艾希、艾丽希斯
     - { starter: pet_linna, requiresCollection: true } # 琳娜、卡特琳娜

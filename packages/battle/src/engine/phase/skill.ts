@@ -1,3 +1,4 @@
+import { completeFusion } from '../fusion'
 import { changeRage } from './rage'
 import { addMark } from './AddMarkPhase'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ import {
   BattleMessageType,
   DamageType,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   type DamageOrigin,
   type Element,
   IgnoreStageStrategy,
@@ -18,7 +19,8 @@ import type { Battle } from '../battle'
 import type { SkillInstance } from '../skill'
 import type { Pet } from '../pet'
 import { ContextPhase } from './base'
-import { DamagePhase } from './damage'
+import { DamagePhase, promoteSurvivors } from './damage'
+import { PhaseType } from '../config'
 import {
   AddMarkContext,
   DamageContext,
@@ -33,11 +35,14 @@ import { requireBattleInteger } from '../numericDomain'
 import { startsNextRound } from '../markClock'
 
 export class SkillPhase extends ContextPhase<UseSkillContext> {
+  override readonly phaseType = PhaseType.Skill
+
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
+    if (context.pet.frozenBy) return
     context.skill.appeared = true
 
     battle.applyEffects(context, EffectTrigger.OnSkillAttempt)
@@ -46,6 +51,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
     // Check if skill can be used
     if (context.pet.currentHp <= 0 || !context.pet.isAlive || !context.available || !context.actualTarget) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -57,13 +63,24 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     // Check rage requirement
     const rage = context.triggered?.freeRage ? 0 : settleMagnitude(context.rage, 'skill rage cost')
     context.rage = rage
-    if (context.origin.currentRage < rage) {
+    if (context.pet.currentRage < rage) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
         reason: 'no_rage',
       })
       return
+    }
+
+    // Like FightTurnResultParser.updateMainPosition, promote both combatants.
+    // This changes presentation and the next target, never the underlying rage slots.
+    if (context.origin.doubles && context.pet.isActive()) {
+      const defender = context.actualTarget
+      if (defender.owner?.doubles && defender.owner !== context.origin && defender.isActive()) {
+        defender.owner.activePet = defender
+      }
+      context.origin.activePet = context.pet
     }
 
     // Emit skill use message
@@ -80,7 +97,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     context.landedHitCount = 0
     try {
       // Consume rage
-      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.origin, 'skill', 'reduce', rage))
+      if (!context.triggered?.freeRage) changeRage(new RageContext(context, context.pet, 'skill', 'reduce', rage))
 
       // Apply after skill check effects
       battle.applyEffects(context, EffectTrigger.AfterUseSkillCheck)
@@ -148,7 +165,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
       // Hit reward rage for non-status moves
       if (context.category !== Category.Status && landedHit) {
-        changeRage(new RageContext(context, context.origin, 'skillHit', 'add', 15))
+        changeRage(new RageContext(context, context.pet, 'skillHit', 'add', 15))
       }
     } finally {
       battle.phaseManager.run(new MarkCleanupPhase(battle, context.parent as TurnContext))
@@ -159,11 +176,17 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         totalHpLoss: hits.reduce((total, hit) => requireBattleInteger(total + hit.hpLoss, 'Total skill HP loss', 0), 0),
       })
       battle.applyEffects(context, EffectTrigger.SkillUseEnd)
+      promoteSurvivors(battle)
 
       battle.emitMessage(BattleMessageType.SkillUseEnd, {
         user: context.pet.id,
         landedHitCount: context.landedHitCount,
       })
+    }
+
+    if (context.pendingFusion) {
+      completeFusion(context.pendingFusion)
+      delete context.pendingFusion
     }
 
     // Each cast has its own message group; all follow-ups share the original action window.
@@ -201,13 +224,15 @@ export function calculateSkillDamage(battle: Battle, attacker: Pet, target: Pet,
   const typeMultiplier = Math.max(
     finiteMagnitude(formula.minimumTypeMultiplier ?? 0, 'minimum type multiplier'),
     finiteMagnitude(
-      elementMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target.element),
+      matchupMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target),
       'type multiplier',
     ),
   )
   const power = settleMagnitude(formula.power, 'skill power')
   const base = Math.floor(finiteMagnitude((((2 * target.level) / 5 + 2) * power * ratio) / 50 + 2, 'base skill damage'))
-  const stab = attacker.element === formula.element ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier') : 1
+  const stab = attacker.elements.includes(formula.element)
+    ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier')
+    : 1
   const critical = formula.crit ? finiteMagnitude(formula.critMultiplier, 'critical damage multiplier') : 1
   return {
     damageType,

@@ -1,6 +1,7 @@
 import { checkpointFor, readCheckpoint, type Checkpoint, type SaveStore } from './save'
 import type { ExpeditionContent } from './content'
 import { standardCampaign } from './standard/departure'
+export { nectarDurations, nectarNames, wildDoubleChance, type Nectar } from './run/nectar'
 
 /** Lamp web and desktop only. Never use a player label or email as the account key. */
 export function lampLocalStore(account: string, factory: IDBFactory = indexedDB): SaveStore {
@@ -145,7 +146,7 @@ export async function migrateToyGuest(
             guest.owner.account !== toyGuest
           )
             throw Error('Stale expedition save')
-          next = checkpointFor(content, owner, current.sequence + 1, prior.campaign, prior.battle, prior.parked)
+          next = checkpointFor(content, owner, current.sequence + 1, prior.campaign, prior.parked)
           const reset = checkpointFor(content, source, prior.sequence + 1, standardCampaign(content, freshSeed))
           store.put(next, owner.account)
           store.put(reset, toyGuest)

@@ -25,7 +25,6 @@ const voidMarks = targets.skillTargetMarks.byMarkId('mark_lingnengxukong').where
 const owner = targets.ownerPet
 const target = targets.skillTarget
 const focus = activeOwnerMarks('mark_jinnian')
-const hitCounts = [1, 2, 3, 4] as const
 
 @effectGroup({ id: 'psychic-void' })
 export class PsychicVoid {
@@ -90,17 +89,6 @@ export class PsychicVoid {
           contexts.skillUse.apply(ops.addCritRate(count * 15))(ctx)
         }),
         operations: ['addCritRate'],
-      },
-      effect_skill_add_hit_per_target_boost_max_4: {
-        ...afterSkillCheck(ctx => {
-          const layers =
-            ctx.parent.actualTarget?.marks.reduce(
-              (sum, m) => sum + (m.isActive && !m.isSuppressed && /^stat_stage_.*_up$/.test(m.baseId) ? m.stack : 0),
-              0,
-            ) ?? 0
-          contexts.skillUse.apply(ops.setMultihit(hitCounts[Math.min(3, layers)]!))(ctx)
-        }),
-        operations: ['setMultihit'],
       },
       effect_skill_confuse_target_15_percent: chanceToMarkOnHit(target, mark('mark_hunluan'), 15),
       effect_skill_add_mark_self_nianzhou: markOnHit(owner, mark('mark_nianzhou')),

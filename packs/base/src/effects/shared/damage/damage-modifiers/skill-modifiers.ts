@@ -4,6 +4,7 @@ import {
   defineEffects,
   EffectTrigger,
   numberParam,
+  targets,
   values,
 } from '@arcadia-eternity/battle/authoring'
 import { airStacks } from '../../../groups/anke/air'
@@ -17,6 +18,12 @@ import { skillDamageBonus } from '../damage-conditions'
 
 export function buildSkillModifiers() {
   return defineEffects({
+    effect_skill_add_self_current_hp_34_percent_damage_up_to_190: skillDamageBonus(
+      ownerPetValues.hp.map(hp => Math.min(190, Math.floor((hp * 34) / 100))),
+    ),
+    effect_skill_add_fixed_damage_30_per_living_ally_max_150: skillDamageBonus(
+      targets.selfPlayer.select(player => Math.min(150, player.team.filter(pet => pet.isAlive).length * 30)).first(),
+    ),
     effect_skill_add_self_current_hp_16_percent_damage: skillDamageBonus(
       ownerPetValues.hp.map(hp => Math.floor((hp * 16) / 100)),
     ),

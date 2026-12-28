@@ -65,6 +65,7 @@ interface LocalEnvironmentOptions {
     },
   ) => Promise<{ document: EnvironmentDocument; directory: string; integrity?: string }>
   resolvePackageChange: typeof resolveEnvironmentPackageChange
+  parsePackageSources: (value: unknown) => WorkshopPackageSources
   baseRules?: (workspace: ContentWorkspace) => Promise<EnvironmentDocument['rules'] | undefined>
   openBuiltin?: () => Promise<BuiltinEnvironment | undefined>
 }
@@ -123,7 +124,7 @@ type LocalEnvironmentRequest =
   | { action: 'snapshot' | 'clear-completed' }
   | ({ action: 'select' | 'export-preview' } & InstallationTarget)
   | ({ action: 'export'; mode?: EnvironmentExportMode } & InstallationTarget)
-  | (EnvironmentPackageChange & { allowDownload?: boolean; selectedPackage?: ApplyOptions['selectedPackage'] })
+  | (EnvironmentPackageChange & Pick<ApplyOptions, 'allowDownload' | 'selectedPackage' | 'packageSources'>)
   | ({ action: 'apply'; document: EnvironmentDocument } & ApplyOptions)
   | { action: 'delete-draft'; environmentId: string; expectedRevision: string }
   | { action: 'clear-installation'; installationId: string }
@@ -186,6 +187,7 @@ export class LocalEnvironments {
   declare readonly validate: LocalEnvironmentOptions['validate']
   declare readonly acquireRecipe: LocalEnvironmentOptions['acquireRecipe']
   declare readonly resolvePackageChange: LocalEnvironmentOptions['resolvePackageChange']
+  declare readonly parsePackageSources: LocalEnvironmentOptions['parsePackageSources']
 
   constructor({
     openWorkspace,
@@ -193,6 +195,7 @@ export class LocalEnvironments {
     validate,
     acquireRecipe,
     resolvePackageChange,
+    parsePackageSources,
     baseRules,
     openBuiltin,
   }: LocalEnvironmentOptions) {
@@ -203,6 +206,7 @@ export class LocalEnvironments {
     this.validate = validate
     this.acquireRecipe = acquireRecipe
     this.resolvePackageChange = resolvePackageChange
+    this.parsePackageSources = parsePackageSources
   }
   ready() {
     if (this.#closed) throw fail('WORKSPACE_CLOSED', '环境库已关闭')
@@ -917,6 +921,7 @@ export class LocalEnvironments {
               'source',
               'allowDownload',
               'selectedPackage',
+              'packageSources',
             ]
           : ['action', 'environmentId', 'expectedRevision', 'name', 'cascade', 'allowDownload']
         if (Object.keys(input).some(key => !allowed.includes(key))) throw fail('INVALID_REQUEST')
@@ -927,6 +932,7 @@ export class LocalEnvironments {
           ...change,
           allowDownload: input.allowDownload,
           selectedPackage: input.selectedPackage,
+          packageSources: input.packageSources,
         })
       }
       case 'apply': {
@@ -940,8 +946,10 @@ export class LocalEnvironments {
         )
           throw fail('INVALID_REQUEST')
         const document = structuredClone(input.document)
+        const packageSources =
+          input.packageSources === undefined ? undefined : this.parsePackageSources(input.packageSources)
         return this.start('environment.apply', (signal, onProgress) =>
-          this.#apply(workspace, document, input, signal, onProgress),
+          this.#apply(workspace, document, { ...input, packageSources }, signal, onProgress),
         )
       }
       case 'delete-draft':

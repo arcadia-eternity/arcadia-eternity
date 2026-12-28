@@ -4,8 +4,9 @@ import {
   acquireBrowserEnvironment,
   isExternalBrowserEnvironment,
   listBrowserEnvironments,
+  listBrowserPackages,
 } from './browserWorkshopLibrary'
-import type { ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
+import type { ContentPackageSummary, ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 import { localMediaScope, registerMediaEnvironment } from './mediaLoader'
 import { getDesktopApi } from '@/utils/env'
 import { validateEnvironmentContent } from './serverContentValidation'
@@ -24,10 +25,42 @@ export async function listPlayableBrowserEnvironments() {
   }
 }
 
+export async function listBattlePackages() {
+  const api = getDesktopApi()
+  const library = api ? ((await api.listContentPackages?.())?.packages ?? []) : await listBrowserPackages()
+  return library
+    .filter(entry => !entry.bundled && !entry.error && entry.name !== '@arcadia-eternity/data-pack-base')
+    .map(({ id, title, name, version }) => ({ id, label: (title || name) + ' · ' + version }))
+}
+
 /** A captured local selection. Each consumer owns its own resource lifetime. */
-export async function acquireLocalContent(environmentId?: string) {
+export async function acquireLocalContent(
+  environmentId?: string,
+  packages: string[] = [],
+  signal = new AbortController().signal,
+) {
   const api = getDesktopApi()
   if (!api) {
+    if (packages.length) {
+      if (!environmentId) throw Error('请先选择本地环境')
+      const { acquireBrowserBattlePackages } = await import('@/features/workshop/browserPackageLibrary')
+      return acquireBrowserBattlePackages(
+        environmentId.startsWith('workshop:') ? environmentId : 'workshop:' + environmentId,
+        packages,
+        signal,
+        async names => {
+          const { ElMessageBox } = await import('element-plus')
+          signal.throwIfAborted()
+          return ElMessageBox.confirm('允许本场对战运行以下内容包的效果？' + names.join('、'), '附加内容包', {
+            confirmButtonText: '允许',
+            cancelButtonText: '取消',
+          }).then(
+            () => true,
+            () => false,
+          )
+        },
+      )
+    }
     if (environmentId)
       return acquireBrowserEnvironment(
         environmentId.startsWith('workshop:') ? environmentId : 'workshop:' + environmentId,
@@ -38,7 +71,9 @@ export async function acquireLocalContent(environmentId?: string) {
     return acquireBrowserEnvironment(defaultId)
   }
   if (!api.prepareLocalContent || !api.releaseLocalContent) throw new Error('本地内容服务不可用，请重启客户端')
-  const result = await api.prepareLocalContent(environmentId)
+  const result = packages.length
+    ? await api.prepareLocalContent(environmentId, packages)
+    : await api.prepareLocalContent(environmentId)
   let runtime: ReturnType<NonNullable<typeof api.readLocalRuntime>> | undefined
   let releaseSkins: (() => void) | undefined
   let releaseMedia: (() => void) | undefined
@@ -95,6 +130,10 @@ export async function acquireLocalContent(environmentId?: string) {
     await release()
     throw error
   }
+}
+
+export type LocalBattleContent = Omit<NonNullable<Awaited<ReturnType<typeof acquireLocalContent>>>, 'packages'> & {
+  packages?: readonly ContentPackageSummary[]
 }
 
 /** Only the local lease owns the skin URLs. The portable bundle stays independent of them. */

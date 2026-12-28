@@ -13,25 +13,29 @@ import {
   pulls,
   resolveRoll,
   rotatedTarget,
+  trainerEggDenominator,
   voucher,
   type Tier,
   type Egg,
 } from './eggs'
 import { collect, type Profile, type Acquisition } from './profile'
 import type { ExpeditionContent, Family } from '../content'
+import { initialFamilies } from '../standard/departure'
+import type { Encounter } from '../run/state'
 
 function pick<T>(rng: GameRng, values: readonly T[]) {
   if (!values.length) throw Error('Empty pool')
   return values[rng.nextInt(0, values.length - 1)]
 }
 
-function weighted(rng: GameRng, pool: readonly Family[]) {
+function weighted(rng: GameRng, pool: readonly Family[], content: ExpeditionContent) {
+  const weight = (f: Family) => f.egg!.weight * Math.round(Math.sqrt(content.branchForms(f.id)?.length ?? 1))
   let n: number = rng.nextInt(
     1,
-    pool.reduce((total, f) => total + f.egg!.weight, 0),
+    pool.reduce((total, f) => total + weight(f), 0),
   )
   for (const f of pool) {
-    n -= f.egg!.weight
+    n -= weight(f)
     if (n <= 0) return f
   }
   throw Error('Empty egg pool')
@@ -83,6 +87,32 @@ export function createHatchery(content: ExpeditionContent) {
     { canExecute: (p, _m, v) => p.tickets[v] > 0 && p.eggs.length + pulls[v] <= capacity },
   )
 
+  function targetedEgg(p: Profile, target: string, source: 'candy' | 'trainer'): Profile {
+    const tier = content.family(target).egg!.tier
+    return {
+      ...p,
+      serial: p.serial + 1,
+      eggs: [...p.eggs, { serial: p.serial, source, tier, remaining: hatchWins[tier], target }],
+    }
+  }
+
+  function trainerDrop(p: Profile, encounter: Encounter, battle: string): Profile {
+    if (!encounter.trainer || p.eggs.length >= capacity) return p
+    const target = initialFamilies.find(id => encounter.enemies.some(m => content.forSpecies(m.species)?.id === id))
+    if (!target) return p
+    const offer = content.family(target).egg
+    if (!offer || (offer.requiresCollection && !p.collection[target])) return p
+    // Novices share a name across regions. Track the guarantee by partner line across runs.
+    const marker = 'trainer-egg/' + target
+    const repeat = p.defeated.includes(marker)
+    if (repeat) {
+      const rng = new GameRng(JSON.stringify(['trainer-egg', battle, target]))
+      if (rng.nextInt(1, trainerEggDenominator) !== 1) return p
+    }
+    const rewarded = targetedEgg(p, target, 'trainer')
+    return repeat ? rewarded : { ...rewarded, defeated: [...p.defeated, marker] }
+  }
+
   const exchange = defineAction(
     'eggs.exchange',
     z.tuple([id]),
@@ -90,13 +120,8 @@ export function createHatchery(content: ExpeditionContent) {
       const offer = content.family(family).egg!
       const entry = p.collection[family]
       return {
-        ...p,
-        serial: p.serial + 1,
+        ...targetedEgg(p, family, 'candy'),
         collection: { ...p.collection, [family]: { ...entry, candy: entry.candy - offer.candy } },
-        eggs: [
-          ...p.eggs,
-          { serial: p.serial, source: 'candy', tier: offer.tier, remaining: hatchWins[offer.tier], target: family },
-        ],
       }
     },
     {
@@ -113,7 +138,7 @@ export function createHatchery(content: ExpeditionContent) {
     const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
-    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool)
+    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
     if (f.egg?.tier !== t) throw Error('Egg target outside pool')
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
@@ -126,9 +151,13 @@ export function createHatchery(content: ExpeditionContent) {
       }
     }
     const denom = moveDenominator[e.source === 'legendary' ? 'normal' : 'boosted'][t]
-    const rare = f.rare.filter(k => !content.trial(k)?.exclusive)
-    const hidden =
-      rare.length && rng.nextInt(1, denom) === 1 ? rare : f.common.filter(k => !content.trial(k)?.exclusive)
+    // Roll the branch before rarity so a rare move on one form cannot bias the family.
+    const branches = content.branchForms(f.id)
+    const form = branches && pick(rng, branches)
+    const eligibleMove = (k: string) => !content.trial(k)?.exclusive && (!form || content.canInherit(form, k))
+    const rare = f.rare.filter(eligibleMove)
+    const common = f.common.filter(eligibleMove)
+    const hidden = rare.length && (!common.length || rng.nextInt(1, denom) === 1) ? rare : common
     const pet: Acquisition = {
       family: f.id,
       ivs,
@@ -156,5 +185,5 @@ export function createHatchery(content: ExpeditionContent) {
     }
     return { profile, hatched }
   }
-  return { banner, draw, exchange, victory }
+  return { banner, draw, exchange, trainerDrop, victory }
 }

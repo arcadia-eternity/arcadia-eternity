@@ -80,6 +80,17 @@ it('does not infer fast internet from desktop application files', () => {
   expect(mediaBudget()?.fast).toBe(false)
 })
 
+it('does not open the personal team library in an isolated author preview', () => {
+  vi.stubGlobal('arcadiaAuthorPreview', { teams: {} })
+  const pinia = createPinia()
+  const app = shallowMount({ render: () => null }, { global: { plugins: [pinia, [installMediaPreload, pinia]] } })
+  try {
+    expect(pinia.state.value).not.toHaveProperty(usePetStorageStore.$id)
+  } finally {
+    app.unmount()
+  }
+})
+
 it('warms only selected local teams while offline or saving data and yields between disk reads', async () => {
   vi.useFakeTimers()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ schemaVersion: 1, backendOrigin: location.origin })))

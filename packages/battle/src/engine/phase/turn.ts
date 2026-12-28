@@ -10,9 +10,11 @@ import { withMarkAction } from '../markClock'
 import type { Battle } from '../battle'
 import { requireBattleInteger } from '../numericDomain'
 import type { Player } from '../player'
+import type { Pet } from '../pet'
 
 interface ScheduledWindow {
   player: Player
+  pet: Pet
   phase: ReturnType<typeof prepareAction>
 }
 
@@ -60,17 +62,26 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
   // Process player selections and create phases for queuing
   const scheduled: ScheduledWindow[] = []
 
-  for (const selection of [battle.playerA.selection, battle.playerB.selection]) {
-    if (battle.victor) break
-    const player = battle.getPlayerByID(selection.player)
-
-    if (selection.type === 'surrender') {
-      battle.abandonPlayer(selection.player)
-      return
+  for (const player of [battle.playerA, battle.playerB]) {
+    const first = player.doubles?.firstSelection
+    const choices = first ? [first, player.selection] : [player.selection]
+    const pets = player.activePets
+    // A team action consumes the rear pet's window too. Tick its action clocks as
+    // for an ordinary wait without recording a second input or preparing a second phase.
+    if (player.selection?.type === 'action' && pets.length === 2)
+      choices.push({ type: 'do-nothing', player: player.id, actor: pets[1].id })
+    if (choices.length !== pets.length) throw new Error('Expected one choice per active pet')
+    for (const [index, pet] of pets.entries()) {
+      if (battle.victor) break
+      const selection = choices[index]!
+      if (selection.type === 'surrender') {
+        battle.abandonPlayer(selection.player)
+        return
+      }
+      const phase = prepareAction(context, player, pet, selection)
+      if (phase?.event instanceof UseSkillContext) battle.applyEffects(phase.event, EffectTrigger.BeforeSort)
+      scheduled.push({ player, pet, phase })
     }
-    const phase = prepareAction(context, player, selection)
-    if (phase?.event instanceof UseSkillContext) battle.applyEffects(phase.event, EffectTrigger.BeforeSort)
-    scheduled.push({ player, phase })
   }
 
   scheduled.sort(compareActions)
@@ -85,9 +96,28 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     battle.applyEffects(context, EffectTrigger.TurnStart)
 
     // Execute all phases in sorted order
-    for (const { player, phase } of scheduled) {
+    const acted = battle.format === 'doubles' ? new Set<Player>() : undefined
+    for (const { player, pet, phase } of scheduled) {
       if (battle.victor) return
-      withMarkAction(battle, { pet: player.activePet, playerId: player.id }, boundary => {
+      // Turn-start effects may have replaced the actor after the schedule was built.
+      if (context.fusionParticipants?.has(pet) || !player.team.includes(pet)) {
+        if (phase) context.contextQueue.pop()
+        continue
+      }
+      if (player.doubles) {
+        // A side with living reserves still gets a turn boundary before the replacement prompt.
+        if (!battle.playerA.activePet.isAlive || !battle.playerB.activePet.isAlive) {
+          context.contextQueue.length = 0
+          break
+        }
+        if (!pet.isActive()) {
+          if (phase) context.contextQueue.pop()
+          continue
+        }
+      }
+      const playerId = acted?.has(player) ? undefined : player.id
+      acted?.add(player)
+      withMarkAction(battle, { pet: player.doubles ? pet : player.activePet, playerId }, boundary => {
         if (phase) {
           context.contextQueue.pop()
           if (phase.event instanceof RegisteredActionContext) context.appledContexts.push(phase.event)
@@ -101,10 +131,12 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
 
     // Apply TurnEnd effects before adding rage (correct timing)
     if (battle.victor) return
+    if (acted && [battle.playerA, battle.playerB].some(side => !side.team.some(member => member.isAlive))) return
     battle.applyEffects(context, EffectTrigger.TurnEnd)
     if (battle.victor) return
-    addTurnRage(context, battle) // Add rage at turn end
-    updateTurnMark(context, battle)
+    // Doubles grants turn rage after the end-of-round lineup is settled.
+    if (battle.format !== 'doubles') addTurnRage(context)
+    updateTurnMark(context, 'turnEnd')
     battle.phaseManager.run(new MarkCleanupPhase(battle, context))
   } finally {
     battle.emitMessage(
@@ -118,46 +150,52 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
 }
 
 /**
- * Add rage to all players at turn end
+ * Grant the per-turn gain to each active fighter at the format’s turn boundary.
  */
-function addTurnRage(context: TurnContext, battle: Battle): void {
+export function addTurnRage(context: TurnContext): void {
+  const battle = context.battle
   for (const player of [battle.playerA, battle.playerB]) {
     if (battle.victor) return
-    changeRage(new RageContext(context, player, 'turn', 'add', player.activePet.stat.ragePerTurn))
+    for (const pet of player.activePets) {
+      changeRage(new RageContext(context, pet, 'turn', 'add', pet.stat.ragePerTurn))
+    }
+  }
+  if (battle.format === 'doubles') {
+    updateTurnMark(context, 'turnRage')
+    battle.phaseManager.run(new MarkCleanupPhase(battle, context))
   }
 }
 
-/**
- * Update turn-based marks using MarkUpdatePhase
- */
-function updateTurnMark(context: TurnContext, battle: Battle): void {
-  // Collect all marks that need updating
+function updateTurnMark(context: TurnContext, boundary: 'turnEnd' | 'turnRage'): void {
+  const battle = context.battle
+  // In doubles, replacements happen between turn end and the next rage grant.
+  // Count rage-based durations on the lineup that actually received the grant.
   const allMarks = [
     ...battle.marks, // Battle-level marks (weather, etc.)
     ...battle.playerA.marks,
     ...battle.playerB.marks,
-    ...battle.playerA.activePet.marks,
-    ...battle.playerB.activePet.marks,
+    ...battle.playerA.activePets.flatMap(pet => pet.marks),
+    ...battle.playerB.activePets.flatMap(pet => pet.marks),
   ]
 
   // Update each mark using MarkUpdatePhase
   for (const mark of allMarks) {
     if (battle.victor) return
-    if (mark.isActive && !mark.actionClock) {
-      battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
-    }
+    if (!mark.isActive || mark.actionClock) continue
+    const tick = battle.format === 'doubles' && mark.tags.includes('duration:turn-rage') ? 'turnRage' : 'turnEnd'
+    if (tick === boundary) battle.phaseManager.run(new MarkUpdatePhase(battle, context, mark))
   }
 }
 
 /** Build the turn schedule only after both choices have been committed or restored. */
-function prepareAction(turn: TurnContext, player: Player, choice: PlayerSelection) {
+function prepareAction(turn: TurnContext, player: Player, pet: Pet, choice: PlayerSelection) {
   switch (choice.type) {
     case 'use-skill': {
       const skill = turn.battle.getSkillByID(choice.skill)
-      return new SkillPhase(new UseSkillContext(turn, player, player.activePet, skill.target, skill))
+      return new SkillPhase(new UseSkillContext(turn, player, pet, skill.target, skill))
     }
     case 'switch-pet':
-      return new SwitchPetPhase(new SwitchPetContext(turn, player, turn.battle.getPetByID(choice.pet)))
+      return new SwitchPetPhase(new SwitchPetContext(turn, player, turn.battle.getPetByID(choice.pet), pet))
     case 'action': {
       const definition = player.turnActions?.get(choice.action)
       if (!definition) throw new Error('Unknown turn action')
@@ -192,7 +230,7 @@ function compareActions(a: ScheduledWindow, b: ScheduledWindow): number {
   const priorityA = first?.priority ?? 0
   const priorityB = second?.priority ?? 0
   if (priorityA !== priorityB) return priorityA > priorityB ? -1 : 1
-  return (second?.pet ?? b.player.activePet).actualStat.spe - (first?.pet ?? a.player.activePet).actualStat.spe
+  return (second?.pet ?? b.pet).actualStat.spe - (first?.pet ?? a.pet).actualStat.spe
 }
 
 function nextTurn(battle: Battle): number {

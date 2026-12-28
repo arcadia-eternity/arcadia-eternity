@@ -17,6 +17,7 @@
     maxStacks: 1
     persistent: false
   effect:
+    - effect_mark_keep_on_switch_if_applied_for_multiple_turns
     - effect_mark_amplify_outgoing_skill_damage_100_percent
     - effect_mark_amplify_incoming_skill_damage_50_percent
     - effect_mark_remove_self_lanbo_when_baozou_ends

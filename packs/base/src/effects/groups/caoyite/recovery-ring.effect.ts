@@ -1,5 +1,6 @@
 import {
   conditions,
+  contexts,
   defineEffects,
   defineEffectState,
   EffectTrigger,
@@ -37,9 +38,14 @@ export class RecoveryRing {
         targets.ownerPet,
         requireMark(marks, 'mark_maoshengzhihuan'),
       ),
-      effect_mark_heal_50_on_attack_hit: {
+      effect_mark_heal_50_on_first_attack_hit: {
         triggers: [EffectTrigger.OnDamage],
-        when: incomingAttack,
+        when: conditions.all(
+          incomingAttack,
+          contexts.skillUse.condition((_, casts) =>
+            casts.some(cast => cast.multihitResult === 1 || cast.landedHitCount === 1),
+          ),
+        ),
         apply: recover,
       },
       effect_mark_reduce_incoming_attack_damage_20: {

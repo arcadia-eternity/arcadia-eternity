@@ -19,7 +19,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
 - id: mark_mohuankongjian
   effect:
     - effect_mark_double_non_climax_attack_power
@@ -29,7 +29,7 @@
     stackable: true
     stackStrategy: refresh
     destroyable: true
-    keepOnSwitchOut: false
+    keepOnSwitchOut: true
     duration: 5
     durationClock:
       kind: globalRound

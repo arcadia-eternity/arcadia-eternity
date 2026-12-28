@@ -110,19 +110,19 @@ export const generatedInstantLiteralEffects = defineEffects({
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.reduceRage(15)),
+    apply: targets.skillTarget.apply(ops.reduceRage(15)),
   },
   effect_skill_reduce_opponent_rage_20: {
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.reduceRage(20)),
+    apply: targets.skillTarget.apply(ops.reduceRage(20)),
   },
   effect_skill_reduce_opponent_rage_5: {
     triggers: [EffectTrigger.OnHit],
     priority: 0,
     when: selfUsesSkill,
-    apply: targets.opponentActive.apply(ops.reduceRage(5)),
+    apply: targets.skillTarget.apply(ops.reduceRage(5)),
   },
 })
 

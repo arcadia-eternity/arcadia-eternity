@@ -21,7 +21,12 @@
             <h1 class="text-2xl font-bold text-gray-800">{{ getSpeciesName() }}</h1>
             <span class="text-sm text-gray-500">#{{ String(species.num).padStart(3, '0') }}</span>
             <span class="ml-auto inline-flex items-center gap-1 text-gray-600">
-              <ElementIcon :element="species.element" class="size-6" />
+              <ElementIcon
+                v-for="kind in effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements)"
+                :key="kind"
+                :element="kind"
+                class="size-6"
+              />
               {{ getElementName() }}
             </span>
           </div>
@@ -212,6 +217,7 @@
 </template>
 
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
 import DexBackLink from './DexBackLink.vue'
 import ContentDescription from '@/components/ContentDescription'
 import { gameplayName } from '@/i18n/environment'
@@ -283,8 +289,11 @@ const skillGroups = computed(() => {
 })
 
 function getElementName(): string {
-  const element = species.value?.element
-  return element ? gameplayName('element', element, gameDataStore.getElement(element)?.name) : ''
+  return species.value
+    ? effectiveElements(species.value, gameDataStore.rules?.mechanics?.dualElements)
+        .map(element => gameplayName('element', element, gameDataStore.getElement(element)?.name))
+        .join(' / ')
+    : ''
 }
 
 function getStatName(stat: string): string {

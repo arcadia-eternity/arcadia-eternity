@@ -13,7 +13,7 @@
               placeholder="选择对战环境"
               :clearable="!desktop && !bundledWeb"
               :disabled="discovering || loadingPhase === 'battle'"
-              @change="prepareConfiguration()"
+              @change="changeEnvironment"
             >
               <el-option
                 v-for="choice in environmentChoices"
@@ -26,6 +26,29 @@
           </label>
           <router-link to="/environments" class="text-blue-600 self-end py-1">查看环境</router-link>
         </div>
+        <label v-if="selectedEnvironmentId" class="grid gap-1">
+          临时附加包
+          <el-select
+            v-model="attachedPackages"
+            multiple
+            clearable
+            filterable
+            aria-label="临时附加包"
+            placeholder="选择内容包"
+            :disabled="discovering || launching"
+            @change="prepareConfiguration()"
+          >
+            <el-option
+              :value="trainingKitId"
+              label="训练工具包"
+              :disabled="
+                (!environment && !attachedPackages.includes(trainingKitId)) || randomTeams || format === 'doubles'
+              "
+            />
+            <el-option v-for="pkg in packageChoices" :key="pkg.id" :value="pkg.id" :label="pkg.label" />
+          </el-select>
+        </label>
+        <p v-if="packageError" role="alert" class="text-red-600">{{ packageError }}</p>
         <p v-if="environment?.gameplayRevision" class="text-sm text-gray-600" :title="environment.gameplayRevision">
           {{ usingPreviousVersion ? '上次应用版本' : '环境版本' }} {{ environment.gameplayRevision.slice(0, 8) }}
         </p>
@@ -40,7 +63,11 @@
             label="玩家1队伍"
             :disabled="!teamsInitialized || launching"
           />
+          <el-checkbox v-if="attachedPackages.includes(trainingKitId)" v-model="useDummy" :disabled="launching">
+            对手使用训练沙包
+          </el-checkbox>
           <TeamLibrarySelect
+            v-if="!useDummy"
             :delegate="teamSelectors[1]!"
             label="玩家2队伍（AI）"
             :disabled="!teamsInitialized || launching"
@@ -54,7 +81,7 @@
         v-model:battle-config="battleConfig"
         v-model:timer-config="timerConfig"
         :environment-timer="environmentTimer"
-        :environment-selection="environmentSelection"
+        :environment-selection="environmentSelection || useDummy || format === 'doubles'"
       />
 
       <div
@@ -64,7 +91,11 @@
         <el-button @click="loadPreset('default')">默认配置</el-button>
         <el-button @click="loadPreset('fast')">快速对战</el-button>
         <el-button @click="loadPreset('competitive')">竞技模式</el-button>
-        <el-button v-if="!environmentSelection" @click="loadPreset('teamSelection')">团队选择测试</el-button>
+        <el-button
+          v-if="!environmentSelection && !useDummy && format === 'singles'"
+          @click="loadPreset('teamSelection')"
+          >团队选择测试</el-button
+        >
       </div>
     </div>
 
@@ -84,11 +115,13 @@
         {{ errorMessage }}
       </div>
     </div>
+    <SupportButton v-if="isStaticMode" />
   </div>
 </template>
 
 <script setup lang="ts">
 import BattleOptionsEditor from '@/components/battle/BattleOptionsEditor.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import TeamLibrarySelect from '@/components/team/TeamLibrarySelect.vue'
 import type { TeamLibraryDelegate } from '@/components/team/library'
 import { battleOptions } from '@/services/battleConfiguration'
@@ -105,7 +138,8 @@ import { DEFAULT_TIMER_CONFIG, randomBattlePoolIssue } from '@arcadia-eternity/c
 import type { ManagedEnvironment, ManagedEnvironmentInstallation } from '@arcadia-eternity/protocol'
 
 import { localEnvironmentRequest } from '@/features/content/localEnvironmentPackages'
-import { listPlayableBrowserEnvironments } from '@/services/localContent'
+import { listPlayableBrowserEnvironments, listBattlePackages } from '@/services/localContent'
+import { trainingKitId, trainingOpponent } from '@/services/trainingKit'
 import { LocalBattleSession, type LocalBattleEnvironment } from '@/services/localBattleSession'
 import { beginMediaPriority } from '@/services/mediaPriority'
 import { hasPreparedWebEnvironment } from '@/services/preparedWebEnvironment'
@@ -132,7 +166,7 @@ const startLabel = computed(() => {
   if (matchmaking?.blocksOtherBattles) return '取消匹配后可开始本地对战'
   if (loadingPhase.value === 'configuration') return '正在准备本地内容…'
   if (loadingPhase.value === 'battle') return '正在启动对战引擎…'
-  return '开始本地对战'
+  return format.value === 'doubles' ? '开始双打' : '开始本地对战'
 })
 const desktop = getDesktopApi()
 const bundledWeb = hasPreparedWebEnvironment()
@@ -145,6 +179,20 @@ interface EnvironmentChoice {
   appliedDraftRevision?: string
 }
 const environmentChoices = shallowRef<EnvironmentChoice[]>([])
+const packageChoices = shallowRef<Awaited<ReturnType<typeof listBattlePackages>>>([])
+const attachedPackages = ref<string[]>([])
+const packageError = ref('')
+const useDummy = ref(false)
+watch(
+  () => attachedPackages.value.includes(trainingKitId),
+  selected => {
+    useDummy.value = selected
+  },
+)
+function changeEnvironment() {
+  attachedPackages.value = []
+  void prepareConfiguration()
+}
 const setup = useLocalBattleSetupStore()
 const { selectedEnvironmentId, playerTeamId, opponentTeamId, battleConfig, timerConfig } = storeToRefs(setup)
 const configurationReady = ref(false)
@@ -163,6 +211,7 @@ const showEnvironmentPicker = computed(
 )
 const environment = shallowRef<LocalBattleEnvironment>()
 const randomTeams = computed(() => environment.value?.rules?.team?.randomPool !== undefined)
+const format = computed(() => environment.value?.rules?.mechanics?.format ?? 'singles')
 const poolIssue = computed(() => randomBattlePoolIssue(environment.value?.rules?.team))
 const environmentTimer = computed(() => !!environment.value?.rules?.mechanics?.timer)
 const environmentSelection = computed(() => !!environment.value?.rules?.mechanics?.teamSelection)
@@ -367,6 +416,15 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
         if (selection.choices.some(choice => choice.id === workspaceId)) selectedEnvironmentId.value = workspaceId
       }
       selectedEnvironmentId.value ??= selection.defaultId
+      packageError.value = ''
+      try {
+        const packages = await listBattlePackages()
+        if (!isCurrent()) return
+        packageChoices.value = packages
+      } catch (error) {
+        if (!isCurrent()) return
+        packageError.value = '读取附加包失败：' + (error as Error).message
+      }
       discovering.value = false
     }
     const id = selectedEnvironmentId.value
@@ -379,7 +437,7 @@ async function prepareConfiguration({ discover = false, autoStart = false } = {}
     if (desktop || bundledWeb || id) await dataStore.whenReady().catch(() => {})
     else await dataStore.whenReady()
     if (!isCurrent()) return
-    const captured = await session.prepareContent(dataStore, id)
+    const captured = await session.prepareContent(dataStore, id, [...attachedPackages.value])
     if (!isCurrent()) return
     await playerStore.initializePlayer()
     if (!isCurrent()) return
@@ -427,14 +485,18 @@ const startLocalBattle = async () => {
     }
 
     const player1Team = requireTeam(playerTeamId.value, '玩家1')
-    const player2Team = requireTeam(opponentTeamId.value, '玩家2')
-
-    await session.start(
-      { name: playerStore.name, team: player1Team.pets },
-      { name: `${player2Team.name} (AI)`, team: player2Team.pets },
-      battleOptions(battleConfig.value, timerConfig.value),
-      { data: dataStore, battle: battleStore, navigate: () => router.push('/battle?dev=true') },
-    )
+    const opponent = () => {
+      if (useDummy.value) return trainingOpponent()
+      const team = requireTeam(opponentTeamId.value, '玩家2')
+      return { name: team.name + ' (AI)', team: team.pets }
+    }
+    const options = battleOptions(battleConfig.value, timerConfig.value)
+    if (useDummy.value && !environmentSelection.value) options.teamSelection = undefined
+    await session.start({ name: playerStore.name, team: player1Team.pets }, opponent(), options, {
+      data: dataStore,
+      battle: battleStore,
+      navigate: () => router.push(format.value === 'doubles' ? '/battle' : '/battle?dev=true'),
+    })
   } catch (error) {
     console.error('本地对战启动失败:', error)
     if (localSession.value === session && session.state !== 'disposed') {

@@ -10,6 +10,11 @@
     source: swf:pet_leiyi
     fallback: portrait:pet_leiyi
   cry: petSound:num:90
+  skills:
+    skill_leimingyanpozhan:
+      action: 合体攻击
+      sfx: skillSound:11619
+      vfx: skillVfx:08_3_003
 - id: skills.skill_fengchidianche
   target:
     kind: skills

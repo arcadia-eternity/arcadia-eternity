@@ -13,13 +13,13 @@ import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
 import { physicalDamage, physicalOrSpecialDamage } from '../../shared/damage/damage-conditions'
 import { markOnHit } from '../../shared/marks/apply-mark'
-import { activeOpponentMarks, requireMark } from '../../shared/marks/mark-queries'
+import { requireMark } from '../../shared/marks/mark-queries'
 import { modifySkills } from '../../shared/skills/skill-modifiers'
 
 const attackBoostChance = numberParam({ default: 35, tags: ['skill_effect_probability'] })
 const speedBoostChance = numberParam({ default: 30, tags: ['skill_effect_probability'] })
 
-const nightmareOnOpponent = activeOpponentMarks('mark_emeng')
+const nightmareOnOpponent = targets.skillTargetMarks.byMarkId('mark_emeng').where(mark => mark.isActive)
 const opponentHasNightmare = nightmareOnOpponent.condition(checks.exists())
 const againstNightmare = conditions.all(conditions.selfUsesSkill, opponentHasNightmare)
 
@@ -36,7 +36,7 @@ export class KalaerEffects {
         when: conditions.selfUsesSkill,
         apply: actions.sequence(
           targets.ownerPet.apply(ops.addMark(mark)),
-          targets.opponentActive.apply(ops.addMark(mark)),
+          targets.skillTarget.apply(ops.addMark(mark)),
         ),
       }
     }

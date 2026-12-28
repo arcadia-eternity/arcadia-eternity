@@ -13,12 +13,9 @@ interface SavedRoomEnvironment {
 }
 async function access<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>) {
   const open = indexedDB.open('arcadia.personal-environments', 2)
-  open.onupgradeneeded = event => {
-    const store =
-      event.oldVersion === 0
-        ? open.result.createObjectStore('snapshots', { keyPath: 'id' })
-        : open.transaction!.objectStore('snapshots')
-    if (event.oldVersion === 0) store.createIndex('labels', ['name', 'id'])
+  open.onupgradeneeded = () => {
+    const store = open.result.createObjectStore('snapshots', { keyPath: 'id' })
+    store.createIndex('labels', ['name', 'id'])
     store.createIndex('installationVersions', 'share.installationVersion')
   }
   const db = await new Promise<IDBDatabase>((resolve, reject) => {

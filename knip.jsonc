@@ -8,7 +8,7 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.{ts,mjs}", "examples/*.ts", "vitest.config.ts"],
+      "entry": ["scripts/*.{ts,mjs}", "scripts/battle-solver/shadow.ts", "examples/*.ts", "vitest.config.ts"],
       "project": ["bin/**/*.ts", "scripts/**/*.{ts,mjs}", "examples/**/*.ts", "*.{js,mjs,ts}"],
       // The host resolves the two official recipe manifests through the SDK.
       "ignoreDependencies": ["@arcadia-eternity/local-profile"],
@@ -16,7 +16,6 @@
     "packages/web-ui": {
       "entry": [
         "src/main.ts",
-        "src/app/sw.ts",
         "src/features/expedition/toy.ts",
         "electron/*preload.cjs",
         "scripts/*.mjs",
@@ -29,7 +28,6 @@
         "scripts/media-distribution.d.mts",
         "scripts/web-installation.d.mts",
         "vitest.config.{ts,mjs}",
-        "vite.config.ts",
         "vite.offline.config.ts",
       ],
       "project": ["src/**/*.{ts,tsx,vue,css}", "electron/**/*.{ts,mjs,cjs}", "scripts/**/*.{ts,mjs,mts}", "*.{ts,mjs}"],
