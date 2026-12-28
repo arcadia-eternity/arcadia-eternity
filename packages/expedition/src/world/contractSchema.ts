@@ -34,7 +34,12 @@ const savedPlan = z.object({
   since: count,
   stages: z.array(savedStage).min(1),
 })
-export const savedContract = savedPlan.extend({ digest: id })
+export const writtenContract = savedPlan.extend({ digest: id })
+const readStage = savedStage.loose().extend({
+  objective: z.union(objectiveSchema.options.map(option => option.loose())).optional(),
+  twinGate: twinGate.loose().optional(),
+})
+export const savedContract = writtenContract.loose().extend({ stages: z.array(readStage).min(1) })
 
 const skills = savedSkills
   .min(1)

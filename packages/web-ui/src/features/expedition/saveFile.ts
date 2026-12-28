@@ -1,7 +1,12 @@
-import { readCheckpoint, type Checkpoint, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import {
+  checkpointForWrite,
+  readCheckpoint,
+  type Checkpoint,
+  type ExpeditionContent,
+} from '@arcadia-eternity/expedition'
 
 export function serializeSaveFile(save: Checkpoint, layout: 'pretty' | 'compact' = 'pretty') {
-  return JSON.stringify(save, null, layout === 'pretty' ? 2 : 0)
+  return JSON.stringify(checkpointForWrite(save), null, layout === 'pretty' ? 2 : 0)
 }
 
 export function parseSaveFile(content: ExpeditionContent, text: string) {

@@ -21,7 +21,7 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
   const globalMarks = computed(() => store.battleState?.marks ?? [])
-  const spriteTransition = ref<{ side: 'left' | 'right'; nextPresentation?: SpriteAsset } | null>(null)
+  const spriteTransition = ref<{ side: 'left' | 'right'; caster?: string; nextPresentation?: SpriteAsset } | null>(null)
 
   const backgroundChoice = Math.random()
   const backgroundId = computed(() => {
@@ -81,20 +81,27 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
   const field = computed(() =>
     (['left', 'right'] as const).flatMap(side => {
       const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
-      return (player?.activePets ?? []).flatMap(({ id }, index) => {
-        const pet = player?.team?.find(member => member.id === id)
+      if (!player?.activePets) return []
+      const active = player.activePets
+      return (player.fieldPets ?? active).flatMap(({ id }, index) => {
+        const pet = player.team?.find(member => member.id === id)
         if (!pet || pet.isUnknown) return []
-        const skin = index
+        // A defeated lead can stop being actionable before the cast promotes its partner.
+        // A frozen attack movie belongs to the caster, never to the next occupant of its position.
+        const transition = spriteTransition.value
+        const useActive = id === (transition?.side === side ? transition.caster : player.activePet)
+        const skin = !useActive
           ? selectedSkin(pet.speciesID, pet.skinId, pet.originalSpeciesID)
           : side === 'left'
             ? leftSkin.value
             : rightSkin.value
-        const presentation = index
+        const presentation = !useActive
           ? resolveSpeciesSpriteAsset(gameDataStore.getSpecies(pet.speciesID))
           : side === 'left'
             ? leftPetSpriteAsset.value
             : rightPetSpriteAsset.value
-        return [{ id, side, rear: index > 0, skin, presentation }]
+        const defeated = !active.some(entry => entry.id === id)
+        return [{ id, side, rear: index > 0, defeated, skin, presentation }]
       })
     }),
   )
@@ -117,7 +124,9 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
         return {
           species: pet.speciesID,
           deferSprite: ![currentPlayer.value, opponentPlayer.value].some(
-            player => player?.activePet === pet.id || player?.activePets?.some(entry => entry.id === pet.id),
+            player =>
+              player?.activePet === pet.id ||
+              (player?.fieldPets ?? player?.activePets)?.some(entry => entry.id === pet.id),
           ),
           originalSpecies: pet.originalSpeciesID,
           skinId: pet.skinId,

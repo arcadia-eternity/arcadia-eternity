@@ -1224,6 +1224,9 @@
   transform: scale(0.55) translateY(-5px);
   z-index: 3;
 }
+.double-sprite.defeated {
+  filter: grayscale(0.9) brightness(0.76);
+}
 .double-sprite.acting::after {
   content: '';
   position: absolute;

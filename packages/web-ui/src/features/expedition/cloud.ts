@@ -3,6 +3,7 @@ import {
   restore,
   readCheckpoint,
   commitCheckpoint,
+  checkpointForWrite,
   type Checkpoint,
   type ExpeditionContent,
   type Owner,
@@ -77,15 +78,15 @@ async function encode(cp: Checkpoint) {
   return cp.owner.platform + '1.' + btoa(binary)
 }
 
-function cloudCheckpoint(cp: Checkpoint): Checkpoint {
-  return {
+export function cloudCheckpoint(cp: Checkpoint): Checkpoint {
+  return checkpointForWrite({
     ...cp,
     sequence: 0,
     campaign: {
       ...cp.campaign,
       profile: { ...cp.campaign.profile, history: [] },
     },
-  }
+  })
 }
 
 function combineHistory(

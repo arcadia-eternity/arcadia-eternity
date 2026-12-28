@@ -519,25 +519,37 @@ const navigateToHome = async () => {
                     v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
                     :key="`${resourceAttempt}:${fighter.id}`"
                     class="double-sprite absolute inset-0"
-                    :class="[fighter.side, { rear: fighter.rear, acting: actingPet?.id === fighter.id }]"
+                    :class="[
+                      fighter.side,
+                      {
+                        rear: fighter.rear,
+                        defeated: fighter.defeated,
+                        acting: !fighter.defeated && actingPet?.id === fighter.id,
+                      },
+                    ]"
                     :data-pet="store.getPetById(fighter.id)?.name"
                   >
                     <PetSprite
                       :ref="sprite => stage.bindFighter(fighter.id, sprite)"
+                      :defeated="fighter.defeated"
                       :image-only="battleRenderer === 'image'"
                       :allow-recovery="!animating"
                       :reverse="fighter.side === 'right'"
                       :skin="fighter.skin"
                       :presentation="fighter.presentation"
                       :next-presentation="
-                        !fighter.rear && spriteTransition?.side === fighter.side
-                          ? spriteTransition.nextPresentation
-                          : undefined
+                        spriteTransition?.caster === fighter.id ? spriteTransition.nextPresentation : undefined
                       "
-                      @hit="emitter.emit('attack-hit', { side: fighter.side, state: $event.state })"
-                      @animate-start="emitter.emit('animation-start', { side: fighter.side, state: $event.state })"
+                      @hit="emitter.emit('attack-hit', { side: fighter.side, petId: fighter.id, state: $event.state })"
+                      @animate-start="
+                        emitter.emit('animation-start', { side: fighter.side, petId: fighter.id, state: $event.state })
+                      "
                       @animate-complete="
-                        emitter.emit('animation-complete', { side: fighter.side, state: $event.state })
+                        emitter.emit('animation-complete', {
+                          side: fighter.side,
+                          petId: fighter.id,
+                          state: $event.state,
+                        })
                       "
                     />
                   </div>

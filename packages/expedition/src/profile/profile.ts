@@ -1,10 +1,10 @@
-import { auditStatistics, statistics } from '../run/statistics'
+import { auditStatistics, statistics, writtenStatistics } from '../run/statistics'
 import type { ExpeditionContent } from '../content'
 import { Gender, individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { auditEgg, capacity, count, egg, id, pity, savedCounts, voucher, zeroPity } from './eggs'
 
-import { auditTeam, ivs, savedStats, team, standardLength } from '../run/member'
+import { auditTeam, ivs, savedStats, team, standardLength, writtenTeam } from '../run/member'
 export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
 const lastStarter = z.looseObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) })
@@ -74,6 +74,16 @@ export const profileSchema = z.looseObject({
   clears: count,
   defeated: z.array(id),
   ribbons: z.array(id),
+})
+export const writtenProfileSchema = profileSchema.strip().extend({
+  history: z
+    .array(historyRecord.strip().extend({ statistics: writtenStatistics.optional(), team: writtenTeam }))
+    .default([]),
+  collection: z.record(id, entry.strip().extend({ lastStarter: lastStarter.strip().optional() })),
+  discoveries: z.array(discovery.strip()).optional(),
+  eggs: z.array(egg.strip()),
+  misses: pity.strip(),
+  duplicates: pity.strip(),
 })
 export const auditProfileSchema = profileSchema
   .strict()
