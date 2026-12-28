@@ -40,6 +40,15 @@ pnpm test:battle test/engine/port.test.ts
 
 账号 PostgreSQL 持久化测试使用 `TEST_DATABASE_URL`，CI 配置见工作流中的 PostgreSQL service。数据库用例未执行时保留其跳过状态；默认无账号服务不需要数据库。CLI 集成会构建真实命令并执行对战／回放，详见 [CLI 合同](guides/cli.md)。
 
+### Linux 容器重启
+
+```sh
+docker build -t arcadia-test .
+node scripts/verify-docker-image.mjs arcadia-test
+```
+
+脚本只用指定的本地镜像。先后启动两个禁用外网的容器，共用新建的临时卷，核对 SQLite 初始化、服务身份、环境目录、配套网页和正常退出。结束后删除测试容器和临时卷。
+
 ## 网页与桌面
 
 ```sh
