@@ -144,7 +144,7 @@ async function fight(
           assert.equal(pet.level, 105, 'Final boss battle level')
           const status = bossStatus(c.run, pet, battle.currentTurn)
           assert(status, 'Missing final boss')
-          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
+          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.phase)
         }
         // Keep the protected member alive for the optional contract reward.
         const retreat =
@@ -549,7 +549,10 @@ async function verifyBattleGrowth(host: SandboxContent, content: ExpeditionConte
         const pending = await system.waitForPendingDecision()
         if (c.run.wins === 59) {
           assert.equal(battle.playerB.activePet.level, 105)
-          assert.equal(battle.playerB.activePet.toMessage(battle.playerB.id, true).level, 105)
+          const pet = battle.playerB.activePet.toMessage(battle.playerB.id, true)
+          assert.equal(pet.level, 105)
+          const status = bossStatus(c.run, pet, battle.currentTurn)
+          assert(status && !('skill' in status) && !('intent' in status), c.run.story + ' exposed its selection')
           assert.equal(battle.playerA.activePet.level, 100)
           console.log('Verified Lv.105', c.run.story)
           continue

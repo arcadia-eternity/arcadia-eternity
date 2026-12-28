@@ -104,6 +104,7 @@ it('keeps the scored move pool after restoring a native decision window', async 
       marks: pet.marks.map(m => [m.baseId, m.stack]),
       skills: pet.skills!.map(s => s.baseId),
       status: bossStatus(c.run, pet, s.currentTurn),
+      planned: finalePlan(awakening, pet.marks.find(m => m.baseId === awakening)!.stack).skill,
     }
   }
   try {
@@ -124,14 +125,14 @@ it('keeps the scored move pool after restoring a native decision window', async 
     )
     expect(before).toMatchObject({ level: 105, hp: 1000, cost: 0 })
     expect(content.index.getSkill('skill_mingwangmieshi').rage).toBe(100)
-    expect(before.status?.intent).toBe('半血后变身')
-    expect(before.status?.skill).toBeTruthy()
+    expect(before.status).toEqual({ phase: 1, total: 2, segments: 5, title: '七宗炼狱' })
+    expect(before.planned).toBeTruthy()
     expect(before.skills).toContain('skill_liuyimotianshan')
     const pending = await host.waitForPendingDecision()
     const move = pending.selections[0].find(m => m.type === 'use-skill')!
     await host.submitAction(move)
     const after = await state()
-    expect(casts).toEqual([before.status?.skill])
+    expect(casts).toEqual([before.planned])
     expect(after.marks.map(m => m[0])).toContain(underworld)
     expect(after.skills).toEqual(before.skills)
     const snapshot = await host.createRuntimeSnapshot()

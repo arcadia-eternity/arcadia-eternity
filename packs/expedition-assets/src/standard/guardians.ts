@@ -62,15 +62,12 @@ interface Perception {
   target: Pet
   rage: number
 }
-type Note = string | ((sample: number) => string)
 interface Tactic {
   emblem?: string
   trait?: keyof typeof traits
   warning: string
   battleTitle?: string
-  moves: Record<string, Note>
-  sample?: (self: Pet, target: Pet) => number
-  observation?: (sample: number) => string
+  moves: string[]
   weights?: (input: Perception) => Record<string, number>
   landAfter?: string
 }
@@ -80,20 +77,9 @@ const altitude = north + 'mark_shengkong'
 const flight = north + 'mark_tengfei'
 const hooks = (pet: Pet) => count(pet, 'expedition-phantom:mark_yinggou')
 const pursuit = 'expedition-phantom:mark_anyingzhuizong'
-// Hooks and pursuit each have 17 possible values (0 through 16).
-const hookRadix = 17
-const hookSample = (self: Pet, target: Pet) =>
-  hooks(self) + hookRadix * (count(target, pursuit) + hookRadix * Math.floor((self.stat.maxHp - self.currentHp) / 2))
-const sampledHooks = (sample: number) => sample % hookRadix
-function releaseNote(sample: number, cap: number) {
-  const layers = Math.min(cap, sampledHooks(sample), Math.floor(sample / hookRadix) % hookRadix)
-  return layers ? ' · 预计解除 ' + layers + ' 层追踪' : ''
-}
 const parasites = south + 'mark_shifuchong'
 const field = south + 'mark_fuhelichang'
 const stored = north + 'mark_chucunnuqi'
-const fieldSample = (self: Pet, target: Pet) =>
-  count(self, field) * 3 + 1 + Math.sign(self.actualStat.spe - target.actualStat.spe)
 const paralysisResists = new Set<string>([
   'Bug',
   'Electric',
@@ -215,16 +201,7 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_mulingshou']: {
     trait: 'resolve',
     warning: '生命洪流会持续扣血',
-    sample: self => Math.floor(self.stat.maxHp / 4),
-    moves: {
-      shengmingtongdao: '生命通道 · 吸取目标当前体力 13%，上限 100',
-      jinghua: amount => '精华 · 回复约 ' + amount,
-      tida: '踢打 · 可能降低物防',
-      tiancaojianglin: '天草降临',
-      shenmu: '神目 · 伤害下限 200',
-      shengminghongliu: '生命洪流 · 每回合流失 55 体力',
-      boduo: '剥夺 · 无力降低攻击伤害',
-    },
+    moves: ['shengmingtongdao', 'jinghua', 'tida', 'tiancaojianglin', 'shenmu', 'shengminghongliu', 'boduo'],
     weights: ({ late, self, target, previous, rage }) => {
       const missing = self.stat.maxHp - self.currentHp
       const drain = Math.min(100, Math.floor(target.currentHp * 0.13))
@@ -244,19 +221,19 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_mailingshou']: {
     trait: 'resolve',
     warning: '血衣能抵挡伤害',
-    moves: {
-      xuemaijiliu: '血脉激流 · 支付 35 体力增威',
-      xueyi: '血衣 · 先制 +1 · 破盾后仅剩 1 体力并回满怒气',
-      haitianyise: '海天一色 · 必中，免疫异常 3 回合',
-      paiji: '拍击 · 可能降低特攻',
-      shenmai: '神脉 · 伤害下限 200',
-      xueyong: '血涌 · 施加溺水',
-      penyong: '喷涌 · 溺水时连击两次',
-      xuemaikuangtao: '血脉狂涛',
-      feixue: '沸血',
-      xuemaikuosan: '血脉扩散',
-      xuemaixijing: '血脉洗净',
-    },
+    moves: [
+      'xuemaijiliu',
+      'xueyi',
+      'haitianyise',
+      'paiji',
+      'shenmai',
+      'xueyong',
+      'penyong',
+      'xuemaikuangtao',
+      'feixue',
+      'xuemaikuosan',
+      'xuemaixijing',
+    ],
     weights: ({ self, target, previous, rage, turn }) => {
       const drowning = count(target, 'mark_nishui')
       const canDrown = target.element !== 'Water' && !immune(target, 'status')
@@ -284,15 +261,7 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_huanlingshou']: {
     trait: 'pursuit',
     warning: '储存的怒气会转为额外伤害',
-    sample: self => count(self, stored),
-    moves: {
-      nuyanzhao: n => '怒焰爪 · 回怒 · 已储 ' + n,
-      huankonghuo: '幻空火 · 怒气超过 50 时威力 +50',
-      fenhuotianqu: n => '焚火天躯 · 储怒附伤 ' + n,
-      tupo: '突破 · 可能降低物防',
-      shenhuan: '神幻 · 伤害下限 200',
-      huoyingwuzong: '火影无踪 · 先制 +1',
-    },
+    moves: ['nuyanzhao', 'huankonghuo', 'fenhuotianqu', 'tupo', 'shenhuan', 'huoyingwuzong'],
     weights: ({ self, target, rage, late }) => {
       // Overflow is captured before payment, then spent to refill lost rage.
       const reserve = count(self, stored)
@@ -307,15 +276,15 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_zhaolingshou']: {
     trait: 'pursuit',
     warning: '灵爪法咒会降低双防',
-    moves: {
-      shabaoquan: '沙暴拳 · 攻击弱化目标回怒',
-      zhaolingzhaohuan: '爪灵召唤 · 双攻 +1',
-      baolishaquan: '暴戾沙拳 · 目标每级强化使暴击率 +20%',
-      zhongquan: '重拳 · 可能降低速度',
-      shapubaimuzang: '沙瀑百墓葬',
-      shenzhao: '神爪 · 伤害下限 200',
-      lingzhaofazhou: '灵爪法咒 · 下回合降低双防',
-    },
+    moves: [
+      'shabaoquan',
+      'zhaolingzhaohuan',
+      'baolishaquan',
+      'zhongquan',
+      'shapubaimuzang',
+      'shenzhao',
+      'lingzhaofazhou',
+    ],
     weights: ({ late, previous, self, target, rage }) => {
       const stages = stageCount(target, 'up')
       const burst = count(self, north + 'mark_songzang')
@@ -341,16 +310,7 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_yuelingshou']: {
     trait: 'resolve',
     warning: '地陷可封锁下回合攻击',
-    moves: {
-      nuyi: '奴役 · 下回合降低双攻',
-      dizhen: '地震 · 对弱化目标伤害 +50%',
-      diyuehujia: '地月护甲 · 每回合吸收伤害',
-      dixian: '地陷 · 下回合封锁攻击',
-      yingjiao: '硬角 · 可能降低特攻',
-      shanbengdilie: '山崩地裂',
-      shenyue: '神月 · 伤害下限 200',
-      juedituxi: '掘地突袭 · 伤害下限 100 并施加强力流血',
-    },
+    moves: ['nuyi', 'dizhen', 'diyuehujia', 'dixian', 'yingjiao', 'shanbengdilie', 'shenyue', 'juedituxi'],
     weights: ({ late, previous, self, target, rage }) => {
       const weak = stageCount(target, 'down') > 0 || !!count(target, north + 'mark_nuyi')
       const armored = count(self, north + 'mark_diyuehujia')
@@ -368,32 +328,23 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_qinlingshou']: {
     trait: 'pursuit',
     warning: '寒冰锥对冻伤目标伤害更高',
-    moves: {
-      xuemaidongjie: '血脉冻结 · 阻止治疗',
-      qinlingdongjie: '沁灵冻结 · 先制 +1 · 强化超过 2 级必定判冻',
-      hanbingjienan: '寒冰劫难 · 冰冻目标必定被暴击',
-      tianhandidong: '天寒地冻',
-      shenqin: '神沁 · 伤害下限 200',
-      hanbingzhui: '寒冰锥 · 冻伤时附伤 100',
-      qinlingjuexing: '沁灵觉醒',
-      qinlingzhixi: '沁灵之息',
-      hanbingxueci: '寒冰血刺',
-      qinlingzhiying: '沁灵之影',
-    },
+    moves: [
+      'xuemaidongjie',
+      'qinlingdongjie',
+      'hanbingjienan',
+      'tianhandidong',
+      'shenqin',
+      'hanbingzhui',
+      'qinlingjuexing',
+      'qinlingzhixi',
+      'hanbingxueci',
+      'qinlingzhiying',
+    ],
   },
   [north + 'pet_yilingshou']: {
     warning: '升空层数越高，俯冲踩踏越强',
     battleTitle: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
-    sample: self => count(self, altitude),
-    moves: {
-      kongzhizhuzai: '空之主宰 · 腾飞后受击升空',
-      fuchongcaita: n => '俯冲踩踏 · 升空 ' + n + ' 层 · 威力 +' + 20 * n + ' · 出招后落地',
-      jianjiao: '尖角 · 可能降低特防',
-      qicaishenghongbo: '七彩圣虹波',
-      shenyi: '神翼 · 伤害下限 200',
-      wucailingbo: '五彩凌波 · 每层升空回怒 5',
-      dujiaochuanci: '独角穿刺 · 无视防御强化',
-    },
+    moves: ['kongzhizhuzai', 'fuchongcaita', 'jianjiao', 'qicaishenghongbo', 'shenyi', 'wucailingbo', 'dujiaochuanci'],
     weights: ({ late, self, target, rage }) => {
       const layers = count(self, altitude)
       const flying = count(self, flight)
@@ -411,18 +362,18 @@ const tactics: Record<string, Tactic> = {
   [south + 'pet_tonghunshou']: {
     warning: '瞳神至少造成 200 点伤害',
     battleTitle: '逆流风衔接顺势强袭 · 瞳神伤害下限 200',
-    moves: {
-      tafeng: '踏风 · 速度 +1',
-      qiangjingxi: '强劲袭 · 先手暴击率 +75%',
-      jufengxiao: '飓风啸 · 后手吸取伤害的 25%',
-      yizhao: '翼爪 · 可能降低物防',
-      jufenglongjuan: '飓风龙卷',
-      tongshen: '瞳神 · 伤害下限 200',
-      niliufeng: '逆流风 · 标记对手',
-      shunshiqiangxi: '顺势强袭 · 逆流风附伤 70',
-      kuangfengchao: '狂风潮 · 速度附伤',
-      tongli: '瞳力 · 降低双防',
-    },
+    moves: [
+      'tafeng',
+      'qiangjingxi',
+      'jufengxiao',
+      'yizhao',
+      'jufenglongjuan',
+      'tongshen',
+      'niliufeng',
+      'shunshiqiangxi',
+      'kuangfengchao',
+      'tongli',
+    ],
     weights: ({ self, target, previous, late, rage }) => {
       const ice = target.element === 'Ice'
       const marked = count(target, reverseWind)
@@ -444,16 +395,7 @@ const tactics: Record<string, Tactic> = {
   [south + 'pet_shihunshou']: {
     trait: 'scheme',
     warning: '蚀虫分裂会使寄生层数翻倍',
-    sample: (_, target) => count(target, parasites),
-    moves: {
-      shifuchong: '蚀附虫 · 埋入 1～3 层',
-      shichongfenlie: n => '蚀虫分裂 · ' + n + ' 层翻倍 · 命中另加 1 层',
-      chonghuanshajie: n => '虫唤杀劫 · 当前目标 ' + n + ' 层 × 30 = ' + n * 30,
-      zheji: '蛰击 · 魂蚀追加 1 层',
-      shihunchongqun: '蚀魂虫群',
-      shishen: '蚀神 · 伤害下限 200',
-      xuejichong: '血祭虫 · 支付 80 体力埋入五层',
-    },
+    moves: ['shifuchong', 'shichongfenlie', 'chonghuanshajie', 'zheji', 'shihunchongqun', 'shishen', 'xuejichong'],
     weights: ({ self, target, late, rage }) => {
       const n = count(target, parasites)
       const lethal = n * 30 >= target.currentHp
@@ -472,22 +414,18 @@ const tactics: Record<string, Tactic> = {
     emblem: 'expedition-phantom:mark_emblem_miying',
     trait: 'resolve',
     warning: '受击生成影钩，每枚增伤和减伤 10 点。换入时会受到追踪伤害',
-    sample: hookSample,
-    observation: sample => '影钩 ' + sampledHooks(sample) + '/16',
-    moves: {
-      anyingbianta: '暗影鞭挞 · 可能降低物防',
-      gouhunlueduo: '勾魂掠夺 · 生成 3～5 枚影钩',
-      jingxianghongmo: s => '镜像虹膜 · 消耗 4 枚影钩夺取对称强化' + releaseNote(s, 4),
-      anyingzhuizong: s => '暗影追踪 · 下次换入预计受到 ' + sampledHooks(s) * 50 + ' 点固定伤害',
-      shenanqixing: s => '深谙七星 · 预计连击 ' + Math.min(7, sampledHooks(s)) + ' 次' + releaseNote(s, 7),
-      anyingzhimao: s =>
-        '暗影之矛 · 当前附伤 ' + Math.floor(s / hookRadix ** 2) + '，吸血 ' + sampledHooks(s) * 5 + '%',
-      shenying: '神影 · 伤害下限 200',
-      yunluo: '陨落 · 不足 7 钩时附加体重伤害，每造成 100 点伤害生成 1 钩',
-      heianhunpo: '黑暗魂魄 · 生成 2 枚影钩，每阵亡一只额外生成 1 枚，最多 8 枚',
-      anyingcichang: s =>
-        '暗影磁场 · 先制 +1，预计 ' + Math.min(10, sampledHooks(s)) * 10 + '% 力竭' + releaseNote(s, 10),
-    },
+    moves: [
+      'anyingbianta',
+      'gouhunlueduo',
+      'jingxianghongmo',
+      'anyingzhuizong',
+      'shenanqixing',
+      'anyingzhimao',
+      'shenying',
+      'yunluo',
+      'heianhunpo',
+      'anyingcichang',
+    ],
     weights: ({ self, target, rage, previous, late }) => {
       const n = hooks(self)
       const reserve = target.owner!.team.some(p => p !== target && p.isAlive)
@@ -517,18 +455,16 @@ const tactics: Record<string, Tactic> = {
   [south + 'pet_yuanhunshou']: {
     trait: 'scheme',
     warning: '相位紊乱会使麻痹目标混乱',
-    sample: fieldSample,
-    observation: sample => '力场 ' + Math.floor(sample / 3) + ' 层 · ' + ['速度落后', '同速', '速度领先'][sample % 3],
-    moves: {
-      niuqulichang: '扭曲力场 · 强弱化反转 · 克制攻击解除',
-      xiangweiwenluan: '相位紊乱 · 转移自身扭曲力场，麻痹目标追加混乱',
-      yinianquan: '意念拳 · 吸收物防强化',
-      qusuhundun: '曲速混沌',
-      yuanshen: '原神 · 伤害下限 200',
-      dianchangli: '电场力 · 麻痹回合数为力场层数的两倍',
-      cichangli: '磁场力 · 麻痹回合数为 8 减去力场层数的两倍',
-      gaoyachang: '高压场 · 麻痹增物攻，扭曲增物防',
-    },
+    moves: [
+      'niuqulichang',
+      'xiangweiwenluan',
+      'yinianquan',
+      'qusuhundun',
+      'yuanshen',
+      'dianchangli',
+      'cichangli',
+      'gaoyachang',
+    ],
     weights: ({ self, target, previous, late, rage }) => {
       const ownWarp = count(self, south + 'mark_niuqulichang')
       const theirWarp = count(target, south + 'mark_niuqulichang')
@@ -560,23 +496,19 @@ const tactics: Record<string, Tactic> = {
 }
 
 // The only persistent decision data is the private trial mark. Slots index this
-// encounter's authored moves, never the display order of a PetMessage. Saving
-// the observation along with the selection avoids re-targeting a forecast when
-// the human switches. Damage still resolves against the actual field position.
+// encounter's authored moves, never the display order of a PetMessage.
 interface Plan {
   late: boolean
   previous: number
   selected: number
-  cost: number
-  sample: number
   lastFinisher: number
 }
-const start: Plan = { late: false, previous: 0, selected: 0, cost: 0, sample: 0, lastFinisher: 0 }
+const start: Plan = { late: false, previous: 0, selected: 0, lastFinisher: 0 }
 
 // Reserve one empty slot plus the complete 17-move learnset.
 const radix = 18
 function encode(p: Plan) {
-  const moves = p.previous + radix * (p.selected + radix * (p.cost + 101 * p.sample))
+  const moves = p.previous + radix * p.selected
   const stack = 1 + Number(p.late) + 2 * (p.lastFinisher + radix * moves)
   if (!Number.isSafeInteger(stack)) throw Error('Guardian plan overflow')
   return stack
@@ -584,21 +516,18 @@ function encode(p: Plan) {
 function decode(stack: number): Plan {
   const fields = stack - 1
   const moves = Math.floor(fields / (2 * radix))
-  const rest = Math.floor(moves / (radix * radix))
   return {
     late: fields % 2 === 1,
     lastFinisher: Math.floor(fields / 2) % radix,
     previous: moves % radix,
     selected: Math.floor(moves / radix) % radix,
-    cost: rest % 101,
-    sample: Math.floor(rest / 101),
   }
 }
 
 const trials = new Map(
   Object.entries(tactics).map(([species, tactic]) => {
     const namespace = species.slice(0, species.lastIndexOf(':') + 1)
-    const names = Object.keys(tactic.moves)
+    const names = tactic.moves
     const skills = names.map(name => (name.includes(':') ? name : namespace + 'skill_' + name))
     if (!skills.length || skills.length >= radix || new Set(skills).size !== skills.length)
       throw Error('Invalid guardian moves: ' + species)
@@ -621,16 +550,12 @@ const trials = new Map(
         return skills[decode(stack).selected - 1]
       },
       status(stack: number) {
-        const { late, selected, sample, cost } = decode(stack)
-        const note = tactic.moves[names[selected - 1]]
-        const text = typeof note === 'function' ? note(sample) : note
-        const relative = tactic.observation ? ' · ' + tactic.observation(sample) : ''
+        const { late } = decode(stack)
         return {
           phase: late ? 2 : 1,
           total: 2,
           title: trait ? traitText(trait, late) : (tactic.battleTitle ?? tactic.warning),
           trait: trait && { id: trait.id, active: !trait.half || late },
-          intent: text ? text + relative + ' · ' + cost + ' 怒' : '等待行动',
         }
       },
     }
@@ -719,7 +644,6 @@ export const guardianEffect = defineNativeEffect({
         .flatMap(o => (o.type === 'use-skill' ? [ctx.battle.getSkillByID(o.skill)] : []))
         .filter(skill => skill.rage <= rage)
       // Leave a new challenger an action before starting the paralysis combo.
-      // Filter only the planner's candidates so the forecast and policy agree.
       const control = (id: string) => id === south + 'skill_dianchangli' || id === south + 'skill_cichangli'
       const spare = needsFirstMove(self, target) && available.some(s => !control(s.baseId))
       const weights: Record<string, number> =
@@ -809,16 +733,7 @@ export const guardianEffect = defineNativeEffect({
           skill = candidate
         }
       }
-      if (!skill) {
-        source.stack = encode({ ...plan, selected: 0, cost: 0, sample: 0 })
-        return
-      }
-      source.stack = encode({
-        ...plan,
-        selected: skills.indexOf(skill.baseId) + 1,
-        cost: skill.rage,
-        sample: tactic.sample?.(self, target) ?? 0,
-      })
+      source.stack = encode({ ...plan, selected: skill ? skills.indexOf(skill.baseId) + 1 : 0 })
       return
     }
     const parent = ctx.parent

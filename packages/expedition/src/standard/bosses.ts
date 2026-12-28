@@ -25,10 +25,8 @@ interface Status {
   segments?: number
   trait?: { id: string; active: boolean }
   title: string
-  skill?: string
-  intent?: string
 }
-type Vitals = Pick<PetMessage, 'speciesID' | 'currentHp' | 'maxHp'> & {
+type Vitals = Pick<PetMessage, 'speciesID'> & {
   readonly marks: readonly { readonly baseId: string; readonly stack: number }[]
 }
 type Boss = {
@@ -53,15 +51,12 @@ const registry = new Map<string, Boss>([
       status(pet) {
         const stack = signal(pet, liberation)
         if (!stack) return
-        const { stage, skill } = finalePlan(liberation, stack)
-        const sand = pet.marks.some(m => m.baseId.endsWith(':mark_shapo'))
+        const { stage } = finalePlan(liberation, stack)
         return {
           phase: stage,
           total: 3,
           segments: 5,
-          skill,
           title: ['精灵王', '捕获灵魂', '精灵王解放'][stage - 1],
-          intent: sand ? '沙魄 · 必中必暴' : stage === 3 ? '攻击先制 +1 · 回合末额外回 20 怒' : '保留 30 怒',
         }
       },
     },
@@ -83,19 +78,12 @@ const registry = new Map<string, Boss>([
       status(pet) {
         const stack = signal(pet, awakening)
         if (!stack) return
-        const { skill, stage } = finalePlan(awakening, stack)
         const transformed = pet.speciesID === 'pet_baozousadan'
         return {
           phase: transformed ? 2 : 1,
           total: 2,
           segments: 5,
-          skill,
           title: transformed ? '暴走撒旦' : '七宗炼狱',
-          intent: transformed
-            ? '首击附伤 ' + Math.floor((pet.maxHp - pet.currentHp) / 20)
-            : stage === 2
-              ? '变身不耗怒气'
-              : '半血后变身',
         }
       },
     },

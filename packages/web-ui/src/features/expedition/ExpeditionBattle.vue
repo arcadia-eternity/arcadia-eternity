@@ -141,10 +141,6 @@ const boss = computed(() => {
     store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
   )
 })
-const shadowForecast = computed(() => {
-  if (!shadowTrial || store.waitingForResponse || !store.availableActions.some(a => a.type === 'use-skill')) return
-  return boss.value
-})
 provide(battleMarkPresentation, id => {
   const mark = trialMarks.find(m => m.id === id)
   if (!mark) return
@@ -418,7 +414,7 @@ onBeforeUnmount(() => {
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" :forecast="shadowForecast" />
+    <StageObjective :run="departure.run" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
