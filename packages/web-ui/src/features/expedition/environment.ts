@@ -92,13 +92,18 @@ export async function openExpeditionEnvironment(
     }
     unlinkMedia = linkMediaEnvironment(local.content, display)
     unlinkSkins = linkEnvironmentSkins(local.content, display)
-    detach = data.useLocalBattleContent(display, {
-      environmentId: local.environmentId,
-      environmentVersion,
-      pinned: true,
-      rules,
-      effectMarkRelations,
-    })
+    detach = await data.useLocalBattleContentInBatches(
+      display,
+      {
+        environmentId: local.environmentId,
+        environmentVersion,
+        pinned: true,
+        rules,
+        effectMarkRelations,
+      },
+      checkpoint,
+    )
+    signal.throwIfAborted()
     return {
       content,
       standard: pack === 'standard',
