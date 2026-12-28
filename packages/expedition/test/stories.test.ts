@@ -1728,6 +1728,8 @@ it.each(['guard', 'pet_naipu'])('resumes a previously booked barrier battle for 
 it.each(['hold', 'early', 'knockout'] as const)('settles the allied barrier defense after %s', async outcome => {
   const { game, c, choose } = guestVisit('water', '水脉守卫战', true)
   const road = roadWindow(game, c, 'guest-stories')
+  expect(road.event?.speaker).toBe('pet_naiputulong')
+  expect(road.event?.cast).toBeUndefined()
   expect(road.event?.options.map(o => o.key)).toEqual(['guard', 'pass'])
   expect(road.event?.options[0].lineup).toEqual({ limit: 6, starters: 1 })
   expect(road.actions.canExecute(road.choose('pet_naipu'))).toBe(false)
@@ -1779,6 +1781,7 @@ it.each(['hold', 'early', 'knockout'] as const)('settles the allied barrier defe
     const victory = journey(
       restore(game, owner, JSON.parse(JSON.stringify(checkpointFor(game, owner, 2, settled)))).campaign,
     )
+    expect(roadWindow(game, victory).event?.cast).toEqual(['pet_naiputulong', 'pet_naipu'])
     expect(roadWindow(game, victory).event?.options.map(o => o.key)).toEqual(['join', 'pass'])
     const joined = choose(victory, 'join')
     expect(joined.run.team.at(-1)?.species).toBe('pet_naipu')
@@ -2273,6 +2276,7 @@ it('only combines recall and a psychic invitation for a forgotten move', () => {
 
 it('fields six living members and their ally in battle order without reordering the travelling party', () => {
   const { game, c, reload } = sample('lantern-watch', 'grass')
+  expect(roadWindow(game, c).event?.cast).toEqual(['pet_xiaoxiaoemo', 'pet_yingguangdie', 'pet_xiaoxiaoemo'])
   const original = c.run.team[0]
   while (c.run.team.length < 6) c.run.team.push({ ...original, id: identity('lineup', c.run.team.length) })
   const road = roadWindow(game, c)

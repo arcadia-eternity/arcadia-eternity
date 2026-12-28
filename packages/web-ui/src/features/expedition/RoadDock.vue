@@ -427,7 +427,13 @@ function dismissBubble(key: string) {
             :class="{ 'picking-lineup': fight || pickingEffort }"
             aria-label="事件对白"
             :key="JSON.stringify([event.id, run.eventPage?.path, event.title])"
-            :scene="eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1))"
+            :scene="
+              eventScene(event.id, event.speaker, event.location, run.path?.at(-1), run.eventPage?.path.at(-1), {
+                team,
+                visit: run.visit,
+                wins: run.wins,
+              })
+            "
             :title="event.title"
             :text="event.text"
             :cast="event.cast"

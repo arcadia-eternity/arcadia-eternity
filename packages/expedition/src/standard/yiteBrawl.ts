@@ -127,6 +127,7 @@ export const yiteBrawl: RoadEvent = {
     return {
       title,
       speaker,
+      cast: [speaker, 'pet_dianyite'],
       text: '「小赛尔！本大爷是伊特家族的老大，今天的大乱斗就缺你一个！」\n你指了指告示上的『只限伊特参赛』。战伊特一把拎起正在收报名表的电伊特。\n「好办！两边各抽三只！」\n「等等！我是裁判啊！」',
       options: [
         {

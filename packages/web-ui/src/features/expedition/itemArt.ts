@@ -209,6 +209,13 @@ const optionIcons: Record<string, ItemIcon> = {
   partner: original(400069),
 }
 
+const knightCards: Record<string, number> = {
+  'phantom-knights-community:pet_jufeng': 400189,
+  'phantom-knights-community:pet_zhouyu': 400190,
+  'phantom-knights-community:pet_leidian': 400193,
+  pet_youming: 400187,
+}
+
 export function eventOptionIcon(
   event: string,
   option: { key: string; skill?: string; emblem?: string; rewardId?: string; contract?: unknown },
@@ -221,6 +228,25 @@ export function eventOptionIcon(
   if (key.startsWith('heal-')) return rewardIcon('potion')
   if (key.startsWith('revive/')) return rewardIcon('revive.full')
   if (key.startsWith('recall/')) return optionIcons.recall
+  if (event === 'camp' && key === 'warm-heart') return original(400223)
+  if (event === 'yite-brawl' && (key === 'play' || key === 'adopt')) return original(400196)
+  if (event === 'yite-brawl' && key === 'tickets') return original(400154)
+  if (event === 'yite-brawl' && key === 'chips') return original(200312)
+  if (event === 'lantern-watch' && key === 'fight') return relics.barrier
+  if (event === 'lantern-watch' && key === 'join') return original(601523)
+  if (event === 'guest-stories' && key === 'join') return original(400207)
+  if (event === 'guest-stories' && key === 'guard') return relics.barrier
+  if (event === 'time-traveler-yiluda' && (key === 'fight' || key === 'join')) return original(400185)
+  if (event === 'phantom-knights') {
+    if (key === 'guard') return optionIcons.challenge
+    if (knightCards[key]) return original(knightCards[key])
+  }
+  if (event === 'ingvar' && (key === 'twins' || key === 'fight')) return original(400105)
+  if (event === 'ingvar' && (key === 'enter' || key === 'flank')) return optionIcons.challenge
+  if (event === 'ingvar' && key === 'back') return optionIcons.leave
+  if (event === 'thunder-fire' && key === 'fight') return optionIcons.challenge
+  if (event === 'trace-shadow' && key === 'track') return { asset: 'shadow' }
+  if (event === 'trace-shadow' && key === 'sever') return optionIcons.challenge
   if (event === 'camp' && key === 'night') return optionIcons.dream
   if (event === 'airdrop') return { asset: 'capsules-200001' }
   if (event === 'fire-bait' && key === 'take') return original(400601)
@@ -233,7 +259,7 @@ export function eventOptionIcon(
   if (event === 'friendship-response') return rewardIcon('training.10')
   if (event === 'starlight' || event === 'starlight-bloom') return rewardIcon('aim.starlight')
   if (event === 'yite-trail' && key.startsWith('chip.')) return rewardIcon(key)
-  if (event === 'sand-bottle') return key === 'keep' ? relics.hourglass : { asset: 'sand' }
+  if (event === 'sand-bottle') return key === 'keep' ? relics.hourglass : original(400223)
   if (event === 'phoenix-fishing' && key === 'fruit') return original(400601)
   if (event === 'phoenix-kitchen' && key === 'fruit') return { asset: 'dish' }
   if (event === 'visiting-merchant' && key !== 'leave') return optionIcons.stock

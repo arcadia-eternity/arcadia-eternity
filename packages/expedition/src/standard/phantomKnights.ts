@@ -72,7 +72,7 @@ export const timeTraveler: RoadEvent = {
       return {
         ...scene,
         speaker: yida,
-        cast: [yida, ally],
+        cast: hasYida(run) && !needsPartner(run) ? [yida, yida] : [yida, ally],
         text: needsPartner(run)
           ? '幽冥的影子缩回了裂缝。小伊达还站在伊鲁达身旁，轻轻碰了碰它的爪子。「下回还让我守这边，好吗？」'
           : hasYida(run)
@@ -94,7 +94,7 @@ export const timeTraveler: RoadEvent = {
     return {
       ...scene,
       speaker: ally,
-      cast: [ally, captain],
+      cast: !lead && hasYida(run) ? [yida, yida, ally, captain] : [yida, ally, captain],
       text:
         greeting +
         '\n幻翼幽冥迎面扑来，脚下的影子却绕向了小伊达。' +
@@ -155,7 +155,7 @@ export const phantomKnights: RoadEvent = {
       title,
       location,
       speaker: ally,
-      cast: [ally, captain],
+      cast: needsPartner(run) || (!lead && hasYida(run)) ? [yida, ally, captain] : [ally, captain],
       text:
         greeting +
         (reunion

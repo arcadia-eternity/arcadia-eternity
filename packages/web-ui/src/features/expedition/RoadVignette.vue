@@ -23,7 +23,11 @@ const props = defineProps<{
 }>()
 const cast = computed(() => props.cast ?? props.scene.cast ?? (props.scene.species ? [props.scene.species] : []))
 const actors = computed(() => [...(props.scene.companions ?? []), ...(props.scene.actor ? [props.scene.actor] : [])])
-const ensemble = computed(() => actors.value.length + cast.value.length > 1)
+const framed = computed(() => props.fullscreen && props.scene.focusX !== undefined)
+const ensemble = computed(() => {
+  const count = actors.value.length + cast.value.length
+  return count > 1 || (framed.value && count === 1)
+})
 function portraitStyle(id: string, index: number) {
   const layout = props.scene.portraits?.[id]
   const left = layout?.facing ? layout.facing === 'left' : index >= (actors.value.length + cast.value.length) / 2
@@ -68,13 +72,20 @@ const { url: aura } = useMediaImage(
       scene.mood,
       {
         fullscreen,
+        framed,
         ensemble,
         illustrated: actors.length || cast.length,
         animated: settings.battleMotion === 'standard',
       },
     ]"
   >
-    <img v-if="url" class="setting" :src="url" alt="" />
+    <img
+      v-if="url"
+      class="setting"
+      :style="framed ? { objectPosition: scene.focusX + '% 46%' } : undefined"
+      :src="url"
+      alt=""
+    />
     <span v-if="aura" class="radiance" :style="{ backgroundImage: 'url(' + aura + ')' }" aria-hidden="true" />
     <div v-if="ensemble" class="portraits">
       <ExpeditionImage
@@ -88,7 +99,7 @@ const { url: aura } = useMediaImage(
       <PartnerArt
         v-for="(species, index) in cast"
         :style="portraitStyle(species, actors.length + index)"
-        :key="species"
+        :key="species + '/' + index"
         class="speaker"
         :species="species"
       />
@@ -96,8 +107,9 @@ const { url: aura } = useMediaImage(
     <ExpeditionImage v-else-if="actors.length" class="speaker" :asset="actors[0]" alt="" />
     <PartnerArt v-else-if="cast.length" class="speaker" :species="cast[0]" />
     <div class="dialogue">
-      <ExpeditionImage v-if="scene.prop" class="relic" :asset="scene.prop" alt="" />
+      <ExpeditionImage v-if="scene.prop && !framed" class="relic" :asset="scene.prop" alt="" />
       <div class="dialogue-copy">
+        <ExpeditionImage v-if="scene.prop && framed" class="relic" :asset="scene.prop" alt="" />
         <h3>{{ title }}</h3>
         <span v-if="speakerName" class="nameplate">{{ speakerName }}</span>
         <p v-if="pages.length" aria-live="polite">{{ pages[line] }}</p>
@@ -384,5 +396,45 @@ h3 {
   padding: clamp(12px, 2vw, 24px);
   border-radius: 12px;
   background: color-mix(in srgb, var(--ink) 92%, transparent);
+}
+.framed:before {
+  background: linear-gradient(0deg, var(--ink), transparent 75%), color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.framed.dusk:before {
+  background:
+    radial-gradient(ellipse at 50% 35%, transparent 8%, #120e39a8 72%), linear-gradient(0deg, var(--ink), transparent);
+}
+.framed .relic {
+  float: right;
+  margin-inline-start: 0.6em;
+}
+.framed .radiance {
+  height: min(135%, 98vw);
+  left: 50%;
+  top: 35%;
+}
+.framed .portraits {
+  align-self: center;
+  height: min(90%, 420px, 64vw);
+  min-height: 0;
+}
+@media (orientation: portrait) {
+  .framed .portraits {
+    height: min(90%, 52vw);
+  }
+  .framed .portraits:has(> :only-child) {
+    height: min(90%, 76vw);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .framed.ensemble {
+    grid-template-rows: minmax(68px, 1fr) auto;
+  }
+  .framed .dialogue {
+    padding: 6px 12px;
+  }
+  .framed .dialogue-copy {
+    padding: 8px 12px;
+  }
 }
 </style>

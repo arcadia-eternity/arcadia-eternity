@@ -367,12 +367,36 @@
 - id: expedition-items-400096
   kind: image
   source: assets/items/400096.webp
+- id: expedition-items-400105
+  kind: image
+  source: assets/items/400105.webp
+- id: expedition-items-400128
+  kind: image
+  source: assets/items/400128.webp
 - id: expedition-items-400173
   kind: image
   source: assets/items/400173.webp
 - id: expedition-items-400174
   kind: image
   source: assets/items/400174.webp
+- id: expedition-items-400185
+  kind: image
+  source: assets/items/400185.webp
+- id: expedition-items-400187
+  kind: image
+  source: assets/items/400187.webp
+- id: expedition-items-400189
+  kind: image
+  source: assets/items/400189.webp
+- id: expedition-items-400190
+  kind: image
+  source: assets/items/400190.webp
+- id: expedition-items-400193
+  kind: image
+  source: assets/items/400193.webp
+- id: expedition-items-400196
+  kind: image
+  source: assets/items/400196.webp
 - id: expedition-items-400207
   kind: image
   source: assets/items/400207.webp
@@ -391,6 +415,9 @@
 - id: expedition-items-400426
   kind: image
   source: assets/items/400426.webp
+- id: expedition-items-601523
+  kind: image
+  source: assets/items/601523.webp
 - id: expedition-items-601578
   kind: image
   source: assets/items/601578.webp
@@ -647,6 +674,9 @@
 - id: expedition-map-380
   kind: image
   source: assets/maps/380.webp
+- id: expedition-map-420
+  kind: image
+  source: assets/maps/420.webp
 - id: expedition-map-480
   kind: image
   source: assets/maps/480.webp
@@ -782,6 +812,9 @@
 - id: expedition-map-80
   kind: image
   source: assets/maps/80.webp
+- id: expedition-map-81
+  kind: image
+  source: assets/maps/81.webp
 - id: expedition-map-530
   kind: image
   source: assets/maps/530.webp
@@ -803,6 +836,9 @@
 - id: expedition-map-990
   kind: image
   source: assets/maps/990.webp
+- id: expedition-npc-6_0
+  kind: image
+  source: assets/npc/6_0.webp
 - id: expedition-npc-10_0
   kind: image
   source: assets/npc/10_0.webp
@@ -839,6 +875,9 @@
 - id: expedition-npc-83_0
   kind: image
   source: assets/npc/83_0.webp
+- id: expedition-npc-136_0
+  kind: image
+  source: assets/npc/136_0.webp
 - id: expedition-npc-475_0
   kind: image
   source: assets/npc/475_0.webp

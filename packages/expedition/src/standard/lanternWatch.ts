@@ -66,6 +66,7 @@ export const lanternWatch: RoadEvent = {
       title,
       location,
       speaker,
+      cast: [rival, speaker, rival],
       text: '两只小小恶魔一路吹灭路灯。到了最后一盏，腮帮子都吹酸了，灯还亮着。凑近一看，灯罩里有只荧光蝶，正拼命扇着翅膀。\n「还有两个小家伙没跟上。能帮我挡一会儿吗？」',
       options: [
         { key: 'fight', label: '和荧光蝶并肩作战', apply: c => c },

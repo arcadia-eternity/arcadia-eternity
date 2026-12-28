@@ -29,3 +29,16 @@ it('uses the same generic emblem for the archive and open choices', () => {
   expect(icon.asset).toBe('items-emblem')
   expect(icon.markId).toBeUndefined()
 })
+
+it('matches the four invitations to the original knight cards', () => {
+  const choices = ['jufeng', 'zhouyu', 'leidian'].map(name => 'phantom-knights-community:pet_' + name)
+  const icons = [...choices, 'pet_youming'].map(key => eventOptionIcon('phantom-knights', { key }).asset)
+  expect(icons).toEqual(['items-400189', 'items-400190', 'items-400193', 'items-400187'])
+})
+
+it('uses the same warm heart at the camp and the bottle, keeping the nectar reward art', () => {
+  const heart = eventOptionIcon('camp', { key: 'warm-heart' })
+  expect(heart.asset).toBe('items-400223')
+  expect(eventOptionIcon('sand-bottle', { key: 'guest' })).toEqual(heart)
+  expect(eventOptionIcon('starlight-bloom', { key: 'lure', rewardId: 'nectar.sweet' }).asset).toBe('items-nectar-sweet')
+})

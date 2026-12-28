@@ -522,6 +522,7 @@ export const guestStories: RoadEvent = {
         title: barrier.title,
         location: barrier.location,
         speaker: guardian,
+        cast: [guardian, barrier.species[0]],
         text: '黑水褪去，两只精灵打了个滚，顺流游远了。耐普图隆朝你身后扬了扬下巴。「喂，左边归你守。怎么还漏了一只？」一只耐普正悄悄跟在你脚边。',
         options: [join(ctx, barrier.species[0], source(barrier), 'join', '带耐普一起走', barrier.location), pass],
       }
