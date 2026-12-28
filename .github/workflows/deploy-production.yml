@@ -58,12 +58,24 @@ jobs:
           umask 077
           dir="$(mktemp -d)"
           trap 'rm -rf "$dir"' EXIT
+          # Pin the operator-installed helper to this workflow, even for an older image rollback.
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/ops/production/deploy?ref=$GITHUB_SHA" > "$dir/deploy"
+          test -s "$dir/deploy"
+          helper=$(sha256sum < "$dir/deploy")
+          helper=${helper%% *}
+          echo "Required ops/production/deploy SHA-256 at $GITHUB_SHA: $helper"
           printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
           printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
-          printf '%s %s\n' "$DIGEST" "$REVISION" |
+          request="$DIGEST $REVISION $helper"
+          if ! printf '%s\n' "$request" |
             ssh -T -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-              -o ConnectTimeout=15 -o ServerAliveInterval=20 "ubuntu@$HOST" deploy
+              -o ConnectTimeout=15 -o ServerAliveInterval=20 "ubuntu@$HOST" deploy |
+            tee "$dir/result" || ! grep -Fxq "deploy-ok $request" "$dir/result"; then
+            echo "::error::Deployment not confirmed. Check SSH, host logs and the installed helper per ops/production/README.md."
+            exit 1
+          fi
           curl --fail --silent --show-error --retry 3 --max-time 15 \
             https://api.battle.yuuinih.com/health | jq -e '.status == "ok"'
           if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then

@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -16,6 +26,8 @@ const [cutover, login, promote] = deploy.jobs.deploy.steps
 const revision = 'a'.repeat(40)
 const digest = 'sha256:' + '2'.repeat(64)
 const previous = 'sha256:' + '1'.repeat(64)
+const helper = read('ops/production/deploy')
+const sha = data => createHash('sha256').update(data).digest('hex')
 
 // Run the actual Bash steps with only the listed executables and local doubles on PATH.
 function fixture(t, tools) {
@@ -153,13 +165,17 @@ test('a late old build cannot replace the pending deployment for the current pro
 })
 
 test('serialized deployment rechecks the target before SSH and after health, with a manual rollback path', t => {
-  const { run, put, get } = fixture(t, ['mktemp', 'rm', 'tr'])
+  const { run, put, get } = fixture(t, ['mktemp', 'rm', 'tr', 'sha256sum', 'cat', 'tee', 'grep'])
+  const runnerCommit = 'd'.repeat(40)
+  put('source', helper)
   assert.equal(deploy.concurrency, 'production-server')
   assert.equal(login.if, "steps.deploy.outputs.promote == 'true'")
   assert.equal(promote.if, login.if)
   const helpers = `
     gh() {
       case "$*" in
+        'api -H Accept: application/vnd.github.raw+json repos/Owner/Repo/contents/ops/production/deploy?ref=${runnerCommit}')
+          cat source;;
         'api repos/Owner/Repo/commits/tags/arcadia-eternity-v1.0.0')
           echo '{"sha":"'$TAG_COMMIT'","commit":{"tree":{"sha":"release"}}}';;
         'api repos/Owner/Repo/commits/heads/production')
@@ -170,7 +186,18 @@ test('serialized deployment rechecks the target before SSH and after health, wit
     ssh() {
       read -r input
       echo "$input" >>ssh-log
+      if [[ "$HOST_SCRIPT" == legacy ]]; then
+        # The old helper merged extra fields into the last variable.
+        read -r _ revision <<< "$input"
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || return 2
+      fi
       echo "$AFTER" >target
+      case "$HOST_SCRIPT" in
+        silent) echo "Already running $REVISION";;
+        stale) echo "deploy-ok $DIGEST $REVISION ${'0'.repeat(64)}";;
+        lost) echo "deploy-ok $input"; return 255;;
+        *) echo "deploy-ok $input";;
+      esac
     }
     curl() { echo '{"status":"'$HEALTH'"}'; }
     docker() { echo "$*" >>docker-log; }
@@ -182,6 +209,8 @@ test('serialized deployment rechecks the target before SSH and after health, wit
     const env = {
       GITHUB_EVENT_NAME: manual ? 'workflow_dispatch' : 'repository_dispatch',
       GITHUB_REPOSITORY: 'Owner/Repo',
+      GITHUB_SHA: runnerCommit,
+      HOST_SCRIPT: 'current',
       VERSION: manual ? '' : '1.0.0',
       DIGEST: digest,
       REVISION: revision,
@@ -200,13 +229,20 @@ test('serialized deployment rechecks the target before SSH and after health, wit
     }
     return [result.status, get('ssh-log').trim(), get('docker-log').trim()]
   }
-  const ssh = digest + ' ' + revision
+  const ssh = digest + ' ' + revision + ' ' + sha(helper)
   const image = 'ghcr.io/owner/repo'
   const tags = `buildx imagetools create --prefer-index=false --tag ${image}:v1.0.0 --tag ${image}:production --tag ${image}:latest ${image}@${digest}`
   assert.deepEqual(request(), [0, ssh, tags])
   assert.deepEqual(request({ target: 'newer' }), [0, '', ''])
   assert.deepEqual(request({ AFTER: 'newer' }), [0, ssh, ''])
   assert.deepEqual(request({ target: 'newer', manual: true }), [0, ssh, ''])
+  for (const host of ['legacy', 'silent', 'stale', 'lost']) {
+    const [status, input, promoted] = request({ HOST_SCRIPT: host })
+    assert.notEqual(status, 0)
+    assert.equal(input, ssh)
+    assert.equal(promoted, '')
+  }
+  assert.notEqual(request({ manual: true, HOST_SCRIPT: 'silent' })[0], 0)
   assert.deepEqual(request({ HEALTH: 'error' }), [1, ssh, ''])
   assert.deepEqual(request({ manual: true, DIGEST: 'latest' }), [1, '', ''])
   assert.deepEqual(request({ VERSION: 'v1.0.0' }), [1, '', ''])
@@ -216,9 +252,10 @@ test('serialized deployment rechecks the target before SSH and after health, wit
 })
 
 test('healthy retry reconciles the digest without restarting, failed writes and failed health never report success', t => {
-  const { path, run, put, get } = fixture(t, ['date', 'tar', 'gzip', 'mktemp', 'mv', 'rm'])
-  const script = read('ops/production/deploy').replace('cd /opt/battle', 'cd "$RUNNER_TEMP"')
+  const { path, run, put, get } = fixture(t, ['date', 'tar', 'gzip', 'mktemp', 'mv', 'rm', 'sha256sum'])
+  const script = helper.replace('cd /opt/battle', 'cd "$RUNNER_TEMP"')
   assert.ok(!script.includes('/opt/'))
+  put('deploy', script)
   mkdirSync(path('state'))
   mkdirSync(path('backup'))
   for (const file of ['state/identity.json', 'state/server.sqlite', 'crossdomain.xml', 'runtime.env'])
@@ -255,12 +292,20 @@ test('healthy retry reconciles the digest without restarting, failed writes and 
     put('live', previous)
     put('.env', 'BATTLE_DIGEST=' + previous + '\n')
   }
-  function attempt(fault = '') {
+  function attempt(fault = '', expected = sha(script)) {
     put('calls', '')
+    const input = [digest, revision, expected].join(' ')
     const result = run(
-      helpers + script,
+      helpers + 'source ./deploy >result',
       { FAULT: fault, NEXT: digest, REVISION: revision },
-      digest + ' ' + revision + '\n',
+      input + '\n',
+    )
+    assert.equal(
+      get('result')
+        .trim()
+        .split('\n')
+        .includes('deploy-ok ' + input),
+      result.status === 0,
     )
     if (fault === 'readonly' || fault === 'rename') assert.match(result.error, /Failed to persist/)
     return [result.status, get('live').trim(), get('.env').trim(), get('calls').trim().split('\n').filter(Boolean)]
@@ -268,6 +313,8 @@ test('healthy retry reconciles the digest without restarting, failed writes and 
   const oldPin = 'BATTLE_DIGEST=' + previous
   const newPin = 'BATTLE_DIGEST=' + digest
   reset()
+  assert.deepEqual(attempt('', ''), [2, previous, oldPin, []])
+  assert.deepEqual(attempt('', sha('other build')), [2, previous, oldPin, []])
   assert.deepEqual(attempt(), [0, digest, newPin, ['stop', 'up']])
   assert.deepEqual(attempt(), [0, digest, newPin, []])
   reset()
@@ -276,4 +323,52 @@ test('healthy retry reconciles the digest without restarting, failed writes and 
   assert.deepEqual(attempt('interrupted'), [143, digest, oldPin, ['stop', 'up']])
   assert.deepEqual(attempt('readonly'), [1, digest, oldPin, []])
   assert.deepEqual(attempt(), [0, digest, newPin, []])
+})
+
+test('host installation preserves the last helper and validates the operator-selected file before replacing it', t => {
+  const { cwd, path, run, put, get } = fixture(t, [
+    'bash',
+    'cat',
+    'cmp',
+    'cp',
+    'grep',
+    'mktemp',
+    'mv',
+    'rm',
+    'sha256sum',
+  ])
+  const install = read('ops/production/install-deploy').replace('cd /opt/battle', 'cd "$RUNNER_TEMP"')
+  const legacy = '#!/bin/bash\ncd /opt/battle\nexec 9>deploy.lock\nexport BATTLE_DIGEST="$digest"\nexit 0\n'
+  put('active', legacy)
+  chmodSync(path('active'), 0o755)
+  put('runtime.env', 'fixture')
+  put('backup', read('ops/production/backup'))
+  chmodSync(path('backup'), 0o755)
+  const update = (data, expected = sha(data), target = path('active'), busy = '') =>
+    run(
+      'flock() { [[ -z "$BUSY" ]]; }\nset -- "$TARGET" "$EXPECTED"\n' + install,
+      { TARGET: target, EXPECTED: expected, BUSY: busy },
+      data,
+    )
+  const backups = () => readdirSync(cwd).filter(name => name.startsWith('active.previous.'))
+  assert.notEqual(update(helper, sha('wrong')).status, 0)
+  assert.notEqual(update(helper + 'if \n').status, 0)
+  assert.notEqual(update(helper, sha(helper), path('active'), 'busy').status, 0)
+  assert.notEqual(update(helper, sha(helper), path('runtime.env')).status, 0)
+  assert.notEqual(update(helper, sha(helper), path('backup')).status, 0)
+  assert.notEqual(update(get('backup')).status, 0)
+  symlinkSync(path('active'), path('link'))
+  assert.notEqual(update(helper, sha(helper), path('link')).status, 0)
+  assert.equal(get('active'), legacy)
+  assert.equal(get('runtime.env'), 'fixture')
+  assert.equal(get('backup'), read('ops/production/backup'))
+  assert.equal(backups().length, 0)
+  const result = update(helper)
+  assert.equal(result.status, 0, result.error)
+  assert.equal(get('active'), helper)
+  assert.equal(update(helper).status, 0)
+  assert.equal(backups().length, 1)
+  assert.equal(get(backups()[0]), legacy)
+  assert.equal(update(get(backups()[0]), sha(legacy)).status, 0)
+  assert.equal(get('active'), legacy)
 })

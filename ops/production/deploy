@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+installed=$(sha256sum < "${BASH_SOURCE[0]}")
 cd /opt/battle
-read -rt 15 digest revision
+read -rt 15 digest revision helper
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 2
+if [[ "$helper" != "${installed%% *}" ]]; then
+  echo "Deployment helper mismatch. Installed SHA-256: ${installed%% *}" >&2
+  exit 2
+fi
 exec 9>deploy.lock
 flock -n 9
 [[ -s state/identity.json && -s state/server.sqlite && -s crossdomain.xml && -s runtime.env ]] || exit 3
@@ -37,6 +42,7 @@ if [[ -n "$current" ]]; then
   if [[ "$previous" == "$image" ]] && check; then
     save_digest
     echo "Already running $revision"
+    echo "deploy-ok $digest $revision $helper"
     exit 0
   fi
 fi
@@ -74,3 +80,4 @@ while read -r ref; do
     docker image rm "$ref" || echo "Could not remove $ref" >&2
   fi
 done < <(docker image ls --digests --no-trunc --format '{{.Repository}}@{{.Digest}}')
+echo "deploy-ok $digest $revision $helper"
