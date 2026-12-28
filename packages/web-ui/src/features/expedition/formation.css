@@ -510,8 +510,8 @@ button.launch:enabled:hover {
   }
 }
 
-.library.compact:not(:has(.filters)) {
-  grid-template-rows: minmax(0, 1fr);
+.library.compact > :only-child {
+  grid-row: 1 / -1;
 }
 .compact .roster {
   align-content: safe center;
@@ -573,5 +573,84 @@ button.launch:enabled:hover {
   .collapsed .details,
   .collapsed .actions {
     display: none;
+  }
+}
+/* Chromium 100–104 has neither container units nor size queries. */
+@supports not (container-type: size) {
+  .formation {
+    --edge: 10px;
+    --gap: 6px;
+    font-size: 15px;
+  }
+  .roster {
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 7px;
+  }
+  .roster button {
+    height: 90px;
+    font-size: 13px;
+  }
+  .compact .roster button {
+    height: clamp(88px, min(31vh, 19vw), 330px);
+    font-size: 15px;
+  }
+  .slots {
+    width: min(63%, 680px, 76vh);
+    gap: 5px;
+  }
+  @media (max-width: 739px) and (orientation: portrait) {
+    .formation {
+      grid-template: 'top' auto 'library' minmax(110px, 1fr) 'inspector' minmax(168px, 42%) 'bottom' auto / minmax(
+          0,
+          1fr
+        );
+      overflow: auto;
+    }
+    .compact .roster button {
+      height: clamp(86px, min(31vw, 18vh), 180px);
+    }
+    .detail-toggle {
+      display: flex;
+    }
+    .inspector {
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      background: #09223af7;
+    }
+    .formation.collapsed {
+      grid-template-rows: auto minmax(110px, 1fr) auto auto;
+    }
+    .collapsed .details,
+    .collapsed .actions {
+      display: none;
+    }
+    .filters,
+    .actions {
+      flex-wrap: wrap;
+    }
+    .filters select,
+    .filters label,
+    .actions > *,
+    header button {
+      padding-inline: 4px;
+    }
+    .slots {
+      width: 100%;
+      max-width: 390px;
+    }
+    button.launch {
+      padding-inline: 12px;
+      white-space: nowrap;
+    }
+  }
+  @media (max-height: 549px) and (orientation: landscape) {
+    .formation {
+      grid-template-columns: minmax(0, 1fr) clamp(228px, 44%, 330px);
+    }
+    .details .partner-art {
+      display: none;
+    }
+    .filters {
+      flex-wrap: wrap;
+    }
   }
 }

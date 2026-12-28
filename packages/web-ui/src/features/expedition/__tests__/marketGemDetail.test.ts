@@ -1,8 +1,81 @@
 import { shallowMount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
+import { markRaw } from 'vue'
 import { expect, it } from 'vitest'
-import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
+import {
+  marketWindow,
+  moveMember,
+  registerRewards,
+  standardEconomy,
+  type ExpeditionContent,
+  type Journey,
+} from '@arcadia-eternity/expedition'
+import Interlude from '../Interlude.vue'
 import MarketDock from '../MarketDock.vue'
+import RoadDock from '../RoadDock.vue'
+
+it('shows the same recipient after reordering and counts a skip only when leaving for an event', async () => {
+  const rewards = registerRewards({
+    ...standardEconomy,
+    relics: [],
+    items: [
+      {
+        id: 'training.level',
+        category: 'training',
+        title: '训练',
+        rarity: 'common',
+        bind: { mode: 'single', group: target => target, accepts: () => true },
+        targets: run => run.team.map(member => member.id),
+        apply: state => state,
+      },
+    ],
+  })
+  const content = markRaw({
+    revision: 'test',
+    index: { marks: [] },
+    companions: { benefits: () => ({}) },
+    rewards,
+  } as unknown as ExpeditionContent)
+  const campaign = markRaw({
+    run: {
+      seed: 'first',
+      serial: 1,
+      wins: 1,
+      coins: 400,
+      relics: {},
+      lead: 'first',
+      team: [
+        { id: 'first', name: '迪兰' },
+        { id: 'second', name: '休咻' },
+      ],
+      phase: { kind: 'reward', round: 0, sequence: 0 },
+    },
+  } as unknown as Journey)
+  const view = shallowMount(Interlude, {
+    props: { content, campaign, busy: false },
+    global: {
+      plugins: [createPinia()],
+      stubs: { MarketDock: false, ElTooltip: { template: '<div><slot /></div>' } },
+    },
+  })
+  const target = () => view.get('[data-source="free"] small').text()
+  const road = () => view.getComponent(RoadDock)
+  const next = () => view.emitted<[Journey]>('change')!.at(-1)![0]
+  const name = target()
+  expect(['迪兰', '休咻']).toContain(name)
+  for (let i = 0; i < 2; i++) {
+    const preview = road().props('current')
+    road().vm.$emit('change', { ...preview, run: moveMember(preview.run, preview.run.lead, 1) })
+    expect(next().run.statistics?.choices).toBeUndefined()
+    expect(next().run.coins).toBe(400)
+    await view.setProps({ campaign: markRaw(structuredClone(next())) })
+    expect(target()).toBe(name)
+  }
+  road().vm.$emit('leaveSupply')
+  expect(next().run.phase.kind).toBe('road')
+  expect(next().run.statistics?.choices).toEqual({ 'training.level': { shown: 1, picked: 0 } })
+  view.unmount()
+})
 
 it('keeps a gem’s usage limit alongside the stat preview when only one move is eligible', () => {
   const item = {
@@ -38,7 +111,7 @@ it('keeps a gem’s usage limit alongside the stat preview when only one move is
     },
   } as unknown as Journey
   const view = shallowMount(MarketDock, {
-    props: { content, current },
+    props: { content, market: marketWindow(content, current) },
     global: {
       plugins: [createPinia()],
       stubs: { ElTooltip: { props: ['content'], template: '<div>{{ content }}</div>' } },

@@ -8,6 +8,7 @@ import {
   type Run,
 } from '@arcadia-eternity/expedition'
 import { externalBattleMusic } from '@/composition/battle/battleMusicOwner'
+import { canAdjustVolume } from '@/composition/mediaVolume'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { loadMedia } from '@/services/mediaLoader'
 import { expeditionArt } from './expeditionArt'
@@ -58,6 +59,7 @@ export function useVoyageAudio(
   const reviewing = shallowRef(false)
   provide(archiveMusic, reviewing)
   const settings = useGameSettingStore()
+  const adjustable = canAdjustVolume()
   const volume = computed(() =>
     settings.mute || settings.musicMute ? 0 : Math.max(0, Math.min(1, settings.musicVolume / 100)),
   )
@@ -112,7 +114,7 @@ export function useVoyageAudio(
       let leaving = false
       let pending = false
       const retry = () => {
-        if (context?.state === 'suspended') void context.resume().catch(() => {})
+        if (context && context.state !== 'running' && context.state !== 'closed') void context.resume().catch(() => {})
         if (leaving || !audio || !volume.value || signal.aborted || !audio.paused || pending) return
         pending = true
         void audio
@@ -126,7 +128,7 @@ export function useVoyageAudio(
       }
       const sync = () => {
         if (!audio) return
-        audio.volume = volume.value * gain
+        if (adjustable) audio.volume = volume.value * gain
         audio.muted = !volume.value
         if (!volume.value) {
           playing.value = undefined
@@ -177,7 +179,8 @@ export function useVoyageAudio(
           resume = { track, time: audio.currentTime, serial }
         }
         outgoing?.abort()
-        if (disposed || !audio || audio.paused || audio.muted || !started) {
+        // Without volume control, overlapping two tracks would play both at full output.
+        if (!adjustable || disposed || !audio || audio.paused || audio.muted || !started) {
           controller.abort()
           return
         }
@@ -203,11 +206,13 @@ export function useVoyageAudio(
             () => {
               if (started || leaving || signal.aborted) return
               started = true
-              fade(signal, progress => {
-                if (leaving) return
-                gain = progress
-                player.volume = volume.value * gain
-              })
+              if (adjustable) {
+                fade(signal, progress => {
+                  if (leaving) return
+                  gain = progress
+                  player.volume = volume.value * gain
+                })
+              }
               if (volume.value) playing.value = track
             },
             { signal },
@@ -223,7 +228,7 @@ export function useVoyageAudio(
     { immediate: true },
   )
 
-  return { notice, analyser, interact: useInteractions(sound) }
+  return { notice, analyser, interact: useInteractions(sound, adjustable) }
 }
 
 // A scene change can request a title independently of a change of audio source.
@@ -284,8 +289,12 @@ function useTrackNotice(
   return notice
 }
 
-function useInteractions(sound: Readonly<{ value: number }>) {
+function useInteractions(sound: Readonly<{ value: number }>, adjustable: boolean) {
   const effects = new Map<string, HTMLAudioElement>()
+  function applyVolume(audio: HTMLAudioElement) {
+    if (adjustable) audio.volume = sound.value
+    audio.muted = !sound.value
+  }
   watchEffect(cleanup => {
     const controller = new AbortController()
     const { signal } = controller
@@ -307,8 +316,8 @@ function useInteractions(sound: Readonly<{ value: number }>) {
   })
   watch(
     () => sound.value,
-    value => {
-      for (const audio of effects.values()) audio.volume = value
+    () => {
+      for (const audio of effects.values()) applyVolume(audio)
     },
   )
   let lastHover = -Infinity
@@ -333,7 +342,7 @@ function useInteractions(sound: Readonly<{ value: number }>) {
         : expeditionSounds.click
     const audio = effects.get(id)
     if (!audio) return
-    audio.volume = sound.value
+    applyVolume(audio)
     audio.currentTime = 0
     void audio.play().catch(() => {})
   }

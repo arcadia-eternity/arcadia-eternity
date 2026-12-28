@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { score, duration } from './statistics'
 import { computed, ref } from 'vue'
-import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
+import { journeyKey, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import ArchiveRunSheet from './ArchiveRunSheet.vue'
 
-const props = defineProps<{ content: ExpeditionContent; profile: Profile; initial?: number }>()
+const props = defineProps<{ content: ExpeditionContent; profile: Profile; initial?: string }>()
 const world = props.content.world!
-const serial = ref<number | undefined>(props.initial)
-const record = computed(() => props.profile.history.find(r => r.serial === serial.value) ?? props.profile.history[0])
+const selected = ref(props.initial)
+const record = computed(
+  () => props.profile.history.find(r => journeyKey(r) === selected.value) ?? props.profile.history[0],
+)
 </script>
 <template>
   <div v-if="!record" class="book-empty">暂无已结束的远征</div>
@@ -15,9 +17,9 @@ const record = computed(() => props.profile.history.find(r => r.serial === seria
     <div class="book-log" role="group" aria-label="已结束的远征">
       <button
         v-for="r in profile.history"
-        :key="r.serial"
-        :aria-pressed="r.serial === record.serial"
-        @click="serial = r.serial"
+        :key="journeyKey(r)"
+        :aria-pressed="r === record"
+        @click="selected = journeyKey(r)"
       >
         <span>第 {{ r.serial + 1 }} 次 · {{ world.story(r.story).title }}</span>
         <strong>{{ r.cleared ? '通关' : r.wins - (r.peacefulStops ?? 0) + ' 胜' }}</strong><small
@@ -25,6 +27,6 @@ const record = computed(() => props.profile.history.find(r => r.serial === seria
         >
       </button>
     </div>
-    <ArchiveRunSheet :key="record.serial" :record="record" :content="content" />
+    <ArchiveRunSheet :key="journeyKey(record)" :record="record" :content="content" />
   </div>
 </template>

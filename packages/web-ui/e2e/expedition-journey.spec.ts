@@ -74,6 +74,41 @@ test('standard departure renders the battlefield and skill controls', async ({ p
   expect(errors).toEqual([])
 })
 
+test('recovers a silent expedition worker from the saved battle only after confirmation', async ({ page }) => {
+  test.setTimeout(150_000)
+  await prepareLocalBattle(page)
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  await page.goto('/expedition')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('组建队伍').click({ timeout: 45_000 })
+  await button('出发').click()
+  await button('下一战').click()
+  const skill = page.locator('[data-skill-base-id="skill_paida"]')
+  await expect(skill).toBeEnabled({ timeout: 45_000 })
+  const workerPath = /\/(src\/features\/expedition\/worker\.ts|assets\/expedition-[^/]+\.js)$/
+  const expeditionWorker = () => page.workers().find(worker => workerPath.test(new URL(worker.url()).pathname))
+  const worker = expeditionWorker()
+  if (!worker) throw Error('Missing expedition Worker')
+  const closed = worker.waitForEvent('close')
+  await worker.evaluate(() => {
+    setTimeout(() => self.close(), 30)
+  })
+  await closed
+  await skill.click()
+  await expect(button('重新读取')).toBeVisible({ timeout: 30_000 })
+  await button('重新读取').click()
+  await expect(page.getByText('返回营地后，本场战斗需要重打。')).toBeVisible()
+  await button('确认重新读取').click()
+  await page.getByRole('button', { name: /继续远征.*0 \/ 60/ }).click({ timeout: 45_000 })
+  await expect(skill).toBeEnabled({ timeout: 45_000 })
+  expect(expeditionWorker()).toBeDefined()
+  expect(expeditionWorker()).not.toBe(worker)
+  await expect(page.getByRole('progressbar', { name: '远征战次' })).toHaveJSProperty('value', 1)
+  await expect(button('重新读取')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
 test('a full collection keeps the team visible while finding starters on desktop and mobile', async ({ page }) => {
   test.setTimeout(100_000)
   const errors: string[] = []

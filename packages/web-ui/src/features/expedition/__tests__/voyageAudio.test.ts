@@ -58,16 +58,15 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.useRealTimers()
 })
-it('keeps one theme across wild encounters, resumes it after trainers and announces actual playback once', async () => {
-  vi.useFakeTimers()
-  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 50, soundVolume: 40 })
-  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+
+function mockPlayers() {
   const players: Player[] = []
   class Player extends EventTarget {
     loop = false
     paused = true
     currentTime = 0
-    volume = 0
+    volume = 1
+    muted = false
     constructor() {
       super()
       players.push(this)
@@ -83,6 +82,106 @@ it('keeps one theme across wild encounters, resumes it after trainers and announ
   }
   vi.stubGlobal('Audio', Player)
   vi.stubGlobal('URL', { createObjectURL: () => 'blob:test', revokeObjectURL: vi.fn() })
+  return players
+}
+
+it('stops the old track before switching and mutes playing effects when volume is read-only', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => {})
+  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 20, soundVolume: 100 })
+  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+  const players = mockPlayers()
+  const view = shallowRef<'home' | 'party'>('home')
+  const wrapper = mount({
+    setup() {
+      const { interact } = useVoyageAudio(
+        () => view.value,
+        () => null,
+        () => content,
+      )
+      return () => h('button', { onClick: interact })
+    },
+  })
+  try {
+    await flushPromises()
+    const home = players.find(player => player.loop)!
+    home.dispatchEvent(new Event('playing'))
+    await wrapper.get('button').trigger('click')
+    const effect = players.find(player => !player.loop && !player.paused)!
+    expect(effect.muted).toBe(false)
+    settings.soundVolume = 0
+    await flushPromises()
+    expect(effect.muted).toBe(true)
+    expect(home.paused).toBe(false)
+    view.value = 'party'
+    await flushPromises()
+    expect(home.paused).toBe(true)
+    const party = players.find(player => player.loop && player !== home)!
+    expect(party).toMatchObject({ paused: false, muted: false, volume: 1 })
+    settings.musicVolume = 0
+    await flushPromises()
+    expect(party).toMatchObject({ paused: true, muted: true })
+    settings.musicVolume = 100
+    await flushPromises()
+    expect(party).toMatchObject({ paused: false, muted: false })
+  } finally {
+    wrapper.unmount()
+  }
+  expect(players.every(player => player.paused)).toBe(true)
+})
+
+it('resumes an interrupted analyser on interaction and releases it on unmount', async () => {
+  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 20, soundVolume: 100 })
+  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+  const players = mockPlayers()
+  const source = { connect: vi.fn(), disconnect: vi.fn() }
+  const ctx = {
+    state: 'running',
+    destination: {},
+    createAnalyser: () => ({}),
+    createMediaElementSource: vi.fn(() => source),
+    resume: vi.fn(async () => {}),
+    close: vi.fn(async () => {}),
+  }
+  vi.stubGlobal(
+    'AudioContext',
+    vi.fn(function () {
+      return ctx
+    }),
+  )
+  const run = state('road')
+  const wrapper = mount({
+    setup() {
+      useVoyageAudio(
+        () => 'journey',
+        () => run,
+        () => content,
+      )
+      return () => h('div')
+    },
+  })
+  try {
+    await flushPromises()
+    const region = players.find(player => player.loop)!
+    region.dispatchEvent(new Event('playing'))
+    await flushPromises()
+    expect(ctx.createMediaElementSource).toHaveBeenCalledWith(region)
+    ctx.state = 'interrupted'
+    document.dispatchEvent(new Event('pointerdown'))
+    expect(ctx.resume).toHaveBeenCalledOnce()
+  } finally {
+    wrapper.unmount()
+  }
+  expect(source.disconnect).toHaveBeenCalledOnce()
+  expect(ctx.close).toHaveBeenCalledOnce()
+  document.dispatchEvent(new Event('pointerdown'))
+  expect(ctx.resume).toHaveBeenCalledOnce()
+})
+
+it('keeps one theme across wild encounters, resumes it after trainers and announces actual playback once', async () => {
+  vi.useFakeTimers()
+  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 50, soundVolume: 40 })
+  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+  const players = mockPlayers()
   const run = shallowRef(state('road'))
   const showModal = HTMLDialogElement.prototype.showModal
   HTMLDialogElement.prototype.showModal = vi.fn()

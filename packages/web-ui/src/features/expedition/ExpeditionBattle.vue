@@ -33,6 +33,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { createReusableTemplate } from '@vueuse/core'
 import BattlePage from '@/pages/battlePage.vue'
+import { deferAppUpdate } from '@/app/registerWorker'
 import { useBattleStore } from '@/stores/battle'
 import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
 import ItemTray from './ItemTray.vue'
@@ -43,6 +44,7 @@ import EggReveal, { type Reveal } from './EggReveal.vue'
 import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
+import BattleRecovery from './BattleRecovery.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene } from './roadScene'
@@ -68,7 +70,7 @@ const props = defineProps<{
   settledTarget?: string
 }>()
 const stamp = inject(clockKey, next => next)
-const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
+const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown]; reload: [] }>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
@@ -80,6 +82,7 @@ function previouslyCaptured(species: string) {
   return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
 }
 const lifetime = new AbortController()
+const monitored = shallowRef<Awaited<ReturnType<typeof environment.create>>>()
 let disposed = false
 const active = () => !disposed
 const ready = ref(false)
@@ -99,6 +102,7 @@ const shadowTrial =
   departure.run.trialBooking.stages[0].at === departure.run.wins
 const farewell = ref(shadowTrial)
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
+let releaseBattleUpdate: (() => void) | undefined
 const ally = encounter?.ally
 const challenge = encounter && challengeTeam(departure.run) ? encounter.id : undefined
 const friendlyDoubles = !!(ally || encounter?.lineup)
@@ -196,17 +200,31 @@ function submitThrow(
 }
 function fail(error: unknown) {
   if (!active()) return
+  monitored.value = undefined
   failed.value = true
   emit('error', error)
+}
+function reload() {
+  if (!active() || !monitored.value || (ready.value && store.battleInterface !== monitored.value)) return
+  disposed = true
+  monitored.value = undefined
+  lifetime.abort()
+  emit('reload')
 }
 
 async function transition(change: (current: Journey) => Journey | Promise<Journey>, capsule?: Capsule) {
   if (busy.value || failed.value || !active()) return
   busy.value = true
+  // Capture and recruitment decisions after settlement get their own short hold.
+  const releaseUpdate = releaseBattleUpdate ?? deferAppUpdate()
   try {
     const previous = save.value
     const updated = await change(journey(previous.campaign))
     if (!active()) return
+    // Once a write starts only its completion can release the hold, even on unmount.
+    releaseBattleUpdate = undefined
+    // The worker's final state is in hand. Never offer to restart during or after the write.
+    monitored.value = undefined
     const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
@@ -244,21 +262,25 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     fail(error)
   } finally {
     busy.value = false
+    releaseBattleUpdate = undefined
+    releaseUpdate()
   }
 }
 
 onMounted(async () => {
   const { run } = departure
   if (run.phase.kind !== 'battle') return
+  releaseBattleUpdate = deferAppUpdate()
   let host: Awaited<ReturnType<typeof environment.create>> | undefined
   try {
     host = await environment.create(journeyBattleInput(content, departure), lifetime.signal)
     const worker = host
+    lifetime.signal.throwIfAborted()
+    monitored.value = worker
     worker.onClosed(() => {
       const fault = worker.status().fault
-      if (fault && ready.value) fail(fault)
+      if (fault && ready.value && monitored.value === worker) fail(fault)
     })
-    lifetime.signal.throwIfAborted()
     observation = observeBattle(content, run, host)
     const player = (await host.getState(undefined, true)).players[0].id
     lifetime.signal.throwIfAborted()
@@ -311,6 +333,7 @@ function recruit(choice: string) {
 
 onBeforeUnmount(() => {
   disposed = true
+  releaseBattleUpdate?.()
   // After handoff BattlePage owns normal cleanup. Aborting a live Worker would mark it faulted.
   if (!ready.value) lifetime.abort()
   observation?.dispose()
@@ -412,6 +435,9 @@ onBeforeUnmount(() => {
     ><Outcome
   /></CaptureBackdrop>
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
+  <Teleport v-if="monitored" :to="screen?.$el ?? 'body'" :disabled="!screen">
+    <BattleRecovery :worker="monitored" @reload="reload" />
+  </Teleport>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
     <StageObjective :run="departure.run" />

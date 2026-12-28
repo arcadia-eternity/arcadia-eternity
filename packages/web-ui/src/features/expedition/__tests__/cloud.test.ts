@@ -2,12 +2,16 @@
 import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
+  archiveJourney,
   collect,
   createMember,
   createHatchery,
   commitCheckpoint,
+  depart,
   historyRecord,
+  journey,
   newProfile,
+  restore,
   type Checkpoint,
   type SaveStore,
 } from '@arcadia-eternity/expedition'
@@ -182,6 +186,25 @@ it('round-trips a complete checkpoint through the manual JSON file format', asyn
   expect(() => parseSaveFile(content, '{')).toThrow()
 })
 
+it('checks file egg targets after tier migration without auditing unrelated legacy data', async () => {
+  const { local } = await device('file-owner')
+  const profile = local.campaign.profile
+  profile.serial = 9
+  profile.eggs = [{ tier: 'common', source: 'candy', target: 'dilan', remaining: 1, serial: 8 }]
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+  local.revision = 'older'
+  profile.legacy = 'retained'
+  const migrated = parseSaveFile(content, JSON.stringify(local))
+  expect(migrated.save.campaign.profile).toMatchObject({
+    legacy: 'retained',
+    eggs: [{ ...profile.eggs[0], tier: 'rare' }],
+  })
+  profile.eggs[0].target = 'retired'
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+  delete profile.eggs[0].target
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+})
+
 it('round-trips Toy cloud saves larger than one value and accepts the legacy record format', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
@@ -274,6 +297,42 @@ it('keeps detailed expedition history local while syncing progress and avoids hi
   const downloaded = await (await inspectSlot(content, receiver.store, receiver.local, slot)).download()
   expect(downloaded.campaign.profile.wins).toBe(17)
   expect(downloaded.campaign.profile.history.map(record => record.seed)).toEqual(['receiver-local-history'])
+})
+
+it.each(['shared', 'other'])('keeps same-numbered departures across downloads from a %s profile', async seed => {
+  const slot = await toyCloud(toyFixture().sdk, new AbortController().signal)
+  const local = await device(slot.owner.account, 'toy', 'shared')
+  const remote = await device(slot.owner.account, 'toy', seed)
+  function launch(cp: Checkpoint, runSeed: string) {
+    const start = { family: 'dilan', nature: 'Hardy', name: runSeed, skills: ['skill_paida'] }
+    const profile = collect(content, cp.campaign.profile, { ...start, ivs: individualValueSpread(20) }, 'starter')
+    return depart(content, { ...cp.campaign, profile }, runSeed, [start], {
+      budget: 10,
+      level: 20,
+      stories: ['joseph'],
+    })
+  }
+  function finish(c: ReturnType<typeof launch>) {
+    return archiveJourney({ ...c, run: { ...c.run, phase: { kind: 'failed' } } })
+  }
+  const first = finish(launch(local.local, 'local-run'))
+  const before = await commitCheckpoint(local.store, content, local.local, first)
+  const other = await commitCheckpoint(remote.store, content, remote.local, launch(remote.local, 'remote-run'))
+  await (await inspectSlot(content, remote.store, other, slot)).upload()
+  const download = async (cp: Checkpoint) => (await inspectSlot(content, local.store, cp, slot)).download()
+  const imported = await download(before)
+  const active = restore(content, local.store.owner, imported, 'audit')
+  const settled = finish(journey(active.campaign))
+  expect(archiveJourney(settled)).toBe(settled)
+  const result = await commitCheckpoint(local.store, content, imported, settled)
+  const { history } = restore(content, local.store.owner, await local.store.read(), 'audit').campaign.profile
+  expect(history.map(r => [r.serial, r.seed, r.team[0].name])).toEqual([
+    [0, 'remote-run', 'remote-run'],
+    [0, 'local-run', 'local-run'],
+  ])
+  const replay = await download(result)
+  expect(() => restore(content, local.store.owner, replay, 'audit')).toThrow('Already archived expedition')
+  expect(finish(journey(replay.campaign)).profile.history).toEqual(history)
 })
 
 it('keeps the committed Toy save readable when staging a replacement fails', async () => {

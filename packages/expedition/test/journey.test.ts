@@ -23,6 +23,7 @@ import {
   readCheckpoint,
   selectExpedition,
   journey,
+  moveMember,
   newProfile,
   observeBattle,
   runSchema,
@@ -193,6 +194,39 @@ it('reports hatches once through capture, reload and the market, and clears the 
   const next = wild(market.actions.checkpoint.state)
   expect(next.run.report).toBeUndefined()
   expect(next.profile).toEqual(loaded.profile)
+})
+it('settles consecutive victories with unavailable targets and hatches only the eligible egg once', async () => {
+  const c = wild(fresh())
+  const paused = [
+    { tier: 'rare', source: 'candy', serial: 0, remaining: 1, target: 'absent' },
+    { tier: 'common', source: 'trainer', serial: 1, remaining: 1, target: 'dilan' },
+  ] satisfies Journey['profile']['eggs']
+  c.profile.serial = 3
+  c.profile.eggs = [...paused, { tier: 'rare', source: 'candy', serial: 2, remaining: 1, target: 'dilan' }]
+  let save = checkpointFor(content, scope, 0, c)
+  expect(() => restore(content, scope, save, 'audit')).toThrow('Invalid egg target')
+  for (let wins = 1; wins <= 2; wins++) {
+    const loaded = journey(readCheckpoint(content, scope, save).save.campaign)
+    const { campaign, hatched } = await finish(loaded)
+    expect(hatched.map(pet => pet.family)).toEqual(wins === 1 ? ['dilan'] : [])
+    expect(campaign.run.report?.hatched).toHaveLength(hatched.length)
+    expect(campaign.run.statistics?.battles).toBe(wins)
+    expect(campaign.run.report?.income).toBe(content.rewards.base(wins))
+    expect(campaign.run.coins).toBe(loaded.run.coins + content.rewards.base(wins))
+    expect(campaign.profile.wins).toBe(wins)
+    expect(campaign.profile.eggs).toEqual(paused)
+    expect(campaign.profile.collection.dilan).toMatchObject({ candy: 2, hatched: 1 })
+    const capture = captureWindow(content, campaign)
+    capture.actions.execute(capture.pass())
+    const market = marketWindow(content, capture.actions.checkpoint.state)
+    market.actions.execute(market.pass())
+    save = checkpointFor(content, scope, wins, wild(market.actions.checkpoint.state))
+  }
+  const migrated = readCheckpoint({ ...content, revision: 'updated' }, scope, save)
+  expect(migrated.save.campaign.profile.eggs).toEqual([paused[0], { ...paused[1], tier: 'rare' }])
+  const recovered = await finish(journey(migrated.save.campaign))
+  expect(recovered.hatched.map(pet => pet.family)).toEqual(['dilan'])
+  expect(recovered.campaign.profile.eggs).toEqual([paused[0]])
 })
 it('keeps the battlefield result separate from catching, recruitment and the next battle', async () => {
   const c = wild(addCapsules(fresh(), 'master'))
@@ -370,6 +404,64 @@ async function won() {
   capture.actions.execute(capture.pass())
   return capture.actions.checkpoint.state
 }
+it('keeps dealt targets while preparing after a win and counts only the final free choices', async () => {
+  const { campaign } = await finish(wild(twoMembers()))
+  const capture = captureWindow(content, campaign)
+  capture.actions.execute(capture.pass())
+  const first = capture.actions.checkpoint.state
+  expect(first.run.phase).toEqual({ kind: 'reward', round: 0, sequence: 0 })
+  const game = registerExpedition(
+    index,
+    groups,
+    config,
+    registerRewards({
+      ...standardEconomy,
+      weights: { ...standardEconomy.weights, emblem: 8 },
+      relics: [],
+      items: [
+        emblemReward(index),
+        content.rewards.item('capsule.regular'),
+        content.rewards.item('capsule.great'),
+        content.rewards.item('potion.rage'),
+      ],
+    }),
+  )
+  const reorder = (market: ReturnType<typeof marketWindow>) => {
+    const road = market.previewRoad()
+    const next = market.changeRoad({ ...road, run: moveMember(road.run, road.run.lead, 1) })
+    const saved = checkpointFor(game, scope, 1, next)
+    return journey(restore(game, scope, JSON.parse(JSON.stringify(saved))).campaign)
+  }
+  const market = marketWindow(game, first)
+  const original = reward(market.actions.checkpoint.state)
+  expect(original.free).toHaveLength(4)
+  expect(original.bound.emblem).toBeDefined()
+  const swapped = reorder(market)
+  expect(swapped.run.lead).toBe(first.run.team[1].id)
+  expect(swapped.run.statistics?.choices).toBeUndefined()
+  expect(reward(swapped)).toEqual(original)
+  const shop = marketWindow(game, swapped)
+  shop.actions.execute(shop.buy('potion.rage', 'party', 'supply'))
+  const restored = reorder(shop)
+  expect(restored.run.lead).toBe(first.run.lead)
+  expect(restored.run.statistics?.purchases).toBe(1)
+  expect(restored.run.statistics?.choices).toBeUndefined()
+  expect(reward(restored).free).toEqual(original.free.filter(key => key !== 'potion.rage'))
+  expect(reward(restored).bound.emblem).toBe(original.bound.emblem)
+  for (const claim of [false, true]) {
+    const final = marketWindow(game, restored)
+    if (claim) final.actions.execute(final.take('emblem', original.bound.emblem))
+    const battle = final.changeRoad(wild(final.previewRoad()))
+    expect(battle.run.phase.kind).toBe('battle')
+    expect(battle.run.statistics?.choices).toEqual({
+      emblem: { shown: 1, picked: Number(claim) },
+      'capsule.regular': { shown: 1, picked: 0 },
+      'capsule.great': { shown: 1, picked: 0 },
+    })
+    final.actions.execute(final.pass())
+    expect(wild(final.actions.checkpoint.state)).toEqual(battle)
+  }
+})
 it('settles consecutive native battles with a durable reward window and independent ability state', async () => {
   const c = await won()
   expect(c.run.coins).toBe(400)
@@ -829,7 +921,7 @@ it('releases invalid shelf bindings before refilling free options', () => {
     ],
   })
   const game = registerExpedition(index, groups, config, rewards)
-  const c = fresh()
+  const c = twoMembers()
   c.run.wins = 1
   c.run.team[0].hp = 0.8
   c.run.phase = {
@@ -844,6 +936,14 @@ it('releases invalid shelf bindings before refilling free options', () => {
     },
   }
   const m = marketWindow(game, c)
+  const preview = m.previewRoad()
+  const swapped = m.changeRoad({ ...preview, run: moveMember(preview.run, preview.run.lead, 1) })
+  expect(reward(swapped)).toEqual({
+    free: ['new-free'],
+    shelf: [],
+    sold: [],
+    bound: { 'new-free': c.run.team[1].id },
+  })
   m.actions.execute(m.buy('potion', c.run.lead, 'supply'))
   expect(reward(m.actions.checkpoint.state)).toEqual({
     free: ['new-free'],
@@ -988,6 +1088,13 @@ it('keeps the chest pick through restore without rerolling or chaining', async (
     )
     expect(reward(loaded).free).toEqual(['capsule.great', 'capsule.ultra'])
     const extra = marketWindow(content, loaded)
+    const preview = extra.previewRoad()
+    expect(preview.run.statistics?.choices).toEqual({ 'capsule.regular': { shown: 1, picked: 1 } })
+    expect(extra.changeRoad(wild(preview)).run.statistics?.choices).toEqual({
+      'capsule.regular': { shown: 1, picked: 1 },
+      'capsule.great': { shown: 1, picked: 0 },
+      'capsule.ultra': { shown: 1, picked: 0 },
+    })
     expect(extra.actions.canExecute(extra.reroll())).toBe(false)
     expect(extra.actions.canExecute(extra.lockQuality())).toBe(false)
     extra.actions.execute(extra.take('capsule.great', 'party'))

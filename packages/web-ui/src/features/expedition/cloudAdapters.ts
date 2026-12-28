@@ -285,6 +285,7 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
   }
   return {
     owner: { platform: 'toy', account },
+    verifyLineage: true,
     check,
     read,
     async write(previous, payload, checkLocal, extend) {

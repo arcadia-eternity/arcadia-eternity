@@ -6,6 +6,7 @@ import ExpeditionWorker from './worker?worker'
 import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
 import { expeditionDisplay, prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
 import { acquireLocalContent } from '@/services/localContent'
+import { installationCheckpoint } from '@/services/installationTasks'
 import { linkMediaEnvironment } from '@/services/mediaRegistry'
 import { linkEnvironmentSkins } from '@/services/skins'
 import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
@@ -20,6 +21,7 @@ export async function openExpeditionEnvironment(
   advance?: () => void,
 ) {
   signal.throwIfAborted()
+  const checkpoint = installationCheckpoint(signal)
   const data = useGameDataStore()
   const local =
     pack === 'standard'
@@ -64,13 +66,14 @@ export async function openExpeditionEnvironment(
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
     advance?.()
+    await checkpoint()
     if (pack === 'standard' && environmentDigest(environment) !== digest)
       throw Error('标准远征内容与客户端发行版本不匹配')
     const source =
       pack === 'standard'
         ? (await import('./standardEnvironment')).standardSource(local.content, environment.data)
         : pack
-    signal.throwIfAborted()
+    await checkpoint()
     const content = prepareExpedition(
       source,
       environment.data,
@@ -79,6 +82,7 @@ export async function openExpeditionEnvironment(
       effectMarkRelations ?? local.content.effectMarkRelations,
       rules?.mechanics?.dualElements,
     )
+    await checkpoint()
     const additions = expeditionDisplay(content, local.content)
     const display = {
       ...local.content,

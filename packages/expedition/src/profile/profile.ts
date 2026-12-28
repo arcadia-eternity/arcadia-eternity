@@ -40,6 +40,10 @@ export const historyRecord = z.looseObject({
   starters: z.array(id),
   relics: z.record(id, count),
 })
+// Devices can depart independently at the same attempt count.
+export function journeyKey({ serial, seed }: Pick<z.infer<typeof historyRecord>, 'serial' | 'seed'>) {
+  return `${serial}:${seed}`
+}
 const auditHistory = historyRecord
   .strict()
   .extend({
@@ -91,7 +95,7 @@ export const auditProfileSchema = profileSchema
     tickets: z.record(voucher, count),
     history: z
       .array(auditHistory)
-      .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))
+      .refine(rows => unique(rows.map(journeyKey)) && rows.every((r, i) => !i || r.serial <= rows[i - 1].serial))
       .default([]),
     collection: z.record(id, auditEntry),
     itemDiscoveries: z.array(id).refine(unique).optional(),

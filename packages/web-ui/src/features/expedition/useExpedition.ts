@@ -21,10 +21,20 @@ import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/brow
 import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
 import { useToyOwner } from './cloudOwner'
 import { usePlayerStore } from '@/stores/player'
-import { profileReady, profileStatus } from '@/services/profile'
+import { hasProfileOwner, withProfileOwner, profileStatus } from '@/services/profile'
 import { openExpeditionEnvironment, type ExpeditionEnvironment } from './environment'
 
+function profileStore(account: string): SaveStore {
+  const storage = lampLocalStore(account)
+  return {
+    ...storage,
+    compareAndSet: (...args) => withProfileOwner(account, () => storage.compareAndSet(...args)),
+  }
+}
+
 export function useExpedition(devStore?: () => SaveStore) {
+  // A recovery reload must reopen the same in-memory checkpoint. Only the console reset starts over.
+  let developmentSave = devStore?.()
   const toy = import.meta.env.MODE === 'expedition-toy'
   const player = toy ? undefined : usePlayerStore()
   const toyOwner = toy ? useToyOwner() : undefined
@@ -37,11 +47,11 @@ export function useExpedition(devStore?: () => SaveStore) {
       ? 'expedition-dev'
       : toyOwner
         ? toyOwner.account.value
-        : player?.isInitialized && profileReady()
+        : player?.isInitialized && hasProfileOwner(player.id)
           ? player.id
           : undefined,
   )
-  const blocked = computed(() => !devStore && !toy && profileStatus.value === 'blocked')
+  const blocked = computed(() => !devStore && !toy && !accountKey.value && profileStatus.value === 'blocked')
   const environment = shallowRef<ExpeditionEnvironment>()
   const saves = shallowRef<SaveStore>()
   const saved = shallowRef<Checkpoint>()
@@ -99,7 +109,7 @@ export function useExpedition(devStore?: () => SaveStore) {
       if (signal.aborted) return await env.close()
       advance()
       environment.value = env
-      const storage = devStore ? devStore() : toy ? toyLocalStore(account) : lampLocalStore(account)
+      const storage = developmentSave ?? (toy ? toyLocalStore(account) : profileStore(account))
       const record = await storage.read()
       signal.throwIfAborted()
       const fresh = () => standardCampaign(env.content, nanoid())
@@ -246,6 +256,10 @@ export function useExpedition(devStore?: () => SaveStore) {
     abandon,
     pause,
     reload,
+    resetConsole() {
+      developmentSave = devStore?.()
+      return reload()
+    },
     incompatible,
     migrate,
     change,

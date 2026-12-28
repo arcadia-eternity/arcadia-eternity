@@ -4,6 +4,7 @@ import {
   readCheckpoint,
   commitCheckpoint,
   checkpointForWrite,
+  journeyKey,
   type Checkpoint,
   type ExpeditionContent,
   type Owner,
@@ -12,6 +13,7 @@ import {
 
 export type CloudRecord = { revision: number; updatedAt: number; payload: string; ancestors?: string[] }
 export interface CloudSlot {
+  readonly verifyLineage?: boolean
   owner: Owner
   check(): void | Promise<void>
   read(): Promise<CloudRecord | null>
@@ -93,8 +95,11 @@ function combineHistory(
   local: Checkpoint['campaign']['profile']['history'],
   remote: Checkpoint['campaign']['profile']['history'],
 ) {
-  const records = new Map(local.map(record => [record.serial, record]))
-  for (const record of remote) if (!records.has(record.serial)) records.set(record.serial, record)
+  const records = new Map(local.map(record => [journeyKey(record), record]))
+  for (const record of remote) {
+    const key = journeyKey(record)
+    if (!records.has(key)) records.set(key, record)
+  }
   return [...records.values()].sort((a, b) => b.serial - a.serial)
 }
 
@@ -127,7 +132,6 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
   const record = await slot.read()
   const loaded = record && (await decode(content, slot.owner, record.payload))
   const remote = loaded?.save ?? null
-  const localFingerprint = sha256Hex(await encode(cloudCheckpoint({ ...source, owner: slot.owner })))
   await slot.check()
   return {
     revision: record?.revision ?? 0,
@@ -137,12 +141,12 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
     updatedAt: record?.updatedAt,
     payload: record?.payload,
     ancestors: record?.ancestors,
-    localFingerprint,
-    async upload(extend = false) {
+    async upload(extend = false, checkBinding?: () => void) {
       const payload = await encode(cloudCheckpoint({ ...source, owner: slot.owner }))
       const checkLocal = async () => {
         const latest = readCheckpoint(content, store.owner, await store.read()).save
         if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
+        checkBinding?.()
       }
       await checkLocal()
       await slot.write(record, payload, checkLocal, extend)
