@@ -42,6 +42,7 @@ for (const path of [
   'scripts/tsgo.mjs',
   'scripts/build-base-environment.mjs',
   'scripts/bundled-licenses.ts',
+  'scripts/release-license-reference/pixi-colord-2.9.6.txt',
   '.github/actions/install-ci-dependencies/action.yml',
   '.github/actions/restore-ci-build/action.yml',
   '.github/workflows/battle-baseline.yml',
@@ -91,6 +92,7 @@ test('npm authoring examples run their compilation and actual package acceptance
 
 for (const path of [
   'packages/web-ui/src/pages/localBattlePage.vue',
+  'LICENSE',
   'packages/web-ui/src/stores/battle.ts',
   'packages/web-ui/e2e/expedition-slots.spec.ts',
   'resource/background.yaml',

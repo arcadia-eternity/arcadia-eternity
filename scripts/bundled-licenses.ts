@@ -3,13 +3,32 @@ import { join } from 'node:path'
 
 export const licenseName = /^(?:(?:mit-)?licen[cs]es?|copying)(?:[._-]|$)/i
 
+// These npm archives omit an MIT file present at the respective npm gitHead.
+const upstreamLicenses: Record<string, { file: string; copy: string; source: string }> = {
+  'jsondiffpatch@0.7.7': {
+    file: 'MIT-LICENSE.txt',
+    copy: 'jsondiffpatch-0.7.7.txt',
+    source: 'https://github.com/benjamine/jsondiffpatch/blob/ce76b39942891bbbeb60bf6a2ab3b7cbdb758923/MIT-LICENSE.txt',
+  },
+  '@pixi/colord@2.9.6': {
+    file: 'LICENSE.md',
+    copy: 'pixi-colord-2.9.6.txt',
+    source: 'https://github.com/pixijs/colord/blob/5344fbf77b736f81cd33c21050021bc09bc9dd1d/LICENSE.md',
+  },
+}
+
+const copyrightHeaders: Record<string, string> = {
+  'gsap@3.15.1': 'gsap-core.js',
+  'ua-parser-js@2.0.10': 'src/main/ua-parser.mjs',
+}
+
 /** Locate the actual dependency, including scoped packages nested in pnpm's store. */
 function packageDirectory(id: string) {
   if (id.startsWith('\0')) return
   return /^(.+\/node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(id.replaceAll('\\', '/'))?.[1]
 }
 
-async function packageNotices(directory: string, key: string) {
+async function packageNotices(directory: string, key: string, license: unknown) {
   const files: Record<string, string> = {}
   const entries = await readdir(directory, { withFileTypes: true })
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
@@ -17,16 +36,24 @@ async function packageNotices(directory: string, key: string) {
     if (entry.isSymbolicLink()) throw new Error(`Linked license file: ${key}/${entry.name}`)
     if (entry.isFile()) files[entry.name] = await readFile(join(directory, entry.name), 'utf8')
   }
-  if (key === 'jsondiffpatch@0.7.7' && !Object.keys(files).some(file => licenseName.test(file))) {
-    // The npm archive omits the upstream MIT-LICENSE.txt. See release-license-reference/README.md.
-    files['MIT-LICENSE.txt'] = await readFile(
-      new URL('./release-license-reference/jsondiffpatch-0.7.7.txt', import.meta.url),
-      'utf8',
-    )
+  // Minification may remove the author's attribution, even when the license text survives.
+  const source = copyrightHeaders[key]
+  if (source) {
+    const text = await readFile(join(directory, source), 'utf8')
+    const header = text.match(/^\/\*(?:!| UAParser\.js )[\s\S]*?\*\//m)?.[0]
+    if (!header?.includes('Copyright')) throw new Error(`Missing copyright header: ${key}/${source}`)
+    files[source + '#copyright'] = header
   }
-  // Some packages (including GSAP) publish an attribution and a link only.
-  // Preserve their own wording, without counting it as a standalone license file.
   if (!Object.keys(files).some(file => licenseName.test(file))) {
+    const upstream = upstreamLicenses[key]
+    if (upstream && license === 'MIT') {
+      files[upstream.file] = await readFile(
+        new URL('./release-license-reference/' + upstream.copy, import.meta.url),
+        'utf8',
+      )
+      return { notices: files, licenseSource: upstream.source }
+    }
+    // Preserve a README attribution or link without counting it as a standalone license file.
     const readme = entries.find(entry => entry.isFile() && /^readme\.md$/i.test(entry.name))
     if (readme) {
       const text = await readFile(join(directory, readme.name), 'utf8')
@@ -34,7 +61,7 @@ async function packageNotices(directory: string, key: string) {
       if (section) files[readme.name + '#license'] = section
     }
   }
-  return files
+  return { notices: files }
 }
 
 /** Group only rendered modules by package, retaining which outputs shipped each dependency. */
@@ -56,6 +83,7 @@ export async function bundledLicenses(outputs: Map<string, Iterable<string>>) {
       version: string
       license: string | null
       notices: Record<string, string>
+      licenseSource?: string
       outputs: string[]
     }
   >()
@@ -68,8 +96,8 @@ export async function bundledLicenses(outputs: Map<string, Iterable<string>>) {
       prior.outputs = [...new Set([...prior.outputs, ...files])].sort()
       continue
     }
-    const notices = await packageNotices(directory, key)
-    packages.set(key, { name, version, license: license ?? null, notices, outputs: [...files].sort() })
+    const notices = await packageNotices(directory, key, license)
+    packages.set(key, { name, version, license: license ?? null, ...notices, outputs: [...files].sort() })
   }
   return [...packages].sort(([a], [b]) => a.localeCompare(b))
 }

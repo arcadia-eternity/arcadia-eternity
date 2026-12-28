@@ -55,6 +55,7 @@ const jobFiles = {
   ],
   browser: [
     environmentRecipe,
+    /^LICENSE$/,
     /^resource\//,
     /^scripts\/stage-paired-website(?:\.test)?\.mjs$/,
     /^scripts\/expedition-release(?:\.ts|\.test\.(?:mjs|ts))$/,
@@ -129,6 +130,7 @@ export function affectedBattleJobs(paths, packages = workspacePackages()) {
           (directories.has('packages/content-dev') &&
             /^docs\/guides\/(?:ugc-authoring-agent|seer2-recreate-pet)\//.test(path)) ||
           sharedFiles.has(path) ||
+          path.startsWith('scripts/release-license-reference/') ||
           /^tsconfig(?:\.[^/]+)?\.json$/.test(path) ||
           path.startsWith('types/') ||
           jobFiles[job].some(pattern => pattern.test(path)) ||
