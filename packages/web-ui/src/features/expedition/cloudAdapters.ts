@@ -79,6 +79,41 @@ const chunkBytes = 900
 const maxValueBytes = 1024
 const maxStorageKeys = 128
 const orphanGraceMs = 60 * 60 * 1000
+// Each writer announces its own generation in the same batch as its chunks.
+// A shared lock key would itself be vulnerable to last-writer-wins. Scope the
+// announcement to the exact parent so a lost cleanup never blocks its child.
+const writePrefix = 'ARCADIAEXPEDITION_WRITE_'
+const writeKey = /^ARCADIAEXPEDITION_WRITE_([0-9A-Z]{17})$/
+const publishWindowMs = 60_000
+const hostTimeoutMs = 12_000
+const observations = new WeakMap<ToyStorage, { account: string; seen: Map<string, number> }>()
+
+function generationTime(generation: string) {
+  return Number.parseInt(generation.slice(0, 9), 36)
+}
+
+// Measure the wait locally. Device clocks may differ by hours. A new preview
+// reuses observations from this SDK/account, bounded to the latest full snapshot.
+function checkWriters(sdk: ToyStorage, account: string, storage: Record<string, string>, parent: string, own?: string) {
+  const previous = observations.get(sdk)
+  const seen = new Map<string, number>()
+  const expired = new Set<string>()
+  const now = performance.now()
+  let busy = false
+  for (const [name, value] of Object.entries(storage)) {
+    const generation = writeKey.exec(name)?.[1]
+    if (!generation) continue
+    const id = name + ':' + value
+    const start = (previous?.account === account ? previous.seen.get(id) : undefined) ?? now
+    seen.set(id, start)
+    if (now - start >= publishWindowMs) expired.add(generation)
+    else if (name !== own && value === parent) busy = true
+  }
+  observations.set(sdk, { account, seen })
+  if (busy) throw Error('另一台设备正在同步，请稍后重新读取云存档')
+  return expired
+}
+
 type CloudManifest = {
   format: typeof cloudFormat
   version: 2
@@ -192,7 +227,12 @@ function hostWriteError(error: unknown) {
 
 // Toy SDK calls do not accept AbortSignal. Bound each individual call rather than
 // racing the entire sequence, so a late profile read cannot start a timed-out write.
-async function callHost<T>(sdk: ToyStorage, signal: AbortSignal, run: () => Promise<T>, timeout = 12000): Promise<T> {
+async function callHost<T>(
+  sdk: ToyStorage,
+  signal: AbortSignal,
+  run: () => Promise<T>,
+  timeout = hostTimeoutMs,
+): Promise<T> {
   const verify = () => {
     signal.throwIfAborted()
     if (typeof window !== 'undefined' && toySDK() !== sdk) throw Error('登录账号已变化')
@@ -279,10 +319,6 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
     await check()
     await callHost(sdk, signal, () => sdk.removeCloudStorage(keys))
   }
-  async function removeGeneration(generation: string, count: number) {
-    const keys = Array.from({ length: count }, (_, index) => chunkKey(generation, index))
-    await removeKeys(keys)
-  }
   return {
     owner: { platform: 'toy', account },
     verifyLineage: true,
@@ -292,12 +328,11 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
       assertUploadSize(payload)
       // There is no atomic conditional write in Toy. Compare the whole record on
       // every attempt, and read it back separately so a failed check never resends.
-      let committed: ReturnType<typeof parseCloudRecord> = null
-      let priorManifest: CloudManifest | undefined
-      await withQuotaBackoff(async () => {
+      const { committed, priorManifest, claim } = await withQuotaBackoff(async () => {
         const current = await readOnce(true)
         checkRecord(previous, current.record)
-        priorManifest = current.manifest
+        const parent = sha256Hex(current.raw ?? '')
+        const expired = checkWriters(sdk, account, current.storage, parent)
         const ancestors =
           extend && previous ? [sha256Hex(previous.payload), ...(previous.ancestors ?? [])].slice(0, 16) : undefined
         const value = { revision: (previous?.revision ?? 0) + 1, payload, updatedAt: Date.now(), ancestors }
@@ -305,6 +340,8 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         const chunks = splitCloudRecord(serialized)
         const generation = generationId()
         const keys = chunks.map((_, index) => chunkKey(generation, index))
+        const claim = writePrefix + generation
+        const staged = [...keys, claim]
         const nextManifest: CloudManifest = {
           format: cloudFormat,
           version: 2,
@@ -319,10 +356,12 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         const generationFromKey = new RegExp(`^${chunkPrefix}([0-9A-Z]{17})_\\d+$`)
         const now = Date.now()
         const staleKeys = Object.keys(current.storage).filter(name => {
+          const writer = writeKey.exec(name)?.[1]
+          if (writer) return writer === current.manifest?.generation || expired.has(writer)
           const match = generationFromKey.exec(name)
           if (!match || match[1] === current.manifest?.generation) return false
-          const createdAt = Number.parseInt(match[1].slice(0, 9), 36)
-          return Number.isFinite(createdAt) && now - createdAt > orphanGraceMs
+          if (Object.hasOwn(current.storage, writePrefix + match[1]) && !expired.has(match[1])) return false
+          return now - generationTime(match[1]) > orphanGraceMs
         })
         if (staleKeys.length) {
           checkRecord(previous, (await readOnce()).record)
@@ -333,13 +372,11 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
           }
           for (const staleKey of staleKeys) delete current.storage[staleKey]
         }
-        const ownChunkKeys = Object.keys(current.storage).filter(name => generationFromKey.test(name)).length
-        const otherKeys = Object.keys(current.storage).length - ownChunkKeys - Number(current.raw !== undefined)
-        const orphanChunkKeys = ownChunkKeys - (current.manifest?.chunks ?? 0)
         const activeChunkKeys = current.manifest?.chunks ?? 0
-        const stageKeyCount =
-          otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + activeChunkKeys + chunks.length
-        const nextStageKeyCount = otherKeys + Number(current.raw !== undefined) + orphanChunkKeys + chunks.length * 2
+        // Both peaks include one manifest and one in-flight writer, even on first upload.
+        const retained = Object.keys(current.storage).length - activeChunkKeys - Number(current.raw !== undefined)
+        const stageKeyCount = retained + 2 + activeChunkKeys + chunks.length
+        const nextStageKeyCount = retained + 2 + chunks.length * 2
         const requiredKeyCount = Math.max(stageKeyCount, nextStageKeyCount)
         if (requiredKeyCount > maxStorageKeys) {
           throw Error(
@@ -348,9 +385,10 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         }
         await checkLocal?.()
         await check()
+        const announced = performance.now()
         try {
           const chunkItems = Object.fromEntries(chunks.map((chunk, index) => [keys[index], chunk]))
-          await callHost(sdk, signal, () => sdk.setCloudStorage(chunkItems))
+          await callHost(sdk, signal, () => sdk.setCloudStorage({ ...chunkItems, [claim]: parent }))
           const stored = await callHost(sdk, signal, () => sdk.getCloudStorage(keys))
           const parts = keys.map(name => stored[name])
           const reconstructed = parts.every(part => typeof part === 'string') ? (parts as string[]).join('') : ''
@@ -360,42 +398,51 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
           )
             throw Error('Toy 云存档分片写入校验失败')
         } catch (error) {
-          await removeKeys(keys).catch(() => undefined)
+          await removeKeys(staged).catch(() => undefined)
           throw hostWriteError(error)
         }
         try {
           await checkLocal?.()
           await check()
-          const latestIndex = await callHost(sdk, signal, () => sdk.getCloudStorage([key]))
+          const latestIndex = await callHost(sdk, signal, () => sdk.getCloudStorage())
           await check()
           if (latestIndex[key] !== current.raw) throw conflict()
+          // Leave time for the final host call before a peer can expire the announcement.
+          if (latestIndex[claim] !== parent || performance.now() - announced >= publishWindowMs - hostTimeoutMs)
+            throw Error('本次上传已失效，请重新读取云存档')
+          checkWriters(sdk, account, latestIndex, parent, claim)
         } catch (error) {
-          await removeKeys(keys).catch(() => undefined)
+          await removeKeys(staged).catch(() => undefined)
           throw error
         }
         try {
           await callHost(sdk, signal, () => sdk.setCloudStorage({ [key]: manifestValue }))
-          committed = value
         } catch (error) {
           const latest = await readOnce().catch(() => undefined)
-          if (latest?.manifest?.generation === generation) {
-            committed = latest.record
-          } else {
+          if (latest?.manifest?.generation !== generation) {
             if (
               latest &&
               (latest.record?.revision !== previous?.revision ||
                 latest.manifest?.generation !== current.manifest?.generation)
             )
               throw conflict()
+            // Only a definite quota rejection permits a retry. Leave uncertain
+            // generations intact in case a delayed host call still commits.
+            if (error && typeof error === 'object' && 'code' in error && Number(error.code) === 307044) {
+              await removeKeys(staged)
+            }
             throw hostWriteError(error)
           }
         }
+        return { committed: value, priorManifest: current.manifest, claim }
       }, signal)
       const verified = await readOnce()
       checkRecord(committed, verified.record)
+      const obsolete = [claim]
       if (priorManifest && priorManifest.generation !== verified.manifest?.generation) {
-        await removeGeneration(priorManifest.generation, priorManifest.chunks).catch(() => undefined)
+        for (let i = 0; i < priorManifest.chunks; i++) obsolete.push(chunkKey(priorManifest.generation, i))
       }
+      await removeKeys(obsolete).catch(() => undefined)
     },
   }
 }
