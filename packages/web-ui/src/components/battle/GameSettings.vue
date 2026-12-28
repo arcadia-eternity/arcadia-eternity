@@ -6,9 +6,11 @@ import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
 import { Setting, Close } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
+import { useVolumeControls } from '@/composition/mediaVolume'
 
 const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
+const audio = useVolumeControls(settings)
 const dialog = ref<HTMLDialogElement>()
 const channels = [
   { label: '音乐', mute: 'musicMute', volume: 'musicVolume' },
@@ -36,12 +38,15 @@ const channels = [
       <label class="row">全部静音<input type="checkbox" v-model="settings.mute" /></label>
       <div v-for="channel in channels" :key="channel.volume">
         <div class="row">
-          <span>{{ channel.label }} · {{ settings[channel.volume] }}%</span>
+          <span
+            >{{ channel.label }}<template v-if="audio.adjustable"> · {{ settings[channel.volume] }}%</template></span
+          >
           <label
-            >静音<input type="checkbox" :aria-label="channel.label + '静音'" v-model="settings[channel.mute]"
+            >静音<input type="checkbox" :aria-label="channel.label + '静音'" v-model="audio[channel.mute]"
           /></label>
         </div>
         <input
+          v-if="audio.adjustable"
           type="range"
           min="0"
           max="100"

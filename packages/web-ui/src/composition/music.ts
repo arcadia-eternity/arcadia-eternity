@@ -5,6 +5,7 @@ import { useGameSettingStore } from '@/stores/gameSetting'
 import { useResourceStore } from '@/stores/resource'
 import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { canAdjustVolume } from './mediaVolume'
 
 export function useMusic(autoPlay: boolean = true) {
   const gameSettingStore = useGameSettingStore()
@@ -31,7 +32,8 @@ export function useMusic(autoPlay: boolean = true) {
   })
 
   const { mute, musicMute } = storeToRefs(gameSettingStore)
-  const selfMute = computed(() => mute.value || musicMute.value)
+  const adjustable = canAdjustVolume()
+  const selfMute = computed(() => mute.value || musicMute.value || !volume.value)
 
   let track: HTMLAudioElement | undefined
   let started = false
@@ -53,7 +55,7 @@ export function useMusic(autoPlay: boolean = true) {
   }
 
   watch(volume, newVolume => {
-    if (track) track.volume = newVolume
+    if (track && adjustable) track.volume = newVolume
   })
 
   watch(selfMute, newMuteState => {
@@ -94,7 +96,7 @@ export function useMusic(autoPlay: boolean = true) {
           track = audio
           audio.preload = 'auto'
           audio.loop = true
-          audio.volume = volume.value
+          if (adjustable) audio.volume = volume.value
           audio.muted = selfMute.value
           const options = { once: true, signal: controller.signal }
           audio.addEventListener('canplay', () => resolve(), options)

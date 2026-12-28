@@ -154,8 +154,7 @@ export function useStorageImportExport() {
       next.teams.push({ ...team, id: nanoid(), revision: 1, memberIds: team.memberIds.map(id => mapping.get(id)!) })
     if (!next.teams.length) next.teams.push(newPersonalTeam('默认队伍', 'casual_standard_ruleset'))
     if (teams.length) next.currentTeamIndex = offset + data.currentTeamIndex
-    if (!petStorage.applyLibrary(next)) throw new Error('仓库未保存')
-    ElMessage.success(`已导入 ${mapping.size} 只精灵、${teams.length} 支队伍`)
+    await petStorage.confirmSave(petStorage.applyLibrary(next), `已导入 ${mapping.size} 只精灵、${teams.length} 支队伍`)
   }
 
   /**

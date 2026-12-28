@@ -6,7 +6,10 @@ import { useBattleStore } from '@/stores/battle'
 import { useGameDataStore } from '@/stores/gameData'
 import { getDefaultTeam } from '../defaultTeam'
 import { LocalBattleSession } from '../localBattleSession'
+import { trainingKitId, trainingOpponent } from '../trainingKit'
 import type { createSandboxWebBattleSession } from '../nativeBattleFactory'
+import defaultEnvironment from '../../../../../packs/environment-default/package.json'
+import trainingEnvironment from '../../../../../packs/environment-training-120/package.json'
 
 type Prepared = Awaited<ReturnType<typeof createSandboxWebBattleSession>>
 const emptyData = { marks: [], skills: [], species: [] }
@@ -371,10 +374,61 @@ it('checks the captured environment rules before creating a local battle', async
   })
   const create = vi.fn(async () => prepared())
   const value = session(create)
-  await expect(value.start(player, player, {}, destination())).rejects.toThrow('ENVIRONMENT_TEAM_REJECTED')
+  await expect(value.start(player, player, {}, destination())).rejects.toMatchObject({
+    message: `玩家1队伍：${player.team[0].species}：deny.species 禁止使用 ${player.team[0].species}`,
+    cause: { code: 'ENVIRONMENT_TEAM_REJECTED' },
+  })
   expect(create).not.toHaveBeenCalled()
   await value.dispose()
   expect(release).toHaveBeenCalledOnce()
+})
+
+it.each([
+  { rules: defaultEnvironment.arcadiaEnvironment.rules, issue: undefined },
+  { rules: trainingEnvironment.arcadiaEnvironment.rules, issue: undefined },
+  { rules: { schemaVersion: 2, team: { minSize: 2 } }, issue: '队伍需要 2–6 只精灵，当前为 1 只' },
+  {
+    rules: { schemaVersion: 2, allow: { species: player.team.map(pet => pet.species) } },
+    issue: 'training-kit:dummy：allow.species 未包含 training-kit:dummy',
+  },
+  {
+    rules: { schemaVersion: 2, mechanics: { skillSlots: { normalMax: 4, climaxMax: 1, climaxMin: 1 } } },
+    issue: '必杀技能至少装备 1 个',
+  },
+])('preflights the attached dummy and rechecks both teams at launch (case %#)', async ({ rules, issue }) => {
+  const content = {
+    ...fixtureCatalog,
+    skills: fixtureCatalog.skills.map(skill =>
+      player.team.some(pet => pet.skills[0] === skill.id) ? { ...skill, category: 'Climax' } : skill,
+    ),
+  }
+  vi.stubGlobal('window', {
+    arcadiaDesktop: {
+      prepareLocalContent: async () => ({
+        token: 'training',
+        environmentId: 'training',
+        environment: { revision: 'training', data: emptyData, modules: [] },
+        content,
+        rules,
+      }),
+      releaseLocalContent: vi.fn(async () => {}),
+    },
+  })
+  const factory = vi.fn<typeof createSandboxWebBattleSession>(async () => prepared())
+  const value = session(factory)
+  const target = destination()
+  const environment = await value.prepareContent(target.data, 'training', [trainingKitId])
+  expect(target.data.getSpecies('training-kit:dummy')).toBeDefined()
+  expect(environment?.dummyIssue).toBe(issue && `训练沙包：${issue}`)
+  const dummy = trainingOpponent()
+  if (issue) {
+    await expect(value.start(player, dummy, {}, target)).rejects.toThrow(`玩家2队伍：${issue}`)
+    expect(factory).not.toHaveBeenCalled()
+    expect(value.state).toBe('configuring')
+  }
+  const opponent = issue ? player : dummy
+  await expect(value.start(player, opponent, {}, target)).resolves.toBe(true)
+  expect(factory.mock.calls[0][1]).toEqual(opponent)
 })
 
 it.each(['singles', 'doubles', undefined] as const)(

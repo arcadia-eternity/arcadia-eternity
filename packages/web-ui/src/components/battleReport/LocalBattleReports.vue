@@ -7,11 +7,9 @@
           <h1 class="text-2xl font-bold text-gray-900">本地战报管理</h1>
           <p class="text-gray-600 mt-1">管理保存在本地的战报文件</p>
         </div>
-        <div class="flex items-center space-x-3">
-          <!-- 导入战报按钮 -->
-          <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json" :auto-upload="false">
-            <el-button type="primary" :icon="Upload"> 导入战报 </el-button>
-          </el-upload>
+        <div v-if="localReportRead.status === 'ready'" class="flex items-center space-x-3">
+          <input ref="reportFile" type="file" hidden accept=".json" @change="handleImportReport" />
+          <el-button type="primary" :icon="Upload" @click="reportFile?.click()">导入战报</el-button>
 
           <!-- 清空所有战报按钮 -->
           <el-button type="danger" :icon="Delete" @click="handleClearAll" :disabled="localBattleReports.length === 0">
@@ -21,7 +19,7 @@
       </div>
 
       <!-- 统计信息 -->
-      <div class="stats-section mb-6">
+      <div v-if="localReportRead.status === 'ready'" class="stats-section mb-6">
         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div class="bg-blue-50 p-4 rounded-lg">
             <div class="text-2xl font-bold text-blue-600">{{ statistics.total }}</div>
@@ -49,16 +47,22 @@
 
     <!-- 战报列表 -->
     <div class="reports-section">
-      <div v-if="localBattleReports.length === 0" class="empty-state">
+      <div v-if="localReportRead.status !== 'ready'" role="alert" class="flex flex-wrap items-center gap-3">
+        <span>{{ localReportRead.status === 'corrupt' ? '本地战报已损坏' : '无法读取本地战报' }}</span>
+        <el-button @click="battleReportStore.loadLocalBattleReports()">重试读取</el-button>
+        <template v-if="localReportRead.status === 'corrupt'">
+          <el-button type="primary" :icon="Download" @click="battleReportStore.exportRawReports()">导出原文</el-button>
+          <el-button type="danger" :icon="Delete" @click="handleClearAll">清空所有</el-button>
+        </template>
+      </div>
+      <div v-else-if="localBattleReports.length === 0" class="empty-state">
         <div class="text-center py-12">
           <el-icon class="text-6xl text-gray-300 mb-4">
             <Document />
           </el-icon>
           <h3 class="text-lg font-medium text-gray-900 mb-2">暂无本地战报</h3>
           <p class="text-gray-500 mb-4">您可以从战报详情页面保存战报到本地，或导入战报文件</p>
-          <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json" :auto-upload="false">
-            <el-button type="primary">导入战报文件</el-button>
-          </el-upload>
+          <el-button type="primary" @click="reportFile?.click()">导入战报文件</el-button>
         </div>
       </div>
 
@@ -135,7 +139,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBattleReportStore } from '@/stores/battleReport'
 import { storeToRefs } from 'pinia'
@@ -145,10 +149,8 @@ import type { LocalBattleReport } from '@/utils/localBattleReport'
 
 const router = useRouter()
 const battleReportStore = useBattleReportStore()
-const { localBattleReports } = storeToRefs(battleReportStore)
-
-// 统计信息
-const statistics = computed(() => battleReportStore.getLocalBattleReportStatistics())
+const { localBattleReports, localReportRead, statistics } = storeToRefs(battleReportStore)
+const reportFile = ref<HTMLInputElement>()
 
 // 格式化日期
 const formatDate = (dateString: string) => {
@@ -212,13 +214,16 @@ const handleDeleteReport = async (reportId: string, reportName: string) => {
 }
 
 // 导入战报
-const handleImportReport = async (file: File) => {
-  await battleReportStore.importLocalBattleReport(file)
-  return false // 阻止自动上传
+const handleImportReport = async (event: Event) => {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) await battleReportStore.importLocalBattleReport(file)
 }
 
 // 清空所有战报
 const handleClearAll = async () => {
+  const raw = localReportRead.value.status === 'corrupt' ? localReportRead.value.raw : undefined
   try {
     await ElMessageBox.confirm(`确定要清空所有本地战报吗？此操作不可撤销。`, '清空所有战报', {
       confirmButtonText: '清空',
@@ -226,7 +231,7 @@ const handleClearAll = async () => {
       type: 'warning',
     })
 
-    battleReportStore.clearAllLocalBattleReports()
+    battleReportStore.clearAllLocalBattleReports(raw)
   } catch {
     // 用户取消
   }

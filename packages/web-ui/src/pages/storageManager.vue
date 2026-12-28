@@ -72,6 +72,7 @@
           <div class="flex items-center space-x-3">
             <span class="text-sm text-gray-500 hidden lg:inline"> 总计: {{ petStorage.storage.length }} 只精灵 </span>
             <button
+              :disabled="!petStorage.canEdit"
               @click="clearAllData"
               class="inline-flex items-center px-3 py-2 border border-red-300 text-sm font-medium rounded-md text-red-700 bg-white hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
             >
@@ -117,6 +118,7 @@
             </button>
             <div class="flex items-center space-x-2">
               <button
+                :disabled="!petStorage.canEdit"
                 @click="clearAllData"
                 class="inline-flex items-center px-2 py-1 border border-red-300 text-xs font-medium rounded-md text-red-700 bg-white hover:bg-red-50"
               >
@@ -262,6 +264,7 @@
                 <h2 class="text-lg font-medium text-gray-900">队伍管理</h2>
                 <div class="flex items-center space-x-3">
                   <button
+                    :disabled="!petStorage.canEdit"
                     @click="createNewTeam"
                     class="inline-flex items-center px-3 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   >
@@ -276,6 +279,7 @@
                     新建队伍
                   </button>
                   <button
+                    :disabled="!petStorage.canEdit"
                     @click="importTeam"
                     class="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                   >
@@ -346,6 +350,7 @@
                             type="button"
                             v-if="editingIndex !== petStorage.teams.indexOf(team)"
                             class="text-lg font-medium text-gray-900 cursor-pointer truncate"
+                            :disabled="!petStorage.canEdit"
                             @click="editTeamName(petStorage.teams.indexOf(team))"
                             aria-label="修改队伍名称"
                             :title="team.name"
@@ -373,13 +378,16 @@
                         <div class="flex items-center space-x-1 flex-shrink-0">
                           <button
                             @click="setCurrentTeam(petStorage.teams.indexOf(team))"
-                            :disabled="petStorage.teams.indexOf(team) === petStorage.currentTeamIndex"
+                            :disabled="
+                              !petStorage.canEdit || petStorage.teams.indexOf(team) === petStorage.currentTeamIndex
+                            "
                             class="px-1.5 py-1 text-xs border border-gray-300 rounded text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
                             title="设为当前"
                           >
                             当前
                           </button>
                           <button
+                            :disabled="!petStorage.canEdit"
                             @click="copyTeam(petStorage.teams.indexOf(team))"
                             class="px-1.5 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
                             title="复制"
@@ -395,7 +403,7 @@
                           </button>
                           <button
                             @click="deleteTeam(petStorage.teams.indexOf(team))"
-                            :disabled="petStorage.teams.length <= 1"
+                            :disabled="!petStorage.canEdit || petStorage.teams.length <= 1"
                             class="px-1.5 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed"
                             title="删除"
                           >
@@ -440,6 +448,7 @@
                             type="button"
                             v-if="editingIndex !== petStorage.teams.indexOf(team)"
                             class="text-lg font-medium text-gray-900 cursor-pointer truncate"
+                            :disabled="!petStorage.canEdit"
                             @click="editTeamName(petStorage.teams.indexOf(team))"
                             aria-label="修改队伍名称"
                             :title="team.name"
@@ -487,12 +496,15 @@
                         <div class="flex items-center space-x-2 flex-shrink-0">
                           <button
                             @click="setCurrentTeam(petStorage.teams.indexOf(team))"
-                            :disabled="petStorage.teams.indexOf(team) === petStorage.currentTeamIndex"
+                            :disabled="
+                              !petStorage.canEdit || petStorage.teams.indexOf(team) === petStorage.currentTeamIndex
+                            "
                             class="px-2 py-1 text-xs border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             设为当前
                           </button>
                           <button
+                            :disabled="!petStorage.canEdit"
                             @click="copyTeam(petStorage.teams.indexOf(team))"
                             class="px-2 py-1 text-xs bg-green-600 text-white rounded-md hover:bg-green-700 whitespace-nowrap"
                           >
@@ -506,7 +518,7 @@
                           </button>
                           <button
                             @click="deleteTeam(petStorage.teams.indexOf(team))"
-                            :disabled="petStorage.teams.length <= 1"
+                            :disabled="!petStorage.canEdit || petStorage.teams.length <= 1"
                             class="px-2 py-1 text-xs bg-red-600 text-white rounded-md hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                           >
                             删除
@@ -694,6 +706,7 @@
                   <!-- 仓库导入导出按钮 -->
                   <div class="flex items-center space-x-2">
                     <button
+                      :disabled="!petStorage.canEdit"
                       @click="importStorage"
                       class="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                     >
@@ -1216,6 +1229,7 @@
                   <!-- 仓库导入导出按钮 -->
                   <div class="flex items-center space-x-2">
                     <button
+                      :disabled="!petStorage.canEdit"
                       @click="importStorage"
                       class="inline-flex items-center px-3 py-2 border border-gray-300 text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
                     >
@@ -1742,7 +1756,7 @@
           <el-button
             type="primary"
             @click="confirmImport"
-            :disabled="!importOptions.importStorage && !importOptions.importTeams"
+            :disabled="!petStorage.canEdit || (!importOptions.importStorage && !importOptions.importTeams)"
           >
             确认导入
           </el-button>
@@ -2376,8 +2390,7 @@ const saveTeamName = (index: number) => {
 
 // 队伍管理
 const createNewTeam = () => {
-  petStorage.createNewTeam()
-  ElMessage.success('队伍创建成功！')
+  return petStorage.confirmSave(petStorage.createNewTeam(), '队伍创建成功！')
 }
 
 const deleteTeam = async (index: number) => {
@@ -2408,15 +2421,14 @@ const deleteTeam = async (index: number) => {
       },
     })
 
-    petStorage.deleteTeam(index)
-    petStorage.saveToLocal()
+    const accepted = petStorage.deleteTeam(index)
 
     // 检查并修正分页状态
     nextTick(() => {
       checkAndFixPagination()
     })
 
-    ElMessage.success('队伍删除成功！')
+    await petStorage.confirmSave(accepted, '队伍删除成功！')
   } catch {
     // 用户取消
   }
@@ -2429,12 +2441,11 @@ const setCurrentTeam = (index: number) => {
 
 // 双击队伍选择当前队伍
 const handleTeamDoubleClick = (index: number) => {
-  if (index === petStorage.currentTeamIndex) {
+  if (!petStorage.canEdit || index === petStorage.currentTeamIndex) {
     return // 如果已经是当前队伍，不需要操作
   }
 
-  petStorage.switchTeam(index)
-  ElMessage.success(`已切换到队伍：${petStorage.teams[index].name}`)
+  return petStorage.confirmSave(petStorage.switchTeam(index), `已切换到队伍：${petStorage.teams[index].name}`)
 }
 
 // 导出队伍函数已移动到组合式函数中
@@ -2487,8 +2498,7 @@ const copyTeam = (index: number) => {
       return
     }
 
-    if (!petStorage.copyTeam(index)) return
-    ElMessage.success(`队伍 "${originalTeam.name}" 复制成功！`)
+    return petStorage.confirmSave(petStorage.copyTeam(index), `队伍 "${originalTeam.name}" 复制成功！`)
   } catch (error) {
     console.error('队伍复制失败:', error)
     ElMessage.error('队伍复制失败，请重试')
@@ -2505,8 +2515,7 @@ const clearAllData = async () => {
       customStyle: { zIndex: '10000' },
     })
 
-    petStorage.clearStorage()
-    ElMessage.success('所有数据已清理完成！')
+    await petStorage.confirmSave(petStorage.clearStorage(), '所有数据已清理完成！')
   } catch {
     // 用户取消操作
   }

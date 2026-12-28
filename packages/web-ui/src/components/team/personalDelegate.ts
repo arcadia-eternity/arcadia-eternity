@@ -164,9 +164,7 @@ export function usePersonalTeamEditor(creationOrigin: () => PetOrigin | undefine
           type: 'warning',
           customStyle: { zIndex: '10000' },
         })
-        storage.clearStorage()
-        ElMessage.success('所有数据已清理完成！')
-        return true
+        return storage.confirmSave(storage.clearStorage(), '所有数据已清理完成！')
       } catch {
         return false
       }
