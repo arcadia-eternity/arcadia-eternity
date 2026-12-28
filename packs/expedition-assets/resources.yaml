@@ -461,9 +461,9 @@
 - id: expedition-audio-seerplan-kalan-battle-2
   kind: audio
   source: assets/audio/seerplan-kalan-battle-2.mp3
-- id: expedition-audio-seerplan-singing-sands-story-2
+- id: expedition-audio-seerplan-extinction-overture-battle
   kind: audio
-  source: assets/audio/seerplan-singing-sands-story-2.mp3
+  source: assets/audio/seerplan-extinction-overture-battle.mp3
 - id: expedition-audio-seerplan-star-journey-battle
   kind: audio
   source: assets/audio/seerplan-star-journey-battle.mp3
