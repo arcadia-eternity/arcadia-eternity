@@ -15,7 +15,6 @@ import { enterBattle } from '../run/battle'
 import { fusionSetup, moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
-import { validateRoute } from './validate'
 import { equipMemberMove, slots } from './slots'
 import { encounterFor, learnable, newlyLearnedMoves } from './roster'
 
@@ -84,7 +83,6 @@ export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey
 export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?: string) {
   const world = requiredWorld(content)
   if (c.run.recall || c.run.phase.kind !== 'road') throw Error('Not on the road')
-  validateRoute(content, c.run)
   const bonuses = content.rewards.benefits(c.run)
   const escort = seahorseJourney(c.run)
   const contract = reservation(c.run)

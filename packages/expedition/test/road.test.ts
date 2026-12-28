@@ -37,7 +37,7 @@ import { visitingMerchant } from '../src/rewards/counters'
 import { advanceMember, encounterFor, grow } from '../src/world/roster'
 import { chapterFor, exits, schedule, savedStops, forecast } from '../src/world/schedule'
 import { naturalGrowth } from '../src/standard/chips'
-import { groups, index, config, data, relations } from './base'
+import { auditCampaign, groups, index, config, data, relations } from './base'
 import { installedTrials } from '../src/standard/trials'
 import { standardProgression } from '../src/standard/pack'
 
@@ -514,10 +514,10 @@ it('archives the final build exactly once without replaying progress', () => {
   expect(newer.profile.history[0].relics).toEqual({ 'treasure-bowl': 2 })
   const corrupt = structuredClone(save)
   corrupt.campaign.profile.history.push(corrupt.campaign.profile.history[0])
-  expect(() => restore(game, owner, corrupt)).toThrow()
+  expect(() => restore(game, owner, corrupt, 'audit')).toThrow()
 })
 
-it('binds route offers to the seed and checks the actual encounter before resume or dispatch', () => {
+it('plays the saved encounter and audits mismatches with the seeded route', () => {
   const c = start()
   const road = roadWindow(game, c)
   const [option] = road.offers
@@ -535,10 +535,12 @@ it('binds route offers to the seed and checks the actual encounter before resume
   const phase = loaded.run.phase
   if (phase.kind !== 'battle') throw Error('Missing battle')
   phase.encounter.enemies[0].level++
-  expect(() => journeyBattleInput(game, loaded)).toThrow(/Encounter/)
-  expect(() => restore(game, owner, { ...saved, campaign: loaded })).toThrow(/Encounter/)
-  expect(() => checkpointFor(game, owner, 1, { ...next, run: { ...next.run, path: ['wind'] } })).toThrow(/path/)
-  expect(() => checkpointFor(game, owner, 1, { ...next, run: { ...next.run, story: 'another' } })).toThrow(/Story/)
+  const changed = checkpointFor(game, owner, 2, loaded)
+  const resumed = journey(readCheckpoint(game, owner, changed).save.campaign)
+  expect(journeyBattleInput(game, resumed).players[1]).toHaveProperty('team.0.level', phase.encounter.enemies[0].level)
+  expect(() => restore(game, owner, changed, 'audit')).toThrow(/Encounter/)
+  expect(() => auditCampaign(game, { ...next, run: { ...next.run, path: ['wind'] } })).toThrow(/path/)
+  expect(() => auditCampaign(game, { ...next, run: { ...next.run, story: 'another' } })).toThrow(/Story/)
 })
 
 function thirdChapterTrial(c: ReturnType<typeof start>) {
@@ -690,7 +692,7 @@ it('restores the second catch after the last scent fades and a teammate faints, 
   const save = JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, caught)))
   expect(restore(game, owner, save).campaign).toEqual(caught)
   save.campaign.run.phase.target.id = identity('different-individual')
-  expect(() => restore(game, owner, save)).toThrow('Partner does not belong to this route')
+  expect(() => restore(game, owner, save, 'audit')).toThrow('Partner does not belong to this route')
 })
 
 it('keeps a reserved wild guest single and restores the original pair when declining', () => {
@@ -833,7 +835,7 @@ it('replays a single camp choice and reconstructs a missed wild partner from the
   expect(() => equipment.actions.execute(equipment.choose('dream'))).toThrow(/closed/)
   const saved = checkpointFor(route, owner, 1, equipped)
   saved.campaign.run!.team[0].emblem = 'mark_emblem_mingbian'
-  expect(() => restore(route, owner, saved)).toThrow('Incompatible emblem')
+  expect(() => restore(route, owner, saved, 'audit')).toThrow('Incompatible emblem')
   road.actions.execute(road.choose('dream'))
   const replay = roadWindow(route, journey(restore(route, owner, checkpointFor(route, owner, 1, c)).campaign))
   replay.actions.replay(road.actions.records[0])
@@ -851,7 +853,7 @@ it('replays a single camp choice and reconstructs a missed wild partner from the
   expect(resumed.run.path).toHaveLength(2)
   expect(journeyBattleInput(route, resumed)).toEqual(journeyBattleInput(route, cross.actions.checkpoint.state))
   encounter.campaign.run!.dream!.species = 'pet_sadan'
-  expect(() => restore(route, owner, encounter)).toThrow(/dream/)
+  expect(() => restore(route, owner, encounter, 'audit')).toThrow(/dream/)
 })
 
 it('rejects duplicate event definitions and stale targets after a loadout change', () => {
@@ -1138,7 +1140,7 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
         expect(next.run.phase.encounter.enemies.map(m => m.species)).toEqual(['pet_zhongjiadujiao', 'pet_qingfeng'])
         expect(next.run.phase.encounter.capture).toBeUndefined()
         save.campaign.run!.visit!.choice = 'patrol'
-        expect(() => restore(route, owner, save)).toThrow('Encounter')
+        expect(() => restore(route, owner, save, 'audit')).toThrow('Encounter')
       } else expect(next.run.peacefulStops).toBe(1)
     }
   }
@@ -1593,7 +1595,7 @@ it('preserves progress, evolves on item use and validates the resulting save', (
   const save = checkpointFor(game, owner, 1, next)
   expect(restore(game, owner, JSON.parse(JSON.stringify(save))).campaign.run!.team).toEqual(next.run.team)
   next.run.team[0].experience = experienceAt(100)
-  expect(() => checkpointFor(game, owner, 2, next)).toThrow(/Experience/)
+  expect(() => auditCampaign(game, next)).toThrow(/Experience/)
   expect(experienceAt(59)).toBe(199999)
   expect(experienceAt(100)).toBe(1059860)
 })

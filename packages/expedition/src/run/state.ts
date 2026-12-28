@@ -1,37 +1,48 @@
 import { statistics } from '../run/statistics'
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
-import { contract } from '../world/contractSchema'
-import { nectars } from './nectar'
+import { contract, savedContract } from '../world/contractSchema'
+import { nectars, savedNectars } from './nectar'
 import { capacity, count, id, voucher } from '../profile/eggs'
-import { team, member, standardLength, type Member } from './member'
+import { auditTeam, auditMember, team, member, standardLength, type Member } from './member'
 export { member, standardLength, type Member } from './member'
-import { profileSchema } from '../profile/profile'
+import { profileSchema, auditProfileSchema } from '../profile/profile'
 
 import { capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export { capsule, type Capsule } from '@arcadia-eternity/expedition-assets/battle/run/capsules'
 export const stock = z.record(capsule, count.max(99))
 export const trainerRoles = ['novice', 'collector', 'finalist', 'local'] as const
-export const encounter = z
-  .strictObject({
-    id,
-    location: id.optional(),
-    region: id.optional(),
-    invitation: z.boolean().optional(),
-    trainer: z.enum(trainerRoles).optional(),
-    kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
-    loaners: team.optional(),
-    ally: member.optional(),
-    // Escort guests must survive. Support and player-controlled partners may faint.
-    allyRole: z.enum(['support', 'partner']).optional(),
+// Stored data describes the encounter already in progress. The generation rules
+// below apply to new encounters and developer audits.
+const savedEncounter = z.strictObject({
+  id,
+  location: id.optional(),
+  region: id.optional(),
+  invitation: z.boolean().optional(),
+  trainer: z.enum(trainerRoles).optional(),
+  kind: z.enum(['wild', 'trainer', 'leader', 'champion', 'final']),
+  loaners: team.optional(),
+  ally: member.optional(),
+  // Escort guests must survive. Support and player-controlled partners may faint.
+  allyRole: z.enum(['support', 'partner']).optional(),
+  escortTurns: count.optional(),
+  lineup: z.array(z.nanoid()).optional(),
+  enemies: team,
+  capture: z.strictObject({ baseChance: z.number(), hidden: id.optional(), secondHidden: id.optional() }).optional(),
+})
+
+export const encounter = savedEncounter
+  .extend({
     escortTurns: z.int().min(1).max(100).optional(),
+    loaners: auditTeam.optional(),
+    ally: auditMember.optional(),
     lineup: z
       .array(z.nanoid())
       .min(1)
       .max(6)
       .refine(ids => new Set(ids).size === ids.length)
       .optional(),
-    enemies: team.refine(s => s.every(m => m.hp > 0)),
+    enemies: auditTeam.refine(s => s.every(m => m.hp > 0)),
     capture: z
       .strictObject({ baseChance: z.number().positive().max(1), hidden: id.optional(), secondHidden: id.optional() })
       .optional(),
@@ -54,108 +65,118 @@ export const encounter = z
         ((e.enemies.length === 1 && !e.capture.secondHidden) || (e.kind === 'wild' && e.enemies.length === 2))),
   )
 export type Encounter = z.infer<typeof encounter>
-const phase = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('road') }),
-  z.strictObject({ kind: z.literal('battle'), encounter }),
-  z.strictObject({
-    kind: z.literal('capture'),
-    target: member,
-    baseChance: z.number().positive().max(1),
-    hidden: id.optional(),
-    attempt: count,
-  }),
-  z.strictObject({
-    kind: z.literal('recruit'),
-    wildPair: z.literal(true).optional(),
-    target: member,
-    attempt: count,
-    hidden: id.optional(),
-    gift: z.strictObject({ region: id, location: id }).optional(),
-  }),
-  z.strictObject({
-    kind: z.literal('reward'),
-    round: count,
-    extraPick: z.literal(true).optional(),
-    redrawUsed: z.literal(true).optional(),
-    merchant: z.literal(true).optional(),
-    counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
-    sequence: count,
-    offers: z
-      .strictObject({
-        free: z.array(id),
-        resolvedFree: z
-          .array(
-            z.strictObject({
-              key: id,
-              target: z.string().min(1).max(512).optional(),
-              claimed: z.literal(true).optional(),
-            }),
-          )
-          .min(1)
-          .optional(),
-        treasure: id.optional(),
-        refined: z.array(id).optional(),
-        shelf: z.array(id),
-        sold: z.array(id),
-        bound: z.record(id, z.string().min(1).max(512)),
-        choices: z.record(id, z.array(z.string().min(1).max(512)).min(1)).optional(),
-      })
-      .optional(),
-  }),
-  z.strictObject({ kind: z.literal('failed') }),
-  z.strictObject({ kind: z.literal('cleared') }),
-])
+function phaseSchema(audit: boolean) {
+  const target = audit ? auditMember : member
+  return z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('road') }),
+    z.strictObject({ kind: z.literal('battle'), encounter: audit ? encounter : savedEncounter }),
+    z.strictObject({
+      kind: z.literal('capture'),
+      target,
+      baseChance: audit ? z.number().positive().max(1) : z.number(),
+      hidden: id.optional(),
+      attempt: count,
+    }),
+    z.strictObject({
+      kind: z.literal('recruit'),
+      wildPair: z.literal(true).optional(),
+      target,
+      attempt: count,
+      hidden: id.optional(),
+      gift: z.strictObject({ region: id, location: id }).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('reward'),
+      round: count,
+      extraPick: z.literal(true).optional(),
+      redrawUsed: z.literal(true).optional(),
+      merchant: z.literal(true).optional(),
+      counter: z.enum(['gem', 'emblem', 'relic', 'training']).optional(),
+      sequence: count,
+      offers: z
+        .strictObject({
+          free: z.array(id),
+          resolvedFree: z
+            .array(
+              z.strictObject({
+                key: id,
+                target: z.string().min(1).max(512).optional(),
+                claimed: z.literal(true).optional(),
+              }),
+            )
+            .min(1)
+            .optional(),
+          treasure: id.optional(),
+          refined: z.array(id).optional(),
+          shelf: z.array(id),
+          sold: z.array(id),
+          bound: z.record(id, z.string().min(1).max(512)),
+          choices: z.record(id, z.array(z.string().min(1).max(512)).min(1)).optional(),
+        })
+        .optional(),
+    }),
+    z.strictObject({ kind: z.literal('failed') }),
+    z.strictObject({ kind: z.literal('cleared') }),
+  ])
+}
 // Facts from the most recent victory, including newly learned moves eligible for replacement.
-const victoryReport = z.strictObject({
-  income: count,
-  relics: z.array(id).optional(),
-  items: z.record(id, z.int().positive()).optional(),
-  tickets: z.partialRecord(voucher, z.int().positive()),
-  trainerEgg: id.optional(),
-  candyPerMember: count.positive().optional(),
-  eventCandy: z.record(id, count.positive()).optional(),
-  hatched: z.array(z.strictObject({ family: id, hidden: id.optional() })).max(capacity),
-  growth: z
-    .array(
+function victoryReport(audit: boolean) {
+  function list<T extends z.ZodType>(entry: T, limit: number) {
+    return audit ? z.array(entry).max(limit) : z.array(entry)
+  }
+  return z.strictObject({
+    income: count,
+    relics: z.array(id).optional(),
+    items: z.record(id, z.int().positive()).optional(),
+    tickets: z.partialRecord(voucher, z.int().positive()),
+    trainerEgg: id.optional(),
+    candyPerMember: count.positive().optional(),
+    eventCandy: z.record(id, count.positive()).optional(),
+    hatched: list(z.strictObject({ family: id, hidden: id.optional() }), capacity),
+    growth: list(
       z.strictObject({
         species: id,
         member: z.nanoid(),
         from: id.optional(),
-        level: z.int().positive().max(trainingLimits.level),
+        level: audit ? z.int().positive().max(trainingLimits.level) : count,
         experienceGain: count.optional(),
         moves: z.array(id),
-        equipped: z.array(id).max(maxEquippedSkills),
+        equipped: list(id, maxEquippedSkills),
       }),
-    )
-    .max(6),
-})
-const trialUnlock = z.strictObject({ wins: count.max(standardLength), family: id, skill: id })
-export const fusionSetup = z.strictObject({
+      6,
+    ),
+  })
+}
+const savedFusion = z.strictObject({
   species: id,
   members: z.tuple([z.nanoid(), z.nanoid()]),
   active: z.boolean(),
-  moves: z
-    .array(z.strictObject({ member: z.nanoid(), skill: id }))
+  moves: z.array(z.strictObject({ member: z.nanoid(), skill: id })),
+})
+export const fusionSetup = savedFusion.extend({
+  moves: savedFusion.shape.moves
     .min(1)
     .max(defaultEditorSkillSlots.normalMax)
     .refine(moves => new Set(moves.map(m => m.skill)).size === moves.length),
 })
-export const runSchema = z
-  .strictObject({
+function runFields(audit: boolean) {
+  const wins = (limit: number) => (audit ? count.max(limit) : count)
+  const trialUnlock = z.strictObject({ wins: wins(standardLength), family: id, skill: id })
+  const unique = z.array(id).refine(keys => keys.length === new Set(keys).size)
+  const eventHistory = z.array(z.enum(['story', 'guest', 'challenge', 'service']))
+  const flags = audit ? unique.max(56) : z.array(id)
+  return z.strictObject({
     seed: id,
     statistics: statistics.optional(),
     serial: count,
     story: id,
-    path: z.array(id).max(6).optional(),
-    recruited: z
-      .array(id)
-      .refine(ids => new Set(ids).size === ids.length)
-      .optional(),
-    starters: z.array(id).min(1).max(6),
-    wins: count.max(standardLength), // Completed itinerary slots, including peaceful events.
-    peacefulStops: count.positive().max(56).optional(),
+    path: (audit ? z.array(id).max(6) : z.array(id)).optional(),
+    recruited: (audit ? unique : z.array(id)).optional(),
+    starters: audit ? z.array(id).min(1).max(6) : z.array(id),
+    wins: wins(standardLength), // Completed itinerary slots, including peaceful events.
+    peacefulStops: (audit ? count.positive().max(56) : count).optional(),
     wildDoubles: z.literal(1).optional(),
-    nectars: nectars.optional(),
+    nectars: (audit ? nectars : savedNectars).optional(),
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal(2).optional(),
     wildNatures: z.literal(1).optional(),
@@ -167,77 +188,67 @@ export const runSchema = z
         transfer: z.literal(true).optional(),
         pending: z.union([z.enum(['free', 'shop', 'supply']), z.strictObject({ event: id, choice: id })]).optional(),
         member: z.nanoid(),
-        remaining: z.int().min(1).max(3),
+        remaining: audit ? z.int().min(1).max(3) : count,
       })
       .optional(),
     contracts: z.literal(1).optional(),
-    contract: contract.optional(),
-    trialPlan: z.strictObject({ id, at: count.max(55), battle: count.max(55) }).optional(),
-    trialBooking: contract.optional(),
-    storyFlags: z
-      .array(id)
-      .max(56)
-      .refine(keys => new Set(keys).size === keys.length)
-      .optional(),
+    contract: (audit ? contract : savedContract).optional(),
+    trialPlan: z.strictObject({ id, at: wins(55), battle: wins(55) }).optional(),
+    trialBooking: (audit ? contract : savedContract).optional(),
+    storyFlags: flags.optional(),
     eventPage: z
       .strictObject({
         id,
         weightedGuests: z.literal(true).optional(),
         guest: z.strictObject({ species: id, draws: count }).optional(),
         campDreams: z.literal(true).optional(),
-        wins: count.max(55),
-        path: z.array(id).min(1).max(4),
+        wins: wins(55),
+        path: audit ? z.array(id).min(1).max(4) : z.array(id),
       })
       .optional(),
     eventPace: z
       .strictObject({
-        gap: count.max(58),
-        history: z.array(z.enum(['story', 'guest', 'challenge', 'service'])).max(56),
+        gap: wins(58),
+        history: audit ? eventHistory.max(56) : eventHistory,
       })
       .optional(),
-    seenEvents: z
-      .array(id)
-      .max(56)
-      .refine(keys => keys.length === new Set(keys).size)
-      .optional(),
-    spentInvites: z
-      .array(id)
-      .max(56)
-      .refine(keys => keys.length === new Set(keys).size)
-      .optional(),
-    treasureWin: count.positive().max(56).optional(),
-    forfeitPick: count.max(55).optional(),
+    seenEvents: flags.optional(),
+    spentInvites: flags.optional(),
+    treasureWin: (audit ? count.positive().max(56) : count).optional(),
+    forfeitPick: wins(55).optional(),
     nextRageCost: z.literal(15).optional(),
     tailwind: z.literal(true).optional(),
-    scoutedUntil: count.max(56).optional(),
+    scoutedUntil: wins(56).optional(),
     routeErrand: z
-      .strictObject({ kind: z.enum(['ice', 'traveller', 'prophecy']), chapter: z.int().min(1).max(3) })
+      .strictObject({ kind: z.enum(['ice', 'traveller', 'prophecy']), chapter: audit ? z.int().min(1).max(3) : count })
       .optional(),
-    friendship: z.strictObject({ at: count.min(2).max(54), member: z.nanoid() }).optional(),
-    report: victoryReport.optional(),
+    friendship: z.strictObject({ at: audit ? count.min(2).max(54) : count, member: z.nanoid() }).optional(),
+    report: victoryReport(audit).optional(),
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
-    merchantVisitedAt: count.max(56).optional(),
-    visit: z
-      .strictObject({ wins: count.max(56), id, choice: id, result: z.enum(['won', 'lost']).optional() })
-      .optional(),
-    missed: z.strictObject({ wins: count.max(56), species: id }).optional(),
-    dream: z
-      .strictObject({ wins: count.max(48), species: id, source: z.union([count.max(48), z.literal('camp')]) })
-      .optional(),
-    team,
-    fusion: fusionSetup.optional(),
+    merchantVisitedAt: wins(56).optional(),
+    visit: z.strictObject({ wins: wins(56), id, choice: id, result: z.enum(['won', 'lost']).optional() }).optional(),
+    missed: z.strictObject({ wins: wins(56), species: id }).optional(),
+    dream: z.strictObject({ wins: wins(48), species: id, source: z.union([wins(48), z.literal('camp')]) }).optional(),
+    team: audit ? auditTeam : team,
+    fusion: (audit ? fusionSetup : savedFusion).optional(),
     lead: z.nanoid(),
     coins: count,
     previousLead: z.nanoid().optional(),
-    regionalReroll: z.strictObject({ since: count.max(55), usedAt: count.positive().max(59).optional() }).optional(),
-    savedPick: z.strictObject({ wins: count.max(59), used: z.boolean() }).optional(),
+    regionalReroll: z
+      .strictObject({ since: wins(55), usedAt: (audit ? count.positive().max(59) : count).optional() })
+      .optional(),
+    savedPick: z.strictObject({ wins: wins(59), used: z.boolean() }).optional(),
     nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
-    capsules: stock,
-    phase,
+    capsules: audit ? stock : z.record(capsule, count),
+    phase: phaseSchema(audit),
   })
+}
+
+export const runSchema = runFields(false).transform(run => ({ ...run, lead: run.team[0].id }))
+export const auditRunSchema = runFields(true)
   .refine(r => {
     const k = r.phase.kind
     if (r.nectars && !r.wildDoubles) return false
@@ -299,6 +310,10 @@ export function isWildDouble(encounter: Encounter) {
   return encounter.kind === 'wild' && encounter.enemies.length === 2
 }
 export const campaignSchema = z.strictObject({ profile: profileSchema, attempts: count, run: runSchema.nullable() })
+export const auditCampaignSchema = campaignSchema.extend({
+  profile: auditProfileSchema,
+  run: auditRunSchema.nullable(),
+})
 export type Campaign = z.infer<typeof campaignSchema>
 export type Journey = Campaign & { run: Run }
 export function enterBattle(c: Journey, input: Encounter): Journey {

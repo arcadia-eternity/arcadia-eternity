@@ -41,7 +41,7 @@ import { captureExtension } from '../src/run/combatCapture'
 import { settleOriginalTrials, settleTrials } from '../src/profile/trials'
 import { hiddenTiers, installedTrials, trialRules } from '../src/standard/trials'
 import { trialCounters } from '../src/standard/trialCounters'
-import { groups, config, data } from './base'
+import { auditCampaign, groups, config, data } from './base'
 
 const source = captureExtension.extend(trialCounters.extend(data))
 const index = createContentIndex(source, 'trials', {
@@ -528,10 +528,10 @@ it('keeps repeated casts separate by member and rejects orphan or over-complete 
   expect(finish(9).unlocked).toHaveLength(0)
   expect(finish(10).profile.collection.abao.hidden).toEqual(['skill_lingdangshouhu'])
   expect(finish(10).progress).toBeUndefined()
-  const save = (id: string, value: number) =>
-    checkpointFor(content, scope, 1, { ...c, run: { ...run, trialProgress: counters(id, value) } })
-  expect(() => save(enemy.id, 1)).toThrow('Missing trial member')
-  expect(() => save(first.id, 10)).toThrow('Invalid trial progress')
+  const audit = (id: string, value: number) =>
+    auditCampaign(content, { ...c, run: { ...run, trialProgress: counters(id, value) } })
+  expect(() => audit(enemy.id, 1)).toThrow('Missing trial member')
+  expect(() => audit(first.id, 10)).toThrow('Invalid trial progress')
 })
 
 function waterBattle(c: Journey) {

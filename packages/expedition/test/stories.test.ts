@@ -71,7 +71,7 @@ import { routeExits, exits } from '../src/world/schedule'
 import { loadout } from '../src/world/roster'
 import { adjustMoves } from '../src/world/slots'
 import { openSlots, promisedMember, reserve } from '../src/world/contracts'
-import { config, data, groups, index } from './base'
+import { auditCampaign, config, data, groups, index } from './base'
 
 const regions = ['grass', 'water', 'fire', 'ground', 'bug', 'wind']
 const site = (species: string) => ({ species, location: species })
@@ -343,7 +343,7 @@ it.each([
       phase: { kind: 'capture', target, attempt: 0, ...capture },
     },
   }
-  expect(() => reload(forged)).toThrow('Unavailable capture')
+  expect(() => auditCampaign(game, forged)).toThrow('Unavailable capture')
 
   expect(choose(c, 'pass').profile).toEqual(c.profile)
   const invited = choose(c, 'duel')
@@ -408,7 +408,7 @@ it('keeps the event recruits out of raw, featured, and candy eggs', () => {
     expect(() => hatchery.exchange.execute(funded, [family])).toThrow()
     for (const source of ['legendary', 'candy'] as const) {
       const wrong = { ...funded, eggs: [{ ...ready.eggs[1], target: family, source }] }
-      expect(() => reload({ ...c, profile: wrong })).toThrow('Invalid egg target')
+      expect(() => auditCampaign(game, { ...c, profile: wrong })).toThrow('Invalid egg target')
       expect(() => hatchery.victory(wrong)).toThrow('Egg target outside pool')
     }
   }
@@ -557,9 +557,9 @@ it('binds both doubles slots to the selected members and rejects incomplete or t
   expect(journeyBattleInput(game, reload(start))).toEqual(input)
   const unavailable = structuredClone(start)
   unavailable.run.team[2].hp = 0
-  expect(() => reload(unavailable)).toThrow('Invalid Twin Gate challenge')
+  expect(() => auditCampaign(game, unavailable)).toThrow('Invalid Twin Gate challenge')
   start.run.contract!.stages[0].twinGate!.pair.reverse()
-  expect(() => reload(start)).toThrow('Invalid event contract')
+  expect(() => auditCampaign(game, start)).toThrow('Invalid event contract')
 })
 
 it.each([false, true])('wins a single Twin Gate match and resumes both recruitment decisions (full %s)', async full => {
@@ -1050,12 +1050,14 @@ it('preserves the woven wreath until both teams accept the prize and books one f
   expect(roadWindow(game, prize).event?.title).toBe('凤凰杯决赛')
 })
 
-it('fixes the net result on reload and rejects made-up page paths', () => {
+it('fixes the net result on reload and audits made-up page paths', () => {
   const { c, game, choose, reload } = sample('phoenix-fishing', 'water')
   const net = choose(c, 'net')
   expect(roadWindow(game, reload(net)).event).toEqual(roadWindow(game, net).event)
   expect(net.run.wins).toBe(c.run.wins)
-  expect(() => reload({ ...net, run: { ...net.run, eventPage: { ...net.run.eventPage!, path: ['rope'] } } })).toThrow()
+  expect(() =>
+    auditCampaign(game, { ...net, run: { ...net.run, eventPage: { ...net.run.eventPage!, path: ['rope'] } } }),
+  ).toThrow()
   const key = roadWindow(game, net).event!.options[0].key
   const done = choose(net, key)
   expect(done.run.eventPage).toBeUndefined()
@@ -1931,7 +1933,7 @@ it('returns full-party kitchen gifts to the road after either replacement or col
   expect(kept.run.phase.kind).toBe('road')
   const invalid = structuredClone(offered)
   if (invalid.run.phase.kind === 'recruit') invalid.run.phase.target.level--
-  expect(() => reload(invalid)).toThrow('Invalid event partner')
+  expect(() => auditCampaign(game, invalid)).toThrow('Invalid event partner')
 })
 
 it('keeps the abyss rules mutually exclusive after loading the invitation', () => {
@@ -2287,7 +2289,7 @@ it('fields six living members and their ally in battle order without reordering 
   expect(entered.run.team).toEqual(c.run.team)
   if (entered.run.phase.kind !== 'battle') throw Error('Missing battle')
   entered.run.phase.encounter.lineup = [...five, identity('unknown')]
-  expect(() => reload(entered)).toThrow('Invalid escort lineup')
+  expect(() => auditCampaign(game, entered)).toThrow('Invalid escort lineup')
 })
 
 it('uses the configured escort limit when selecting a single participant', () => {
@@ -2397,7 +2399,7 @@ it('keeps the scheduled opponent when declining the lantern watch and rebuilds t
   expect([ally, ...enemies].every(m => m.level === road.offers[0].stop.level)).toBe(true)
   expect(reload(entered)).toEqual(entered)
   ally.level++
-  expect(() => reload(entered)).toThrow('Invalid friendly roster')
+  expect(() => auditCampaign(game, entered)).toThrow('Invalid friendly roster')
 })
 
 it.each([true, false])('offers the same lantern watch ally exactly once after victory (full team %s)', full => {
@@ -2463,7 +2465,7 @@ it.each([true, false])('settles the borrowed Yite team without spending a route 
   const forged = structuredClone(entered)
   if (forged.run.phase.kind !== 'battle') throw Error()
   forged.run.phase.encounter.loaners![0].level++
-  expect(() => reload(forged)).toThrow('Invalid friendly roster')
+  expect(() => auditCampaign(game, forged)).toThrow('Invalid friendly roster')
   const battle = createHostBattle(catalog, { ...input, controllers: {} })
   const system = new LocalBattleSystem(battle, catalog)
   const observer = observeBattle(game, entered.run, system)
@@ -2896,7 +2898,7 @@ it('凯伊只能选两只当前装备的非必杀技，解体重组也不能带�
   }
   const road = roadWindow(game, c)
   expect(road.actions.canExecute(road.fusion(setup))).toBe(false)
-  expect(() => reload({ ...c, run: { ...c.run, fusion: setup } })).toThrow('Invalid fusion move')
+  expect(() => auditCampaign(game, { ...c, run: { ...c.run, fusion: setup } })).toThrow('Invalid fusion move')
   expect(
     road.actions.canExecute(road.fusion({ ...setup, moves: [{ member: ray.id, skill: 'skill_chongdian' }] })),
   ).toBe(false)
@@ -3091,7 +3093,7 @@ it('凯伊共用两只原招、按来源继承宝石，合体和解体不改变�
   const joined = reload(w.actions.checkpoint.state)
   const locked = structuredClone(joined)
   delete locked.profile.unlockedFusions
-  expect(() => reload(locked)).toThrow('Unavailable fusion pair')
+  expect(() => auditCampaign(game, locked)).toThrow('Unavailable fusion pair')
   const [form, other] = expeditionTeam(game, joined.run)
   expect(form.skills).toEqual(['skill_fengchidianche', 'skill_huoquan', 'expedition:skill_leimingyanpozhan'])
   expect(form.gems).toEqual({ force: ['skill_fengchidianche', 'skill_huoquan'] })

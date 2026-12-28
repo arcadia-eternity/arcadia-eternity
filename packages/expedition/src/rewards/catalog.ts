@@ -196,7 +196,7 @@ export function registerRewards(config: Economy) {
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
       })
   }
-  function benefits(r: Pick<Run, 'relics'>) {
+  function benefits(r: Pick<Run, 'relics'>, mode: ValidationMode = 'play') {
     const values: Benefits = {
       incomePercent: 0,
       discountPercent: 0,
@@ -230,10 +230,11 @@ export function registerRewards(config: Economy) {
       starChance: 0,
       extraRecall: 0,
     }
-    const active = Object.entries(r.relics).map(([id, n]) => {
+    const active = Object.entries(r.relics).flatMap(([id, n]) => {
       const def = relics.get(id)
-      if (!def || n < 1 || n > def.limit) throw Error('Invalid relic stack: ' + id)
-      return { def, n }
+      if (mode === 'audit' && (!def || n < 1 || n > def.limit)) throw Error('Invalid relic stack: ' + id)
+      // Acquisition enforces current limits. Keep the stacks the player already owns.
+      return def && n > 0 ? [{ def, n }] : []
     })
     active.sort((a, b) => (b.def.priority ?? 0) - (a.def.priority ?? 0) || (a.def.id < b.def.id ? -1 : 1))
     for (const { def, n } of active) def.contribute(values, n)

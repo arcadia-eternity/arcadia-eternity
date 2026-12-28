@@ -12,7 +12,7 @@ import {
   readCheckpoint,
   restore,
 } from '../src'
-import { config, data, groups, index } from './base'
+import { auditCampaign, config, data, groups, index } from './base'
 
 const skill = 'skill_shuixingzhen'
 const water = { id: 'shuiyite', starter: 'pet_shuiyite', cost: 3, discounts: [], common: [], rare: [], trial: [] }
@@ -106,5 +106,5 @@ it('does not reapply current relic limits to a finished expedition', () => {
   const history = checkpointFor(current, owner, 2, { ...finished, run: null })
   expect(readCheckpoint(current, owner, history).save.campaign.profile.history).toEqual(finished.profile.history)
   expect(() => restore(current, owner, history, 'audit')).toThrow('Invalid relic stack')
-  expect(() => checkpointFor(current, owner, 2, finished)).toThrow('Invalid relic stack')
+  expect(() => auditCampaign(current, finished)).toThrow('Invalid relic stack')
 })

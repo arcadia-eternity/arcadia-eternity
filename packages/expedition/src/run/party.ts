@@ -9,7 +9,8 @@ import {
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { departureCost } from '../profile/progression'
-import { member, type Member, type Campaign, type Journey } from './state'
+import type { Member, Campaign, Journey } from './state'
+import { auditMember } from './member'
 import { id } from '../profile/eggs'
 
 export function identity(...parts: (string | number)[]) {
@@ -61,7 +62,7 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
   const rng = new GameRng(seed)
   const gender = rollGender(prototype.genderRatio, rng)
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
-  return member.parse({
+  return auditMember.parse({
     ...spec,
     ...(content.world && prototype.ability.length ? { ability: prototype.ability[0] } : {}),
     id: identity('member', seed),

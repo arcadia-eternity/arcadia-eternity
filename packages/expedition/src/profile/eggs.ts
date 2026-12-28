@@ -17,17 +17,19 @@ export const moveDenominator = {
   normal: { common: 36, rare: 24, epic: 12, legendary: 6, special: 12 },
   boosted: { common: 12, rare: 8, epic: 6, legendary: 4, special: 6 },
 }
-export const pity = z.strictObject({ rare: count, epic: count, legendary: count })
+export const pity = z.looseObject({ rare: count, epic: count, legendary: count })
 export type Pity = z.infer<typeof pity>
 export const zeroPity = () => ({ rare: 0, epic: 0, legendary: 0 })
-export const egg = z
-  .strictObject({
-    serial: count,
-    tier,
-    remaining: z.int().positive(),
-    source: z.union([machine, z.literal('candy'), z.literal('trainer')]),
-    target: id.optional(),
-  })
+export const egg = z.looseObject({
+  serial: count,
+  tier,
+  remaining: count,
+  source: z.union([machine, z.literal('candy'), z.literal('trainer')]),
+  target: id.optional(),
+})
+export const auditEgg = egg
+  .strict()
+  .extend({ remaining: count.positive() })
   .refine(
     e =>
       e.remaining <= hatchWins[e.tier] &&

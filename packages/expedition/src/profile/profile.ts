@@ -2,66 +2,98 @@ import { statistics } from '../run/statistics'
 import type { ExpeditionContent } from '../content'
 import { Gender, individualValueSpread, StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
-import { capacity, count, egg, id, pity, voucher, zeroPity } from './eggs'
+import { auditEgg, capacity, count, egg, id, pity, voucher, zeroPity } from './eggs'
 
-import { ivs, team, standardLength } from '../run/member'
+import { auditTeam, ivs, savedStats, team, standardLength } from '../run/member'
 export { ivs } from '../run/member'
 const unique = (values: string[]) => new Set(values).size === values.length
-const entry = z.strictObject({
+const lastStarter = z.looseObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) })
+const entry = z.looseObject({
   origin: id.optional(),
-  lastStarter: z.strictObject({ nature: id, gender: z.enum(Gender).optional(), skills: z.array(id) }).optional(),
-  genders: z.array(z.enum(Gender)).min(1).refine(unique).optional(),
-  best: ivs,
-  natures: z.array(id).min(1).refine(unique),
-  hidden: z.array(id).refine(unique),
+  lastStarter: lastStarter.optional(),
+  genders: z.array(z.enum(Gender)).optional(),
+  best: savedStats,
+  natures: z.array(id),
+  hidden: z.array(id),
   candy: count,
   discounts: count,
   hatched: count,
   captured: count,
 })
-export const historyRecord = z
-  .strictObject({
-    statistics: statistics.optional(),
-    serial: count,
-    seed: id,
-    story: id,
-    path: z.array(id).max(6),
+const auditEntry = entry.strict().extend({
+  lastStarter: lastStarter.strict().optional(),
+  genders: z.array(z.enum(Gender)).min(1).refine(unique).optional(),
+  best: ivs,
+  natures: entry.shape.natures.min(1).refine(unique),
+  hidden: entry.shape.hidden.refine(unique),
+})
+export const historyRecord = z.looseObject({
+  statistics: statistics.optional(),
+  serial: count,
+  seed: id,
+  story: id,
+  path: z.array(id),
+  wins: count,
+  peacefulStops: count.optional(),
+  cleared: z.boolean(),
+  team,
+  starters: z.array(id),
+  relics: z.record(id, count),
+})
+const auditHistory = historyRecord
+  .strict()
+  .extend({
+    path: historyRecord.shape.path.max(6),
     wins: count.max(standardLength),
     peacefulStops: count.positive().max(56).optional(),
-    cleared: z.boolean(),
-    team,
-    starters: z.array(id).min(1).max(6).refine(unique),
+    team: auditTeam,
+    starters: historyRecord.shape.starters.min(1).max(6).refine(unique),
     relics: z.record(id, z.int().positive()),
   })
   .refine(record => (record.peacefulStops ?? 0) <= record.wins && record.cleared === (record.wins === standardLength))
 
-export const profileSchema = z
-  .strictObject({
-    seed: id,
-    playMs: count.optional(),
-    abandoned: count.optional(),
+const discovery = z.looseObject({ species: id, source: id })
+export const profileSchema = z.looseObject({
+  seed: id,
+  playMs: count.optional(),
+  abandoned: count.optional(),
+  history: z.array(historyRecord).default([]),
+  collection: z.record(id, entry),
+  itemDiscoveries: z.array(id).optional(),
+  unlockedFusions: z.array(id).optional(),
+  yiteBrawlWins: count.optional(),
+  originalTrialProgress: z.record(id, z.record(id, count)).optional(),
+  discoveries: z.array(discovery).optional(),
+  tickets: z.record(voucher, count),
+  eggs: z.array(egg),
+  serial: count,
+  misses: pity,
+  duplicates: pity,
+  wins: count,
+  clears: count,
+  defeated: z.array(id),
+  ribbons: z.array(id),
+})
+export const auditProfileSchema = profileSchema
+  .strict()
+  .extend({
     history: z
-      .array(historyRecord)
+      .array(auditHistory)
       .refine(rows => rows.every((r, i) => !i || r.serial < rows[i - 1].serial))
       .default([]),
-    collection: z.record(id, entry),
+    collection: z.record(id, auditEntry),
     itemDiscoveries: z.array(id).refine(unique).optional(),
     unlockedFusions: z.array(id).refine(unique).optional(),
-    yiteBrawlWins: count.optional(),
     originalTrialProgress: z.record(id, z.record(id, z.int().positive())).optional(),
     discoveries: z
-      .array(z.strictObject({ species: id, source: id }))
+      .array(discovery.strict())
       .refine(rows => unique(rows.map(r => JSON.stringify([r.species, r.source]))))
       .optional(),
-    tickets: z.record(voucher, count),
-    eggs: z.array(egg).max(capacity),
-    serial: count,
-    misses: pity,
-    duplicates: pity,
-    wins: count,
-    clears: count,
-    defeated: z.array(id).refine(unique),
-    ribbons: z.array(id).refine(unique),
+    eggs: z.array(auditEgg).max(capacity),
+    misses: pity.strict(),
+    duplicates: pity.strict(),
+    defeated: profileSchema.shape.defeated.refine(unique),
+    ribbons: profileSchema.shape.ribbons.refine(unique),
   })
   .refine(p => p.eggs.every((e, i) => e.serial < p.serial && (!i || p.eggs[i - 1].serial < e.serial)))
 export type Profile = z.infer<typeof profileSchema>
@@ -116,10 +148,10 @@ export function collect(
   const best = { ...(previous?.best ?? individualValueSpread(0)) }
   for (const stat of Object.values(StatType)) best[stat] = Math.max(best[stat], pet.ivs[stat])
   const current = entry.parse({
+    ...previous,
     origin: previous
       ? previous.origin
       : (origin ?? { starter: '初始伙伴', capture: '捕捉', hatch: '精元孵化' }[source]),
-    ...(previous?.lastStarter && { lastStarter: previous.lastStarter }),
     best,
     ...(genders.size && { genders: [...genders] }),
     natures: [...new Set([...(previous?.natures ?? []), pet.nature])],

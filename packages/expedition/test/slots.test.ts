@@ -32,7 +32,7 @@ import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
 import { experienceAt } from '../src/run/experience'
 import { advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
-import { groups, index, config, data } from './base'
+import { auditCampaign, groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
 const areas = [...north, 'wind', 'bug']
@@ -221,7 +221,7 @@ it('uses four normal slots and one climax and rejects a fifth normal', () => {
     ]),
   ).toThrow(/普通/)
   c.run.team[0].skills = fifth
-  expect(() => restored(c)).toThrow(/普通/)
+  expect(() => auditCampaign(content, c)).toThrow(/普通/)
 })
 it('preserves unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
@@ -261,7 +261,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   shop.actions.execute(shop.take('memory-mushroom', target))
   const granted = restored(shop.actions.checkpoint.state)
   expect(() =>
-    restored({ ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
+    auditCampaign(content, { ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
   ).toThrow(/Invalid recall/)
   const first = recallWindow(content, granted)
   const cancel = recallWindow(content, granted)

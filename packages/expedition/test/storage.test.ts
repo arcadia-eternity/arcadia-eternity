@@ -125,12 +125,12 @@ it('imports old eggs without changing storage and isolates incompatible slots', 
   expect(partial.save.campaign).toEqual(first.campaign)
   expect(() => readCheckpoint(content, store.owner, { ...broken, revision: content.revision })).toThrow()
   expect(() => readCheckpoint(content, { ...store.owner, account: 'other' }, first)).toThrow('Wrong save owner')
-  expect(() =>
-    readCheckpoint(content, store.owner, {
-      ...first,
-      campaign: { ...first.campaign, profile: { ...profile, serial: 0 } },
-    }),
-  ).toThrow()
+  const olderSerial = readCheckpoint(content, store.owner, {
+    ...first,
+    campaign: { ...first.campaign, profile: { ...profile, serial: 0 } },
+  })
+  expect(olderSerial.save.campaign.profile.eggs).toEqual(profile.eggs)
+  expect(() => restore(content, store.owner, olderSerial.save, 'audit')).toThrow()
   expect(await store.read()).toEqual(first)
   const updated = await commitCheckpoint(store, content, migrated.save, migrated.save.campaign)
   expect(updated.sequence).toBe(first.sequence + 1)

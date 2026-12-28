@@ -69,7 +69,7 @@ it('does not grant hidden moves on first or repeated non-egg recruitment', () =>
     const save = checkpointFor(game, scope, i, next)
     const bad = structuredClone(save)
     Object.assign(bad.campaign.run!.phase, { hidden: f.trial[0] })
-    expect(() => restore(game, scope, bad)).toThrow('Invalid recruitment move')
+    expect(() => restore(game, scope, bad, 'audit')).toThrow('Invalid recruitment move')
     const window = captureWindow(game, journey(restore(game, scope, save).campaign))
     window.actions.execute(window.recruit('keep'))
     c = window.actions.checkpoint.state
@@ -566,7 +566,7 @@ it('combines registered relics in priority order and applies milestone rewards a
   expect(() =>
     registerRewards({ ...standardEconomy, relics: [...standardEconomy.relics, ...standardEconomy.relics] }),
   ).toThrow()
-  expect(() => content.rewards.benefits(run)).toThrow()
+  expect(() => content.rewards.benefits(run, 'audit')).toThrow()
 })
 
 it('keeps each free and unsold shelf tier, leaving irreplaceable rewards untouched and uncharged', async () => {
@@ -713,11 +713,11 @@ it('applies training relics at the item boundary, extends only the next shelf an
   expect(content.rewards.victory({ ...c.run, wins: 2 }, 'wild').run.coins - c.run.coins).toBe(110)
 })
 
-it('keeps relic labels in the gameplay catalog, separates treasure from bell income and rejects excessive stacks', () => {
+it('keeps relic labels in the gameplay catalog, separates treasure from bell income and audits excessive stacks', () => {
   for (const def of standardEconomy.relics) {
     expect(def.label).toBeTruthy()
     if (!def.fixedOnly) expect(content.rewards.item(def.id).title).toBe(def.label)
-    expect(() => content.rewards.benefits({ relics: { [def.id]: def.limit + 1 } })).toThrow(/stack/)
+    expect(() => content.rewards.benefits({ relics: { [def.id]: def.limit + 1 } }, 'audit')).toThrow(/stack/)
   }
   const c = fresh()
   const member = c.run.team[0].id

@@ -12,7 +12,16 @@ import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
-import { standardLength, campaignSchema, runSchema, type Campaign, type Member } from './run/state'
+import {
+  standardLength,
+  campaignSchema,
+  runSchema,
+  auditRunSchema,
+  auditCampaignSchema,
+  type Campaign,
+  type Member,
+  type Journey,
+} from './run/state'
 import { departureCost } from './profile/progression'
 import { initialFamilies } from './standard/departure'
 
@@ -29,32 +38,31 @@ const checkpoint = z.strictObject({
   campaign: campaignSchema,
   parked: z.array(savedRun).min(1).max(expeditionSaveLimit).optional(),
 })
+const auditCheckpoint = checkpoint.extend({
+  campaign: auditCampaignSchema,
+  parked: z
+    .array(z.strictObject({ run: auditRunSchema }))
+    .min(1)
+    .max(expeditionSaveLimit)
+    .optional(),
+})
 export type Checkpoint = z.infer<typeof checkpoint>
-function validateMember(
-  content: ExpeditionContent,
-  m: Member,
-  profile: Campaign['profile'],
-  mode: ValidationMode | 'history',
-) {
+function validateMember(content: ExpeditionContent, m: Member, profile: Campaign['profile']) {
   const species = content.index.getSpecies(m.species)
   content.index.getNature(m.nature)
   for (const move of m.skills) content.index.getSkill(move)
   for (const [key, skills] of Object.entries(m.gems)) {
     const gem = content.rewards.item('aim.' + key).gem
     if (!gem || gem.id !== key) throw Error('Invalid gem binding')
-    for (const skill of skills) {
-      if (mode === 'history') content.index.getSkill(skill)
-      else gem.validate(m, skill, mode)
-    }
+    for (const skill of skills) gem.validate(m, skill, 'audit')
   }
   for (const key of Object.keys(m.partnerGems ?? {})) {
     const gem = content.rewards.item('partner.' + key).partnerGem
     if (gem?.id !== key) throw Error('Invalid partner gem')
-    if (mode !== 'history') gem.validate?.(m)
+    gem.validate?.(m)
   }
   if (m.ability) content.index.getMark(m.ability)
   if (m.emblem) content.index.getMark(m.emblem)
-  if (mode === 'history') return
   if (m.blessing) {
     const guardian = content.forSpecies(guardianSpecies)
     if (
@@ -69,21 +77,62 @@ function validateMember(
   if (m.emblem && !m.blessing && !species.emblem.includes(m.emblem)) throw Error('Incompatible emblem')
 }
 
-// Verification can check newly generated builds against today's balance rules.
-// Player saves only need a playable team and readable historical records.
+// A pending choice can outlive its candidates when content changes. Finish
+// only that choice. The collection, payment and completed moves stay intact.
+function resumeChoices(content: ExpeditionContent, current: Journey) {
+  const { run } = current
+  const recall = run.recall
+  if (recall) {
+    const choices = recall.transfer ? transferChoices : getRecallChoices
+    try {
+      if (!choices(content, current, recall.member).length) delete run.recall
+    } catch {
+      // A retired skill may no longer be resolvable in the current catalogue.
+      delete run.recall
+    }
+  }
+  if (run.eventPage?.id === 'guest-stories' && !run.eventPage.guest) {
+    try {
+      restoreEventPage(content, current)
+    } catch {
+      // An obsolete guest choice must not prevent the rest of the save from loading.
+      delete run.eventPage
+    }
+  }
+}
+
+function checkIdentity(content: ExpeditionContent, scope: Owner, save: Pick<Checkpoint, 'owner' | 'revision'>) {
+  if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
+  if (save.revision !== content.revision) throw Error('Content revision mismatch')
+}
+
+function checkSlots(save: Checkpoint) {
+  const slots = expeditionSlots(save)
+  if (slots.length > expeditionSaveLimit || new Set(slots.map(slot => slot.run.serial)).size !== slots.length)
+    throw Error('Invalid expedition slots')
+  return slots
+}
+
 export function restore(
   content: ExpeditionContent,
   scope: Owner,
   input: unknown,
   mode: ValidationMode = 'play',
 ): Checkpoint {
-  const save = checkpoint.parse(input)
-  if (scope.platform !== save.owner.platform || scope.account !== save.owner.account) throw Error('Wrong save owner')
-  if (save.revision !== content.revision) throw Error('Content revision mismatch')
-  const { profile, attempts } = save.campaign
-  const slots = expeditionSlots(save)
-  if (slots.length > expeditionSaveLimit || new Set(slots.map(slot => slot.run.serial)).size !== slots.length)
-    throw Error('Invalid expedition slots')
+  const save = (mode === 'audit' ? auditCheckpoint : checkpoint).parse(input)
+  checkIdentity(content, scope, save)
+  const slots = checkSlots(save)
+  for (const { run } of slots) {
+    restoreEventPace(content, run)
+    if (mode === 'play') resumeChoices(content, { ...save.campaign, run })
+  }
+  if (mode === 'audit') auditCampaign(content, save.campaign, slots)
+  return save
+}
+
+// Never gate player storage on reconstructing a run under today's game rules.
+function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: ReturnType<typeof expeditionSlots>) {
+  const { profile, attempts } = campaign
   for (const [key, entry] of Object.entries(profile.collection)) {
     const family = content.family(key)
     departureCost(content, profile, key)
@@ -111,12 +160,11 @@ export function restore(
     for (const m of record.team) {
       const family = content.forSpecies(m.species)
       if (!family || !profile.collection[family.id]) throw Error('Unknown archived member')
-      validateMember(content, m, profile, mode === 'audit' ? 'audit' : 'history')
+      validateMember(content, m, profile)
     }
-    if (mode === 'audit') content.rewards.benefits(record)
+    content.rewards.benefits(record, 'audit')
   }
   for (const { run } of slots) {
-    restoreEventPace(content, run)
     if (profile.history.some(record => record.serial === run.serial) && !['cleared', 'failed'].includes(run.phase.kind))
       throw Error('Already archived expedition')
     if (
@@ -165,19 +213,15 @@ export function restore(
         !run.team.some(member => member.id === recall.member)
       )
         throw Error('Invalid recall')
-      const current = { ...save.campaign, run }
+      const current = { ...campaign, run }
       if (recall.transfer) {
         if (recall.remaining !== 1 || !transferChoices(content, current, recall.member).length)
           throw Error('Invalid recall')
-      } else if (!getRecallChoices(content, current, recall.member).length) {
-        // End an exhausted choice without consuming a preview or undoing a paid move.
-        if (mode === 'audit') throw Error('Invalid recall')
-        delete run.recall
-      }
+      } else if (!getRecallChoices(content, current, recall.member).length) throw Error('Invalid recall')
     }
     validateRoute(content, run)
-    restoreEventPage(content, { ...save.campaign, run })
-    content.rewards.benefits(run)
+    restoreEventPage(content, { ...campaign, run })
+    content.rewards.benefits(run, 'audit')
     const phase = run.phase
     if (phase.kind === 'reward' && phase.merchant && !phase.offers) throw Error('Missing merchant stock')
     if (phase.kind === 'reward' && phase.offers) {
@@ -190,7 +234,7 @@ export function restore(
         shelf.some(k => content.rewards.item(k).freeOnly)
       )
         throw Error('Invalid reward board')
-      validateBindings(content.rewards, run, phase.offers, mode)
+      validateBindings(content.rewards, run, phase.offers)
     }
     const others =
       phase.kind === 'battle'
@@ -212,7 +256,7 @@ export function restore(
     validateFusion(content, run, profile.unlockedFusions ?? [])
     const participants = [...run.team, ...others]
     if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
-    for (const m of participants) validateMember(content, m, profile, mode)
+    for (const m of participants) validateMember(content, m, profile)
     for (const m of run.team) {
       if (content.world) assertSkillSlots(defaultEditorSkillSlots, m.skills, k => content.index.getSkill(k))
       const pool = [...m.skills, ...(m.forgotten ?? []), ...(m.unequipped ?? [])]
@@ -235,7 +279,6 @@ export function restore(
       }
     }
   }
-  return save
 }
 
 export function checkpointFor(
@@ -245,7 +288,8 @@ export function checkpointFor(
   campaign: Campaign,
   parked?: Checkpoint['parked'],
 ): Checkpoint {
-  return restore(content, owner, {
+  // Writing a checkpoint does not replay choices or recompute what the player earned.
+  const save = checkpoint.parse({
     format: 'arcadia.expedition',
     version: 1,
     owner,
@@ -254,6 +298,8 @@ export function checkpointFor(
     campaign,
     ...(parked?.length ? { parked } : {}),
   })
+  checkSlots(save)
+  return save
 }
 
 // One conditional write covers the run, any pending decision and collection grants.
@@ -275,7 +321,8 @@ export async function commitCheckpoint(
   parked: Checkpoint['parked'] | null = previous?.parked,
   backup?: 'download' | 'rollback' | 'merge',
 ) {
-  const expected = previous ? restore(content, store.owner, previous).sequence : null
+  if (previous) checkIdentity(content, store.owner, checkpointHeader.parse(previous))
+  const expected = previous?.sequence ?? null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, parked ?? undefined)
   if (!(await store.compareAndSet(expected, next, backup))) throw Error('Stale expedition save')
   return next
@@ -328,7 +375,9 @@ export function selectExpedition(save: Checkpoint, serial: number | null) {
 function fillLegacyGenders(content: ExpeditionContent, save: Checkpoint) {
   for (const [family, entry] of Object.entries(save.campaign.profile.collection)) {
     if (!entry.captured || entry.genders) continue
-    const starter = content.index.getSpecies(content.family(family).starter)
+    const species = content.find(family)?.starter
+    if (!species) continue
+    const starter = content.index.getSpecies(species)
     entry.genders = [mostLikelyGender(starter.genderRatio)]
   }
   return save
@@ -364,7 +413,7 @@ export function readCheckpoint(
   // Keep the promised family and never extend incubation when a targeted egg changes tier.
   for (const egg of profile.eggs) {
     if ((egg.source !== 'candy' && egg.source !== 'trainer') || !egg.target) continue
-    const offer = content.family(egg.target).egg
+    const offer = content.find(egg.target)?.egg
     if (offer && egg.tier !== offer.tier) {
       egg.tier = offer.tier
       egg.remaining = Math.min(egg.remaining, hatchWins[offer.tier])

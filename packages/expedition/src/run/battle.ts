@@ -9,7 +9,6 @@ import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '.
 import { tacticsId } from '../standard/tactics'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
-import { validateRoute } from '../world/validate'
 import { archiveJourney } from './history'
 import { learnTrialMoves, victoryReport } from './report'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
@@ -205,7 +204,6 @@ export function canThrowCapsule(content: ExpeditionContent, c: Journey) {
 }
 export function journeyBattleInput(content: ExpeditionContent, c: Journey): HostBattleInput {
   const { run } = c
-  validateRoute(content, run)
   const input = battleInput(run, content)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
