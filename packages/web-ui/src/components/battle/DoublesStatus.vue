@@ -56,7 +56,6 @@ function fill(value: number, max: number) {
         :species="data.getSpecies(pet.speciesID)"
         :skin-id="pet.skinId"
         :original-species-id="pet.originalSpeciesID"
-        :reverse="side === 'right'"
         :is-unknown="pet.isUnknown"
       />
       <span v-if="$slots['portrait-badge']" class="portrait-badge">
@@ -125,7 +124,7 @@ function fill(value: number, max: number) {
 .partner .art {
   --frame: url('@/assets/battle/doubles/partner.svg');
 }
-.right .fighter > :not(.art) {
+.right .fighter > :not(.art, .portrait) {
   transform: scaleX(-1);
 }
 .hp,
