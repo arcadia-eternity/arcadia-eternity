@@ -76,7 +76,7 @@ node dist/cli.js server --data-dir /srv/arcadia \
   --allow-third-party-content
 ```
 
-应用复用环境的标准锁文件，以 `--ignore-scripts` 解析并安装依赖，校验通过后替换同一环境的当前安装。失败或提交前取消保留原配置和安装；不创建可选历史版本。`.arcadia-prepared.json` 仅记录当前准备结果，不决定服务器使用哪个版本。离线模式拒绝新的远程 Git/URL 获取；本地归档/目录可继续使用，但 npm 所需依赖必须已在缓存中。私有 registry 凭据通过受保护的 `ARCADIA_NPM_USERCONFIG` 文件提供，不进入来源文件、公开环境或分享包。
+应用复用环境的标准锁文件，以 `--ignore-scripts` 解析并安装依赖，校验通过后替换同一环境的当前安装。提交前失败或取消，原配置和安装保持不变。系统不创建可选历史版本。`.arcadia-prepared.json` 仅记录当前准备结果，不决定服务器使用哪个版本。离线模式拒绝新的远程 Git/URL 获取；本地归档/目录可继续使用，但 npm 所需依赖必须已在缓存中。私有 registry 凭据通过受保护的 `ARCADIA_NPM_USERCONFIG` 文件提供，不进入来源文件、公开环境或分享包。
 
 桌面客户端启动时可传入 `--content-sources <JSON 文件>`，例如在 macOS 上使用 `open -a "Arcadia Eternity" --args --content-sources /path/to/sources.json`。省略参数时沿用本机包库已有的 `content-sources.json`。客户端在启动时读取一次，修改清单后须重新启动。独立服务器也在启动时读取运维指定的清单。
 
@@ -153,15 +153,17 @@ G2 游客服可以在首次用登录码进入后，从“登录与安全”添�
 
 管理入口前缀为 `/api/management/v1`。页面先恢复或验证管理身份，再查询 capabilities，分开处理功能支持、管理员身份和资源限制。管理请求捕获目标身份，切换页面/目标后迟到响应不能更新另一目标。
 
-环境准备和重新加载等任务返回 operationId，可重新查询状态；写入使用 expectedRevision/If-Match 与幂等键。取消、撤权和环境修订变化在提交前重新检查。文件与数据库没有跨介质事务，重启会按材料和持久绑定对账，旧 running 任务不得被当作成功结果。
+环境准备和重新加载等任务返回 operationId，可重新查询状态；写入使用 expectedRevision/If-Match 与幂等键。取消、撤权和环境修订变化在提交前重新检查。文件与数据库没有跨介质事务，重启会按材料和持久绑定对账，旧 running 任务不得被当作成功结果。任务结束时若数据库暂时不可写，服务只重试终态写入。连续失败会记录任务编号，并在数据库恢复后继续对账，不重复执行原操作。
 
 ### 环境导入与已提交操作恢复
 
-环境导入先在工作区 `imports/` 写入 持久导入记录，固定 operationId、目标环境、暂存目录和预期 manifest 修订，再在数据库事务中检查权限并标记操作 `committed`。随后替换环境 npm 目录，完成后才标记任务成功。提交边界之后的取消不能把已有持久效果报告成“已撤销”。
+环境导入先在工作区 `staging/` 写完并同步回执，再通过硬链接独占发布到 `imports/<operationId>.json`。这两个目录须位于同一支持硬链接的文件系统。回执记录目标环境、暂存目录名和预期 manifest 修订。数据库事务检查权限并标记操作 `committed` 后，工作区才替换环境 npm 目录。提交边界之后的取消不能把已有持久效果报告成“已撤销”。
 
 若数据库提交已成功、但响应丢失或进程在文件提交前退出，保留 staging 和导入记录。维护清理或经授权的重试读取数据库事实，继续同一个 operation，完成当前环境的目录替换；修复成功后补齐原任务结果并清理记录。确认未提交的导入才可丢弃暂存材料。完成回执重放不覆盖后续环境编辑；与外部编辑冲突时保留材料和可诊断的失败状态，不自动覆盖。桌面 owner 的私有 IPC 同样提供这组恢复操作。
 
-导出操作在尝试数据库提交后也保留已生成文件，避免“提交成功但响应丢失”留下成功任务却没有可下载产物。文件下载租约与到期回收共同保护当前使用中的材料。
+若日志出现 `IMPORT_INTENT_QUARANTINED`，数据库已确认该任务未提交。可按操作编号在工作区 `quarantine/` 查找损坏的原始回执。旧版 Windows 回执只能在原工作区核对暂存路径、操作编号、安装元数据和预期修订后重放。已提交或归属不明的坏回执仍会阻止快照。遇到 `IMPORT_RECONCILIATION_REQUIRED` 时请保留 `imports/` 和 `staging/`，按日志中的操作编号核对数据库任务及环境文件。
+
+工作区取得独占写入权并恢复环境目录后，每次启动最多清理 32 个已过期的 `staging/read-<UUID>` 读取副本，默认保留 24 小时。导出操作在尝试数据库提交后也保留已生成文件，避免“提交成功但响应丢失”留下成功任务却没有可下载产物。文件下载租约与到期回收共同保护当前使用中的材料。
 
 ### 绑定与运行
 
@@ -204,6 +206,10 @@ node dist/cli.js server backup clone --file /backups/arcadia.json --target /srv/
 
 目标目录必须不存在。恢复先校验并暂存内容和引用，再切换目录；原服务器恢复保留服务器/工作区/账号身份，旧运行会话和一次性凭证失效。克隆生成新身份，默认排除账号、授权、历史与凭证。目标数据库按同一存储配置选择；PG 导入要求空目标，不覆盖在线数据。
 
+恢复和克隆将 SQLite 文件与工作区一起发布到目标目录。`SQLITE_PATH` 必须指向 `<target>/server.sqlite`，`ARCADIA_WORKSPACE_ROOT` 或 `--workspace-root` 必须指向 `<target>/workspace`。也可以取消这些覆盖设置，并在启动时沿用目标目录的默认路径。需要外置存储时，先完成恢复，再停服迁移。
+
+原服恢复时，若静态准备生成的内容修订与备份不符，命令会报 `CONTENT_REVISION_MISMATCH` 并停止。核对备份来源和材料后，如确认跨引擎版本迁移会改变修订，可给 `restore` 加 `--allow-content-revision-change`。迁移和克隆的输出会在 `contentRevisionChanges` 中列出发生变化的环境及其新旧修订。
+
 恢复/克隆根据当前宿主的政策重新验证材料，默认只接受预构建 Effect。社区宿主明确允许静态编译作者 Effect 时，可在该备份命令上加 `--allow-third-party-execution`；备份中记录的原执行政策不能自动授予当前宿主编译/执行权。此开关仍不执行作者 npm 安装/构建脚本或模块入口。
 
 服务器备份包含敏感账户与管理数据，应由宿主保护。环境分享只携带内容定义/锁/材料，不带管理员、账号、服务器身份或秘密；可编辑源项目备份另保留未完成草稿。不要把环境包当作服务器备份，也不要把正在写入的 SQLite 主文件单独复制而遗漏 WAL。
@@ -245,7 +251,7 @@ pnpm --filter @arcadia-eternity/web-ui exec vitest run src/services/__tests__/ma
 - `POST /workspaces/:workspace/environments/:id/packages/add`：`{ expectedRevision, name, version?, source? }`。须提供 `version`（版本或版本范围）或 `source: true`（使用宿主来源登记）；二者不能同时提供。缺少声明时返回 `ENVIRONMENT_PACKAGE_DECLARATION_REQUIRED`。显式声明可更新已有包的版本，或在版本声明与来源声明之间切换。
 - `POST /workspaces/:workspace/environments/:id/packages/remove`：`{ expectedRevision, name, cascade? }`。默认拒绝移出仍被其他包依赖的包；明确传入 `cascade: true` 才连同依赖它的直接包一起移出。依赖图未解析或与当前组合不匹配时，须先应用当前组合。
 
-两者均要求本服管理员身份，返回应用任务。仅在下载、安装与校验全部成功后更新环境 manifest 和安装内容；失败保留原环境。加入已登记来源不会允许调用者传入任意宿主文件路径。内置默认环境的依赖和规则只读；自定义依赖时先复制环境。旧 `disabled` 字段只在读取旧文档时忽略；工作区改写旧 manifest 前保存迁移备份，新声明不再包含此字段。能力 `workspace.environment-dependencies` 表示 add 必须携带声明、remove 不保留恢复记录。关联服务器加载当前安装，开放和执行权限仍由服务器绑定控制。
+两者均要求本服管理员身份，返回应用任务。仅在下载、安装与校验全部成功后更新环境 manifest 和安装内容。这些步骤失败时保留原环境。加入已登记来源不会允许调用者传入任意宿主文件路径。内置默认环境的依赖和规则只读；自定义依赖时先复制环境。旧 `disabled` 字段只在读取旧文档时忽略；工作区改写旧 manifest 前保存迁移备份，新声明不再包含此字段。能力 `workspace.environment-dependencies` 表示 add 必须携带声明、remove 不保留恢复记录。关联服务器加载当前安装，开放和执行权限仍由服务器绑定控制。
 
 CLI 与上述操作对应，通用连接参数仍使用 `--server`、`--token-file`、`--workspace`：
 
@@ -278,7 +284,9 @@ pnpm cli content environment --server http://127.0.0.1:8102 --token-file /path/s
 
 ### 保存并应用
 
-管理界面和 CLI 使用一次应用操作提交完整环境声明与预期修订。`POST /workspaces/:workspace/environments/apply` 返回 `environment.apply` 任务；声明、锁文件和安装内容在校验成功后一起替换，失败或提交前取消保留原环境。创建失败不会留下空草稿。工作区仍提供内部文件编辑与安装原语，界面不再要求先保存、再点击准备。
+管理界面和 CLI 使用一次应用操作提交完整环境声明与预期修订。`POST /workspaces/:workspace/environments/apply` 返回 `environment.apply` 任务。声明、锁文件和安装内容在校验成功后一起替换。替换前失败或取消，原环境保持不变。创建失败不会留下空草稿。工作区仍提供内部文件编辑与安装原语，界面不再要求先保存、再点击准备。
+
+依赖和发行版预览不提交安装。实际应用时，工作区开始替换目录后拒绝取消。替换成功会在 `.arcadia-prepared.json` 留下任务编号，并将任务标记为 `committed`。若此时服务中断，重启时按编号核对当前安装，保留中断状态和已确认的修订，不重放安装。若环境已保存但运行时加载失败，任务为 `failed` 且 `committed: true`。请查看绑定状态，排除加载错误后重新加载绑定。
 
 宿主为环境选择满足版本声明的基础包，优先复用当前安装和本地已有材料。只包含基础包时直接复制发行材料并校验。与第三方包组合时，npm 使用宿主提供的本地基础包归档。第三方依赖仍遵循下载开关和宿主联网策略。应用关联环境继续检查服务器归属和当前管理员身份，已有对局保留原运行内容。
 

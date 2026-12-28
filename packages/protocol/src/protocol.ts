@@ -83,7 +83,7 @@ export interface ServerToClientEvents {
   ) => void
   // 错误通知事件
   matchmakingError: (error: ErrorResponse) => void
-  // 对手掉线通知
+  /** Remaining grace period in seconds. */
   opponentDisconnected: (data: { disconnectedPlayerId: string; graceTimeRemaining: number }) => void
   // 对手重连通知
   opponentReconnected: (data: { reconnectedPlayerId: string }) => void
@@ -157,7 +157,7 @@ export interface ClientToServerEvents {
   sendPrivateRoomPeerSignal: (data: SendPrivateRoomPeerSignalRequest, ack: AckResponse<{ status: 'FORWARDED' }>) => void
   switchToSpectator: (data: Record<string, never>, ack: AckResponse<{ status: 'SWITCHED' }>) => void
   switchToPlayer: (data: { team: PetSchemaType[] }, ack: AckResponse<{ status: 'SWITCHED' }>) => void
-  getPrivateRoomInfo: (data: { roomCode: string }, ack: AckResponse<PrivateRoomInfo>) => void
+  getPrivateRoomInfo: (data: GetPrivateRoomInfoRequest, ack: AckResponse<PrivateRoomInfo>) => void
   updatePrivateRoomRuleSet: (data: UpdatePrivateRoomRuleSetRequest, ack: AckResponse<{ status: 'UPDATED' }>) => void
   updatePrivateRoomConfig: (data: UpdatePrivateRoomConfigRequest, ack: AckResponse<{ status: 'UPDATED' }>) => void
   transferPrivateRoomHost: (data: TransferPrivateRoomHostRequest, ack: AckResponse<{ status: 'TRANSFERRED' }>) => void
@@ -317,6 +317,7 @@ export interface PrivateRoomPlayer {
   playerId: string
   playerName: string
   sessionId: string
+  connectionStatus?: 'online' | 'offline'
   team?: PetSchemaType[]
   isReady: boolean
   joinedAt: number
@@ -327,6 +328,12 @@ export interface PrivateRoomSpectator {
   playerName: string
   sessionId: string
   joinedAt: number
+}
+
+export interface GetPrivateRoomInfoRequest {
+  roomCode: string
+  /** A poll may omit the immutable environment only when this room and revision match. */
+  knownEnvironment?: { roomId: string; environmentId: string; resourceRevision: string }
 }
 
 export interface PrivateRoomInfo {

@@ -18,13 +18,23 @@ The exported metrics are:
 | `arcadia_http_server_request_duration_seconds` | Histogram | HTTP request duration by method, matched route, and status code   |
 | `arcadia_rooms`                                | Gauge     | Current rooms                                                     |
 | `arcadia_online_players`                       | Gauge     | Current connected players                                         |
+| `arcadia_session_capacity_usage`               | Gauge     | Fraction of the in-memory session limit in use (0–1)              |
+| `arcadia_disconnected_sessions`                | Gauge     | In-memory sessions without a connected socket                     |
+| `arcadia_session_capacity_rejections_total`    | Counter   | Session requests rejected when no slot could be freed             |
+| `arcadia_session_evictions_total`              | Counter   | Idle SQL-backed sessions released to make room for new ones       |
 | `arcadia_active_battles`                       | Gauge     | Current active battles                                            |
-| `arcadia_queued_battles`                       | Gauge     | Current queued battles                                            |
+| `arcadia_queued_battles`                       | Gauge     | Private or matched battles waiting for a worker                   |
+| `arcadia_matchmaking_players`                  | Gauge     | Prepared players still waiting for a match                        |
+| `arcadia_matchmaking_duration_seconds`         | Histogram | Matchmaking time by phase, `waiting` or `launch`                  |
 | `arcadia_process_resident_memory_bytes`        | Gauge     | Node.js resident memory                                           |
 | `arcadia_process_heap_used_bytes`              | Gauge     | Node.js heap in use                                               |
 | `arcadia_process_uptime_seconds`               | Gauge     | Process uptime                                                    |
 
 Route labels use Express route patterns, so dynamic IDs and player data are not exported as metric labels. Unmatched requests share one `unmatched` route label.
+
+The first `arcadia_matchmaking_players` sample marks the change in queue accounting for each server. Earlier `arcadia_queued_battles` samples also counted matchmaking entries, including both seats of a pair already in the worker queue. Review alerts that use data from before the change.
+
+The `waiting` phase measures each matched player's time from admission through selection. The `launch` phase measures each pair from selection through startup or rollback, including any worker queue wait. Up to four selected pairs launch concurrently. The worker queue timeout starts when a battle enters that queue.
 
 The [Arcadia Server Overview dashboard](../../monitoring/grafana/arcadia-server-overview.yaml) queries the `grafanacloud-prom` data source. The server exports metrics only. Docker checks `/health` separately.
 

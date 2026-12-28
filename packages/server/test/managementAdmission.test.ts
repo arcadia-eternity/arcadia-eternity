@@ -187,7 +187,13 @@ it('drains queued launches and matchmaking while an active battle can finish', a
   await expect.poll(() => app.rooms.battleWorkerStats.queued).toBe(1)
   const queued = await user()
   await success(queued.socket, 'joinMatchmaking', { playerSchema: { team } })
-  expect(app.rooms.managementStatus).toMatchObject({ draining: false, activeBattles: 1, rooms: 2 })
+  expect(app.rooms.managementStatus).toMatchObject({
+    draining: false,
+    activeBattles: 1,
+    rooms: 2,
+    queued: 1,
+    matchmakingQueue: 1,
+  })
   await app.rooms.setDraining(true)
   expect(await pendingStart).toMatchObject({ status: 'ERROR', code: 'SERVER_DRAINING' })
   await expect.poll(() => app.rooms.managementStatus.queued).toBe(0)
@@ -410,13 +416,13 @@ it('partitions queued players by captured execution policy during publication ch
   await success(a.socket, 'joinMatchmaking', request)
   app.environments.setPublication([{ ...publication, executionPolicy: 'server' }], id)
   await success(b.socket, 'joinMatchmaking', request)
-  expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 2 })
+  expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 0, matchmakingQueue: 2 })
   app.environments.setPublication([{ ...publication, executionPolicy: 'peer' }], id)
   await success(c.socket, 'joinMatchmaking', request)
   await expect
     .poll(() => success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom'))
     .toMatchObject({ config: { battleMode: 'p2p' }, status: 'started' })
-  expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 1 })
+  expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 0, matchmakingQueue: 1 })
   expect(await success(b.socket, 'getCurrentPrivateRoom')).toBeNull()
   expect(app.rooms.battleWorkerStats.workers).toBe(0)
 })
@@ -461,13 +467,13 @@ it('does not match queues captured before and after a rule-only publication chan
       gameplayRevision: app.environments.descriptor(id).gameplayRevision,
     },
   })
-  expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 2 })
+  expect(app.rooms.managementStatus).toMatchObject({ rooms: 0, queued: 0, matchmakingQueue: 2 })
   app.environments.setPublication([publication], id)
   await success(c.socket, 'joinMatchmaking', request)
   await expect
     .poll(() => success<PrivateRoomInfo>(a.socket, 'getCurrentPrivateRoom'))
     .toMatchObject({ status: 'started' })
-  expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 1 })
+  expect(app.rooms.managementStatus).toMatchObject({ rooms: 1, queued: 0, matchmakingQueue: 1 })
   expect(await success(b.socket, 'getCurrentPrivateRoom')).toBeNull()
   expect(app.rooms.battleWorkerStats.workers).toBe(0)
 })

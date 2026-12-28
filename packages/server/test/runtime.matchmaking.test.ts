@@ -394,3 +394,82 @@ it('bounds a stuck rating policy and recovers on a later admission', async () =>
   await success(c.socket, 'joinMatchmaking', request())
   await startedMatch(c.socket)
 }, 20000)
+
+it('bounds independent FIFO launches across environments and releases pending pairs on cancellation and shutdown', async () => {
+  const { app, user } = await boot({
+    maxConcurrentBattles: 1,
+    maxIdleWorkers: 1,
+    maxQueuedBattles: 5,
+    battleQueueTimeoutMs: 60_000,
+  })
+  const [a, b, ...waiting] = await Promise.all(Array.from({ length: 12 }, () => user()))
+  await success(a.socket, 'joinMatchmaking', request())
+  await success(b.socket, 'joinMatchmaking', request())
+  await startedMatch(a.socket)
+  const custom = await app.environments.prepareNpm(fixture.directory)
+  const otherRequest = {
+    ...request(),
+    environmentId: custom.id,
+    environment: {
+      environmentId: custom.id,
+      protocolVersion: PROTOCOL_VERSION,
+      resourceRevision: custom.resourceRevision,
+      resourcesReady: true,
+    },
+  }
+  // Hold the sole worker. Four tentative rooms can queue while a fifth pair stays unreserved.
+  for (const [index, player] of waiting.entries()) {
+    await success(player.socket, 'joinMatchmaking', index === 2 || index === 3 ? otherRequest : request())
+    if (index === 0) expect(app.rooms.managementStatus).toMatchObject({ queued: 0, matchmakingQueue: 1 })
+  }
+  await expect.poll(() => app.rooms.battleWorkerStats.queued).toBe(4)
+  expect(app.rooms.managementStatus).toMatchObject({ activeBattles: 1, queued: 4, matchmakingQueue: 2 })
+  const status = await success<{ matchmakingQueue: number; matchmakingQueueByEnvironment: Record<string, number> }>(
+    a.socket,
+    'getServerState',
+  )
+  expect(status.matchmakingQueue).toBe(2)
+  expect(status.matchmakingQueueByEnvironment).toEqual({ [app.environments.descriptor().id]: 2 })
+  for (const index of [0, 2, 4, 6]) {
+    const room = await success<PrivateRoomInfo>(waiting[index].socket, 'getCurrentPrivateRoom')
+    expect(room.players.map(p => p.playerId)).toEqual(waiting.slice(index, index + 2).map(p => p.session.seatId))
+  }
+  expect(await success(waiting[8].socket, 'getCurrentPrivateRoom')).toBeNull()
+  await app.environments.retire(custom.id)
+  expect(app.environments.retainedIds()).toContain(custom.id)
+  const canceled = new Promise(resolve => waiting[3].socket.once('matchmakingError', resolve))
+  await success(waiting[2].socket, 'cancelMatchmaking')
+  expect(await canceled).toMatchObject({ code: 'BATTLE_LAUNCH_CANCELED' })
+  await expect.poll(() => app.rooms.managementStatus).toMatchObject({ queued: 4, matchmakingQueue: 0 })
+  await expect.poll(() => app.environments.retainedIds()).not.toContain(custom.id)
+  expect(await success(waiting[8].socket, 'getCurrentPrivateRoom')).toMatchObject({
+    players: [{ playerId: waiting[8].session.seatId }, { playerId: waiting[9].session.seatId }],
+  })
+  await success(a.socket, 'leavePrivateRoom')
+  const started = await startedMatch(waiting[0].socket)
+  expect(started.players.map(p => p.playerId)).toEqual([waiting[0].session.seatId, waiting[1].session.seatId])
+  expect(app.rooms.managementStatus).toMatchObject({ activeBattles: 1, queued: 3, matchmakingQueue: 0 })
+  await app.stop()
+  expect(app.rooms.managementStatus).toMatchObject({ activeBattles: 0, queued: 0, matchmakingQueue: 0, rooms: 0 })
+  expect(app.environments.retainedIds()).toEqual([])
+}, 60_000)
+
+it('isolates a refused launch from a pair already waiting for the worker', async () => {
+  const { app, user } = await boot({
+    maxConcurrentBattles: 1,
+    maxIdleWorkers: 1,
+    maxQueuedBattles: 1,
+    battleQueueTimeoutMs: 60_000,
+  })
+  const [a, b, c, d, e, f] = await Promise.all(Array.from({ length: 6 }, () => user()))
+  for (const player of [a, b]) await success(player.socket, 'joinMatchmaking', request())
+  await startedMatch(a.socket)
+  for (const player of [c, d]) await success(player.socket, 'joinMatchmaking', request())
+  await expect.poll(() => app.rooms.managementStatus.queued).toBe(1)
+  const errors = [e, f].map(player => new Promise(resolve => player.socket.once('matchmakingError', resolve)))
+  for (const player of [e, f]) await success(player.socket, 'joinMatchmaking', request())
+  expect(await Promise.all(errors)).toEqual(Array(2).fill({ status: 'ERROR', code: 'BATTLE_CAPACITY_FULL' }))
+  expect(app.rooms.managementStatus).toMatchObject({ activeBattles: 1, queued: 1, matchmakingQueue: 0, rooms: 2 })
+  await app.rooms.setDraining(true)
+  await expect.poll(() => app.rooms.managementStatus).toMatchObject({ queued: 0, matchmakingQueue: 0, rooms: 1 })
+}, 30_000)

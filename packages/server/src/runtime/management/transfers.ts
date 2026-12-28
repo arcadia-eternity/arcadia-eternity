@@ -385,7 +385,19 @@ export class ManagementTransfers {
     return this.artifacts.exclusive(`import:${operation.id}`, async () => {
       const current = await this.options.operations.get(operation.id)
       if (current.status === 'succeeded') return current
-      const version = await this.options.workspace.recoverImport(current.id)
+      const input = current.input as { environmentId?: string | null; expectedRevision?: string | null }
+      const result = current.result as { environmentId?: string } | undefined
+      if (
+        current.committed !== true ||
+        !result?.environmentId ||
+        (input?.environmentId != null && input.environmentId !== result.environmentId) ||
+        input?.expectedRevision === undefined
+      )
+        return fail('IMPORT_INTENT_INVALID', 409)
+      const version = await this.options.workspace.recoverImport(current.id, {
+        environmentId: result.environmentId,
+        expectedRevision: input.expectedRevision,
+      })
       const recovered = await this.options.operations.recoverCommitted(current.id, safeInstallation(version))
       await this.options.workspace.forgetImport(current.id)
       return recovered
@@ -403,12 +415,20 @@ export class ManagementTransfers {
         ['queued', 'running'].includes(operation.status)
       )
         continue
-      if (!operation.committed) await this.options.workspace.forgetImport(operation.id, { discard: true })
-      else if (operation.status === 'succeeded') await this.options.workspace.forgetImport(operation.id)
-      else {
+      if (operation.committed === false && ['failed', 'cancelled', 'interrupted'].includes(operation.status)) {
+        await this.options.workspace.forgetImport(operation.id, { discard: true })
+      } else if (operation.committed === true && operation.status === 'succeeded') {
+        await this.options.workspace.forgetImport(operation.id).catch(error => {
+          const code = (error as NodeJS.ErrnoException).code
+          if (code !== 'IMPORT_INTENT_INVALID' && code !== 'IMPORT_NOT_COMPLETED') throw error
+          console.warn('IMPORT_RECONCILIATION_REQUIRED', operation.id, code)
+        })
+      } else if (operation.committed === true) {
         // Conflicting external edits remain a failed/interrupted task and a pinned
         // intent. An authorized retry reports the concrete conflict for repair.
-        await this.recoverImport(operation).catch(() => {})
+        await this.recoverImport(operation).catch(error => {
+          console.warn('IMPORT_RECONCILIATION_REQUIRED', operation.id, (error as NodeJS.ErrnoException).code)
+        })
       }
     }
     const activeUploads = new Set(

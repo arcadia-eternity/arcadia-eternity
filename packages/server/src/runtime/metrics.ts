@@ -14,11 +14,14 @@ export interface GrafanaCloudMetricsOptions {
 export interface RuntimeMetricState {
   rooms: number
   onlinePlayers: number
+  sessions: { used: number; limit: number; rejections: number; evictions: number }
   activeBattles: number
   queuedBattles: number
+  matchmakingPlayers: number
 }
 
 export interface RuntimeMetrics {
+  observeMatchmaking(phase: 'waiting' | 'launch', seconds: number): void
   observeHttpRequest(method: string, route: string, statusCode: number, durationSeconds: number): void
   shutdown(): Promise<void>
 }
@@ -53,6 +56,10 @@ export function createRuntimeMetrics(
     description: 'HTTP request duration in seconds',
     unit: 's',
   })
+  const matchmaking = meter.createHistogram('arcadia_matchmaking_duration_seconds', {
+    description: 'Time waiting for a match per player or launching a match per pair',
+    unit: 's',
+  })
   meter
     .createObservableGauge('arcadia_rooms', { description: 'Current number of rooms' })
     .addCallback(observable => observable.observe(readState().rooms))
@@ -60,11 +67,34 @@ export function createRuntimeMetrics(
     .createObservableGauge('arcadia_online_players', { description: 'Current number of connected players' })
     .addCallback(observable => observable.observe(readState().onlinePlayers))
   meter
+    .createObservableGauge('arcadia_session_capacity_usage', { description: 'Fraction of in-memory sessions in use' })
+    .addCallback(observable => {
+      const { used, limit } = readState().sessions
+      observable.observe(used / limit)
+    })
+  meter
+    .createObservableGauge('arcadia_disconnected_sessions', { description: 'Resident sessions without sockets' })
+    .addCallback(observable => {
+      const { sessions, onlinePlayers } = readState()
+      observable.observe(Math.max(0, sessions.used - onlinePlayers))
+    })
+  meter
+    .createObservableCounter('arcadia_session_capacity_rejections_total', {
+      description: 'Session capacity rejections',
+    })
+    .addCallback(observable => observable.observe(readState().sessions.rejections))
+  meter
+    .createObservableCounter('arcadia_session_evictions_total', { description: 'Idle SQL-backed sessions released' })
+    .addCallback(observable => observable.observe(readState().sessions.evictions))
+  meter
     .createObservableGauge('arcadia_active_battles', { description: 'Current number of active battles' })
     .addCallback(observable => observable.observe(readState().activeBattles))
   meter
-    .createObservableGauge('arcadia_queued_battles', { description: 'Current number of queued battles' })
+    .createObservableGauge('arcadia_queued_battles', { description: 'Battles waiting for a worker' })
     .addCallback(observable => observable.observe(readState().queuedBattles))
+  meter
+    .createObservableGauge('arcadia_matchmaking_players', { description: 'Prepared players waiting for a match' })
+    .addCallback(observable => observable.observe(readState().matchmakingPlayers))
   meter
     .createObservableGauge('arcadia_process_resident_memory_bytes', {
       description: 'Node.js process resident memory in bytes',
@@ -85,6 +115,9 @@ export function createRuntimeMetrics(
     .addCallback(observable => observable.observe(process.uptime()))
 
   return {
+    observeMatchmaking(phase, seconds) {
+      matchmaking.record(seconds, { phase })
+    },
     observeHttpRequest(method, route, statusCode, durationSeconds) {
       const attributes = {
         'http.request.method': method,

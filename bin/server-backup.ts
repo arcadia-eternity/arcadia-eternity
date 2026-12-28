@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { lstat, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
+import { materialDataByteLength, validMaterialPath } from '@arcadia-eternity/content-sdk/environment-transfer'
+import { validExpeditionSavePayload } from '@arcadia-eternity/server'
 import {
   collections,
   openStorage,
@@ -11,6 +13,7 @@ import {
 import {
   ContentWorkspace,
   type StaticPreparer,
+  type WorkspaceRestoreResult,
   type WorkspaceSnapshot,
 } from '@arcadia-eternity/content-sdk/management-workspace'
 
@@ -35,8 +38,9 @@ export class ServerBackupError extends Error {
   constructor(
     readonly code: string,
     readonly recoveryDirectory?: string,
+    detail = recoveryDirectory,
   ) {
-    super(recoveryDirectory ? code + ': ' + recoveryDirectory : code)
+    super(detail ? code + ': ' + detail : code)
     this.name = 'ServerBackupError'
   }
 }
@@ -136,23 +140,15 @@ export function inspectServerBackup(value: unknown): BackupSummary {
       const file = object(fileValue),
         path = string(file.path),
         data = file.data
-      if (
-        path.startsWith('/') ||
-        /^[a-z]:/i.test(path) ||
-        path.includes('\\') ||
-        !['package.json', 'package-lock.json', 'node_modules', 'candidates'].includes(path.split('/')[0]!) ||
-        path
-          .split('/')
-          .some(part => !part || ['.', '..', '.git', '.env', '.npmrc', '.arcadia', '.bin'].includes(part)) ||
-        paths.has(path.toLowerCase())
-      )
-        fail('BACKUP_MATERIAL_PATH_INVALID')
-      if (typeof data !== 'string' || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data))
-        fail('BACKUP_MATERIAL_INVALID')
+      if (!validMaterialPath(path) || paths.has(path.toLowerCase())) fail('BACKUP_MATERIAL_PATH_INVALID')
+      if (typeof data !== 'string') return fail('BACKUP_MATERIAL_INVALID')
+      if (materialFiles >= 100000) fail('BACKUP_SIZE_LIMIT')
+      const size = materialDataByteLength(data, 1024 * 1024 * 1024 - materialBytes)
+      if (size === 'limit') return fail('BACKUP_SIZE_LIMIT')
+      if (size === 'invalid') return fail('BACKUP_MATERIAL_INVALID')
       paths.add(path.toLowerCase())
-      materialBytes += Buffer.byteLength(data as string, 'base64')
+      materialBytes += size
       materialFiles++
-      if (materialBytes > 1024 * 1024 * 1024 || materialFiles > 100000) fail('BACKUP_SIZE_LIMIT')
     }
     if (!paths.has('package.json') || (entry.lockRequired && !paths.has('package-lock.json')))
       fail('BACKUP_MATERIAL_INCOMPLETE')
@@ -172,7 +168,7 @@ export function inspectServerBackup(value: unknown): BackupSummary {
       if (!binding || object(binding.value).serverId !== id) fail('BACKUP_DEFAULT_BINDING_INVALID')
     }
   }
-  const accounts = new Set<string>()
+  const accounts = new Map<string, string>()
   for (const accountValue of array(storage.accounts)) {
     const account = object(accountValue),
       server = string(account.server_id),
@@ -183,7 +179,23 @@ export function inspectServerBackup(value: unknown): BackupSummary {
       !['active', 'deactivated'].includes(string(account.status))
     )
       fail('BACKUP_ACCOUNT_REFERENCE_INVALID')
-    accounts.add(server + ':' + id)
+    accounts.set(server + ':' + id, 'server:' + server)
+  }
+  let saveIndex = 0
+  for (const row of maps.expeditionSaves.values()) {
+    const record = 'expeditionSaves[' + saveIndex++ + ']'
+    if (accounts.get(row.id) !== row.scope)
+      throw new ServerBackupError('BACKUP_EXPEDITION_SAVE_REFERENCE_INVALID', undefined, record)
+    const save = object(row.value)
+    if (
+      Object.keys(save).length !== 2 ||
+      typeof save.updatedAt !== 'number' ||
+      !Number.isSafeInteger(save.updatedAt) ||
+      save.updatedAt < 0 ||
+      save.updatedAt > 8.64e15 ||
+      !validExpeditionSavePayload(save.payload)
+    )
+      throw new ServerBackupError('BACKUP_EXPEDITION_SAVE_INVALID', undefined, record)
   }
   const identities = new Set<string>()
   for (const identityValue of array(storage.identities)) {
@@ -429,6 +441,7 @@ export interface RestoreServerInput {
   backup: unknown
   targetDirectory: string
   mode: 'restore' | 'clone'
+  allowContentRevisionChange?: boolean
   postgres?: { connectionString: string }
   preparer: StaticPreparer
 }
@@ -437,6 +450,7 @@ export interface RestoreServerResult {
   serverId: string
   workspaceId: string
   storageDriver: 'sqlite' | 'postgres'
+  contentRevisionChanges?: WorkspaceRestoreResult['contentRevisionChanges']
 }
 
 /** Restores into an inactive sibling directory and publishes only a complete result. */
@@ -458,7 +472,11 @@ export async function restoreServerBackup(input: RestoreServerInput): Promise<Re
     published = false
   try {
     workspace = await ContentWorkspace.open(join(staging, 'workspace'), { retentions: { list: async () => [] } })
-    const restored = await workspace.restoreSnapshot(backup.workspace, { mode: input.mode }, input.preparer)
+    const restored = await workspace.restoreSnapshot(
+      backup.workspace,
+      { mode: input.mode, allowContentRevisionChange: input.allowContentRevisionChange },
+      input.preparer,
+    )
     const clone = input.mode === 'clone' ? cloneStorage(backup.storage, restored.workspaceId) : undefined
     const snapshot = clone?.storage ?? withoutRuntime(backup.storage)
     const serverId = clone?.serverIds.get(summary.serverId) ?? summary.serverId
@@ -521,6 +539,7 @@ export async function restoreServerBackup(input: RestoreServerInput): Promise<Re
       serverId,
       workspaceId: restored.workspaceId,
       storageDriver: input.postgres ? 'postgres' : 'sqlite',
+      ...(restored.contentRevisionChanges && { contentRevisionChanges: restored.contentRevisionChanges }),
     }
   } catch (error) {
     if (published) throw new ServerBackupError('RESTORE_FINALIZATION_REQUIRED', target)

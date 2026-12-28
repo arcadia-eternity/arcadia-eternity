@@ -202,13 +202,14 @@ const flatten = <T extends object>(record: StoredRecord<T>) => {
   return { id: record.id, revision: record.revision, ...record.value }
 }
 const publicOperation = (op: Operation): ManagementOperation => {
-  const { actor: _actor, input: _input, ...view } = op
+  const { actor: _actor, input: _input, pendingCommit: _pending, ...view } = op
   return view
 }
 const safeInstallation = (version: WorkspaceInstallation | UnavailableInstallation): ManagedEnvironmentInstallation => {
   if (version.status !== 'ready') return version
   const {
     directory: _directory,
+    installationOperationId: _operationId,
     materialDirectory: _materialDirectory,
     ...publicVersion
   } = version as WorkspaceInstallation & { materialDirectory?: string }
@@ -387,6 +388,7 @@ export class ManagementService {
   private async initialize() {
     await this.options.environments.ready()
     await this.operations.ready()
+    await this.recoverInstallations()
     await this.transfers?.ready()
     await this.transfers?.cleanup()
     await this.backups?.ready()
@@ -414,6 +416,7 @@ export class ManagementService {
     await this.reconcile()
     this.collector = setInterval(() => {
       void this.exclusive(async () => {
+        await this.operations.reconcile()
         await this.collectRuntimes()
         if (Date.now() - this.lastTransferCleanup >= 60_000) {
           await this.transfers?.cleanup()
@@ -882,10 +885,16 @@ export class ManagementService {
       }
     })
   }
-  async reconcile() {
+  async reconcile(updatedEnvironmentId?: string) {
     return this.exclusive(async () => {
-      for (const row of await this.bindings()) await this.reloadBinding(row)
+      let loadFailure: string | undefined
+      for (const row of await this.bindings()) {
+        const { value } = await this.reloadBinding(row)
+        if (value.enabled && value.environmentId === updatedEnvironmentId && value.condition !== 'available')
+          loadFailure = value.reason ?? 'ENVIRONMENT_UNAVAILABLE'
+      }
       await this.applyPublication()
+      if (loadFailure) fail(loadFailure, 409)
     })
   }
   private async reloadBinding(row: StoredRecord<Binding>, force = false): Promise<StoredRecord<Binding>> {
@@ -982,6 +991,63 @@ export class ManagementService {
     await this.auth.authorize(actor, scope)
     return op
   }
+  private async recoverInstallations() {
+    for (const operation of await this.operations.list(managementScopeKey(this.workspaceScope))) {
+      if (operation.status !== 'interrupted' || !operation.pendingCommit) continue
+      const installation = await this.options.workspace.getInstallation(operation.pendingCommit).catch(error => {
+        if (error?.code !== 'ENOENT') throw error
+        return undefined
+      })
+      await this.operations.resolveExternalCommit(
+        operation.id,
+        installation?.installationOperationId === operation.id ? safeInstallation(installation) : undefined,
+      )
+    }
+  }
+  private async prepareInstallation(ctx: OperationContext, input: PrepareEnvironmentInput, validate: StaticPreparer) {
+    const prepare =
+      this.options.prepareEnvironment ?? this.options.workspace.prepareEnvironment.bind(this.options.workspace)
+    if (
+      (input.dependencyUpdate && 'versions' in input.dependencyUpdate) ||
+      (input.releaseUpdate && 'preview' in input.releaseUpdate)
+    ) {
+      const preview = await prepare(input, validate)
+      return preview.updatePreview ?? fail('UPDATE_PREVIEW_EXPIRED', 409)
+    }
+    const { environmentId } = input
+    let reserved = false
+    let installed = false
+    const confirm: NonNullable<PrepareEnvironmentInput['onCommitted']> = async ({ draftRevision, contentRevision }) => {
+      installed = true
+      await ctx.confirmExternalCommit({ installationId: environmentId, environmentId, draftRevision, contentRevision })
+    }
+    let installation: EnvironmentInstallation
+    try {
+      installation = await prepare(
+        {
+          ...input,
+          installationOperationId: ctx.operationId,
+          beforeCommit: async () => {
+            await input.beforeCommit?.()
+            await ctx.beginExternalCommit(environmentId)
+            reserved = true
+          },
+          onCommitted: confirm,
+        },
+        validate,
+      )
+    } catch (error) {
+      // The desktop owner may have replaced the directory but lost the callback response.
+      if (reserved && !installed && !ctx.signal.aborted) {
+        const current = await this.options.workspace.getInstallation(environmentId).catch(() => undefined)
+        if (current?.installationOperationId === ctx.operationId) await confirm(current)
+      }
+      throw error
+    }
+    if (!installed && installation.installationOperationId === ctx.operationId) await confirm(installation)
+    await this.reconcile(environmentId)
+    return safeInstallation(installation)
+  }
   private async applyEnvironment(
     actor: ManagementActor,
     request: ManagementRequest,
@@ -1007,11 +1073,10 @@ export class ManagementService {
           await this.authorizeEnvironmentUpdate(actor, document.id, false)
         }
         await authorize()
-        const prepare =
-          this.options.prepareEnvironment ?? this.options.workspace.prepareEnvironment.bind(this.options.workspace)
         const seed = copyFrom ? await this.options.workspace.acquire(copyFrom, 'copy-environment') : undefined
         try {
-          const installation = await prepare(
+          return await this.prepareInstallation(
+            ctx,
             {
               environmentId: document.id,
               document,
@@ -1025,9 +1090,6 @@ export class ManagementService {
             },
             this.validator,
           )
-          if (installation.updatePreview) return installation.updatePreview
-          await this.reconcile()
-          return safeInstallation(installation)
         } finally {
           await seed?.release()
         }
@@ -1064,8 +1126,6 @@ export class ManagementService {
         await workshop.verifyInstalled(input.target, materials.directory, materials.signal)
         return this.validator(materials)
       }
-      const prepare =
-        this.options.prepareEnvironment ?? this.options.workspace.prepareEnvironment.bind(this.options.workspace)
       if (resolved.target.project.kind === 'package') {
         if (!environmentId) fail('WORKSHOP_ENVIRONMENT_REQUIRED')
         await authorize(environmentId!)
@@ -1103,7 +1163,8 @@ export class ManagementService {
                   version: resolved.spec,
                 })
               ).document
-          const installation = await prepare(
+          return await this.prepareInstallation(
+            ctx,
             {
               environmentId: environmentId!,
               document,
@@ -1116,8 +1177,6 @@ export class ManagementService {
             },
             verify,
           )
-          await this.reconcile()
-          return safeInstallation(installation)
         } finally {
           await seed?.release()
         }
@@ -1125,7 +1184,8 @@ export class ManagementService {
       if (input.newEnvironmentName !== undefined || (updatingEnvironment && !environmentId)) fail('INVALID_REQUEST')
       if (input.releaseUpdate && input.releaseUpdate !== 'preview') {
         await authorize(environmentId!, true)
-        const installation = await prepare(
+        return await this.prepareInstallation(
+          ctx,
           {
             environmentId: environmentId!,
             expectedRevision: input.expectedRevision!,
@@ -1141,8 +1201,6 @@ export class ManagementService {
           },
           verify,
         )
-        await this.reconcile()
-        return safeInstallation(installation)
       }
       await ctx.progress({ stage: 'acquiring' })
       const recipe = await workshop.acquireEnvironment(resolved, ctx.signal)
@@ -1167,7 +1225,8 @@ export class ManagementService {
           ...(existing && { name: existing.document.name }),
         })
         await authorize(document.id, updating)
-        const installation = await prepare(
+        return await this.prepareInstallation(
+          ctx,
           {
             environmentId: document.id,
             document,
@@ -1185,9 +1244,6 @@ export class ManagementService {
           },
           verify,
         )
-        if (installation.updatePreview) return installation.updatePreview
-        await this.reconcile()
-        return safeInstallation(installation)
       } finally {
         await recipe.release()
       }
@@ -1281,23 +1337,26 @@ export class ManagementService {
     }
     if (method === 'GET' && path === '/audit') {
       await this.auth.authorize(actor)
-      const entries = await this.options.storage.list<{
-        actor: string
+      type AuditSource = {
         action: string
-        target?: string
-        principalId?: string
-        grantId?: string
         reason?: string
         createdAt?: number
         at?: number
-      }>('audit', managementScopeKey(this.serverScope))
+      } & (
+        | { kind: 'operation'; principalId: string; operationId: string }
+        | { kind?: undefined; actor: string; target?: string; principalId?: string; grantId?: string }
+      )
+      const entries = await this.options.storage.list<AuditSource>('audit', managementScopeKey(this.serverScope))
       return ok({
         entries: entries
           .map(row => ({
             id: row.id,
-            actor: row.value.actor,
+            actor: row.value.kind === 'operation' ? row.value.principalId : row.value.actor,
             action: row.value.action,
-            target: row.value.target ?? row.value.grantId ?? row.value.principalId ?? this.options.serverId,
+            target:
+              row.value.kind === 'operation'
+                ? row.value.operationId
+                : (row.value.target ?? row.value.grantId ?? row.value.principalId ?? this.options.serverId),
             ...(row.value.reason ? { reason: row.value.reason } : {}),
             createdAt: row.value.createdAt ?? row.value.at ?? 0,
           }))
