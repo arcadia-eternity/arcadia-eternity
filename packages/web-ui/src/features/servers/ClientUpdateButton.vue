@@ -5,6 +5,7 @@ import { isDesktop } from '@/utils/env'
 import { checkForUpdates } from '@/utils/version'
 
 const ready = ref(false)
+const deferred = ref(false)
 const checking = ref(false)
 const note = ref('')
 let unsubscribe: (() => void) | undefined
@@ -25,20 +26,21 @@ async function check() {
 
 onMounted(() => {
   if (isDesktop) return
-  unsubscribe = subscribeToAppUpdate(value => {
+  unsubscribe = subscribeToAppUpdate((value, blocked) => {
     ready.value = value
+    deferred.value = blocked
   })
   if (!ready.value) void check()
 })
 onUnmounted(() => unsubscribe?.())
 
 function refresh() {
-  if (!applyAppUpdate()) window.location.reload()
+  if (!deferred.value && !applyAppUpdate()) window.location.reload()
 }
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-2 text-sm">
+  <span v-if="!deferred" class="inline-flex items-center gap-2 text-sm">
     <span v-if="!ready && note" role="status">{{ note }}</span>
     <el-button v-if="isDesktop || (!ready && note)" type="primary" :loading="checking" @click="check">
       检查更新

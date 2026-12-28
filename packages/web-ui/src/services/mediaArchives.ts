@@ -6,10 +6,12 @@ import { readResourceBytes } from './resourceTransport'
 let index: Promise<Record<string, string>> | undefined
 const archives = new Map<string, Promise<Record<string, Uint8Array>>>()
 
-async function verified(name: string, digest: string) {
-  const bytes = await readResourceBytes(archiveUrl(name), { maxBytes: 4 * 1024 * 1024, cache: 'default' })
-  if (sha256Hex(bytes) !== digest) throw Error('归档资源校验失败')
-  return bytes
+async function verified(name: string, digest: string, cache: RequestCache = 'default'): Promise<Uint8Array> {
+  const bytes = await readResourceBytes(archiveUrl(name), { maxBytes: 4 * 1024 * 1024, cache })
+  if (sha256Hex(bytes) === digest) return bytes
+  // Unlike content-addressed chunks, the index may still be fresh from another release.
+  if (name === 'index.json' && cache === 'default') return verified(name, digest, 'reload')
+  throw Error('归档资源校验失败')
 }
 
 function readIndex() {

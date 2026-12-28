@@ -14,7 +14,7 @@ import {
   type PresentationManifest,
 } from '@arcadia-eternity/schema'
 import {
-  buildDisplayCatalog,
+  buildDisplayCatalogInBatches,
   canonical,
   buildDisplayLocales,
   createDraft,
@@ -78,6 +78,7 @@ import { readEnvironmentJson } from '@/services/serverEnvironment'
 import { captureBrowserSkins } from './skinMaterial'
 import { capturePackageResource } from './packageArchive'
 import { validateEnvironmentContent } from '@/services/serverContentValidation'
+import { installationCheckpoint } from '@/services/installationTasks'
 import { baseName, readNpmLock, type BrowserInstallation, type BrowserPackageTarget } from './upm-browser/npmLock'
 import { installWorkshopPackages } from './upm-browser/install'
 import { browserWorkshopLockRegistry, readPackageSources } from '@/services/packageSources'
@@ -553,8 +554,18 @@ export async function assembleBrowserInstallation(
     direct,
     rules: overrideRules,
     shipped = false,
-  }: { id: string; name: string; direct: string[]; rules?: IndependentEnvironmentRules; shipped?: boolean },
+    signal,
+  }: {
+    id: string
+    name: string
+    direct: string[]
+    rules?: IndependentEnvironmentRules
+    shipped?: boolean
+    signal?: AbortSignal
+  },
 ) {
+  const checkpoint = installationCheckpoint(signal)
+  signal?.throwIfAborted()
   const recipe = root.arcadiaEnvironment
   if (recipe) {
     checkArcadiaVersion(root.name, root.engines)
@@ -587,6 +598,7 @@ export async function assembleBrowserInstallation(
     projects = new Set(['base'])
   const names = new Set([baseName])
   for (const [location, pkg] of packages) {
+    await checkpoint()
     const name = pkg.manifest.name
     const raw = pkg.manifest
     checkArcadiaVersion(name, raw.engines)
@@ -636,7 +648,9 @@ export async function assembleBrowserInstallation(
   }
   if (shipped) installed.sort((left, right) => (left.location < right.location ? -1 : 1))
   const byLocation = new Map(installed.map(pkg => [pkg.location, pkg]))
+  await checkpoint()
   validatePackagePresentations(installed)
+  await checkpoint()
   const [runtime, authoring] = base
     ? await Promise.all([
         official?.runtime ?? readPreparedWebRuntime(undefined, base.runtimeRevision),
@@ -685,8 +699,12 @@ export async function assembleBrowserInstallation(
       if (sha256Hex(bytes) !== hash) throw new Error('内容素材校验失败：' + path)
       return bytes
     },
+    checkpoint,
   )
-  const display = buildDisplayCatalog(assembled.data, [], presentations, { includeRuleDetails: true })
+  await checkpoint()
+  const display = await buildDisplayCatalogInBatches(checkpoint, assembled.data, [], presentations, {
+    includeRuleDetails: true,
+  })
   for (const kind of ['species', 'skills', 'marks'] as const) {
     const baseRows = new Map(base?.content[kind].map(row => [row.id, row.presentation]))
     for (const row of display[kind]) {
@@ -706,7 +724,9 @@ export async function assembleBrowserInstallation(
   const content: ServerEnvironmentContent = { ...display, locales }
   content.effectIds = base?.effectIds ?? []
   content.effectMarkRelations = base?.effectMarkRelations ?? {}
+  await checkpoint()
   validateEnvironmentContent(content, { includeRuleDetails: true })
+  await checkpoint()
   const declaration = overrideRules ?? (recipe ? recipe.rules : base?.rules)
   const { rules } = prepareRulesForContent(declaration, assembled.data)
   const runtimeIdentity = {
@@ -716,6 +736,7 @@ export async function assembleBrowserInstallation(
     contentRevision: assembled.revision,
   }
   const revision = await gameplayRevision(runtimeIdentity, assembled.sandbox.revision, rules)
+  await checkpoint()
   const presentationRevision = shipped
     ? await installationPresentationDigest(installed)
     : await digestJson({ content, resources })

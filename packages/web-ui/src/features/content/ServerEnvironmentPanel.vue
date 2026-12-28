@@ -21,6 +21,7 @@ const editRequested = defineModel<boolean>('editRequested', { default: false })
 const emit = defineEmits<{ catalog: [rows: EnvironmentLocation[]]; busy: [value: boolean]; select: [key: string] }>()
 const props = defineProps<{
   target: 'local' | 'server'
+  managementWindow?: boolean
   relatedEnvironmentId?: string
   bindingsOnly?: boolean
   environmentId?: string
@@ -216,6 +217,7 @@ watch(tab, value => {
         ><ManagementTasks :controller="controller" content-only
       /></ElDrawer>
     </template>
+    <RouterLink v-else-if="initialized && managementWindow" to="/management?target=server">返回管理后台</RouterLink>
     <PublicEnvironments
       v-else-if="initialized && target === 'server'"
       :selection="selection"

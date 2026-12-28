@@ -19,7 +19,7 @@ import EnvironmentSources from './EnvironmentSources.vue'
 import { environmentGroupKey, resolveEnvironmentEntry, type EnvironmentLocation } from './environmentGroups'
 
 type Location = 'local' | 'web' | 'server' | 'room'
-defineProps<{ packageLibrary?: boolean }>()
+const { managementWindow } = defineProps<{ packageLibrary?: boolean; managementWindow?: boolean }>()
 const { dirty: hasDraft, open: editorOpen } = useEnvironmentDrafts()
 const allowLeave = () => !hasDraft() || discardEnvironmentChanges()
 onBeforeRouteLeave(allowLeave)
@@ -32,13 +32,13 @@ function beforeUnload(event: BeforeUnloadEvent) {
 onMounted(() => window.addEventListener('beforeunload', beforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 const route = useRoute()
-const rooms = usePrivateRoomStore()
+const rooms = managementWindow ? undefined : usePrivateRoomStore()
 const local = !!(window.arcadiaDesktop?.localEnvironment || window.arcadiaDesktop?.listContentPackages)
 const canAuthor = !!window.arcadiaDesktop?.author
 const bundled = !local && hasPreparedWebEnvironment()
 const catalogs = ref<Record<Exclude<Location, 'room'>, EnvironmentLocation[]>>({ local: [], web: [], server: [] })
 const roomRows = computed<EnvironmentLocation[]>(() => {
-  const descriptor = rooms.currentRoom?.personalEnvironment?.descriptor ?? rooms.currentRoom?.environment
+  const descriptor = rooms?.currentRoom?.personalEnvironment?.descriptor ?? rooms?.currentRoom?.environment
   return descriptor
     ? [
         {
@@ -65,7 +65,7 @@ const entries = computed(() =>
 const target = route.query.target
 const defaultLocation: Location = local ? 'local' : bundled ? 'web' : 'server'
 const preferredLocation: Location =
-  target === 'server' && !isStaticMode ? 'server' : target === 'room' && rooms.currentRoom ? 'room' : defaultLocation
+  target === 'server' && !isStaticMode ? 'server' : target === 'room' && rooms?.currentRoom ? 'room' : defaultLocation
 let userSelected = false
 type CatalogEntry = (typeof entries.value)[number]
 const chosen = ref<{ id: string; location: Location; key: string; environmentVersion?: string }>()
@@ -144,7 +144,7 @@ function selection(location: Location) {
         <ElIcon><Grid /></ElIcon>
         <h1>环境</h1>
       </div>
-      <nav aria-label="环境导航" class="hub-tabs">
+      <nav v-if="!managementWindow" aria-label="环境导航" class="hub-tabs">
         <button :aria-current="!packageLibrary ? 'page' : undefined" @click="$router.push('/environments')">
           环境列表
         </button>
@@ -154,12 +154,12 @@ function selection(location: Location) {
       </nav>
       <EnvironmentSources v-if="!packageLibrary && canAuthor" />
       <EnvironmentMediaCache
-        v-if="!packageLibrary && chosen"
+        v-if="!managementWindow && !packageLibrary && chosen"
         :key="JSON.stringify([selected, chosen.environmentVersion, mediaScope])"
         :selection="chosen"
         :media-scope="mediaScope"
       />
-      <MediaCacheTransfer v-if="!packageLibrary" />
+      <MediaCacheTransfer v-if="!managementWindow && !packageLibrary" />
     </header>
     <div class="hub-body">
       <ContentPackagesPanel v-if="packageLibrary" class="hub-layout" :location="local ? 'local' : 'browser'" />
@@ -174,7 +174,7 @@ function selection(location: Location) {
           />
         </template>
         <PublicEnvironments
-          v-if="!local"
+          v-if="!local && !managementWindow"
           :installed-only="!bundled"
           bundled
           v-model:edit-requested="webEdit"
@@ -194,6 +194,7 @@ function selection(location: Location) {
         <ServerEnvironmentPanel
           v-if="!isStaticMode"
           target="server"
+          :management-window="managementWindow"
           :selection="selection('server')"
           v-model:edit-requested="serverEdit"
           :related-environment-id="relatedServerEnvironment"

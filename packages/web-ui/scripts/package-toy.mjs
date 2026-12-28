@@ -39,9 +39,12 @@ if (/(?:href|src)=["']\//.test(files['index.html'].toString())) throw Error('Roo
 if (files['index.html'].length > 1024 * 1024) throw Error('Toy entry exceeds 1 MiB')
 if (offline && /(?:src|href)=["']https?:/i.test(files['index.html'].toString()))
   throw Error('External Toy entry dependency')
-const count = Object.keys(files).length
+const paths = Object.keys(files).sort()
+const count = paths.length
 if (count > 2000) throw Error('Too many files for Toy')
-const bytes = zipSync(files)
+// fflate writes local DOS time, so use the same local date in every build zone.
+const ordered = Object.fromEntries(paths.map(path => [path, files[path]]))
+const bytes = zipSync(ordered, { mtime: new Date(2000, 0, 1) })
 if (offline && bytes.length >= 50000000) throw Error('Offline Toy exceeds 50 MB: ' + bytes.length)
 const output = offline ? 'expedition-toy-offline.zip' : 'expedition-toy.zip'
 await writeFile(output + '.tmp', bytes)

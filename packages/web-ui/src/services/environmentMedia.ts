@@ -26,6 +26,7 @@ import {
 import { startMediaPreload } from './mediaPreloadProgress'
 import { withPreloadBackoff } from './mediaPreloadRetry'
 import { beginMediaPriority, waitForMediaPriority, type MediaPriority } from './mediaPriority'
+import { waitForSharedMedia } from './sharedRead'
 
 type Asset = { url: string; archive?: string; kind?: MediaKind; limit?: number; label?: string }
 export type MediaPet = {
@@ -89,6 +90,7 @@ export async function preloadMedia(
   signal: AbortSignal,
   {
     save,
+    verifySaved = false,
     label = save ? '缓存环境资源' : '对战资源',
     background = false,
     teamUrls,
@@ -97,6 +99,7 @@ export async function preloadMedia(
     priority = save || background ? 'background' : 'critical',
   }: {
     save?: (completed: number, total: number, failed: number) => void
+    verifySaved?: boolean
     label?: string
     background?: boolean
     teamUrls?: ReadonlySet<string>
@@ -127,6 +130,9 @@ export async function preloadMedia(
   if (!items.length || signal.aborted) return 0
   const batch = startMediaPreload(label, items.length, signal, save)
   let pending = items.map((_, index) => index)
+  // Storage is shared across origins. Only an explicit retry should probe a full backend again.
+  const blocked = new Set<number>()
+  const storageBudget: { full?: DOMException } = {}
   let retryDelay = 15_000
   let unavailable = false
   async function runPass() {
@@ -135,6 +141,7 @@ export async function preloadMedia(
     const failures = new Map<string, number>()
     const skipped: number[] = []
     const endPriority = beginMediaPriority(priority)
+    signal.addEventListener('abort', endPriority, { once: true })
     const waiting = background ? new Map(pending.map(index => [items[index]!.url, index])) : undefined
     const promoted = new Set<Promise<void>>()
     let next = 0
@@ -149,31 +156,37 @@ export async function preloadMedia(
           maxBytes: limit,
           background,
           requireSave: !!save,
+          verifySaved,
+          storageBudget: background ? storageBudget : undefined,
           priority: urgent ? requested : priority,
         }
-        if (save || (background && !urgent)) {
-          const host = pausedOrigins && mediaOrigin(url, environment)
-          const load = archive
-            ? import('./mediaArchives').then(({ preloadArchive }) => preloadArchive(archive))
+        const sweep = !!save || (background && !urgent)
+        const host = sweep && pausedOrigins && mediaOrigin(url, environment)
+        const load = !sweep
+          ? warmMedia(url, options)
+          : archive
+            ? waitForSharedMedia(
+                import('./mediaArchives').then(({ preloadArchive }) => preloadArchive(archive)),
+                signal,
+              )
             : ensureMediaCached(url, options, teamUrls?.has(url))
-          return load.then(
-            result => {
-              if (host && result !== 'cached') failures.delete(host)
-              return result
-            },
-            error => {
-              // Only transport outages should suppress unrelated files on the same host.
-              if (host && error instanceof ResourceUnavailableError) {
-                unavailable = true
-                const count = (failures.get(host) ?? 0) + 1
-                failures.set(host, count)
-                if (count >= 6) pausedOrigins?.add(host)
-              } else if (host) failures.delete(host)
-              throw error
-            },
-          )
-        }
-        return warmMedia(url, options)
+        return load.then(
+          result => {
+            if (host && result !== 'cached') failures.delete(host)
+            return result
+          },
+          error => {
+            if (storageBudget.full && error === storageBudget.full) blocked.add(index)
+            // Only transport outages should suppress unrelated files on the same host.
+            if (host && error instanceof ResourceUnavailableError) {
+              unavailable = true
+              const count = (failures.get(host) ?? 0) + 1
+              failures.set(host, count)
+              if (count >= 6) pausedOrigins?.add(host)
+            } else if (host) failures.delete(host)
+            throw error
+          },
+        )
       })
     }
     // The promoted read starts the shared flight, so it carries the requesting consumer's priority.
@@ -213,18 +226,25 @@ export async function preloadMedia(
       await Promise.all(promoted)
     } finally {
       if (waiting && environment.promote === promote) delete environment.promote
+      signal.removeEventListener('abort', endPriority)
       endPriority()
     }
     // Give untouched files priority over repeated failures on the same origin.
-    pending = [...skipped, ...pending.filter(batch.hasFailed)]
+    pending = [...skipped, ...pending.filter(index => !blocked.has(index) && batch.hasFailed(index))]
     return pending.length
   }
   async function run(automatic = false): Promise<number> {
+    if (!automatic) {
+      pending.push(...blocked)
+      blocked.clear()
+      delete storageBudget.full
+    }
     try {
-      return retry && !automatic ? await withPreloadBackoff(signal, runPass) : await runPass()
+      const failed = retry && !automatic ? await withPreloadBackoff(signal, runPass) : await runPass()
+      return failed + blocked.size
     } finally {
       batch.finish()
-      if (background && retry && pending.length) {
+      if (background && retry && (pending.length || blocked.size)) {
         batch.allowRetry(run, distribution.autoRetry && unavailable ? retryDelay : undefined)
         retryDelay = Math.min(retryDelay * 2, 300_000)
       }

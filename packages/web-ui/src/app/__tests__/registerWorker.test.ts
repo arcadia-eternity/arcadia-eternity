@@ -3,6 +3,7 @@ import {
   applyAppUpdate,
   applyAppUpdateAfterBattle,
   checkAppUpdate,
+  deferAppUpdate,
   prepareAppOffline,
   subscribeToAppUpdate,
 } from '../registerWorker'
@@ -87,6 +88,44 @@ it('defers a controller change from another tab until battle exit', () => {
   expect(reload).not.toHaveBeenCalled()
   applyAppUpdateAfterBattle()
   expect(reload).toHaveBeenCalledOnce()
+})
+
+it('keeps an embedded battle and pending save alive when another tab applies the update', () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { href: 'https://example.test/expedition', pathname: '/expedition', reload })
+  prepareAppOffline()
+  const worker = workerInstances.at(-1)!
+  const finishBattle = deferAppUpdate()
+  worker.dispatchEvent(new Event('controlling'))
+  const finishWrite = deferAppUpdate()
+  finishBattle()
+  applyAppUpdateAfterBattle()
+  worker.dispatchEvent(new Event('controlling'))
+  expect(reload).not.toHaveBeenCalled()
+  finishWrite()
+  finishWrite()
+  finishBattle()
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it('hides an update throughout an encounter and offers it again after settlement without auto-applying', () => {
+  prepareAppOffline()
+  const worker = workerInstances.at(-1)!
+  const sw = { postMessage: vi.fn() }
+  const ready = vi.fn()
+  const unsubscribe = subscribeToAppUpdate(ready)
+  worker.dispatchEvent(Object.assign(new Event('waiting'), { sw }))
+  expect(ready).toHaveBeenLastCalledWith(true, false)
+  const finish = deferAppUpdate()
+  expect(ready).toHaveBeenLastCalledWith(false, true)
+  worker.dispatchEvent(Object.assign(new Event('waiting'), { sw }))
+  expect(ready).toHaveBeenLastCalledWith(false, true)
+  expect(applyAppUpdate()).toBe(false)
+  finish()
+  expect(ready).toHaveBeenLastCalledWith(true, false)
+  expect(sw.postMessage).not.toHaveBeenCalled()
+  expect(applyAppUpdate()).toBe(true)
+  unsubscribe()
 })
 
 it('checks an active PWA again on protocol mismatch and waits for consent before refreshing', async () => {

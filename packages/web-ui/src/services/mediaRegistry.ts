@@ -1,5 +1,5 @@
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
-import { shallowReactive, toRaw } from 'vue'
+import { shallowRef, toRaw, type ShallowRef } from 'vue'
 import { officialAssetUrl } from '../utils/officialAssetUrl'
 import type { MediaPriority } from './mediaPriority'
 
@@ -18,7 +18,10 @@ export type MediaEnvironment = {
   hashes: Map<string, string>
   promote?: (url: string, priority?: MediaPriority) => void
 }
-const environments = shallowReactive(new WeakMap<object, MediaEnvironment>())
+// A reactive WeakMap lets Vue retain catalog objects as dependency keys after a battle ends.
+// Track the binding inside each weak entry instead. Repeated loans of the same environment have distinct bindings.
+type MediaBinding = { environment: MediaEnvironment }
+const environments = new WeakMap<MediaCatalog, ShallowRef<MediaBinding>>()
 const localFiles = new Map<string, Set<{ url: string }>>()
 let sequence = 0
 
@@ -26,19 +29,32 @@ export function localMediaFiles(digest: string) {
   return localFiles.get(digest) ?? []
 }
 
-export function registeredMediaEnvironment(content: MediaCatalog): MediaEnvironment {
+function sessionBinding(): MediaBinding {
+  return { environment: createMediaEnvironment('session/' + ++sequence, [], false).environment }
+}
+
+function bindMediaEnvironment(content: MediaCatalog, binding: MediaBinding) {
   const key = toRaw(content)
-  if (!environments.has(key)) registerMediaEnvironment(key, 'session/' + ++sequence)
-  return environments.get(key)!
+  let current = environments.get(key)
+  if (current) current.value = binding
+  else {
+    current = shallowRef(binding)
+    environments.set(key, current)
+  }
+  return current
+}
+
+export function registeredMediaEnvironment(content: MediaCatalog): MediaEnvironment {
+  const current = environments.get(toRaw(content)) ?? bindMediaEnvironment(content, sessionBinding())
+  return current.value.environment
 }
 
 // A derived display catalog borrows the installation's resources and cache scope.
 export function linkMediaEnvironment(source: MediaCatalog, target: MediaCatalog) {
-  const environment = registeredMediaEnvironment(source)
-  const key = toRaw(target)
-  environments.set(key, environment)
+  const binding = { environment: registeredMediaEnvironment(source) }
+  const current = bindMediaEnvironment(target, binding)
   return () => {
-    if (environments.get(key) === environment) environments.delete(key)
+    if (current.value === binding) current.value = sessionBinding()
   }
 }
 
@@ -49,7 +65,7 @@ export function registerMediaEnvironment(
   local = false,
 ) {
   const { environment, release } = createMediaEnvironment(scope, resources, local)
-  environments.set(toRaw(content), environment)
+  bindMediaEnvironment(content, { environment })
   return release
 }
 
