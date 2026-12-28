@@ -1,5 +1,13 @@
 # Changelog
 
+## [7.15.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.1...arcadia-eternity-v7.15.2) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** 双打战败精灵和血条保留至替换，避免升位时闪回立绘 ([e96773c](https://github.com/arcadia-eternity/arcadia-eternity/commit/e96773c5c789a752db14ea0b90791a3f7bee3644))
+* **expedition:** 读档时保留额外字段，保存和导出时再清理 ([68468cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/68468cb614f6f002b026a4188a83fee70f7c5518))
+
 ## [7.15.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.0...arcadia-eternity-v7.15.1) (2026-12-28)
 
 
