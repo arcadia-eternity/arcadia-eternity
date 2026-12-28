@@ -4,10 +4,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { basename, extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { preparePreviewInputs } from './verify-desktop-pack.mjs'
+import { preparePreviewInputs, previewApplicationId } from './verify-desktop-pack.mjs'
 
 export const previewNsisPolicy = Object.freeze({
-  appId: 'com.arcadia.eternity.preview',
+  appId: previewApplicationId,
   perMachine: false,
   allowElevation: false,
   createDesktopShortcut: false,

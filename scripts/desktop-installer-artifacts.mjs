@@ -20,7 +20,7 @@ import {
 } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path'
+import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep, win32 } from 'node:path'
 import { promisify } from 'node:util'
 import { bounded, shutdownDesktopProcess } from './desktop-acceptance-process.mjs'
 
@@ -235,7 +235,30 @@ async function auditTree(root) {
   await visit(root)
 }
 
-async function copyMacDmg(snapshot, candidate, bundleName, temporary) {
+// An ad-hoc signature seals the bundle, but does not authenticate its publisher.
+export async function verifyMacSignature(executable, appId) {
+  const bundle = resolve(executable, '../../..')
+  const options = { timeout: 120000 }
+  await exec('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--all-architectures', bundle], options)
+  const { stderr } = await exec('/usr/bin/codesign', ['--display', '--verbose=4', bundle], options)
+  const identifier = /^Identifier=(.+)$/m.exec(stderr)?.[1]
+  const cdhash = /^CDHash=([a-f0-9]{40})$/im.exec(stderr)?.[1]
+  const field = async key => {
+    const { stdout } = await exec(
+      '/usr/bin/plutil',
+      ['-extract', key, 'raw', join(bundle, 'Contents/Info.plist')],
+      options,
+    )
+    return stdout.trimEnd()
+  }
+  if (!cdhash || !appId || identifier !== appId || (await field('CFBundleIdentifier')) !== appId)
+    throw new Error('Unexpected macOS application signature or bundle identifier')
+  if ((await field('CFBundleExecutable')) !== basename(executable))
+    throw new Error('Installer executable does not match the signed macOS bundle')
+  return { identifier, cdhash, adHoc: /^Signature=adhoc$/m.test(stderr) }
+}
+
+async function copyMacDmg(snapshot, candidate, executablePath, temporary, macAppId) {
   const mount = join(temporary, 'mount')
   const plist = join(temporary, 'disk-images.plist')
   const commandOptions = { timeout: 60000, maxBuffer: 1024 * 1024 }
@@ -260,9 +283,12 @@ async function copyMacDmg(snapshot, candidate, bundleName, temporary) {
     const mounted = image?.['system-entities'].filter(entity => entity['mount-point'])
     if (image?.writeable !== false || mounted?.length !== 1 || mounted[0]['mount-point'] !== mount)
       throw new Error('DMG must mount read-only at its installer workspace mount point')
+    const bundleName = executablePath.split('/')[0]
     const bundle = join(mount, bundleName)
     await auditTree(bundle)
+    const signature = macAppId ? await verifyMacSignature(join(mount, executablePath), macAppId) : undefined
     await exec('/usr/bin/ditto', [bundle, join(candidate, bundleName)], { ...commandOptions, timeout: 300000 })
+    return signature
   } catch (error) {
     copyFailure = error
     throw error
@@ -419,7 +445,7 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
   return {
     root,
     profileDir,
-    async install({ artifact, sha256, format, executableRelativePath, accept, nsisPolicy }) {
+    async install({ artifact, sha256, format, executableRelativePath, accept, nsisPolicy, macAppId }) {
       if (retained) throw retainedError()
       if (busy) throw new Error('Installer workspace is busy')
       busy = true
@@ -452,9 +478,10 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
         if (artifactHash !== sha256.toLowerCase()) throw new Error('Artifact SHA-256 does not match its provenance')
         const candidate = join(temporary, 'application')
         await mkdir(candidate, { mode: 0o700 })
+        let mountedSignature
         if (format === 'mac-dmg') {
           try {
-            await copyMacDmg(snapshot, candidate, executablePath.split('/')[0], temporary)
+            mountedSignature = await copyMacDmg(snapshot, candidate, executablePath, temporary, macAppId)
           } catch (error) {
             if (error?.preserveInstallerWorkspace === true) retainedMountFailure = error
             throw error
@@ -497,6 +524,7 @@ export async function createDesktopInstallerWorkspace({ parentDirectory = tmpdir
           profileDir,
           artifactHash,
           format,
+          ...(mountedSignature && { mountedSignature }),
           ...(format === 'appimage'
             ? { runtimeEntry: { baseEnvironment: 'APPDIR', relativePath: 'resources/arcadia-server' } }
             : {}),
