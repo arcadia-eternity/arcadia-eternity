@@ -3,7 +3,14 @@ import { IDBFactory } from 'fake-indexeddb'
 import { mkdtemp, rm, readFile, writeFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ProfileRepository, defaultData, parseBackup, rawProfileBytes } from '../src/index'
+import {
+  MAX_BACKUP_BYTES,
+  ProfileRepository,
+  defaultData,
+  parseBackup,
+  rawProfileBytes,
+  validateProfileRevision,
+} from '../src/index'
 import { BrowserProfileStorage } from '../src/browser'
 import { FileProfileStorage } from '../src/node'
 
@@ -53,24 +60,121 @@ for (const kind of ['browser', 'file'])
         await f.clean()
       }
     })
+    it('rejects edits, old clients and previews from before a same-UID repair', async () => {
+      const f = await fixture()
+      try {
+        const before = await f.repository.create({ name: '旧资料' })
+        const replacement = structuredClone(before.data)
+        replacement.profile.name = '修复后'
+        const bytes = await f.repository.exportBackupBytes(replacement)
+        const plan = await f.repository.inspectImport(await f.repository.exportBackupBytes())
+        const broken = structuredClone(before)
+        broken.data.library.currentTeamIndex = 3
+        await f.storage.commit(before.revision, { version: 2, current: broken, recovery: null })
+        const corrupt = (await f.repository.rawData())!
+        const repair = () => new ProfileRepository(f.storage).repair(bytes, corrupt)
+        const repairs = await Promise.allSettled([repair(), repair()])
+        expect(repairs.filter(result => result.status === 'fulfilled')).toHaveLength(1)
+        const repaired = (await f.repository.open())!.current
+        expect(repaired.data).toEqual(replacement)
+        expect(repaired.revision).not.toBe(before.revision)
+        validateProfileRevision({ corrupt }, repaired.revision)
+        expect(() => validateProfileRevision({ corrupt }, before.revision)).toThrow('REVISION_CONFLICT')
+        await expect(f.repository.commitImport({ ...plan, decision: 'restore' })).rejects.toMatchObject({
+          code: 'REVISION_CONFLICT',
+        })
+        for (const expectedRevision of [1, before.revision]) {
+          await expect(f.repository.update({ expectedRevision, data: before.data })).rejects.toMatchObject({
+            code: 'REVISION_CONFLICT',
+          })
+          await expect(
+            f.storage.commit(expectedRevision, { version: 2, current: before, recovery: null }),
+          ).rejects.toMatchObject({ code: 'REVISION_CONFLICT' })
+        }
+        expect((await f.repository.open())!.current).toEqual(repaired)
+      } finally {
+        await f.clean()
+      }
+    })
   })
+
+it('starts a separate revision sequence when recreating a removed profile', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'profile-rebuild-'))
+  try {
+    const repository = new ProfileRepository(new FileProfileStorage(dir))
+    const before = await repository.create()
+    await rm(join(dir, 'profile.json'))
+    const after = await repository.create()
+    expect(after.revision).not.toBe(before.revision)
+    validateProfileRevision(null, after.revision)
+    expect(() => validateProfileRevision(null, 1)).toThrow('REVISION_CONFLICT')
+    await expect(repository.update({ expectedRevision: before.revision, data: before.data })).rejects.toMatchObject({
+      code: 'REVISION_CONFLICT',
+    })
+    expect((await repository.open())!.current).toEqual(after)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('increments existing low revisions and refuses imprecise updates at the numeric limit', async () => {
+  const storage = new BrowserProfileStorage(new IDBFactory())
+  const repo = new ProfileRepository(storage)
+  const data = defaultData('旧档')
+  await storage.commit(null, { version: 2, current: { revision: 1, data }, recovery: null })
+  const edit = { ...data, settings: { ...data.settings, mute: true } }
+  expect((await repo.update({ expectedRevision: 1, data: edit })).revision).toBe(2)
+  const limit = Number.MAX_SAFE_INTEGER
+  await storage.commit(2, { version: 2, current: { revision: limit, data }, recovery: null })
+  await expect(repo.update({ expectedRevision: limit, data: edit })).rejects.toMatchObject({
+    code: 'REVISION_CONFLICT',
+  })
+  expect((await repo.open())?.current).toEqual({ revision: limit, data })
+})
+
+it('round-trips exactly the maximum number of UTF-8 backup bytes and rejects one more', async () => {
+  const repo = new ProfileRepository(new BrowserProfileStorage(new IDBFactory()))
+  const data = defaultData('多字节姓名�')
+  const text = '队'.repeat(2048)
+  const teams = Array.from({ length: 1000 }, (_, i) => ({
+    ...data.library.teams[0],
+    id: String(i).padStart(21, '0'),
+    name: text,
+    ruleSetId: text,
+    environmentPreference: { source: text, environmentId: text, environmentVersion: 'v' },
+  }))
+  data.library.teams = teams
+  const remaining = MAX_BACKUP_BYTES - (await repo.exportBackupBytes(data)).byteLength
+  for (const [index, team] of teams.entries()) {
+    const extra = Math.floor(remaining / teams.length) + Number(index < remaining % teams.length)
+    team.environmentPreference.environmentVersion += 'a'.repeat(extra)
+  }
+  const bytes = await repo.exportBackupBytes(data)
+  expect(bytes.byteLength).toBe(MAX_BACKUP_BYTES)
+  const preview = await repo.inspectImport(bytes)
+  expect(preview.data.profile.name).toBe('多字节姓名�')
+  expect(preview.data.library.teams).toHaveLength(1000)
+  teams[0].environmentPreference.environmentVersion += 'a'
+  await expect(repo.exportBackupBytes(data)).rejects.toMatchObject({ code: 'BACKUP_TOO_LARGE' })
+}, 30000)
 it('ignores field order on import and preserves the pre-import recovery point across edits', async () => {
   const storage = new BrowserProfileStorage(new IDBFactory())
   const repository = new ProfileRepository(storage)
   const original = await repository.create({ name: '局域网玩家' })
   const backup = await repository.exportBackup(defaultData('导入玩家'))
   const plan = await repository.inspectImport(JSON.stringify(backup))
-  const { data } = await repository.commitImport({ ...plan, decision: 'restore' })
+  const { data, revision } = await repository.commitImport({ ...plan, decision: 'restore' })
+  expect(revision).toBe(original.revision + 1)
   const reordered = { settings: data.settings, library: data.library, profile: data.profile }
   expect((await repository.inspectImport(JSON.stringify({ ...backup, data: reordered }))).unchanged).toBe(true)
   const updated = await repository.update({
-    expectedRevision: 2,
+    expectedRevision: revision,
     data: { ...data, profile: { ...data.profile, name: '访客' } },
   })
-  expect(updated.revision).toBe(3)
+  expect(updated.revision).toBe(original.revision + 2)
   expect(await storage.read()).toEqual({
     version: 2,
-    current: { revision: 3, data: updated.data },
+    current: { revision: original.revision + 2, data: updated.data },
     recovery: original,
   })
 })
@@ -128,13 +232,15 @@ it('keeps a live desktop owner exclusive, and only recovers a dead owner', async
     const repo = new ProfileRepository(other),
       state = (await repo.open())!
     state.current.data.profile.name = 'Other'
-    await expect(repo.update({ expectedRevision: 1, data: state.current.data })).rejects.toMatchObject({
+    await expect(
+      repo.update({ expectedRevision: state.current.revision, data: state.current.data }),
+    ).rejects.toMatchObject({
       code: 'PROFILE_BUSY',
     })
     await owner.close()
     await writeFile(join(dir, 'owner.lock'), JSON.stringify({ pid: 2147483647 }))
     await other.acquireOwner()
-    await repo.update({ expectedRevision: 1, data: state.current.data })
+    await repo.update({ expectedRevision: state.current.revision, data: state.current.data })
     expect((await repo.open())?.current.data.profile.name).toBe('Other')
   } finally {
     await other.close()
@@ -203,7 +309,7 @@ for (const kind of ['browser', 'file'])
       const storage = () => (kind === 'file' ? new FileProfileStorage(dir) : new BrowserProfileStorage(factory))
       const a = new ProfileRepository(storage()),
         b = new ProfileRepository(storage())
-      await a.create()
+      const initial = await a.create()
       const pa = await a.inspectImport(JSON.stringify(await a.exportBackup(defaultData('A'))))
       const pb = await b.inspectImport(JSON.stringify(await b.exportBackup(defaultData('B'))))
       const results = await Promise.allSettled([
@@ -212,8 +318,8 @@ for (const kind of ['browser', 'file'])
       ])
       expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1)
       const final = await new ProfileRepository(storage()).open()
-      expect(final?.current.revision).toBe(2)
-      expect(final?.recovery?.revision).toBe(1)
+      expect(final?.current.revision).toBe(initial.revision + 1)
+      expect(final?.recovery).toEqual(initial)
       expect(['A', 'B']).toContain(final?.current.data.profile.name)
     } finally {
       await rm(dir, { recursive: true, force: true })
