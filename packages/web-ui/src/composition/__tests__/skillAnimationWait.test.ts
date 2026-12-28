@@ -53,14 +53,15 @@ it('releases a cast that a reaction replaces on the same sprite', async () => {
 
 it('keeps waiting while another sprite starts its own animation', async () => {
   const events = mitt<Events>()
-  const wait = waitForSkillAnimation(events, 'left', '物理攻击')
+  const wait = waitForSkillAnimation(events, 'left', '物理攻击', 'caster')
   const settled = vi.fn()
   void wait.complete.then(settled)
-  events.emit('animation-start', { side: 'right', state: '被打' })
-  events.emit('animation-start', { side: 'left', state: '物理攻击' })
+  events.emit('animation-start', { side: 'right', petId: 'foe', state: '被打' })
+  events.emit('animation-start', { side: 'left', petId: 'partner', state: '失败' })
+  events.emit('animation-start', { side: 'left', petId: 'caster', state: '物理攻击' })
   await Promise.resolve()
   expect(settled).not.toHaveBeenCalled()
-  events.emit('animation-complete', { side: 'left', state: '物理攻击' })
+  events.emit('animation-complete', { side: 'left', petId: 'caster', state: '物理攻击' })
   await wait.complete
   expect(settled).toHaveBeenCalledOnce()
 })

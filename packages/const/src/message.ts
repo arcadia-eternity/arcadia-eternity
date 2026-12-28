@@ -88,8 +88,10 @@ export interface PlayerMessage {
   rage: number
   maxRage: number
   activePet: petId
-  /** Engine doubles only, front first. */
+  /** Living doubles fighters, front first. */
   activePets?: { id: petId; rage: number; maxRage: number }[]
+  /** Occupied positions for display when a defeated fighter is still on the field. */
+  fieldPets?: PlayerMessage['activePets']
   team?: PetMessage[]
   teamAlives: number
   modifierState?: EntityModifierState // 修改器状态信息

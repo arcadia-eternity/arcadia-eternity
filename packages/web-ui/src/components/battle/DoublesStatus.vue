@@ -20,7 +20,7 @@ const data = useGameDataStore()
 const battle = useBattleStore()
 const hidden = inject(hiddenBattleMarks, undefined)
 const fighters = computed(() =>
-  props.player.activePets?.flatMap(entry => {
+  (props.player.fieldPets ?? props.player.activePets)?.flatMap(entry => {
     const pet = props.player.team?.find(member => member.id === entry.id)
     if (!pet) return []
     const marks = pet.marks.filter(mark => !hidden?.has(mark.baseId))
@@ -28,7 +28,8 @@ const fighters = computed(() =>
       (n, s) => n + s.amount,
       0,
     )
-    return [{ pet, marks, shield, ...entry }]
+    const defeated = !props.player.activePets?.some(active => active.id === entry.id)
+    return [{ pet, marks, shield, defeated, ...entry }]
   }),
 )
 function fill(value: number, max: number) {
@@ -38,12 +39,12 @@ function fill(value: number, max: number) {
 <template>
   <section class="doubles-status" :class="side" :data-battle-status="side">
     <div
-      v-for="({ pet, marks, shield, rage, maxRage }, index) in fighters"
+      v-for="({ pet, marks, shield, rage, maxRage, defeated }, index) in fighters"
       :key="pet.id"
       class="fighter"
-      :class="{ partner: index === 1, acting: actor === pet.id }"
+      :class="{ partner: index === 1, defeated, acting: !defeated && actor === pet.id }"
       :data-fighter="pet.name"
-      :aria-current="actor === pet.id"
+      :aria-current="!defeated && actor === pet.id"
     >
       <div class="art">
         <img class="hp" :src="index ? partnerHp : mainHp" :style="fill(pet.currentHp, pet.maxHp)" alt="" />
@@ -61,7 +62,8 @@ function fill(value: number, max: number) {
       <span v-if="$slots['portrait-badge']" class="portrait-badge">
         <slot name="portrait-badge" :pet="pet" />
       </span>
-      <span v-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
+      <span v-if="defeated" class="level">战败</span>
+      <span v-else-if="alliedPet === pet.id" class="level allied">友军 {{ pet.level }}级</span>
       <span v-else class="level">Lv. {{ pet.level }}</span>
       <span class="name">{{
         pet.fusion ? i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) : pet.name
@@ -198,6 +200,13 @@ function fill(value: number, max: number) {
 }
 .allied {
   color: var(--battle-gold);
+  font-style: normal;
+}
+.defeated .portrait {
+  filter: grayscale(1);
+}
+.defeated .level {
+  color: #ffb3a8;
   font-style: normal;
 }
 .name {

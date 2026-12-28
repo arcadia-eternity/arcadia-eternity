@@ -317,6 +317,12 @@ export class Player {
   public toMessage(viewerId?: string, showHidden = false): PlayerMessage {
     const teamAlives = this.team.filter(p => p.isAlive).length
     const isSelf = viewerId === this.id
+    const field = this.doubles && this.fieldPets
+    const fighter = (pet: Pet) => ({
+      id: pet.id,
+      rage: pet.currentRage,
+      maxRage: this.rageAttributes(pet).getMaxRage(),
+    })
 
     // 只有在是自己或显示隐藏信息时才包含 modifier 状态
     const shouldShowModifiers = isSelf || showHidden
@@ -328,12 +334,9 @@ export class Player {
       name: this.name,
       id: this.id,
       activePet: this.activePet.id,
-      ...(this.doubles && {
-        activePets: this.activePets.map(pet => ({
-          id: pet.id,
-          rage: pet.currentRage,
-          maxRage: this.rageAttributes(pet).getMaxRage(),
-        })),
+      ...(field && {
+        activePets: field.filter(pet => pet.isAlive).map(fighter),
+        ...(field.some(pet => !pet.isAlive) && { fieldPets: field.map(fighter) }),
       }),
       rage: this.currentRage,
       maxRage: this.maxRage,

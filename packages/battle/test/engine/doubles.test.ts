@@ -646,9 +646,16 @@ it('fills a defeated front behind its surviving partner without spending the nex
   expect(a.activePet.id).toBe(a.team[1].id)
   const rage = a.activePet.currentRage
   const fallenRage = a.team[0].currentRage
+  const before = battle.getState(battle.playerB.id).players.find(p => p.id === a.id)!
+  expect(before.activePets?.map(p => p.id)).toEqual([a.team[1].id])
+  expect(before.fieldPets?.map(p => [p.id, p.rage])).toEqual([
+    [a.team[1].id, rage],
+    [a.team[0].id, fallenRage],
+  ])
   expect(swap(a, 4).actor).toBe(a.team[0].id)
   await battle.waitForInputReady()
   expect(a.activePets.map(p => p.id)).toEqual([a.team[1].id, a.team[4].id])
+  expect(battle.getState(a.id).players.find(p => p.id === a.id)?.fieldPets).toBeUndefined()
   expect(a.activePet.currentRage).toBe(Math.min(100, rage + 15))
   expect(a.team[4].currentRage).toBe(Math.floor(fallenRage * 0.8) + 15)
   expect(battle.currentPhase).toBe(BattlePhase.SelectionPhase)
