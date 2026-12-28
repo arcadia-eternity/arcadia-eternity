@@ -92,14 +92,18 @@ export async function inspectSync(
     if (binding !== undefined && (storage ?? localStorage).getItem(key) !== binding)
       throw Error('本机同步设置已变化，请重新读取')
   }
-  function remember(save: Checkpoint, version: Pick<Base, 'revision' | 'fingerprint'> & { payload?: string }) {
+  function remember(
+    save: Checkpoint,
+    version: Pick<Base, 'revision' | 'fingerprint'> & { payload?: string },
+    confirmed = save,
+  ) {
     const value: Base = {
       account,
       seed: save.campaign.profile.seed,
       sequence: save.sequence,
       revision: version.revision,
       fingerprint: version.fingerprint,
-      progress: save === local ? progress : progressFingerprint(save),
+      progress: confirmed === local ? progress : progressFingerprint(confirmed),
     }
     try {
       checkBinding()
@@ -190,14 +194,14 @@ export async function inspectSync(
     ...current,
     decision: merged ? ('merge' as const) : decision,
     async merge(beforeCommit?: () => void) {
-      if (!merged) throw Error('无法自动合并')
+      if (!merged || !remote) throw Error('无法自动合并')
       const saved = await current.download(() => {
         checkBinding()
         beforeCommit?.()
       }, merged)
-      // The merged checkpoint is one local write ahead of the verified remote.
-      // The next sync rechecks the remote before publishing, even after restart.
-      remember(local, current)
+      // The merge can equal the pre-merge local state. Only the remote branch
+      // has been published, so compare subsequent edits against that progress.
+      remember(local, current, remote)
       return saved
     },
     link() {

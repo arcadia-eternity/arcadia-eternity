@@ -847,6 +847,32 @@ it('requires a first Lamp upload and blocks automatic rebinding when the server 
   expect(slot.write).toHaveBeenCalledTimes(1)
 })
 
+it('publishes a merged Toy save even when the local branch already contains all remote progress', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account)
+  const b = await device(slot.owner.account)
+  const left = syncMetadata()
+  const right = syncMetadata()
+  const inspect = (d: typeof a) => inspectSync(content, d.store, d.local, slot, d === a ? left : right)
+  await (await inspect(a)).upload()
+  b.local = await (await inspect(b)).download()
+  for (const d of [a, b]) {
+    d.local = await commitCheckpoint(d.store, content, d.local, {
+      ...d.local.campaign,
+      profile: { ...d.local.campaign.profile, playMs: d === a ? 100 : 200 },
+    })
+  }
+  await (await inspect(a)).upload()
+  b.local = await (await inspect(b)).merge()
+  expect(b.local.campaign.profile.playMs).toBe(200)
+  const next = await inspect(b)
+  expect(next.decision).toBe('upload')
+  await next.upload()
+  expect((await inspect(a)).remote?.campaign.profile.playMs).toBe(200)
+  expect((await inspect(b)).decision).toBe('idle')
+})
+
 it('merges proven Toy branches locally before retryable publication and rechecks the cloud', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
