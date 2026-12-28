@@ -79,33 +79,15 @@ async function openFreshLobby(context: BrowserContext) {
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
   const { unexpectedConsoleErrors, debugConsole } = collectUnexpectedConsole(page)
   const createRoomButton = page.getByTestId('create-private-room-button')
-  const disconnectedBadge = page.getByText('连接断开')
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-    if (await createRoomButton.isVisible({ timeout: 20_000 }).catch(() => false)) {
-      break
-    }
-    await page.reload({ waitUntil: 'domcontentloaded' })
-  }
-
-  await expect(createRoomButton).toBeVisible({ timeout: 30_000 })
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    if (await createRoomButton.isEnabled().catch(() => false)) {
-      break
-    }
-    if (attempt >= 4 && (await disconnectedBadge.isVisible().catch(() => false))) {
-      await disconnectedBadge.click({ force: true })
-    }
-    await page.waitForTimeout(3_000)
-  }
 
   try {
+    await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await expect(createRoomButton).toBeVisible({ timeout: 30_000 })
     await expect(createRoomButton).toBeEnabled({ timeout: 20_000 })
   } catch (error) {
     const connectionStatus = await page
       .locator('body')
-      .textContent()
+      .textContent({ timeout: 1_000 })
       .catch(() => '')
     console.log('LOBBY DEBUG URL', page.url())
     console.log('LOBBY DEBUG BODY\n' + (connectionStatus ?? ''))
@@ -421,13 +403,24 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
   let droppedSequence: number | undefined
   let replayed = false
   let snapshotsAfterLoss = 0
+  let offeredWindow: string | undefined
+  let submittedWindow: string | undefined
   if (requestedTransport === 'relay') {
     await guestContext.routeWebSocket(/\/socket\.io\//, socket => {
       const server = socket.connectToServer()
+      socket.onMessage(frame => {
+        if (typeof frame === 'string' && /^42\d*\["sendPrivateRoomPeerSignal",/.test(frame)) {
+          const [, request] = JSON.parse(frame.slice(frame.indexOf('[')))
+          const message = request.signal.payload
+          if (message?.type === 'p2p-battle-submit-action') submittedWindow = message.payload.expectedWindow
+        }
+        server.send(frame)
+      })
       server.onMessage(frame => {
         if (typeof frame === 'string' && frame.startsWith('42["privateRoomPeerSignal",')) {
           const [, event] = JSON.parse(frame.slice(2))
           const message = event.signal.payload
+          if (message?.payload?.availableSelections?.length) offeredWindow ??= message.payload.window
           if (message?.type === 'p2p-battle-event') {
             const sequence = message.payload.message.sequenceId
             if (dropNext) {
@@ -504,6 +497,8 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     await expect(guestQiLiButton).toBeEnabled({ timeout: 30_000 })
     expect(await guestPlayback.evaluate(result => result.completedWhenUnlocked)).toBe(2)
     if (requestedTransport === 'relay') {
+      expect(offeredWindow).toBeTruthy()
+      expect(submittedWindow).toBe(offeredWindow)
       expect(droppedSequence).toBeDefined()
       expect(replayed).toBe(true)
       expect(snapshotsAfterLoss).toBe(0)
@@ -564,6 +559,16 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
 
     await expect(battleLogEntry(hostPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
     await expect(battleLogEntry(guestPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
+    await waitForBattleInteractionReady(guestPage)
+
+    // The host's worker disappears on reload. Both seats must leave the
+    // interrupted battle before another round can start in the same room.
+    await hostPage.reload()
+    for (const page of [hostPage, guestPage]) {
+      await expect(page).toHaveURL(new RegExp(`/room/${roomCode}$`), { timeout: 30_000 })
+      await expect(page.locator('.battle-result')).toContainText('本场对战中止')
+    }
+    await expect(guestPage.getByTestId('toggle-ready-button')).toHaveText('准备')
   } catch (error) {
     console.log('HOST DEBUG CONSOLE\n' + hostDebug.join('\n'))
     console.log('GUEST DEBUG CONSOLE\n' + guestDebug.join('\n'))

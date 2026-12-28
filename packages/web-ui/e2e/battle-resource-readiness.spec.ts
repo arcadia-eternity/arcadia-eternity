@@ -310,40 +310,76 @@ test('image mode plays status glow and attack waves without mounting an SWF play
   expect(await swfPlayer.evaluate(wasMounted => wasMounted())).toBe(false)
 })
 
-test('disconnect during an image attack releases the old task and keeps the real page queue usable', async ({
-  page,
-}) => {
-  test.setTimeout(60000)
-  await prepareLocalBattle(page)
-  await page.goto('/local-battle')
-  await page.getByRole('button', { name: '开始本地对战' }).click()
-  await page.waitForURL(/\/battle\?dev=true/)
-  const status = page.locator('[data-skill-base-id="skill_qili"]')
-  await expect(status).toBeEnabled()
-  // Inject connection events around the real local battle interface and real page watcher.
-  // No animation/controller/queue implementation is replaced.
-  await page.evaluate(async () => {
-    const path = '/src/stores/battleClient.ts'
-    const { useBattleClientStore } = await import(/* @vite-ignore */ path)
-    useBattleClientStore()._instance = { currentState: { status: 'connected', matchmaking: 'idle', battle: 'active' } }
+for (const source of ['local', 'online'] as const) {
+  test(`${source} image battle handles a socket disconnect during an attack`, async ({ page }) => {
+    test.setTimeout(60000)
+    await page.routeWebSocket(/\/socket\.io\//, socket => socket.close())
+    await prepareLocalBattle(page)
+    await page.goto('/local-battle')
+    await page.getByRole('button', { name: '开始本地对战' }).click()
+    await page.waitForURL(/\/battle\?dev=true/)
+    const status = page.locator('[data-skill-base-id="skill_qili"]')
+    await expect(status).toBeEnabled()
+
+    // Keep the real Worker, controller and queue. Replace the whole shallowRef to
+    // notify the page and hold the snapshot so the synchronization gate is observable.
+    const connection = await page.evaluateHandle(async source => {
+      const clientPath = '/src/stores/battleClient.ts'
+      const battlePath = '/src/stores/battle.ts'
+      const { useBattleClientStore } = await import(/* @vite-ignore */ clientPath)
+      const { useBattleStore } = await import(/* @vite-ignore */ battlePath)
+      const client = useBattleClientStore()
+      const battle = useBattleStore()
+      const set = (status: 'connected' | 'disconnected') => {
+        client._instance = { currentState: { status, matchmaking: 'idle', battle: 'active' } }
+      }
+      set('connected')
+      battle.battleSource = source
+      const system = battle.battleInterface
+      const read = system.getState.bind(system)
+      let reads = 0
+      let release!: () => void
+      const gate = new Promise<void>(resolve => (release = resolve))
+      system.getState = async (...args: unknown[]) => {
+        reads++
+        await gate
+        return read(...args)
+      }
+      return { set, release, reads: () => reads }
+    }, source)
+
+    const wave = page.locator('[data-battle-effect="skill-wave"]')
+    const notice = page.locator('.battle-notice--error')
+    await page.getByTestId('skill-button').filter({ hasText: '奋力突破' }).click()
+    const attack = wave.locator('svg').first()
+    await expect(attack).toBeVisible()
+    // Check the same wave in the same JavaScript turn so a natural animation
+    // completion cannot satisfy the disconnect assertion.
+    const interrupted = await attack.evaluate((effect, probe) => {
+      probe.set('disconnected')
+      return !effect.isConnected
+    }, connection)
+    expect(interrupted).toBe(source === 'online')
+    if (source === 'online') {
+      await expect(notice).toContainText('连接已断开')
+      await expect(wave).toHaveCount(0)
+      await expect(status).toBeDisabled()
+      await connection.evaluate(probe => probe.set('connected'))
+      await expect.poll(() => connection.evaluate(probe => probe.reads())).toBe(1)
+      await expect(notice).toBeVisible()
+      await expect(status).toBeDisabled()
+      await connection.evaluate(probe => probe.release())
+    } else {
+      await expect(notice).toHaveCount(0)
+      await expect(status).toBeEnabled({ timeout: 30000 })
+      await connection.evaluate(probe => probe.set('connected'))
+      expect(await connection.evaluate(probe => probe.reads())).toBe(0)
+    }
+    await expect(notice).toHaveCount(0)
+    await expect(status).toBeEnabled({ timeout: 30000 })
+    await status.click()
+    await expect(page.locator('[data-battle-effect="skill-glow"] svg')).toBeVisible()
+    await expect(status).toBeEnabled({ timeout: 30000 })
+    await expect(page.getByTestId('pet-static-fallback')).toHaveCount(2)
   })
-  await expect(status).toBeEnabled()
-  await page.getByTestId('skill-button').filter({ hasText: '奋力突破' }).click()
-  await expect(page.locator('[data-battle-effect="skill-wave"] svg').first()).toBeVisible()
-  await page.evaluate(async () => {
-    const path = '/src/stores/battleClient.ts'
-    const { useBattleClientStore } = await import(/* @vite-ignore */ path)
-    useBattleClientStore()._instance.currentState.status = 'disconnected'
-  })
-  await expect(page.locator('[data-battle-effect="skill-wave"]')).toHaveCount(0)
-  await page.evaluate(async () => {
-    const path = '/src/stores/battleClient.ts'
-    const { useBattleClientStore } = await import(/* @vite-ignore */ path)
-    useBattleClientStore()._instance.currentState.status = 'connected'
-  })
-  await expect(status).toBeEnabled({ timeout: 30000 })
-  await status.click()
-  await expect(page.locator('[data-battle-effect="skill-glow"] svg')).toBeVisible()
-  await expect(status).toBeEnabled({ timeout: 30000 })
-  await expect(page.getByTestId('pet-static-fallback')).toHaveCount(2)
-})
+}

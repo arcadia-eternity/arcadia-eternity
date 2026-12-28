@@ -104,6 +104,11 @@ class FakeRTCPeerConnection {
     this.addedCandidates.push(candidate)
   }
 
+  transition(state: RTCPeerConnectionState): void {
+    this.connectionState = state
+    this.onconnectionstatechange?.()
+  }
+
   close(): void {
     this.closed = true
     this.connectionState = 'closed'
@@ -120,6 +125,76 @@ describe('WebRTCPeerTransport', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+  })
+
+  test('recovers once on the same open channel after a temporary ICE disconnect', async () => {
+    const peer = new WebRTCPeerTransport({ localPeerId: 'peer' })
+    const states: string[] = []
+    peer.onStateChange(state => states.push(state))
+    await peer.connect({ role: 'peer', remotePeerId: 'host' })
+    const [connection] = FakeRTCPeerConnection.instances
+    const channel = new FakeRTCDataChannel()
+    connection.transition('connected')
+    expect(peer.getState()).toBe('connecting')
+    connection.ondatachannel?.({ channel } as unknown as RTCDataChannelEvent)
+    channel.open()
+    connection.transition('disconnected')
+    connection.transition('connected')
+    connection.transition('connected')
+    expect(states).toEqual(['connecting', 'connected', 'connecting', 'connected'])
+    const message = { type: 'sync', payload: { after: 12 } }
+    await peer.send(message)
+    expect(channel.sent).toEqual([JSON.stringify(message)])
+    await peer.close()
+  })
+
+  test('ignores stale channel events after replacing a channel or leaving', async () => {
+    const peer = new WebRTCPeerTransport({ localPeerId: 'peer' })
+    const message = vi.fn()
+    peer.onMessage(message)
+    await peer.connect({ role: 'peer', remotePeerId: 'host' })
+    const [connection] = FakeRTCPeerConnection.instances
+    const old = new FakeRTCDataChannel()
+    const current = new FakeRTCDataChannel()
+    const attach = connection.ondatachannel!
+    attach({ channel: old } as unknown as RTCDataChannelEvent)
+    old.open()
+    attach({ channel: current } as unknown as RTCDataChannelEvent)
+    old.open()
+    expect(peer.getState()).toBe('connecting')
+    current.open()
+    old.onmessage?.({ data: '{"type":"stale","payload":{}}' } as MessageEvent)
+    old.onerror?.()
+    old.close()
+    expect(peer.getState()).toBe('connected')
+    expect(message).not.toHaveBeenCalled()
+    await peer.close()
+    current.open()
+    attach({ channel: old } as unknown as RTCDataChannelEvent)
+    old.open()
+    expect(peer.getState()).toBe('closed')
+  })
+
+  test('only a new connection can recover a permanently failed transport', async () => {
+    const host = new WebRTCPeerTransport({ localPeerId: 'host' })
+    const options = { role: 'host', remotePeerId: 'peer' } as const
+    await host.connect(options)
+    const [connection] = FakeRTCPeerConnection.instances
+    const old = FakeRTCPeerConnection.hostChannel!
+    const late = connection.onconnectionstatechange!
+    old.open()
+    connection.transition('failed')
+    connection.connectionState = 'connected'
+    late()
+    old.open()
+    expect(host.getState()).toBe('failed')
+    await expect(host.send({ type: 'sync', payload: {} })).rejects.toThrow('not open')
+    await host.connect(options)
+    FakeRTCPeerConnection.hostChannel!.open()
+    connection.connectionState = 'failed'
+    late()
+    expect(host.getState()).toBe('connected')
+    await host.close()
   })
 
   test('host emits offer and peer answers through signaling', async () => {

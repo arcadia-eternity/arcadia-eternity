@@ -535,6 +535,9 @@ describe('P2PPeerBattleSystem', () => {
       expect(await peer.system.getAvailableSelection()).toEqual([availableAction])
       expect(await peer.system.getPlayerTimerState(state.playerId)).toEqual(state)
       expect(onTimer).toHaveBeenCalledOnce()
+      expect(onTimer).toHaveBeenCalledWith({
+        snapshots: [expect.objectContaining({ timestamp: state.lastUpdateTime, hasActiveAnimations: false })],
+      })
       expect(onSnapshot).toHaveBeenCalledWith({
         battleState: view,
         availableSelections: [availableAction],

@@ -40,38 +40,44 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
       })
       this.attachDataChannel(dataChannel)
       const offer = await peerConnection.createOffer()
+      if (this.peerConnection !== peerConnection) return
       await peerConnection.setLocalDescription(offer)
+      if (this.peerConnection !== peerConnection) return
       this.emitLocalDescription('offer', peerConnection.localDescription)
       return
     }
 
     peerConnection.ondatachannel = event => {
+      if (this.peerConnection !== peerConnection) return
       this.attachDataChannel(event.channel)
     }
   }
 
   async handleSignal(signal: PeerTransportSignal): Promise<void> {
-    if (!this.peerConnection) {
-      this.peerConnection = this.createPeerConnection()
-    }
+    if (!this.peerConnection && this.getState() === 'idle') this.peerConnection = this.createPeerConnection()
+    const peerConnection = this.peerConnection
+    if (!peerConnection) return
 
     if (signal.kind === 'offer') {
-      await this.peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
-      const answer = await this.peerConnection.createAnswer()
-      await this.peerConnection.setLocalDescription(answer)
-      this.emitLocalDescription('answer', this.peerConnection.localDescription)
+      await peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
+      if (this.peerConnection !== peerConnection) return
+      const answer = await peerConnection.createAnswer()
+      if (this.peerConnection !== peerConnection) return
+      await peerConnection.setLocalDescription(answer)
+      if (this.peerConnection !== peerConnection) return
+      this.emitLocalDescription('answer', peerConnection.localDescription)
       return
     }
 
     if (signal.kind === 'answer') {
-      await this.peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
+      await peerConnection.setRemoteDescription(this.asSessionDescription(signal.payload))
       return
     }
 
     if (signal.kind === 'ice-candidate') {
       const candidate = signal.payload
       if (!candidate) return
-      await this.peerConnection.addIceCandidate(this.asIceCandidate(signal.payload))
+      await peerConnection.addIceCandidate(this.asIceCandidate(signal.payload))
     }
   }
 
@@ -99,6 +105,7 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
   private createPeerConnection(): RTCPeerConnection {
     const peerConnection = new RTCPeerConnection(this.options.config)
     peerConnection.onicecandidate = event => {
+      if (this.peerConnection !== peerConnection) return
       const candidate = event.candidate
       if (!candidate) {
         return
@@ -111,39 +118,53 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
       )
     }
     peerConnection.onconnectionstatechange = () => {
-      if (peerConnection.connectionState === 'failed' || peerConnection.connectionState === 'disconnected') {
-        this.setState('failed')
-      }
-      if (peerConnection.connectionState === 'closed') {
-        this.setState('closed')
+      if (this.peerConnection !== peerConnection) return
+      const state = peerConnection.connectionState
+      if (state === 'disconnected') {
+        // ICE may recover without another open event on the data channel.
+        if (this.getState() === 'connected') this.setState('connecting')
+      } else if (state === 'connected') {
+        this.markChannelOpen()
+      } else if (state === 'failed' || state === 'closed') {
+        this.destroyPeerConnection()
+        this.setState(state)
       }
     }
     return peerConnection
   }
 
   private attachDataChannel(channel: RTCDataChannel): void {
-    if (this.dataChannel && this.dataChannel !== channel) {
-      this.dataChannel.close()
-    }
-
+    const previous = this.dataChannel
     this.dataChannel = channel
+    if (previous && previous !== channel) {
+      previous.close()
+      this.setState('connecting')
+    }
 
     channel.onopen = () => {
-      this.setState('connected')
-      this.flushPendingMessages()
+      if (this.dataChannel === channel) this.markChannelOpen()
     }
     channel.onclose = () => {
-      if (this.dataChannel === channel) {
-        this.dataChannel = undefined
-      }
+      if (this.dataChannel !== channel) return
+      this.dataChannel = undefined
       this.setState('closed')
     }
     channel.onerror = () => {
+      if (this.dataChannel !== channel) return
+      this.destroyPeerConnection()
       this.setState('failed')
     }
     channel.onmessage = event => {
-      this.handleIncomingData(event.data)
+      if (this.dataChannel === channel) this.handleIncomingData(event.data)
     }
+    this.markChannelOpen()
+  }
+
+  private markChannelOpen(): void {
+    if (this.getState() === 'connected' || this.dataChannel?.readyState !== 'open') return
+    if (this.peerConnection?.connectionState === 'disconnected') return
+    this.setState('connected')
+    this.flushPendingMessages()
   }
 
   private handleIncomingData(payload: unknown): void {
@@ -226,10 +247,9 @@ export class WebRTCPeerTransport extends PeerTransportEvents implements Signalin
 
   private destroyPeerConnection(): void {
     this.pendingMessages = []
-    if (this.dataChannel) {
-      this.dataChannel.close()
-      this.dataChannel = undefined
-    }
+    const channel = this.dataChannel
+    this.dataChannel = undefined
+    channel?.close()
     if (this.peerConnection) {
       this.peerConnection.onicecandidate = null
       this.peerConnection.onconnectionstatechange = null

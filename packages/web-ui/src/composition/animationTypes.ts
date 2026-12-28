@@ -13,7 +13,7 @@ export interface BattleStoreLike {
   installBattleSnapshot(state: NonNullable<BattleStoreLike['battleState']>): boolean
   availableActions: unknown[]
   waitingForResponse: boolean
-  fetchAvailableSelection(isCurrent?: () => boolean): Promise<unknown[]>
+  fetchAvailableSelection(isCurrent?: () => boolean, options?: { throwOnError?: boolean }): Promise<unknown[]>
   playerId: string
   lastProcessedSequenceId: number
   animateQueue: { complete(): void }

@@ -6,7 +6,7 @@ import { type TimerSnapshot, type playerId, TimerState, TIMER_CONSTANTS } from '
  * 减少对服务器的频繁请求，提供流畅的用户体验
  */
 export class LocalTimerCalculator {
-  private snapshots = new Map<playerId, TimerSnapshot>()
+  private snapshots = new Map<playerId, { snapshot: TimerSnapshot; receivedAt: number }>()
   private updateTimer?: ReturnType<typeof setInterval>
   private listeners = new Map<string, Set<(...args: never[]) => void>>()
 
@@ -23,8 +23,13 @@ export class LocalTimerCalculator {
    * 更新Timer快照
    */
   public updateSnapshots(snapshots: TimerSnapshot[]): void {
+    const receivedAt = performance.now()
     snapshots.forEach(snapshot => {
-      this.snapshots.set(snapshot.playerId, { ...snapshot })
+      const previous = this.snapshots.get(snapshot.playerId)?.snapshot
+      // Host timestamps order packets only. They cannot measure local elapsed
+      // time, and several state transitions can share a millisecond.
+      if (previous && snapshot.timestamp < previous.timestamp) return
+      this.snapshots.set(snapshot.playerId, { snapshot: { ...snapshot }, receivedAt })
     })
   }
 
@@ -32,10 +37,9 @@ export class LocalTimerCalculator {
    * 获取玩家的实时Timer状态
    */
   public getPlayerTimerState(playerId: playerId): TimerSnapshot | null {
-    const snapshot = this.snapshots.get(playerId)
-    if (!snapshot) {
-      return null
-    }
+    const entry = this.snapshots.get(playerId)
+    if (!entry) return null
+    const { snapshot, receivedAt } = entry
 
     // 检查config是否存在，如果不存在则返回null避免错误
     if (!snapshot.config) {
@@ -49,27 +53,14 @@ export class LocalTimerCalculator {
     }
 
     // 计算实时状态
-    return this.calculateRealTimeState(snapshot)
+    return this.calculateRealTimeState(snapshot, receivedAt)
   }
 
   /**
    * 获取所有玩家的实时Timer状态
    */
   public getAllPlayerTimerStates(): TimerSnapshot[] {
-    return Array.from(this.snapshots.values())
-      .filter(snapshot => {
-        if (!snapshot.config) {
-          console.warn(`Timer snapshot for player ${snapshot.playerId} has missing config, filtering out`)
-          return false
-        }
-        return true
-      })
-      .map(snapshot => {
-        if (!snapshot.config.enabled) {
-          return snapshot
-        }
-        return this.calculateRealTimeState(snapshot)
-      })
+    return Array.from(this.snapshots.keys(), id => this.getPlayerTimerState(id)).filter(snapshot => snapshot !== null)
   }
 
   /**
@@ -117,17 +108,15 @@ export class LocalTimerCalculator {
   /**
    * 计算实时Timer状态
    */
-  private calculateRealTimeState(snapshot: TimerSnapshot): TimerSnapshot {
-    const now = Date.now()
-    const elapsed = (now - snapshot.timestamp) / 1000 // 转换为秒
+  private calculateRealTimeState(snapshot: TimerSnapshot, receivedAt: number): TimerSnapshot {
+    const elapsed = Math.max(0, performance.now() - receivedAt) / 1000
 
     // 如果Timer不在运行状态，或者有活跃动画，不推进时间
-    if (snapshot.state !== TimerState.Running || snapshot.hasActiveAnimations) {
-      return {
-        ...snapshot,
-        timestamp: now, // 更新时间戳
-      }
-    }
+    if (
+      snapshot.state !== TimerState.Running ||
+      (snapshot.config.animationPauseEnabled && snapshot.hasActiveAnimations)
+    )
+      return { ...snapshot }
 
     // 计算剩余时间
     let remainingTurnTime = snapshot.remainingTurnTime
@@ -143,7 +132,6 @@ export class LocalTimerCalculator {
 
     return {
       ...snapshot,
-      timestamp: now,
       remainingTurnTime,
       remainingTotalTime,
     }
@@ -201,7 +189,7 @@ export class LocalTimerCalculator {
    */
   public hasActiveTimers(): boolean {
     return Array.from(this.snapshots.values()).some(
-      snapshot => snapshot.config && snapshot.config.enabled && snapshot.state === TimerState.Running,
+      ({ snapshot }) => snapshot.config && snapshot.config.enabled && snapshot.state === TimerState.Running,
     )
   }
 

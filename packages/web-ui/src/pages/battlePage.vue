@@ -103,14 +103,21 @@ const {
   spriteTransition,
 } = stage.media
 const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode, () => props.skipKnockout?.() ?? false)
-const { opponentDisconnected, selfDisconnected, reconnecting, disconnectGraceTime, setupDisconnectHandlers } =
-  useBattleConnection({
-    spectator: isSpectatorMode,
-    replay: isReplayMode,
-    controller: () => stage.controller,
-    disconnect: stage.disconnect,
-    restore: stage.restorePetContainers,
-  })
+const {
+  opponentDisconnected,
+  selfDisconnected,
+  reconnecting,
+  disconnectGraceTime,
+  setupDisconnectHandlers,
+  synchronizationFailed,
+  retrySynchronization,
+} = useBattleConnection({
+  spectator: isSpectatorMode,
+  replay: isReplayMode,
+  controller: () => stage.controller,
+  disconnect: stage.disconnect,
+  restore: stage.restorePetContainers,
+})
 
 // 等待对手响应状态 - 使用store中的waitingForResponse
 const isWaitingForOpponent = computed(() => store.waitingForResponse)
@@ -429,7 +436,11 @@ const navigateToHome = async () => {
             </BattleStatus>
           </div>
           <div v-if="selfDisconnected" class="battle-notice battle-notice--error" role="status">
-            {{ reconnecting ? '连接中断，正在重连…' : '连接已断开，请检查网络连接' }}
+            <template v-if="synchronizationFailed">
+              对战同步失败
+              <button type="button" class="battle-control" @click="retrySynchronization">重试同步</button>
+            </template>
+            <template v-else>{{ reconnecting ? '正在恢复对战…' : '连接已断开，请检查网络连接' }}</template>
           </div>
           <div v-else-if="opponentDisconnected" class="battle-notice battle-notice--warning" role="status">
             对手已掉线，等待重连 {{ disconnectGraceTime > 0 ? `· ${disconnectGraceTime} 秒` : '' }}

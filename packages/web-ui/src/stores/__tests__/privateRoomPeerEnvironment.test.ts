@@ -1,7 +1,9 @@
-import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { PROTOCOL_VERSION, type ServerEnvironmentDescriptor } from '@arcadia-eternity/protocol'
+import { DEFAULT_TIMER_CONFIG } from '@arcadia-eternity/const'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
+import { roomFixture } from './fixtures/rooms'
 
 const mocks = vi.hoisted(() => ({
   prepare: vi.fn(),
@@ -12,9 +14,11 @@ const mocks = vi.hoisted(() => ({
     playerId: 'host',
     serverUrl: 'https://peer.test',
     currentState: { matchmaking: 'idle' },
-    _instance: {},
+    _instance: { finishPrivateRoomBattle: vi.fn() },
     on: vi.fn(),
     getCurrentPrivateRoom: vi.fn(),
+    getPrivateRoomInfo: vi.fn(),
+    sendPrivateRoomPeerSignal: vi.fn(),
     toggleRoomReady: vi.fn(),
     startRoomBattle: vi.fn(),
   },
@@ -26,11 +30,10 @@ vi.mock('@/stores/battleClient', () => ({ useBattleClientStore: () => reactive(m
 vi.mock('@/stores/auth', () => ({
   useAuthStore: () => ({ serverGeneration: 0, serverInfo: { serverId: 'a', bootId: 'b' } }),
 }))
-vi.mock('@/stores/battle', () => ({ useBattleStore: () => ({}) }))
 vi.mock('@/stores/player', () => ({ usePlayerStore: () => ({ player: { name: 'Host' } }) }))
 vi.mock('@/stores/petStorage', () => ({ usePetStorageStore: () => ({ getCurrentTeam: () => [{ id: 'pet' }] }) }))
 vi.mock('@/stores/gameData', () => ({
-  useGameDataStore: () => ({ applyServerEnvironment: mocks.apply, clearServerEnvironment: vi.fn() }),
+  useGameDataStore: () => ({ loaded: true, applyServerEnvironment: mocks.apply, clearServerEnvironment: vi.fn() }),
 }))
 vi.mock('@/stores/serverState', () => ({ useServerStateStore: () => ({ updateServerState: vi.fn() }) }))
 vi.mock('@/services/serverEnvironment', () => ({
@@ -40,22 +43,23 @@ vi.mock('@/services/serverEnvironment', () => ({
 vi.mock('@/services/peerEnvironment', () => ({ preparePeerEnvironment: mocks.prepare }))
 
 import { usePrivateRoomStore } from '../privateRoom'
+import { useBattleStore } from '../battle'
 
 const descriptor = {
   id: 'a'.repeat(64),
   protocolVersion: PROTOCOL_VERSION,
   resourceRevision: 'b'.repeat(64),
   peerRevision: 'captured-effects',
-  executionPolicy: 'peer' as const,
+  executionPolicy: 'peer',
   resources: [],
   packages: [],
   runtime: {
-    kind: 'native-v4' as const,
+    kind: 'native-v4',
     contentRevision: 'fixed-content',
     coreBuildId: 'core',
     registryBuildId: 'registry',
   },
-}
+} satisfies ServerEnvironmentDescriptor
 const environment = { revision: descriptor.peerRevision, data: { species: [], skills: [], marks: [] }, modules: [] }
 const prepared = () => ({
   content: mocks.content,
@@ -73,18 +77,86 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.prepare.mockReset().mockResolvedValue(prepared())
   reactive(mocks.client).serverUrl = 'https://peer.test'
+  reactive(mocks.client).playerId = 'host'
   setActivePinia(createPinia())
   store = usePrivateRoomStore()
   store.selectedTeam = [{ id: 'pet' }] as typeof store.selectedTeam
-  store.currentRoom = {
+  store.currentRoom = roomFixture({
     config: { roomCode: 'ABC123', battleMode: 'p2p', hostPlayerId: 'host' },
     environment: descriptor,
     status: 'waiting',
     players: [{ playerId: 'host', isReady: false }],
     spectators: [],
-  } as unknown as NonNullable<typeof store.currentRoom>
+  })
 })
 afterEach(() => store.cleanup())
+
+it('restores a Relay guest and carries each decision window through Vue, including copied doubles inputs', async () => {
+  reactive(mocks.client).playerId = 'peer'
+  const battle = useBattleStore()
+  const room = roomFixture({
+    config: { battleMode: 'p2p', p2pTransport: 'relay' },
+    environment: descriptor,
+    status: 'started',
+    battleRoomId: 'round-a',
+    players: [{ playerId: 'host' }, { playerId: 'peer', sessionId: 'peer-session' }],
+  })
+  store.currentRoom = room
+  mocks.client.getPrivateRoomInfo.mockResolvedValue(room)
+  const receive = mocks.client.on.mock.calls.find(([name]) => name === 'privateRoomPeerSignal')![1]
+  const offer = (type: string, payload: object) =>
+    receive({
+      battleRoomId: room.battleRoomId,
+      roomCode: room.config.roomCode,
+      signal: { transport: 'relay', kind: 'custom', payload: { type, payload: { viewerId: 'peer', ...payload } } },
+    })
+  const submissions: unknown[] = []
+  const first = { player: 'peer', type: 'do-nothing', actor: 'first' }
+  const second = { ...first, actor: 'second' }
+  mocks.client.sendPrivateRoomPeerSignal.mockImplementation(async ({ signal }) => {
+    if (signal.payload.type === 'p2p-battle-sync-request') {
+      offer('p2p-battle-init', {
+        battleState: { status: 'On', currentTurn: 3, players: [], sequenceId: 18 },
+        availableSelections: [first],
+        window: 'turn-3',
+        timer: { config: DEFAULT_TIMER_CONFIG, states: [] },
+      })
+    }
+    if (signal.payload.type === 'p2p-battle-submit-action') submissions.push(structuredClone(signal.payload.payload))
+  })
+  try {
+    await store.resumeActiveBattle()
+    expect(battle.lastProcessedSequenceId).toBe(18)
+    expect(mocks.client._instance.finishPrivateRoomBattle).not.toHaveBeenCalled()
+    const previous = battle.availableActions[0]
+    await battle.sendplayerSelection(previous)
+    offer('p2p-battle-selection-update', { availableSelections: [second], window: 'turn-3' })
+    await vi.waitFor(() => expect(battle.availableActions).toEqual([second]))
+    await battle.sendplayerSelection({ ...battle.availableActions[0] })
+    expect(submissions).toEqual([
+      { selection: first, expectedWindow: 'turn-3' },
+      { selection: second, expectedWindow: 'turn-3' },
+    ])
+
+    offer('p2p-battle-timer-event', { eventType: 'timerTimeout', data: { player: 'peer', type: 'turn' } })
+    offer('p2p-battle-selection-update', { availableSelections: [{ ...first }], window: 'turn-4' })
+    await vi.waitFor(() => expect(battle.availableActions).toEqual([first]))
+    await battle.sendplayerSelection(previous)
+    expect(battle.errorMessage).toBe('Stale battle decision')
+    expect(submissions).toHaveLength(2)
+    await battle.sendplayerSelection(battle.availableActions[0])
+    expect(submissions.at(-1)).toEqual({ selection: first, expectedWindow: 'turn-4' })
+
+    // A host without the optional window can still offer actions.
+    const surrender = { player: 'peer', type: 'surrender' }
+    offer('p2p-battle-selection-update', { availableSelections: [surrender] })
+    await vi.waitFor(() => expect(battle.availableActions).toEqual([surrender]))
+    await battle.sendplayerSelection(battle.availableActions[0])
+    expect(submissions.at(-1)).toEqual({ selection: surrender })
+  } finally {
+    await battle.resetBattleWithoutSurrender()
+  }
+})
 
 it('does not acknowledge ready until exact peer materials are acquired', async () => {
   let resolve!: (value: ReturnType<typeof prepared>) => void
