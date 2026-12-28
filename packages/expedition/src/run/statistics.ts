@@ -3,8 +3,7 @@ import { count, id } from '../profile/eggs'
 import type { BattleEvidence } from './evidence'
 import type { Run, Encounter } from './state'
 
-function statisticsSchema(audit: boolean) {
-  const object = audit ? z.strictObject : z.object
+function statisticsSchema(object: typeof z.object | typeof z.looseObject | typeof z.strictObject) {
   const fighter = object({
     species: id,
     battles: count,
@@ -36,8 +35,9 @@ function statisticsSchema(audit: boolean) {
     lostTo: id.optional(),
   })
 }
-export const statistics = statisticsSchema(false)
-export const auditStatistics = statisticsSchema(true)
+export const statistics = statisticsSchema(z.looseObject)
+export const writtenStatistics = statisticsSchema(z.object)
+export const auditStatistics = statisticsSchema(z.strictObject)
 
 export function battleStatistics(
   run: Run,

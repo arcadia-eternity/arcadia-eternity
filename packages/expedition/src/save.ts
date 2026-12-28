@@ -16,6 +16,8 @@ import {
   standardLength,
   campaignSchema,
   runSchema,
+  writtenRunSchema,
+  writtenCampaignSchema,
   auditRunSchema,
   auditCampaignSchema,
   type Campaign,
@@ -25,30 +27,33 @@ import {
 import { departureCost } from './profile/progression'
 import { initialFamilies } from './standard/departure'
 
-const owner = z.object({ platform: z.enum(['lamp', 'toy']), account: id })
+const owner = z.looseObject({ platform: z.enum(['lamp', 'toy']), account: id })
 export type Owner = z.infer<typeof owner>
 export const expeditionSaveLimit = 3
 // IndexedDB can retain retired fields even when their value is undefined.
-// Read the fields we use and reserve unknown-key errors for the developer audit.
-const savedRun = z.object({ run: runSchema })
-const checkpoint = z.object({
+// Retain them until the player saves. Only developer audits reject them.
+const savedRun = z.looseObject({ run: runSchema })
+function parkedSlots<T extends z.ZodType>(slot: T) {
+  return z.array(slot).min(1).max(expeditionSaveLimit).optional()
+}
+const checkpoint = z.looseObject({
   format: z.literal('arcadia.expedition'),
   version: z.literal(1),
   owner,
   revision: id,
   sequence: count,
   campaign: campaignSchema,
-  parked: z.array(savedRun).min(1).max(expeditionSaveLimit).optional(),
+  parked: parkedSlots(savedRun),
 })
-const auditCheckpoint = z.strictObject({
-  ...checkpoint.shape,
+const writtenCheckpoint = checkpoint.strip().extend({
+  owner: owner.strip(),
+  campaign: writtenCampaignSchema,
+  parked: parkedSlots(z.object({ run: writtenRunSchema })),
+})
+const auditCheckpoint = checkpoint.strict().extend({
   owner: owner.strict(),
   campaign: auditCampaignSchema,
-  parked: z
-    .array(z.strictObject({ run: auditRunSchema }))
-    .min(1)
-    .max(expeditionSaveLimit)
-    .optional(),
+  parked: parkedSlots(z.strictObject({ run: auditRunSchema })),
 })
 export type Checkpoint = z.infer<typeof checkpoint>
 function validateMember(content: ExpeditionContent, m: Member, profile: Campaign['profile']) {
@@ -285,6 +290,12 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   }
 }
 
+export function checkpointForWrite(save: Checkpoint): Checkpoint {
+  const next = writtenCheckpoint.parse(save)
+  checkSlots(next)
+  return next
+}
+
 export function checkpointFor(
   content: ExpeditionContent,
   owner: Owner,
@@ -293,7 +304,7 @@ export function checkpointFor(
   parked?: Checkpoint['parked'],
 ): Checkpoint {
   // Writing a checkpoint does not replay choices or recompute what the player earned.
-  const save = checkpoint.parse({
+  return checkpointForWrite({
     format: 'arcadia.expedition',
     version: 1,
     owner,
@@ -302,8 +313,6 @@ export function checkpointFor(
     campaign,
     ...(parked?.length ? { parked } : {}),
   })
-  checkSlots(save)
-  return save
 }
 
 // One conditional write covers the run, any pending decision and collection grants.
@@ -394,11 +403,7 @@ const legacyCheckpoint = checkpoint.extend({
     profile: z.looseObject({ eggs: z.array(egg), history: z.array(z.unknown()).default([]) }),
     run: z.unknown().nullable(),
   }),
-  parked: z
-    .array(savedRun.extend({ run: z.unknown() }))
-    .min(1)
-    .max(expeditionSaveLimit)
-    .optional(),
+  parked: parkedSlots(savedRun.extend({ run: z.unknown() })),
 })
 type MigrationLoss = 'runs' | 'history'
 export function readCheckpoint(
@@ -413,7 +418,7 @@ export function readCheckpoint(
     return { save: fillLegacyGenders(content, restore(content, scope, input)), losses: [] }
 
   const old = legacyCheckpoint.parse(input)
-  const { profile, attempts, run } = old.campaign
+  const { profile, run } = old.campaign
   // Keep the promised family and never extend incubation when a targeted egg changes tier.
   for (const egg of profile.eggs) {
     if ((egg.source !== 'candy' && egg.source !== 'trainer') || !egg.target) continue
@@ -428,7 +433,7 @@ export function readCheckpoint(
   const readProfile = (history: unknown[]) =>
     restore(content, scope, {
       ...base,
-      campaign: { profile: { ...profile, history }, attempts, run: null },
+      campaign: { ...old.campaign, profile: { ...profile, history }, run: null },
     }).campaign
   let campaign: Campaign
   try {
@@ -462,8 +467,9 @@ export function readCheckpoint(
   const active = run === null ? null : retain(run)
   const parked = (old.parked ?? []).flatMap(slot => {
     const valid = retain(slot.run)
-    return valid ? [{ run: valid }] : []
+    return valid ? [{ ...slot, run: valid }] : []
   })
-  const save = checkpointFor(content, scope, old.sequence, { ...campaign, run: active }, parked)
+  const save = { ...base, campaign: { ...campaign, run: active }, parked: parked.length ? parked : undefined }
+  checkSlots(save)
   return { save: fillLegacyGenders(content, save), losses: [...losses] }
 }

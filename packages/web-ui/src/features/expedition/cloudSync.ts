@@ -1,7 +1,7 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
 import { mergeToy } from './toyMerge'
-import { decode, inspectSlot, type CloudSlot } from './cloud'
+import { cloudCheckpoint, decode, inspectSlot, type CloudSlot } from './cloud'
 
 function syncKey(store: SaveStore) {
   return ['arcadia', 'expedition', 'sync', store.owner.platform, sha256Hex(store.owner.account)].join('.')
@@ -64,8 +64,10 @@ export async function inspectSync(
       return store.owner.platform === 'toy' ? 'upload' : 'unbound'
     }
     if (current.losses.length) return 'conflict'
-    const cloudState = (cp: Checkpoint) =>
-      JSON.stringify([{ ...cp.campaign, profile: { ...cp.campaign.profile, history: [] } }, cp.parked])
+    const cloudState = (cp: Checkpoint) => {
+      const { campaign, parked } = cloudCheckpoint(cp)
+      return JSON.stringify([campaign, parked])
+    }
     if (!base) {
       if (local.sequence === 0 && !local.campaign.attempts && !local.campaign.profile.serial) return 'download'
       return cloudState(local) === cloudState(remote) ? 'equal' : 'conflict'

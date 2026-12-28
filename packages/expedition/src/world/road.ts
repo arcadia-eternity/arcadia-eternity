@@ -12,7 +12,15 @@ import { id } from '../profile/eggs'
 import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { depart, identity, type Starter } from '../run/party'
 import { enterBattle } from '../run/battle'
-import { fusionSetup, moveMember, runSchema, type Run, type Journey, type Campaign, type Encounter } from '../run/state'
+import {
+  fusionSetup,
+  moveMember,
+  writtenRunSchema,
+  type Run,
+  type Journey,
+  type Campaign,
+  type Encounter,
+} from '../run/state'
 import { breaks, type World } from './registry'
 import { chapterFor, routeExits, schedule, forecast, clue, seahorseJourney } from './schedule'
 import { equipMemberMove, slots } from './slots'
@@ -266,7 +274,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     content.revision,
     c.run.serial,
     'road',
-    JSON.stringify(runSchema.parse(c.run)),
+    JSON.stringify(writtenRunSchema.parse(c.run)),
     ...(forcedEvent ? [forcedEvent] : []),
   )
   const actions = openActionWindow(

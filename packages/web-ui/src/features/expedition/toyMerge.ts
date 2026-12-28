@@ -1,5 +1,11 @@
 import { diff } from 'jsondiffpatch'
-import { checkpointFor, expeditionSlots, type Checkpoint, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import {
+  checkpointFor,
+  checkpointForWrite,
+  expeditionSlots,
+  type Checkpoint,
+  type ExpeditionContent,
+} from '@arcadia-eternity/expedition'
 
 function union<T>(base: T[] = [], left: T[] = [], right: T[] = []) {
   const key = (v: T) => JSON.stringify(v)
@@ -27,7 +33,9 @@ export function mergeToy(content: ExpeditionContent, base: Checkpoint, local: Ch
     )
   )
     return
-  const [original, left, right] = [base, local, remote].map(split)
+  // Retired fields do not count as progress made on another device.
+  const saves = [base, local, remote].map(checkpointForWrite)
+  const [original, left, right] = saves.map(split)
   const localChanged = diff(original.shared, left.shared)
   if (localChanged && diff(original.shared, right.shared)) return
   const shared = localChanged ? left.shared : right.shared
@@ -42,7 +50,7 @@ export function mergeToy(content: ExpeditionContent, base: Checkpoint, local: Ch
   }
 
   // Selecting a parked run is device-local. Treat each run as a unit, including deletion vs. modification.
-  const [before, a, b] = [base, local, remote].map(save => new Map(expeditionSlots(save).map(s => [s.run.serial, s])))
+  const [before, a, b] = saves.map(save => new Map(expeditionSlots(save).map(s => [s.run.serial, s])))
   const merged = new Map(a)
   for (const id of new Set([...before.keys(), ...a.keys(), ...b.keys()])) {
     const old = before.get(id),

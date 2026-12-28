@@ -31,6 +31,8 @@ export const member = z.looseObject({
   hp: z.number(),
 })
 export const team = z.array(member).min(1)
+export const writtenMember = member.strip()
+export const writtenTeam = z.array(writtenMember).min(1)
 
 const unique = (ids: string[]) => new Set(ids).size === ids.length
 const moveHistory = z.array(id).refine(unique).optional()

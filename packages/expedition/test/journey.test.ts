@@ -893,14 +893,19 @@ it('opens all three Toy runs when IndexedDB retained obsolete battle fields', ()
     battle: undefined,
     run: { ...run, phase: { ...run.phase, extra: true }, capsules: { ...run.capsules, extra: 1 } },
   }))
-  const stored = structuredClone({ ...current, parked })
+  const stored = structuredClone({ ...current, extra: true, parked })
   expect(() => restore(content, owner, stored, 'audit')).toThrow(/unrecognized_keys/)
-  expect(readCheckpoint(content, owner, stored)).toEqual({ save: current, losses: [] })
-  const migrated = readCheckpoint(content, owner, { ...stored, revision: 'previous', battle: undefined })
-  expect(migrated).toEqual({ save: current, losses: [] })
-  const resumed = selectExpedition(migrated.save, first.run.serial)
-  const saved = checkpointFor(content, owner, 6, resumed.campaign, resumed.parked)
-  expect(expeditionSlots(saved)).toEqual(expeditionSlots(current))
+  for (const revision of [stored.revision, 'previous']) {
+    const { save, losses } = readCheckpoint(content, owner, { ...stored, revision })
+    expect(losses).toEqual([])
+    expect(save).toHaveProperty('extra', true)
+    expect(save.parked![0]).toHaveProperty('battle')
+    expect(save.parked![0].run.phase).toHaveProperty('extra', true)
+    expect(save.parked![0].run.capsules).toEqual(first.run.capsules)
+    const resumed = selectExpedition(save, first.run.serial)
+    const saved = checkpointFor(content, owner, 6, resumed.campaign, resumed.parked)
+    expect(expeditionSlots(saved)).toStrictEqual(expeditionSlots(current))
+  }
 })
 
 it('keeps exploration checkpoints separate while sharing profile and history', () => {
