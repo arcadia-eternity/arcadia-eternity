@@ -466,7 +466,14 @@
     <div v-if="profileStatus === 'blocked' && $route.name !== 'Profile'" role="alert" class="p-4 bg-amber-50">
       {{ profileFailure }} <router-link to="/profile">查看个人资料</router-link>
     </div>
-    <div v-if="updateReady && $route.name !== 'Battle'" class="fixed bottom-4 right-4 z-50">
+    <div
+      v-if="
+        updateReady &&
+        $route.name !== 'Battle' &&
+        !(battleClientStore.clientUpdateRequired && ($route.name === 'Lobby' || $route.name === 'Servers'))
+      "
+      class="fixed bottom-4 right-4 z-50"
+    >
       <el-button type="primary" @click="applyUpdate">新版本可用，刷新更新</el-button>
     </div>
     <OfflineResources v-if="isStaticMode && $route.name !== 'Management'" />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ClientUpdateButton from './ClientUpdateButton.vue'
 import { computed } from 'vue'
 import { canSelectBackend } from '@/bootstrap/deployment'
 import { isOfficialServer } from '@/services/connectionPresentation'
@@ -83,9 +84,10 @@ const status = computed(() => {
     <div
       v-if="client.connectionError && !client.isConnected && !rooms.isSwitchingServer"
       role="alert"
-      class="mt-2 break-words text-sm text-red-700"
+      class="mt-2 flex flex-wrap items-center gap-2 break-words text-sm text-red-700"
     >
       {{ client.connectionError }}
+      <ClientUpdateButton v-if="client.clientUpdateRequired" />
     </div>
   </div>
 </template>

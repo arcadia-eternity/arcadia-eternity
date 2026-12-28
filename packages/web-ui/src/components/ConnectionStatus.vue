@@ -21,6 +21,7 @@
         <p v-if="error || battleClientStore.connectionError" role="alert" class="text-sm text-red-600">
           {{ error || battleClientStore.connectionError }}
         </p>
+        <ClientUpdateButton v-if="battleClientStore.clientUpdateRequired && $route.name !== 'Battle'" />
         <p v-if="battleClientStore.isConnected" class="text-sm">
           在线玩家：{{ serverStateStore.serverState.onlinePlayers }} · 房间：{{ serverStateStore.serverState.rooms }}
         </p>
@@ -44,6 +45,7 @@
 </template>
 
 <script setup lang="ts">
+import ClientUpdateButton from '@/features/servers/ClientUpdateButton.vue'
 import { computed, ref } from 'vue'
 import { canSelectBackend } from '@/bootstrap/deployment'
 import { useBattleClientStore } from '@/stores/battleClient'

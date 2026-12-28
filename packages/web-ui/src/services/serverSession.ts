@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { assertServerProtocol } from './serverProtocol'
 import type {
   AccountChallengeResponse,
   AccountIdentity,
@@ -278,7 +278,7 @@ export class ServerSessionClient {
   private async fetchInfo(epoch: number): Promise<ServerInfo> {
     const info = await this.call<ServerInfo>('/server-info')
     this.assertCurrent(epoch)
-    if (info.protocolVersion !== PROTOCOL_VERSION) throw new Error('服务器协议版本不兼容')
+    assertServerProtocol(info.protocolVersion)
     return info
   }
 

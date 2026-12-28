@@ -7,6 +7,7 @@ import {
 } from '@arcadia-eternity/protocol'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { LRUCache } from 'lru-cache'
+import { assertServerProtocol } from './serverProtocol'
 import { SharedReads } from './sharedRead'
 import { registerMediaEnvironment } from './mediaRegistry'
 import { METADATA_MAX_BYTES, publicHttpUrl, readResourceBytes } from './resourceTransport'
@@ -108,8 +109,8 @@ export async function listServerEnvironments(
         request,
         controller,
       )
-      if (!catalog || catalog.protocolVersion !== PROTOCOL_VERSION || !Array.isArray(catalog.environments))
-        throw new Error('服务器环境协议不兼容')
+      assertServerProtocol(catalog?.protocolVersion, '服务器环境协议不兼容')
+      if (!Array.isArray(catalog.environments)) throw new Error('服务器环境协议不兼容')
       if (catalog.environments.length > 256) throw new Error('服务器环境数量超过限制')
       for (const item of catalog.environments) validateListing(item)
       if (new Set(catalog.environments.map(item => item.id)).size !== catalog.environments.length)
