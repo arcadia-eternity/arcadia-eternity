@@ -2,15 +2,6 @@ name: Build and Push Docker Image
 
 on:
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Environment to build for'
-        required: false
-        default: 'development'
-        type: choice
-        options:
-          - development
-          - production
 
 env:
   REGISTRY: ghcr.io
@@ -42,12 +33,10 @@ jobs:
         uses: docker/metadata-action@v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
           tags: |
-            type=ref,event=branch
-            type=sha,prefix={{branch}}-
-            type=raw,value=main,enable={{is_default_branch}}
+            type=sha,prefix=dev-,format=long
             type=raw,value=dev,enable={{is_default_branch}}
-            type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push Docker image
         id: build
@@ -61,5 +50,5 @@ jobs:
           labels: |
             ${{ steps.meta.outputs.labels }}
           build-args: |
-            NODE_ENV=${{ inputs.environment || 'development' }}
-            BUILD_ENV=${{ inputs.environment || 'development' }}
+            GITHUB_SHA=${{ github.sha }}
+            COMMIT_HASH=${{ github.sha }}

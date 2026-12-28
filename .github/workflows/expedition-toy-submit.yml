@@ -182,3 +182,7 @@ jobs:
           else
             echo "::warning::Toy $TOY_ID 提审命令已成功，未能确认本次审核状态，请在后台核对，避免重复提审。"
           fi
+      - name: Explain recovery after a failed automatic review
+        if: failure() && inputs.artifact_id != ''
+        run: |
+          echo '自动提审失败，请先核对 Toy 后台，勿重复提审。确认需补提后，在 main 用原标签新建 Expedition Toy Preview，关闭 auto_submit。等整次运行成功，核对新预览及 ZIP、封面、图标的摘要，再手动提交审核，只填写新预览的 preview_run_id。' >> "$GITHUB_STEP_SUMMARY"

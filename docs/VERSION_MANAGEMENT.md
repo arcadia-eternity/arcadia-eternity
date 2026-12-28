@@ -72,7 +72,15 @@ pnpm release:channel stable --set training-120=7.4.1
 
 客户端和生产镜像打包时，官方包的数据、效果和依赖来自清单指定的内容标签。基础包的 Rolldown 配置、TypeScript 配置和编译器命令跟随客户端提交，避免旧内容引用已经迁移的工作区工具。
 
-如果已发布客户端标签后才修复打包流程，在包含修复的 `main` 运行 “Release Desktop App”，填写原版本和原客户端标签。生产镜像在同一分支运行 “Build Production Docker Image”，填写不带 `v` 的原版本并勾选 `rebuild_release`。两者都从原标签读取客户端源码，用工作流所在提交的脚本准备内容。镜像构建成功后会自动触发官服部署。勾选 `stage_only` 时只构建候选镜像。
+如果已发布客户端标签后才修复打包流程，在包含修复的 `main` 运行 “Release Desktop App”，填写原版本和原客户端标签。生产镜像在同一分支运行 “Build Production Docker Image”，填写不带 `v` 的原版本并勾选 `rebuild_release`。两者都从原标签读取客户端源码，用工作流所在提交的脚本准备内容。
+
+### Docker 镜像
+
+手动构建生产镜像默认勾选 `stage_only`，只推送 `candidate-<完整提交号>`。版本留空时使用源码包版本。要请求部署，取消勾选并选择对应的客户端标签，或按上文重建原标签。正式构建会核对包版本及标签指向的提交。
+
+自动部署前会比对客户端标签和 `production` 的文件树。官服健康检查通过且目标仍匹配后，才将该摘要标为 `vX.Y.Z`、`production` 和 `latest`。旧构建迟到时保留候选镜像。手动回退见[官服说明](../ops/production/README.md)。
+
+开发构建只发布 `dev-<完整提交号>`，默认分支另更新 `dev`。自托管服务如需跟随开发版，请使用 `dev`。原先的 `main` 和分支名标签不再更新，`latest` 只跟随正式部署。
 
 ### Cloudflare R2 桌面发行
 

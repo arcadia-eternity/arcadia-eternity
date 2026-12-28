@@ -56,11 +56,19 @@ test('pins the exact successful upload of the current attempt, including a reuse
 test('release jobs can build a tag older than the workflow head, but only for the requested immutable source', () => {
   const { find, artifact, step } = preview({ head: 'main', release: tag, source: 'b'.repeat(40) })
   assert.equal(find().run, 15)
+  assert.equal(find({ runId: '15', tag: '' }).artifact, '358')
   step.name = 'Create preview from artifact 358 · data-pack-base-v1.0.0'
   assert.throws(() => find(), /找不到/)
   step.name = 'Create preview from artifact 358 · ' + tag
   artifact.name = 'expedition-toy-' + sha
   assert.throws(() => find({ runId: '15', tag: '' }), /找不到/)
+})
+test('a successful upload followed by failed review cannot be selected by tag or run ID', () => {
+  const { find, run } = preview({ head: 'main', release: tag })
+  run.conclusion = 'failure'
+  for (const options of [{}, { runId: '15', tag: '' }]) {
+    assert.throws(() => find(options), /找不到.*核对 Toy 后台.*原标签.*关闭 auto_submit.*新运行 ID/)
+  }
 })
 test('explicit runs cannot bypass workflow, ref, repository, artifact and step checks', () => {
   for (const change of [
@@ -70,6 +78,7 @@ test('explicit runs cannot bypass workflow, ref, repository, artifact and step c
     p => (p.run.event = 'pull_request'),
     p => (p.run.head_sha = '0'.repeat(40)),
     p => (p.run.path = '.github/workflows/other.yml'),
+    p => (p.upload.conclusion = 'failure'),
     p => (p.upload.conclusion = 'skipped'),
     p => p.upload.steps.push(p.step),
     p => (p.step.conclusion = 'failure'),
@@ -230,7 +239,7 @@ test('automatic review requires an opted-in first release upload and uses its ex
 })
 
 test('Toy review retries only transient pre-submit failures with an older backend record', t => {
-  const step = workflow('expedition-toy-submit').jobs.submit.steps.at(-1).run
+  const step = workflow('expedition-toy-submit').jobs.submit.steps.find(s => s.run?.includes('--yes')).run
   for (const [error, record, calls, status] of [
     ['upload/part: context deadline exceeded', 'old', 'update mylist update', 0],
     ['upload/init: timeout', 'new', 'update mylist', 4],
@@ -284,4 +293,19 @@ fi
     assert.match(log, error === 'HTTP 403' ? /403/ : /timeout/)
     if (record === 'new') assert.match(log, /published.*42/)
   }
+})
+
+test('automatic review failures explain how to recover without resubmitting the failed run', t => {
+  const step = workflow('expedition-toy-submit').jobs.submit.steps.at(-1)
+  assert.equal(step.if, "failure() && inputs.artifact_id != ''")
+  const dir = mkdtempSync(join(tmpdir(), 'toy-recovery-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const summary = join(dir, 'summary')
+  const result = spawnSync('bash', ['-c', step.run], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: { GITHUB_STEP_SUMMARY: summary },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(readFileSync(summary, 'utf8'), /核对 Toy 后台.*原标签.*关闭 auto_submit.*核对.*摘要.*preview_run_id/)
 })
