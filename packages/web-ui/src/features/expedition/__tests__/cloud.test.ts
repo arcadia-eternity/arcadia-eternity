@@ -459,6 +459,32 @@ it.each([-1, 1])('times a stalled Toy writer locally despite a clock offset of %
   }
 })
 
+it('reclaims abandoned Toy shards after a full local grace period even if the other clock was ahead', async () => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    for (let i = 0; i < 124; i++) host.records['OTHER_' + i] = 'reserved'
+    const generation = (Date.now() + 86_400_000).toString(36).toUpperCase().padStart(9, '0') + 'CAFE0123'
+    const shard = 'ARCADIAEXPEDITION_V2_' + generation + '_0'
+    host.records['ARCADIAEXPEDITION_WRITE_' + generation] = sha256Hex('')
+    host.records[shard] = 'unconfirmed'
+    const slot = await toyCloud(host.sdk, new AbortController().signal)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('另一台设备')
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('云存档空间不足')
+    await vi.advanceTimersByTimeAsync(3_539_999)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('云存档空间不足')
+    expect(host.records[shard]).toBe('unconfirmed')
+    await vi.advanceTimersByTimeAsync(1)
+    await slot.write(null, 'toy1.next')
+    expect(host.records[shard]).toBeUndefined()
+    expect(await slot.read()).toMatchObject({ payload: 'toy1.next' })
+    expect(Object.keys(host.records)).toHaveLength(126)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('does not reuse another Toy account’s observed timeout', async () => {
   vi.useFakeTimers()
   try {

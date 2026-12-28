@@ -84,6 +84,7 @@ const orphanGraceMs = 60 * 60 * 1000
 // announcement to the exact parent so a lost cleanup never blocks its child.
 const writePrefix = 'ARCADIAEXPEDITION_WRITE_'
 const writeKey = /^ARCADIAEXPEDITION_WRITE_([0-9A-Z]{17})$/
+const generationFromKey = new RegExp(`^${chunkPrefix}([0-9A-Z]{17})_\\d+$`)
 const publishWindowMs = 60_000
 const hostTimeoutMs = 12_000
 const observations = new WeakMap<ToyStorage, { account: string; seen: Map<string, number> }>()
@@ -101,13 +102,14 @@ function checkWriters(sdk: ToyStorage, account: string, storage: Record<string, 
   const now = performance.now()
   let busy = false
   for (const [name, value] of Object.entries(storage)) {
-    const generation = writeKey.exec(name)?.[1]
-    if (!generation) continue
-    const id = name + ':' + value
+    const writer = writeKey.test(name)
+    if (!writer && !generationFromKey.test(name)) continue
+    // Chunk keys are immutable. Only retain their names, never player data.
+    const id = writer ? name + ':' + value : name
     const start = (previous?.account === account ? previous.seen.get(id) : undefined) ?? now
     seen.set(id, start)
-    if (now - start >= publishWindowMs) expired.add(generation)
-    else if (name !== own && value === parent) busy = true
+    if (now - start >= (writer ? publishWindowMs : orphanGraceMs)) expired.add(name)
+    else if (writer && name !== own && value === parent) busy = true
   }
   observations.set(sdk, { account, seen })
   if (busy) throw Error('另一台设备正在同步，请稍后重新读取云存档')
@@ -353,15 +355,15 @@ export async function toyCloud(sdk: ToyStorage, signal: AbortSignal): Promise<Cl
         const manifestValue = JSON.stringify(nextManifest)
         if (new TextEncoder().encode(manifestValue).length > maxValueBytes) throw Error('云存档索引过大')
 
-        const generationFromKey = new RegExp(`^${chunkPrefix}([0-9A-Z]{17})_\\d+$`)
         const now = Date.now()
         const staleKeys = Object.keys(current.storage).filter(name => {
           const writer = writeKey.exec(name)?.[1]
-          if (writer) return writer === current.manifest?.generation || expired.has(writer)
+          if (writer) return writer === current.manifest?.generation || expired.has(name)
           const match = generationFromKey.exec(name)
           if (!match || match[1] === current.manifest?.generation) return false
-          if (Object.hasOwn(current.storage, writePrefix + match[1]) && !expired.has(match[1])) return false
-          return now - generationTime(match[1]) > orphanGraceMs
+          const pending = writePrefix + match[1]
+          if (Object.hasOwn(current.storage, pending) && !expired.has(pending)) return false
+          return expired.has(name) || now - generationTime(match[1]) > orphanGraceMs
         })
         if (staleKeys.length) {
           checkRecord(previous, (await readOnce()).record)
