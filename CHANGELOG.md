@@ -1,5 +1,52 @@
 # Changelog
 
+## [7.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.4...arcadia-eternity-v7.16.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **expedition:** add the Sandclaw chicken arena with AI bouts and wagers ([e4cbb88](https://github.com/arcadia-eternity/arcadia-eternity/commit/e4cbb880ef767d87c95caf543e57708e13f2acf6))
+* **expedition:** balance counters and signature combos for eight guardians and Satan ([427b945](https://github.com/arcadia-eternity/arcadia-eternity/commit/427b9454c50b8072fafcdc9bdc816dd51ee6bebb))
+* **expedition:** coordinate doubles combos and tailor event challenge AI ([0c41088](https://github.com/arcadia-eternity/arcadia-eternity/commit/0c410888b1a9df5de56456ce4d1f5001eb4da07c))
+* **expedition:** give SPT bosses level-aware tactics and signature combos ([9b4184a](https://github.com/arcadia-eternity/arcadia-eternity/commit/9b4184ad12bdc4c2f7762fc16963f584ce7c5c5a))
+* **expedition:** let Joseph, Shadow, Claw and Wing weigh counters against combos ([363844c](https://github.com/arcadia-eternity/arcadia-eternity/commit/363844cd3c4a8b9887911918d5b72e91296e4656))
+* **expedition:** let players continue after losing to Ray or Kaiser in sparring ([c454531](https://github.com/arcadia-eternity/arcadia-eternity/commit/c454531e12c6fc57775a82127f54ba68db28276d))
+* **expedition:** save rage for stronger attacks and rework Kaiser's special moves ([ce6ef52](https://github.com/arcadia-eternity/arcadia-eternity/commit/ce6ef52573678c8bef9c34b5cdf2450fe5a6849b))
+* **expedition:** score move synergies and script Ray’s event duels ([bc45418](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc45418c6ceefb1aae42b95648cc2b658179b37b))
+* **expedition:** start with an empty party and offer the last departure lineup ([1a2b6ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/1a2b6ed9ade71e0b3cd4938658402fb56d3f6660))
+* **expedition:** vary shop stock and refresh multi-battle rage potions ([f7c588d](https://github.com/arcadia-eternity/arcadia-eternity/commit/f7c588dcabfeb05a797f8cde520e7d2b1a42dda1))
+* **web-ui:** support custom spectator actions and seamless battle transformations ([6ba63f3](https://github.com/arcadia-eternity/arcadia-eternity/commit/6ba63f3c294e83e8ef83644c6df43f0a299fdf7b))
+* **web:** adapt media preload concurrency and validate Toy archive files ([e1e1019](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1e10197a2d075179bcc2ee89d5bb6c687a50134))
+
+
+### 🐛 Bug Fixes
+
+* **content:** require compatible hosts and SDK for base effects ([1099fe6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1099fe6bd31ab528b59f1c5744c45df4b5057854))
+* **expedition:** align Ray's shout bubble with his face ([297f0e6](https://github.com/arcadia-eternity/arcadia-eternity/commit/297f0e60887abcb3ccacda30947d3d87004c0ceb))
+* **expedition:** allow confirmed repair of damaged cloud save progress ([1e534d5](https://github.com/arcadia-eternity/arcadia-eternity/commit/1e534d5614d3fe065d0c8a1f291b933dd7625da1))
+* **expedition:** highlight scanner readings above collection records ([4b9ab0f](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b9ab0f57dae9678b67cb43e244e682865bcd127))
+* **expedition:** preserve new move choices while spectating arena bouts ([423de5d](https://github.com/arcadia-eternity/arcadia-eternity/commit/423de5db0fa624311b7ab02a59c548654d0b8c64))
+* **expedition:** recognize unchanged saves across cloud progress migrations ([781cf6b](https://github.com/arcadia-eternity/arcadia-eternity/commit/781cf6b46780ae2823bd3f4d37ee7e85f0cee53f))
+* **expedition:** require level 60 to learn any climax move ([29ebae2](https://github.com/arcadia-eternity/arcadia-eternity/commit/29ebae23047c81174e556fa794ec6aa7fa98a28a))
+* **expedition:** shorten the trainee act to three turns and recalibrate arena odds ([d435c55](https://github.com/arcadia-eternity/arcadia-eternity/commit/d435c55c213ed9320e9630ff139afd0729e659cd))
+
+
+### 📚 Documentation
+
+* clarify the track doubles encounter and Kaiyi climax requirement ([858868f](https://github.com/arcadia-eternity/arcadia-eternity/commit/858868f4bf762ca6be3147e1b36ddd8033bc8d90))
+* describe SPT boss tactics and counterplay ([7c101e8](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c101e8043504478f57e7b331d68f8f39c470706))
+* describe the remaining guardians' and Satan's battle tactics ([ec77d41](https://github.com/arcadia-eternity/arcadia-eternity/commit/ec77d414b80b1edf49f41814032779a1644b899a))
+* **expedition:** document modifier timing and retired save fields ([f213d55](https://github.com/arcadia-eternity/arcadia-eternity/commit/f213d553e08bba0cbaf3fbeb4343388571224b9a))
+* explain expedition boss counterplay and signature combos ([6b1ad52](https://github.com/arcadia-eternity/arcadia-eternity/commit/6b1ad5201ca5569977df8da61bb87d701e661fd9))
+* explain expedition cloud sync and recovery rules ([c459d54](https://github.com/arcadia-eternity/arcadia-eternity/commit/c459d54ee4925986e76266acb57f5c7253f02562))
+
+
+### ♻️ Code Refactoring
+
+* **expedition:** share three-way cloud save sync across Lamp and Toy ([706d589](https://github.com/arcadia-eternity/arcadia-eternity/commit/706d5897d54809cc3e30ce181221369252b5cf3b))
+* **expedition:** unify encounter rules for events and bosses ([f4855ba](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4855ba974c911f388ae5c9d3e6293cfa8d5d270))
+* **expedition:** unify persistent modifiers and their lifecycle ([7ed7f5e](https://github.com/arcadia-eternity/arcadia-eternity/commit/7ed7f5e3bde582e5f371ca369b57776594e02bd0))
+
 ## [7.15.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.3...arcadia-eternity-v7.15.4) (2026-12-29)
 
 
