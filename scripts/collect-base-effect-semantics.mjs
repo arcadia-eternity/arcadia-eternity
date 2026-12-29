@@ -1,8 +1,17 @@
 // Produce read-only effect metadata at the same trusted build step as the mark relations.
 export function collectBaseEffectSemantics(
   catalog,
-  { operationsOf, skillParameters, skillMarkRelations, EffectTrigger },
+  { operationsOf, markRelationsOf, skillParameters, skillMarkRelations, EffectTrigger },
 ) {
+  const passiveSources = {}
+  const costs = {}
+  for (const mark of catalog.marks) {
+    if (!mark.tags.includes('ability')) continue
+    const sources = markRelationsOf(mark)
+      .filter(row => row.operation === 'add' && row.target === 'self')
+      .map(row => row.markId)
+    if (sources.length) passiveSources[mark.id] = [...new Set(sources)]
+  }
   const effects = new Map()
   const gates = {}
   const conditions = {}
@@ -32,6 +41,10 @@ export function collectBaseEffectSemantics(
       )
       const params = chances.filter(p => p.effectId === effect.id)
       const relations = skillMarkRelations(skill).filter(r => r.effectId === effect.id)
+      for (const row of relations) {
+        const cost = row.parameters.cost?.[0]?.defaultValue
+        if (typeof cost === 'number') (costs[effect.id] ??= {})[row.markId] = cost
+      }
       // Only simple, uniform gates. Neither alternate branches nor arbitrary
       // random expressions are eligible, even when they expose a numeric tag.
       if (ops.length === 1 && effect.condition) {
@@ -66,5 +79,5 @@ export function collectBaseEffectSemantics(
       if (ops.length) effects.set(effect.id, ops)
     }
   }
-  return { operations: Object.fromEntries(effects), gates, conditions, traits }
+  return { passiveSources, costs, operations: Object.fromEntries(effects), gates, conditions, traits }
 }

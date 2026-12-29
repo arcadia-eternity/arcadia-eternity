@@ -45,6 +45,7 @@ import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import BattleRecovery from './BattleRecovery.vue'
+import ThunderShout from './ThunderShout.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene } from './roadScene'
@@ -236,6 +237,8 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
       )
       if (unlocked) {
         eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
+      } else if (updated.run.visit?.id === 'thunder-rescue' && updated.run.visit.choice === 'lost') {
+        eventNotice.value = '雷伊为全队恢复了全部体力'
       } else if (challenge && updated.run.visit?.choice === 'lost') {
         eventNotice.value = challenge + '挑战未通过'
       } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
@@ -390,6 +393,9 @@ onBeforeUnmount(() => {
     hide-skins
     skip-loading-screen
   >
+    <template #skill-overlay="{ caster, skill, movie }">
+      <ThunderShout :run="departure.run" :caster="caster" :skill="skill" :movie="movie" />
+    </template>
     <template #opponent-badge="{ pet }">
       <span
         v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"

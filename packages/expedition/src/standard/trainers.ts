@@ -89,5 +89,17 @@ export function trainerStop(
   }
 }
 
+export const leaderMoves: Readonly<Record<string, readonly string[]>> = {
+  pet_temiti: ['skill_yuhua', 'skill_eqiming'],
+  pet_fanerni: ['skill_wujinzhiyuan', 'skill_shinengyazhi'],
+  pet_salaier: ['skill_shijianwane', 'skill_xiaomodunxie'],
+}
 const styles = [...trainerRoles, 'wild', 'leader', 'champion'] as const
-export const trainerPolicies = Object.fromEntries(styles.map(style => [tacticsId(style), tactics(style)]))
+// Only the named leader policy follows a scripted opening. Other encounters
+// with the same species use the ordinary effect-based evaluation.
+const leader = tactics('leader', (ctx, skill, user) =>
+  leaderMoves[user.speciesID]?.[ctx.turn - 1] === skill.baseId ? 100 : 0,
+)
+export const trainerPolicies = Object.fromEntries(
+  styles.map(style => [tacticsId(style), style === 'leader' ? leader : tactics(style)]),
+)

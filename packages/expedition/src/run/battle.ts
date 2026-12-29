@@ -1,3 +1,4 @@
+import { thunderEncounter } from '../standard/thunderDuel'
 import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
 import { memberMaxHp } from './member'
@@ -138,6 +139,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const party = pair ? { team: pair } : deployParty(run, content)
   const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
   const enemies = encounter.enemies
+  const duel = thunderEncounter(run, encounter)
   const policy =
     run.themedTrainers || encounter.trainer
       ? tacticsId(
@@ -149,9 +151,17 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   return {
     players: [
       { id: player, name: '远征队', team: team.map(fighter) },
-      { id: opponent, name: run.phase.encounter.id, team: enemies.map(fighter) },
+      {
+        id: opponent,
+        name: run.phase.encounter.id,
+        team: enemies.map(m => {
+          const enemy = fighter(m)
+          if (duel && !enemy.skills.includes(duel.skill)) enemy.skills.push(duel.skill)
+          return enemy
+        }),
+      },
     ],
-    controllers: { [opponent]: policy },
+    controllers: { [opponent]: duel?.policy ?? policy },
     options: {
       ...(content?.index.dualElements && { dualElements: true }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
@@ -159,6 +169,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       timerConfig: { enabled: false },
       opening: {
         players: {
+          ...(duel && { [opponent]: { rage: duel.rage } }),
           [player]: {
             activePet: lead,
             ...(objectives.length && { marks: objectives }),
@@ -177,6 +188,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                   ? []
                   : [
                       ...(party.joined === m ? party.openingMarks.map(baseId => ({ baseId })) : []),
+                      ...(duel && m === enemies[0] ? [duel.mark] : []),
                       ...gemOpening(m),
                       ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
@@ -398,10 +410,12 @@ export function observeBattle(
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
       const { run: carried, captured } = carry(c.run, key, state, winner)
-      if (challengeTeam(c.run) && winner !== identity(key, 'player')) {
+      const fullRecovery = thunderEncounter(c.run, c.run.phase.encounter)?.fullRecovery
+      if ((fullRecovery || challengeTeam(c.run)) && winner !== identity(key, 'player')) {
         // The gate closes, but the scheduled encounter and pre-challenge party are still available.
         const run: Run = {
           ...c.run,
+          team: fullRecovery ? c.run.team.map(member => ({ ...member, hp: 1 })) : c.run.team,
           contract: undefined,
           visit: { wins: c.run.wins, id: c.run.contract!.id, choice: 'lost' },
           phase: { kind: 'road' },
@@ -446,7 +460,7 @@ export function observeBattle(
         facts,
       )
       let next = grow(content, rewarded, facts, e)
-      if (invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
+      if (fullRecovery || invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
       if (
         !captured &&
         content.world &&

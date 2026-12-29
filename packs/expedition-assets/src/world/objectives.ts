@@ -11,6 +11,7 @@ import {
 } from '@arcadia-eternity/battle/engine'
 import { stageDelta } from '@arcadia-eternity/battle/authoring'
 import type { effectId } from '@arcadia-eternity/const'
+import { thunderDuel, thunderEffectId, thunderEffect } from '../standard/thunderDuel'
 import { objectiveSchema } from './objectiveSchema'
 
 export const objectiveMark = 'expedition/commission'
@@ -40,6 +41,12 @@ export function extendObjectives(data: ContentPrototypeData): ContentPrototypeDa
     marks: [
       ...data.marks,
       { id: objectiveMark, scope: 'player', config, effect: [objectiveEffectId] },
+      {
+        id: thunderDuel,
+        scope: 'pet',
+        config: { ...config, stackable: true, maxStacks: 3 },
+        effect: [thunderEffectId],
+      },
       { id: tailwindMark, scope: 'pet', config, effect: [tailwindEffectId] },
     ],
   }
@@ -52,7 +59,8 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
     const effects = new Map(inherited.effects),
       parameters = new Map(inherited.parameters)
     const base = marks.get(objectiveMark)
-    if (!base || effects.has(objectiveEffectId) || effects.has(tailwindEffectId)) throw Error('Invalid mission catalog')
+    if (!base || effects.has(objectiveEffectId) || effects.has(tailwindEffectId) || effects.has(thunderEffectId))
+      throw Error('Invalid mission catalog')
     const params = defineMarkInstanceParams(base, schema, { objective: { effectiveSchema: encoded, operations: [] } })
     parameters.set(objectiveEffectId, params.parameters)
     effects.set(
@@ -92,6 +100,7 @@ export function objectiveEffects(parent: TrustedEffectFactory): TrustedEffectFac
         apply: sdk.targets.ownerPet.apply(sdk.ops.changeStatStage('spe', stageDelta(1))),
       }),
     )
+    effects.set(thunderEffectId, thunderEffect)
     return { effects, parameters }
   }
 }

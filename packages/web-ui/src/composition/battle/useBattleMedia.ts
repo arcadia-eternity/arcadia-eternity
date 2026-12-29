@@ -21,7 +21,12 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
   const currentPlayer = computed(() => store.currentPlayer)
   const opponentPlayer = computed(() => store.opponent)
   const globalMarks = computed(() => store.battleState?.marks ?? [])
-  const spriteTransition = ref<{ side: 'left' | 'right'; caster?: string; nextPresentation?: SpriteAsset } | null>(null)
+  const spriteTransition = ref<{
+    side: 'left' | 'right'
+    caster?: string
+    playingSkill?: { id: string; movie: boolean }
+    nextPresentation?: SpriteAsset
+  } | null>(null)
 
   const backgroundChoice = Math.random()
   const backgroundId = computed(() => {

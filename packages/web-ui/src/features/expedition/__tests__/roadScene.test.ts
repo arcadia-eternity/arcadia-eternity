@@ -1,3 +1,4 @@
+import ThunderShout from '../ThunderShout.vue'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -335,4 +336,21 @@ it.each([
     cast: ['pet_fana', sleeper, partner],
   })
   expect(journeyBackdrop('fire', location)).toBe(place)
+})
+
+it.each(['ray', 'thunder-rescue'])('shows the shout only for the rival thunder finisher in %s', async id => {
+  const run = {
+    wins: 12,
+    contract: { id, stages: [{ at: 12, roster: ['pet_leiyi'] }] },
+    phase: { kind: 'battle', encounter: { enemies: [{ id: 'rival', species: 'pet_leiyi' }] } },
+  } as Run
+  const view = mount(ThunderShout, { props: { run, caster: 'mine', skill: 'skill_leishentianmingshan' } })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ caster: 'rival' })
+  expect(view.get('img').attributes('alt')).toBe('我要秒杀你！')
+  await view.setProps({ skill: 'skill_shanguangji' })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ skill: 'skill_leishentianmingshan', run: { ...run, contract: undefined } })
+  expect(view.find('img').exists()).toBe(false)
+  view.unmount()
 })

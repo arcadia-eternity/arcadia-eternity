@@ -151,6 +151,9 @@ function rayDuel(at: number): Stage {
     detail: '与雷伊切磋',
   }
 }
+function rescueDuel(at: number): Stage {
+  return { ...rayDuel(at), optional: true, acceptDetail: '落败也能继续远征' }
+}
 const thunder: RoadEvent = {
   id: 'thunder-rescue',
   timing: 'legend',
@@ -175,10 +178,7 @@ const thunder: RoadEvent = {
         objective: { kind: 'retreat', turns: 3 },
       },
     ]
-    if (openSlots.length > 1) {
-      const duel = rayDuel(openSlots[1])
-      stages.push({ ...duel, optional: true })
-    }
+    if (openSlots.length > 1) stages.push(rescueDuel(openSlots[1]))
     const escape = accept('escape', '掩护大眼独角撤离', ...stages)
     const options = [escape]
     const next = ctx.openSlots[1]
@@ -191,7 +191,7 @@ const thunder: RoadEvent = {
           objective: undefined,
           detail: '击败两名卫兵',
         },
-        { ...rayDuel(next), optional: true, detail: '雷伊在前方等你。' },
+        { ...rescueDuel(next), detail: '雷伊在前方等你。' },
       )
       options.push(
         page(

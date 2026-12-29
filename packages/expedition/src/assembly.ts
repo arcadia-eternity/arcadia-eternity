@@ -1,3 +1,4 @@
+import { thunderDuel, thunderEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
@@ -16,6 +17,7 @@ import { breaks } from './world/registry'
 import { specialtyItems } from './rewards/counters'
 import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
+import { thunderPolicy } from './standard/thunderDuel'
 import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
 import {
@@ -58,6 +60,7 @@ export const internalPetMarks = Object.freeze([
   ...guardianTraits,
   relicMark,
   tailwindMark,
+  thunderDuel,
   ...trialCounters.markIds,
 ])
 const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
@@ -68,7 +71,11 @@ const layers = [
   captureExtension,
   combatRelics,
   trialCounters,
-  { extend: extendObjectives, effects: objectiveEffects, effectIds: [objectiveEffectId, tailwindEffectId] },
+  {
+    extend: extendObjectives,
+    effects: objectiveEffects,
+    effectIds: [objectiveEffectId, tailwindEffectId, thunderEffectId],
+  },
   {
     extend: extendBosses,
     effects: bossEffects,
@@ -78,9 +85,9 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.6',
+  revision: 'expedition.gems.7',
   actions: captureExtension.actions,
-  policies: { ...bossPolicies, ...trainerPolicies },
+  policies: { ...bossPolicies, ...trainerPolicies, [thunderDuel]: thunderPolicy },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
     layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),

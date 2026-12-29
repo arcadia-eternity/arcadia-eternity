@@ -463,6 +463,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
       assertExecution(execution)
       // Register before playback. Missing hit markers fall back to completion, never an early timer.
+      if (spriteTransition.value) spriteTransition.value.playingSkill = { id: baseSkillId, movie: !useImageEffect }
       const animationWait = useImageEffect
         ? playImageSkill(side, category)
         : waitForSkillAnimation(emitter, side, state, currentPlayer.value?.activePets ? useSkill.data.user : undefined)
@@ -495,6 +496,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       assertExecution(execution)
       if (!playClimaxIntro && !missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
 
+      if (spriteTransition.value) spriteTransition.value.playingSkill = undefined
       const reactions = planSkillReactions(messages, missedEntirely)
       const strikes = planSkillStrikes(messages, useSkill.data.skill)
       const startedAt = performance.now()

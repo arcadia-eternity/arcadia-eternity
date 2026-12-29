@@ -171,7 +171,7 @@ export async function buildBaseEnvironmentArtifact() {
         'export declare const officialSkillPresets: readonly (readonly [string, readonly string[]])[];',
         'export declare const officialEffectIds: readonly string[];',
         "export declare const officialEffectMarkRelations: import('@arcadia-eternity/const').EffectMarkRelations;",
-        'export declare const officialEffectSemantics: Readonly<{ operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',
+        'export declare const officialEffectSemantics: Readonly<{ passiveSources: Readonly<Record<string,readonly string[]>>; costs: Readonly<Record<string,Readonly<Record<string,number>>>>; operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',
         'export declare const createOfficialContentIndex: (data: ContentPrototypeData, revision: string) => ContentIndex;',
         '',
       ].join('\n'),

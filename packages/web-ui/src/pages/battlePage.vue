@@ -602,6 +602,13 @@ const navigateToHome = async () => {
                     @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
                   />
                 </template>
+                <slot
+                  v-if="spriteTransition?.playingSkill"
+                  name="skill-overlay"
+                  :caster="spriteTransition.caster"
+                  :skill="spriteTransition.playingSkill.id"
+                  :movie="spriteTransition.playingSkill.movie"
+                />
                 <!-- Climax特效 - 绝对定位在对应精灵位置 -->
                 <div
                   v-show="climaxEffectSide"
