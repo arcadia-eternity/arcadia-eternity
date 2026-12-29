@@ -108,14 +108,18 @@ const { url: aura } = useMediaImage(
     <PartnerArt v-else-if="cast.length" class="speaker" :species="cast[0]" />
     <div class="dialogue">
       <ExpeditionImage v-if="scene.prop && !framed" class="relic" :asset="scene.prop" alt="" />
-      <div class="dialogue-copy">
+      <div class="dialogue-copy" :class="{ 'seer-window seer-window--metal': fullscreen }">
         <ExpeditionImage v-if="scene.prop && framed" class="relic" :asset="scene.prop" alt="" />
         <h3>{{ title }}</h3>
         <span v-if="speakerName" class="nameplate">{{ speakerName }}</span>
         <p v-if="pages.length" aria-live="polite">{{ pages[line] }}</p>
         <div v-if="pages.length > 1" class="dialogue-nav">
-          <button type="button" :disabled="line === 0" @click="turn(-1)">上一句</button>
-          <button v-if="line < pages.length - 1" type="button" @click="turn(1)">下一句</button>
+          <button class="seer-btn seer-btn--clear" type="button" :disabled="line === 0" @click="turn(-1)">
+            上一句
+          </button>
+          <button v-if="line < pages.length - 1" class="seer-btn seer-btn--reflect" type="button" @click="turn(1)">
+            下一句
+          </button>
         </div>
         <template v-if="showOptionsImmediately || line >= pages.length - 1">
           <slot name="conditions" />
@@ -394,8 +398,12 @@ h3 {
   width: min(100%, 840px);
   margin-inline: auto;
   padding: clamp(12px, 2vw, 24px);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--ink) 92%, transparent);
+  --seer-surface: #040e1a;
+  background: var(--seer-wash), repeating-linear-gradient(transparent 0 10px, #2edfff10 10px 11px), var(--seer-surface);
+}
+.fullscreen h3 {
+  font: 1.38em/1.35 var(--seer-title);
+  text-shadow: 0 2px #06374a;
 }
 .framed:before {
   background: linear-gradient(0deg, var(--ink), transparent 75%), color-mix(in srgb, var(--ink) 18%, transparent);

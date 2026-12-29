@@ -73,7 +73,7 @@ function fill(value: number, max: number) {
       <b class="hp-label">HP</b><b class="rage-label">怒</b>
       <BattleBarNumber class="hp-value" kind="hp" :value="`${pet.currentHp}/${pet.maxHp}`" />
       <BattleBarNumber class="rage-value" kind="rage" :value="`${rage}/${maxRage}`" />
-      <div class="effects">
+      <div class="effects seer-scroll">
         <span v-if="shield" class="shield">盾 {{ shield }}</span>
         <Mark v-for="mark in marks" :key="mark.id" :mark="mark" pet-mark :replay="battle.isReplayMode" />
       </div>
@@ -292,7 +292,7 @@ function fill(value: number, max: number) {
   display: flex;
   max-height: 62px;
   overflow-y: auto;
-  scrollbar-width: thin;
+  align-content: flex-start;
   gap: 4px;
   padding: 1px 0 3px;
   flex-wrap: wrap;
@@ -305,6 +305,9 @@ function fill(value: number, max: number) {
   top: 31px;
   width: 93px;
   max-height: 55px;
+}
+.effects > [data-tooltip-parent] {
+  display: flex;
 }
 .effects :deep(.battle-mark__trigger) {
   width: 26px;

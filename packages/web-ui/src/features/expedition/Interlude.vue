@@ -54,7 +54,7 @@ function changeRoad(next: Journey) {
   <section class="exp-interlude seer-scroll" :inert="busy">
     <div v-if="showRoad" class="road-tools">
       <button class="pause-expedition seer-btn seer-btn--clear" @click="emit('pause')">返回营地</button><GameSettings />
-      <span v-for="effect in effects" :key="effect.id" class="modifier">
+      <span v-for="effect in effects" :key="effect.id" class="modifier seer-inset">
         <ItemIcon :icon="rewardIcon(effect.icon)" />
         <span>
           <strong>{{ modifierTitle(effect) }}</strong>
@@ -109,8 +109,7 @@ function changeRoad(next: Journey) {
   align-items: center;
   gap: 0.4em;
   padding: 0.2em 0.65em 0.2em 0.35em;
-  border-radius: 8px;
-  background: #091c36ed;
+  border-color: #20556a;
   color: var(--battle-gold);
   font-size: 0.9em;
 }
@@ -205,7 +204,8 @@ function changeRoad(next: Journey) {
       overscroll-behavior: auto;
     }
     .interlude-layout :deep(.market) {
-      height: min(70vh, 620px);
+      height: auto;
+      max-height: min(70vh, 620px);
     }
   }
 }
@@ -227,7 +227,8 @@ function changeRoad(next: Journey) {
     overscroll-behavior: auto;
   }
   .interlude-layout :deep(.market) {
-    height: min(70cqh, 620px);
+    height: auto;
+    max-height: min(70cqh, 620px);
   }
 }
 .exp-interlude :deep(.exp-dock > header) {

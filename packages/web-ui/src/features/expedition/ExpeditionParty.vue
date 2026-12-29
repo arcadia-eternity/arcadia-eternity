@@ -101,6 +101,7 @@ function elements(id: string) {
   gap: 0.25rem;
 }
 .party-strip small {
+  column-gap: 0.55em;
   color: #cbfc8d;
   font-variant-numeric: tabular-nums;
 }
@@ -145,7 +146,7 @@ function elements(id: string) {
 .compact .lead-tag {
   position: absolute;
   top: 3px;
-  right: -1px;
+  right: 3px;
   transform: rotate(9deg);
   font: 14px var(--seer-title);
   color: #ffdf31;
@@ -159,6 +160,9 @@ function elements(id: string) {
   position: absolute;
   top: 3px;
   left: 3px;
+}
+.compact .element-icon + .element-icon {
+  top: 23px;
 }
 .compact .party-avatar {
   width: clamp(2rem, 12cqw, 4rem);

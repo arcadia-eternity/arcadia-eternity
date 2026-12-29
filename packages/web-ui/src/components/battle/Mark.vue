@@ -150,6 +150,7 @@ const durationDescription = computed(() =>
   outline-offset: 2px;
 }
 .battle-mark__icon {
+  overflow: hidden;
   width: 100%;
   height: 100%;
 }

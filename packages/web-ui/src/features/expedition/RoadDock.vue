@@ -403,6 +403,7 @@ function dismissBubble(key: string) {
       <div v-if="road.offers.length > 1 && !event" class="route-cards" role="group" aria-label="选择路线">
         <button
           v-for="o in road.offers"
+          class="seer-slot"
           :key="o.key"
           type="button"
           :aria-pressed="offer?.key === o.key"
@@ -423,7 +424,7 @@ function dismissBubble(key: string) {
         <dialog
           v-if="showEvent && event"
           ref="eventDialog"
-          class="event-dialog"
+          class="event-dialog seer-scroll"
           :aria-label="event.title"
           @cancel.prevent="cancelEvent"
         >
@@ -482,12 +483,17 @@ function dismissBubble(key: string) {
               </button>
             </EventEffort>
             <div v-else :key="chipOwner" class="exp-options">
-              <button v-if="chipOwner" class="chip-back" @click="chipOwner = ''">
+              <button v-if="chipOwner" class="chip-back seer-btn seer-btn--clear" @click="chipOwner = ''">
                 <ItemIcon :icon="eventOptionIcon(event.id, { key: 'leave' })" />
                 {{ event.id === 'camp' ? '返回营地选项' : '返回奖品选项' }}
               </button>
               <template v-else>
-                <button v-for="menu in chipMenus" :key="menu.member.id" @click="chipOwner = menu.member.id">
+                <button
+                  class="seer-slot"
+                  v-for="menu in chipMenus"
+                  :key="menu.member.id"
+                  @click="chipOwner = menu.member.id"
+                >
                   <ItemIcon :icon="{ asset: 'items-200207' }" />
                   {{ menu.index + 1 }} · {{ menu.member.name }} Lv.{{ menu.member.level }}
                   <small>选择芯片 · {{ menu.count }}</small>
@@ -496,6 +502,7 @@ function dismissBubble(key: string) {
               <button
                 v-for="option in visibleOptions"
                 :key="option.key"
+                :class="event.id === 'camp' && option.key === 'leave' ? 'seer-btn seer-btn--gold' : 'seer-slot'"
                 :disabled="!road.actions.canExecute(eventAction(option.key))"
                 @click="pickOption(option.key)"
               >
@@ -541,7 +548,8 @@ function dismissBubble(key: string) {
               <small v-if="scan" class="scan">
                 <strong v-if="offer.secondScan">{{ world.name(offer.stop.roster[i]) }}</strong>
                 <span v-for="row in scan" :key="row.stat"
-                  >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑' : '' }}</span
+                  >{{ stats[row.stat] }}
+                  <span :class="{ improved: row.improves }">{{ row.value }}{{ row.improves ? '↑' : '' }}</span></span
                 >
               </small>
             </template>
@@ -675,6 +683,7 @@ function dismissBubble(key: string) {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
 }
 .route-cards button {
+  justify-items: start;
   text-align: left;
   white-space: normal;
 }
@@ -861,15 +870,21 @@ function dismissBubble(key: string) {
   display: inline-block;
   margin: 0 0 0 0.7em;
 }
-.path-choice:has(.paired) .scan > * {
-  margin-inline-end: 0.3em;
-}
 .path-details em strong {
   margin-inline-start: 0.7em;
 }
-.scan > * {
-  display: inline-block;
-  margin-inline-end: 0.5em;
+.scan {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.55em;
+  line-height: 1.5;
+  color: var(--seer-text);
+}
+.scan > span {
+  white-space: nowrap;
+}
+.scan .improved {
+  color: var(--seer-green);
 }
 .path-details {
   min-width: 0;
@@ -933,6 +948,9 @@ svg {
   font-weight: 800;
 }
 .event .exp-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+  align-items: stretch;
   margin-top: 0.65em;
   gap: 8px;
 }
@@ -950,25 +968,34 @@ svg {
     padding: 8px 12px;
   }
 }
-.event button {
-  flex: 1 0 auto;
-  max-width: 100%;
+.event .exp-options button {
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-content: center;
+  column-gap: 0.5em;
+  min-height: 44px;
   white-space: normal;
   padding: 0.5em 0.9em;
   text-align: left;
 }
+.event .item-art {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+}
+.event .exp-options small {
+  grid-column: 2;
+  color: var(--seer-green);
+}
 .event .chip-icon {
-  float: left;
   height: 3em;
   width: 3em;
-  margin-right: 0.5em;
 }
 .event button.chip-back {
   position: sticky;
   top: 0;
   z-index: 1;
   text-align: center;
-  flex-basis: 100%;
+  grid-column: 1/-1;
 }
 .finale {
   display: grid;
@@ -1004,12 +1031,8 @@ svg {
     height: 2.35em;
   }
   .event .exp-options {
-    margin: 0;
-    flex: 1 1 100%;
+    margin-top: 0.5em;
     gap: 6px;
-  }
-  .event button {
-    flex: 1 1 auto;
   }
 }
 @container (width < 480px) {

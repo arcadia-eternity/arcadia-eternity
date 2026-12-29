@@ -53,9 +53,10 @@ const view = useBattleViewStore()
           <BattleTeamStrip v-if="portrait" :team="pets" :alive="allyAlive" :active="allyActive" />
         </button>
         <button
+          v-if="capture"
           class="battle-control dock-capture"
           :aria-pressed="panel === 'capture'"
-          :disabled="!capture || capture.disabled || disabled('capture')"
+          :disabled="capture.disabled || disabled('capture')"
           @click="emit('panel', 'capture')"
         >
           捕捉

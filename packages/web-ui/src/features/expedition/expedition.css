@@ -97,7 +97,7 @@
 .voyage :is(.exp-screen, .exp-dock) strong {
   color: var(--battle-gold);
 }
-.voyage :is(.exp-screen, .exp-dock) small {
+:where(.voyage :is(.exp-screen, .exp-dock)) small {
   color: var(--battle-cyan);
   display: block;
 }

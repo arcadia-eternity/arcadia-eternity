@@ -45,7 +45,7 @@ function apply(active: boolean) {
 <template>
   <ExpeditionSelection :title="options.pair.map(m => m.name).join('与') + ' · 合体'" @close="emit('close')">
     <div class="loadout">
-      <aside class="seer-display seer-scroll">
+      <aside class="seer-display">
         <ExpeditionMemberHeader :member="form" fusion />
         <div class="fusion-stage seer-pedestal">
           <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
@@ -104,16 +104,22 @@ function apply(active: boolean) {
   align-items: start;
 }
 .controls {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 0.65rem;
   flex-wrap: wrap;
   justify-content: flex-end;
 }
+.controls span {
+  flex: 1 1 16rem;
+}
 .controls button {
+  white-space: nowrap;
   min-width: 6rem;
 }
 .fusion-stage {
+  color: #27eaff99;
   position: relative;
   isolation: isolate;
   display: grid;
@@ -138,14 +144,21 @@ function apply(active: boolean) {
 aside {
   position: sticky;
   top: 0;
-  max-height: calc(100dvh - 12rem);
-  overflow: auto;
   grid-column: 2;
   grid-row: 1;
   padding: 1rem;
 }
 h3 {
   margin: 0.7rem 0;
+}
+ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block: 0.4em;
+  color: var(--seer-cyan);
+}
+aside > b {
+  color: var(--seer-gold);
 }
 p,
 li {
@@ -157,7 +170,7 @@ li {
   flex-wrap: wrap;
   color: #8ae2ff;
 }
-section button {
+.loadout .seer-skill {
   width: 100%;
   margin-bottom: 0.5rem;
   display: grid;
@@ -167,15 +180,15 @@ section button {
   text-align: left;
   padding: 0.75rem;
 }
-section button[aria-pressed='true'] {
+.loadout .seer-skill[aria-pressed='true'] {
   border-color: var(--seer-gold);
   box-shadow: inset 0 0 10px #ffc52940;
 }
-section button b {
+.loadout .seer-skill b {
   color: var(--seer-green);
   font: 1.15rem var(--seer-number);
 }
-section button:disabled {
+.loadout .seer-skill:disabled {
   opacity: 0.65;
 }
 @media (max-width: 850px) {
@@ -184,7 +197,6 @@ section button:disabled {
   }
   aside {
     position: static;
-    max-height: none;
     grid-column: 1/-1;
   }
   .fusion-stage {

@@ -105,20 +105,11 @@
           <button
             v-if="!isStaticMode && privateRoomStore?.currentRoom"
             class="seer-btn seer-btn--reflect"
-            @click="
-              showMobileMenu = false
-              handleRoomButtonClick()
-            "
+            @click="handleRoomButtonClick"
           >
             房间 {{ privateRoomStore.currentRoom.config.roomCode }}
           </button>
-          <button
-            class="seer-btn seer-btn--reflect"
-            @click="
-              showMobileMenu = false
-              showEditDialog = true
-            "
-          >
+          <button class="seer-btn seer-btn--reflect" @click="openMobileSettings">
             <Setting aria-hidden="true" /> 游戏设置
           </button>
           <button v-if="installPrompt" class="seer-btn seer-btn--reflect" @click="installApp">安装应用</button>
@@ -579,10 +570,16 @@ watch(isMobile, newIsMobile => {
 
 // 房间按钮点击处理
 const handleRoomButtonClick = () => {
+  showMobileMenu.value = false
   if (privateRoomStore?.currentRoom) {
     const roomCode = privateRoomStore.currentRoom.config.roomCode
     router.push(`/room/${roomCode}`)
   }
+}
+
+function openMobileSettings() {
+  showMobileMenu.value = false
+  showEditDialog.value = true
 }
 
 const handleServerSessionInvalidated = (event: Event) => {
