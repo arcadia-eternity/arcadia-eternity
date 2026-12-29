@@ -1465,7 +1465,7 @@ it('stakes the first die result only when rerolling and settles each pair once a
   )
 })
 
-async function observeRay(game: typeof content, start: Journey, turns: number, survival = false) {
+async function observeDuel(game: typeof content, start: Journey, turns: number, survival = false) {
   const input = journeyBattleInput(game, start)
   const player = input.players[0] as { team: { id: string }[] }
   const lead = player.team[0]
@@ -1480,33 +1480,43 @@ async function observeRay(game: typeof content, start: Journey, turns: number, s
     ],
   })
   const system = new LocalBattleSystem(battle, catalog)
-  const casts: number[] = []
+  const moves: { turn: number; skill: string }[] = []
   const hits: number[] = []
   system.BattleEvent(
     m => {
-      if (
-        m.type === BattleMessageType.SkillUse &&
-        m.data.user === battle.playerB.activePet.id &&
-        m.data.baseSkill === 'skill_leishentianmingshan'
-      )
-        casts.push(battle.currentTurn)
+      if (m.type === BattleMessageType.SkillUse && m.data.user === battle.playerB.activePet.id)
+        moves.push({ turn: battle.currentTurn, skill: m.data.baseSkill })
       if (m.type === BattleMessageType.Damage && m.data.target === lead.id) hits.push(m.data.damage)
     },
     { showAll: true },
   )
   try {
     await system.ready()
-    expect(battle.playerB.currentRage).toBe(0)
+    const opening = battle.playerB.currentRage
     for (let turn = 0; turn < turns; turn++) {
       const pending = await system.waitForPendingDecision()
       await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
       await system.waitForPendingDecision()
     }
-    return { casts, hits, hp: battle.playerA.activePet.currentHp }
+    return { opening, moves, hits, hp: battle.playerA.activePet.currentHp }
   } finally {
     await system.cleanup()
   }
 }
+
+async function observeRay(game: typeof content, start: Journey, turns: number, survival = false) {
+  const { opening, moves, ...result } = await observeDuel(game, start, turns, survival)
+  expect(opening).toBe(0)
+  return { ...result, casts: moves.flatMap(({ turn, skill }) => (skill === 'skill_leishentianmingshan' ? [turn] : [])) }
+}
+
+it('builds rage for Kaiser’s finisher and follows up on the burn', async () => {
+  const { c, choose, game } = sample('kaiser', 'fire')
+  const moves = (await observeDuel(game, choose(c, 'duel'), 10)).moves.map(m => m.skill)
+  expect(moves).toContain('skill_yandidezizun')
+  expect(moves).toContain('skill_yandihuangyanshan')
+  expect(moves[moves.indexOf('skill_yandihuangyanshan') + 1]).toBe('skill_feihongjiaoyanzhen')
+})
 
 it('binds the duel to the event definition independently of its id', async () => {
   const renamed = { ...event('ray'), id: 'custom-duel' }

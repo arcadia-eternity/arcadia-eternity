@@ -4,7 +4,7 @@ import type { DecisionSkill } from '@arcadia-eternity/battle/engine'
 import { createContentCatalog, decisionOperations } from '@arcadia-eternity/battle/engine'
 import * as sdk from '@arcadia-eternity/battle/authoring'
 import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
-import { moveValue } from '../src/standard/moveValue'
+import { moveValue, planRage } from '../src/standard/moveValue'
 import { data, index } from './base'
 const catalog = createContentCatalog(data, 'health-conditions', createCatalog, ({ marks }) => ({
   nativeExports: createEffects({ sdk, marks, id: k => k }),
@@ -100,4 +100,24 @@ it('keeps the same combo score when the skill, effect and mark are all renamed',
   const original = score(skill, skill.markRelations[0].markId)
   expect(score(renamed, 'new-mark')).toBe(original)
   expect(score(renamed, skill.markRelations[0].markId)).toBeLessThan(original)
+})
+
+it('saves for a stronger ordinary attack only while it is reachable and worth waiting for', () => {
+  const cheap = { ...decision('skill_huanghuo'), sureHit: true }
+  const costly = { ...cheap, power: 120, rage: 35 }
+  const goal = { ...cheap, power: 160, rage: 70 }
+  const available = [cheap, costly]
+  const user = { ...fighter(600), skills: [...available, goal] }
+  const foe = fighter(600)
+  const save = planRage(user, foe, 55, 100, available)!
+  const score = (skill: DecisionSkill) => moveValue(user, foe, skill, 55)
+  expect(score(cheap).score).toBeLessThan(score(costly).score)
+  expect(score(cheap).score + save(cheap, score(cheap).expected)).toBeGreaterThan(score(costly).score)
+  expect(save(costly, score(costly).expected)).toBe(0)
+  expect(save(cheap, 0)).toBe(0)
+  expect(planRage(user, foe, 70, 100, [...available, goal])).toBeUndefined()
+  expect(planRage(user, foe, 55, 60, available)).toBeUndefined()
+  expect(planRage({ ...user, skills: [{ ...goal, power: 90 }] }, foe, 55, 100, available)).toBeUndefined()
+  expect(planRage({ ...user, currentHp: 10 }, foe, 55, 100, available)).toBeUndefined()
+  expect(planRage(user, fighter(10), 55, 100, available)!(cheap, score(cheap).expected)).toBe(0)
 })

@@ -1,5 +1,5 @@
 import type { BattlePolicy, DecisionContext, DecisionSkill } from '@arcadia-eternity/battle/engine'
-import { moveValue } from './moveValue'
+import { moveValue, planRage } from './moveValue'
 import { ELEMENT_CHART, matchupMultiplier } from '@arcadia-eternity/const'
 import { markSide, marksReady, requiredMarks } from './moveRequirements'
 import type { Encounter } from '../run/state'
@@ -33,6 +33,7 @@ export function tactics(
         foe = ctx.opponent.active
       const threat = foe.marks.some(m => m.isActive && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_up'))
       const available = ctx.actions.flatMap(action => ctx.skill(action) ?? [])
+      const saving = ctx.window === 'turn' && planRage(current, foe, ctx.self.rage, ctx.self.maxRage, available)
       const keep = matchup(current, foe)
       const ranked = ctx.actions.map(action => {
         const user =
@@ -84,10 +85,12 @@ export function tactics(
         const {
           attack,
           lethal,
+          expected,
           score: base,
           canHeal,
         } = moveValue(user, foe, skill, action.type === 'switch-skill' ? (action.rage ?? ctx.self.rage) : ctx.self.rage)
         let score = base
+        if (saving && attack && !lethal) score += saving(skill, expected)
         if (action.type === 'switch-skill') score += matchup(user, foe) * 0.4
         const slot = user.skills?.findIndex(s => s.id === skill.id)
         if (style === 'local' && current.id === ctx.self.team[0].id && slot === ctx.turn - 1 && ctx.turn <= 2)

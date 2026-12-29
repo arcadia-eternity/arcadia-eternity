@@ -15,7 +15,13 @@ export const pressure = { policy: 'expedition/challenge/pressure' }
 export const formation = { policy: 'expedition/challenge/formation' }
 export const kaiserDuel: Challenge = {
   policy: 'expedition/challenge/kaiser',
-  loadout: () => ['skill_baoyan', 'skill_yanjie', 'skill_huanghuo', 'skill_shunyansha'],
+  loadout: () => [
+    'skill_yandidezizun',
+    'skill_huanghuo',
+    'skill_kaisazhiyan',
+    'skill_feihongjiaoyanzhen',
+    'skill_yandihuangyanshan',
+  ],
 }
 export const lakeTrial: Challenge = {
   policy: 'expedition/challenge/lake',
@@ -122,14 +128,12 @@ export const challengePolicies: Record<string, BattlePolicy> = {
     return 0
   }),
   [kaiserDuel.policy]: tactics('wild', (ctx, skill, user) => {
-    if (skill.baseId === 'skill_huanghuo' && ctx.opponent.active.marks.some(m => m.isActive && m.config.isShield))
-      return 105
-    if (
-      skill.baseId === 'skill_yanjie' &&
-      ['mark_shaoshang', 'mark_zhongdu', 'mark_mabi', 'mark_dongshang', 'mark_liuxie'].some(id => marked(user, id))
-    )
-      return 110
-    if (skill.baseId === 'skill_baoyan') return healthy(user) ? 15 : 50
+    const foe = ctx.opponent.active
+    if (skill.baseId === 'skill_huanghuo' && foe.marks.some(m => m.isActive && m.config.isShield)) return 105
+    if (skill.baseId === 'skill_yandidezizun')
+      return !marked(user, 'stat_stage_spa_up') && healthy(foe) && ctx.self.rage < 100 ? 65 : -100
+    if (skill.baseId === 'skill_kaisazhiyan' && marked(foe, 'stat_stage_spd_up')) return 55
+    if (skill.baseId === 'skill_feihongjiaoyanzhen' && marked(foe, 'mark_shaoshang') && ctx.self.rage < 100) return 50
     return 0
   }),
   [lakeTrial.policy]: tactics('leader', (ctx, skill, user) => {
