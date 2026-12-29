@@ -529,7 +529,12 @@ function dismissBubble(key: string) {
             <template v-for="(scan, i) in [offer.scan, offer.secondScan]" :key="i">
               <small v-if="scan" class="scan">
                 <strong v-if="offer.secondScan">{{ world.name(offer.stop.roster[i]) }}</strong>
-                <span v-for="row in scan" :key="row.stat"
+                <span v-if="scan.every(row => row.best === undefined)" class="uncollected">未收藏</span>
+                <span
+                  v-for="row in scan"
+                  :key="row.stat"
+                  :class="{ improved: row.improves }"
+                  :title="row.best === undefined ? undefined : '收藏最高 ' + row.best"
                   >{{ stats[row.stat] }}{{ row.value }}{{ row.improves ? '↑' : '' }}</span
                 >
               </small>
@@ -824,6 +829,19 @@ function dismissBubble(key: string) {
 .scan > * {
   display: inline-block;
   margin-inline-end: 0.5em;
+  white-space: nowrap;
+}
+.scan .uncollected {
+  color: #fff;
+  font-weight: 700;
+}
+.scan .improved {
+  padding-inline: 0.25em;
+  border-radius: 0.25em;
+  background: var(--battle-gold);
+  color: var(--battle-void);
+  font-weight: 800;
+  text-shadow: none;
 }
 .path-details {
   min-width: 0;

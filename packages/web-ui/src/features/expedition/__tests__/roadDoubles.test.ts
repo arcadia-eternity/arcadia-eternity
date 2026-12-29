@@ -21,8 +21,11 @@ vi.mock('@arcadia-eternity/expedition', async original => ({
           region: '水脉氏族',
           stop: { kind: 'wild', region: 'water', location: '漩涡谷地', roster: ['甲', '乙'], level: 30 },
           ...(revealEnemies && {
-            scan: [{ stat: 'hp', value: 4, improves: false }],
-            secondScan: [{ stat: 'hp', value: 31, improves: true }],
+            scan: [{ stat: 'hp', value: 4, best: undefined, improves: false }],
+            secondScan: [
+              { stat: 'hp', value: 31, best: 0, improves: true },
+              { stat: 'atk', value: 20, best: 20, improves: false },
+            ],
           }),
         },
         {
@@ -52,7 +55,9 @@ it('previews both wild opponents and both living openers without leaking opponen
 
   await view.setProps({ current: { ...current, run: standardRewards.grantRelic(current.run, 'scanner') } })
   expect(view.findAll('.path-opponent').map(node => node.attributes('species'))).toEqual(['甲', '乙'])
-  expect(view.findAll('.scan').map(node => node.text())).toEqual(['甲体力4', '乙体力31↑'])
+  expect(view.findAll('.scan').map(node => node.text())).toEqual(['甲未收藏体力4', '乙体力31↑物攻20'])
+  expect(view.findAll('.scan .improved').map(node => node.text())).toEqual(['体力31↑'])
+  expect(view.get('.scan .improved').attributes('title')).toBe('收藏最高 0')
   await trainer.trigger('click')
   expect(leads()).toEqual([true, false, false, false])
   expect(view.findAll('.path-opponent')).toHaveLength(1)

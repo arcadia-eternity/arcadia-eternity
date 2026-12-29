@@ -6,6 +6,7 @@ import { regionalTrial } from './regionalTrial'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
+import { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
@@ -111,12 +112,12 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       const scans =
         bonuses.scan && stop.kind === 'wild'
           ? encounter.enemies.map(enemy => {
-              const best = c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
-              return Object.entries(enemy.ivs).map(([stat, value]) => ({
-                stat,
-                value,
-                improves: !best || value > best[stat as keyof typeof best],
-              }))
+              const record = c.profile.collection[content.forSpecies(enemy.species)!.id]
+              return Object.values(StatType).map(stat => {
+                const value = enemy.ivs[stat]
+                const best = record?.best[stat]
+                return { stat, value, best, improves: best !== undefined && value > best }
+              })
             })
           : []
       // A scout report covers the chapter ending at the saved boundary.

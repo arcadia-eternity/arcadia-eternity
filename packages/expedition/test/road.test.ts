@@ -704,6 +704,26 @@ it('auto-enters a wild pair, or pauses to show both scanner readings from the sa
   expect(road.actions.checkpoint.state.run.phase).toEqual(auto.run.phase)
 })
 
+it('marks only scanner readings above an existing family record', () => {
+  const current = doubleRoad()
+  const run = game.rewards.grantRelic(current.run, 'scanner')
+  const [stop] = schedule(world, run, current.run.path)
+  const [first, second] = encounterFor(game, run, stop).enemies
+  const family = game.forSpecies(second.species)!.id
+  const profile = collect(
+    game,
+    current.profile,
+    { family, nature: second.nature, ivs: { ...second.ivs, hp: 0, atk: 31 } },
+    'capture',
+  )
+  const [pair] = roadWindow(game, { ...current, profile, run }).offers
+  expect(profile.collection[game.forSpecies(first.species)!.id]).toBeUndefined()
+  expect(pair.scan!.some(row => row.improves)).toBe(false)
+  expect(pair.secondScan!.filter(row => row.improves)).toEqual([
+    { stat: 'hp', value: second.ivs.hp, best: 0, improves: true },
+  ])
+})
+
 it('continues a saved single battle from a journey launched before wild doubles', () => {
   const { run, ...campaign } = doubleRoad()
   const old = continueOrdinaryEncounter(game, {
