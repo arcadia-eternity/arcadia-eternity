@@ -14,15 +14,15 @@ test('generates reproducible, restorable final battles for both endings', async 
       const { run } = c
       assert.equal(run.story, story)
       assert.equal(run.team.length, 6)
-      assert.equal(run.relics['gold-capsule'], 2)
-      assert.equal(run.relics.hourglass, 1)
+      assert.equal(run.modifiers.relics['gold-capsule'], 2)
+      assert.equal(run.modifiers.relics.hourglass, 1)
       assert.notEqual(run.lead, run.previousLead)
       assert.equal(run.phase.kind, 'battle')
       assert.equal(run.phase.encounter.kind, 'final')
       assert.ok(run.team.every(m => m.level === 100 && m.hp === 1))
       const input = journeyBattleInput(lab.content, c)
       const player = Object.values(input.options?.opening?.players ?? {}).find(p => p.activePet === run.lead)
-      assert.equal(player?.rage, 70 + 15 * (run.relics.battery ?? 0))
+      assert.equal(player?.rage, 70 + 15 * (run.modifiers.relics.battery ?? 0))
     }
   })
 })

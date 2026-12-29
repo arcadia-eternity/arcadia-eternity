@@ -77,6 +77,7 @@ try {
       await expect(choice).toHaveAttribute('aria-pressed', 'true')
     }
   }
+  await tap(button('选择三主宠'))
   await tap(button('出发'))
   await tap(button('下一战'))
   const skill = page.locator('[data-skill-base-id="skill_paida"]')

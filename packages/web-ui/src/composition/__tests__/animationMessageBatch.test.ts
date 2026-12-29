@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import {
   collectSkillMessages,
   planAnimationMessages,
+  planPetTransformations,
   planSkillReactions,
   planSkillStrikes,
 } from '../animationMessageBatch'
@@ -133,5 +134,27 @@ it('releases the next turn after a blood shield counter finishes inside the atta
   expect(batches.filter(group => group[0].type === BattleMessageType.SkillUse)).toEqual([
     [attack, blocked],
     [counter, hit],
+  ])
+})
+
+it('uses explicit pet messages for independent transformations, reversals and replacements in a cast', () => {
+  function change(type: BattleMessageType, target: string, toBase: string, targetType = 'pet') {
+    return { type, data: { target, targetType, toBase } } as BattleMessage
+  }
+  const revert = change(BattleMessageType.TransformEnd, 'a', 'normal')
+  const evolve = change(BattleMessageType.Transform, 'a', 'adult')
+  expect([...planPetTransformations([revert])]).toEqual([['a', 'normal']])
+  expect([...planPetTransformations([evolve])]).toEqual([['a', 'adult']])
+  expect([
+    ...planPetTransformations([
+      revert,
+      evolve,
+      change(BattleMessageType.Transform, 'b', 'other'),
+      change(BattleMessageType.TransformEnd, 'a', 'x', 'mark'),
+      change(BattleMessageType.Transform, 'b', 'y', 'skill'),
+    ]),
+  ]).toEqual([
+    ['a', 'adult'],
+    ['b', 'other'],
   ])
 })

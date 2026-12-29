@@ -1,3 +1,4 @@
+import { competitive } from './challengePolicies'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
@@ -68,6 +69,7 @@ export const yiteBrawl: RoadEvent = {
   timing: 'growth',
   recruits: [{ species: 'pet_yite', source: origin }],
   friendly: {
+    policy: competitive.policy,
     choice: 'play',
     onVictory: winYiteBrawl,
     build(content, run) {

@@ -1,3 +1,5 @@
+import EventSkillOverlay from '../EventSkillOverlay.vue'
+import { encounterRules } from '@arcadia-eternity/expedition'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -5,7 +7,7 @@ import { useGameSettingStore } from '@/stores/gameSetting'
 import { journeyBackdrop, eventScene, storyCue, objectiveText } from '../roadScene'
 import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
-import { phantom } from '../../../../../expedition/src/standard/expeditions'
+import { expeditions, phantom } from '../../../../../expedition/src/standard/expeditions'
 import RoadVignette from '../RoadVignette.vue'
 import StageObjective from '../StageObjective.vue'
 import type { Run } from '@arcadia-eternity/expedition'
@@ -335,4 +337,22 @@ it.each([
     cast: ['pet_fana', sleeper, partner],
   })
   expect(journeyBackdrop('fire', location)).toBe(place)
+})
+
+it.each(['ray', 'thunder-rescue'])('shows the shout only for the rival thunder finisher in %s', async id => {
+  const run = {
+    wins: 12,
+    contract: { id, stages: [{ at: 12, optional: id === 'thunder-rescue', roster: ['pet_leiyi'] }] },
+    phase: { kind: 'battle', encounter: { enemies: [{ id: 'rival', species: 'pet_leiyi' }] } },
+  } as Run
+  const overlay = encounterRules({ events: expeditions }, run)?.overlay
+  const view = mount(EventSkillOverlay, { props: { overlay, caster: 'mine', skill: 'skill_leishentianmingshan' } })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ caster: 'rival' })
+  expect(view.get('img').attributes('alt')).toBe('我要秒杀你！')
+  await view.setProps({ skill: 'skill_shanguangji' })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ skill: 'skill_leishentianmingshan', overlay: undefined })
+  expect(view.find('img').exists()).toBe(false)
+  view.unmount()
 })

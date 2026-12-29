@@ -1,8 +1,13 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { Gender, maxEquippedSkills, StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
+import { Category, Gender, maxEquippedSkills, StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { experienceAt } from './experience'
 import { count, id, savedCounts } from '../profile/eggs'
+
+export const climaxLevel = 60
+export function meetsMoveLevel(index: ContentIndex, level: number, move: string) {
+  return level >= climaxLevel || index.getSkill(move).category !== Category.Climax
+}
 
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
 export const savedStats = savedCounts(Object.values(StatType))
@@ -20,6 +25,7 @@ export const member = z.looseObject({
   ivs: savedStats,
   evs: savedStats,
   skills: z.array(id),
+  reservedClimax: id.optional(),
   taught: z.array(id).optional(),
   forgotten: z.array(id).optional(),
   unequipped: z.array(id).optional(),

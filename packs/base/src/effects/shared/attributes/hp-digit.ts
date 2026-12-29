@@ -3,13 +3,13 @@ import {
   EffectTrigger,
   ops,
   targets,
+  conditions,
   type Pet,
   type Selector,
 } from '@arcadia-eternity/battle/authoring'
 
 export function hpDigitOf(subject: Selector<Pet>) {
-  return (matches: (digit: number) => boolean) =>
-    subject.condition((_, pets) => pets.some(pet => matches(pet.currentHp % 10)))
+  return (matches: (digit: number) => boolean) => conditions.petHealth(subject, hp => matches(hp % 10))
 }
 
 export function statPointsPerStack(attribute: 'spa' | 'spe') {

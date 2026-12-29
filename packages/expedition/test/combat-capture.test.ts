@@ -52,6 +52,9 @@ function start(baseChance: number) {
 
 it('grants inventory only to the selected seat, pays for missed throws, restores and settles a catch once', async () => {
   const c = start(0.00001)
+  c.run.wildDoubles = 1
+  c.run.modifiers = { relics: {}, 'potion.rage': 2, 'nectar.sweet': 1, 'nectar.honey': 2, rally: true, tailwind: true }
+  const pending = structuredClone(c.run.modifiers)
   const input = journeyBattleInput(content, c)
   expect(() => createHostBattle(createOfficialContent(data, 'ordinary'), input)).toThrow(
     'Unknown or duplicate turn action',
@@ -88,6 +91,8 @@ it('grants inventory only to the selected seat, pays for missed throws, restores
     observer = observeBattle(content, c.run, host)
     await host.restoreRuntimeSnapshot(snapshot)
     await host.ready()
+    expect(c.run.modifiers).toEqual(pending)
+    expect(journeyBattleInput(content, c)).toEqual(input)
     expect((await choices()).map(s => s.option)).toEqual(['regular', 'master'])
     await use('master')
     const result = await observer.settle(c)
@@ -97,6 +102,9 @@ it('grants inventory only to the selected seat, pays for missed throws, restores
       capsules: { regular: 4, master: 0 },
     })
     expect(result.campaign.profile.collection.xiuxiu.captured).toBe(1)
+    expect(result.campaign.run.modifiers).toStrictEqual({ relics: {}, 'potion.rage': 1, 'nectar.honey': 1 })
+    expect(c.run.modifiers).toEqual(pending)
+    await expect(observer.settle(c)).rejects.toThrow('Stale battle result')
     expect(result.campaign.profile.wins).toBe(1)
     expect(c.run.capsules.regular).toBe(5)
   } finally {
@@ -183,7 +191,7 @@ it.each([
   [0.85, 3, 1],
 ])('applies the catcher to both capture windows and caps the base rate', async (baseChance, stacks, expected) => {
   const c = start(baseChance)
-  c.run.relics = { 'advanced-catcher': stacks }
+  c.run.modifiers.relics = { 'advanced-catcher': stacks }
   const input = journeyBattleInput(content, c)
   const permit = Object.values(input.options!.opening!.players!)
     .flatMap(p => p.marks ?? [])
@@ -229,7 +237,15 @@ it.each([0, 1])('captures the actual survivor in wild doubles after knocking out
   const enemies = [member('left', ['skill_shuihuajianshe'], 5), member('right', ['skill_yanmo'], 5)]
   const survivor = enemies[1 - knocked]
   const pair = enterBattle(
-    { ...c, run: { ...c.run, phase: { kind: 'road' }, wildDoubles: 1, nectars: { sweet: 1, honey: 2 } } },
+    {
+      ...c,
+      run: {
+        ...c.run,
+        phase: { kind: 'road' },
+        wildDoubles: 1,
+        modifiers: { relics: {}, 'nectar.sweet': 1, 'nectar.honey': 2 },
+      },
+    },
     {
       kind: 'wild',
       id: 'meadow',
@@ -274,7 +290,7 @@ it.each([0, 1])('captures the actual survivor in wild doubles after knocking out
       hidden: survivor.skills[0],
     })
     expect(campaign.profile.collection.dilan.hidden).toEqual([survivor.skills[0]])
-    expect(campaign.run.nectars).toEqual({ honey: 1 })
+    expect(campaign.run.modifiers).toEqual({ relics: {}, 'nectar.honey': 1 })
     expect(campaign.run.statistics).toMatchObject({ captures: 1, throws: 2, battles: 1 })
     expect(Object.keys(campaign.run.statistics!.fighters!).sort()).toEqual(
       pair.run.team

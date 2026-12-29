@@ -17,7 +17,8 @@ import { effectiveElements } from '@arcadia-eternity/const'
 import { gemEffect } from '../gemEffects'
 import type { SkillGem } from '../gems'
 import type { PartnerGem } from '../partnerGems'
-import type { Member, Run } from '../../../../packages/expedition/src/run/state'
+import type { Benefits } from '../../../../packages/expedition/src/rewards/catalog'
+import type { Member } from '../../../../packages/expedition/src/run/state'
 import { officialEffectSemantics } from '@arcadia-eternity/data-pack-base/metadata'
 import { operationsFor } from './semantics'
 import { attack } from './skillEffects'
@@ -27,7 +28,6 @@ const { conditions, gates } = officialEffectSemantics
 
 type Entry = Parameters<typeof operationsFor>[0]
 const targeted = (skill: Entry) => operationsFor(skill).filter(op => Object.hasOwn(gates, op.effectId))
-const stardust = (run: Run) => 5 * (run.relics.stardust ?? 0)
 const chanceName: Record<string, string> = {
   atk: '物攻',
   spa: '特攻',
@@ -39,7 +39,7 @@ function threshold(
   member: Member,
   skillId: string,
   index: ContentIndex,
-  run: Run,
+  benefits?: Benefits,
   all = false,
   nameOf: (id: string) => string = id => id,
 ) {
@@ -47,7 +47,7 @@ function threshold(
   const same = effectiveElements(index.getSpecies(member.species), index.dualElements).includes(skill.element)
   const selected = targeted(skill)
   const glow = member.gems.starlight?.includes(skillId)
-  const bonus = stardust(run) + (same ? 15 * (member.partnerGems?.resonance ?? 0) : 0)
+  const bonus = (benefits?.starChance ?? 0) + (same ? 15 * (member.partnerGems?.resonance ?? 0) : 0)
   return selected.slice(0, all ? undefined : 1).map(({ effectId, direction }, i) => {
     const [, base, label] = gates[effectId]
     return {
@@ -58,8 +58,8 @@ function threshold(
 }
 
 function chanceDetail(retry: boolean, nameOf: (id: string) => string) {
-  return (member: Member, skillId: string, index: ContentIndex, run: Run) => {
-    const gate = threshold(member, skillId, index, run, false, nameOf)[0]
+  return (member: Member, skillId: string, index: ContentIndex, benefits?: Benefits) => {
+    const gate = threshold(member, skillId, index, benefits, false, nameOf)[0]
     if (!gate) return
     const rate = (p: number) => (retry || member.gems.retry?.includes(skillId) ? (10000 - (100 - p) ** 2) / 100 : p)
     return (
@@ -105,8 +105,8 @@ export function installStarModifiers(_ctx: unknown, pet: Pet, source: MarkInstan
   boost(pet, source, 'stardust', amount, () => true)
 }
 
-const chanceEligible: SkillGem['available'] = (skill, { member, index, run }) =>
-  threshold(member, skill, index, run).some(g => g.chance < 100)
+const chanceEligible: SkillGem['available'] = (skill, { member, index, benefits }) =>
+  threshold(member, skill, index, benefits).some(g => g.chance < 100)
 const starlight: SkillGem = {
   id: 'starlight',
   name: '星辉',
@@ -130,12 +130,12 @@ export const resonanceGem: PartnerGem = {
   rarity: 'epic',
   describe: n => '本系招式自带的强化、弱化和部分异常效果触发率 +' + 15 * n + ' 个百分点',
   accepts: () => true,
-  available: (member, index, run) => {
+  available: (member, index, benefits) => {
     const elements = effectiveElements(index.getSpecies(member.species), index.dualElements)
     return member.skills.some(
       k =>
         elements.includes(index.getSkill(k).element) &&
-        threshold(member, k, index, run, true).some(g => g.chance < 100),
+        threshold(member, k, index, benefits, true).some(g => g.chance < 100),
     )
   },
   effects: gemEffect<At.OnMarkCreated>('resonance', binding => ({

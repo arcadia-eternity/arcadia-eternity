@@ -16,7 +16,7 @@ test('legacy Chromium completes the first expedition action', async ({ page }) =
     })
   }
   await page.goto('/expedition')
-  for (const action of ['组建队伍', '出发', '下一战', '拍打']) {
+  for (const action of ['组建队伍', '选择三主宠', '出发', '下一战', '拍打']) {
     const button = await page.waitForFunction(
       label => {
         const target =

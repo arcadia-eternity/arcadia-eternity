@@ -1,4 +1,18 @@
+import type { InjectionKey } from 'vue'
+
 type Side = 'left' | 'right'
+// A scene may choreograph an attack on the battle clock. Its hit marker
+// releases the ordinary strike logic while the rest of the timeline plays out.
+export type TimedSkill = (timeline: gsap.core.Timeline, hit: () => void) => void | (() => void)
+export type SkillDirector = (cast: {
+  skill: string
+  side: Side
+  actor: HTMLElement
+  target: HTMLElement
+  missed: boolean
+}) => TimedSkill | undefined
+export const skillDirectorKey: InjectionKey<SkillDirector> = Symbol('skillDirector')
+
 export interface SpriteAnimationEvent {
   side: Side
   petId?: string

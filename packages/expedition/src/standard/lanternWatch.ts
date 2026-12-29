@@ -1,3 +1,4 @@
+import { pressure } from './challengePolicies'
 import { encounter, escortLineup } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { encounterFor } from '../world/roster'
@@ -16,6 +17,7 @@ export const lanternWatch: RoadEvent = {
   timing: 'adventure',
   recruits: [{ species: speaker, source: origin }],
   friendly: {
+    policy: pressure.policy,
     lineup: escortLineup,
     choice: 'fight',
     build(content, run) {

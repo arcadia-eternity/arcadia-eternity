@@ -1,222 +1,138 @@
-import { nanoid } from 'nanoid'
 import { sha256Hex } from '@arcadia-eternity/const'
-import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { mergeToy } from './toyMerge'
-import { cloudCheckpoint, decode, inspectSlot, type CloudSlot } from './cloud'
+import { commitCheckpoint, type Checkpoint, type ExpeditionContent, type SaveStore } from '@arcadia-eternity/expedition'
+import { toyGuest } from '@arcadia-eternity/expedition/browser'
+import { inspectSlot, type CloudSlot } from './cloud'
+import { capture, matchesVersion, readBinding, resolveBase, type Base, type LegacyStorage } from './syncBase'
+import { decideSync } from './syncDecision'
 
-function syncKey(store: SaveStore) {
-  return ['arcadia', 'expedition', 'sync', store.owner.platform, sha256Hex(store.owner.account)].join('.')
-}
-
-type SyncStorage = Pick<Storage, 'getItem' | 'setItem'> & Partial<Pick<Storage, 'removeItem'>>
-
-export function pauseForRollback(store: SaveStore, storage: SyncStorage = localStorage) {
-  const key = syncKey(store)
-  const previous = storage.getItem(key)
-  // A failed local CAS must never undo another tab's successful restore.
-  const marker = JSON.stringify({ rollback: true, id: nanoid() })
-  storage.setItem(key, marker)
-  return () => {
-    if (storage.getItem(key) !== marker) return
-    if (previous === null) storage.removeItem?.(key)
-    else storage.setItem(key, previous)
-  }
-}
-
-type Base = {
-  account: string
-  seed: string
-  sequence: number
-  revision: number
-  fingerprint: string
-  progress?: string
-}
-
-// Compression headers and the installed content revision aren't player progress.
-// Use the validated checkpoint shape, excluding local-only journey history.
-function progressFingerprint(save: Checkpoint) {
-  const { campaign, parked } = cloudCheckpoint(save)
-  return sha256Hex(JSON.stringify([campaign, parked]))
-}
-
-// Toy cannot publish its manifest with CAS. A competing device can win even
-// after our readback succeeded. Check again before discarding this local branch.
-export async function checkToyRestore(
-  store: SaveStore,
-  open: () => Promise<CloudSlot>,
-  storage: SyncStorage = localStorage,
-) {
-  const key = syncKey(store)
-  const raw = storage.getItem(key)
-  if (!raw) return
-  const base: Base & { rollback?: boolean } = JSON.parse(raw)
-  if (base.rollback) return
+// A later Toy manifest can replace a confirmed upload. Check the account
+// even on an unbound device, before discarding the last local copy.
+export async function checkToyRestore(store: SaveStore, open: () => Promise<CloudSlot>, storage?: LegacyStorage) {
+  const stored = await readBinding(store, storage)
   const slot = await open()
-  const latest = await slot.read()
-  await slot.check()
-  if (
-    slot.owner.account !== store.owner.account ||
-    base.account !== slot.owner.account ||
-    !latest ||
-    latest.revision !== base.revision ||
-    sha256Hex(latest.payload) !== base.fingerprint ||
-    storage.getItem(key) !== raw
-  ) {
-    throw Error('云端存档已变化，请先选择要保留的进度')
+  if (slot.owner.platform !== 'toy' || slot.owner.account !== store.owner.account) throw Error('登录账号已变化')
+  const { base, pending } = stored.state ?? {}
+  const previous = base ?? stored.old
+  if (stored.invalid) throw Error('无法核对云端存档，本机进度已保留')
+  if (pending || previous) {
+    const record = await slot.read()
+    const version = record && { ...record, fingerprint: sha256Hex(record.payload) }
+    const empty = !record && !previous && pending?.revision === 1
+    if (
+      !empty &&
+      ![pending, previous].some(ref => ref && ref.account === slot.owner.account && matchesVersion(ref, version))
+    )
+      throw Error('云端存档已变化，请先选择要保留的进度')
   }
+  await slot.check()
+  await stored.check()
+  return stored
 }
 
-// One binding per local profile. Lamp's local player id is independent of
-// the signed-in server account, so never silently rebind it on account switch.
+// A failed CAS leaves both the checkpoint and the previous binding untouched.
+export async function restoreLocal(
+  store: SaveStore,
+  content: ExpeditionContent,
+  local: Checkpoint,
+  candidate: Checkpoint,
+  backup: 'download' | 'rollback',
+  openToy?: () => Promise<CloudSlot>,
+  signal?: AbortSignal,
+) {
+  const guest = store.owner.platform === 'toy' && store.owner.account === toyGuest
+  const stored = guest
+    ? undefined
+    : openToy
+      ? await checkToyRestore(store, openToy)
+      : await readBinding(store).catch(() => {
+          throw Error('无法暂停自动同步，本机进度已保留')
+        })
+  signal?.throwIfAborted()
+  const saved = await commitCheckpoint(
+    store,
+    content,
+    local,
+    candidate.campaign,
+    candidate.parked ?? null,
+    backup,
+    stored?.update({ version: 2, rollback: true }),
+  )
+  stored?.retireLegacy()
+  return saved
+}
+
 export async function inspectSync(
   content: ExpeditionContent,
   store: SaveStore,
   local: Checkpoint,
   slot: CloudSlot,
-  storage?: Pick<Storage, 'getItem' | 'setItem'>,
+  storage?: LegacyStorage,
 ) {
-  const key = syncKey(store)
-  const account = slot.owner.account
-  let binding: string | null | undefined
-  let base: (Base & { rollback?: boolean }) | undefined
-  try {
-    binding = (storage ?? localStorage).getItem(key)
-    base = JSON.parse(binding ?? 'null')
-  } catch {
-    // Manual transfers remain available without persistent sync metadata.
-  }
+  const stored = await readBinding(store, storage)
   const current = await inspectSlot(content, store, local, slot)
-  const { remote, revision, fingerprint } = current
-  const progress = progressFingerprint(local)
-  const checkBinding = () => {
-    if (binding !== undefined && (storage ?? localStorage).getItem(key) !== binding)
-      throw Error('本机同步设置已变化，请重新读取')
+  const { source, remote, version, owner } = current
+  const account = owner.account
+  let base: Base | null | 'conflict' = 'conflict'
+  let validLocal = false
+  try {
+    const raw = await current.readLocal()
+    validLocal = true
+    base = await resolveBase(content, source, raw, stored, current)
+  } catch {
+    // Missing/corrupt local storage or an unreadable ancestor cannot authorize automatic writes.
   }
-  function remember(
-    save: Checkpoint,
-    version: Pick<Base, 'revision' | 'fingerprint'> & { payload?: string },
-    confirmed = save,
-  ) {
-    const value: Base = {
-      account,
-      seed: save.campaign.profile.seed,
-      sequence: save.sequence,
-      revision: version.revision,
-      fingerprint: version.fingerprint,
-      progress: confirmed === local ? progress : progressFingerprint(confirmed),
-    }
-    try {
-      checkBinding()
-      const cache = storage ?? localStorage
-      cache.setItem(key, JSON.stringify(value))
-      if (store.owner.platform === 'toy' && version.payload) cache.setItem(key + '.ancestor', version.payload)
-    } catch {
-      /* A completed transfer is still valid. */
-    }
-  }
-  function decide() {
-    if (base?.rollback) return 'conflict'
-    if (
-      base &&
-      (base.account !== account ||
-        base.seed !== local.campaign.profile.seed ||
-        !Number.isSafeInteger(base.sequence) ||
-        base.sequence > local.sequence)
+  const plan = decideSync(content, base, source, current)
+  const { decision } = plan
+  async function receive(beforeCommit?: () => void, merged?: Checkpoint) {
+    if (!validLocal) throw Error('Stale expedition save')
+    if (!version || !remote) throw Error('云端暂无存档')
+    // A local merge has incorporated this remote version. Its unpublished
+    // result must still compare as a local edit on the next launch.
+    const confirmed = capture(account, { ...remote, sequence: source.sequence + 1 }, version)
+    const update = stored.update(
+      current.losses.length ? { version: 2, rollback: true } : { version: 2, base: confirmed },
     )
-      return 'conflict'
-    if (!remote) {
-      if (base) return 'conflict'
-      if (local.sequence === 0) return 'idle'
-      return store.owner.platform === 'toy' ? 'upload' : 'unbound'
-    }
-    if (current.losses.length) return 'conflict'
-    if (!base) {
-      if (local.sequence === 0 && !local.campaign.attempts && !local.campaign.profile.serial) return 'download'
-      return progress === progressFingerprint(remote) ? 'equal' : 'conflict'
-    }
-    const sameRemote = base.revision === revision && base.fingerprint === fingerprint
-    if (!base.progress) {
-      // Bind legacy metadata without losing an offline edit or silently
-      // accepting another device's divergent branch.
-      if (sameRemote && progress === progressFingerprint(remote)) return 'equal'
-      if (base.sequence === local.sequence) return 'conflict'
-    }
-    const changed = progress !== base.progress
-    if (sameRemote) {
-      if (!changed) return 'idle'
-      return progress === progressFingerprint(remote) ? 'equal' : 'upload'
-    }
-    // Toy may persist a write even when its acknowledgement or readback times out.
-    if (
-      store.owner.platform === 'toy' &&
-      changed &&
-      revision > base.revision &&
-      progress === progressFingerprint(remote)
-    )
-      return 'equal'
-    // A Toy manifest may have overwritten our latest upload and then advanced
-    // again. Never auto-download an unrelated branch over the last local copy.
-    if (
-      slot.verifyLineage &&
-      revision > base.revision &&
-      current.ancestors?.[revision - base.revision - 1] !== base.fingerprint
-    )
-      return progress === progressFingerprint(remote) ? 'equal' : 'conflict'
-    return !changed && revision > base.revision ? 'download' : 'conflict'
-  }
-  const decision = decide()
-  let merged: Checkpoint | undefined
-  if (
-    decision === 'conflict' &&
-    store.owner.platform === 'toy' &&
-    remote &&
-    !current.losses.length &&
-    base &&
-    !base.rollback &&
-    base.account === account &&
-    base.seed === local.campaign.profile.seed &&
-    Number.isSafeInteger(base.sequence) &&
-    local.sequence > base.sequence &&
-    revision > base.revision &&
-    current.ancestors?.[revision - base.revision - 1] === base.fingerprint
-  ) {
-    try {
-      const payload = (storage ?? localStorage).getItem(key + '.ancestor')
-      if (payload && sha256Hex(payload) === base.fingerprint) {
-        const ancestor = await decode(content, store.owner, payload)
-        if (!ancestor.losses.length) merged = mergeToy(content, ancestor.save, local, remote)
-      }
-    } catch {
-      // Missing storage, failed migration or invalid combinations require a manual choice.
-    }
+    const saved = await current.download(beforeCommit, merged, update)
+    stored.retireLegacy()
+    return saved
   }
   return {
     ...current,
-    decision: merged ? ('merge' as const) : decision,
+    decision,
     async merge(beforeCommit?: () => void) {
-      if (!merged || !remote) throw Error('无法自动合并')
-      const saved = await current.download(() => {
-        checkBinding()
-        beforeCommit?.()
-      }, merged)
-      // The merge can equal the pre-merge local state. Only the remote branch
-      // has been published, so compare subsequent edits against that progress.
-      remember(local, current, remote)
-      return saved
+      if (plan.decision !== 'merge') throw Error('无法自动合并')
+      return receive(beforeCommit, plan.merged)
     },
-    link() {
-      remember(local, current)
+    async link() {
+      if (decision !== 'equal' || !version) throw Error('无法确认同步')
+      await current.recheck()
+      await stored.replace(source.sequence, { version: 2, base: capture(account, source, version) })
     },
     async upload() {
-      remember(local, await current.upload(decision === 'upload', checkBinding))
+      if (!validLocal) throw Error('Stale expedition save')
+      const previous = base && base !== 'conflict' ? base.snapshot : stored.state?.base
+      // The player chose to keep local progress. Even compression or an
+      // account check can fail before an upload candidate is ready.
+      if (decision === 'download' || decision === 'merge')
+        await stored.replace(source.sequence, { version: 2, base: previous, rollback: true })
+      const confirmed = await current.upload(
+        decision === 'upload',
+        async candidate => {
+          // Only one in-flight candidate is kept. Never promote on send:
+          // Lamp must acknowledge its CAS, Toy must read the exact record back.
+          await stored.replace(source.sequence, {
+            version: 2,
+            base: previous,
+            pending: capture(account, source, candidate),
+            // A failed manual override must not later download the branch
+            // that the player just declined.
+            ...(decision !== 'upload' && { rollback: true }),
+          })
+        },
+        stored.check,
+      )
+      await stored.replace(source.sequence, { version: 2, base: capture(account, source, confirmed) })
     },
-    async download(beforeCommit?: () => void) {
-      const saved = await current.download(() => {
-        checkBinding()
-        beforeCommit?.()
-      })
-      remember(saved, current)
-      return saved
-    },
+    download: (beforeCommit?: () => void) => receive(beforeCommit),
   }
 }

@@ -1,3 +1,4 @@
+import { tailwind } from '../modifiers/definitions'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import { exits, schedule } from '../world/schedule'
 import { breaks } from '../world/registry'
@@ -196,13 +197,13 @@ const travellerArrival: RoadEvent = {
         text: '「没去成水仙溪口也没关系，我搭下一班船。」银月兔兔一眼就相中了阿宝的样品。阿宝数了数货款。「正好够咱俩搭快船到下个码头！」',
         options: [
           sale,
-          run.tailwind
+          tailwind.get(run)
             ? { ...pass, label: '把货款都留给阿宝' }
             : {
                 key: 'ferry',
                 label: '用货款买两张快船票',
                 detail: '送阿宝一程 · 下一战首发速度 +1 级',
-                apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+                apply: c => tailwind.grant(c),
               },
         ],
       }

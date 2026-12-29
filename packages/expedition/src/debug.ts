@@ -1,3 +1,4 @@
+import { nectars } from './modifiers/definitions'
 import type { ExpeditionContent } from './content'
 import { standardLength, type Journey, type Run } from './run/state'
 import { breaks } from './world/registry'
@@ -16,10 +17,8 @@ export function jumpToRoad(content: ExpeditionContent, current: Journey, wins: n
     team,
     lead,
     coins,
-    relics,
     capsules,
     wildDoubles,
-    nectars,
     openingPool,
     themedTrainers,
     contracts,
@@ -33,10 +32,9 @@ export function jumpToRoad(content: ExpeditionContent, current: Journey, wins: n
     team: team.map(m => ({ ...m, hp: 1 })),
     lead,
     coins,
-    relics,
+    modifiers: { relics: current.run.modifiers.relics },
     capsules,
     wildDoubles,
-    nectars,
     openingPool,
     themedTrainers,
     contracts,
@@ -45,6 +43,10 @@ export function jumpToRoad(content: ExpeditionContent, current: Journey, wins: n
     phase: { kind: 'road' },
     // The blessing validation tracks its source independently of the current chapter.
     ...(team.some(m => m.blessing) && { spentInvites: ['revival-gift'] }),
+  }
+  for (const effect of Object.values(nectars)) {
+    const remaining = effect.get(current.run)
+    if (remaining) next.modifiers[effect.id] = remaining
   }
   const length = breaks.slice(0, -1).filter(start => wins > start).length
   if (prefix && prefix.length > length) throw Error('Too many regions for this position')

@@ -8,7 +8,7 @@ import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
-import { applyNectar, nectarDurations, nectarNames, type Nectar } from '../run/nectar'
+import { nectars, ragePotion, type Nectar } from '../modifiers/definitions'
 import { capsule, type Journey, type Member, type Run } from '../run/state'
 import { due } from '../world/contracts'
 import { breaks, type World } from '../world/registry'
@@ -69,7 +69,7 @@ const healing = {
 export function medicineWeight(index: ContentIndex, item: Reward, team: readonly Member[]) {
   if (item.drawPool === 'revive' || item.id === 'revive.party') {
     const fainted = team.filter(m => m.hp === 0).length
-    if (item.id === 'revive.party') return fainted * 2 >= team.length ? 1 : 0
+    if (item.id === 'revive.party') return Math.max(0, fainted - 1)
     return Math.min(3, fainted) * (item.id === 'revive' ? 3 : 1)
   }
   if (!Object.hasOwn(healing, item.id)) return 1
@@ -242,14 +242,10 @@ function trainingReward(
   }
 }
 function nectar(key: Nectar, rarity: Rarity): Reward {
-  const duration = nectarDurations[key]
+  const effect = nectars[key]
+  const { duration } = effect
   function targets(run: Run, world?: World) {
-    if (
-      !run.wildDoubles ||
-      run.wins < breaks[1] ||
-      run.nectars?.[key] === duration ||
-      run.team.filter(m => m.hp > 0).length < 2
-    )
+    if (!run.wildDoubles || run.wins < breaks[1] || effect.full(run) || run.team.filter(m => m.hp > 0).length < 2)
       return []
     // The chapter leader and finale cannot be wild doubles. Do not sell a
     // bottle that would expire entirely on reserved or non-wild encounters.
@@ -266,20 +262,32 @@ function nectar(key: Nectar, rarity: Rarity): Reward {
     return []
   }
   return {
-    id: 'nectar.' + key,
-    title: nectarNames[key],
+    id: effect.id,
+    title: effect.name,
     category: 'nectar',
     rarity,
-    detail: `接下来 ${duration} 场战斗，普通野战双打概率 ×4。同种刷新，异种叠乘。`,
+    detail: `接下来 ${duration} 场战斗，${effect.detail}。同种刷新，异种叠乘。`,
     targets: run => targets(run),
     validTargets: ({ run }, content) => targets(run, content.world),
-    apply: c => ({ ...c, run: applyNectar(c.run, key) }),
+    apply: effect.grant,
   }
 }
 const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
 export const standardEconomy: Economy = {
   revision: 'standard-1',
   initial: 300,
+  shelfSize(run) {
+    const ranges = [
+      [1, 2],
+      [1, 3],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+      [3, 5],
+    ] as const
+    const [min, max] = ranges[Math.max(0, Math.min(5, Math.floor((run.wins - 1) / 10)))]
+    return new GameRng(identity(run.seed, run.wins, 'shelf-size')).nextInt(min, max)
+  },
   preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
   // Keep opening income stable. Later income accelerates while rerolls step every five wins.
   base: wins => 100 + 10 * (wins - 1 + Math.floor(Math.max(0, wins - 10) ** 2 / 40)),
@@ -330,14 +338,13 @@ export const standardEconomy: Economy = {
     medicine('potion.full'),
     medicine('potion.max'),
     {
-      id: 'potion.rage',
-      title: '高级怒气药剂',
-      detail: '下一战开场怒气 +30',
+      id: ragePotion.id,
+      title: ragePotion.name,
+      detail: `${ragePotion.detail}，持续 ${ragePotion.duration} 场。再次获得时刷新至 ${ragePotion.duration} 场`,
       category: 'medicine',
       rarity: 'rare',
-      supplyPrice: 2,
-      targets: r => (r.nextRage ? [] : ['party']),
-      apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+      targets: r => (ragePotion.full(r) ? [] : ['party']),
+      apply: c => ragePotion.grant(c),
     },
     revive(false),
     revive(true),
@@ -348,8 +355,7 @@ export const standardEconomy: Economy = {
       category: 'medicine',
       drawPool: 'revive.party',
       rarity: 'epic',
-      supplyPrice: 18,
-      supplyFrom: 52,
+      shelfOffer: { from: 31, price: 10 },
       targets: r => (r.team.some(m => m.hp === 0) ? ['party'] : []),
       apply: c => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.hp === 0 ? { ...m, hp: 1 } : m)) } }),
     },

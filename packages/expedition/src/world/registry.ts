@@ -55,6 +55,11 @@ export type WorldDefinition = z.input<typeof definition>
 export type Site = z.output<typeof site>
 export const breaks = [0, 10, 20, 30, 40, 48, 56] as const
 
+export function chapterFor(wins: number) {
+  const next = breaks.findIndex(start => start > wins)
+  return (next < 0 ? breaks.length : next) - 1
+}
+
 function unique<T extends { id: string }>(items: T[]) {
   const map = new Map(items.map(i => [i.id, i]))
   if (map.size !== items.length) throw Error('Duplicate route definition')

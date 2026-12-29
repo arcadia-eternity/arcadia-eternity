@@ -1,0 +1,727 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { Check, Ticket, Trophy } from '@element-plus/icons-vue'
+import i18next from 'i18next'
+import { arenaBoard, arenaQuote, type Run } from '@arcadia-eternity/expedition'
+import ExpeditionImage from './ExpeditionImage.vue'
+import PartnerArt from './PartnerArt.vue'
+import ItemIcon from './ItemIcon.vue'
+import { rewardIcon } from './itemArt'
+
+const props = defineProps<{ run: Run; busy: boolean }>()
+const emit = defineEmits<{ choose: [key: string] }>()
+const board = computed(() => arenaBoard(props.run))
+const result = computed(() => board.value.result)
+const sides = { red: '红方', blue: '蓝方' }
+const stakes = [
+  { label: '小注', holes: 1 },
+  { label: '正注', holes: 2 },
+  { label: '重注', holes: 4 },
+] as const
+const outcome = { won: '押中', lost: '未中', void: '退票', watched: '观战' }
+type Pick = keyof typeof sides | 'prop'
+const pick = ref<Pick>()
+const selected = computed(() => (result.value ? result.value.pick : pick.value))
+const holes = ref<(typeof stakes)[number]['holes']>(1)
+watch(
+  () => board.value.round,
+  () => {
+    pick.value = undefined
+    holes.value = 1
+  },
+)
+
+const offers = computed(() =>
+  result.value
+    ? []
+    : stakes.map(stake => ({
+        ...stake,
+        ...arenaQuote(props.run, pick.value ?? 'red', stake.holes),
+      })),
+)
+const quote = computed(() => offers.value.find(s => s.holes === holes.value))
+function label(side: Pick) {
+  return side === 'prop' ? '「' + board.value.prop?.name + '」' : sides[side]
+}
+function choose(key: string) {
+  if (!props.busy) emit('choose', key)
+}
+function signed(amount: number) {
+  return amount > 0 ? '+' + amount : String(amount)
+}
+</script>
+
+<template>
+  <section class="arena-desk" aria-label="沙漠之鹰斗鸡场" :inert="busy">
+    <ExpeditionImage asset="map-350" class="backdrop" alt="" />
+    <div class="desk-scroll">
+      <div class="counter" :key="board.round">
+        <header>
+          <h2>沙漠之鹰斗鸡场</h2>
+          <span class="round">第 {{ board.round }} / 3 场</span>
+          <strong class="balance"><ItemIcon :icon="rewardIcon('coins')" />{{ run.coins }} 赛尔豆</strong>
+        </header>
+        <div v-if="board.line" class="call">
+          <ExpeditionImage class="host" asset="npc-54_0" alt="周扒皮" />
+          <p>{{ board.line }}</p>
+        </div>
+
+        <div class="draw">
+          <div class="pair" role="group" aria-label="胜负票">
+            <button
+              v-for="(side, id) in sides"
+              :key="id"
+              type="button"
+              class="arena-pick"
+              :class="id"
+              :aria-pressed="selected === id"
+              :disabled="busy || !!result || !board.remaining"
+              @click="pick = id"
+            >
+              <span class="fighter">
+                <PartnerArt v-if="board[id].species" :species="board[id].species" />
+                <span v-else class="sealed" aria-hidden="true">?</span>
+                <span class="flag">{{ side }}</span>
+                <strong v-if="result?.winner === id" class="win-flag"><Trophy />胜</strong>
+                <span v-else class="odds">×{{ board.odds[id].toFixed(2) }}</span>
+              </span>
+              <span class="name">
+                <Check v-if="selected === id" />
+                <b>{{ board[id].name }}</b>
+                <small v-if="board[id].species">{{
+                  i18next.t(board[id].species + '.name', { ns: 'species', defaultValue: '' })
+                }}</small>
+              </span>
+              <span v-if="!result" class="clue">{{ board[id].clue }}</span>
+            </button>
+            <i class="versus" aria-hidden="true">VS</i>
+          </div>
+          <button
+            v-if="board.prop && board.odds.prop"
+            type="button"
+            class="arena-pick prop"
+            :aria-pressed="selected === 'prop'"
+            :disabled="busy || !!result || !board.remaining"
+            @click="pick = 'prop'"
+          >
+            <Check v-if="selected === 'prop'" />
+            <Ticket v-else />
+            <span
+              ><b>{{ board.prop.name }}</b> <span class="clue">{{ board.prop.clue }}</span></span
+            >
+            <strong v-if="result && result.winner !== 'draw' && result.outcome !== 'void'">{{
+              result.propHit ? '达成' : '未达成'
+            }}</strong>
+            <strong v-else>×{{ board.odds.prop.toFixed(2) }}</strong>
+          </button>
+        </div>
+
+        <section class="stub" aria-label="六格票">
+          <div class="punch">
+            <b>余 {{ board.remaining }} 格</b>
+            <span
+              v-for="i in 6"
+              :key="i"
+              aria-hidden="true"
+              :class="{ punched: i <= 6 - board.remaining, gift: i === 1 && board.free }"
+              >{{ i === 1 && board.free ? '赠' : '' }}</span
+            >
+          </div>
+
+          <div v-if="result" class="arena-result" role="status">
+            <div class="verdict">
+              <b>{{ result.winner === 'draw' ? '平局' : sides[result.winner] + '胜' }}</b>
+              <span>{{ result.turns }} 回合</span>
+              <strong :class="result.outcome">{{ outcome[result.outcome] }}</strong>
+            </div>
+            <template v-if="result.pick">
+              <p>
+                押{{ label(result.pick) }} <b>×{{ board.odds[result.pick]?.toFixed(2) }}</b>
+              </p>
+              <p>
+                实付 {{ result.paid }} <b>返还 {{ result.returned }}</b>
+              </p>
+              <p v-if="result.outcome === 'void'">已退回格数与实付赛尔豆</p>
+              <p v-else>
+                本场净收益 <strong>{{ signed(result.returned - result.paid) }} 豆</strong>
+              </p>
+              <b v-if="result.tickets" class="prize"
+                ><ItemIcon :icon="rewardIcon('voucher.regular')" />普通扭蛋券 +{{ result.tickets }}</b
+              >
+            </template>
+            <div class="total">累计 {{ signed(board.net) }} 豆 · 普通扭蛋券 ×{{ board.tickets }}</div>
+            <button
+              type="button"
+              class="arena-confirm"
+              :disabled="busy"
+              @click="choose(board.final ? 'leave' : 'next')"
+            >
+              {{ board.final ? '继续赶路' : '下一场' }}
+            </button>
+          </div>
+
+          <template v-else-if="quote && board.remaining">
+            <div class="stakes" role="group" aria-label="押注格数">
+              <button
+                v-for="offer in offers"
+                :key="offer.holes"
+                type="button"
+                class="arena-stake"
+                :aria-pressed="holes === offer.holes"
+                :disabled="busy || !offer.enabled"
+                @click="holes = offer.holes"
+              >
+                {{ offer.label }} <small>{{ offer.holes }} 格</small>
+                <span v-if="offer.holes > board.remaining">格数不足</span>
+                <span v-else-if="offer.paid > run.coins">差 {{ offer.paid - run.coins }} 豆</span>
+                <span v-else>{{ offer.paid ? '付 ' + offer.paid : '免费' }}</span>
+              </button>
+            </div>
+            <div class="receipt" aria-live="polite">
+              <p>
+                票面 {{ quote.face }} 豆 <b v-if="board.free">首注抵 {{ board.unit }}</b>
+              </p>
+              <p>
+                猜中返还 <strong>{{ pick ? quote.payout : '—' }} 豆</strong>
+              </p>
+              <p v-if="!pick && !board.tickets" class="prize">
+                <ItemIcon :icon="rewardIcon('voucher.regular')" />首次猜中得普通扭蛋券 ×1
+              </p>
+              <p v-else-if="pick && quote.tickets" class="prize">
+                <ItemIcon :icon="rewardIcon('voucher.regular')" />猜中得普通扭蛋券 ×{{ quote.tickets }}
+              </p>
+            </div>
+            <button
+              type="button"
+              class="arena-confirm"
+              :disabled="busy || !pick || !quote.enabled"
+              @click="choose(quote.key)"
+            >
+              <template v-if="!quote.enabled">余额不足</template>
+              <template v-else-if="pick"
+                >押{{ label(pick) }} · {{ quote.paid ? '付 ' + quote.paid + ' 豆' : '免费' }}</template
+              >
+              <template v-else>选一张票</template>
+            </button>
+            <small>赔率含本金 · 8 回合未分胜负退票</small>
+          </template>
+          <template v-else>
+            <b>六格已用完</b>
+            <p>累计 {{ signed(board.net) }} 豆</p>
+            <p>普通扭蛋券 ×{{ board.tickets }}</p>
+          </template>
+        </section>
+
+        <footer>
+          <span v-if="board.preview" class="preview">{{ board.preview }}</span>
+          <button v-if="!result" type="button" :disabled="busy" @click="choose('watch')">只看不押</button>
+          <button v-if="!result && !board.final" type="button" :disabled="busy" @click="choose('skip')">
+            跳过本场
+          </button>
+          <button v-if="!result || !board.final" type="button" :disabled="busy" @click="choose('leave')">离开</button>
+        </footer>
+      </div>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.arena-desk {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  container-type: size;
+  background: #332531;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.backdrop {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -1;
+}
+.desk-scroll {
+  --gap: clamp(8px, 1.7cqh, 20px);
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+  overflow: auto;
+  height: 100%;
+  padding: var(--gap) 3cqw;
+  background: linear-gradient(#180f19b5, #25182144 32%, #200f1ace);
+  font-size: clamp(14px, min(1.55cqw, 2.6cqh), 21px);
+}
+.counter {
+  width: min(100%, 62em);
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(18em, 1fr);
+  gap: var(--gap);
+}
+header,
+footer,
+.call,
+.balance,
+.name,
+.prop,
+.punch,
+.prize,
+.verdict,
+.arena-desk p {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+header,
+footer,
+.call {
+  grid-column: 1 / -1;
+  text-shadow: 0 2px 4px #130d18;
+}
+header,
+footer {
+  flex-wrap: wrap;
+}
+h2 {
+  font-size: 1.5em;
+  font-weight: 900;
+  color: #ffedbe;
+}
+.balance,
+.round {
+  padding: 0.25em 0.75em;
+  border: 1px solid #ffd69480;
+  border-radius: 2em;
+  background: #281b26da;
+}
+.balance {
+  margin-left: auto;
+  gap: 0.35em;
+  color: #ffdd80;
+}
+.call {
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 12px;
+  padding-right: 1em;
+  border: 1px solid #e6b272;
+  background: #261925e6;
+}
+.host {
+  height: 4.7em;
+  width: 5.5em;
+  object-fit: contain;
+  align-self: flex-end;
+}
+.call p {
+  padding: 0.55em 0;
+  white-space: pre-line;
+}
+.draw,
+.pair,
+.stub,
+.stakes,
+.arena-result {
+  display: grid;
+  gap: var(--gap);
+}
+.draw {
+  grid-template-rows: 1fr auto;
+}
+.pair {
+  position: relative;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.versus {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  font:
+    italic 1000 2.1em/1 Arial,
+    sans-serif;
+  color: #ffe991;
+  text-shadow:
+    0 3px 0 #813713,
+    0 4px 7px #28111b;
+  pointer-events: none;
+}
+svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+}
+.red {
+  --ink: #57202a;
+  --glow: #de4a31;
+  --trim: #ff9985;
+}
+.blue {
+  --ink: #143154;
+  --glow: #267fbb;
+  --trim: #8edbff;
+}
+.prop {
+  --ink: #342350;
+  --trim: #dcbdff;
+}
+.arena-desk .draw .arena-pick {
+  position: relative;
+  padding: 0.7em 1em;
+  color: white;
+  background: var(--ink);
+  border: 2px solid var(--trim);
+  border-radius: 12px;
+  box-shadow: 0 0.3em 0.6em #1d0a1d4f;
+  text-align: start;
+  overflow-wrap: anywhere;
+  opacity: 1;
+}
+.arena-desk .pair .arena-pick {
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  align-content: start;
+  gap: 0.2em;
+}
+.arena-desk .draw .arena-pick:is([aria-pressed='true'], :enabled:hover) {
+  background: var(--ink);
+  color: white;
+  border-color: #fff6ad;
+  box-shadow:
+    inset 0 0 0 2px #ffb339,
+    0 0 12px #ffb33980;
+}
+.fighter {
+  display: grid;
+  position: relative;
+  min-height: clamp(6em, 22cqh, 12em);
+  margin: -0.5em -0.8em 0.3em;
+  overflow: hidden;
+  border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 72%, var(--trim), var(--glow) 54%, transparent);
+}
+.partner-art {
+  position: absolute;
+  inset: 8% 18%;
+}
+.blue .partner-art {
+  scale: -1 1;
+}
+.sealed {
+  color: #ffecae;
+  text-shadow: 0 4px 0 #8b5427;
+  font:
+    1000 4em/1 Georgia,
+    serif;
+  align-self: center;
+  text-align: center;
+}
+.flag,
+.odds,
+.win-flag {
+  background: var(--ink);
+  position: absolute;
+  padding: 0.18em 0.5em;
+}
+.flag {
+  border-radius: 0 0 10px 0;
+}
+.odds,
+.win-flag {
+  right: 0;
+  bottom: 0;
+  font-size: 1.3em;
+  color: #ffe994;
+  border-radius: 10px 0 0;
+}
+.win-flag svg {
+  display: inline;
+  vertical-align: middle;
+}
+.name {
+  flex-wrap: wrap;
+}
+.name b,
+.prop strong {
+  font-size: 1.24em;
+}
+.name small {
+  color: var(--trim);
+}
+.clue {
+  font-weight: 500;
+  font-size: 0.92em;
+}
+.prop strong {
+  color: #ffe994;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.prop b {
+  margin-right: 0.5em;
+}
+.stub {
+  position: relative;
+  align-content: space-between;
+  color: #492517;
+  border-radius: 8px;
+  text-align: center;
+  padding: 1em;
+  box-shadow:
+    inset 0 0 0 2px #ffd693,
+    inset 0 0 0 5px #a65c2638,
+    0 0.45em 0.95em #230b164a;
+  background: linear-gradient(140deg, #fff4cf, #ffe5ac);
+}
+.punch {
+  padding: 0 0.2em 0.75em;
+  border-bottom: 2px dashed #8a461f66;
+}
+.punch b {
+  margin-right: auto;
+}
+.punch span {
+  width: 1.52em;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border: 2px dashed #ab7247;
+  border-radius: 50%;
+  font-weight: 800;
+  font-size: 0.94em;
+}
+.punch .punched {
+  background: #42282a;
+  border: 0;
+  box-shadow: 0 2px #fffbdb;
+}
+.punch .gift {
+  background: #a43522;
+  border: 0;
+  color: white;
+}
+.stakes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4em;
+}
+.arena-desk .stub .arena-stake {
+  padding: 0.4em 0.15em;
+  line-height: 1.5;
+  font-size: 0.95em;
+  border-color: #b7894c;
+  border-radius: 7px;
+  background: #fff8e0;
+  color: #582b1f;
+}
+.arena-stake small {
+  white-space: nowrap;
+}
+.arena-stake span {
+  display: block;
+}
+.arena-desk .stub .arena-stake:enabled:hover {
+  background: #ffd785;
+}
+.arena-desk .stub .arena-stake:enabled[aria-pressed='true'] {
+  background: #683020;
+  color: #fff1bf;
+  border-color: #71391d;
+}
+.receipt,
+.arena-result {
+  display: grid;
+  gap: 0.4em;
+}
+.stub p {
+  justify-content: space-between;
+}
+.stub strong {
+  font-size: 1.32em;
+  color: #9b2b0e;
+}
+.stub .prize {
+  justify-content: center;
+  font-size: 0.94em;
+  font-weight: 800;
+  color: #86320c;
+}
+.arena-desk .stub button.arena-confirm {
+  font-size: 1.1em;
+  font-weight: 900;
+  background: linear-gradient(#ffeb83, #ffa530);
+  border: 2px solid #a85a1d;
+  box-shadow: 0 2px 0 #a85a1d;
+  color: #38200c;
+  padding: 0.46em;
+  width: 100%;
+  border-radius: 2em;
+}
+.arena-confirm:enabled:hover {
+  filter: brightness(1.08);
+}
+.arena-desk .stub button:focus-visible {
+  outline-color: #973b18;
+}
+.verdict {
+  padding-bottom: 0.6em;
+}
+.verdict b {
+  font-size: 1.25em;
+}
+.verdict strong {
+  margin-left: auto;
+  border: 0.18em double currentColor;
+  padding: 0.12em 0.38em;
+  transform: rotate(-7deg);
+}
+.verdict .lost,
+.verdict .watched {
+  color: #624940;
+}
+.total {
+  border-top: 1px dashed #865128b3;
+  padding: 0.75em 0;
+}
+footer {
+  justify-content: flex-end;
+}
+.preview {
+  margin-right: auto;
+  background: #281b26da;
+  padding: 0.3em 0.7em;
+  border-radius: 6px;
+}
+.arena-desk footer button {
+  padding: 0.4em 1em;
+}
+@container (width < 620px) {
+  .counter {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 28em;
+  }
+  h2 {
+    font-size: 1.15em;
+  }
+  .balance,
+  .round {
+    padding-inline: 0.4em;
+    font-size: 0.88em;
+  }
+  .host {
+    height: 3.7em;
+    width: 4em;
+  }
+  .fighter {
+    min-height: 5.9em;
+  }
+  .odds {
+    font-size: 1em;
+  }
+  .arena-desk .draw .arena-pick {
+    padding: 0.58em 0.85em;
+  }
+  .stub {
+    padding: 0.85em;
+    gap: 0.6em;
+  }
+  .punch {
+    padding-bottom: 0.46em;
+  }
+  .receipt {
+    grid-template-columns: auto auto;
+    gap: 0.25em 0.8em;
+    align-items: center;
+  }
+  .receipt p {
+    flex-wrap: wrap;
+    gap: 0.1em;
+    justify-content: center;
+  }
+  .receipt .prize {
+    grid-column: 1/-1;
+  }
+  .receipt strong {
+    font-size: 1.1em;
+  }
+  footer {
+    justify-content: center;
+  }
+}
+@container (height < 490px) {
+  .desk-scroll {
+    --gap: 6px;
+    padding: var(--gap) 1.5cqw;
+  }
+  h2 {
+    font-size: 1.2em;
+  }
+  .fighter {
+    min-height: 5em;
+  }
+  .host {
+    width: 4em;
+    height: 3em;
+  }
+  .stub {
+    padding: 0.68em;
+    gap: 0.45em;
+  }
+  .punch {
+    padding-bottom: 0.3em;
+  }
+  .arena-desk .stub .arena-stake {
+    padding-block: 0.16em;
+    min-height: 38px;
+  }
+  .arena-desk .stub .arena-confirm,
+  .arena-desk footer button {
+    min-height: 36px;
+  }
+}
+@container (width >= 620px) and (height < 410px) {
+  header {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  h2 {
+    display: none;
+  }
+  .call {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .desk-scroll {
+    font-size: 13px;
+    line-height: 1.32;
+  }
+  .call p {
+    padding-block: 0.25em;
+  }
+  .stub {
+    gap: 0.27em;
+  }
+  .verdict,
+  .total {
+    padding: 0.15em 0;
+  }
+  .receipt,
+  .arena-result {
+    gap: 0.2em;
+  }
+}
+@container (width >= 620px) and (height < 350px) {
+  .desk-scroll {
+    --gap: 4px;
+  }
+  .arena-result {
+    gap: 0;
+  }
+  .verdict strong {
+    font-size: 1em;
+  }
+  .total {
+    padding: 0.1em 0;
+  }
+}
+</style>

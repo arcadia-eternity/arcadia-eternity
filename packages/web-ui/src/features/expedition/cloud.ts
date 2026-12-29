@@ -1,15 +1,16 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
-  restore,
+  assertCurrentCheckpointHeader,
   readCheckpoint,
   commitCheckpoint,
-  checkpointForWrite,
   journeyKey,
   type Checkpoint,
   type ExpeditionContent,
   type Owner,
   type SaveStore,
+  type SyncUpdate,
 } from '@arcadia-eternity/expedition'
+import { cloudCheckpoint, receivingProgress, sameProgress } from './progress'
 
 export type CloudRecord = { revision: number; updatedAt: number; payload: string; ancestors?: string[] }
 export interface CloudSlot {
@@ -80,17 +81,6 @@ async function encode(cp: Checkpoint) {
   return cp.owner.platform + '1.' + btoa(binary)
 }
 
-export function cloudCheckpoint(cp: Checkpoint): Checkpoint {
-  return checkpointForWrite({
-    ...cp,
-    sequence: 0,
-    campaign: {
-      ...cp.campaign,
-      profile: { ...cp.campaign.profile, history: [] },
-    },
-  })
-}
-
 function combineHistory(
   local: Checkpoint['campaign']['profile']['history'],
   remote: Checkpoint['campaign']['profile']['history'],
@@ -103,7 +93,7 @@ function combineHistory(
   return [...records.values()].sort((a, b) => b.serial - a.serial)
 }
 
-export async function decode(content: ExpeditionContent, owner: Owner, payload: string) {
+async function unpack(owner: Owner, payload: string): Promise<unknown> {
   const prefix = owner.platform + '1.'
   if (!payload.startsWith(prefix)) throw Error('存档平台不匹配')
   const bytes = Uint8Array.from(atob(payload.slice(prefix.length)), c => c.charCodeAt(0))
@@ -120,63 +110,127 @@ export async function decode(content: ExpeditionContent, owner: Owner, payload: 
   } finally {
     await reader.cancel()
   }
-  return readCheckpoint(content, owner, JSON.parse(await new Blob(chunks).text()))
+  return JSON.parse(await new Blob(chunks).text())
 }
 
-// Only the active platform can rebind its own verified checkpoint to the current device.
-// Local sequence numbers are device-specific. Never use a cloud revision for a local CAS.
+export async function decode(content: ExpeditionContent, owner: Owner, payload: string) {
+  return readCheckpoint(content, owner, await unpack(owner, payload))
+}
+
+export type CloudVersion = { revision: number; fingerprint: string; payload: string }
+
+// A preview belongs to one local head and one remote record. Re-read before
+// destructive actions, even if the view still holds the same checkpoint.
 export async function inspectSlot(content: ExpeditionContent, store: SaveStore, local: Checkpoint, slot: CloudSlot) {
-  if (slot.owner.platform !== store.owner.platform) throw Error('存档平台不匹配')
-  const source = restore(content, store.owner, local)
-  if (store.owner.platform === 'toy' && slot.owner.account !== store.owner.account) throw Error('Wrong save owner')
+  const { platform, account } = slot.owner
+  if (platform !== store.owner.platform) throw Error('存档平台不匹配')
+  if (platform === 'toy' && account !== store.owner.account) throw Error('Wrong save owner')
+  const { save: source, losses: localLosses } = readCheckpoint(content, store.owner, local)
   const record = await slot.read()
-  const loaded = record && (await decode(content, slot.owner, record.payload))
+  // Keep the version for explicit CAS repair. A damaged record is never an empty slot.
+  const owner = { platform, account }
+  let unreadable = false
+  let loaded: ReturnType<typeof readCheckpoint> | undefined
+  if (record) {
+    const raw = await unpack(owner, record.payload).catch(error => {
+      if (!record.payload.startsWith(platform + '1.')) throw error
+      unreadable = true
+    })
+    if (!unreadable) {
+      try {
+        loaded = readCheckpoint(content, owner, raw)
+      } catch {
+        // A failed migration or foreign save must not offer an overwrite.
+        assertCurrentCheckpointHeader(content, owner, raw)
+        unreadable = true
+      }
+    }
+  }
   const remote = loaded?.save ?? null
-  await slot.check()
+  const version = record && {
+    revision: record.revision,
+    fingerprint: sha256Hex(record.payload),
+    payload: record.payload,
+  }
+  async function checkAccount() {
+    await slot.check()
+    if (platform !== slot.owner.platform || account !== slot.owner.account) throw Error('登录账号已变化')
+  }
+  async function recheck() {
+    checkRecord(record, await slot.read())
+    await checkAccount()
+  }
+  async function readLocal() {
+    const raw = await store.read()
+    const { save, losses } = readCheckpoint(content, store.owner, raw)
+    if (losses.length || localLosses.length || save.sequence !== source.sequence || !sameProgress(save, source))
+      throw Error('Stale expedition save')
+    return raw
+  }
+  await checkAccount()
   return {
+    owner,
+    source,
+    unreadable,
+    verifyLineage: !!slot.verifyLineage,
+    readLocal,
+    recheck,
+    version,
     revision: record?.revision ?? 0,
-    fingerprint: record ? sha256Hex(record.payload) : '',
     losses: loaded?.losses ?? [],
     remote,
     updatedAt: record?.updatedAt,
-    payload: record?.payload,
     ancestors: record?.ancestors,
-    async upload(extend = false, checkBinding?: () => void) {
-      const payload = await encode(cloudCheckpoint({ ...source, owner: slot.owner }))
+    async upload(
+      extend = false,
+      prepare?: (candidate: CloudVersion) => Promise<void>,
+      checkBinding?: () => Promise<void>,
+    ) {
+      const payload = await encode(cloudCheckpoint({ ...source, owner: { platform, account } }))
+      assertUploadSize(payload)
+      const candidate = { revision: (record?.revision ?? 0) + 1, fingerprint: sha256Hex(payload), payload }
       const checkLocal = async () => {
-        const latest = readCheckpoint(content, store.owner, await store.read()).save
-        if (latest.sequence !== source.sequence) throw Error('Stale expedition save')
-        checkBinding?.()
+        await readLocal()
+        await checkBinding?.()
       }
       await checkLocal()
-      await slot.write(record, payload, checkLocal, extend)
-      return { revision: (record?.revision ?? 0) + 1, fingerprint: sha256Hex(payload), payload }
-    },
-    async download(beforeCommit?: () => void, merged?: Checkpoint) {
-      if (!remote) throw Error('云端暂无存档')
-      checkRecord(record, await slot.read())
-      await slot.check()
-      beforeCommit?.()
-      // After the local CAS succeeds, a network failure cannot roll it back.
-      // The mounted view owns this exact account and ignores aborted sessions.
-      if (merged) {
-        const campaign = {
-          ...merged.campaign,
-          profile: {
-            ...merged.campaign.profile,
-            history: combineHistory(source.campaign.profile.history, merged.campaign.profile.history),
-          },
-        }
-        return commitCheckpoint(store, content, source, campaign, merged.parked ?? null, 'merge')
+      await checkAccount()
+      if (prepare) {
+        await prepare(candidate)
+        await checkAccount()
+        await checkLocal()
       }
+      await slot.write(record, payload, checkLocal, extend)
+      await checkAccount()
+      return candidate
+    },
+    async download(beforeCommit?: () => void, merged?: Checkpoint, sync?: SyncUpdate) {
+      if (!remote) throw Error('云端暂无存档')
+      await recheck()
+      beforeCommit?.()
+      const next = merged ?? receivingProgress(source, remote)
       const campaign = {
-        ...remote.campaign,
+        ...next.campaign,
         profile: {
-          ...remote.campaign.profile,
+          ...next.campaign.profile,
           history: combineHistory(source.campaign.profile.history, remote.campaign.profile.history),
         },
       }
-      return commitCheckpoint(store, content, source, campaign, remote.parked ?? null, 'download')
+      // After the local CAS succeeds, a network failure cannot roll it back.
+      return commitCheckpoint(
+        store,
+        content,
+        source,
+        campaign,
+        next.parked ?? null,
+        merged ? 'merge' : 'download',
+        sync,
+      )
     },
   }
 }
+
+export type CloudPreview = Pick<
+  Awaited<ReturnType<typeof inspectSlot>>,
+  'owner' | 'remote' | 'version' | 'ancestors' | 'verifyLineage' | 'unreadable' | 'losses'
+>

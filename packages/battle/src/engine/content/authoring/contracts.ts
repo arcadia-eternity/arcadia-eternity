@@ -68,7 +68,7 @@ export type OperationFilter = OperationName | OperationDeclaration
 export type AuthoredOperation =
   | OperationName
   | (OperationDeclaration & { readonly parameters?: Partial<Record<SkillParameterRole, Parameter<number>>> })
-export type EffectOperation = OperationDeclaration & { readonly effectId: string }
+export type EffectOperation = OperationDeclaration & { readonly effectId: string; readonly priorityDelta?: number }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -311,7 +311,11 @@ export declare const contexts: {
   /** Searches ancestry; unlike parent, a matching ancestor is not guaranteed. */
   readonly nearestSkillUse: (ctx: EffectFrame) => UseSkillContext | undefined
 }
+/** Pure predicate shared by skill resolution and the public decision view. */
+export type SkillHealthTest = (ownerHp: number, targetHp: number, ownerMax: number, targetMax: number) => boolean
 export declare const conditions: {
+  readonly petHealth: (subject: Selector<Pet>, test: (hp: number, max: number) => boolean) => Condition
+  readonly skillHealth: (test: SkillHealthTest) => Condition
   /** True for a source mark whose global round countdown is eligible in the current round. */
   readonly markInCountingRound: Condition
   readonly all: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>

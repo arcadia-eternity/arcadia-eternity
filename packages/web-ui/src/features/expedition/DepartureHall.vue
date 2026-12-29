@@ -11,6 +11,8 @@ import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmou
 
 import {
   starterOptions,
+  meetsMoveLevel,
+  climaxLevel,
   previewStarterGender,
   fits,
   slots,
@@ -31,7 +33,7 @@ import { gameplayName } from '@/i18n/environment'
 import { candySources, genderLabels, skillName, stats } from './labels'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
-const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
+const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
@@ -69,12 +71,7 @@ function natureLabel(id: string) {
 const team = ref<string[]>([])
 const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
 const remaining = computed(() => budget - cost.value)
-for (const key of initialFamilies) {
-  if (team.value.length === 6) break
-  if (Object.hasOwn(props.profile.collection, key) && departureCost(content, props.profile, key) <= remaining.value)
-    team.value.push(key)
-}
-const current = ref(team.value[0] ?? Object.keys(props.profile.collection)[0])
+const current = ref(Object.keys(props.profile.collection)[0])
 const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
 const selected = computed(() => starterOptions(content, props.profile, current.value))
@@ -170,13 +167,28 @@ onBeforeUnmount(() => observer?.disconnect())
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
 const collapsed = ref(false)
+function prepareChoice(key: string) {
+  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+}
 function select(key: string) {
   collapsed.value = false
-  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+  prepareChoice(key)
   current.value = key
 }
-for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
 select(current.value)
+
+function availableTeam(ids: readonly string[]) {
+  return [...new Set(ids)].filter(id => Object.hasOwn(props.profile.collection, id)).slice(0, 6)
+}
+const previousTeam = computed(() => availableTeam(props.previous ?? []))
+function selectTeam() {
+  const ids = previousTeam.value.length ? previousTeam.value : availableTeam(initialFamilies)
+  if (!ids.length) return
+  for (const id of ids) prepareChoice(id)
+  team.value = [...ids]
+  select(ids[0])
+}
+
 const choice = computed(() => choices.value[current.value])
 function genderLabel(id: string, position: number) {
   const ratio = content.index.getSpecies(content.family(id).starter).genderRatio
@@ -187,9 +199,12 @@ const teamGenders = computed(() => team.value.map(genderLabel))
 const currentGender = computed(() =>
   joined.value ? teamGenders.value[team.value.indexOf(current.value)] : genderLabel(current.value, team.value.length),
 )
+function hasOpeningMove(id: string) {
+  return choices.value[id].skills.some(k => meetsMoveLevel(content.index, world.spec.startLevel, k))
+}
 const occupied = computed(() => slots(content.index, choice.value.skills))
 const replacements = computed(() => {
-  if (joined.value || !choice.value.skills.length) return []
+  if (joined.value || !hasOpeningMove(current.value)) return []
   return team.value.filter(id => remaining.value + departureCost(content, props.profile, id) >= selected.value.cost)
 })
 function swap(event: Event) {
@@ -225,7 +240,10 @@ function launch() {
     <header>
       <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
-      <strong aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
+      <button class="quick-team" :disabled="busy" @click="selectTeam">
+        {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
+      </button>
+      <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>
     <div class="library" :class="{ compact }">
@@ -327,6 +345,7 @@ function launch() {
               @click="move(s)"
             >
               <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
+              <small v-if="!meetsMoveLevel(content.index, world.spec.startLevel, s)">{{ climaxLevel }} 级习得</small>
             </button>
             <button
               class="move-info"
@@ -389,7 +408,7 @@ function launch() {
         <PartyPosition v-if="joined" :position="team.indexOf(current)" :size="team.length" @move="reorder" />
         <button
           :class="{ join: !joined }"
-          :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !choice.skills.length)"
+          :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !hasOpeningMove(current))"
           @click="toggle"
         >
           {{
@@ -399,7 +418,7 @@ function launch() {
                 ? '队伍已满'
                 : selected.cost > remaining
                   ? '费用不足'
-                  : !choice.skills.length
+                  : !hasOpeningMove(current)
                     ? '请选择技能'
                     : '加入队伍'
           }}
@@ -420,15 +439,14 @@ function launch() {
               :id="content.index.getSpecies(content.family(id).starter).num"
             />
             <b class="gender" :title="teamGenders[i].name">{{ teamGenders[i].symbol }}</b>
-            <small v-if="!choices[id].skills.length" class="warning">缺技能</small
-            ><small v-else-if="i === 0">首发</small>
+            <small v-if="!hasOpeningMove(id)" class="warning">缺技能</small><small v-else-if="i === 0">首发</small>
           </button>
         </template>
         <span v-for="n in 6 - team.length" :key="n" aria-hidden="true"></span>
       </div>
       <button
         class="launch"
-        :disabled="busy || !team.length || cost > budget || team.some(id => !choices[id].skills.length)"
+        :disabled="busy || !team.length || cost > budget || team.some(id => !hasOpeningMove(id))"
         @click="launch"
       >
         出发

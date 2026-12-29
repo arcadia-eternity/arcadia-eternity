@@ -62,6 +62,7 @@ async function session({ executable, argsPrefix, profileDir, installedRoot }, re
     if (await error.isVisible()) throw Error(await error.innerText())
     await next.click()
     if (!resume) {
+      await button('选择三主宠').click()
       await button('出发').click()
       await button('下一战').click()
     }

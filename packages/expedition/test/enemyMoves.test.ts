@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { enemyMoves } from '../src/standard/enemyMoves'
-import { marksReady } from '../src/standard/moveRequirements'
+import { describeMove, marksReady, requiredMarks } from '../src/standard/moveRequirements'
 import { index } from './base'
 
 function build(moves: string[], species = 'pet_qingfeng', hidden?: string) {
@@ -25,8 +25,10 @@ it('accepts the equipped split ability and waits for three sand clones', () => {
   const pool = ['skill_chongding', 'skill_shafulao']
   expect(build(pool)).not.toContain('skill_shafulao')
   expect(build(pool, 'pet_lubohali')).toContain('skill_shafulao')
-  expect(marksReady('skill_shafulao', () => 2)).toBe(false)
-  expect(marksReady('skill_shafulao', () => 3)).toBe(true)
+  const move = index.getSkill('skill_shafulao')
+  const groups = requiredMarks(describeMove(move))
+  expect(marksReady(groups, () => 2)).toBe(false)
+  expect(marksReady(groups, () => 3)).toBe(true)
 })
 it('requires one heart source per side and accepts timed substitutes', () => {
   const pool = ['skill_chongding', 'skill_taohongyinji', 'skill_hongxinlianjie']

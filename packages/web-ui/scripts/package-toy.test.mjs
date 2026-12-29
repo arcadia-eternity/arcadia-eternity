@@ -19,6 +19,7 @@ for (const offline of [false, true]) {
     const base = Buffer.from('base')
     const files = {
       'index.html': '<html>Example</html>',
+      ...(offline && { ['media/' + digest(base) + '.bin']: base }),
       'official-content/release.json': JSON.stringify({ sha256: digest(base) }),
       ['official-content/' + digest(base) + '.bin']: base,
       'official-content/media.json': '{}',
@@ -34,7 +35,7 @@ for (const offline of [false, true]) {
       }
       const args = ['--import', 'data:text/javascript,Date.now=()=>' + now, script]
       if (offline) args.push('--offline')
-      execFileSync(process.execPath, args, { cwd, env: { ...process.env, TZ: timezone } })
+      execFileSync(process.execPath, args, { cwd, stdio: 'pipe', env: { ...process.env, TZ: timezone } })
       const bytes = readFileSync(join(cwd, 'expedition-' + target + '.zip'))
       const unpacked = unzipSync(bytes)
       assert.deepEqual(Object.keys(unpacked), Object.keys(files).sort())
@@ -47,5 +48,16 @@ for (const offline of [false, true]) {
     assert.equal(pack(now, 'America/Los_Angeles'), first)
     files['index.html'] = '<html>Edited</html>'
     assert.notEqual(pack(now, 'UTC'), first)
+    if (offline) {
+      const path = 'media/' + digest(base)
+      for (const name of [path + '.zip', path, 'media/build-state.json', 'media/movie.swf']) {
+        files[name] = base
+        assert.throws(() => pack(now, 'UTC'), /Unsupported Toy/)
+        rmSync(join(cwd, 'dist-' + target, name))
+        delete files[name]
+      }
+      files[path + '.bin'] = Buffer.from('corrupt')
+      assert.throws(() => pack(now, 'UTC'), /Invalid content-addressed Toy asset/)
+    }
   })
 }

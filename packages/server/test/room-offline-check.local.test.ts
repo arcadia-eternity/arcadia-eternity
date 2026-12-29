@@ -176,6 +176,12 @@ it('runs a published official environment in P2P when the clients accept its pee
     await ack(b, 'togglePrivateRoomReady', { team: team(1), environment: { ...acceptance, peerRevision: 'stale' } }),
   ).toMatchObject({ code: 'CLIENT_PEER_ENVIRONMENT_MISMATCH' })
   await success(b, 'togglePrivateRoomReady', { team: team(1), environment: acceptance })
+  expect(
+    await ack(a, 'startPrivateRoomBattle', {
+      hostTeam: team(0),
+      environment: { ...acceptance, protocolVersion: PROTOCOL_VERSION - 1 },
+    }),
+  ).toMatchObject({ code: 'CLIENT_PROTOCOL_MISMATCH' })
   await success(a, 'startPrivateRoomBattle', { hostTeam: team(0), environment: acceptance })
   expect((await current(a))?.config.battleMode).toBe('p2p')
 })

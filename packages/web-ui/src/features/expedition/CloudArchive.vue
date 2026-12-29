@@ -3,12 +3,12 @@ import { isStaticMode } from '@/utils/env'
 import { computed, inject, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { nanoid } from 'nanoid'
 import { migrationWarning } from './migration'
-import { commitCheckpoint, expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
+import { expeditionSlots, readCheckpoint } from '@arcadia-eternity/expedition'
 import { toyHistory, toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-eternity/expedition/browser'
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { pauseForRollback, inspectSync, checkToyRestore } from './cloudSync'
+import { inspectSync, restoreLocal } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
 import { parseSaveFile, SaveFileError, serializeSaveFile, saveFileBlob, maxSaveFileBytes } from './saveFile'
 
@@ -148,36 +148,20 @@ async function confirm() {
       const importing = !!fileCandidate.value
       const { store, local, content } = props
       const localOnly = toy && store.owner.account === toyGuest
-      if (toy && !localOnly) {
-        await checkToyRestore(store, async () => {
-          const sdk = toySDK()
-          if (!sdk) throw Error('无法核对云端存档，本机进度已保留')
-          return toyCloud(sdk, signal)
-        })
+      const openToy = async () => {
+        const sdk = toySDK()
+        if (!sdk) throw Error('无法核对云端存档，本机进度已保留')
+        return toyCloud(sdk, signal)
       }
-      signal.throwIfAborted()
-      let undo: (() => void) | undefined
-      if (!localOnly) {
-        try {
-          undo = pauseForRollback(store)
-        } catch {
-          throw Error('无法暂停自动同步，本机进度已保留')
-        }
-      }
-      let saved: Checkpoint
-      try {
-        saved = await commitCheckpoint(
-          store,
-          content,
-          local,
-          candidate.save.campaign,
-          candidate.save.parked ?? null,
-          importing ? 'download' : 'rollback',
-        )
-      } catch (error) {
-        undo?.()
-        throw error
-      }
+      const saved = await restoreLocal(
+        store,
+        content,
+        local,
+        candidate.save,
+        importing ? 'download' : 'rollback',
+        toy && !localOnly ? openToy : undefined,
+        signal,
+      )
       signal.throwIfAborted()
       emit('restored', saved)
       message.value = (importing ? '已导入存档文件' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
@@ -353,9 +337,9 @@ async function importFile(event: Event) {
     <p v-else-if="message" role="status">{{ message }}</p>
     <template v-else-if="slot">
       <p v-if="slot.decision === 'conflict'">请选择要保留的存档</p>
-      <p v-else-if="slot.decision === 'unbound' || (!toy && !slot.remote)">首次上传后自动同步</p>
+      <p v-else-if="slot.decision === 'unbound' || (!toy && !slot.revision)">首次上传后自动同步</p>
       <section v-for="(row, i) in rows" :key="i">
-        <b>{{ i ? '云端' : '本机' }}{{ i && slot.remote ? ' v' + slot.revision : '' }}</b>
+        <b>{{ i ? '云端' : '本机' }}{{ i && slot.revision ? ' v' + slot.revision : '' }}</b>
         <template v-if="row">
           <span
             >{{ Object.keys(row.campaign.profile.collection).length }} 种 · {{ row.campaign.profile.eggs.length }} 个蛋
@@ -364,12 +348,12 @@ async function importFile(event: Event) {
           <span>{{ expeditionSlots(row).length }} 个探索存档</span>
           <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>
         </template>
-        <span v-else>暂无存档</span>
+        <span v-else>{{ slot.unreadable ? '无法读取云端存档' : '暂无存档' }}</span>
       </section>
       <p v-if="action === 'download'">
         将恢复云端的收藏、统计进度和探索存档，本机历史会保留。{{ migrationWarning(slot.losses) }}
       </p>
-      <p v-else-if="action === 'upload' && slot.remote">将覆盖云端的收藏、统计进度和探索存档。</p>
+      <p v-else-if="action === 'upload' && slot.revision">将覆盖云端的收藏、统计进度和探索存档。</p>
       <p v-else-if="action === 'merge'">合并后将自动同步到云端。</p>
       <footer v-if="action">
         <button @click="action = undefined">取消</button>

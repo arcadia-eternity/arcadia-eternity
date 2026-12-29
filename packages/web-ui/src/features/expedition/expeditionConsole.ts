@@ -38,7 +38,7 @@ export const forcedExpeditionEvent: InjectionKey<Readonly<ShallowRef<string | un
 interface Cheats {
   coins?: number
   capsules?: Partial<Run['capsules']>
-  relics?: Run['relics']
+  relics?: Run['modifiers']['relics']
   level?: number
   heal?: boolean
   hp?: number
@@ -125,7 +125,7 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
           ...run,
           coins: options.coins ?? run.coins,
           capsules: { ...run.capsules, ...options.capsules },
-          relics: { ...run.relics, ...options.relics },
+          modifiers: { ...run.modifiers, relics: { ...run.modifiers.relics, ...options.relics } },
           team: run.team.map(m => ({
             ...m,
             level: options.level ?? m.level,

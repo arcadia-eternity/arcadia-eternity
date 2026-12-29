@@ -11,7 +11,7 @@ import { verifyPhantom } from './verify-expedition-phantom.ts'
 import { verifyTrialRoutes } from './verify-expedition-trials.ts'
 import { verifyInvitations } from './verify-expedition-invitations.ts'
 import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
-import { verifyBarrier, verifyGuardians } from './verify-expedition-guardians.ts'
+import { verifyBarrier, verifyCounterplay, verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
@@ -423,7 +423,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       path: end.run.path,
       starters: end.run.starters,
       team: end.run.team,
-      relics: end.run.relics,
+      relics: end.run.modifiers.relics,
     },
   ])
   assert.equal(end.profile.wins, 60 - (end.run.peacefulStops ?? 0))
@@ -961,6 +961,7 @@ async function main(root: string) {
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)
+      await verifyCounterplay(host, content, fixtures)
       await verifyJourney()
       await verifyGrowth(host, content)
       if (values['targeted-only']) return

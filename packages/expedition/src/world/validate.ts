@@ -1,3 +1,4 @@
+import { auditArena } from '../standard/arena'
 import { openSlots, validateContract, due, promisedMember } from './contracts'
 import type { ExpeditionContent } from '../content'
 import { validLineup, type Run } from '../run/state'
@@ -66,6 +67,7 @@ export function validateRoute(content: ExpeditionContent, r: Run) {
   }
   if (r.visit && (r.visit.wins > r.wins || !content.events.some(e => e.id === r.visit?.id)))
     throw Error('Invalid event visit')
+  if (r.arena) return auditArena(content, r)
   const visit = r.visit
   const match = visit && visit.wins === r.wins ? content.events.find(e => e.id === visit.id)?.friendly : undefined
   // Existing saves may have booked the same choice as a regular contract.

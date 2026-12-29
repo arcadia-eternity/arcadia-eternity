@@ -77,6 +77,7 @@ try {
   }
   await expectBackground(page.getByRole('main'))
   await page.getByRole('button', { name: '组建队伍', exact: true }).click()
+  await page.getByRole('button', { name: '选择三主宠', exact: true }).click()
   const icons = page.getByLabel('出发阵容').getByRole('img', { name: /^Pet icon / })
   await expect(icons).toHaveCount(3)
   for (const icon of await icons.all()) await expectBackground(icon)

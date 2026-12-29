@@ -1,3 +1,6 @@
+import { kaiserDuel, formation, twins, competitive } from './challengePolicies'
+import { observeThunderRescue, thunderBattle } from './thunderDuel'
+import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { findPair } from '../run/pairs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
@@ -151,7 +154,20 @@ function rayDuel(at: number): Stage {
     detail: '与雷伊切磋',
   }
 }
+function rescueDuel(at: number): Stage {
+  return { ...rayDuel(at), optional: true, acceptDetail: '落败也能继续远征' }
+}
 const thunder: RoadEvent = {
+  battle(encounter, stage) {
+    if (!stage.optional) return
+    return {
+      ...thunderBattle(encounter, 1),
+      continueOnDefeat: true,
+      recovery: 'victory-or-continued-defeat',
+      defeatNotice: '雷伊为全队恢复了全部体力',
+      start: run => observeThunderRescue(run, encounter.enemies[0].id),
+    }
+  },
   id: 'thunder-rescue',
   timing: 'legend',
   group: 'challenge',
@@ -175,10 +191,7 @@ const thunder: RoadEvent = {
         objective: { kind: 'retreat', turns: 3 },
       },
     ]
-    if (openSlots.length > 1) {
-      const duel = rayDuel(openSlots[1])
-      stages.push({ ...duel, optional: true })
-    }
+    if (openSlots.length > 1) stages.push(rescueDuel(openSlots[1]))
     const escape = accept('escape', '掩护大眼独角撤离', ...stages)
     const options = [escape]
     const next = ctx.openSlots[1]
@@ -191,7 +204,7 @@ const thunder: RoadEvent = {
           objective: undefined,
           detail: '击败两名卫兵',
         },
-        { ...rayDuel(next), optional: true, detail: '雷伊在前方等你。' },
+        { ...rescueDuel(next), detail: '雷伊在前方等你。' },
       )
       options.push(
         page(
@@ -210,7 +223,19 @@ const thunder: RoadEvent = {
   },
 }
 
+const sparring = { continueOnDefeat: true, defeatNotice: '切磋落败，队伍体力已恢复至战前状态' }
+const sparringDetail = '落败保留战前体力，继续远征'
+
 const ray: RoadEvent = {
+  battle: encounter => ({
+    ...thunderBattle(encounter, 3),
+    ...sparring,
+    // Protected losses preserve pending effects, but the head start belongs to this duel alone.
+    start: run => ({
+      observe() {},
+      settle: (_, current) => (run.contract?.choice === 'rush' ? fatigue.remove(tailwind.remove(current)) : current),
+    }),
+  }),
   id: 'ray',
   timing: 'legend',
   group: 'challenge',
@@ -218,15 +243,15 @@ const ray: RoadEvent = {
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
   offer({ chapter, camp, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
-    const duel = accept('duel', '等雷声落下再出手', rayDuel(openSlots[0]))
+    const duel = accept('duel', '等雷声落下再出手', { ...rayDuel(openSlots[0]), detail: sparringDetail })
     const options = [duel]
-    if (!run.tailwind && !run.nextRageCost && openSlots[0] === run.wins)
+    if (!tailwind.get(run) && !fatigue.get(run) && openSlots[0] === run.wins)
       options.push({
         ...duel,
         key: 'rush',
         label: '趁闪电亮起抢跑',
-        detail: '本战首发速度 +1 级 · 初怒 −15',
-        apply: c => ({ ...c, run: { ...c.run, tailwind: true, nextRageCost: 15 } }),
+        detail: '本战首发速度 +1 级 · 初怒 −15 · ' + sparringDetail,
+        apply: c => fatigue.grant(tailwind.grant(c)),
       })
     return {
       title: '天边的落雷',
@@ -238,6 +263,7 @@ const ray: RoadEvent = {
 
 const kaiser: RoadEvent = {
   id: 'kaiser',
+  battle: () => ({ ...kaiserDuel, ...sparring }),
   timing: 'legend',
   group: 'challenge',
   rare: true,
@@ -250,7 +276,7 @@ const kaiser: RoadEvent = {
       location: '蛮神战场',
       roster: ['pet_kaisa'],
       recruit: 'pet_kaisa',
-      detail: '自行安排首发',
+      detail: sparringDetail,
     })
     const options = [duel]
     const target = run.team.find(m => m.hp > 0 && m.id !== openingMember(run)?.id)
@@ -259,7 +285,6 @@ const kaiser: RoadEvent = {
         ...duel,
         key: 'lead-' + target.id,
         label: '让' + target.name + '首发',
-        detail: undefined,
         apply: c => ({ ...c, run: moveMember(c.run, target.id) }),
       })
     return {
@@ -341,8 +366,8 @@ export const invasion: RoadEvent = {
             {
               ...sever,
               detail:
-                rescue.detail + ' · ' + (ctx.current.run.nextRage ? '保留初怒加成' : '本战初怒 +30') + ' · 放弃追踪',
-              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+                rescue.detail + ' · ' + (rally.get(ctx.current.run) ? '保留初怒加成' : '本战初怒 +30') + ' · 放弃追踪',
+              apply: c => rally.grant(c),
             },
             pursue,
           ],
@@ -374,6 +399,7 @@ const gates = [
 ] as const
 const ingvar: RoadEvent = {
   id: 'ingvar',
+  battle: (_, stage) => (stage.twinGate ? twins : stage.roster.length > 1 ? competitive : undefined),
   timing: 'challenge',
   group: 'challenge',
   once: 'ingvar',
@@ -490,6 +516,7 @@ const thunderTrial = {
 }
 export const thunderFire: RoadEvent = {
   id: 'thunder-fire',
+  battle: () => formation,
   pairChallenge: thunderTrial,
   milestone: (run, profile) =>
     chapterFor(run.wins) === thunderTrial.chapter &&

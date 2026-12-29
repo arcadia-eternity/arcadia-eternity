@@ -42,3 +42,17 @@ it('uses the same warm heart at the camp and the bottle, keeping the nectar rewa
   expect(eventOptionIcon('sand-bottle', { key: 'guest' })).toEqual(heart)
   expect(eventOptionIcon('starlight-bloom', { key: 'lure', rewardId: 'nectar.sweet' }).asset).toBe('items-nectar-sweet')
 })
+
+it('distinguishes a party revival from a single full revive', () => {
+  for (const [key, count] of [
+    ['revive.party', 3],
+    ['revive.full', 1],
+  ] as const) {
+    const wrapper = mount(ItemIcon, {
+      props: { icon: rewardIcon(key) },
+      global: { stubs: { ExpeditionImage: true } },
+    })
+    expect(wrapper.findAll('expedition-image-stub')).toHaveLength(count)
+    wrapper.unmount()
+  }
+})

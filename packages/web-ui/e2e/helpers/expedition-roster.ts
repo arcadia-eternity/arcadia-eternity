@@ -34,8 +34,8 @@ export async function stageWildDouble() {
     c.run.team = c.run.team.map(member => advanceMember(content, member, experienceAt(100)))
     c.run.team[0].skills = ['skill_shuipao']
     c.run.team[1].skills = ['skill_jiasu']
-    c.run.relics.scanner = 1
-    c.run.nectars = { honey: 5 }
+    c.run = content.rewards.grantRelic(c.run, 'scanner')
+    c.run = content.rewards.item('nectar.honey').apply(c, 'party', content.rewards.benefits(c.run), content).run
     c.run.capsules.master = 1
     c.run.phase = {
       kind: 'reward',
@@ -106,7 +106,7 @@ export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = '
       seed,
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
-    if (scanner) c.run.relics.scanner = 1
+    if (scanner) c.run = content.rewards.grantRelic(c.run, 'scanner')
     while (c.run.wins < 59) {
       const road = roadWindow(content, c)
       c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
@@ -121,6 +121,7 @@ export async function stageOrdinaryReward({
   burn = false,
   merchant = false,
   bagItems = false,
+  rageReward = false,
   withMoves = false,
 } = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
@@ -146,6 +147,15 @@ export async function stageOrdinaryReward({
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (rageReward) {
+        c.run.modifiers['potion.rage'] = 1
+        c.run.phase.offers = {
+          free: ['potion.rage', 'capsule.regular', 'capsule.great', 'training.10'],
+          shelf: [],
+          sold: [],
+          bound: {},
+        }
+      }
       if (burn) c.run.team[0].skills = ['skill_tahuochongzhuang']
       if (withMoves) {
         c.run.report = {
@@ -456,7 +466,7 @@ export async function stageKaiyi() {
       c.run.team.unshift(member)
     }
     c.profile.unlockedFusions = ['expedition:pet_kaiyi']
-    c.run.relics['infinite-ring'] = 1
+    c.run = content.rewards.grantRelic(c.run, 'infinite-ring')
     c.run.coins = 10000
     c.run.lead = c.run.team[0].id
     c.run.phase = {

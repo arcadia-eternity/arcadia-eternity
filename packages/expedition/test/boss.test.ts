@@ -48,6 +48,26 @@ function setup() {
   enemy.ability = content.index.getSpecies(enemy.species).ability[0]
   return enterBattle(c, { kind: 'final', id: '撒旦', enemies: [enemy], capture: { baseChance: 0.25 } })
 }
+it('applies finale rules only to the matching story encounter and keeps ordinary leaders at two segments', () => {
+  const c = setup()
+  if (c.run.phase.kind !== 'battle') throw Error('Missing encounter')
+  const { encounter } = c.run.phase
+  const [foe] = encounter.enemies
+  const input = journeyBattleInput(content, c)
+  const rival = Object.keys(input.controllers!)[0]
+  expect(input.controllers![rival]).toBe(awakening)
+  expect(input.options?.opening?.players?.[rival]?.rage).toBe(30)
+  expect(input.options?.opening?.pets?.[foe.id]).toMatchObject({
+    life: { divisions: 5, protectAssignments: true },
+    marks: [{ baseId: underworld }, { baseId: awakening }],
+  })
+  encounter.kind = 'leader'
+  const ordinary = journeyBattleInput(content, c)
+  expect(Object.values(ordinary.controllers!)).not.toContain(awakening)
+  expect(ordinary.options?.opening?.pets?.[foe.id]).toMatchObject({ life: { divisions: 2 }, marks: [] })
+  expect(ordinary.players[1]).toMatchObject({ team: [{ skills: foe.skills }] })
+})
+
 it('only grants expanded moves to the controlled opponent, independent of species', () => {
   const input = journeyBattleInput(content, setup())
   const boss = input.players[1] as { id: string; team: { species: string; skills: string[] }[] }

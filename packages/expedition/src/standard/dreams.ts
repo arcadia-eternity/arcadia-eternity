@@ -1,7 +1,8 @@
+import { tailwind } from '../modifiers/definitions'
 import { Element } from '@arcadia-eternity/const'
 import type { EventContext, EventOption } from '../world/events'
 import { guestAlternatives } from './guestGifts'
-import { scout } from './series'
+import { canScout, scout } from './series'
 import { breaks } from '../world/registry'
 
 export function campDreams(ctx: EventContext): EventOption[] {
@@ -52,26 +53,23 @@ export function campDreams(ctx: EventContext): EventOption[] {
     detail: '侦察下一区域 · 放弃捕捉',
     apply: c => scout(c, chapter + 1),
   }
-  const canScout = (run.scoutedUntil ?? 0) < breaks[chapter + 2]
+  const canLook = canScout(run, chapter + 1)
   if (grass) {
     const { wounded, tend } = guestAlternatives(ctx)
     if (wounded) choices.push(tend('rest', '让同伴在叶子下补一觉'))
-    else if (canScout) choices.push(look)
+    else if (canLook) choices.push(look)
   } else {
     const flier = run.team.find(
       m => m.hp > 0 && m.skills.some(id => content.index.getSkill(id).element === Element.Flying),
     )
-    if (flier && !run.tailwind)
+    if (flier && !tailwind.get(run))
       choices.splice(0, 1, {
         ...catchPet,
         label: '让' + flier.name + '示范飞行，追上荷玛',
         detail: catchPet.detail + ' · 首发速度 +1 级',
-        apply: c => {
-          const next = catchPet.apply(c)
-          return { ...next, run: { ...next.run, tailwind: true } }
-        },
+        apply: c => tailwind.grant(catchPet.apply(c)),
       })
-    if (canScout) choices.push(look)
+    if (canLook) choices.push(look)
   }
   options.unshift({
     key: 'night',

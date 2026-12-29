@@ -7,6 +7,7 @@ import {
   moveMember,
   registerRewards,
   standardEconomy,
+  standardRewards,
   type ExpeditionContent,
   type Journey,
 } from '@arcadia-eternity/expedition'
@@ -42,7 +43,7 @@ it('shows the same recipient after reordering and counts a skip only when leavin
       serial: 1,
       wins: 1,
       coins: 400,
-      relics: {},
+      modifiers: { relics: {} },
       lead: 'first',
       team: [
         { id: 'first', name: '迪兰' },
@@ -87,13 +88,13 @@ it('keeps a gem’s usage limit alongside the stat preview when only one move is
     targets: () => ['lead/strike'],
     gem: {
       family: 'overload',
-      preview: (_member: unknown, _move: string, add: boolean) => ({ power: add ? 120 : 60 }),
+      preview: (_member: unknown, _move: string, add: boolean) => ({ power: add ? 120 : 60, rage: add ? 29 : 37 }),
     },
   }
   const content = {
     revision: 'test',
     index: { marks: [] },
-    rewards: { item: () => item, findItem: () => item, price: () => 100 },
+    rewards: { item: () => item, findItem: () => item, price: () => 100, benefits: standardRewards.benefits },
   } as unknown as ExpeditionContent
   const current = {
     run: {
@@ -101,6 +102,7 @@ it('keeps a gem’s usage limit alongside the stat preview when only one move is
       serial: 1,
       wins: 36,
       coins: 100,
+      modifiers: { relics: { 'infinite-ring': 1 } },
       team: [{ id: 'lead', name: '迪兰' }],
       phase: {
         kind: 'reward',
@@ -119,5 +121,6 @@ it('keeps a gem’s usage limit alongside the stat preview when only one move is
   })
   expect(view.text()).toContain(item.detail)
   expect(view.text()).toContain('威力 60 → 120')
+  expect(view.text()).toContain('怒耗 28 → 22')
   view.unmount()
 })

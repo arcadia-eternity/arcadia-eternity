@@ -9,7 +9,7 @@ test('a team edit blocks stale library writes without interrupting a same-UID ex
   const { prepareLocalBattle } = await import('./helpers/local-battle-fixture')
   await prepareLocalBattle(page)
   await page.goto('/expedition')
-  for (const name of ['组建队伍', '出发', '下一战']) {
+  for (const name of ['组建队伍', '选择三主宠', '出发', '下一战']) {
     await page.getByRole('button', { name, exact: true }).click({ timeout: 45_000 })
   }
   const skill = page.locator('[data-skill-base-id="skill_paida"]')

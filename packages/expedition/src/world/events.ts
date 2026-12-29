@@ -1,3 +1,5 @@
+import { arenaActions } from '../standard/arena'
+import type { EncounterRules } from '../run/encounters'
 import { eventChance, initialEventPace, pickEvent, type EventGroup, type EventTiming } from './eventPacing'
 import { regionRecovery } from './roster'
 import { companionAmbush, rollAmbush } from '../run/companions'
@@ -8,6 +10,7 @@ import { GameRng } from '@arcadia-eternity/battle/engine'
 import { defineAction } from '@arcadia-eternity/battle/systems'
 import type { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { advanceRoute } from '../modifiers/runtime'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
@@ -56,22 +59,28 @@ export interface EventContext {
   rng: GameRng
 }
 export interface RoadEvent {
+  battle?: (encounter: Encounter, stage: Stage) => EncounterRules | undefined
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
   group?: EventGroup
   timing?: EventTiming
   /** This milestone needs an ordinary wild stop and consumes it on resolution. */
   replacesWild?: boolean
+  /** An optional diversion returns to the original, unconsumed road stop. */
+  keepsStop?: boolean
   // Story milestones can appear outside the ordinary regional event slot.
   milestone?: (run: Run, profile: Journey['profile']) => boolean
   // The match replaces neither the scheduled opponent nor the expedition party.
   friendly?: {
+    policy?: string
     seenKey?: string
     choice: string
     lineup?: EventOption['lineup'] | ((run: Run) => EventOption['lineup'])
     build: (content: ExpeditionContent, run: Run) => Encounter
     onVictory?: (content: ExpeditionContent, current: Journey) => Journey
   }
+  /** Two participants chosen by the player, facing this fixed roster. */
+  doublesRoster?: readonly [string, string]
   // A fixed duo fights without reserves. Defeat returns to this road stop.
   pairChallenge?: {
     chapter: number
@@ -251,6 +260,7 @@ function drawRoot(content: ExpeditionContent, world: World, current: Journey, fo
         options,
         id: def.id,
         timing: def.timing,
+        keepsStop: def.keepsStop,
         group: def.group ?? 'story',
         friendly,
         ordinary: !result && !camp && !def.trial && !milestones.has(def.id),
@@ -352,7 +362,8 @@ export function eventActions(
   forcedEvent?: string,
 ) {
   const pending = reservation(current.run)
-  const encounter = draw(content, world, current, forcedEvent)
+  const desk = current.run.arena ? arenaActions(content, current) : undefined
+  const encounter = desk ? undefined : draw(content, world, current, forcedEvent)
   const invite = !encounter && pending?.arrived && pending.stage.optional ? pending : undefined
   const occupiesSlot = !!encounter && !encounter.milestone && !invite && !!openSlot(world, current.run)
   function skip(run: Run): Run {
@@ -369,6 +380,7 @@ export function eventActions(
     'road.event',
     z.union([z.tuple([id]), z.tuple([id, z.array(z.nanoid()).min(1).max(6)])]),
     (state: Journey, key, ids?: string[]): Journey => {
+      if (desk) return desk.get(key)!()
       if (invite) {
         if (key === 'accept') return engage(state, reservedStop(world, state.run)!)
         if (invite.trial) return { ...state, run: skip(state.run) }
@@ -407,6 +419,7 @@ export function eventActions(
         : undefined
       const chosen = option.bookLineup && lineup ? { ...option, contract: option.bookLineup(lineup) } : option
       const next = resolveOption(content, world, base, encounter!, chosen)
+      if (encounter!.keepsStop) return next
       if (encounter!.friendly) {
         if (!state.run.visit?.result && key === encounter!.friendly.choice) {
           const battle = encounter!.friendly.build(content, next.run)
@@ -422,8 +435,7 @@ export function eventActions(
       return {
         ...next,
         run: regionRecovery(content, {
-          ...next.run,
-          wins: next.run.wins + 1,
+          ...advanceRoute(next.run),
           peacefulStops: (next.run.peacefulStops ?? 0) + 1,
           report: undefined,
           unlock: undefined,
@@ -434,6 +446,7 @@ export function eventActions(
     {
       canExecute: (state, key, ids?: string[]) => {
         if (state.run !== current.run) return false
+        if (desk) return !ids && desk.has(key)
         if (invite) return !ids && (key === 'accept' || key === 'decline')
         const option = options.get(key)
         if (!option?.lineup) return !!option && !ids

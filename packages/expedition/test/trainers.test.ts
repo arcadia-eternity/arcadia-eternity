@@ -41,6 +41,9 @@ const included = new Set([
   ...companionSpecies,
   'pet_shuimofeima',
   'pet_anke',
+  'pet_safula',
+  'pet_xiongji',
+  'pet_ailixisi',
 ])
 const configured = config.families.map(f =>
   f.id === 'sadan' ? { ...f, finale: { required: ['dilan'], roster: ['dilan'], minimum: 1 } } : f,
@@ -402,7 +405,7 @@ it('combines reserve incubation with the relic once and credits just one actual 
   const c = journey()
   c.run.team[0].skills = ['skill_paida']
   c.run.team.push(companion('pet_lilumu', 'song'), companion('pet_lilumu', 'duet'))
-  c.run.relics = { incubator: 1 }
+  c.run.modifiers.relics = { incubator: 1 }
   c.profile.serial = 1
   c.profile.eggs = [{ serial: 0, remaining: 10, tier: 'common', source: 'moves' }]
   const weak = createMember(route, 'wild', {
@@ -633,5 +636,51 @@ it('keeps a usable opener across standard habitat forms and level breakpoints', 
       expect(pet.skills.some(attack), species + ' ' + level).toBe(true)
       expect(fits(index, pet.skills) && pet.skills.every(id => options.includes(id))).toBe(true)
     }
+  }
+})
+
+it.each([
+  ['pet_safula', 'skill_huoyanpucong', 'skill_rongyanchongji'],
+  ['pet_juchuimogu', 'skill_pofangyiji', 'skill_suishituji'],
+  ['pet_xiaoemo', 'skill_emoqiyue', 'skill_diyuzhiyu'],
+  ['pet_xiongji', 'skill_yuanqipaoxiao', 'skill_xiongdouquan'],
+  ['pet_ailixisi', 'skill_guangwushentong', 'skill_guangyuandan'],
+])('uses a setup and payoff from the ordinary event loadout for %s', async (species, opening, followup) => {
+  const c = journey()
+  c.run.themedTrainers = 2
+  // A fully evolved defender lets both turns resolve without an early knockout.
+  c.run.team[0].species = 'pet_dilante'
+  const fight = encounterFor(route, c.run, {
+    kind: 'trainer',
+    id: 'event',
+    region: 'sand',
+    location: 'event',
+    roster: [species],
+    level: 60,
+  })
+  const foe = fight.enemies[0]
+  expect(fits(index, foe.skills)).toBe(true)
+  const host = new LocalBattleSystem(createHostBattle(catalog, battleInput(enterBattle(c, fight).run, route)), catalog)
+  const skills: string[] = []
+  const hits: (number | undefined)[] = []
+  host.BattleEvent(
+    m => {
+      if (m.type === BattleMessageType.SkillUse && m.data.user === foe.id) skills.push(m.data.baseSkill)
+      if (m.type === BattleMessageType.SkillUseEnd && m.data.user === foe.id) hits.push(m.data.landedHitCount)
+    },
+    { showAll: true },
+  )
+  try {
+    await host.ready()
+    for (let turn = 0; turn < 2; turn++) {
+      const pending = await host.waitForPendingDecision()
+      await host.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+      await host.waitForPendingDecision()
+    }
+    expect(skills).toEqual([opening, followup])
+    if (species === 'pet_xiaoemo') expect(hits[1]).toBe(4)
+    if (species === 'pet_safula') expect(hits[1]).toBe(2)
+  } finally {
+    await host.cleanup()
   }
 })

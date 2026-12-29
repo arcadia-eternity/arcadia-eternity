@@ -6,6 +6,7 @@ import { regionalTrial } from './regionalTrial'
 import { eventActions } from './events'
 import { bossForecast } from '../standard/bosses'
 import { defineAction, openActionWindow } from '@arcadia-eternity/battle/systems'
+import { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
@@ -47,7 +48,10 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
   // Already launched saves retain their original deterministic wild loadouts.
   return {
     ...journey,
-    profile: discoverHeldItems({ ...journey.profile, collection }, journey.run),
+    profile: discoverHeldItems(
+      { ...journey.profile, collection, lastStarters: [...journey.run.starters] },
+      journey.run,
+    ),
     run: {
       ...journey.run,
       wildNatures: 1 as const,
@@ -71,7 +75,8 @@ function routes(world: World, r: Run, all: boolean) {
 // an event, a scout report or a special encounter for the player.
 export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
   const r = c.run
-  if (r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  if (r.arena || r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins))
+    return c
   const road = roadWindow(content, c)
   const [o] = road.offers
   if (
@@ -108,18 +113,18 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       const scans =
         bonuses.scan && stop.kind === 'wild'
           ? encounter.enemies.map(enemy => {
-              const best = c.profile.collection[content.forSpecies(enemy.species)!.id]?.best
-              return Object.entries(enemy.ivs).map(([stat, value]) => ({
-                stat,
-                value,
-                improves: !best || value > best[stat as keyof typeof best],
-              }))
+              const record = c.profile.collection[content.forSpecies(enemy.species)!.id]
+              return Object.values(StatType).map(stat => {
+                const value = enemy.ivs[stat]
+                const best = record?.best[stat]
+                return { stat, value, best, improves: best !== undefined && value > best }
+              })
             })
           : []
       // A scout report covers the chapter ending at the saved boundary.
-      const until = c.run.scoutedUntil
+      const until = bonuses.scoutUntil
       const scouted =
-        until !== undefined && until === breaks[chapter + 1] && c.run.wins < until
+        until !== undefined
           ? Array.from({ length: until - c.run.wins }, (_, i) => c.run.wins + i).flatMap(wins => {
               const next = schedule(world, { ...c.run, wins }, path)[0]
               return next.kind === 'wild'
@@ -155,7 +160,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       if (choice.path.length > state.run.path!.length) run.trialPlan = choice.trial?.plan
       return enterBattle({ ...state, run }, choice.encounter)
     },
-    { canExecute: (_, key) => !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
+    { canExecute: (_, key) => !c.run.arena && !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -248,7 +253,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     forcedEvent,
   )
   // Resolve a friendly match before opening a merchant on the same stop.
-  const stalls = forcedEvent || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
+  const stalls = forcedEvent || c.run.arena || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
@@ -288,6 +293,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
       state.run.eventPage !== c.run.eventPage ||
+      state.run.arena !== c.run.arena ||
       state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )
   return {

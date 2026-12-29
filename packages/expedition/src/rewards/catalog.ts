@@ -1,51 +1,13 @@
+import type { Benefits } from '../modifiers/benefits'
+import type { RelicSource } from '../modifiers/definition'
+import { changeRelic, modifierBenefits, modifierViews } from '../modifiers/runtime'
 import type { BattleEvidence } from '../run/evidence'
 import type { GemPreview } from '../gems'
 import type { Journey, Member, Run } from '../run/state'
 
-export interface Benefits {
-  relayStages?: boolean
-  statusRefund?: boolean
-  extraPick?: boolean
-  lastFlame?: boolean
-  firstPriority?: boolean
-  knockout?: boolean
-  revive?: boolean
-  rageDiscount?: boolean
-  prism?: boolean
-  genesis?: boolean
+type StockContext = Pick<Run, 'seed' | 'wins'>
 
-  incomePercent: number
-  discountPercent: number
-  capturePoints: number
-  incubation: number
-  freeSlots: number
-  refundPercent: number
-  lockQuality: boolean
-  shelfSlots: number
-  defeatIncome: number
-  effortPercent: number
-  sharePoints: number
-  experiencePercent: number
-  levelBonus: number
-  emblemWeight: number
-  mapRoutes: boolean
-  scan: boolean
-  hiddenChance: number
-  restPercent: number
-  revivals: number
-  relayRage: number
-  openingRage: number
-  gemRefinePercent: number
-  discovery: number
-  healPercent: number
-  firstSwitchHeal: number
-  switchRefund: number
-  shieldPercent: number
-  bareHp: number
-  emblemHp: number
-  starChance: number
-  extraRecall: number
-}
+export type { Benefits } from '../modifiers/benefits'
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary' | 'mythic'
 export type ValidationMode = 'play' | 'audit'
 export interface Reward {
@@ -67,6 +29,7 @@ export interface Reward {
   readonly nature?: string
   readonly supplyPrice?: number
   readonly supplyFrom?: number
+  readonly shelfOffer?: { from: number; price: number }
   readonly partnerGem?: {
     readonly id: string
     readonly validate?: (member: Member) => void
@@ -115,7 +78,7 @@ export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
   drawWeight?: (item: Reward, wins: number, team: readonly Member[]) => number
-  shelfSize?: number
+  shelfSize?: number | ((run: StockContext) => number)
   partnerShare?: number
   legendaryPartnerShare?: number
   tierCategories?: Partial<Record<Rarity, Record<string, number>>>
@@ -159,6 +122,12 @@ export function registerRewards(config: Economy) {
       tier.weight <= 0 ||
       !Number.isSafeInteger(tier.price) ||
       tier.price <= 0 ||
+      (def.shelfOffer &&
+        (def.supplyPrice !== undefined ||
+          !Number.isSafeInteger(def.shelfOffer.from) ||
+          def.shelfOffer.from < 1 ||
+          !Number.isSafeInteger(def.shelfOffer.price * 100) ||
+          def.shelfOffer.price <= 0)) ||
       (def.supplyFrom !== undefined &&
         (!Number.isSafeInteger(def.supplyFrom) || def.supplyFrom < 1 || def.supplyPrice === undefined)) ||
       (def.supplyPrice !== undefined && (!Number.isSafeInteger(def.supplyPrice * 100) || def.supplyPrice <= 0))
@@ -166,10 +135,10 @@ export function registerRewards(config: Economy) {
       throw Error('Invalid reward: ' + def.id)
     items.set(def.id, Object.freeze({ ...def }))
   }
-  function obtain(r: Run, def: Relic) {
-    const n = (r.relics[def.id] ?? 0) + 1
+  function obtain(r: Run, def: Relic, source: RelicSource = 'reward') {
+    const n = (r.modifiers.relics[def.id] ?? 0) + 1
     if (n > def.limit) throw Error('Relic at maximum')
-    return { ...r, relics: { ...r.relics, [def.id]: n } }
+    return changeRelic(r, def.id, n, source)
   }
   for (const item of config.items) register(item)
   for (const def of config.relics) {
@@ -192,45 +161,14 @@ export function registerRewards(config: Economy) {
         title: def.label,
         favored: def.favored,
         rarity: def.rarity,
-        targets: r => ((r.relics[relic.id] ?? 0) < relic.limit && (relic.available?.(r) ?? true) ? ['party'] : []),
+        targets: r =>
+          (r.modifiers.relics[relic.id] ?? 0) < relic.limit && (relic.available?.(r) ?? true) ? ['party'] : [],
         apply: c => ({ ...c, run: obtain(c.run, relic) }),
       })
   }
-  function benefits(r: Pick<Run, 'relics'>, mode: ValidationMode = 'play') {
-    const values: Benefits = {
-      incomePercent: 0,
-      discountPercent: 0,
-      capturePoints: 0,
-      incubation: 0,
-      freeSlots: 0,
-      refundPercent: 0,
-      lockQuality: false,
-      shelfSlots: 0,
-      defeatIncome: 0,
-      effortPercent: 0,
-      sharePoints: 0,
-      experiencePercent: 0,
-      levelBonus: 0,
-      emblemWeight: 0,
-      mapRoutes: false,
-      scan: false,
-      hiddenChance: 0,
-      restPercent: 0,
-      revivals: 0,
-      relayRage: 0,
-      openingRage: 0,
-      gemRefinePercent: 0,
-      discovery: 0,
-      healPercent: 0,
-      firstSwitchHeal: 0,
-      switchRefund: 0,
-      shieldPercent: 0,
-      bareHp: 0,
-      emblemHp: 0,
-      starChance: 0,
-      extraRecall: 0,
-    }
-    const active = Object.entries(r.relics).flatMap(([id, n]) => {
+  function benefits(r: Pick<Run, 'modifiers'> & Partial<Pick<Run, 'wins'>>, mode: ValidationMode = 'play') {
+    const values = modifierBenefits(r)
+    const active = Object.entries(r.modifiers.relics).flatMap(([id, n]) => {
       const def = relics.get(id)
       if (mode === 'audit' && (!def || n < 1 || n > def.limit)) throw Error('Invalid relic stack: ' + id)
       // Acquisition enforces current limits. Keep the stacks the player already owns.
@@ -255,15 +193,16 @@ export function registerRewards(config: Economy) {
     const coins = r.coins + pay + bounty
     let next = { ...r, coins }
     for (const def of milestones.get(r.wins) ?? []) {
-      if ((next.relics[def.id] ?? 0) < def.limit) next = obtain(next, def)
+      if ((next.modifiers.relics[def.id] ?? 0) < def.limit) next = obtain(next, def, 'milestone')
       else if (def.overflowIncome) next.coins += base(r.wins) * def.overflowIncome
     }
-    const sources = Object.keys(r.relics).filter(id => relics.get(id)?.earnings?.(pay, bounty))
+    const sources = Object.keys(r.modifiers.relics).filter(id => relics.get(id)?.earnings?.(pay, bounty))
     return { run: next, bonuses, sources }
   }
   const activeItems = Object.freeze([...items.values()])
   const supplies = activeItems.filter(d => d.supplyPrice !== undefined)
   const stocked = (d: Reward, wins: number) => d.supplyPrice !== undefined && wins >= (d.supplyFrom ?? 1)
+  const shelfSize = config.shelfSize ?? 0
   for (const saved of config.savedItems ?? []) register(saved)
   function item(key: string) {
     const value = items.get(key)
@@ -274,7 +213,7 @@ export function registerRewards(config: Economy) {
     revision,
     partnerShare,
     legendaryPartnerShare,
-    shelfSize: config.shelfSize ?? 0,
+    shelfSize: typeof shelfSize === 'function' ? shelfSize : () => shelfSize,
     stocked,
     supplies: (wins: number) => supplies.filter(d => stocked(d, wins)).map(d => d.id),
     preservePick: config.preservePick,
@@ -284,10 +223,16 @@ export function registerRewards(config: Economy) {
     rerollBase: config.rerollBase ?? ((wins: number) => 2 * base(wins)),
     tierWeight: (rarity: Rarity) => tiers[rarity].weight,
     benefits,
-    grantRelic(run: Run, id: string) {
+    modifierViews: (run: Run) => modifierViews(run, relics),
+    consumeRelic(run: Run, id: string) {
+      const stacks = run.modifiers.relics[id]
+      if (!relics.has(id) || !stacks) throw Error('Missing relic: ' + id)
+      return changeRelic(run, id, stacks - 1)
+    },
+    grantRelic(run: Run, id: string, source: RelicSource = 'reward') {
       const def = relics.get(id)
       if (!def) throw Error('Unknown relic: ' + id)
-      return obtain(run, def)
+      return obtain(run, def, source)
     },
     victory,
     item,
@@ -298,7 +243,7 @@ export function registerRewards(config: Economy) {
     weight: (d: Reward, b?: Benefits) =>
       Math.round(categoryWeight(d) * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1)),
     price: (r: Run, d: Reward, supply: boolean) => {
-      const percent = (supply ? d.supplyPrice! : tiers[d.rarity].price) * 100
+      const percent = (supply ? d.supplyPrice! : (d.shelfOffer?.price ?? tiers[d.rarity].price)) * 100
       return Math.ceil((base(r.wins) * percent * (100 - benefits(r).discountPercent)) / 10000)
     },
   })

@@ -1,3 +1,4 @@
+import { formation } from './challengePolicies'
 import { encounter, escortLineup, type Run } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
@@ -40,6 +41,7 @@ function doubleBattle(
 ): RoadEvent['friendly'] {
   return {
     choice,
+    policy: formation.policy,
     lineup(run) {
       const member = ownYiluda(run)
       if (!member) return role === 'support' ? escortLineup : undefined

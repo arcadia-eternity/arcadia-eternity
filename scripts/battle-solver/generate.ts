@@ -123,7 +123,7 @@ export function teamGenerator(content: ExpeditionContent, raw: readonly unknown[
     const battery = [0, 1, 1, 2, 1][rng.nextInt(0, 4)]
     for (const id of ['baton', 'baton', ...Array<string>(battery).fill('battery')])
       c.run = rewards.grantRelic(c.run, id)
-    const fixed = Object.values(c.run.relics).reduce((sum, n) => sum + n, 0)
+    const fixed = Object.values(c.run.modifiers.relics).reduce((sum, n) => sum + n, 0)
     grant(
       items.filter(item => item.category === 'relic' && item.id !== 'battery'),
       rng.nextInt(31, 35) - fixed,

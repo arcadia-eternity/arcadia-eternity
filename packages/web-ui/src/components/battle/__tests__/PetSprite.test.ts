@@ -205,6 +205,50 @@ describe('isolated PetSprite readiness', () => {
     sprite.unmount()
     expect(pending.dispose).toHaveBeenCalledTimes(2)
   })
+  it('holds the moving form across an early state update until the stage reveals the new movie', async () => {
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/chick.swf') } })
+    await flushPromises()
+    pending.resolve?.(['待机', '物理攻击'])
+    await sprite.vm.movieReady
+    const next = moviePresentation('/adult.swf')
+    const release = sprite.vm.prepareTransformation(next)
+    await sprite.setProps({ allowRecovery: false, presentation: next })
+    await flushPromises()
+    expect(sprite.findAll('.pet-render > div')).toHaveLength(2)
+    expect(sprite.find('img').exists()).toBe(false)
+    expect(sprite.vm.availableState).toEqual(['待机', '物理攻击'])
+    pending.resolve?.(['待机', '必杀'])
+    await sprite.vm.nextMovieReady()
+    expect(pending.dispose).not.toHaveBeenCalled()
+    release()
+    await flushPromises()
+    expect(sprite.findAll('.pet-render > div')).toHaveLength(1)
+    expect(sprite.find('[data-testid="pet-static-fallback"]').exists()).toBe(false)
+    expect(sprite.vm.availableState).toEqual(['待机', '必杀'])
+    expect(createSwfPlayer).toHaveBeenCalledTimes(2)
+    expect(pending.dispose).toHaveBeenCalledOnce()
+    sprite.unmount()
+  })
+
+  it('does not let a stale transformation release a newer one on the same side', async () => {
+    const sprite = mount(PetSprite, { props: { presentation: moviePresentation('/old.swf') } })
+    await flushPromises()
+    pending.resolve?.(['待机'])
+    await sprite.vm.movieReady
+    const cancelled = sprite.vm.prepareTransformation(moviePresentation('/cancelled.swf'))
+    await flushPromises()
+    const release = sprite.vm.prepareTransformation(moviePresentation('/next.swf'))
+    await flushPromises()
+    cancelled()
+    await flushPromises()
+    expect(sprite.vm.nextMovieReady()).toBeDefined()
+    release()
+    await flushPromises()
+    expect(sprite.vm.nextMovieReady()).toBeUndefined()
+    expect(sprite.vm.availableState).toEqual(['待机'])
+    sprite.unmount()
+  })
+
   it('prepares a reserve while a portrait-only pet leaves and reuses its player on entry', async () => {
     const sprite = mount(PetSprite, {
       props: { presentation: { battle: { renderer: 'image', source: unknownPet } }, allowRecovery: false },

@@ -665,6 +665,9 @@
 - id: expedition-map-340
   kind: image
   source: assets/maps/340.webp
+- id: expedition-map-350
+  kind: image
+  source: assets/maps/350.webp
 - id: expedition-map-360
   kind: image
   source: assets/maps/360.webp
@@ -869,6 +872,9 @@
 - id: expedition-npc-45_0
   kind: image
   source: assets/npc/45_0.webp
+- id: expedition-npc-54_0
+  kind: image
+  source: assets/npc/54_0.webp
 - id: expedition-npc-56_0
   kind: image
   source: assets/npc/56_0.webp

@@ -268,6 +268,10 @@ function skillEffects(skill: BaseSkillView | SkillView) {
   return effectiveEffects(skill)
 }
 
+export function markRelationsOf(mark: BaseMarkView) {
+  return operationSources(mark).flatMap(effect => effectRelations(effect, mark))
+}
+
 export function skillMarkRelations(
   skill: BaseSkillView | SkillView,
   filter: C.MarkRelationFilter = {},
@@ -457,7 +461,11 @@ export const selectFrom: typeof C.selectFrom = members => {
     ordered: true,
   })
 }
-function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelection = {}): C.Selector<T> {
+function selector<T>(
+  query: (ctx: Frame) => readonly T[],
+  selection: MarkSelection = {},
+  property?: string,
+): C.Selector<T> {
   return {
     byMarkId: input => {
       const requested = markIds(input)
@@ -509,7 +517,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
         })
       }
       actionBindings.set(action, actionBindings.get(operator) ?? [])
-      applyOperation(action, operator, selection.target)
+      applyOperation(action, operator, selection.target, property)
       applyRelations(action, operator, selection)
       return action
     },
@@ -543,6 +551,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
             return ref
           }),
         selection,
+        key,
       )
     },
   }
@@ -730,12 +739,37 @@ function skillOrder(position: 'first' | 'last'): C.Condition {
     return entries.find(entry => entry instanceof UseSkillContext) === skill
   }
 }
+const healthTests = new WeakMap<object, C.SkillHealthTest>()
+export function skillHealthTest(effect: object) {
+  return healthTests.get(effect)
+}
 export const conditions: typeof C.conditions = {
+  petHealth(subject, test) {
+    const condition = subject.condition((_, pets) => pets.some(pet => test(pet.currentHp, pet.stat.maxHp)))
+    if (subject === targets.ownerPet) healthTests.set(condition, (hp, _, max) => test(hp, max))
+    if (subject === targets.skillTarget) healthTests.set(condition, (_, hp, __, max) => test(hp, max))
+    return condition
+  },
+  skillHealth(test) {
+    const condition: C.Condition = ctx => {
+      const owner = ctx.read(targets.ownerPet.first())
+      const target = ctx.read(targets.skillTarget.first())
+      return !!owner && !!target && test(owner.currentHp, target.currentHp, owner.stat.maxHp, target.stat.maxHp)
+    }
+    healthTests.set(condition, test)
+    return condition
+  },
   markInCountingRound(ctx) {
     const { source, battle } = engine(ctx)
     return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
   },
-  all: (...items) => combinedConditions(ctx => items.every(item => item(ctx)), items),
+  all<T extends C.Trigger>(...items: readonly C.Condition<T>[]) {
+    const result = combinedConditions<C.Condition<T>>(ctx => items.every(item => item(ctx)), items)
+    // Only conjuncts are necessary conditions. Never infer a gate across any/not.
+    const tests = items.flatMap(item => healthTests.get(item) ?? [])
+    if (tests.length) healthTests.set(result, (...args) => tests.every(test => test(...args)))
+    return result
+  },
   any: (...items) => combinedConditions(ctx => items.some(item => item(ctx)), items),
   not: item => combineRelations(ctx => !item(ctx), item),
   selfUsesSkill(ctx) {
@@ -2239,6 +2273,8 @@ export function compileEffect<
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
   const entries = new Map(parameterSet.descriptions.map(entry => [resolved.parameters[entry.name], entry]))
+  const health = definition.when && healthTests.get(definition.when)
+  if (health) healthTests.set(effect, health)
   compileOperations(effect, definition, entries)
   compileMarkRelations(effect, definition, resolved.parameters, entries)
   return effect

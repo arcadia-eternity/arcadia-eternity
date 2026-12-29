@@ -1,17 +1,12 @@
 import type { BattlePolicy, DecisionContext, DecisionSkill } from '@arcadia-eternity/battle/engine'
-import { scoreMove } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
+import { moveValue, planRage } from './moveValue'
 import { ELEMENT_CHART, matchupMultiplier } from '@arcadia-eternity/const'
-import { marksReady, requiredMarks } from './moveRequirements'
+import { markSide, marksReady, requiredMarks } from './moveRequirements'
 import type { Encounter } from '../run/state'
 
 type Fighter = DecisionContext['self']['active']
 type Style = NonNullable<Encounter['trainer']> | 'wild' | 'leader' | 'champion'
 export const tacticsId = (style: Style) => 'expedition/tactics/' + style
-export const leaderMoves: Readonly<Record<string, readonly string[]>> = {
-  pet_temiti: ['skill_yuhua', 'skill_eqiming'],
-  pet_fanerni: ['skill_wujinzhiyuan', 'skill_shinengyazhi'],
-  pet_salaier: ['skill_shijianwane', 'skill_xiaomodunxie'],
-}
 const has = (pet: Fighter, id: string) => pet.marks.some(m => m.isActive && m.baseId === id)
 const health = (p: Fighter) => p.currentHp / Math.max(1, p.maxHp)
 const affinity = (p: Fighter, foe: Fighter) =>
@@ -27,7 +22,10 @@ function matchup(p: Fighter, foe: Fighter) {
   return health(p) * 35 + Math.max(coverage, affinity(p, foe)) * 25 - affinity(foe, p) * 30
 }
 
-export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: DecisionSkill) => number): BattlePolicy {
+export function tactics(
+  style: Style,
+  adjust?: (ctx: DecisionContext, skill: DecisionSkill, user: Fighter) => number,
+): BattlePolicy {
   const elite = style === 'finalist' || style === 'champion'
   return {
     decide(ctx) {
@@ -35,6 +33,7 @@ export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: Dec
         foe = ctx.opponent.active
       const threat = foe.marks.some(m => m.isActive && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_up'))
       const available = ctx.actions.flatMap(action => ctx.skill(action) ?? [])
+      const saving = ctx.window === 'turn' && planRage(current, foe, ctx.self.rage, ctx.self.maxRage, available)
       const keep = matchup(current, foe)
       const ranked = ctx.actions.map(action => {
         const user =
@@ -62,33 +61,48 @@ export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: Dec
                 : -100
           return { action, score }
         }
-        if (requiredMarks(skill.baseId).length) {
-          const usable = marksReady(skill.baseId, key => {
+        const supports = (side: 'self' | 'opponent', markId: string) =>
+          available.some(
+            other =>
+              other.id !== skill.id &&
+              user.skills?.some(s => s.id === other.id) &&
+              other.markRelations.some(
+                row =>
+                  (row.operation === 'consume' || row.operation === 'check') &&
+                  row.markId === markId &&
+                  markSide(row.target, other) === side,
+              ),
+          )
+        const required = requiredMarks(skill)
+        const heals = skill.operations.some(o => o.operation === 'heal' && o.target === 'self')
+        if (required.length) {
+          const usable = marksReady(required, key => {
             const [side, id] = key.split('/')
             return (side === 'self' ? user : foe).marks.find(m => m.isActive && m.baseId === id)?.stack ?? 0
           })
-          if (
-            !usable ||
-            (health(user) === 1 && ['skill_fengwenfushi', 'skill_jinyin', 'skill_xisheng'].includes(skill.baseId))
-          )
-            return { action, score: -200 }
+          if (!usable || (health(user) === 1 && heals)) return { action, score: -200 }
         }
-        const { attack, lethal, score: base } = scoreMove(user, foe, skill, skill.effectiveness)
+        const {
+          attack,
+          lethal,
+          expected,
+          score: base,
+          canHeal,
+        } = moveValue(user, foe, skill, action.type === 'switch-skill' ? (action.rage ?? ctx.self.rage) : ctx.self.rage)
         let score = base
+        if (saving && attack && !lethal) score += saving(skill, expected)
         if (action.type === 'switch-skill') score += matchup(user, foe) * 0.4
         const slot = user.skills?.findIndex(s => s.id === skill.id)
         if (style === 'local' && current.id === ctx.self.team[0].id && slot === ctx.turn - 1 && ctx.turn <= 2)
           score += 45
         if (style === 'collector' && ctx.turn === 1 && slot === 0) score += 45
-        // Prefer the opening pair when affordable. A finishing blow still outranks setup.
-        if (style === 'leader' && leaderMoves[user.speciesID]?.[ctx.turn - 1] === skill.baseId) score += 100
         const bonus = style === 'wild' || style === 'novice' ? 16 : 42
-        const side = (target?: string) => (target === 'skillTarget' || target === 'hitTarget' ? skill.target : target)
         let setup = false,
+          selfSetup = false,
           payoff = false,
           missing = false
         for (const row of skill.markRelations) {
-          const target = side(row.target)
+          const target = markSide(row.target, skill)
           if (target !== 'self' && target !== 'opponent') continue
           const present = has(target === 'self' ? user : foe, row.markId)
           if (row.operation === 'consume') {
@@ -96,24 +110,22 @@ export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: Dec
             else missing = true
           }
           if (
-            row.operation === 'add' &&
-            !present &&
-            available.some(
-              other =>
-                other.id !== skill.id &&
-                other.markRelations.some(
-                  r =>
-                    (r.operation === 'consume' || r.operation === 'check') &&
-                    r.markId === row.markId &&
-                    (r.target === 'skillTarget' || r.target === 'hitTarget' ? other.target : r.target) === target,
-                ),
-            )
+            row.operation !== 'add' ||
+            present ||
+            skill.operations.some(op => op.effectId === row.effectId && op.healthMatch === false)
           )
-            setup = true
+            continue
+          const linked = supports(target, row.markId)
+          if (linked) setup = true
+          if (target === 'self' && (linked || attack)) selfSetup = true
         }
-        if (payoff || requiredMarks(skill.baseId).length) score += bonus
+        if (payoff || required.length) score += bonus
         if (missing && attack && !lethal) score -= bonus / 3
         if (setup && health(foe) > 0.3) score += bonus
+        if (!lethal && selfSetup && health(user) > 0.4 && health(foe) > 0.4) {
+          if (!attack) score += 40
+          else if (ctx.turn === 1) score += 20
+        }
         if (!attack && missing) score -= 25
         if (
           elite &&
@@ -125,12 +137,7 @@ export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: Dec
           )
         )
           score += 55
-        if (
-          skill.operations.some(o => o.operation === 'heal' && o.target === 'self') &&
-          health(user) < 0.45 &&
-          !missing
-        )
-          score += bonus
+        if (canHeal && health(user) < 0.45 && !missing) score += bonus
         if (
           health(user) > 0.65 &&
           health(foe) > 0.6 &&
@@ -144,7 +151,7 @@ export function tactics(style: Style, adjust?: (ctx: DecisionContext, skill: Dec
           )
         )
           score += bonus
-        score += adjust?.(ctx, skill) ?? 0
+        score += adjust?.(ctx, skill, user) ?? 0
         return { action, score }
       })
       const best = Math.max(...ranked.map(r => r.score))

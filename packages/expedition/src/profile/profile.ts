@@ -62,6 +62,7 @@ export const profileSchema = z.looseObject({
   seed: id,
   playMs: count.optional(),
   abandoned: count.optional(),
+  lastStarters: z.array(id).optional(),
   history: z.array(historyRecord).default([]),
   collection: z.record(id, entry),
   itemDiscoveries: z.array(id).optional(),
@@ -93,6 +94,7 @@ export const auditProfileSchema = profileSchema
   .strict()
   .extend({
     tickets: z.record(voucher, count),
+    lastStarters: auditHistory.shape.starters.optional(),
     history: z
       .array(auditHistory)
       .refine(rows => unique(rows.map(journeyKey)) && rows.every((r, i) => !i || r.serial <= rows[i - 1].serial))

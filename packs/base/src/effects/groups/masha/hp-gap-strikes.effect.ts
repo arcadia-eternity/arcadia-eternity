@@ -6,7 +6,6 @@ import {
   EffectTrigger,
   ops,
   targets,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -16,11 +15,7 @@ import { requireMark } from '../../shared/marks/mark-queries'
 import { beforeSkillHit, onSkillHit } from '../../shared/skills/skill-events'
 
 function hpGapAtMost(limit: number) {
-  return (ctx: EffectFrame) => {
-    const user = ctx.read(targets.ownerPet.first())
-    const target = ctx.read(targets.skillTarget.first())
-    return user !== undefined && target !== undefined && Math.abs(user.currentHp - target.currentHp) <= limit
-  }
+  return conditions.skillHealth((hp, target) => Math.abs(hp - target) <= limit)
 }
 
 function doublePower(limit: number) {

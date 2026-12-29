@@ -21,7 +21,7 @@ it('uses original item names and the better of fixed and proportional recovery f
           hp: 0.2,
         },
       ],
-      relics: {},
+      modifiers: { relics: {} },
     },
   } as unknown as Journey
   // At level 100 with base HP 195 this fixture has exactly 500 HP.
@@ -54,7 +54,7 @@ it('rolls one IV above its current value and shares the roll with the collection
       wins: 1,
       phase: { kind: 'reward', sequence: 0 },
       team: [{ id: 'lead', species: 'evolved', ivs }],
-      relics: {},
+      modifiers: { relics: {} },
     },
     profile: { collection: { base: { best, candy: 2 } } },
   } as unknown as Journey
@@ -133,8 +133,11 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
   expect(weight(55, [0.6], 'potion.max')).toBe(0)
   expect(weight(55, [0.4], 'potion.max')).toBeGreaterThan(0)
   expect(weight(55, [0, 1, 1], 'revive.party')).toBe(0)
-  expect(weight(55, [0, 1, 0, 1], 'revive.party')).toBeGreaterThan(0)
-  const c = { run: { team: [0, 0.2, 0, 1].map(hp => ({ ...member, hp })), relics: {} } } as unknown as Journey
+  expect(weight(55, [0, 1, 0, 1, 1, 1], 'revive.party')).toBe(1)
+  expect(weight(55, [0, 0, 0, 0, 1, 1], 'revive.party')).toBe(3)
+  const c = {
+    run: { team: [0, 0.2, 0, 1].map(hp => ({ ...member, hp })), modifiers: { relics: {} } },
+  } as unknown as Journey
   expect(
     rewards
       .item('revive.party')
@@ -144,10 +147,10 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
 })
 
 it('prices healing and revival supplies against the same wave income', () => {
-  const run = { wins: 60, relics: {} } as Journey['run']
+  const run = { wins: 60, modifiers: { relics: {} } } as Journey['run']
   const ids = ['potion', 'potion.large', 'potion.full', 'potion.max', 'revive', 'revive.full', 'revive.party']
-  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), true))).toEqual([
-    328, 786, 1310, 2358, 5240, 7205, 23580,
+  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), id !== 'revive.party'))).toEqual([
+    328, 786, 1310, 2358, 5240, 7205, 13100,
   ])
 })
 
@@ -161,10 +164,35 @@ it('unlocks fixed supplies on the 60-stop schedule and accelerates late income',
     ['memory-mushroom', 25],
     ['revive.full', 25],
     ['potion.max', 34],
-    ['revive.party', 52],
   ] as const) {
     expect(rewards.supplies(wins - 1)).not.toContain(key)
     expect(rewards.supplies(wins)).toContain(key)
+  }
+  const ranges = [
+    [1, 2],
+    [1, 2, 3],
+    [2, 3],
+    [2, 3, 4],
+    [3, 4],
+    [3, 4, 5],
+  ]
+  for (const [chapter, sizes] of ranges.entries()) {
+    const seen = new Set<number>()
+    for (let i = 0; i < 50; i++) {
+      const run = { seed: 'size-' + i, wins: chapter * 10 + 1 + (i % 10) }
+      seen.add(rewards.shelfSize(run))
+      if (run.wins >= 34)
+        expect(rewards.supplies(run.wins)).toEqual([
+          'potion',
+          'potion.large',
+          'potion.full',
+          'potion.max',
+          'revive',
+          'revive.full',
+          'memory-mushroom',
+        ])
+    }
+    expect([...seen].sort()).toEqual(sizes)
   }
   expect([1, 10, 20, 40, 60].map(rewards.base)).toEqual([100, 190, 310, 710, 1310])
   expect([1, 5, 6, 59].map(rewards.rerollBase)).toEqual([150, 150, 250, 1250])
@@ -172,11 +200,11 @@ it('unlocks fixed supplies on the 60-stop schedule and accelerates late income',
 
 it('offers four effort tiers and stacks amplifiers additively within both caps', () => {
   const c = {
-    run: { team: [{ id: 'lead', evs: individualValueSpread(0) }], relics: {} },
+    run: { team: [{ id: 'lead', evs: individualValueSpread(0) }], modifiers: { relics: {} } },
   } as unknown as Journey
   const fruits = ['training.10', 'training.15', 'training.40', 'training.255'].map(id => standardRewards.item(id))
   const gains = (layers: number) => {
-    c.run.relics = layers ? { 'effort-amplifier': layers } : {}
+    c.run.modifiers.relics = layers ? { 'effort-amplifier': layers } : {}
     const benefits = standardRewards.benefits(c.run)
     return fruits.map(fruit => fruit.apply(c, 'lead/atk', benefits).run.team[0].evs.atk)
   }

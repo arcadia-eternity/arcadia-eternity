@@ -5,7 +5,7 @@ import { Coin, Present } from '@element-plus/icons-vue'
 import {
   journey,
   marketWindow,
-  nectarNames,
+  roadWindow,
   type ExpeditionContent,
   type Campaign,
   type Journey,
@@ -13,20 +13,25 @@ import {
 import VictoryNews from './VictoryNews.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
+import { modifierTitle } from './labels'
 import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
+import ArenaDesk from './ArenaDesk.vue'
 import RoadDock from './RoadDock.vue'
 import ExpeditionResult from './ExpeditionResult.vue'
 const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy: boolean }>()
 const emit = defineEmits<{ change: [next: Campaign]; pause: [] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
+const effects = computed(() => props.content.rewards.modifierViews(run.value).filter(m => m.group === 'temporary'))
 const market = computed(() =>
   run.value.phase.kind === 'reward' ? marketWindow(props.content, current.value) : undefined,
 )
 const marketOpen = computed(() => !!market.value && !run.value.recall)
 const merchantOpen = computed(() => run.value.phase.kind === 'reward' && run.value.phase.merchant === true)
-const showRoad = computed(() => run.value.phase.kind === 'reward' || run.value.phase.kind === 'road')
+const showRoad = computed(
+  () => !run.value.arena && (run.value.phase.kind === 'reward' || run.value.phase.kind === 'road'),
+)
 const roadPreview = computed(() => {
   if (market.value) return market.value.previewRoad()
   return run.value.recall ? { ...current.value, run: { ...run.value, recall: undefined } } : current.value
@@ -43,6 +48,13 @@ function leaveSupply() {
   emit('change', supply.actions.checkpoint.state)
 }
 
+function chooseArena(key: string) {
+  if (props.busy) return
+  const { actions, choose } = roadWindow(props.content, current.value)
+  actions.execute(choose(key))
+  emit('change', actions.checkpoint.state)
+}
+
 function changeRoad(next: Journey) {
   if (run.value.recall) return
   emit('change', market.value ? market.value.changeRoad(next) : next)
@@ -50,11 +62,15 @@ function changeRoad(next: Journey) {
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
-    <div v-if="showRoad" class="road-tools">
+    <ArenaDesk v-if="run.arena" :run="run" :busy="busy" @choose="chooseArena" />
+    <div v-else-if="showRoad" class="road-tools">
       <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
-      <span v-for="(remaining, key) in run.nectars" :key="key" class="nectar">
-        <ItemIcon :icon="rewardIcon('nectar.' + key)" />
-        {{ nectarNames[key] }} · 剩 {{ remaining }} 战
+      <span v-for="effect in effects" :key="effect.id" class="modifier">
+        <ItemIcon :icon="rewardIcon(effect.icon)" />
+        <span>
+          <strong>{{ modifierTitle(effect) }}</strong>
+          <small>{{ effect.detail }}</small>
+        </span>
       </span>
     </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
@@ -99,7 +115,7 @@ function changeRoad(next: Journey) {
   flex: none;
   margin-bottom: 8px;
 }
-.nectar {
+.modifier {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
@@ -107,9 +123,11 @@ function changeRoad(next: Journey) {
   border-radius: 8px;
   background: #091c36ed;
   color: var(--battle-gold);
-  font-weight: 700;
   font-size: 0.9em;
-  white-space: nowrap;
+}
+.modifier small {
+  display: block;
+  color: #d7ebff;
 }
 .exp-interlude .pause-expedition {
   padding: 6px 12px;

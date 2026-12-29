@@ -38,13 +38,20 @@ test('debug cheats expose an off-schedule event and jump to the final encounter'
     const dev = window.expeditionDev!
     await dev.start('console-cheats')
     await dev.jump(1)
-    const cheated = await dev.cheat({ coins: 9999, capsules: { master: 9 }, level: 50, hp: 0.5 })
+    const cheated = await dev.cheat({
+      coins: 9999,
+      capsules: { master: 9 },
+      relics: { battery: 2 },
+      level: 50,
+      hp: 0.5,
+    })
     const natural = dev.road().event
     const listed = dev.events().find(event => event.id === 'shelter')
     const forced = dev.forceEvent('shelter')
     return { run: cheated.campaign.run, natural, listed, forced }
   })
   expect(before.run).toMatchObject({ wins: 1, coins: 9999, capsules: { master: 9 } })
+  expect(before.run?.modifiers.relics.battery).toBe(2)
   expect(before.run?.team.every(member => member.level === 50 && member.hp === 0.5)).toBe(true)
   expect(before.natural).toBeUndefined()
   expect(before.listed?.available).toBe(true)

@@ -23,9 +23,10 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'potion.full': item200015,
   'potion.max': item200015,
   'potion.rage': item200023,
+  tailwind: 'items-400207',
   revive: item200062,
   'revive.full': item200064,
-  'revive.party': item200064,
+
   'training.level': 'items-200254',
   'training.10': item200213,
   'training.15': item200214,
@@ -36,6 +37,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
 export interface ItemIcon {
   asset: string
   markId?: string
+  bundle?: boolean
 }
 
 const original = (id: number): ItemIcon => ({ asset: 'items-' + id })
@@ -145,6 +147,7 @@ const evolutionChipAssets: Partial<Record<string, number>> = {
 }
 
 export function rewardIcon(id: string, gemFamily?: string, target?: string): ItemIcon {
+  if (id === 'revive.party') return { asset: item200064, bundle: true }
   if (id === 'exp.200215') return original(200215)
   if (id === 'exp.200232' || id === 'exp.200591') return original(200255)
   if (id === 'exp.200206' || id === 'exp.200243') return original(400154)
@@ -205,7 +208,7 @@ const optionIcons: Record<string, ItemIcon> = {
   cake: original(400210),
   fruit: rewardIcon('training.level'),
   pollen: original(601578),
-  tailwind: original(400207),
+  tailwind: rewardIcon('tailwind'),
   partner: original(400069),
 }
 

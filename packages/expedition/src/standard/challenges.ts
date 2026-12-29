@@ -1,7 +1,9 @@
+import { competitive, purgatoryTrial } from './challengePolicies'
+import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { activePair, findPair } from '../run/pairs'
 import { Element } from '@arcadia-eternity/const'
-import { knows, page, scout } from './series'
+import { canScout, knows, page, scout } from './series'
 import type { EventContext, EventOption, RoadEvent, Stage } from '../world/events'
 import { breaks } from '../world/registry'
 import { firstTrialChapter, schedule } from '../world/schedule'
@@ -85,12 +87,17 @@ const clues: Record<
     track: string
     alternative: (ctx: EventContext) => EventOption[]
     wait?: number
-    price?: 15
+    cost?: EventOption['apply']
   }
 > = {
   grass: { title: '草目幻境 · 半册日志', track: '换回预言残页', alternative: () => [] },
   water: { title: '洛水的净化果实', track: '将净化果实投入泉眼', alternative: healing('分食果实') },
-  fire: { title: '占卜婆婆 · 麦铁的神壶', track: '循火追踪 · 下一战初怒 −15', alternative: upgrade, price: 15 },
+  fire: {
+    title: '占卜婆婆 · 麦铁的神壶',
+    track: '循火追踪 · 下一战初怒 −15',
+    alternative: upgrade,
+    cost: c => fatigue.grant(c),
+  },
   sand: { title: '商队 · 汪总管的日记', track: '按行军路线跟上商队', alternative: upgrade },
   ground: { title: '两张残图', track: '循月纹开启迷穴', alternative: healing('沿车辙去补给站') },
   ice: { title: '冰封的神殿', track: '融化冰雕', alternative: healing('用热源疗伤') },
@@ -102,7 +109,7 @@ const clues: Record<
         key: 'tailwind',
         label: '留下顺风',
         detail: '下一战首发速度 +1 级',
-        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        apply: c => tailwind.grant(c),
       },
     ],
   },
@@ -110,7 +117,7 @@ const clues: Record<
     title: '流离街雷达',
     track: '锁定钥匙，开启瞳之门',
     alternative: ({ chapter, current }) =>
-      (current.run.scoutedUntil ?? 0) >= breaks[chapter + 1]
+      !canScout(current.run, chapter)
         ? []
         : [
             {
@@ -126,14 +133,14 @@ const clues: Record<
     title: '影月林 · 引路者',
     track: '跟着影子去能源之潮',
     alternative: ({ current }) =>
-      current.run.nextRage
+      rally.get(current.run)
         ? []
         : [
             {
               key: 'sever',
               label: '斩断影线',
               detail: '下一战初怒 +30 · 放弃追踪',
-              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+              apply: c => rally.grant(c),
             },
           ],
   },
@@ -203,7 +210,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
         label: def.track,
         detail: notice(at),
         contract: { stages: [stage] },
-        apply: c => (def.price ? { ...c, run: { ...c.run, nextRageCost: def.price } } : c),
+        apply: def.cost ?? (c => c),
       }
       if (region === 'ground' && knows(run, 'guide-favor')) {
         track.detail += ' · 吉吉侦察本区'
@@ -217,7 +224,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
           '「哟呵呵呵！替我站了这么多回岗，今天就把主人留下的半册日志交给你。」夹页上画着一条近路，背面密密麻麻全是巡逻记号。'
         track.label = '沿近路去祭台'
         const later = ctx.openSlots.find(n => n > at)
-        if (later !== undefined && (run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
+        if (later !== undefined && canScout(run, ctx.chapter))
           choices.push({
             key: 'patrol',
             label: '先走巡逻线',
@@ -229,7 +236,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       if (region === 'fire') {
         text = '麦铁一把接过神壶。「四十九天才打出这么一把！你拿它烧水？」壶盖一跳，占卜婆婆教你的咒语从壶里传了出来。'
         const later = ctx.openSlots.find(n => n > at)
-        if (later !== undefined && !run.nextRageCost)
+        if (later !== undefined && !fatigue.get(run))
           choices.unshift(
             page(
               'lid',
@@ -252,7 +259,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       }
       if (region === 'fly') {
         text = '三根发光的羽毛排在掌心。萨伯尔兵团长摇摇头。「总督去帮刚铎修战锤了。咦，你把它们分开试试？」'
-        if (ctx.openSlots[0] === run.wins && !run.tailwind)
+        if (ctx.openSlots[0] === run.wins && !tailwind.get(run))
           choices.push(
             page(
               'feathers',
@@ -265,7 +272,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                   label: '随第三根羽毛跃下',
                   detail: '立即挑战 · 首发速度 +1 级 · ' + detail,
                   contract: { stages: [{ ...stage, at: run.wins, optional: false }] },
-                  apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+                  apply: c => tailwind.grant(c),
                 },
                 track,
                 ...choices,
@@ -276,7 +283,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       }
       if (region === 'psychic') {
         text = '梵拉按住胸口。「原魂兽曾和我并肩作战。进去以后，你要是听见我叫你离开……千万别听。」'
-        if (!run.nextRageCost) {
+        if (!fatigue.get(run)) {
           const memories = choices.flatMap((option): EventOption[] => {
             const member = run.team.find(m => m.id === option.key)!
             const echo = getRecallChoices(ctx.content, ctx.current, member.id).find(m =>
@@ -291,10 +298,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
                 label: member.name + ' · 回忆后进入内心世界',
                 detail: '任选一招回忆 · 下一战初怒 −15 · ' + track.detail,
                 contract: track.contract,
-                apply: c => {
-                  const next = option.apply(c)
-                  return { ...next, run: { ...next.run, nextRageCost: 15 } }
-                },
+                apply: c => fatigue.grant(option.apply(c)),
               },
             ]
           })
@@ -328,7 +332,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       if (region === 'ground') {
         text = '吉吉把地图撕成两半。「月纹那半能开迷穴，车辙那半能找到补给站。你先挑，我拿剩下的！」'
         if (knows(run, 'guide-favor')) text += '他偷偷把沿途脚印也描在了月纹那半。'
-        else if ((run.scoutedUntil ?? 0) < breaks[ctx.chapter + 1])
+        else if (canScout(run, ctx.chapter))
           choices.push({
             key: 'copy',
             label: '只拓下两张图上的脚印',
@@ -362,7 +366,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       }
       if (region === 'water') {
         text = '洛水把果实切开一道小口。汁液滴进泉眼，水底的石阶露出了一级。「整颗放下去，就能看见路了。」'
-        if (wounded && !run.nextRageCost)
+        if (wounded && !fatigue.get(run))
           choices.push({
             ...track,
             key: 'wade',
@@ -371,7 +375,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             contract: { stages: [{ ...stage, detail: '水还没退，你摸到了最后一级石阶。脉灵兽从水下冲了上来。' }] },
             apply(c) {
               const next = restoreHealth(wounded.id, 0.25)(c)
-              return { ...next, run: { ...next.run, nextRageCost: 15 } }
+              return fatigue.grant(next)
             },
           })
       }
@@ -381,8 +385,8 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       if (region === 'shadow' && run.fusion?.species === kaiyi.species && activePair(run)) {
         text = '凯伊停在林边，地上却映出两道影子。倒钩刚碰上其中一道，另一道就沿着影线追向了能源之潮。'
         track.label = '雷鸣炎破斩 · 斩断影钩并追踪'
-        track.detail = (run.nextRage ? '保留初怒加成' : '下一战初怒 +30') + ' · ' + notice(at)
-        track.apply = c => ({ ...c, run: { ...c.run, nextRage: 30 } })
+        track.detail = (rally.get(run) ? '保留初怒加成' : '下一战初怒 +30') + ' · ' + notice(at)
+        track.apply = c => rally.grant(c)
         choices.length = 0
       }
       if (region === 'wind') {
@@ -391,7 +395,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
       if (region === 'bug') {
         text = '镜子裂成两半。一半照着你，一半照着树洞深处。两片往一起凑，裂缝里就渗出一滴药露。'
         const later = ctx.openSlots.find(n => n > at)
-        if (!run.tailwind && later !== undefined)
+        if (!tailwind.get(run) && later !== undefined)
           choices.push({
             ...track,
             key: 'reflect',
@@ -400,7 +404,7 @@ function clue(region: string, def: (typeof clues)[string]): RoadEvent {
             contract: {
               stages: [{ ...stage, at: later, detail: '倒影比你先一步跑出树洞，身后跟着' + name + '。' }],
             },
-            apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+            apply: c => tailwind.grant(c),
           })
       }
       return {
@@ -439,6 +443,7 @@ const sinWarnings: Record<string, string> = {
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
+  battle: (_, stage) => (stage.challenge ? purgatoryTrial : undefined),
   timing: 'legend',
   group: 'challenge',
   contracts: true,
@@ -508,6 +513,7 @@ const purgatory: RoadEvent = {
 // guardian from the scripted four-member gate on the Joseph route.
 const keeper: RoadEvent = {
   id: 'tree-keeper',
+  battle: () => competitive,
   timing: 'legend',
   group: 'challenge',
   once: 'tree-keeper',

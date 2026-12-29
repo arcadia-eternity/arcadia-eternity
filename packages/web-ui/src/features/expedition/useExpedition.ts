@@ -19,6 +19,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { lampLocalStore, toyLocalStore } from '@arcadia-eternity/expedition/browser'
 import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
+import { restoreLocal } from './cloudSync'
 import { useToyOwner } from './cloudOwner'
 import { usePlayerStore } from '@/stores/player'
 import { hasProfileOwner, withProfileOwner, profileStatus } from '@/services/profile'
@@ -29,6 +30,7 @@ function profileStore(account: string): SaveStore {
   return {
     ...storage,
     compareAndSet: (...args) => withProfileOwner(account, () => storage.compareAndSet(...args)),
+    compareAndSetSync: (...args) => withProfileOwner(account, () => storage.compareAndSetSync(...args)),
   }
 }
 
@@ -151,7 +153,8 @@ export function useExpedition(devStore?: () => SaveStore) {
     busy.value = true
     try {
       const { save } = expected
-      const cp = await commitCheckpoint(store, env.content, save, save.campaign)
+      // A player-approved lossy repair must not silently replace a recoverable cloud copy.
+      const cp = await restoreLocal(store, env.content, save, save, 'rollback')
       if (incompatible.value !== expected) return
       saved.value = cp
       incompatible.value = undefined

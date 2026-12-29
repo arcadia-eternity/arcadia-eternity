@@ -9,6 +9,7 @@ import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
+import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
@@ -91,6 +92,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 // A pending choice can outlive its candidates when content changes. Finish
 // only that choice. The collection, payment and completed moves stay intact.
 function resumeChoices(content: ExpeditionContent, current: Journey) {
+  resumeArena(content, current.run)
   const { run } = current
   const recall = run.recall
   if (recall) {
@@ -171,7 +173,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       if (!family || !profile.collection[family.id]) throw Error('Unknown archived member')
       validateMember(content, m, profile)
     }
-    content.rewards.benefits(record, 'audit')
+    content.rewards.benefits({ modifiers: { relics: record.relics } }, 'audit')
   }
   for (const { run } of slots) {
     const key = journeyKey(run)
@@ -185,7 +187,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       throw Error('Invalid run')
     validateTrials(content, run, profile)
     if (run.report) {
-      if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
+      if (!run.wins || (run.phase.kind === 'battle' && !run.arena) || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
       const { trainerEgg, candyPerMember } = run.report
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))
@@ -276,6 +278,13 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
         throw Error('Invalid transferred move')
       const f = content.forSpecies(m.species)
       if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
+      if (
+        m.reservedClimax &&
+        (!profile.collection[f.id].hidden.includes(m.reservedClimax) ||
+          !content.canInherit(m.species, m.reservedClimax) ||
+          content.index.getSkill(m.reservedClimax).category !== Category.Climax)
+      )
+        throw Error('Invalid reserved climax')
     }
     if (phase.kind === 'capture' || phase.kind === 'recruit') {
       const f = content.forSpecies(phase.target.species)
@@ -316,15 +325,22 @@ export function checkpointFor(
   })
 }
 
+// The binding and compressed cloud snapshot are one opaque, device-local record.
+// A download, merge or rollback can replace it in the checkpoint's CAS.
+export type SyncUpdate = { expected: string | null; next: string }
+
 // One conditional write covers the run, any pending decision and collection grants.
 // Each platform provides its own storage and account namespace.
 export interface SaveStore {
   readonly owner: Owner
   read(): Promise<unknown | null>
+  readSync?(): Promise<string | null>
+  compareAndSetSync?(sequence: number, expected: string | null, next: string): Promise<boolean>
   compareAndSet(
     previousSequence: number | null,
     next: Checkpoint,
     backup?: 'download' | 'rollback' | 'merge',
+    sync?: SyncUpdate,
   ): Promise<boolean>
 }
 export async function commitCheckpoint(
@@ -334,17 +350,25 @@ export async function commitCheckpoint(
   campaign: Campaign,
   parked: Checkpoint['parked'] | null = previous?.parked,
   backup?: 'download' | 'rollback' | 'merge',
+  sync?: SyncUpdate,
 ) {
-  if (previous) checkIdentity(content, store.owner, checkpointHeader.parse(previous))
+  if (previous) assertCurrentCheckpointHeader(content, store.owner, previous)
   const expected = previous?.sequence ?? null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, parked ?? undefined)
-  if (!(await store.compareAndSet(expected, next, backup))) throw Error('Stale expedition save')
+  const saved = sync
+    ? await store.compareAndSet(expected, next, backup, sync)
+    : await store.compareAndSet(expected, next, backup)
+  if (!saved) throw Error('Stale expedition save')
   return next
 }
 
 const checkpointHeader = checkpoint
   .pick({ format: true, version: true, owner: true, revision: true, sequence: true })
   .strip()
+
+export function assertCurrentCheckpointHeader(content: ExpeditionContent, scope: Owner, input: unknown) {
+  checkIdentity(content, scope, checkpointHeader.parse(input))
+}
 
 export function incompatibleCheckpointSequence(content: ExpeditionContent, owner: Owner, input: unknown) {
   const header = checkpointHeader.safeParse(input)
@@ -373,6 +397,17 @@ export async function discardIncompatibleCheckpoint(
 export function expeditionSlots(save: Checkpoint): z.infer<typeof savedRun>[] {
   const { run } = save.campaign
   return [...(run ? [{ run }] : []), ...(save.parked ?? [])].sort((a, b) => a.run.serial - b.run.serial)
+}
+
+export function lastDeparture(save: Checkpoint) {
+  const { profile, attempts } = save.campaign
+  // Older saves only recorded the starting lineup on the run and its archive.
+  const serial = attempts - 1
+  return (
+    profile.lastStarters ??
+    expeditionSlots(save).find(slot => slot.run.serial === serial)?.run.starters ??
+    profile.history.find(record => record.serial === serial)?.starters
+  )
 }
 
 export function selectExpedition(save: Checkpoint, serial: number | null) {

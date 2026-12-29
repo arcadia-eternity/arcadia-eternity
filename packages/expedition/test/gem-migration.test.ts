@@ -102,7 +102,10 @@ it('keeps a pending reward screen playable without allowing a new ineligible soc
 it('does not reapply current relic limits to a finished expedition', () => {
   const c = party()
   const relic = current.rewards.relics.find(r => r.limit === 1)!
-  const finished = archiveJourney({ ...c, run: { ...c.run, relics: { [relic.id]: 2 }, phase: { kind: 'failed' } } })
+  const finished = archiveJourney({
+    ...c,
+    run: { ...c.run, modifiers: { relics: { [relic.id]: 2 } }, phase: { kind: 'failed' } },
+  })
   const history = checkpointFor(current, owner, 2, { ...finished, run: null })
   expect(readCheckpoint(current, owner, history).save.campaign.profile.history).toEqual(finished.profile.history)
   expect(() => restore(current, owner, history, 'audit')).toThrow('Invalid relic stack')

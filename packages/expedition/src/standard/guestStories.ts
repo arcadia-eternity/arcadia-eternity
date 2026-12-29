@@ -1,3 +1,5 @@
+import { pressure } from './challengePolicies'
+import { fatigue, tailwind } from '../modifiers/definitions'
 import { timingWeight, weightedChoice, type EventTiming } from '../world/eventPacing'
 import { giftChoices, guestAlternatives } from './guestGifts'
 import { addCapsules, capsuleSupply } from '../run/capture'
@@ -484,6 +486,7 @@ export const guestStories: RoadEvent = {
   repeatable: true,
   reward: guestPrize,
   friendly: {
+    policy: pressure.policy,
     lineup: escortLineup,
     seenKey: 'guest/' + barrier.species[0],
     choice: 'guard',
@@ -625,22 +628,19 @@ export const guestStories: RoadEvent = {
         apply: c => remember(c, 'pet_mika', '赤链山脉 · 金鱼小米与劳动节米咔'),
       })
     }
-    if (guest.key === 'pet_qiaoba' && !run.tailwind)
+    if (guest.key === 'pet_qiaoba' && !tailwind.get(run))
       return branch({
         key: 'sled',
         label: '把雪橇的滑板装回去',
         detail: '下一战首发速度 +1 级 · 放弃捕捉',
-        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        apply: c => tailwind.grant(c),
       })
-    if (guest.key === 'pet_mimi' && !run.nextRageCost) {
+    if (guest.key === 'pet_mimi' && !fatigue.get(run)) {
       const feed = join(ctx, guest.key, source(story), 'feed', '留一袋干粮给米米', location)
       return branch({
         ...feed,
         detail: '下一战初怒 −15',
-        apply: c => {
-          const next = feed.apply(c)
-          return { ...next, run: { ...next.run, nextRageCost: 15 } }
-        },
+        apply: c => fatigue.grant(feed.apply(c)),
       })
     }
     if (guest.key === 'pet_moumou' && run.capsules.regular < 99)
@@ -662,7 +662,7 @@ export const guestStories: RoadEvent = {
       return branch({
         ...other,
         detail: other.detail + (known ? ' · 本战首发速度 +1 级' : ''),
-        apply: c => (known ? { ...c, run: { ...c.run, tailwind: true } } : c),
+        apply: c => (known ? tailwind.grant(c) : c),
       })
     }
     if (kind === 'gift') {
@@ -704,7 +704,7 @@ export const guestStories: RoadEvent = {
         ...guest,
         label: '循月光追上去',
         detail: guest.detail + ' · 首发速度 +1 级',
-        apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+        apply: c => tailwind.grant(c),
       }
       const ticket: EventOption = {
         key: 'ticket',
@@ -760,7 +760,7 @@ export const guestStories: RoadEvent = {
               key: 'seek',
               label: '踮脚溜出实验室',
               detail: '下一战首发速度 +1 级',
-              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              apply: c => tailwind.grant(c),
             },
           ]),
           pass,

@@ -109,7 +109,7 @@ export function verifyInvitations(content: ExpeditionContent) {
         assert.equal(alternative.run.dream, undefined)
         assert.equal(roadWindow(content, alternative).event, undefined)
         if (dream === 'pet_gusi') assert.equal(alternative.run.team[0].hp, 1)
-        else assert.equal(alternative.run.scoutedUntil, breaks[chapter + 2])
+        else assert.equal(alternative.run.modifiers.scout, breaks[chapter + 2])
         const selected = choose(scene, dream)
         const next = roadWindow(content, selected)
         assert(!next.event && next.offers.length)
@@ -148,15 +148,15 @@ export function verifyInvitations(content: ExpeditionContent) {
           const alt = roadWindow(content, c)
           alt.actions.execute(alt.choose('patrol'))
           const route = restored(alt.actions.checkpoint.state)
-          assert.equal(route.run.scoutedUntil, breaks[chapter + 1])
-          assert.equal(route.run.forfeitPick, undefined)
+          assert.equal(route.run.modifiers.scout, breaks[chapter + 1])
+          assert.equal(route.run.modifiers.forfeit, undefined)
           assert(route.run.trialBooking!.stages[0].at > trialPlan!.battle)
           patrol = true
         }
         road.actions.execute(road.choose('track'))
         selected = restored(road.actions.checkpoint.state)
         assert.equal(selected.run.wins, wins)
-        assert.equal(selected.run.forfeitPick, undefined)
+        assert.equal(selected.run.modifiers.forfeit, undefined)
       } else {
         const e = road.event
         if (e?.id === 'guest-stories') {
@@ -285,7 +285,7 @@ export function verifyInvitations(content: ExpeditionContent) {
             cancel.actions.execute(cancel.stop())
             const cancelled = restored(cancel.actions.checkpoint.state)
             assert.equal(cancelled.run.trialBooking, undefined)
-            assert.equal(cancelled.run.nextRageCost, undefined)
+            assert.equal(cancelled.run.modifiers.fatigue, undefined)
             const recall = recallWindow(content, booked)
             const choice = recall.choices.find(o => o.move === option.skill)
             assert(choice)
@@ -294,13 +294,13 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           assert.equal(booked.run.trialBooking?.id, e.id)
           if (region === 'fire') {
-            assert.equal(booked.run.nextRageCost, undefined)
+            assert.equal(booked.run.modifiers.fatigue, undefined)
             assert(booked.run.trialBooking!.stages[0].at > wins + 1)
           } else if (region === 'fly') {
             assert.equal(booked.run.phase.kind, 'battle')
-            assert.equal(booked.run.tailwind, true)
+            assert.equal(booked.run.modifiers.tailwind, true)
           } else {
-            assert.equal(booked.run.nextRageCost, 15)
+            assert.equal(booked.run.modifiers.fatigue, true)
             assert.equal(booked.run.recall, undefined)
           }
           routes.delete(e.id)
@@ -317,7 +317,8 @@ export function verifyInvitations(content: ExpeditionContent) {
       if (seen.has(target.recruit)) continue
       const cursor = restored(selected)
       assert(target.at < breaks[chapter + 1] - 1)
-      if (region === 'fire' && cursor.run.trialBooking?.id === 'trace-fire') assert.equal(cursor.run.nextRageCost, 15)
+      if (region === 'fire' && cursor.run.trialBooking?.id === 'trace-fire')
+        assert.equal(cursor.run.modifiers.fatigue, true)
       if (region === 'bug' && cursor.run.trialBooking?.id === 'trace-bug') assert(target.at >= wins + 2)
       let action = cursor
       if (cursor.run.wins !== target.at || cursor.run.phase.kind === 'road') {
@@ -464,10 +465,10 @@ function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) =
     assert(trial.run.spentInvites?.includes('trace-grass'))
     assert.equal(trial.run.contract?.stages[0].recruit, world.region('grass').trial!.species)
     assert(trial.run.contract?.stages[0].optional)
-    assert(!trial.run.nextRage)
+    assert(!trial.run.modifiers.rally)
     const strong = choose(altar, 'rage')
     assert(!strong.run.contract)
-    assert.equal(strong.run.nextRage, 30)
+    assert.equal(strong.run.modifiers.rally, true)
     assert.equal(strong.run.wins, 21)
     assert(!roadWindow(content, strong).event)
     const claimed = restored({

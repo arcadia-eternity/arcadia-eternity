@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/pack-loader",
   "version": "7.9.0",
-  "arcadiaEngineVersion": "7.1.0",
+  "arcadiaEngineVersion": "7.2.0",
   "description": "",
   "type": "module",
   "repository": {

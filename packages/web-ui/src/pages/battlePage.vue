@@ -53,6 +53,7 @@ interface Props {
   sceneBackground?: string
   skipLoadingScreen?: boolean
   spectatorMode?: boolean
+  fastPlayback?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -393,7 +394,11 @@ const navigateToHome = async () => {
               side="left"
               :portrait="portrait"
               :boss-segments="hudSegments"
-            />
+            >
+              <template v-if="$slots['player-badge']" #portrait-badge="{ pet }">
+                <slot name="player-badge" :pet="pet" />
+              </template>
+            </BattleStatus>
             <div class="battle-hud__center">
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
@@ -602,6 +607,13 @@ const navigateToHome = async () => {
                     @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
                   />
                 </template>
+                <slot
+                  v-if="spriteTransition?.playingSkill"
+                  name="skill-overlay"
+                  :caster="spriteTransition.caster"
+                  :skill="spriteTransition.playingSkill.id"
+                  :movie="spriteTransition.playingSkill.movie"
+                />
                 <!-- Climax特效 - 绝对定位在对应精灵位置 -->
                 <div
                   v-show="climaxEffectSide"
@@ -699,6 +711,9 @@ const navigateToHome = async () => {
           @fullscreen="toggleFullscreen"
           @exit="navigateToHome"
         >
+          <template v-if="$slots.spectator" #spectator>
+            <slot name="spectator" />
+          </template>
           <template #extra="{ tab, close }">
             <slot name="commands" :tab="tab" :close="close" :actions="registeredActions" :submit="submitRegistered" />
           </template>

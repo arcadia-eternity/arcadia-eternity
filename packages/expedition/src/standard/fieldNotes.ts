@@ -1,7 +1,8 @@
+import { rally, tailwind } from '../modifiers/definitions'
 import { StatType } from '@arcadia-eternity/const'
 import type { Run, Journey } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
-import { back, knows, note, page, scout, train } from './series'
+import { back, canScout, knows, note, page, scout, train } from './series'
 import { pass } from './expeditions'
 import { join, remember } from './growthEvents'
 import { breaks } from '../world/registry'
@@ -212,10 +213,10 @@ const bloom: RoadEvent = {
           key: 'fly',
           label: '跟着它冲出花园',
           detail: '下一战首发速度 +1 级',
-          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+          apply: c => tailwind.grant(c),
         },
       ]
-      if (next < breaks.length - 1 && (run.scoutedUntil ?? 0) < breaks[next + 1])
+      if (next < breaks.length - 1 && canScout(run, next))
         options.push({
           key: 'chart',
           label: '把瓢群排出的星图描下来',
@@ -253,13 +254,13 @@ const bloom: RoadEvent = {
               },
             }),
           })),
-        ...(!run.nextRage
+        ...(!rally.get(run)
           ? [
               {
                 key: 'nectar',
                 label: '把花蜜酿成出发前的甜饮',
                 detail: '下一战初怒 +30',
-                apply: (c: typeof current) => ({ ...c, run: { ...c.run, nextRage: 30 as const } }),
+                apply: (c: typeof current) => rally.grant(c),
               },
             ]
           : []),

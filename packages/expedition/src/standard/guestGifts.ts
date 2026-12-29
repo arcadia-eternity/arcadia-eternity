@@ -1,3 +1,4 @@
+import { rally, tailwind } from '../modifiers/definitions'
 import { Element } from '@arcadia-eternity/const'
 import { addCapsules, capsuleSupply } from '../run/capture'
 import { moveMember, type Run } from '../run/state'
@@ -69,20 +70,14 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
             ...guest,
             label: '陪它打沙袋',
             detail: '下一战初怒 +30（不叠加）',
-            apply: c => {
-              const next = guest.apply(c)
-              return { ...next, run: { ...next.run, nextRage: 30 } }
-            },
+            apply: c => rally.grant(guest.apply(c)),
           },
           {
             ...guest,
             key: 'laps',
             label: '陪它绕训练场跑圈',
             detail: '下一战首发速度 +1 级',
-            apply: c => {
-              const next = guest.apply(c)
-              return { ...next, run: { ...next.run, tailwind: true } }
-            },
+            apply: c => tailwind.grant(guest.apply(c)),
           },
         ],
       ),
@@ -143,13 +138,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
         ...first,
         label: i === 0 ? '帮卜古摘下高枝的果子' : '帮兰吉收好地上的落果',
         detail: i === 0 ? '下一战首发速度 +1 级' : '下一战初怒 +30（不叠加）',
-        apply: (c: typeof current) => {
-          const next = first.apply(c)
-          return {
-            ...next,
-            run: i === 0 ? { ...next.run, tailwind: true as const } : { ...next.run, nextRage: 30 as const },
-          }
-        },
+        apply: (c: typeof current) => (i === 0 ? tailwind.grant(first.apply(c)) : rally.grant(first.apply(c))),
       })),
       pass,
     ]
@@ -166,13 +155,8 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
         detail: m.name + '改为首发 · ' + (school ? '下一战首发速度 +1 级' : '下一战初怒 +30（不叠加）'),
         apply(c) {
           const next = guest.apply(c)
-          return {
-            ...next,
-            run: {
-              ...moveMember(next.run, m.id),
-              ...(school ? { tailwind: true as const } : { nextRage: 30 as const }),
-            },
-          }
+          const led = { ...next, run: moveMember(next.run, m.id) }
+          return school ? tailwind.grant(led) : rally.grant(led)
         },
       }))
     if (mentors.length)
@@ -232,7 +216,7 @@ export const guestReply: RoadEvent = {
               key: 'wind',
               label: '解下缎带',
               detail: '下一战首发速度 +1 级',
-              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              apply: c => tailwind.grant(c),
             }
           : {
               key: 'ticket',

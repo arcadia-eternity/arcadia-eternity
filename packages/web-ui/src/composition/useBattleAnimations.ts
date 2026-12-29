@@ -5,6 +5,7 @@ import i18next from 'i18next'
 import { Category, type petId } from '@arcadia-eternity/const'
 import type { useBattleStore } from '@/stores/battle'
 import type { AnimationGsapManager } from './animationGsapManager'
+import type { TimedSkill } from './skillAnimationWait'
 import type { StrikeCue } from './animationMessageBatch'
 import DamageDisplay from '@/components/battle/DamageDisplay.vue'
 import HealDisplay from '@/components/battle/HealDisplay.vue'
@@ -321,7 +322,7 @@ export function useBattleAnimations(
       .to({}, { duration: 1.5 })
       .to(el, { opacity: 0, x: offset, duration: 0.16 })
   }
-  function playImageSkill(side: Side, category: Category) {
+  function playTimedSkill(fast: boolean, animate: TimedSkill, host?: HTMLElement) {
     let resolveHit!: () => void
     let resolveComplete!: () => void
     const hit = new Promise<void>(resolve => {
@@ -331,15 +332,26 @@ export function useBattleAnimations(
       resolveComplete = resolve
     })
     const finish = () => {
+      dispose?.()
       resolveHit()
       resolveComplete()
     }
+    const tl = timeline(host, finish)
+    if (fast) tl.timeScale(2)
+    const dispose = animate(tl, resolveHit)
+    return {
+      hit,
+      complete,
+      cancel: () => {
+        tl.kill()
+      },
+    }
+  }
+
+  function playImageSkill(side: Side, category: Category, fast = false) {
     const status = category === Category.Status
     const host = hostFor(side, status ? 'skill-glow' : 'skill-wave')
-    if (!host) {
-      finish()
-      return { hit, complete, cancel: finish }
-    }
+    if (!host) return { hit: Promise.resolve(), complete: Promise.resolve(), cancel: () => {} }
     const start = anchor(side)
     const end = anchor(side === 'left' ? 'right' : 'left')
     const reduced = mode.value === 'reduced'
@@ -376,24 +388,21 @@ export function useBattleAnimations(
       host,
     )
     const graphic = host.firstElementChild
-    const tl = timeline(host, finish)
-    tl.fromTo(graphic, { opacity: 0, scale: reduced ? 1 : 0.5 }, { opacity: 1, scale: 1, duration: 0.18 })
-      .to(graphic, {
-        x: status || reduced ? 0 : end.x - start.x,
-        scale: status && !reduced ? 1.3 : 1,
-        duration: status ? 0.45 : 0.4,
-        ease: 'power2.inOut',
-        onComplete: resolveHit,
-      })
-      .to(graphic, { opacity: 0, duration: 0.25 })
-    return {
-      hit,
-      complete,
-      cancel: () => {
-        tl.kill()
-        finish()
+    return playTimedSkill(
+      fast,
+      (tl, resolveHit) => {
+        tl.fromTo(graphic, { opacity: 0, scale: reduced ? 1 : 0.5 }, { opacity: 1, scale: 1, duration: 0.18 })
+          .to(graphic, {
+            x: status || reduced ? 0 : end.x - start.x,
+            scale: status && !reduced ? 1.3 : 1,
+            duration: status ? 0.45 : 0.4,
+            ease: 'power2.inOut',
+            onComplete: resolveHit,
+          })
+          .to(graphic, { opacity: 0, duration: 0.25 })
       },
-    }
+      host,
+    )
   }
   function reset() {
     for (const tween of [...tweens]) tween.kill()
@@ -413,6 +422,7 @@ export function useBattleAnimations(
     showHealMessage,
     showUseSkillMessage,
     playImageSkill,
+    playTimedSkill,
     waitForStrike,
     playStrikeRecoil,
     waitForRecoil,

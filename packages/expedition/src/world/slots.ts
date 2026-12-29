@@ -2,7 +2,7 @@ import { Category, defaultEditorSkillSlots as limits } from '@arcadia-eternity/c
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { ExpeditionContent } from '../content'
 import { replaceFusionMove } from '../run/fusion'
-import type { Member } from '../run/member'
+import { meetsMoveLevel, type Member } from '../run/member'
 import type { Run } from '../run/state'
 import { attack } from '../standard/skillEffects'
 import { standardPartnerGems } from '../standard/partnerGems'
@@ -27,6 +27,7 @@ export function selectLoadout(index: ContentIndex, pool: readonly string[], star
 // A replacement retires the original move. Deliberately emptying a slot parks
 // its move instead, so the player can undo it without spending a mushroom.
 export function adjustMoves(index: ContentIndex, m: Member, old?: string, move?: string) {
+  if (move && !meetsMoveLevel(index, m.level, move)) return
   if ((!old && !move) || (old && !m.skills.includes(old)) || (move && m.skills.includes(move))) return
   const skills = m.skills.filter(k => k !== old)
   if (move) skills.push(move)

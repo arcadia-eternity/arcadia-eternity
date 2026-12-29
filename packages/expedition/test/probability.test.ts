@@ -53,7 +53,7 @@ function prepare(foeSpecies = 'pet_laaoye', stardust = 1, last = burn) {
   m.partnerGems = { resonance: 1 }
   m.gems = { starlight: [water, flame], retry: [water, flame], 'substitute-nishui': [power, last] }
   const foe = member('rival', foeSpecies)
-  const benefits = content.rewards.benefits({ relics: stardust ? { stardust } : {} })
+  const benefits = content.rewards.benefits({ modifiers: { relics: stardust ? { stardust } : {} } })
   const player = identity('player')
   const enemy = identity('enemy')
   const input = {
@@ -97,7 +97,7 @@ it('mirrors actual operation semantics and filters hard control, power gambles, 
   const find = (id: string) => index.skills.find(s => s.effect?.includes(id))!.id
   const hard = find('effect_skill_add_mark_opponent_mabi_10_percent')
   const gamble = find('effect_skill_power_4x_10_percent')
-  const rewards = gems.rewards(index, officialEffectMarkRelations)
+  const rewards = gems.rewards(index, officialEffectMarkRelations, content.rewards.benefits)
   const get = (id: string) => rewards.find(r => r.id === id)!
   m.skills = [water, flame, hard, gamble]
   for (const skill of [water, flame, power, 'skill_haixiaolianji'])
@@ -107,6 +107,12 @@ it('mirrors actual operation semantics and filters hard control, power gambles, 
   for (const gem of ['starlight', 'retry'])
     expect(get('aim.' + gem).targets(run)).toEqual([m.id + '/' + water, m.id + '/' + flame])
   expect(get('partner.resonance').targets(run)).toEqual([m.id])
+  m.partnerGems = { resonance: 6 }
+  const enhanced = { ...run, modifiers: { relics: { stardust: 1 } } }
+  expect(get('aim.starlight').targets(run)).toContain(m.id + '/' + water)
+  expect(get('aim.starlight').targets(enhanced)).not.toContain(m.id + '/' + water)
+  expect(get('partner.resonance').targets(enhanced)).toEqual([])
+  expect(get('aim.starlight').gem!.detailFor!(m, flame, enhanced)).toContain('55%')
   m.partnerGems = { resonance: 7 }
   expect(get('partner.resonance').targets(run)).toEqual([])
   expect(get('aim.starlight').targets(run)).toEqual([m.id + '/' + flame])

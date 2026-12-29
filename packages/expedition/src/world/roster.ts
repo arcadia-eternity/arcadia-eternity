@@ -2,6 +2,7 @@ import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import { Category, individualValueSpread, StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
+import { climaxLevel, meetsMoveLevel } from '../run/member'
 import { createMember, identity } from '../run/party'
 import type { BattleEvidence } from '../run/evidence'
 import { encounter, type Encounter, type Journey, type Member, type Run } from '../run/state'
@@ -16,15 +17,32 @@ export function ordinaryMoves(index: ContentIndex, species: string, level: numbe
     ...new Set(
       index
         .getSpecies(species)
-        .learnable_skills.filter(m => !m.hidden && m.level <= level)
+        .learnable_skills.filter(m => !m.hidden && m.level <= level && meetsMoveLevel(index, level, m.skill_id))
         .sort((a, b) => a.level - b.level)
         .map(m => m.skill_id),
     ),
   ]
 }
+export function levelMoves(
+  index: ContentIndex,
+  { species, level, reservedClimax }: Pick<Member, 'species' | 'level' | 'reservedClimax'>,
+) {
+  const moves = ordinaryMoves(index, species, level)
+  if (!reservedClimax || level < climaxLevel) return moves
+  const replaced = new Set(
+    index
+      .getSpecies(species)
+      .learnable_skills.filter(
+        m => !m.hidden && m.level === climaxLevel && index.getSkill(m.skill_id).category === Category.Climax,
+      )
+      .map(m => m.skill_id),
+  )
+  return [...moves.filter(k => !replaced.has(k)), reservedClimax]
+}
+
 function learnOrdinary(index: ContentIndex, m: Member, species: string, level: number) {
-  const known = new Set(ordinaryMoves(index, m.species, m.level))
-  const pool = ordinaryMoves(index, species, level).filter(
+  const known = new Set(levelMoves(index, m))
+  const pool = levelMoves(index, { species, level, reservedClimax: m.reservedClimax }).filter(
     // A member can already be past the unlock level with an empty climax slot.
     k =>
       (!known.has(k) || index.getSkill(k).category === Category.Climax) &&
@@ -50,7 +68,7 @@ export function loadout(index: ContentIndex, species: string, level: number) {
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildNatures'> & Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildNatures'> & Partial<Pick<Run, 'modifiers' | 'themedTrainers'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -75,7 +93,9 @@ export function encounterFor(
       const choice = draw.shuffle(
         family.common.filter(s => !content.trial(s)?.exclusive && natural.includes(s) && !skills.includes(s)),
       )[0]
-      const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
+      const bonus = run.modifiers
+        ? content.rewards.benefits({ modifiers: run.modifiers, wins: run.wins }).hiddenChance
+        : 0
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         if (tactical) bonusMove = choice
         else {
@@ -154,8 +174,8 @@ export function learnable(content: ExpeditionContent, c: Journey, m: Member) {
   if (!family) throw Error('Unknown team member')
   const hidden = c.profile.collection[family.id].hidden.filter(id => content.canInherit(m.species, id))
   const extras = [...(m.unequipped ?? []), ...newlyLearnedMoves(c.run, m).filter(move => hidden.includes(move))]
-  return [...new Set([...ordinaryMoves(content.index, m.species, m.level), ...extras])].filter(
-    move => !m.skills.includes(move) && !m.forgotten?.includes(move),
+  return [...new Set([...levelMoves(content.index, m), ...extras])].filter(
+    move => meetsMoveLevel(content.index, m.level, move) && !m.skills.includes(move) && !m.forgotten?.includes(move),
   )
 }
 
@@ -196,6 +216,9 @@ export function advanceMember(content: ExpeditionContent | undefined, m: Member,
 
 // Keep the encounter and collection target intact until a party slot is chosen.
 export function joiningMember(content: ExpeditionContent, target: Member): Member {
+  const skills = target.skills.filter(k => meetsMoveLevel(content.index, target.level, k))
+  if (skills.length !== target.skills.length)
+    target = { ...target, skills: skills.length ? skills : loadout(content.index, target.species, target.level) }
   const next = content.world?.evolution(target.species)
   if (!next || target.level < next.level) return target
   return applyGrowth(content, target, { ...target })

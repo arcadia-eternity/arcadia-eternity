@@ -2,6 +2,7 @@
 import { defaultEditorSkillSlots } from '@arcadia-eternity/const'
 import { computed, ref } from 'vue'
 import {
+  climaxLevel,
   fusionMember,
   standardPartnerGems,
   type ExpeditionContent,
@@ -54,7 +55,7 @@ function apply(active: boolean) {
         <ol>
           <li v-for="m in choices" :key="m.skill">{{ skillName(m.skill) }}</li>
         </ol>
-        <b>必杀 · {{ skillName(options.rule.climax) }}</b>
+        <b>{{ form.level < climaxLevel ? climaxLevel + ' 级必杀' : '必杀' }} · {{ skillName(options.rule.climax) }}</b>
       </aside>
       <section v-for="source in options.pair" :key="source.id">
         <h3>{{ source.name }}</h3>

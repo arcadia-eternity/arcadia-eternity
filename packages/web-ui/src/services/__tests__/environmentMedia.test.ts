@@ -1112,6 +1112,74 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
   }
 })
 
+it('ramps up on downloads, backs off once per burst and recovers while the sweep is running', async () => {
+  const { environment, release } = env('adaptive', [])
+  const items = Array.from({ length: 90 }, (_, i) => ({ url: 'https://cdn.test/adaptive/' + i }))
+  vi.stubGlobal('fetch', async () => new Response('cached'))
+  await readMediaBytes(items[0]!.url, { environment })
+
+  vi.useFakeTimers()
+  const controller = new AbortController()
+  const requests: ((response: Response) => void)[] = []
+  vi.stubGlobal('fetch', () => new Promise<Response>(resolve => requests.push(resolve)))
+  async function complete(count: number, status = 200) {
+    expect(requests).toHaveLength(count)
+    for (const reply of requests.splice(0)) reply(new Response('media', { status }))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const done = preloadMedia(items, environment, controller.signal, { background: true })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    // The first item was already in memory. It must not increase the download limit.
+    for (let n = 1; n <= 8; n++) await complete(n)
+    await complete(8, 404)
+    await complete(8, 429)
+    await complete(4, 503)
+    await complete(2, 408)
+    await complete(1)
+    expect(requests).toHaveLength(2)
+    controller.abort()
+    await done
+    expect(requests).toHaveLength(2)
+  } finally {
+    controller.abort()
+    vi.useRealTimers()
+    release()
+  }
+})
+
+it.each(['manual', 'fixed'] as const)('respects the %s concurrency ceiling across a full batch', async mode => {
+  const { environment, release } = env(mode, [])
+  const manual = mode === 'manual'
+  if (manual) mockBrowserCache()
+  else distribution.workers = 3
+  const items = Array.from({ length: 150 }, (_, i) => ({ url: `https://cdn.test/${mode}/${i}` }))
+  let active = 0,
+    peak = 0
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', async () => {
+    peak = Math.max(peak, ++active)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    active--
+    return new Response('media')
+  })
+  try {
+    const done = preloadMedia(
+      items,
+      environment,
+      new AbortController().signal,
+      manual ? { save: vi.fn() } : { background: true },
+    )
+    await vi.runAllTimersAsync()
+    expect(await done).toBe(0)
+    expect(peak).toBe(manual ? 16 : 3)
+  } finally {
+    delete distribution.workers
+    vi.useRealTimers()
+    release()
+  }
+})
+
 it('resumes skipped environment assets after a temporary origin outage', async () => {
   class LegacyURL extends URL {}
   Object.defineProperty(LegacyURL, 'canParse', { value: undefined })

@@ -68,7 +68,7 @@ export function useCloudSync(game: ReturnType<typeof useExpedition>, debug: bool
           status.value = '首次上传后自动同步'
           break
         case 'equal':
-          current.link()
+          await current.link()
           break
         case 'upload':
           await current.upload()
