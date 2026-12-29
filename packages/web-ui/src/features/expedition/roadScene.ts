@@ -30,6 +30,7 @@ const npc = {
   麦铁: 'npc-34_0',
   汪总管: 'npc-43_0',
   吉吉: 'npc-45_0',
+  周扒皮: 'npc-54_0',
   神爪财团老板: 'npc-56_0',
   六番队长: 'npc-136_0',
   萨伯尔兵团长: 'npc-83_0',
@@ -73,6 +74,7 @@ export interface Scenery {
 }
 // Map numbers match the original client's map/config files.
 const maps = {
+  沙漠之鹰: 'map-350',
   实验室: 'map-20',
   游戏室: 'map-80',
   英格瓦要塞: 'map-81',
@@ -245,6 +247,7 @@ const events = new Map<string, Scenery>([
   ['bounty', { place: valley, actor: hunter, prop: egg }],
   ['kirin', { place: lake, actor: hunter, prop: egg }],
   ['ingvar', { place: maps.英格瓦要塞, focusX: 50, actor: npc.六番队长 }],
+  ['sand-arena', { place: maps.沙漠之鹰, actor: npc.周扒皮, focusX: 43 }],
   ['bazaar', { place: bazaar, actor: npc.神爪财团老板 }],
   ['melody', { place: altar, prop: oracle, mood: 'gold' }],
 ])

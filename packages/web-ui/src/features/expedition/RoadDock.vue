@@ -211,6 +211,20 @@ watchPostEffect(() => {
     delivery.value = { serial, wins: wins + 1, label: parcel.label }
   }
 })
+const passingChick = ref(false)
+watch(
+  () =>
+    run.value.visit?.id === 'sand-arena' &&
+    run.value.visit.choice === 'pass' &&
+    run.value.visit.wins === run.value.wins,
+  (passing, _, onCleanup) => {
+    passingChick.value = passing
+    if (passing) {
+      const timer = setTimeout(() => (passingChick.value = false), 4800)
+      onCleanup(() => clearTimeout(timer))
+    }
+  },
+)
 const dismissedBubbles = ref(new Set<string>())
 const handledSkills = ref(new Set<string>())
 watch([() => run.value.serial, () => run.value.wins], () => {
@@ -231,6 +245,13 @@ const bubbles = computed(() => {
     run.value.visit?.id === 'airdrop'
   )
     rows.push({ key: 'airdrop', title: '克里普特送来空投', text: delivery.value.label })
+  if (passingChick.value)
+    rows.push({
+      key: 'passing-chick',
+      title: '看来你俩顺路。',
+      text: '你绕过了售票窗口。那只稚壳鸡也绕过了售票窗口。',
+      species: 'pet_zhikejji',
+    })
   for (const member of run.value.team) {
     const learned = skillCards.value.filter(card => card.member.id === member.id)
     const moves = learned.filter(card => !handledSkills.value.has(member.id + '/' + card.move))

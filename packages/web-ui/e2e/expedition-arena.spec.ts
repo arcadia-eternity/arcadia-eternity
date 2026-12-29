@@ -1,0 +1,55 @@
+import { expect, test } from 'playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  test.setTimeout(100_000)
+  await page.goto('/expedition?expeditionDev=1')
+  await page.waitForFunction(() => window.expeditionDev?.status().ready, undefined, { timeout: 45_000 })
+  await page.evaluate(async () => {
+    const dev = window.expeditionDev!
+    await dev.start('arena-147', ['dilan'])
+    await dev.jump(15, ['fire', 'sand'])
+    await dev.cheat({ coins: 1000 })
+    dev.forceEvent('sand-arena')
+  })
+})
+
+test('walks past the arena without buying or watching a match', async ({ page }) => {
+  const before = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign)
+  await page.getByRole('button', { name: /继续赶路/ }).click()
+  await expect(page.getByText('看来你俩顺路。')).toBeVisible()
+  await expect(page.getByRole('button', { name: /下一战/ })).toBeEnabled()
+  const after = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign)
+  expect(after.profile).toEqual(before.profile)
+  expect(after.run).toMatchObject({ coins: 1000, wins: 15, team: before.run!.team, phase: { kind: 'road' } })
+  expect(after.run!.arena).toBeUndefined()
+})
+
+test('uses the AI battle result for the ticket and returns to the same road after watching', async ({ page }) => {
+  await page.getByRole('button', { name: /进去看看/ }).click()
+  const desk = page.locator('.arena-desk')
+  await desk.getByRole('button', { name: /险胜/ }).click()
+  await desk.getByRole('button', { name: /正注/ }).click()
+  await desk.getByRole('button', { name: /付 120 豆/ }).click()
+  const watch = page.locator('.arena-watch')
+  await expect(watch).toContainText('险胜', { timeout: 35_000 })
+  await expect(page.locator('.battle-status__name')).toHaveText(['过路的', '快刀'])
+  await watch.getByRole('button', { name: '跳到结果' }).click()
+  const result = desk.locator('.arena-result')
+  await expect(result).toContainText('普通扭蛋券 +2', { timeout: 30_000 })
+  const paid = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign)
+  const receipt = paid.run!.arena!.result!
+  expect(receipt).toMatchObject({ pick: 'prop', paid: 120, outcome: 'won' })
+  expect(paid.run!.coins).toBe(880 + receipt.returned)
+  await result.getByRole('button', { name: '下一场' }).click()
+  await expect(desk).toContainText('练习生')
+  await desk.getByRole('button', { name: '只看不押' }).click()
+  await watch.getByRole('button', { name: '快进' }).click()
+  await expect(result).toContainText('观战', { timeout: 35_000 })
+  await desk.getByRole('button', { name: '离开' }).click()
+  await expect(page.getByRole('button', { name: /下一战/ })).toBeEnabled()
+  const after = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign)
+  expect(after.profile.tickets.regular).toBe(2)
+  expect(after.run!.coins).toBe(paid.run!.coins)
+  expect(after.run!.wins).toBe(15)
+  expect(after.run!.arena).toBeUndefined()
+})

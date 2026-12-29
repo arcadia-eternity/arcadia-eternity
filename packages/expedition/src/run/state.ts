@@ -1,3 +1,4 @@
+import { arenaSchema } from './arenaSchema'
 import { auditStatistics, statistics, writtenStatistics } from '../run/statistics'
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
@@ -238,6 +239,7 @@ function runFields(mode: SaveMode) {
     unlock: trialUnlock.optional(),
     otherUnlocks: z.array(trialUnlock).min(1).optional(),
     trialProgress: z.record(z.nanoid(), z.record(id, z.int().positive())).optional(),
+    arena: arenaSchema.optional(),
     merchantVisitedAt: wins(56).optional(),
     visit: object({ wins: wins(56), id, choice: id, result: z.enum(['won', 'lost']).optional() }).optional(),
     missed: object({ wins: wins(56), species: id }).optional(),

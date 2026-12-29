@@ -1,0 +1,118 @@
+import { expect, it } from 'vitest'
+import * as sdk from '@arcadia-eternity/battle/authoring'
+import { createContentCatalog, enableOfflineSimulation } from '@arcadia-eternity/battle/engine'
+import { createHostBattle } from '@arcadia-eternity/battle/host'
+import { BattleMessageType as Event } from '@arcadia-eternity/const'
+import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/effects'
+import { expeditionExtension as ext } from '../src/assembly'
+import { expeditionBehaviors, expeditionThresholds } from '../src/standard/adaptation'
+import { arenaFight, arenaWarmup } from '../src/standard/arenaFighters'
+import { program } from '../src/standard/arenaProgram'
+import { createArenaRecord } from '../src/standard/arenaRecord'
+import { content, data } from './base'
+
+const catalog = createContentCatalog(
+  ext.extend(data),
+  ext.revision,
+  ext.effects(expeditionThresholds(createCatalog)),
+  ({ marks }) => ({
+    nativeExports: expeditionBehaviors(createEffects({ sdk, marks, id: key => key }), marks),
+    actions: ext.actions,
+    policies: ext.policies,
+  }),
+)
+
+async function play(input: ReturnType<typeof arenaFight>) {
+  const battle = createHostBattle(catalog, input)
+  enableOfflineSimulation(battle)
+  const record = createArenaRecord(input, false)
+  let winner: string | null | undefined
+  const transforms: string[] = []
+  const casts: string[][] = [[], []]
+  let switched = false
+  battle.registerListener(m => {
+    record.observe(m)
+    if (m.type === Event.SkillUse) {
+      const side = input.players.findIndex(p => p.team.some(pet => pet.id === m.data.user))
+      casts[side].push(m.data.baseSkill)
+    }
+    if (m.type === Event.Transform && m.data.targetType === 'pet') transforms.push(m.data.toBase)
+    if (m.type === Event.PetSwitch) switched = true
+    if (m.type === Event.BattleEnd) winner = m.data.winner
+  })
+  try {
+    await battle.startBattle()
+    if (winner === undefined) throw Error('Missing arena result')
+    return { transforms, casts, switched, ...record.result(battle.getState(undefined, true), winner) }
+  } finally {
+    await battle.cleanup()
+  }
+}
+
+it.each(Object.keys(program))(
+  'runs both AI entrants in %s and preserves their identities across a draw of corners',
+  async id => {
+    const seed = 'sand-arena-' + id + '-0'
+    const input = arenaFight(content, id, seed, false)
+    const reversed = arenaFight(content, id, seed, true)
+    for (const i of [0, 1]) {
+      const entry = input.players[i],
+        other = reversed.players[1 - i]
+      expect(entry.team).toEqual(other.team)
+      expect(input.controllers[entry.id]).toBe(reversed.controllers[other.id])
+      const slot = i === 0 ? program[id].a : program[id].b
+      expect(entry.team[0].species).toBe(slot.species)
+      expect(entry.team.map(m => m.name)).toEqual(slot.members ?? [slot.name])
+    }
+    expect(input.options.opening.pets).toEqual(reversed.options.opening.pets)
+    const result = await play(input)
+    expect(result.turns).toBeLessThanOrEqual(8)
+    for (const casts of result.casts) expect(casts.length).toBeGreaterThan(0)
+    if (id === 's1') expect(result.casts[0][0]).toBe('skill_leishentianmingshan')
+    if (id === 's2') expect(result.casts[0][0]).toBe('skill_touxiang')
+    if (id === 's3') expect(result.rolled).toBe(true)
+    if (id === 's5' || id === 's6') expect(result.form).toBe(result.transforms[0])
+    if (id === 's5') expect(result.transforms).toEqual(['pet_huanli'])
+    if (id === 's6') expect(result.transforms).toEqual(['pet_kukejji'])
+    if (id === 's7') {
+      expect(result.casts[0].slice(0, 5)).toEqual([
+        'skill_shengbo',
+        'skill_jiasu',
+        'skill_lianxuchouda',
+        'skill_leiguangqiu',
+        'skill_quanlichongzhuang',
+      ])
+      expect(result.props).toContain('fifth')
+    }
+  },
+)
+
+it('keeps the extra breakfast with the late starter when corners swap', () => {
+  for (const [seed, warm] of [
+    ['sand-arena-n3-0', false],
+    ['sand-arena-n3-1', true],
+  ] as const) {
+    expect(arenaWarmup('n3', seed)).toBe(warm)
+    expect(arenaWarmup('n1', seed)).toBe(false)
+    for (const flipped of [false, true]) {
+      const { players } = arenaFight(content, 'n3', seed, flipped)
+      expect(players[flipped ? 0 : 1].team[0].evs.hp).toBe(warm ? 32 : 0)
+      expect(players[flipped ? 1 : 0].team[0].evs.hp).toBe(0)
+    }
+  }
+})
+
+it('keeps the second twin on the bench until a forced replacement', async () => {
+  const results = await Promise.all(
+    [0, 1, 2, 3].map(i => play(arenaFight(content, 's13', 'sand-arena-s13-' + i, false))),
+  )
+  expect(results.some(r => r.props.includes('solo'))).toBe(true)
+  expect(results.some(r => r.switched)).toBe(true)
+  for (const r of results) expect(r.props.includes('solo')).toBe(r.winner === 'red' && !r.switched)
+})
+
+it('voids the eighth turn with both entrants alive, even with the deadline attached to red', async () => {
+  const input = arenaFight(content, 'n1', 'arena-stalemate', false)
+  for (const p of input.players) p.team[0].skills = ['skill_shouxialiuqing']
+  expect(await play(input)).toMatchObject({ winner: 'draw', turns: 8 })
+})

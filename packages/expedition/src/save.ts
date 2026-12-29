@@ -9,6 +9,7 @@ import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
+import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
@@ -91,6 +92,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 // A pending choice can outlive its candidates when content changes. Finish
 // only that choice. The collection, payment and completed moves stay intact.
 function resumeChoices(content: ExpeditionContent, current: Journey) {
+  resumeArena(content, current.run)
   const { run } = current
   const recall = run.recall
   if (recall) {

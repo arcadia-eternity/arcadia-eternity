@@ -74,7 +74,8 @@ function routes(world: World, r: Run, all: boolean) {
 // an event, a scout report or a special encounter for the player.
 export function continueOrdinaryEncounter(content: ExpeditionContent, c: Journey) {
   const r = c.run
-  if (r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins)) return c
+  if (r.arena || r.recall || r.phase.kind !== 'road' || !r.wins || r.wins >= 56 || breaks.some(n => n === r.wins))
+    return c
   const road = roadWindow(content, c)
   const [o] = road.offers
   if (
@@ -158,7 +159,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       if (choice.path.length > state.run.path!.length) run.trialPlan = choice.trial?.plan
       return enterBattle({ ...state, run }, choice.encounter)
     },
-    { canExecute: (_, key) => !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
+    { canExecute: (_, key) => !c.run.arena && !c.run.eventPage && !trialPrompt && !occupiesSlot && bindings.has(key) },
   )
   const cancelContract = defineAction(
     'road.cancel-contract',
@@ -251,7 +252,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
     forcedEvent,
   )
   // Resolve a friendly match before opening a merchant on the same stop.
-  const stalls = forcedEvent || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
+  const stalls = forcedEvent || c.run.arena || c.run.eventPage || c.run.visit?.result ? [] : merchantStalls(content, c)
   const merchant = stalls.length
     ? {
         id: 'visiting-merchant',
@@ -291,6 +292,7 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
       state.run.seenEvents !== c.run.seenEvents ||
       state.run.trialBooking !== c.run.trialBooking ||
       state.run.eventPage !== c.run.eventPage ||
+      state.run.arena !== c.run.arena ||
       state.run.merchantVisitedAt !== c.run.merchantVisitedAt,
   )
   return {
