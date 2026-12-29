@@ -68,7 +68,9 @@ it('uses a different pair, form, elements and skill supplied by the content pack
   const setup = { species: rule.species, members: [a.id, b.id] as [string, string], moves: option.moves, active: true }
   expect(configureFusion(game, c, { ...setup, species: 'unknown' })).toBeUndefined()
   const joined = configureFusion(game, c, setup)!
-  expect(expeditionTeam(game, joined.run)).toMatchObject([
+  expect(expeditionTeam(game, joined.run)[0].skills).toEqual(['skill_lizhua', 'skill_paida'])
+  const mature = { ...joined.run, team: joined.run.team.map(m => ({ ...m, level: 60 })) }
+  expect(expeditionTeam(game, mature)).toMatchObject([
     { id: a.id, species: rule.species, skills: ['skill_lizhua', 'skill_paida', rule.climax] },
   ])
   const enemy = createMember(game, 'enemy', {

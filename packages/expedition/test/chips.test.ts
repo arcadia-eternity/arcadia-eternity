@@ -147,7 +147,7 @@ it('weights the two epic families 4:1, then samples each final form before its o
 })
 
 it('offers unlocked branch moves on each evolution and keeps transferred moves independent', () => {
-  const c = make('yite', 24)
+  const c = make('yite', 60)
   const wind = 'skill_fengzhilingyu',
     ice = 'skill_hanbingjia',
     combo = 'skill_yitesanlianxing'
@@ -166,6 +166,10 @@ it('offers unlocked branch moves on each evolution and keeps transferred moves i
       { budget: 10, level: 24, stories: ['satan'] },
     ),
   ).toThrow('Locked starter selection')
+  const young = change({ ...c, run: { ...c.run, team: c.run.team.map(m => ({ ...m, level: 59 })) } }, 'fengyite')
+  expect(learnable(content, young, young.run.team[0])).toContain(wind)
+  expect(learnable(content, young, young.run.team[0])).not.toContain(combo)
+  expect(recall(young)).not.toContain(combo)
   const first = change(c, 'fengyite')
   expect(learnable(content, first, first.run.team[0])).toEqual(expect.arrayContaining([wind, combo]))
   expect(recall(first)).not.toContain(ice)
@@ -188,9 +192,16 @@ it('offers unlocked branch moves on each evolution and keeps transferred moves i
   expect(recall(change(second, 'yite'))).toContain(wind)
 })
 
-it.each(['wins first', 'form first', 'past form'] as const)('unlocks Yite Brawl after both milestones: %s', order => {
+it.each([
+  [24, 'wins first'],
+  [24, 'form first'],
+  [24, 'past form'],
+  [60, 'wins first'],
+  [60, 'form first'],
+  [60, 'past form'],
+] as const)('unlocks Yite Brawl at level %i: %s', (level, order) => {
   const skill = 'skill_yitedaluandou'
-  const c = make('yite', 24)
+  const c = make('yite', level)
   c.run.wins = 8
   const evolve = (state: Journey) =>
     rewards.item('chip.pet_zhanyite').apply(state, c.run.lead, rewards.benefits(state.run), content)
@@ -219,8 +230,8 @@ it.each(['wins first', 'form first', 'past form'] as const)('unlocks Yite Brawl 
   expect(saved.profile.collection.yite.hidden).toEqual([skill])
   expect(saved.run.unlock).toEqual({ family: 'yite', skill, wins: 8 })
   const member = saved.run.team[0]
-  expect(newlyLearnedMoves(saved.run, member).includes(skill)).toBe(order !== 'past form')
-  expect(learnable(content, saved, member).includes(skill)).toBe(order !== 'past form')
+  expect(newlyLearnedMoves(saved.run, member).includes(skill)).toBe(level >= 60 && order !== 'past form')
+  expect(learnable(content, saved, member).includes(skill)).toBe(level >= 60 && order !== 'past form')
   expect(winYiteBrawl(content, saved)).toEqual(saved)
 })
 

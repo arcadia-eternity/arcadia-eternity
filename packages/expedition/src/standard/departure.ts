@@ -2,6 +2,7 @@ import { individualValueSpread } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { newProfile, collect, type Profile } from '../profile/profile'
 import { departureCost } from '../profile/progression'
+import { meetsMoveLevel } from '../run/member'
 import { starterGenders } from '../run/party'
 import type { Campaign } from '../run/state'
 import { fits, selectLoadout } from '../world/slots'
@@ -27,6 +28,7 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
       ...record.hidden.filter(id => content.canInherit(species, id)),
     ]),
   ]
+  const available = (k: string) => meetsMoveLevel(content.index, world.spec.startLevel, k)
   const last = record.lastStarter
   const genders = starterGenders(content.index.getSpecies(species).genderRatio, record.genders)
   const gender = last?.gender && genders.includes(last.gender) ? last.gender : genders[0]
@@ -43,7 +45,10 @@ export function starterOptions(content: ExpeditionContent, profile: Profile, fam
       family,
       ...(gender && { gender }),
       name: world.name(species),
-      skills: skills.length && fits(content.index, skills) ? skills : selectLoadout(content.index, moves),
+      skills:
+        skills.some(available) && fits(content.index, skills)
+          ? skills
+          : selectLoadout(content.index, moves.filter(available)),
       nature: last && record.natures.includes(last.nature) ? last.nature : record.natures[0],
     },
   }
