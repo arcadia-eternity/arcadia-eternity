@@ -1,8 +1,7 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { afterEach, expect, it } from 'vitest'
 import gsap from 'gsap'
 import { useBattleAnimations } from '../useBattleAnimations'
-import type { useBattleStore } from '@/stores/battle'
 
 afterEach(() => {
   gsap.globalTimeline.clear()
@@ -14,14 +13,7 @@ it('starts the first hit at the centered background and interpolates subsequent 
   background.style.backgroundPosition = '50% 50%'
   Object.defineProperties(background, { offsetWidth: { value: 1600 }, offsetHeight: { value: 900 } })
   document.body.append(background)
-  const effects = useBattleAnimations(
-    ref(background),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-    ref(background),
-  )
+  const effects = useBattleAnimations(ref(background), ref(background))
   effects.updateBackgroundAspectRatio(2400, 900)
   effects.moveBackgroundFocus('left')
   const tween = gsap.globalTimeline.getChildren(false, false, true).at(-1)!
@@ -49,14 +41,7 @@ it('keeps responding at the scenery edge and resumes interrupted pans from the r
   Object.defineProperties(background, { offsetWidth: { value: 1840 }, offsetHeight: { value: 900 } })
   stage.append(background)
   document.body.append(stage)
-  const effects = useBattleAnimations(
-    ref(background),
-    {} as ReturnType<typeof useBattleStore>,
-    computed(() => null),
-    computed(() => null),
-    computed(() => 1),
-    ref(background),
-  )
+  const effects = useBattleAnimations(ref(background), ref(background))
   effects.updateBackgroundAspectRatio(1200, 660)
   const edge = (background.offsetWidth - stage.clientWidth) / 2
   const finish = () => gsap.globalTimeline.getChildren(false, false, true).at(-1)!.pause().progress(1)

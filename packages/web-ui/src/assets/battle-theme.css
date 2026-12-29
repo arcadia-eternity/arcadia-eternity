@@ -1,3 +1,45 @@
+.battle-viewport,
+.battle-theme,
+.battle-tooltip {
+  --match-strong: #e55858;
+  --match-weak: #519fe8;
+  --match-null: #bbc4d5;
+  --match-resist: #a9ed68;
+  --match-vulnerable: #ff6873;
+  --match-immune: #64faff;
+  --battle-title: var(--seer-title);
+  --battle-number: var(--seer-number);
+  --battle-body: var(--seer-body);
+  font-family: var(--battle-body);
+}
+.battle-viewport :is(.battle-control, .battle-hud__round, .battle-log__header, .battle-skill-callout, .battle-actor),
+.battle-viewport .battle-dock__tools > .gear {
+  font-family: var(--battle-title);
+  font-synthesis: none;
+}
+.battle-viewport .battle-skill__name,
+.battle-viewport .portrait-pet {
+  font-family: var(--battle-title);
+  font-synthesis: none;
+}
+.battle-viewport .skill-description {
+  font-size: 18px;
+}
+.battle-viewport .skill-description__body {
+  overflow-wrap: anywhere;
+}
+/* Scale the whole 542 × 462 clip around the shell (425, 217). Its center
+   lands at (415, 250); double-sprite transforms still pivot at (800, 450). */
+.battle-capsule {
+  position: absolute;
+  width: 664px;
+  height: auto;
+  left: -106px;
+  top: -16px;
+  transform-origin: 906px 466px;
+  z-index: 31;
+  pointer-events: none;
+}
 .battle-viewport {
   position: relative;
   width: 100%;
@@ -16,7 +58,7 @@
   --battle-panel: #0e1525;
   --battle-panel-soft: #203443;
   --battle-line: #718798;
-  --battle-cyan: #66ffff;
+  --battle-cyan: var(--seer-light);
   --battle-gold: #f4ec8a;
   --battle-text: #eef6fa;
   --battle-muted: #a3bac9;
@@ -139,9 +181,7 @@
 }
 .battle-hud__round strong {
   color: white;
-  font:
-    italic 900 36px/1.15 Arial,
-    sans-serif;
+  font: 400 36px/1.15 var(--battle-number);
   letter-spacing: 0;
   text-shadow:
     0 2px 0 #0a2031,
@@ -229,26 +269,9 @@
   gap: 8px;
   min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid var(--battle-line);
-  border-radius: 8px;
-  background: linear-gradient(155deg, #42616c80, transparent 48%), var(--battle-panel);
-  box-shadow:
-    inset 0 1px 0 #cfffff60,
-    inset 0 -1px 0 #0009;
-  color: var(--battle-muted);
-  font-size: 13px;
+  font-size: 14px;
   cursor: pointer;
-  transition:
-    color 0.15s,
-    background 0.15s,
-    border-color 0.15s,
-    transform 0.1s;
-}
-.battle-control:hover:not(:disabled),
-.battle-control[aria-pressed='true'] {
-  color: var(--battle-cyan);
-  border-color: var(--battle-cyan);
-  background: var(--battle-panel-soft);
+  transition: transform 0.1s;
 }
 .battle-control:active:not(:disabled) {
   transform: translateY(1px);
@@ -336,18 +359,6 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
-.battle-dock__pets .size-35 {
-  width: 80px;
-  height: 80px;
-}
-.battle-dock__pets .size-15 {
-  width: 24px;
-  height: 24px;
-}
-.battle-dock__pets .pet-icon > .relative > .absolute.-top-3 {
-  top: 2px;
-  left: 2px;
-}
 .battle-dock__actions {
   display: flex;
   flex-direction: column;
@@ -359,6 +370,317 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
+}
+/* FramePlayer's 1200 × 110 command strip, scaled to the 1600px battle stage. */
+.battle-dock--classic {
+  grid-template-columns: 320px minmax(0, 1fr) 226px;
+  grid-template-rows: 41px 43px 41px;
+  gap: 3px 7px;
+  padding: 8px 13px 8px 0;
+  background: url('./battle/control-bar.svg?inline') right / calc(100% - 321px) 100% no-repeat;
+}
+/* SurfaceFrameMetallic9S: x=56.25..68.75, y=32.35..97.15 on the 129.5px Flash symbol. */
+.battle-log {
+  border-image: url('./battle/log-frame.svg?inline') 32 61 32 56 fill / 32px 61px 32px 56px;
+  padding: 5px;
+}
+.battle-dock--classic .battle-log .battle-log__header {
+  padding: 1px 10px;
+}
+.battle-dock--classic .battle-dock__log {
+  grid-row: 1 / -1;
+  margin-block: -8px;
+}
+.battle-dock--classic .battle-dock__tabs .battle-glyph,
+.battle-dock--classic .battle-dock__actions .battle-glyph {
+  display: none;
+}
+.battle-dock--classic .battle-dock__toolbar {
+  display: contents;
+}
+.battle-dock--classic .battle-dock__tabs,
+.battle-dock--classic .battle-dock__tools,
+.battle-dock--classic .battle-dock__actions {
+  grid-column: 3;
+  flex-direction: row;
+  justify-content: space-evenly;
+  gap: 4px;
+}
+.battle-dock--classic .battle-dock__waiting {
+  position: absolute;
+  right: 14px;
+  bottom: 100%;
+  padding: 3px 10px;
+  background: #040d1bda;
+  border-radius: 6px;
+}
+.battle-dock--classic :is(.battle-dock__tabs, .battle-dock__actions) .battle-control {
+  flex: 1;
+  min-height: 41px;
+  padding: 0;
+  color: #4ce8f7;
+  font-size: 23px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  text-shadow:
+    0 2px #021022,
+    0 0 4px #00c8ff55;
+}
+.battle-dock--classic :is(.battle-dock__tabs, .battle-dock__actions) .battle-control:disabled {
+  opacity: 1;
+  color: #347488;
+  text-shadow: none;
+}
+.battle-dock__tabs .dock-capture:disabled {
+  filter: grayscale(1);
+}
+.battle-dock--classic .battle-dock__tools {
+  justify-content: center;
+  gap: 10px;
+}
+.battle-dock.battle-dock--classic .battle-dock__tools > button:is(.gear, .battle-control) {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 5px;
+}
+.battle-dock--classic .battle-dock__tools .battle-glyph {
+  width: 23px;
+  height: 23px;
+  stroke-width: 2;
+}
+.battle-dock--classic .battle-dock__tools > .gear svg {
+  display: none;
+}
+.battle-dock--classic .battle-dock__tools > .gear::after {
+  content: '';
+  width: 20px;
+  height: 20px;
+  background: url('./battle/control-settings.svg?inline') center / contain no-repeat;
+}
+.battle-dock--classic .battle-dock__tools > .gear:active {
+  transform: translateY(1px);
+}
+.battle-dock--classic .battle-dock__pets {
+  padding: 13px 22px 0 110px;
+  justify-items: start;
+}
+.battle-dock__pets .pet-slot {
+  width: 116px;
+  height: 116px;
+  align-items: center;
+  color: #fff56a;
+  -webkit-text-stroke: 2.5px #020508;
+  paint-order: stroke fill;
+  text-shadow: 0 1px 1px #000;
+}
+.battle-dock__pets .pet-slot__portrait {
+  --ring: #21becb;
+  width: 100px;
+  height: 100px;
+  flex: none;
+  border: 2px solid var(--ring);
+  border-radius: 50%;
+  background: #051321;
+}
+.pet-slot__portrait[data-attack='0'] {
+  --ring: var(--match-null);
+}
+.pet-slot__portrait[data-attack='0.5'] {
+  --ring: var(--match-weak);
+}
+.pet-slot__portrait[data-attack='2'] {
+  --ring: var(--match-strong);
+}
+.battle-dock__pets .pet-slot__portrait > .pet-icon {
+  width: 80px;
+  height: 80px;
+  margin: 8px auto;
+  background-size: 80% auto;
+  border-radius: 50%;
+}
+.pet-slot__portrait[data-attack]:not([data-attack='1']) > .pet-icon {
+  background-color: var(--ring);
+}
+.pet-slot__element {
+  position: absolute;
+  left: -0px;
+  top: -2px;
+}
+.battle-dock__pets .pet-current {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ring) 45%, white),
+    0 0 9px 3px var(--ring);
+}
+.battle-dock__pets .pet-current::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border-radius: inherit;
+  border: 2px solid var(--ring);
+  box-shadow:
+    0 0 6px var(--ring),
+    inset 0 0 4px var(--ring);
+  pointer-events: none;
+}
+.battle-dock__pets .pet-current :is(.pet-slot__element, .pet-slot__guard, .pet-slot__level, .pet-slot__health) {
+  z-index: 1;
+}
+@keyframes pet-pulse {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .battle-shell[data-motion='standard'] .battle-dock__pets .pet-current::after {
+    animation: pet-pulse 1.55s ease-out infinite;
+  }
+}
+.pet-slot__guard {
+  position: absolute;
+  top: 0;
+  right: -28px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: #030c19e6;
+  font: 16px/1 var(--battle-title);
+  color: var(--match-resist);
+}
+.pet-slot__guard svg {
+  width: 16px;
+  height: 16px;
+}
+.pet-slot__guard[data-guard='被克制'] {
+  color: #ff375c;
+}
+.pet-slot__guard[data-guard='可免疫'] {
+  color: var(--match-immune);
+}
+.pet-slot__guard[data-guard='可免疫'] svg {
+  color: #ffda43;
+}
+.pet-slot__level {
+  position: absolute;
+  inset: auto -10px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  font:
+    bold 14px/16px Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.battle-dock__pets .pet-slot__health {
+  height: 11px;
+  inset: auto 7px 9px;
+  background: #122334;
+  box-shadow: 0 0 0 2px #02101c;
+  border-radius: 1px;
+}
+.battle-dock__pets .pet-slot__health > div {
+  background: #8bdf05;
+}
+.pet-slot__name {
+  position: relative;
+  width: 112px;
+  margin-top: -7px;
+  border: 1px solid #21becb;
+  border-radius: 14px;
+  background: #031321;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: bold 14px/21px var(--battle-body);
+}
+.battle-dock--classic button:enabled:hover > .pet-slot,
+.battle-dock--classic button:focus-visible > .pet-slot {
+  filter: drop-shadow(0 0 4px #4ce8f7);
+  cursor: pointer;
+}
+.battle-dock--classic .battle-dock__commands {
+  grid-area: 1 / 2 / -1 / 3;
+}
+.battle-dock--classic .battle-dock__commands > .tray {
+  margin-inline-start: 88px;
+}
+.battle-dock--classic .battle-dock__skills {
+  position: relative;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding: 13px 22px 0 110px;
+}
+.battle-dock--classic .battle-dock__skills:has(> :nth-child(5)):not(:has(.battle-skill-slot--climax)) {
+  --skill-text-size: 15px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.battle-dock--classic .battle-skill-slot .battle-skill {
+  height: 113px;
+  transition: none;
+}
+.battle-dock--classic .battle-skill__content {
+  color: #ffed3a;
+}
+.battle-dock--classic .battle-skill__content :is(.battle-skill__name, .battle-skill__category, .battle-skill__stat) {
+  font-size: var(--skill-text-size, 18px);
+  line-height: 23px;
+  font-weight: 500;
+}
+.battle-dock--classic .battle-skill-slot .battle-skill:hover:not(:disabled) {
+  filter: none;
+  box-shadow: none;
+}
+.battle-dock--classic .battle-skill:hover:not(:disabled, :active) .battle-frame--skill {
+  content: url('./battle/skill-hover.svg?inline');
+}
+/* Only the first ultimate occupies the narrow socket. Other skills retain full cards. */
+.battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) {
+  position: absolute;
+  top: -6px;
+  left: 0;
+  width: 85px;
+}
+.battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill {
+  height: 139px;
+  opacity: 1;
+  animation: none;
+  box-shadow: none;
+  background: url('./battle/super-skill-ready.svg?inline') center / contain no-repeat;
+}
+.battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill:disabled {
+  background-image: url('./battle/super-skill.svg?inline');
+}
+.battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill > * {
+  display: none;
+}
+/* SuperSkillButton: 45 frames at 24 fps, including the sparkle overshoot. */
+.battle-dock--classic :nth-child(1 of .battle-skill-slot--climax) .battle-skill:enabled::before {
+  content: '';
+  position: absolute;
+  inset: -32px -8px -16px;
+  pointer-events: none;
+  background: url('./battle/super-skill-sparks.webp') 0 0 / 4500% 100% no-repeat;
+  animation: super-skill-sparks 1.875s steps(45, jump-none) infinite;
+}
+@keyframes super-skill-sparks {
+  to {
+    background-position-x: 100%;
+  }
 }
 .battle-motion {
   display: flex;
@@ -382,9 +704,7 @@
   overflow: clip;
   color: #52e5f9;
   background: #001122;
-  font:
-    14px/1.4 system-ui,
-    sans-serif;
+  font: 14px/1.4 var(--battle-body);
 }
 /* Logical 1200×660 stage of UI_FightLoading (#602); the component scales it to the overlay. */
 .battle-loading__stage {
@@ -516,10 +836,7 @@
   width: 74px;
   overflow: hidden;
   color: #52e5f9;
-  font:
-    400 14px/19.6px _sans,
-    system-ui,
-    sans-serif;
+  font: 400 14px/19.6px var(--battle-body);
   text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: auto;
@@ -528,10 +845,7 @@
   width: 23.1px;
 }
 .battle-loading__level {
-  font:
-    400 14px/19.6px _sans,
-    system-ui,
-    sans-serif;
+  font: 400 14px/19.6px var(--battle-body);
 }
 .battle-loading__portrait {
   width: 75px;
@@ -620,10 +934,7 @@
   margin: 0;
   overflow: hidden;
   color: #ffff66;
-  font:
-    400 14px/20px _sans,
-    system-ui,
-    sans-serif;
+  font: 400 14px/20px var(--battle-body);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -732,6 +1043,11 @@
 }
 .battle-loading--animated .battle-loading__flash {
   animation-name: battle-loading-flash;
+}
+/* Interpolate motion between the authored poses; masks and visibility remain discrete. */
+.battle-loading--animated :is(.battle-loading__glass, .battle-loading__versus) {
+  animation-timing-function: linear;
+  will-change: transform, opacity;
 }
 .battle-loading--animated .battle-loading__glass--left {
   animation-name: battle-loading-glass-left;
@@ -1019,8 +1335,10 @@
   }
 }
 @keyframes battle-loading-versus {
-  0% {
+  0%,
+  61.537% {
     opacity: 0;
+    transform: matrix(3.888, 0, 0, 3.888, 18.3, 56.2) translate(-1.25px, -1.25px);
   }
   61.538% {
     opacity: 1;
@@ -1113,26 +1431,6 @@
   align-items: center;
   color: var(--battle-danger);
 }
-.battle-result {
-  position: relative;
-  padding: 48px;
-  width: min(460px, 90vw);
-  text-align: center;
-}
-.battle-result > :not(svg) {
-  position: relative;
-}
-.battle-result h2 {
-  font-size: 40px;
-  margin: 18px 0;
-  color: var(--battle-gold);
-}
-.battle-result__actions {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 28px;
-}
 .battle-skill-callout {
   position: absolute;
   top: 200px;
@@ -1179,15 +1477,21 @@
 
 .battle-stage__backdrop {
   position: absolute;
-  inset: 0;
+  /* 1200 × 660 at 4/3 scale, centered in the 1600 × 900 scene. */
+  inset: 10px -7px;
   background-color: #183447;
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
 }
-.battle-shell[data-motion='standard'] .battle-stage__backdrop {
-  /* Keep scenery beyond both clipped stage edges for heavy-hit pans. */
-  inset-inline: -7.5%;
+/* Extend only the outer edges into the letterbox and the 7px shake margin. */
+.battle-stage__backdrop::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  transform: scaleY(1.04);
+  mask-image: linear-gradient(#000 2%, transparent 4% 96%, #000 98%);
 }
 .battle-stage__backdrop::after {
   content: '';

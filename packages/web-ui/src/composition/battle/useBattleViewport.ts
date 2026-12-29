@@ -102,6 +102,7 @@ export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement |
     exitFullscreen,
     toggleFullscreen,
     portrait,
+    size,
     uiScale,
     shellStyle,
     fullscreenSupported,

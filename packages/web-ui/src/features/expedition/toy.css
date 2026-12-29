@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import '../../assets/seer-ui.css';
 
 :root {
   --toy-top: 0px;

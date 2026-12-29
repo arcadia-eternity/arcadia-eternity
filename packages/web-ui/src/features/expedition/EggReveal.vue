@@ -28,7 +28,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 <template>
   <button
-    class="reveal"
+    class="reveal seer-scroll"
     type="button"
     :class="{ hatching, still: preference === 'reduce' || settings.battleMotion === 'reduced' }"
     @click="emit('done')"

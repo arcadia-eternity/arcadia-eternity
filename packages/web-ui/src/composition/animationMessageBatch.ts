@@ -84,14 +84,10 @@ export function planSkillStrikes(messages: readonly BattleMessage[], skill: Skil
     const cue = { offsetMs: elapsed, holdMs, finisher: false }
     if (hit) finisher = cue
     cues.set(message, cue)
-    elapsed += 100 + holdMs
+    // Match FramePlayer’s 100 ms combo interval; recoil holds do not delay subsequent hits.
+    elapsed += 100
   }
   if (finisher) finisher.finisher = true
-  const scale = Math.min(1, 800 / (elapsed - 100))
-  for (const cue of cues.values()) {
-    cue.offsetMs *= scale
-    cue.holdMs *= scale
-  }
   return cues
 }
 

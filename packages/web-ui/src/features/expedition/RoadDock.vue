@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerDigits from '@/components/SeerDigits.vue'
 import ItemIcon from './ItemIcon.vue'
 import { eventOptionIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
@@ -193,7 +194,7 @@ const bubbles = computed(() => {
     rows.push({ key: 'evolution/' + i, title: world.name(from) + ' 进化为 ' + world.name(species), species })
   }
   const report = run.value.report
-  if (report) {
+  if (report && !props.supplyOpen && !run.value.wins) {
     const itemCount = Object.values(report.items ?? {}).reduce((sum, count) => sum + count, 0)
     const loot = [
       ...(itemCount ? ['道具 × ' + itemCount] : []),
@@ -212,21 +213,28 @@ function dismissBubble(key: string) {
 }
 </script>
 <template>
-  <div class="exp-dock itinerary">
+  <div class="exp-dock itinerary seer-window seer-window--metal seer-scroll">
     <header>
-      <h2>
-        <Compass /> 第 {{ run.wins + 1 }} 战 <small>/ {{ standardLength }}</small>
+      <h2 class="seer-stage-banner">
+        <Compass /> 第 <SeerDigits tone="cyan" :value="run.wins + 1" /> 战 <small>/ {{ standardLength }}</small>
       </h2>
       <strong>{{ forecast.title ?? offer?.region }}</strong>
-      <ArchiveButton :content="content" :profile="current.profile" :run="run" compact /><ArchiveButton
-        statistics
-        :attempts="current.attempts"
-        :content="content"
-        :profile="current.profile"
-        :run="run"
-        compact
-      />
-      <button :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
+      <div class="route-actions">
+        <ArchiveButton :content="content" :profile="current.profile" :run="run" compact /><ArchiveButton
+          statistics
+          :attempts="current.attempts"
+          :content="content"
+          :profile="current.profile"
+          :run="run"
+          compact
+        />
+        <button class="seer-btn seer-btn--clear" :disabled="recalling" @click="manage()"><Tickets />整备队伍</button>
+      </div>
+      <div
+        class="road-progress seer-meter"
+        :style="{ '--value': (100 * run.wins) / standardLength + '%' }"
+        aria-hidden="true"
+      ></div>
     </header>
     <JourneyTeam
       v-if="managing && preferredMove"
@@ -241,7 +249,7 @@ function dismissBubble(key: string) {
     <ExpeditionSelection v-else-if="managing" title="整备队伍" @close="managing = false">
       <JourneyTeam :content="content" :current="current" :road="road" :initial-member="inspected" @act="manageAction" />
     </ExpeditionSelection>
-    <div class="itinerary-body">
+    <div class="itinerary-body seer-scroll">
       <ExpeditionParty compact :run="run" :disabled="recalling" @select="manage" />
       <slot />
       <TransitionGroup v-if="!recalling" tag="ul" name="battle-notice" appear class="notice-list" aria-label="战后提醒">
@@ -403,13 +411,13 @@ function dismissBubble(key: string) {
         </dialog>
         <article
           v-if="offer && !event"
-          class="path-choice"
+          class="path-choice seer-map-preview"
           :data-scene="journeyBackdrop(offer.stop.region, offer.stop.location)"
         >
           <ExpeditionImage class="path-scene" :asset="journeyBackdrop(offer.stop.region, offer.stop.location)" alt="" />
           <PartnerArt v-if="reveal" :species="offer.stop.roster[0]" class="path-opponent" />
           <span class="path-details"
-            ><em>{{ offer.region }} · {{ offer.stop.location }}</em>
+            ><em><Compass aria-hidden="true" />{{ offer.region }} · {{ offer.stop.location }}</em>
             <b v-if="reveal"
               >{{
                 offer.stop.invitation ? '邀战' : offer.stop.kind === 'trainer' ? offer.stop.id : kinds[offer.stop.kind]
@@ -452,7 +460,13 @@ function dismissBubble(key: string) {
             </small>
           </span>
         </article>
-        <button v-if="!showEvent" type="button" class="start-next" :disabled="!canStart" @click="startBattle">
+        <button
+          v-if="!showEvent"
+          type="button"
+          class="start-next seer-btn seer-btn--gold"
+          :disabled="!canStart"
+          @click="startBattle"
+        >
           {{
             eventAfterSupply
               ? '结束补给'
@@ -487,6 +501,40 @@ function dismissBubble(key: string) {
   display: grid;
   gap: 8px;
 }
+
+.itinerary-body .next-battle:has(.path-choice) {
+  flex: 1 0 auto;
+  grid-template-rows: 1fr auto;
+}
+.route-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1 0 auto;
+}
+.route-actions .seer-btn {
+  margin-inline-start: auto;
+}
+.road-progress {
+  flex: 0 0 100%;
+  height: 7px;
+  mask: repeating-linear-gradient(105deg, #000 0 13px, transparent 13px 16px);
+}
+.itinerary header strong {
+  font: 1.12em var(--seer-title);
+}
+.itinerary header .seer-btn {
+  min-height: 40px;
+}
+.path-choice em svg {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: middle;
+  color: var(--seer-light);
+  margin-right: 0.4em;
+}
 .event-dialog {
   position: fixed;
   inset: 0;
@@ -501,6 +549,7 @@ function dismissBubble(key: string) {
   background: #081d38;
 }
 .start-next {
+  font: 1.38em var(--seer-title);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -520,10 +569,6 @@ function dismissBubble(key: string) {
 .route-cards button {
   text-align: left;
   white-space: normal;
-}
-.route-cards button[aria-pressed='true'] {
-  border-color: var(--battle-cyan);
-  color: var(--battle-cyan);
 }
 .notice-list {
   position: relative;
@@ -545,10 +590,9 @@ function dismissBubble(key: string) {
   align-self: start;
   width: 100%;
   padding: 0.35em 0.65em;
-  border: 1px solid #77acbf;
-  border-radius: 15px;
-  background: #163449;
-  box-shadow: 0 3px 10px #06132283;
+  border: 1px solid #296076;
+  border-radius: 5px;
+  background: #030c19;
 }
 .bubble-heading,
 .notice-bubble li {
@@ -659,13 +703,12 @@ function dismissBubble(key: string) {
   align-items: end;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.5rem;
-  flex: 1 1 280px;
+
   min-width: 0;
   min-height: clamp(160px, 24cqh, 270px);
   overflow: hidden;
   overflow-wrap: anywhere;
-  border: 1px solid #c9e8f680;
-  border-radius: 12px;
+
   padding: 14px;
   background: #17334d;
   color: #fff;
@@ -699,8 +742,8 @@ function dismissBubble(key: string) {
 }
 .path-choice em {
   font-style: normal;
-  color: #c2d9ed;
-  font-size: 0.9em;
+  color: #fff7b1;
+  font: 1.16em var(--seer-title);
 }
 .path-choice strong,
 .warning p,

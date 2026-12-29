@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 24 456 260">
+  <defs>
+    <g id="bean" stroke="#0b2446" stroke-width="5" stroke-linejoin="round">
+      <path fill="#429ff9" d="M73 182C56 75 167-13 268 69Q305 93 313 154C312 249 221 303 117 258Z"/>
+      <g stroke="none">
+        <path fill="#8bd2ff" d="M76 181Q61 88 149 42C200 60 191 170 76 181"/>
+        <path fill="#866ca5" d="M149 42Q206 17 268 71L258 94Q214 48 149 42M313 151Q310 237 238 263Q277 230 282 178"/>
+        <ellipse fill="white" cx="116" cy="123" rx="15" ry="24" transform="rotate(20 116 123)"/>
+      </g>
+      <path fill="#bcbcbc" d="M73 181C159 193 257 126 269 70Q308 65 337 80C364 178 164 297 49 244Q52 209 73 181Z"/>
+      <g stroke="none">
+        <path fill="#fff" d="M74 184C164 193 261 127 272 73L286 72C274 147 159 210 66 197Z"/>
+        <path fill="#646567" d="M54 243C155 243 294 170 335 83C353 182 165 291 54 243"/>
+        <path fill="#e9e9e9" d="M53 232C152 226 288 164 332 81L334 89C286 177 154 245 52 242Z"/>
+        <g fill="#214574">
+          <circle cx="93" cy="220" r="10"/><circle cx="174" cy="199" r="10"/>
+          <circle cx="252" cy="155" r="10"/><circle cx="302" cy="102" r="10"/>
+        </g>
+      </g>
+    </g>
+  </defs>
+  <use href="#bean" transform="translate(536 0) scale(-1 1)"/>
+  <use href="#bean"/>
+</svg>

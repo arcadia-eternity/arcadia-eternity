@@ -79,7 +79,9 @@
         async function hasHardwareWebGpu() {
           let timeout
           try {
-            if (!navigator.gpu) return false
+            // On Windows Edge, first WebGPU draws can stall the GPU process for both players.
+            // Leave renderer selection to Ruffle there, as on machines without WebGPU.
+            if (!navigator.gpu || /Windows NT .* Edg\//.test(navigator.userAgent)) return false
             const adapter = await Promise.race([
               navigator.gpu.requestAdapter(),
               new Promise(resolve => (timeout = setTimeout(resolve, 1000))),
@@ -251,7 +253,7 @@
             const movie = blob(data.movie, 'application/x-shockwave-flash')
             const timeline = data.timeline
             const preview = timeline === 'team' || timeline === 'asset'
-            const placement = preview ? undefined : timeline
+            const placement = preview ? undefined : (timeline ?? data.moviePlacement)
             if (placement !== undefined && ![placement?.x, placement?.y, placement?.scale].every(Number.isFinite))
               throw Error('Invalid timeline placement')
             player = window.RufflePlayer.newest().createPlayer()

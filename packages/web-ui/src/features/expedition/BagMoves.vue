@@ -62,9 +62,12 @@ function equip() {
       @pick="pick"
     />
     <div v-if="options.length" class="moves candidates">
-      <h5>{{ confirm === 'recall' ? '可回忆' : confirm === 'transfer' ? '可传授' : '可装备' }}</h5>
+      <h5 class="seer-section-title">
+        {{ confirm === 'recall' ? '可回忆' : confirm === 'transfer' ? '可传授' : '可装备' }}
+      </h5>
       <button
         v-for="option in options"
+        class="seer-bag-skill"
         :key="option.move"
         :aria-pressed="candidate === option.move"
         :disabled="!compatible(option)"
@@ -85,7 +88,7 @@ function equip() {
       <span v-if="choice && replacing !== undefined"
         >换招后 {{ [...member.skills.filter(s => s !== replacing), choice.move].map(skillName).join('、') }}</span
       >
-      <button :disabled="replacing === undefined" @click="equip">
+      <button class="seer-btn seer-btn--gold" :disabled="replacing === undefined" @click="equip">
         {{
           replacing
             ? '用 ' + skillName(candidate) + ' 替换 ' + skillName(replacing)
@@ -114,7 +117,8 @@ function equip() {
   padding: 0.6rem 0;
   background: #0c1b2d;
   position: sticky;
-  bottom: -1rem;
+  bottom: 0;
+  border-top: 1px solid var(--seer-rule);
   z-index: 2;
 }
 .confirm button {
@@ -129,29 +133,5 @@ h5 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
   gap: 12px;
-}
-
-.moves button {
-  text-align: left;
-  padding: 1rem;
-  border: 1px solid #365873;
-  border-radius: 0.75rem;
-  background: #142e47;
-}
-.moves :deep(.skill-facts) {
-  gap: 0.55rem;
-}
-.moves :deep(.skill-facts > strong) {
-  font-size: 1.15em;
-}
-.moves :deep(.skill-metrics) {
-  font-size: 0.9em;
-}
-.moves button:not(:disabled):hover {
-  border-color: #7bdeff;
-}
-.moves button[aria-pressed='true'] {
-  border-color: #67faff;
-  background: #214e68;
 }
 </style>

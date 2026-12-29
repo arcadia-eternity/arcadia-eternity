@@ -5,7 +5,7 @@
   </el-card>
 
   <!-- 主要内容 -->
-  <div v-else ref="editorRoot" class="team-editor" :class="{ 'min-h-screen': !compact }">
+  <div v-else ref="editorRoot" class="team-editor seer-controls" :class="{ 'min-h-screen': !compact }">
     <!-- 头部信息栏 -->
     <header v-if="!compact" class="editor-header" :inert="environmentBusy">
       <div class="head-inner">
@@ -17,7 +17,7 @@
           <el-button v-if="delegate.storageRoute" :tag="RouterLink" :to="delegate.storageRoute" text :icon="Box"
             >仓库管理</el-button
           >
-          <el-dropdown v-if="delegate.clear" trigger="click" @command="clearAllData">
+          <el-dropdown popper-class="seer-menu" v-if="delegate.clear" trigger="click" @command="clearAllData">
             <el-button text :icon="MoreFilled" aria-label="数据管理" />
             <template #dropdown
               ><el-dropdown-menu
@@ -141,7 +141,8 @@
                         <ElementIcon
                           v-if="gameDataStore.getSpecies(pet.species)?.element"
                           :element="gameDataStore.getSpecies(pet.species)?.element"
-                          class="member-element w-3 h-3 flex-shrink-0"
+                          :size="14"
+                          class="member-element flex-shrink-0"
                         />
                         <p class="text-xs font-medium text-(--el-text-color-primary) truncate">
                           {{
@@ -197,14 +198,16 @@
       <nav class="editor-nav" :inert="environmentBusy">
         <button
           v-if="!compact"
-          class="browse-toggle"
+          class="browse-toggle seer-tab"
           :aria-pressed="section === 'library'"
           @click="section = 'library'"
         >
           精灵库
         </button>
-        <button :aria-pressed="section === 'build'" @click="section = 'build'">战斗配置</button>
-        <button :aria-pressed="section === 'skin'" :disabled="!selectedPet" @click="section = 'skin'">外观</button>
+        <button class="seer-tab" :aria-pressed="section === 'build'" @click="section = 'build'">战斗配置</button>
+        <button class="seer-tab" :aria-pressed="section === 'skin'" :disabled="!selectedPet" @click="section = 'skin'">
+          外观
+        </button>
         <div v-if="selectedPet" class="ml-auto flex gap-1">
           <el-button
             text
@@ -244,7 +247,13 @@
               @click="delegate.discardDraft()"
               >放弃草稿</el-button
             >
-            <el-dropdown v-if="isMobile" trigger="click" placement="bottom-end" @command="handleTeamAction">
+            <el-dropdown
+              popper-class="seer-menu"
+              v-if="isMobile"
+              trigger="click"
+              placement="bottom-end"
+              @command="handleTeamAction"
+            >
               <el-button text aria-label="更多操作">更多</el-button>
               <template #dropdown>
                 <el-dropdown-menu>
@@ -331,9 +340,11 @@
                 </el-form-item>
                 <el-form-item label="种族">
                   <el-select-v2
+                    v-bind="seerSelect"
                     :model-value="selectedPet.species"
                     data-team-field="species"
                     :options="speciesOptions"
+                    :item-height="42"
                     @update:model-value="previewSpeciesChange"
                     placeholder="选择种族"
                     filterable
@@ -341,24 +352,11 @@
                     style="width: 100%"
                   >
                     <template #default="{ item }">
-                      <div class="flex items-center space-x-2">
-                        <PetIcon :id="item.num" :species="item" class="w-6 h-6 flex-shrink-0" />
-                        <div class="flex-1 min-w-0">
-                          <div
-                            class="flex items-center space-x-1 text-xs font-medium text-(--el-text-color-primary) truncate"
-                          >
-                            <ElementIcon
-                              v-if="item.element"
-                              :element="item.element"
-                              class="member-element w-3 h-3 flex-shrink-0"
-                            />
-                            <span class="truncate">{{ item.label }}</span>
-                          </div>
-                          <div class="flex items-center space-x-1 text-xs text-(--el-text-color-secondary) truncate">
-                            <span>#{{ item.num }}</span>
-                            <span>{{ item.element || '未知' }}</span>
-                          </div>
-                        </div>
+                      <div class="flex h-full items-center gap-2">
+                        <PetIcon :id="item.num" :species="item" class="size-8 shrink-0" />
+                        <span class="truncate">{{ item.label }}</span>
+                        <ElementIcon v-if="item.element" :element="item.element" :size="16" class="shrink-0" />
+                        <span class="ml-auto text-xs text-(--seer-sub)">#{{ item.num }}</span>
                       </div>
                     </template>
                   </el-select-v2>
@@ -384,8 +382,9 @@
                   />
                 </el-form-item>
                 <el-form-item label="性别">
-                  <span v-if="currentSpecies?.genderRatio === 'Fusion'">{{ genderChineseMap[Gender.Fusion] }}</span>
+                  <span v-if="currentSpecies?.genderRatio === 'Fusion'">{{ genderNames[Gender.Fusion] }}</span>
                   <el-select-v2
+                    v-bind="seerSelect"
                     v-else
                     v-model="selectedPet.gender"
                     :options="genderOptions"
@@ -396,7 +395,7 @@
                   >
                     <template #default="{ item }">
                       <div class="flex items-center space-x-1">
-                        <span class="text-sm">{{ item.icon }}</span>
+                        <GenderIcon :gender="item.value" aria-hidden="true" />
                         <span class="text-xs font-medium">{{ item.label }}</span>
                       </div>
                     </template>
@@ -443,6 +442,7 @@
               <div v-if="currentSpecies?.ability.length || selectedPet.ability">
                 <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">特性</label>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.ability"
                   data-team-field="ability"
                   :options="abilitySelectOptions"
@@ -455,10 +455,10 @@
                   :item-height="80"
                 >
                   <template #default="{ item }">
-                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                    <div class="flex flex-col gap-1 py-1 min-w-0">
                       <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
                       <div
-                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal line-clamp-2"
                       >
                         {{ item.description }}
                       </div>
@@ -477,6 +477,7 @@
               <div v-if="currentSpecies?.emblem.length || selectedPet.emblem">
                 <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">纹章</label>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.emblem"
                   data-team-field="emblem"
                   :options="emblemSelectOptions"
@@ -488,10 +489,10 @@
                   :item-height="80"
                 >
                   <template #default="{ item }">
-                    <div class="flex flex-col space-y-1 p-3 min-w-0">
+                    <div class="flex flex-col gap-1 py-1 min-w-0">
                       <div class="text-sm font-medium text-(--el-text-color-primary) truncate">{{ item.label }}</div>
                       <div
-                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal"
+                        class="text-xs text-(--el-text-color-secondary) leading-relaxed break-words whitespace-normal line-clamp-2"
                       >
                         {{ item.description }}
                       </div>
@@ -515,10 +516,15 @@
               </el-tag>
             </div>
             <section v-for="group in skillGroups" :key="group.name" class="mt-4">
-              <h4 class="text-sm font-medium text-(--el-text-color-primary) mb-2">{{ group.name }}</h4>
+              <h4 class="text-sm font-medium text-(--seer-gold) mb-2">{{ group.name }}</h4>
               <div class="move-grid">
-                <div v-for="slot in group.slots" :key="slot.category + '-' + slot.index">
-                  <div class="mb-1 flex items-center gap-2 text-xs text-(--el-text-color-regular)">
+                <div
+                  v-for="slot in group.slots"
+                  :key="slot.category + '-' + slot.index"
+                  class="seer-bag-skill seer-loadout-card"
+                  :class="{ critical: slot.category === 'climax' }"
+                >
+                  <div class="seer-loadout-caption mb-2 flex items-center gap-2 text-xs">
                     <span>{{
                       group.savedOrder
                         ? `技能槽 ${slot.position + 1}`
@@ -540,6 +546,7 @@
                     >
                   </div>
                   <el-select-v2
+                    v-bind="seerSelect"
                     v-else
                     :model-value="slot.id"
                     :aria-label="skillCategoryLabel[slot.category] + ' ' + (slot.index + 1)"
@@ -562,7 +569,7 @@
                     <template #default="{ item }">
                       <div class="flex flex-col gap-1 py-2 leading-normal">
                         <div class="flex items-center gap-2">
-                          <ElementIcon :element="item.element" class="w-4 h-4" />
+                          <ElementIcon :element="item.element" :size="16" />
                           <strong>{{ item.label }}</strong>
                           <el-tag v-if="item.inherited" size="small" effect="plain">遗传</el-tag>
                           <span v-if="item.reason" class="text-xs">{{ item.reason }}</span>
@@ -581,17 +588,24 @@
                       </div>
                     </template>
                   </el-select-v2>
-                  <div v-if="slot.id && gameDataStore.getSkill(slot.id)" class="move-summary">
-                    <b
-                      >{{ gameDataStore.getSkill(slot.id)?.power }} 威力 ·
-                      {{ gameDataStore.getSkill(slot.id)?.rage }} 怒气 ·
-                      {{ gameDataStore.getSkill(slot.id)?.accuracy }}% 命中</b
-                    >
+                  <div v-if="slot.id && slot.skill" class="move-summary">
+                    <div class="seer-move-metrics">
+                      <ElementIcon :element="slot.skill.element" :size="18" />
+                      <span
+                        >威力 <b>{{ slot.skill.power }}</b></span
+                      >
+                      <span
+                        >怒气 <b>{{ slot.skill.rage }}</b></span
+                      >
+                      <span
+                        >命中 <b>{{ slot.skill.accuracy }}%</b></span
+                      >
+                    </div>
                     <ContentDescription
                       namespace="skill"
                       :content-id="slot.id"
                       :fallback="contentDescription(slot.id, 'skill')"
-                      :context="{ skill: gameDataStore.getSkill(slot.id) }"
+                      :context="{ skill: slot.skill }"
                     />
                   </div>
                 </div>
@@ -603,9 +617,17 @@
             <template #header>
               <div class="section-header">
                 <h3 class="font-medium">能力值配置</h3>
-                <el-tag :type="currentEVTotal > effortBudget ? 'danger' : 'info'"
-                  >学习力 {{ currentEVTotal }}/{{ effortBudget }}</el-tag
-                >
+                <div class="seer-training-budget" :class="{ exceeded: currentEVTotal > effortBudget }">
+                  <span
+                    >学习力 <b>{{ currentEVTotal }}</b> / {{ effortBudget }}</span
+                  >
+                  <progress
+                    class="seer-progress"
+                    :value="currentEVTotal"
+                    :max="Math.max(1, effortBudget)"
+                    aria-hidden="true"
+                  ></progress>
+                </div>
               </div>
             </template>
             <div class="space-y-3">
@@ -613,6 +635,7 @@
               <div>
                 <label class="block text-xs font-medium text-(--el-text-color-regular) mb-1">性格</label>
                 <el-select-v2
+                  v-bind="seerSelect"
                   v-model="selectedPet.nature"
                   data-team-field="nature"
                   :options="natureSelectOptions"
@@ -645,6 +668,7 @@
                   <button
                     v-for="preset in group.options"
                     :key="preset.id"
+                    class="seer-tab"
                     type="button"
                     :disabled="!preset.natureId"
                     :aria-pressed="preset.active"
@@ -665,6 +689,7 @@
               <fieldset v-if="availableStages.length || selectedPet.enhancement" class="mt-3">
                 <legend class="mb-1 text-xs font-medium text-(--el-text-color-regular)">神魔化</legend>
                 <el-select
+                  v-bind="seerSelect"
                   data-team-field="enhancement"
                   :model-value="selectedPet.enhancement"
                   aria-label="强化阶段"
@@ -703,11 +728,11 @@
                   }}
                 </span>
               </fieldset>
-              <div class="training-actions">
-                <el-button size="small" @click="resetTraining">清空学习力</el-button>
-                <el-button size="small" @click="maximizeIVs">资质拉满</el-button>
+              <div class="training-actions flex flex-wrap gap-2">
+                <button class="seer-tab" type="button" @click="resetTraining">清空学习力</button>
+                <button class="seer-tab seer-tab--gold" type="button" @click="maximizeIVs">资质拉满</button>
               </div>
-              <div class="stat-grid">
+              <div class="stat-grid seer-stat-grid seer-inset">
                 <div class="stat-line stat-title">
                   <span>能力</span><span>种族</span><span>学习力</span><span>资质</span><span>最终值</span>
                 </div>
@@ -723,6 +748,8 @@
                     <span>{{ currentSpecies?.baseStats[stat] ?? '—' }}</span>
                     <div class="effort">
                       <el-slider
+                        class="seer-slider"
+                        tooltip-class="seer-popper-tip"
                         :model-value="selectedPet.evs[stat]"
                         :aria-label="statChineseMap[stat] + '学习力'"
                         :min="0"
@@ -815,12 +842,11 @@
       </el-card>
     </main>
 
-    <el-dialog
-      :model-value="!!speciesCandidate"
+    <SeerDialog
+      v-if="speciesCandidate"
       title="更换种族"
-      width="min(38rem, calc(100vw - 2rem))"
-      append-to-body
-      @update:model-value="speciesChoice = undefined"
+      style="--seer-dialog-width: 38rem"
+      @close="speciesChoice = undefined"
     >
       <el-table v-if="speciesCandidate && selectedPet" :data="speciesChanges" max-height="50vh" size="small">
         <el-table-column prop="label" label="项目" width="76" />
@@ -828,15 +854,15 @@
         <el-table-column prop="after" label="更换后" />
       </el-table>
       <template #footer>
-        <el-button @click="speciesChoice = undefined">取消</el-button>
-        <el-button type="primary" @click="applySpeciesChange">确认更换种族</el-button>
+        <button type="button" class="seer-btn seer-btn--reflect" @click="speciesChoice = undefined">取消</button>
+        <button type="button" class="seer-btn seer-btn--gold" @click="applySpeciesChange">确认更换种族</button>
       </template>
-    </el-dialog>
+    </SeerDialog>
     <!-- 帮助对话框 -->
-    <el-dialog v-model="showHelp" title="使用帮助" width="min(32rem, calc(100vw - 2rem))" append-to-body>
+    <SeerDialog v-if="showHelp" title="使用帮助" @close="showHelp = false">
       <div class="space-y-4 text-sm text-(--el-text-color-regular)">
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">队伍操作</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">队伍操作</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li>拖拽左侧列表中的精灵可以调整出战顺序。</li>
             <li>点击“添加精灵”按钮可以向当前队伍中添加新的精灵。</li>
@@ -844,7 +870,7 @@
           </ul>
         </div>
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">配置精灵</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">配置精灵</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li>在右侧配置区域，可以修改精灵的名称、种族、等级、性别等基础信息。</li>
             <li>通过滑块和输入框精确调整精灵的能力值（学习力、个体值）。</li>
@@ -852,20 +878,20 @@
           </ul>
         </div>
         <div>
-          <h4 class="font-medium text-(--el-text-color-primary) mb-2">数据管理</h4>
+          <h4 class="font-medium text-(--seer-gold) mb-2">数据管理</h4>
           <ul class="space-y-1 list-disc list-inside">
             <li v-if="delegate.storageRoute">多个队伍共用一只时，保存可以修改原只，也可以复制一只给本队。</li>
             <li>使用“导出”和“导入”功能，可以方便地备份和分享你的队伍配置。</li>
           </ul>
         </div>
       </div>
-    </el-dialog>
+    </SeerDialog>
   </div>
 </template>
 
 <style scoped>
 .team-editor {
-  background: var(--el-bg-color-page);
+  background: repeating-linear-gradient(transparent 0 9px, #30dafa0d 9px 10px), var(--seer-ink);
   color: var(--el-text-color-primary);
   font-variant-numeric: tabular-nums;
   --el-card-padding: 14px;
@@ -897,8 +923,8 @@
   padding-block: 10px;
 }
 .head-inner h1 {
-  font-size: 19px;
-  font-weight: 650;
+  font: 21px/1.25 var(--seer-title);
+  color: var(--seer-light);
   margin-right: 10px;
 }
 .check-line {
@@ -954,23 +980,7 @@
 }
 .editor-nav {
   grid-area: nav;
-  border-bottom: 1px solid var(--panel-line);
-  gap: 18px;
-}
-.editor-nav button:not(.el-button) {
-  min-height: 42px;
-  color: var(--el-text-color-regular);
-  font-weight: 600;
-  cursor: pointer;
-  border-bottom: 3px solid transparent;
-}
-.editor-nav button[aria-pressed='true'] {
-  color: var(--accent);
-  border-color: currentColor;
-}
-.editor-nav button:disabled {
-  cursor: default;
-  opacity: 0.55;
+  gap: 8px;
 }
 .editor-nav .el-button {
   padding: 6px;
@@ -997,26 +1007,16 @@
   font-size: 13px;
 }
 .training-group button {
-  border: 1px solid var(--el-border-color);
-  border-radius: 8px;
-  padding: 6px 2px;
-  cursor: pointer;
-}
-.training-group button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.training-group button:enabled:hover,
-.training-group button[aria-pressed='true'] {
-  border-color: var(--el-color-primary);
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  flex-direction: column;
+  gap: 3px;
+  padding-inline: 3px;
 }
 .training-group small {
   display: block;
 }
 .workbench :deep(.el-card) {
-  border-radius: 12px;
+  background: linear-gradient(#132d43, #061426 48px);
+  border-radius: 7px;
   border-color: var(--panel-line);
   --el-card-padding: 14px;
 }
@@ -1026,7 +1026,8 @@
 }
 .workbench :deep(.el-card__header h3),
 .roster h2 {
-  font-weight: 650;
+  font: 17px/1.25 var(--seer-title);
+  color: var(--seer-light);
 }
 .section-header {
   justify-content: space-between;
@@ -1059,11 +1060,6 @@
   font-size: 12px;
   margin-top: 6px;
   overflow-wrap: anywhere;
-}
-.move-summary b {
-  display: block;
-  font-size: 11px;
-  font-weight: 500;
 }
 .members {
   display: grid;
@@ -1122,14 +1118,18 @@
   align-items: center;
   text-align: center;
   font-size: 13px;
-  min-height: 38px;
+  min-height: 44px;
 }
 .stat-title {
   color: var(--el-text-color-regular);
   font-size: 12px;
 }
 .stat-card {
-  border-top: 1px solid var(--panel-line);
+  padding: 1px 8px 0;
+  border-top: 1px solid #193e51;
+}
+.stat-title {
+  padding-inline: 8px;
 }
 .stat-card details {
   margin: 0 0 6px 6px;
@@ -1146,8 +1146,14 @@
   font-size: 11px;
 }
 .stat-line output {
-  font-size: 17px;
-  font-weight: 650;
+  font: 20px/1.1 var(--seer-number);
+  color: var(--seer-gold);
+}
+.stat-card .boost {
+  color: var(--seer-green);
+}
+.stat-card .drop {
+  color: var(--seer-red);
 }
 .stat-line .el-input-number {
   width: 100%;
@@ -1159,10 +1165,7 @@
   gap: 15px;
   padding-left: 8px;
 }
-.effort :deep(.el-slider__button) {
-  width: 14px;
-  height: 14px;
-}
+
 .workbench.compact {
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas: 'roster' 'nav' 'detail';
@@ -1318,22 +1321,44 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .stat-line {
-    grid-template-columns: 32px 32px minmax(62px, 1fr) 48px 42px;
-    gap: 5px;
+    grid-template-columns: 32px 32px minmax(62px, 1fr) 46px 39px;
+    gap: 4px;
   }
   .effort {
-    grid-template-columns: minmax(20px, 1fr) 45px;
-    gap: 9px;
-    padding-left: 4px;
+    grid-template-columns: minmax(28px, 1fr) 42px;
+    gap: 7px;
+    padding-left: 3px;
   }
   .stat-line output {
-    font-size: 15px;
+    font-size: 16px;
   }
   .stat-line :deep(.el-input__wrapper) {
     padding: 0 3px;
   }
   .configuration :deep(.el-card__body) {
     padding: 10px;
+  }
+}
+@container (max-width: 375px) {
+  .stat-line {
+    grid-template-columns: 30px 29px minmax(50px, 1fr) 41px 36px;
+  }
+  .effort {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 2px 4px;
+  }
+  .effort :deep(.el-slider) {
+    height: 28px;
+  }
+  .effort :deep(.el-input-number) {
+    width: 100%;
+  }
+  .stat-card {
+    padding-inline: 3px;
+  }
+  .stat-title {
+    padding-inline: 3px;
   }
 }
 .validation-issue {
@@ -1390,6 +1415,8 @@
 </style>
 
 <script setup lang="ts">
+import SeerDialog from '@/components/SeerDialog.vue'
+import { seerSelect } from '@/components/seerSelect'
 import { gameplayName } from '@/i18n/environment'
 import type { TeamEditorDelegate } from './delegate'
 import { ref, computed, watch, nextTick } from 'vue'
@@ -1413,6 +1440,8 @@ import { Sortable } from 'sortablejs-vue3'
 import UnresolvedSpecies from './UnresolvedSpecies.vue'
 import BuildRecommendations from './BuildRecommendations.vue'
 import PetIcon from '@/components/PetIcon.vue'
+import GenderIcon from '@/components/GenderIcon.vue'
+import { genderNames } from '@/utils/genderLabels'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { allowsTeamContent, startingSkills } from './createTeamPet'
 import {
@@ -1618,13 +1647,6 @@ function requiresInheritance(id: string) {
   return !!learning.value?.inherited.has(id) && !learning.value.normal.has(id)
 }
 
-const genderChineseMap: Record<Gender, string> = {
-  [Gender.Fusion]: '合体',
-  [Gender.Male]: '雄性',
-  [Gender.Female]: '雌性',
-  [Gender.NoGender]: '无性别',
-}
-
 // 获取性格中文名称
 const getEnhancementName = (id: string) => gameplayName('enhancement', id, gameDataStore.getEnhancement(id)?.name)
 const getNatureName = (id: string) => gameplayName('nature', id, gameDataStore.getNature(id)?.name)
@@ -1685,8 +1707,7 @@ const genderOptions = computed(() => {
     .filter(gender => allowedGendersForCurrentSpecies.value.includes(gender))
     .map(gender => ({
       value: gender,
-      label: genderChineseMap[gender as Gender],
-      icon: gender === Gender.Male ? '♂' : gender === Gender.Female ? '♀' : gender === Gender.Fusion ? '⚥' : '⚲',
+      label: genderNames[gender as Gender],
     }))
 })
 
@@ -1790,7 +1811,10 @@ const natureSelectOptions = computed(() => {
 })
 
 const skillGroups = computed(() =>
-  teamSkillGroups(selectedPet.value?.skills ?? [], skillSlots.value, gameDataStore.getSkill),
+  teamSkillGroups(selectedPet.value?.skills ?? [], skillSlots.value, gameDataStore.getSkill).map(group => ({
+    ...group,
+    slots: group.slots.map(slot => ({ ...slot, skill: slot.id ? gameDataStore.getSkill(slot.id) : undefined })),
+  })),
 )
 const skillCategoryLabel = { normal: '普通技能', climax: '必杀技能', missing: '技能槽' }
 function inheritedInOtherSlot(slot: string) {
@@ -2026,7 +2050,7 @@ const formatBuildValue: Parameters<typeof buildDifferences>[2] = (key, id) => {
   if (key === 'skills' || key === 'inheritedSkill') return contentName(id, 'skill')
   if (key === 'ability' || key === 'emblem')
     return contentName(id, ['mark', 'mark_ability', 'mark_emblem', 'mark_global'])
-  if (key === 'gender') return genderChineseMap[id as Gender] ?? id
+  if (key === 'gender') return genderNames[id as Gender] ?? id
   return id
 }
 const speciesChanges = computed(() =>

@@ -94,7 +94,7 @@ const stubs = {
     emits: ['click'],
     template: '<button :disabled="disabled" @click="$emit(\'click\')"><slot /></button>',
   },
-  ElDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' },
+  SeerDialog: { template: '<div><slot /><slot name="footer" /></div>' },
   ElForm: { template: '<div><slot /></div>' },
   ElFormItem: { template: '<label><slot /></label>' },
   ElRadioGroup: defineComponent({
@@ -280,7 +280,7 @@ it('disables P2P creation when no published environment offers peer materials', 
   expect(
     page
       .get('[data-testid="room-environment-select"]')
-      .findAll('option')
+      .findAll('option:not([hidden])')
       .map(option => option.text()),
   ).toEqual(['导入环境…'])
   expect(page.get('[data-testid="confirm-create-private-room-button"]').attributes('disabled')).toBeDefined()
@@ -340,7 +340,7 @@ it('groups equal versions and keeps distinct versions selectable under the same 
   ])
   await flushPromises()
   const select = page.get('[data-testid="room-environment-select"]')
-  expect(select.findAll('option').map(item => item.text())).toEqual([
+  expect(select.findAll('option:not([hidden])').map(item => item.text())).toEqual([
     '杯赛 · version-one（服务器默认）',
     '杯赛 · version-two',
     '导入环境…',

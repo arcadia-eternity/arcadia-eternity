@@ -157,8 +157,8 @@ const skillMarkRelations = computed(() => {
 </script>
 
 <template>
-  <div class="battle-skill-slot">
-    <Tooltip interactive portal position="top" v-model:show="showDetails">
+  <div class="battle-skill-slot" :class="{ 'battle-skill-slot--climax': isClimax }">
+    <Tooltip instant portal position="top" content-class="skill-description" v-model:show="showDetails">
       <template #trigger>
         <div class="battle-skill__trigger">
           <button
@@ -214,8 +214,8 @@ const skillMarkRelations = computed(() => {
           </button>
         </div>
       </template>
-      <div class="prose prose-invert max-w-none">
-        <div class="flex items-center justify-between mb-3">
+      <div class="skill-description__body">
+        <div v-show="showDetails" class="flex items-center justify-between mb-3">
           <h3 class="text-cyan-300 m-0">{{ name }}</h3>
           <div class="px-2 py-1 rounded text-xs" :class="typeEffectivenessInfo.bgClass">
             <span :class="typeEffectivenessInfo.textClass">
@@ -226,7 +226,7 @@ const skillMarkRelations = computed(() => {
         <ContentDescription namespace="skill" :content-id="skill.baseId" :fallback="description" :context="{ skill }" />
 
         <!-- 技能属性详情 -->
-        <div class="mt-4 border-t border-gray-600 pt-3">
+        <div v-show="showDetails" class="mt-3 border-t pt-2">
           <h4 class="text-yellow-300 text-sm font-medium mb-2">技能属性</h4>
           <div class="grid grid-cols-2 gap-2 text-sm">
             <div class="flex justify-between">
@@ -249,7 +249,7 @@ const skillMarkRelations = computed(() => {
         </div>
 
         <!-- 相关印记 -->
-        <div v-if="skillMarkRelations.length > 0" class="mt-4 border-t border-gray-600 pt-3">
+        <div v-if="skillMarkRelations.length > 0" v-show="showDetails" class="mt-3 border-t pt-2">
           <div class="space-y-2">
             <BattleMarkInfo
               v-for="relation in skillMarkRelations"

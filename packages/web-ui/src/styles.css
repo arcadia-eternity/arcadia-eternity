@@ -1,3 +1,4 @@
 @import 'tailwindcss';
+@import './assets/seer-ui.css';
 @import './styles/modifierAnimations.css';
 @import './styles/dark-theme.css';

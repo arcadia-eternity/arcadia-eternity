@@ -19,7 +19,6 @@ const props = withDefaults(
   defineProps<{
     mark: MarkMessage
     petMark?: boolean
-    fieldLabel?: boolean
     replay?: boolean
   }>(),
   {},
@@ -90,7 +89,7 @@ const durationDescription = computed(() =>
     <span :id="durationDescriptionId" class="sr-only">{{
       [durationDescription, counterText].filter(Boolean).join('，')
     }}</span>
-    <Tooltip interactive portal v-model:show="showTooltip" position="bottom" v-if="rootEl">
+    <Tooltip instant portal v-model:show="showTooltip" content-class="mark-tip seer-effects" v-if="rootEl">
       <template #trigger>
         <button
           type="button"
@@ -98,7 +97,7 @@ const durationDescription = computed(() =>
           :aria-describedby="durationDescriptionId"
           :aria-expanded="showTooltip"
           @click="showTooltip = !showTooltip"
-          class="battle-mark__trigger relative transition-transform duration-200 ease-in-out hover:-translate-y-0.5"
+          class="battle-mark__trigger relative"
           :class="`z-[${Z_INDEX.MARK}]`"
         >
           <img
@@ -111,11 +110,10 @@ const durationDescription = computed(() =>
           <ResourceImage
             v-else
             :src="image"
-            class="battle-mark__icon object-contain transition-opacity duration-200 ease-in-out pointer-events-none"
+            class="battle-mark__icon object-contain pointer-events-none"
             :alt="name"
             :class="{ 'opacity-50': dimIcon }"
           />
-          <span v-if="fieldLabel">{{ name }}</span>
           <div v-if="badge !== undefined" class="battle-mark__stack">
             {{ badge }}
           </div>

@@ -169,7 +169,7 @@ async function confirmAbandon(serial: number) {
       <DebugExport />
       <router-link v-if="hasLobby" to="/">返回大厅</router-link>
     </div>
-    <div v-else-if="incompatible" class="voyage-home">
+    <div v-else-if="incompatible" class="voyage-home seer-scroll">
       <div class="camp-tools"><GameSettings /></div>
       <router-link v-if="hasLobby" to="/" class="camp-exit"><ArrowLeft />返回大厅</router-link>
       <h1>
@@ -183,21 +183,8 @@ async function confirmAbandon(serial: number) {
         </li>
       </ul>
     </div>
-    <div
-      v-else-if="!environment || !content || !saves || !campaign || !saved"
-      class="voyage-center launch"
-      role="status"
-    >
+    <div v-else-if="!environment || !content || !saves || !campaign || !saved" class="launch seer-sky" role="status">
       <div class="camp-tools"><GameSettings /></div>
-      <svg class="ridge" viewBox="0 0 1200 320" preserveAspectRatio="none" aria-hidden="true">
-        <path
-          fill="#175276"
-          d="M0 0 160 104 246 61 430 186 518 153 600 210 737 124 800 148 970 38 1040 84 1200 0V320H0Z"
-        />
-        <path fill="#103756" d="M0 30 90 88 148 76 370 215 488 182 615 240 830 158 873 170 1090 54 1200 106V320H0Z" />
-        <path fill="#08233d" d="M0 81 185 175 280 154 558 271 770 220 834 232 1040 142 1110 148 1200 93V320H0Z" />
-        <path fill="#06182c" d="M0 166 140 202 180 193 410 260 690 290 970 228 1010 232 1200 158V320H0Z" />
-      </svg>
       <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
       <div class="launch-meter">
         <div class="launch-track" role="progressbar" aria-label="远征加载进度" :aria-valuenow="loading.percent">
@@ -207,7 +194,7 @@ async function confirmAbandon(serial: number) {
         <strong>{{ loading.percent }}%</strong>
       </div>
     </div>
-    <div v-else-if="view === 'home'" class="voyage-home">
+    <div v-else-if="view === 'home'" class="voyage-home seer-scroll">
       <MediaPreloadIndicator v-if="!hasLobby" persistent class="camp-preload" />
       <div :class="hasLobby ? 'camp-links' : 'toy-links'">
         <router-link v-if="hasLobby" to="/" class="camp-exit" aria-label="返回大厅"
@@ -266,14 +253,14 @@ async function confirmAbandon(serial: number) {
         <div class="depart-actions">
           <button
             v-if="slots.length < expeditionSaveLimit"
-            class="start"
-            :class="{ go: !slots.length }"
+            class="start seer-btn"
+            :class="{ 'seer-btn--gold': !slots.length }"
             :disabled="busy"
             @click="view = 'party'"
           >
             组建队伍 <ArrowRightBold aria-hidden="true" />
           </button>
-          <button :disabled="busy" @click="view = 'hatchery'">
+          <button class="seer-btn seer-btn--reflect" :disabled="busy" @click="view = 'hatchery'">
             精元扭蛋机
             <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
           </button>
@@ -321,18 +308,14 @@ async function confirmAbandon(serial: number) {
   display: none;
 }
 .launch {
-  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  isolation: isolate;
   gap: 9cqh;
-  background: radial-gradient(ellipse at 50% 85%, #389dc0, #10446b 43%, #06162f 90%);
-}
-.ridge {
-  position: absolute;
-  inset: auto 0 0;
-  width: 100%;
-  height: 42%;
-  z-index: -1;
+  text-align: center;
 }
 .launch img {
   width: min(82cqw, 86cqh, 560px);
@@ -405,11 +388,6 @@ async function confirmAbandon(serial: number) {
   left: max(12px, 3cqw);
   padding: 8px 12px;
   min-height: 44px;
-  font-weight: 700;
-  background: #091c36cf;
-  border: 1px solid #81a8c8;
-  border-radius: 9px;
-  color: #fff;
   text-decoration: none;
 }
 .camp-tools {
@@ -426,7 +404,6 @@ async function confirmAbandon(serial: number) {
 }
 .voyage-home :deep(.camp-guide) {
   padding-inline: 10px;
-  background: #091c36cf;
 }
 .toy-links {
   display: contents;
@@ -447,9 +424,6 @@ async function confirmAbandon(serial: number) {
   .camp-links .camp-exit span {
     display: none;
   }
-}
-.camp-exit:hover {
-  background: #133555;
 }
 .camp-exit:focus-visible {
   outline: 3px solid var(--battle-gold);
@@ -546,7 +520,6 @@ async function confirmAbandon(serial: number) {
   background: var(--battle-cyan);
 }
 .camp-menu .resume + button {
-  background: #091c36e6;
   font-size: 14px;
 }
 .depart-actions {

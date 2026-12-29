@@ -52,9 +52,6 @@ const label = computed(() => {
   font-size: 13px;
   padding: 4px 12px;
 }
-.battle-portrait:has(.battle-hud__marks) .stage-objective.forecast {
-  top: calc(var(--header-height) + var(--status-height) + 36px);
-}
 .stage-objective svg {
   width: 1.2em;
   flex: none;

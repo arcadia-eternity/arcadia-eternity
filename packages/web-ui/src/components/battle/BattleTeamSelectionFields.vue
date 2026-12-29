@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { seerSelect } from '@/components/seerSelect'
 import { ElInputNumber, ElCheckbox, ElSelect, ElOption } from 'element-plus'
 import type { TeamSelectionConfig } from '@arcadia-eternity/const'
 
@@ -6,8 +7,9 @@ const selection = defineModel<Required<TeamSelectionConfig>>({ required: true })
 </script>
 <template>
   <div class="mb-3">
-    <label class="block text-sm text-gray-600 mb-1">选择模式:</label>
+    <label class="block text-sm mb-1">选择模式:</label>
     <ElSelect
+      v-bind="seerSelect"
       :model-value="selection.mode"
       @update:model-value="selection = { ...selection, mode: $event }"
       aria-label="选择模式"
@@ -20,7 +22,7 @@ const selection = defineModel<Required<TeamSelectionConfig>>({ required: true })
 
   <div v-if="selection.mode === 'TEAM_SELECTION'" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
     <div>
-      <label class="block text-sm text-gray-600 mb-1">最多出战数量</label>
+      <label class="block text-sm mb-1">最多出战数量</label>
       <ElInputNumber
         aria-label="最多出战数量"
         controls-position="right"
@@ -33,7 +35,7 @@ const selection = defineModel<Required<TeamSelectionConfig>>({ required: true })
       />
     </div>
     <div>
-      <label class="block text-sm text-gray-600 mb-1">最少出战数量</label>
+      <label class="block text-sm mb-1">最少出战数量</label>
       <ElInputNumber
         aria-label="最少出战数量"
         controls-position="right"
@@ -48,7 +50,7 @@ const selection = defineModel<Required<TeamSelectionConfig>>({ required: true })
   </div>
 
   <div class="mb-3">
-    <label class="block text-sm text-gray-600 mb-1">选择时限（秒，0 为不限）</label>
+    <label class="block text-sm mb-1">选择时限（秒，0 为不限）</label>
     <ElInputNumber
       aria-label="选择时间限制"
       controls-position="right"
@@ -78,8 +80,9 @@ const selection = defineModel<Required<TeamSelectionConfig>>({ required: true })
   </div>
 
   <div class="mb-3">
-    <label class="block text-sm text-gray-600 mb-1">队伍信息可见性:</label>
+    <label class="block text-sm mb-1">队伍信息可见性:</label>
     <ElSelect
+      v-bind="seerSelect"
       :model-value="selection.teamInfoVisibility"
       @update:model-value="selection = { ...selection, teamInfoVisibility: $event }"
       aria-label="队伍信息可见性"

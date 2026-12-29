@@ -21,10 +21,11 @@ const inactive = computed(() =>
 </script>
 
 <template>
-  <article class="book-sheet">
+  <article class="book-sheet seer-scroll seer-inset">
     <RunReport :run="record" :content="content" />
     <div role="group" aria-label="最终阵容" class="book-team">
       <button
+        class="seer-slot"
         v-for="(m, i) in record.team"
         :key="m.id"
         :aria-pressed="selected === i"
@@ -35,14 +36,30 @@ const inactive = computed(() =>
         <span>{{ m.name }}</span>
       </button>
     </div>
-    <div class="book-portrait">
+    <div class="book-portrait seer-arena">
       <PartnerArt :species="member.species" />
-      <div>
-        <small>Lv.{{ member.level }} · 体力 {{ Math.ceil(member.hp * 100) }}%</small>
-        <h2>{{ member.name }}</h2>
-        <p v-if="member.ability">特性 · {{ emblemName(member.ability) }}</p>
-        <p>纹章 · {{ member.emblem ? emblemName(member.emblem) : '无' }}</p>
-      </div>
+      <dl class="seer-fields">
+        <div>
+          <dt>姓名</dt>
+          <dd>{{ member.name }}</dd>
+        </div>
+        <div>
+          <dt>等级</dt>
+          <dd>{{ member.level }}</dd>
+        </div>
+        <div>
+          <dt>体力</dt>
+          <dd>{{ Math.ceil(member.hp * 100) }}%</dd>
+        </div>
+        <div v-if="member.ability">
+          <dt>特性</dt>
+          <dd>{{ emblemName(member.ability) }}</dd>
+        </div>
+        <div>
+          <dt>纹章</dt>
+          <dd>{{ member.emblem ? emblemName(member.emblem) : '无' }}</dd>
+        </div>
+      </dl>
     </div>
     <h3>技能与宝石</h3>
     <ul class="book-build">

@@ -2,30 +2,38 @@ import { createBattleFeedbackArtwork } from '@/services/battleFeedbackArtwork'
 import { computed, h, render, type Ref, type ComputedRef } from 'vue'
 import gsap from 'gsap'
 import i18next from 'i18next'
-import { Category, type petId } from '@arcadia-eternity/const'
-import type { useBattleStore } from '@/stores/battle'
+import { Category } from '@arcadia-eternity/const'
 import type { AnimationGsapManager } from './animationGsapManager'
 import type { StrikeCue } from './animationMessageBatch'
 import DamageDisplay from '@/components/battle/DamageDisplay.vue'
 import HealDisplay from '@/components/battle/HealDisplay.vue'
 
-interface Player {
-  activePet?: petId
-}
 type Side = 'left' | 'right'
 type Motion = 'standard' | 'simple' | 'reduced'
 
-/** Effects use canvas coordinates; a separate camera moves the entire scaled interface. */
+// FramePlayer authors positions in 1200 × 660. The shell handles viewport scaling.
+const sceneScale = 1600 / 1200
+const sceneTop = (900 - 660 * sceneScale) / 2
+
+// FramePlayer trajectories are authored in a 1200 × 660 scene.
+function damagePlacement(side: Side, crit: boolean) {
+  const left = side === 'left'
+  const x = left ? 200 : 760
+  const y = 200
+  const scale = crit ? 3 : 2
+  // Keep the splash's visible center near the struck pet, including at critical scale.
+  // DamageDisplay's background spans -14.6..136 in its local coordinates.
+  const centerX = (left ? 470 : 730) + (Math.random() - 0.5) * 60
+  const dx = centerX - 60.7 * scale - x
+  const dy = 65 + (Math.random() - 0.5) * 24 - y
+  return { x, dx, dy, scale }
+}
+
 export function useBattleAnimations(
   battleViewRef: Ref<HTMLElement | null>,
-  store: ReturnType<typeof useBattleStore>,
-  currentPlayer: ComputedRef<Player | null | undefined>,
-  opponentPlayer: ComputedRef<Player | null | undefined>,
-  battleViewScale: ComputedRef<number>,
   backgroundContainerRef?: Ref<HTMLElement | null>,
   getManager?: () => AnimationGsapManager | undefined,
   motion?: ComputedRef<Motion>,
-  cameraRef?: Ref<HTMLElement | null>,
   feedbackRef?: Readonly<Ref<HTMLElement | null>>,
 ) {
   const mode = computed(() => motion?.value ?? 'standard')
@@ -34,7 +42,7 @@ export function useBattleAnimations(
   const tweens = new Set<gsap.core.Tween | gsap.core.Timeline>()
   const hostTweens = new Map<HTMLElement, gsap.core.Timeline>()
   const recoils = new Map<HTMLElement, { tween: gsap.core.Timeline; finished: Promise<void> }>()
-  let cameraShake: gsap.core.Timeline | undefined
+  let vibration: gsap.core.Timeline | undefined
   let backgroundAspectRatio = 1200 / 660
   const backgroundPosition = { offset: 0 }
   let backgroundTween: gsap.core.Timeline | undefined
@@ -62,12 +70,14 @@ export function useBattleAnimations(
     return tl
   }
   function hostFor(side: Side, kind: string) {
-    const root =
-      kind === 'skill' || kind === 'damage' ? (feedbackRef?.value ?? battleViewRef.value) : battleViewRef.value
+    const onTop = kind === 'skill' || kind === 'damage' || kind === 'miss' || kind === 'absorb'
+    const root = onTop ? (feedbackRef?.value ?? battleViewRef.value) : battleViewRef.value
     if (!root) return null
-    const matching = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
-    // Bound concurrent floating numbers; retain the latest hit instead of a delayed backlog.
-    if (matching.length >= 3) remove(matching[0][0])
+    // Each damage splash owns its full lifetime, including rapid combo hits.
+    if (kind !== 'damage') {
+      const matching = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
+      if (matching.length >= 3) remove(matching[0][0])
+    }
     const host = document.createElement('div')
     host.dataset.battleEffect = kind
     root.appendChild(host)
@@ -75,18 +85,14 @@ export function useBattleAnimations(
     getManager?.()?.registerTempHost(host)
     return host
   }
-  function anchor(side: Side, abovePet = false) {
+  function anchor(side: Side) {
     const root = battleViewRef.value
-    if (abovePet) {
-      return { x: (root?.offsetWidth || 1600) * (side === 'left' ? 0.34 : 0.66), y: (root?.offsetHeight || 900) * 0.28 }
-    }
     return { x: (root?.offsetWidth || 1600) * (side === 'left' ? 0.27 : 0.73), y: (root?.offsetHeight || 900) * 0.4 }
   }
-  function float(side: Side, kind: string, content: ReturnType<typeof h>, crit = false) {
+  function float(side: Side, kind: string, content: ReturnType<typeof h>) {
     const host = hostFor(side, kind)
     if (!host) return
-    const isDamage = kind === 'damage'
-    const point = anchor(side, isDamage)
+    const point = anchor(side)
     const occupied = [...hosts].filter(([, value]) => value.side === side && value.kind === kind)
     const lane = [0, 1, 2].find(index => !occupied.some(([item]) => item.dataset.lane === String(index))) ?? 0
     host.dataset.lane = String(lane)
@@ -108,29 +114,11 @@ export function useBattleAnimations(
       host,
     )
     const el = host.firstElementChild as HTMLElement
-    const initialScale = isDamage ? (crit ? 1.15 : 1) : 0.8
-    const targetScale = isDamage ? (crit ? 1.65 : 1.35) : 1
-    gsap.set(el, { xPercent: -50, yPercent: isDamage ? -50 : 0, scale: mode.value === 'reduced' ? 1 : initialScale })
+    gsap.set(el, { xPercent: -50, scale: mode.value === 'reduced' ? 1 : 0.8 })
     const tl = timeline(host)
-    if (isDamage) {
-      // Restore the original inward flight, hold, and fade. Keep the enlarged
-      // graphic inside the scene now that its anchor sits above the pet.
-      const halfHeight = ((el.offsetHeight || 240) * targetScale) / 2
-      const rise = Math.min(150, Math.max(0, Number.parseFloat(el.style.top) - halfHeight - 16))
-      tl.to(el, {
-        x: mode.value === 'reduced' ? 0 : side === 'left' ? 300 : -300,
-        y: mode.value === 'reduced' ? 0 : -rise,
-        scale: mode.value === 'reduced' ? 1 : targetScale,
-        duration: 0.25,
-        ease: 'power2.out',
-      })
-        .to({}, { duration: 0.5 })
-        .to(el, { opacity: 0, duration: 0.5, ease: 'power2.out' })
-      return
-    }
     tl.to(el, {
       opacity: 1,
-      scale: mode.value === 'reduced' ? 1 : targetScale,
+      scale: 1,
       y: mode.value === 'reduced' ? 0 : -30,
       duration: 0.16,
       ease: 'back.out(1.3)',
@@ -138,7 +126,7 @@ export function useBattleAnimations(
       .to(el, { y: mode.value === 'reduced' ? 0 : -72, duration: 0.6, ease: 'power1.out' })
       .to(el, { opacity: 0, duration: 0.2 })
   }
-  function flashAndShake(side: Side = 'left') {
+  function flashCritical(side: Side) {
     if (mode.value !== 'standard') return
     const host = hostFor(side, 'impact')
     if (!host) return
@@ -203,21 +191,26 @@ export function useBattleAnimations(
   function waitForRecoil() {
     return Promise.all([...recoils.values()].map(recoil => recoil.finished))
   }
-  function shakeCamera(side: Side, intensity = 3, quick = false) {
-    const root = (cameraRef?.value ?? battleViewRef.value) as (HTMLElement & { _climaxShakeAnimation?: unknown }) | null
-    if (mode.value !== 'standard' || !root || root._climaxShakeAnimation) return
-    const amplitude = intensity * (cameraRef ? battleViewScale.value : 1)
-    cameraShake?.kill()
-    cameraShake = timeline()
-      .to(root, {
-        x: side === 'left' ? -amplitude : amplitude,
-        y: amplitude * 0.5,
-        duration: quick ? 0.025 : 0.04,
-        repeat: quick ? 1 : 5,
-        yoyo: true,
-        overwrite: 'auto',
-      })
-      .to(root, { x: 0, y: 0, duration: quick ? 0.035 : 0.08 })
+  function playImpact(side: Side, damage: number, attackerMaxHp: number, critical: boolean, physical: boolean) {
+    const background = backgroundContainerRef?.value
+    if (mode.value !== 'standard' || !background) return
+    if (critical) {
+      flashCritical(side)
+      if (physical) moveBackgroundFocus(side)
+    }
+    if (damage / attackerMaxHp <= 0.33 || vibration) return
+
+    // VerticalVibration: hold each diagonal offset for one 24 fps frame.
+    const shake = timeline(undefined, () => {
+      gsap.set(background, { x: 0, y: 0 })
+      vibration = undefined
+    })
+    vibration = shake
+    const offsets = [-5, 5, -4, 4, -3, 3, -2, 2, -1, 1, 0]
+    offsets.forEach((offset, index) => {
+      const shift = offset * sceneScale
+      shake.set(background, { x: shift, y: shift }, (index + 1) / 24)
+    })
   }
   function updateBackgroundAspectRatio(width: number, height: number) {
     if (width > 0 && height > 0) backgroundAspectRatio = width / height
@@ -254,44 +247,70 @@ export function useBattleAnimations(
       backgroundTween.to(backgroundPosition, { offset: target, duration: 0.3, ease: 'power2.out', onUpdate: paint })
     }
   }
+  function playSplash(host: HTMLElement, x: number, dx: number, dy: number, scale: number, duration: number) {
+    const el = host.firstElementChild as HTMLElement
+    const reduced = mode.value === 'reduced'
+    el.style.left = `${x * sceneScale}px`
+    el.style.top = `${sceneTop + 200 * sceneScale}px`
+    gsap.set(el, { scale: sceneScale, transformOrigin: '0 0' })
+    timeline(host)
+      .to(el, {
+        x: reduced ? 0 : dx * sceneScale,
+        y: reduced ? 0 : dy * sceneScale,
+        scale: sceneScale * (reduced ? 1 : scale),
+        duration,
+        ease: 'expo.out',
+      })
+      .to(el, { opacity: 0, duration: 1, ease: 'expo.out' })
+  }
   function showDamageMessage(
     side: Side,
     value: number,
     effectiveness: 'up' | 'normal' | 'down' = 'normal',
     crit = false,
-    impact: 'normal' | 'none' | 'strike' | 'finisher' = 'normal',
   ) {
-    if (impact === 'strike' || impact === 'finisher') {
-      shakeCamera(side, (impact === 'finisher' ? 7 : 2) + (crit ? 7 : 0), true)
-      if (crit) flashAndShake(side)
-    } else if (impact === 'normal') {
-      const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
-      const pet = player?.activePet ? store.getPetById(player.activePet) : null
-      const heavyHit = crit || !!(pet && value / pet.maxHp > 0.25)
-      shakeCamera(side, heavyHit ? 20 + Math.random() * 30 : 3)
-      if (mode.value === 'standard' && heavyHit) {
-        flashAndShake(side)
-        const hpRatio = pet && pet.maxHp > 0 ? value / pet.maxHp : 0
-        moveBackgroundFocus(side, Math.min(1.5, (crit ? 1.2 : 0.8) * Math.min(hpRatio * 2, 1)))
-      }
-    }
-    float(
-      side,
-      'damage',
+    const host = hostFor(side, 'damage')
+    if (!host) return
+    render(
       h(DamageDisplay, {
         value,
         type: effectiveness === 'up' ? 'red' : effectiveness === 'down' ? 'blue' : 'normal',
+        crit,
         artwork: feedbackArtwork.images,
       }),
-      crit,
+      host,
     )
+    const { x, dx, dy, scale } = damagePlacement(side, crit)
+    playSplash(host, x, dx, dy, scale, 0.5)
   }
   function showHealMessage(side: Side, value: number) {
     float(side, 'heal', h(HealDisplay, { value }))
   }
   function showBattleNotice(side: Side, kind: 'miss' | 'absorb', label: string) {
+    const host = hostFor(side, kind)
+    if (!host) return
     const src = feedbackArtwork.images.get(kind)?.src
-    float(side, kind, src ? h('img', { src, alt: label, style: { height: '80px', width: 'auto' } }) : h('span', label))
+    const width = kind === 'miss' ? 127.25 : 115.45
+    const height = kind === 'miss' ? 42.8 : 59.4
+    const art = src
+      ? h('img', { src, alt: label, width, height, style: { transform: 'translate(-1.5px, -1.5px)' } })
+      : h('svg', { width, height, style: { overflow: 'visible' } }, [h('use', { href: '#fp-' + kind })])
+    render(
+      h(
+        'div',
+        {
+          'aria-label': label,
+          style: {
+            position: 'absolute',
+            pointerEvents: 'none',
+            zIndex: '1002',
+          },
+        },
+        [art],
+      ),
+      host,
+    )
+    playSplash(host, side === 'left' ? 250 : 710, 0, -150, 1, 1)
   }
   function showMissMessage(side: Side) {
     showBattleNotice(side, 'miss', '未命中')
@@ -398,10 +417,7 @@ export function useBattleAnimations(
   function reset() {
     for (const tween of [...tweens]) tween.kill()
     tweens.clear()
-    cameraShake = undefined
     for (const host of [...hosts.keys()]) remove(host)
-    const camera = cameraRef?.value ?? battleViewRef.value
-    if (camera) gsap.set(camera, { x: 0, y: 0 })
     backgroundPosition.offset = 0
     backgroundTween = undefined
     if (backgroundContainerRef?.value) gsap.set(backgroundContainerRef.value, { backgroundPosition: '50% center' })
@@ -416,7 +432,7 @@ export function useBattleAnimations(
     waitForStrike,
     playStrikeRecoil,
     waitForRecoil,
-    flashAndShake,
+    playImpact,
     moveBackgroundFocus,
     updateBackgroundAspectRatio,
     reset,

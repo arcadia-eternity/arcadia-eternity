@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerSelect from '@/components/SeerSelect.vue'
 import { computed, nextTick, ref, onBeforeUnmount } from 'vue'
 import { DArrowLeft, DArrowRight, Film, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import { useBattleStore } from '@/stores/battle'
@@ -143,10 +144,10 @@ function exitReplay() {
       <span>回合 {{ currentReplayTurnNumber }} / {{ totalReplayTurnNumber }}</span>
       <label class="battle-motion">
         <span class="sr-only">精灵表现</span>
-        <select v-model="gameSettingStore.battleRenderer">
+        <SeerSelect v-model="gameSettingStore.battleRenderer">
           <option value="swf">动态模型</option>
           <option value="image">纯图片战斗</option>
-        </select>
+        </SeerSelect>
       </label>
     </div>
     <div class="battle-dock__commands flex items-center gap-3">

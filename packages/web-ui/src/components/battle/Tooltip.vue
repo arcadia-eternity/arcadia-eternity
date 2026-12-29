@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, useTemplateRef, inject } from 'vue'
+import { ref, computed, watch, onUnmounted, useTemplateRef, inject } from 'vue'
 import { Z_INDEX } from '@/constants/zIndex'
 import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/battleTooltip'
 
 interface Props {
+  disabled?: boolean
   portal?: boolean
   interactive?: boolean
+  instant?: boolean
   previewOnTap?: boolean
   position?: 'top' | 'bottom' | 'left' | 'right'
   trigger?: 'hover' | 'click' | 'focus'
@@ -25,7 +27,8 @@ const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 const battlePortal = inject(battleTooltipPortalKey, null)
 const portalContainer = computed(() => battlePortal?.container.value)
 const portalScale = computed(() => battlePortal?.scale.value ?? 1)
-const tooltipsDisabled = inject(battleTooltipsDisabledKey, ref(false))
+const blocked = inject(battleTooltipsDisabledKey, ref(false))
+const tooltipsDisabled = computed(() => props.disabled || blocked.value)
 const tapDuration = 4000
 const holdDelay = 500
 const releaseDuration = 1500
@@ -48,7 +51,7 @@ function disableLeavingTooltip(element: Element) {
 const showTooltip = ref(!!props.show && !tooltipsDisabled.value)
 const tooltipRef = useTemplateRef('tooltipRef')
 const triggerRef = useTemplateRef('triggerRef')
-const portalPoint = ref({ x: 0, y: 0, scale: 1 })
+const portalPoint = ref({ x: 0, y: 0, scale: 1, anchor: 0, flip: false })
 
 function detailBounds(container?: HTMLElement | null) {
   const host = container?.getBoundingClientRect()
@@ -79,10 +82,7 @@ function detailBounds(container?: HTMLElement | null) {
 const dynamicOffset = ref({ x: 0, y: 0 })
 
 // 检测并调整tooltip位置以防止超出视窗边界
-const adjustTooltipPosition = async () => {
-  if (!showTooltip.value || !tooltipRef.value) return
-
-  await nextTick()
+const adjustTooltipPosition = () => {
   if (!showTooltip.value || !tooltipRef.value) return
 
   const tooltip = tooltipRef.value
@@ -95,17 +95,25 @@ const adjustTooltipPosition = async () => {
         : 1
     const width = tooltip.offsetWidth * scale
     const height = tooltip.offsetHeight * scale
+    const horizontal = props.position === 'left' || props.position === 'right'
     let x = anchor.left + (anchor.width - width) / 2
+    if (props.instant && !horizontal) x = anchor.left - 12 * scale
     let y = anchor.bottom + gap
-    if (props.position === 'top') y = anchor.top - height - gap
-    if (props.position === 'left' || props.position === 'right') {
+    if (props.position === 'top') y = anchor.top - height - gap - (props.instant ? 8 * scale : 0)
+    if (horizontal) {
       x = props.position === 'left' ? anchor.left - width - gap : anchor.right + gap
       y = anchor.top + (anchor.height - height) / 2
     }
+    x = Math.max(left, Math.min(x, right - width))
+    y = Math.max(top, Math.min(y, bottom - height))
+    const center = horizontal ? anchor.top + anchor.height / 2 - y : anchor.left + anchor.width / 2 - x
+    const extent = horizontal ? height : width
     portalPoint.value = {
-      x: Math.max(left, Math.min(x, right - width)) - (host?.left ?? 0),
-      y: Math.max(top, Math.min(y, bottom - height)) - (host?.top ?? 0),
+      x: x - (host?.left ?? 0),
+      y: y - (host?.top ?? 0),
       scale,
+      flip: anchor.left - x > width / 3,
+      anchor: Math.max(18, Math.min(center / scale, extent / scale - 18)),
     }
     return
   }
@@ -165,18 +173,11 @@ const tooltipStyle = computed(() => {
       top: `${portalPoint.value.y}px`,
       transform: `scale(${portalPoint.value.scale})`,
       transformOrigin: 'top left',
+      '--tip-anchor': `${portalPoint.value.anchor}px`,
+      '--tip-flip': portalPoint.value.flip ? -1 : 1,
     }
   return {
     translate: `${dynamicOffset.value.x}px ${dynamicOffset.value.y}px`,
-  }
-})
-
-const arrowClasses = computed(() => {
-  return {
-    'top-0 left-1/2 -translate-x-1/2 -mt-2.5': props.position === 'bottom',
-    'bottom-0 left-1/2 -translate-x-1/2 -mb-2.5': props.position === 'top',
-    'right-0 top-1/2 -translate-y-1/2 -mr-2.5': props.position === 'left',
-    'left-0 top-1/2 -translate-y-1/2 -ml-2.5': props.position === 'right',
   }
 })
 
@@ -243,17 +244,10 @@ function outsidePress(event: PointerEvent) {
   dismiss()
 }
 
-watch(showTooltip, (visible, _, onCleanup) => {
-  if (!visible) return
-  void nextTick(adjustTooltipPosition)
-  if (!battlePortal) return
-  document.addEventListener('pointerdown', outsidePress, true)
-  onCleanup(() => document.removeEventListener('pointerdown', outsidePress, true))
-})
-
 function pointerHover(event: PointerEvent, hovered: boolean) {
   if (event.pointerType === 'touch') return
   touch.value = false
+  if (props.instant && !hovered) return dismiss()
   toggleTooltip(hovered)
 }
 
@@ -287,34 +281,31 @@ watch(tooltipsDisabled, disabled => {
   if (disabled) dismiss()
 })
 
-watch(portalScale, adjustTooltipPosition, { flush: 'post' })
-let resizeObserver: ResizeObserver | null = null
-watch(tooltipRef, (current, previous) => {
-  if (previous) resizeObserver?.unobserve(previous)
-  if (current) resizeObserver?.observe(current)
-})
-
-onMounted(() => {
-  resizeObserver = new ResizeObserver(() => {
-    if (showTooltip.value) {
-      adjustTooltipPosition()
-    }
-  })
-  resizeObserver.observe(portalContainer.value ?? document.body)
-  if (tooltipRef.value) {
-    resizeObserver.observe(tooltipRef.value)
+// The battle viewport owns its size. Only a visible tip needs a content observer.
+watch(
+  tooltipRef,
+  (el, _, onCleanup) => {
+    if (!el) return
+    const observer = new ResizeObserver(adjustTooltipPosition)
+    observer.observe(el)
+    if (!battlePortal?.size) observer.observe(portalContainer.value ?? document.body)
+    const stop = watch([portalScale, () => battlePortal?.size?.value], adjustTooltipPosition, { flush: 'post' })
+    window.addEventListener('scroll', adjustTooltipPosition, true)
+    if (battlePortal) document.addEventListener('pointerdown', outsidePress, true)
     adjustTooltipPosition()
-  }
-  window.addEventListener('scroll', adjustTooltipPosition, true)
-})
+    onCleanup(() => {
+      stop()
+      observer.disconnect()
+      window.removeEventListener('scroll', adjustTooltipPosition, true)
+      if (battlePortal) document.removeEventListener('pointerdown', outsidePress, true)
+    })
+  },
+  { flush: 'post' },
+)
 
 onUnmounted(() => {
   clearTimeout(closeTimer)
   clearTimeout(holdTimer)
-  window.removeEventListener('scroll', adjustTooltipPosition, true)
-  if (resizeObserver) {
-    resizeObserver.disconnect()
-  }
 })
 </script>
 
@@ -339,7 +330,7 @@ onUnmounted(() => {
 
     <!-- 直接使用CSS定位的tooltip -->
     <Teleport :to="portalContainer ?? 'body'" :disabled="!portal">
-      <transition name="fade" @before-leave="disableLeavingTooltip">
+      <transition name="fade" :css="!instant" @before-leave="disableLeavingTooltip">
         <div
           v-if="showTooltip && !tooltipsDisabled"
           ref="tooltipRef"
@@ -352,22 +343,10 @@ onUnmounted(() => {
           @focusout="interactive && toggleTooltip(false)"
         >
           <div
-            class="battle-tooltip relative bg-black/90 text-white p-4 rounded-xl min-w-[280px] shadow-2xl shadow-black/30 backdrop-blur-sm border border-white/10"
-            :class="contentClass || 'max-w-[320px]'"
+            class="battle-tooltip seer-tooltip"
+            :class="[instant ? 'battle-tooltip--game' : 'seer-tooltip--compact', contentClass || 'max-w-[320px]']"
           >
-            <!-- 对话框箭头 -->
-            <div class="absolute w-3 h-3" :class="arrowClasses">
-              <div
-                class="w-full h-full bg-black/90"
-                :class="{
-                  'clip-path-triangle-bottom': props.position === 'top',
-                  'clip-path-triangle-top': props.position === 'bottom',
-                  'clip-path-triangle-right': props.position === 'left',
-                  'clip-path-triangle-left': props.position === 'right',
-                }"
-              ></div>
-            </div>
-
+            <span v-if="instant" class="battle-tip-tail" :class="`battle-tip-tail--${position}`" />
             <slot />
           </div>
         </div>
@@ -377,26 +356,103 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.battle-tooltip--game {
+  position: relative;
+  min-width: 320px;
+  padding: 12px 14px;
+  color: #fff;
+  font: 15px/1.45 var(--battle-body);
+}
+.battle-tooltip--game.pet-tip {
+  --tip-fill: var(--seer-deep);
+  --tip-line: var(--seer-cyan);
+  width: max-content;
+  padding: 14px;
+  border-radius: 10px;
+}
+.pet-tip :deep(.moves) {
+  width: 504px;
+}
+/* UI_FightSkillTip #446: fixed 41px left slice contains the pointer. */
+.battle-tooltip--game.skill-description {
+  width: max-content;
+  min-width: 216px;
+  max-width: var(--tip-width, 216px);
+  min-height: 188px; /* 176px body plus the nine-sliced pointer */
+  padding: 13px 16px 24px;
+  background: none;
+  border: none;
+  box-shadow: none;
+  isolation: isolate;
+}
+.skill-description::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-image: url('../../assets/battle/skill-tip.svg?inline') 11 14 22 41 fill / 11px 14px 22px 41px;
+  transform: scaleX(var(--tip-flip));
+}
+.battle-tooltip--game.mark-tip {
+  --tip-fill: var(--seer-deep);
+  --tip-line: var(--seer-cyan);
+  min-width: 190px;
+  max-width: 280px;
+  padding: 10px 13px;
+}
+.pet-stats-tip .battle-tip-tail,
+.mark-tip .battle-tip-tail,
+.skill-description .battle-tip-tail {
+  display: none;
+}
+.battle-tooltip--game :deep(h3) {
+  color: #62f6ff;
+  font: 18px/1.25 var(--battle-title);
+}
+.battle-tooltip--game :deep(h4) {
+  color: #ffeb43;
+  font-family: var(--battle-title);
+  font-weight: normal;
+}
+.battle-tooltip--game :deep(:is(.border-t, .border-b)) {
+  border-color: #277484;
+}
+.battle-tip-tail {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  background: var(--tip-fill);
+  border: solid var(--tip-line);
+  border-width: 0 0 2px 2px;
+  box-shadow: -2px 2px #020913;
+}
+.battle-tip-tail--top {
+  left: var(--tip-anchor);
+  bottom: -9px;
+  transform: translateX(-50%) skewY(-5deg) rotate(-45deg);
+}
+.battle-tip-tail--bottom {
+  left: var(--tip-anchor);
+  top: -9px;
+  transform: translateX(-50%) rotate(135deg);
+}
+.battle-tip-tail--right {
+  top: var(--tip-anchor);
+  left: -9px;
+  transform: translateY(-50%) rotate(45deg);
+}
+.battle-tip-tail--left {
+  top: var(--tip-anchor);
+  right: -9px;
+  transform: translateY(-50%) rotate(225deg);
+}
 .battle-detail-trigger {
   -webkit-touch-callout: none;
   user-select: none;
 }
-.clip-path-triangle-bottom {
-  clip-path: polygon(50% 100%, 0 0, 100% 0);
-}
-.clip-path-triangle-top {
-  clip-path: polygon(50% 0%, 0 100%, 100% 100%);
-}
-.clip-path-triangle-right {
-  clip-path: polygon(100% 50%, 0 0, 0 100%);
-}
-.clip-path-triangle-left {
-  clip-path: polygon(0 50%, 100% 0, 100% 100%);
-}
-
 .fade-enter-active,
 .fade-leave-active {
-  transition: opacity 0.3s ease;
+  transition: opacity 0.14s ease;
 }
 .fade-enter-from,
 .fade-leave-to {

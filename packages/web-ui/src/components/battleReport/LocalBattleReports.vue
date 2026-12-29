@@ -1,74 +1,49 @@
 <template>
-  <div class="local-battle-reports">
-    <!-- 页面标题和操作栏 -->
-    <div class="header-section">
-      <div class="flex items-center justify-between mb-6">
-        <div>
-          <h1 class="text-2xl font-bold text-gray-900">本地战报管理</h1>
-          <p class="text-gray-600 mt-1">管理保存在本地的战报文件</p>
-        </div>
-        <div class="flex items-center space-x-3">
-          <!-- 导入战报按钮 -->
-          <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json" :auto-upload="false">
-            <el-button type="primary" :icon="Upload"> 导入战报 </el-button>
-          </el-upload>
-
-          <!-- 清空所有战报按钮 -->
-          <el-button type="danger" :icon="Delete" @click="handleClearAll" :disabled="localBattleReports.length === 0">
-            清空所有
-          </el-button>
-        </div>
+  <div class="local-battle-reports seer-ui seer-controls seer-window">
+    <h1 class="seer-title">本地战报</h1>
+    <div class="archive-tools">
+      <div class="capacity">
+        <label for="report-count">
+          已保存 <strong>{{ statistics.total }} / {{ statistics.maxAllowed }}</strong> ·
+          {{ Math.round((statistics.total / statistics.maxAllowed) * 100) }}%
+        </label>
+        <progress
+          id="report-count"
+          class="seer-progress"
+          :value="statistics.total"
+          :max="statistics.maxAllowed"
+        ></progress>
+        <small v-if="statistics.newestDate">最近保存　{{ formatDate(statistics.newestDate) }}</small>
       </div>
-
-      <!-- 统计信息 -->
-      <div class="stats-section mb-6">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div class="bg-blue-50 p-4 rounded-lg">
-            <div class="text-2xl font-bold text-blue-600">{{ statistics.total }}</div>
-            <div class="text-sm text-blue-500">总战报数</div>
-          </div>
-          <div class="bg-green-50 p-4 rounded-lg">
-            <div class="text-2xl font-bold text-green-600">{{ statistics.maxAllowed }}</div>
-            <div class="text-sm text-green-500">最大容量</div>
-          </div>
-          <div class="bg-yellow-50 p-4 rounded-lg">
-            <div class="text-2xl font-bold text-yellow-600">
-              {{ Math.round((statistics.total / statistics.maxAllowed) * 100) }}%
-            </div>
-            <div class="text-sm text-yellow-500">存储使用率</div>
-          </div>
-          <div class="bg-purple-50 p-4 rounded-lg">
-            <div class="text-sm font-medium text-purple-600">
-              {{ statistics.newestDate ? formatDate(statistics.newestDate) : '-' }}
-            </div>
-            <div class="text-sm text-purple-500">最新保存</div>
-          </div>
-        </div>
+      <div class="archive-actions">
+        <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json">
+          <button class="seer-btn seer-btn--reflect">
+            <el-icon><Upload /></el-icon>导入战报
+          </button>
+        </el-upload>
+        <el-button type="danger" plain :icon="Delete" @click="handleClearAll" :disabled="!localBattleReports.length">
+          清空所有
+        </el-button>
       </div>
     </div>
 
     <!-- 战报列表 -->
     <div class="reports-section">
       <div v-if="localBattleReports.length === 0" class="empty-state">
-        <div class="text-center py-12">
-          <el-icon class="text-6xl text-gray-300 mb-4">
-            <Document />
-          </el-icon>
-          <h3 class="text-lg font-medium text-gray-900 mb-2">暂无本地战报</h3>
-          <p class="text-gray-500 mb-4">您可以从战报详情页面保存战报到本地，或导入战报文件</p>
-          <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json" :auto-upload="false">
-            <el-button type="primary">导入战报文件</el-button>
-          </el-upload>
-        </div>
+        <el-icon><Document /></el-icon>
+        <h3 class="seer-section-label">暂无本地战报</h3>
+        <p>可在战报详情中保存，或从本机导入 JSON 战报。</p>
       </div>
 
       <div v-else class="reports-grid">
-        <div v-for="report in localBattleReports" :key="report.id" class="report-card">
+        <div v-for="report in localBattleReports" :key="report.id" class="report-card seer-inset seer-scan">
           <div class="card-header">
             <h3 class="card-title">{{ report.name }}</h3>
             <div class="card-actions">
-              <el-dropdown @command="(command: string) => handleReportAction(command, report)">
-                <el-button type="text" :icon="MoreFilled" />
+              <el-dropdown popper-class="seer-menu" @command="(command: string) => handleReportAction(command, report)">
+                <button class="seer-tab" aria-label="战报操作">
+                  <el-icon><MoreFilled /></el-icon>
+                </button>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item command="play">
@@ -93,7 +68,7 @@
             <div class="battle-info">
               <div class="players">
                 <span class="player-name">{{ report.battleRecord.player_a_name }}</span>
-                <span class="vs">VS</span>
+                <span class="vs seer-trapezoid">VS</span>
                 <span class="player-name">{{ report.battleRecord.player_b_name }}</span>
               </div>
 
@@ -123,10 +98,10 @@
           </div>
 
           <div class="card-footer">
-            <el-button type="primary" size="small" @click="playReport(report)">
+            <button class="seer-btn seer-btn--gold" @click="playReport(report)">
               <el-icon><VideoPlay /></el-icon>
               播放战报
-            </el-button>
+            </button>
           </div>
         </div>
       </div>
@@ -240,102 +215,102 @@ onMounted(() => {
 
 <style scoped>
 .local-battle-reports {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 20px;
+  width: min(96%, 1120px);
+  margin: 16px auto;
+  padding: clamp(15px, 3vw, 28px);
 }
-
-.reports-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
-  gap: 20px;
-}
-
-.report-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  overflow: hidden;
-  background: white;
-  transition: all 0.2s;
-}
-
-.report-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  border-color: #3b82f6;
-}
-
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px;
-  border-bottom: 1px solid #f3f4f6;
-  background: #f9fafb;
-}
-
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1f2937;
-  margin: 0;
-}
-
-.card-content {
-  padding: 16px;
-}
-
-.players {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
-}
-
-.player-name {
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.vs {
-  margin: 0 12px;
-  color: #6b7280;
-  font-weight: 500;
-}
-
-.battle-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 12px;
-}
-
+.archive-tools,
+.archive-actions,
+.card-header,
+.players,
 .meta-item {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 14px;
+  gap: 10px;
 }
-
+.archive-tools {
+  margin-block: 22px;
+  flex-wrap: wrap;
+}
+.archive-actions {
+  flex-wrap: wrap;
+}
+.capacity {
+  display: grid;
+  flex: 1 1 245px;
+  max-width: 410px;
+  gap: 6px;
+  color: var(--seer-sub);
+}
+.capacity strong {
+  color: var(--seer-gold);
+  font: 18px var(--seer-number);
+}
+.capacity .seer-progress {
+  color: var(--seer-green);
+}
+.empty-state {
+  padding: 44px 0;
+  text-align: center;
+  color: var(--seer-sub);
+}
+.empty-state .el-icon {
+  font-size: 48px;
+  margin-bottom: 12px;
+}
+.reports-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 16px;
+}
+.report-card {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+.report-card:hover {
+  border-color: var(--seer-rim);
+}
+.card-header {
+  padding: 10px 14px;
+  background: linear-gradient(#0b364b, transparent);
+}
+.card-title {
+  margin: 0;
+  color: var(--seer-cyan);
+  font: 18px var(--seer-title);
+}
+.card-actions .seer-tab {
+  padding-inline: 8px;
+}
+.card-content {
+  padding-inline: 16px;
+  flex: 1;
+}
+.players {
+  justify-content: center;
+  padding-block: 10px;
+  font: 18px var(--seer-title);
+}
+.vs {
+  font: italic 19px var(--seer-number);
+  color: var(--seer-gold);
+}
+.meta-item {
+  font-size: 14px;
+  padding-block: 3px;
+}
 .label {
-  color: #6b7280;
+  flex: none;
+  color: var(--seer-sub);
 }
-
-.value {
-  color: #1f2937;
-  font-weight: 500;
-}
-
 .description {
-  font-size: 14px;
-  color: #6b7280;
-  background: #f9fafb;
-  padding: 8px;
-  border-radius: 4px;
+  color: var(--seer-sub);
   margin-top: 8px;
 }
-
 .card-footer {
-  padding: 16px;
-  border-top: 1px solid #f3f4f6;
-  background: #f9fafb;
+  padding: 14px;
+  text-align: center;
 }
 </style>

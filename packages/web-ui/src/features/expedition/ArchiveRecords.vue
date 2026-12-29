@@ -12,8 +12,9 @@ const record = computed(() => props.profile.history.find(r => r.serial === seria
 <template>
   <div v-if="!record" class="book-empty">暂无已结束的远征</div>
   <div v-else class="book-spread book-runs">
-    <div class="book-log" role="group" aria-label="已结束的远征">
+    <div class="book-log seer-scroll" role="group" aria-label="已结束的远征">
       <button
+        class="seer-tab"
         v-for="r in profile.history"
         :key="r.serial"
         :aria-pressed="r.serial === record.serial"

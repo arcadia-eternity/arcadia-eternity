@@ -55,7 +55,7 @@ function supplies() {
 <template>
   <section
     v-if="run.phase.kind === 'capture' || run.phase.kind === 'recruit'"
-    class="battle-dock expedition-capture"
+    class="battle-dock expedition-capture seer-scroll"
     :class="{ recruiting: run.phase.kind === 'recruit' }"
     aria-live="polite"
   >
@@ -116,7 +116,7 @@ function supplies() {
         </ExpeditionBag>
         <template #actions>
           <span v-if="nextLead && nextLead.id !== openingMember(run)?.id">新首发 {{ nextLead.name }}</span>
-          <button :disabled="!outgoing || busy" @click="confirm">
+          <button class="seer-btn seer-btn--gold" :disabled="!outgoing || busy" @click="confirm">
             {{ outgoing ? '换下 ' + outgoing.name + '，招募 ' + incoming.name : '确认招募 ' + incoming.name }}
           </button>
         </template>
@@ -133,6 +133,16 @@ function supplies() {
 }
 .comparison section {
   min-width: 0;
+  --tone: var(--seer-green);
+}
+.comparison section + section {
+  --tone: #ff8c76;
+}
+.comparison section :deep(.status) {
+  color: var(--tone);
+  border: 1px solid;
+  padding: 2px 6px;
+  transform: skew(-10deg);
 }
 .comparison :deep(.member-header) {
   padding-top: 0;

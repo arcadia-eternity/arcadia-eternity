@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { seerSelect } from '@/components/seerSelect'
 import { resolveEnvironmentMechanics } from '@arcadia-eternity/const'
 import { Refresh, Loading } from '@element-plus/icons-vue'
 import { createReusableTemplate } from '@vueuse/core'
@@ -390,6 +391,7 @@ function retrySelection() {
     <div class="environment-field" @dblclick.stop>
       <span class="text-xs text-(--el-text-color-regular)">对战环境</span>
       <el-select
+        v-bind="seerSelect"
         size="small"
         aria-label="对战环境"
         :model-value="groupId"

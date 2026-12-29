@@ -5,11 +5,11 @@
       :key="tab.key"
       type="button"
       :aria-pressed="tab.key === activeTab"
-      class="flex flex-col items-center justify-center gap-1.5 rounded-md px-1 py-2 text-xs sm:flex-row sm:text-sm font-semibold sm:px-3"
-      :class="tab.key === activeTab ? 'bg-teal-800 text-white' : 'text-slate-700 hover:bg-slate-200'"
+      class="seer-tab gap-1.5"
       @click="emit('update:activeTab', tab.key)"
     >
-      <component :is="tab.icon" class="size-4" />{{ tab.label }}
+      <span v-if="tab.key === 'species'" class="seer-pet-icon size-4" aria-hidden="true"></span>
+      <component v-else :is="tab.icon" class="size-4" />{{ tab.label }}
       <span class="hidden text-xs tabular-nums sm:inline">{{ counts[tab.key] }}</span>
     </button>
   </nav>
@@ -17,7 +17,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useTranslation } from 'i18next-vue'
-import { UserIcon, BoltIcon, ShieldCheckIcon, TableCellsIcon } from '@heroicons/vue/24/outline'
+import { BoltIcon, ShieldCheckIcon, TableCellsIcon } from '@heroicons/vue/24/outline'
 
 const { i18next } = useTranslation()
 type DexTab = 'species' | 'skills' | 'marks' | 'typeChart'
@@ -35,7 +35,6 @@ const tabs = computed(() => [
   {
     key: 'species' as const,
     label: i18next.t('dex.species', { ns: 'webui' }),
-    icon: UserIcon,
   },
   {
     key: 'skills' as const,
@@ -54,3 +53,18 @@ const tabs = computed(() => [
   },
 ])
 </script>
+
+<style scoped>
+.seer-tab {
+  padding: 7px clamp(3px, 1vw, 14px);
+  font-size: clamp(12px, 3.4vw, 16px);
+}
+.seer-pet-icon {
+  width: 18px;
+}
+@media (width < 640px) {
+  .seer-tab {
+    flex-direction: column;
+  }
+}
+</style>

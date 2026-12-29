@@ -26,11 +26,13 @@ onMounted(() => dialog.value?.showModal())
   <Teleport to="body">
     <dialog ref="dialog" class="battle-theme field-book expedition-result" :aria-label="title" @cancel.prevent>
       <header>
-        <button type="button" :disabled="busy" @click="emit('returnToCamp')"><ArrowLeft />返回营地</button>
+        <button class="seer-btn seer-btn--reflect" type="button" :disabled="busy" @click="emit('returnToCamp')">
+          <ArrowLeft />返回营地
+        </button>
         <h1><Trophy v-if="cleared" aria-hidden="true" />{{ title }}</h1>
       </header>
       <div class="book-spread book-runs">
-        <aside class="book-sheet result-overview">
+        <aside class="book-sheet result-overview seer-scroll seer-display">
           <h2>{{ story }}</h2>
           <p>{{ victories }} 胜</p>
           <RoadVignette v-if="epilogue" :scene="epilogue.scene" :title="story" :text="epilogue.line" />
@@ -48,7 +50,7 @@ onMounted(() => dialog.value?.showModal())
   align-items: center;
   gap: 0.35em;
   margin: 0;
-  font-size: 1.25em;
+  font: 1.25em var(--seer-title);
   color: #ffdf84;
 }
 .result-overview {

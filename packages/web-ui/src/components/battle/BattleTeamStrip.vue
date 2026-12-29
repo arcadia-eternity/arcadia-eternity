@@ -9,7 +9,7 @@ const data = useGameDataStore()
   <small v-if="alive !== undefined">{{ alive }}/{{ team.length }}</small>
   <span class="strip" aria-hidden="true">
     <template v-for="pet in team" :key="pet.id">
-      <span v-if="pet.isUnknown">?</span>
+      <PetIcon v-if="pet.isUnknown" is-unknown />
       <PetIcon
         v-else
         :skin-id="pet.skinId"

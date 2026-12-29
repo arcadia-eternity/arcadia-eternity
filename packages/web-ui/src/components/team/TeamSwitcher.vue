@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { seerSelect } from '@/components/seerSelect'
 import { computed } from 'vue'
 import { Delete, CopyDocument, EditPen, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -42,6 +43,7 @@ async function manage(op: 'create' | 'rename' | 'delete' | 'copy') {
 <template>
   <div class="switcher">
     <el-select
+      v-bind="seerSelect"
       aria-label="切换队伍"
       filterable
       :model-value="storage.currentTeamIndex"

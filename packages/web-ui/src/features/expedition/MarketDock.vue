@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import SeerDigits from '@/components/SeerDigits.vue'
 import ItemIcon from './ItemIcon.vue'
 import VictoryNews from './VictoryNews.vue'
 import { rewardIcon } from './itemArt'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { Coin, Present, Refresh } from '@element-plus/icons-vue'
+import { Present, Refresh } from '@element-plus/icons-vue'
 import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import ExpeditionBag from './ExpeditionBag.vue'
@@ -133,6 +134,7 @@ function recipient(target: string) {
 const rewards = computed(() =>
   items.value.map(({ key, source: from }) => {
     const d = item(key)
+    const [title, ...effect] = d.category === 'relic' ? name(key).split(' · ') : [name(key)]
     const resolved = from === 'free' && board.value.resolvedFree?.find(row => row.key === key)
     const options = resolved ? [] : targets(key)
     const single = resolved ? resolved.target : options.length === 1 ? options[0] : undefined
@@ -143,7 +145,8 @@ const rewards = computed(() =>
       rarity: d.rarity,
       art: rewardIcon(key, d.gem?.family, single),
       capsule: capsules.get(key),
-      name: name(key),
+      name: title,
+      effect: effect.join(' · '),
       disabled: preserving.value
         ? from !== 'free' || !market.value.actions.canExecute(keepAction(key))
         : repainting.value
@@ -166,7 +169,7 @@ const rewards = computed(() =>
             : ''
           : from === 'shop' && board.value.sold.includes(key)
             ? '售罄'
-            : market.value.price(state.value, key, from === 'supply') + ' 赛尔豆',
+            : market.value.price(state.value, key, from === 'supply'),
     }
   }),
 )
@@ -309,22 +312,24 @@ const otherTargets = computed(() =>
 )
 </script>
 <template>
-  <div class="exp-dock market">
+  <div class="exp-dock market seer-window seer-window--metal seer-scroll">
     <header>
       <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
-      <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
+      <strong class="seer-currency seer-counter" aria-live="polite"
+        ><SeerDigits tone="gold" :value="state.run.coins" /> 赛尔豆</strong
+      >
       <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
     <ExpeditionSelection v-if="selected" :title="name(selected)" @close="selected = ''">
       <ExpeditionBag :run="state.run" :member="member" :eligible="eligible" @select="selectRecipient">
-        <div class="item-summary">
+        <div class="item-summary seer-display">
           <ItemIcon :icon="selectedArt" class="selection-item" />
           <span>{{ item(selected).detail }}</span>
-          <strong v-if="selectedSource !== 'free'"
+          <strong class="seer-currency" v-if="selectedSource !== 'free'"
             >{{ market.price(state, selected, selectedSource === 'supply') }} 赛尔豆</strong
           >
         </div>
-        <div v-if="training" class="training">
+        <div v-if="training" class="training seer-scroll">
           <div v-if="training.field === 'evs'" class="training-total" aria-live="polite">
             总学习力 {{ training.total }} / {{ trainingLimits.effortTotal }}
             <strong v-if="training.choice">+{{ training.choice.gain }}</strong>
@@ -332,6 +337,7 @@ const otherTargets = computed(() =>
           <div class="training-stats" role="group" aria-label="选择属性">
             <button
               v-for="row in training.rows"
+              class="seer-tab"
               :key="row.target"
               type="button"
               :disabled="row.gain <= 0"
@@ -353,7 +359,12 @@ const otherTargets = computed(() =>
               >
             </button>
           </div>
-          <button class="training-confirm" type="button" :disabled="!training.choice" @click="confirmTraining">
+          <button
+            class="training-confirm seer-btn seer-btn--gold"
+            type="button"
+            :disabled="!training.choice"
+            @click="confirmTraining"
+          >
             {{
               training.choice
                 ? '使用 · ' + training.choice.label + (training.choice.random ? '' : ' +' + training.choice.gain)
@@ -377,9 +388,10 @@ const otherTargets = computed(() =>
               }}</small>
             </template>
           </BagSlots>
-          <div v-if="otherTargets.length" class="grid-targets">
+          <div v-if="otherTargets.length" class="grid-targets seer-scroll">
             <button
               v-for="row in otherTargets"
+              class="seer-slot"
               :key="row.target"
               :disabled="row.disabled"
               @click="execute(action(selected, row.target, selectedSource))"
@@ -395,50 +407,59 @@ const otherTargets = computed(() =>
         </template>
       </ExpeditionBag>
     </ExpeditionSelection>
-    <div class="exp-options spoils">
-      <el-tooltip
-        v-for="r in rewards"
-        :key="rewardId(r)"
-        :visible="Boolean(r.detail && shownDetail === rewardId(r))"
-        :content="r.detail"
-        :enterable="false"
-        popper-class="exp-reward-tooltip"
-      >
-        <div
-          class="reward-card"
-          :data-source="r.from"
-          :tabindex="r.disabled && r.detail ? 0 : undefined"
-          :aria-label="r.disabled && r.detail ? r.name + ' · ' + r.detail : undefined"
-          @pointerenter="$event.pointerType === 'mouse' && (shownDetail = rewardId(r))"
-          @pointerleave="$event.pointerType === 'mouse' && hideDetail(r)"
-          @pointerdown="startPress($event, r)"
-          @pointermove="movePress"
-          @pointerup="cancelPress"
-          @pointercancel="cancelPress"
-          @lostpointercapture="cancelPress"
-          @contextmenu="r.detail && $event.preventDefault()"
-          @focusin="showFocusedDetail($event, r)"
-          @focusout="hideDetail(r)"
-          @keydown.esc.stop="hideDetail(r)"
-        >
-          <button :class="r.rarity" :disabled="r.disabled" @click="selectReward($event, r)">
-            <span class="reward-art" aria-hidden="true">
-              <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
-              <ItemIcon v-else :icon="r.art" class="art item-icon" />
-            </span>
-            <span class="reward-copy">
-              <em
-                >{{ rarity[r.rarity] }}{{ board.refined?.includes(r.key) ? ' · 精炼 ↑' : ''
-                }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em
-              >
-              <b>{{ r.name }}</b>
-              <small v-if="r.natureDetail">{{ r.natureDetail }}</small>
-              <small v-if="r.target">{{ r.target }}</small>
-              <strong v-if="r.price">{{ r.price }}</strong>
-            </span>
-          </button>
+    <div class="exp-options spoils seer-scroll">
+      <template v-for="(r, i) in rewards" :key="rewardId(r)">
+        <div class="seer-section-title" v-if="i === 0 || r.from !== rewards[i - 1].from">
+          {{ r.from === 'free' ? '选取战利品' : r.from === 'shop' ? '商店货架' : '购买常备补给' }}
         </div>
-      </el-tooltip>
+        <el-tooltip
+          :visible="Boolean(r.detail && shownDetail === rewardId(r))"
+          :content="r.detail"
+          :enterable="false"
+          popper-class="exp-reward-tooltip seer-popper-tip"
+        >
+          <div
+            class="reward-card"
+            :data-source="r.from"
+            :tabindex="r.disabled && r.detail ? 0 : undefined"
+            :aria-label="r.disabled && r.detail ? r.name + ' · ' + r.detail : undefined"
+            @pointerenter="$event.pointerType === 'mouse' && (shownDetail = rewardId(r))"
+            @pointerleave="$event.pointerType === 'mouse' && hideDetail(r)"
+            @pointerdown="startPress($event, r)"
+            @pointermove="movePress"
+            @pointerup="cancelPress"
+            @pointercancel="cancelPress"
+            @lostpointercapture="cancelPress"
+            @contextmenu="r.detail && $event.preventDefault()"
+            @focusin="showFocusedDetail($event, r)"
+            @focusout="hideDetail(r)"
+            @keydown.esc.stop="hideDetail(r)"
+          >
+            <button
+              class="seer-slot seer-reward-card seer-rarity-frame"
+              :class="r.rarity"
+              :disabled="r.disabled"
+              @click="selectReward($event, r)"
+            >
+              <span class="reward-art seer-inventory-slot" aria-hidden="true">
+                <CapsuleArt v-if="r.capsule" :item="r.capsule" class="art" />
+                <ItemIcon v-else :icon="r.art" class="art item-icon" />
+              </span>
+              <span class="reward-copy">
+                <em
+                  >{{ rarity[r.rarity] }}{{ board.refined?.includes(r.key) ? ' · 精炼 ↑' : ''
+                  }}{{ r.key === board.treasure ? ' · 挖宝，重抽后消失' : '' }}</em
+                >
+                <b>{{ r.name }}</b><small v-if="r.effect">{{ r.effect }}</small>
+                <small v-if="r.natureDetail">{{ r.natureDetail }}</small>
+                <small v-if="r.target">{{ r.target }}</small>
+                <strong v-if="typeof r.price === 'number'" class="seer-currency">{{ r.price }} 赛尔豆</strong
+                ><strong v-else-if="r.price">{{ r.price }}</strong>
+              </span>
+            </button>
+          </div>
+        </el-tooltip>
+      </template>
     </div>
     <footer v-if="repainting"><span>选一颗宝石重绘</span><button @click="repainting = false">取消</button></footer>
     <footer v-else-if="preserving">
@@ -457,22 +478,25 @@ const otherTargets = computed(() =>
       <span v-if="extraPick">贪婪宝箱 · 再选一件</span>
       <button v-if="canRedraw" @click="repainting = true">神笔 · 重绘</button>
       <button v-if="canPreserve" @click="preserving = 'shengcai'">生财 · 保留一项重抽</button>
-      <button v-if="canKeepAndReroll" @click="preserving = 'reroll'">保留一项重抽</button>
+      <button class="seer-btn seer-btn--clear" v-if="canKeepAndReroll" @click="preserving = 'reroll'">
+        保留一项重抽
+      </button>
       <button
+        class="seer-btn seer-btn--reflect seer-refresh"
         v-if="board.free.length && !extraPick"
         :disabled="!market.actions.canExecute(market.reroll())"
         @click="execute(market.reroll())"
       >
-        <Refresh />{{
-          market.rerollPrice(state) ? '重抽 · ' + market.rerollPrice(state) + ' 赛尔豆' : '时沙 · 免费重抽'
-        }}
+        <Refresh /><template v-if="market.rerollPrice(state)"
+          >重抽 · <span class="seer-currency">{{ market.rerollPrice(state) }} 赛尔豆</span></template
+        ><template v-else>时沙 · 免费重抽</template>
       </button>
       <button
         v-if="market.qualityPrice(state) !== undefined"
         :disabled="!market.actions.canExecute(market.lockQuality())"
         @click="execute(market.lockQuality())"
       >
-        <Refresh />锁品质 · {{ market.qualityPrice(state) }} 赛尔豆
+        <Refresh />锁品质 · <span class="seer-currency">{{ market.qualityPrice(state) }} 赛尔豆</span>
       </button>
     </footer>
   </div>
@@ -507,16 +531,46 @@ const otherTargets = computed(() =>
   height: 3.2em;
   flex: none;
   color: var(--tint);
-  border-radius: 14px;
-  background: radial-gradient(ellipse at 40% 30%, color-mix(in srgb, var(--tint) 30%, #152634), #0b1724 78%);
-  border: 1px solid color-mix(in srgb, var(--tint) 48%, transparent);
 }
-.spoils button {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 19%, #111e2ec9), #0e1827b8);
+.market .spoils .seer-section-title {
+  grid-column: 1/-1;
+  font-size: 1.08em;
+  padding-block: 0.35em;
 }
-.spoils button:focus-visible,
-.spoils button:hover:enabled {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 35%, #111e2e), #162b41);
+.market .spoils .seer-reward-card {
+  display: flex;
+  padding: 0.56em 0.65em;
+  gap: 0.65em;
+  border-color: #375c71;
+  font-size: 1em;
+}
+.market .spoils .seer-reward-card:hover:enabled {
+  border-color: var(--tint);
+}
+.market .spoils .seer-reward-card:disabled {
+  opacity: 0.65;
+}
+.market .spoils .seer-reward-card:disabled .reward-art {
+  filter: grayscale(0.85);
+}
+.market .spoils .reward-copy small {
+  font: 0.88em/1.35 var(--seer-body);
+  color: #c0dcea;
+}
+.reward-card[data-source='free'] .reward-art {
+  width: 3.7em;
+  height: 3.7em;
+}
+.reward-card[data-source='free'] .art {
+  width: 2.9em;
+  height: 2.9em;
+}
+.market footer .seer-btn {
+  min-height: 42px;
+}
+.market footer {
+  border-top: 1px solid #24475b;
+  padding-top: 9px;
 }
 .market header svg,
 .market footer svg {
@@ -557,15 +611,13 @@ const otherTargets = computed(() =>
   gap: 6px;
 }
 .training-stats button {
+  padding: 12px;
+  justify-content: space-between;
   text-align: left;
 }
 .training-stats button strong,
 .training-stats button small {
   margin-inline-start: auto;
-}
-.training button[aria-pressed='true'] {
-  border-color: var(--battle-gold);
-  background: #273347;
 }
 .training-total strong,
 .training-stats strong {
@@ -581,7 +633,8 @@ const otherTargets = computed(() =>
 }
 .item-summary {
   flex-wrap: wrap;
-  padding: 3px;
+  padding: 12px;
+  color: var(--seer-text);
 }
 .market .spoils,
 .grid-targets {
@@ -598,26 +651,10 @@ const otherTargets = computed(() =>
 }
 .spoils button,
 .grid-targets button {
+  padding: 10px;
   text-align: left;
   overflow-wrap: anywhere;
   justify-content: flex-start;
-}
-.spoils button {
-  --tint: #c2d8e6;
-  gap: 1em;
-  padding: 9px 11px;
-  height: auto;
-  min-width: 0;
-}
-.spoils .rare {
-  --tint: #72dbff;
-}
-.spoils .epic {
-  --tint: #e1b3ff;
-}
-.spoils .legendary,
-.spoils .mythic {
-  --tint: #ffe175;
 }
 .spoils button em {
   color: var(--tint);
@@ -626,7 +663,7 @@ const otherTargets = computed(() =>
 }
 .spoils button b {
   display: block;
-  font-size: 1.04em;
+  font: 1.08em/1.35 var(--seer-title);
 }
 .spoils button .art {
   width: 2.4em;
@@ -676,7 +713,48 @@ const otherTargets = computed(() =>
 }
 @container (width > 1100px) {
   .market .spoils {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  }
+}
+@container (width >=780px) and (width <1100px) {
+  .market .spoils {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .market .spoils .seer-reward-card {
+    font-size: 0.92em;
+  }
+}
+@container (width < 470px) {
+  .market header strong {
+    font-size: 0.9em;
+  }
+  .market footer .seer-btn {
+    font-size: 0.92em;
+    padding: 4px 6px;
+  }
+}
+@container (360px <= width < 540px) {
+  .market .spoils {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .market .spoils .seer-reward-card {
+    font-size: 0.92em;
+    padding: 0.55em 0.4em;
+    gap: 0.36em;
+    flex-direction: column;
+    text-align: center;
+    justify-content: flex-start;
+  }
+  .market .spoils .reward-art {
+    width: 3em;
+    height: 3em;
+  }
+  .market .spoils .art {
+    width: 2.5em;
+    height: 2.5em;
+  }
+  .market .spoils .reward-copy small {
+    font-size: 0.95em;
   }
 }
 </style>

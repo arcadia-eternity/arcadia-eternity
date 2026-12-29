@@ -16,10 +16,12 @@ export const SWF_STATES = [
   '变身效果',
   '空',
 ] as const
+type SwfPlacement = { x: number; y: number; scale: number }
 export interface SwfBytes {
   container: ArrayBuffer
   movie: ArrayBuffer
-  timeline?: 'team' | 'asset' | { x: number; y: number; scale: number }
+  moviePlacement?: SwfPlacement
+  timeline?: 'team' | 'asset' | SwfPlacement
 }
 export interface SwfBounds {
   reverse: boolean

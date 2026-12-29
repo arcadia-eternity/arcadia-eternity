@@ -1,76 +1,81 @@
 <script setup lang="ts">
+import SeerDialog from '@/components/SeerDialog.vue'
+import SeerSelect from '@/components/SeerSelect.vue'
 import DebugExport from '@/components/DebugExport.vue'
 
 import { distribution } from '@/services/mediaDistribution'
 import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
-import { Setting, Close } from '@element-plus/icons-vue'
+import { Setting } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
 
 const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
-const dialog = ref<HTMLDialogElement>()
+const open = ref(false)
 const channels = [
   { label: '音乐', mute: 'musicMute', volume: 'musicVolume' },
   { label: '音效', mute: 'soundMute', volume: 'soundVolume' },
 ] as const
 </script>
 <template>
-  <button
-    type="button"
-    class="gear"
-    aria-label="游戏设置"
-    title="游戏设置"
-    aria-haspopup="dialog"
-    @click="dialog?.showModal()"
-  >
+  <button type="button" class="gear" aria-label="游戏设置" title="游戏设置" aria-haspopup="dialog" @click="open = true">
     <Setting aria-hidden="true" />
   </button>
-  <dialog ref="dialog" aria-label="游戏设置" class="preferences" @click.self="dialog?.close()" @keydown.stop>
+  <SeerDialog v-if="open" title="游戏设置" close-label="关闭设置" class="preferences" @close="open = false">
     <div class="sheet">
-      <div class="row">
-        <strong>游戏设置</strong>
-        <button type="button" class="gear" aria-label="关闭设置" @click="dialog?.close()"><Close /></button>
-      </div>
-      <slot />
-      <label class="row">全部静音<input type="checkbox" v-model="settings.mute" /></label>
-      <div v-for="channel in channels" :key="channel.volume">
-        <div class="row">
-          <span>{{ channel.label }} · {{ settings[channel.volume] }}%</span>
-          <label
-            >静音<input type="checkbox" :aria-label="channel.label + '静音'" v-model="settings[channel.mute]"
-          /></label>
+      <div class="sound seer-inset seer-scan">
+        <label class="seer-field master"
+          >全部静音<input type="checkbox" class="seer-switch" v-model="settings.mute"
+        /></label>
+        <div v-for="channel in channels" :key="channel.volume">
+          <div class="seer-field">
+            <span
+              >{{ channel.label }} <output>{{ settings[channel.volume] }}%</output></span
+            >
+            <label class="mute"
+              >静音<input
+                class="seer-switch"
+                type="checkbox"
+                :aria-label="channel.label + '静音'"
+                v-model="settings[channel.mute]"
+            /></label>
+          </div>
+          <input
+            class="seer-range"
+            type="range"
+            min="0"
+            max="100"
+            :aria-label="channel.label + '音量'"
+            :style="{ '--value': settings[channel.volume] + '%' }"
+            v-model.number="settings[channel.volume]"
+          />
         </div>
-        <input
-          type="range"
-          min="0"
-          max="100"
-          :aria-label="channel.label + '音量'"
-          v-model.number="settings[channel.volume]"
-        />
       </div>
-      <label class="row"
-        >性格译名<select v-model="natureTranslation">
-          <option value="seer2">赛尔号 2</option>
-          <option value="pokemon">宝可梦</option>
-        </select></label
-      >
-      <label v-if="!staticRenderer" class="row">
-        精灵表现<select v-model="settings.battleRenderer">
-          <option value="swf">动态模型</option>
-          <option value="image">纯图片战斗</option>
-        </select></label
-      >
-      <label class="row"
-        >动效模式<select v-model="settings.battleMotion">
-          <option value="standard">标准动效</option>
-          <option value="simple">简化动效</option>
-          <option value="reduced">减少动态</option>
-        </select></label
-      >
+      <div class="options">
+        <slot />
+        <label class="seer-field"
+          >性格译名<SeerSelect v-model="natureTranslation">
+            <option value="seer2">赛尔号 2</option>
+            <option value="pokemon">宝可梦</option>
+          </SeerSelect>
+        </label>
+        <label v-if="!staticRenderer" class="seer-field">
+          精灵表现<SeerSelect v-model="settings.battleRenderer">
+            <option value="swf">动态模型</option>
+            <option value="image">纯图片战斗</option>
+          </SeerSelect>
+        </label>
+        <label class="seer-field">
+          动效模式<SeerSelect v-model="settings.battleMotion">
+            <option value="standard">标准动效</option>
+            <option value="simple">简化动效</option>
+            <option value="reduced">减少动态</option>
+          </SeerSelect>
+        </label>
+      </div>
       <DebugExport />
     </div>
-  </dialog>
+  </SeerDialog>
 </template>
 <style scoped>
 .battle-theme button.gear {
@@ -79,10 +84,6 @@ const channels = [
   width: 44px;
   height: 44px;
   padding: 0;
-  background: #091c36ed;
-  color: white;
-  border: 1px solid #81a8c8;
-  border-radius: 9px;
   cursor: pointer;
 }
 .gear svg {
@@ -90,54 +91,46 @@ const channels = [
   height: 23px;
 }
 .preferences {
-  margin: auto;
-  padding: 0;
-  width: min(360px, 92vw);
-  max-height: 92dvh;
-  overflow: auto;
-  border-radius: 16px;
-  border: 1px solid #81a8c8;
-  background: linear-gradient(#183451, #091c36);
-  color: white;
-  font: 600 16px/1.4 system-ui;
-  text-align: left;
-  accent-color: #6de3dc;
-}
-.preferences::backdrop {
-  background: #020e20a8;
+  --seer-dialog-width: 382px;
 }
 .sheet {
   display: grid;
-  gap: 8px;
-  padding: 16px 20px 20px;
+  gap: 12px;
 }
-.sheet .row,
-.sheet label {
+.sound {
+  padding: 2px 12px 6px;
+  --seer-scan-ink: #37c9f509;
+}
+.master {
+  border-bottom: 1px solid var(--seer-rule);
+  min-height: 44px;
+}
+.master,
+.sound output {
+  color: var(--seer-light);
+}
+.sound output {
+  font-variant-numeric: tabular-nums;
+  margin-left: 6px;
+}
+.mute {
   display: flex;
   align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--seer-sub);
+  cursor: pointer;
+}
+.options {
+  padding-inline: 10px;
+}
+.options :deep(.skin-toggle) {
+  display: flex;
   justify-content: space-between;
-  gap: 10px;
-  min-height: 40px;
+  font-size: 15px;
 }
-.sheet strong {
-  font-size: 20px;
-}
-.sheet input[type='range'] {
-  width: 100%;
-  height: 30px;
-  display: block;
-}
-.sheet input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  margin: 0;
-}
-.sheet select {
-  background: #102338;
-  color: white;
-  border: 1px solid #81a8c8;
-  border-radius: 8px;
-  padding: 8px;
-  min-height: 44px;
+.options .seer-select {
+  width: min(56%, 150px);
+  min-height: 35px;
 }
 </style>

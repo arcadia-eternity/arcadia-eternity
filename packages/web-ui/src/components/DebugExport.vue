@@ -65,25 +65,26 @@ function download() {
 }
 </script>
 <template>
-  <button class="debug-action" type="button" aria-haspopup="dialog" @click="open">导出调试信息</button>
+  <button class="debug-action seer-glass" type="button" aria-haspopup="dialog" @click="open">导出调试信息</button>
   <dialog
     ref="dialog"
-    class="debug-report"
+    class="debug-report seer-window seer-window--metal"
     aria-label="调试信息"
     @close="report = undefined"
     @click.self="dialog?.close()"
     @keydown.stop
   >
+    <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
+    <div class="seer-console">
+      <span class="seer-title">调试信息</span>
+      <button type="button" class="seer-btn seer-btn--close" aria-label="关闭" @click="dialog?.close()"></button>
+    </div>
     <div class="debug-body">
-      <div class="debug-row">
-        <strong>调试信息</strong>
-        <button type="button" class="debug-action" @click="dialog?.close()">关闭</button>
-      </div>
       <div class="debug-row">
         <button
           v-for="full in [false, true]"
           :key="String(full)"
-          class="debug-action"
+          class="debug-action seer-tab"
           type="button"
           :aria-pressed="detailed === full"
           @click="selectFormat(full)"
@@ -93,8 +94,10 @@ function download() {
       </div>
       <textarea ref="preview" readonly aria-label="调试信息预览" :value="text" />
       <div class="debug-row">
-        <button type="button" class="debug-action" @click="copy">{{ detailed ? '复制 JSON' : '复制摘要' }}</button>
-        <button type="button" class="debug-action" @click="download">下载 JSON</button>
+        <button type="button" class="debug-action seer-glass" @click="copy">
+          {{ detailed ? '复制 JSON' : '复制摘要' }}
+        </button>
+        <button type="button" class="debug-action seer-glass" @click="download">下载 JSON</button>
       </div>
       <span v-if="status" role="status">{{ status }}</span>
     </div>
@@ -102,15 +105,9 @@ function download() {
 </template>
 <style scoped>
 button.debug-action {
-  min-height: 40px;
+  min-height: 38px;
   padding: 6px 12px;
-  margin: 0;
-  border: 1px solid #86a2be;
-  border-radius: 8px;
-  color: inherit;
-  background: transparent;
-  font: 600 14px/1.4 system-ui;
-  cursor: pointer;
+  font-size: 15px;
 }
 .debug-report {
   box-sizing: border-box;
@@ -118,13 +115,8 @@ button.debug-action {
   max-height: 94dvh;
   overflow: auto;
   margin: auto;
-  padding: 0;
-  border: 1px solid #81a8c8;
-  border-radius: 14px;
-  color: #f3f9ff;
-  background: #10263f;
   text-align: left;
-  font: 16px/1.4 system-ui;
+  font: 15px/1.4 var(--seer-body);
 }
 .debug-report::backdrop {
   background: #020e20aa;
@@ -139,16 +131,6 @@ button.debug-action {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-.debug-row strong {
-  margin-right: auto;
-  font-size: 18px;
-}
-.debug-row button[aria-pressed='true'],
-.debug-row button:hover {
-  color: #93fff4;
-  background: #154459;
-  border-color: #6de3dc;
 }
 .debug-report textarea {
   box-sizing: border-box;

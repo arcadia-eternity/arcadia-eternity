@@ -18,6 +18,8 @@ const props = defineProps<{
   move: string
   replacing?: string
   largeIcon?: boolean
+  compact?: boolean
+  level?: number
   preview?: GemPreview
 }>()
 const data = useGameDataStore()
@@ -47,7 +49,21 @@ const category = computed(() =>
 </script>
 
 <template>
-  <span class="skill-facts" :class="{ 'large-icon': largeIcon }">
+  <span v-if="compact" class="seer-skill-face" :class="{ 'seer-skill-face--gold': skill.category === Category.Climax }">
+    <span class="seer-skill-type"
+      ><ElementIcon :element="skill.element" :size="26" aria-hidden="true" />{{ category }}</span
+    >
+    <strong
+      >{{ skillName(move) }}<i v-if="level != null">Lv.{{ level }}</i></strong
+    >
+    <span class="seer-skill-stat"
+      >威力<b>{{ value.power ?? '—' }}</b></span
+    >
+    <span class="seer-skill-stat"
+      >怒气<b>{{ value.rage }}</b></span
+    >
+  </span>
+  <span v-else class="skill-facts" :class="{ 'large-icon': largeIcon }">
     <span v-if="largeIcon" class="badge"><ElementIcon :element="skill.element" :size="52" aria-hidden="true" /></span>
     <strong>{{ skillName(move) }}</strong>
     <span class="skill-tags">
@@ -80,7 +96,7 @@ const category = computed(() =>
 <style scoped>
 .skill-facts {
   display: grid;
-  gap: 0.2rem;
+  gap: 0.2rem 0.5rem;
   text-align: left;
 }
 .skill-tags,

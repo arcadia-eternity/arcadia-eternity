@@ -11,8 +11,9 @@ import HealthRageBar from './HealthRageBar.vue'
 import PetIcon from '../PetIcon.vue'
 import Mark from './Mark.vue'
 import Tooltip from './Tooltip.vue'
+import BattlePetStats from './BattlePetStats.vue'
 import ModifiedValue from './ModifiedValue.vue'
-import type { PlayerMessage, SkillMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
+import type { PlayerMessage, SkillMessage } from '@arcadia-eternity/const'
 import ElementIcon from './ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
@@ -36,13 +37,11 @@ const activePet = computed(() => {
 const shields = computed(() =>
   shieldLayers(activePet.value?.marks ?? [], id => gameDataStore.getMark(id)?.presentation?.shieldColor),
 )
+const emit = defineEmits<{ stats: [side: 'left' | 'right'] }>()
 const statsOpen = ref(false)
-watch(
-  () => props.player.activePet,
-  () => {
-    statsOpen.value = false
-  },
-)
+watch([() => props.player.activePet, () => props.portrait], () => {
+  statsOpen.value = false
+})
 
 const hidden = inject(hiddenBattleMarks, undefined)
 const statusMarks = computed(() => {
@@ -87,21 +86,6 @@ const rageModifierInfo = computed(() => {
   }
 })
 
-const formatPercentage = (value: number) => `${value}%`
-
-// 获取属性名称的i18n翻译
-const getStatName = (statKey: string): string => {
-  return i18next.t(`stats.${statKey}`, { ns: 'webui' }) || statKey
-}
-
-// 获取属性的 modifier 信息
-const getStatModifierInfo = (statKey: string) => {
-  const pet = activePet.value
-  if (!pet?.modifierState) return undefined
-
-  return getNumericAttributeModifier(pet.modifierState, statKey)
-}
-
 // 计算属性相性效果（用于精灵图标背景色）
 const typeEffectivenessConfig = computed(() => {
   const pet = activePet.value
@@ -140,58 +124,6 @@ const typeEffectivenessConfig = computed(() => {
     return getCurrentSkillEffectiveness(virtualSkill, currentActivePet, gameDataStore.elementMultipliers)
   }
 })
-
-// 格式化精灵属性信息（用于显示是否有 modifier）
-const petStatsInfo = computed(() => {
-  const pet = activePet.value
-  if (!pet) return null
-
-  // 检查是否为己方精灵（有stats数据）
-  if (!pet.stats) {
-    return { hasStats: false, message: i18next.t('stats.unknown', { ns: 'webui' }) || '属性未知' }
-  }
-
-  const stats = pet.stats
-  const statEntries: Array<{ key: string; name: string; value: number; modifierInfo?: AttributeModifierInfo<number> }> =
-    []
-
-  // 主要战斗属性
-  const mainStats = ['atk', 'def', 'spa', 'spd', 'spe']
-  mainStats.forEach(statKey => {
-    const value = stats[statKey as keyof typeof stats]
-    const name = getStatName(statKey)
-    if (typeof value === 'number' && name) {
-      statEntries.push({
-        key: statKey,
-        name,
-        value: Math.floor(value),
-        modifierInfo: getStatModifierInfo(statKey),
-      })
-    }
-  })
-
-  // 其他属性
-  const otherStats = ['accuracy', 'evasion', 'critRate']
-  otherStats.forEach(statKey => {
-    const value = stats[statKey as keyof typeof stats]
-    const name = getStatName(statKey)
-    if (typeof value === 'number' && name) {
-      const displayValue =
-        statKey === 'critRate' || statKey === 'accuracy' || statKey === 'evasion'
-          ? Math.floor(value)
-          : Math.floor(value)
-
-      statEntries.push({
-        key: statKey,
-        name,
-        value: displayValue,
-        modifierInfo: getStatModifierInfo(statKey),
-      })
-    }
-  })
-
-  return { hasStats: true, statEntries }
-})
 </script>
 
 <template>
@@ -218,6 +150,9 @@ const petStatsInfo = computed(() => {
       />
       <Tooltip
         v-model:show="statsOpen"
+        :disabled="portrait"
+        instant
+        content-class="pet-tip pet-stats-tip"
         portal
         :position="side === 'right' ? 'left' : 'right'"
         class="battle-status__portrait-anchor"
@@ -228,7 +163,8 @@ const petStatsInfo = computed(() => {
             class="battle-status__portrait"
             :aria-label="`${activePet.name} ${i18next.t('stats.title', { ns: 'webui' })}`"
             :aria-expanded="statsOpen"
-            @click="statsOpen = !statsOpen"
+            :aria-haspopup="portrait ? 'dialog' : undefined"
+            @click="portrait ? emit('stats', side) : (statsOpen = !statsOpen)"
           >
             <span class="battle-status__tint" :class="typeEffectivenessConfig.bgColor"></span>
             <PetIcon
@@ -242,28 +178,7 @@ const petStatsInfo = computed(() => {
             <slot name="portrait-badge" :pet="activePet" />
           </button>
         </template>
-        <div class="text-sm">
-          <div class="font-semibold mb-2">{{ activePet!.name }} {{ i18next.t('stats.title', { ns: 'webui' }) }}</div>
-          <div v-if="petStatsInfo?.hasStats" class="space-y-1">
-            <div v-for="stat in petStatsInfo.statEntries" :key="stat.key" class="flex justify-between items-center">
-              <span>{{ stat.name }}:</span>
-              <ModifiedValue
-                :value="stat.value"
-                :format="
-                  stat.key === 'critRate' || stat.key === 'accuracy' || stat.key === 'evasion'
-                    ? formatPercentage
-                    : undefined
-                "
-                :attribute-info="stat.modifierInfo"
-                size="sm"
-                inline
-              />
-            </div>
-          </div>
-          <div v-else class="text-gray-400">
-            {{ petStatsInfo?.message }}
-          </div>
-        </div>
+        <BattlePetStats :pet="activePet" :side="side" />
       </Tooltip>
 
       <div class="battle-status__name">{{ activePet.name }}</div>
@@ -370,9 +285,7 @@ const petStatsInfo = computed(() => {
   white-space: nowrap;
   color: #52e5f9;
   text-align: center;
-  font:
-    12px/19.6px system-ui,
-    sans-serif;
+  font: 12px/19.6px var(--battle-title);
 }
 .battle-status--right .battle-status__name {
   left: auto;
@@ -387,9 +300,7 @@ const petStatsInfo = computed(() => {
   align-items: center;
   height: 15px;
   color: #9de8f9;
-  font:
-    italic 800 11px/1 system-ui,
-    sans-serif;
+  font: 11px/1 var(--battle-number);
   text-shadow:
     0 1px 2px #10182c,
     0 0 4px #10182c;

@@ -66,6 +66,12 @@ export function battleUiUrl(role: string, allowDefault = true, environment = med
   const fallback = allowDefault && baseUi.value[tag]
   return active ?? (fallback ? officialAssetUrl(fallback.source) : '')
 }
+// The battle view ships vector symbols for the base pack; only fetch custom replacements.
+export function battleUiOverride(role: string) {
+  const source = battleUiUrl(role, false)
+  const base = baseUi.value['battle-ui:' + role]
+  return base && source === officialAssetUrl(base.source) ? '' : source
+}
 const fallback = shallowRef<MediaEnvironment>({ scope: 'client', resources: [], hashes: new Map() })
 const packCatalog = shallowRef<MediaCatalog | null>(null)
 let releaseFallback: (() => void) | undefined

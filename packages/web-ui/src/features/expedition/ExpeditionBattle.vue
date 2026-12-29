@@ -149,11 +149,12 @@ const bossSegments = computed(() => {
 })
 const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
-const tabs = computed(() => [
-  ...(stock.value?.present && capsuleChoices.some(i => stock.value?.count(i.key))
-    ? ([{ id: 'capture', label: '捕捉', icon: 'capsule' }] as const)
-    : []),
-])
+const tabs = computed(() => {
+  if (!stock.value?.present || !capsuleChoices.some(i => stock.value?.count(i.key))) return []
+  const disabled =
+    failed.value || !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)
+  return [{ id: 'capture', label: '捕捉', icon: 'capsule', disabled }] as const
+})
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
 }
@@ -354,8 +355,13 @@ onBeforeUnmount(() => {
         </Teleport>
       </div>
     </template>
-    <template #commands="{ tab, actions, submit, close }">
-      <ItemTray :key="tab" :items="items(actions)" @use="submitThrow($event, actions, submit, close)" />
+    <template #commands="{ tab, actions, submit, close, portrait }">
+      <ItemTray
+        :key="tab"
+        :portrait="portrait"
+        :items="items(actions)"
+        @use="submitThrow($event, actions, submit, close)"
+      />
     </template>
     <template #result><Outcome /></template>
   </BattlePage>

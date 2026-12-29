@@ -390,9 +390,7 @@ const meters = computed(() =>
   top: -1px;
   width: 22px;
   color: #76e20c;
-  font:
-    italic 900 13px/1.2 system-ui,
-    sans-serif;
+  font: 13px/1.2 var(--battle-number);
   text-align: center;
   text-shadow: 0 1px 2px #111827;
 }

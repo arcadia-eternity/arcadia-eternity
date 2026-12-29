@@ -14,6 +14,8 @@ import { useBattleViewStore } from '@/stores/battleView'
 import { useGameDataStore } from '@/stores/gameData'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { mergeAppearance, resolveSkillVfxUrl, resolveSpeciesSpriteAsset } from '@/utils/resourceResolver'
+import capsuleFrames from '@/assets/battle/capsule.json'
+import capsuleUrl from '@/assets/battle/capsule.webp'
 import gsap from 'gsap'
 import mitt from 'mitt'
 import { ActionState } from 'seer2-pet-animator/core'
@@ -119,6 +121,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     showMissMessage,
     showAbsorbMessage,
     showDamageMessage,
+    playImpact,
     showHealMessage,
     showUseSkillMessage,
     playImageSkill,
@@ -131,14 +134,9 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     prepareFeedbackArtwork,
   } = useBattleAnimations(
     battleViewRef as Ref<HTMLElement | null>,
-    store,
-    currentPlayer,
-    opponentPlayer,
-    battleViewScale,
     backgroundContainerRef as Ref<HTMLElement | null>,
     () => animationController?.gsapManager,
     effectiveMotion,
-    battleCameraRef as Ref<HTMLElement | null>,
     feedbackRef,
   )
   const { playSkillSound, playPetSound, playVictorySound, prepareVictorySound } = useSound()
@@ -193,11 +191,90 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     }).finished
   }
 
+  // UI_FightPresent is a 24 fps foreground clip. The model and its cry enter on
+  // frame 45; frame 78 removes the clip and releases the battle queue.
+  const capsule = new Image()
+  capsule.src = capsuleUrl
+  const capsuleDuration = (capsuleFrames.length - 1) / 24
+  async function playLeftPresent(
+    slot: Sprite | null,
+    prepare: () => Promise<Sprite>,
+    cry: () => void,
+    signal?: AbortSignal,
+  ) {
+    const reveal = (sprite: Sprite) => {
+      gsapSet(sprite.$el, { x: 0, opacity: 1 })
+      cry()
+    }
+    if (effectiveMotion.value === 'reduced') {
+      const sprite = await prepare()
+      if (!battleDisposed && !signal?.aborted) reveal(sprite)
+      return
+    }
+
+    await capsule.decode()
+    if (battleDisposed || signal?.aborted || !animationController) return
+    const parent = slot?.$el.parentElement
+    const canvas = document.createElement('canvas')
+    canvas.width = 542
+    canvas.height = 462
+    canvas.className = 'battle-capsule'
+    // A replacement unmounts its old double-sprite; keep the outgoing slot's transform.
+    if (parent?.classList.contains('double-sprite')) canvas.style.transform = getComputedStyle(parent).transform
+    const ctx = canvas.getContext('2d')!
+    let frame = -1
+    let sprite: Sprite | undefined
+    const present = () => {
+      if (frame < 44 || !sprite || signal?.aborted || battleDisposed) return
+      reveal(sprite)
+      sprite = undefined
+    }
+    const cursor = { index: 0 }
+    const draw = () => {
+      const index = Math.floor(cursor.index)
+      if (frame === index) return
+      frame = index
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      // The reference shows the contracted burst (atlas frame 57) at reveal.
+      // Keep the shell's flight and the two queue events on their original clock.
+      let artworkFrame = index
+      if (index >= 44) artworkFrame = 56 + Math.round(((index - 44) * (77 - 56)) / (77 - 44))
+      else if (index >= 27) artworkFrame = 27 + Math.round(((index - 27) * (56 - 27)) / (44 - 27))
+      const [x, y, width, height, left, top] = capsuleFrames[artworkFrame]
+      if (width) ctx.drawImage(capsule, x, y, width, height, left, top, width, height)
+      if (sprite) present()
+    }
+    battleViewRef.value!.append(canvas)
+    draw()
+    const { tween, finished } = animationController.gsapManager.createTweenPlayback(cursor, {
+      id: `capsule-${++gsapIdCounter}`,
+      index: capsuleFrames.length - 1,
+      duration: capsuleDuration,
+      ease: 'none',
+      onUpdate: draw,
+    })
+    const cancel = () => tween.kill()
+    signal?.addEventListener('abort', cancel, { once: true })
+    try {
+      await Promise.all([
+        finished,
+        prepare().then(value => {
+          sprite = value
+          present()
+        }),
+      ])
+    } finally {
+      signal?.removeEventListener('abort', cancel)
+      tween.kill()
+      canvas.remove()
+    }
+  }
+
   const switchMovieWaitMs = 350
   const presentTimeoutMs = 5000
   // Covers the message hop to the player and its next 24 fps frame.
   const presentRevealDelayMs = 150
-  // A pet with its own entrance (个性出场) plays it in place; otherwise it slides in from offscreen.
+  // Opponents keep their own entrance movie or slide in.
   async function playPetEntrance(
     sprite: InstanceType<typeof PetSprite>,
     side: 'left' | 'right',
@@ -259,7 +336,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     const battleViewWidth = 1600 // 固定的战斗视图宽度
     const isLeft = side === 'left'
     const offScreenX = isLeft ? -battleViewWidth / 2 - 100 : battleViewWidth / 2 + 100
-    const animationDuration = 1
+    const animationDuration = isLeft ? 0.5 : 1
 
     // 开始动画追踪（仅在非回放模式下）
     let animationId: string | null = null
@@ -273,7 +350,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
           }
           if (ownerId)
             animationId = await waitForAnimationOperation(
-              trackingInterface.startAnimation(toPetId, animationDuration * 1000 * 2, ownerId),
+              trackingInterface.startAnimation(toPetId, isLeft ? Math.ceil(capsuleDuration * 1000) : 2000, ownerId),
               execution.signal,
               3000,
             ) // 切换动画预期时长
@@ -285,37 +362,42 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       assertExecution(execution)
       if (!doubles && battleRenderer.value !== 'image')
         spriteTransition.value = { side, nextPresentation: switchPresentation(petSwitchMessage) }
-      await animatePetTransition(oldPetSprite, offScreenX, 0, animationDuration, 'power2.in')
+      const prepare = async () => {
+        await animatePetTransition(oldPetSprite, offScreenX, 0, animationDuration, 'power2.in')
 
-      await applyAnimationDelta(petSwitchMessage, execution)
-      spriteTransition.value = null
-      await nextTick()
-      assertExecution(execution)
+        await applyAnimationDelta(petSwitchMessage, execution)
+        spriteTransition.value = null
+        await nextTick()
+        assertExecution(execution)
 
-      const newPetSprite = doubles ? fighters.get(toPetId) : petSprites.value[side]
-      if (!newPetSprite || !newPetSprite.$el) {
-        console.warn(`New PetSprite on side ${side} not found after state update for pet ${toPetId}`)
-        return
+        const newPetSprite = doubles ? fighters.get(toPetId) : petSprites.value[side]
+        if (!newPetSprite || !newPetSprite.$el) {
+          throw new Error(`Missing ${side} PetSprite after switching to ${toPetId}`)
+        }
+
+        gsapSet(newPetSprite.$el, { x: offScreenX, opacity: 0 })
+        await waitForAnimationOperation(
+          Promise.all([newPetSprite.ready, newPetSprite.movieReady]),
+          execution.signal,
+          switchMovieWaitMs,
+        ).catch(() => {})
+        assertExecution(execution)
+        newPetSprite.activateLoadedSwf()
+        await nextTick()
+        assertExecution(execution)
+        return newPetSprite
       }
-
-      gsapSet(newPetSprite.$el, { x: offScreenX, opacity: 0 })
-      await waitForAnimationOperation(
-        Promise.all([newPetSprite.ready, newPetSprite.movieReady]),
-        execution.signal,
-        switchMovieWaitMs,
-      ).catch(() => {})
-      assertExecution(execution)
-      newPetSprite.activateLoadedSwf()
-      await nextTick()
-      assertExecution(execution)
-      const newPetInfo = store.getPetById(toPetId)
-      if (newPetInfo) {
-        playPetSound(
-          newPetInfo.speciesID,
-          selectedSkin(newPetInfo.speciesID, newPetInfo.skinId, newPetInfo.originalSpeciesID)?.cry,
-        )
+      const cry = () => {
+        const pet = store.getPetById(toPetId)
+        if (pet) playPetSound(pet.speciesID, selectedSkin(pet.speciesID, pet.skinId, pet.originalSpeciesID)?.cry)
       }
-      await playPetEntrance(newPetSprite, side, offScreenX, execution.signal)
+      if (isLeft) {
+        await playLeftPresent(oldPetSprite, prepare, cry, execution.signal)
+      } else {
+        const sprite = await prepare()
+        cry()
+        await playPetEntrance(sprite, side, offScreenX, execution.signal)
+      }
       assertExecution(execution)
     } finally {
       // 结束动画追踪（仅在非回放模式下）
@@ -493,6 +575,20 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
 
       const reactions = planSkillReactions(messages, missedEntirely)
       const strikes = planSkillStrikes(messages, useSkill.data.skill)
+      // Only direct hits from this cast contribute; poison, recoil and counters have their own events.
+      let firstHit: BattleMessage | undefined
+      let totalDamage = 0
+      for (const msg of messages) {
+        if (
+          msg.type === BattleMessageType.Damage &&
+          msg.data.source === useSkill.data.skill &&
+          msg.data.damageType !== DamageType.Effect &&
+          msg.data.damage > 0
+        ) {
+          firstHit ??= msg
+          totalDamage += msg.data.result?.life ? msg.data.result.hpLoss : msg.data.damage
+        }
+      }
       const startedAt = performance.now()
       for (const msg of messages) {
         const combatEventTypes: BattleMessageType[] = [
@@ -509,6 +605,16 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
               await waitForStrike(delay)
               assertExecution(execution)
             }
+          }
+          if (msg === firstHit && msg.type === BattleMessageType.Damage && !store.isApplied(msg)) {
+            const attacker = store.getPetById(useSkill.data.user)!
+            playImpact(
+              getTargetSide(msg.data.target),
+              totalDamage,
+              attacker.maxHp,
+              msg.data.isCrit,
+              category === Category.Physical,
+            )
           }
           await handleCombatEventMessage(msg as CombatEventMessageWithTarget, reactions, cue)
         } else {
@@ -597,7 +703,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
             damageData.result?.life ? damageData.result.hpLoss : damageData.damage,
             damageData.effectiveness > 1 ? 'up' : damageData.effectiveness < 1 ? 'down' : 'normal',
             damageData.isCrit,
-            cue ? (cue.finisher ? 'finisher' : 'strike') : react ? 'normal' : 'none',
           )
         }
         break
@@ -630,23 +735,33 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   }
 
   async function initialPetEntryAnimation() {
-    const battleViewWidth = 1600 // 固定的战斗视图宽度
-    const sides = [
-      ['left', -battleViewWidth / 2 - 100, leftActiveSpecies.value?.id],
-      ['right', battleViewWidth / 2 + 100, rightActiveSpecies.value?.id],
-    ] as const
-    const sprites = sides.map(([side]) => petSprites.value[side]).filter(sprite => sprite?.$el)
-    for (const sprite of sprites) gsapSet(sprite.$el, { opacity: 0 })
-    if (battleDisposed) return
-    for (const sprite of sprites) sprite.activateLoadedSwf()
+    const starters = currentPlayer.value?.activePets
+      ? media.field.value.map(({ id, side, skin }) => ({
+          sprite: fighters.get(id),
+          side,
+          species: store.getPetById(id)?.speciesID,
+          cry: skin?.cry,
+        }))
+      : (['left', 'right'] as const).map(side => ({
+          sprite: petSprites.value[side],
+          side,
+          species: side === 'left' ? leftActiveSpecies.value?.id : rightActiveSpecies.value?.id,
+          cry: activeAppearance(side)?.cry,
+        }))
+    for (const { sprite } of starters) {
+      if (!sprite?.$el) continue
+      gsapSet(sprite.$el, { opacity: 0 })
+      sprite.activateLoadedSwf()
+    }
     await nextTick()
     if (battleDisposed) return
     await Promise.all(
-      sides.map(([side, offScreenX, species]) => {
-        const sprite = petSprites.value[side]
+      starters.map(({ sprite, side, species, cry }) => {
         if (!sprite?.$el) return
-        playPetSound(species, activeAppearance(side)?.cry)
-        return playPetEntrance(sprite, side, offScreenX)
+        const sound = () => playPetSound(species, cry)
+        if (side === 'left') return playLeftPresent(sprite, async () => sprite, sound)
+        sound()
+        return playPetEntrance(sprite, side, 900)
       }),
     )
   }

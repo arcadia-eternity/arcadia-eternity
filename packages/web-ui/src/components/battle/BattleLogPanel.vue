@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import BattleLogEntry from './BattleLogEntry.vue'
-import BattleFrame from './BattleFrame.vue'
 import BattleGlyph from './BattleGlyph.vue'
 import { BattleMessageType as Message } from '@arcadia-eternity/const'
 import { useBattleLogFormatter } from '@/composition/useBattleLogFormatter'
@@ -68,7 +67,6 @@ watch(
     {{ latest || '等待战斗开始' }}
   </button>
   <section v-else data-testid="battle-log-panel" class="battle-log">
-    <BattleFrame />
     <header class="battle-log__header">
       <span><BattleGlyph name="log" />战斗记录</span>
       <span class="battle-log__count">{{ formattedMessages.length }} 条</span>

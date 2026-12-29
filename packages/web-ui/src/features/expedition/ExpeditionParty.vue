@@ -2,26 +2,22 @@
 import { openingMember, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
-import { gameplayName } from '@/i18n/environment'
 import { useGameDataStore } from '@/stores/gameData'
 import PetIcon from '@/components/PetIcon.vue'
-import { genderLabels } from './labels'
+import GenderIcon from '@/components/GenderIcon.vue'
 import { memberHpLabel } from './memberHp'
 
 defineProps<{ run: Run; selected?: string; disabled?: boolean; eligible?: string[]; compact?: boolean }>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
-function element(species: string) {
-  const id = data.getSpecies(species)?.element
-  return id && gameplayName('element', id, data.getElement(id)?.name)
-}
 </script>
 
 <template>
-  <div class="party-strip" :class="{ compact }" role="group" aria-label="当前队伍">
+  <div class="party-strip seer-scroll" :class="{ compact }" role="group" aria-label="当前队伍">
     <button
       v-for="m in run.team"
       :key="m.id"
+      :class="{ 'seer-avatar': compact, lead: compact && m.id === openingMember(run)?.id }"
       :aria-pressed="selected === m.id"
       :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"
@@ -35,11 +31,9 @@ function element(species: string) {
       />
       <span
         ><b>
-          <Flag v-if="m.id === openingMember(run)?.id" aria-hidden="true" />
-          {{ m.id === openingMember(run)?.id ? '首发 · ' : '' }}{{ m.name }}
-          <span :title="genderLabels[m.gender].name" :aria-label="genderLabels[m.gender].name">{{
-            genderLabels[m.gender].symbol
-          }}</span>
+          <Flag v-if="!compact && m.id === openingMember(run)?.id" aria-hidden="true" />
+          <span v-if="m.id === openingMember(run)?.id" class="lead-tag">首发</span>{{ m.name }}
+          <GenderIcon :gender="m.gender" />
         </b>
         <small>
           <ElementIcon
@@ -48,9 +42,9 @@ function element(species: string) {
             :size="16"
             aria-hidden="true"
           />
-          {{ element(m.species) }}
+          <span>LV.{{ m.level }}</span>
           <WarningFilled v-if="!m.hp" class="fainted" aria-hidden="true" />
-          {{ memberHpLabel(m, data) }}
+          <span>{{ memberHpLabel(m, data) }}</span>
         </small>
         <meter min="0" max="1" :value="m.hp" aria-hidden="true"
       /></span>
@@ -71,14 +65,7 @@ function element(species: string) {
   align-items: center;
   gap: 0.4rem;
   padding: 0.35rem 0.6rem;
-  color: inherit;
-  background: #17324d;
-  border: 1px solid #566f8b;
-  border-radius: 0.5rem;
   text-align: left;
-}
-.party-strip button[aria-pressed='true'] {
-  border-color: #a2d6ff;
 }
 .party-strip meter {
   display: block;
@@ -90,6 +77,10 @@ function element(species: string) {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+}
+.party-strip small {
+  color: #cbfc8d;
+  font-variant-numeric: tabular-nums;
 }
 .party-strip svg {
   width: 1em;
@@ -110,13 +101,39 @@ function element(species: string) {
   justify-content: safe center;
 }
 .compact button {
-  flex: 1 1 0;
+  flex: 1 0 5.15rem;
   min-width: 0;
   max-width: 13rem;
   flex-direction: column;
   justify-content: center;
   padding: 0.4rem 0.1rem;
-  background: linear-gradient(#244d70, #112e49);
+  position: relative;
+  background: var(--seer-sheen), #030e1d;
+  color: var(--seer-light);
+  border: 1px solid #297686;
+  border-radius: 6px;
+}
+.compact .lead {
+  border-color: #82f6ff;
+  box-shadow: inset 0 0 10px #28cdec66;
+}
+.compact .lead-tag {
+  position: absolute;
+  top: 3px;
+  right: -1px;
+  transform: rotate(9deg);
+  font: 14px var(--seer-title);
+  color: #ffdf31;
+  text-shadow:
+    1px 1px 1px #370c00,
+    -1px -1px 1px #370c00;
+  background: #311305d9;
+  padding: 1px 3px;
+}
+.compact .element-icon {
+  position: absolute;
+  top: 3px;
+  left: 3px;
 }
 .compact .party-avatar {
   width: clamp(2rem, 12cqw, 4rem);
@@ -125,30 +142,38 @@ function element(species: string) {
 .compact button > span:last-child {
   width: 94%;
 }
-.compact b,
-.compact small {
+.compact meter {
+  appearance: none;
+  border: 0;
+  background: #102837;
+  height: 5px;
+  margin-top: 4px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.compact meter::-webkit-meter-bar {
+  border: none;
+  background: #102837;
+}
+.compact meter::-webkit-meter-optimum-value {
+  background: linear-gradient(#b9ff57, #57bf00);
+}
+.compact meter::-moz-meter-bar {
+  background: #83e619;
+}
+.party-strip.compact small,
+.compact b {
   justify-content: center;
   flex-wrap: wrap;
   font-size: 0.8rem;
 }
-@container (width < 750px) {
-  .compact:has(button:nth-child(4)) button {
-    position: relative;
+
+@container (width < 390px) {
+  .party-strip.compact small {
+    font-size: 0.72rem;
   }
-  .compact:has(button:nth-child(4)) :is(b, small) {
-    font-size: 0;
-    height: 0;
-    gap: 0;
-  }
-  .compact:has(button:nth-child(4)) small > * {
-    display: none;
-  }
-  .compact:has(button:nth-child(4)) b svg {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 1rem;
-    color: #ffe371;
+  .compact .lead-tag {
+    font-size: 11px;
   }
 }
 </style>

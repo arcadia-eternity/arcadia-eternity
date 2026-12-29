@@ -4,12 +4,17 @@ import { useDiagnosticSection } from '@/services/diagnostics'
 
 import '@/assets/battle-theme.css'
 import '@/assets/battle-portrait.css'
-import BattleCommandDock, { type CommandTab } from '@/components/battle/BattleCommandDock.vue'
+import feedbackSymbols from '@/assets/battle/feedback.svg?raw'
+import PortraitCommandDock from '@/components/battle/PortraitCommandDock.vue'
+import type { CommandTab } from '@/components/battle/commandDock'
+import BattleCommandDock from '@/components/battle/BattleCommandDock.vue'
 import { returnToPreviewSetup } from '@/router/authorPreview'
 import BattleLoading from '@/components/battle/BattleLoading.vue'
 import BattleLogDetail from '@/components/battle/BattleLogDetail.vue'
 import DoublesStatus from '@/components/battle/DoublesStatus.vue'
 import BattleStatus from '@/components/battle/BattleStatus.vue'
+import PortraitSheet from '@/components/battle/PortraitSheet.vue'
+import BattlePetStats from '@/components/battle/BattlePetStats.vue'
 import TrainingPanel from '@/components/battle/TrainingPanel.vue'
 import TeamSelectionPanel from '@/components/battle/TeamSelectionPanel.vue'
 import Mark from '@/components/battle/Mark.vue'
@@ -27,7 +32,7 @@ import { useBattleStage } from '@/composition/battle/useBattleStage'
 import { useBattleTimeline } from '@/composition/battle/useBattleTimeline'
 import { useBattleStartup } from '@/composition/battle/useBattleStartup'
 import { useBattleFinish } from '@/composition/battle/useBattleFinish'
-import { computed, provide, ref, useTemplateRef } from 'vue'
+import { computed, provide, ref, useTemplateRef, watch } from 'vue'
 import i18next from 'i18next'
 import koImage from '@/assets/images/battle-ko.svg'
 import { Z_INDEX_CLASS } from '@/constants/zIndex'
@@ -36,7 +41,7 @@ import { usePrivateRoomStore } from '@/stores/privateRoom'
 import { useBattleViewStore } from '@/stores/battleView'
 import { logMessagesKey } from '@/symbol/battlelog'
 import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/battleTooltip'
-import { Warning } from '@element-plus/icons-vue'
+import BattleGlyph from '@/components/battle/BattleGlyph.vue'
 import { useRoute, useRouter } from 'vue-router'
 
 // Props 定义
@@ -75,6 +80,7 @@ const {
   exitFullscreen,
   toggleFullscreen,
   portrait,
+  size: viewportSize,
   uiScale,
   shellStyle,
   fullscreenSupported,
@@ -152,8 +158,27 @@ const {
   isSpectatorMode,
   selfDisconnected,
 })
+
+// Temporary pages sit over the turn's action panel and survive a change of layout.
+const alternate = ref<string>()
+function selectPanel(id?: string) {
+  if (id === 'skills' || id === 'pets') {
+    panelState.value = id === 'skills' ? PanelState.SKILLS : PanelState.PETS
+    alternate.value = undefined
+  } else alternate.value = id
+}
+watch([panelState, isWaitingForOpponent, replacing, isSpectatorMode], () => {
+  alternate.value = undefined
+})
+watch(
+  () => props.commandTabs,
+  tabs => {
+    if (alternate.value !== 'opponents' && !tabs?.some(tab => tab.id === alternate.value)) alternate.value = undefined
+  },
+)
+
 const hudSegments = computed(() => (portrait.value ? undefined : props.bossSegments))
-provide(battleTooltipPortalKey, { container: battleContainerRef, scale: uiScale })
+provide(battleTooltipPortalKey, { container: battleContainerRef, scale: uiScale, size: viewportSize })
 
 const isTrainingMode = computed(
   () => props.enableDeveloperMode && !props.replayMode && !props.localReportId && !!store.trainingSystem,
@@ -223,16 +248,26 @@ useDiagnosticSection('battle', () => ({
     .join(' '),
   error: !!(loadingError.value || startupError.value || store.errorMessage),
 }))
+const blockDetails = computed(
+  () =>
+    !battlePresentationReady.value ||
+    showBattleEndUI.value ||
+    (showTeamSelectionPanel.value && !isSpectatorMode.value) ||
+    showCustomConfirm.value ||
+    battleViewStore.showLogDetail,
+)
+const statsSide = ref<'left' | 'right'>()
+const statsPet = computed(() => {
+  if (!statsSide.value) return
+  const player = statsSide.value === 'left' ? currentPlayer.value : opponentPlayer.value
+  return player && store.getPetById(player.activePet)
+})
+watch([portrait, blockDetails, () => statsPet.value?.id], ([, blocked, id], [, , previous]) => {
+  if (!portrait.value || blocked || (previous && previous !== id)) statsSide.value = undefined
+})
 provide(
   battleTooltipsDisabledKey,
-  computed(
-    () =>
-      !battlePresentationReady.value ||
-      showBattleEndUI.value ||
-      (showTeamSelectionPanel.value && !isSpectatorMode.value) ||
-      showCustomConfirm.value ||
-      battleViewStore.showLogDetail,
-  ),
+  computed(() => blockDetails.value || !!statsSide.value),
 )
 
 function resetReplayAnimation() {
@@ -313,49 +348,38 @@ const navigateToHome = async () => {
           @finished="loadingFinished = true"
         />
 
-        <!-- 自定义确认对话框（覆盖整个战斗容器） -->
-        <Transition name="fade">
+        <Transition name="drawer">
+          <PortraitSheet v-if="statsSide && statsPet" title="精灵属性" fixed @close="statsSide = undefined">
+            <BattlePetStats :pet="statsPet" :side="statsSide" />
+          </PortraitSheet>
+        </Transition>
+        <Transition name="surrender" @enter="el => el.querySelector('button')!.focus()">
           <div
             v-if="showCustomConfirm"
-            class="absolute inset-0 bg-black/80 flex items-center justify-center"
+            class="surrender-shade"
             :class="Z_INDEX_CLASS.CUSTOM_CONFIRM_DIALOG"
+            @keydown.esc.stop.prevent="handleCustomConfirm(false)"
           >
-            <div
-              class="bg-gradient-to-br from-[#2a2a4a] to-[#1a1a2e] p-8 rounded-2xl shadow-[0_0_30px_rgba(255,165,0,0.4)] text-center max-w-md mx-4"
+            <section
+              class="battle-surrender seer-window seer-window--metal"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="surrender-title"
+              aria-describedby="surrender-message"
             >
-              <!-- 警告图标 -->
-              <div class="mb-6">
-                <el-icon class="text-orange-400 text-6xl" :size="64">
-                  <Warning />
-                </el-icon>
-              </div>
-
-              <!-- 对话框标题 -->
-              <h2 class="text-3xl mb-4 text-white [text-shadow:_0_0_20px_#fff] font-bold">
-                {{ customConfirmTitle }}
-              </h2>
-
-              <!-- 对话框内容 -->
-              <p class="text-gray-300 text-lg leading-relaxed mb-8">
+              <span class="seer-hex seer-hex--frame" aria-hidden="true"></span>
+              <h2 id="surrender-title" class="seer-title">{{ customConfirmTitle }}</h2>
+              <p id="surrender-message" class="seer-inset seer-scan">
+                <BattleGlyph name="flag" aria-hidden="true" />
                 {{ customConfirmMessage }}
               </p>
-
-              <!-- 对话框按钮 -->
-              <div class="flex gap-4 justify-center">
-                <button
-                  @click="handleCustomConfirm(false)"
-                  class="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sky-400 font-bold transition-colors"
-                >
-                  {{ i18next.t('cancel', { ns: 'battle', defaultValue: '取消' }) }}
-                </button>
-                <button
-                  @click="handleCustomConfirm(true)"
-                  class="px-6 py-3 bg-orange-600 hover:bg-orange-500 rounded-lg text-white font-bold transition-colors shadow-[0_0_15px_rgba(255,165,0,0.3)]"
-                >
-                  {{ i18next.t('surrender-confirm-button', { ns: 'battle', defaultValue: '投降' }) }}
-                </button>
-              </div>
-            </div>
+              <button class="seer-btn seer-btn--reflect" @click="handleCustomConfirm(false)">
+                {{ i18next.t('cancel', { ns: 'battle', defaultValue: '取消' }) }}
+              </button>
+              <button class="seer-btn seer-btn--gold" @click="handleCustomConfirm(true)">
+                {{ i18next.t('surrender-confirm-button', { ns: 'battle', defaultValue: '投降' }) }}
+              </button>
+            </section>
           </div>
         </Transition>
 
@@ -377,6 +401,7 @@ const navigateToHome = async () => {
               side="left"
               :portrait="portrait"
               :boss-segments="hudSegments"
+              @stats="statsSide = $event"
             />
             <div class="battle-hud__center">
               <div class="battle-hud__plate">
@@ -393,13 +418,7 @@ const navigateToHome = async () => {
                 </div>
               </div>
               <div v-if="globalMarks.length" class="battle-hud__marks">
-                <Mark
-                  v-for="mark in globalMarks"
-                  :field-label="portrait"
-                  :key="mark.id"
-                  :mark="mark"
-                  :replay="isReplayMode"
-                />
+                <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
             <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right" />
@@ -409,6 +428,7 @@ const navigateToHome = async () => {
               side="right"
               :portrait="portrait"
               :boss-segments="hudSegments"
+              @stats="statsSide = $event"
             >
               <template #portrait-badge="{ pet }">
                 <slot name="opponent-badge" :pet="pet" />
@@ -447,7 +467,7 @@ const navigateToHome = async () => {
                 v-for="pet in rightPlayerPets"
                 :key="pet.id"
                 :pet="pet"
-                :disabled="true"
+                opponent
                 :is-active="opposingIds.includes(pet.id)"
                 position="right"
               />
@@ -586,7 +606,10 @@ const navigateToHome = async () => {
               </div>
             </div>
           </div>
-          <div ref="feedbackRef" class="battle-feedback" />
+          <div ref="feedbackRef" class="battle-feedback">
+            <!-- Static FramePlayer symbols, parsed once during entry rather than at first contact. -->
+            <div aria-hidden="true" style="position: absolute; width: 0; height: 0" v-html="feedbackSymbols" />
+          </div>
         </div>
 
         <!-- Team Selection Panel -->
@@ -622,7 +645,8 @@ const navigateToHome = async () => {
           @exit="goBackFromReplay"
         />
 
-        <BattleCommandDock
+        <component
+          :is="portrait && !isSpectatorMode ? PortraitCommandDock : BattleCommandDock"
           v-if="
             battlePresentationReady &&
             !isReplayMode &&
@@ -639,7 +663,7 @@ const navigateToHome = async () => {
           :acting-pet="actingPet"
           :replacing="replacing"
           :tabs="props.commandTabs"
-          :panel="panelState"
+          :panel="alternate ?? panelState"
           :skills="availableSkills"
           :switch-preview="plan && { name: store.getPetById(plan.pet)?.name ?? '', rage: plan.rage }"
           :pets="currentPlayer?.team || []"
@@ -652,7 +676,7 @@ const navigateToHome = async () => {
           :pet-selectable="isPetSelectable"
           :modifier="getSkillModifierInfo"
           :effectiveness="getTypeEffectiveness"
-          @panel="panelState = $event === 'skills' ? PanelState.SKILLS : PanelState.PETS"
+          @panel="selectPanel"
           @skill="handleSkillClick"
           @pet="handlePetSelect"
           @wait="waitAction && store.sendplayerSelection(waitAction)"
@@ -664,9 +688,16 @@ const navigateToHome = async () => {
           @exit="navigateToHome"
         >
           <template #extra="{ tab, close }">
-            <slot name="commands" :tab="tab" :close="close" :actions="registeredActions" :submit="submitRegistered" />
+            <slot
+              name="commands"
+              :portrait="portrait"
+              :tab="tab"
+              :close="close"
+              :actions="registeredActions"
+              :submit="submitRegistered"
+            />
           </template>
-        </BattleCommandDock>
+        </component>
 
         <Transition name="fade">
           <div
@@ -698,6 +729,57 @@ const navigateToHome = async () => {
 </template>
 
 <style>
+.surrender-shade {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #010815b8;
+}
+.surrender-enter-active,
+.surrender-leave-active {
+  transition: opacity 150ms ease;
+}
+.surrender-enter-from,
+.surrender-leave-to {
+  opacity: 0;
+}
+.battle-surrender {
+  position: relative;
+  width: min(430px, 92%);
+  padding: 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+.battle-surrender :is(h2, p) {
+  grid-column: 1/-1;
+}
+.battle-surrender p {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 15px 12px;
+  font: 16px/1.6 var(--seer-body);
+}
+.battle-surrender svg {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  color: #ffad76;
+}
+.battle-surrender button {
+  min-height: 42px;
+  font-size: 17px;
+  border-radius: 8px;
+}
+.battle-portrait .battle-surrender {
+  padding: 18px;
+  gap: 14px;
+}
+.battle-portrait .battle-surrender p {
+  font-size: 14px;
+}
 /* 过渡动画 */
 .fade-enter-active,
 .fade-leave-active {

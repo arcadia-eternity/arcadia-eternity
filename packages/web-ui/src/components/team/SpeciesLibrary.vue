@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SeerSelect from '@/components/SeerSelect.vue'
 import { computed, ref, watch } from 'vue'
 import { trainingLimits } from '@arcadia-eternity/const'
 import { resolveLearnset } from '@arcadia-eternity/content-sdk/environment-rules'
@@ -101,7 +102,7 @@ const moves = computed(() => {
 })
 </script>
 <template>
-  <section class="library" aria-label="精灵库">
+  <section class="library seer-controls" aria-label="精灵库">
     <header>
       <h2>精灵库</h2>
       <span>{{ results.length }} 只</span>
@@ -114,20 +115,20 @@ const moves = computed(() => {
       aria-label="搜索精灵"
     />
     <div class="filters">
-      <select v-model="pack" aria-label="内容包">
+      <SeerSelect v-model="pack" aria-label="内容包">
         <option value="">全部包</option>
         <option v-for="[id, name] in packages" :key="id" :value="id">{{ name }}</option>
-      </select>
-      <select v-model="element" aria-label="属性">
+      </SeerSelect>
+      <SeerSelect v-model="element" aria-label="属性">
         <option value="">全属性</option>
         <option v-for="item in elements" :key="item" :value="item">{{ gameplayName('element', item, item) }}</option>
-      </select>
-      <select v-model="sort" aria-label="排序">
+      </SeerSelect>
+      <SeerSelect v-model="sort" aria-label="排序">
         <option value="num">编号</option>
         <option value="name">名称</option>
         <option value="total">总和</option>
         <option v-for="stat in statList" :key="stat" :value="stat">{{ statNames[stat] }}</option>
-      </select>
+      </SeerSelect>
     </div>
     <div v-bind="containerProps" class="results">
       <div v-bind="wrapperProps">
@@ -189,7 +190,7 @@ const moves = computed(() => {
   padding: 16px;
   background: var(--el-bg-color);
   border: 1px solid var(--el-border-color-light);
-  border-radius: 12px;
+  border-radius: 7px;
 }
 header,
 .entry,
@@ -203,22 +204,19 @@ header {
 }
 h2,
 h3 {
-  font-size: 16px;
-  font-weight: 650;
+  font: 18px/1.25 var(--seer-title);
+  color: var(--seer-light);
 }
 .filters {
   display: grid;
   grid-template-columns: 1.1fr 1fr 0.88fr;
   gap: 5px;
 }
-select {
+.filters .seer-select {
   min-width: 0;
-  font-size: 12px;
   height: 32px;
-  border: 1px solid var(--el-border-color);
-  border-radius: 5px;
-  padding: 0 3px;
-  background: var(--el-bg-color);
+  padding-inline: 5px 25px;
+  font-size: 12px;
 }
 .results {
   flex: 1;
@@ -235,8 +233,9 @@ select {
   background: var(--el-fill-color-light);
 }
 .entry.active {
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
+  background: var(--seer-sheen), #082332;
+  box-shadow: inset 0 0 0 1px var(--seer-rim);
+  color: var(--seer-light);
 }
 .choose {
   flex: 1;

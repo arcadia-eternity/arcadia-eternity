@@ -65,12 +65,14 @@ async function open() {
         @close="dialog?.close()"
       />
       <template v-else>
-        <header>
-          <button aria-label="关闭图鉴" @click="dialog?.close()"><ArrowLeft />返回</button>
+        <header class="book-head">
+          <button class="seer-btn seer-btn--clear" aria-label="关闭图鉴" @click="dialog?.close()">
+            <ArrowLeft />返回
+          </button>
           <nav aria-label="远征记录">
-            <button :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
-            <button :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
-            <button :aria-pressed="tab === 'chart'" @click="tab = 'chart'">属性克制表</button>
+            <button class="seer-tab" :aria-pressed="tab === 'species'" @click="tab = 'species'">精灵图鉴</button>
+            <button class="seer-tab" :aria-pressed="tab === 'items'" @click="tab = 'items'">道具图鉴</button>
+            <button class="seer-tab" :aria-pressed="tab === 'chart'" @click="tab = 'chart'">属性克制表</button>
           </nav>
         </header>
         <ExpeditionTypeChart v-if="tab === 'chart'" />

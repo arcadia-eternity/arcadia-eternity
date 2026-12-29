@@ -440,7 +440,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="expected || selection" class="personal-environment" aria-label="私人挑战环境">
+  <section v-if="expected || selection" class="personal-environment seer-inset seer-controls" aria-label="私人挑战环境">
     <header v-if="expected || accepted">
       <h3 v-if="expected">私人挑战环境</h3>
       <span v-if="accepted" class="accepted">已接受此版本</span>
@@ -522,6 +522,7 @@ onBeforeUnmount(() => {
         @change="importFile"
       />
       <ElDropdown
+        popper-class="seer-menu"
         v-if="expected && localChoices.length"
         trigger="click"
         :disabled="disabled || busy"
@@ -578,12 +579,8 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .personal-environment {
-  border: 1px solid #dbe2ea;
-  border-radius: 10px;
   padding: 1rem;
-  margin: 1rem 0;
-  color: #334155;
-  background: #fff;
+  color: var(--seer-text);
 }
 .personal-environment header {
   display: flex;
@@ -593,22 +590,22 @@ onBeforeUnmount(() => {
 }
 .personal-environment h3 {
   margin: 0;
-  color: #0f172a;
+  color: var(--seer-cyan);
 }
 .personal-environment p {
   font-size: 0.9rem;
   line-height: 1.6;
 }
 .accepted {
-  color: #047857;
-  background: #ecfdf5;
+  color: var(--seer-green);
+  background: #102d28;
   padding: 0.2rem 0.5rem;
   border-radius: 5px;
   font-size: 0.8rem;
 }
 .selection {
   border-radius: 7px;
-  background: #f8fafc;
+  background: #071e31;
   padding: 0.4rem 0.8rem;
   margin: 0.8rem 0;
 }
@@ -621,7 +618,7 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 .selection span {
-  color: #64748b;
+  color: var(--seer-sub);
 }
 .actions {
   display: flex;
@@ -643,10 +640,10 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 .hint {
-  color: #64748b;
+  color: var(--seer-sub);
 }
 .error {
-  color: #b91c1c;
+  color: var(--seer-red);
 }
 code {
   overflow-wrap: anywhere;

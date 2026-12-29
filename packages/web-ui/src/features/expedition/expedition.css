@@ -59,45 +59,28 @@
   align-items: center;
   gap: 12px;
 }
-:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) :is(button, select) {
+:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude)
+  :is(button, select):not(:where(.seer-btn, .seer-tab, .seer-ticket, .seer-glass, .seer-select)) {
   cursor: pointer;
-  border: 1px solid #8ea7be;
-  border-radius: 9px;
-  background: linear-gradient(#25445d, #0d1b2c);
-  color: #f1f9ff;
   font: inherit;
-  font-weight: 700;
   min-height: 44px;
   padding: 9px 18px;
-  transition:
-    background-color 0.15s,
-    border-color 0.15s;
 }
-.voyage
-  :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude)
-  button:is(:hover:not(:disabled), [aria-pressed='true']) {
-  background: linear-gradient(#15637c, #0b3e55);
-  border-color: var(--battle-cyan);
-  color: var(--battle-cyan);
+:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) select:not(:where(.seer-select)) {
+  color: #f1f9ff;
+  background: #0d1b2c;
+  border: 1px solid #8ea7be;
+  border-radius: 9px;
 }
-:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button:disabled {
+.voyage-home button,
+.voyage-center button,
+.camp-exit {
+  font-family: var(--battle-title);
+  font-synthesis: none;
+}
+:is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button:disabled:not(:where(.seer-ticket)) {
   opacity: 0.55;
   cursor: default;
-}
-.voyage :is(.voyage-home, .voyage-center, .exp-screen, .exp-interlude) button.go {
-  background: linear-gradient(#ffeb83, #ffa530);
-  border: 2px solid #fff2a8;
-  color: #38200c;
-  box-shadow: 0 6px 12px #0a142955;
-  padding: 10px 38px;
-  font-size: 1.22em;
-  border-radius: 28px;
-}
-.voyage .go:hover {
-  filter: brightness(1.1);
-}
-.voyage .go small {
-  margin-left: 12px;
 }
 .voyage-center {
   padding: 24px;
@@ -218,7 +201,7 @@
     overflow: auto;
     grid-template-rows: auto minmax(310px, 1fr) auto;
   }
-  .exp-screen button {
+  .exp-screen button:not(:where(.seer-btn, .seer-tab, .seer-ticket, .seer-glass)) {
     padding: 6px 10px;
   }
   .exp-screen :is(header, footer) {

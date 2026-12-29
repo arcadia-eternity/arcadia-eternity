@@ -17,7 +17,7 @@ const evolutions = computed(() => {
 const news = computed(() => {
   const { report, unlock } = props.run
   const name = props.content.world!.name
-  const rows: { text: string; icons: Icon[] }[] = []
+  const rows: { text: string; icons: Icon[]; income?: boolean }[] = []
   const add = (text: string, ...icons: Icon[]) => rows.push({ text, icons })
   if (unlock) add('解锁 ' + hiddenSkillName(props.content, unlock.family, unlock.skill))
   for (const earned of props.run.otherUnlocks ?? [])
@@ -46,11 +46,11 @@ const news = computed(() => {
   if (report.income) {
     const sources = report.relics ?? []
     const labels = sources.map(key => rewardName(key).split(' · ')[0]).join('、')
-    add(
-      (labels ? labels + ' · ' : '') + '赛尔豆 +' + report.income,
-      ...sources.map(key => rewardIcon(key)),
-      rewardIcon('coins'),
-    )
+    rows.push({
+      text: (labels ? labels + ' · ' : '') + '赛尔豆 +' + report.income,
+      icons: sources.map(key => rewardIcon(key)),
+      income: true,
+    })
   }
   for (const g of report.growth)
     add(name(g.species) + ' Lv.' + g.level + (g.experienceGain ? ' · 经验 +' + g.experienceGain : ''))
@@ -65,10 +65,10 @@ const news = computed(() => {
       <strong>{{ content.world!.name(from) }} 进化为 {{ content.world!.name(species) }}</strong>
     </li>
   </ul>
-  <ul v-if="news.length" class="news" :class="{ compact: omitMoves }" tabindex="0" aria-label="战后收获">
-    <li v-for="({ text, icons }, i) in news" :key="i">
+  <ul v-if="news.length" class="news seer-scroll" :class="{ compact: omitMoves }" tabindex="0" aria-label="战后收获">
+    <li v-for="({ text, icons, income }, i) in news" :key="i">
       <ItemIcon v-for="(icon, j) in icons" :key="j" :icon="icon" />
-      <span>{{ text }}</span>
+      <i v-if="income" class="seer-bean" aria-hidden="true"></i><span>{{ text }}</span>
     </li>
   </ul>
 </template>
@@ -107,7 +107,6 @@ const news = computed(() => {
   max-width: 100%;
   gap: 1em;
   overflow-x: auto;
-  scrollbar-width: thin;
   padding-bottom: 2px;
   color: var(--battle-cyan);
   font-size: 0.92em;

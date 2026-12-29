@@ -23,7 +23,7 @@ const enableTotalTimeLimit = computed({
     <ElCheckbox v-model="enableTurnTimeLimit">启用每回合时间限制</ElCheckbox>
   </div>
   <div v-if="enableTurnTimeLimit" class="mb-3 flex items-center">
-    <label class="flex items-center gap-2 text-sm text-gray-600">
+    <label class="flex flex-wrap items-center gap-2 text-sm">
       每回合时间限制 (秒):
       <ElInputNumber
         aria-label="每回合时间限制"
@@ -41,7 +41,7 @@ const enableTotalTimeLimit = computed({
     <ElCheckbox v-model="enableTotalTimeLimit">启用总思考时间限制</ElCheckbox>
   </div>
   <div v-if="enableTotalTimeLimit" class="mb-3 flex items-center">
-    <label class="flex items-center gap-2 text-sm text-gray-600">
+    <label class="flex flex-wrap items-center gap-2 text-sm">
       总思考时间限制 (秒):
       <ElInputNumber
         aria-label="总思考时间限制"
@@ -63,7 +63,7 @@ const enableTotalTimeLimit = computed({
     >
   </div>
   <div class="mb-3 flex items-center">
-    <label class="flex items-center gap-2 text-sm text-gray-600">
+    <label class="flex flex-wrap items-center gap-2 text-sm">
       最大动画时长 (毫秒):
       <ElInputNumber
         aria-label="最大动画时长"

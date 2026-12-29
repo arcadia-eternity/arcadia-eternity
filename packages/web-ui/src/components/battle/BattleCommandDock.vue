@@ -1,18 +1,5 @@
-<script lang="ts">
-export interface CommandTab {
-  id: string
-  label: string
-  icon: InstanceType<typeof BattleGlyph>['$props']['name']
-}
-</script>
 <script setup lang="ts">
-import {
-  type skillId,
-  type petId,
-  type SkillMessage,
-  type PetMessage,
-  type AttributeModifierInfo,
-} from '@arcadia-eternity/const'
+import { useCommandDock, type CommandProps, type CommandEvents } from './commandDock'
 import BattleSkinToggle from './BattleSkinToggle.vue'
 import BattleTeamStrip from './BattleTeamStrip.vue'
 import BattleGlyph from './BattleGlyph.vue'
@@ -22,144 +9,96 @@ import BattleLogPanel from './BattleLogPanel.vue'
 import { useBattleViewStore } from '@/stores/battleView'
 import GameSettings from './GameSettings.vue'
 import i18next from 'i18next'
-import { computed, ref, watch } from 'vue'
-const props = defineProps<{
-  portrait?: boolean
-  hideSkins?: boolean
-  opponents?: PetMessage[]
-  allyAlive?: number
-  enemyAlive?: number
-  allyActive?: string[]
-  enemyActive?: string[]
-  actingPet?: PetMessage
-  replacing?: boolean
-  fullscreen?: boolean
-  fullscreenSupported?: boolean
-  tabs?: readonly CommandTab[]
-  panel: 'skills' | 'pets'
-  switchPreview?: { name: string; rage?: number }
-  skills: SkillMessage[]
-  pets: PetMessage[]
-  waiting: boolean
-  spectator: boolean
-  training: boolean
-  canWait: boolean
-  canSurrender: boolean
-  skillAvailable: (id: skillId) => boolean
-  petSelectable: (id: petId) => boolean
-  modifier: (skill: SkillMessage, attribute: string) => AttributeModifierInfo<number> | undefined
-  effectiveness: (skill: SkillMessage) => number
-}>()
-const emit = defineEmits<{
-  panel: [value: 'skills' | 'pets']
-  skill: [id: string]
-  pet: [id: string]
-  wait: []
-  surrender: []
-  training: []
-  fullscreen: []
-  exit: []
-}>()
-const opponentsOpen = ref(false)
-watch(
-  () => [props.portrait, props.panel, props.waiting],
-  () => {
-    opponentsOpen.value = false
-  },
+import { computed } from 'vue'
+const props = defineProps<CommandProps>()
+const emit = defineEmits<CommandEvents>()
+const capture = computed(() => props.tabs?.find(tab => tab.id === 'capture'))
+const extraTabs = computed(() => props.tabs?.filter(tab => tab.id !== 'capture'))
+const classic = computed(
+  () => !props.portrait && !props.spectator && !extraTabs.value?.length && props.skills.length <= 5,
 )
-const extra = ref<string>()
-const visiblePreview = computed(() =>
-  !opponentsOpen.value && !extra.value && props.panel === 'skills' ? props.switchPreview : undefined,
-)
+const { disabled, locked, canSwitch } = useCommandDock(props)
+const opponentsOpen = computed(() => props.panel === 'opponents')
+const extra = computed(() => props.tabs?.find(tab => tab.id === props.panel))
+const visiblePreview = computed(() => (props.panel === 'skills' ? props.switchPreview : undefined))
 const actorLabel = computed(() => {
   if (props.spectator || !props.actingPet || visiblePreview.value) return ''
   return `${props.replacing ? '补位' : '行动'} · ${props.actingPet.name}`
 })
 function close() {
-  opponentsOpen.value = false
-  extra.value = undefined
+  emit('panel')
 }
-function showOpponents() {
-  extra.value = undefined
-  opponentsOpen.value = true
-}
-function showExtra(tab: string) {
-  opponentsOpen.value = false
-  extra.value = tab
-}
-function select(panel: 'skills' | 'pets') {
-  close()
-  emit('panel', panel)
-}
-watch(
-  () => [props.waiting, props.spectator, props.tabs],
-  () => {
-    if (props.waiting || props.spectator || !props.tabs?.some(tab => tab.id === extra.value)) close()
-  },
-)
 const view = useBattleViewStore()
 </script>
 <template>
   <section
     class="battle-dock"
     :class="{
-      'battle-dock--five-skills': !spectator && !opponentsOpen && !extra && panel === 'skills' && skills.length === 5,
+      'battle-dock--classic': classic,
+      'battle-dock--five-skills': !spectator && panel === 'skills' && skills.length === 5,
     }"
     data-testid="battle-command-dock"
   >
     <div class="battle-dock__toolbar">
       <div class="battle-dock__tabs" v-if="!spectator">
-        <button
-          class="battle-control"
-          :aria-pressed="!extra && !opponentsOpen && panel === 'skills'"
-          :disabled="replacing"
-          @click="select('skills')"
-        >
-          <BattleGlyph v-if="!portrait" name="fight" />{{ i18next.t('fight', { ns: 'battle' }) }}
+        <button class="battle-control" :aria-pressed="panel === 'pets'" @click="emit('panel', 'pets')">
+          精灵
+          <BattleTeamStrip v-if="portrait" :team="pets" :alive="allyAlive" :active="allyActive" />
         </button>
         <button
-          :aria-label="i18next.t('switch', { ns: 'battle' })"
-          class="battle-control"
-          :aria-pressed="!extra && !opponentsOpen && panel === 'pets'"
-          @click="select('pets')"
+          class="battle-control dock-capture"
+          :aria-pressed="panel === 'capture'"
+          :disabled="!capture || capture.disabled || disabled('capture')"
+          @click="emit('panel', 'capture')"
         >
-          <BattleGlyph v-if="!portrait" name="switch" />{{ i18next.t('switch', { ns: 'battle' }) }}
-          <BattleTeamStrip v-if="portrait" :team="pets" :alive="allyAlive" :active="allyActive" />
+          捕捉
         </button>
         <button
           v-if="portrait && opponents"
           aria-label="对方精灵"
           class="battle-control"
           :aria-pressed="opponentsOpen"
-          @click="showOpponents"
+          @click="emit('panel', 'opponents')"
         >
           对方精灵<BattleTeamStrip :team="opponents" :alive="enemyAlive" :active="enemyActive" />
         </button>
         <button
-          v-for="tab in tabs"
+          v-for="tab in extraTabs"
           :key="tab.id"
-          :class="{ 'dock-capture': tab.icon === 'capsule' }"
           class="battle-control"
-          :aria-pressed="extra === tab.id"
-          :disabled="waiting"
-          @click="showExtra(tab.id)"
+          :aria-pressed="panel === tab.id"
+          :disabled="tab.disabled || disabled(tab.id)"
+          @click="emit('panel', tab.id)"
         >
           <BattleGlyph :name="tab.icon" />{{ tab.label }}
         </button>
-        <span v-if="visiblePreview" class="battle-dock__waiting" role="status">
+        <span v-if="opponentsOpen" class="battle-dock__waiting" role="status">对方精灵</span>
+        <span v-else-if="visiblePreview" class="battle-dock__waiting" role="status">
           {{ visiblePreview.name }} ·
           {{ visiblePreview.rage === undefined ? '怒气待结算' : `预计 ${visiblePreview.rage} 怒气` }}
         </span>
         <span v-else-if="!portrait && actorLabel" class="battle-dock__waiting battle-actor" role="status">
           {{ actorLabel }}
         </span>
-        <span v-else-if="waiting || !portrait" class="battle-dock__waiting" role="status">{{
+        <span v-else-if="waiting || (!portrait && !classic)" class="battle-dock__waiting" role="status">{{
           waiting ? '已提交 · 等待对手' : '选择下一步行动'
         }}</span>
       </div>
       <span v-else-if="waiting || !portrait" class="battle-dock__waiting">观战模式</span>
       <div class="battle-dock__tools">
         <button
+          v-if="!spectator"
+          class="battle-control battle-control--icon dock-fight"
+          :title="i18next.t('fight', { ns: 'battle' })"
+          :aria-label="i18next.t('fight', { ns: 'battle' })"
+          :aria-pressed="panel === 'skills'"
+          :disabled="disabled('skills')"
+          @click="emit('panel', 'skills')"
+        >
+          <BattleGlyph name="fight" />
+        </button>
+        <button
+          v-else-if="portrait"
           class="battle-control battle-control--icon dock-log"
           title="战斗日志"
           aria-label="战斗日志"
@@ -169,8 +108,8 @@ const view = useBattleViewStore()
         >
           <BattleGlyph name="log" />
         </button>
-        <BattleSkinToggle v-if="!hideSkins && !portrait" />
-        <GameSettings><BattleSkinToggle v-if="portrait && !hideSkins" /></GameSettings>
+        <BattleSkinToggle v-if="!hideSkins && !portrait && !classic" />
+        <GameSettings><BattleSkinToggle v-if="(portrait || classic) && !hideSkins" /></GameSettings>
         <button
           v-if="training"
           class="battle-control battle-control--icon dock-training"
@@ -196,17 +135,13 @@ const view = useBattleViewStore()
       <span v-if="portrait && actorLabel" class="battle-actor" role="status">{{ actorLabel }}</span>
     </div>
     <div class="battle-dock__commands">
-      <slot v-if="extra && !spectator" name="extra" :tab="extra" :close="close" />
-      <div v-show="!extra && !opponentsOpen && panel === 'skills' && !spectator" class="battle-dock__skills">
+      <slot v-if="extra && !spectator" name="extra" :tab="extra.id" :close="close" />
+      <div v-show="panel === 'skills' && !spectator" class="battle-dock__skills">
         <SkillButton
           v-for="skill in skills"
           :key="skill.id"
           :skill="skill"
-          :disabled="
-            waiting ||
-            !skillAvailable(skill.id) ||
-            (switchPreview?.rage !== undefined && skill.rage > switchPreview.rage)
-          "
+          :disabled="locked(skill)"
           :power-modifier-info="modifier(skill, 'power')"
           :accuracy-modifier-info="modifier(skill, 'accuracy')"
           :rage-modifier-info="modifier(skill, 'rage')"
@@ -214,15 +149,16 @@ const view = useBattleViewStore()
           @click="$emit('skill', skill.id)"
         />
       </div>
-      <div v-show="!extra && (opponentsOpen || panel === 'pets') && !spectator" class="battle-dock__pets">
+      <div v-show="(opponentsOpen || panel === 'pets') && !spectator" class="battle-dock__pets">
         <PetButton
           v-for="pet in opponentsOpen ? opponents : pets"
           :key="pet.id"
           :pet="pet"
           position="bottom"
-          :is-active="(portrait || !!actingPet) && !!(opponentsOpen ? enemyActive : allyActive)?.includes(pet.id)"
+          :opponent="opponentsOpen"
+          :is-active="(opponentsOpen ? enemyActive : allyActive)?.includes(pet.id)"
           :compact="portrait"
-          :disabled="opponentsOpen || !petSelectable(pet.id) || waiting"
+          :disabled="!canSwitch(panel, pet.id)"
           @click="$emit('pet', pet.id)"
         />
       </div>

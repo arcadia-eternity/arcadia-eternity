@@ -7,7 +7,7 @@ const points = computed(() => ('cleared' in props.run ? score(props.run) : null)
 const stats = computed(() => props.run.statistics)
 </script>
 <template>
-  <section class="report">
+  <section class="report seer-scroll">
     <div v-if="points" class="points">
       <strong>{{ points.total }} 分</strong> 行程 {{ points.route }} / 70 · 通关 {{ points.clear }} / 20 · 存活
       {{ points.survivors }} / 10
@@ -22,7 +22,7 @@ const stats = computed(() => props.run.statistics)
       {{ stats.spent ?? 0 }} 赛尔豆
     </p>
     <p v-if="stats?.lostTo">败北时对手 · {{ content.world!.name(stats.lostTo) }}</p>
-    <table v-if="fighters(run).length">
+    <table class="seer-scan" v-if="fighters(run).length">
       <thead>
         <tr>
           <th>精灵</th>
@@ -60,7 +60,7 @@ const stats = computed(() => props.run.statistics)
   font-size: 0.88em;
 }
 .points strong {
-  font-size: 1.7em;
+  font: 1.7em var(--seer-number);
   color: #ffe27b;
 }
 .report small {
@@ -78,7 +78,8 @@ td {
   border-bottom: 1px solid #ffffff20;
 }
 th {
-  color: #8ad9ec;
+  color: var(--seer-cyan);
+  font: 1.06em var(--seer-title);
 }
 :is(td, th):first-child {
   text-align: left;

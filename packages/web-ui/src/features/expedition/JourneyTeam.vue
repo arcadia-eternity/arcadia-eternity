@@ -59,9 +59,7 @@ const options = computed(() =>
 )
 const hint = computed(() => props.content.companions.hint(member.value))
 const item = props.content.rewards.item
-const inactive = computed(() =>
-  [...new Set(Object.values(member.value.gems).flat())].filter(s => !member.value.skills.includes(s)),
-)
+const gemMoves = computed(() => [...new Set(Object.values(member.value.gems).flat())])
 const sorting = ref(false)
 const picked = ref<{ index: number; move: string }>()
 function selectMember(id: string) {
@@ -114,24 +112,10 @@ function equip(move: string, old: string) {
       />
     </template>
     <nav aria-label="精灵资料">
-      <button :aria-pressed="!items" @click="items = false">能力</button>
-      <button :aria-pressed="items" @click="showItems">宝石与遗物</button>
+      <button class="seer-tab" :aria-pressed="!items" @click="items = false">能力</button>
+      <button class="seer-tab" :aria-pressed="items" @click="showItems">宝石与遗物</button>
     </nav>
     <template v-if="!items">
-      <p v-if="hint">{{ hint }}</p>
-      <section v-if="trials.length" aria-label="隐藏技能学习方式">
-        <h4>隐藏技能</h4>
-        <details v-for="trial in trials" :key="trial.skill">
-          <summary>
-            <strong>{{ skillName(trial.skill) }}</strong><small v-if="trial.forms && content.world">
-              · {{ trial.forms.map(content.world.name).join('、') }}专属</small
-            >
-            · {{ trial.hint }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
-          </summary>
-          <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
-        </details>
-      </section>
-      <HiddenLearning v-else :content="content" :profile="current.profile" :species="member.species" />
       <table>
         <thead>
           <tr>
@@ -162,14 +146,21 @@ function equip(move: string, old: string) {
           </tr>
         </tbody>
       </table>
-      <h4>
+      <p v-if="hint">{{ hint }}</p>
+      <h4 class="moves-head">
         技能
         <small
           >普通 {{ occupied.normal }}/{{ occupied.normalMax }} · 必杀 {{ occupied.climax }}/{{
             occupied.climaxMax
           }}</small
         >
-        <button v-if="occupied.normal > 1" type="button" :aria-pressed="sorting" @click="toggleSorting">
+        <button
+          class="seer-tab seer-tab--gold"
+          v-if="occupied.normal > 1"
+          type="button"
+          :aria-pressed="sorting"
+          @click="toggleSorting"
+        >
           {{ sorting ? '完成' : '调整顺序' }}
         </button>
         <small v-if="sorting">{{ picked ? '选择要互换的技能' : '选择两个技能互换位置' }}</small>
@@ -183,31 +174,51 @@ function equip(move: string, old: string) {
         @pick="swap"
       />
       <BagMoves v-else :key="member.id" :content="content" :member="member" :options="options" @equip="equip" />
+      <section v-if="trials.length" aria-label="隐藏技能学习方式">
+        <h4 class="seer-section-title">隐藏技能</h4>
+        <details v-for="trial in trials" :key="trial.skill">
+          <summary>
+            <strong>{{ skillName(trial.skill) }}</strong><small v-if="trial.forms && content.world">
+              · {{ trial.forms.map(content.world.name).join('、') }}专属</small
+            >
+            · {{ trial.hint }}<span v-if="trial.acquisition">；或{{ trial.acquisition }}</span>
+          </summary>
+          <ExpeditionSkill :content="content" :member="member" :move="trial.skill" />
+        </details>
+      </section>
+      <HiddenLearning v-else :content="content" :profile="current.profile" :species="member.species" />
     </template>
     <template v-else>
-      <p v-if="!inactive.length && !Object.keys(member.partnerGems ?? {}).length && !Object.keys(run.relics).length">
-        暂无宝石与遗物
-      </p>
-      <p v-for="s in inactive" :key="s">
-        未装备 · {{ skillName(s) }} ·
-        {{
-          skillUpgrades(member, s)
-            .map(key => item(key).title)
-            .join('、')
-        }}
-      </p>
-      <template v-if="member.partnerGems">
-        <h4>精灵宝石</h4>
-        <div class="traits">
-          <span v-for="(count, key) in member.partnerGems" :key="key">
-            <ItemIcon :icon="rewardIcon('partner.' + key)" />
-            <strong>{{ item('partner.' + key).title }} × {{ count }}</strong>
-            {{ item('partner.' + key).partnerGem?.describe(member, count) }}
-          </span>
+      <div class="gems">
+        <BagSlots :content="content" :member="member" constellation />
+        <div class="gem-notes">
+          <h4 class="seer-section-title">招式宝石</h4>
+          <p v-if="!gemMoves.length">获得招式宝石后，强化对应的技能。</p>
+          <section v-for="move in gemMoves" :key="move">
+            <strong>{{ skillName(move) }}</strong>
+            <small v-if="!member.skills.includes(move)">未装备</small>
+            <div v-for="id in skillUpgrades(member, move)" :key="id" class="gem">
+              <span class="seer-socket charged"><ItemIcon :icon="rewardIcon(id, item(id).gem?.family)" /></span>
+              <div>
+                <b>{{ item(id).title }}</b>
+                <p>{{ item(id).detail }}</p>
+              </div>
+            </div>
+          </section>
+          <h4 class="seer-section-title">精灵宝石</h4>
+          <p v-if="!Object.keys(member.partnerGems ?? {}).length">暂无精灵宝石</p>
+          <div v-for="(count, key) in member.partnerGems" :key="key" class="gem">
+            <span class="seer-socket charged"><ItemIcon :icon="rewardIcon('partner.' + key)" /></span>
+            <div>
+              <b>{{ item('partner.' + key).title }} × {{ count }}</b>
+              <p>{{ item('partner.' + key).partnerGem?.describe(member, count) }}</p>
+            </div>
+          </div>
         </div>
-      </template>
-      <section v-if="Object.keys(run.relics).length" class="team-relics" aria-label="队伍遗物">
-        <h4>队伍遗物</h4>
+      </div>
+      <section class="team-relics" aria-label="队伍遗物">
+        <h4 class="seer-section-title">队伍遗物</h4>
+        <p v-if="!Object.keys(run.relics).length">暂无队伍遗物</p>
         <div class="traits">
           <span v-for="(count, key) in run.relics" :key="key">
             <ItemIcon :icon="rewardIcon(key)" />
@@ -221,62 +232,124 @@ function equip(move: string, old: string) {
 <style scoped>
 nav {
   display: flex;
-  gap: 0.6rem;
+  justify-content: center;
+  gap: 0.7em;
+  margin-bottom: 0.6em;
 }
-.team-relics {
-  grid-column: 1 / -1;
-  max-height: 8rem;
-  overflow: auto;
-  margin-top: 4px;
-  padding: 6px 10px;
-  border-top: 1px solid #426079;
+nav .seer-tab {
+  min-width: 8em;
+  min-height: 36px;
 }
-.team-relics h4 {
-  margin: 0;
-}
-.traits,
 h4 {
+  margin: 0.85em 0 0.55em;
+}
+.moves-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.5em;
   flex-wrap: wrap;
+  color: var(--seer-light);
+  font: 1.16em var(--seer-title);
 }
-h4 {
-  margin: 1em 0 0.5em;
-  font-size: 1.12em;
+.moves-head small {
+  font: 0.74em var(--seer-body);
 }
-.traits {
-  margin: 8px 0;
-  gap: 6px 26px;
+.moves-head button {
+  margin-left: auto;
+}
+details {
+  padding-block: 0.24em;
+}
+summary {
+  cursor: pointer;
+  color: var(--seer-sub);
+  font-size: 0.92em;
+}
+summary::marker {
+  color: var(--seer-light);
+}
+summary strong {
+  color: #ffdf6b;
+}
+details[open] > .skill-facts {
+  margin: 0.5rem 1em;
 }
 table {
   width: 100%;
+  line-height: 1.85;
   text-align: center;
-  background: #071626b8;
-  border-radius: 10px;
-  line-height: 2;
-  margin-top: 0.8rem;
+  font-size: 0.95em;
+  border-block: 1px solid #158b9b;
+}
+th {
+  padding-block: 4px;
+  color: var(--seer-light);
+  font: 1em var(--seer-title);
+}
+th,
+td {
+  border-bottom: 1px solid #1c394a;
+}
+tbody tr:first-child td {
+  font: 1.12em var(--seer-number);
 }
 .boost {
-  color: #70efac;
+  color: #b1ff5e;
 }
 .penalty {
-  color: #ff9292;
+  color: #ff8886;
 }
-thead,
 tbody tr:last-child {
   color: #9eedff;
 }
-tr th:first-child {
-  width: 4.6em;
-}
 p {
-  color: #c1d6e7;
-  margin-top: 0.6em;
+  color: var(--seer-sub);
+}
+.gems {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1em;
+}
+.gem-notes {
+  align-self: center;
+}
+.gem-notes > p,
+.team-relics > p {
+  text-align: center;
+}
+.gem-notes small {
+  color: #ff9878;
+  margin-left: 0.5em;
+}
+.gem {
+  display: flex;
+  gap: 0.9em;
+  align-items: center;
+  margin: 0.8em 0.4em;
+}
+.gem b {
+  color: var(--seer-gold);
+}
+.gem p {
+  font-size: 0.9em;
+}
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7em 1.5em;
+}
+.traits > span {
+  display: flex;
+  gap: 0.4em;
+  align-items: center;
 }
 @media (width < 730px) {
   table {
-    font-size: clamp(0.75rem, 3.6vw, 1rem);
+    font-size: clamp(11px, 3.35vw, 15px);
+  }
+  nav .seer-tab {
+    min-width: 0;
+    flex: 1;
   }
 }
 </style>

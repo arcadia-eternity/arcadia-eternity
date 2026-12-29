@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SeerSelect from '@/components/SeerSelect.vue'
+import SeerDigits from '@/components/SeerDigits.vue'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
 import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
@@ -57,6 +59,29 @@ const chosen = ref(guide.value[0].family)
 const form = ref(guide.value[0].forms[0])
 const active = computed(() => byFamily.value.get(chosen.value)!)
 const entry = computed(() => props.profile.collection[chosen.value])
+const species = computed(() => props.content.index.getSpecies(form.value))
+// Use one scale across all forms so their outlines are comparable.
+const speciesPeak = computed(() =>
+  Math.max(...props.content.index.species.map(s => Math.max(...Object.values(s.baseStats)))),
+)
+const axes = [
+  ['hp', 0, -48],
+  ['atk', 41.57, -24],
+  ['def', 41.57, 24],
+  ['spe', 0, 48],
+  ['spd', -41.57, 24],
+  ['spa', -41.57, -24],
+] as const
+const hexagon = axes.map(([, x, y]) => [x, y]).join(' ')
+const readings = computed(() => {
+  const values = entry.value ? entry.value.best : species.value.baseStats
+  const scale = entry.value ? 31 : speciesPeak.value
+  return axes.map(([key, x, y]) => {
+    const value = values[key]
+    const ratio = value / scale
+    return { key, value, x: x * ratio, y: y * ratio, labelX: Math.sign(x) * 69, labelY: x ? y : Math.sign(y) * 62 }
+  })
+})
 const parentGate = ref('')
 const returnButton = ref<HTMLButtonElement>()
 const missingList = ref<HTMLElement>()
@@ -66,7 +91,6 @@ const hiddenMoves = computed(() =>
     move => form.value === active.value.forms[0] || !move.forms || move.forms.includes(form.value),
   ),
 )
-const species = computed(() => props.content.index.getSpecies(form.value))
 const family = computed(() => props.content.family(chosen.value))
 const nextDiscount = computed(() => family.value.discounts[entry.value?.discounts ?? 0])
 const learned = computed(() =>
@@ -148,24 +172,29 @@ onBeforeUnmount(() => observer?.disconnect())
     <div class="book-index">
       <div class="book-filters">
         <label
-          ><Search /><input v-model="query" type="search" placeholder="名称或编号" aria-label="搜索精灵形态"
+          ><Search /><input
+            class="seer-input"
+            v-model="query"
+            type="search"
+            placeholder="名称或编号"
+            aria-label="搜索精灵形态"
         /></label>
-        <select v-model="filter" aria-label="收集状态">
+        <SeerSelect v-model="filter" aria-label="收集状态">
           <option value="all">全部</option>
           <option value="owned">已获得</option>
           <option value="missing">未获得</option>
           <option value="gate">终章首领</option>
-        </select>
-        <select v-model="element" aria-label="属性">
+        </SeerSelect>
+        <SeerSelect v-model="element" aria-label="属性">
           <option value="">全部属性</option>
           <option v-for="type in elements" :key="type" :value="type">
             {{ gameplayName('element', type, data.getElement(type)?.name) }}
           </option>
-        </select>
-        <select v-model="fee" aria-label="费用">
+        </SeerSelect>
+        <SeerSelect v-model="fee" aria-label="费用">
           <option value="">全部费用</option>
           <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
-        </select>
+        </SeerSelect>
       </div>
       <div class="book-count">
         <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
@@ -173,107 +202,173 @@ onBeforeUnmount(() => observer?.disconnect())
       </div>
       <div v-if="!matches.length" class="book-empty">
         <p>未找到精灵</p>
-        <button @click="clear">重置筛选</button>
+        <button class="seer-btn" @click="clear">重置筛选</button>
       </div>
-      <div v-else ref="roster" role="group" aria-label="精灵家族" class="book-grid">
+      <div v-else ref="roster" role="group" aria-label="精灵家族" class="book-grid seer-scroll">
         <button
           v-for="row in matches"
           :key="row.family"
           v-icon
+          class="seer-avatar"
           :data-family="row.family"
           :aria-pressed="chosen === row.family"
           :aria-label="world.name(row.id) + '，' + row.price + ' 费' + (row.owned ? '，已获得' : '，未获得')"
           @click="openFamily(row.family, row.id)"
         >
-          <PetIcon
-            v-if="!observer || visible.has(row.family)"
-            aria-hidden="true"
-            :species="data.getSpecies(row.id)"
-            :id="data.getSpecies(row.id)?.num"
-          />
-          <b class="book-cost">{{ row.price }}</b><Check v-if="row.owned" class="book-owned" /><Lock v-else />
+          <div class="seer-avatar-frame">
+            <PetIcon
+              v-if="!observer || visible.has(row.family)"
+              aria-hidden="true"
+              :species="data.getSpecies(row.id)"
+              :id="data.getSpecies(row.id)?.num"
+            />
+            <b class="book-cost">{{ row.price }}</b><Check v-if="row.owned" class="book-owned" /><Lock v-else />
+          </div>
+          <small>{{ String(content.index.getSpecies(row.id).num).padStart(4, '0') }}</small>
           <span>{{ world.name(row.id) }}</span>
         </button>
       </div>
     </div>
-    <button v-if="matches.length" class="book-toggle" :aria-expanded="!collapsed" @click="collapsed = !collapsed">
+    <button
+      v-if="matches.length"
+      class="book-toggle seer-tab"
+      :aria-expanded="!collapsed"
+      @click="collapsed = !collapsed"
+    >
       {{ world.name(form) }} · {{ cost(chosen) }} 费　{{ collapsed ? '展开详情 ▴' : '收起详情 ▾' }}
     </button>
-    <article v-if="matches.length" ref="sheet" class="book-sheet">
-      <button v-if="parentGate" ref="returnButton" @click="back">
-        返回{{ world.name(content.family(parentGate).starter) }}条件
-      </button>
-      <div class="book-portrait">
-        <PartnerArt :species="form" />
-        <div>
-          <small>№ {{ species.num }} · {{ entry ? '已获得' : '未获得' }}</small>
-          <h2><ElementIcon :element="species.element" aria-hidden="true" />{{ world.name(form) }}</h2>
-          <p v-if="entry?.origin">首次获得 · {{ entry.origin }}</p>
-          <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
-        </div>
-      </div>
-      <div v-if="active.forms.length > 1" class="book-forms" role="group" aria-label="家族形态">
-        <button v-for="id in active.forms" :key="id" :aria-pressed="form === id" @click="form = id">
-          {{ world.name(id) }}
+    <article v-if="matches.length" class="book-sheet seer-window seer-scan">
+      <div ref="sheet" class="book-scroll seer-scroll">
+        <button v-if="parentGate" class="seer-btn seer-btn--clear" ref="returnButton" @click="back">
+          返回{{ world.name(content.family(parentGate).starter) }}条件
         </button>
-      </div>
-      <p>
-        出发费用 <strong>{{ cost(chosen) }} 费</strong
-        ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
-        <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
-      </p>
-      <section v-if="active.gate">
-        <h3>
-          终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
-        </h3>
-        <p>{{ active.gate.ready ? '已满足招募条件' : '尚缺以下家族' }}</p>
-        <div v-if="active.gate.missing.length" ref="missingList" class="book-forms" role="group" aria-label="缺失家族">
-          <button v-for="id in active.gate.missing" :key="id" :data-missing="id" @click="follow(id)">
-            {{ world.name(content.family(id).starter) }}
+
+        <div class="book-dossier">
+          <div class="seer-display book-case">
+            <h2>
+              <small class="book-number"
+                ><SeerDigits tone="cyan" :value="String(species.num).padStart(4, '0')"
+              /></small>
+              <span><ElementIcon :element="species.element" aria-hidden="true" />{{ world.name(form) }}</span>
+            </h2>
+            <div class="book-stage seer-pedestal">
+              <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
+              <PartnerArt :species="form" />
+            </div>
+            <div v-if="entry" class="book-tally">
+              <span
+                >捕捉 <b>{{ entry.captured }}</b></span
+              ><span
+                >孵化 <b>{{ entry.hatched }}</b></span
+              ><span
+                >糖果 <b>{{ entry.candy }}</b></span
+              >
+            </div>
+          </div>
+          <div class="seer-display book-facts">
+            <h3>{{ entry ? '最佳个体值' : '种族值' }}</h3>
+            <svg
+              class="book-iv"
+              viewBox="-95 -73 190 146"
+              role="img"
+              :aria-label="readings.map(r => stats[r.key] + r.value).join('，')"
+            >
+              <g class="iv-grid">
+                <polygon v-for="n in 4" :key="n" :points="hexagon" :transform="'scale(' + n / 4 + ')'" />
+                <line v-for="[key, x, y] in axes" :key="key" :x2="x" :y2="y" />
+              </g>
+              <polygon class="iv-shape" :points="readings.map(r => [r.x, r.y]).join(' ')" />
+              <circle v-for="r in readings" :key="r.key" :cx="r.x" :cy="r.y" r="2.7" />
+              <g v-for="r in readings" :key="r.key" :transform="'translate(' + r.labelX + ' ' + r.labelY + ')'">
+                <text :y="r.labelX ? -2 : 5" :x="r.labelX ? 0 : -16">{{ stats[r.key] }}</text>
+                <text class="iv-value" :y="r.labelX ? 15 : 5" :x="r.labelX ? 0 : 20">{{ r.value }}</text>
+              </g>
+            </svg>
+            <h3>获取途径</h3>
+            <ul v-if="active.sources.length">
+              <li v-for="source in active.sources" :key="source">{{ source }}</li>
+            </ul>
+            <p v-else>暂无获取途径</p>
+            <p v-if="entry?.origin"><strong>首次获得</strong> {{ entry.origin }}</p>
+          </div>
+        </div>
+        <div v-if="active.forms.length > 1" class="book-forms" role="group" aria-label="家族形态">
+          <button
+            class="seer-geo"
+            :class="{ 'seer-geo--gold': form === id }"
+            v-for="id in active.forms"
+            :key="id"
+            :aria-pressed="form === id"
+            @click="form = id"
+          >
+            {{ world.name(id) }}
           </button>
         </div>
-      </section>
-      <template v-if="profile.discoveries?.some(n => n.species === form)">
-        <h3>阿卡迪亚异闻</h3>
-        <p v-for="note in profile.discoveries.filter(n => n.species === form)" :key="note.source">{{ note.source }}</p>
-      </template>
-      <h3>获取途径</h3>
-      <p>{{ active.sources.join('　/　') || '暂无获取途径' }}</p>
-      <template v-if="entry"
-        ><h3>最佳个体值</h3>
-        <dl class="book-values">
-          <div v-for="(value, key) in entry.best" :key="key">
-            <dt>{{ stats[key] }}</dt>
-            <dd>{{ value }}</dd>
+        <p>
+          出发费用 <strong>{{ cost(chosen) }} 费</strong
+          ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
+          <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
+        </p>
+        <section v-if="active.gate">
+          <h3 class="seer-section-title">
+            终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
+          </h3>
+          <p>{{ active.gate.ready ? '已满足招募条件' : '尚缺以下家族' }}</p>
+          <div
+            v-if="active.gate.missing.length"
+            ref="missingList"
+            class="book-forms"
+            role="group"
+            aria-label="缺失家族"
+          >
+            <button
+              class="seer-btn seer-btn--clear"
+              v-for="id in active.gate.missing"
+              :key="id"
+              :data-missing="id"
+              @click="follow(id)"
+            >
+              {{ world.name(content.family(id).starter) }}
+            </button>
           </div>
-        </dl>
-      </template>
-      <h3>升级技能</h3>
-      <p v-if="!learned.length">暂无升级技能</p>
-      <div class="book-moves">
-        <template v-for="move in learned" :key="move.skill_id + ':' + move.level">
-          <button :aria-expanded="inspected === move.skill_id" @click="inspect(move.skill_id)">
-            <small>Lv.{{ move.level }}</small
-            >{{ skillName(move.skill_id) }}
-          </button>
-          <div v-if="inspected === move.skill_id" class="book-move-detail">
-            <ExpeditionSkill :content="content" :move="move.skill_id" />
-          </div>
+        </section>
+        <template v-if="profile.discoveries?.some(n => n.species === form)">
+          <h3 class="seer-section-title">阿卡迪亚异闻</h3>
+          <p v-for="note in profile.discoveries.filter(n => n.species === form)" :key="note.source">
+            {{ note.source }}
+          </p>
         </template>
+        <h3 class="seer-section-title">升级技能</h3>
+        <p v-if="!learned.length">暂无升级技能</p>
+        <div class="book-moves">
+          <template v-for="move in learned" :key="move.skill_id + ':' + move.level">
+            <button class="seer-skill" :aria-expanded="inspected === move.skill_id" @click="inspect(move.skill_id)">
+              <ExpeditionSkill compact :level="move.level" :content="content" :move="move.skill_id" />
+            </button>
+            <div v-if="inspected === move.skill_id" class="book-move-detail seer-tooltip">
+              <ExpeditionSkill :content="content" :move="move.skill_id" />
+            </div>
+          </template>
+        </div>
+        <h3 class="seer-section-title">隐藏技能</h3>
+        <p v-if="!hiddenMoves.length">暂无隐藏技能</p>
+        <div class="book-moves book-hidden">
+          <template v-for="move in hiddenMoves" :key="move.id"
+            ><div>
+              <button class="seer-skill" :aria-expanded="inspected === move.id" @click="inspect(move.id)">
+                <ExpeditionSkill compact :content="content" :move="move.id" />
+              </button>
+              <small v-if="move.forms">{{ move.forms.map(world.name).join('、') }}专属</small
+              ><small v-if="move.unlocked">已解锁</small>
+              <p v-if="move.hint">{{ move.hint }}</p>
+              <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
+            </div>
+            <div v-if="inspected === move.id" class="book-move-detail seer-tooltip">
+              <ExpeditionSkill :content="content" :move="move.id" />
+            </div>
+          </template>
+        </div>
       </div>
-      <h3>隐藏技能</h3>
-      <p v-if="!hiddenMoves.length">暂无隐藏技能</p>
-      <ul>
-        <li v-for="move in hiddenMoves" :key="move.id">
-          <button :aria-expanded="inspected === move.id" @click="inspect(move.id)">
-            {{ skillName(move.id) }}<small v-if="move.forms">{{ move.forms.map(world.name).join('、') }}专属</small
-            ><small v-if="move.unlocked">已解锁</small>
-          </button>
-          <ExpeditionSkill v-if="inspected === move.id" :content="content" :move="move.id" />
-          <p v-if="move.hint">{{ move.hint }}</p>
-          <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
-        </li>
-      </ul>
     </article>
   </div>
 </template>
