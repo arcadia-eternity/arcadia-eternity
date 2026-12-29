@@ -1,3 +1,4 @@
+import pLimit from 'p-limit'
 import { archiveUrl, distribution, mediaRoute } from './mediaDistribution'
 import { ResourceUnavailableError } from './resourceTransport'
 import { equippedSkin, showSkins, skinsForCatalog } from './skins'
@@ -129,6 +130,13 @@ export async function preloadMedia(
   save?.(0, items.length, 0)
   if (!items.length || signal.aborted) return 0
   const batch = startMediaPreload(label, items.length, signal, save)
+  const initial = background ? (distribution.workers ?? (items.length > 32 ? 1 : 3)) : priority === 'deferred' ? 2 : 3
+  const adaptive =
+    priority === 'background' && (background || save) && !distribution.workers && !items.some(item => item.archive)
+  const workers = adaptive ? (save ? 16 : 8) : initial
+  const pool = adaptive ? pLimit(initial) : undefined
+  let successes = 0
+  let generation = 0
   let pending = items.map((_, index) => index)
   // Storage is shared across origins. Only an explicit retry should probe a full backend again.
   const blocked = new Set<number>()
@@ -149,6 +157,8 @@ export async function preloadMedia(
       const { url, kind, limit, label, archive } = items[index]!
       await batch.run(index, label ?? `资源 ${index + 1}`, () => {
         if (typeConflicts.has(url)) throw new Error('同一资源地址声明了不同的媒体类型')
+        // Only the owner of an actual download contributes feedback, never a cache hit or a shared reader.
+        let started: number | undefined
         const options = {
           environment,
           signal,
@@ -159,6 +169,12 @@ export async function preloadMedia(
           verifySaved,
           storageBudget: background ? storageBudget : undefined,
           priority: urgent ? requested : priority,
+          onDownload:
+            pool && !urgent
+              ? () => {
+                  started = generation
+                }
+              : undefined,
         }
         const sweep = !!save || (background && !urgent)
         const host = sweep && pausedOrigins && mediaOrigin(url, environment)
@@ -173,10 +189,21 @@ export async function preloadMedia(
         return load.then(
           result => {
             if (host && result !== 'cached') failures.delete(host)
+            // Add one slot per successful window, up to the batch's ceiling.
+            if (pool && started === generation && pool.concurrency < workers && ++successes >= pool.concurrency) {
+              successes = 0
+              pool.concurrency++
+            }
             return result
           },
           error => {
             if (storageBudget.full && error === storageBudget.full) blocked.add(index)
+            if (pool && started === generation && !signal.aborted && error instanceof ResourceUnavailableError) {
+              // Several requests from the same window may fail together. Cut just once.
+              generation++
+              successes = 0
+              pool.concurrency = Math.max(1, Math.floor(pool.concurrency / 2))
+            }
             // Only transport outages should suppress unrelated files on the same host.
             if (host && error instanceof ResourceUnavailableError) {
               unavailable = true
@@ -201,27 +228,28 @@ export async function preloadMedia(
         () => promoted.delete(task),
       )
     }
+    async function takeNext() {
+      if (signal.aborted || next >= pending.length) return
+      // Check priority and idle time after admission. Promoted items do not wait.
+      await waitForMediaPriority(priority, signal)
+      if (waitForIdle) await waitForIdle()
+      if (signal.aborted || next >= pending.length) return
+      const index = pending[next++]!
+      const url = items[index]!.url
+      if (waiting && !waiting.delete(url)) return
+      if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) {
+        if (!batch.hasFailed(index)) skipped.push(index)
+      } else await processItem(index)
+    }
     async function worker() {
+      // Queue at most one job per worker, even for catalogs with thousands of entries.
       while (!signal.aborted && next < pending.length) {
-        // A higher-priority batch takes the network between items. Promoted items do not wait.
-        await waitForMediaPriority(priority, signal)
-        if (waitForIdle) await waitForIdle()
-        if (signal.aborted || next >= pending.length) break
-        const index = pending[next++]!
-        const url = items[index]!.url
-        if (waiting && !waiting.delete(url)) continue
-        if (pausedOrigins?.size && pausedOrigins.has(mediaOrigin(url, environment) ?? '')) {
-          if (!batch.hasFailed(index)) skipped.push(index)
-        } else await processItem(index)
+        if (pool) await pool(takeNext)
+        else await takeNext()
       }
     }
     if (waiting) environment.promote = promote
     try {
-      const workers = background
-        ? (distribution.workers ?? (pending.length > 32 ? 1 : 3))
-        : priority === 'deferred'
-          ? 2
-          : 3
       await Promise.all(Array.from({ length: Math.min(pending.length, workers) }, worker))
       await Promise.all(promoted)
     } finally {

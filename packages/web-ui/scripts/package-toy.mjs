@@ -16,9 +16,11 @@ for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })
     !/\.(html|css|js|json|wasm|woff2?|png|svg|webp|jpg|mp3|ogg|bin|md|txt)$/.test(key)
   )
     throw Error('Unsupported Toy file: ' + key)
+  if (key.startsWith('media/') && !/^media\/(?:index\.json|[a-f0-9]{64}\.bin)$/.test(key))
+    throw Error('Unsupported Toy media: ' + key)
   const bytes = await readFile(file)
   const digest =
-    /^(?:pack-assets|official-content|bundled-packs)\/([a-f0-9]{64})\.bin$/.exec(key)?.[1] ??
+    /^(?:pack-assets|official-content|bundled-packs|media)\/([a-f0-9]{64})\.bin$/.exec(key)?.[1] ??
     /^expedition\/assets\/([a-f0-9]{64})\//.exec(key)?.[1]
   if (digest && digest !== createHash('sha256').update(bytes).digest('hex'))
     throw Error('Invalid content-addressed Toy asset: ' + key)

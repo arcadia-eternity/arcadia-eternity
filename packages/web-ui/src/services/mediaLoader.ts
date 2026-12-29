@@ -295,6 +295,7 @@ type MediaReadOptions = {
   verifySaved?: boolean
   storageBudget?: { full?: DOMException }
   priority?: MediaPriority
+  onDownload?: () => void
 }
 
 // Movies are cosmetic: sprites and skills fall back to images while they load.
@@ -456,7 +457,14 @@ export async function warmMedia(
 
 async function acquireMediaBytes(
   url: string,
-  { environment = mediaEnvironment(), signal, kind, maxBytes = RESOURCE_MAX_BYTES, priority }: MediaReadOptions,
+  {
+    environment = mediaEnvironment(),
+    signal,
+    kind,
+    maxBytes = RESOURCE_MAX_BYTES,
+    priority,
+    onDownload,
+  }: MediaReadOptions,
   mode: 'foreground' | 'background' | 'local' | 'storage',
 ): Promise<MediaContent> {
   signal?.throwIfAborted()
@@ -525,6 +533,7 @@ async function acquireMediaBytes(
     }
     readSignal.throwIfAborted()
     const cache = lease ? 'no-store' : 'default'
+    if (!bytes && !lease && !localOnly && /^https?:/i.test(url)) onDownload?.()
     bytes ??= await readVerifiedSource(url, { ...options, cache }, digest, localOnly)
     readSignal.throwIfAborted()
     assertLive()
@@ -541,7 +550,7 @@ async function acquireMediaBytes(
     const retryMirror = digest && flight.source.url !== url
     const retryLocal = flight.source.localOnly && !localOnly
     if ((retryLimit || retryMirror || retryLocal) && !signal?.aborted && (!live || !lease || lease()))
-      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority }, mode)
+      return acquireMediaBytes(url, { environment, signal, maxBytes, kind, priority, onDownload }, mode)
     throw error
   }
   signal?.throwIfAborted()
