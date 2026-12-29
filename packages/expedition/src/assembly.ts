@@ -1,3 +1,4 @@
+import { challengePolicies } from './standard/challengePolicies'
 import { thunderDuel, thunderExtension } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
@@ -88,7 +89,7 @@ const layers = [
 export const expeditionExtension: HostCatalogExtension = {
   revision: 'expedition.gems.7',
   actions: captureExtension.actions,
-  policies: { ...bossPolicies, ...trainerPolicies, [thunderDuel]: thunderPolicy },
+  policies: { ...bossPolicies, ...trainerPolicies, ...challengePolicies, [thunderDuel]: thunderPolicy },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
     layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),

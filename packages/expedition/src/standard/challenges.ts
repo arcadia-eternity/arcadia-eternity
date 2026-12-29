@@ -1,3 +1,4 @@
+import { competitive, purgatoryTrial } from './challengePolicies'
 import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { activePair, findPair } from '../run/pairs'
@@ -442,6 +443,7 @@ const sinWarnings: Record<string, string> = {
 }
 const purgatory: RoadEvent = {
   id: 'purgatory-invitation',
+  battle: (_, stage) => (stage.challenge ? purgatoryTrial : undefined),
   timing: 'legend',
   group: 'challenge',
   contracts: true,
@@ -511,6 +513,7 @@ const purgatory: RoadEvent = {
 // guardian from the scripted four-member gate on the Joseph route.
 const keeper: RoadEvent = {
   id: 'tree-keeper',
+  battle: () => competitive,
   timing: 'legend',
   group: 'challenge',
   once: 'tree-keeper',

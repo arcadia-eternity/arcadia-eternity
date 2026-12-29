@@ -12,7 +12,10 @@ export function encounterRules(
 ): EncounterRules & { policy: string } {
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const { encounter } = run.phase
-  if (encounter.loaners || encounter.lineup || encounter.ally) return { policy: 'offensive' }
+  if (encounter.loaners || encounter.lineup || encounter.ally) {
+    const match = content?.events.find(event => event.id === run.visit?.id)?.friendly
+    return { policy: match?.policy ?? 'offensive' }
+  }
   const booking = reservation(run)
   const stageRules = booking?.arrived
     ? content?.events.find(e => e.id === booking.id)?.battle?.(encounter, booking.stage)

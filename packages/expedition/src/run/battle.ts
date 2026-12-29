@@ -11,6 +11,7 @@ import {
   challengeTeam,
 } from '../world/contracts'
 import { escortOpening, objectiveOpening } from '../world/objectives'
+import { selectLoadout } from '../world/slots'
 import { encounterRules } from '../standard/encounters'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
@@ -140,7 +141,14 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
   const enemies = encounter.enemies
   const rivalLead = rules.lead
-  const rivals = enemies.map(fighter)
+  const rivals = enemies.map((enemy, slot) => {
+    const rival = fighter(enemy)
+    if (rules.loadout && content) {
+      const skills = rules.loadout(enemy, slot, content.index)
+      rival.skills = selectLoadout(content.index, [...skills, ...enemy.skills])
+    }
+    return rival
+  })
   if (rivalLead?.fighter && content) {
     const spec = rivalLead.fighter(content.index.getSpecies(enemies[0].species).baseStats.hp)
     for (const skill of spec.skills ?? []) content.index.getSkill(skill)

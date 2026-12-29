@@ -69,12 +69,15 @@ export interface RoadEvent {
   milestone?: (run: Run, profile: Journey['profile']) => boolean
   // The match replaces neither the scheduled opponent nor the expedition party.
   friendly?: {
+    policy?: string
     seenKey?: string
     choice: string
     lineup?: EventOption['lineup'] | ((run: Run) => EventOption['lineup'])
     build: (content: ExpeditionContent, run: Run) => Encounter
     onVictory?: (content: ExpeditionContent, current: Journey) => Journey
   }
+  /** Two participants chosen by the player, facing this fixed roster. */
+  doublesRoster?: readonly [string, string]
   // A fixed duo fights without reserves. Defeat returns to this road stop.
   pairChallenge?: {
     chapter: number

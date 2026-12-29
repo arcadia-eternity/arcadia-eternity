@@ -1,3 +1,4 @@
+import { kaiserDuel, formation, twins, competitive } from './challengePolicies'
 import { observeThunderRescue, thunderBattle } from './thunderDuel'
 import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
@@ -251,6 +252,7 @@ const ray: RoadEvent = {
 
 const kaiser: RoadEvent = {
   id: 'kaiser',
+  battle: () => kaiserDuel,
   timing: 'legend',
   group: 'challenge',
   rare: true,
@@ -387,6 +389,7 @@ const gates = [
 ] as const
 const ingvar: RoadEvent = {
   id: 'ingvar',
+  battle: (_, stage) => (stage.twinGate ? twins : stage.roster.length > 1 ? competitive : undefined),
   timing: 'challenge',
   group: 'challenge',
   once: 'ingvar',
@@ -503,6 +506,7 @@ const thunderTrial = {
 }
 export const thunderFire: RoadEvent = {
   id: 'thunder-fire',
+  battle: () => formation,
   pairChallenge: thunderTrial,
   milestone: (run, profile) =>
     chapterFor(run.wins) === thunderTrial.chapter &&

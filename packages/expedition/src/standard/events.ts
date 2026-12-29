@@ -1,3 +1,4 @@
+import { competitive } from './challengePolicies'
 import { tailwind } from '../modifiers/definitions'
 import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
@@ -294,6 +295,7 @@ function heat(id: string, region: string, name: string, place: string, species: 
   const title = '凤凰杯' + name + '赛'
   return {
     id,
+    battle: () => competitive,
     timing: id === 'garden' ? 'localMeeting' : 'growth',
     ...(id === 'phoenix-fishing' && {
       milestone: (run: Journey['run']) => !!knows(run, 'buoy-knot') && run.path?.at(-1) === 'water',

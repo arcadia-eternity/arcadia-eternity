@@ -1,4 +1,4 @@
-import type { InitialMark } from '@arcadia-eternity/battle/engine'
+import type { InitialMark, ContentIndex } from '@arcadia-eternity/battle/engine'
 import type { BattleMessage } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import type { Journey, Member, Run } from './state'
@@ -6,6 +6,8 @@ import type { Journey, Member, Run } from './state'
 export interface EncounterRules {
   policy?: string
   openingRage?: number
+  /** Preferred battle-only moves, filled from the ordinary kit. The original recruit and saved encounter stay intact. */
+  loadout?: (enemy: Member, slot: number, index: ContentIndex) => readonly string[]
   lead?: {
     fighter?: (
       baseHp: number,

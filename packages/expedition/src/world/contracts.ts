@@ -72,7 +72,23 @@ function validateBooking(content: ExpeditionContent, world: World, run: Run, rec
     )
       throw Error('Invalid wild invitation')
     if (s.moves && s.roster.length !== 1) throw Error('Shared event move set')
-    if (s.pair && !challenge) throw Error('Unexpected challenge participants')
+    if (s.pair && !challenge) {
+      const roster = event.doublesRoster
+      if (
+        !roster ||
+        record.stages.length !== 1 ||
+        s.at !== record.since ||
+        s.form !== 'fixed' ||
+        s.wild ||
+        s.challenge ||
+        s.twinGate ||
+        s.roster.length !== 2 ||
+        roster.some((key, i) => s.roster[i] !== key) ||
+        (s.at === run.wins && s.pair.some(id => !run.team.some(m => m.id === id && m.hp > 0))) ||
+        (s.objective?.kind === 'protect' && !s.pair.includes(s.objective.member))
+      )
+        throw Error('Unexpected challenge participants')
+    }
     const pair = challenge && s.at === run.wins ? findPair(run.team, challenge.partners) : undefined
     if (
       challenge &&

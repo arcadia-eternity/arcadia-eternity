@@ -2183,43 +2183,136 @@ function inRegion(id: string, region: string) {
   return { ...original, offer: (ctx: EventContext) => original.offer({ ...ctx, region }) }
 }
 
-it('resumes the double bill against the hammer immediately after the bird and recruits Mogu', async () => {
+function championsDuo() {
   const id = 'track-champions'
-  const { c, game, choose, win, reload } = sample(
-    id,
-    'grass',
-    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
-    inRegion(id, 'sand'),
-  )
-  expect(roadWindow(game, c).event).toMatchObject({
-    location: '三八跑道线',
-    cast: ['pet_shahuangniao', 'pet_juchuimogu'],
+  return sample(id, 'grass', undefined, inRegion(id, 'sand'), c => {
+    c.run.team.push({ ...healthyReserve(content, c), level: 100 })
   })
-  const first = choose(c, 'partner')
-  expect(first.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_shahuangniao' }] } })
-  const market = marketWindow(game, await win(first))
-  market.actions.execute(market.pass())
-  const road = roadWindow(game, reload(market.actions.checkpoint.state))
-  expect(road.event).toBeUndefined()
-  road.actions.execute(road.proceed(road.offers[0].key))
-  const second = reload(road.actions.checkpoint.state)
-  expect(second.run.phase).toMatchObject({ kind: 'battle', encounter: { enemies: [{ species: 'pet_juchuimogu' }] } })
-  const capture = captureWindow(game, await win(second))
+}
+
+it('offers the champions only to a living pair and never schedules a second fight', () => {
+  const ctx = clueContext('sand')
+  const champions = event('track-champions')
+  expect(champions.offer(ctx)).toBeUndefined()
+  const partner = healthyReserve(content, ctx.current)
+  ctx.current.run.team.push(partner)
+  for (const slots of [[ctx.current.run.wins], [ctx.current.run.wins, ctx.current.run.wins + 1]]) {
+    const options = champions.offer({ ...ctx, openSlots: slots })!.options
+    for (const option of options.filter(o => o.key !== 'pass')) {
+      expect(option.lineup).toMatchObject({ limit: 2, starters: 2 })
+      expect(option.bookLineup!(ctx.current.run.team.map(m => m.id)).stages).toMatchObject([
+        { at: ctx.current.run.wins, roster: ['pet_shahuangniao', 'pet_juchuimogu'] },
+      ])
+    }
+  }
+  partner.hp = 0
+  expect(champions.offer(ctx)).toBeUndefined()
+})
+
+it('fights the champions together and recruits Mogu after one victory', async () => {
+  const { c, game, choose, win, reload } = championsDuo()
+  const pair = c.run.team.map(m => m.id).reverse()
+  const start = choose(c, 'partner', pair)
+  const input = journeyBattleInput(game, start)
+  expect(input.options?.format).toBe('doubles')
+  expect(input.players[0]).toMatchObject({ team: pair.map(id => ({ id })) })
+  expect(journeyBattleInput(game, reload(start))).toEqual(input)
+  const capture = captureWindow(game, await win(start))
   capture.actions.execute(capture.recruit('append'))
   expect(reload(capture.actions.checkpoint.state).run.team.at(-1)?.species).toBe('pet_mogu')
 })
 
-it('keeps booked slots clear and schedules the exit guard before the bird', () => {
-  const ctx = clueContext('sand')
-  const at = ctx.current.run.wins
-  const options = event('track-champions').offer({ ...ctx, openSlots: [at, at + 2] })!.options
-  expect(options.find(o => o.key === 'partner')?.contract?.stages).toMatchObject([
-    { at, roster: ['pet_shahuangniao', 'pet_juchuimogu'] },
-  ])
-  expect(options.find(o => o.key === 'emblem')?.contract?.stages).toMatchObject([
-    { at, roster: ['pet_juchuimogu'] },
-    { at: at + 2, roster: ['pet_shahuangniao'] },
-  ])
+it('requires the veteran in the relay and returns the party to the road on surrender', async () => {
+  const { c, game, choose, reload } = championsDuo()
+  const veteran = createMember(game, 'veteran', {
+    species: 'pet_qiuding',
+    name: '丘丁',
+    nature: 'Hardy',
+    level: 60,
+    skills: ['skill_zhuangji'],
+    ivs: individualValueSpread(31),
+  })
+  c.run.team.push(veteran)
+  c.profile = collect(game, c.profile, { ...veteran, family: game.forSpecies(veteran.species)!.id }, 'capture')
+  const road = roadWindow(game, c)
+  expect(
+    road.actions.canExecute(
+      road.choose(
+        'relay',
+        c.run.team.slice(0, 2).map(m => m.id),
+      ),
+    ),
+  ).toBe(false)
+  const start = choose(c, 'relay', [veteran.id, c.run.team[1].id])
+  const input = journeyBattleInput(game, start)
+  const battle = createHostBattle(catalog, input)
+  const host = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, host)
+  try {
+    await host.ready()
+    const pending = await host.waitForPendingDecision()
+    await host.submitAction(pending.selections[0].find(a => a.type === 'surrender')!)
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.run.team).toEqual(c.run.team)
+    expect(lost.run.phase.kind).toBe('road')
+    expect(lost.run.wins).toBe(c.run.wins)
+    expect(lost.run.contract).toBeUndefined()
+    expect(roadWindow(game, lost).event).toBeUndefined()
+  } finally {
+    observer.dispose()
+    await host.cleanup()
+  }
+})
+
+it.each(['twins', 'fangs', 'gems'] as const)('chains the two %s moves on the same front opponent', async kind => {
+  const { game, start } = (() => {
+    if (kind !== 'gems') {
+      const { game, choose, page, option, pair } = twinGate()
+      return { game, start: choose(page, option.key, kind === 'twins' ? [...pair].reverse() : pair) }
+    }
+    const { game, choose, c } = championsDuo()
+    return { game, start: choose(c, 'partner') }
+  })()
+  const input = journeyBattleInput(game, start)
+  const player = input.players[0] as { team: { id: string }[] }
+  const battle = createHostBattle(catalog, {
+    ...input,
+    players: [
+      { ...player, team: player.team.map(p => ({ ...p, maxHp: 300, skills: ['skill_leishentianmingshan'] })) },
+      input.players[1],
+    ],
+  })
+  const system = new LocalBattleSystem(battle, catalog)
+  const moves: string[] = []
+  const hits: number[] = []
+  system.BattleEvent(
+    m => {
+      if (m.type === BattleMessageType.SkillUse && battle.playerB.team.some(p => p.id === m.data.user))
+        moves.push(m.data.baseSkill)
+      if (m.type === BattleMessageType.Damage && m.data.target === player.team[0].id) hits.push(m.data.damage)
+    },
+    { showAll: true },
+  )
+  try {
+    await system.ready()
+    for (let i = 0; i < 2; i++) {
+      const pending = await system.waitForPendingDecision()
+      await system.submitAction(pending.selections[0].find(a => a.type === 'do-nothing')!)
+    }
+    await system.waitForPendingDecision()
+    expect(moves.sort()).toEqual(
+      kind === 'twins'
+        ? ['skill_jiguang', 'skill_jueying']
+        : kind === 'fangs'
+          ? ['skill_baiyapo', 'skill_heiyapo']
+          : ['skill_hongbaoshizhiguang', 'skill_lanbaoshizhili'],
+    )
+    expect(hits).toHaveLength(2)
+    if (kind === 'fangs') expect(hits[1]).toBeGreaterThan(hits[0])
+    else expect(hits[1]).toBeGreaterThanOrEqual(200)
+  } finally {
+    await system.cleanup()
+  }
 })
 
 it('trades a longer first stand for five extra turns in the optional final', () => {
@@ -2292,20 +2385,10 @@ it.each([
   expect(choice.apply(ctx.current).run.team).not.toEqual(run.team)
 })
 
-it('keeps the promised emblem across both guard battles', async () => {
-  const id = 'track-champions'
-  const { c, game, choose, win, reload } = sample(
-    id,
-    'grass',
-    s => openSlots(content.world!, s.run)[1] === s.run.wins + 1,
-    inRegion(id, 'sand'),
-  )
+it('keeps the promised emblem across the doubles guard battle', async () => {
+  const { c, game, choose, win } = championsDuo()
   const guarded = choose(c, 'emblem')
-  const market = marketWindow(game, await win(guarded))
-  market.actions.execute(market.pass())
-  const road = roadWindow(game, reload(market.actions.checkpoint.state))
-  road.actions.execute(road.proceed(road.offers[0].key))
-  const end = await win(reload(road.actions.checkpoint.state))
+  const end = await win(guarded)
   expect(end.run.team[0].emblem).toBe(roadWindow(game, c).event!.options.find(o => o.key === 'emblem')!.emblem)
 })
 
