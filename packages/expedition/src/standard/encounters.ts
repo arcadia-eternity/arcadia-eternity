@@ -3,11 +3,13 @@ import type { EncounterRules } from '../run/encounters'
 import type { Run } from '../run/state'
 import { reservation } from '../world/contracts'
 import { finaleEncounter, guardianEncounter } from './bosses'
+import { sptEncounter } from './spt'
 import { tacticsId } from './tactics'
+import { treasureEligible } from './treasure'
 
 // An explicit stage owns its fight. Otherwise use the scheduled encounter's rules.
 export function encounterRules(
-  content: Pick<ExpeditionContent, 'events'> | undefined,
+  content: ExpeditionContent | Pick<ExpeditionContent, 'events'> | undefined,
   run: Run,
 ): EncounterRules & { policy: string } {
   if (run.phase.kind !== 'battle') throw Error('No encounter')
@@ -20,7 +22,15 @@ export function encounterRules(
   const stageRules = booking?.arrived
     ? content?.events.find(e => e.id === booking.id)?.battle?.(encounter, booking.stage)
     : undefined
-  const rules = stageRules ?? (content && (finaleEncounter(run) ?? guardianEncounter(run)))
+  const spt =
+    content &&
+    'world' in content &&
+    run.themedTrainers &&
+    !booking?.arrived &&
+    treasureEligible(content, encounter, run.wins + 1)
+      ? sptEncounter(content.index, encounter.enemies[0], run.wins)
+      : undefined
+  const rules = stageRules ?? spt ?? (content && (finaleEncounter(run) ?? guardianEncounter(run)))
   const { kind, trainer } = encounter
   const policy =
     rules?.policy ??

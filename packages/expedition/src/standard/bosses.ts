@@ -10,6 +10,7 @@ import {
 import type { Stop } from '../world/schedule'
 import type { Run } from '../run/state'
 import { guardian, guardianBoss, guardianPolicy } from './guardians'
+import { sptId, sptPolicy } from './spt'
 import {
   awakening,
   liberation,
@@ -170,6 +171,7 @@ export function bossStatus(run: Run, pet: PetMessage, turn: number, target?: Pet
   return finalBoss(run)?.status(pet)
 }
 const policies: Record<string, BattlePolicy> = {
+  [sptId]: sptPolicy,
   [guardian]: guardianPolicy,
   // Only scripted foes may exceed the training cap. Keep player inputs capped.
   ...Object.fromEntries(

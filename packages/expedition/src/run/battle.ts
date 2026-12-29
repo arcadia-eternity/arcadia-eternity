@@ -167,6 +167,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
     controllers: { [opponent]: rules.policy },
     options: {
       ...(content?.index.dualElements && { dualElements: true }),
+      ...(rules.history && { history: rules.history }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
       ...(doubles && { format: 'doubles' }),
       timerConfig: { enabled: false },
