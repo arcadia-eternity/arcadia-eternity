@@ -1,3 +1,4 @@
+import { Category } from '@arcadia-eternity/const'
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { expect, it, vi } from 'vitest'
@@ -34,7 +35,11 @@ it.each([
     canInherit: () => true,
     events: [],
     world: { name: () => '迪兰', spec: { startLevel: 5, budget: 10, regions: [] } },
-    index: { species: [species], getSpecies: () => species, getSkill: () => ({ category: 'Special' }) },
+    index: {
+      species: [species],
+      getSpecies: () => species,
+      getSkill: (id: string) => ({ category: id === 'exclusive' ? Category.Climax : Category.Special }),
+    },
     companions: { hint: () => '' },
   } as unknown as ExpeditionContent
   const profile = (candy: number) =>
@@ -77,5 +82,13 @@ it.each([
   expect(view.findAll('.unlock-toggle')).toHaveLength(1)
   expect(view.get('.moves [aria-pressed="true"]').text()).toBe('strike')
   expect(view.get('.moves [aria-pressed="false"]').text()).toBe(skill)
+  const unlocked = profile(0)
+  unlocked.collection.dilan.hidden.push('exclusive')
+  await view.setProps({ profile: unlocked })
+  const climax = view.get('.moves [aria-pressed="false"]')
+  expect(climax.text()).toContain('60 级习得')
+  await climax.trigger('click')
+  await view.get('.moves [aria-pressed="true"]').trigger('click')
+  expect(view.get('.launch').attributes()).toHaveProperty('disabled')
   view.unmount()
 })

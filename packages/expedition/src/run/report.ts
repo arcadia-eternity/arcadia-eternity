@@ -1,10 +1,11 @@
 import type { ExpeditionContent } from '../content'
+import { meetsMoveLevel } from './member'
 import { experienceOf } from './experience'
 import { voucher } from '../profile/eggs'
 import { clearCandyPerMember } from '../profile/progression'
 import type { Acquisition, Profile } from '../profile/profile'
 import { adjustMoves } from '../world/slots'
-import { ordinaryMoves } from '../world/roster'
+import { levelMoves } from '../world/roster'
 import type { Journey, Run, Member } from './state'
 
 type Growth = NonNullable<Run['report']>['growth'][number]
@@ -16,13 +17,15 @@ function growthReport(
   prior?: Growth,
   trialMoves: string[] = [],
 ): Growth {
-  const old = new Set([...prev.skills, ...ordinaryMoves(content.index, prev.species, prev.level)])
-  const available = ordinaryMoves(content.index, m.species, m.level)
+  const old = new Set([...prev.skills, ...levelMoves(content.index, prev)])
+  const available = levelMoves(content.index, m)
   const learned = available.filter(k => !old.has(k))
   const previous = prior?.moves ?? []
   const switched = prior && prior.species !== m.species && content.branchForms(content.forSpecies(m.species)!.id)
   const retained = switched ? previous.filter(move => available.includes(move)) : previous
-  const moves = [...new Set([...retained, ...learned, ...trialMoves])]
+  const moves = [...new Set([...retained, ...learned, ...trialMoves])].filter(k =>
+    meetsMoveLevel(content.index, m.level, k),
+  )
   const from = prior?.from ?? (m.species !== prev.species ? prev.species : undefined)
   const experienceGain = (prior?.experienceGain ?? 0) + experienceOf(m) - experienceOf(prev)
   return {

@@ -30,8 +30,9 @@ import {
 import { emblemReward } from '../src/standard/emblem'
 import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
+import { learnTrialMoves, updateGrowthReport } from '../src/run/report'
 import { experienceAt } from '../src/run/experience'
-import { advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
+import { joiningMember, advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
 import { auditCampaign, groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
@@ -541,6 +542,51 @@ it('respects deliberately removed climax moves and occupied climax slots during 
   for (const state of [{ forgotten: [move] }, { unequipped: [move] }, { skills: [...skills, 'skill_wujindaxuanwo'] }]) {
     const before = { ...member, ...state }
     expect(advanceMember(content, before, experienceAt(61)).skills).toEqual(before.skills)
+  }
+})
+
+it('reserves the chosen hidden climax through saves and evolution, with mushroom recall gated at level 60', () => {
+  const { profile } = start()
+  const move = 'skill_dixiulazhinu'
+  const natural = 'skill_wujindaxuanwo'
+  profile.collection.dilan.hidden.push(move)
+  const { choice, moves } = starterOptions(content, profile, 'dilan')
+  expect(moves).toContain(move)
+  expect(choice.skills).not.toContain(move)
+  const selected = { ...choice, skills: [...choice.skills, move] }
+  const c = restored(launch(content, { profile, run: null, attempts: 0 }, 'reserve', [selected]))
+  auditCampaign(content, c)
+  expect(starterOptions(content, c.profile, 'dilan').choice.skills).toEqual(selected.skills)
+  const m = c.run.team[0]
+  expect(m.skills).toEqual(choice.skills)
+  const before = advanceMember(content, m, experienceAt(59))
+  const young = { ...c, run: { ...c.run, team: [before] } }
+  expect(getRecallChoices(content, young, m.id).map(o => o.move)).not.toContain(move)
+  expect(learnTrialMoves(content, [before], [{ member: m.id, skill: move }])[0].skills).not.toContain(move)
+  expect(updateGrowthReport(content, young.run, before, before, [move]).growth[0].moves).not.toContain(move)
+  const caught = joiningMember(content, { ...before, skills: [old, natural] })
+  expect(caught.skills).toEqual([old])
+  const normal = advanceMember(content, { ...before, reservedClimax: undefined }, experienceAt(60))
+  expect(normal.skills).toContain(natural)
+  const mature = { ...c, run: { ...c.run, team: [normal] } }
+  const mushroom = content.rewards.item('memory-mushroom')
+  const recall = recallWindow(content, mushroom.apply(mature, m.id, content.rewards.benefits(mature.run), content))
+  recall.actions.execute(recall.learn(move, natural))
+  const recalled = restored(recall.actions.checkpoint.state).run.team[0]
+  expect(recalled.skills).toContain(move)
+  expect(recalled.skills).not.toContain(natural)
+  expect(before.skills).not.toContain(move)
+  for (const level of [60, 62]) {
+    const after = advanceMember(content, before, experienceAt(level))
+    expect(after.skills).toContain(move)
+    expect(after.skills).not.toContain(natural)
+    expect(updateGrowthReport(content, c.run, before, after).growth[0]).toMatchObject({
+      moves: [move],
+      equipped: [move],
+    })
+    expect(getRecallChoices(content, { ...c, run: { ...c.run, team: [after] } }, m.id).map(o => o.move)).not.toContain(
+      natural,
+    )
   }
 })
 

@@ -276,6 +276,13 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
         throw Error('Invalid transferred move')
       const f = content.forSpecies(m.species)
       if (!f || !profile.collection[f.id]) throw Error('Unregistered partner')
+      if (
+        m.reservedClimax &&
+        (!profile.collection[f.id].hidden.includes(m.reservedClimax) ||
+          !content.canInherit(m.species, m.reservedClimax) ||
+          content.index.getSkill(m.reservedClimax).category !== Category.Climax)
+      )
+        throw Error('Invalid reserved climax')
     }
     if (phase.kind === 'capture' || phase.kind === 'recruit') {
       const f = content.forSpecies(phase.target.species)
