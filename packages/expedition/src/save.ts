@@ -382,6 +382,17 @@ export function expeditionSlots(save: Checkpoint): z.infer<typeof savedRun>[] {
   return [...(run ? [{ run }] : []), ...(save.parked ?? [])].sort((a, b) => a.run.serial - b.run.serial)
 }
 
+export function lastDeparture(save: Checkpoint) {
+  const { profile, attempts } = save.campaign
+  // Older saves only recorded the starting lineup on the run and its archive.
+  const serial = attempts - 1
+  return (
+    profile.lastStarters ??
+    expeditionSlots(save).find(slot => slot.run.serial === serial)?.run.starters ??
+    profile.history.find(record => record.serial === serial)?.starters
+  )
+}
+
 export function selectExpedition(save: Checkpoint, serial: number | null) {
   const slots = expeditionSlots(save)
   const selected = slots.find(slot => slot.run.serial === serial)

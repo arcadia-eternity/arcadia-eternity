@@ -40,11 +40,16 @@ test('can select each starter and depart on phones without container queries', a
     await page.setViewportSize({ width, height })
     await clickCenter(start)
     await expect(choices).toHaveCount(3)
+    await expect(button('出发')).toBeDisabled()
+    await expect(page.getByLabel('出发阵容').getByRole('button')).toHaveCount(0)
     for (const index of [1, 0, 2]) {
       const choice = choices.nth(index)
       await clickCenter(choice)
       await expect(choice).toHaveAttribute('aria-pressed', 'true')
     }
+    await clickCenter(button('选择三主宠'))
+    await expect(page.getByLabel('出发阵容').getByRole('button')).toHaveCount(3)
+    await expect(button('首发 迪兰')).toBeInViewport()
     if (width !== 375) await button('返回').click()
   }
   await clickCenter(button('出发'))
@@ -61,6 +66,7 @@ test('creates, resumes and abandons individual exploration saves', async ({ page
   const saves = page.getByRole('list', { name: '探索存档' })
   for (let i = 0; i < 3; i++) {
     await button('组建队伍').click({ timeout: 45_000 })
+    await button(i === 0 ? '选择三主宠' : '沿用上次队伍').click()
     await button('出发').click()
     await button('返回营地').click()
   }
@@ -88,6 +94,34 @@ test('creates, resumes and abandons individual exploration saves', async ({ page
   await expect(button('下一战')).toBeEnabled()
   await button('返回营地').click()
   await expect(button('放弃远征 3')).toBeVisible()
+})
+
+test('reuses only the last departure lineup in its original order after abandoning the run', async ({ page }) => {
+  test.setTimeout(90_000)
+  await prepareLocalBattle(page)
+  await page.goto('/expedition')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const team = page.getByLabel('出发阵容').getByRole('button')
+  await button('组建队伍').click({ timeout: 45_000 })
+  for (const family of ['laao', 'xiuxiu']) {
+    await page.locator(`[data-family="${family}"]`).click()
+    await button('加入队伍').click()
+  }
+  await button('出发').click()
+  await button('返回营地').click()
+  await button('放弃远征 1').click()
+  await page.getByRole('dialog').getByRole('button', { name: '放弃远征', exact: true }).click()
+  await expect(button('放弃远征 1')).toHaveCount(0)
+  await page.reload()
+  await button('组建队伍').click({ timeout: 45_000 })
+  await expect(team).toHaveCount(0)
+  await expect(button('出发')).toBeDisabled()
+  await button('加入队伍').click()
+  await button('沿用上次队伍').click()
+  await expect(team).toHaveCount(2)
+  await expect(team.first()).toHaveAccessibleName('首发 拉奥')
+  await expect(team.last()).toHaveAccessibleName('休咻')
+  await expect(button('出发')).toBeEnabled()
 })
 
 test('restarts an interrupted battle with the pre-battle inventory and turn', async ({ page }) => {

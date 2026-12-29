@@ -14,7 +14,7 @@ import { computed, provide, onMounted, onUnmounted, watch, onErrorCaptured } fro
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import { expeditionSaveLimit, standardLength } from '@arcadia-eternity/expedition'
+import { expeditionSaveLimit, lastDeparture, standardLength } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
@@ -285,6 +285,7 @@ async function confirmAbandon(serial: number) {
     <DepartureHall
       v-else-if="view === 'party'"
       :profile="campaign.profile"
+      :previous="lastDeparture(saved)"
       :content="content"
       :busy="busy"
       @back="view = 'home'"

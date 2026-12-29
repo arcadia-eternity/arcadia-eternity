@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import {
+  archiveJourney,
   checkpointFor,
   readCheckpoint,
   gemOpening,
@@ -10,6 +11,7 @@ import {
   prepareExpedition,
   collect,
   createMember,
+  lastDeparture,
   launch,
   newProfile,
   recallWindow,
@@ -22,6 +24,7 @@ import {
   journey,
   recordCapture,
   captureWindow,
+  standardCampaign,
   starterOptions,
   mostLikelyGender,
   type WorldDefinition,
@@ -117,6 +120,28 @@ function restored(c: Journey) {
   const saved = checkpointFor(content, account, 1, c)
   return journey(restore(content, account, JSON.parse(JSON.stringify(saved))).campaign)
 }
+it('remembers departure order across slots and only infers the latest attempt for older saves', () => {
+  const campaign = standardCampaign(content, 'lineup')
+  const starter = (id: string) => starterOptions(content, campaign.profile, id).choice
+  const first = launch(content, campaign, 'first', [starter('dilan')])
+  const second = launch(content, { ...first, run: null }, 'second', [starter('laao'), starter('xiuxiu')])
+  expect(campaign.profile.lastStarters).toBeUndefined()
+  expect(first.profile.lastStarters).toEqual(['dilan'])
+  const saved = checkpointFor(content, account, 1, { ...second, run: first.run })
+  expect(lastDeparture(saved)).toEqual(['laao', 'xiuxiu'])
+
+  delete saved.campaign.profile.lastStarters
+  expect(lastDeparture(saved)).toBeUndefined()
+  saved.parked = [{ run: second.run }]
+  expect(lastDeparture(saved)).toEqual(['laao', 'xiuxiu'])
+  second.run.team.reverse()
+  second.run.phase = { kind: 'failed' }
+  const archived = archiveJourney(second)
+  const legacy = checkpointFor(content, account, 2, { ...archived, run: first.run })
+  delete legacy.campaign.profile.lastStarters
+  expect(lastDeparture(legacy)).toEqual(['laao', 'xiuxiu'])
+})
+
 it('remembers each departure loadout independently of captures, drafts and later runs', () => {
   const pet = { family: 'dilan', ivs: individualValueSpread(20), nature: 'Hardy' }
   const initial = collect(content, newProfile('slots'), pet, 'starter')

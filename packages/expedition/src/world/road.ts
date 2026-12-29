@@ -47,7 +47,10 @@ export function launch(content: ExpeditionContent, c: Campaign, seed: string, ch
   // Already launched saves retain their original deterministic wild loadouts.
   return {
     ...journey,
-    profile: discoverHeldItems({ ...journey.profile, collection }, journey.run),
+    profile: discoverHeldItems(
+      { ...journey.profile, collection, lastStarters: [...journey.run.starters] },
+      journey.run,
+    ),
     run: {
       ...journey.run,
       wildNatures: 1 as const,

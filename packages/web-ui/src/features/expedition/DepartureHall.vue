@@ -33,7 +33,7 @@ import { gameplayName } from '@/i18n/environment'
 import { candySources, genderLabels, skillName, stats } from './labels'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
-const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
+const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
@@ -71,12 +71,7 @@ function natureLabel(id: string) {
 const team = ref<string[]>([])
 const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
 const remaining = computed(() => budget - cost.value)
-for (const key of initialFamilies) {
-  if (team.value.length === 6) break
-  if (Object.hasOwn(props.profile.collection, key) && departureCost(content, props.profile, key) <= remaining.value)
-    team.value.push(key)
-}
-const current = ref(team.value[0] ?? Object.keys(props.profile.collection)[0])
+const current = ref(Object.keys(props.profile.collection)[0])
 const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
 const selected = computed(() => starterOptions(content, props.profile, current.value))
@@ -172,13 +167,28 @@ onBeforeUnmount(() => observer?.disconnect())
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
 const collapsed = ref(false)
+function prepareChoice(key: string) {
+  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+}
 function select(key: string) {
   collapsed.value = false
-  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+  prepareChoice(key)
   current.value = key
 }
-for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
 select(current.value)
+
+function availableTeam(ids: readonly string[]) {
+  return [...new Set(ids)].filter(id => Object.hasOwn(props.profile.collection, id)).slice(0, 6)
+}
+const previousTeam = computed(() => availableTeam(props.previous ?? []))
+function selectTeam() {
+  const ids = previousTeam.value.length ? previousTeam.value : availableTeam(initialFamilies)
+  if (!ids.length) return
+  for (const id of ids) prepareChoice(id)
+  team.value = [...ids]
+  select(ids[0])
+}
+
 const choice = computed(() => choices.value[current.value])
 function genderLabel(id: string, position: number) {
   const ratio = content.index.getSpecies(content.family(id).starter).genderRatio
@@ -230,7 +240,10 @@ function launch() {
     <header>
       <button :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2>出发队伍</h2>
-      <strong aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
+      <button class="quick-team" :disabled="busy" @click="selectTeam">
+        {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
+      </button>
+      <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>
     <div class="library" :class="{ compact }">
