@@ -12,14 +12,16 @@ defineProps<{ movie?: boolean }>()
   height: 204px;
   object-fit: cover;
   object-position: center top;
-  right: 35%;
-  top: 31%;
+  right: 32%;
+  top: 24%;
   z-index: 11;
   pointer-events: none;
   transform-origin: 95% 72%;
   animation: pop 120ms steps(3, end) both;
 }
 .movie {
+  /* Ray lifts his head above the idle portrait while charging. */
+  top: 18%;
   /* At 25 fps the callout occupies frames 39–70, growing over the first four. */
   visibility: hidden;
   animation:
