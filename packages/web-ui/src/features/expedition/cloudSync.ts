@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid'
 import { sha256Hex } from '@arcadia-eternity/const'
-import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
+import { readCheckpoint, type Checkpoint, type ExpeditionContent, type SaveStore } from '@arcadia-eternity/expedition'
 import { mergeToy } from './toyMerge'
 import { cloudCheckpoint, decode, inspectSlot, type CloudSlot } from './cloud'
 
@@ -37,6 +37,30 @@ type Base = {
 function progressFingerprint(save: Checkpoint) {
   const { campaign, parked } = cloudCheckpoint(save)
   return sha256Hex(JSON.stringify([campaign, parked]))
+}
+
+// Reading a save can migrate the active and parked runs without rewriting
+// IndexedDB. Prove both sides of that migration before discarding local progress.
+async function matchesBeforeMigration(
+  content: ExpeditionContent,
+  store: SaveStore,
+  sequence: number,
+  previous: string,
+  progress: string,
+) {
+  try {
+    const raw = await store.read()
+    if (!raw) return false
+    const { save, losses } = readCheckpoint(content, store.owner, raw)
+    if (losses.length || save.sequence !== sequence || progressFingerprint(save) !== progress) return false
+    // Preserve the verified record's original field order and pre-migration shape.
+    const { campaign, parked } = raw as { campaign: { profile: object }; parked?: unknown }
+    const original = { ...campaign, profile: { ...campaign.profile, history: [] } }
+    return sha256Hex(JSON.stringify([original, parked])) === previous
+  } catch {
+    // An unreadable local record still needs a manual choice.
+    return false
+  }
 }
 
 // Toy cannot publish its manifest with CAS. A competing device can win even
@@ -114,7 +138,7 @@ export async function inspectSync(
       /* A completed transfer is still valid. */
     }
   }
-  function decide() {
+  async function decide() {
     if (base?.rollback) return 'conflict'
     if (
       base &&
@@ -162,9 +186,17 @@ export async function inspectSync(
       current.ancestors?.[revision - base.revision - 1] !== base.fingerprint
     )
       return progress === progressFingerprint(remote) ? 'equal' : 'conflict'
-    return !changed && revision > base.revision ? 'download' : 'conflict'
+    if (!Number.isSafeInteger(base.revision) || revision <= base.revision) return 'conflict'
+    if (!changed) return 'download'
+    if (
+      base.progress &&
+      base.sequence === local.sequence &&
+      (await matchesBeforeMigration(content, store, local.sequence, base.progress, progress))
+    )
+      return 'download'
+    return 'conflict'
   }
-  const decision = decide()
+  const decision = await decide()
   let merged: Checkpoint | undefined
   if (
     decision === 'conflict' &&

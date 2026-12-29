@@ -12,6 +12,7 @@ import {
   historyRecord,
   journey,
   newProfile,
+  readCheckpoint,
   restore,
   type Checkpoint,
   type SaveStore,
@@ -929,23 +930,27 @@ function syncMetadata() {
   }
 }
 
+function releasedCheckpoint(local: Checkpoint) {
+  const starter = { family: 'dilan', name: '迪兰', nature: 'Hardy', skills: ['skill_paida'] }
+  const profile = collect(content, local.campaign.profile, { ...starter, ivs: individualValueSpread(20) }, 'starter')
+  const run = depart(content, { ...local.campaign, profile }, 'trip', [starter], {
+    budget: 10,
+    level: 20,
+    stories: ['joseph'],
+  })
+  const { modifiers: _modifiers, ...position } = run.run
+  return {
+    ...local,
+    revision: 'released',
+    campaign: { ...run, run: { ...position, relics: { battery: 1 }, nextRage: 30, tailwind: true } },
+  }
+}
+
 it.each(['toy', 'lamp'] as const)(
   'imports the same released effects from a file and %s cloud without re-uploading',
   async platform => {
     const { store, local } = await device('migrating', platform)
-    const starter = { family: 'dilan', name: '迪兰', nature: 'Hardy', skills: ['skill_paida'] }
-    const profile = collect(content, local.campaign.profile, { ...starter, ivs: individualValueSpread(20) }, 'starter')
-    const run = depart(content, { ...local.campaign, profile }, 'trip', [starter], {
-      budget: 10,
-      level: 20,
-      stories: ['joseph'],
-    })
-    const { modifiers: _modifiers, ...position } = run.run
-    const raw = JSON.stringify({
-      ...local,
-      revision: 'released',
-      campaign: { ...run, run: { ...position, relics: { battery: 1 }, nextRage: 30, tailwind: true } },
-    })
+    const raw = JSON.stringify(releasedCheckpoint(local))
     const file = parseSaveFile(content, raw)
     const payload = platform + '1.' + gzipSync(raw).toString('base64')
     const slot = {
@@ -963,6 +968,82 @@ it.each(['toy', 'lamp'] as const)(
     const loaded = await preview.download()
     expect(loaded.campaign.run?.modifiers).toEqual({ relics: { battery: 1 }, rally: true, tailwind: true })
     expect((await inspectSync(content, store, loaded, slot, metadata)).decision).toBe('idle')
+    expect(slot.write).not.toHaveBeenCalled()
+  },
+)
+
+it.each(['toy', 'lamp'] as const)(
+  'accepts one-sided %s progress across modifier migration only with a matching pre-upgrade baseline',
+  async platform => {
+    const { store, local } = await device('migrating', platform)
+    const old = releasedCheckpoint(local)
+    const campaign = platform === 'lamp' ? old.campaign : { ...old.campaign, run: null }
+    const parked = platform === 'toy' ? [{ run: old.campaign.run }] : undefined
+    const shared = { ...old, sequence: 0, campaign, parked }
+    const { team, starters, relics } = old.campaign.run
+    const history = [
+      { serial: 0, seed: 'earlier', story: 'joseph', path: [], wins: 0, cleared: false, team, starters, relics },
+    ]
+    const before = { ...shared, sequence: 4, campaign: { ...campaign, profile: { ...campaign.profile, history } } }
+    const { owner } = store
+    const original = readCheckpoint(content, owner, before).save
+    let persisted: unknown = before
+    const read = vi.spyOn(store, 'read').mockImplementation(async () => persisted)
+    store.compareAndSet = vi.fn<SaveStore['compareAndSet']>(async (sequence, next) => {
+      if (sequence !== before.sequence) return false
+      persisted = next
+      return true
+    })
+    const encode = (value: unknown) => platform + '1.' + gzipSync(JSON.stringify(value)).toString('base64')
+    const fingerprint = sha256Hex(encode(shared))
+    const base = {
+      account: owner.account,
+      seed: campaign.profile.seed,
+      sequence: before.sequence,
+      revision: 1,
+      fingerprint,
+      progress: sha256Hex(JSON.stringify([campaign, parked])),
+    }
+    const metadata = syncMetadata()
+    const key = ['arcadia', 'expedition', 'sync', platform, sha256Hex(owner.account)].join('.')
+    metadata.setItem(key, JSON.stringify(base))
+    const remote = { ...shared, campaign: { ...campaign, attempts: 2 } }
+    const record = { revision: 2, updatedAt: 2, payload: encode(remote), ancestors: [fingerprint] }
+    const slot = {
+      owner,
+      verifyLineage: platform === 'toy',
+      check() {},
+      read: async () => record,
+      write: vi.fn(),
+    }
+    const inspect = (save = original) => inspectSync(content, store, save, slot, metadata)
+    read.mockRejectedValueOnce(Error('IndexedDB unavailable'))
+    expect((await inspect()).decision).toBe('conflict')
+    persisted = { ...before, campaign: null }
+    expect((await inspect()).decision).toBe('conflict')
+    persisted = { ...before, campaign: { ...campaign, profile: { ...campaign.profile, history: [{}] } } }
+    expect(readCheckpoint(content, owner, persisted).losses).toEqual(['history'])
+    expect((await inspect()).decision).toBe('conflict')
+    const edited = { ...before, campaign: { ...campaign, attempts: 3 } }
+    persisted = edited
+    expect((await inspect(readCheckpoint(content, owner, edited).save)).decision).toBe('conflict')
+    persisted = before
+    expect((await inspect(readCheckpoint(content, owner, edited).save)).decision).toBe('conflict')
+    metadata.setItem(key, JSON.stringify({ ...base, progress: undefined }))
+    expect((await inspect()).decision).toBe('conflict')
+    metadata.setItem(key, JSON.stringify(base))
+    if (platform === 'toy') {
+      record.ancestors = []
+      expect((await inspect()).decision).toBe('conflict')
+      record.ancestors = [fingerprint]
+    }
+    expect(store.compareAndSet).not.toHaveBeenCalled()
+    const next = await inspect()
+    expect(next.decision).toBe('download')
+    const downloaded = await next.download()
+    expect(downloaded.campaign.attempts).toBe(2)
+    expect(downloaded.campaign.profile.history).toEqual(history)
+    expect((await inspect(downloaded)).decision).toBe('idle')
     expect(slot.write).not.toHaveBeenCalled()
   },
 )
