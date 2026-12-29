@@ -20,7 +20,8 @@ type Plan = (ctx: DecisionContext) => string
 type Pet = DecisionContext['self']['active']
 const marked = (pet: Pet, id: string) => pet.marks.some(m => m.isActive && m.baseId === id)
 const chance = (ctx: DecisionContext, n: number) => ctx.randomInt(1, 100) <= n
-const show = ['shengbo', 'jiasu', 'lianxuchouda', 'leiguangqiu', 'quanlichongzhuang']
+// One opening routine. Go back to ordinary pecks if the match lasts longer.
+const show = ['shengbo', 'leiguangqiu', 'quanlichongzhuang', 'suike']
 const dice = ['zhitouzi', 'duiduichengshuang', 'yifanfengshun', 'wucongxiashou', 'yizhiqianjin']
 const plans = {
   swift: ctx => (chance(ctx, 20) ? 'zhuangji' : 'suike'),
@@ -111,7 +112,7 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
     { ...fast, attack: 90 },
   ],
   s7: [
-    { style: 'show', level: 25, skills: show, rage: 100, nature: 'Mild', attack: 16 },
+    { style: 'show', level: 27, skills: show, rage: 100, nature: 'Hasty', attack: 16 },
     { ...fast, level: 29, nature: 'Lonely', attack: 180 },
   ],
   s8: [{ style: 'fire', level: 14, species: 'pet_loulan', skills: ['tianhuo', 'huoliezitai'] }, fast],

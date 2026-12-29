@@ -231,8 +231,7 @@ function ending(run: Run, finished: Finished) {
   if (finished.winner === 'draw') return '锣响了八遍，两边都不肯走。周扒皮把票上的孔补了回去。'
   if (match.id === 's5' && !finished.form) return '裁判没来得及叫住它。鸡食盆又空了。'
   if (match.id === 's6' && !finished.form) return '比赛结束。裁判看看秒表，在参赛证上盖了个「赶上了」。'
-  if (match.id === 's7' && !finished.props.includes('fifth'))
-    return '场务还举着第五张提示牌。「等等，我这儿还剩一个动作！」'
+  if (match.id === 's7' && !finished.usedShoulder) return '场务还举着提示牌。「等等，我这儿还剩一个动作！」'
   if (match.id === 's12' && run.seenEvents?.includes('track-champions'))
     return '沙之鹤叼走了钥匙。看台上，巨锤莫古默默把锤子藏到了身后。'
   if (!program[match.id].weight) {

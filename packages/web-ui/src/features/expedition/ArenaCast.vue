@@ -10,8 +10,6 @@ const lines: Record<string, Record<string, string>> = {
   s4: { skill_tizhongbaozhang: '+100 kg' },
   s7: {
     skill_shengbo: 'Music！',
-    skill_jiasu: '左，右！',
-    skill_lianxuchouda: '哒哒哒！',
     skill_quanlichongzhuang: '看肩！',
   },
   s10: { skill_yaoling: '叮铃！' },

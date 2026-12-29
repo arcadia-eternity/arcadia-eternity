@@ -22,10 +22,10 @@ const catalog = createContentCatalog(
   }),
 )
 
-async function play(input: ReturnType<typeof arenaFight>) {
+async function play(input: ReturnType<typeof arenaFight>, flipped = false) {
   const battle = createHostBattle(catalog, input)
   enableOfflineSimulation(battle)
-  const record = createArenaRecord(input, false)
+  const record = createArenaRecord(input, flipped)
   let winner: string | null | undefined
   const transforms: string[] = []
   const casts: string[][] = [[], []]
@@ -74,18 +74,28 @@ it.each(Object.keys(program))(
     if (id === 's5' || id === 's6') expect(result.form).toBe(result.transforms[0])
     if (id === 's5') expect(result.transforms).toEqual(['pet_huanli'])
     if (id === 's6') expect(result.transforms).toEqual(['pet_kukejji'])
-    if (id === 's7') {
-      expect(result.casts[0].slice(0, 5)).toEqual([
-        'skill_shengbo',
-        'skill_jiasu',
-        'skill_lianxuchouda',
-        'skill_leiguangqiu',
-        'skill_quanlichongzhuang',
-      ])
-      expect(result.props).toContain('fifth')
-    }
   },
 )
+
+it.each([false, true])(
+  'plays the trainee routine once, then returns to ordinary attacks (flipped: %s)',
+  async flipped => {
+    const seed = flipped ? 'sand-arena-s7R-0' : 'sand-arena-s7-0'
+    const result = await play(arenaFight(content, 's7', seed, flipped), flipped)
+    const moves = result.casts[Number(flipped)]
+    expect(moves.slice(0, 3)).toEqual(['skill_shengbo', 'skill_leiguangqiu', 'skill_quanlichongzhuang'])
+    expect(moves.slice(3)).toEqual(flipped ? ['skill_suike', 'skill_suike'] : ['skill_suike'])
+    expect(result.usedShoulder).toBe(true)
+    expect(result.props.includes('fifth')).toBe(moves.length >= 5)
+  },
+)
+
+it('lets an early knockout end the show before the shoulder charge', async () => {
+  const result = await play(arenaFight(content, 's7', 'sand-arena-s7-110', false))
+  expect(result.casts[0]).toEqual(['skill_shengbo', 'skill_leiguangqiu'])
+  expect(result.winner).toBe('red')
+  expect(result.usedShoulder).toBeFalsy()
+})
 
 it('keeps the extra breakfast with the late starter when corners swap', () => {
   for (const [seed, warm] of [

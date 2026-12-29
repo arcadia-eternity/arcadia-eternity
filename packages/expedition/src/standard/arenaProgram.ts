@@ -31,7 +31,7 @@ export const labels: Record<ArenaProp, { name: string; clue: string }> = {
   quick: { name: '速战速决', clue: '五回合内分出胜负' },
   comeback: { name: '后来居上', clue: '先挨打的一方获胜' },
   heavy: { name: '一击过半', clue: '单次命中扣掉至少一半最大体力' },
-  fifth: { name: '压轴出手', clue: '练习生在第 5 回合使出招式' },
+  fifth: { name: '拖堂', clue: '练习生在第 5 回合出手' },
   pair: { name: '一对', clue: '选手首次掷出一对，豹子不算' },
   solo: { name: '原班人马', clue: '双胞胎首发独自取胜' },
 }

@@ -14,12 +14,15 @@ export function createArenaRecord(input: Pick<ReturnType<typeof arenaFight>, 'pl
   let dice: string | undefined
   let form: string | undefined
   let switched = false
+  let usedShoulder = false
   const hits = new Set<ArenaProp>()
 
   function observe(m: BattleMessage) {
     switch (m.type) {
       case Event.SkillUse:
-        if (m.turn === 5 && m.data.user === starter) hits.add('fifth')
+        if (m.data.user !== starter) break
+        if (m.turn === 5) hits.add('fifth')
+        if (m.data.baseSkill === 'skill_quanlichongzhuang') usedShoulder = true
         break
       case Event.Transform:
         if (m.data.targetType === 'pet' && m.data.target === starter) form = m.data.toBase
@@ -69,7 +72,15 @@ export function createArenaRecord(input: Pick<ReturnType<typeof arenaFight>, 'pl
       if (victor === featured.id && !switched && featured.team.length > 1) hits.add('solo')
       if (dice === 'mark_yidui') hits.add('pair')
     }
-    return { winner, turns, ...(form && { form }), props: [...hits], rolled: !!dice, hp: survivors[0]?.currentHp ?? 0 }
+    return {
+      winner,
+      turns,
+      ...(form && { form }),
+      ...(usedShoulder && { usedShoulder }),
+      props: [...hits],
+      rolled: !!dice,
+      hp: survivors[0]?.currentHp ?? 0,
+    }
   }
   return { observe, result }
 }
