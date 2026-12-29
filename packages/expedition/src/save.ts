@@ -171,7 +171,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       if (!family || !profile.collection[family.id]) throw Error('Unknown archived member')
       validateMember(content, m, profile)
     }
-    content.rewards.benefits(record, 'audit')
+    content.rewards.benefits({ modifiers: { relics: record.relics } }, 'audit')
   }
   for (const { run } of slots) {
     const key = journeyKey(run)

@@ -8,6 +8,7 @@ import { GameRng } from '@arcadia-eternity/battle/engine'
 import { defineAction } from '@arcadia-eternity/battle/systems'
 import type { StatType } from '@arcadia-eternity/const'
 import { z } from 'zod'
+import { advanceRoute } from '../modifiers/runtime'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems, discoverHeldItems } from '../profile/itemDiscoveries'
@@ -422,8 +423,7 @@ export function eventActions(
       return {
         ...next,
         run: regionRecovery(content, {
-          ...next.run,
-          wins: next.run.wins + 1,
+          ...advanceRoute(next.run),
           peacefulStops: (next.run.peacefulStops ?? 0) + 1,
           report: undefined,
           unlock: undefined,

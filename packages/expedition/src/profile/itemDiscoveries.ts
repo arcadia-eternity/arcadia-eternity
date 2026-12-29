@@ -1,3 +1,4 @@
+import { timedItems } from '../modifiers/definitions'
 import type { Run } from '../run/state'
 import { capsule } from '../run/state'
 import { voucher } from './eggs'
@@ -15,12 +16,12 @@ export function discoverExpeditionItems(profile: Profile, keys: Iterable<string>
   return known.size === previous.length ? profile : { ...profile, itemDiscoveries: [...known] }
 }
 
-type HeldItems = Pick<Run, 'relics' | 'team'> & Partial<Pick<Run, 'capsules' | 'nectars' | 'report'>>
+type HeldItems = Pick<Run, 'modifiers' | 'team'> & Partial<Pick<Run, 'capsules' | 'report'>>
 
 function* heldItems(run: HeldItems) {
-  for (const [key, amount] of Object.entries(run.relics)) if (amount > 0) yield key
+  for (const [key, amount] of Object.entries(run.modifiers.relics)) if (amount > 0) yield key
   for (const key of capsule.options) if (run.capsules?.[key]) yield 'capsule.' + key
-  for (const [key, remaining] of Object.entries(run.nectars ?? {})) if (remaining) yield 'nectar.' + key
+  for (const effect of timedItems) if (effect.get(run)) yield effect.id
   for (const key of Object.keys(run.report?.items ?? {})) yield key
   for (const member of run.team) {
     if (member.emblem) yield 'emblem'
@@ -33,7 +34,8 @@ export function knownExpeditionItems(profile: Profile, run?: HeldItems | null) {
   const known = new Set((profile.itemDiscoveries ?? []).map(expeditionItemId))
   for (const key of voucher.options) if (profile.tickets[key]) known.add('voucher.' + key)
   for (const record of profile.history) {
-    for (const key of heldItems(record)) known.add(expeditionItemId(key))
+    for (const key of heldItems({ team: record.team, modifiers: { relics: record.relics } }))
+      known.add(expeditionItemId(key))
   }
   if (run) for (const key of heldItems(run)) known.add(expeditionItemId(key))
   return known

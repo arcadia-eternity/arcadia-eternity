@@ -1,3 +1,4 @@
+import { hourglass } from '../modifiers/definitions'
 import { breaks } from '../world/registry'
 import type { Relic } from './catalog'
 
@@ -87,7 +88,7 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'experience-share',
-    favored: run => run.wins <= breaks[2] && !run.relics['experience-share'],
+    favored: run => run.wins <= breaks[2] && !run.modifiers.relics['experience-share'],
     label: '学习装置 · 全队共享的战斗经验占比 +10 个百分点，参战队员平分的份额相应减少',
     rarity: 'rare',
     limit: 2,
@@ -253,7 +254,7 @@ const commerce: NamedRelic[] = [
     },
   },
   {
-    id: 'hourglass',
+    id: hourglass.id,
     label: '时沙之瓶 · 可付费按原品质重抽免费奖励和未购的随机商品。在沙爪提前获得时，每区首次普通重抽免费',
     rarity: 'legendary',
     limit: 1,
@@ -337,7 +338,7 @@ const treasures: NamedRelic[] = [
     rarity: 'legendary',
     limit: 1,
     contribute: b => {
-      b.extraPick = true
+      b.extraPickChance = 25
     },
   },
   {
@@ -391,7 +392,7 @@ const treasures: NamedRelic[] = [
     rarity: 'mythic',
     limit: 1,
     contribute: b => {
-      b.prism = true
+      b.prismChance = 35
     },
   },
   {

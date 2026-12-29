@@ -1,12 +1,11 @@
 import { ELEMENT_MAP } from '@arcadia-eternity/const'
 import { selectLoadout } from '../world/slots'
 import { ordinaryMoves } from '../world/roster'
-import { breaks } from '../world/registry'
 import { schedule } from '../world/schedule'
 import { capacity } from '../profile/eggs'
 import { createHatchery } from '../profile/hatchery'
 import type { RoadEvent, Stage } from '../world/events'
-import { page, scout } from './series'
+import { canScout, page, scout } from './series'
 import { accept, pass } from './expeditions'
 
 const leads = [
@@ -70,7 +69,7 @@ const bounty: RoadEvent = {
       skill: move,
     })
     const full = current.profile.eggs.length >= capacity
-    if ((current.run.scoutedUntil ?? 0) < breaks[chapter + 1])
+    if (canScout(current.run, chapter))
       options.push(
         page(
           'light',

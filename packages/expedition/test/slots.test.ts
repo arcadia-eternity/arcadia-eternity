@@ -278,7 +278,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   c.run.path = roadWindow(content, c).offers[0].path
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-  c.run.relics = { 'memory-spores': 2 }
+  c.run.modifiers.relics = { 'memory-spores': 2 }
   c.run.team[0].gems = { heavy: [old] }
   const target = c.run.lead
   expect(getRecallChoices(content, c, target)).toEqual([])
@@ -502,7 +502,7 @@ it('charges a supply mushroom only once across saved spore uses', () => {
   }
   c.run.wins = 25
   c.run.coins = 10000
-  c.run.relics = { 'memory-spores': 2 }
+  c.run.modifiers.relics = { 'memory-spores': 2 }
   c.run.phase = { kind: 'reward', round: 0, sequence: 0, offers: { free: [], shelf: [], sold: [], bound: {} } }
   c.profile.collection.dilan.hidden.push(hidden)
   const market = marketWindow(content, c)
@@ -712,7 +712,7 @@ it.each(['free', 'shop'] as const)(
     const teacher = createMember(content, 'teacher', { ...lead, skills: [hidden, 'skill_mingwangmieshi'] })
     c.run.team.push(teacher)
     c.run.coins = 10000
-    c.run.relics = { 'memory-spores': 2 }
+    c.run.modifiers.relics = { 'memory-spores': 2 }
     c.run.phase = {
       kind: 'reward',
       round: 0,

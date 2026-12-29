@@ -593,20 +593,21 @@ it.each(['free', 'shelf'] as const)('refines both gem kinds one tier on the %s a
     c.run.coins = 5000
     c.run.team[0].skills = ['skill_paida', 'skill_shuipao', 'skill_ruodiangongji']
     c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-    if (row === 'shelf') c.run.forfeitPick = 1
+    if (row === 'shelf') c.run.modifiers.forfeit = 1
     const choices = combinedRewards.items.filter(d => (partner ? d.partnerGem : d.gem) && d.targets(c.run).length)
     const items = choices.slice(0, 3).map((d, i) => ({ ...d, rarity: (['rare', 'epic', 'legendary'] as const)[i] }))
     expect(items.length).toBeGreaterThanOrEqual(2)
     const rewards = registerRewards({ ...standardEconomy, relics: refinerOnly, shelfSize: 1, items })
     const game = registerExpedition(index, groups, config, rewards)
-    for (const n of [1, 2, 3]) expect(rewards.benefits({ relics: { duplicator: n } }).gemRefinePercent).toBe(30 * n)
+    for (const n of [1, 2, 3])
+      expect(rewards.benefits({ modifiers: { relics: { duplicator: n } } }).gemRefinePercent).toBe(30 * n)
     let upgraded = false
     for (let i = 0; i < 64; i++) {
       c.run.seed = 'refine-' + i
-      c.run.relics = {}
+      c.run.modifiers.relics = {}
       const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
       if (before[row][0] !== items[0].id) continue
-      c.run.relics = { duplicator: 3 }
+      c.run.modifiers.relics = { duplicator: 3 }
       const panel = marketWindow(game, c)
       const dealt = panel.actions.checkpoint.state
       const board = boardOf(dealt)
@@ -644,7 +645,7 @@ it('keeps gems when the next tier is missing or already at mythic', () => {
   )
   const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
   expect(before.free).toHaveLength(2)
-  c.run.relics = { duplicator: 3 }
+  c.run.modifiers.relics = { duplicator: 3 }
   expect(boardOf(marketWindow(game, c).actions.checkpoint.state)).toEqual(before)
 })
 
@@ -747,7 +748,7 @@ it('copies a skill gem to exactly one other compatible owner without recursion',
   const first = c.run.team[0]
   c.run.team.push(...['second', 'third'].map(id => ({ ...first, id })))
   const gem = rest.item('aim.heavy')
-  const b = registerRewards(standardEconomy).benefits({ relics: { prism: 1 } })
+  const b = registerRewards(standardEconomy).benefits({ modifiers: { relics: { prism: 1 } } })
   let hits = 0
   for (let i = 0; i < 100; i++) {
     c.run.seed = 'prism-' + i

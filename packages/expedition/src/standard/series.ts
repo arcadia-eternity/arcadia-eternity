@@ -1,3 +1,4 @@
+import { fatigue, scout as scoutReport } from '../modifiers/definitions'
 import { trainingLimits, type StatType } from '@arcadia-eternity/const'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import type { Journey, Member, Run } from '../run/state'
@@ -9,8 +10,11 @@ export const knows = (run: Run, flag: string) => run.storyFlags?.includes(flag)
 export function note(c: Journey, flag: string): Journey {
   return { ...c, run: { ...c.run, storyFlags: [...new Set([...(c.run.storyFlags ?? []), flag])] } }
 }
+export function canScout(run: Run, chapter: number) {
+  return (scoutReport.get(run) ?? 0) < breaks[chapter + 1]
+}
 export function scout(c: Journey, chapter: number): Journey {
-  return { ...c, run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 1]) } }
+  return scoutReport.grant(c, breaks[chapter + 1])
 }
 export function page(key: string, label: string, text: string, options: EventOption[], detail?: string): EventOption {
   return { key, label, detail, next: { text, options }, apply: c => c }
@@ -128,7 +132,7 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
     speaker = 'pet_loulansi'
     text = '炉火灭了。楼兰斯缩着脖子。「大侠，替我挡一挡？我一着急，背上就……」汤咕嘟了一声。它背上的火苗恰好够到锅底。'
     const pan = rng.shuffle(
-      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.relics[r.id]),
+      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.modifiers.relics[r.id]),
     )[0]
     if (pan) {
       for (const gem of rng.shuffle(
@@ -146,9 +150,7 @@ export function contest(ctx: EventContext, id: string, place: string, guest: Eve
             skill,
             rewardId: gem.id,
             apply(c) {
-              const relics = { ...c.run.relics }
-              if (--relics[pan.id] === 0) delete relics[pan.id]
-              const next = { ...c, run: { ...c.run, relics } }
+              const next = { ...c, run: rewards.consumeRelic(c.run, pan.id) }
               return gem.apply(next, target, rewards.benefits(next.run))
             },
           }),
@@ -203,19 +205,16 @@ export const stoneDoor: RoadEvent = {
             detail: item.title + '、' + extra.title + ' · 下一战初怒 −15',
             apply(c) {
               const next = extra.apply(take(c), 'party', rewards.benefits(c.run))
-              return { ...next, run: { ...next.run, nextRageCost: 15 as const } }
+              return fatigue.grant(next)
             },
           },
         ]
-        if (run.nextRageCost)
+        if (fatigue.get(run))
           endings.push({
             key: 'return-' + i,
             label: '把第三件退回箱底',
             detail: '获得' + item.title + ' · 解除下场初怒惩罚',
-            apply: c => {
-              const next = take(c)
-              return { ...next, run: { ...next.run, nextRageCost: undefined } }
-            },
+            apply: c => fatigue.remove(take(c)),
           })
         return page(
           'pick-' + i,

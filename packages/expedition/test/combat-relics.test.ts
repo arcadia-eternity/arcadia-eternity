@@ -47,7 +47,7 @@ function prepare(
   next.hp = 0.657
   next.emblem = 'mark_emblem_zhiyu'
   const foe = member('enemy', [ambush ? 'skill_paida' : move === 'skill_zhifanghudun' ? move : 'skill_qili'])
-  const benefits = content.rewards.benefits({ relics })
+  const benefits = content.rewards.benefits({ modifiers: { relics } })
   const player = identity('user')
   const enemy = identity('rival')
   const input = {
@@ -259,7 +259,7 @@ it('amplifies medicine but never the recovery from revival', () => {
     level: 20,
     stories: ['joseph'],
   })
-  c.run.relics = { 'medical-amp': 3 }
+  c.run.modifiers.relics = { 'medical-amp': 3 }
   const benefits = content.rewards.benefits(c.run)
   c.run.team[0].hp = 0.1
   const lead = c.run.team[0]

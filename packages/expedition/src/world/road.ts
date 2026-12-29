@@ -120,9 +120,9 @@ export function roadWindow(content: ExpeditionContent, c: Journey, forcedEvent?:
             })
           : []
       // A scout report covers the chapter ending at the saved boundary.
-      const until = c.run.scoutedUntil
+      const until = bonuses.scoutUntil
       const scouted =
-        until !== undefined && until === breaks[chapter + 1] && c.run.wins < until
+        until !== undefined
           ? Array.from({ length: until - c.run.wins }, (_, i) => c.run.wins + i).flatMap(wins => {
               const next = schedule(world, { ...c.run, wins }, path)[0]
               return next.kind === 'wild'

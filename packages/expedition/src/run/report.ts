@@ -88,8 +88,8 @@ export function victoryReport(
     return [growthReport(content, prev, m, undefined, moves)]
   })
   const items = Object.fromEntries(
-    Object.entries(after.relics).flatMap(([key, count]) => {
-      const gained = count - (before.run.relics[key] ?? 0)
+    Object.entries(after.modifiers.relics).flatMap(([key, count]) => {
+      const gained = count - (before.run.modifiers.relics[key] ?? 0)
       return gained > 0 ? [[key, gained] as const] : []
     }),
   )

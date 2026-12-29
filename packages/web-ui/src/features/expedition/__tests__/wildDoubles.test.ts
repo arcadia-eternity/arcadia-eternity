@@ -2,36 +2,76 @@ import { shallowMount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { h } from 'vue'
 import { expect, it } from 'vitest'
-import type { Campaign, ExpeditionContent, Run } from '@arcadia-eternity/expedition'
+import { standardRewards, type Campaign, type ExpeditionContent, type Run } from '@arcadia-eternity/expedition'
 import { Element, type PlayerMessage, type playerId, type petId, type speciesId } from '@arcadia-eternity/const'
 import DoublesStatus from '@/components/battle/DoublesStatus.vue'
 import Interlude from '../Interlude.vue'
 import ItemIcon from '../ItemIcon.vue'
 
+const campaign = (modifiers: Run['modifiers']) =>
+  ({ run: { phase: { kind: 'road' }, wins: 12, wildDoubles: 1, modifiers } }) as Campaign
+const content = { rewards: standardRewards } as ExpeditionContent
+
 it('keeps the remaining battles and artwork of each active nectar together as others expire', async () => {
-  const campaign = (nectars?: Run['nectars']) =>
-    ({ run: { phase: { kind: 'road' }, wins: 12, wildDoubles: 1, nectars } }) as Campaign
   const view = shallowMount(Interlude, {
     props: {
-      campaign: campaign({ sweet: 1, honey: 3, gardenia: 9 }),
-      content: {} as ExpeditionContent,
+      campaign: campaign({ relics: {}, 'nectar.sweet': 1, 'nectar.honey': 3, 'nectar.gardenia': 9 }),
+      content,
       busy: false,
     },
   })
   const active = () =>
-    view.findAll('.nectar').map(timer => [timer.text(), timer.getComponent(ItemIcon).props('icon').asset])
+    view
+      .findAll('.modifier')
+      .map(timer => [timer.get('strong').text(), timer.getComponent(ItemIcon).props('icon').asset])
   expect(active()).toEqual([
-    ['香甜花蜜 · 剩 1 战', 'items-nectar-sweet'],
-    ['蜜糖花蜜 · 剩 3 战', 'items-nectar-honey'],
-    ['栀子花蜜 · 剩 9 战', 'items-nectar-gardenia'],
+    ['香甜花蜜 · 剩余 1 场', 'items-nectar-sweet'],
+    ['蜜糖花蜜 · 剩余 3 场', 'items-nectar-honey'],
+    ['栀子花蜜 · 剩余 9 场', 'items-nectar-gardenia'],
   ])
-  await view.setProps({ campaign: campaign({ honey: 2, gardenia: 8 }) })
+  await view.setProps({ campaign: campaign({ relics: {}, 'nectar.honey': 2, 'nectar.gardenia': 8 }) })
   expect(active()).toEqual([
-    ['蜜糖花蜜 · 剩 2 战', 'items-nectar-honey'],
-    ['栀子花蜜 · 剩 8 战', 'items-nectar-gardenia'],
+    ['蜜糖花蜜 · 剩余 2 场', 'items-nectar-honey'],
+    ['栀子花蜜 · 剩余 8 场', 'items-nectar-gardenia'],
   ])
-  await view.setProps({ campaign: campaign() })
+  await view.setProps({ campaign: campaign({ relics: {} }) })
   expect(active()).toEqual([])
+  view.unmount()
+})
+
+it('shows each opening rage effect independently and keeps team relics out of the temporary effects', async () => {
+  const modifiers = { relics: { battery: 2 }, 'potion.rage': 2, rally: true, fatigue: true } as const
+  const view = shallowMount(Interlude, { props: { campaign: campaign(modifiers), content, busy: false } })
+  const active = () =>
+    view
+      .findAll('.modifier small')
+      .map(row => row.text())
+      .sort()
+  expect(active()).toEqual(['开场怒气 +30', '开场怒气 +30', '开场怒气 −15'])
+  const potion = () => view.findAll('.modifier').find(row => row.text().includes('高级怒气药剂'))!
+  expect(potion().getComponent(ItemIcon).props('icon').asset).toBe('items-200023')
+  expect(potion().get('strong').text()).toBe('高级怒气药剂 · 剩余 2 场')
+  await view.setProps({ campaign: campaign({ relics: modifiers.relics, 'potion.rage': 1 }) })
+  expect(active()).toEqual(['开场怒气 +30'])
+  expect(potion().get('strong').text()).toBe('高级怒气药剂 · 剩余 1 场')
+  view.unmount()
+})
+
+it('labels a pending scout report separately from an opening mark', async () => {
+  const view = shallowMount(Interlude, {
+    props: { campaign: campaign({ relics: {}, tailwind: true, scout: 30 }), content, busy: false },
+  })
+  const [wind, report] = view.findAll('.modifier')
+  expect(wind.get('strong').text()).toBe('顺风 · 剩余 1 场')
+  expect(wind.get('small').text()).toBe('首发速度 +1 级')
+  expect(wind.getComponent(ItemIcon).props('icon').asset).toBe('items-400207')
+  expect(report.get('strong').text()).toBe('侦察 · 下一区域')
+  expect(report.getComponent(ItemIcon).props('icon').asset).toBe('items-401023')
+  const entered = campaign({ relics: {}, scout: 30 })
+  entered.run!.wins = 20
+  await view.setProps({ campaign: entered })
+  expect(view.findAll('.modifier')).toHaveLength(1)
+  expect(view.get('.modifier strong').text()).toBe('侦察 · 本区')
   view.unmount()
 })
 

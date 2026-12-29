@@ -1,3 +1,4 @@
+import { tailwind } from '../modifiers/definitions'
 import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
@@ -72,7 +73,7 @@ const warmHeart = 'warm-heart'
 function campHeart({ current: { run }, content, world, rng }: EventContext): EventOption | undefined {
   if (
     run.wins >= 40 ||
-    run.relics.hourglass ||
+    run.modifiers.relics.hourglass ||
     run.seenEvents?.includes(sandBottle.id) ||
     knows(run, warmHeart) ||
     !content.forSpecies('pet_lulu') ||
@@ -99,7 +100,7 @@ const sandBottle: RoadEvent = {
   recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念（携带篝火营地的温暖之心）' }],
   offer(ctx) {
     const { content, current, region, camp } = ctx
-    if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
+    if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.modifiers.relics.hourglass) return
     const options: EventOption[] = [
       {
         key: 'keep',
@@ -107,7 +108,7 @@ const sandBottle: RoadEvent = {
         detail: '重抽时保留品质 · 每区首次普通重抽免费',
         apply: c => ({
           ...c,
-          run: { ...content.rewards.grantRelic(c.run, 'hourglass'), regionalReroll: { since: c.run.wins } },
+          run: content.rewards.grantRelic(c.run, 'hourglass', 'event'),
         }),
       },
     ]
@@ -201,7 +202,7 @@ const seahorse: RoadEvent = {
       apply: remember(seahorseGuide),
     }
     const options = [escort]
-    if (!run.tailwind)
+    if (!tailwind.get(run))
       options.push(
         page(
           'whistle',
@@ -214,7 +215,7 @@ const seahorse: RoadEvent = {
               detail: '锁定水脉 · 首战首发速度 +1 级',
               apply(c) {
                 const next = note(escort.apply(c), 'seahorse-rapids')
-                return { ...next, run: { ...next.run, tailwind: true } }
+                return tailwind.grant(next)
               },
             },
             escort,
@@ -254,10 +255,7 @@ const bottle: RoadEvent = {
         key: 'map',
         label: '循海图探路',
         detail: '预览下次选区各条航线的野生遭遇',
-        apply: c => ({
-          ...c,
-          run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
-        }),
+        apply: c => scout(c, chapter + 1),
       })
     const rapids = knows(run, 'seahorse-rapids')
     if (escort?.reunited && !rapids) {
@@ -328,7 +326,7 @@ const bazaar: RoadEvent = {
     const { run } = current
     const { rewards } = content
     const tender = rng.shuffle(
-      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.relics[r.id] > 0),
+      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.modifiers.relics[r.id] > 0),
     )[0]
     if (!tender) return
     const moves = rng.shuffle(rewards.items.filter(r => r.gem && r.bind?.mode === 'choice'))
@@ -347,10 +345,8 @@ const bazaar: RoadEvent = {
           skill: target.slice(member.length + 1),
           detail: gem.detail,
           apply(c) {
-            const relics = { ...c.run.relics }
-            if (!relics[tender.id] || !gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
-            if (--relics[tender.id] === 0) delete relics[tender.id]
-            const next = { ...c, run: { ...c.run, relics } }
+            if (!gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
+            const next = { ...c, run: rewards.consumeRelic(c.run, tender.id) }
             return gem.apply(next, target, rewards.benefits(next.run))
           },
         }))

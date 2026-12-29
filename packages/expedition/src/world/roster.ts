@@ -68,7 +68,7 @@ export function loadout(index: ContentIndex, species: string, level: number) {
 
 export function encounterFor(
   content: ExpeditionContent,
-  run: Pick<Run, 'seed' | 'wins' | 'wildNatures'> & Partial<Pick<Run, 'relics' | 'themedTrainers'>>,
+  run: Pick<Run, 'seed' | 'wins' | 'wildNatures'> & Partial<Pick<Run, 'modifiers' | 'themedTrainers'>>,
   stop: Stop,
 ) {
   const world = content.world!
@@ -93,7 +93,9 @@ export function encounterFor(
       const choice = draw.shuffle(
         family.common.filter(s => !content.trial(s)?.exclusive && natural.includes(s) && !skills.includes(s)),
       )[0]
-      const bonus = run.relics ? content.rewards.benefits({ relics: run.relics }).hiddenChance : 0
+      const bonus = run.modifiers
+        ? content.rewards.benefits({ modifiers: run.modifiers, wins: run.wins }).hiddenChance
+        : 0
       if (choice && (bonus ? draw.next() < (1 + bonus) / 3 : draw.nextInt(1, 3) === 1)) {
         if (tactical) bonusMove = choice
         else {

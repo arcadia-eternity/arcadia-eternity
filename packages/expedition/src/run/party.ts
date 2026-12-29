@@ -162,7 +162,7 @@ export function depart(
       team,
       lead: team[0].id,
       coins: content.rewards.initial,
-      relics: {},
+      modifiers: { relics: {} },
       capsules: { regular: 5, great: 0, ultra: 0, rogue: 0, master: 0 },
       phase: { kind: 'road' },
     },

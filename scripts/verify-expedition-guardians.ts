@@ -47,7 +47,11 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
       // The intervening encounter consumes next-battle rage bonuses and costs.
       const arrival = roadWindow(content, {
         ...booked,
-        run: { ...booked.run, wins: trialPlan.battle, nextRage: undefined, nextRageCost: undefined },
+        run: {
+          ...booked.run,
+          wins: trialPlan.battle,
+          modifiers: { ...booked.run.modifiers, rally: undefined, fatigue: undefined },
+        },
       })
       arrival.actions.execute(arrival.choose('accept'))
       const battle = arrival.actions.checkpoint.state
@@ -802,7 +806,7 @@ export async function verifyBarrier(host: SandboxContent, content: ExpeditionCon
   for (const [layers, expected] of [150, 187, 225, 262].entries()) {
     // Use ordinary combat for both copies of the guardian so only the player's relic differs.
     const relics: Record<string, number> = layers ? { barrier: layers } : {}
-    const input = battleInput({ ...run, team: [lead], lead: lead.id, relics }, content)
+    const input = battleInput({ ...run, team: [lead], lead: lead.id, modifiers: { ...run.modifiers, relics } }, content)
     const players = input.options!.opening!.players!
     players[Object.keys(players)[0]].rage = 100
     players[Object.keys(input.controllers!)[0]] = { rage: 100 }

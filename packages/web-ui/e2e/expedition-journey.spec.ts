@@ -297,7 +297,9 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   expect(bounds?.y).toBe(0)
 
   const market = screen.locator('.market')
-  await expect(market.locator('header')).toContainText('剩余 1 场')
+  const activePotion = screen.locator('.road-tools .modifier').filter({ hasText: '高级怒气药剂' })
+  await expect(activePotion).toContainText('剩余 1 场')
+  await expect(activePotion).toContainText('开场怒气 +30')
   const ragePotion = market.locator('.reward-card[data-source="free"]').filter({ hasText: '高级怒气药剂' })
   const tooltip = page.getByRole('tooltip').filter({ hasText: '再次获得时刷新至 3 场' })
   const horizontalOverflow = (element: Element) => element.scrollWidth - element.clientWidth
@@ -319,7 +321,11 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(screen.getByRole('heading', { name: '战后补给' })).toBeAttached()
   const itemIcon = ragePotion.locator('.item-icon img')
   await expectMarketFits()
+  // Resizing can put the card under the desktop pointer. Only a long touch
+  // should open the tooltip in the mobile part of the test.
+  await page.mouse.move(0, 0)
   await ragePotion.scrollIntoViewIfNeeded()
+  await expect(tooltip).toBeHidden()
   const point = (await ragePotion.boundingBox())!
   const touch = await page.context().newCDPSession(page)
   const coins = await market.locator('header strong').innerText()
@@ -331,6 +337,8 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await expect(market.locator('header strong')).toHaveText(coins)
   await expect(ragePotion).toBeVisible()
+  await expect(ragePotion.getByRole('button')).toBeEnabled()
+  await expect(activePotion).toContainText('剩余 1 场')
   await touch.detach()
   await expect(itemIcon).toHaveJSProperty('complete', true)
   await expect(itemIcon).not.toHaveJSProperty('naturalWidth', 0)
@@ -343,7 +351,8 @@ test('battle rewards, shop and team preparation share the next encounter screen'
     }),
   ).toBe(0)
   await ragePotion.getByRole('button').click()
-  await expect(market.locator('header')).toContainText('剩余 3 场')
+  await expect(activePotion).toContainText('剩余 3 场')
+  await expect(activePotion).toContainText('开场怒气 +30')
   await expect(market.locator('header strong')).toHaveText(coins)
   await expect(ragePotion.getByRole('button')).toBeDisabled()
   await expectMarketFits()
@@ -374,6 +383,7 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(preparation.getByRole('button', { name: /换技能|替换|卸下/ })).toHaveCount(0)
   await preparation.getByRole('button', { name: '返回' }).click()
   await expect(preparation).toHaveCount(0)
+  await expect(activePotion).toContainText('剩余 3 场')
   await expect(screen.getByRole('heading', { name: '战后补给' })).toBeVisible()
   await expect(screen.getByRole('button', { name: '跳过奖励', exact: true })).toHaveCount(0)
   await expect(market).toBeVisible()
@@ -400,6 +410,12 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(page.locator('.battle-scene')).toBeVisible({ timeout: 45_000 })
   await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true')
   await expect(page.locator('.voyage[data-saw-battle-loading]')).toHaveCount(0)
+  const entered = await page.evaluate(async () => {
+    const path = '/e2e/helpers/expedition-roster.ts'
+    return (await import(path)).currentExpeditionRun() as Promise<Run>
+  })
+  expect(entered.phase.kind).toBe('battle')
+  expect(entered.modifiers['potion.rage']).toBe(3)
 })
 
 test('shows both champions on the track before choosing a fight', async ({ page }) => {
@@ -939,6 +955,9 @@ test('凯伊合体配招存档后进入战斗', async ({ page }) => {
   await expect(bag.locator('.slots .skill-metrics').first()).toContainText('怒耗 8')
   await button('宝石与遗物').click()
   const gems = bag.locator('.sheet')
+  const relics = gems.getByRole('region', { name: '队伍遗物' })
+  await expect(relics).toContainText('无限星环 × 1')
+  await expect(relics).toContainText('所有招式怒耗降至原来的 75%')
   await expect(gems).toContainText('省力宝石')
   await expect(gems).not.toContainText('惊雷切')
   await expect(gems).toContainText('不屈宝石 × 2')

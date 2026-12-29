@@ -423,7 +423,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       path: end.run.path,
       starters: end.run.starters,
       team: end.run.team,
-      relics: end.run.relics,
+      relics: end.run.modifiers.relics,
     },
   ])
   assert.equal(end.profile.wins, 60 - (end.run.peacefulStops ?? 0))

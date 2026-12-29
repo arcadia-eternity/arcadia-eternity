@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { gzipSync } from 'node:zlib'
 import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
@@ -927,6 +928,44 @@ function syncMetadata() {
     },
   }
 }
+
+it.each(['toy', 'lamp'] as const)(
+  'imports the same released effects from a file and %s cloud without re-uploading',
+  async platform => {
+    const { store, local } = await device('migrating', platform)
+    const starter = { family: 'dilan', name: '迪兰', nature: 'Hardy', skills: ['skill_paida'] }
+    const profile = collect(content, local.campaign.profile, { ...starter, ivs: individualValueSpread(20) }, 'starter')
+    const run = depart(content, { ...local.campaign, profile }, 'trip', [starter], {
+      budget: 10,
+      level: 20,
+      stories: ['joseph'],
+    })
+    const { modifiers: _modifiers, ...position } = run.run
+    const raw = JSON.stringify({
+      ...local,
+      revision: 'released',
+      campaign: { ...run, run: { ...position, relics: { battery: 1 }, nextRage: 30, tailwind: true } },
+    })
+    const file = parseSaveFile(content, raw)
+    const payload = platform + '1.' + gzipSync(raw).toString('base64')
+    const slot = {
+      owner: store.owner,
+      check() {},
+      read: async () => ({ revision: 1, updatedAt: 1, payload }),
+      write: vi.fn(),
+    }
+    const metadata = syncMetadata()
+    const preview = await inspectSync(content, store, local, slot, metadata)
+    expect(preview.losses).toEqual([])
+    expect(preview.remote).toEqual(file.save)
+    expect(preview.decision).toBe('download')
+    expect(await store.read()).toEqual(local)
+    const loaded = await preview.download()
+    expect(loaded.campaign.run?.modifiers).toEqual({ relics: { battery: 1 }, rally: true, tailwind: true })
+    expect((await inspectSync(content, store, loaded, slot, metadata)).decision).toBe('idle')
+    expect(slot.write).not.toHaveBeenCalled()
+  },
+)
 
 it('protects the confirmed local Toy branch if a delayed manifest replaces it after readback', async () => {
   const host = toyFixture()

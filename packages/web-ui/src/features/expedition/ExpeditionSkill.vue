@@ -39,8 +39,8 @@ const owner = computed(() =>
 const run = inject<Ref<Run> | undefined>(bagRun, undefined)
 const value = computed(() =>
   withRelicCost(
-    run?.value,
     props.preview ?? (owner.value && props.content.rewards.preview?.(owner.value, props.move)) ?? skill.value,
+    run && props.content.rewards.benefits(run.value),
   ),
 )
 const description = computed(() => i18next.t(props.move + '.description', { ns: 'skill', defaultValue: '' }))

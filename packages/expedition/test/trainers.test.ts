@@ -405,7 +405,7 @@ it('combines reserve incubation with the relic once and credits just one actual 
   const c = journey()
   c.run.team[0].skills = ['skill_paida']
   c.run.team.push(companion('pet_lilumu', 'song'), companion('pet_lilumu', 'duet'))
-  c.run.relics = { incubator: 1 }
+  c.run.modifiers.relics = { incubator: 1 }
   c.profile.serial = 1
   c.profile.eggs = [{ serial: 0, remaining: 10, tier: 'common', source: 'moves' }]
   const weak = createMember(route, 'wild', {

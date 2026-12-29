@@ -5,7 +5,6 @@ import { Coin, Present } from '@element-plus/icons-vue'
 import {
   journey,
   marketWindow,
-  nectarNames,
   type ExpeditionContent,
   type Campaign,
   type Journey,
@@ -13,6 +12,7 @@ import {
 import VictoryNews from './VictoryNews.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
+import { modifierTitle } from './labels'
 import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
 import RoadDock from './RoadDock.vue'
@@ -21,6 +21,7 @@ const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy
 const emit = defineEmits<{ change: [next: Campaign]; pause: [] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
+const effects = computed(() => props.content.rewards.modifierViews(run.value).filter(m => m.group === 'temporary'))
 const market = computed(() =>
   run.value.phase.kind === 'reward' ? marketWindow(props.content, current.value) : undefined,
 )
@@ -52,9 +53,12 @@ function changeRoad(next: Journey) {
   <section class="exp-interlude" :inert="busy">
     <div v-if="showRoad" class="road-tools">
       <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
-      <span v-for="(remaining, key) in run.nectars" :key="key" class="nectar">
-        <ItemIcon :icon="rewardIcon('nectar.' + key)" />
-        {{ nectarNames[key] }} · 剩 {{ remaining }} 战
+      <span v-for="effect in effects" :key="effect.id" class="modifier">
+        <ItemIcon :icon="rewardIcon(effect.icon)" />
+        <span>
+          <strong>{{ modifierTitle(effect) }}</strong>
+          <small>{{ effect.detail }}</small>
+        </span>
       </span>
     </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
@@ -99,7 +103,7 @@ function changeRoad(next: Journey) {
   flex: none;
   margin-bottom: 8px;
 }
-.nectar {
+.modifier {
   display: inline-flex;
   align-items: center;
   gap: 0.4em;
@@ -107,9 +111,11 @@ function changeRoad(next: Journey) {
   border-radius: 8px;
   background: #091c36ed;
   color: var(--battle-gold);
-  font-weight: 700;
   font-size: 0.9em;
-  white-space: nowrap;
+}
+.modifier small {
+  display: block;
+  color: #d7ebff;
 }
 .exp-interlude .pause-expedition {
   padding: 6px 12px;

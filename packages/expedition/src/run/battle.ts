@@ -4,8 +4,7 @@ import { activePair } from './pairs'
 import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
 import { beforeChapterLeader, due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
-import { escortOpening, objectiveOpening, tailwindMark } from '../world/objectives'
-import { treasureEligible } from '../standard/treasure'
+import { escortOpening, objectiveOpening } from '../world/objectives'
 import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
 import { tacticsId } from '../standard/tactics'
 import { observeEvidence } from './evidence'
@@ -16,7 +15,7 @@ import { discoverHeldItems } from '../profile/itemDiscoveries'
 import { grow } from '../world/roster'
 import { captureActionId, captureOpening, reconcileCapsules } from './combatCapture'
 import { recordCapture } from './capture'
-import { tickNectars } from './nectar'
+import { advanceRoute, modifierBenefits, settleBattle } from '../modifiers/runtime'
 import { relicOpening } from '../standard/combatRelics'
 import { gemOpening } from '../gems'
 import type { BattleHost, HostBattleInput } from '@arcadia-eternity/battle/host'
@@ -27,16 +26,7 @@ import { settleOriginalTrials, settleTrials } from '../profile/trials'
 import { resolveTrialSpending, trialOpening } from '../standard/trialCounters'
 import { award } from '../profile/progression'
 import { identity } from './party'
-import {
-  afterCapture,
-  isWildDouble,
-  openingMember,
-  standardLength,
-  type Encounter,
-  type Journey,
-  type Member,
-  type Run,
-} from './state'
+import { afterCapture, isWildDouble, openingMember, type Encounter, type Journey, type Member, type Run } from './state'
 
 export { enterBattle } from './state'
 function ticket(run: Run) {
@@ -128,13 +118,12 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       },
     }
   }
-  const bonuses = content?.rewards.benefits(run)
+  const bonuses = content?.rewards.benefits(run) ?? modifierBenefits(run)
   const pair = challengeTeam(run)
   const lead = pair?.[0].id ?? openingMember(run)?.id
   if (!lead) throw Error('No survivors')
-  const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
-  const potion = run.ragePotionBattles ? 30 : 0
-  const extra = potion + (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
+  const relay = run.previousLead && run.previousLead !== lead ? bonuses.relayRage : 0
+  const extra = bonuses.openingRage + relay
   const objectives = objectiveOpening(run)
   const doubles = !!pair || isWildDouble(encounter)
   const party = pair ? { team: pair } : deployParty(run, content)
@@ -174,7 +163,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
           [player]: {
             activePet: lead,
             ...(objectives.length && { marks: objectives }),
-            ...((extra || run.nextRageCost) && { rage: Math.min(100, 20 + extra) - (run.nextRageCost ?? 0) }),
+            ...((extra || bonuses.openingCost) && { rage: Math.min(100, 20 + extra) - bonuses.openingCost }),
           },
         },
         pets: Object.fromEntries(
@@ -191,9 +180,9 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
                       ...(party.joined === m ? party.openingMarks.map(baseId => ({ baseId })) : []),
                       ...(duel && m === enemies[0] ? [duel.mark] : []),
                       ...gemOpening(m),
-                      ...(bonuses && team.includes(m) ? relicOpening(m, bonuses) : []),
+                      ...(team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
-                      ...(run.tailwind && m.id === lead ? [{ baseId: tailwindMark }] : []),
+                      ...(m.id === lead ? bonuses.leadMarks : []),
                     ],
             },
           ]),
@@ -323,10 +312,6 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     {
       ...run,
       previousLead: pair?.[0].id ?? openingMember(run)?.id,
-      ragePotionBattles: run.ragePotionBattles && run.ragePotionBattles > 1 ? run.ragePotionBattles - 1 : undefined,
-      nextRage: undefined,
-      nextRageCost: undefined,
-      tailwind: undefined,
       team: members,
       ...(run.fusion?.active && !activePair({ ...run, team: members }) && { fusion: { ...run.fusion, active: false } }),
     },
@@ -411,7 +396,7 @@ export function observeBattle(
         const onVictory = content.events.find(event => event.id === visit.id)?.friendly?.onVictory
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
-      const { run: carried, captured } = carry(c.run, key, state, winner)
+      const { run: result, captured } = carry(c.run, key, state, winner)
       const fullRecovery = thunderEncounter(c.run, c.run.phase.encounter)?.fullRecovery
       if ((fullRecovery || challengeTeam(c.run)) && winner !== identity(key, 'player')) {
         // The gate closes, but the scheduled encounter and pre-challenge party are still available.
@@ -426,9 +411,10 @@ export function observeBattle(
       }
       // A last-chance invitation is additional. Leave the leader and its route rewards intact.
       if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
-        const run: Run = { ...carried, contract: undefined, phase: { kind: 'road' } }
+        const run: Run = { ...settleBattle(result, 'additional'), contract: undefined, phase: { kind: 'road' } }
         return { campaign: resolveContract(content, c.run, { ...c, run }), hatched: [] }
       }
+      const carried = settleBattle(result, winner === identity(key, 'player') ? 'victory' : 'defeat')
       const facts = evidence.snapshot()
       const rival = state.players.find(p => p.id === identity(key, 'rival'))
       carried.statistics = battleStatistics(
@@ -456,30 +442,13 @@ export function observeBattle(
         bonuses,
         sources,
       } = content.rewards.victory(
-        { ...tickNectars(carried), wins: carried.wins + 1 },
+        advanceRoute(carried, { content, encounter: e, captured: !!captured, facts }),
         e.kind,
         content.companions.income(carried),
         facts,
       )
       let next = grow(content, rewarded, facts, e)
       if (fullRecovery || invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
-      if (
-        !captured &&
-        content.world &&
-        e.kind === 'leader' &&
-        !e.invitation &&
-        e.enemies.length === 1 &&
-        facts.some(row => row.finisher === 'skill_wabao') &&
-        treasureEligible(content, e, rewarded.wins)
-      )
-        next.treasureWin = rewarded.wins
-      const last = rewarded.savedPick
-      if (
-        rewarded.wins < standardLength &&
-        (!last || chapterFor(last.wins - 1) !== chapterFor(run.wins)) &&
-        content.rewards.preservePick?.(facts)
-      )
-        next.savedPick = { wins: rewarded.wins, used: false }
       if (
         !captured &&
         content.world &&

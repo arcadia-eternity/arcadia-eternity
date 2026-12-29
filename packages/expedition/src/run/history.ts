@@ -19,7 +19,7 @@ export function archiveJourney(c: Journey): Journey {
     path: run.path ?? [],
     team: run.team,
     starters: run.starters,
-    relics: run.relics,
+    relics: run.modifiers.relics,
   })
   return { ...c, profile: { ...profile, history: [record, ...profile.history].sort((a, b) => b.serial - a.serial) } }
 }

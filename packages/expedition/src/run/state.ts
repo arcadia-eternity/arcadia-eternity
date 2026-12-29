@@ -2,7 +2,8 @@ import { auditStatistics, statistics, writtenStatistics } from '../run/statistic
 import { defaultEditorSkillSlots, maxEquippedSkills, trainingLimits } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { contract, savedContract, writtenContract } from '../world/contractSchema'
-import { nectars, savedNectars } from './nectar'
+import { definitions, modifierSchemas } from '../modifiers/definitions'
+import { readModifiers, type DeprecatedRunEffectField } from '../modifiers/legacy'
 import { capacity, count, id, savedCounts, voucher } from '../profile/eggs'
 import { auditTeam, auditMember, team, member, writtenMember, writtenTeam, standardLength, type Member } from './member'
 export { member, standardLength, type Member } from './member'
@@ -197,7 +198,6 @@ function runFields(mode: SaveMode) {
     wins: wins(standardLength), // Completed itinerary slots, including peaceful events.
     peacefulStops: (audit ? count.positive().max(56) : count).optional(),
     wildDoubles: z.literal(1).optional(),
-    nectars: (audit ? nectars : savedNectars).optional(),
     openingPool: z.literal(1).optional(),
     themedTrainers: z.literal(2).optional(),
     wildNatures: z.literal(1).optional(),
@@ -229,11 +229,6 @@ function runFields(mode: SaveMode) {
     }).optional(),
     seenEvents: flags.optional(),
     spentInvites: flags.optional(),
-    treasureWin: (audit ? count.positive().max(56) : count).optional(),
-    forfeitPick: wins(55).optional(),
-    nextRageCost: z.literal(15).optional(),
-    tailwind: z.literal(true).optional(),
-    scoutedUntil: wins(56).optional(),
     routeErrand: object({
       kind: z.enum(['ice', 'traveller', 'prophecy']),
       chapter: audit ? z.int().min(1).max(3) : count,
@@ -252,35 +247,24 @@ function runFields(mode: SaveMode) {
     lead: z.nanoid(),
     coins: count,
     previousLead: z.nanoid().optional(),
-    regionalReroll: object({
-      since: wins(55),
-      usedAt: (audit ? count.positive().max(59) : count).optional(),
-    }).optional(),
-    savedPick: object({ wins: wins(59), used: z.boolean() }).optional(),
-    ragePotionBattles: count.min(1).max(3).optional(),
-    nextRage: z.literal(30).optional(),
-    relics: z.record(id, z.int().positive()),
+    // Retired top-level effect names are reserved by modifiers/legacy.ts.
+    modifiers: modifierSchemas[mode],
     capsules: audit ? stock : savedCounts(capsule.options),
     phase: phaseSchema(mode),
-  }
+  } satisfies Record<string, z.ZodType> & Partial<Record<DeprecatedRunEffectField, never>>
 }
 
-export const runSchema = z.looseObject(runFields('read')).transform(run => ({ ...run, lead: run.team[0].id }))
+export const runSchema = z
+  .preprocess(readModifiers, z.looseObject(runFields('read')))
+  .transform(run => ({ ...run, lead: run.team[0].id }))
 export const writtenRunSchema = z.object(runFields('write')).transform(run => ({ ...run, lead: run.team[0].id }))
 export const auditRunSchema = z
   .strictObject(runFields('audit'))
   .refine(r => {
     const k = r.phase.kind
-    if (r.nectars && !r.wildDoubles) return false
+    if (!definitions.every(def => def.valid(r))) return false
     if (r.peacefulStops && r.peacefulStops > r.wins) return false
     if (r.friendship && r.friendship.at > r.wins + 2) return false
-    const roll = r.regionalReroll
-    if (
-      roll &&
-      (roll.since > r.wins || (roll.usedAt !== undefined && (roll.usedAt <= roll.since || roll.usedAt > r.wins)))
-    )
-      return false
-    if (r.savedPick && r.savedPick.wins > r.wins) return false
     if (!r.team.some(m => m.id === r.lead) || (k !== 'failed' && !r.team.some(m => m.hp > 0))) return false
     if (r.wins === standardLength && !['capture', 'recruit', 'cleared'].includes(k)) return false
     if (!r.wins && ['capture', 'recruit', 'reward'].includes(k)) return false

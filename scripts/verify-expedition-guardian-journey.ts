@@ -147,7 +147,7 @@ export async function verifyGuardianJourney(
     {
       assert.equal(roadWindow(content, c).event?.id, id)
       const declined = choose(c, 'decline')
-      assert(!declined.run.trialBooking && !declined.run.nextRageCost)
+      assert(!declined.run.trialBooking && !declined.run.modifiers.fatigue)
       assert(declined.run.spentInvites?.includes(id))
       assert.notEqual(roadWindow(content, declined).event?.id, id)
       assert.deepEqual(declined.run.eventPace, c.run.eventPace)
@@ -184,14 +184,14 @@ export async function verifyGuardianJourney(
               m => m.baseId === tailwindMark,
             ),
           )
-          assert.equal((await win(entered)).run.tailwind, undefined)
+          assert.equal((await win(entered)).run.modifiers.tailwind, undefined)
         } else if (region === 'wind') {
           assert.equal(option.key, 'radar')
-          assert.equal(immediate.run.scoutedUntil, breaks[chapter + 1])
+          assert.equal(immediate.run.modifiers.scout, breaks[chapter + 1])
           assert(roadWindow(content, immediate).offers.some(o => o.scouted?.length))
         } else if (region === 'shadow') {
           assert.equal(option.key, 'sever')
-          assert.equal(immediate.run.nextRage, 30)
+          assert.equal(immediate.run.modifiers.rally, true)
           assert(!regionalTrial(content, { ...c.run, spentInvites: ['invasion'] }, c.run.path!))
         } else if (region === 'psychic') {
           assert.equal(immediate.run.recall?.member, option.key)
@@ -221,7 +221,7 @@ export async function verifyGuardianJourney(
     assert.equal(c.run.trialBooking?.id, id)
     assert.equal(c.run.trialBooking.stages[0].at, at)
     assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
-    if (region === 'fire') assert.equal(c.run.nextRageCost, 15)
+    if (region === 'fire') assert.equal(c.run.modifiers.fatigue, true)
     if (region === 'bug') assert.equal(at - wins, 2)
     // Exercise both full-party replacement and recruitment into an open slot.
     {
@@ -248,11 +248,11 @@ export async function verifyGuardianJourney(
       assert.equal(c.run.wins, wins + 1)
     }
     function checkRageCost(entered: Journey) {
-      if (region === 'fire' && entered.run.nextRageCost) {
+      if (region === 'fire' && entered.run.modifiers.fatigue) {
         const input = journeyBattleInput(content, entered)
         const withoutCost = journeyBattleInput(content, {
           ...entered,
-          run: { ...entered.run, nextRageCost: undefined },
+          run: { ...entered.run, modifiers: { ...entered.run.modifiers, fatigue: undefined } },
         })
         const opening = Object.values(input.options?.opening?.players ?? {})[0]
         const baseline = Object.values(withoutCost.options?.opening?.players ?? {})[0]
@@ -263,7 +263,7 @@ export async function verifyGuardianJourney(
       const entered = outfit(c)
       checkRageCost(entered)
       c = passCapture(await win(save(entered)))
-      assert.equal(c.run.nextRageCost, undefined)
+      assert.equal(c.run.modifiers.fatigue, undefined)
       c = save(shop(c))
       assert.equal(roadWindow(content, c).contract?.remaining, at - c.run.wins)
     }
@@ -320,7 +320,7 @@ export async function verifyGuardianJourney(
         ...c,
         run: {
           ...c.run,
-          nextRage: 30,
+          modifiers: { ...c.run.modifiers, rally: true },
           team: c.run.team.map(m => ({ ...m, partnerGems: { survival: 1, berserk: 1 } })),
         },
       })
@@ -345,7 +345,7 @@ export async function verifyGuardianJourney(
     )
     checkRageCost(trial)
     c = await win(trial)
-    assert.equal(c.run.nextRageCost, undefined)
+    assert.equal(c.run.modifiers.fatigue, undefined)
     assert.deepEqual(
       c.run.team.map(m => [m.id, m.hp]),
       trial.run.team.map(m => [m.id, 1]),

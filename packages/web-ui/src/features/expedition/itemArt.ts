@@ -23,6 +23,7 @@ export const itemArt: Readonly<Partial<Record<string, string>>> = {
   'potion.full': item200015,
   'potion.max': item200015,
   'potion.rage': item200023,
+  tailwind: 'items-400207',
   revive: item200062,
   'revive.full': item200064,
 
@@ -207,7 +208,7 @@ const optionIcons: Record<string, ItemIcon> = {
   cake: original(400210),
   fruit: rewardIcon('training.level'),
   pollen: original(601578),
-  tailwind: original(400207),
+  tailwind: rewardIcon('tailwind'),
   partner: original(400069),
 }
 

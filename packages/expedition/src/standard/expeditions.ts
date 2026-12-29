@@ -1,3 +1,4 @@
+import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { findPair } from '../run/pairs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
@@ -220,13 +221,13 @@ const ray: RoadEvent = {
     if (chapter === 0 || camp || !openSlots.length) return
     const duel = accept('duel', '等雷声落下再出手', rayDuel(openSlots[0]))
     const options = [duel]
-    if (!run.tailwind && !run.nextRageCost && openSlots[0] === run.wins)
+    if (!tailwind.get(run) && !fatigue.get(run) && openSlots[0] === run.wins)
       options.push({
         ...duel,
         key: 'rush',
         label: '趁闪电亮起抢跑',
         detail: '本战首发速度 +1 级 · 初怒 −15',
-        apply: c => ({ ...c, run: { ...c.run, tailwind: true, nextRageCost: 15 } }),
+        apply: c => fatigue.grant(tailwind.grant(c)),
       })
     return {
       title: '天边的落雷',
@@ -341,8 +342,8 @@ export const invasion: RoadEvent = {
             {
               ...sever,
               detail:
-                rescue.detail + ' · ' + (ctx.current.run.nextRage ? '保留初怒加成' : '本战初怒 +30') + ' · 放弃追踪',
-              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+                rescue.detail + ' · ' + (rally.get(ctx.current.run) ? '保留初怒加成' : '本战初怒 +30') + ' · 放弃追踪',
+              apply: c => rally.grant(c),
             },
             pursue,
           ],

@@ -1,3 +1,5 @@
+import { discoverHeldItems } from '../src/profile/itemDiscoveries'
+import { advanceRoute } from '../src/modifiers/runtime'
 import { join } from '../src/standard/growthEvents'
 import { fieldNoteEvents } from '../src/standard/fieldNotes'
 import { experienceAt, experienceAwards } from '../src/run/experience'
@@ -302,13 +304,49 @@ function start() {
   return launch(game, { attempts: 0, profile, run: null }, 'route', [choice])
 }
 
+it('offers a treasure only on the first board after a qualifying SPT finish', async () => {
+  const route = register({ ...spec, regions: spec.regions.map(r => ({ ...r, leaders: [site('pet_bulutuo')] })) })
+  const content = { ...route, rewards: await campRewards() }
+  const c = start()
+  const run = { ...c.run, wins: 9, coins: 10_000, path: exits(route.world!, c.run.seed, []).slice(0, 1) }
+  const encounter = encounterFor(content, run, schedule(route.world!, run, run.path)[0])
+  const finish = (finisher: string, captured = false) =>
+    advanceRoute(run, {
+      content,
+      encounter,
+      captured,
+      facts: [
+        { member: run.lead, defeats: 1, direct: [finisher], finisher, moves: [finisher], indirect: 0, shieldDamage: 0 },
+      ],
+    })
+  const earned = finish('skill_wabao')
+  expect(content.rewards.benefits(earned).treasure).toBe(true)
+  expect(content.rewards.benefits(finish('skill_wabao', true)).treasure).toBeUndefined()
+  expect(content.rewards.benefits(finish('skill_paida')).treasure).toBeUndefined()
+  expect(advanceRoute(earned).modifiers).toEqual(run.modifiers)
+  earned.phase = { kind: 'reward', round: 0, sequence: 0 }
+  const shop = marketWindow(content, { ...c, run: earned })
+  const board = () => {
+    const phase = shop.actions.checkpoint.state.run.phase
+    if (phase.kind !== 'reward') throw Error('Expected a reward board')
+    return phase.offers!
+  }
+  expect(board().treasure).toBe('emblem')
+  expect(board().free).toContain('emblem')
+  const seen = shop.actions.checkpoint.state
+  expect(marketWindow(content, seen).actions.checkpoint.state).toEqual(seen)
+  shop.actions.execute(shop.reroll())
+  expect(board().treasure).toBeUndefined()
+  expect(board().free).toHaveLength(5)
+})
+
 it('applies nectar immediately from both market rows, refreshes its own duration and records each discovery', () => {
   const c = start()
   c.run.path = exits(world, c.run.seed, [])
   c.run.wins = 10
   c.run.coins = 10_000
   c.run.team.push({ ...c.run.team[0], id: identity('partner') })
-  c.run.nectars = { sweet: 1 }
+  c.run.modifiers['nectar.sweet'] = 1
   c.run.phase = {
     kind: 'reward',
     sequence: 0,
@@ -317,13 +355,13 @@ it('applies nectar immediately from both market rows, refreshes its own duration
   }
   const market = marketWindow(game, c)
   market.actions.execute(market.take('nectar.sweet', 'party'))
-  expect(market.actions.checkpoint.state.run.nectars).toEqual({ sweet: 3 })
+  expect(market.actions.checkpoint.state.run.modifiers).toEqual({ relics: {}, 'nectar.sweet': 3 })
   for (const key of ['nectar.honey', 'nectar.gardenia']) market.actions.execute(market.buy(key, 'party', 'shop'))
   const next = market.actions.checkpoint.state
-  expect(next.run.nectars).toEqual({ sweet: 3, honey: 5, gardenia: 10 })
+  expect(next.run.modifiers).toEqual({ relics: {}, 'nectar.sweet': 3, 'nectar.honey': 5, 'nectar.gardenia': 10 })
   const save = checkpointFor(game, owner, 1, next)
   const loaded = journey(restore(game, owner, JSON.parse(JSON.stringify(save))).campaign)
-  expect(loaded.run.nectars).toEqual(next.run.nectars)
+  expect(loaded.run.modifiers).toEqual(next.run.modifiers)
   for (const key of ['nectar.sweet', 'nectar.honey', 'nectar.gardenia']) {
     expect(knownExpeditionItems(c.profile, loaded.run).has(key)).toBe(true)
     expect(knownExpeditionItems(loaded.profile).has(key)).toBe(true)
@@ -354,7 +392,7 @@ it('lets the party use the garden nectar as a lure at the bug-region exit', () =
   const route = register(spec, [...fieldNoteEvents])
   const c = start()
   c.run.wins = 30
-  c.run.relics = { atlas: 1 }
+  c.run.modifiers.relics = { atlas: 1 }
   c.run.path = exits(world, c.run.seed, [])
   c.run.path.push(exits(world, c.run.seed, c.run.path)[0], 'bug')
   c.run.spentInvites = ['starlight-pollen']
@@ -365,8 +403,8 @@ it('lets the party use the garden nectar as a lure at the bug-region exit', () =
   expect(road.event?.id).toBe('starlight-bloom')
   road.actions.execute(road.choose('lure'))
   const next = road.actions.checkpoint.state
-  expect(next.run.nectars).toEqual({ sweet: 3 })
-  expect(next.run.nextRage).toBeUndefined()
+  expect(next.run.modifiers).toEqual({ relics: { atlas: 1 }, 'nectar.sweet': 3 })
+  expect(next.run.modifiers.rally).toBeUndefined()
   expect(knownExpeditionItems(next.profile).has('nectar.sweet')).toBe(true)
 })
 
@@ -502,15 +540,15 @@ it('archives the final build exactly once without replaying progress', () => {
   }
   c.run.phase = { kind: 'cleared' }
   c.run.wins = 60
-  c.run.relics = { 'treasure-bowl': 2 }
+  c.run.modifiers.relics = { 'treasure-bowl': 2 }
   const archived = archiveJourney(c)
   expect(archiveJourney(archived)).toBe(archived)
   const save = checkpointFor(game, owner, 1, archived)
   expect(restore(game, owner, save).campaign.profile.history).toHaveLength(1)
   const newer = launch(game, archived, 'again', [starterOptions(game, c.profile, 'dilan').choice])
   expect(newer.run.team[0].level).toBe(spec.startLevel)
-  expect(newer.run.relics).toEqual({})
-  c.run.relics['treasure-bowl'] = 5
+  expect(newer.run.modifiers.relics).toEqual({})
+  c.run.modifiers.relics['treasure-bowl'] = 5
   expect(newer.profile.history[0].relics).toEqual({ 'treasure-bowl': 2 })
   const corrupt = structuredClone(save)
   corrupt.campaign.profile.history.push(corrupt.campaign.profile.history[0])
@@ -582,7 +620,7 @@ function doubleRoad() {
       path,
       coins: 0,
       team: [first, { ...first, id: identity('double-road') }],
-      nectars: { sweet: 1, honey: 1 },
+      modifiers: { ...current.run.modifiers, 'nectar.sweet': 1, 'nectar.honey': 1 },
     },
   }
 }
@@ -593,7 +631,11 @@ it('adds a second local family only to ordinary wild battles in chapters two thr
   for (let wins = 0; wins < 60; wins++) {
     const position = { ...run, wins }
     const [wild, ...others] = schedule(world, position, areas)
-    const [old, ...oldOthers] = schedule(world, { ...position, wildDoubles: undefined, nectars: undefined }, areas)
+    const [old, ...oldOthers] = schedule(
+      world,
+      { ...position, wildDoubles: undefined, modifiers: { relics: {} } },
+      areas,
+    )
     expect(others).toEqual(oldOthers)
     if (wins < 10 || !old.ordinary) {
       expect(wild).toEqual(old)
@@ -612,7 +654,7 @@ it('adds a second local family only to ordinary wild battles in chapters two thr
   expect(schedule(world, hurt, run.path)).toEqual(schedule(world, solo, run.path))
   const recovered = { ...hurt, team: [...hurt.team, { ...run.team[1], id: identity('reserve') }] }
   expect(schedule(world, recovered, run.path)).toEqual(schedule(world, run, run.path))
-  expect(savedStops(world, { ...hurt, nectars: undefined }, run.path, 'settled')).toEqual(
+  expect(savedStops(world, { ...hurt, modifiers: { relics: {} } }, run.path, 'settled')).toEqual(
     schedule(world, run, run.path),
   )
 })
@@ -623,8 +665,8 @@ it('uses the same seeded double roll with or without nectar and never rerolls a 
   let boosted = 0
   for (let i = 0; i < 1024; i++) {
     const position = { ...run, seed: 'pair-' + i }
-    const [ordinary] = schedule(world, { ...position, nectars: undefined }, run.path)
-    const [one] = schedule(world, { ...position, nectars: { sweet: 1 } }, run.path)
+    const [ordinary] = schedule(world, { ...position, modifiers: { relics: {} } }, run.path)
+    const [one] = schedule(world, { ...position, modifiers: { relics: {}, 'nectar.sweet': 1 } }, run.path)
     const [both] = schedule(world, position, run.path)
     expect(both.roster).toHaveLength(2)
     if (ordinary.roster.length === 2) {
@@ -650,7 +692,7 @@ it('auto-enters a wild pair, or pauses to show both scanner readings from the sa
   expect(enemies).toHaveLength(2)
   const saved = checkpointFor(game, owner, 1, auto)
   expect(restore(game, owner, JSON.parse(JSON.stringify(saved))).campaign).toEqual(auto)
-  const scanned = { ...current, run: { ...current.run, relics: { scanner: 1 } } }
+  const scanned = { ...current, run: game.rewards.grantRelic(current.run, 'scanner') }
   expect(continueOrdinaryEncounter(game, scanned)).toBe(scanned)
   const road = roadWindow(game, scanned)
   const [offer] = road.offers
@@ -666,7 +708,7 @@ it('continues a saved single battle from a journey launched before wild doubles'
   const { run, ...campaign } = doubleRoad()
   const old = continueOrdinaryEncounter(game, {
     ...campaign,
-    run: { ...run, wildDoubles: undefined, nectars: undefined },
+    run: { ...run, wildDoubles: undefined, modifiers: { relics: {} } },
   })
   const save = JSON.parse(JSON.stringify(checkpointFor(game, owner, 1, old)))
   const loaded = journey(restore(game, owner, save).campaign)
@@ -685,7 +727,7 @@ it('restores the second catch after the last scent fades and a teammate faints, 
     ...run,
     wins: run.wins + 1,
     team: [run.team[0], { ...run.team[1], hp: 0 }],
-    nectars: undefined,
+    modifiers: { relics: {} },
   }
   const caught = recordCapture(game, { ...battle, run: settled }, enemies[1], 1, capture?.secondHidden)
   expect(caught.run.phase).toMatchObject({ kind: 'recruit', wildPair: true, target: enemies[1] })
@@ -1011,7 +1053,7 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   const c = start()
   const m = c.run.team[0]
   expect(roadWindow(game, c).revealEnemies).toBeFalsy()
-  c.run.relics = { scanner: 1, potential: 4, battery: 3, baton: 2, dew: 3, homebell: 1 }
+  c.run.modifiers.relics = { scanner: 1, potential: 4, battery: 3, baton: 2, dew: 3, homebell: 1 }
   c.run.previousLead = '123456789012345678901'
   const road = roadWindow(game, c)
   const [o] = road.offers
@@ -1025,7 +1067,8 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   const battle = journeyBattleInput(game, next)
   const opening = (relics: Record<string, number>, previousLead?: string) =>
     Object.values(
-      journeyBattleInput(game, { ...next, run: { ...next.run, relics, previousLead } }).options!.opening!.players!,
+      journeyBattleInput(game, { ...next, run: { ...next.run, modifiers: { relics }, previousLead } }).options!.opening!
+        .players!,
     )[0].rage
   expect(opening({ battery: 1 })).toBe(35)
   expect(opening({ baton: 1 }, c.run.lead)).toBeUndefined()
@@ -1038,6 +1081,10 @@ it('binds travel and teamwork relics to the actual encounter, lead and participa
   const rows = roadWindow(game, scanned).offers[0].scan!
   expect(rows.filter(row => row.improves).map(row => row.stat)).toEqual(enemy.ivs.hp > 0 ? ['hp'] : [])
   expect(Object.values(battle.options!.opening!.players!).some(p => p.rage === 100)).toBe(true)
+  const boosted = structuredClone(next)
+  boosted.run.modifiers = { ...boosted.run.modifiers, 'potion.rage': 3, rally: true, fatigue: true }
+  const capped = journeyBattleInput(game, boosted)
+  expect(Object.values(capped.options!.opening!.players!)[0].rage).toBe(85)
   const again = journey(restore(game, owner, checkpointFor(game, owner, 4, next)).campaign)
   expect(journeyBattleInput(game, again)).toEqual(battle)
   const rest = grow(
@@ -1073,7 +1120,7 @@ it('triggers homebells only at region midpoints, once per stack, without extra d
   const [member] = run.team
   const team = ['bench', 'a', 'b', 'c'].map(id => ({ ...member, id, hp: id === 'bench' ? 0.4 : 0 }))
   const after = (wins: number, homebell: number) =>
-    grow(game, { ...run, team, wins, relics: { homebell, dew: 1 } }, []).team.map(m => m.hp)
+    grow(game, { ...run, team, wins, modifiers: { relics: { homebell, dew: 1 } } }, []).team.map(m => m.hp)
   for (const wins of [5, 15, 25, 35, 44, 52]) {
     expect(after(wins - 1, 2)).toEqual([0.45, 0, 0, 0])
     expect(after(wins, 1)).toEqual([0.45, 0.3, 0, 0])
@@ -1106,6 +1153,9 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
   const c = start()
   const skill = 'skill_dixiulazhinu'
   c.profile.collection.dilan.hidden.push(skill)
+  c.run.modifiers = { relics: {}, 'potion.rage': 1, 'nectar.sweet': 1, rally: true, fatigue: true, tailwind: true }
+  c.profile = discoverHeldItems(c.profile, c.run)
+  const pending = structuredClone(c.run.modifiers)
   const outcomes = new Set<string>()
   for (let i = 0; i < 160 && outcomes.size < 3; i++) {
     const seed = 'ambush-' + i
@@ -1122,6 +1172,8 @@ it('reserves only an ordinary slot for a chosen ambush and restores the exact op
       safe.actions.execute(safe.choose('patrol'))
       const peaceful = safe.actions.checkpoint.state
       expect(peaceful.run).toMatchObject({ wins: wins + 1, peacefulStops: 1, phase: { kind: 'road' } })
+      expect(peaceful.run.modifiers).toEqual({ ...pending, scout: 10 })
+      expect(state.run.modifiers).toEqual(pending)
       expect(peaceful.profile).toEqual(state.profile)
       const saved = checkpointFor(route, owner, 0, peaceful)
       expect(restore(route, owner, saved).campaign).toEqual(peaceful)
@@ -1185,7 +1237,7 @@ it('rolls a warm heart at camp, remembers it through restore and spends it once 
     const invited = guest.actions.checkpoint.state
     expect(invited.run.team.at(-1)?.species).toBe('pet_lulu')
     expect(invited.run.storyFlags).toEqual(['uniform'])
-    expect(invited.run.relics.hourglass).toBeUndefined()
+    expect(invited.run.modifiers.relics.hourglass).toBeUndefined()
     expect(invited.profile.collection.lulu).toBeDefined()
     const member = invited.run.team.at(-1)!
     const withLulu = { ...sand, run: { ...sand.run, storyFlags: [], team: invited.run.team } }
@@ -1260,8 +1312,19 @@ it('blocks awakening without a heart and grants regional rerolls only with the e
       const first = marketWindow(route, reward)
       const before = first.actions.checkpoint.state
       expect(first.rerollPrice(before)).toBe(0)
+      const quality = marketWindow(route, { ...before, run: { ...before.run, coins: 100_000 } })
+      const price = quality.qualityPrice(quality.actions.checkpoint.state)!
+      expect(price).toBeGreaterThan(0)
+      quality.actions.execute(quality.lockQuality())
+      const locked = quality.actions.checkpoint.state
+      expect(locked.run.coins).toBe(100_000 - price)
+      expect(quality.rerollPrice(locked)).toBe(0)
+      expect(first.previewRoad().run.modifiers.hourglass).toEqual({ since: wins })
+      expect(marketWindow(route, before).rerollPrice(before)).toBe(0)
       first.actions.execute(first.reroll())
       const used = first.actions.checkpoint.state
+      expect(used.run.modifiers.hourglass).toEqual({ since: wins, usedAt: wins + 1 })
+      expect(before.run.modifiers.hourglass).toEqual({ since: wins })
       expect(used.run.coins).toBe(kept.run.coins)
       expect(used.run.phase).toMatchObject({
         kind: 'reward',
@@ -1274,9 +1337,9 @@ it('blocks awakening without a heart and grants regional rerolls only with the e
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 11 } })).toBe(0)
       expect(first.rerollPrice({ ...used, run: { ...used.run, wins: 57 } })).toBeGreaterThan(0)
       const at40 = { ...kept.run, wins: 40 }
-      const regular = route.rewards.victory({ ...at40, relics: {}, regionalReroll: undefined }, 'leader').run
+      const regular = route.rewards.victory({ ...at40, modifiers: { relics: {} } }, 'leader').run
       expect(route.rewards.benefits(regular).lockQuality).toBe(true)
-      expect(regular.regionalReroll).toBeUndefined()
+      expect(regular.modifiers.hourglass).toBeUndefined()
       expect(route.rewards.victory(at40, 'leader').run.coins - regular.coins).toBe(3 * route.rewards.base(40))
       return
     }
@@ -1290,7 +1353,7 @@ it('reveals the third reachable route with the atlas and restores a battle enter
   c.run.wins = 10
   const standard = roadWindow(game, c)
   expect(standard.offers).toHaveLength(2)
-  c.run.relics = { atlas: 1 }
+  c.run.modifiers.relics = { atlas: 1 }
   const mapped = roadWindow(game, c)
   expect(mapped.offers).toHaveLength(3)
   const extra = mapped.offers.find(offer => !standard.offers.some(old => old.key === offer.key))!
@@ -1314,7 +1377,7 @@ it('increases the availability of native common hidden moves without leaking tri
   const counts = [0, 1, 4].map(stacks => {
     const relics: Record<string, number> = stacks ? { potential: stacks } : {}
     return Array.from({ length: 96 }, (_, i) =>
-      encounterFor(game, { ...c.run, seed: 'potential-' + i, relics }, stop),
+      encounterFor(game, { ...c.run, seed: 'potential-' + i, modifiers: { relics } }, stop),
     ).filter(e => {
       const hidden = e.capture?.hidden
       if (hidden) {
@@ -1438,7 +1501,7 @@ it('boosts eligible rare events without raising the independent clue threshold',
   const road = (seed: string, wins: number, stacks: number) =>
     roadWindow(route, {
       ...c,
-      run: { ...c.run, seed, wins, path: origin(seed), relics: stacks ? { radar: stacks } : {} },
+      run: { ...c.run, seed, wins, path: origin(seed), modifiers: { relics: stacks ? { radar: stacks } : {} } },
     })
   const counts = [0, 3].map(
     stacks =>
@@ -1452,7 +1515,11 @@ it('boosts eligible rare events without raising the independent clue threshold',
     Array.from(
       { length: 120 },
       (_, i) =>
-        regionalTrial(route, { ...c.run, contracts: 1, seed: 'trace-' + i, relics: { radar } }, itinerary)?.plan,
+        regionalTrial(
+          route,
+          { ...c.run, contracts: 1, seed: 'trace-' + i, modifiers: { relics: { radar } } },
+          itinerary,
+        )?.plan,
     )
   expect(clues(0).some(Boolean)).toBe(true)
   expect(clues(3)).toEqual(clues(0))
@@ -1496,7 +1563,7 @@ it('splits participation and defeat rewards independently and shares uncredited 
   })
   const foe = encounter.enemies[0].id
   const xp = (defeated: string[], relics: Record<string, number> = {}, solo = false) => {
-    const state = { ...run, team, wins: 20, relics }
+    const state = { ...run, team, wins: 20, modifiers: { relics } }
     const facts = team.slice(0, solo ? 1 : 2).map(({ id }, i) => ({
       member: id,
       defeats: i ? 0 : defeated.length,
@@ -1590,7 +1657,12 @@ it('preserves progress, evolves on item use and validates the resulting save', (
   // An old save may still contain an unclaimed chip.
   const chip = game.rewards.item('exp.200201')
   expect(chip.targets({ ...raised.run, wins: 11 })).toEqual([])
-  const next = chip.apply(raised, target, game.rewards.benefits({ relics: { 'experience-amplifier': 1 } }), game)
+  const next = chip.apply(
+    raised,
+    target,
+    game.rewards.benefits({ modifiers: { relics: { 'experience-amplifier': 1 } } }),
+    game,
+  )
   expect(next.run.team[0].experience).toBe(m.experience! + 1300)
   const save = checkpointFor(game, owner, 1, next)
   expect(restore(game, owner, JSON.parse(JSON.stringify(save))).campaign.run!.team).toEqual(next.run.team)

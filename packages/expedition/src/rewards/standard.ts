@@ -8,7 +8,7 @@ import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
 import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
-import { applyNectar, nectarDurations, nectarNames, type Nectar } from '../run/nectar'
+import { nectars, ragePotion, type Nectar } from '../modifiers/definitions'
 import { capsule, type Journey, type Member, type Run } from '../run/state'
 import { due } from '../world/contracts'
 import { breaks, type World } from '../world/registry'
@@ -242,14 +242,10 @@ function trainingReward(
   }
 }
 function nectar(key: Nectar, rarity: Rarity): Reward {
-  const duration = nectarDurations[key]
+  const effect = nectars[key]
+  const { duration } = effect
   function targets(run: Run, world?: World) {
-    if (
-      !run.wildDoubles ||
-      run.wins < breaks[1] ||
-      run.nectars?.[key] === duration ||
-      run.team.filter(m => m.hp > 0).length < 2
-    )
+    if (!run.wildDoubles || run.wins < breaks[1] || effect.full(run) || run.team.filter(m => m.hp > 0).length < 2)
       return []
     // The chapter leader and finale cannot be wild doubles. Do not sell a
     // bottle that would expire entirely on reserved or non-wild encounters.
@@ -266,14 +262,14 @@ function nectar(key: Nectar, rarity: Rarity): Reward {
     return []
   }
   return {
-    id: 'nectar.' + key,
-    title: nectarNames[key],
+    id: effect.id,
+    title: effect.name,
     category: 'nectar',
     rarity,
-    detail: `接下来 ${duration} 场战斗，普通野战双打概率 ×4。同种刷新，异种叠乘。`,
+    detail: `接下来 ${duration} 场战斗，${effect.detail}。同种刷新，异种叠乘。`,
     targets: run => targets(run),
     validTargets: ({ run }, content) => targets(run, content.world),
-    apply: c => ({ ...c, run: applyNectar(c.run, key) }),
+    apply: effect.grant,
   }
 }
 const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
@@ -342,13 +338,13 @@ export const standardEconomy: Economy = {
     medicine('potion.full'),
     medicine('potion.max'),
     {
-      id: 'potion.rage',
-      title: '高级怒气药剂',
-      detail: '开场怒气 +30，持续 3 场。再次获得时刷新至 3 场',
+      id: ragePotion.id,
+      title: ragePotion.name,
+      detail: `${ragePotion.detail}，持续 ${ragePotion.duration} 场。再次获得时刷新至 ${ragePotion.duration} 场`,
       category: 'medicine',
       rarity: 'rare',
-      targets: r => (r.ragePotionBattles === 3 ? [] : ['party']),
-      apply: c => ({ ...c, run: { ...c.run, ragePotionBattles: 3 } }),
+      targets: r => (ragePotion.full(r) ? [] : ['party']),
+      apply: c => ragePotion.grant(c),
     },
     revive(false),
     revive(true),

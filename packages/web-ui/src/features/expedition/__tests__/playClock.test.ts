@@ -73,8 +73,10 @@ it('credits only the matching departure when another branch used the same attemp
     }
     const active = { ...previous, seed: 'second', statistics: { elapsed: 1000, battles: 2 } }
     profile.history = [previous]
+    const { relics, cleared: _cleared, ...position } = active
     const run = {
-      ...active,
+      ...position,
+      modifiers: { relics },
       phase: { kind: 'road' as const },
       lead: 'pet',
       coins: 0,

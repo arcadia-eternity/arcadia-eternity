@@ -24,7 +24,7 @@ import {
 import { useGameDataStore } from '@/stores/gameData'
 import { buildStatSteps, statList } from '@/utils/teamBuildComparison'
 import ExpeditionSelection from './ExpeditionSelection.vue'
-import { skillName, skillUpgrades, rewardName, stats } from './labels'
+import { modifierTitle, skillName, skillUpgrades, stats } from './labels'
 
 type Road = ReturnType<typeof roadWindow>
 const props = defineProps<{
@@ -39,6 +39,7 @@ type RoadAction = Parameters<Road['actions']['execute']>[0]
 const emit = defineEmits<{ act: [action: RoadAction]; close: [] }>()
 const data = useGameDataStore()
 const run = computed(() => props.current.run)
+const relics = computed(() => props.content.rewards.modifierViews(run.value).filter(m => m.group === 'relic'))
 const opening = computed(() => openingMember(run.value))
 const inspected = ref(props.initialMember ?? opening.value?.id ?? run.value.lead)
 const team = computed(() => expeditionTeam(props.content, run.value))
@@ -233,9 +234,7 @@ function equip(move: string, old: string) {
       <BagMoves v-else :key="member.id" :content="content" :member="member" :options="options" @equip="equip" />
     </template>
     <template v-else>
-      <p v-if="!gemMoves.length && !Object.keys(member.partnerGems ?? {}).length && !Object.keys(run.relics).length">
-        暂无宝石与遗物
-      </p>
+      <p v-if="!gemMoves.length && !Object.keys(member.partnerGems ?? {}).length && !relics.length">暂无宝石与遗物</p>
       <template v-if="gemMoves.length">
         <h4>招式宝石</h4>
         <div v-for="s in gemMoves" :key="s" class="traits">
@@ -256,12 +255,13 @@ function equip(move: string, old: string) {
           </span>
         </div>
       </template>
-      <section v-if="Object.keys(run.relics).length" class="team-relics" aria-label="队伍遗物">
+      <section v-if="relics.length" class="team-relics" aria-label="队伍遗物">
         <h4>队伍遗物</h4>
         <div class="traits">
-          <span v-for="(count, key) in run.relics" :key="key">
-            <ItemIcon :icon="rewardIcon(key)" />
-            {{ rewardName(key) }} <strong>× {{ count }}</strong>
+          <span v-for="relic in relics" :key="relic.id">
+            <ItemIcon :icon="rewardIcon(relic.icon)" />
+            <strong>{{ modifierTitle(relic) }}</strong>
+            {{ relic.detail }}
           </span>
         </div>
       </section>

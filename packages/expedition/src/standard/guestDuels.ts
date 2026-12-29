@@ -1,3 +1,4 @@
+import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { moveMember, openingMember, type Journey } from '../run/state'
 import type { EventContext, EventOption, Stage } from '../world/events'
 import { accept, pass, storySlots } from './expeditions'
@@ -56,7 +57,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
               ...duel,
               label: '趁风停追上海葵',
               detail: '本战首发速度 +1 级',
-              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              apply: c => tailwind.grant(c),
             },
             {
               key: 'roofs',
@@ -97,12 +98,8 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
       ]
     }
     case 'pet_yinji':
-      if (run.nextRageCost) return direct
-      return [
-        duel,
-        { ...wager('让因吉先起跑', '本战初怒 −15'), apply: c => ({ ...c, run: { ...c.run, nextRageCost: 15 } }) },
-        pass,
-      ]
+      if (fatigue.get(run)) return direct
+      return [duel, { ...wager('让因吉先起跑', '本战初怒 −15'), apply: c => fatigue.grant(c) }, pass]
     case 'pet_mika': {
       const prior = healthy.find(m => m.id === run.previousLead)
       return prior && prior.id !== lead.id ? named(prior, '回到上一战，让') : direct
@@ -120,7 +117,7 @@ export function duelChoices(ctx: EventContext, options: EventOption[]): EventOpt
               ...race,
               label: '电光起跑 · 兰博',
               detail: '本战初怒 +30（不叠加）',
-              apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+              apply: c => rally.grant(c),
             }
           case 'pet_shajie':
             return accept(race.key, '守住沙圈 · 沙捷', {

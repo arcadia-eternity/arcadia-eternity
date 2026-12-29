@@ -1,4 +1,5 @@
-import { page } from './series'
+import { tailwind } from '../modifiers/definitions'
+import { page, scout } from './series'
 import type { RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
@@ -20,10 +21,7 @@ const post: RoadEvent = {
           key: 'clock',
           label: '送到时镜之岛',
           detail: '预览下一区的野生遭遇',
-          apply: c => ({
-            ...c,
-            run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
-          }),
+          apply: c => scout(c, chapter + 1),
         },
         {
           key: 'post',
@@ -57,7 +55,7 @@ const postcard: RoadEvent = {
             key: 'wind',
             label: '取走风羽',
             detail: '下一战首发速度 +1 级',
-            apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+            apply: c => tailwind.grant(c),
           },
           {
             key: 'letter-ticket',

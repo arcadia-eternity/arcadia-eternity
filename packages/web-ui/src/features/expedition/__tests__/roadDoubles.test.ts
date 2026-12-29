@@ -1,7 +1,7 @@
 import { shallowMount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
 import { Gender } from '@arcadia-eternity/const'
-import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
+import { standardRewards, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
 import RoadDock from '../RoadDock.vue'
 import BattleLineup from '../BattleLineup.vue'
 
@@ -11,7 +11,7 @@ vi.mock('@/stores/gameData', () => ({
 vi.mock('@arcadia-eternity/expedition', async original => ({
   ...(await original<typeof import('@arcadia-eternity/expedition')>()),
   roadWindow: (_: unknown, { run }: Journey) => {
-    const revealEnemies = !!run.relics?.scanner
+    const revealEnemies = standardRewards.benefits(run).scan
     return {
       revealEnemies,
       forecast: {},
@@ -37,7 +37,7 @@ vi.mock('@arcadia-eternity/expedition', async original => ({
 
 it('previews both wild opponents and both living openers without leaking opponents before a scan', async () => {
   const team = ['一', '二', '三', '四'].map((id, i) => ({ id, name: id, gender: Gender.Male, hp: i === 1 ? 0 : 1 }))
-  const current = { run: { serial: 1, wins: 10, team } } as unknown as Journey
+  const current = { run: { serial: 1, wins: 10, team, modifiers: { relics: {} } } } as unknown as Journey
   const content = { world: { name: (id: string) => id } } as ExpeditionContent
   const view = shallowMount(RoadDock, { props: { content, current }, global: { stubs: { ExpeditionParty: false } } })
   const [pair, trainer] = view.findAll('.route-cards button')
@@ -50,7 +50,7 @@ it('previews both wild opponents and both living openers without leaking opponen
   expect(view.findAll('.path-opponent')).toHaveLength(0)
   expect(leads()).toEqual([true, false, true, false])
 
-  await view.setProps({ current: { ...current, run: { ...current.run, relics: { scanner: 1 } } } })
+  await view.setProps({ current: { ...current, run: standardRewards.grantRelic(current.run, 'scanner') } })
   expect(view.findAll('.path-opponent').map(node => node.attributes('species'))).toEqual(['甲', '乙'])
   expect(view.findAll('.scan').map(node => node.text())).toEqual(['甲体力4', '乙体力31↑'])
   await trainer.trigger('click')

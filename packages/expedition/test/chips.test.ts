@@ -255,7 +255,7 @@ it.each(['preview', 'paid'] as const)('keeps a saved mushroom transaction with n
   const key = 'memory-mushroom'
   const paid = stage === 'paid'
   if (paid) {
-    c.run.relics = { 'memory-spores': 1 }
+    c.run.modifiers.relics = { 'memory-spores': 1 }
     c.profile.collection.yite.hidden.push('skill_fengzhilingyu')
     c.run.team[0].skills.push('skill_fengzhilingyu')
     const spent = rewards.price(c.run, rewards.item(key), false)

@@ -24,6 +24,7 @@ const props = defineProps<{ content: ExpeditionContent; market: ReturnType<typeo
 const emit = defineEmits<{ change: [next: Journey] }>()
 const market = computed(() => props.market)
 const state = computed(() => market.value.actions.checkpoint.state)
+const benefits = computed(() => props.content.rewards.benefits(state.value.run))
 const board = computed(() => {
   const phase = state.value.run.phase
   if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing reward board')
@@ -81,7 +82,7 @@ function detail(key: string, target: string, location: 'card' | 'target') {
   }
   const m = recipient(target)
   const specific = m && reward.gem?.detailFor?.(m, target.slice(target.indexOf('/') + 1), state.value.run)
-  const preview = specific || skillChanges(state.value.run, reward, target)
+  const preview = specific || skillChanges(state.value.run, reward, target, benefits.value)
   // The move picker already shows the full effect above the previews.
   if (location === 'card' && reward.detail && preview) return reward.detail + ' · ' + preview
   return preview || reward.detail
@@ -234,7 +235,7 @@ const training = computed(() => {
   const reward = item(key)
   const options = new Set(targets(key).filter(t => available(key, t, selectedSource.value)))
   const member = current.run.team.find(m => m.id === recipientId.value)
-  const benefits = props.content.rewards.benefits(current.run)
+  const bonus = benefits.value
   const field = key.startsWith('training.iv.') ? 'ivs' : 'evs'
   const total = member ? Object.values(member.evs).reduce((sum, value) => sum + value, 0) : 0
   const rows = member
@@ -254,7 +255,7 @@ const training = computed(() => {
           }
         }
         const after = options.has(target)
-          ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)![field][stat]
+          ? reward.apply(current, target, bonus, props.content).run.team.find(m => m.id === member.id)![field][stat]
           : before
         return { target, label: stats[stat], before, after, gain: after - before, random: false }
       })
@@ -283,7 +284,7 @@ const targetOptions = computed(() =>
             item(selected.value).category === 'emblem' ? rewardIcon(selected.value, undefined, target) : undefined,
           title: displayTarget(target),
           disabled: !available(selected.value, target, selectedSource.value),
-          changes: skillChanges(state.value.run, item(selected.value), target),
+          changes: skillChanges(state.value.run, item(selected.value), target, benefits.value),
           detail:
             item(selected.value).gem || item(selected.value).partnerGem
               ? detail(selected.value, target, 'target')
@@ -316,9 +317,6 @@ const otherTargets = computed(() =>
     <header>
       <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
-      <span v-if="state.run.ragePotionBattles" title="开场怒气 +30">
-        <ItemIcon :icon="rewardIcon('potion.rage')" />怒气 +30 · 剩余 {{ state.run.ragePotionBattles }} 场
-      </span>
       <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
     <ExpeditionSelection v-if="selected" :title="name(selected)" @close="selected = ''">

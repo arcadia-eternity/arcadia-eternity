@@ -4,12 +4,12 @@ import { trainerStop } from '../standard/trainers'
 import { wildDoubleChance } from '../run/nectar'
 import { identity } from '../run/party'
 import type { Run, Encounter } from '../run/state'
-import { breaks, type Site, type World, type WorldDefinition } from './registry'
+import { breaks, chapterFor, type Site, type World, type WorldDefinition } from './registry'
 
 type Position = Pick<
   Run,
-  'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles' | 'nectars'
-> & { team?: Run['team']; fusion?: Run['fusion'] }
+  'seed' | 'wins' | 'story' | 'dream' | 'openingPool' | 'themedTrainers' | 'contracts' | 'wildDoubles'
+> & { modifiers?: Run['modifiers']; team?: Run['team']; fusion?: Run['fusion'] }
 export interface Stop {
   id: string
   kind: Encounter['kind']
@@ -54,10 +54,7 @@ export function routeExits(world: World, run: Run, path: string[], all: boolean)
 // Chapters are zero-based. New regional trials start in the third region.
 export const firstTrialChapter = 2
 
-export function chapterFor(wins: number) {
-  const next = breaks.findIndex(start => start > wins)
-  return (next < 0 ? breaks.length : next) - 1
-}
+export { chapterFor } from './registry'
 
 export const seahorseCount = 5
 export const seahorseEscort = 'seahorse-escort'

@@ -138,7 +138,7 @@ export function prepareExpedition(
   )
   const pack = typeof source === 'function' ? source(index) : source
   const gems = gemsFor(base.marks, pack.markNameOf)
-  const rewards =
+  const rewards: RewardCatalog =
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
@@ -156,7 +156,7 @@ export function prepareExpedition(
       weights: { ...standardEconomy.weights, emblem: 8, memory: 10, chip: 10, nature: 10 },
       items: [
         ...standardEconomy.items,
-        ...gems.rewards(index, relations),
+        ...gems.rewards(index, relations, run => rewards.benefits(run)),
         emblemReward(index),
         ...specialtyItems(readNatureCatalog(base.natures), emblemReward(index)),
         ...memoryRewards(index),

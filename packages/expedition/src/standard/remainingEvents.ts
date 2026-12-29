@@ -1,3 +1,4 @@
+import { rally } from '../modifiers/definitions'
 import { upgrade } from './challenges'
 import { redBaitCatch } from './guestStories'
 import { knows, note, page, scout } from './series'
@@ -109,12 +110,12 @@ const prophecyArrival: RoadEvent = {
       })
     }
     const cost = canTrack ? ' · 放弃这次试炼邀请' : ''
-    if (power && !run.nextRage)
+    if (power && !rally.get(run))
       choices.push({
         key: 'rage',
         label: '念出求取力量的愿望',
         detail: '下一战初怒 +30' + cost,
-        apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+        apply: c => rally.grant(c),
       })
     if (!power)
       for (const member of run.team.filter(m => m.hp < 1))
@@ -341,7 +342,7 @@ const dawn: RoadEvent = {
           detail: '侦察本区 · 下一战初怒 +30（不叠加）',
           apply(c) {
             const next = scout(remember(c, 'pet_sadan', note), ctx.chapter)
-            return { ...next, run: { ...next.run, nextRage: 30 } }
+            return rally.grant(next)
           },
         },
         pass,
@@ -567,7 +568,7 @@ const yiteTrail: RoadEvent = {
         key: 'keep',
         label: '让' + yites[0].name + '咬断项圈',
         detail: '保留现在的形态 · 下一战初怒 +30（不叠加）',
-        apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+        apply: c => rally.grant(c),
       })
     choices.push(
       page(
