@@ -1,4 +1,6 @@
 import {
+  type ContentPrototypeData,
+  type TrustedEffectFactory,
   defineNativeEffect,
   EffectTrigger as At,
   MarkInstanceImpl,
@@ -47,3 +49,28 @@ export const thunderEffect = defineNativeEffect({
     }
   },
 })
+
+export const thunderExtension = {
+  effectIds: [thunderEffectId],
+  extend(data: ContentPrototypeData): ContentPrototypeData {
+    return {
+      ...data,
+      marks: [
+        ...data.marks,
+        {
+          id: thunderDuel,
+          scope: 'pet',
+          config: { persistent: true, destroyable: false, keepOnSwitchOut: true, stackable: true, maxStacks: 3 },
+          effect: [thunderEffectId],
+        },
+      ],
+    }
+  },
+  effects(parent: TrustedEffectFactory): TrustedEffectFactory {
+    return marks => {
+      const inherited = parent(marks)
+      if (!marks.has(thunderDuel) || inherited.effects.has(thunderEffectId)) throw Error('Invalid thunder duel catalog')
+      return { ...inherited, effects: new Map(inherited.effects).set(thunderEffectId, thunderEffect) }
+    }
+  },
+}

@@ -798,6 +798,8 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
 
 export async function verifyBarrier(host: SandboxContent, content: ExpeditionContent) {
   const { run, foe } = scenario(content, 'fire')
+  assert(run.phase.kind === 'battle')
+  delete run.phase.encounter.invitation
   assert.equal(foe.species, 'northern-spirit-beasts-community:pet_huanlingshou')
   const lead = run.team.find(member => member.species === foe.species)!
   const skill = 'northern-spirit-beasts-community:skill_bumielieyan'

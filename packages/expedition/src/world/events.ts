@@ -1,3 +1,4 @@
+import type { EncounterRules } from '../run/encounters'
 import { eventChance, initialEventPace, pickEvent, type EventGroup, type EventTiming } from './eventPacing'
 import { regionRecovery } from './roster'
 import { companionAmbush, rollAmbush } from '../run/companions'
@@ -57,6 +58,7 @@ export interface EventContext {
   rng: GameRng
 }
 export interface RoadEvent {
+  battle?: (encounter: Encounter, stage: Stage) => EncounterRules | undefined
   /** Fixed stops such as camp can recur. Story flags remain independent of event IDs. */
   repeatable?: boolean
   group?: EventGroup

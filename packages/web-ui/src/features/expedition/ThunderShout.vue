@@ -1,23 +1,8 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Run } from '@arcadia-eternity/expedition'
-
-const props = defineProps<{ run: Run; caster?: string; skill: string; movie?: boolean }>()
-const visible = computed(() => {
-  const { run, caster, skill } = props
-  if (skill !== 'skill_leishentianmingshan' || run.phase.kind !== 'battle') return false
-  const contract = run.contract
-  if (contract?.id !== 'ray' && contract?.id !== 'thunder-rescue') return false
-  const enemy = run.phase.encounter.enemies[0]
-  return (
-    enemy?.species === 'pet_leiyi' &&
-    enemy.id === caster &&
-    contract.stages.some(stage => stage.at === run.wins && stage.roster[0] === 'pet_leiyi')
-  )
-})
+defineProps<{ movie?: boolean }>()
 </script>
 <template>
-  <img v-if="visible" class="thunder-shout" :class="{ movie }" src="./thunder-shout.png" alt="我要秒杀你！" />
+  <img class="thunder-shout" :class="{ movie }" src="./thunder-shout.png" alt="我要秒杀你！" />
 </template>
 <style scoped>
 .thunder-shout {

@@ -1,12 +1,17 @@
-import { thunderEncounter } from '../standard/thunderDuel'
 import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
 import { memberMaxHp } from './member'
 import { battleStatistics } from './statistics'
-import { beforeChapterLeader, due, resolveContract, promisedMember, challengeTeam } from '../world/contracts'
+import {
+  beforeChapterLeader,
+  reservation,
+  due,
+  resolveContract,
+  promisedMember,
+  challengeTeam,
+} from '../world/contracts'
 import { escortOpening, objectiveOpening } from '../world/objectives'
-import { finalBoss, guardianLevel, guardianController, invitedGuardian } from '../standard/bosses'
-import { tacticsId } from '../standard/tactics'
+import { encounterRules } from '../standard/encounters'
 import { observeEvidence } from './evidence'
 import { chapterFor, schedule } from '../world/schedule'
 import { archiveJourney } from './history'
@@ -44,6 +49,10 @@ function ticket(run: Run) {
   )
 }
 
+function recoverTeam(team: Member[]) {
+  return team.map(member => ({ ...member, hp: 1 }))
+}
+
 function fighter({
   hp: _hp,
   experience: _experience,
@@ -79,6 +88,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const encounter = run.phase.encounter
+  const rules = encounterRules(content, run)
   const participants = friendlyTeam(run, encounter)
   if (participants) {
     const player = identity(key, 'player')
@@ -93,7 +103,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
         { id: opponent, name: encounter.id, team: encounter.enemies.map(fighter) },
       ],
       ...(autonomous && { alliedPet: ally.id }),
-      controllers: { [opponent]: 'offensive' },
+      controllers: { [opponent]: rules.policy },
       options: {
         rngSeed: identity(key, 'friendly'),
         timerConfig: { enabled: false },
@@ -129,29 +139,24 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const party = pair ? { team: pair } : deployParty(run, content)
   const team = doubles ? party.team.filter(m => m.hp > 0) : party.team
   const enemies = encounter.enemies
-  const duel = thunderEncounter(run, encounter)
-  const policy =
-    run.themedTrainers || encounter.trainer
-      ? tacticsId(
-          encounter.trainer ?? (encounter.kind === 'champion' || encounter.kind === 'leader' ? encounter.kind : 'wild'),
-        )
-      : 'offensive'
+  const rivalLead = rules.lead
+  const rivals = enemies.map(fighter)
+  if (rivalLead?.fighter && content) {
+    const spec = rivalLead.fighter(content.index.getSpecies(enemies[0].species).baseStats.hp)
+    for (const skill of spec.skills ?? []) content.index.getSkill(skill)
+    Object.assign(rivals[0], spec)
+  }
+  for (const skill of rivalLead?.extraSkills ?? []) {
+    if (!rivals[0].skills.includes(skill)) rivals[0].skills.push(skill)
+  }
   const player = identity(key, 'player'),
     opponent = identity(key, 'rival')
   return {
     players: [
       { id: player, name: '远征队', team: team.map(fighter) },
-      {
-        id: opponent,
-        name: run.phase.encounter.id,
-        team: enemies.map(m => {
-          const enemy = fighter(m)
-          if (duel && !enemy.skills.includes(duel.skill)) enemy.skills.push(duel.skill)
-          return enemy
-        }),
-      },
+      { id: opponent, name: encounter.id, team: rivals },
     ],
-    controllers: { [opponent]: duel?.policy ?? policy },
+    controllers: { [opponent]: rules.policy },
     options: {
       ...(content?.index.dualElements && { dualElements: true }),
       rngSeed: identity('battle-rng', run.seed, run.story, run.wins),
@@ -159,7 +164,7 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
       timerConfig: { enabled: false },
       opening: {
         players: {
-          ...(duel && { [opponent]: { rage: duel.rage } }),
+          ...(rules.openingRage !== undefined && { [opponent]: { rage: rules.openingRage } }),
           [player]: {
             activePet: lead,
             ...(objectives.length && { marks: objectives }),
@@ -170,15 +175,17 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
           [...team, ...enemies].map(m => [
             m.id,
             {
-              ...(encounter.kind === 'leader' &&
-                m === enemies[0] && { life: { divisions: 2, protectAssignments: true } }),
+              ...(m === enemies[0] &&
+                rivalLead?.divisions !== undefined && {
+                  life: { divisions: rivalLead.divisions, protectAssignments: true },
+                }),
               hp: m.hp === 0 ? 0 : { ratio: m.hp },
               marks:
                 m.hp === 0
                   ? []
                   : [
                       ...(party.joined === m ? party.openingMarks.map(baseId => ({ baseId })) : []),
-                      ...(duel && m === enemies[0] ? [duel.mark] : []),
+                      ...(m === enemies[0] ? (rivalLead?.marks ?? []) : []),
                       ...gemOpening(m),
                       ...(team.includes(m) ? relicOpening(m, bonuses) : []),
                       ...(team.includes(m) ? trialOpening(content, m) : []),
@@ -209,37 +216,6 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
   const input = battleInput(run, content)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
   const e = run.phase.encounter
-  const boss = finalBoss(run) ?? invitedGuardian(run)
-  if (boss) {
-    const target = e.enemies[0]
-    const opponent = identity(ticket(run), 'rival')
-    const level = guardianLevel(run)
-    const policy = 'divisions' in boss ? guardianController(target.species, level) : boss.policy
-    const spec =
-      'divisions' in boss
-        ? boss.fighter(content.index.getSpecies(target.species).baseStats.hp, level, chapterFor(run.wins) + 1)
-        : boss.fighter(content.index.getSpecies(target.species).baseStats.hp)
-    for (const skill of spec.skills) content.index.getSkill(skill)
-    return {
-      ...input,
-      players: [input.players[0], { id: opponent, name: e.id, team: [{ ...fighter(target), ...spec }] }],
-      controllers: { [opponent]: policy },
-      options: {
-        ...input.options,
-        opening: {
-          ...input.options?.opening,
-          players: { ...input.options?.opening?.players, [opponent]: { rage: e.kind === 'final' ? 30 : 20 } },
-          pets: {
-            ...input.options?.opening?.pets,
-            [target.id]: {
-              life: { divisions: 'divisions' in boss ? boss.divisions : 5, protectAssignments: true },
-              marks: boss.opening?.() ?? [],
-            },
-          },
-        },
-      },
-    }
-  }
   const eligible = catchableEnemies(content, c)
   if (!eligible.length || !e.capture || !Object.values(run.capsules).some(Boolean)) return input
   const chance = Math.min(1, e.capture.baseChance + content.rewards.benefits(run).capturePoints / 100)
@@ -259,7 +235,10 @@ export function journeyBattleInput(content: ExpeditionContent, c: Journey): Host
       ...input.options,
       opening: {
         ...input.options?.opening,
-        players: { [player]: { ...input.options?.opening?.players?.[player], marks } },
+        players: {
+          ...input.options?.opening?.players,
+          [player]: { ...input.options?.opening?.players?.[player], marks },
+        },
       },
     },
   }
@@ -340,9 +319,12 @@ export function observeBattle(
           .slice(0, slots)
       : undefined)
   const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
+  const rules = encounterRules(content, run)
+  const session = rules.start?.(run)
   const off = host.BattleEvent(
     m => {
       evidence.observe(m)
+      session?.observe(m)
       if (m.type === BattleMessageType.BattleEnd) winner = m.data.winner
     },
     { showAll: true },
@@ -397,17 +379,18 @@ export function observeBattle(
         return { campaign: won && onVictory ? onVictory(content, campaign) : campaign, hatched: [], escortWipe }
       }
       const { run: result, captured } = carry(c.run, key, state, winner)
-      const fullRecovery = thunderEncounter(c.run, c.run.phase.encounter)?.fullRecovery
-      if ((fullRecovery || challengeTeam(c.run)) && winner !== identity(key, 'player')) {
+      if ((rules.continueOnDefeat || challengeTeam(c.run)) && winner !== identity(key, 'player')) {
+        const booking = reservation(c.run)!
         // The gate closes, but the scheduled encounter and pre-challenge party are still available.
         const run: Run = {
           ...c.run,
-          team: fullRecovery ? c.run.team.map(member => ({ ...member, hp: 1 })) : c.run.team,
-          contract: undefined,
-          visit: { wins: c.run.wins, id: c.run.contract!.id, choice: 'lost' },
+          team: rules.recovery === 'victory-or-continued-defeat' ? recoverTeam(c.run.team) : c.run.team,
+          ...(booking.trial ? { trialBooking: undefined } : { contract: undefined }),
+          visit: { wins: c.run.wins, id: booking.id, choice: 'lost' },
           phase: { kind: 'road' },
         }
-        return { campaign: { ...c, run }, hatched: [] }
+        const campaign = { ...c, run }
+        return { campaign: session?.settle(content, campaign) ?? campaign, hatched: [] }
       }
       // A last-chance invitation is additional. Leave the leader and its route rewards intact.
       if (due(c.run)?.pair && beforeChapterLeader(c.run.wins)) {
@@ -448,7 +431,7 @@ export function observeBattle(
         facts,
       )
       let next = grow(content, rewarded, facts, e)
-      if (fullRecovery || invitedGuardian(c.run)) next.team = next.team.map(member => ({ ...member, hp: 1 }))
+      if (rules.recovery) next.team = recoverTeam(next.team)
       if (
         !captured &&
         content.world &&
@@ -486,8 +469,8 @@ export function observeBattle(
         })
       profile = discoverHeldItems(profile, next)
       const stage = due(c.run)
-      if (stage) {
-        const objective = stage.objective
+      if (stage || session) {
+        const objective = stage?.objective
         const completed =
           (objective?.kind !== 'limit' || state.currentTurn <= objective.turns) &&
           (objective?.kind !== 'protect' ||
@@ -498,10 +481,11 @@ export function observeBattle(
               facts.some(row => row.moves.some(id => content.index.getSkill(id).element === el)),
             ))
         const settled = { ...c, profile, run: { ...next, phase: afterCapture(next) } }
-        const earned = completed ? resolveContract(content, c.run, settled) : settled
+        const resolved = stage && completed ? resolveContract(content, c.run, settled) : settled
+        const earned = session?.settle(content, resolved) ?? resolved
         profile = discoverHeldItems(earned.profile, earned.run)
         next = earned.run
-        if (!stage.wild) {
+        if (stage && !stage.wild) {
           next.report = victoryReport(content, c, next, profile, rewards.hatched, learned)
           // Compare only the event grant so a simultaneous hatch isn't counted twice.
           if (profile.collection !== settled.profile.collection) {

@@ -1,3 +1,5 @@
+import type { EncounterRules } from '../run/encounters'
+import { chapterFor } from '../world/schedule'
 import type { BattlePolicy, InitialMark } from '@arcadia-eternity/battle/engine'
 import type { PetMessage } from '@arcadia-eternity/const'
 import {
@@ -119,6 +121,33 @@ export function invitedGuardian(run: Run) {
   const e = run.phase.encounter
   return e.kind === 'leader' && e.invitation ? guardianBoss(e.enemies[0].species) : undefined
 }
+export function finaleEncounter(run: Run): EncounterRules | undefined {
+  const boss = finalBoss(run)
+  if (!boss) return
+  return {
+    policy: boss.policy,
+    openingRage: 30,
+    lead: { fighter: boss.fighter, divisions: 5, marks: boss.opening?.() },
+  }
+}
+
+export function guardianEncounter(run: Run): EncounterRules | undefined {
+  const boss = invitedGuardian(run)
+  if (!boss) return
+  const level = guardianLevel(run)
+  const chapter = chapterFor(run.wins) + 1
+  return {
+    policy: guardianController(boss.species, level),
+    openingRage: 20,
+    lead: {
+      fighter: hp => boss.fighter(hp, level, chapter),
+      divisions: boss.divisions,
+      marks: boss.opening(),
+    },
+    recovery: 'victory',
+  }
+}
+
 export function bossStatus(run: Run, pet: PetMessage, turn: number, target?: PetMessage): Status | undefined {
   const trial = invitedGuardian(run)
   const state = trial && signal(pet, guardian)

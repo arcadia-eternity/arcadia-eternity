@@ -12,6 +12,7 @@ import { clockKey } from './playClock'
 import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
+  encounterRules,
   journeyBattleInput,
   challengeTeam,
   bossStatus,
@@ -45,7 +46,7 @@ import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import BattleRecovery from './BattleRecovery.vue'
-import ThunderShout from './ThunderShout.vue'
+import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene } from './roadScene'
@@ -102,6 +103,7 @@ const shadowTrial =
   departure.run.trialBooking?.id === 'trace-shadow' &&
   departure.run.trialBooking.stages[0].at === departure.run.wins
 const farewell = ref(shadowTrial)
+const rules = departure.run.phase.kind === 'battle' ? encounterRules(content, departure.run) : undefined
 const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
 let releaseBattleUpdate: (() => void) | undefined
 const ally = encounter?.ally
@@ -237,8 +239,8 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
       )
       if (unlocked) {
         eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
-      } else if (updated.run.visit?.id === 'thunder-rescue' && updated.run.visit.choice === 'lost') {
-        eventNotice.value = '雷伊为全队恢复了全部体力'
+      } else if (rules?.defeatNotice && updated.run.visit?.choice === 'lost') {
+        eventNotice.value = rules.defeatNotice
       } else if (challenge && updated.run.visit?.choice === 'lost') {
         eventNotice.value = challenge + '挑战未通过'
       } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
@@ -394,7 +396,7 @@ onBeforeUnmount(() => {
     skip-loading-screen
   >
     <template #skill-overlay="{ caster, skill, movie }">
-      <ThunderShout :run="departure.run" :caster="caster" :skill="skill" :movie="movie" />
+      <EventSkillOverlay :overlay="rules?.overlay" :caster="caster" :skill="skill" :movie="movie" />
     </template>
     <template #opponent-badge="{ pet }">
       <span

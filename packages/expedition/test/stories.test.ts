@@ -47,6 +47,7 @@ import {
   createHatchery,
   expeditionExtension as ext,
   journey,
+  encounterRules,
   journeyBattleInput,
   launch,
   marketWindow,
@@ -71,6 +72,7 @@ import { visitingMerchant } from '../src/rewards/counters'
 import { guestReply } from '../src/standard/guestGifts'
 import { revivalEmblem } from '../src/standard/growthEvents'
 import { fishingLesson, guestStories } from '../src/standard/guestStories'
+import { grantThunderGem } from '../src/standard/thunderDuel'
 import { standardEvents } from '../src/standard/events'
 import { identity } from '../src/run/party'
 import { routeExits, exits } from '../src/world/schedule'
@@ -1506,6 +1508,18 @@ async function observeRay(game: typeof content, start: Journey, turns: number, s
   }
 }
 
+it('binds the duel to the event definition independently of its id', async () => {
+  const renamed = { ...event('ray'), id: 'custom-duel' }
+  const { c, choose, game } = sample(renamed.id, 'water', undefined, renamed)
+  const start = choose(c, 'duel')
+  expect((await observeRay(game, start, 4)).casts).toEqual([1, 4])
+  expect(encounterRules(game, start.run)?.overlay?.skill).toBe('skill_leishentianmingshan')
+  const ordinary = sample('ray', 'water', undefined, { ...event('ray'), battle: undefined })
+  const plain = ordinary.choose(ordinary.c, 'duel')
+  expect(encounterRules(ordinary.game, plain.run)).toEqual({ policy: 'offensive' })
+  expect(Object.values(journeyBattleInput(ordinary.game, plain).controllers ?? {})).toEqual(['offensive'])
+})
+
 it('casts on turns one and four in the challenge and leaves ordinary Ray unchanged', async () => {
   const { c, choose, game } = sample('ray', 'water')
   const start = choose(c, 'duel')
@@ -1944,6 +1958,18 @@ it.each([
   expect(choose(arrived, 'accept').run.phase.kind).toBe('battle')
 })
 
+it('keeps the rival opening when a wild event also enables capsules', () => {
+  const { c, game, choose } = guestVisit('ground', '酒鬼胖胖')
+  const wait = choose(c, 'wait')
+  const wins = wait.run.contract!.stages[0].at
+  const fight = choose({ ...wait, run: { ...wait.run, wins } }, 'accept')
+  const events = game.events.map(event => ({ ...event, battle: () => ({ openingRage: 7 }) }))
+  const input = journeyBattleInput({ ...game, events }, fight)
+  const rival = Object.keys(input.controllers!)[0]
+  expect(input.actions).toBeDefined()
+  expect(input.options?.opening?.players?.[rival]?.rage).toBe(7)
+})
+
 it('keeps the angry monkey’s promise and grants only the chosen training effect', () => {
   const { c, choose } = guestVisit('bug', '愤怒的小猴')
   const promise = choose(c, 'promise')
@@ -2283,6 +2309,38 @@ it('keeps the promised emblem across both guard battles', async () => {
   expect(end.run.team[0].emblem).toBe(roadWindow(game, c).event!.options.find(o => o.key === 'emblem')!.emblem)
 })
 
+it('draws one usable legendary gem reproducibly, prioritizing the survivor and new gems', () => {
+  const { c, game } = sample('ray', 'water')
+  const first = c.run.team[0]
+  const reserve = healthyReserve(game, c)
+  c.run.team.push(reserve)
+  first.skills = ['skill_paida']
+  first.partnerGems = { survival: 1 }
+  reserve.skills = ['skill_huoqiulianshe']
+  c.profile = discoverHeldItems(c.profile, c.run)
+  const draws = new Set<string>()
+  for (let seed = 0; seed < 32; seed++) {
+    const before = { ...c, run: { ...c.run, seed: String(seed) } }
+    const after = grantThunderGem(game, before, first.id)
+    expect(grantThunderGem(game, before, first.id)).toEqual(after)
+    const items = after.profile.itemDiscoveries!.filter(k => !before.profile.itemDiscoveries?.includes(k))
+    expect(items).toHaveLength(1)
+    const [key] = items
+    expect(game.rewards.item(key).rarity).toBe('legendary')
+    expect(after.run.team[0]).toEqual(first)
+    expect(after.run.team[1]).not.toEqual(reserve)
+    draws.add(key)
+  }
+  expect(draws).toEqual(new Set(['partner.barrage', 'aim.salvo', 'aim.steady']))
+  first.skills = [...reserve.skills]
+  const preferred = grantThunderGem(game, c, first.id)
+  expect(preferred.run.team[0]).not.toEqual(first)
+  expect(preferred.run.team[1]).toEqual(reserve)
+  first.skills = ['skill_paida']
+  reserve.skills = ['skill_paida']
+  expect(grantThunderGem(game, c, first.id).run.team[0].partnerGems?.survival).toBe(2)
+})
+
 it('breaks the summoner and offers Ray on the very next slot after recruiting the beetle', async () => {
   const { c, choose, win, game, reload } = sample(
     'thunder-rescue',
@@ -2298,6 +2356,7 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
   expect(choose(wire, 'escape').run.contract?.stages[0].objective).toEqual({ kind: 'retreat', turns: 3 })
   const fight = choose(wire, 'break')
   expect(fight.run.contract?.stages[0].objective).toBeUndefined()
+  expect(encounterRules(game, fight.run)).toEqual({ policy: 'offensive' })
   const capture = captureWindow(game, await win(fight))
   capture.actions.execute(capture.recruit('append'))
   const market = marketWindow(game, reload(capture.actions.checkpoint.state))
@@ -2318,33 +2377,58 @@ it('breaks the summoner and offers Ray on the very next slot after recruiting th
   expect(won.run.team.map(m => m.hp)).toEqual([1, 1])
   expect(won.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_leiyi' } })
 
-  const lost = withBattleEffects(choose(duel, 'accept'))
-  lost.run.team[1].hp = 0
-  lost.run.team[0].hp = 0.1
-  const input = journeyBattleInput(game, lost)
-  const player = input.players[0] as { team: { id: string }[] }
-  const battle = createHostBattle(catalog, {
-    ...input,
-    players: [{ ...player, team: [{ ...player.team[0], skills: ['skill_jiasu'] }, player.team[1]] }, input.players[1]],
-  })
-  const system = new LocalBattleSystem(battle, catalog)
-  const observer = observeBattle(game, lost.run, system)
-  try {
-    await system.ready()
-    const pending = await system.waitForPendingDecision()
-    await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
-    const after = reload((await observer.settle(lost)).campaign)
-    expect(after.profile).toEqual(lost.profile)
-    expect(after.run.team.map(m => m.hp)).toEqual([1, 1])
-    expect(after.run.phase.kind).toBe('road')
-    expect(after.run.wins).toBe(lost.run.wins)
-    expect(after.run.modifiers).toEqual(lost.run.modifiers)
-    expect(after.run.contract).toBeUndefined()
-    expect(roadWindow(game, after).event).toBeUndefined()
-    expect(roadWindow(game, after).offers.length).toBeGreaterThan(0)
-  } finally {
-    observer.dispose()
-    await system.cleanup()
+  expect(won.run.team[0].partnerGems?.survival).toBeUndefined()
+  const absorbed = choose(duel, 'accept')
+  absorbed.run.team[0].skills = ['skill_xishoucao', 'skill_suishituji']
+  absorbed.run.team[0].hp = 0.5
+  absorbed.run.team[1].skills = ['skill_paida']
+  const countered = await win(absorbed, ['skill_xishoucao', 'skill_suishituji'])
+  expect(countered.run.team[0].partnerGems?.survival).toBe(1)
+  expect(countered.profile.itemDiscoveries).toContain('partner.survival')
+  expect(countered.run.phase).toMatchObject({ kind: 'recruit', target: { species: 'pet_leiyi' } })
+
+  for (const stacks of [0, 2]) {
+    const lost = withBattleEffects(choose(duel, 'accept'))
+    if (stacks) {
+      lost.run.team[0].partnerGems = { survival: stacks }
+      lost.profile = discoverHeldItems(lost.profile, lost.run)
+    }
+    lost.run.team[1].hp = 0
+    lost.run.team[1].skills = ['skill_paida']
+    lost.run.team[0].skills = ['skill_paida']
+    lost.run.team[0].hp = 0.1
+    const input = journeyBattleInput(game, lost)
+    const player = input.players[0] as { team: { id: string }[] }
+    const battle = createHostBattle(catalog, {
+      ...input,
+      players: [
+        { ...player, team: [{ ...player.team[0], skills: ['skill_jiasu'] }, player.team[1]] },
+        input.players[1],
+      ],
+    })
+    const system = new LocalBattleSystem(battle, catalog)
+    const observer = observeBattle(game, lost.run, system)
+    try {
+      await system.ready()
+      for (let turn = 0; turn <= stacks; turn++) {
+        const pending = await system.waitForPendingDecision()
+        await system.submitAction(pending.selections[0].find(o => o.type === 'use-skill')!)
+      }
+      const after = reload((await observer.settle(lost)).campaign)
+      expect(after.run.team[0].partnerGems?.survival).toBe(stacks ? stacks + 1 : undefined)
+      expect(after.run.team[1].partnerGems?.survival).toBeUndefined()
+      expect(after.profile).toEqual(lost.profile)
+      expect(after.run.team.map(m => m.hp)).toEqual([1, 1])
+      expect(after.run.phase.kind).toBe('road')
+      expect(after.run.wins).toBe(lost.run.wins)
+      expect(after.run.modifiers).toEqual(lost.run.modifiers)
+      expect(after.run.contract).toBeUndefined()
+      expect(roadWindow(game, after).event).toBeUndefined()
+      expect(roadWindow(game, after).offers.length).toBeGreaterThan(0)
+    } finally {
+      observer.dispose()
+      await system.cleanup()
+    }
   }
 })
 

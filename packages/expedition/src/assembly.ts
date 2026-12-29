@@ -1,4 +1,4 @@
-import { thunderDuel, thunderEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
+import { thunderDuel, thunderExtension } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
 import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
@@ -71,10 +71,11 @@ const layers = [
   captureExtension,
   combatRelics,
   trialCounters,
+  thunderExtension,
   {
     extend: extendObjectives,
     effects: objectiveEffects,
-    effectIds: [objectiveEffectId, tailwindEffectId, thunderEffectId],
+    effectIds: [objectiveEffectId, tailwindEffectId],
   },
   {
     extend: extendBosses,

@@ -1,3 +1,5 @@
+export type { EncounterRules } from './run/encounters'
+export { encounterRules } from './standard/encounters'
 export { expeditionDisplay } from './display'
 export { experienceAt, experienceProgress } from './run/experience'
 export { standardBattleBundle } from './standard/adaptation'

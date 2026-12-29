@@ -1,3 +1,4 @@
+import { observeThunderRescue, thunderBattle } from './thunderDuel'
 import { fatigue, rally, tailwind } from '../modifiers/definitions'
 import { kaiyi } from '@arcadia-eternity/expedition-assets/battle/standard/kaiyi'
 import { findPair } from '../run/pairs'
@@ -156,6 +157,16 @@ function rescueDuel(at: number): Stage {
   return { ...rayDuel(at), optional: true, acceptDetail: '落败也能继续远征' }
 }
 const thunder: RoadEvent = {
+  battle(encounter, stage) {
+    if (!stage.optional) return
+    return {
+      ...thunderBattle(encounter, 1),
+      continueOnDefeat: true,
+      recovery: 'victory-or-continued-defeat',
+      defeatNotice: '雷伊为全队恢复了全部体力',
+      start: run => observeThunderRescue(run, encounter.enemies[0].id),
+    }
+  },
   id: 'thunder-rescue',
   timing: 'legend',
   group: 'challenge',
@@ -212,6 +223,7 @@ const thunder: RoadEvent = {
 }
 
 const ray: RoadEvent = {
+  battle: encounter => thunderBattle(encounter, 3),
   id: 'ray',
   timing: 'legend',
   group: 'challenge',
