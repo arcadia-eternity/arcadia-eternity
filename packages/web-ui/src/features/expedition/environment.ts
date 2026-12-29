@@ -4,8 +4,11 @@ import { digest } from 'virtual:expedition/manifest'
 import CustomWorker from './customWorker?worker'
 import ExpeditionWorker from './worker?worker'
 import { resolveEnvironmentBattleOptions, resolveEnvironmentMechanics } from '@arcadia-eternity/const'
-import { prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
+import { expeditionDisplay, prepareExpedition, type ExpeditionSource } from '@arcadia-eternity/expedition'
 import { acquireLocalContent } from '@/services/localContent'
+import { installationCheckpoint } from '@/services/installationTasks'
+import { linkMediaEnvironment } from '@/services/mediaRegistry'
+import { linkEnvironmentSkins } from '@/services/skins'
 import { createBrowserBattleWorkers } from '@/services/sandboxBattleWorkers'
 import { useGameDataStore } from '@/stores/gameData'
 
@@ -18,6 +21,7 @@ export async function openExpeditionEnvironment(
   advance?: () => void,
 ) {
   signal.throwIfAborted()
+  const checkpoint = installationCheckpoint(signal)
   const data = useGameDataStore()
   const local =
     pack === 'standard'
@@ -26,6 +30,8 @@ export async function openExpeditionEnvironment(
   if (!local) throw new Error('远征需要已安装的对战环境')
   const pool = createBrowserBattleWorkers(() => (pack === 'standard' ? new ExpeditionWorker() : new CustomWorker()))
   let detach: (() => void) | undefined
+  let unlinkMedia: (() => void) | undefined
+  let unlinkSkins: (() => void) | undefined
   let closed = false
   let previous: Awaited<ReturnType<typeof pool.create>> | undefined
   let creating = false
@@ -38,40 +44,66 @@ export async function openExpeditionEnvironment(
       try {
         detach?.()
       } finally {
+        unlinkSkins?.()
+        unlinkMedia?.()
         await local?.release()
       }
     }
   }
   try {
     signal.throwIfAborted()
-    const { rules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    const { rules: originalRules, effectIds, effectMarkRelations, environmentVersion, gameplayRevision } = local
+    const rules =
+      pack === 'standard'
+        ? {
+            schemaVersion: 2 as const,
+            ...originalRules,
+            mechanics: { ...originalRules?.mechanics, dualElements: true },
+          }
+        : originalRules
     if (rules?.mechanics?.format === 'doubles') throw Error('远征需要单打环境，请切换环境')
     advance?.()
     const environment = await local.readRuntime(signal)
     signal.throwIfAborted()
     advance?.()
+    await checkpoint()
     if (pack === 'standard' && environmentDigest(environment) !== digest)
       throw Error('标准远征内容与客户端发行版本不匹配')
     const source =
       pack === 'standard'
         ? (await import('./standardEnvironment')).standardSource(local.content, environment.data)
         : pack
-    signal.throwIfAborted()
+    await checkpoint()
     const content = prepareExpedition(
       source,
       environment.data,
       gameplayRevision ?? environment.revision,
       effectIds,
       effectMarkRelations ?? local.content.effectMarkRelations,
+      rules?.mechanics?.dualElements,
     )
-    const mechanics = resolveEnvironmentMechanics(rules)
-    detach = data.useLocalBattleContent(local.content, {
-      environmentId: local.environmentId,
-      environmentVersion,
-      pinned: true,
-      rules,
-      effectMarkRelations,
-    })
+    await checkpoint()
+    const additions = expeditionDisplay(content, local.content)
+    const display = {
+      ...local.content,
+      species: [...local.content.species, ...additions.species],
+      skills: [...local.content.skills, ...additions.skills],
+      marks: [...local.content.marks, ...additions.marks],
+    }
+    unlinkMedia = linkMediaEnvironment(local.content, display)
+    unlinkSkins = linkEnvironmentSkins(local.content, display)
+    detach = await data.useLocalBattleContentInBatches(
+      display,
+      {
+        environmentId: local.environmentId,
+        environmentVersion,
+        pinned: true,
+        rules,
+        effectMarkRelations,
+      },
+      checkpoint,
+    )
+    signal.throwIfAborted()
     return {
       content,
       standard: pack === 'standard',
@@ -87,13 +119,17 @@ export async function openExpeditionEnvironment(
           if (closed) throw Error('远征环境已释放')
           const abort = AbortSignal.any([signal, battleSignal])
           abort.throwIfAborted()
+          // Resolve team selection and switching for this encounter's format only.
+          const format = input.options?.format
+          const battleRules = format ? { mechanics: { ...rules?.mechanics, format } } : rules
+          const mechanics = resolveEnvironmentMechanics(battleRules)
           const host = await pool.create(
             {
               ...input,
               environment,
               options: {
                 ...input.options,
-                ...resolveEnvironmentBattleOptions(rules),
+                ...resolveEnvironmentBattleOptions(battleRules),
                 skillParameters: rules?.skillParameters,
                 matchups: rules?.matchups,
                 individualValueMax: mechanics.individualValues.max,

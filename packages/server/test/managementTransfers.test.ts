@@ -1,7 +1,7 @@
 import { nonAdministratorSession } from './fixtures/management'
 import { shippedCatalogMembers, shippedCatalogRoot, stageShippedCatalog } from './fixtures/npm'
-import { mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
+import { join, win32 } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { tmpdir } from 'node:os'
@@ -14,7 +14,8 @@ import {
   type StaticPreparer,
 } from '@arcadia-eternity/content-sdk/management-workspace'
 import { workspaceRetentions } from '../../../bin/server-persistence'
-import { ManagementAuth } from '../src/runtime/management/auth'
+import { createSingleProcessApp } from '../src/runtime/app'
+import { ManagementAuth, managementScopeKey } from '../src/runtime/management/auth'
 import { OperationService, type Operation, type OperationContext } from '../src/runtime/management/operations'
 import { ManagementTransfers } from '../src/runtime/management/transfers'
 import { validateWorkspaceProject } from '../src/runtime/management/service'
@@ -134,6 +135,90 @@ async function complete(operations: OperationService, id: string): Promise<Opera
     .not.toMatch(/^(queued|running)$/)
   return operation!
 }
+
+it('reopens SQLite and listens after torn uncommitted imports, preserving committed and unowned receipts', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'arcadia-import-recovery-'))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  const active: (() => Promise<unknown>)[] = []
+  const close = async () => {
+    for (const cleanup of active.splice(0).reverse()) await cleanup()
+  }
+  cleanups.push(close)
+  const open = async () => {
+    const storage = openStorage({ driver: 'sqlite', filename: join(root, 'server.sqlite') })
+    active.push(() => storage.close())
+    await storage.migrate()
+    const workspace = await ContentWorkspace.open(join(root, 'workspace'))
+    active.push(() => workspace.close())
+    const app = createSingleProcessApp({
+      port: 0,
+      host: '127.0.0.1',
+      serverId: 'import-recovery',
+      management: { storage, workspace, transferDirectory: join(root, 'transfers') },
+    })
+    active.push(() => app.stop())
+    await app.start()
+    expect(app.httpServer.listening).toBe(true)
+    return { workspace, management: app.management! }
+  }
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const torn = async (env: Awaited<ReturnType<typeof open>>, bytes: string, committed: boolean) => {
+    const operations = env.management.operations
+    const operation = await operations.submit(
+      {
+        kind: 'environment.import',
+        scope: managementScopeKey(env.management.workspaceScope),
+        actor: { principalId: 'test' },
+        idempotencyKey: randomUUID(),
+        input: { environmentId: 'copy', expectedRevision: null },
+      },
+      async context => {
+        await writeFile(join(env.workspace.root, 'imports', context.operationId + '.json'), bytes, { flag: 'wx' })
+        if (committed)
+          await context.commit(async () => ({ imported: false, environmentId: 'copy' }), { finalize: false })
+        throw new Error('interrupted import')
+      },
+    )
+    expect(await complete(operations, operation.id)).toMatchObject({ status: 'failed', committed })
+    return operation.id
+  }
+  const original = await open()
+  await original.workspace.saveDraft({
+    document: { schemaVersion: 1, id: 'prior', name: 'Prior', packages: {}, sources: [] },
+    expectedRevision: null,
+  })
+  const empty = await torn(original, '', false)
+  const partial = await torn(original, '{"env', false)
+  await close()
+  for (let i = 0; i < 2; i++) {
+    const { workspace } = await open()
+    const quarantine = join(workspace.root, 'quarantine')
+    const names = await readdir(quarantine)
+    expect(names).toHaveLength(2)
+    for (const [id, data] of [
+      [empty, ''],
+      [partial, '{"env'],
+    ]) {
+      expect(warn).toHaveBeenCalledWith('IMPORT_INTENT_QUARANTINED', id)
+      const name = names.find(name => name.startsWith(`import-${id}-`))
+      expect(name).toBeDefined()
+      expect(await readFile(join(quarantine, name!), 'utf8')).toBe(data)
+    }
+    expect(await readdir(join(workspace.root, 'imports'))).toEqual([])
+    expect((await workspace.captureSnapshot()).snapshot.drafts[0].document.id).toBe('prior')
+    await close()
+  }
+  const before = await open()
+  const committed = await torn(before, '{"co', true)
+  const orphan = 'f'.repeat(64)
+  await writeFile(join(before.workspace.root, 'imports', orphan + '.json'), '{"or')
+  await close()
+  const { workspace } = await open()
+  expect(await readFile(join(workspace.root, 'imports', committed + '.json'), 'utf8')).toBe('{"co')
+  expect(await readFile(join(workspace.root, 'imports', orphan + '.json'), 'utf8')).toBe('{"or')
+  expect(warn).toHaveBeenCalledWith('IMPORT_RECONCILIATION_REQUIRED', committed, 'IMPORT_INTENT_INVALID')
+  await expect(workspace.captureSnapshot()).rejects.toMatchObject({ code: 'WORKSPACE_SNAPSHOT_UNSETTLED' })
+}, 30_000)
 
 for (const driver of ['sqlite', 'postgres'] as const) {
   describe.skipIf(driver === 'postgres' && !process.env.TEST_DATABASE_URL)(
@@ -441,36 +526,50 @@ for (const driver of ['sqlite', 'postgres'] as const) {
         expect(JSON.parse(await readFile(download.file, 'utf8')).document.id).toBe('source')
         await download.release()
       })
-      it('recovers an import after its DB commit succeeds but the caller loses the response', async () => {
-        const env = await fixture()
-        const bundle = await env.workspace.exportEnvironment(env.version.installationId)
-        const original = env.workspace.importEnvironment.bind(env.workspace)
-        vi.spyOn(env.workspace, 'importEnvironment').mockImplementationOnce((archive, input, validate) =>
-          original(
-            archive,
-            {
-              ...input,
-              beforeCommit: async () => {
-                await input.beforeCommit?.()
-                throw new Error('lost durable commit response')
+      it.each(['portable', 'legacy Windows'])(
+        'recovers a %s import after its DB commit succeeds but the caller loses the response',
+        async format => {
+          const env = await fixture()
+          const bundle = await env.workspace.exportEnvironment(env.version.installationId)
+          const original = env.workspace.importEnvironment.bind(env.workspace)
+          vi.spyOn(env.workspace, 'importEnvironment').mockImplementationOnce((archive, input, validate) =>
+            original(
+              archive,
+              {
+                ...input,
+                beforeCommit: async () => {
+                  await input.beforeCommit?.()
+                  throw new Error('lost durable commit response')
+                },
               },
-            },
-            validate,
-          ),
-        )
-        const operation = await env.transfers.import(env.owner.actor, bundle, {
-          environmentId: 'recover-copy',
-          idempotencyKey: 'commit-interrupted',
-        })
-        expect(await complete(env.operations, operation.id)).toMatchObject({ status: 'failed', committed: true })
-        await expect(env.workspace.getDraft('recover-copy')).rejects.toMatchObject({ code: 'ENOENT' })
-        const resumed = await env.transfers.retry(env.owner.actor, operation.id, 'resume-commit')
-        expect(resumed).toMatchObject({ id: operation.id, status: 'succeeded', committed: true })
-        expect((await env.workspace.getDraft('recover-copy')).document.id).toBe('recover-copy')
-        await env.transfers.cleanup()
-        expect(await env.workspace.listInstallations('recover-copy')).toHaveLength(1)
-        expect(await readdir(join(env.workspace.root, 'imports'))).toEqual([])
-      })
+              validate,
+            ),
+          )
+          const operation = await env.transfers.import(env.owner.actor, bundle, {
+            environmentId: 'recover-copy',
+            idempotencyKey: 'commit-interrupted',
+          })
+          expect(await complete(env.operations, operation.id)).toMatchObject({ status: 'failed', committed: true })
+          await expect(env.workspace.getDraft('recover-copy')).rejects.toMatchObject({ code: 'ENOENT' })
+          if (format === 'legacy Windows') {
+            const file = join(env.workspace.root, 'imports', operation.id + '.json')
+            const receipt = JSON.parse(await readFile(file, 'utf8'))
+            receipt.staging = win32.join(env.workspace.root, 'staging', receipt.staging)
+            await writeFile(file, JSON.stringify({ ...receipt, expectedRevision: 'd'.repeat(64) }))
+            await expect(env.transfers.retry(env.owner.actor, operation.id, 'mismatch')).rejects.toMatchObject({
+              code: 'IMPORT_INTENT_INVALID',
+            })
+            await writeFile(file, JSON.stringify(receipt))
+          }
+          const resumed = await env.transfers.retry(env.owner.actor, operation.id, 'resume-commit')
+          expect(resumed).toMatchObject({ id: operation.id, status: 'succeeded', committed: true })
+          expect((await env.workspace.getDraft('recover-copy')).document.id).toBe('recover-copy')
+          await env.transfers.cleanup()
+          expect(await env.workspace.listInstallations('recover-copy')).toHaveLength(1)
+          expect(await readdir(join(env.workspace.root, 'imports'))).toEqual([])
+          expect((await env.workspace.captureSnapshot()).snapshot.installations).toHaveLength(2)
+        },
+      )
     },
   )
 }

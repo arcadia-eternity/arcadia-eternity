@@ -824,15 +824,14 @@ export class P2PPeerBattleSystem implements IBattleSystem {
   }
 
   private createSnapshotsFromStates(states: PlayerTimerState[], config: TimerConfig): TimerSnapshot[] {
-    const now = Date.now()
     return states.map(state => ({
-      timestamp: now,
+      timestamp: state.lastUpdateTime,
       playerId: state.playerId,
       state: state.state,
       remainingTurnTime: state.remainingTurnTime,
       remainingTotalTime: state.remainingTotalTime,
       config: { ...config },
-      hasActiveAnimations: false,
+      hasActiveAnimations: state.hasActiveAnimations ?? false,
       pauseReason: state.state === TimerState.Paused ? 'system' : undefined,
     }))
   }
@@ -930,6 +929,7 @@ export class P2PPeerBattleSystem implements IBattleSystem {
         remainingTurnTime: snapshot.remainingTurnTime,
         remainingTotalTime: snapshot.remainingTotalTime,
         lastUpdateTime: snapshot.timestamp,
+        ...(snapshot.hasActiveAnimations && { hasActiveAnimations: true }),
       })
     }
   }

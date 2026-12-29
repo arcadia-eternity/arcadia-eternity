@@ -1,3 +1,5 @@
+import type { FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
+export type { FusionView, FusionOptions, FusionBuilder, SeparationOptions, SeparationBuilder } from '../../fusion'
 import type { EffectStateDefinition, EffectStateValues } from '../effect-state'
 type EffectStateKind = keyof EffectStateValues
 import type { DeferredDamageOptions } from '../../phase/skill'
@@ -66,7 +68,7 @@ export type OperationFilter = OperationName | OperationDeclaration
 export type AuthoredOperation =
   | OperationName
   | (OperationDeclaration & { readonly parameters?: Partial<Record<SkillParameterRole, Parameter<number>>> })
-export type EffectOperation = OperationDeclaration & { readonly effectId: string }
+export type EffectOperation = OperationDeclaration & { readonly effectId: string; readonly priorityDelta?: number }
 
 export type EventMap = { [K in NativeEffectTrigger]: EffectView<TriggerContextMap[K]> }
 export type Trigger = keyof EventMap
@@ -272,7 +274,7 @@ export declare const targets: {
   readonly selfPlayer: Selector<Player>
   /** Opponent of the source pet's owner, independent of the skill target. */
   readonly opponentPlayer: Selector<Player>
-  /** Live opposing lead. Use skillTarget for a hit, including after a knockout. */
+  /** Opposing lead. A defeated lead keeps its position through SkillUseEnd. Use skillTarget for the actual recipient. */
   readonly opponentActive: Selector<Pet>
   /** Marks on the source pet's opposing active pet, independent of the skill target. */
   readonly opponentMarks: Selector<MarkInstance>
@@ -309,7 +311,11 @@ export declare const contexts: {
   /** Searches ancestry; unlike parent, a matching ancestor is not guaranteed. */
   readonly nearestSkillUse: (ctx: EffectFrame) => UseSkillContext | undefined
 }
+/** Pure predicate shared by skill resolution and the public decision view. */
+export type SkillHealthTest = (ownerHp: number, targetHp: number, ownerMax: number, targetMax: number) => boolean
 export declare const conditions: {
+  readonly petHealth: (subject: Selector<Pet>, test: (hp: number, max: number) => boolean) => Condition
+  readonly skillHealth: (test: SkillHealthTest) => Condition
   /** True for a source mark whose global round countdown is eligible in the current round. */
   readonly markInCountingRound: Condition
   readonly all: <T extends Trigger = Trigger>(...items: readonly Condition<T>[]) => Condition<T>
@@ -324,7 +330,7 @@ export declare const conditions: {
   readonly ownerReceivesDamageRage: Condition
   /** Legacy checkSelf: compare source ownership with the subject of the direct event. */
   readonly sourceOwnsEvent: Condition
-  /** Source pet is the victim of a confirmed defeat. */
+  /** Source pet is the target of BeforeDefeat or OnDefeat. */
   readonly ownerIsDefeated: Condition
   /** Owner is the direct skill event's effect recipient, independent of the hit check. */
   readonly ownerIsSkillTarget: Condition
@@ -539,6 +545,17 @@ export declare const ops: {
   }) => Operator<ParameterTarget>
   /** Read a prototype once, then install a temporary priority-zero transformation preserving effects. */
   readonly transformSkill: (base: Value<BaseSkill, Presence>) => Operator<SkillInstance>
+  /** Disable a fusion-only skill while no eligible partner is available. */
+  readonly requireFusionPartner: (
+    partner: Value<Pet, Presence>,
+  ) => Operator<SkillInstance, EffectTrigger.OnDetermineSelections | EffectTrigger.BeforeUseSkillCheck>
+  /** Fuse a deployed pet with a living teammate selected by the effect. Skill triggers commit after SkillUseEnd. */
+  readonly fuse: (
+    partner: Value<Pet, Presence>,
+    ...result: [species: string, options: FusionOptions] | [build: FusionBuilder]
+  ) => Operator<Pet>
+  /** Restore the original pets, optionally choosing HP, retained marks, stages and field occupant. */
+  readonly separate: (options?: SeparationOptions | SeparationBuilder) => Operator<Pet>
   /** Change form for the rest of this battle, preserving existing mark contributions. */
   readonly transformPet: (speciesId: string) => Operator<Pet>
   /** Replace an equipped skill in place, including its effects, for the rest of this battle. */

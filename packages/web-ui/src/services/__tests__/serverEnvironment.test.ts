@@ -323,6 +323,16 @@ it('resolves default species models, shared materials and skill media from the s
   })
 })
 
+it('distinguishes a newer catalog from malformed environment metadata', async () => {
+  const request = async () => Response.json({ protocolVersion: PROTOCOL_VERSION + 1, environments: [] })
+  await expect(listServerEnvironments('https://server.test', request)).rejects.toThrow('请更新客户端')
+  expect(() => validateEnvironmentDescriptor({ ...descriptor, protocolVersion: PROTOCOL_VERSION + 1 })).toThrow(
+    '请更新客户端',
+  )
+  expect(() => validateEnvironmentDescriptor({ ...descriptor, protocolVersion: String(PROTOCOL_VERSION + 1) })).toThrow(
+    /^服务器环境协议不兼容$/,
+  )
+})
 it('rejects a previous-protocol server before loading its presentation catalog', async () => {
   const request = fake()
   await expect(

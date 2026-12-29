@@ -1,3 +1,4 @@
+import { completeSeparation } from '../fusion'
 import { resolveLife } from '../life'
 import { removeMark } from './RemoveMarkPhase'
 import { BattleMessageType, EffectTrigger, type DamageResult, type DamagePayment } from '@arcadia-eternity/const'
@@ -17,6 +18,7 @@ import { ContextPhase } from './base'
 import type { MarkInstance } from '../mark'
 import { debitMarkStacks } from './consumeStack'
 import { Pet } from '../pet'
+import { PhaseType } from '../config'
 import { markTarget, ownsMarkTarget } from '../markOwner'
 import { evaluateEventMagnitude, finiteMagnitude, settleMagnitude, type NumericModifierTerm } from '../modifierMath'
 import { changeRage } from './rage'
@@ -89,7 +91,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
       )
     ) {
       this.failure = 'reaction-cycle'
-    } else if (event.target.currentHp <= 0 || !event.target.isAlive) {
+    } else if (event.target.frozenBy || event.target.currentHp <= 0 || !event.target.isAlive) {
       this.failure = 'target-defeated'
     } else {
       const previous = evaluation
@@ -371,7 +373,7 @@ export class DamagePhase extends ContextPhase<DamageContext> {
 
 /** Direct authored HP assignments and executions share the same confirmed-defeat boundary. */
 export function setEffectHp(source: EffectContext<EffectTrigger>, target: Pet, hp: number): void {
-  if (!target.isAlive) return
+  if (!target.isAlive || target.frozenBy) return
   const wasPositive = target.currentHp > 0
   if (target.life?.rules.protectAssignments && hp < target.currentHp) {
     const result = resolveLife(
@@ -391,15 +393,37 @@ export function setEffectHp(source: EffectContext<EffectTrigger>, target: Pet, h
   }
 }
 
+/** Either lead can fall during a cast, including from recoil or an end effect. */
+export function promoteSurvivors(battle: Battle): void {
+  if (battle.format !== 'doubles') return
+  for (const player of [battle.playerA, battle.playerB]) {
+    if (player.activePet.isAlive) continue
+    const survivor = player.activePets[0]
+    if (survivor) player.activePet = survivor
+  }
+}
+
+const resolvingDefeats = new WeakSet<Pet>()
+function resolveSeparation(event: DefeatContext) {
+  if (!event.pendingSeparation) return false
+  completeSeparation(event.pendingSeparation)
+  delete event.pendingSeparation
+  return true
+}
+
 /** Publish each transition once, after the cause and its damage reactions have settled. */
 function confirmDefeat(event: DefeatContext): void {
   const { battle, target, killer, skill } = event
-  if (!target.isAlive || target.currentHp > 0) return
-  target.isAlive = false
-  if (target.owner?.doubles && target.owner.activePet === target) {
-    const survivor = target.owner.activePets[0]
-    if (survivor) target.owner.activePet = survivor
+  if (!target.isAlive || target.frozenBy || target.currentHp > 0 || resolvingDefeats.has(target)) return
+  resolvingDefeats.add(target)
+  try {
+    battle.applyEffects(event, EffectTrigger.BeforeDefeat)
+    if (resolveSeparation(event) || !target.isAlive || target.currentHp > 0) return
+  } finally {
+    resolvingDefeats.delete(target)
   }
+  target.isAlive = false
+  if (!battle.configSystem.hasActivePhaseOfType(PhaseType.Skill)) promoteSurvivors(battle)
   if (target.isActive()) {
     battle.lastKiller = killer && killer.owner !== target.owner ? (killer.owner ?? undefined) : undefined
   }
@@ -411,6 +435,7 @@ function confirmDefeat(event: DefeatContext): void {
   }
   battle.emitMessage(BattleMessageType.PetDefeated, { pet: target.id, killer: killer?.id }, event)
   battle.applyEffects(event, EffectTrigger.OnDefeat)
+  resolveSeparation(event)
 }
 
 /** Freeze a newly constructed wire record in the same shape a JSON receiver observes. */

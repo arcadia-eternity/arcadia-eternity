@@ -15,6 +15,7 @@ import { bounds } from './parameter-roles'
 import { declaredDefault } from './parameters'
 
 type BoundOperation = { row: OperationDeclaration; inputs: readonly OperationInput[] }
+const increments = new WeakMap<object, number>()
 const operators = new WeakMap<object, { rows: BoundOperation[]; nested: BoundOperation[] }>()
 const actions = new WeakMap<object, readonly BoundOperation[]>()
 const compiled = new WeakMap<object, readonly EffectOperation[]>()
@@ -94,14 +95,19 @@ export function registerOperator(
       rows.push({ row, inputs: inputs.filter(entry => (entry.branch ?? entry.ref) === input) })
     }
   } else rows.push({ row: { operation: name }, inputs })
+  if (name === 'add' && typeof args[0] === 'number') increments.set(operator, args[0])
   operators.set(operator, { rows, nested: nestedActions(args) })
 }
 
-export function applyOperation(action: object, operator: object, target?: MarkTarget) {
+export function applyOperation(action: object, operator: object, target?: MarkTarget, property?: string) {
+  const priorityDelta = property === 'priority' ? increments.get(operator) : undefined
   const entry = operators.get(operator)
   if (entry)
     actions.set(action, [
-      ...entry.rows.map(({ row, inputs }) => ({ row: target ? { ...row, target } : row, inputs })),
+      ...entry.rows.map(({ row, inputs }) => ({
+        row: { ...row, ...(target && { target }), ...(priorityDelta !== undefined && { priorityDelta }) },
+        inputs,
+      })),
       ...entry.nested,
     ])
 }

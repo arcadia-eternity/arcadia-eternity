@@ -149,7 +149,13 @@ export class KnockoutTrace {
     const { type, data, sequenceId: seq } = message
     switch (type) {
       case Event.PetSwitch:
-        turn.record({ seq, type, seat: this.seat(data.player), from: token(data.fromPet), to: token(data.toPet) })
+        turn.record({
+          seq,
+          type,
+          seat: this.seat(data.player),
+          ...(data.filling ? { filling: true } : { from: token(data.fromPet) }),
+          to: token(data.toPet),
+        })
         break
       case Event.RageChange:
         turn.record({

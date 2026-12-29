@@ -1,5 +1,5 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
+import { effectiveElements, trainingLimits, maxEquippedSkills } from '@arcadia-eternity/const'
 import { z } from 'zod'
 import { id } from '../profile/eggs'
 import type { Family } from '../content'
@@ -54,6 +54,11 @@ const definition = z.strictObject({
 export type WorldDefinition = z.input<typeof definition>
 export type Site = z.output<typeof site>
 export const breaks = [0, 10, 20, 30, 40, 48, 56] as const
+
+export function chapterFor(wins: number) {
+  const next = breaks.findIndex(start => start > wins)
+  return (next < 0 ? breaks.length : next) - 1
+}
 
 function unique<T extends { id: string }>(items: T[]) {
   const map = new Map(items.map(i => [i.id, i]))
@@ -163,7 +168,7 @@ export function compileWorld(
   return Object.freeze({
     spec,
     baseStatTotal: (species: string) => Object.values(index.getSpecies(species).baseStats).reduce((a, b) => a + b, 0),
-    element: (species: string) => index.getSpecies(species).element,
+    element: (species: string) => effectiveElements(index.getSpecies(species), index.dualElements)[0],
     region,
     story,
     name,

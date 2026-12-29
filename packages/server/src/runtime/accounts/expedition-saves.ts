@@ -3,9 +3,14 @@ import express, { type Express, type Request } from 'express'
 import { SessionError } from '../session'
 
 export const expeditionSavePath = '/api/v1/account/expedition'
+const maxSaveBytes = 2 * 1024 * 1024
 interface CloudSave {
   payload: string
   updatedAt: number
+}
+
+export function validExpeditionSavePayload(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= maxSaveBytes && /^lamp1\.[A-Za-z0-9+/]+={0,2}$/.test(value)
 }
 
 function readWrite(body: unknown) {
@@ -18,8 +23,7 @@ function readWrite(body: unknown) {
     typeof body.revision !== 'number' ||
     !Number.isSafeInteger(body.revision) ||
     body.revision < 0 ||
-    typeof body.payload !== 'string' ||
-    !/^lamp1\.[A-Za-z0-9+/]+={0,2}$/.test(body.payload)
+    !validExpeditionSavePayload(body.payload)
   )
     throw new SessionError('INVALID_EXPEDITION_SAVE', 400)
   return { revision: body.revision, payload: body.payload }
@@ -29,7 +33,7 @@ function readWrite(body: unknown) {
 export function mountExpeditionSaves(
   app: Express,
   directory: SQLAccountDirectory,
-  authenticate: (req: Request) => string,
+  authenticate: (req: Request) => Promise<string>,
 ) {
   const { storage, serverId } = directory
   async function access(account: string, write?: ReturnType<typeof readWrite>) {
@@ -52,18 +56,18 @@ export function mountExpeditionSaves(
     }
   }
   app.get(expeditionSavePath, async (req, res) => {
-    res.json(await access(authenticate(req)))
+    res.json(await access(await authenticate(req)))
   })
   // Authenticate before accepting a larger body. Keep the default JSON limit on all other player routes.
   app.put(
     expeditionSavePath,
-    (req, _res, next) => {
-      authenticate(req)
+    async (req, _res, next) => {
+      await authenticate(req)
       next()
     },
-    express.json({ limit: '2mb', strict: true }),
+    express.json({ limit: maxSaveBytes, strict: true }),
     async (req, res) => {
-      const row = await access(authenticate(req), readWrite(req.body))
+      const row = await access(await authenticate(req), readWrite(req.body))
       res.json({ revision: row!.revision, updatedAt: row!.updatedAt })
     },
   )

@@ -6,6 +6,7 @@ import { registerMediaEnvironment } from '@/services/mediaLoader'
 import { useMusic } from '../music'
 import { setServerContentText } from '@/i18n/serverContent'
 import { useSound } from '../sound'
+import GameSettings from '@/components/battle/GameSettings.vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import loadingEnterAudio from '@/assets/battle/sounds/loading-enter.mp3'
 import type { baseSkillId } from '@arcadia-eternity/const'
@@ -169,6 +170,49 @@ function musicConsumer() {
   )
   return { music, wrapper, tracks }
 }
+
+it('keeps mute and saved zero recoverable when the browser ignores volume changes', async () => {
+  vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => {})
+  const settings = useGameSettingStore()
+  const previous = { ...settings.$state }
+  settings.$patch({ mute: false, musicMute: false, soundMute: false, musicVolume: 0, soundVolume: 20 })
+  const { music, wrapper, tracks } = musicConsumer()
+  const effects = consumer()
+  const controls = mount(GameSettings, { global: { stubs: { DebugExport: true } } })
+  try {
+    await flushPromises()
+    music.startMusic()
+    const track = tracks[0]!
+    expect(track.muted).toBe(true)
+    expect(track.play).not.toHaveBeenCalled()
+    expect(controls.findAll('input[type=range]')).toHaveLength(0)
+    const musicMute = controls.get('input[aria-label=音乐静音]')
+    expect(musicMute.element).toHaveProperty('checked', true)
+    await musicMute.setValue(false)
+    expect(track).toMatchObject({ muted: false, paused: false, volume: 1 })
+    effects.sound.playLoadingSound('enter')
+    effects.sound.playLoadingSound('enter')
+    expect(tracks).toHaveLength(3)
+    settings.soundVolume = 0
+    await nextTick()
+    expect(tracks.slice(1).every(clip => clip.muted)).toBe(true)
+    effects.sound.playLoadingSound('enter')
+    expect(tracks).toHaveLength(3)
+    settings.musicMute = true
+    settings.soundVolume = 100
+    await nextTick()
+    expect(track.muted).toBe(true)
+    expect(tracks.slice(1).every(clip => !clip.muted)).toBe(true)
+    settings.mute = true
+    await nextTick()
+    expect(tracks.every(clip => clip.muted)).toBe(true)
+  } finally {
+    controls.unmount()
+    effects.wrapper.unmount()
+    wrapper.unmount()
+    settings.$patch(previous)
+  }
+})
 
 it('waits for native looping music, applies live settings and releases the media source', async () => {
   const { music, wrapper, tracks } = musicConsumer()

@@ -22,7 +22,12 @@ import {
   readBrowserInstallation,
   saveBrowserEnvironment,
 } from '@/services/browserWorkshopLibrary'
-import { downloadTransfer, exportBrowserMedia, importBrowserMedia } from '@/services/browserMediaArchive'
+import {
+  browserMediaImportWarning,
+  downloadTransfer,
+  exportBrowserMedia,
+  importBrowserMedia,
+} from '@/services/browserMediaArchive'
 import { readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 import { readWebBase, readWebInstallation, usesWebInstallation } from '@/services/webInstallation'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
@@ -337,8 +342,8 @@ export async function importBrowserEnvironment(input: BrowserImport, report: Rep
     report({ stage: 'media' })
     try {
       await importBrowserMedia(input.mediaArchive)
-    } catch {
-      warning = '环境已导入，缓存资源未完整写入。请检查浏览器存储空间。'
+    } catch (error) {
+      warning = '环境已导入，' + browserMediaImportWarning(error)
     }
   }
   return { browserEnvironmentId: info.id, warning }

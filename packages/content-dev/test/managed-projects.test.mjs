@@ -4,9 +4,15 @@ import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, writeFile, readdir, rm, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { ContentWorkspace } from '../src/content-workspace.ts'
 import { ManagedProjects } from '../src/managed-projects.ts'
-import { inspectNpmProject } from '@arcadia-eternity/pack-loader/node'
+import { selectServerBase, selectServerBaseInRange } from '../src/package-updates.ts'
+import {
+  catalogMaterialDigest,
+  inspectNpmProject,
+  withShippedEnvironmentProject,
+} from '@arcadia-eternity/pack-loader/node'
 
 const document = { schemaVersion: 1, id: 'main', name: 'Main', packages: {}, sources: [] }
 async function fixture(t, options = {}) {
@@ -70,6 +76,44 @@ test('empty environment resolves a real standard npm lock offline and cleans sta
   const lock = JSON.parse(await readFile(join(version.directory, 'package-lock.json'), 'utf8'))
   assert.equal(lock.lockfileVersion, 3)
   assert.deepEqual(await readdir(join(root, 'projects/staging')), [])
+})
+
+test('a fresh offline copy of the shipped environment accepts an extra package without changing its registry pins', async t => {
+  const base = '@arcadia-eternity/data-pack-base'
+  const bundledPackageRoot = fileURLToPath(new URL('../../../packs/base/', import.meta.url))
+  const recipe = JSON.parse(await readFile(new URL('../../../packs/environment-default/package.json', import.meta.url)))
+  const packages = { ...recipe.dependencies, [base]: recipe.dependencies[base].replace(/^workspace:/, '') }
+  const directory = await mkdtemp(join(tmpdir(), 'local-addition-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  await writeFile(
+    join(directory, 'package.json'),
+    JSON.stringify({ name: 'extra', version: '1.0.0', dependencies: { [base]: packages[base] } }),
+  )
+  const { projects } = await fixture(t, {
+    bundledPackageRoot,
+    allowThirdPartyContent: true,
+    sources: { extra: { kind: 'directory', directory } },
+  })
+  await withShippedEnvironmentProject(
+    bundledPackageRoot,
+    async projectDirectory => {
+      const pins = async dir => JSON.parse(await readFile(join(dir, 'package-lock.json'))).packages
+      const before = await pins(projectDirectory)
+      await projects.prepareProject({ ...document, packages, sources: ['extra'] }, { projectDirectory }, async dir => {
+        const after = await pins(dir)
+        assert.equal(after['node_modules/extra'].version, '1.0.0')
+        for (const name of Object.keys(packages)) {
+          if (name === base) continue
+          const path = 'node_modules/' + name
+          assert.equal(after[path].integrity, before[path].integrity)
+          assert.equal(after[path].resolved, before[path].resolved)
+          await access(join(dir, path, 'package.json'))
+        }
+      })
+      assert.deepEqual(await pins(projectDirectory), before)
+    },
+    packages,
+  )
 })
 
 test('host registered built sources install without lifecycle or module execution and freeze independent materials', async t => {
@@ -287,7 +331,6 @@ test('apply creates a complete environment atomically and keeps failed edits out
 })
 
 test('bundled base applies locally with an unreachable registry and no third-party permission', async t => {
-  const { fileURLToPath } = await import('node:url')
   const bundledPackageRoot = fileURLToPath(new URL('../../../packs/base/', import.meta.url))
   const base = JSON.parse(await readFile(join(bundledPackageRoot, 'package.json'), 'utf8'))
   for (const mixed of [false, true]) {
@@ -348,7 +391,6 @@ test('a missing bundled base never falls back to the registry', async t => {
 })
 
 test('a base-only update keeps the installed Git package when its repository is no longer available', async t => {
-  const { fileURLToPath } = await import('node:url')
   const bundledPackageRoot = fileURLToPath(new URL('../../../packs/base/', import.meta.url))
   const { name, version } = JSON.parse(await readFile(join(bundledPackageRoot, 'package.json')))
   const { workspace, projects, root } = await fixture(t, {
@@ -396,9 +438,68 @@ test('a base-only update keeps the installed Git package when its repository is 
   assert.deepEqual((await workspace.getDraft('main')).document.packages, dependencies)
 })
 
+test('offline base ranges skip unusable releases without relaxing pins or changing startup', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'offline-base-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const name = '@arcadia-eternity/data-pack-base'
+  const shipped = join(root, 'shipped')
+  const store = join(root, 'environment-releases')
+  const host = '4.1.0'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected download'))
+  const warn = t.mock.method(console, 'warn', () => {})
+  const release = async (version, engine = '*', directory = join(store, version, 'package')) => {
+    const arcadia = {
+      content: 'data.json',
+      presentation: 'presentation.json',
+      effectArtifact: 'effects.json',
+      catalog: 'catalog.json',
+    }
+    const manifest = { name, version, engines: { arcadia: engine }, arcadia, arcadiaEternityPack: 'pack.json' }
+    const presentation = { version: 2, defaultLocale: 'zh-CN', bindings: [], resources: [], locales: {} }
+    await mkdir(directory, { recursive: true })
+    await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+    await writeFile(join(directory, arcadia.presentation), JSON.stringify(presentation))
+    for (const file of [arcadia.content, arcadia.effectArtifact, arcadia.catalog, manifest.arcadiaEternityPack])
+      await writeFile(join(directory, file), '{}')
+    if (directory !== shipped)
+      await writeFile(join(store, version, '.arcadia-release-digest'), await catalogMaterialDigest(directory))
+    return directory
+  }
+  await release('1.0.0', '*', shipped)
+  await release('1.0.0', '^4')
+  const usable = await release('2.0.0')
+  const invalid = await release('2.1.0')
+  const damaged = await release('2.2.0')
+  await writeFile(join(damaged, 'data.json'), 'changed')
+  await release('2.3.0', '^5')
+  const checked = []
+  const validate = async directory => {
+    checked.push(directory)
+    if (directory === invalid) throw new Error('invalid content')
+  }
+  const select = range => selectServerBaseInRange(store, shipped, host, range, validate, true)
+  const { projects } = await fixture(t, {
+    bundledPackageRoot: shipped,
+    resolveBaseVersion: async range => (await select(range))?.directory,
+  })
+  const installed = await projects.prepareProject(
+    { ...document, packages: { [name]: '^2.0.0' } },
+    {},
+    async dir => JSON.parse(await readFile(join(dir, 'node_modules', name, 'package.json'))).version,
+  )
+  assert.equal(installed, '2.0.0')
+  assert.deepEqual(checked, [invalid, usable])
+  assert.equal(await select('^2.1.0'), undefined)
+  assert.equal(await select('2.3.0'), undefined)
+  await assert.rejects(selectServerBase(store, shipped, host, '2.3.0', validate, true), /No compatible/)
+  assert.equal((await select('^1.0.0')).directory, shipped)
+  assert.ok(warn.mock.calls.some(call => call.arguments[0] === 'OFFICIAL_BASE_VERSION_CONFLICT'))
+  assert.equal((await selectServerBase(store, shipped, host)).directory, shipped)
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
 test('base updates are explicit, stay within each declaration and keep exact pins', async t => {
   const { cp } = await import('node:fs/promises')
-  const { fileURLToPath } = await import('node:url')
   const root = await mkdtemp(join(tmpdir(), 'bundled-update-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const release = async version => {

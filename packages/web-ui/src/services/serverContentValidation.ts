@@ -1,4 +1,5 @@
-import { environmentPaths, PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { assertServerProtocol } from './serverProtocol'
+import { environmentPaths } from '@arcadia-eternity/protocol'
 import { validateEnvironmentRules } from '@arcadia-eternity/content-sdk/environment-rules'
 import {
   resolveSkillParameters,
@@ -29,9 +30,9 @@ import type { ServerEnvironmentContent, ServerEnvironmentDescriptor } from '@arc
 // The display catalog is already resolved. Require the fields that consumers read directly.
 const speciesFields = SpeciesSchema.shape
 const statFields = speciesFields.baseStats.unwrap().shape
-const DisplaySpeciesSchema = SpeciesSchema.extend({
+const DisplaySpeciesSchema = SpeciesSchema.safeExtend({
   num: speciesFields.num.unwrap(),
-  element: speciesFields.element.unwrap(),
+  element: speciesFields.element.in.unwrap(),
   baseStats: z.object({
     hp: statFields.hp.unwrap(),
     atk: statFields.atk.unwrap(),
@@ -122,8 +123,8 @@ export function validateMetadataTree(value: unknown): void {
 export function validateEnvironmentDescriptor(value: unknown): asserts value is ServerEnvironmentDescriptor {
   validateMetadataTree(value)
   const descriptor = value as ServerEnvironmentDescriptor
-  if (descriptor?.protocolVersion !== PROTOCOL_VERSION || descriptor?.runtime?.kind !== 'native-v4')
-    throw new Error('服务器环境协议不兼容')
+  assertServerProtocol(descriptor?.protocolVersion, '服务器环境协议不兼容')
+  if (descriptor.runtime?.kind !== 'native-v4') throw new Error('服务器环境协议不兼容')
   const colors = descriptor.shieldColors
   if (
     colors !== undefined &&

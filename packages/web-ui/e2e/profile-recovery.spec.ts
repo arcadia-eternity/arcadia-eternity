@@ -1,4 +1,71 @@
 import { test, expect } from 'playwright/test'
+import { readPersistedProfile } from './helpers/profile'
+
+test('a team edit blocks stale library writes without interrupting a same-UID expedition', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000)
+  const { prepareLocalBattle } = await import('./helpers/local-battle-fixture')
+  await prepareLocalBattle(page)
+  await page.goto('/expedition')
+  for (const name of ['组建队伍', '选择三主宠', '出发', '下一战']) {
+    await page.getByRole('button', { name, exact: true }).click({ timeout: 45_000 })
+  }
+  const skill = page.locator('[data-skill-base-id="skill_paida"]')
+  await expect(skill).toBeEnabled({ timeout: 45_000 })
+  const scene = await page.locator('.battle-scene').elementHandle()
+  if (!scene) throw Error('Missing battle scene')
+  const storage = await context.newPage()
+  try {
+    await prepareLocalBattle(storage)
+    await storage.goto('/storage')
+    const create = storage.getByRole('button', { name: '新建队伍', exact: true })
+    await create.click()
+    await expect(storage.getByText('队伍创建成功！', { exact: true })).toBeVisible()
+    await expect(page.getByText('其他窗口已修改资料', { exact: false }).first()).toBeAttached()
+    expect((await readPersistedProfile(page))?.library.teams).toHaveLength(2)
+    expect(await scene.evaluate(el => el.isConnected && el === document.querySelector('.battle-scene'))).toBe(true)
+    await skill.click()
+    await expect(page.locator('body')).toContainText('使用 拍打')
+
+    await page.goto('/storage')
+    const staleCreate = page.getByRole('button', { name: '新建队伍', exact: true })
+    await expect(staleCreate).toBeEnabled()
+    await create.click()
+    await expect(staleCreate).toBeDisabled()
+    await expect(page.getByRole('button', { name: '导入队伍', exact: true })).toBeDisabled()
+    expect((await readPersistedProfile(page))?.library.teams).toHaveLength(3)
+  } finally {
+    await storage.close()
+  }
+})
+
+test('a malformed UTF-8 file cannot reuse an earlier valid restore preview', async ({ page }) => {
+  await page.route('**/api/**', route => route.abort())
+  await page.goto('/profile')
+  await expect(page.getByRole('status', { name: '个人资料状态' })).toHaveText('已保存')
+  const data = await readPersistedProfile(page)
+  if (!data) throw Error('Missing profile')
+  data.profile.name = '中文�x'
+  const buffer = Buffer.from(
+    JSON.stringify({
+      format: 'arcadia.profile',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      appVersion: 'test',
+      data,
+    }),
+  )
+  const input = page.locator('input[type=file]')
+  const restore = page.getByRole('button', { name: '恢复此资料' })
+  await input.setInputFiles({ name: 'valid.json', mimeType: 'application/json', buffer })
+  await expect(restore).toBeEnabled()
+  buffer[buffer.indexOf('中文�x') + Buffer.byteLength('中文�')] = 0xff
+  await input.setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer })
+  await expect(page.getByText('无法解析资料文件', { exact: true })).toBeVisible()
+  await expect(restore).toHaveCount(0)
+})
 
 test('offline profile survives reload and restores into a clean browser context', async ({
   page,

@@ -9,6 +9,14 @@ packs/*/dist
 packages/web-ui/release
 packages/web-ui/release-*
 .omo
+.sisyphus
+.rollup.cache
+.ruff_cache
+.codegraph
+.codex-attachments
+.playwright-mcp
+**/.claude
+audit/
 
 # Development files
 .git
@@ -37,7 +45,7 @@ ops/production/
 
 # Development configuration
 .env
-.env.local
+**/*.local
 .env.development
 .env.test
 eslint.config.*
@@ -57,6 +65,7 @@ yarn-error.log*
 pnpm-debug.log*
 
 # Runtime data
+.arcadia-server/
 pids
 *.pid
 *.seed
@@ -138,6 +147,10 @@ storybook-static/
 
 # Web UI specific
 packages/web-ui/dist
+packages/web-ui/dist-*
+packages/web-ui/expedition-toy*.zip
+packages/web-ui/.static-assets-cache
+packages/web-ui/.vite
 packages/web-ui/node_modules
 
 # Development scripts

@@ -82,6 +82,6 @@ export function rollAmbush(content: ExpeditionContent, world: World, run: Run, i
     choice,
     rng: new GameRng(identity(run.seed, run.wins, id, 'ambush')),
   })
-  if (!enemy || enemy.form === 'fixed') return enemy
+  if (!enemy) return
   return { ...enemy, roster: enemy.roster.map(key => world.grow(key, stop.level)) }
 }

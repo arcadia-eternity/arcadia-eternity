@@ -46,3 +46,68 @@ it('caches active time across reload and consumes it once at the next checkpoint
     vi.useRealTimers()
   }
 })
+
+it('credits only the matching departure when another branch used the same attempt number', () => {
+  vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] })
+  const saved = shallowRef<Checkpoint>()
+  let stamp!: ReturnType<typeof usePlayClock>
+  const page = mount({
+    setup() {
+      stamp = usePlayClock(saved, ref('journey'), ref(''))
+    },
+    template: '<div/>',
+  })
+  try {
+    const profile = newProfile('shared')
+    const previous = {
+      seed: 'first',
+      serial: 0,
+      statistics: { elapsed: 8000, battles: 5 },
+      story: 'test',
+      path: [],
+      starters: [],
+      wins: 4,
+      team: [],
+      relics: {},
+      cleared: false,
+    }
+    const active = { ...previous, seed: 'second', statistics: { elapsed: 1000, battles: 2 } }
+    profile.history = [previous]
+    const { relics, cleared: _cleared, ...position } = active
+    const run = {
+      ...position,
+      modifiers: { relics },
+      phase: { kind: 'road' as const },
+      lead: 'pet',
+      coins: 0,
+      capsules: { regular: 0, great: 0, ultra: 0, rogue: 0, master: 0 },
+    }
+    saved.value = {
+      format: 'arcadia.expedition',
+      version: 1,
+      revision: 'local',
+      owner: { platform: 'lamp', account: 'test' },
+      sequence: 0,
+      campaign: { run, profile, attempts: 1 },
+    }
+    vi.advanceTimersByTime(2000)
+    const ended = stamp({
+      run: { ...run, phase: { kind: 'failed' } },
+      profile: { ...profile, history: [active, previous] },
+      attempts: 1,
+    })
+    expect(ended.run?.statistics).toMatchObject({ elapsed: 3000, battles: 2 })
+    expect(ended.profile.history[0].statistics).toEqual(ended.run?.statistics)
+    expect(ended.profile.history[1]).toEqual(previous)
+    const other = { ...run, seed: 'other' }
+    expect(stamp({ ...ended, run: other }).run).toEqual(other)
+    saved.value = { ...saved.value, sequence: 1, campaign: { ...ended, run } }
+    vi.advanceTimersByTime(5000)
+    expect(stamp({ ...ended, run: { ...run, phase: { kind: 'failed' } } }).profile.history).toEqual(
+      ended.profile.history,
+    )
+  } finally {
+    page.unmount()
+    vi.useRealTimers()
+  }
+})

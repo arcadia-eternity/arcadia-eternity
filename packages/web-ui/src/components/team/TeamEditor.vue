@@ -139,8 +139,9 @@
                     <div class="flex-1 min-w-0">
                       <div class="flex items-center space-x-1">
                         <ElementIcon
-                          v-if="gameDataStore.getSpecies(pet.species)?.element"
-                          :element="gameDataStore.getSpecies(pet.species)?.element"
+                          v-for="kind in teamElements(pet.species)"
+                          :key="kind"
+                          :element="kind"
                           :size="14"
                           class="member-element flex-shrink-0"
                         />
@@ -355,7 +356,13 @@
                       <div class="flex h-full items-center gap-2">
                         <PetIcon :id="item.num" :species="item" class="size-8 shrink-0" />
                         <span class="truncate">{{ item.label }}</span>
-                        <ElementIcon v-if="item.element" :element="item.element" :size="16" class="shrink-0" />
+                        <ElementIcon
+                          v-for="kind in item.elements"
+                          :key="kind"
+                          :element="kind"
+                          :size="16"
+                          class="shrink-0"
+                        />
                         <span class="ml-auto text-xs text-(--seer-sub)">#{{ item.num }}</span>
                       </div>
                     </template>
@@ -1167,9 +1174,9 @@
 }
 
 .workbench.compact {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'roster' 'nav' 'detail';
-  padding: 0;
+  grid-template-columns: 246px minmax(0, 1fr);
+  grid-template-areas: 'roster nav' 'roster detail';
+  padding-block: 0;
 }
 .compact .roster {
   position: static;
@@ -1225,7 +1232,8 @@
   .head-inner h1 {
     font-size: 17px;
   }
-  .workbench:not(.compact) {
+  .workbench,
+  .workbench.compact {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'roster' 'nav' 'detail';
     gap: 8px;
@@ -1417,6 +1425,7 @@
 <script setup lang="ts">
 import SeerDialog from '@/components/SeerDialog.vue'
 import { seerSelect } from '@/components/seerSelect'
+import { effectiveElements } from '@arcadia-eternity/const'
 import { gameplayName } from '@/i18n/environment'
 import type { TeamEditorDelegate } from './delegate'
 import { ref, computed, watch, nextTick } from 'vue'
@@ -1657,6 +1666,10 @@ const contentName = (id: string, ns: string | string[]) =>
   i18next.t(`${id}.name`, { ns, nsSeparator: false, defaultValue: id })
 
 // 新的下拉框选项计算属性
+function teamElements(id: string) {
+  const species = gameDataStore.getSpecies(id)
+  return species ? effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements) : []
+}
 const speciesOptions = computed(() => {
   const options = gameDataStore.teamSpeciesList.map(species => ({
     value: species.id,
@@ -1665,12 +1678,12 @@ const speciesOptions = computed(() => {
     presentation: species.presentation,
     label: contentName(species.id, 'species'),
     num: species.num,
-    element: species.element,
+    elements: effectiveElements(species, gameDataStore.rules?.mechanics?.dualElements),
   }))
   options.sort((a, b) => a.num - b.num)
   const id = selectedPet.value?.species
   return id && !gameDataStore.getSpecies(id)
-    ? [{ value: id, label: `缺失精灵：${id}`, num: undefined, element: undefined, disabled: true }, ...options]
+    ? [{ value: id, label: `缺失精灵：${id}`, num: undefined, elements: [], disabled: true }, ...options]
     : options
 })
 

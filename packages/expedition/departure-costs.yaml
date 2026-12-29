@@ -153,6 +153,9 @@ pet_semi: 2 # 瑟咪、瑟咪娅
 pet_huayan: 2 # 花焰、烟花焰
 pet_dimu: 2 # 蒂姆、蒂姆森
 pet_youming: 4 # 幽冥、翅翼幽冥、幻翼幽冥
+phantom-knights-community:pet_jufeng: 4 # 飓风、狮尾飓风、幻影飓风
+phantom-knights-community:pet_zhouyu: 4 # 骤雨、鲨颚骤雨、幻齿骤雨
+phantom-knights-community:pet_leidian: 4 # 雷电、利角雷电、幻蹄雷电
 pet_yida: 4 # 伊达、伊鲁达
 pet_hetong: 2 # 河童、绿纹河童
 pet_balusi: 2 # 巴鲁斯、巴鲁金斯
@@ -166,7 +169,7 @@ pet_maoguai: 5 # 毛怪
 pet_tete: 4 # 特特、特米、特米提
 pet_fanni: 4 # 梵尼、梵尔尼
 pet_salaier: 5 # 撒莱尔
-expedition-phantom:pet_yinglingdehuanshi: 5 # 影灵的幻视
+expedition-phantom:pet_yinglingdehuanshi: 8 # 影灵的幻视
 joseph-community:pet_yuese: 10 # 约瑟
 northern-spirit-beasts-community:pet_mulingshou: 8 # 目灵兽
 northern-spirit-beasts-community:pet_mailingshou: 8 # 脉灵兽

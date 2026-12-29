@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SeerSelect from '@/components/SeerSelect.vue'
+import { effectiveElements } from '@arcadia-eternity/const'
 import { computed, ref, watch } from 'vue'
 import { trainingLimits } from '@arcadia-eternity/const'
 import { resolveLearnset } from '@arcadia-eternity/content-sdk/environment-rules'
@@ -51,6 +52,7 @@ const entries = computed(() =>
       source,
       sourceName,
       species,
+      types: effectiveElements(species, data.rules?.mechanics?.dualElements),
       total,
       query: [name, id, num, source, sourceName].join(' ').toLowerCase(),
       disabled: !allowsTeamContent(data.rules, 'species', id),
@@ -58,14 +60,14 @@ const entries = computed(() =>
   }),
 )
 const packages = computed(() => new Map(entries.value.map(row => [row.source, row.sourceName])))
-const elements = computed(() => [...new Set(entries.value.map(row => row.species.element))])
+const elements = computed(() => [...new Set(entries.value.flatMap(row => row.types))])
 const results = computed(() => {
   const term = search.value.trim().toLowerCase()
   return entries.value
     .filter(
       row =>
         (!pack.value || row.source === pack.value) &&
-        (!element.value || row.species.element === element.value) &&
+        (!element.value || row.types.includes(element.value)) &&
         row.query.includes(term),
     )
     .sort((a, b) =>
@@ -139,7 +141,7 @@ const moves = computed(() => {
               ><b>{{ row.name }}</b
               ><small>#{{ row.num }} · {{ row.sourceName }}</small></span
             >
-            <ElementIcon :element="row.species.element" class="size-5 shrink-0" />
+            <ElementIcon v-for="kind in row.types" :key="kind" :element="kind" class="size-5 shrink-0" />
           </button>
           <el-button
             text

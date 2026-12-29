@@ -19,6 +19,7 @@ const props = withDefaults(
     preview?: boolean
     reverse?: boolean
     imageOnly?: boolean
+    defeated?: boolean
     allowRecovery?: boolean
   }>(),
   {
@@ -367,6 +368,10 @@ const setState = async (state: ActionState, effect?: ArrayBuffer, skillId?: stri
   await currentMovie?.player?.setState(state, effect, skillId ? appearance.value.skills?.[skillId]?.action : undefined)
 }
 const getState = async () => (inited.value ? currentMovie?.player?.getState() : ActionState.IDLE)
+watch([() => props.defeated, availableState], ([defeated, states], [previous]) => {
+  if (defeated && states.includes(ActionState.DEAD)) void setState(ActionState.DEAD)
+  else if (!defeated && previous) void setState(ActionState.IDLE)
+})
 const nextMovieReady = () => preparedMovie?.ready
 defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieReady, activateLoadedSwf, nextMovieReady })
 </script>

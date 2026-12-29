@@ -1,6 +1,7 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import { RuleCompositionError } from '@arcadia-eternity/content-sdk/environment-rules'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { DurableStorage, StoredRecord } from '@arcadia-eternity/database'
 
 type OperationStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled' | 'interrupted'
@@ -13,6 +14,11 @@ interface OperationFailure {
   code: string
   message: string
   retryable: boolean
+}
+interface Completion {
+  result?: unknown
+  error?: OperationFailure
+  externalResult?: unknown
 }
 export interface OperationValue {
   kind: string
@@ -30,6 +36,8 @@ export interface OperationValue {
   cancelRequested: boolean
   /** A durable effect exists; cancellation can no longer undo this operation. */
   committed?: boolean
+  /** Fences cancellation while the workspace replaces a directory. Not proof of installation. */
+  pendingCommit?: string
   progress?: OperationProgress
   result?: unknown
   error?: OperationFailure
@@ -56,6 +64,8 @@ export interface OperationContext {
   /** Recheck immediately before a non-transactional effect; publication should use commit. */
   checkCurrent(): Promise<void>
   progress(value: OperationProgress): Promise<void>
+  beginExternalCommit(target: string): Promise<void>
+  confirmExternalCommit(result: unknown): Promise<void>
   /** Commit a short domain mutation. Defer finalization while applying its runtime counterpart. */
   commit<T>(action: (transaction: StorageTransaction) => Promise<T>, options?: { finalize?: boolean }): Promise<T>
 }
@@ -69,6 +79,11 @@ export class OperationError extends Error {
 }
 
 const terminal = (status: OperationStatus) => !['queued', 'running'].includes(status)
+const interruption = (code: 'OWNER_RESTARTED' | 'OWNER_STOPPED', value: OperationValue): OperationFailure => ({
+  code,
+  message: code,
+  retryable: !value.committed || value.kind === 'environment.import',
+})
 const present = (record: StoredRecord<OperationValue>): Operation => ({
   ...structuredClone(record.value),
   id: record.id,
@@ -149,7 +164,8 @@ export class OperationService {
   private readonly now: () => number
   private initializing?: Promise<void>
   private closed = false
-  private readonly active = new Map<string, { controller: AbortController; promise: Promise<void> }>()
+  private readonly active = new Map<string, AbortController>()
+  private readonly pending = new Map<string, Completion>()
 
   constructor(
     private readonly storage: DurableStorage,
@@ -176,7 +192,7 @@ export class OperationService {
           ...record.value,
           status: 'interrupted',
           updatedAt: this.now(),
-          error: { code: 'OWNER_RESTARTED', message: 'OWNER_RESTARTED', retryable: true },
+          error: interruption('OWNER_RESTARTED', record.value),
         })
       }
     }).catch(error => {
@@ -197,6 +213,8 @@ export class OperationService {
     canonical(input.actor)
     const inputFingerprint = sha256Hex(canonical(input.input))
     const id = sha256Hex(canonical([this.ownerId, principalId, input.scope, input.kind, input.idempotencyKey]))
+    await this.reconcile(id)
+    if (input.retryOf) await this.reconcile(input.retryOf)
     let created = false
     let record: StoredRecord<OperationValue>
     const compatible = (existing: StoredRecord<OperationValue>) => {
@@ -206,6 +224,7 @@ export class OperationService {
     }
     try {
       record = await this.update(async tx => {
+        if (this.closed) throw new OperationError('MANAGEMENT_STOPPED', 503)
         created = false
         const existing = await tx.get<OperationValue>('operations', id)
         if (existing) return compatible(existing)
@@ -216,6 +235,8 @@ export class OperationService {
           if (!previous || previous.value.ownerId !== this.ownerId) throw new OperationError('OPERATION_NOT_FOUND', 404)
           if (!['failed', 'cancelled', 'interrupted'].includes(previous.value.status))
             throw new OperationError('OPERATION_NOT_RETRYABLE')
+          if (previous.value.committed || previous.value.pendingCommit)
+            throw new OperationError('OPERATION_ALREADY_COMMITTED')
           if (
             previous.value.kind !== input.kind ||
             previous.scope !== input.scope ||
@@ -269,17 +290,16 @@ export class OperationService {
       created = false
       record = compatible(winner)
     }
-    if (created) {
+    if (created && !this.closed) {
       const controller = new AbortController()
-      const promise = Promise.resolve().then(() => this.run(record.id, controller, work))
-      this.active.set(record.id, { controller, promise })
-      // run catches task errors; the final guard also contains failures while persisting an error.
-      void promise.catch(() => {}).finally(() => this.active.delete(record.id))
+      this.active.set(record.id, controller)
+      void this.run(record.id, controller, work).finally(() => this.active.delete(record.id))
     }
     return present(record)
   }
 
   async get(id: string): Promise<Operation> {
+    await this.reconcile(id)
     const record = await this.storage.get<OperationValue>('operations', id)
     if (!record || record.value.ownerId !== this.ownerId) throw new OperationError('OPERATION_NOT_FOUND', 404)
     return present(record)
@@ -299,7 +319,33 @@ export class OperationService {
     return present(record)
   }
 
+  /** Resolve a stopped worker's intent only from the workspace owner's installation receipt. */
+  async resolveExternalCommit(id: string, result?: unknown) {
+    await this.update(async tx => {
+      const record = await tx.get<OperationValue>('operations', id)
+      if (
+        !record ||
+        record.value.ownerId !== this.ownerId ||
+        record.value.bootId === this.bootId ||
+        record.value.status !== 'interrupted' ||
+        !record.value.pendingCommit
+      )
+        return
+      const { pendingCommit: _pending, ...value } = record.value
+      await this.change(tx, record, {
+        ...value,
+        ...(result !== undefined && {
+          committed: true,
+          result,
+          ...(value.error && { error: { ...value.error, retryable: false } }),
+        }),
+        updatedAt: this.now(),
+      })
+    })
+  }
+
   async list(scope?: string): Promise<Operation[]> {
+    await this.reconcile()
     return (await this.storage.list<OperationValue>('operations', scope))
       .filter(row => row.value.ownerId === this.ownerId)
       .map(present)
@@ -307,10 +353,12 @@ export class OperationService {
   }
 
   async cancel(id: string): Promise<Operation> {
+    await this.reconcile(id)
     const record = await this.update(async tx => {
       const current = await tx.get<OperationValue>('operations', id)
       if (!current || current.value.ownerId !== this.ownerId) throw new OperationError('OPERATION_NOT_FOUND', 404)
       if (terminal(current.value.status) || current.value.cancelRequested || current.value.committed) return current
+      if (current.value.pendingCommit) throw new OperationError('OPERATION_COMMITTING')
       return this.change(tx, current, {
         ...current.value,
         cancelRequested: true,
@@ -318,7 +366,7 @@ export class OperationService {
         updatedAt: this.now(),
       })
     })
-    if (record.value.cancelRequested) this.active.get(id)?.controller.abort()
+    if (record.value.cancelRequested) this.active.get(id)?.abort()
     return present(record)
   }
 
@@ -338,6 +386,8 @@ export class OperationService {
   }
 
   private async run(id: string, controller: AbortController, work: (context: OperationContext) => Promise<unknown>) {
+    let completion: Completion
+    let externalResult: unknown
     try {
       const running = await this.update(async tx => {
         const record = await tx.get<OperationValue>('operations', id)
@@ -372,6 +422,30 @@ export class OperationService {
             })
           })
         },
+        beginExternalCommit: async target => {
+          await this.update(async tx => {
+            const record = await this.current(tx, id)
+            if (record.value.committed || record.value.pendingCommit)
+              throw new OperationError('OPERATION_ALREADY_COMMITTED')
+            await tx.replace('operations', id, record.revision, {
+              ...record.value,
+              pendingCommit: target,
+              updatedAt: this.now(),
+            })
+          })
+        },
+        confirmExternalCommit: async result => {
+          externalResult = result
+          await this.persistWithBackoff(() =>
+            this.update(async tx => {
+              const record = await this.current(tx, id)
+              if (record.value.committed) return
+              if (!record.value.pendingCommit) throw new OperationError('OPERATION_COMMIT_MISSING')
+              const { pendingCommit: _pending, ...value } = record.value
+              await this.change(tx, record, { ...value, committed: true, result, updatedAt: this.now() })
+            }),
+          )
+        },
         commit: async (action, options) =>
           this.storage.transaction(async tx => {
             const record = await this.current(tx, id)
@@ -388,32 +462,79 @@ export class OperationService {
             return result
           }),
       }
-      const result = await work(context)
-      await this.finish(id, result)
+      completion = { result: await work(context), externalResult }
     } catch (error) {
-      await this.finish(id, undefined, error, true)
+      completion = { error: failure(error), externalResult }
+    }
+    // Never rerun work, even when its outcome could not be acknowledged by storage.
+    if (this.closed) return
+    try {
+      await this.persistWithBackoff(() => this.finish(id, completion))
+    } catch {
+      if (this.closed) return
+      this.pending.set(id, completion)
+      console.warn('Management operation completion pending reconciliation', id)
     }
   }
 
-  private async finish(id: string, result?: unknown, error?: unknown, failed = false) {
+  /** Only exited workers are eligible. A live worker may still be applying a committed effect. */
+  async reconcile(id?: string) {
+    if (this.closed || !this.pending.size) return
+    for (const key of id ? [id] : this.pending.keys()) {
+      const completion = this.pending.get(key)
+      if (!completion) continue
+      try {
+        await this.finish(key, completion)
+        this.pending.delete(key)
+      } catch {
+        // Keep reads available while the writer is still unavailable.
+        return
+      }
+    }
+  }
+
+  private async persistWithBackoff(action: () => Promise<void>) {
+    for (const wait of [25, 75, 200]) {
+      try {
+        return await action()
+      } catch {
+        await delay(wait)
+      }
+    }
+    await action()
+  }
+
+  private async finish(id: string, { result, error, externalResult }: Completion) {
+    if (this.closed) return
     await this.update(async tx => {
       const record = await tx.get<OperationValue>('operations', id)
-      if (!record || terminal(record.value.status) || record.value.bootId !== this.bootId) return
+      if (
+        !record ||
+        record.value.ownerId !== this.ownerId ||
+        terminal(record.value.status) ||
+        record.value.bootId !== this.bootId
+      )
+        return
+      const { pendingCommit, ...value } = record.value
+      if (externalResult !== undefined && pendingCommit) {
+        value.committed = true
+        value.result = externalResult
+      }
       const status: OperationStatus = this.closed
         ? 'interrupted'
-        : record.value.cancelRequested && !record.value.committed
+        : value.cancelRequested && !value.committed
           ? 'cancelled'
-          : failed
+          : error
             ? 'failed'
             : 'succeeded'
       await this.change(tx, record, {
-        ...record.value,
+        ...value,
+        ...(status === 'interrupted' && pendingCommit && !value.committed ? { pendingCommit } : {}),
         status,
-        ...(status === 'succeeded' ? { result: result === undefined ? (record.value.result ?? null) : result } : {}),
-        ...(status === 'failed' ? { error: failure(error) } : {}),
-        ...(status === 'interrupted'
-          ? { error: { code: 'OWNER_STOPPED', message: 'OWNER_STOPPED', retryable: true } }
-          : {}),
+        ...(status === 'succeeded' ? { result: result === undefined ? (value.result ?? null) : result } : {}),
+        ...(status === 'failed' &&
+          error && { error: externalResult !== undefined ? { ...error, retryable: false } : error }),
+        ...(status === 'interrupted' && { error: interruption('OWNER_STOPPED', value) }),
         updatedAt: this.now(),
       })
     })
@@ -462,24 +583,27 @@ export class OperationService {
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
-    for (const { controller } of this.active.values()) controller.abort()
+    for (const controller of this.active.values()) controller.abort()
     // Fence every current operation before returning, even when an external command
     // does not promptly observe AbortSignal. Late callbacks cannot commit afterward.
-    await this.update(async tx => {
-      for (const record of await tx.list<OperationValue>('operations')) {
-        if (
-          record.value.ownerId !== this.ownerId ||
-          record.value.bootId !== this.bootId ||
-          terminal(record.value.status)
-        )
-          continue
-        await this.change(tx, record, {
-          ...record.value,
-          status: 'interrupted',
-          updatedAt: this.now(),
-          error: { code: 'OWNER_STOPPED', message: 'OWNER_STOPPED', retryable: true },
-        })
-      }
-    })
+    await this.persistWithBackoff(() =>
+      this.update(async tx => {
+        for (const record of await tx.list<OperationValue>('operations')) {
+          if (
+            record.value.ownerId !== this.ownerId ||
+            record.value.bootId !== this.bootId ||
+            terminal(record.value.status)
+          )
+            continue
+          await this.change(tx, record, {
+            ...record.value,
+            status: 'interrupted',
+            updatedAt: this.now(),
+            error: interruption('OWNER_STOPPED', record.value),
+          })
+        }
+      }),
+    )
+    this.pending.clear()
   }
 }

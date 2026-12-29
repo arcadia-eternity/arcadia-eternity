@@ -98,7 +98,7 @@
         </a>
       </nav>
 
-      <footer class="text-center text-sm text-(--seer-sub)">QQ 群 805146068</footer>
+      <footer class="text-center text-sm text-(--seer-sub)">QQ 群 805146068 <SupportButton /></footer>
     </div>
 
     <!-- 创建房间对话框 -->
@@ -122,7 +122,9 @@
               aria-label="选择对战环境"
               data-testid="room-environment-select"
             >
-              <option value="" disabled hidden>{{ environmentsLoading ? '正在加载环境' : '暂无可用环境' }}</option>
+              <option value="" disabled hidden>
+                {{ environmentsLoading ? '正在加载环境' : environmentOptions.length ? '选择对战环境' : '暂无可用环境' }}
+              </option>
               <option v-if="useServerDefault" :value="serverDefault">服务器默认环境</option>
               <option v-for="option in environmentOptions" :key="option.value" :value="option.value">
                 {{ option.label }}
@@ -189,6 +191,7 @@ import SeerDialog from '@/components/SeerDialog.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { environmentGroupKey, groupEnvironments, type EnvironmentLocation } from '@/features/content/environmentGroups'
 import CreatorDocsLink from '@/features/authoring/CreatorDocsLink.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import ServerConnection from '@/features/servers/ServerConnection.vue'
 import MatchmakingPanel from '@/components/MatchmakingPanel.vue'
 import PersonalEnvironmentPicker from '@/features/content/PersonalEnvironmentPicker.vue'

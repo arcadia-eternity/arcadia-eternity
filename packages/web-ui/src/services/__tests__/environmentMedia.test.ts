@@ -1,4 +1,4 @@
-import { Blob as NodeBlob } from 'node:buffer'
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +9,14 @@ import { distribution } from '../mediaDistribution'
 import { registerPackageMedia } from '../mediaRegistry'
 import { registerOwnedResource } from '../resourceTransport'
 import { desktopMediaCache } from '../../../electron/media-cache'
+import { writeMediaArchive } from '../mediaArchive'
+import { importBrowserMedia } from '../browserMediaArchive'
 import {
   battleUiUrl,
+  clearMediaCache,
+  listBrowserMediaCaches,
   digestPrefix,
+  mediaCachePrefix,
   setBaseBattleUi,
   loadMedia,
   mediaEnvironment,
@@ -141,6 +146,7 @@ function mockBrowserCache() {
   const bodyRead = vi.fn()
   const writes = vi.fn()
   const storage = {
+    keys: vi.fn(async () => [...cachesByName.keys()]),
     has: async (name: string) => cachesByName.has(name),
     async open(name: string) {
       const items = cachesByName.get(name) ?? new Map<string, Response>()
@@ -174,8 +180,173 @@ function mockBrowserCache() {
     delete: (name: string) => cachesByName.delete(name),
   }
   vi.stubGlobal('caches', storage)
-  return { cachesByName, bodyRead, writes }
+  return { cachesByName, bodyRead, writes, keys: storage.keys }
 }
+
+it.each([true, false])('recovers offline from a same-size damaged copy (damaged first: %s)', async damagedFirst => {
+  const { cachesByName, keys } = mockBrowserCache()
+  const good = Uint8Array.from(new TextEncoder().encode('OggSverified-' + damagedFirst))
+  const damaged = good.slice()
+  damaged[4] = good[4]! ^ 1
+  const sha256 = sha256Hex(good)
+  const key = digestPrefix + sha256
+  const scope = 'damaged-' + damagedFirst
+  const { environment } = env(scope, [{ id: 'audio', source: url, sha256 }])
+  const headers = { 'Content-Length': String(good.length) }
+  const local = new Map([[key, new Response(damaged, { headers })]])
+  const shared = new Map([[key, new Response(good, { headers })]])
+  if (!damagedFirst) cachesByName.set(mediaCachePrefix + 'shared', shared)
+  cachesByName.set(mediaCachePrefix + scope, local)
+  const request = vi.fn(async () => new Response(null, { status: 404 }))
+  vi.stubGlobal('fetch', request)
+  const check = () =>
+    preloadMedia([{ url, kind: 'audio' }], environment, new AbortController().signal, {
+      save: vi.fn(),
+      verifySaved: true,
+    })
+  if (damagedFirst) {
+    cachesByName.set('service-worker', new Map([[key, new Response(good)]]))
+    expect(await check()).toBe(1)
+    expect(request).toHaveBeenCalledOnce()
+    request.mockClear()
+    keys.mockClear()
+    cachesByName.set(mediaCachePrefix + 'shared', shared)
+  }
+  expect(await readMediaBytes(url, { environment, kind: 'audio' })).toEqual(good)
+  expect(keys).toHaveBeenCalledTimes(damagedFirst ? 1 : 0)
+  if (damagedFirst) expect(new Uint8Array(await local.get(key)!.clone().arrayBuffer())).toEqual(good)
+  expect(await check()).toBe(0)
+  expect(new Uint8Array(await local.get(key)!.clone().arrayBuffer())).toEqual(good)
+  trimStoredMedia(0)
+  await clearMediaCache('shared')
+  expect(await readMediaBytes(url, { environment, kind: 'audio' })).toEqual(good)
+  expect(request).not.toHaveBeenCalled()
+})
+
+it.each(['critical', 'manual'])('releases a cancelled %s preload before a slow shared write settles', async mode => {
+  const { environment } = env('cancel-write-' + mode, [])
+  const source = 'https://media.test/cancel-write-' + mode
+  const write = Promise.withResolvers<void>()
+  const writeMediaCache = vi.fn(async (_scope: string, key: string) => {
+    if (key === source) return write.promise
+  })
+  vi.stubGlobal('arcadiaDesktop', { readMediaCache: async () => null, writeMediaCache })
+  const request = vi.fn(async () => new Response('OggS' + mode))
+  vi.stubGlobal('fetch', request)
+  const controller = new AbortController()
+  const done = vi.fn()
+  const batch = preloadMedia(
+    [{ url: source }],
+    environment,
+    controller.signal,
+    mode === 'manual' ? { save: vi.fn() } : {},
+  ).then(done)
+  try {
+    await vi.waitFor(() => expect(writeMediaCache).toHaveBeenCalledOnce())
+    const playback = readMediaBytes(source, { environment })
+    const deferred = preloadMedia([{ url: source + '-next' }], environment, new AbortController().signal, {
+      priority: 'deferred',
+    })
+    controller.abort()
+    await vi.waitFor(() => expect(done).toHaveBeenCalledOnce())
+    expect(await deferred).toBe(0)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(writeMediaCache).toHaveBeenCalledTimes(2)
+    const cleared = vi.fn()
+    const clearing = clearMediaCache(environment.scope).then(cleared)
+    await Promise.resolve()
+    expect(cleared).not.toHaveBeenCalled()
+    write.reject(new Error('late failure'))
+    expect(new TextDecoder().decode(await playback)).toBe('OggS' + mode)
+    await clearing
+    expect(cleared).toHaveBeenCalledOnce()
+  } finally {
+    write.resolve()
+    await batch
+  }
+})
+
+it('pauses a full browser cache for this sweep and resumes on explicit retry', async () => {
+  const { writes } = mockBrowserCache()
+  const { environment } = env('quota-sweep', [])
+  const items = Array.from({ length: 12 }, (_, i) => ({ url: 'https://media.test/quota/' + i }))
+  const request = vi.fn(async (url: string) => new Response('OggS' + url))
+  vi.stubGlobal('fetch', request)
+  writes.mockImplementation(() => {
+    throw new DOMException('full', 'QuotaExceededError')
+  })
+  const controller = new AbortController()
+  try {
+    expect(await preloadMedia(items, environment, controller.signal, { background: true, retry: true })).toBe(12)
+    expect(writes.mock.calls.length).toBeLessThanOrEqual(3)
+    expect(request.mock.calls.length).toBeLessThanOrEqual(3)
+    const batch = mediaPreloadBatches.value[0]!
+    expect(batch).toMatchObject({ failed: 12, completed: 12, state: 'finished' })
+    trimStoredMedia(0)
+    expect((await readMediaBytes(items.at(-1)!.url, { environment, kind: 'audio' })).length).toBeGreaterThan(0)
+    writes.mockReset()
+    batch.retry!()
+    await vi.waitFor(() => expect(batch).toMatchObject({ failed: 0, completed: 12, state: 'finished' }))
+    expect(writes).toHaveBeenCalledTimes(24)
+    expect(request).toHaveBeenCalledTimes(12)
+  } finally {
+    controller.abort()
+  }
+})
+
+it('accounts for a partial shared import and clears only the chosen browser revision', async () => {
+  const { cachesByName, writes } = mockBrowserCache()
+  const first = new TextEncoder().encode('OggSfirst')
+  const second = new TextEncoder().encode('OggSsecond')
+  const { result } = await writeMediaArchive(
+    async function* () {
+      for (const bytes of [first, second]) yield { digest: sha256Hex(bytes), bytes }
+    },
+    stream => new Response(stream).arrayBuffer(),
+  )
+  const file = new NodeFile([result], 'cache.tar') as unknown as File
+  writes
+    .mockImplementationOnce(() => {})
+    .mockImplementationOnce(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+  await expect(importBrowserMedia(file)).rejects.toThrow('共享缓存已保存 1 个资源')
+  const revision = (version: string) => JSON.stringify(['https://cdn.test', 'ranked', version])
+  const key = digestPrefix + sha256Hex(second)
+  for (const name of [
+    mediaCachePrefix + revision('old'),
+    mediaCachePrefix + revision('current'),
+    'service-worker',
+    'profile',
+  ])
+    await (
+      await caches.open(name)
+    ).put(key, new Response(second, { headers: { 'Content-Length': String(second.length) } }))
+  expect(await listBrowserMediaCaches()).toEqual([
+    { scope: 'shared', files: 1, bytes: first.length },
+    { scope: revision('old'), files: 1, bytes: second.length },
+    { scope: revision('current'), files: 1, bytes: second.length },
+  ])
+  await clearMediaCache(revision('old'))
+  await clearMediaCache('shared')
+  expect([...cachesByName.keys()]).toEqual([mediaCachePrefix + revision('current'), 'service-worker', 'profile'])
+  const request = vi.fn()
+  vi.stubGlobal('fetch', request)
+  const { environment } = env(revision('current'), [{ id: 'clip', source: url, sha256: sha256Hex(second) }])
+  expect([...(await readMediaBytes(url, { environment, kind: 'audio' }))]).toEqual([...second])
+  expect(request).not.toHaveBeenCalled()
+})
+
+it('does not detach the shared cache while another tab holds an import lock', async () => {
+  const { cachesByName } = mockBrowserCache()
+  const name = mediaCachePrefix + 'shared'
+  await caches.open(name)
+  const request = vi.fn(async (_name: string, _options: LockOptions, run: LockGrantedCallback<unknown>) => run(null))
+  vi.stubGlobal('navigator', { locks: { request } })
+  await expect(clearMediaCache('shared')).rejects.toThrow('正在使用')
+  expect(request).toHaveBeenCalledWith(name, { mode: 'exclusive', ifAvailable: true }, expect.any(Function))
+  expect(cachesByName.has(name)).toBe(true)
+})
 
 it('warms verified desktop files from another scope and installed media without network or new copies', async ({
   onTestFinished,
@@ -938,6 +1109,74 @@ it('uses pinned base URLs by role, accepts old IDs and lets the active environme
   } finally {
     setBaseBattleUi([])
     setServerContentText(null)
+  }
+})
+
+it('ramps up on downloads, backs off once per burst and recovers while the sweep is running', async () => {
+  const { environment, release } = env('adaptive', [])
+  const items = Array.from({ length: 90 }, (_, i) => ({ url: 'https://cdn.test/adaptive/' + i }))
+  vi.stubGlobal('fetch', async () => new Response('cached'))
+  await readMediaBytes(items[0]!.url, { environment })
+
+  vi.useFakeTimers()
+  const controller = new AbortController()
+  const requests: ((response: Response) => void)[] = []
+  vi.stubGlobal('fetch', () => new Promise<Response>(resolve => requests.push(resolve)))
+  async function complete(count: number, status = 200) {
+    expect(requests).toHaveLength(count)
+    for (const reply of requests.splice(0)) reply(new Response('media', { status }))
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const done = preloadMedia(items, environment, controller.signal, { background: true })
+  try {
+    await vi.advanceTimersByTimeAsync(0)
+    // The first item was already in memory. It must not increase the download limit.
+    for (let n = 1; n <= 8; n++) await complete(n)
+    await complete(8, 404)
+    await complete(8, 429)
+    await complete(4, 503)
+    await complete(2, 408)
+    await complete(1)
+    expect(requests).toHaveLength(2)
+    controller.abort()
+    await done
+    expect(requests).toHaveLength(2)
+  } finally {
+    controller.abort()
+    vi.useRealTimers()
+    release()
+  }
+})
+
+it.each(['manual', 'fixed'] as const)('respects the %s concurrency ceiling across a full batch', async mode => {
+  const { environment, release } = env(mode, [])
+  const manual = mode === 'manual'
+  if (manual) mockBrowserCache()
+  else distribution.workers = 3
+  const items = Array.from({ length: 150 }, (_, i) => ({ url: `https://cdn.test/${mode}/${i}` }))
+  let active = 0,
+    peak = 0
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', async () => {
+    peak = Math.max(peak, ++active)
+    await new Promise(resolve => setTimeout(resolve, 10))
+    active--
+    return new Response('media')
+  })
+  try {
+    const done = preloadMedia(
+      items,
+      environment,
+      new AbortController().signal,
+      manual ? { save: vi.fn() } : { background: true },
+    )
+    await vi.runAllTimersAsync()
+    expect(await done).toBe(0)
+    expect(peak).toBe(manual ? 16 : 3)
+  } finally {
+    delete distribution.workers
+    vi.useRealTimers()
+    release()
   }
 })
 

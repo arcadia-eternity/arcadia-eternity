@@ -37,7 +37,6 @@ const knownErrors = new Map([
   ['Expedition write aborted', 'write-aborted'],
   ['Invalid expedition slots', 'invalid-slots'],
   ['Invalid run', 'invalid-run'],
-  ['Orphan battle snapshot', 'orphan-snapshot'],
   ['当前服务器不支持云存档', 'cloud-unsupported'],
   ['远征存档过大', 'save-too-large'],
   ['云存档暂不可用', 'cloud-unavailable'],

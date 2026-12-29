@@ -21,6 +21,11 @@ import ExpeditionBattle from '@/features/expedition/ExpeditionBattle.vue'
 import { openExpeditionEnvironment } from '@/features/expedition/environment'
 import { useBattleStore } from '@/stores/battle'
 
+function reading(field: string, value: number | undefined): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw Error(`Invalid battle ${field}: ${value}`)
+  return value
+}
+
 export async function start(pack: { groups: unknown; config: unknown; missFirst: boolean }) {
   const lease = new AbortController()
   const environment = await openExpeditionEnvironment(pack, lease.signal)
@@ -103,10 +108,10 @@ export async function start(pack: { groups: unknown; config: unknown; missFirst:
       const player = store.currentPlayer
       return {
         sequence: cp.sequence,
-        snapshot: !!cp.battle,
-        turn: store.battleState?.currentTurn,
-        hp: player?.team?.[0]?.currentHp,
-        rage: player?.currentRage,
+        stock: reading('stock', cp.campaign.run?.capsules.regular),
+        turn: reading('turn', store.battleState?.currentTurn),
+        hp: reading('hp', player?.team?.[0]?.currentHp),
+        rage: reading('rage', player?.rage),
       }
     }
     if (inspect === 'sessions') return environment.status().map(s => [s.state, s.cleanup])

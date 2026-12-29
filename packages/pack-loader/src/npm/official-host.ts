@@ -17,7 +17,8 @@ import { parseWithErrors, PresentationManifestSchema } from '@arcadia-eternity/s
 import type { InstalledNpmPackage } from './inspect'
 import { npmInvocation, npmProcessEnvironment } from './runner'
 import { parseNpmPackOutput } from './pack-output'
-import { matchesShippedPacks, readShippedPacks, readBundledPacks } from './shipped-packs'
+import { matchesShippedPacks } from './shipped-packs'
+import { readShippedPacks, readBundledPacks } from './embedded-packs'
 
 async function readPackageJson(root: string, path: string) {
   const file = packageFile(root, path)

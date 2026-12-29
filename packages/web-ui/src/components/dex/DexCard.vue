@@ -22,7 +22,12 @@
           {{ getItemName() }}
         </h3>
         <div class="flex justify-center">
-          <ElementIcon :element="(item as SpeciesSchemaType).element" class="w-6 h-6" />
+          <ElementIcon
+            v-for="kind in effectiveElements(item as SpeciesSchemaType, data.rules?.mechanics?.dualElements)"
+            :key="kind"
+            :element="kind"
+            class="w-6 h-6"
+          />
         </div>
       </div>
     </div>
@@ -126,6 +131,8 @@
 </template>
 
 <script setup lang="ts">
+import { effectiveElements } from '@arcadia-eternity/const'
+import { useGameDataStore } from '@/stores/gameData'
 import ResourceImage from '@/components/ResourceImage.vue'
 import { resolveMarkIconUrl } from '@/utils/resourceResolver'
 import { describeMarkExpiry, formatMarkDuration } from '@/utils/markDuration'
@@ -139,6 +146,7 @@ import type { SpeciesSchemaType, SkillSchemaType, MarkSchemaType } from '@arcadi
 import ContentDescription from '@/components/ContentDescription'
 
 const { i18next } = useTranslation()
+const data = useGameDataStore()
 const resourceStore = useResourceStore()
 
 // 创建markdown实例

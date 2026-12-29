@@ -11,7 +11,7 @@ import { promisify } from 'node:util'
 import { OFFICIAL_REGISTRY, OFFICIAL_WORKSHOP_SITES, WorkshopClient } from '@arcadia-eternity/pack-loader/workshop'
 
 const require = createRequire(import.meta.url)
-const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', version: '0.1.1' }
+const pack = { title: '精灵王约瑟', name: '@arcadia-eternity/joseph-community', version: '0.1.13' }
 const PORT = 8443
 const memoryStore = () => {
   const states = new Map()
@@ -37,7 +37,7 @@ test(
       await rm(root, { recursive: true, force: true })
     })
 
-    // Republish the live official declaration of the demo package under a local registry identity.
+    // Use the official package declaration under a local registry identity.
     const official = await new WorkshopClient({
       sites: OFFICIAL_WORKSHOP_SITES,
       registry: OFFICIAL_REGISTRY,
@@ -203,12 +203,19 @@ test(
 
       // Committing the environment again is refused and leaves the previous revision in place.
       const current = (await snapshot(page)).environments.find(item => item.document.id === copy.document.id)
-      const reapply = await page.evaluate(input => window.arcadiaDesktop.localEnvironment(input), {
-        action: 'apply',
-        document: current.document,
-        expectedRevision: current.revision,
-      })
-      const refused = await waitFor(reapply.result.operationId)
+      const reapply = await page.evaluate(
+        async input => {
+          const path = '/src/features/content/localEnvironmentPackages.ts'
+          const { localEnvironmentRequest } = await import(path)
+          return localEnvironmentRequest(input)
+        },
+        {
+          action: 'apply',
+          document: current.document,
+          expectedRevision: current.revision,
+        },
+      )
+      const refused = await waitFor(reapply.operationId)
       assert.equal(refused.status, 'failed')
       assert.equal(refused.error?.code, 'WORKSHOP_RELEASE_REVOKED')
       const after = (await snapshot(page)).environments.find(item => item.document.id === copy.document.id)

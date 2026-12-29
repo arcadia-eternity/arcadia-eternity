@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import SeerSelect from '@/components/SeerSelect.vue'
+import { effectiveElements } from '@arcadia-eternity/const'
 import { nanoid } from 'nanoid'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import PartyPosition from './PartyPosition.vue'
@@ -11,11 +12,14 @@ import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmou
 
 import {
   starterOptions,
+  meetsMoveLevel,
+  climaxLevel,
   previewStarterGender,
   fits,
   slots,
   initialFamilies,
   createDiscount,
+  createHiddenUnlock,
   createHatchery,
   departureCost,
   type ExpeditionContent,
@@ -29,10 +33,10 @@ import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
 import GenderIcon from '@/components/GenderIcon.vue'
 import { genderNames } from '@/utils/genderLabels'
-import { skillName, stats } from './labels'
+import { candySources, skillName, stats } from './labels'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
-const props = defineProps<{ content: ExpeditionContent; profile: Profile; busy: boolean }>()
+const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
 const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
@@ -49,6 +53,7 @@ const details = ref<HTMLElement>()
 provide(battleTooltipPortalKey, { container: ref(null), scale: ref(1), toggleOnTap: true })
 const preview = ref('')
 const pinned = ref('')
+const pendingUnlock = ref('')
 const detailPanel = ref<HTMLElement>()
 async function inspectMove(id: string) {
   preview.value = ''
@@ -69,12 +74,7 @@ function natureLabel(id: string) {
 const team = ref<string[]>([])
 const cost = computed(() => team.value.reduce((sum, key) => sum + departureCost(content, props.profile, key), 0))
 const remaining = computed(() => budget - cost.value)
-for (const key of initialFamilies) {
-  if (team.value.length === 6) break
-  if (Object.hasOwn(props.profile.collection, key) && departureCost(content, props.profile, key) <= remaining.value)
-    team.value.push(key)
-}
-const current = ref(team.value[0] ?? Object.keys(props.profile.collection)[0])
+const current = ref(Object.keys(props.profile.collection)[0])
 const family = computed(() => content.family(current.value))
 const entry = computed(() => props.profile.collection[current.value])
 const selected = computed(() => starterOptions(content, props.profile, current.value))
@@ -83,6 +83,7 @@ const hint = computed(() =>
   content.companions.hint({ species: selected.value.species, ability: species.value.ability[0] }),
 )
 const reduction = createDiscount(content)
+const unlock = createHiddenUnlock(content)
 const { exchange } = createHatchery(content)
 const discount = computed(() => family.value.discounts[entry.value.discounts])
 const joined = computed(() => team.value.includes(current.value))
@@ -101,7 +102,9 @@ const roster = computed(() =>
     return { id, s, name: world.name(s.id), price: departureCost(content, props.profile, id) }
   }),
 )
-const elements = computed(() => Array.from(new Set(roster.value.map(o => o.s.element))))
+const elements = computed(() =>
+  Array.from(new Set(roster.value.flatMap(o => effectiveElements(o.s, data.rules?.mechanics?.dualElements)))),
+)
 const prices = computed(() => Array.from(new Set(roster.value.map(o => o.price))).sort((a, b) => a - b))
 watch(prices, values => {
   if (fee.value && fee.value !== 'available' && !values.includes(Number(fee.value))) fee.value = ''
@@ -109,7 +112,8 @@ watch(prices, values => {
 const results = computed(() =>
   roster.value.filter(o => {
     if (capturedOnly.value && !props.profile.collection[o.id].captured) return false
-    if (element.value && element.value !== o.s.element) return false
+    if (element.value && !effectiveElements(o.s, data.rules?.mechanics?.dualElements).includes(element.value))
+      return false
     if (
       fee.value === 'available'
         ? team.value.includes(o.id) || o.price > remaining.value || team.value.length >= 6
@@ -123,7 +127,7 @@ watch([query, element, fee, capturedOnly], () => {
   if (grid.value) grid.value.scrollTop = 0
 })
 watch(current, () => {
-  pinned.value = preview.value = ''
+  pendingUnlock.value = pinned.value = preview.value = ''
   if (details.value) details.value.scrollTop = 0
 })
 function clearFilters() {
@@ -166,13 +170,28 @@ onBeforeUnmount(() => observer?.disconnect())
 // Only hydrate the move selection of a starter once it is inspected or joins the party.
 const choices = ref<Record<string, Starter>>({})
 const collapsed = ref(false)
+function prepareChoice(key: string) {
+  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+}
 function select(key: string) {
   collapsed.value = false
-  choices.value[key] ??= starterOptions(content, props.profile, key).choice
+  prepareChoice(key)
   current.value = key
 }
-for (const id of team.value) choices.value[id] = starterOptions(content, props.profile, id).choice
 select(current.value)
+
+function availableTeam(ids: readonly string[]) {
+  return [...new Set(ids)].filter(id => Object.hasOwn(props.profile.collection, id)).slice(0, 6)
+}
+const previousTeam = computed(() => availableTeam(props.previous ?? []))
+function selectTeam() {
+  const ids = previousTeam.value.length ? previousTeam.value : availableTeam(initialFamilies)
+  if (!ids.length) return
+  for (const id of ids) prepareChoice(id)
+  team.value = [...ids]
+  select(ids[0])
+}
+
 const choice = computed(() => choices.value[current.value])
 function starterGender(id: string, position: number) {
   const ratio = content.index.getSpecies(content.family(id).starter).genderRatio
@@ -182,9 +201,12 @@ const teamGenders = computed(() => team.value.map(starterGender))
 const currentGender = computed(() =>
   joined.value ? teamGenders.value[team.value.indexOf(current.value)] : starterGender(current.value, team.value.length),
 )
+function hasOpeningMove(id: string) {
+  return choices.value[id].skills.some(k => meetsMoveLevel(content.index, world.spec.startLevel, k))
+}
 const occupied = computed(() => slots(content.index, choice.value.skills))
 const replacements = computed(() => {
-  if (joined.value || !choice.value.skills.length) return []
+  if (joined.value || !hasOpeningMove(current.value)) return []
   return team.value.filter(id => remaining.value + departureCost(content, props.profile, id) >= selected.value.cost)
 })
 function swap(key: string) {
@@ -217,7 +239,10 @@ function launch() {
     <header>
       <button class="seer-btn seer-btn--clear" :disabled="busy" @click="emit('back')"><ArrowLeft />返回</button>
       <h2 class="seer-art">出发队伍</h2>
-      <strong aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
+      <button class="quick-team seer-btn seer-btn--clear" :disabled="busy" @click="selectTeam">
+        {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
+      </button>
+      <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>
     <div class="library seer-arena" :class="{ compact }">
@@ -278,7 +303,12 @@ function launch() {
           <PartnerArt :species="selected.species" />
         </div>
         <div class="name">
-          <ElementIcon :element="species.element" :size="25" />
+          <ElementIcon
+            v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)"
+            :key="kind"
+            :element="kind"
+            :size="25"
+          />
           <h3>{{ selected.name }}</h3>
           <GenderIcon :gender="currentGender" />
           <SeerSelect v-if="selected.genders.length > 1" v-model="choice.gender" aria-label="性别">
@@ -321,6 +351,7 @@ function launch() {
               @click="move(s)"
             >
               <Check v-if="choice.skills.includes(s)" />{{ skillName(s) }}
+              <small v-if="!meetsMoveLevel(content.index, world.spec.startLevel, s)">{{ climaxLevel }} 级习得</small>
             </button>
             <button
               class="move-info seer-tab"
@@ -335,7 +366,6 @@ function launch() {
         <div v-if="pinned || preview" ref="detailPanel" class="move-detail seer-inset" :key="pinned || preview">
           <ExpeditionSkill :content="content" :move="pinned || preview" />
         </div>
-        <HiddenLearning :content="content" :profile="profile" :species="family.starter" />
         <div class="candy">
           <span>糖果 × {{ entry.candy }}</span>
           <button
@@ -352,7 +382,29 @@ function launch() {
           >
             兑蛋 −{{ family.egg.candy }}
           </button>
+          <small>{{ candySources }}</small>
         </div>
+        <HiddenLearning :key="current" :content="content" :profile="profile" :species="family.starter">
+          <template #default="{ skill, price }">
+            <button
+              class="unlock-toggle"
+              :aria-expanded="pendingUnlock === skill"
+              :aria-label="skillName(skill) + ' · ' + price + ' 颗糖果解锁'"
+              @click="pendingUnlock = pendingUnlock === skill ? '' : skill"
+            >
+              {{ pendingUnlock === skill ? '收起' : '糖果解锁 · ' + price + ' 颗' }}
+            </button>
+            <div v-if="pendingUnlock === skill" class="unlock">
+              <ExpeditionSkill :content="content" :move="skill" />
+              <button
+                :disabled="busy || !unlock.canExecute(profile, [current, skill])"
+                @click="emit('profile', unlock.execute(profile, [current, skill]))"
+              >
+                {{ entry.candy < price ? '还差 ' + (price - entry.candy) + ' 颗糖果' : '确认解锁 · 糖果 −' + price }}
+              </button>
+            </div>
+          </template>
+        </HiddenLearning>
       </div>
       <div class="actions">
         <SeerSelect v-if="replacements.length" aria-label="替换队员" model-value="" @update:model-value="swap">
@@ -363,7 +415,7 @@ function launch() {
         <button
           class="seer-btn"
           :class="joined ? 'seer-btn--clear' : 'seer-btn--hero'"
-          :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !choice.skills.length)"
+          :disabled="!joined && (selected.cost > remaining || team.length >= 6 || !hasOpeningMove(current))"
           @click="toggle"
         >
           {{
@@ -373,7 +425,7 @@ function launch() {
                 ? '队伍已满'
                 : selected.cost > remaining
                   ? '费用不足'
-                  : !choice.skills.length
+                  : !hasOpeningMove(current)
                     ? '请选择技能'
                     : '加入队伍'
           }}
@@ -395,15 +447,14 @@ function launch() {
               :id="content.index.getSpecies(content.family(id).starter).num"
             />
             <GenderIcon class="gender" :gender="teamGenders[i]" aria-hidden="true" />
-            <small v-if="!choices[id].skills.length" class="warning">缺技能</small
-            ><small v-else-if="i === 0">首发</small>
+            <small v-if="!hasOpeningMove(id)" class="warning">缺技能</small><small v-else-if="i === 0">首发</small>
           </button>
         </template>
         <span v-for="n in 6 - team.length" :key="n" aria-hidden="true"></span>
       </div>
       <button
         class="launch seer-btn seer-btn--gold"
-        :disabled="busy || !team.length || cost > budget || team.some(id => !choices[id].skills.length)"
+        :disabled="busy || !team.length || cost > budget || team.some(id => !hasOpeningMove(id))"
         @click="launch"
       >
         出发

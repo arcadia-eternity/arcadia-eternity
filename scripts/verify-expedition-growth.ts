@@ -206,7 +206,7 @@ export async function verifyGrowth(host: SandboxContent, content: ExpeditionCont
   assert(!content.index.getSpecies(m.species).emblem.includes(revivalEmblem))
   const edited = structuredClone(blessed)
   delete edited.run.team[0].blessing
-  assert.throws(() => checkpointFor(content, owner, 2, edited), /Incompatible emblem/)
+  assert.throws(() => restore(content, owner, checkpointFor(content, owner, 2, edited), 'audit'), /Incompatible emblem/)
   const route = roadWindow(content, blessed)
   route.actions.execute(route.proceed(route.offers[0].key))
   const input = journeyBattleInput(content, route.actions.checkpoint.state)

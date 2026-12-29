@@ -2,7 +2,7 @@ import { createMediaPreloader } from '@/services/environmentMedia'
 import { useGameSettingStore } from './gameSetting'
 import type { ServerEnvironmentContent } from '@arcadia-eternity/protocol'
 import { defineStore } from 'pinia'
-import { ref, shallowRef, computed, watch, watchEffect } from 'vue'
+import { ref, shallowRef, computed, watch, watchEffect, toRaw, onScopeDispose } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBattleClientStore } from './battleClient'
 import { useAuthStore } from './auth'
@@ -36,6 +36,7 @@ import type { PetSchemaType } from '@arcadia-eternity/schema'
 
 import { ElMessageBox, ElNotification } from 'element-plus'
 import { useBattleStore } from './battle'
+import { recoverBattleSnapshot } from './recoverBattleSnapshot'
 import { RemoteBattleSystem, type BattleClient } from '@arcadia-eternity/client'
 import { useGameDataStore } from './gameData'
 import {
@@ -58,6 +59,7 @@ import { listServerEnvironments, prepareServerEnvironment } from '@/services/ser
 import { preparePeerEnvironment } from '@/services/peerEnvironment'
 import { RoomRelayReceiver, sendRoomEnvironment } from '@/p2p/roomEnvironmentRelay'
 import { RoomEnvironmentTransfer } from '@/p2p/roomEnvironmentTransfer'
+import { roomIceConfiguration } from '@/p2p/roomIce'
 import {
   encodePersonalEnvironmentBundle,
   parsePersonalEnvironmentBundle,
@@ -69,6 +71,7 @@ import { allowsPeerExecution, requireServerExecution } from '@/services/serverEn
 import { useServerStateStore } from '@/stores/serverState'
 import type { SandboxEnvironment } from '@arcadia-eternity/battle/sandbox'
 
+const ROOM_POLL_INTERVAL_MS = 15_000
 type P2PTransportMode = 'auto' | 'webrtc' | 'relay'
 
 const buildRoomPeerTransportId = (roomCode: string, playerId: string): string => {
@@ -220,7 +223,9 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   let peerSignalDrain: Promise<void> | null = null
   let peerBattleSnapshotUnsubscribe: (() => void) | null = null
   let peerBattleEndUnsubscribe: (() => void) | null = null
-  let roomPollTimer: ReturnType<typeof setInterval> | null = null
+  let peerHostSystem: Awaited<ReturnType<typeof createP2PHostBattleSystem>> | undefined
+  let lostHostBattleId: string | undefined
+  let roomPolling: { seat: string; refresh: () => void; stop: () => void } | undefined
   let resumeBattleInFlight: Promise<void> | null = null
   let battleStartInFlight: { roomId: string; task: Promise<boolean> } | null = null
   function cancelPendingBattleStart(): void {
@@ -763,10 +768,15 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       assertServerScope(scope)
       if (roomEditorKey.value !== preparedFor || currentRoom.value?.challengeGeneration !== challengeGeneration)
         throw new Error('房间或环境已变化，请重新准备')
-      await battleClientStore.startRoomBattle(hostTeam, acceptance)
-
-      // 注意：不在这里跳转页面，而是等待 battleStarted 事件
-      // 事件处理在 handleRoomEvent 中的 'battleStarted' case
+      const started = await battleClientStore.startRoomBattle(hostTeam, acceptance)
+      // Acknowledgement can survive a missed roomUpdate and battleStarted notification.
+      if (
+        started?.battleRoomId &&
+        roomEditorKey.value === preparedFor &&
+        currentRoom.value?.config.battleMode === 'server' &&
+        currentRoom.value.battleRoomId !== started.battleRoomId
+      )
+        roomPolling?.refresh()
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error'
       error.value = errorMessage
@@ -1000,11 +1010,10 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   }
 
   const stopRoomPolling = (): void => {
-    if (roomPollTimer) {
-      clearInterval(roomPollTimer)
-      roomPollTimer = null
-    }
+    roomPolling?.stop()
+    roomPolling = undefined
   }
+  onScopeDispose(stopRoomPolling)
 
   const isOnPrivateBattleRoute = (): boolean => {
     const route = router.currentRoute.value
@@ -1295,7 +1304,8 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   }
 
   const consumePeerSignals = (): PrivateRoomPeerSignalEvent[] => {
-    const queuedSignals = [...peerSignals.value]
+    // Selection windows are keyed by the raw action objects that battle.ts submits.
+    const queuedSignals = peerSignals.value.map(event => toRaw(event))
     peerSignals.value = []
     consumePrivateRoomPeerSignals(peerSession.value)
     return queuedSignals
@@ -1319,6 +1329,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         // SDP and ICE must reach one RTCPeerConnection in signaling order.
         for (const event of consumePeerSignals()) {
           if (peerBridge !== bridge) return
+          if (event.battleRoomId !== undefined && event.battleRoomId !== currentRoom.value?.battleRoomId) continue
           await bridge.handleSignal(event)
         }
       }
@@ -1333,6 +1344,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   }
 
   const teardownPeerTransport = async (): Promise<void> => {
+    peerHostSystem = undefined
     peerBridgeReady = false
     peerSignalDrain = null
     peerBattleEndUnsubscribe?.()
@@ -1366,6 +1378,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         ? new ServerRelayPeerTransport()
         : new BrowserWebRTCPeerTransport({
             localPeerId: buildRoomPeerTransportId(currentRoom.value.config.roomCode, battleClientStore.playerId),
+            config: roomIceConfiguration('battle'),
           })
     transport.onStateChange(state => {
       if (peerTransport !== transport) return
@@ -1507,6 +1520,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     }
 
     if (peerSession.value.role === 'host') {
+      peerHostSystem = battleInterface
       peerBattleEndUnsubscribe = battleInterface.BattleEvent(message => {
         if (message.type === BattleMessageType.BattleEnd)
           reportResult(message.data.winner ?? null, message.data.reason ?? 'completed')
@@ -1536,29 +1550,26 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     signal: AbortSignal,
     recoveredState?: BattleState,
   ): Promise<boolean> => {
-    let environmentReady = false
     try {
       if (currentRoom.value && battleStartInfo.battleMode === 'p2p') {
         const roomCode = currentRoom.value.config.roomCode
+        const battleRoomId = battleStartInfo.battleRoomId ?? currentRoom.value.battleRoomId
         const latestRoom = await battleClientStore.getPrivateRoomInfo(roomCode)
         if (!isCurrent()) return false
-        if (latestRoom) {
-          currentRoom.value = latestRoom
-        }
-        const room = currentRoom.value
-        if (!room) {
-          throw new Error('房间信息丢失，无法初始化 P2P 对战')
-        }
+        if (latestRoom?.status !== 'started' || latestRoom.battleRoomId !== battleRoomId) return false
+        if (lostHostBattleId && lostHostBattleId === battleRoomId) return false
+        currentRoom.value = latestRoom
+        const isPeerCurrent = () => isCurrent() && currentRoom.value?.battleRoomId === battleRoomId
 
         await teardownPeerTransport()
-        if (!isCurrent()) return false
+        if (!isPeerCurrent()) return false
         if (isSpectator.value) return false
-        peerSession.value = preparePrivateRoomPeerSession(room, battleClientStore.playerId, battleStartInfo)
+        peerSession.value = preparePrivateRoomPeerSession(latestRoom, battleClientStore.playerId, battleStartInfo)
         await setupPeerTransport()
-        if (!isCurrent()) return false
+        if (!isPeerCurrent()) return false
 
-        await initializeP2PBattleRuntime(isCurrent, signal)
-        if (!isCurrent()) return false
+        await initializeP2PBattleRuntime(isPeerCurrent, signal)
+        if (!isPeerCurrent()) return false
 
         if (isSwitchingServer.value) return false
         await router.push({
@@ -1578,36 +1589,20 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
 
       await roomEnvironment(isCurrent)
       if (!isCurrent()) return false
-      environmentReady = true
 
       const client = battleClientStore._instance as unknown as BattleClient
       if (!client) {
         throw new Error('BattleClient instance not available')
       }
 
-      // Mutate internal client state for routing (state is private on BattleClient)
-      const mutableClient = client as unknown as { state?: Record<string, unknown> }
-      if (mutableClient.state) {
-        mutableClient.state = {
-          ...mutableClient.state,
-          matchmaking: 'matched',
-          battle: 'active',
-          roomId: battleStartInfo.battleRoomId,
-        }
-      }
-
+      client.adoptPrivateRoomBattle(battleStartInfo.battleRoomId)
       const battleStore = useBattleStore()
+      const system = new RemoteBattleSystem(client)
       if (recoveredState)
-        await battleStore.initBattleWithState(
-          new RemoteBattleSystem(client),
-          battleClientStore.playerId,
-          recoveredState,
-          isCurrent,
-        )
-      else await battleStore.initBattle(new RemoteBattleSystem(client), battleClientStore.playerId, 'online', isCurrent)
-      if (!isCurrent()) return false
-
-      if (isSwitchingServer.value || !environmentReady) return false
+        await battleStore.initBattleWithState(system, battleClientStore.playerId, recoveredState, isCurrent)
+      else await battleStore.initBattle(system, battleClientStore.playerId, 'online', isCurrent)
+      if (!isCurrent() || isSwitchingServer.value || battleStore.battleInterface !== system || !battleStore.battleState)
+        return false
       await router.push({
         path: '/battle',
         query: {
@@ -1639,19 +1634,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
           lastP2PInitErrorMessage = errorMessage
           lastP2PInitErrorAt = now
         }
-        return false
       }
-
-      if (isSwitchingServer.value || !environmentReady) return false
-      await router.push({
-        path: '/battle',
-        query: {
-          roomId: battleStartInfo.battleRoomId,
-          privateRoom: 'true',
-          roomCode: currentRoom.value?.config.roomCode,
-          ...(isSpectator.value && { spectate: 'true' }),
-        },
-      })
       return false
     }
   }
@@ -1663,9 +1646,19 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   ): Promise<void> => {
     const battle = useBattleStore()
     if (battle.isOfflineBattle) return
-    if (isSwitchingServer.value || !currentRoom.value || (battleStartInfo.battleMode === 'p2p' && isSpectator.value))
+    if (
+      isSwitchingServer.value ||
+      leaveInFlight ||
+      !currentRoom.value ||
+      (battleStartInfo.battleMode === 'p2p' && isSpectator.value)
+    )
       return
-    const roomId = battleStartInfo.battleRoomId ?? currentRoom.value?.battleRoomId ?? ''
+    const roomId = battleStartInfo.battleRoomId ?? currentRoom.value.battleRoomId ?? ''
+    const sameBattle = () =>
+      battleStartInfo.battleMode === 'p2p' ||
+      !currentRoom.value?.battleRoomId ||
+      currentRoom.value.battleRoomId === roomId
+    if (!sameBattle()) return
     if (battleStartInFlight?.roomId === roomId) {
       await battleStartInFlight.task
       return
@@ -1675,14 +1668,15 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     const controller = new AbortController()
     battleStartController = controller
     const generation = ++battleStartGeneration
-    const scope = serverScope()
+    const seat = roomSeatKey.value
     const roomCode = currentRoom.value.config.roomCode
     const isCurrent = () =>
       !controller.signal.aborted &&
       !battle.isOfflineBattle &&
       generation === battleStartGeneration &&
-      scope === serverScope() &&
+      seat === roomSeatKey.value &&
       currentRoom.value?.config.roomCode === roomCode &&
+      sameBattle() &&
       shouldResume()
     const task = initializeBattleStarted(battleStartInfo, isCurrent, controller.signal, recoveredState)
     battleStartInFlight = { roomId, task }
@@ -1709,16 +1703,46 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
 
     const battleStore = useBattleStore()
     if (battleStore.isOfflineBattle) return
+    if (battleStartInfo.battleMode === 'p2p' && isHost.value) {
+      // Only battleStarted authorizes creating a host. A restored seat has
+      // teams but no snapshot from which a lost worker could continue.
+      const battleRoomId = battleStartInfo.battleRoomId
+      if (
+        !battleRoomId ||
+        !shouldResume() ||
+        isSwitchingServer.value ||
+        leaveInFlight ||
+        lostHostBattleId === battleRoomId
+      )
+        return
+      if (battleStartInFlight?.roomId === battleRoomId) {
+        await battleStartInFlight.task
+        return
+      }
+      if (initializedBattleRoomId === battleRoomId && peerHostSystem && battleStore.battleInterface === peerHostSystem)
+        return
+      const client = battleClientStore._instance
+      if (!client) return
+      lostHostBattleId = battleRoomId
+      try {
+        await client.finishPrivateRoomBattle({ battleRoomId, winner: null, reason: 'environment_runtime_failed' })
+      } catch (error) {
+        if (lostHostBattleId === battleRoomId) lostHostBattleId = undefined
+        throw error
+      }
+      return
+    }
     const currentRoute = router.currentRoute.value
-    if (currentRoute.name === 'Battle' && battleStore.battleInterface) {
-      const scope = serverScope(),
-        roomCode = currentRoom.value.config.roomCode
+    if (currentRoute.name === 'Battle' && battleStore.battleInterface && battleStore.battleState) {
+      const seat = roomSeatKey.value
+      const roomCode = currentRoom.value.config.roomCode
       const battleInterface = battleStore.battleInterface
       const generation = battleStore._initializationGeneration
       const isCurrent = () =>
         shouldResume() &&
-        scope === serverScope() &&
+        seat === roomSeatKey.value &&
         currentRoom.value?.config.roomCode === roomCode &&
+        currentRoom.value.battleRoomId === battleStartInfo.battleRoomId &&
         battleStore.battleInterface === battleInterface &&
         battleStore._initializationGeneration === generation
       await roomEnvironment(isCurrent)
@@ -1728,28 +1752,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
         return
       }
       if (recoveredState) {
-        if (!battleStore.installBattleSnapshot(recoveredState)) return
-        if (recoveredState.status === 'Ended' || !battleStore.playerId) {
-          battleStore.availableActions = []
-          battleStore.waitingForResponse = false
-          return
-        }
-        try {
-          const availableActions = await battleStore.fetchAvailableSelection(isCurrent)
-          if (!isCurrent()) return
-          battleStore.availableActions = availableActions
-          battleStore.waitingForResponse = false
-          battleStore.errorMessage = null
-        } catch (error) {
-          if (!isCurrent()) return
-          console.warn('Failed to refresh available actions after reconnect:', error)
-        }
-        const client = battleClientStore._instance as unknown as BattleClient
-        try {
-          await client.refreshTimerSnapshotsFromServer?.()
-        } catch (error) {
-          if (isCurrent()) console.warn('Failed to refresh timer snapshots after reconnect:', error)
-        }
+        await recoverBattleSnapshot(battleStore, recoveredState, isCurrent, battleClientStore._instance)
       }
       return
     }
@@ -1774,53 +1777,180 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     }
 
     lastResumeAttemptAt = now
-    resumeBattleInFlight = resumeActiveBattle()
+    const task = resumeActiveBattle()
       .catch(error => {
         console.warn('Failed to resume active private-room battle:', error)
       })
       .finally(() => {
-        resumeBattleInFlight = null
+        if (resumeBattleInFlight === task) resumeBattleInFlight = null
       })
-
-    await resumeBattleInFlight
+    resumeBattleInFlight = task
+    await task
   }
 
   const startRoomPolling = (): void => {
+    const seat = roomSeatKey.value
+    if (seat && roomPolling?.seat === seat) return
     stopRoomPolling()
-    roomPollTimer = setInterval(async () => {
-      const roomCode = currentRoom.value?.config.roomCode
-      if (!roomCode) {
-        stopRoomPolling()
+    if (!seat) return
+    let busy = false
+    let refreshPending = false
+    const poll = async (urgent = false): Promise<void> => {
+      if (roomPolling !== polling) return
+      const previous = currentRoom.value
+      const roomCode = previous?.config.roomCode
+      if (!previous || !roomCode || roomSeatKey.value !== seat) return stopRoomPolling()
+      if (document.hidden || !battleClientStore.isConnected || isSwitchingServer.value || leaveInFlight) return
+      if (busy) {
+        refreshPending ||= urgent
         return
       }
-
+      busy = true
+      const battleId = previous.battleRoomId
+      // A newer push, a new poll generation or a server change wins over a late response.
+      const isCurrent = () =>
+        roomPolling === polling &&
+        roomSeatKey.value === seat &&
+        currentRoom.value === previous &&
+        previous.config.roomCode === roomCode &&
+        previous.battleRoomId === battleId &&
+        battleClientStore.isConnected &&
+        !isSwitchingServer.value &&
+        !leaveInFlight
       try {
-        const scope = serverScope()
-        const latestRoom = await battleClientStore.getPrivateRoomInfo(roomCode)
-        assertServerScope(scope)
-        if (currentRoom.value?.config.roomCode !== roomCode) return
+        const environment = previous.environment
+        const latestRoom = await battleClientStore.getPrivateRoomInfo(
+          roomCode,
+          environment && {
+            roomId: previous.id,
+            environmentId: environment.id,
+            resourceRevision: environment.resourceRevision,
+          },
+        )
+        if (!isCurrent()) return
         if (!latestRoom) {
-          stopRoomPolling()
-          cleanup()
+          await verifyMissingRoom()
           return
         }
-        const previousStatus = currentRoom.value?.status
-        currentRoom.value = latestRoom
+        if (latestRoom.id !== previous.id || latestRoom.config.roomCode !== roomCode) return
+        // Older servers ignore knownEnvironment and return the complete descriptor.
+        currentRoom.value = !latestRoom.environment && environment ? { ...latestRoom, environment } : latestRoom
         await ensureP2PBattleHostAvailable()
+        if (roomPolling !== polling || currentRoom.value?.battleRoomId !== latestRoom.battleRoomId) return
 
-        if (latestRoom.status === 'started' && previousStatus !== 'started') {
+        if (latestRoom.status === 'started' && isP2PBattle.value && isHost.value) {
+          await resumeActiveBattle()
+        } else if (latestRoom.status === 'started' && previous.status !== 'started') {
           const battleStartInfo = synthesizeBattleStartInfo(latestRoom)
-          if (battleStartInfo) {
-            await handleBattleStarted(battleStartInfo)
-          }
+          if (battleStartInfo) await handleBattleStarted(battleStartInfo)
         } else if (latestRoom.status === 'started') {
           await maybeResumeActiveBattle()
         }
       } catch (pollError) {
-        console.warn('Failed to poll private room info:', pollError)
+        if (pollError instanceof Error && /^ROOM_NOT_FOUND(?::|$)/.test(pollError.message)) {
+          if (isCurrent()) await verifyMissingRoom()
+        } else if (roomPolling === polling) console.warn('Failed to poll private room info:', pollError)
+      } finally {
+        busy = false
+        if (refreshPending && roomPolling === polling) {
+          refreshPending = false
+          void poll()
+        }
       }
-    }, 1500)
+    }
+    const refresh = () => void poll(true)
+    const timer = setInterval(() => void poll(), ROOM_POLL_INTERVAL_MS)
+    document.addEventListener('visibilitychange', refresh)
+    const polling = {
+      seat,
+      refresh,
+      stop() {
+        clearInterval(timer)
+        document.removeEventListener('visibilitychange', refresh)
+      },
+    }
+    roomPolling = polling
   }
+
+  watch(
+    () => battleClientStore.isConnected,
+    connected => {
+      // App.vue already restores online routes with getCurrentPrivateRoom on reconnect.
+      if (connected && !router.currentRoute.value.meta?.requiresServer && !isOnPrivateBattleRoute())
+        roomPolling?.refresh()
+    },
+  )
+
+  // The route guard consumes isBattleEnd and disposes the interface without a surrender.
+  // Resetting first would clear that flag and prompt to leave an already closed battle.
+  const stopClosedBattle = async (battle: ReturnType<typeof useBattleStore>) => {
+    battle.availableActions = []
+    battle.waitingForResponse = false
+    battle.isBattleEnd = true
+    if (router.currentRoute.value.name !== 'Battle') await battle.resetBattleWithoutSurrender()
+  }
+
+  // Only an explicit null from the seat lookup confirms a closure missed while offline.
+  // Do not interpret a timeout, a failed join or a stale lookup as a closed room.
+  const readSeatRoom = async (isCurrent: () => boolean) => {
+    const room = currentRoom.value
+    const seat = roomSeatKey.value
+    const generation = battleStartGeneration
+    const roomId = room?.battleRoomId
+    const client = battleClientStore._instance
+    const current = await battleClientStore.getCurrentPrivateRoom()
+    if (!isCurrent() || client !== battleClientStore._instance || isSwitchingServer.value || leaveInFlight) return null
+    if (
+      seat !== roomSeatKey.value ||
+      generation !== battleStartGeneration ||
+      roomId !== currentRoom.value?.battleRoomId
+    )
+      return current?.id === currentRoom.value?.id ? currentRoom.value : null
+    if (current !== null || !room) return current
+
+    const clientRoomId = client?.currentState.roomId
+    if (clientRoomId && clientRoomId !== roomId) return null
+    const battle = useBattleStore()
+    const route = router.currentRoute.value
+    cleanup()
+    if (battle.isOfflineBattle || battle.battleEndReceived || battle.isBattleEnd) return null
+    if (clientRoomId) battleClientStore.resetState()
+    if (roomId && (battle.battleSource === 'online' || route.name === 'Battle')) {
+      await stopClosedBattle(battle)
+      if (route.name === 'Battle') await router.replace('/')
+    }
+    if (route.name === 'PrivateRoom' && router.currentRoute.value === route && !currentRoom.value)
+      await router.replace('/')
+    return null
+  }
+
+  let missingRoomCheck: symbol | undefined
+  const verifyMissingRoom = async (): Promise<void> => {
+    if (!currentRoom.value || isSwitchingServer.value || leaveInFlight || missingRoomCheck) return
+    const check = Symbol()
+    missingRoomCheck = check
+    try {
+      await readSeatRoom(() => missingRoomCheck === check)
+    } catch (error) {
+      console.warn('Failed to confirm missing room:', error)
+    } finally {
+      if (missingRoomCheck === check) missingRoomCheck = undefined
+    }
+  }
+
+  watch(
+    () => battleClientStore.isConnected,
+    connected => {
+      if (connected) return
+      missingRoomCheck = undefined
+      if (!currentRoom.value || isP2PBattle.value) return
+      // Release only a pending initialization. An open battle keeps its subscriptions.
+      cancelPendingBattleStart()
+      resumeBattleInFlight = null
+      lastResumeAttemptAt = 0
+    },
+    { flush: 'sync' },
+  )
 
   const handleRoomEvent = async (event: PrivateRoomEvent): Promise<void> => {
     switch (event.type) {
@@ -1900,12 +2030,22 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
       case 'roomUpdate':
         currentRoom.value = event.data
         await ensureP2PBattleHostAvailable()
-        if (event.data.status === 'started') {
+        // The initial roomUpdate precedes battleStarted, even on a fresh host.
+        if (event.data.status === 'started' && !(isP2PBattle.value && isHost.value)) {
           await maybeResumeActiveBattle()
         }
         break
 
       case 'battleStarted':
+        if (
+          event.data.battleMode === 'p2p' &&
+          isHost.value &&
+          initializedBattleRoomId &&
+          initializedBattleRoomId === event.data.battleRoomId
+        ) {
+          if (currentRoom.value?.battleRoomId === initializedBattleRoomId) await resumeActiveBattle()
+          break
+        }
         await handleBattleStarted(event.data)
         break
 
@@ -1929,14 +2069,14 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
           await teardownPeerTransport()
           break
         }
-        await Promise.all([battle.resetBattleWithoutSurrender(), teardownPeerTransport()])
+        await Promise.all([stopClosedBattle(battle), teardownPeerTransport()])
         if (
           currentRoom.value?.id !== room.id ||
           (currentRoom.value.battleRoomId && currentRoom.value.battleRoomId !== result.battleRoomId)
         )
           break
-        ElNotification({ title: '本场对战中止', message: '对战环境执行失败，可以返回房间重新准备。', type: 'warning' })
-        await router.push('/room/' + encodeURIComponent(room.config.roomCode))
+        ElNotification({ title: '本场对战中止', message: '房主的对战进程已停止，请重新准备。', type: 'warning' })
+        await router.push(room.matchmaking ? '/' : '/room/' + encodeURIComponent(room.config.roomCode))
         break
       }
 
@@ -2082,10 +2222,16 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
   const checkCurrentRoom = async (isCurrent: () => boolean = () => true): Promise<PrivateRoomInfo | null> => {
     const scope = serverScope()
     try {
-      const roomInfo = await battleClientStore.getCurrentPrivateRoom()
+      const roomInfo = await readSeatRoom(isCurrent)
       assertServerScope(scope)
       if (roomInfo && isCurrent()) {
         currentRoom.value = roomInfo
+        if (roomInfo.status === 'started' && isP2PBattle.value && isHost.value) {
+          startRoomPolling()
+          await resumeActiveBattle(undefined, isCurrent)
+          assertServerScope(scope)
+          if (!isCurrent() || currentRoom.value?.id !== roomInfo.id) return null
+        }
         if (!roomInfo.personalEnvironment || personalEnvironmentReady.value) await showRoomContent(isCurrent)
         assertServerScope(scope)
         startRoomPolling()
@@ -2126,6 +2272,7 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
 
   // 完全清理房间状态（只在真正离开房间时使用）
   const cleanup = (): void => {
+    missingRoomCheck = undefined
     ++roomEditorRequest
     ++matchmakingEnvironmentGeneration
     cancelPendingBattleStart()
@@ -2148,12 +2295,16 @@ export const usePrivateRoomStore = defineStore('privateRoom', () => {
     resumeBattleInFlight = null
     battleStartInFlight = null
     initializedBattleRoomId = null
+    lostHostBattleId = undefined
     lastResumeAttemptAt = 0
     lastP2PInitErrorMessage = null
     lastP2PInitErrorAt = 0
   }
 
   // Event handlers can be registered before the authenticated socket is connected.
+  battleClientStore.on('battleRoomMissing', ({ roomId }: { roomId: string }) => {
+    if (currentRoom.value?.battleRoomId === roomId) void verifyMissingRoom()
+  })
   battleClientStore.on('privateRoomEvent', handleRoomEvent)
   battleClientStore.on('privateRoomEnvironmentRelay', handleRelayFrame)
   battleClientStore.on('privateRoomEnvironmentSignal', handleEnvironmentSignal)

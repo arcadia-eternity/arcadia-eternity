@@ -10,6 +10,7 @@ import { sha256Hex } from '@arcadia-eternity/const'
 import { ManagementAuthError } from './management/auth'
 import { SQLAccountDirectory } from '@arcadia-eternity/database'
 import { expeditionSavePath, mountExpeditionSaves } from './accounts/expedition-saves'
+import { admissionSource, AdmissionWindow } from './admission'
 import { AccountLoginSessions } from './accounts/login-sessions'
 import { createServer, type Server as HttpServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo, Socket } from 'node:net'
@@ -64,6 +65,8 @@ export interface SingleProcessAppOptions extends RoomOptions {
   corsOrigins?: string[]
   sessionTtlMs?: number
   maxSessions?: number
+  /** Peers configured to overwrite X-Forwarded-For with exactly one client IP. */
+  admissionTrustedProxyAddresses?: string[]
   accountProvider?: AccountProvider
   accounts?: G3AccountServices
   management?: Pick<
@@ -134,12 +137,14 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       ))
   )
     throw new Error('G3 GitHub App callbacks must exactly match CORS origins')
+  const source = admissionSource(options.admissionTrustedProxyAddresses)
   const port = options.port ?? 8102
   const host = options.host ?? '0.0.0.0'
   const sessions = new SessionRegistry({
     serverId: options.serverId ?? `node:${host}:${port}`,
     ttlMs: options.sessionTtlMs,
     maxSessions: options.maxSessions,
+    isSessionInUse: (session): boolean => rooms.isSessionInUse(session),
     accountProvider: options.accountProvider,
     accountEnabled: !!options.accounts,
   })
@@ -147,6 +152,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     options.accounts?.directory instanceof SQLAccountDirectory
       ? new AccountLoginSessions(options.accounts.directory.storage, sessions)
       : undefined
+  const authenticatePlayer = async (credential?: string, currentBootOnly = true) => {
+    const current = sessions.authenticate(credential)
+    if (current || !credential || (currentBootOnly && !sessions.hasEvictedSessions)) return current
+    return accountLogins?.resume(credential, currentBootOnly)
+  }
   const browserLoginOrigin =
     accountLogins && options.publicOrigin?.startsWith('https://') ? options.publicOrigin : undefined
   const browserCookie = `__Host-arcadia-player-${sha256Hex(sessions.serverId, '|', browserLoginOrigin ?? '')}`
@@ -240,7 +250,9 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     options.knowsOfficialMaterial,
     options.matchmakingOrder,
   )
-  const rooms = new RoomRegistry(io, sessions, { ...options, ...battleCapacity }, environments)
+  const rooms = new RoomRegistry(io, sessions, { ...options, ...battleCapacity }, environments, (phase, seconds) => {
+    metrics?.observeMatchmaking(phase, seconds)
+  })
   const management =
     options.management &&
     new ManagementService({
@@ -268,19 +280,25 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
         accountCallbackOrigins: options.accounts?.github.callbackOrigins,
       },
     })
-  const metrics = options.grafanaCloudMetrics
-    ? createRuntimeMetrics(options.grafanaCloudMetrics, () => ({
-        rooms: rooms.size,
-        onlinePlayers: rooms.onlinePlayers,
-        activeBattles: rooms.managementStatus.activeBattles,
-        queuedBattles: rooms.managementStatus.queued,
-      }))
+  const metrics: ReturnType<typeof createRuntimeMetrics> | undefined = options.grafanaCloudMetrics
+    ? createRuntimeMetrics(options.grafanaCloudMetrics, () => {
+        const status = rooms.managementStatus
+        return {
+          rooms: status.rooms,
+          onlinePlayers: rooms.onlinePlayers,
+          sessions: sessions.capacity,
+          activeBattles: status.activeBattles,
+          queuedBattles: status.queued,
+          matchmakingPlayers: status.matchmakingQueue,
+        }
+      })
     : undefined
   if (metrics) {
     app.use((req, res, next) => {
       const startedAt = process.hrtime.bigint()
       res.once('finish', () => {
-        const routeName = req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched'
+        const routeName =
+          res.locals.managementLoginRoute ?? (req.route ? `${req.baseUrl}${req.route.path}` : 'unmatched')
         metrics.observeHttpRequest(
           req.method,
           routeName,
@@ -297,7 +315,9 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       cookieSameSite: options.management?.cookieSameSite,
       requireTls: options.management?.requireTls ?? (options.desktopManaged ? true : undefined),
       acceptsOrigin,
+      source,
       sessions,
+      authenticatePlayer,
       trustedProxyAddresses: options.management?.trustedProxyAddresses,
       publicOrigin: options.publicOrigin,
     })
@@ -416,18 +436,11 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
         if (error) next(error)
       })
   })
-  const admissions = new Map<string, { count: number; until: number }>()
+  // Guest sessions and proof endpoints share one budget and concurrency bound.
+  const admissions = new AdmissionWindow(1024)
   let pendingAdmissions = 0
-  app.post('/api/v1/sessions', async (req, res) => {
-    const address = req.socket.remoteAddress ?? 'unknown'
-    const now = Date.now()
-    let admission = admissions.get(address)
-    if (!admission || admission.until <= now) {
-      admission = { count: 0, until: now + 60_000 }
-      if (admissions.size >= 1024) admissions.delete(admissions.keys().next().value!)
-      admissions.set(address, admission)
-    }
-    if (++admission.count > 60 || pendingAdmissions >= 32) {
+  const limited = (handler: (req: Request, res: Response) => Promise<void>) => async (req: Request, res: Response) => {
+    if (!admissions.take(source(req), 60) || pendingAdmissions >= 32) {
       res.status(429).json({ code: 'RATE_LIMITED' })
       return
     }
@@ -435,18 +448,23 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       res.status(503).json({ code: 'SERVER_STOPPED' })
       return
     }
-    const input = object(req.body)
     pendingAdmissions++
     try {
-      const session = await sessions.create(input.profile, input.accountProof)
-      res.status(201).json(session)
+      await handler(req, res)
     } finally {
       pendingAdmissions--
     }
-  })
+  }
+  app.post(
+    '/api/v1/sessions',
+    limited(async (req, res) => {
+      const input = object(req.body)
+      const session = await sessions.create(input.profile, input.accountProof)
+      res.status(201).json(session)
+    }),
+  )
   app.get('/api/v1/session', async (req, res) => {
-    const credential = token(req)
-    const session = sessions.authenticate(credential) ?? (credential && (await accountLogins?.resume(credential)))
+    const session = await authenticatePlayer(token(req), false)
     if (!session) {
       res.status(401).json({ code: 'INVALID_SESSION' })
       return
@@ -463,50 +481,52 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     const credential = token(req),
       session = sessions.authenticate(credential)
     const forgetBrowser = browserRequest(req) && req.body?.forgetBrowser === true
-    if (credential && (await accountLogins?.revoke(credential, forgetBrowser ? readBrowserCookie(req) : undefined)))
-      setBrowserCookie(res, '', 0)
-    if (!session) {
+    const result = credential
+      ? await accountLogins?.revoke(credential, forgetBrowser ? readBrowserCookie(req) : undefined)
+      : undefined
+    if (result?.forgetBrowser) setBrowserCookie(res, '', 0)
+    if (!session && !result?.revoked) {
       res.status(401).json({ code: 'INVALID_SESSION' })
       return
     }
     sessions.revoke(credential)
-    await rooms.revoke(session)
+    const previous = result?.session ?? session
+    if (previous) await rooms.revoke(previous)
     res.sendStatus(204)
   })
   app.post('/api/v1/session/profile', async (req, res) => {
-    const credential = token(req)
-    const session = sessions.authenticate(credential) ?? (credential && (await accountLogins?.resume(credential)))
+    const session = await authenticatePlayer(token(req), false)
     if (!session) throw new SessionError('INVALID_SESSION', 401)
     const profile = readProfile(object(req.body).profile)
     const release = rooms.beginProfileChange(session)
     try {
+      let revision: number | undefined
       if (session.principal.kind === 'account') {
         if (!accountLogins) throw new SessionError('ACCOUNT_AUTH_UNAVAILABLE', 503)
-        await accountLogins.replaceProfile(session.token, profile)
+        revision = await accountLogins.replaceProfile(session.token, profile)
       }
-      res.json(sessions.replaceProfile(session.token, profile))
+      res.json(sessions.replaceProfile(session.token, profile, revision))
     } finally {
       release()
     }
   })
   if (options.accounts) {
     const accounts = options.accounts
-    const source = (req: Request) => req.socket.remoteAddress ?? 'unknown'
-    const accountSession = (req: Request) => {
-      const session = sessions.authenticate(token(req))
+    const accountSession = async (req: Request) => {
+      const session = await authenticatePlayer(token(req))
       if (!session) throw new SessionError('INVALID_SESSION', 401)
       if (session.principal.kind !== 'account') throw new SessionError('ACCOUNT_REQUIRED', 403)
       return session as typeof session & { principal: { kind: 'account'; accountId: string } }
     }
     if (accounts.directory instanceof SQLAccountDirectory)
-      mountExpeditionSaves(app, accounts.directory, req => {
+      mountExpeditionSaves(app, accounts.directory, async req => {
         if (stopped) throw new SessionError('SERVER_STOPPED', 503)
-        return accountSession(req).principal.accountId
+        return (await accountSession(req)).principal.accountId
       })
-    const intent = (req: Request, value: unknown): AuthIntent => {
+    const intent = async (req: Request, value: unknown): Promise<AuthIntent> => {
       if (value === 'login') return { kind: 'login' }
       if (value === 'link') {
-        const current = accountSession(req)
+        const current = await accountSession(req)
         return { kind: 'link', accountId: current.principal.accountId, sessionId: current.sessionId }
       }
       throw new SessionError('INVALID_AUTH_INTENT', 400)
@@ -533,7 +553,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     const complete = async (req: Request, res: Response, identity: VerifiedIdentity, authIntent: AuthIntent) => {
       if (stopped) throw new SessionError('SERVER_STOPPED', 503)
       if (authIntent.kind === 'link') {
-        const current = accountSession(req)
+        const current = await accountSession(req)
         if (current.principal.accountId !== authIntent.accountId || current.sessionId !== authIntent.sessionId)
           throw new SessionError('AUTH_PROOF_MISMATCH', 401)
         await accountStore(() => accounts.directory.link(authIntent.accountId, identity))
@@ -569,47 +589,18 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       }
       res.status(201).json({ session: issued })
     }
-    // The proof endpoints share the same bounded in-process admission budget as guest sessions.
-    const limited =
-      (handler: (req: Request, res: Response) => Promise<void>) =>
-      async (req: Request, res: Response, next: NextFunction) => {
-        const address = source(req)
-        const now = Date.now()
-        let admission = admissions.get(address)
-        if (!admission || admission.until <= now) {
-          admission = { count: 0, until: now + 60_000 }
-          if (admissions.size >= 1024) admissions.delete(admissions.keys().next().value!)
-          admissions.set(address, admission)
-        }
-        if (++admission.count > 60 || pendingAdmissions >= 32) {
-          res.status(429).json({ code: 'RATE_LIMITED' })
-          return
-        }
-        if (stopped) {
-          res.status(503).json({ code: 'SERVER_STOPPED' })
-          return
-        }
-        pendingAdmissions++
-        try {
-          await handler(req, res)
-        } catch (error) {
-          next(error)
-        } finally {
-          pendingAdmissions--
-        }
-      }
     if (accountLogins && browserLoginOrigin) {
       const recoverBrowserSeat = limited(async (req, res) => {
         const session = await accountLogins.restoreBrowser(readBrowserCookie(req)!)
         res.json({ session: session ?? null })
       })
-      app.post('/api/v1/auth/browser-session', async (req, res, next) => {
+      app.post('/api/v1/auth/browser-session', async (req, res) => {
         if (!browserRequest(req) || !req.is('application/json')) throw new SessionError('INVALID_AUTH_ORIGIN', 403)
         if (stopped) throw new SessionError('SERVER_STOPPED', 503)
         const browser = readBrowserCookie(req)
         const credential = token(req)
         if (credential) {
-          const session = sessions.authenticate(credential) ?? (await accountLogins.resume(credential))
+          const session = await authenticatePlayer(credential, false)
           if (session?.principal.kind === 'guest' && rooms.isSessionInUse(session)) {
             res.json({ session: null })
             return
@@ -623,7 +614,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
             return
           }
         }
-        if (browser) return recoverBrowserSeat(req, res, next)
+        if (browser) return recoverBrowserSeat(req, res)
         res.json({ session: null })
       })
     }
@@ -631,7 +622,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       '/api/v1/auth/email/challenges',
       limited(async (req, res) => {
         const input = object(req.body)
-        const authIntent = intent(req, input.intent)
+        const authIntent = await intent(req, input.intent)
         if (typeof input.email !== 'string') throw new SessionError('INVALID_EMAIL', 400)
         const challenge = await providerCall(() =>
           accounts.email.begin({ email: input.email as string, source: source(req), intent: authIntent }),
@@ -643,7 +634,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       '/api/v1/auth/email/complete',
       limited(async (req, res) => {
         const input = object(req.body)
-        const authIntent = intent(req, input.intent)
+        const authIntent = await intent(req, input.intent)
         if (authIntent.kind === 'login') readProfile(input.profile)
         if (typeof input.challengeId !== 'string' || typeof input.code !== 'string')
           throw new SessionError('INVALID_REQUEST', 400)
@@ -659,7 +650,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     app.post(
       '/api/v1/auth/github/authorizations',
       limited(async (req, res) => {
-        const authIntent = intent(req, object(req.body).intent)
+        const authIntent = await intent(req, object(req.body).intent)
         // A browser never supplies a callback URI. Its allowed Origin maps to
         // that web application's fixed /account callback.
         const requestOrigin = req.get('origin')
@@ -673,7 +664,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       '/api/v1/auth/github/complete',
       limited(async (req, res) => {
         const input = object(req.body)
-        const authIntent = intent(req, input.intent)
+        const authIntent = await intent(req, input.intent)
         if (authIntent.kind === 'login') readProfile(input.profile)
         if (
           typeof input.state !== 'string' ||
@@ -695,12 +686,12 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       }),
     )
     app.get('/api/v1/account/identities', async (req, res) => {
-      const current = accountSession(req)
+      const current = await accountSession(req)
       const identities = await accountStore(() => accounts.directory.list(current.principal.accountId))
       res.json({ identities })
     })
     app.delete('/api/v1/account/identities', async (req, res) => {
-      const current = accountSession(req)
+      const current = await accountSession(req)
       const input = object(req.body)
       await accountStore(() =>
         accounts.directory.unlink(current.principal.accountId, {
@@ -712,7 +703,7 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
       res.sendStatus(204)
     })
     app.delete('/api/v1/account', async (req, res) => {
-      const current = accountSession(req)
+      const current = await accountSession(req)
       const accountId = current.principal.accountId
       const revokeLiveAccount = async () => {
         const revoked = sessions.blockAccount(accountId)
@@ -794,8 +785,25 @@ export function createSingleProcessApp(options: SingleProcessAppOptions = {}): S
     }
     res.status(500).json({ code: 'INTERNAL_ERROR' })
   })
-  io.use((socket, next) => {
-    const session = !stopped && sessions.authenticate(socket.handshake.auth.token)
+  io.use(async (socket, next) => {
+    const credential = socket.handshake.auth.token
+    let session = !stopped && sessions.authenticate(credential)
+    if (
+      !session &&
+      !stopped &&
+      typeof credential === 'string' &&
+      pendingAdmissions < 32 &&
+      sessions.hasEvictedSessions
+    ) {
+      pendingAdmissions++
+      try {
+        session = await accountLogins?.resume(credential, true)
+      } catch {
+        // Fail closed. Existing clients recover by confirming the session over HTTP.
+      } finally {
+        pendingAdmissions--
+      }
+    }
     if (!session) {
       const error = new Error('INVALID_SESSION') as Error & { data: { code: string } }
       error.data = { code: 'INVALID_SESSION' }

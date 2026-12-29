@@ -1,7 +1,7 @@
 <template>
   <div class="local-battle-reports seer-ui seer-controls seer-window">
     <h1 class="seer-title">本地战报</h1>
-    <div class="archive-tools">
+    <div v-if="localReportRead.status === 'ready'" class="archive-tools">
       <div class="capacity">
         <label for="report-count">
           已保存 <strong>{{ statistics.total }} / {{ statistics.maxAllowed }}</strong> ·
@@ -16,11 +16,11 @@
         <small v-if="statistics.newestDate">最近保存　{{ formatDate(statistics.newestDate) }}</small>
       </div>
       <div class="archive-actions">
-        <el-upload :show-file-list="false" :before-upload="handleImportReport" accept=".json">
-          <button class="seer-btn seer-btn--reflect">
-            <el-icon><Upload /></el-icon>导入战报
-          </button>
-        </el-upload>
+        <input ref="reportFile" type="file" hidden accept=".json" @change="handleImportReport" />
+        <button class="seer-btn seer-btn--reflect" @click="reportFile?.click()">
+          <el-icon><Upload /></el-icon>导入战报
+        </button>
+
         <el-button type="danger" plain :icon="Delete" @click="handleClearAll" :disabled="!localBattleReports.length">
           清空所有
         </el-button>
@@ -29,7 +29,15 @@
 
     <!-- 战报列表 -->
     <div class="reports-section">
-      <div v-if="localBattleReports.length === 0" class="empty-state">
+      <div v-if="localReportRead.status !== 'ready'" role="alert" class="flex flex-wrap items-center gap-3">
+        <span>{{ localReportRead.status === 'corrupt' ? '本地战报已损坏' : '无法读取本地战报' }}</span>
+        <el-button @click="battleReportStore.loadLocalBattleReports()">重试读取</el-button>
+        <template v-if="localReportRead.status === 'corrupt'">
+          <el-button type="primary" :icon="Download" @click="battleReportStore.exportRawReports()">导出原文</el-button>
+          <el-button type="danger" :icon="Delete" @click="handleClearAll">清空所有</el-button>
+        </template>
+      </div>
+      <div v-else-if="localBattleReports.length === 0" class="empty-state">
         <el-icon><Document /></el-icon>
         <h3 class="seer-section-label">暂无本地战报</h3>
         <p>可在战报详情中保存，或从本机导入 JSON 战报。</p>
@@ -110,7 +118,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useBattleReportStore } from '@/stores/battleReport'
 import { storeToRefs } from 'pinia'
@@ -120,10 +128,8 @@ import type { LocalBattleReport } from '@/utils/localBattleReport'
 
 const router = useRouter()
 const battleReportStore = useBattleReportStore()
-const { localBattleReports } = storeToRefs(battleReportStore)
-
-// 统计信息
-const statistics = computed(() => battleReportStore.getLocalBattleReportStatistics())
+const { localBattleReports, localReportRead, statistics } = storeToRefs(battleReportStore)
+const reportFile = ref<HTMLInputElement>()
 
 // 格式化日期
 const formatDate = (dateString: string) => {
@@ -187,13 +193,16 @@ const handleDeleteReport = async (reportId: string, reportName: string) => {
 }
 
 // 导入战报
-const handleImportReport = async (file: File) => {
-  await battleReportStore.importLocalBattleReport(file)
-  return false // 阻止自动上传
+const handleImportReport = async (event: Event) => {
+  const input = event.currentTarget as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) await battleReportStore.importLocalBattleReport(file)
 }
 
 // 清空所有战报
 const handleClearAll = async () => {
+  const raw = localReportRead.value.status === 'corrupt' ? localReportRead.value.raw : undefined
   try {
     await ElMessageBox.confirm(`确定要清空所有本地战报吗？此操作不可撤销。`, '清空所有战报', {
       confirmButtonText: '清空',
@@ -201,7 +210,7 @@ const handleClearAll = async () => {
       type: 'warning',
     })
 
-    battleReportStore.clearAllLocalBattleReports()
+    battleReportStore.clearAllLocalBattleReports(raw)
   } catch {
     // 用户取消
   }

@@ -46,6 +46,8 @@ export interface PetMessage {
   speciesID: speciesId
   /** Equipment owner when a visible pet is wearing a skin in a different form. */
   originalSpeciesID?: speciesId
+  elements?: readonly string[]
+  fusion?: { members: [petId, petId] }
   skinId?: string
   element: Element
   level: number
@@ -86,8 +88,10 @@ export interface PlayerMessage {
   rage: number
   maxRage: number
   activePet: petId
-  /** Engine doubles only, front first. */
+  /** Living doubles fighters, front first. */
   activePets?: { id: petId; rage: number; maxRage: number }[]
+  /** Occupied positions for display when a defeated fighter is still on the field. */
+  fieldPets?: PlayerMessage['activePets']
   team?: PetMessage[]
   teamAlives: number
   modifierState?: EntityModifierState // 修改器状态信息
@@ -253,6 +257,9 @@ export interface BattleMessageData {
     reason: 'all_pet_fainted' | 'surrender' | 'total_time_timeout' | 'direct_win'
   }
   [BattleMessageType.PetSwitch]: {
+    separated?: boolean
+    /** Empty slot. fromPet identifies the side and remains deployed. */
+    filling?: boolean
     player: playerId
     fromPet: petId
     toPet: petId

@@ -1,3 +1,4 @@
+import { dualElementsSchema } from './typeChart'
 import { z } from 'zod'
 import { DEFAULT_TIMER_CONFIG } from './timer'
 import { resolveTeamSelectionConfig } from './teamSelection'
@@ -146,6 +147,7 @@ const randomBattlePool = z
         group: reference.optional(),
         leadOnly: z.boolean().optional(),
         element: reference.optional(),
+        elements: dualElementsSchema.optional(),
         weaknesses: uniqueList(reference).optional(),
         resistances: uniqueList(reference).optional(),
         presets: z
@@ -187,6 +189,7 @@ export const EnvironmentRulesSchema = z
         multiplicativeDamageBonuses: z.boolean().optional(),
         selfStatusUsesOpponentEvasion: z.boolean().optional(),
         baseEvasion: z.number().min(0).max(100).optional(),
+        dualElements: z.boolean().optional(),
         combineMultihitPower: z.boolean().optional(),
         simultaneousSwitchSkills: z.boolean().optional(),
         timer: z
@@ -285,6 +288,7 @@ export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, '
     multiplicativeDamageBonuses,
     selfStatusUsesOpponentEvasion,
     baseEvasion,
+    dualElements,
     combineMultihitPower,
   } = rules?.mechanics ?? {}
   return {
@@ -292,6 +296,7 @@ export function resolveEnvironmentBattleOptions(rules?: Pick<EnvironmentRules, '
     ...(multiplicativeDamageBonuses !== undefined && { multiplicativeDamageBonuses }),
     ...(selfStatusUsesOpponentEvasion !== undefined && { selfStatusUsesOpponentEvasion }),
     ...(baseEvasion !== undefined && { baseEvasion }),
+    ...(dualElements !== undefined && { dualElements }),
     ...(combineMultihitPower !== undefined && { combineMultihitPower }),
     ...(format !== 'doubles' && rules?.mechanics?.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
     ...(timer && { timerConfig: { ...DEFAULT_TIMER_CONFIG, ...timer } }),

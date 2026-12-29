@@ -1,7 +1,7 @@
 import type { ContentIndex, EffectContext, Pet } from '@arcadia-eternity/battle/engine'
 import type { EffectTrigger } from '@arcadia-eternity/const'
 import type { Move } from './gems'
-import type { Reward } from '../../../packages/expedition/src/rewards/catalog'
+import type { Benefits, Reward } from '../../../packages/expedition/src/rewards/catalog'
 import type { Member, Run } from '../../../packages/expedition/src/run/state'
 
 export interface PartnerGem {
@@ -12,7 +12,7 @@ export interface PartnerGem {
   describe: (stacks: number, skills: readonly Move[]) => string
   preview?: (member: Member, index: ContentIndex, stacks: number) => string
   accepts: (skills: readonly Move[]) => boolean
-  available?: (member: Member, index: ContentIndex, run: Run) => boolean
+  available?: (member: Member, index: ContentIndex, benefits?: Benefits) => boolean
   unique?: boolean
   mustKeepAttack?: true
   exclusive?: string
@@ -63,13 +63,13 @@ export function definePartnerGems(input: readonly PartnerGem[]) {
       0,
     )
   }
-  function rewards(index: ContentIndex): Reward[] {
+  function rewards(index: ContentIndex, benefits?: (run: Run) => Benefits): Reward[] {
     const moves = (member: Member) => member.skills.map(key => index.getSkill(key))
     function canEquip(gem: PartnerGem, m: Member, run: Run) {
       if (gem.unique && m.partnerGems?.[gem.id]) return false
       if (gem.exclusive && resolve(m.partnerGems).some(row => row.gem.exclusive === gem.exclusive)) return false
       if (gem.excludesSkills?.some(k => m.gems[k]?.length)) return false
-      return gem.accepts(moves(m)) && (!gem.available || gem.available(m, index, run))
+      return gem.accepts(moves(m)) && (!gem.available || gem.available(m, index, benefits?.(run)))
     }
     return [...registry.values()].map(gem => ({
       id: 'partner.' + gem.id,

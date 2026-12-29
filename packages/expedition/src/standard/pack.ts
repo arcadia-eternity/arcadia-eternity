@@ -1,3 +1,4 @@
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { standardRoster } from './roster'
 import { readEggPools } from './eggPools'
 import { readDepartureCosts } from './departureCosts'
@@ -50,7 +51,7 @@ export interface StandardSources {
   departureCosts: string
   eggPools: string
   baseGroups: unknown
-  purgatoryGroups: unknown
+  communityGroups: unknown
   speciesName: (id: string) => string
   markName?: (id: string) => string
   natures: readonly string[]
@@ -77,7 +78,7 @@ export function standardPack(source: StandardSources) {
       standardRoster,
       index,
       source.baseGroups,
-      source.purgatoryGroups,
+      source.communityGroups,
     )
     function species(n: number) {
       const key = byNumber.get(n)
@@ -113,7 +114,7 @@ export function standardPack(source: StandardSources) {
       ],
     ])
     const eggs = readEggPools(source.eggPools)
-    const recruitFirst = new Set([90, 234].map(family))
+    const recruitFirst = new Set([90, 234, 440, 448, 451].map(family))
     const costs = readDepartureCosts(source.departureCosts)
     const families: Family[] = groups.map(({ id, species }) => {
       const [starter] = species
@@ -162,6 +163,7 @@ export function standardPack(source: StandardSources) {
       })),
     }
     return {
+      fusions: standardFusions,
       experienceYields: new Map(
         [...byNumber].flatMap(([num, key]) => {
           const entry = originalExperience[num]

@@ -4,12 +4,14 @@ import { ElForm, ElFormItem, ElSelect, ElOption, ElButton, ElInput, ElCheckbox }
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { dismissedExportRecords } from './exportRecords'
 import InstallProgress from '../content/InstallProgress.vue'
+import ArchiveDownloadPage from './ArchiveDownloadPage.vue'
 import type { ManagedEnvironmentInstallation, ManagementOperation } from '@/types/management'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 
 const props = defineProps<{
   checkArchives?: (probe: EnvironmentImportProbe) => Promise<string[]>
   allowDownload?: boolean
+  externalDownloadPage?: string
   mode?: 'all' | 'import' | 'results'
   dialog?: boolean
   installations: ManagedEnvironmentInstallation[]
@@ -294,6 +296,7 @@ function exportEnvironment() {
   if (!props.busy && props.canExport && version) emit('export', version)
 }
 function download(operation: ManagementOperation) {
+  if (props.externalDownloadPage) return
   const info = downloadInfo(operation)
   if (!props.busy && props.canExport && info && info.expiresAt > Date.now()) emit('download', operation)
 }
@@ -445,7 +448,12 @@ defineExpose({
             {{ formatBytes(downloadInfo(operation)!.bytes) }} · 有效至
             {{ new Date(downloadInfo(operation)!.expiresAt).toLocaleString() }}
           </p>
+          <ArchiveDownloadPage
+            v-if="canExport && externalDownloadPage && downloadInfo(operation)!.expiresAt > now"
+            :url="externalDownloadPage"
+          />
           <ElButton
+            v-else
             :disabled="busy || !canExport || downloadInfo(operation)!.expiresAt <= now"
             @click="download(operation)"
             native-type="button"

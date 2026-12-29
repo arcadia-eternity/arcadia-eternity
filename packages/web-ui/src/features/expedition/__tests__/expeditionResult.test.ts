@@ -1,8 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
-import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
+import { journeyKey, newProfile, type ExpeditionContent, type Journey, type Member } from '@arcadia-eternity/expedition'
 import ExpeditionResult from '../ExpeditionResult.vue'
 import ArchiveRunSheet from '../ArchiveRunSheet.vue'
+import ArchiveRecords from '../ArchiveRecords.vue'
+import { streak } from '../statistics'
 
 describe('expedition result', () => {
   it.each([
@@ -10,8 +12,14 @@ describe('expedition result', () => {
     ['failed', '远征结束'],
   ] as const)('opens the archived run when %s', async (kind, title) => {
     const current = {
-      run: { serial: 4, story: 'test', wins: 3, peacefulStops: 1, phase: { kind } },
-      profile: { history: [{ serial: 9 }, { serial: 4 }] },
+      run: { serial: 4, seed: 'second', story: 'test', wins: 3, peacefulStops: 1, phase: { kind } },
+      profile: {
+        history: [
+          { serial: 9, seed: 'second' },
+          { serial: 4, seed: 'first' },
+          { serial: 4, seed: 'second' },
+        ],
+      },
     } as unknown as Journey
     const content = { world: { story: () => ({ title: '测试路线' }) } } as unknown as ExpeditionContent
     const prototype = HTMLDialogElement.prototype
@@ -31,7 +39,7 @@ describe('expedition result', () => {
       expect(dialog.element.open).toBe(true)
       expect(dialog.attributes('aria-label')).toBe(title)
       expect(dialog.text()).toContain('2 胜')
-      expect(wrapper.getComponent(ArchiveRunSheet).props('record')).toEqual({ serial: 4 })
+      expect(wrapper.getComponent(ArchiveRunSheet).props('record')).toEqual({ serial: 4, seed: 'second' })
       await wrapper.setProps({ busy: true })
       expect(wrapper.get('button').attributes()).toHaveProperty('disabled')
       await wrapper.setProps({ busy: false })
@@ -41,6 +49,39 @@ describe('expedition result', () => {
       wrapper.unmount()
       if (original) Object.defineProperty(prototype, 'showModal', original)
       else Reflect.deleteProperty(prototype, 'showModal')
+    }
+  })
+
+  it('selects either branch in the archive and never counts equal attempt numbers as consecutive', async () => {
+    const profile = newProfile('branches')
+    const content = { world: { story: () => ({ title: '测试路线' }) } } as unknown as ExpeditionContent
+    const record = (seed: string, serial: number) => ({
+      seed,
+      serial,
+      cleared: true,
+      wins: 60,
+      story: 'test',
+      team: [{ hp: 1 } as Member],
+      path: [],
+      starters: [],
+      relics: {},
+    })
+    profile.history = [record('third', 2), record('second-a', 1), record('second-b', 1), record('first', 0)]
+    expect(streak(profile.history)).toBe(2)
+    const wrapper = mount(ArchiveRecords, {
+      props: { profile, content, initial: journeyKey(profile.history[2]) },
+      global: { stubs: { ArchiveRunSheet: true } },
+    })
+    try {
+      const chosen = () => wrapper.getComponent(ArchiveRunSheet).props('record').seed
+      expect(chosen()).toBe('second-b')
+      await wrapper.findAll('button')[1].trigger('click')
+      expect(chosen()).toBe('second-a')
+      expect(wrapper.findAll('[aria-pressed="true"]')).toHaveLength(1)
+      await wrapper.findAll('button')[2].trigger('click')
+      expect(chosen()).toBe('second-b')
+    } finally {
+      wrapper.unmount()
     }
   })
 })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import SeerSelect from '@/components/SeerSelect.vue'
 import SeerDigits from '@/components/SeerDigits.vue'
+import { effectiveElements } from '@arcadia-eternity/const'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
 import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
@@ -9,7 +10,8 @@ import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
-import { skillName, stats } from './labels'
+import { candySources, skillName, stats } from './labels'
+import ExpeditionTraits from './ExpeditionTraits.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
@@ -31,7 +33,11 @@ function cost(key: string) {
 }
 const prices = computed(() => [...new Set(guide.value.map(g => cost(g.family)))].sort((a, b) => a - b))
 const elements = computed(() => [
-  ...new Set(guide.value.flatMap(g => g.forms.map(id => props.content.index.getSpecies(id).element))),
+  ...new Set(
+    guide.value.flatMap(g =>
+      g.forms.flatMap(id => effectiveElements(props.content.index.getSpecies(id), data.rules?.mechanics?.dualElements)),
+    ),
+  ),
 ])
 const matches = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -48,7 +54,7 @@ const matches = computed(() => {
     const id = g.forms.find(k => {
       const candidate = props.content.index.getSpecies(k)
       return (
-        (!element.value || candidate.element === element.value) &&
+        (!element.value || effectiveElements(candidate, data.rules?.mechanics?.dualElements).includes(element.value)) &&
         (world.name(k).toLowerCase().includes(term) || String(candidate.num).includes(term))
       )
     })
@@ -92,6 +98,17 @@ const hiddenMoves = computed(() =>
   ),
 )
 const family = computed(() => props.content.family(chosen.value))
+const growth = new Map(world.spec.growth.map(edge => [edge.to, edge.level]))
+const stages = computed(() =>
+  active.value.forms.map(id => {
+    const chip = props.content.rewards.findItem('chip.' + id)?.chip
+    return { id, level: chip?.level ?? growth.get(id), chip }
+  }),
+)
+const restoreChip = computed(() => {
+  const chip = stages.value[0].chip
+  return chip?.from.includes(form.value) ? chip : undefined
+})
 const nextDiscount = computed(() => family.value.discounts[entry.value?.discounts ?? 0])
 const learned = computed(() =>
   species.value.learnable_skills.filter(move => !move.hidden).sort((a, b) => a.level - b.level),
@@ -249,7 +266,14 @@ onBeforeUnmount(() => observer?.disconnect())
               <small class="book-number"
                 ><SeerDigits tone="cyan" :value="String(species.num).padStart(4, '0')"
               /></small>
-              <span><ElementIcon :element="species.element" aria-hidden="true" />{{ world.name(form) }}</span>
+              <span
+                ><ElementIcon
+                  v-for="kind in effectiveElements(species, data.rules?.mechanics?.dualElements)"
+                  :key="kind"
+                  :element="kind"
+                  aria-hidden="true"
+                />{{ world.name(form) }}</span
+              >
             </h2>
             <div class="book-stage seer-pedestal">
               <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
@@ -292,24 +316,37 @@ onBeforeUnmount(() => observer?.disconnect())
             <p v-if="entry?.origin"><strong>首次获得</strong> {{ entry.origin }}</p>
           </div>
         </div>
-        <div v-if="active.forms.length > 1" class="book-forms" role="group" aria-label="家族形态">
+        <div
+          v-if="stages.length > 1"
+          class="book-forms book-stages"
+          :class="{ branched: content.branchForms(chosen) }"
+          role="group"
+          aria-label="家族形态"
+        >
           <button
             class="seer-geo"
             :class="{ 'seer-geo--gold': form === id }"
-            v-for="id in active.forms"
+            v-for="{ id, level, chip } in stages"
             :key="id"
             :aria-pressed="form === id"
+            :aria-label="world.name(id)"
             @click="form = id"
           >
             {{ world.name(id) }}
+            <small v-if="id === family.starter">初始形态</small>
+            <small v-else-if="level">Lv.{{ level }} {{ chip ? chip.stone + '之芯' : '自动进化' }}</small>
           </button>
         </div>
+        <p v-if="restoreChip">
+          Lv.{{ restoreChip.level }} 使用{{ restoreChip.stone }}之芯可恢复为{{ world.name(family.starter) }}
+        </p>
         <p>
           出发费用 <strong>{{ cost(chosen) }} 费</strong
           ><span v-if="entry?.discounts">（原价 {{ family.cost }} 费）</span>
           <span v-if="nextDiscount"> · {{ nextDiscount.price }} 糖果可降至 {{ nextDiscount.cost }} 费</span>
         </p>
-        <section v-if="active.gate">
+        <p>{{ candySources }}</p>
+        <section v-if="active.gate && !entry">
           <h3 class="seer-section-title">
             终章招募 <strong>{{ active.gate.owned }} / {{ active.gate.total }}</strong>
           </h3>
@@ -338,6 +375,7 @@ onBeforeUnmount(() => observer?.disconnect())
             {{ note.source }}
           </p>
         </template>
+        <ExpeditionTraits :abilities="species.ability" :emblems="species.emblem" />
         <h3 class="seer-section-title">升级技能</h3>
         <p v-if="!learned.length">暂无升级技能</p>
         <div class="book-moves">
@@ -360,6 +398,7 @@ onBeforeUnmount(() => observer?.disconnect())
               </button>
               <small v-if="move.forms">{{ move.forms.map(world.name).join('、') }}专属</small
               ><small v-if="move.unlocked">已解锁</small>
+              <p v-if="move.candyPrice && !move.unlocked">组建队伍时可用 {{ move.candyPrice }} 颗糖果解锁</p>
               <p v-if="move.hint">{{ move.hint }}</p>
               <p v-for="condition in move.conditions" :key="condition">{{ condition }}</p>
             </div>

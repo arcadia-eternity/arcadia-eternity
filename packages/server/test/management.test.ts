@@ -905,6 +905,7 @@ describe('workshop installs through management', () => {
       releaseUpdate: 'preview',
     })
     expect(preview.status, JSON.stringify(preview.error)).toBe('succeeded')
+    expect(preview).toMatchObject({ committed: false })
     expect(preview.result).toMatchObject({ token: expect.any(String), changes: expect.any(Array) })
     expect((await env.request(path)).body.environments).toContainEqual(
       expect.objectContaining({ environmentPackage: expect.objectContaining({ version: '1.0.0' }) }),
@@ -917,6 +918,7 @@ describe('workshop installs through management', () => {
       releaseUpdate: { token: (preview.result as { token: string }).token },
     })
     expect(updated.status, JSON.stringify(updated.error)).toBe('succeeded')
+    expect(updated).toMatchObject({ committed: true })
     expect((await env.request(path)).body.environments).toContainEqual(
       expect.objectContaining({
         document: draft.document,

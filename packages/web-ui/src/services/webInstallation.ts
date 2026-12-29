@@ -1,4 +1,5 @@
-import { archiveName, packAssetPath } from './installationPaths'
+import { archiveName, packAssetPath, releaseName } from './installationPaths'
+import { installationCheckpoint } from './installationTasks'
 import semver from 'semver'
 import { automaticInstallation, type ReportProgress } from '@/features/content/installProgress'
 import type { WorkshopInstallTarget } from '@arcadia-eternity/pack-loader/workshop'
@@ -25,7 +26,7 @@ import {
   validatePrebuiltEffectModule,
 } from '@arcadia-eternity/pack-loader/browser-install'
 import {
-  buildDisplayCatalog,
+  buildDisplayCatalogInBatches,
   buildDisplayLocales,
   gameplayRevision,
   mapPresentationResources,
@@ -44,18 +45,21 @@ import type { EffectMarkRelations } from './skillMarkRelationService'
 
 export const usesWebInstallation = import.meta.env.VITE_WEB_INSTALLATION === '1'
 const baseName = '@arcadia-eternity/data-pack-base'
-const releaseUrl = () => new URL(import.meta.env.BASE_URL + 'official-content/release.json', location.href)
+// All builds share the same installation, history and asset keys in IndexedDB.
+const releaseUrl = () => new URL(import.meta.env.BASE_URL + 'official-content/' + releaseName(), location.href)
 async function install(report: ReportProgress) {
   const url = releaseUrl()
   const cachedRecords = Promise.allSettled([readArchiveRecord<Installed>(url.href), historyVersions(url.href)])
   let shipped: Release | undefined
   let failure: unknown
   try {
-    const bytes = await readResourceBytes(url.href, {
+    const digest = import.meta.env.VITE_WEB_RELEASE_SHA256
+    const bytes = await readResourceBytes(new URL(releaseName(digest), url).href, {
       maxBytes: 128 * 1024,
       bundledEnvironment: true,
       cache: 'no-cache',
     })
+    if (digest && sha256Hex(bytes) !== digest) throw Error('网页内容发行清单校验失败')
     const manifest: Release = JSON.parse(new TextDecoder().decode(bytes))
     if (!semver.valid(manifest.version)) throw Error('网页内容发行清单无效')
     shipped = manifest
@@ -100,6 +104,8 @@ async function install(report: ReportProgress) {
             return undefined
           })
           if (saved && JSON.stringify(saved.release) !== JSON.stringify(result.release)) {
+            // A second tab may have installed a different build of the same version.
+            if (release === shipped && saved.release.version === release.version) return result
             const stored = await prepare(saved.release, saved)
             stored.shipped = result.shipped
             return stored
@@ -115,6 +121,8 @@ async function install(report: ReportProgress) {
 }
 
 async function prepare(release: Release, previous?: Installed, report?: ReportProgress) {
+  // The shared base installation outlives individual route requests.
+  const checkpoint = installationCheckpoint()
   if (release.schemaVersion !== 1 || !/^[a-f0-9]{64}$/.test(release.sha256)) throw Error('网页内容发行清单无效')
   report?.({
     stage: previous?.release.sha256 === release.sha256 ? 'verifying' : 'acquiring',
@@ -139,6 +147,7 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
   report?.({ stage: 'verifying', name: '基础包 ' + release.version })
   if (!valid && sha256Hex(archive) !== release.sha256) throw Error('基础包归档校验失败')
   const files = await unpackPackageArchive(archive)
+  await checkpoint()
   function json(path: string) {
     const bytes = files.get(path)
     if (!bytes) throw Error('基础包缺少文件：' + path)
@@ -193,7 +202,9 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     {},
     async () => artifact,
     async (_pkg, _hash, path) => files.get(path)!,
+    checkpoint,
   )
+  await checkpoint()
   const presentation = PresentationManifestSchema.parse(json(arcadia.presentation))
   const assets = new Map<string, Uint8Array>()
   for (const resource of presentation.resources) {
@@ -205,7 +216,10 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     }
   }
   const presentations = [{ namespace: '', manifest: presentation }]
-  const display = buildDisplayCatalog(assembled.data, [], presentations, { includeRuleDetails: true })
+  await checkpoint()
+  const display = await buildDisplayCatalogInBatches(checkpoint, assembled.data, [], presentations, {
+    includeRuleDetails: true,
+  })
   const resources = presentation.resources.map(row =>
     row.kind === 'file'
       ? { ...row, source: packAssetPath(row.sha256, import.meta.env.MODE === 'expedition-toy') }
@@ -227,6 +241,7 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     effectMarkRelations: authoring.effectMarkRelations ?? {},
   }
   const hostPackage = { ...entry, presentation, ...(displayName && { displayName }) }
+  await checkpoint()
   const presentationRevision = await installationPresentationDigest([hostPackage])
   const runtimeIdentity = {
     kind: 'native-v4' as const,
@@ -249,7 +264,9 @@ async function prepare(release: Release, previous?: Installed, report?: ReportPr
     runtimeIdentity,
     runtimeRevision: assembled.sandbox.revision,
   }
+  await checkpoint()
   validateEnvironmentContent(content, { includeRuleDetails: true })
+  await checkpoint()
   const pack = json(pkg.arcadiaEternityPack)
   const prefix = pkg.arcadiaEternityPack.replace(/[^/]+$/, '') + pack.paths.localesDir + '/'
   const locales = Object.fromEntries(

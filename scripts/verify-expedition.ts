@@ -1,7 +1,9 @@
+import { fullKnightParty, knightChallenge, tunnelChallenge } from './verify-expedition-knights.ts'
 import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
-import { beginRecall } from '../packages/expedition/src/standard/memory'
+import { beginRecall, getRecallChoices } from '../packages/expedition/src/standard/memory'
 import { fullParty, compareFullParties } from './verify-expedition-experience.ts'
+import { memberMaxHp } from '../packages/expedition/src/run/member'
 import { due } from '../packages/expedition/src/world/contracts'
 import { verifyGrowth } from './verify-expedition-growth.ts'
 import { verifyInvasion } from '../packages/expedition/test/invasion.ts'
@@ -9,12 +11,12 @@ import { verifyPhantom } from './verify-expedition-phantom.ts'
 import { verifyTrialRoutes } from './verify-expedition-trials.ts'
 import { verifyInvitations } from './verify-expedition-invitations.ts'
 import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
-import { verifyGuardians } from './verify-expedition-guardians.ts'
+import { verifyBarrier, verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
-import { expeditionRelease, readPurgatoryGroups, withExpeditionProject } from './expedition-release.ts'
+import { expeditionRelease, readCommunityGroups, withExpeditionProject } from './expedition-release.ts'
 import recipe from '../packages/expedition/standard-packages.ts'
 import { resolve } from 'node:path'
 import { prepareNpmProject, emptyNpmContentHost } from '@arcadia-eternity/pack-loader/node'
@@ -93,40 +95,86 @@ assert(positionals.length <= 1)
 const owner = { platform: 'lamp', account: 'verification' } as const
 function roundTrip(content: ExpeditionContent, c: Journey) {
   const save = checkpointFor(content, owner, c.run.wins, c)
-  return journey(restore(content, owner, JSON.parse(JSON.stringify(save))).campaign)
+  return journey(restore(content, owner, JSON.parse(JSON.stringify(save)), 'audit').campaign)
 }
 
 // This exercises legal player inputs against the native opponent. It measures reachability only.
-async function fight(host: SandboxContent, content: ExpeditionContent, c: Journey) {
+async function fight(
+  host: SandboxContent,
+  content: ExpeditionContent,
+  c: Journey,
+  options: { onSoloTurn?: (turn: number) => void; partnerCase?: 'starter' | 'wipe' } = {},
+) {
   host.beginSession()
   try {
-    const battle = createHostBattle(host.content, journeyBattleInput(content, c))
+    const input = journeyBattleInput(content, c)
+    if (options.partnerCase === 'wipe') {
+      // Put both partners in lethal range without changing the expedition save.
+      assert(c.run.phase.kind === 'battle' && c.run.phase.encounter.ally)
+      input.options!.opening!.pets![c.run.phase.encounter.ally.id] = { hp: 1 }
+    }
+    const battle = createHostBattle(host.content, input)
     const system = new LocalBattleSystem(battle, host.content)
     const result = observeBattle(content, c.run, system)
     try {
       await system.ready()
+      if (c.run.phase.kind === 'battle' && c.run.phase.encounter.lineup && !c.run.phase.encounter.ally) {
+        assert.deepEqual(
+          battle.playerA.activePets.map(m => m.id),
+          c.run.phase.encounter.lineup.slice(0, 2),
+        )
+      }
       const objective = due(c.run)?.objective
       let inputs = 0
       for (;;) {
         const pending = await system.waitForPendingDecision()
         if (battle.status === BattleStatus.Ended) break
         assert(++inputs < 250, 'Input loop stalled')
+        const ally = battle.playerA.doubles?.ally ?? (options.onSoloTurn ? battle.playerA.team[0] : undefined)
+        if (
+          ally &&
+          !ally.isAlive &&
+          battle.playerA.team.filter(p => p.isAlive).length === 1 &&
+          battle.playerB.activePets.length > 1
+        )
+          options.onSoloTurn?.(battle.currentTurn)
         if (c.run.wins === 59) {
           const rival = battle.playerB
           const pet = rival.activePet.toMessage(rival.id, true)
           assert.equal(pet.level, 105, 'Final boss battle level')
-          const status = bossStatus(c.run, pet, battle.currentTurn, rival.currentRage)
+          const status = bossStatus(c.run, pet, battle.currentTurn)
           assert(status, 'Missing final boss')
-          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.intent)
+          console.log('Final', battle.currentTurn, pet.currentHp, rival.currentRage, status.title, status.phase)
         }
-        // A protection contract ends immediately if the designated lead falls.
+        // Keep the protected member alive for the optional contract reward.
         const retreat =
           objective?.kind === 'protect' && battle.playerA.activePet.id === objective.member
             ? pending.selections[0]?.find(action => action.type === 'switch-pet')
             : undefined
         await system.submitAction(retreat ?? chooseAction(battle.playerA, battlePolicies.offensive))
       }
-      return (await result.settle(c)).campaign
+      const settled = (await result.settle(c)).campaign
+      if (c.run.phase.kind === 'battle' && (c.run.phase.encounter.ally || c.run.phase.encounter.lineup)) {
+        const player = battle.playerA
+        if ((c.run.phase.encounter.allyRole || !c.run.phase.encounter.ally) && settled.run.visit?.result === 'won')
+          assert(battle.playerB.team.every(m => !m.isAlive))
+        if (options.partnerCase === 'starter') {
+          assert(!player.team[0].isAlive && player.team[1].isAlive, 'Expected the partner to win alone')
+        }
+        const party = player.team.filter(m => m !== player.doubles?.ally)
+        if (party.every(m => !m.isAlive)) {
+          assert.equal(settled.run.visit?.choice, 'lost')
+          assert.deepEqual(
+            settled.run.team,
+            c.run.team.map(m => {
+              if (!party.some(p => p.id === m.id)) return m
+              const reserve = c.run.team.some(r => r.hp > 0 && !party.some(p => p.id === r.id))
+              return { ...m, hp: !reserve && m.id === party[0].id ? 1 / memberMaxHp(content.index, m) : 0 }
+            }),
+          )
+        } else assert.deepEqual(settled.run.team, c.run.team)
+      }
+      return settled
     } finally {
       result.dispose()
       await system.cleanup()
@@ -218,7 +266,7 @@ function shop(content: ExpeditionContent, c: Journey) {
 function resolveRecall(content: ExpeditionContent, state: Journey): Journey {
   if (!state.run.recall) return state
   const choice = recallWindow(content, state)
-  const add = choice.choices.find(v => !v.replace.length)
+  const add = choice.choices.find(v => v.equip)
   choice.actions.execute(add ? choice.learn(add.move, null) : choice.stop())
   return resolveRecall(content, choice.actions.checkpoint.state)
 }
@@ -230,10 +278,19 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
       road.event.options.find(o => o.skill) ??
       road.event.options.find(o => o.emblem && !c.run.team.find(m => o.key.startsWith(m.id + '/'))?.emblem) ??
       road.event.options[0]
-    road.actions.execute(road.choose(choice.key))
+    // A cancelled camp mushroom reopens the same menu. Only start it if we can learn a move.
+    const skip =
+      choice.key.startsWith('recall/') &&
+      !getRecallChoices(content, c, choice.key.slice('recall/'.length)).some(v => v.equip)
+    road.actions.execute(road.choose(skip ? 'leave' : choice.key))
     const next = roundTrip(content, resolveRecall(content, road.actions.checkpoint.state))
     assert.equal(next.run.wins - c.run.wins, (next.run.peacefulStops ?? 0) - (c.run.peacefulStops ?? 0))
     if (next.run.phase.kind === 'battle') return next
+    if (next.run.phase.kind === 'recruit' && next.run.phase.gift) {
+      const offer = captureWindow(content, next)
+      offer.actions.execute(offer.recruit('keep'))
+      return outfit(content, roundTrip(content, offer.actions.checkpoint.state))
+    }
     return outfit(content, next)
   }
   const { actions } = road
@@ -263,7 +320,12 @@ function outfit(content: ExpeditionContent, c: Journey): Journey {
     const strength = (id: string) => evaluate(m, id).strength
     for (const move of learnable(content, c, m)) {
       const equip = road.equip(m.id, move)
-      if (strength(move) > 0 && actions.canExecute(equip)) actions.execute(equip)
+      if (strength(move) <= 0) continue
+      if (actions.canExecute(equip)) actions.execute(equip)
+      else {
+        const old = road.moveOptions(m, move).replace.sort((a, b) => strength(a) - strength(b))[0]
+        if (old && strength(move) > strength(old)) actions.execute(road.replaceNewMove(m.id, move, old))
+      }
     }
   }
   const lead = actions.checkpoint.state.run.team.filter(m => m.hp > 0).sort((a, b) => best(b) - best(a))[0]
@@ -290,19 +352,23 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     const phase = c.run.phase
     assert(phase.kind === 'battle')
     const e = phase.encounter
-    if (e.loaners) {
+    if (e.loaners || e.ally || e.lineup) {
       const result = roundTrip(content, await fight(host, content, c))
       assert.equal(result.run.wins, c.run.wins)
-      assert.deepEqual(result.run.team, c.run.team)
+      if (e.loaners) assert.deepEqual(result.run.team, c.run.team)
       assert.deepEqual(result.profile, c.profile)
       const road = roadWindow(content, result)
-      road.actions.execute(road.choose(result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
+      if ((e.ally || e.lineup) && result.run.visit?.choice === 'lost') {
+        assert.notEqual(road.event?.id, result.run.visit.id)
+        c = result
+        continue
+      }
+      road.actions.execute(road.choose(e.loaners && result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
       c = roundTrip(content, road.actions.checkpoint.state)
       continue
     }
     const originallyScheduled = schedule(content.world!, c.run, c.run.path!)[0]
     if (originallyScheduled.kind === 'trainer') assert.equal(e.kind, 'trainer', 'Lost a scheduled trainer')
-    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
     if (n >= 57) console.log('Reserve', c.run.coins, 'coins', c.run.team.map(m => m.name).join('/'))
     if (n === 60) assert.equal(content.index.getSpecies(e.enemies[0].species).num, boss)
     console.log(
@@ -313,7 +379,17 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       e.enemies.map(m => m.name).join('/'),
       c.run.team.map(m => m.level + '@' + Math.round(m.hp * 100)).join(' '),
     )
+    const before = c
     c = roundTrip(content, await fight(host, content, c))
+    if (due(before.run)?.twinGate && c.run.visit?.choice === 'lost') {
+      assert.equal(c.run.wins, before.run.wins)
+      assert.equal(c.run.phase.kind, 'road')
+      assert.deepEqual(c.run.team, before.run.team)
+      assert.deepEqual(c.profile, before.profile)
+      assert.deepEqual(roadWindow(content, c).offers[0].stop, originallyScheduled)
+      continue
+    }
+    trace.push(e.kind === 'trainer' && originallyScheduled.kind !== 'trainer' ? 'event' : e.kind)
     assert.equal(c.run.wins, n, 'Defeat at ' + seed + ' battle ' + n)
     while (c.run.phase.kind === 'capture' || c.run.phase.kind === 'recruit') {
       const capture = captureWindow(content, c)
@@ -347,7 +423,7 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
       path: end.run.path,
       starters: end.run.starters,
       team: end.run.team,
-      relics: end.run.relics,
+      relics: end.run.modifiers.relics,
     },
   ])
   assert.equal(end.profile.wins, 60 - (end.run.peacefulStops ?? 0))
@@ -473,7 +549,10 @@ async function verifyBattleGrowth(host: SandboxContent, content: ExpeditionConte
         const pending = await system.waitForPendingDecision()
         if (c.run.wins === 59) {
           assert.equal(battle.playerB.activePet.level, 105)
-          assert.equal(battle.playerB.activePet.toMessage(battle.playerB.id, true).level, 105)
+          const pet = battle.playerB.activePet.toMessage(battle.playerB.id, true)
+          assert.equal(pet.level, 105)
+          const status = bossStatus(c.run, pet, battle.currentTurn)
+          assert(status && !('skill' in status) && !('intent' in status), c.run.story + ' exposed its selection')
           assert.equal(battle.playerA.activePet.level, 100)
           console.log('Verified Lv.105', c.run.story)
           continue
@@ -580,11 +659,9 @@ function checkSchedules(
         seed,
         wins,
         story,
-        wildMoves: 1 as const,
         contracts: 1 as const,
         themedTrainers: 2 as const,
         openingPool: 1 as const,
-        slotRules: 1 as const,
       }
       for (const stop of schedule(world, position, path)) {
         const e = encounterFor(content, position, stop)
@@ -685,7 +762,7 @@ async function main(root: string) {
   try {
     const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
     const pack = standardPack({
-      purgatoryGroups: await readPurgatoryGroups(root),
+      communityGroups: await readCommunityGroups(root),
       eggPools: await readFile(new URL('../packages/expedition/egg-pools.yaml', import.meta.url), 'utf8'),
       departureCosts: await readFile(new URL('../packages/expedition/departure-costs.yaml', import.meta.url), 'utf8'),
       baseGroups: JSON.parse(
@@ -774,6 +851,88 @@ async function main(root: string) {
       'movies',
     )
     try {
+      for (const scenario of ['recruit', 'starter', 'wipe'] as const) {
+        const ownYida = scenario !== 'recruit'
+        const state = roundTrip(content, tunnelChallenge(content, ownYida))
+        if (ownYida) state.run.team[0].hp = 1 / memberMaxHp(content.index, state.run.team[0])
+        const road = roadWindow(content, state)
+        road.actions.execute(road.choose('fight'))
+        const entered = roundTrip(content, road.actions.checkpoint.state)
+        const settled = roundTrip(
+          content,
+          await fight(host, content, entered, {
+            partnerCase: scenario === 'recruit' ? undefined : scenario,
+          }),
+        )
+        assert.equal(settled.run.wins, state.run.wins)
+        assert.equal(settled.run.phase.kind, 'road')
+        assert.deepEqual(settled.profile, state.profile)
+        const next = roadWindow(content, settled)
+        console.log('Time traveler', scenario, state.run.seed, state.run.team[0].name, settled.run.visit)
+        if (scenario === 'starter') {
+          assert.equal(settled.run.visit?.result, 'won')
+          assert.match(next.event!.text, /两只伊达/)
+          const invite = roadWindow(content, settled)
+          invite.actions.execute(invite.choose('join'))
+          const joined = roundTrip(content, invite.actions.checkpoint.state)
+          assert.equal(joined.run.team.at(-1)?.species, 'pet_yida')
+          assert.deepEqual(joined.run.team.slice(0, 2), state.run.team)
+          next.actions.execute(next.choose('leave'))
+          const left = roundTrip(content, next.actions.checkpoint.state)
+          assert.deepEqual(left.run.team, state.run.team)
+          assert.deepEqual(left.profile, state.profile)
+        } else if (scenario === 'wipe') {
+          assert.equal(settled.run.visit?.choice, 'lost')
+          assert(!next.event)
+          assert.deepEqual(settled.run.team[1], state.run.team[1])
+          assert.deepEqual(next.offers[0].stop, schedule(content.world!, state.run, state.run.path!)[0])
+        } else {
+          assert.equal(settled.run.visit?.result, 'won')
+          next.actions.execute(next.choose('join'))
+          const joined = roundTrip(content, next.actions.checkpoint.state)
+          assert.equal(joined.profile.collection.yida.captured, 1)
+          assert.equal(joined.run.team.length, 2)
+          assert.equal(joined.run.team[1].species, 'pet_yiluda')
+          assert(!roadWindow(content, joined).event)
+        }
+      }
+      // Exercise a full party at route level, a one-against-two comeback and a party wipe.
+      for (const level of [48, 70, 66, 28]) {
+        const base = knightChallenge(content, level)
+        const state = level === 48 ? fullKnightParty(content, base) : base
+        // Without an owned Yiluda, the autonomous guest still joins a normal lead.
+        if (level === 70) state.run.team[1] = fullKnightParty(content, base).run.team[2]
+        const road = roadWindow(content, state, level === 70 ? 'phantom-knights' : undefined)
+        road.actions.execute(road.choose('guard'))
+        const entered = roundTrip(content, road.actions.checkpoint.state)
+        const soloTurns: number[] = []
+        const settled = roundTrip(
+          content,
+          await fight(host, content, entered, { onSoloTurn: turn => soloTurns.push(turn) }),
+        )
+        if (level === 70 || level === 28)
+          assert(soloTurns.length, 'Expected a playable turn against two opponents after Yiluda fell')
+        assert.equal(settled.run.wins, state.run.wins)
+        assert.equal(settled.run.phase.kind, 'road')
+        const next = roadWindow(content, settled)
+        assert.deepEqual(settled.profile, state.profile)
+        if (level === 48 || level === 70) {
+          assert.equal(settled.run.visit?.result, 'won')
+          next.actions.execute(next.choose(level === 48 ? 'phantom-knights-community:pet_leidian' : 'pet_youming'))
+          let joined = roundTrip(content, next.actions.checkpoint.state)
+          if (level === 48) {
+            const swap = captureWindow(content, joined)
+            swap.actions.execute(swap.recruit(joined.run.team.at(-1)!.id))
+            joined = roundTrip(content, swap.actions.checkpoint.state)
+          }
+          assert.equal(joined.run.team.at(-1)?.name, level === 48 ? '幻蹄雷电' : '幻翼幽冥')
+        } else {
+          assert.equal(settled.run.visit?.choice, 'lost')
+          assert(!next.event)
+          assert.deepEqual(next.offers[0].stop, schedule(content.world!, state.run, state.run.path!)[0])
+        }
+        console.log('Knight challenge', level, settled.run.visit, { soloTurns })
+      }
       await verifyCommunityLearning(host, content, fixtures[0])
       await verifyBattleGrowth(host, content, fixtures)
       if (values['experience-only']) return
@@ -798,6 +957,7 @@ async function main(root: string) {
         return
       }
       await verifyInvasion(content, host)
+      await verifyBarrier(host, content)
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)

@@ -1,7 +1,8 @@
 import {
   BattlePhase,
+  TimerState,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   freezeBattleMessage,
   type BattleHistoryView,
   type MarkMessage,
@@ -13,18 +14,30 @@ import {
 } from '@arcadia-eternity/const'
 import type { ReadonlyDeep } from 'type-fest'
 import type { EffectOperation, SkillMarkRelation } from './content/authoring/contracts'
+import { skillHealthTest } from './content/authoring/runtime'
 import { effectOperations } from './content/authoring/operations'
 import { effectRelations } from './content/authoring/mark-relations'
 import { effectiveEffects } from './effect'
 import { decisionRandomInt } from './decision-rng'
 import { historyOf } from './history'
 import { sameSelection, type Player } from './player'
+import { battlePolicies } from './policies'
 
 export type DecisionAction = Readonly<Exclude<PlayerSelection, { type: 'surrender' | 'team-selection' }>>
+type Health = Pick<PetMessage, 'currentHp' | 'maxHp'>
+export function decisionOperations(effects: readonly object[], owner: Health, target: Health) {
+  return effects.flatMap(effect => {
+    const operations = effectOperations(effect)
+    const test = skillHealthTest(effect)
+    if (!test) return operations
+    const healthMatch = test(owner.currentHp, target.currentHp, owner.maxHp, target.maxHp)
+    return operations.map(op => ({ ...op, healthMatch }))
+  })
+}
 export type DecisionSkill = ReadonlyDeep<SkillMessage> & {
   readonly effectiveness: number
-  readonly operations: readonly EffectOperation[]
-  readonly markRelations: readonly Omit<SkillMarkRelation, 'parameters'>[]
+  readonly operations: readonly (EffectOperation & { readonly healthMatch?: boolean })[]
+  readonly markRelations: readonly (Omit<SkillMarkRelation, 'parameters'> & { readonly cost?: number })[]
 }
 type Side = ReadonlyDeep<PlayerMessage & { team: PetMessage[] }> & { readonly active: ReadonlyDeep<PetMessage> }
 
@@ -77,6 +90,10 @@ export function chooseTrainingAction(player: Player): DecisionAction {
   return chooseFrom(player, player.controller, player.getAvailableSelection())
 }
 
+export function chooseAllyAction(player: Player): DecisionAction {
+  return chooseFrom(player, battlePolicies.offensive, player.getAvailableSelection())
+}
+
 function chooseFrom(player: Player, policy: Player['controller'], candidates: PlayerSelection[]): DecisionAction {
   const battle = player.battle
   if (!battle || !policy) throw new Error('Missing battle or controller')
@@ -98,26 +115,30 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
   const available = new Set(
     actions.flatMap(action => ('skill' in action && action.skill !== null ? [action.skill] : [])),
   )
-  for (const skill of view.self.team.flatMap(pet => pet.skills ?? [])) {
-    if (!available.has(skill.id)) continue
-    const instance = battle.getSkillByID(skill.id)
-    const effects = effectiveEffects(instance)
-    skills.set(
-      skill.id,
-      freezeBattleMessage({
-        ...skill,
-        effectiveness: elementMultiplier(
-          battle.elementMultipliers ?? ELEMENT_CHART,
-          skill.element,
-          view.opponent.active.element,
-        ),
-        operations: effects.flatMap(effectOperations),
-        markRelations: effects.flatMap(effect =>
-          effectRelations(effect, instance.base).map(({ parameters: _parameters, ...relation }) => relation),
-        ),
-      }),
-    )
-  }
+  for (const pet of view.self.team)
+    for (const skill of pet.skills ?? []) {
+      if (!available.has(skill.id)) continue
+      const instance = battle.getSkillByID(skill.id)
+      const effects = effectiveEffects(instance)
+      skills.set(
+        skill.id,
+        freezeBattleMessage({
+          ...skill,
+          effectiveness: matchupMultiplier(
+            battle.elementMultipliers ?? ELEMENT_CHART,
+            skill.element,
+            view.opponent.active,
+          ),
+          operations: decisionOperations(effects, pet, skill.target === 'self' ? pet : view.opponent.active),
+          markRelations: effects.flatMap(effect =>
+            effectRelations(effect, instance.base).map(({ parameters, ...relation }) => {
+              const cost = parameters.cost?.[0]?.defaultValue
+              return typeof cost === 'number' ? { ...relation, cost } : relation
+            }),
+          ),
+        }),
+      )
+    }
   const history = historyOf(battle)
   let active = true
   function assertActive() {
@@ -152,10 +173,15 @@ function chooseFrom(player: Player, policy: Player['controller'], candidates: Pl
 
 export function collectDecisions(players: readonly Player[]) {
   for (const player of players) {
+    if (player.doubles?.ally) player.battle!.collectAllyAction(player)
     if (!player.controller || player.selection) continue
     do {
       const action = chooseAction(player)
-      if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+      if (!player.battle!.setSelection(action)) {
+        if (player.battle!.isBattleEnded()) return
+        if (!player.selection || player.battle!.getPlayerTimerState(player.id)?.state !== TimerState.Timeout)
+          throw new Error('Controller selection rejected')
+      }
     } while (player.doubles && !player.selection)
   }
 }

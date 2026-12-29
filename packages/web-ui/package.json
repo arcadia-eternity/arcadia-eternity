@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/web-ui",
   "license": "MIT",
-  "version": "7.14.3",
+  "version": "7.15.4",
   "private": true,
   "type": "module",
   "repository": {
@@ -100,6 +100,7 @@
     "modern-tar": "^0.8.7",
     "mitt": "^3.0.1",
     "nanoid": "catalog:",
+    "p-limit": "7.3.3",
     "pinia": "^4.1.0",
     "pinia-plugin-persistedstate": "^4.7.1",
     "pixi.js": "8.19.0",
@@ -130,6 +131,7 @@
     "@vue/eslint-config-typescript": "^14.9.0",
     "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
+    "browserslist-useragent-regexp": "^5.0.1",
     "cross-env": "^10.1.0",
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0",

@@ -159,15 +159,13 @@ const delegate: TeamEditorDelegate = {
 }
 
 function saveCopy() {
-  if (
-    draft.value &&
-    storage.importTeam({
-      name: draft.value.name,
-      ruleSetId: 'casual_standard_ruleset',
-      pets: draft.value.pets.map(pet => (origin.value ? { ...pet, origin: origin.value } : pet)),
-    })
-  )
-    ElMessage.success('已另存为个人队伍')
+  if (!draft.value) return
+  const accepted = storage.importTeam({
+    name: draft.value.name,
+    ruleSetId: 'casual_standard_ruleset',
+    pets: draft.value.pets.map(pet => (origin.value ? { ...pet, origin: origin.value } : pet)),
+  })
+  return storage.confirmSave(accepted, '已另存为个人队伍')
 }
 </script>
 
@@ -175,7 +173,7 @@ function saveCopy() {
   <nav class="flex flex-wrap items-center gap-y-2 p-3">
     <el-button :tag="RouterLink" :to="roomPath">返回房间</el-button>
     <el-button v-if="ready && canUndoImport" @click="undoImport">撤销本场导入</el-button>
-    <el-button v-if="draft" @click="saveCopy">另存为个人队伍</el-button>
+    <el-button v-if="draft" :disabled="!storage.canEdit" @click="saveCopy">另存为个人队伍</el-button>
   </nav>
   <TeamEditor v-if="ready" :delegate="delegate" />
   <el-card v-else class="m-4" shadow="never" :aria-busy="!error">

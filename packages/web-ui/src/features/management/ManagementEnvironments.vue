@@ -124,6 +124,7 @@ function openImport() {
     v-if="supported('workspace.transfers')"
     :key="client?.context.endpoint"
     mode="results"
+    :external-download-page="state.externalDownloadPage.value"
     :installations="installations"
     :operations="operations"
     :busy="busy || !!downloading"

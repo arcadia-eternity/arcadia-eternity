@@ -1,4 +1,4 @@
-import { historyRecord } from '../profile/profile'
+import { historyRecord, journeyKey } from '../profile/profile'
 import type { Journey } from './state'
 
 // Snapshot only player-facing facts. Never keep a live battle, an open action
@@ -6,7 +6,8 @@ import type { Journey } from './state'
 export function archiveJourney(c: Journey): Journey {
   const { run, profile } = c
   if (run.phase.kind !== 'cleared' && run.phase.kind !== 'failed') return c
-  if (profile.history.some(record => record.serial === run.serial)) return c
+  const key = journeyKey(run)
+  if (profile.history.some(record => journeyKey(record) === key)) return c
   const record = historyRecord.parse({
     ...(run.statistics && { statistics: run.statistics }),
     serial: run.serial,
@@ -18,7 +19,7 @@ export function archiveJourney(c: Journey): Journey {
     path: run.path ?? [],
     team: run.team,
     starters: run.starters,
-    relics: run.relics,
+    relics: run.modifiers.relics,
   })
   return { ...c, profile: { ...profile, history: [record, ...profile.history].sort((a, b) => b.serial - a.serial) } }
 }

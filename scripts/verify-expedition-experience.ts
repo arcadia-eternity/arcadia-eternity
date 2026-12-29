@@ -25,7 +25,7 @@ export function fullParty(content: ExpeditionContent, c: Journey) {
         nature,
         ivs,
         level,
-        skills: loadout(content.index, species, level, true),
+        skills: loadout(content.index, species, level),
       }),
     )
   }
@@ -57,7 +57,10 @@ export function compareFullParties(content: ExpeditionContent, party: Journey) {
         'rotate-late',
       ]) {
         const layers = plan.endsWith('1') ? 1 : plan.includes('2') ? 2 : 0
-        let run: Run = { ...initial, relics: layers ? { 'experience-share': layers } : {} }
+        let run: Run = {
+          ...initial,
+          modifiers: { ...initial.modifiers, relics: layers ? { 'experience-share': layers } : {} },
+        }
         for (const [i, e] of encounters.entries()) {
           // Measure before the fight. The opening trainer is intentionally below the party.
           if (plan === 'solo' && e.kind === 'trainer' && i >= 10) {

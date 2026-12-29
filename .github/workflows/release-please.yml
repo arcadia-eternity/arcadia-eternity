@@ -38,7 +38,7 @@ jobs:
       group: release-please-${{ inputs.npm_tag || github.ref }}
       cancel-in-progress: false
     outputs:
-      npm_tags: ${{ steps.tags.outputs.npm_tags }}
+      npm_batches: ${{ steps.tags.outputs.npm_batches }}
       base_tag: ${{ steps.release.outputs['packs/base--tag_name'] }}
       client_release: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
@@ -61,11 +61,14 @@ jobs:
           RANDOM_BATTLE_TAG: ${{ steps.release.outputs['packs/environment-random-battle--tag_name'] }}
         run: |
           tags=$(jq -cn '[$ENV.RETRY, $ENV.SDK, $ENV.BASE, $ENV.DEFAULT, $ENV.TRAINING, $ENV.RANDOM_BATTLE_TAG] | map(select(length > 0))')
-          echo "npm_tags=$tags" >> "$GITHUB_OUTPUT"
+          # Pending SDK and content releases can come from different merge commits.
+          batches=$(jq -c 'group_by(startswith("content-sdk-v")) | map(tojson)' <<< "$tags")
+          echo "npm_batches=$batches" >> "$GITHUB_OUTPUT"
 
   prepare-release:
     needs: release
-    if: inputs.npm_tag == '' && needs.release.outputs.npm_tags == '[]' && needs.release.outputs.client_release == ''
+    # An SDK merge refreshes the shared manifest on the still-open client/content PR.
+    if: inputs.npm_tag == '' && needs.release.outputs.client_release == '' && needs.release.outputs.base_tag == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
@@ -109,14 +112,18 @@ jobs:
 
   publish-npm:
     needs: release
-    if: needs.release.outputs.npm_tags != '[]'
+    if: needs.release.outputs.npm_batches != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        tags: ${{ fromJSON(needs.release.outputs.npm_batches) }}
     permissions:
       actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/publish-packages.yaml
     with:
-      tags: ${{ needs.release.outputs.npm_tags }}
+      tags: ${{ matrix.tags }}
       verified_run_id: ${{ inputs.verified_run_id }}
 
   # 当创建release时，自动合并到production分支

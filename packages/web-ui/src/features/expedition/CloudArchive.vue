@@ -8,9 +8,9 @@ import { toyHistory, toyLocalStore, toyGuest, migrateToyGuest } from '@arcadia-e
 import { Cloudy } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import type { Checkpoint, ExpeditionContent, SaveStore } from '@arcadia-eternity/expedition'
-import { pauseForRollback, inspectSync } from './cloudSync'
+import { pauseForRollback, inspectSync, checkToyRestore } from './cloudSync'
 import { lampCloud, toyCloud, toySDK, toyAccount, recheckToyAccount } from './cloudAdapters'
-import { parseSaveFile, serializeSaveFile } from './saveFile'
+import { parseSaveFile, SaveFileError, serializeSaveFile, saveFileBlob, maxSaveFileBytes } from './saveFile'
 
 const props = defineProps<{
   content: ExpeditionContent
@@ -143,35 +143,44 @@ async function confirm() {
   copyState.value = undefined
   busy.value = true
   try {
-    if (fileCandidate.value) {
-      const candidate = fileCandidate.value
-      const saved = await commitCheckpoint(
-        props.store,
-        props.content,
-        props.local,
-        candidate.save.campaign,
-        candidate.save.battle,
-        candidate.save.parked ?? null,
-        'download',
-      )
+    if (fileCandidate.value || selected.value) {
+      const candidate = fileCandidate.value ?? selected.value!
+      const importing = !!fileCandidate.value
+      const { store, local, content } = props
+      const localOnly = toy && store.owner.account === toyGuest
+      if (toy && !localOnly) {
+        await checkToyRestore(store, async () => {
+          const sdk = toySDK()
+          if (!sdk) throw Error('无法核对云端存档，本机进度已保留')
+          return toyCloud(sdk, signal)
+        })
+      }
+      signal.throwIfAborted()
+      let undo: (() => void) | undefined
+      if (!localOnly) {
+        try {
+          undo = pauseForRollback(store)
+        } catch {
+          throw Error('无法暂停自动同步，本机进度已保留')
+        }
+      }
+      let saved: Checkpoint
+      try {
+        saved = await commitCheckpoint(
+          store,
+          content,
+          local,
+          candidate.save.campaign,
+          candidate.save.parked ?? null,
+          importing ? 'download' : 'rollback',
+        )
+      } catch (error) {
+        undo?.()
+        throw error
+      }
       signal.throwIfAborted()
       emit('restored', saved)
-      message.value = '已导入存档文件'
-    } else if (selected.value) {
-      const { save } = selected.value
-      pauseForRollback(props.store)
-      const saved = await commitCheckpoint(
-        props.store,
-        props.content,
-        props.local,
-        save.campaign,
-        save.battle,
-        save.parked ?? null,
-        'rollback',
-      )
-      signal.throwIfAborted()
-      emit('restored', saved)
-      message.value = '已恢复本机版本，自动同步已暂停'
+      message.value = (importing ? '已导入存档文件' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
     } else if (action.value === 'migrate' && guest.value) {
       const sdk = toySDK()
       if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
@@ -211,7 +220,8 @@ async function confirm() {
 }
 
 function exportLocal() {
-  const blob = new Blob([serializeSaveFile(props.local)], { type: 'application/json;charset=utf-8' })
+  const blob = saveFileBlob(props.local)
+  if (blob.size > maxSaveFileBytes) message.value = '完整备份超过 32 MiB，仅供留存，无法直接导入'
   const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
@@ -255,18 +265,20 @@ async function importFile(event: Event) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   input.value = ''
-  if (!file || busy.value) return
+  const signal = controller?.signal
+  if (!file || busy.value || !signal || signal.aborted) return
   copyState.value = undefined
   busy.value = true
   message.value = ''
   fileCandidate.value = undefined
   try {
-    if (file.size > 32 * 1024 * 1024) throw Error('文件过大')
-    fileCandidate.value = parseSaveFile(props.content, await file.text())
-  } catch {
-    message.value = '无法读取存档文件'
+    if (file.size > maxSaveFileBytes) throw new SaveFileError('存档文件超过 32 MiB，无法导入')
+    const text = await file.text()
+    if (!signal.aborted) fileCandidate.value = parseSaveFile(props.content, text)
+  } catch (error) {
+    if (!signal.aborted) message.value = error instanceof SaveFileError ? error.message : '无法读取存档文件'
   } finally {
-    busy.value = false
+    if (!signal.aborted) busy.value = false
   }
 }
 </script>
@@ -300,7 +312,11 @@ async function importFile(event: Event) {
       </footer>
     </template>
     <template v-else-if="fileCandidate">
-      <p>导入文件将替换本机进度、历史和探索存档。{{ migrationWarning(fileCandidate.losses) }}</p>
+      <p>
+        导入文件将替换本机进度、历史和探索存档{{
+          toy && store.owner.account === toyGuest ? '' : '，并暂停自动同步'
+        }}。{{ migrationWarning(fileCandidate.losses) }}
+      </p>
       <footer>
         <button @click="fileCandidate = undefined">取消</button>
         <button @click="confirm">确认导入</button>
@@ -393,8 +409,8 @@ async function importFile(event: Event) {
 <style scoped>
 .voyage-home button.cloud-open {
   position: absolute;
-  top: max(12px, 3cqh);
-  left: max(12px, 3cqw);
+  top: var(--camp-top);
+  left: var(--camp-side);
   padding: 9px;
   width: 44px;
   height: 44px;

@@ -6,7 +6,7 @@ import { installedTrials } from '../src/standard/trials'
 import { groups, index, relations } from './base'
 
 const base = { groups, relations }
-const empty = { groups: [], relations: [] }
+const empty = {}
 const roster = { dilan: ['pet_dilan', 'pet_didilan'], yite: ['pet_yite', 'pet_bingyite'] }
 
 it('selects individual forms, including only opted-in evolutions and branches', () => {
@@ -62,7 +62,7 @@ it('ignores additional base and community forms even when they share numbers or 
     line,
     source,
     { groups: [{ id: 'extra', species: ['pet_extra'] }], relations: [] },
-    purgatory,
+    { 'seven-purgatories-community': purgatory },
   )
   expect([...selected.byNumber]).toEqual([
     [320, ns + 'pet_momo'],

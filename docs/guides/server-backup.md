@@ -33,6 +33,8 @@ Runtime sessions and all bearer/bootstrap credentials are omitted. Queued/runnin
 
 `inspectServerBackup(archive)` performs a read-only structural/domain preflight and returns server, environment, version, account, and material-size counts. Full static content validation occurs during staged restore.
 
+Preflight checks the workspace material paths, including standalone skin recipes and assets, and validates Base64 before decoding. Each expedition save must match a server and an existing account, including deactivated accounts. The server checks the record timestamp, payload format and size while keeping checkpoint contents opaque. Storage v1 backups may omit the collection. A clone drops the saves with their accounts.
+
 `restoreServerBackup({ backup, targetDirectory, mode: 'restore', preparer, postgres? })` requires a new target directory. It:
 
 1. Validates the archive and domain references.
@@ -44,11 +46,15 @@ Runtime sessions and all bearer/bootstrap credentials are omitted. Queued/runnin
 
 Existing targets are refused. The source archive and source deployment are never deleted or changed. The target requires a new owner login code or another explicit authentication path; previous cookies and tokens do not become valid again. Active rooms, network seats, worker leases, and socket sessions do not resume.
 
+For CLI restore and clone, unset path overrides or point them at the files the command publishes. SQLite uses `<target>/server.sqlite` (`SQLITE_PATH`) and both storage drivers use `<target>/workspace` (`ARCADIA_WORKSPACE_ROOT` or `--workspace-root`). Use the same paths when starting the restored server. Move external storage separately while the server is stopped.
+
+Original-server recovery stops on `CONTENT_REVISION_MISMATCH` before importing the database. Verify the source archive and installed content first. If migrating between engine versions intentionally changes revisions, pass `--allow-content-revision-change` to `restore` or set `allowContentRevisionChange: true` in the API. Migration and clone results include `contentRevisionChanges` for affected environments with their previous and current revisions. A matching revision does not authenticate the backup.
+
 SQLite restoration is published with its staged directory. PostgreSQL and filesystem changes cannot share one transaction: if the database import commits but directory publication fails, the operation returns `RESTORE_REQUIRES_RECOVERY` and a `recoveryDirectory`. That directory retains the complete prepared files and `restore-intent.json`. Do not retry an import into the now-populated database or delete it automatically; resolve the destination conflict and complete publication from the retained directory.
 
 ## Clone
 
-Using `mode: 'clone'` produces a new server identity for every exported server, a new workspace identity, and new binding/version IDs. Default bindings and version references are remapped. It retains content and server configuration, but excludes player accounts, external identities, administrator principals/grants, credentials, sessions, operation history, and audit history. Binding retention roots are rebuilt for the cloned references. A host-issued login code initializes the new owner.
+Using `mode: 'clone'` produces a new server identity for every exported server, a new workspace identity, and new binding IDs. It remaps default bindings while preserving environment IDs. It retains content and server configuration, but excludes player accounts, external identities, administrator principals/grants, credentials, sessions, operation history, and audit history. Binding retention roots are rebuilt for the cloned references. A host-issued login code initializes the new owner.
 
 Environment-only sharing remains the appropriate operation when recipients should receive content without server configuration or private account data.
 

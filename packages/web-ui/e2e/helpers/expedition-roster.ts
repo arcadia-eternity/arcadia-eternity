@@ -3,6 +3,7 @@ import {
   commitCheckpoint,
   standardCampaign,
   roadWindow,
+  type Checkpoint,
   type ExpeditionContent,
   type Journey,
 } from '@arcadia-eternity/expedition'
@@ -11,6 +12,42 @@ import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import { lampLocalStore } from '@arcadia-eternity/expedition/browser'
 import { openExpeditionEnvironment } from '@/features/expedition/environment'
 import { usePlayerStore } from '@/stores/player'
+
+export async function currentExpeditionRun() {
+  const save = (await lampLocalStore(usePlayerStore().id).read()) as Checkpoint
+  return save.campaign.run!
+}
+
+// This ordinary encounter rolls a single with one nectar. Claiming the other
+// nectar in the shop must update the preview and the actual encounter together.
+export async function stageWildDouble() {
+  const { experienceAt, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const { advanceMember } = await import('../../../expedition/src/world/roster')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const starters = ['dilan', 'xiuxiu'].map(k => starterOptions(content, campaign.profile, k).choice)
+    const c = jumpToRoad(content, launch(content, campaign, seed, starters), 11)
+    c.run.team = c.run.team.map(member => advanceMember(content, member, experienceAt(100)))
+    c.run.team[0].skills = ['skill_shuipao']
+    c.run.team[1].skills = ['skill_jiasu']
+    c.run = content.rewards.grantRelic(c.run, 'scanner')
+    c.run = content.rewards.item('nectar.honey').apply(c, 'party', content.rewards.benefits(c.run), content).run
+    c.run.capsules.master = 1
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: [], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
+  } finally {
+    await env.close()
+  }
+}
 
 // Only used in a fresh Playwright context. Use the shipped families and real acquisition rules.
 export async function fullCollection() {
@@ -69,7 +106,7 @@ export async function stageFinale(scanner = false, story: 'joseph' | 'satan' = '
       seed,
       initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice),
     )
-    if (scanner) c.run.relics.scanner = 1
+    if (scanner) c.run = content.rewards.grantRelic(c.run, 'scanner')
     while (c.run.wins < 59) {
       const road = roadWindow(content, c)
       c.run = grow(content, { ...c.run, path: road.offers[0].path, wins: c.run.wins + 1 })
@@ -84,6 +121,7 @@ export async function stageOrdinaryReward({
   burn = false,
   merchant = false,
   bagItems = false,
+  rageReward = false,
   withMoves = false,
 } = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
@@ -109,6 +147,15 @@ export async function stageOrdinaryReward({
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (rageReward) {
+        c.run.modifiers['potion.rage'] = 1
+        c.run.phase.offers = {
+          free: ['potion.rage', 'capsule.regular', 'capsule.great', 'training.10'],
+          shelf: [],
+          sold: [],
+          bound: {},
+        }
+      }
       if (burn) c.run.team[0].skills = ['skill_tahuochongzhuang']
       if (withMoves) {
         c.run.report = {
@@ -153,7 +200,7 @@ export async function stageMultiLineEvent() {
 }
 
 export async function stageCombatEvent() {
-  return stageRoadEvent(true)
+  return stageRoadEvent(true, 'grass-defense')
 }
 
 function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
@@ -164,7 +211,7 @@ function previewChoice(content: ExpeditionContent, c: Journey, key: string) {
   return preview.actions.checkpoint.state
 }
 
-export async function stageRoadEvent(combat: boolean, target?: string) {
+export async function stageRoadEvent(combat: boolean, target: string) {
   const { initialFamilies, launch, starterOptions } = await import('@arcadia-eternity/expedition')
   const { grow } = await import('../../../expedition/src/world/roster')
   const env = await openExpeditionEnvironment('standard', new AbortController().signal)
@@ -183,12 +230,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         c.run = grow(content, { ...c.run, path: roadWindow(content, c).offers[0].path, wins })
         const road = roadWindow(content, c)
         const event = road.event
-        if (
-          !event ||
-          road.merchant ||
-          (target ? event.id !== target : event.id !== 'traveller' && event.id !== 'invasion')
-        )
-          continue
+        if (!event || road.merchant || event.id !== target) continue
         let label = event.title
         if (combat) {
           const option = event.options.find(o => {
@@ -201,7 +243,7 @@ export async function stageRoadEvent(combat: boolean, target?: string) {
         return label
       }
     }
-    throw new Error(combat ? 'Expected a road event with a battle option' : 'Expected a multi-line road event')
+    throw new Error(`Expected ${target}${combat ? ' with a battle option' : ''}`)
   } finally {
     await env.close()
   }
@@ -361,6 +403,79 @@ export async function stageShadowTrial() {
       ...tracked,
       run: { ...tracked.run, wins: trialPlan.battle },
     })
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageFullEscort() {
+  const { initialFamilies, launch, receiveGift, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'lantern-fight'
+    const campaign = standardCampaign(content, seed)
+    const starters = initialFamilies.map(k => starterOptions(content, campaign.profile, k).choice)
+    let c = jumpToRoad(content, launch(content, campaign, seed, starters), 2)
+    for (const species of ['pet_abao', 'pet_xiaoxiaokui', 'pet_lulu']) {
+      c = receiveGift(content, c, species, '草目', { region: 'grass', location: species })
+    }
+    const road = roadWindow(content, c, 'lantern-watch')
+    road.actions.execute(road.choose('fight'))
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, road.actions.checkpoint.state)
+    return c.run.team[5].name
+  } finally {
+    await env.close()
+  }
+}
+
+export async function stageKaiyi() {
+  const { createMember, launch, starterOptions } = await import('@arcadia-eternity/expedition')
+  const { jumpToRoad } = await import('@arcadia-eternity/expedition/debug')
+  const env = await openExpeditionEnvironment('standard', new AbortController().signal)
+  try {
+    const { content } = env
+    const seed = 'nectar-18'
+    const campaign = standardCampaign(content, seed)
+    const c = jumpToRoad(
+      content,
+      launch(content, campaign, seed, [starterOptions(content, campaign.profile, 'dilan').choice]),
+      11,
+    )
+    for (const [family, name, skills] of [
+      ['kaisa', '凯萨', ['skill_huoquan', 'skill_huanghuo', 'skill_yandihuangyanshan']],
+      ['leiyi', '雷伊', ['skill_fengchidianche', 'skill_jingleiqie', 'skill_shanguangji', 'skill_leishentianmingshan']],
+    ] as const) {
+      const member = createMember(content, family, {
+        species: 'pet_' + family,
+        name,
+        nature: 'Hardy',
+        level: 100,
+        skills: [...skills],
+        ivs: individualValueSpread(31),
+      })
+      member.partnerGems = { survival: family === 'leiyi' ? 1 : 2 }
+      member.emblem = family === 'leiyi' ? 'mark_emblem_juexing' : 'mark_emblem_yangyan'
+      if (family === 'leiyi') {
+        member.forgotten = ['skill_baiguangren']
+        member.unequipped = ['skill_chongdian']
+        member.gems = { efficient: ['skill_fengchidianche'], force: ['skill_jingleiqie'] }
+      }
+      c.profile = collect(content, c.profile, { ...member, family }, 'capture')
+      c.run.team.unshift(member)
+    }
+    c.profile.unlockedFusions = ['expedition:pet_kaiyi']
+    c.run = content.rewards.grantRelic(c.run, 'infinite-ring')
+    c.run.coins = 10000
+    c.run.lead = c.run.team[0].id
+    c.run.phase = {
+      kind: 'reward',
+      round: 0,
+      sequence: 0,
+      offers: { free: ['nectar.sweet'], shelf: ['memory-mushroom'], sold: [], bound: {} },
+    }
+    await commitCheckpoint(lampLocalStore(usePlayerStore().id), content, null, c)
   } finally {
     await env.close()
   }

@@ -1,5 +1,5 @@
-import { trainingLimits } from '@arcadia-eternity/const'
-import { page, scout } from './series'
+import { StatType } from '@arcadia-eternity/const'
+import { back, page, scout, train } from './series'
 import { receiveGift } from '../run/capture'
 import type { EventContext, EventOption, RoadEvent } from '../world/events'
 import type { Journey } from '../run/state'
@@ -27,11 +27,11 @@ export function join(
   label: string,
   location = origin,
 ): EventOption {
-  const { content, current, world, region } = ctx
+  const { content, current, region } = ctx
   return {
     key,
     label,
-    detail: world.name(species) + (current.run.team.length < 6 ? ' · 加入队伍' : ' · 可替换队员或仅收藏'),
+    detail: current.run.team.length === 6 ? '队伍已满，可替换队员或仅收藏' : undefined,
     apply: c => receiveGift(content, c, species, origin, { region, location }),
   }
 }
@@ -138,27 +138,17 @@ const diet: RoadEvent = {
     const species = 'pet_kadunjiujiu_171'
     if (ctx.camp || ctx.region !== 'grass' || !ctx.content.forSpecies(species)) return
     const guest = join(ctx, species, bridge, 'jog', '陪它跑完最后一圈')
+    const leave: EventOption = { key: 'pass', label: '让它自己跑完', apply: c => c }
     const runners: EventOption[] = ctx.current.run.team.flatMap(m => {
-      const room = trainingLimits.effortTotal - Object.values(m.evs).reduce((sum, n) => sum + n, 0)
-      const gain = Math.min(20, room, trainingLimits.effort - m.evs.spe)
-      if (!m.hp || gain <= 0) return []
+      const training = train(m, StatType.spe, 20)
+      if (!m.hp || !training) return []
       return [
         {
           key: 'race-' + m.id,
           label: m.name + ' · 冲过终点',
-          detail: '速度学习力 +' + gain + ' · 放弃招募',
-          apply: (c: Journey) =>
-            remember(
-              {
-                ...c,
-                run: {
-                  ...c.run,
-                  team: c.run.team.map(t => (t.id === m.id ? { ...t, evs: { ...t.evs, spe: t.evs.spe + gain } } : t)),
-                },
-              },
-              species,
-              bridge,
-            ),
+          detail: '速度学习力 +' + training.gain,
+          effort: training.effort,
+          apply: (c: Journey) => remember(training.apply(c), species, bridge),
         },
       ]
     })
@@ -173,11 +163,12 @@ const diet: RoadEvent = {
                 'race',
                 '让队员领跑',
                 '「你们尽管冲！明天我就照这个速度练。」卡顿啾啾举起秒表。',
-                runners,
-                '选一名队员提升速度学习力，卡顿啾啾留下训练',
+                [...runners, back, leave],
+                '提升一名队员的速度学习力',
               ),
             ]
           : []),
+        leave,
       ],
     }
   },
@@ -194,7 +185,7 @@ const mirage: RoadEvent = {
       key: 'follow',
       label: '循着水迹追去',
       skill: 'skill_shuimaibo',
-      detail: '会水脉波的沙伊特 · 战中或战后可捕捉',
+      detail: '捕捉战',
       contract: {
         stages: [
           {
@@ -226,12 +217,11 @@ const mirage: RoadEvent = {
             {
               key: 'warn',
               label: '在岔路立块警示牌',
-              detail: '旅人标出本区剩余野生遭遇 · 放弃捕捉',
+              detail: '侦察本区 · 放弃捕捉',
               apply: c => scout(c, chapter),
             },
             { ...follow, label: '绕开蛇尾，追上沙伊特' },
           ],
-          '识破骗局后可换取路标或继续捕捉',
         ),
       ],
     }

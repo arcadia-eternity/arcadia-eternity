@@ -1,7 +1,7 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import { mediaLimits } from '@arcadia-eternity/schema'
 import { readMediaArchive, writeMediaArchive } from './mediaArchive'
-import { digestPrefix, mediaCachePrefix } from './mediaLoader'
+import { digestPrefix, mediaCachePrefix, withMediaCacheLock } from './mediaLoader'
 import type { EnvironmentMediaImport } from '@/types/mediaCacheArchive'
 
 const verified = new WeakMap<File, string>()
@@ -60,6 +60,12 @@ export async function previewPackageMedia(file: File) {
   return { bytes: new Uint8Array(attachment.bytes), media: { file, sha256 } }
 }
 
+class PartialMediaImportError extends Error {}
+
+export function browserMediaImportWarning(error: unknown) {
+  return error instanceof PartialMediaImportError ? error.message : '缓存资源未完整写入。请检查浏览器存储空间。'
+}
+
 export async function importBrowserMedia(input: File | EnvironmentMediaImport) {
   const file = 'file' in input ? input.file : input
   if ('file' in input) {
@@ -69,9 +75,24 @@ export async function importBrowserMedia(input: File | EnvironmentMediaImport) {
     if (attachment)
       throw Error(attachment.name === 'environment.json' ? '请从「导入环境」打开此文件' : '请选择独立资源缓存包')
   }
+  return withMediaCacheLock('shared', 'shared', () => storeSharedMedia(file))
+}
+
+async function storeSharedMedia(file: File) {
   const cache = await caches.open(mediaCachePrefix + 'shared')
-  const archive = await readMediaArchive(file.stream(), file.size, (digest, bytes) =>
-    cache.put(digestPrefix + digest, new Response(bytes, { headers: { 'Content-Length': String(bytes.length) } })),
-  )
-  return { files: archive.files.size, bytes: archive.bytes }
+  let saved = 0
+  try {
+    const archive = await readMediaArchive(file.stream(), file.size, async (digest, bytes) => {
+      await cache.put(
+        digestPrefix + digest,
+        new Response(bytes, { headers: { 'Content-Length': String(bytes.length) } }),
+      )
+      saved++
+    })
+    return { files: archive.files.size, bytes: archive.bytes }
+  } catch (cause) {
+    if (!saved) throw cause
+    const reason = cause instanceof DOMException && cause.name === 'QuotaExceededError' ? '浏览器空间不足' : '导入中断'
+    throw new PartialMediaImportError(`${reason}，共享缓存已保存 ${saved} 个资源。`, { cause })
+  }
 }

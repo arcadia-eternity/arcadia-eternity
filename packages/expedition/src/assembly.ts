@@ -1,3 +1,6 @@
+import { thunderDuel, thunderEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
+import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
+import { standardFusions } from '@arcadia-eternity/expedition-assets/battle/standard/fusions'
 import { guardianBreak, breakEffectId } from '@arcadia-eternity/expedition-assets/battle/standard/guardianBreaks'
 import { readNatureCatalog, trainingLimits } from '@arcadia-eternity/const'
 import { combatRelics, relicMark } from '@arcadia-eternity/expedition-assets/battle/standard/combatRelics'
@@ -14,6 +17,7 @@ import { breaks } from './world/registry'
 import { specialtyItems } from './rewards/counters'
 import { memoryRewards } from './standard/memory'
 import { trialCounters } from './standard/trialCounters'
+import { thunderPolicy } from './standard/thunderDuel'
 import { trainerPolicies } from './standard/trainers'
 import { emblemReward } from './standard/emblem'
 import {
@@ -24,10 +28,11 @@ import {
 import {
   awakening,
   liberation,
+  underworld,
   plannerId,
   finaleEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/standard/finale'
-import { bossPolicies, king, underworld } from './standard/bosses'
+import { bossPolicies } from './standard/bosses'
 import {
   extendBosses,
   bossEffects,
@@ -44,10 +49,10 @@ import { registerRewards, type RewardCatalog } from './rewards/catalog'
 import { medicineWeight, standardEconomy } from './rewards/standard'
 import { captureExtension } from '@arcadia-eternity/expedition-assets/battle/run/combatCapture'
 
+const forms = fusionExtension(standardFusions)
 export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
-  king,
   underworld,
   gemMark,
   guardian,
@@ -55,16 +60,22 @@ export const internalPetMarks = Object.freeze([
   ...guardianTraits,
   relicMark,
   tailwindMark,
+  thunderDuel,
   ...trialCounters.markIds,
 ])
 const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
+  forms,
   captureExtension,
   combatRelics,
   trialCounters,
-  { extend: extendObjectives, effects: objectiveEffects, effectIds: [objectiveEffectId, tailwindEffectId] },
+  {
+    extend: extendObjectives,
+    effects: objectiveEffects,
+    effectIds: [objectiveEffectId, tailwindEffectId, thunderEffectId],
+  },
   {
     extend: extendBosses,
     effects: bossEffects,
@@ -74,15 +85,16 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.5',
+  revision: 'expedition.gems.7',
   actions: captureExtension.actions,
-  policies: { ...bossPolicies, ...trainerPolicies },
+  policies: { ...bossPolicies, ...trainerPolicies, [thunderDuel]: thunderPolicy },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
     layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),
 }
 
 export interface ExpeditionPack {
+  fusions?: readonly FusionRule[]
   experienceYields?: ReadonlyMap<string, number>
   trials?: ReadonlyMap<string, import('./profile/trials').SkillTrial>
   companions?: readonly import('./run/companions').Companion[]
@@ -114,17 +126,19 @@ export function prepareExpedition(
   revision: string,
   effectIds?: readonly string[],
   relations?: import('@arcadia-eternity/const').EffectMarkRelations,
+  dualElements = false,
 ) {
   const index = createContentIndex(
     expeditionExtension.extend(base),
     JSON.stringify([revision, expeditionExtension.revision]),
     {
+      dualElements,
       effectIds: [...(effectIds ?? []), ...gemsFor(base.marks).effectIds, ...layers.flatMap(layer => layer.effectIds)],
     },
   )
   const pack = typeof source === 'function' ? source(index) : source
   const gems = gemsFor(base.marks, pack.markNameOf)
-  const rewards =
+  const rewards: RewardCatalog =
     pack.rewards ??
     registerRewards({
       ...standardEconomy,
@@ -142,7 +156,7 @@ export function prepareExpedition(
       weights: { ...standardEconomy.weights, emblem: 8, memory: 10, chip: 10, nature: 10 },
       items: [
         ...standardEconomy.items,
-        ...gems.rewards(index, relations),
+        ...gems.rewards(index, relations, run => rewards.benefits(run)),
         emblemReward(index),
         ...specialtyItems(readNatureCatalog(base.natures), emblemReward(index)),
         ...memoryRewards(index),
@@ -160,5 +174,6 @@ export function prepareExpedition(
     pack.companions,
     pack.trials,
     pack.experienceYields,
+    pack.fusions,
   )
 }

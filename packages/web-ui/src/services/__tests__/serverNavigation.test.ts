@@ -54,6 +54,11 @@ it('checks the target without credentials and warns before leaving a queue and a
   expect(mocks.confirm.mock.calls[0][0]).toMatch(/friends.test.*取消当前匹配.*当前账号/)
   expect(mocks.rooms.switchServer).not.toHaveBeenCalled()
 })
+it('requests a client update without leaving the current server for a newer target', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ serverId: 'test', protocolVersion: PROTOCOL_VERSION + 1 }))
+  await expect(enterServer('https://friends.test')).rejects.toThrow('请更新客户端')
+  expect(mocks.rooms.switchServer).not.toHaveBeenCalled()
+})
 it('keeps the current connection when the target is incompatible', async () => {
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({ serverId: 'test', protocolVersion: -1 }))
   await expect(enterServer('https://friends.test')).rejects.toThrow('不兼容')

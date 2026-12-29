@@ -20,7 +20,7 @@ export class MarkTargetRequirements {
       effect_mark_require_non_water_target: requirePetTarget(canBeDrowned),
       effect_mark_require_non_fire_target: requirePetTarget(canBeBurned),
       effect_mark_require_non_ice_target: requirePetTarget(canBeFrostbitten),
-      effect_mark_require_non_wind_target: requirePetTarget(pet => pet.element !== 'Wind'),
+      effect_mark_require_non_wind_target: requirePetTarget(pet => !pet.elements.includes('Wind')),
     })
   }
 }

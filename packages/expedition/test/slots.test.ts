@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { Gender, individualValueSpread } from '@arcadia-eternity/const'
 import {
+  archiveJourney,
   checkpointFor,
   readCheckpoint,
   gemOpening,
@@ -10,6 +11,7 @@ import {
   prepareExpedition,
   collect,
   createMember,
+  lastDeparture,
   launch,
   newProfile,
   recallWindow,
@@ -22,6 +24,7 @@ import {
   journey,
   recordCapture,
   captureWindow,
+  standardCampaign,
   starterOptions,
   mostLikelyGender,
   type WorldDefinition,
@@ -30,9 +33,10 @@ import {
 import { emblemReward } from '../src/standard/emblem'
 import { memoryRewards, getRecallChoices } from '../src/standard/memory'
 import { fits, selectLoadout } from '../src/world/slots'
+import { learnTrialMoves, updateGrowthReport } from '../src/run/report'
 import { experienceAt } from '../src/run/experience'
-import { advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
-import { groups, index, config, data } from './base'
+import { joiningMember, advanceMember, grow, encounterFor, ordinaryMoves } from '../src/world/roster'
+import { auditCampaign, groups, index, config, data } from './base'
 
 const north = ['grass', 'water', 'fire', 'ice']
 const areas = [...north, 'wind', 'bug']
@@ -116,6 +120,28 @@ function restored(c: Journey) {
   const saved = checkpointFor(content, account, 1, c)
   return journey(restore(content, account, JSON.parse(JSON.stringify(saved))).campaign)
 }
+it('remembers departure order across slots and only infers the latest attempt for older saves', () => {
+  const campaign = standardCampaign(content, 'lineup')
+  const starter = (id: string) => starterOptions(content, campaign.profile, id).choice
+  const first = launch(content, campaign, 'first', [starter('dilan')])
+  const second = launch(content, { ...first, run: null }, 'second', [starter('laao'), starter('xiuxiu')])
+  expect(campaign.profile.lastStarters).toBeUndefined()
+  expect(first.profile.lastStarters).toEqual(['dilan'])
+  const saved = checkpointFor(content, account, 1, { ...second, run: first.run })
+  expect(lastDeparture(saved)).toEqual(['laao', 'xiuxiu'])
+
+  delete saved.campaign.profile.lastStarters
+  expect(lastDeparture(saved)).toBeUndefined()
+  saved.parked = [{ run: second.run }]
+  expect(lastDeparture(saved)).toEqual(['laao', 'xiuxiu'])
+  second.run.team.reverse()
+  second.run.phase = { kind: 'failed' }
+  const archived = archiveJourney(second)
+  const legacy = checkpointFor(content, account, 2, { ...archived, run: first.run })
+  delete legacy.campaign.profile.lastStarters
+  expect(lastDeparture(legacy)).toEqual(['laao', 'xiuxiu'])
+})
+
 it('remembers each departure loadout independently of captures, drafts and later runs', () => {
   const pet = { family: 'dilan', ivs: individualValueSpread(20), nature: 'Hardy' }
   const initial = collect(content, newProfile('slots'), pet, 'starter')
@@ -208,7 +234,7 @@ it('defaults tied gender weights to male except for genderless species', () => {
   expect(mostLikelyGender('Fusion')).toBe(Gender.Fusion)
 })
 
-it('uses four normal slots and one climax, rejects a forged fifth normal and retains older five-normal checkpoints', () => {
+it('uses four normal slots and one climax and rejects a fifth normal', () => {
   const c = start()
   const fifth = [...normals, hidden]
   expect(fits(index, fifth)).toBe(false)
@@ -221,22 +247,20 @@ it('uses four normal slots and one climax, rejects a forged fifth normal and ret
     ]),
   ).toThrow(/普通/)
   c.run.team[0].skills = fifth
-  expect(() => restored(c)).toThrow(/普通/)
-  delete c.run.slotRules
-  expect(restored(c).run.team[0].skills).toEqual(fifth)
+  expect(() => auditCampaign(content, c)).toThrow(/普通/)
 })
-it('preserves legacy unequipped moves and their gems across evolution and equipping', () => {
+it('preserves unequipped moves and their gems across evolution and equipping', () => {
   const c = start()
   c.run.team[0].partnerGems = { resolve: 1 }
   c.run.team[0].gems = { heavy: [old] }
-  const legacy = restored({
+  const unequipped = restored({
     ...c,
     run: {
       ...c.run,
       team: [{ ...c.run.team[0], skills: normals.slice(1), unequipped: [old] }],
     },
   })
-  const grown = grow(content, legacy.run)
+  const grown = grow(content, unequipped.run)
   expect(grown.team[0].species).toBe('pet_didilan')
   expect(grown.team[0].skills).toEqual(normals.slice(1))
   const afterSave = restored({ ...c, run: grown })
@@ -254,7 +278,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   c.run.path = roadWindow(content, c).offers[0].path
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-  c.run.relics = { 'memory-spores': 2 }
+  c.run.modifiers.relics = { 'memory-spores': 2 }
   c.run.team[0].gems = { heavy: [old] }
   const target = c.run.lead
   expect(getRecallChoices(content, c, target)).toEqual([])
@@ -262,13 +286,19 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   const shop = marketWindow(content, c)
   shop.actions.execute(shop.take('memory-mushroom', target))
   const granted = restored(shop.actions.checkpoint.state)
+  const pending = marketWindow(content, granted)
+  expect(pending.previewRoad().run.recall).toBeUndefined()
+  expect(pending.previewRoad().run.statistics?.choices).toBeUndefined()
+  expect(pending.actions.canExecute(pending.pass())).toBe(false)
+  expect(() => pending.changeRoad(pending.previewRoad())).toThrow('Recall in progress')
   expect(() =>
-    restored({ ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
+    auditCampaign(content, { ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
   ).toThrow(/Invalid recall/)
   const first = recallWindow(content, granted)
   const cancel = recallWindow(content, granted)
   cancel.actions.execute(cancel.stop())
   const retry = marketWindow(content, restored(cancel.actions.checkpoint.state))
+  expect(retry.actions.checkpoint.state.run.statistics?.choices).toBeUndefined()
   expect(retry.actions.canExecute(retry.take('memory-mushroom', target))).toBe(true)
   expect(first.remaining).toBe(3)
   expect(() => roadWindow(content, granted)).toThrow()
@@ -318,7 +348,8 @@ it('rolls only native wild emblems deterministically, carries them on capture an
   const target = rolls[i]
   expect(target.emblem).toBe('mark_emblem_zhuiji')
   expect(encounterFor(content, { ...c.run, seed: String(i) }, stop).enemies[0]).toEqual(target)
-  expect(encounterFor(content, { seed: String(i), wins: 0 }, stop).enemies[0].emblem).toBeUndefined()
+  const scripted = encounterFor(content, { ...c.run, seed: String(i) }, { ...stop, capture: undefined })
+  expect(scripted.enemies[0].emblem).toBeUndefined()
   const taken = recordCapture(content, c, target, 1)
   const phase = captureWindow(content, taken)
   phase.actions.execute(phase.recruit('append'))
@@ -471,7 +502,7 @@ it('charges a supply mushroom only once across saved spore uses', () => {
   }
   c.run.wins = 25
   c.run.coins = 10000
-  c.run.relics = { 'memory-spores': 2 }
+  c.run.modifiers.relics = { 'memory-spores': 2 }
   c.run.phase = { kind: 'reward', round: 0, sequence: 0, offers: { free: [], shelf: [], sold: [], bound: {} } }
   c.profile.collection.dilan.hidden.push(hidden)
   const market = marketWindow(content, c)
@@ -539,11 +570,55 @@ it('respects deliberately removed climax moves and occupied climax slots during 
   }
 })
 
+it('reserves the chosen hidden climax through saves and evolution, with mushroom recall gated at level 60', () => {
+  const { profile } = start()
+  const move = 'skill_dixiulazhinu'
+  const natural = 'skill_wujindaxuanwo'
+  profile.collection.dilan.hidden.push(move)
+  const { choice, moves } = starterOptions(content, profile, 'dilan')
+  expect(moves).toContain(move)
+  expect(choice.skills).not.toContain(move)
+  const selected = { ...choice, skills: [...choice.skills, move] }
+  const c = restored(launch(content, { profile, run: null, attempts: 0 }, 'reserve', [selected]))
+  auditCampaign(content, c)
+  expect(starterOptions(content, c.profile, 'dilan').choice.skills).toEqual(selected.skills)
+  const m = c.run.team[0]
+  expect(m.skills).toEqual(choice.skills)
+  const before = advanceMember(content, m, experienceAt(59))
+  const young = { ...c, run: { ...c.run, team: [before] } }
+  expect(getRecallChoices(content, young, m.id).map(o => o.move)).not.toContain(move)
+  expect(learnTrialMoves(content, [before], [{ member: m.id, skill: move }])[0].skills).not.toContain(move)
+  expect(updateGrowthReport(content, young.run, before, before, [move]).growth[0].moves).not.toContain(move)
+  const caught = joiningMember(content, { ...before, skills: [old, natural] })
+  expect(caught.skills).toEqual([old])
+  const normal = advanceMember(content, { ...before, reservedClimax: undefined }, experienceAt(60))
+  expect(normal.skills).toContain(natural)
+  const mature = { ...c, run: { ...c.run, team: [normal] } }
+  const mushroom = content.rewards.item('memory-mushroom')
+  const recall = recallWindow(content, mushroom.apply(mature, m.id, content.rewards.benefits(mature.run), content))
+  recall.actions.execute(recall.learn(move, natural))
+  const recalled = restored(recall.actions.checkpoint.state).run.team[0]
+  expect(recalled.skills).toContain(move)
+  expect(recalled.skills).not.toContain(natural)
+  expect(before.skills).not.toContain(move)
+  for (const level of [60, 62]) {
+    const after = advanceMember(content, before, experienceAt(level))
+    expect(after.skills).toContain(move)
+    expect(after.skills).not.toContain(natural)
+    expect(updateGrowthReport(content, c.run, before, after).growth[0]).toMatchObject({
+      moves: [move],
+      equipped: [move],
+    })
+    expect(getRecallChoices(content, { ...c, run: { ...c.run, team: [after] } }, m.id).map(o => o.move)).not.toContain(
+      natural,
+    )
+  }
+})
+
 it('learns a natural climax beside four occupied normal slots', () => {
   const c = start()
   const m = c.run.team[0]
   m.level = 70
-  m.autoLearn = false
   m.skills = [...normals]
   const evolved = grow(content, c.run).team[0]
   expect(evolved.species).toBe('pet_dilante')
@@ -637,7 +712,7 @@ it.each(['free', 'shop'] as const)(
     const teacher = createMember(content, 'teacher', { ...lead, skills: [hidden, 'skill_mingwangmieshi'] })
     c.run.team.push(teacher)
     c.run.coins = 10000
-    c.run.relics = { 'memory-spores': 2 }
+    c.run.modifiers.relics = { 'memory-spores': 2 }
     c.run.phase = {
       kind: 'reward',
       round: 0,

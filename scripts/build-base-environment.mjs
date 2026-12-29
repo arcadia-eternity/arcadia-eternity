@@ -1,7 +1,8 @@
 import { collectBaseEffectSemantics } from './collect-base-effect-semantics.mjs'
 import { sha256Hex } from '../packages/const/src/sha256.ts'
 import { contentLocaleCollection } from '@arcadia-eternity/schema'
-import { effectDiscoveryPlugin } from '@arcadia-eternity/pack-loader/node'
+import { createWorkshopCoverThumbnail, effectDiscoveryPlugin } from '@arcadia-eternity/pack-loader/node'
+import { WORKSHOP_COVER_FILE, WORKSHOP_COVER_THUMB_FILE } from '@arcadia-eternity/pack-loader/workshop'
 import { bundledNotices } from './build-battle-environment.mjs'
 import { readContentSources } from '../packages/content-dev/src/lib/content.ts'
 import { buildPresentation } from '../packages/content-dev/src/lib/presentation.ts'
@@ -28,6 +29,8 @@ export async function buildBaseEnvironmentArtifact() {
   const root = fileURLToPath(new URL('../', import.meta.url))
   const dir = resolve(root, 'packs/base/dist')
   const base = resolve(root, 'packs/base')
+  const cover = await readFile(resolve(base, WORKSHOP_COVER_FILE))
+  await writeFile(resolve(base, WORKSHOP_COVER_THUMB_FILE), await createWorkshopCoverThumbnail(cover))
   const sources = await readContentSources(base)
   const pkg = JSON.parse(await readFile(resolve(base, 'package.json'), 'utf8'))
   const skins = await compileSkinProject(base, pkg, sources)
@@ -168,7 +171,7 @@ export async function buildBaseEnvironmentArtifact() {
         'export declare const officialSkillPresets: readonly (readonly [string, readonly string[]])[];',
         'export declare const officialEffectIds: readonly string[];',
         "export declare const officialEffectMarkRelations: import('@arcadia-eternity/const').EffectMarkRelations;",
-        'export declare const officialEffectSemantics: Readonly<{ operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',
+        'export declare const officialEffectSemantics: Readonly<{ passiveSources: Readonly<Record<string,readonly string[]>>; costs: Readonly<Record<string,Readonly<Record<string,number>>>>; operations: Readonly<Record<string, readonly (readonly string[])[]>>; gates: Readonly<Record<string, readonly [string, number, string]>>; conditions: Readonly<Record<string, string>>; traits: Readonly<Record<string, readonly string[]>> }>;',
         'export declare const createOfficialContentIndex: (data: ContentPrototypeData, revision: string) => ContentIndex;',
         '',
       ].join('\n'),

@@ -405,6 +405,10 @@ describe('shared management console', () => {
       name: '@test/ice',
       version: '2.0.0',
       allowDownload: false,
+      packageSources: {
+        npmRegistry: 'https://registry.npmmirror.com/',
+        githubGitMirror: 'https://gitclone.com/github.com/',
+      },
     })
     expect(author.mock.calls.map(([input]) => input.action)).toEqual(
       key === 'projectId' ? ['list', 'jobs', 'start', 'install-built-author-pack'] : [],

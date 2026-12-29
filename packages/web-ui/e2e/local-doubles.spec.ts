@@ -76,6 +76,17 @@ test('local doubles offers each actor once, reserves distinct switches and keeps
     for (const side of ['left', 'right']) {
       const hud = page.locator('.doubles-status.' + side + ' .fighter')
       const field = page.locator('.double-sprite.' + side)
+      const mirrored = await hud.locator('.portrait').evaluateAll(icons =>
+        icons.map(icon => {
+          let direction = 1
+          for (let node: Element | null = icon; node && !node.matches('.battle-stage'); node = node.parentElement) {
+            const { transform } = getComputedStyle(node)
+            if (transform !== 'none') direction *= new DOMMatrixReadOnly(transform).a
+          }
+          return direction < 0
+        }),
+      )
+      expect(mirrored).toEqual([side === 'right', side === 'right'])
       await expect
         .poll(() =>
           field.evaluateAll(sprites => {

@@ -10,6 +10,11 @@
     source: swf:pet_kaisa
     fallback: portrait:pet_kaisa
   cry: petSound:num:234
+  skills:
+    skill_leimingyanpozhan:
+      action: 合体攻击
+      sfx: skillSound:11618
+      vfx: skillVfx:04_1_001
 - id: skills.skill_huoquan
   target:
     kind: skills

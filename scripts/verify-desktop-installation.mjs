@@ -1,5 +1,3 @@
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import { createReadStream } from 'node:fs'
 import { sha256Hex, sha256StreamHex } from '../packages/const/src/sha256.ts'
 import { mediaMimeForFile } from '@arcadia-eternity/schema'
@@ -8,8 +6,9 @@ import { createRequire } from 'node:module'
 import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { createDesktopInstallerWorkspace } from './desktop-installer-artifacts.mjs'
+import { createDesktopInstallerWorkspace, verifyMacSignature } from './desktop-installer-artifacts.mjs'
 import { bounded, shutdownDesktopProcess } from './desktop-acceptance-process.mjs'
+import { previewApplicationId } from './verify-desktop-pack.mjs'
 
 const require = createRequire(new URL('../packages/web-ui/package.json', import.meta.url))
 
@@ -28,6 +27,7 @@ export async function verifyInstalledDesktop(
     consoleErrors = [],
     externalRequests = []
   let app, child, page, host, localPort, result
+  const proof = { artifactSha256: installation.artifactHash }
   const output = [],
     attached = new WeakSet()
   const observe = page => {
@@ -53,10 +53,11 @@ export async function verifyInstalledDesktop(
   }
   try {
     if (installation.format === 'mac-dmg') {
-      const bundle = resolve(installation.executable, '../../..')
-      await promisify(execFile)('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', bundle], {
-        timeout: 120000,
-      })
+      const mounted = installation.mountedSignature
+      assert.ok(mounted, 'DMG application signature was verified before copying')
+      const installed = await verifyMacSignature(installation.executable, mounted.identifier)
+      assert.deepEqual(installed, mounted, 'installed application signature matches the DMG')
+      proof.macSignature = { mounted, installed }
     }
     app = await _electron.launch({
       executablePath: installation.executable,
@@ -118,6 +119,25 @@ export async function verifyInstalledDesktop(
         reply.result?.registries.some(registry => registry.official),
         JSON.stringify(reply),
       )
+      // The workshop can respond while the renderer is still preparing the
+      // bundled content. Quitting then cancels the first local IPC requests.
+      const checkContent = async () => {
+        const content = await bounded(
+          page.evaluate(async () => {
+            const api = window.arcadiaDesktop
+            const prepared = await api.prepareLocalContent()
+            try {
+              return { species: prepared.content.species.length, skills: prepared.content.skills.length }
+            } finally {
+              await api.releaseLocalContent(prepared.token)
+            }
+          }),
+          120000,
+          'Bundled local content preparation timed out',
+        )
+        assert.ok(content.species > 0 && content.skills > 0, 'packaged official content loads')
+        proof.content = content
+      }
       if (offlineMedia) {
         const sources = await page.evaluate(async () => {
           const reply = await fetch('/official-content/media.json')
@@ -166,13 +186,7 @@ export async function verifyInstalledDesktop(
           assert.equal(pinned, expected)
           assert.equal(byUrl, expected)
         }
-        const local = await page.evaluate(async () => {
-          const api = window.arcadiaDesktop
-          const prepared = await api.prepareLocalContent()
-          await api.releaseLocalContent(prepared.token)
-          return prepared.content.species.length
-        })
-        assert.ok(local > 0)
+        await checkContent()
         externalRequests.length = 0
         await page.goto('arcadia-client://app/local-battle')
         const start = page.getByRole('button', { name: '开始本地对战' })
@@ -186,8 +200,12 @@ export async function verifyInstalledDesktop(
           'offline battle does not fetch remote media',
         )
         console.log(`Verified ${samples.length} imported media types and started a battle offline.`)
-      }
-      console.log(`Started ${identity.name} ${identity.version} from ${identity.appPath}, workshop IPC ready.`)
+      } else await checkContent()
+      assert.deepEqual(errors, [], 'no unhandled renderer errors at startup')
+      console.log(
+        `Started ${identity.name} ${identity.version} from ${identity.appPath}, workshop and local content ready.`,
+      )
+      result = { ...proof, identity, workshopReady: true, offlineMediaVerified: Boolean(offlineMedia) }
       return identity
     }
     if (sourceProof) {
@@ -414,6 +432,7 @@ export async function verifyInstalledDesktop(
       'local profile, authoring and hosting do not contact external service APIs',
     )
     result = {
+      ...proof,
       identity,
       content,
       player,
@@ -432,13 +451,14 @@ export async function verifyInstalledDesktop(
       .catch(() => {})
     await writeFile(
       join(evidenceDirectory, `${label}-failure.json`),
-      JSON.stringify({ error: error.stack, errors, consoleErrors, responses, externalRequests }, null, 2) + '\n',
+      JSON.stringify({ ...proof, error: error.stack, errors, consoleErrors, responses, externalRequests }, null, 2) +
+        '\n',
     )
     throw error
   } finally {
     if (app) await stopApplication()
+    if (result) await writeFile(join(evidenceDirectory, `${label}.json`), JSON.stringify(result, null, 2) + '\n')
   }
-  await writeFile(join(evidenceDirectory, `${label}.json`), JSON.stringify(result, null, 2) + '\n')
   return result
 
   async function stopApplication() {
@@ -489,6 +509,7 @@ export async function verifyDesktopInstallationReplacement({ artifact, evidenceD
     let baseline
     await workspace.install({
       ...artifact,
+      macAppId: previewApplicationId,
       accept: async installation => {
         baseline = await verifyInstalledDesktop(installation, {
           evidenceDirectory,
@@ -500,6 +521,7 @@ export async function verifyDesktopInstallationReplacement({ artifact, evidenceD
     })
     await workspace.install({
       ...artifact,
+      macAppId: previewApplicationId,
       accept: async installation => {
         report.launches.push(
           await verifyInstalledDesktop(installation, {
@@ -527,7 +549,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const { build } = require('./package.json')
     const product = build.productName
     const options = {
-      darwin: { format: 'mac-dmg', executableRelativePath: `${product}.app/Contents/MacOS/${product}` },
+      darwin: {
+        format: 'mac-dmg',
+        macAppId: build.appId,
+        executableRelativePath: `${product}.app/Contents/MacOS/${product}`,
+      },
       win32: { format: 'win-zip', executableRelativePath: `${product}.exe` },
       linux: { format: 'appimage' },
     }[process.platform]

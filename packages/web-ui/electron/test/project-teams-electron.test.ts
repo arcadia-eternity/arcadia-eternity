@@ -49,8 +49,8 @@ test(
       return page
     }
     const stop = async () => {
-      await app.evaluate(({ app }) => app.exit(0))
       await app.close()
+      app = undefined
     }
     try {
       let page = await launch()
@@ -80,7 +80,10 @@ test(
       await expect(preview.getByRole('button', { name: '删除队伍', exact: true })).toHaveCount(0)
       await expect(preview.getByRole('button', { name: '保存队伍', exact: true })).toBeDisabled()
       const editorBox = await preview.getByLabel('精灵名称', { exact: true }).boundingBox()
-      assert.ok(editorBox.y < 550, 'pet editing should be visible on the initial desktop viewport')
+      assert.ok(
+        editorBox.y < 550,
+        `pet editing should be visible on the initial desktop viewport, got y=${editorBox.y}`,
+      )
       await preview.getByRole('button', { name: '编辑对方队伍', exact: true }).click()
       await expect(preview.getByRole('region', { name: '当前队伍操作' })).toContainText('Orange')
       await preview.getByRole('button', { name: '编辑我方队伍', exact: true }).click()
@@ -226,10 +229,7 @@ test(
       await expect(preview.getByRole('button', { name: '复制当前队伍', exact: true })).toBeEnabled()
     } finally {
       await mcp?.close().catch(() => {})
-      if (app) {
-        await app.evaluate(({ app }) => app.exit(0)).catch(() => {})
-        await app.close().catch(() => {})
-      }
+      if (app) await stop().catch(() => {})
       await rm(root, { recursive: true, force: true })
     }
   },

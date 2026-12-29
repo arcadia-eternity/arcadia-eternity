@@ -108,7 +108,9 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       if (restored) return battle.timerManager.activateRestoredState()
       const seats = playersNeedingSwitch.map(player => player.id)
       battle.timerManager.startSwitchPhase(seats)
+      if (battle.isBattleEnded()) return
       collectDecisions(playersNeedingSwitch)
+      if (battle.isBattleEnded()) return
       if (combined) {
         battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
         return
@@ -144,8 +146,11 @@ export class BattleSwitchPhase extends InteractivePhase<BattleSwitchContext> {
       // A paid switch is scheduled as this player's action in TurnPhase.
       for (const choice of [player.doubles?.firstSelection, player.selection]) {
         if ((!combined && choice?.type === 'switch-pet') || choice?.type === 'switch-skill') {
-          const outgoing =
-            choice.type === 'switch-pet' && choice.actor ? battle.getPetByID(choice.actor) : player.activePet
+          const outgoing = player.isFillingVacancy
+            ? null
+            : choice.type === 'switch-pet' && choice.actor
+              ? battle.getPetByID(choice.actor)
+              : player.activePet
           const incoming = battle.getPetByID(choice.pet)
           battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(battle, player, incoming, outgoing)))
           if (battle.victor) return

@@ -175,6 +175,12 @@ jobs:
       - name: Build workspace runtime dependencies
         run: pnpm run build:package | tee .artifacts/desktop/workspace-build.log
 
+      - name: Verify Windows import recovery and staging ownership
+        if: runner.os == 'Windows'
+        run: >-
+          node --test --test-name-pattern='legacy Windows intents|discard checks ownership|partial intent writes'
+          packages/content-dev/test/content-workspace.test.mjs
+
       - name: Verify staging and native persistence
         env:
           ARCADIA_DESKTOP_NATIVE_TEST: '1'

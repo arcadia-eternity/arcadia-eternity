@@ -41,7 +41,7 @@ async function manage(op: 'create' | 'rename' | 'delete' | 'copy') {
 }
 </script>
 <template>
-  <div class="switcher">
+  <div class="switcher" :inert="!storage.canEdit">
     <el-select
       v-bind="seerSelect"
       aria-label="切换队伍"

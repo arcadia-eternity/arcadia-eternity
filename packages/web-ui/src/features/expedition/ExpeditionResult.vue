@@ -2,7 +2,7 @@
 import './archive.css'
 import { computed, onMounted, ref } from 'vue'
 import { ArrowLeft, Trophy } from '@element-plus/icons-vue'
-import type { ExpeditionContent, Journey } from '@arcadia-eternity/expedition'
+import { journeyKey, type ExpeditionContent, type Journey } from '@arcadia-eternity/expedition'
 import ArchiveRunSheet from './ArchiveRunSheet.vue'
 import RoadVignette from './RoadVignette.vue'
 import VictoryNews from './VictoryNews.vue'
@@ -12,7 +12,10 @@ const props = defineProps<{ current: Journey; content: ExpeditionContent; busy: 
 const emit = defineEmits<{ returnToCamp: [] }>()
 const dialog = ref<HTMLDialogElement>()
 const run = computed(() => props.current.run)
-const record = computed(() => props.current.profile.history.find(r => r.serial === run.value.serial))
+const record = computed(() => {
+  const key = journeyKey(run.value)
+  return props.current.profile.history.find(r => journeyKey(r) === key)
+})
 const cleared = computed(() => run.value.phase.kind === 'cleared')
 const title = computed(() => (cleared.value ? '远征成功' : '远征结束'))
 const story = computed(() => props.content.world!.story(run.value.story).title)

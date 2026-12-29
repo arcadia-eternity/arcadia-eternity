@@ -14,6 +14,21 @@ import { materialFiles, writeMaterials } from '../src/workspace-materials.ts'
 import { compactMaterials, expandSharedMaterials } from '../src/environment-sharing.ts'
 
 const encode = files => files.map(({ path, bytes }) => ({ path, data: bytes.toString('base64') }))
+
+test('material writes check Base64 padding and the decoded byte limit before writing', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'arcadia-material-limit-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const path = 'package.json'
+  const write = (data, maxBytes) => writeMaterials(root, [{ path, data }], { maxBytes, allowMissingLock: true })
+  for (const data of ['AA=', 'AAA==', 'AA=A', 'AA==AAAA', 'AB==', 'AAB=', 'AAA\n'])
+    await assert.rejects(write(data, 10), { code: 'MATERIAL_ENCODING_INVALID' })
+  const bytes = Buffer.from('{}')
+  await assert.rejects(write(bytes.toString('base64'), 1), { code: 'MATERIAL_LIMIT' })
+  await assert.rejects(readFile(join(root, path)), { code: 'ENOENT' })
+  await write(bytes.toString('base64'), bytes.length)
+  assert.deepEqual(await readFile(join(root, path)), bytes)
+})
+
 test('registry references retain locked bytes and accept a matching recipient-supplied tarball offline', async t => {
   const root = await mkdtemp(join(tmpdir(), 'arcadia-registry-share-'))
   t.after(() => rm(root, { recursive: true, force: true }))

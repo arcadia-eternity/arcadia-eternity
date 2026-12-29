@@ -93,12 +93,15 @@ jobs:
       - uses: ./.github/actions/install-ci-dependencies
       - name: Check unused code and dependencies without build artifacts
         run: pnpm lint:unused
-      - name: Check Chrome 100 compatibility for web and shared runtime code
+      - name: Verify image selection, promotion and deployment recovery offline
+        run: node --test scripts/production-image.test.mjs
+      - name: Check browser compatibility for web and shared runtime code
         run: pnpm lint:compat
       - name: Build workspace packages once for all shards
         run: |
           pnpm build:package
-          tar -czf "$RUNNER_TEMP/workspace.tar.gz" packages/*/dist packs/*/dist packs/base/skins.json
+          tar -czf "$RUNNER_TEMP/workspace.tar.gz" packages/*/dist packs/*/dist \
+            packs/base/skins.json packs/base/workshop-cover-thumb.png
       - name: Lint workspace sources, scripts and tests
         run: pnpm lint:workspace
       - name: Check non-web packages, root CLI, scripts and examples
@@ -128,8 +131,10 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: ./.github/actions/install-ci-dependencies
       - uses: ./.github/actions/restore-ci-build
-      - name: Verify trusted capability build identities
-        run: node --test scripts/build-environment.test.mjs
+      - name: Verify trusted capability build identities and content structure
+        run: node --test scripts/build-environment.test.mjs scripts/content-structure.test.mjs
+      - name: Verify schemas
+        run: pnpm --filter @arcadia-eternity/schema test:run
       - name: Run real battles and mechanism regressions
         run: pnpm test:battle
       - name: Build and execute battle engine in Node and Chrome
@@ -179,6 +184,12 @@ jobs:
       - name: Build SQLite native driver for Node 24
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
       - uses: ./.github/actions/restore-ci-build
+      - name: Verify client reconnection and session recovery
+        if: matrix.shard == 1
+        run: pnpm --filter @arcadia-eternity/client test:run
+      - name: Verify peer transports
+        if: matrix.shard == 3
+        run: pnpm --filter @arcadia-eternity/p2p-transport test:run
       - name: Verify native metadata and converted JSON locale loading
         if: matrix.shard == 2
         run: pnpm --filter @arcadia-eternity/pack-loader exec vitest run test/native-loader.test.ts --maxWorkers=1
@@ -238,33 +249,21 @@ jobs:
       - name: Build SQLite native driver for the online test server
         run: pnpm --filter @arcadia-eternity/database rebuild better-sqlite3
       - uses: ./.github/actions/restore-ci-build
-      - name: Verify content locale syntax and real description rendering
-        run: pnpm --filter @arcadia-eternity/web-ui run test:content-locales
+      - name: Verify paired website staging
+        run: node --test scripts/stage-paired-website.test.mjs
       - name: Build browser application
         run: pnpm --filter @arcadia-eternity/web-ui run build-only
       - name: Check native browser construction and transport types
         run: |
           pnpm typecheck:web
           pnpm lint:web
-      - name: Verify shared native factory and actual P2P messages
-        run: pnpm test:web-native
+      # Both browser entries use the same condition. Keep deadline-sensitive Workers isolated.
+      - name: Run web unit tests (2/2)
+        run: pnpm --filter @arcadia-eternity/web-ui run test:run --maxWorkers=1 --shard=2/2
       - name: Verify expedition rules and native battle integration
-        run: pnpm --filter @arcadia-eternity/expedition test:run
-      - name: Verify browser account, management, environment and authoring units
-        run: >-
-          pnpm --filter @arcadia-eternity/web-ui run test:run
-          src/features/expedition/__tests__
-          src/services/__tests__/serverSession.test.ts
-          src/services/__tests__/managementClient.test.ts src/features/management/__tests__
-          src/services/__tests__/serverEnvironment.test.ts src/stores/__tests__/privateRoomEnvironment.test.ts
-          src/stores/__tests__/authServerSwitch.test.ts src/stores/__tests__/battleClientSwitch.test.ts
-          src/stores/__tests__/gameData.native.test.ts src/pages/__tests__/lobbyEnvironment.test.ts
-          src/services/__tests__/personalEnvironment.test.ts src/services/__tests__/resourceTransport.test.ts
-          src/services/__tests__/environmentMedia.test.ts src/composition/__tests__/useMediaImage.test.ts
-          src/bootstrap/__tests__/deployment.test.ts src/stores/__tests__/connectionSettings.test.ts
-          src/pages/__tests__/downloadPage.test.ts src/services/__tests__/developmentWorkspace.test.ts
-          src/features/development/__tests__/DevelopmentWorkspacePage.test.ts
-          src/services/__tests__/authorPreview.test.ts src/features/authoring/__tests__/AuthorPreviewPage.test.ts
+        run: |
+          pnpm --filter @arcadia-eternity/expedition test:run
+          pnpm verify:expedition:routes
       - name: Verify desktop local host lifecycle
         run: node --test packages/web-ui/electron/test/local-battle-host.test.ts packages/web-ui/electron/test/local-environments.test.ts packages/web-ui/electron/test/workshop.test.ts scripts/desktop-runtime-licenses.test.mjs scripts/stage-desktop-runtime.test.mjs
 
@@ -297,7 +296,7 @@ jobs:
           case "$PROFILE" in
             release) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{browser-workshop,content-presentation}.spec.ts "$shard" ;;
             media) pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/{content-presentation,skins,team-builder,native-local-battle,mobile-battle,battle-replay-layout,local-battle}.spec.ts "$shard" ;;
-            *) pnpm test:web-native:e2e e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts "$shard" ;;
+            *) pnpm test:web-native:e2e e2e/browser-check.spec.ts e2e/content-presentation.spec.ts e2e/connection-policy.spec.ts e2e/expedition-slots.spec.ts "$shard" ;;
           esac
       - uses: actions/upload-artifact@v7.0.2
         if: failure()
@@ -353,8 +352,9 @@ jobs:
       - name: Verify offline startup and official assets
         run: |
           node --test scripts/prepare-static-assets.test.mjs
-          node --test packages/web-ui/scripts/build-offline.test.mjs
-          pnpm --filter @arcadia-eternity/web-ui exec vitest run src/stores/__tests__/playerIdentity.test.ts src/stores/__tests__/offlineStorage.test.ts src/app/__tests__/bootstrap.test.ts src/app/__tests__/onlineSession.test.ts src/bootstrap/__tests__/ruffle.test.ts src/utils/__tests__/officialAssetUrl.test.ts src/components/__tests__/PetIcon.test.ts src/composition/__tests__/sound.test.ts --maxWorkers=1
+          node --test packages/web-ui/scripts/build-offline.test.mjs packages/web-ui/scripts/package-toy.test.mjs packages/web-ui/scripts/web-licenses.test.mjs
+      - name: Run web unit tests (1/2)
+        run: pnpm --filter @arcadia-eternity/web-ui run test:run --maxWorkers=1 --shard=1/2
       - name: Build self-contained static application
         run: pnpm --filter @arcadia-eternity/web-ui run build:static-only
       - name: Install browser

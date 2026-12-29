@@ -1,10 +1,6 @@
 import { roomWorkshopLock } from '@arcadia-eternity/pack-loader/workshop'
 import { mapPresentationResources } from '@arcadia-eternity/pack-loader/native'
-import {
-  browserDirectPackages,
-  type BrowserEnvironmentInfo,
-  type BrowserEnvironmentMaterial,
-} from './browserWorkshopLibrary'
+import type { BrowserEnvironmentInfo, BrowserEnvironmentMaterial } from './browserWorkshopLibrary'
 import { createPersonalEnvironmentBundle } from './personalEnvironment'
 
 /** Capture only portable resources used by the personal snapshot, as in the desktop capture. */
@@ -54,7 +50,7 @@ export async function captureBrowserRoomEnvironment(
       return [{ name, version, namespace: namespace || 'base', projectId: projectId ?? 'base' }]
     return namespace && projectId ? [{ name, version, namespace, projectId }] : []
   })
-  const direct = browserDirectPackages(info)
+  const direct = info.direct
   const workshop = direct.flatMap(({ name, version, resolved }) => (resolved ? [{ name, version, resolved }] : []))
   const bundle = await createPersonalEnvironmentBundle({
     content,

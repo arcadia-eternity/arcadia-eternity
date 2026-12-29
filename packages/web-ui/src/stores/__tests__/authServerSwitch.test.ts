@@ -121,6 +121,107 @@ describe('management recovery without a lobby connection', () => {
   })
 })
 
+describe('account changes on one server', () => {
+  const first = session('first', true)
+  const second = session('second', true)
+  const email = { providerId: 'email', issuer: 'mailto', subject: 'first@example.test' }
+  const github = { providerId: 'github', issuer: 'github', subject: '123' }
+  const secondEmail = { ...email, subject: 'second@example.test' }
+
+  for (const operation of ['logout', 'switch', 'unlink', 'link'] as const)
+    it(`discards a late identity list after ${operation}`, async () => {
+      const pending = deferred()
+      let delayRead = true
+      let identities = [email, github]
+      const request = vi.fn<typeof fetch>(async (input, init) => {
+        const url = String(input)
+        if (url.endsWith('/server-info')) return json(info)
+        if (init?.method === 'DELETE') return new Response(null, { status: 204 })
+        if (url.endsWith('/session') || url.endsWith('/sessions')) return json(first)
+        if (url.endsWith('/auth/email/complete'))
+          return json(operation === 'link' ? { identities } : { session: second })
+        if (url.endsWith('/account/identities')) {
+          if (delayRead) {
+            delayRead = false
+            pending.started()
+            return pending.response
+          }
+          return json({ identities })
+        }
+        throw new Error('Unexpected request ' + url)
+      })
+      vi.stubGlobal('fetch', request)
+      const auth = useAuthStore()
+      await auth.ensureSession(profile)
+      const late = auth.refreshAccountContext()
+      await pending.wait
+      await auth.refreshAccountContext()
+      expect(auth.identities).toEqual([email, github])
+      if (operation === 'unlink') {
+        identities = [github]
+        await auth.unlinkIdentity(email)
+      } else if (operation === 'link') {
+        identities = [email, github, secondEmail]
+        await auth.completeEmailCode('challenge', 'code', 'link', profile)
+      } else {
+        identities = []
+        await auth.logout()
+        expect(auth.identities).toEqual([])
+        if (operation === 'switch') {
+          identities = [secondEmail]
+          await auth.completeEmailCode('challenge', 'code', 'login', profile)
+        }
+      }
+      expect(auth.identities).toEqual(identities)
+      pending.resolve(json({ identities: [email, github] }))
+      await late
+      expect(auth.session).toEqual(operation === 'logout' ? null : operation === 'switch' ? second : first)
+      expect(auth.identities).toEqual(identities)
+    })
+
+  it('clears identities on an account change even if the next identity request fails', async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(first))
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(first))
+      .mockResolvedValueOnce(json({ identities: [email] }))
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(second))
+      .mockRejectedValueOnce(new TypeError('offline'))
+    vi.stubGlobal('fetch', request)
+    const auth = useAuthStore()
+    await auth.ensureSession(profile)
+    await auth.refreshAccountContext()
+    expect(auth.identities).toEqual([email])
+    await expect(auth.refreshAccountContext()).rejects.toThrow('offline')
+    expect(auth.session).toEqual(second)
+    expect(auth.identities).toEqual([])
+  })
+
+  it('publishes a retried identity list for the same account on a new seat', async () => {
+    const renewed = { ...first, bootId: 'restart', seatId: 'new-seat' }
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(json(info))
+      .mockResolvedValueOnce(json(first))
+      .mockResolvedValueOnce(json({ identities: [email] }))
+      .mockResolvedValueOnce(Response.json({ code: 'INVALID_SESSION' }, { status: 401 }))
+      .mockResolvedValueOnce(json({ ...info, bootId: renewed.bootId }))
+      .mockResolvedValueOnce(json(renewed))
+      .mockResolvedValueOnce(json({ identities: [email, github] }))
+    vi.stubGlobal('fetch', request)
+    const auth = useAuthStore()
+    await auth.ensureSession(profile)
+    await auth.loadIdentities()
+    expect(auth.identities).toEqual([email])
+    await auth.loadIdentities()
+    expect(auth.session).toEqual(renewed)
+    expect(auth.identities).toEqual([email, github])
+  })
+})
+
 describe('switching server session authority', () => {
   it('creates a session from a fresh tab using the default server', async () => {
     const request = vi.fn<typeof fetch>(async input => {

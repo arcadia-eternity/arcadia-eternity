@@ -1,4 +1,5 @@
-import { page } from './series'
+import { tailwind } from '../modifiers/definitions'
+import { page, scout } from './series'
 import type { RoadEvent } from '../world/events'
 import { breaks } from '../world/registry'
 import { chapterFor } from '../world/schedule'
@@ -19,16 +20,13 @@ const post: RoadEvent = {
         {
           key: 'clock',
           label: '送到时镜之岛',
-          detail: '安吉回信 · 预览下一地区的野生遭遇',
-          apply: c => ({
-            ...c,
-            run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
-          }),
+          detail: '预览下一区的野生遭遇',
+          apply: c => scout(c, chapter + 1),
         },
         {
           key: 'post',
           label: '请羽冠之岛的邮差转交',
-          detail: '下一处营地凭双邮戳进入邮务亭，选一份补给',
+          detail: '下一处营地收信',
           apply: c => ({
             ...c,
             run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), postmark] },
@@ -52,30 +50,23 @@ const postcard: RoadEvent = {
       title: '盖了两枚邮戳的回信',
       text: '把两枚邮戳对着火光一照，钟楼背后浮出一道小门。安吉在旁边画了个箭头：「邮差换班前，敲两下。」',
       options: [
-        page(
-          'knock',
-          '敲两下门',
-          '邮差推开小窗。「安吉留了两个包裹，你挑一个，另一个我带给下一班船。」',
-          [
-            {
-              key: 'wind',
-              label: '取走风羽',
-              detail: '下一战首发速度 +1 级',
-              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
-            },
-            {
-              key: 'letter-ticket',
-              label: '拆开信封',
-              detail: '普通扭蛋券 ×1',
-              apply: c => ({
-                ...c,
-                profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
-              }),
-            },
-          ],
-          '邮务亭 · 风羽或普通扭蛋券',
-        ),
-        { key: 'read', label: '收起明信片，给下一班船留两份', detail: '放弃补给', apply: c => c },
+        page('knock', '敲两下门', '邮差推开小窗。「安吉留了两个包裹，你挑一个，另一个我带给下一班船。」', [
+          {
+            key: 'wind',
+            label: '取走风羽',
+            detail: '下一战首发速度 +1 级',
+            apply: c => tailwind.grant(c),
+          },
+          {
+            key: 'letter-ticket',
+            label: '拆开信封',
+            apply: c => ({
+              ...c,
+              profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
+            }),
+          },
+        ]),
+        { key: 'read', label: '收起明信片', apply: c => c },
       ],
     }
   },

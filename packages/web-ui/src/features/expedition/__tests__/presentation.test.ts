@@ -1,12 +1,54 @@
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, it } from 'vitest'
-import { BattleMessageType as Event, type BattleMessage } from '@arcadia-eternity/const'
+import {
+  BattleMessageType as Event,
+  type BattleMessage,
+  type PlayerMessage,
+  type petId,
+  type playerId,
+  type speciesId,
+} from '@arcadia-eternity/const'
+import DoublesStatus from '@/components/battle/DoublesStatus.vue'
 import EggReveal from '../EggReveal.vue'
 import { battleFeedback, combineFeedback } from '../battleFeedback'
 
 beforeEach(() => {
   setActivePinia(createPinia())
+})
+
+it('keeps the ally label on the guest when two identical pets trade places', async () => {
+  const team = ['mine', 'guest'].map(id => ({
+    id: id as petId,
+    isUnknown: false,
+    speciesID: 'pet_yingguangdie' as speciesId,
+    element: 'Bug',
+    name: '荧光蝶',
+    level: 32,
+    currentHp: 90,
+    maxHp: 90,
+    marks: [],
+  }))
+  const side = (index: number): PlayerMessage => ({
+    team,
+    teamAlives: team.length,
+    id: 'player' as playerId,
+    name: '远征队',
+    rage: 20,
+    maxRage: 100,
+    activePet: team[index].id,
+    activePets: [team[index], team[1 - index]].map(({ id }) => ({ id, rage: 20, maxRage: 100 })),
+  })
+  const view = mount(DoublesStatus, {
+    props: { player: side(0), side: 'left', actor: 'mine', alliedPet: 'guest' },
+    global: { stubs: { PetIcon: true, ElementIcon: true, BattleBarNumber: true } },
+  })
+  const levels = () => view.findAll('.level').map(node => node.text())
+  expect(levels()).toEqual(['Lv. 32', '友军 32级'])
+  await view.setProps({ player: side(1) })
+  expect(levels()).toEqual(['友军 32级', 'Lv. 32'])
+  expect(view.get('[aria-current="true"] .level').text()).toBe('Lv. 32')
+  view.unmount()
 })
 
 it('renders a simultaneous hatch as one dismissible reveal', async () => {

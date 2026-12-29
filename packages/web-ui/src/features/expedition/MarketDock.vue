@@ -14,17 +14,18 @@ import { statList } from '@/utils/teamBuildComparison'
 import { trainingLimits } from '@arcadia-eternity/const'
 import CapsuleArt from './CapsuleArt.vue'
 import {
-  marketWindow,
+  type marketWindow,
   capsuleChoices,
   type Capsule,
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges, stats } from './labels'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
+const props = defineProps<{ content: ExpeditionContent; market: ReturnType<typeof marketWindow> }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
-const market = computed(() => marketWindow(props.content, props.current))
+const market = computed(() => props.market)
 const state = computed(() => market.value.actions.checkpoint.state)
+const benefits = computed(() => props.content.rewards.benefits(state.value.run))
 const board = computed(() => {
   const phase = state.value.run.phase
   if (phase.kind !== 'reward' || !phase.offers) throw Error('Missing reward board')
@@ -72,7 +73,7 @@ function name(key: string) {
   if (d.nature) return '性格药剂 · ' + gameplayName('nature', d.nature, data.getNature(d.nature)?.name)
   return d.title ?? rewardName(key)
 }
-function detail(key: string, target: string) {
+function detail(key: string, target: string, location: 'card' | 'target') {
   const reward = item(key)
   const gem = reward.partnerGem
   if (gem) {
@@ -82,7 +83,10 @@ function detail(key: string, target: string) {
   }
   const m = recipient(target)
   const specific = m && reward.gem?.detailFor?.(m, target.slice(target.indexOf('/') + 1), state.value.run)
-  return specific || skillChanges(state.value.run, reward, target) || reward.detail
+  const preview = specific || skillChanges(state.value.run, reward, target, benefits.value)
+  // The move picker already shows the full effect above the previews.
+  if (location === 'card' && reward.detail && preview) return reward.detail + ' · ' + preview
+  return preview || reward.detail
 }
 function action(key: string, target: string, from: OfferSource) {
   const m = market.value
@@ -159,7 +163,7 @@ const rewards = computed(() =>
             ? owner.name + ' · ' + options.length + ' 招可选'
             : '',
       natureDetail: d.nature ? d.detail : undefined,
-      detail: d.nature ? undefined : single && !resolved ? detail(key, single) : d.detail,
+      detail: d.nature ? undefined : single && !resolved ? detail(key, single, 'card') : d.detail,
       price:
         from === 'free'
           ? resolved
@@ -234,7 +238,7 @@ const training = computed(() => {
   const reward = item(key)
   const options = new Set(targets(key).filter(t => available(key, t, selectedSource.value)))
   const member = current.run.team.find(m => m.id === recipientId.value)
-  const benefits = props.content.rewards.benefits(current.run)
+  const bonus = benefits.value
   const field = key.startsWith('training.iv.') ? 'ivs' : 'evs'
   const total = member ? Object.values(member.evs).reduce((sum, value) => sum + value, 0) : 0
   const rows = member
@@ -254,7 +258,7 @@ const training = computed(() => {
           }
         }
         const after = options.has(target)
-          ? reward.apply(current, target, benefits, props.content).run.team.find(m => m.id === member.id)![field][stat]
+          ? reward.apply(current, target, bonus, props.content).run.team.find(m => m.id === member.id)![field][stat]
           : before
         return { target, label: stats[stat], before, after, gain: after - before, random: false }
       })
@@ -283,10 +287,10 @@ const targetOptions = computed(() =>
             item(selected.value).category === 'emblem' ? rewardIcon(selected.value, undefined, target) : undefined,
           title: displayTarget(target),
           disabled: !available(selected.value, target, selectedSource.value),
-          changes: skillChanges(state.value.run, item(selected.value), target),
+          changes: skillChanges(state.value.run, item(selected.value), target, benefits.value),
           detail:
             item(selected.value).gem || item(selected.value).partnerGem
-              ? detail(selected.value, target)
+              ? detail(selected.value, target, 'target')
               : value && m
                 ? '学习力 ' + m.evs[value]
                 : m

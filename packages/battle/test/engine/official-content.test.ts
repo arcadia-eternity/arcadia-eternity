@@ -26,7 +26,7 @@ import {
   type baseMarkId,
   type baseSkillId,
 } from '@arcadia-eternity/battle/engine'
-import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
+import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { createOfficialContent, type OfficialPrototypeData } from '@arcadia-eternity/data-pack-base/effects'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { EnvironmentRulesSchema, resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
@@ -56,6 +56,54 @@ afterEach(async () => {
     expect(vi.getTimerCount()).toBe(0)
     vi.useRealTimers()
   }
+})
+
+it('finishes a native battle after 旋翼 reduces 迪兰 to zero defense', async () => {
+  const directory = content()
+  const stats = { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 }
+  const pet = (species: string, level: number, skills: string[]) => ({
+    species,
+    name: species,
+    level,
+    skills,
+    nature: 'Hardy',
+    ivs: stats,
+    evs: stats,
+  })
+  const battle = createHostBattle(directory, {
+    players: [
+      { name: 'A', team: [pet('pet_temiti', 60, ['skill_xuanyi', 'skill_wuyixuan'])] },
+      { name: 'B', team: [pet('pet_dilan', 10, ['skill_paida'])] },
+    ],
+    options: { rngSeed: 1, timerConfig: { enabled: false } },
+  })
+  const host = new LocalBattleSystem(battle, directory)
+  systems.push(host)
+  const winners: unknown[] = []
+  host.BattleEvent(message => {
+    if (message.type === BattleMessageType.BattleEnd) winners.push(message.data.winner)
+  })
+  const { playerA: a, playerB: b } = battle
+  await host.ready()
+  expect(b.activePet.actualStat.def).toBe(27)
+  for (const slot of [0, 1]) {
+    for (const player of [a, b]) {
+      const skill = player.activePet.skills[player === a ? slot : 0]
+      const choice = (await host.getAvailableSelection(player.id)).find(
+        s => s.type === 'use-skill' && s.skill === skill.id,
+      )
+      expect(choice).toBeDefined()
+      await host.submitAction(choice!)
+    }
+    if (slot === 0) {
+      await host.waitForPendingDecision()
+      expect(b.activePet.actualStat.def).toBe(0)
+    }
+  }
+  await host.waitForCompletion()
+  expect((await host.getState()).status).toBe(BattleStatus.Ended)
+  expect(winners).toEqual([a.id])
+  expect(battle.phaseManager.getPhasesByState(PhaseState.Failed)).toEqual([])
 })
 
 it('uses fusion gender for both rabbits even with legacy team selections', () => {

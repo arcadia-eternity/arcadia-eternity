@@ -21,13 +21,18 @@ export { defineState as defineEffectState } from '../../systems/state'
 export type { EffectStateDefinition, EffectStateValues }
 export type EffectStateEntity = SkillInstance | MarkInstance
 const definitionPrefix = 'ae:state-definition:'
-function belongs(battle: Battle, entity: unknown, creating?: MarkInstanceImpl): entity is EffectStateEntity {
+function belongs(
+  battle: Battle,
+  entity: unknown,
+  creating?: MarkInstanceImpl,
+  snapshot = false,
+): entity is EffectStateEntity {
   if (!(entity instanceof SkillInstance || entity instanceof MarkInstanceImpl)) return false
   const owner = entity.owner
   if (!owner) return false
   if (owner instanceof Pet) {
     if (owner.owner !== battle.playerA && owner.owner !== battle.playerB) return false
-    if (!owner.owner.team.includes(owner)) return false
+    if (!owner.owner.team.includes(owner) && !(snapshot && owner.frozenBy)) return false
   } else if (!ownsMarkTarget(battle, owner)) return false
   if (entity instanceof SkillInstance)
     return !!entity.owner?.skills.includes(entity) || battle.skillMap.get(entity.id) === entity
@@ -167,7 +172,8 @@ export function validateEffectStateSnapshot(
     for (const [key, value] of entries) {
       if (key.startsWith(definitionPrefix)) throw new Error('Effect state definitions cannot be entity-scoped')
       if (!key.startsWith(valuePrefix)) continue
-      if (!belongs(battle, entity)) throw new Error('Effect state entity must belong to the snapshotted battle')
+      if (!belongs(battle, entity, undefined, true))
+        throw new Error('Effect state entity must belong to the snapshotted battle')
       validateValue(key, value)
       if (
         isMarkCounter(key.slice(valuePrefix.length)) &&

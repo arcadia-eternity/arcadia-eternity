@@ -23,6 +23,8 @@ const extra = computed(() => props.tabs?.find(tab => tab.id === props.panel))
 const visiblePreview = computed(() => (props.panel === 'skills' ? props.switchPreview : undefined))
 const actorLabel = computed(() => {
   if (props.spectator || !props.actingPet || visiblePreview.value) return ''
+  const label = extra.value?.actionLabel
+  if (label) return label
   return `${props.replacing ? '补位' : '行动'} · ${props.actingPet.name}`
 })
 function close() {
@@ -41,7 +43,12 @@ const view = useBattleViewStore()
   >
     <div class="battle-dock__toolbar">
       <div class="battle-dock__tabs" v-if="!spectator">
-        <button class="battle-control" :aria-pressed="panel === 'pets'" @click="emit('panel', 'pets')">
+        <button
+          class="battle-control"
+          :aria-label="i18next.t('switch', { ns: 'battle' })"
+          :aria-pressed="panel === 'pets'"
+          @click="emit('panel', 'pets')"
+        >
           精灵
           <BattleTeamStrip v-if="portrait" :team="pets" :alive="allyAlive" :active="allyActive" />
         </button>

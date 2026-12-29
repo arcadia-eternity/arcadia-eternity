@@ -1,3 +1,4 @@
+import { completeFusion } from '../fusion'
 import { changeRage } from './rage'
 import { addMark } from './AddMarkPhase'
 import { z } from 'zod'
@@ -9,7 +10,7 @@ import {
   BattleMessageType,
   DamageType,
   ELEMENT_CHART,
-  elementMultiplier,
+  matchupMultiplier,
   type DamageOrigin,
   type Element,
   IgnoreStageStrategy,
@@ -18,7 +19,8 @@ import type { Battle } from '../battle'
 import type { SkillInstance } from '../skill'
 import type { Pet } from '../pet'
 import { ContextPhase } from './base'
-import { DamagePhase } from './damage'
+import { DamagePhase, promoteSurvivors } from './damage'
+import { PhaseType } from '../config'
 import {
   AddMarkContext,
   DamageContext,
@@ -33,11 +35,14 @@ import { requireBattleInteger } from '../numericDomain'
 import { startsNextRound } from '../markClock'
 
 export class SkillPhase extends ContextPhase<UseSkillContext> {
+  override readonly phaseType = PhaseType.Skill
+
   protected executeOperation(): void {
     const context = this.event
     const battle = this.battle
     if (context.parent instanceof TurnContext) context.parent.appledContexts.push(context)
 
+    if (context.pet.frozenBy) return
     context.skill.appeared = true
 
     battle.applyEffects(context, EffectTrigger.OnSkillAttempt)
@@ -46,6 +51,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
 
     // Check if skill can be used
     if (context.pet.currentHp <= 0 || !context.pet.isAlive || !context.available || !context.actualTarget) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -58,6 +64,7 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
     const rage = context.triggered?.freeRage ? 0 : settleMagnitude(context.rage, 'skill rage cost')
     context.rage = rage
     if (context.pet.currentRage < rage) {
+      promoteSurvivors(battle)
       battle.emitMessage(BattleMessageType.SkillUseFail, {
         user: context.pet.id,
         skill: context.skill.id,
@@ -110,6 +117,8 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
       let landedCrit = false
       for (; context.currentHitCount <= context.multihitResult; context.currentHitCount++) {
         if (!context.pet.isAlive || !context.actualTarget.isAlive) break
+        // Charge the attempt independently of damage evaluation, including misses and status moves.
+        battle.executionBudget.chargeComputation()
         if (!firstStrike) {
           context.updateHitResult()
           context.updateCritResult()
@@ -169,11 +178,17 @@ export class SkillPhase extends ContextPhase<UseSkillContext> {
         totalHpLoss: hits.reduce((total, hit) => requireBattleInteger(total + hit.hpLoss, 'Total skill HP loss', 0), 0),
       })
       battle.applyEffects(context, EffectTrigger.SkillUseEnd)
+      promoteSurvivors(battle)
 
       battle.emitMessage(BattleMessageType.SkillUseEnd, {
         user: context.pet.id,
         landedHitCount: context.landedHitCount,
       })
+    }
+
+    if (context.pendingFusion) {
+      completeFusion(context.pendingFusion)
+      delete context.pendingFusion
     }
 
     // Each cast has its own message group; all follow-ups share the original action window.
@@ -206,18 +221,22 @@ export function calculateSkillDamage(battle: Battle, attacker: Pet, target: Pet,
   const defense = target.getEffectiveStat(false, formula.ignoreStageStrategy)
   const physical =
     formula.category === Category.Physical || (formula.category === Category.Climax && attack.atk > attack.spa)
-  const ratio = finiteMagnitude(physical ? attack.atk / defense.def : attack.spa / defense.spd, 'attack-defense ratio')
+  // An effective defense of zero stays observable as zero. Only the damage divisor has a floor of one.
+  const divisor = Math.max(1, requireBattleInteger(physical ? defense.def : defense.spd, 'Effective defense', 0))
+  const ratio = finiteMagnitude((physical ? attack.atk : attack.spa) / divisor, 'attack-defense ratio')
   const damageType = physical ? DamageType.Physical : DamageType.Special
   const typeMultiplier = Math.max(
     finiteMagnitude(formula.minimumTypeMultiplier ?? 0, 'minimum type multiplier'),
     finiteMagnitude(
-      elementMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target.element),
+      matchupMultiplier(battle.elementMultipliers ?? ELEMENT_CHART, formula.element, target),
       'type multiplier',
     ),
   )
   const power = settleMagnitude(formula.power, 'skill power')
   const base = Math.floor(finiteMagnitude((((2 * target.level) / 5 + 2) * power * ratio) / 50 + 2, 'base skill damage'))
-  const stab = attacker.element === formula.element ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier') : 1
+  const stab = attacker.elements.includes(formula.element)
+    ? finiteMagnitude(formula.stabMultiplier, 'STAB multiplier')
+    : 1
   const critical = formula.crit ? finiteMagnitude(formula.critMultiplier, 'critical damage multiplier') : 1
   return {
     damageType,

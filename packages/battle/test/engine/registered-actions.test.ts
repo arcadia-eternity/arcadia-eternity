@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import {
+  BattleMessageType,
   ContextPhase,
   EffectTrigger,
   RageContext,
@@ -15,6 +16,7 @@ import { LocalBattleSystem } from '../../host'
 import { defineEffects } from '../../authoring'
 import { InteractivePhase, PhaseManager } from '../../systems'
 import { engineEffect, makeScenario } from './scenario'
+import { strike } from './original-pet-battle'
 import { catalogFor } from './snapshot-host'
 import { loadBasePrototypeData } from './base-metadata'
 import input from '../fixtures/official-switch.input.json'
@@ -54,6 +56,7 @@ class CapturePhase extends ContextPhase<CaptureContext> {
 
 const capture = defineBattleAction({
   id,
+  doubles: 'team',
   options(player) {
     const opponent = player.battle!.getOpponent(player)
     const slot = opponent.team.indexOf(opponent.activePet)
@@ -77,6 +80,7 @@ afterEach(async () => {
 })
 
 async function start(battle: Battle, resume = false) {
+  battle.phaseManager.enablePhaseHistory()
   running.set(
     battle,
     (resume ? battle.resumeBattle() : battle.startBattle()).catch(error => {
@@ -186,15 +190,76 @@ it('locks the original target and skips payment and the capture draw after a fas
   expect(actions(battle).map(o => o.option)).toEqual(['normal/1', 'boosted/1'])
 })
 
-const content = createOfficialContent(loadBasePrototypeData(), 'actions/1', { actions: [capture] })
-function encounter() {
+const solo = defineBattleAction({ id: 'solo', options: capture.options, prepare: capture.prepare })
+const content = createOfficialContent(loadBasePrototypeData(), 'actions/1', { actions: [capture, solo] })
+function encounter(format: 'singles' | 'doubles' = 'singles', action = id) {
   const teams = structuredClone(input.teams).map((team, index) => ({ ...team, id: String(index).repeat(21) }))
-  teams[1].team = teams[1].team.slice(0, 1)
-  const [a, b] = content.parsePlayers(teams, { actions: { [teams[0].id]: [id] } })
-  const battle = content.createBattle(a, b, { rngSeed: 201, timerConfig: { enabled: false } })
+  if (format === 'singles') teams[1].team = teams[1].team.slice(0, 1)
+  const [a, b] = content.parsePlayers(teams, { actions: { [teams[0].id]: [action] } })
+  const battle = content.createBattle(a, b, {
+    format,
+    rngSeed: format === 'doubles' ? 209 : 201,
+    timerConfig: { enabled: false },
+    opening:
+      format === 'doubles'
+        ? { pets: { [a.team[1].id]: { marks: [{ baseId: 'mark_chenmo', duration: 2 }] } } }
+        : undefined,
+  })
   a.currentRage = b.currentRage = 100
   return battle
 }
+
+it('requires a doubles grant and closes the team action after the first pet commits', async () => {
+  expect(() => encounter('doubles', solo.id)).toThrow(/does not support doubles/)
+  const battle = encounter('doubles')
+  await start(battle)
+  const a = battle.playerA
+  const [choice] = actions(battle)
+  expect(battle.canExecute(choice)).toBe(true)
+  expect(battle.setSelection(a.getAvailableSkills()[0])).toBe(true)
+  expect(a.selectionPet).toBe(a.team[1])
+  expect(actions(battle)).toEqual([])
+  expect(battle.setSelection(choice)).toBe(false)
+  expect(battle.getActionLog()).toHaveLength(1)
+})
+
+it('resumes one team action, allowing only the opposing pets to attack and advancing both action windows', async () => {
+  const battle = encounter('doubles')
+  await start(battle)
+  const [choice] = actions(battle)
+  expect(battle.setSelection(choice)).toBe(true)
+  expect(battle.getAvailableSelection(battle.playerA.id)).toEqual([])
+  const saved = JSON.parse(JSON.stringify(content.snapshot(battle)))
+  const restoreWindow = battle.decisionWindow
+  const resolve = async (current: Battle) => {
+    const { playerA: a, playerB: b } = current
+    const attacks: string[] = []
+    current.registerListener(message => {
+      if (message.type === BattleMessageType.SkillUse) attacks.push(message.data.user)
+    })
+    expect(current.decisionWindow).toBe(restoreWindow)
+    expect(current.setSelection(choice)).toBe(false)
+    expect(current.setSelection(b.getAvailableSkills()[0])).toBe(true)
+    expect(current.setSelection(b.getAvailableSkills()[0])).toBe(true)
+    await current.waitForInputReady()
+    expect(attempt(current).roll).toBeGreaterThanOrEqual(0.3)
+    expect(attacks.sort()).toEqual(b.team.map(pet => pet.id).sort())
+    expect(a.team[1].marks.find(mark => mark.baseId === 'mark_chenmo')?.duration).toBe(1)
+    expect(current.getActionLog()).toHaveLength(3)
+    expect(actions(current)).toHaveLength(2)
+    return { inputs: current.getActionLog(), state: current.getState(), next: current.random() }
+  }
+  const expected = await resolve(battle)
+  await battle.cleanup()
+  running.delete(battle)
+  const invalid = structuredClone(saved)
+  const player = invalid.nodes[invalid.nodes[invalid.root.ref].fields.playerA.ref]
+  invalid.nodes[player.fields.doubles.ref].fields.firstSelection = player.fields.selection
+  expect(() => content.restore(invalid)).toThrow(/Invalid doubles snapshot team action/)
+  const restored = content.restore(saved)
+  await start(restored, true)
+  expect(await resolve(restored)).toEqual(expected)
+})
 
 async function finish(battle: Battle) {
   expect(battle.setSelection(battle.playerB.getAvailableSkills()[0])).toBe(true)
@@ -205,6 +270,21 @@ async function finish(battle: Battle) {
   expect(battle.victor).toBe(battle.playerA)
   return { captured: event.captured!, roll: event.roll, next: battle.random(), inputs: battle.getActionLog() }
 }
+
+it.each([1, 2])('can win against a promoted opponent with %i active pet(s) using one team action', async count => {
+  const battle = encounter('doubles')
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  strike(battle, a.activePet, b.activePet, 9999)
+  if (count === 1) strike(battle, b.activePet, a.activePet, 9999)
+  expect(a.activePets).toHaveLength(count)
+  expect(b.activePet).toBe(b.team[1])
+  const choice = actions(battle).find(option => option.option === 'boosted/1')!
+  expect(battle.setSelection(choice)).toBe(true)
+  const result = await finish(battle)
+  expect(attempt(battle).pet).toBe(a.activePet)
+  expect(result.inputs).toHaveLength(2)
+})
 
 it('rebinds a committed action from its catalog and reproduces settlement and RNG', async () => {
   const battle = encounter()
@@ -274,6 +354,7 @@ class RecruitPhase extends InteractivePhase<Expedition, NonNullable<Progress['pe
 
 it('hands a settled capture to local prompts and resumes at naming without replaying the turn or slot prompt', async () => {
   const battle = encounter()
+  battle.phaseManager.enablePhaseHistory()
   const host = new LocalBattleSystem(battle, content)
   const accepted: unknown[] = []
   host.onInputAccepted(({ selection }) => accepted.push(selection))

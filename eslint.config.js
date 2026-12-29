@@ -11,6 +11,7 @@ export default defineConfig(
     '**/*.d.{ts,mts,cts}',
     'packages/web-ui/**',
     '.omo/**',
+    '.sisyphus/**',
     '.rollup.cache/**',
   ]),
   { languageOptions: { globals: globals.node, parserOptions: { tsconfigRootDir: import.meta.dirname } } },

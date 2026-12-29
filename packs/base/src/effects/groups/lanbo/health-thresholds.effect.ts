@@ -6,7 +6,6 @@ import {
   numberParam,
   ops,
   targets,
-  type EffectFrame,
 } from '@arcadia-eternity/battle/authoring'
 import { effectGroup, type EffectLoadingContext } from '@arcadia-eternity/battle/effect-loading'
 import { changeDamagePercent } from '../../shared/damage/damage-actions'
@@ -16,13 +15,7 @@ import { multiplySkillPower } from '../../shared/skills/power'
 import { afterSkillCheck, beforeSkillHit } from '../../shared/skills/skill-events'
 
 function eitherHp(matches: (current: number, max: number) => boolean) {
-  return (ctx: EffectFrame) => {
-    const user = ctx.read(targets.ownerPet.first())
-    const target = ctx.read(targets.skillTarget.first())
-    return (
-      !!user && !!target && (matches(user.currentHp, user.stat.maxHp) || matches(target.currentHp, target.stat.maxHp))
-    )
-  }
+  return conditions.skillHealth((hp, target, max, targetMax) => matches(hp, max) || matches(target, targetMax))
 }
 
 const eitherAboveHalf = eitherHp((hp, max) => hp * 2 > max)

@@ -32,6 +32,7 @@ import { useBattleStage } from '@/composition/battle/useBattleStage'
 import { useBattleTimeline } from '@/composition/battle/useBattleTimeline'
 import { useBattleStartup } from '@/composition/battle/useBattleStartup'
 import { useBattleFinish } from '@/composition/battle/useBattleFinish'
+import { BattlePhase } from '@arcadia-eternity/const'
 import { computed, provide, ref, useTemplateRef, watch } from 'vue'
 import i18next from 'i18next'
 import koImage from '@/assets/images/battle-ko.svg'
@@ -48,6 +49,7 @@ import { useRoute, useRouter } from 'vue-router'
 interface Props {
   hideSkins?: boolean
   bossSegments?: number
+  alliedPet?: string
   replayMode?: boolean
   localReportId?: string
   enableDeveloperMode?: boolean
@@ -85,7 +87,7 @@ const {
   shellStyle,
   fullscreenSupported,
   initAdaptiveScaling,
-} = useBattleViewport(battleContainerRef)
+} = useBattleViewport(battleContainerRef, () => !store.currentPlayer?.activePets && !store.opponent?.activePets)
 
 // 回放模式相关
 const isReplayMode = computed(() => props.replayMode)
@@ -107,14 +109,21 @@ const {
   spriteTransition,
 } = stage.media
 const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode, () => props.skipKnockout?.() ?? false)
-const { opponentDisconnected, selfDisconnected, reconnecting, disconnectGraceTime, setupDisconnectHandlers } =
-  useBattleConnection({
-    spectator: isSpectatorMode,
-    replay: isReplayMode,
-    controller: () => stage.controller,
-    disconnect: stage.disconnect,
-    restore: stage.restorePetContainers,
-  })
+const {
+  opponentDisconnected,
+  selfDisconnected,
+  reconnecting,
+  disconnectGraceTime,
+  setupDisconnectHandlers,
+  synchronizationFailed,
+  retrySynchronization,
+} = useBattleConnection({
+  spectator: isSpectatorMode,
+  replay: isReplayMode,
+  controller: () => stage.controller,
+  disconnect: stage.disconnect,
+  restore: stage.restorePetContainers,
+})
 
 // 等待对手响应状态 - 使用store中的waitingForResponse
 const isWaitingForOpponent = computed(() => store.waitingForResponse)
@@ -202,6 +211,12 @@ const opposingIds = computed(
     (opponentPlayer.value ? [opponentPlayer.value.activePet] : []),
 )
 const currentTurn = computed(() => store.battleState?.currentTurn ?? 0)
+const hudTurn = computed(() => {
+  // The engine increments currentTurn at execution, after both players have chosen.
+  if (!isReplayMode.value && store.battleState?.currentPhase === BattlePhase.SelectionPhase)
+    return currentTurn.value + 1
+  return Math.max(1, currentTurn.value)
+})
 
 const timeline = useBattleTimeline(stage, props, panelState)
 const {
@@ -394,6 +409,7 @@ const navigateToHome = async () => {
               :player="currentPlayer"
               side="left"
               :actor="actingPet?.id"
+              :allied-pet="alliedPet"
             />
             <BattleStatus
               v-else-if="currentPlayer"
@@ -407,7 +423,7 @@ const navigateToHome = async () => {
               <div class="battle-hud__plate">
                 <div class="battle-hud__round">
                   <span>{{ i18next.t('turn', { ns: 'battle' }) }}</span>
-                  <strong>{{ currentTurn || 1 }}</strong>
+                  <strong>{{ hudTurn }}</strong>
                 </div>
                 <slot name="progress" />
                 <div v-if="!isReplayMode && !isSpectatorMode" class="battle-hud__timers">
@@ -421,7 +437,11 @@ const navigateToHome = async () => {
                 <Mark v-for="mark in globalMarks" :key="mark.id" :mark="mark" :replay="isReplayMode" />
               </div>
             </div>
-            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right" />
+            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right">
+              <template v-if="$slots['opponent-badge']" #portrait-badge="{ pet }">
+                <slot name="opponent-badge" :pet="pet" />
+              </template>
+            </DoublesStatus>
             <BattleStatus
               v-else-if="opponentPlayer"
               :player="opponentPlayer"
@@ -436,7 +456,11 @@ const navigateToHome = async () => {
             </BattleStatus>
           </div>
           <div v-if="selfDisconnected" class="battle-notice battle-notice--error" role="status">
-            {{ reconnecting ? '连接中断，正在重连…' : '连接已断开，请检查网络连接' }}
+            <template v-if="synchronizationFailed">
+              对战同步失败
+              <button type="button" class="battle-control" @click="retrySynchronization">重试同步</button>
+            </template>
+            <template v-else>{{ reconnecting ? '正在恢复对战…' : '连接已断开，请检查网络连接' }}</template>
           </div>
           <div v-else-if="opponentDisconnected" class="battle-notice battle-notice--warning" role="status">
             对手已掉线，等待重连 {{ disconnectGraceTime > 0 ? `· ${disconnectGraceTime} 秒` : '' }}
@@ -526,25 +550,37 @@ const navigateToHome = async () => {
                     v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
                     :key="`${resourceAttempt}:${fighter.id}`"
                     class="double-sprite absolute inset-0"
-                    :class="[fighter.side, { rear: fighter.rear, acting: actingPet?.id === fighter.id }]"
+                    :class="[
+                      fighter.side,
+                      {
+                        rear: fighter.rear,
+                        defeated: fighter.defeated,
+                        acting: !fighter.defeated && actingPet?.id === fighter.id,
+                      },
+                    ]"
                     :data-pet="store.getPetById(fighter.id)?.name"
                   >
                     <PetSprite
                       :ref="sprite => stage.bindFighter(fighter.id, sprite)"
+                      :defeated="fighter.defeated"
                       :image-only="battleRenderer === 'image'"
                       :allow-recovery="!animating"
                       :reverse="fighter.side === 'right'"
                       :skin="fighter.skin"
                       :presentation="fighter.presentation"
                       :next-presentation="
-                        !fighter.rear && spriteTransition?.side === fighter.side
-                          ? spriteTransition.nextPresentation
-                          : undefined
+                        spriteTransition?.caster === fighter.id ? spriteTransition.nextPresentation : undefined
                       "
-                      @hit="emitter.emit('attack-hit', { side: fighter.side, state: $event.state })"
-                      @animate-start="emitter.emit('animation-start', { side: fighter.side, state: $event.state })"
+                      @hit="emitter.emit('attack-hit', { side: fighter.side, petId: fighter.id, state: $event.state })"
+                      @animate-start="
+                        emitter.emit('animation-start', { side: fighter.side, petId: fighter.id, state: $event.state })
+                      "
                       @animate-complete="
-                        emitter.emit('animation-complete', { side: fighter.side, state: $event.state })
+                        emitter.emit('animation-complete', {
+                          side: fighter.side,
+                          petId: fighter.id,
+                          state: $event.state,
+                        })
                       "
                     />
                   </div>
@@ -586,6 +622,13 @@ const navigateToHome = async () => {
                     @animate-complete="emitter.emit('animation-complete', { side: 'right', state: $event.state })"
                   />
                 </template>
+                <slot
+                  v-if="spriteTransition?.playingSkill"
+                  name="skill-overlay"
+                  :caster="spriteTransition.caster"
+                  :skill="spriteTransition.playingSkill.id"
+                  :movie="spriteTransition.playingSkill.movie"
+                />
                 <!-- Climax特效 - 绝对定位在对应精灵位置 -->
                 <div
                   v-show="climaxEffectSide"

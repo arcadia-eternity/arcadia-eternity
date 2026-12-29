@@ -6,6 +6,7 @@ import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/batt
 interface Props {
   disabled?: boolean
   portal?: boolean
+  flipAbove?: boolean
   interactive?: boolean
   instant?: boolean
   previewOnTap?: boolean
@@ -52,6 +53,8 @@ const showTooltip = ref(!!props.show && !tooltipsDisabled.value)
 const tooltipRef = useTemplateRef('tooltipRef')
 const triggerRef = useTemplateRef('triggerRef')
 const portalPoint = ref({ x: 0, y: 0, scale: 1, anchor: 0, flip: false })
+const flipped = ref(false)
+const placement = computed(() => (flipped.value ? 'top' : props.position))
 
 function detailBounds(container?: HTMLElement | null) {
   const host = container?.getBoundingClientRect()
@@ -99,7 +102,9 @@ const adjustTooltipPosition = () => {
     let x = anchor.left + (anchor.width - width) / 2
     if (props.instant && !horizontal) x = anchor.left - 12 * scale
     let y = anchor.bottom + gap
-    if (props.position === 'top') y = anchor.top - height - gap - (props.instant ? 8 * scale : 0)
+    const above = anchor.top - height - gap - (props.instant ? 8 * scale : 0)
+    flipped.value = !!props.flipAbove && props.position === 'bottom' && y + height > bottom && above >= top
+    if (placement.value === 'top') y = above
     if (horizontal) {
       x = props.position === 'left' ? anchor.left - width - gap : anchor.right + gap
       y = anchor.top + (anchor.height - height) / 2
@@ -346,7 +351,7 @@ onUnmounted(() => {
             class="battle-tooltip seer-tooltip"
             :class="[instant ? 'battle-tooltip--game' : 'seer-tooltip--compact', contentClass || 'max-w-[320px]']"
           >
-            <span v-if="instant" class="battle-tip-tail" :class="`battle-tip-tail--${position}`" />
+            <span v-if="instant" class="battle-tip-tail" :class="`battle-tip-tail--${placement}`" />
             <slot />
           </div>
         </div>

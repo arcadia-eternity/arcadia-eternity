@@ -42,7 +42,7 @@ import { MarkParser } from './parsers/mark'
 import { SkillParser } from './parsers/skill'
 import { SpeciesParser } from './parsers/species'
 import { PlayerParser } from './parsers/player'
-import { MarkSchema } from './schema/mark'
+import { MarkSchema, requirePetMark } from './schema/mark'
 import { SkillSchema } from './schema/skill'
 import { playerSchemaFor } from './schema/player'
 import { SpeciesSchema } from './schema/species'
@@ -148,9 +148,7 @@ export function createContentCatalog(
   const teamLookup = {
     ...lookup,
     getMark(id) {
-      const mark = lookup.getMark(id)
-      if (mark.scope && mark.scope !== 'pet') throw new Error(`Mark ${id} cannot be equipped by a pet`)
-      return mark
+      return requirePetMark(lookup.getMark(id))
     },
     getSpecies(id) {
       const definition = lookup.getSpecies(id)
@@ -295,6 +293,7 @@ export function createContentCatalog(
       raw: readonly unknown[],
       options: {
         aiPlayerIds?: readonly string[]
+        alliedPet?: string
         controllers?: Readonly<Record<string, string>>
         actions?: Readonly<Record<string, readonly string[]>>
         enhancementActive?: boolean
@@ -306,7 +305,7 @@ export function createContentCatalog(
       for (const [id, key] of Object.entries(options.controllers ?? {})) controllers.set(id, catalog.resolvePolicy(key))
       const players = raw.map(value => {
         const id = value && typeof value === 'object' && 'id' in value ? value.id : undefined
-        return playerSchemaFor(typeof id === 'string' ? controllers.get(id) : undefined).parse(value)
+        return playerSchemaFor(typeof id === 'string' ? controllers.get(id) : undefined, options.alliedPet).parse(value)
       })
       const actions = new Map<string, ReadonlyMap<string, RegisteredBattleAction>>()
       for (const [id, keys] of Object.entries(options.actions ?? {})) {
@@ -329,6 +328,7 @@ export function createContentCatalog(
       return players.map(player => {
         const instance = PlayerParser.parse(player, teamLookup, {
           controller: controllers.get(player.id),
+          alliedPet: options.alliedPet,
           individualValueMax: options.individualValueMax,
         })
         const enabled = actions.get(player.id)
@@ -356,6 +356,7 @@ export function createContentCatalog(
           config,
           id => marks.get(id),
         )
+        battle.lookupMark = id => required(marks, 'mark', id)
         battle.lookupSkill = id => required(skills, 'skill', id)
         battle.lookupSpecies = id => required(species, 'species', id)
         installed.set(battle, token)

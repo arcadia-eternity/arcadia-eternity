@@ -1,3 +1,4 @@
+import { completeSeparation } from '../fusion'
 import { changeRage } from './rage'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { ContextPhase } from './base'
@@ -16,11 +17,12 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     const player = context.origin
 
     // Check if new pet is available
-    const oldPet = context.switchOutPet ?? player.activePet
+    const oldPet = context.switchOutPet
+    if (oldPet === player.doubles?.ally && oldPet.isAlive) return
     if (
       !player.team.includes(context.switchInPet) ||
       !context.switchInPet.isAlive ||
-      !player.fieldPets.includes(oldPet)
+      (oldPet ? !player.fieldPets.includes(oldPet) : !player.isFillingVacancy)
     ) {
       this.battle.emitMessage(BattleMessageType.Error, {
         message: `${context.switchInPet.name} 无法出战！`,
@@ -37,8 +39,10 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     context.switchInPet.appeared = true
 
     // Apply switch out effects
-    battle.applyEffects(context, EffectTrigger.OnSwitchOut)
-    battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
+    if (oldPet) {
+      battle.applyEffects(context, EffectTrigger.OnSwitchOut)
+      battle.phaseManager.run(new MarkSwitchOutPhase(context.battle, context, oldPet))
+    }
 
     // Apply switch in effects
     if (player.doubles) {
@@ -47,10 +51,16 @@ export class SwitchPetPhase extends ContextPhase<SwitchPetContext> {
     }
     if (player.activePet === oldPet) player.activePet = context.switchInPet
 
+    if (context.pendingSeparation) {
+      completeSeparation(context.pendingSeparation)
+      delete context.pendingSeparation
+    }
+
     // Emit switch message
     battle.emitMessage(BattleMessageType.PetSwitch, {
       player: player.id,
-      fromPet: oldPet.id,
+      fromPet: oldPet?.id ?? player.activePet.id,
+      ...(!oldPet && { filling: true }),
       toPet: context.switchInPet.id,
       currentHp: context.switchInPet.currentHp,
     })

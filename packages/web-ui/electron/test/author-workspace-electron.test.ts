@@ -156,10 +156,10 @@ test(
       await category(/^技能/).click()
       await page.locator('.content-card').filter({ hasText: '霜击' }).click()
       await toggleRuns.click()
-      await expect(
-        page.getByRole('region', { name: '试玩控制' }).getByRole('button', { name: '调试试玩', exact: true }),
-      ).toHaveCount(1)
-      const personalStorageBefore = await page.evaluate(() => localStorage.getItem('petStorage'))
+      await expect(page.locator('.play-toolbar').getByRole('button', { name: '调试试玩', exact: true })).toHaveCount(1)
+      const personalLibrary = () =>
+        page.evaluate(async () => (await window.arcadiaDesktop.profile({ action: 'read' })).value.current.data.library)
+      const personalStorageBefore = await personalLibrary()
       const openedPreview = app.waitForEvent('window', { timeout: 45000 })
       await page.getByRole('button', { name: '调试试玩', exact: true }).click()
       let preview = await openedPreview
@@ -189,7 +189,7 @@ test(
       preview.on('pageerror', error => errors.push(error.message))
       await preview.waitForFunction(() => {
         const store = window.__APP_DEBUG__?.pinia._s.get('battle')
-        return store?.battleState?.players?.[0]?.pets?.length > 0 || store?.availableActions?.length > 0
+        return store?.battleState?.players?.[0]?.team?.length > 0 && store?.availableActions?.length > 0
       })
       assert.equal(await preview.evaluate(() => typeof window.arcadiaDesktop), 'undefined')
       const configured = await preview.evaluate(
@@ -200,7 +200,7 @@ test(
       assert.equal(configured.team[0].level, 95)
       await expect(preview.locator('body')).toContainText('霜击')
       await page.getByRole('link', { name: '创作', exact: true }).click()
-      await expect(page.getByRole('heading', { name: '创作' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: '创作', exact: true })).toBeVisible()
       const beforeReload = await preview.evaluate(() =>
         window.__APP_DEBUG__.pinia._s.get('battle').battleInterface.getState(undefined, true),
       )
@@ -221,7 +221,7 @@ test(
       await closedPreview
       assert.equal(page.url(), editorUrl)
       await page.goBack()
-      await page.getByRole('heading', { name: '精灵', exact: true }).waitFor()
+      await page.getByRole('heading', { name: '技能', exact: true }).waitFor()
       const reopened = app.waitForEvent('window')
       await page.getByRole('button', { name: '调试试玩', exact: true }).click()
       preview = await reopened
@@ -278,7 +278,7 @@ test(
       const finishedReturn = preview.waitForEvent('close')
       await preview.locator('.preview-header').getByRole('button', { name: '返回编辑器', exact: true }).click()
       await finishedReturn
-      assert.equal(await page.evaluate(() => localStorage.getItem('petStorage')), personalStorageBefore)
+      assert.deepEqual(await personalLibrary(), personalStorageBefore)
       const previewsBefore = await page.evaluate(
         async id =>
           (await window.arcadiaDesktop.author({ action: 'jobs', id })).result.filter(job => job.kind === 'preview'),
@@ -378,12 +378,16 @@ test(
       // The same editor still exposes personal collection capabilities on the ordinary page.
       await page.setViewportSize({ width: 1280, height: 800 })
       await page.goto(origin + '/team-builder')
-      await page.getByRole('button', { name: '清理所有数据', exact: true }).waitFor({ timeout: 45000 })
-      await expect(page.getByRole('button', { name: '清理所有数据', exact: true })).toBeVisible()
+      const manageData = page.getByRole('button', { name: '数据管理', exact: true })
+      await manageData.waitFor({ timeout: 45000 })
+      await manageData.click()
+      await expect(page.getByRole('menuitem', { name: '清理所有数据', exact: true })).toBeVisible()
+      await page.keyboard.press('Escape')
       await expect(page.getByRole('link', { name: '仓库管理', exact: true })).toBeVisible()
       await page.getByRole('button', { name: '添加精灵', exact: true }).click()
       await page.getByLabel('精灵名称', { exact: true }).fill('个人编队回归')
       await page.getByRole('button', { name: '保存', exact: true }).click()
+      await expect.poll(async () => (await personalLibrary()).storage.map(pet => pet.name)).toContain('个人编队回归')
       await page.reload()
       await expect(page.getByRole('button', { name: '移出本队', exact: true }).last()).toBeVisible()
       await expect(page.locator('body')).toContainText('个人编队回归')

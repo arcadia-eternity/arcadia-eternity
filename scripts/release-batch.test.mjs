@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
-import { planBatch } from './release-batch.mjs'
+import { planBatch, sdkPackages } from './release-batch.mjs'
 import { selectBattleJobs } from './battle-ci-scope.mjs'
 
 const file = '.release-please-manifest.json'
@@ -60,6 +60,16 @@ test('one base release updates the three direct dependencies, stable and bundle 
   assert.equal(repeat.body, batch.body)
 })
 
+test('a base release takes its engine requirement into stable without changing the live channel early', () => {
+  const { get, changes } = fixture()
+  const path = base + '/package.json'
+  const pkg = JSON.parse(get(path))
+  pkg.engines.arcadia = '^7.42.0'
+  changes.set(path, format(pkg))
+  const batch = planBatch(read, get, body, '2026-12-22')
+  assert.equal(JSON.parse(batch.changes.get(stable)).stable.engine, pkg.engines.arcadia)
+})
+
 test('a single environment release does not bump its peers or the base', () => {
   const path = environments[0]
   const pkg = JSON.parse(read(path + '/package.json'))
@@ -68,6 +78,7 @@ test('a single environment release does not bump its peers or the base', () => {
     f === file ? format(versions) : f === path + '/package.json' ? format({ ...pkg, version: versions[path] }) : read(f)
   const batch = planBatch(read, get, '<details><summary>environment-default: 7.98.0</summary></details>', '2026-12-22')
   assert.deepEqual([...batch.changes.keys()].sort(), [bundle, stable].sort())
+  assert.equal(JSON.parse(batch.changes.get(stable)).stable.engine, JSON.parse(read(stable)).stable.engine)
   assert.equal(JSON.parse(batch.changes.get(stable)).stable.environments['builtin-server'].version, '7.98.0')
 })
 
@@ -119,6 +130,12 @@ test('prepares the release branch in a separate index and submits only the revie
   const repo = join(dir, 'repository')
   const remote = join(dir, 'origin.git')
   const branch = 'release-please--branches--main'
+  const sdkBranch = branch + '--components--content-sdk'
+  const sdkFiles = [
+    ...sdkPackages.map(dir => 'packages/' + dir + '/package.json'),
+    'packages/content-dev/template/package.json',
+    'examples/ugc/slow/package.json',
+  ]
   mkdirSync(repo)
   const git = (...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: 'pipe' }).trim()
   git('init', '--bare', remote)
@@ -126,9 +143,10 @@ test('prepares the release branch in a separate index and submits only the revie
   git('config', 'user.name', 'test')
   git('config', 'user.email', 'test@example.test')
   git('remote', 'add', 'origin', remote)
+  git('commit', '--allow-empty', '-qm', 'previous main')
   const { get, changes } = fixture()
   const plan = planBatch(read, get, body, '2026-12-22')
-  for (const path of new Set([...changes.keys(), ...plan.changes.keys()])) {
+  for (const path of new Set([...changes.keys(), ...plan.changes.keys(), ...sdkFiles])) {
     mkdirSync(join(repo, dirname(path)), { recursive: true })
     writeFileSync(join(repo, path), read(path))
   }
@@ -138,6 +156,20 @@ test('prepares the release branch in a separate index and submits only the revie
   for (const [path, text] of changes) writeFileSync(join(repo, path), text)
   git('commit', '-qam', 'chore: release main')
   git('push', 'origin', branch, 'main')
+  git('switch', '-c', sdkBranch, 'main')
+  const version = '7.98.1'
+  writeFileSync(join(repo, file), format({ ...prior, packages: version }))
+  for (const path of sdkFiles) {
+    const pkg = JSON.parse(read(path))
+    if (pkg.version === prior.packages) pkg.version = version
+    else {
+      for (const name of Object.keys(pkg.devDependencies))
+        if (name.startsWith('@arcadia-eternity/')) pkg.devDependencies[name] = version
+    }
+    writeFileSync(join(repo, path), format(pkg))
+  }
+  git('commit', '-qam', 'chore: release content-sdk')
+  git('push', 'origin', sdkBranch)
   git('switch', 'main')
   writeFileSync(join(dir, 'body'), body)
   writeFileSync(
@@ -146,7 +178,12 @@ test('prepares the release branch in a separate index and submits only the revie
 set -eu
 case "$2" in
   list)
-    HEAD=$(git rev-parse origin/${branch}) node -e 'console.log(JSON.stringify([{number:1,author:{login:"app/github-actions"},headRefOid:process.env.HEAD,body:require("fs").readFileSync("../body","utf8")}]))'
+    case "$6" in
+      ${branch}) id=1 ;;
+      ${sdkBranch}) id=2 ;;
+      *) exit 1 ;;
+    esac
+    ID=$id HEAD=$(git rev-parse origin/"$6") node -e 'console.log(JSON.stringify([{number:+process.env.ID,author:{login:"app/github-actions"},headRefOid:process.env.HEAD,body:require("fs").readFileSync("../body","utf8")}]))'
     ;;
   edit) cat >../body ;;
   view) echo '{"statusCheckRollup":[]}' ;;
@@ -156,13 +193,28 @@ esac
 `,
     { mode: 0o755 },
   )
-  const run = mode =>
-    execFileSync(process.execPath, [join(process.cwd(), 'scripts/release.mjs'), mode], {
+  const run = (...args) =>
+    execFileSync(process.execPath, [join(process.cwd(), 'scripts/release.mjs'), ...args], {
       cwd: repo,
       stdio: 'pipe',
       env: { ...process.env, PATH: dir + ':' + process.env.PATH, GITHUB_SHA: git('rev-parse', 'HEAD') },
     })
+  const sdkHead = git('rev-parse', 'origin/' + sdkBranch)
+  assert.match(run('--sdk').toString(), /packages.*7\.98\.1/)
+  assert.throws(() => run('--sdk', '--prepare'))
+  run('--sdk', '--merge')
+  assert.equal(read(join(dir, 'merge')).trim(), 'pr merge 2 --squash --match-head-commit ' + sdkHead)
+  assert.equal(read(join(dir, 'body')), body)
   assert.throws(() => run('--merge'))
+  // Another push reached main before preparation of the previous revision started.
+  const originalHead = git('rev-parse', 'origin/' + branch)
+  git('switch', '--detach', 'main~')
+  assert.match(run('--prepare').toString(), /main 已前进/)
+  git('switch', '--detach', sdkBranch)
+  assert.throws(() => run('--prepare'))
+  assert.equal(git('ls-remote', 'origin', 'refs/heads/' + branch).split('\t')[0], originalHead)
+  assert.equal(read(join(dir, 'body')), body)
+  git('switch', 'main')
   run('--prepare')
   const sha = git('rev-parse', 'origin/' + branch)
   assert.equal(git('status', '--porcelain'), '')
@@ -171,5 +223,20 @@ esac
   run('--prepare')
   assert.equal(git('rev-parse', 'origin/' + branch), sha)
   run('--merge')
-  assert.equal(read(join(dir, 'merge')).trim(), 'pr merge 1 --squash --match-head-commit ' + sha)
+  const merged = 'pr merge 1 --squash --match-head-commit ' + sha
+  assert.equal(read(join(dir, 'merge')).trim(), merged)
+
+  // A stale combined PR and a partial SDK bump must both fail closed.
+  git('switch', sdkBranch)
+  git('restore', '--source=main', 'packages/protocol/package.json')
+  git('commit', '-qam', 'partial release')
+  git('push', 'origin', sdkBranch)
+  assert.throws(() => run('--sdk', '--merge'), /发行 PR 含有额外修改/)
+  git('switch', '-C', branch, sha)
+  writeFileSync(join(repo, file), format({ ...plan.versions, packages: version }))
+  git('commit', '-qam', 'combined release')
+  git('push', 'origin', branch)
+  assert.match(run().toString(), /packages.*7\.98\.1/)
+  assert.throws(() => run('--merge'), /发行 PR 的组件与目标不符/)
+  assert.equal(read(join(dir, 'merge')).trim(), merged)
 })

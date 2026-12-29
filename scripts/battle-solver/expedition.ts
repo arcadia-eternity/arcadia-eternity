@@ -20,7 +20,7 @@ import {
   type ExpeditionContent,
   type Journey,
 } from '../../packages/expedition/src'
-import { readPurgatoryGroups, withExpeditionProject } from '../expedition-release'
+import { readCommunityGroups, withExpeditionProject } from '../expedition-release'
 import { nativeScenario, type Scenario } from './solver'
 
 export interface Variant {
@@ -35,7 +35,6 @@ export function readJourney(content: ExpeditionContent, raw: unknown) {
     raw && typeof raw === 'object' && 'owner' in raw
       ? restore(content, raw.owner as Parameters<typeof restore>[1], raw)
       : checkpointFor(content, { platform: 'toy', account: 'offline' }, 0, campaignSchema.parse(raw))
-  if (saved.battle) throw Error('Expected a pre-battle checkpoint, not a running session')
   const c = journey(saved.campaign)
   if (c.run.phase.kind !== 'battle') throw Error('Select a battle before exporting the campaign')
   return c
@@ -62,7 +61,7 @@ export async function withExpeditionSolver<T>(
     try {
       const names = buildDisplayLocales(env.presentation, {}, env.data).bundles['zh-CN'].species
       const pack = standardPack({
-        purgatoryGroups: await readPurgatoryGroups(root),
+        communityGroups: await readCommunityGroups(root),
         eggPools: await readFile(new URL('../../packages/expedition/egg-pools.yaml', import.meta.url), 'utf8'),
         departureCosts: await readFile(
           new URL('../../packages/expedition/departure-costs.yaml', import.meta.url),

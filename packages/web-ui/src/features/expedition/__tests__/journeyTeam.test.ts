@@ -1,4 +1,5 @@
 import { Category } from '@arcadia-eternity/const'
+import { standardRewards, type Run } from '@arcadia-eternity/expedition'
 import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import CaptureDock from '../CaptureDock.vue'
@@ -24,27 +25,30 @@ vi.mock('@/utils/teamBuildComparison', () => ({
 }))
 vi.mock('@/i18n/environment', () => ({ gameplayName: () => '' }))
 
-function prepare(initialMove?: string) {
+function prepare(initialMove?: string, modifiers: Run['modifiers'] = { relics: {} }) {
   const team = ['a', 'b'].map(id => ({ id, species: id, skills: ['old', 'locked'], gems: {}, ivs: {}, evs: {} }))
   Object.assign(team[0], { ability: 'water', emblem: 'wave' })
   return mount(JourneyTeam, {
     global: {
       stubs: {
         ExpeditionSelection: { template: '<div><slot/></div>' },
+        MarkIcon: true,
+        Tooltip: { template: '<div><slot name="trigger" /></div>' },
         ContentDescription: { props: ['fallback'], template: '<div>{{ fallback }}</div>' },
         ExpeditionSkill: true,
         ExpeditionMemberHeader: true,
         PartnerArt: true,
         ExpeditionParty: true,
+        ItemIcon: true,
       },
     },
     props: {
       initialMove,
-      current: { run: { team, lead: 'a', relics: {} } },
+      current: { profile: {}, run: { team, lead: 'a', wins: 24, modifiers } },
       content: {
         index: { getSkill: (id: string) => ({ category: id === 'ultimate' ? Category.Climax : 'normal' }) },
         companions: { hint: () => '' },
-        rewards: {},
+        rewards: standardRewards,
       },
       road: {
         actions: { canExecute: () => true },
@@ -57,6 +61,35 @@ function prepare(initialMove?: string) {
   })
 }
 describe('journey team', () => {
+  it('keeps the shared relic stacks and effects visible when inspecting another member', async () => {
+    const view = prepare(undefined, {
+      relics: { battery: 2, hourglass: 1 },
+      hourglass: { since: 23 },
+      'potion.rage': 3,
+    })
+    await view
+      .findAll('nav button')
+      .find(button => button.text() === '宝石与遗物')!
+      .trigger('click')
+    const relics = () => view.get('[aria-label="队伍遗物"]')
+    expect(relics().text()).toContain('怒气电池 × 2')
+    expect(relics().text()).toContain('开场怒气 +15')
+    expect(relics().text()).toContain('本区免费重抽 1 次')
+    expect(relics().text()).not.toContain('高级怒气药剂')
+    view.getComponent(ExpeditionParty).vm.$emit('select', 'b')
+    await view.vm.$nextTick()
+    expect(relics().text()).toContain('怒气电池 × 2')
+    view.unmount()
+  })
+  it('uses the selected battle format when showing starters in preparation and move replacement', async () => {
+    for (const move of [undefined, 'new']) {
+      const view = prepare(move)
+      expect(view.getComponent(ExpeditionParty).props('doubles')).toBe(false)
+      await view.setProps({ doubles: true })
+      expect(view.getComponent(ExpeditionParty).props('doubles')).toBe(true)
+      view.unmount()
+    }
+  })
   it('shows both effects inline and clears them when switching to a member without marks', async () => {
     const i18n = (await import('i18next')).default
     const translate = vi.spyOn(i18n, 't').mockImplementation((...args) => String(args[0]))

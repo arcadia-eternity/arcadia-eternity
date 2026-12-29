@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/mark.schema.json
+- id: mark_heti
+  config:
+    duration: 5
+    durationClock: { kind: globalRound, start: nextRound }
+    persistent: false
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_disable_voluntary_switch
+    - effect_mark_faint_both_fusion_members_on_expiry_or_defeat
+- id: mark_shunsha
+  config:
+    persistent: true
+    stackable: false
+    destroyable: false
+    keepOnSwitchOut: true
+  effect:
+    - effect_mark_execute_target_on_attacking_hit_5_percent

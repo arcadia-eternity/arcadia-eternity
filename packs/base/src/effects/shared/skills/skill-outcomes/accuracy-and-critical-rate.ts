@@ -55,6 +55,10 @@ export function buildAccuracyAndCriticalRate() {
       contexts.skillUse.apply(ops.addCritRate(15)),
       below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)),
     ),
+    effect_skill_add_crit_rate_20_percent_if_hp_lt_half: afterSkillCheck(
+      contexts.skillUse.apply(ops.addCritRate(20)),
+      below(ownerPetValues.hp, ownerPetValues.maxHpTimes(0.5)),
+    ),
     effect_skill_add_crit_rate_25_per_shahezhili_turn: (() => {
       const parameters = { amount_step2: numberParam({ default: 25, tags: [], legacyAliases: [] }) }
       return {

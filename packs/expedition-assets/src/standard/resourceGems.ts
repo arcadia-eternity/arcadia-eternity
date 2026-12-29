@@ -14,7 +14,7 @@ function retain(resources: Resource[]): SkillGem {
     id: 'mark-retain',
     name: '残留',
     rarity: 'rare',
-    detail: '每次出招首次消耗资源印记后，有 40% 概率返还该印记一层',
+    detail: '每次出招结束时，有 40% 概率向原持有者返还本次最先消耗的资源印记 1 层',
     accepts: () => true,
     available: (move, ctx) =>
       ctx.relations(move).some(relation => {
@@ -61,7 +61,7 @@ function imprint(marks: ReturnType<typeof stackingMarks>): SkillGem {
     id: 'imprint',
     name: '加印',
     rarity: 'rare',
-    detail: '每次出招首次增加可叠加印记时，该印记额外增加一层',
+    detail: '出招结束时，首个增加层数的可叠加印记再加 1 层。护盾、特性、纹章和异常状态除外',
     accepts: () => true,
     available: (move, ctx) =>
       ctx.relations(move).some(relation => {

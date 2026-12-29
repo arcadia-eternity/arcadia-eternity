@@ -1,6 +1,8 @@
 import { nanoid } from 'nanoid'
 import {
   canonical,
+  BackupSchema,
+  MAX_BACKUP_BYTES,
   defaultData,
   ProfileError,
   parseBackup,
@@ -9,6 +11,43 @@ import {
   type ProfileData,
   type ProfileBackup,
 } from './schema'
+
+// Old clients and offline CLI callers compare a single numeric revision. Start each
+// new lineage in a random 51-bit range, leaving room for exact +1 updates.
+const initialRevisionBase = 2 ** 52
+const initialRevisionRange = 2 ** 51
+
+function initialRevision(previous?: number) {
+  const [hi, lo] = crypto.getRandomValues(new Uint32Array(2))
+  const revision = initialRevisionBase + (hi & 0x7ffff) * 2 ** 32 + lo
+  if (revision !== previous) return revision
+  return initialRevisionBase + ((revision - initialRevisionBase + initialRevisionRange / 2) % initialRevisionRange)
+}
+
+function damagedRevision(raw: string): number | undefined {
+  try {
+    return JSON.parse(raw)?.current?.revision
+  } catch {
+    return undefined
+  }
+}
+
+export function validateProfileRevision(expected: ProfileExpectation, revision: number) {
+  if (!Number.isSafeInteger(revision)) throw new ProfileError('REVISION_CONFLICT')
+  if (typeof expected === 'number') {
+    if (revision !== expected + 1) throw new ProfileError('REVISION_CONFLICT')
+    return
+  }
+  if (revision < initialRevisionBase || revision >= initialRevisionBase + initialRevisionRange)
+    throw new ProfileError('REVISION_CONFLICT')
+  if (expected && 'corrupt' in expected && revision === damagedRevision(expected.corrupt))
+    throw new ProfileError('REVISION_CONFLICT')
+}
+
+function incrementRevision(revision: number) {
+  if (!Number.isSafeInteger(revision + 1)) throw new ProfileError('REVISION_CONFLICT')
+  return revision + 1
+}
 
 export interface ProfileSnapshot {
   revision: number
@@ -67,7 +106,7 @@ export class ProfileRepository {
     try {
       const current = readSnapshot(value.current, migrateLegacyData)
       const recovery = value.recovery === null ? null : readSnapshot(value.recovery, migrateLegacyData)
-      next = { version: 2, current: { ...current, revision: current.revision + 1 }, recovery }
+      next = { version: 2, current: { ...current, revision: incrementRevision(current.revision) }, recovery }
     } catch {
       throw new ProfileError('PROFILE_CORRUPT', '旧版个人资料校验失败，原始数据已保留')
     }
@@ -85,7 +124,7 @@ export class ProfileRepository {
       if (!(error instanceof ProfileError) || error.code !== 'PROFILE_CORRUPT') throw error
     }
     const data = parseBackup(bytes).data
-    const current = { revision: 1, data }
+    const current = { revision: initialRevision(damagedRevision(expectedRaw)), data }
     await this.storage.commit({ corrupt: expectedRaw }, { version: 2, current, recovery: null })
     return current
   }
@@ -100,7 +139,7 @@ export class ProfileRepository {
     const old = await this.open()
     if ((old?.current.revision ?? null) !== expected) throw new ProfileError('REVISION_CONFLICT')
     if (old && canonical(old.current.data) === canonical(data)) return old.current
-    const current = { revision: (expected ?? 0) + 1, data }
+    const current = { revision: expected === null ? initialRevision() : incrementRevision(expected), data }
     await this.storage.commit(expected, {
       version: 2,
       current,
@@ -109,6 +148,12 @@ export class ProfileRepository {
     return structuredClone(current)
   }
   async exportBackup(data?: ProfileData): Promise<ProfileBackup> {
+    return (await this.prepareBackup(data)).backup
+  }
+  async exportBackupBytes(data?: ProfileData) {
+    return (await this.prepareBackup(data)).bytes
+  }
+  private async prepareBackup(data?: ProfileData) {
     const selected = data ?? (await this.open())?.current.data
     if (!selected) throw new ProfileError('PROFILE_EMPTY')
     const backup: ProfileBackup = {
@@ -118,7 +163,10 @@ export class ProfileRepository {
       appVersion: this.appVersion,
       data: validateData(selected),
     }
-    return parseBackup(JSON.stringify(backup))
+    if (!BackupSchema.shape.appVersion.safeParse(backup.appVersion).success) throw new ProfileError('INVALID_BACKUP')
+    const bytes = new TextEncoder().encode(JSON.stringify(backup))
+    if (bytes.byteLength > MAX_BACKUP_BYTES) throw new ProfileError('BACKUP_TOO_LARGE')
+    return { backup, bytes }
   }
   async inspectImport(bytes: string | Uint8Array) {
     const backup = parseBackup(bytes),

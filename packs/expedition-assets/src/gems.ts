@@ -25,7 +25,7 @@ import {
   type InitialMark,
 } from '@arcadia-eternity/battle/engine'
 import { z } from 'zod'
-import type { Rarity, Reward } from '../../../packages/expedition/src/rewards/catalog'
+import type { Benefits, Rarity, Reward, ValidationMode } from '../../../packages/expedition/src/rewards/catalog'
 import type { Run, Member } from '../../../packages/expedition/src/run/state'
 
 import { authoredGems, type GemEffects } from './gemEffects'
@@ -49,7 +49,7 @@ interface Adjustment {
 }
 export interface GemOfferContext {
   index: ContentIndex
-  run: Run
+  readonly benefits?: Benefits
   skill: ContentIndex['getSkill']
   mark: ContentIndex['getMark']
   member: Member
@@ -59,12 +59,15 @@ export interface GemOfferContext {
 }
 export interface SkillGem {
   family?: string
-  detailFor?: (member: Member, skillId: string, index: ContentIndex, run: Run) => string | undefined
+  detailFor?: (member: Member, skillId: string, index: ContentIndex, benefits?: Benefits) => string | undefined
   id: string
   name: string
   detail: string
   rarity: Exclude<Rarity, 'mythic'>
+  /** Required for the effect to run, including previously socketed gems. */
   accepts: (skill: Move) => boolean
+  /** Balance limits for new sockets. Existing bindings survive stat changes. */
+  socketWhen?: (skill: Move) => boolean
   offerWhen?: (skill: ReturnType<ContentIndex['getSkill']>) => boolean
   available?: (move: string, ctx: GemOfferContext) => boolean
   exclusive?: string
@@ -316,7 +319,11 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
     )
     return result
   }
-  function rewards(index: ContentIndex, metadata: EffectMarkRelations = {}): Reward[] {
+  function rewards(
+    index: ContentIndex,
+    metadata: EffectMarkRelations = {},
+    benefits?: (run: Run) => Benefits,
+  ): Reward[] {
     const cache = new Map<string, readonly EffectMarkRelation[]>()
     function relations(move: string) {
       let rows = cache.get(move)
@@ -331,14 +338,19 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
     }
     index.getMark(gemMark)
     const skillRewards = gems.map((g): Reward => {
-      function compatible(skill: string) {
-        return g.accepts(index.getSkill(skill))
+      function canSocket(move: Move) {
+        return g.accepts(move) && (g.socketWhen?.(move) ?? true)
+      }
+      function acceptsBinding(skill: string, mode: ValidationMode = 'play') {
+        const move = index.getSkill(skill)
+        return (mode === 'audit' ? canSocket(move) : g.accepts(move)) && (g.offerWhen?.(move) ?? true)
       }
       function offerable(skill: string) {
         return !g.offerWhen || g.offerWhen(index.getSkill(skill))
       }
       function eligible(m: Member, skill: string) {
-        if (!compatible(skill) || !partners.allows(m, g.id) || m.gems[g.id]?.includes(skill)) return false
+        if (!canSocket(index.getSkill(skill)) || !partners.allows(m, g.id) || m.gems[g.id]?.includes(skill))
+          return false
         if (
           keysFor(m, skill).some(key => {
             const other = registry.get(key)
@@ -367,7 +379,9 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
                   team: r.team,
                   relations,
                   index,
-                  run: r,
+                  get benefits() {
+                    return benefits?.(r)
+                  },
                   skill: k => index.getSkill(k),
                   mark: k => index.getMark(k),
                 })),
@@ -389,9 +403,9 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         gem: {
           id: g.id,
           family: g.family ?? g.id,
-          detailFor: (m, k, r) => g.detailFor?.(m, k, index, r),
-          validate(m, skill) {
-            if (!compatible(skill) || !offerable(skill)) throw Error('Incompatible skill gem: ' + g.id)
+          detailFor: (m, k, r) => g.detailFor?.(m, k, index, benefits?.(r)),
+          validate(m, skill, mode) {
+            if (!acceptsBinding(skill, mode)) throw Error('Incompatible skill gem: ' + g.id)
             resolve(keysFor(m, skill), index.getSkill(skill))
           },
           preview(m, skill, add = false) {
@@ -404,17 +418,19 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         bind: {
           mode: 'choice',
           group: t => (g.family ?? g.id) + '/' + t.split('/', 1)[0],
-          accepts: (r, t) =>
+          accepts: (r, t, mode) =>
             r.team.some(
               m =>
                 t.startsWith(m.id + '/') &&
-                m.skills.some(skill => t === m.id + '/' + skill && compatible(skill) && offerable(skill)),
+                m.skills.some(skill => t === m.id + '/' + skill && acceptsBinding(skill, mode)),
             ),
         },
         apply: (c, target, benefits) => {
           const r = c.run
+          if (!targets(r).includes(target) || !offerable(target.slice(target.indexOf('/') + 1)))
+            throw Error('Ineligible skill gem: ' + g.id)
           let team = socket(r.team, target)
-          if (benefits.prism) {
+          if (benefits.prismChance) {
             // The raw socket operation cannot trigger a second copy. Sample owners before moves.
             const rng = new GameRng(
               JSON.stringify([
@@ -426,7 +442,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
                 g.id,
               ]),
             )
-            if (rng.nextInt(1, 100) <= 35) {
+            if (rng.nextInt(1, 100) <= benefits.prismChance) {
               const original = target.split('/')[0]
               const others = new Map<string, string[]>()
               for (const t of targets({ ...r, team })) {
@@ -444,7 +460,7 @@ export function defineSkillGems(input: readonly SkillGem[], partnerInput: readon
         },
       }
     })
-    return [...skillRewards, ...partners.rewards(index)]
+    return [...skillRewards, ...partners.rewards(index, benefits)]
   }
   return { extend, effects, rewards, preview, effectIds: [effectKey, ...authored.ids] }
 }

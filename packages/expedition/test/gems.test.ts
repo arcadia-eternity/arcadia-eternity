@@ -31,7 +31,7 @@ import {
   standardGems,
   standardPartnerGems,
 } from '../src'
-import { config, groups, data } from './base'
+import { auditCampaign, config, groups, data } from './base'
 
 const gems = defineSkillGems(standardGems(data.marks))
 const expanded = gems.extend(data)
@@ -220,7 +220,7 @@ it('locks recipient and move choices across rerolls and restore, disallowing ano
         expect(pick.actions.canExecute(pick.take(key, fake))).toBe(false)
         const copy = structuredClone(c)
         boardOf(copy).choices![key][0] = fake
-        expect(() => checkpointFor(content, scope, 1, copy)).toThrow(/Invalid reward targets/)
+        expect(() => auditCampaign(content, copy)).toThrow(/Invalid reward targets/)
         pick.actions.execute(pick.take(key, selected))
         expect(pick.actions.checkpoint.state.run.team[0].gems).toEqual({
           [rest.item(key).gem!.id]: [selected.split('/')[1]],
@@ -242,7 +242,7 @@ it('keeps mutually exclusive initiative effects per move and preserves inactive 
   expect(rest.item('aim.haste').rarity).toBe('legendary')
   expect(rest.item('aim.heavy').gem!.preview(m, 'skill_shuipao')).toMatchObject({ power: 90, priority: -1 })
   m.gems.haste = ['skill_shuipao']
-  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem/)
+  expect(() => auditCampaign(content, c)).toThrow(/Incompatible skill gem/)
   m.gems.haste = ['skill_paida']
   m.skills = ['skill_paida']
   const loaded = checkpointFor(content, scope, 1, c).campaign.run!.team[0]
@@ -252,12 +252,12 @@ it('keeps mutually exclusive initiative effects per move and preserves inactive 
   expect(JSON.stringify(gemOpening(loaded))).toContain('heavy')
 })
 
-it('rejects conflicting pairs when saving a current run and keeps allowed upgrades', () => {
+it('audits conflicting gem pairs and keeps allowed upgrades', () => {
   const c = party()
   const water = 'skill_shuipao'
   const member = c.run.team[0]
   member.gems = { echo: [water], overload: [water] }
-  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem/)
+  expect(() => auditCampaign(content, c)).toThrow(/Incompatible skill gem/)
   member.gems = { echo: [water], heavy: [water] }
   const save = checkpointFor(content, scope, 2, c)
   const restored = journey(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign)
@@ -411,7 +411,7 @@ it('deals bound partner gems and persists repeat acquisitions and records one di
   expect(member.partnerGems).toBeUndefined()
   expect(gemOpening(current.run.team[0])).toHaveLength(1)
   current.run.team[0].partnerGems = { unknown: 1 }
-  expect(() => checkpointFor(only, scope, 3, current)).toThrow(/Unknown reward/)
+  expect(() => auditCampaign(only, current)).toThrow(/Unknown reward/)
   expect(() => defineSkillGems([], [standardPartnerGems[0], standardPartnerGems[0]])).toThrow(/Invalid partner gem/)
 })
 
@@ -441,7 +441,7 @@ it('restores an existing reward board without redealing and refuses a different 
   expect(() => restore(other, scope, saved)).toThrow('Content revision mismatch')
 })
 
-it('rejects power gem offers and saved bindings for fixed-damage moves', () => {
+it('excludes power gems from fixed-damage offers and audits their bindings', () => {
   const c = party()
   c.run.wins = 1
   c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
@@ -454,7 +454,7 @@ it('rejects power gem offers and saved bindings for fixed-damage moves', () => {
   expect(keys.length).toBeGreaterThan(0)
   for (const key of keys) expect(rest.item(key).targets(c.run)).toEqual([member.id + '/skill_xiangyuqie'])
   member.gems.heavy = ['skill_xiangyuqie']
-  expect(() => checkpointFor(content, scope, 1, c)).toThrow(/Incompatible skill gem: heavy/)
+  expect(() => auditCampaign(content, c)).toThrow(/Incompatible skill gem: heavy/)
 })
 
 it('keeps a directed reward on its chosen partner even when the other partner has eligible attacks', () => {
@@ -491,7 +491,7 @@ it('keeps a directed reward on its chosen partner even when the other partner ha
   expect(m.actions.canExecute(m.take('aim.echo', direct))).toBe(false)
   const mixed = structuredClone(dealt)
   boardOf(mixed).choices!['aim.echo'][0] = direct
-  expect(() => checkpointFor(game, scope, 1, mixed)).toThrow(/Invalid reward targets/)
+  expect(() => auditCampaign(game, mixed)).toThrow(/Invalid reward targets/)
   m.actions.execute(m.take('aim.echo', locked[1]))
   const team = m.actions.checkpoint.state.run.team
   expect(team.find(p => p.id === other.id)?.gems).toEqual({})
@@ -593,20 +593,21 @@ it.each(['free', 'shelf'] as const)('refines both gem kinds one tier on the %s a
     c.run.coins = 5000
     c.run.team[0].skills = ['skill_paida', 'skill_shuipao', 'skill_ruodiangongji']
     c.run.phase = { kind: 'reward', round: 0, sequence: 0 }
-    if (row === 'shelf') c.run.forfeitPick = 1
+    if (row === 'shelf') c.run.modifiers.forfeit = 1
     const choices = combinedRewards.items.filter(d => (partner ? d.partnerGem : d.gem) && d.targets(c.run).length)
     const items = choices.slice(0, 3).map((d, i) => ({ ...d, rarity: (['rare', 'epic', 'legendary'] as const)[i] }))
     expect(items.length).toBeGreaterThanOrEqual(2)
     const rewards = registerRewards({ ...standardEconomy, relics: refinerOnly, shelfSize: 1, items })
     const game = registerExpedition(index, groups, config, rewards)
-    for (const n of [1, 2, 3]) expect(rewards.benefits({ relics: { duplicator: n } }).gemRefinePercent).toBe(30 * n)
+    for (const n of [1, 2, 3])
+      expect(rewards.benefits({ modifiers: { relics: { duplicator: n } } }).gemRefinePercent).toBe(30 * n)
     let upgraded = false
     for (let i = 0; i < 64; i++) {
       c.run.seed = 'refine-' + i
-      c.run.relics = {}
+      c.run.modifiers.relics = {}
       const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
       if (before[row][0] !== items[0].id) continue
-      c.run.relics = { duplicator: 3 }
+      c.run.modifiers.relics = { duplicator: 3 }
       const panel = marketWindow(game, c)
       const dealt = panel.actions.checkpoint.state
       const board = boardOf(dealt)
@@ -644,11 +645,11 @@ it('keeps gems when the next tier is missing or already at mythic', () => {
   )
   const before = boardOf(marketWindow(game, c).actions.checkpoint.state)
   expect(before.free).toHaveLength(2)
-  c.run.relics = { duplicator: 3 }
+  c.run.modifiers.relics = { duplicator: 3 }
   expect(boardOf(marketWindow(game, c).actions.checkpoint.state)).toEqual(before)
 })
 
-it('rejects a restored echo offer forged for a move that leaves the target at one HP', () => {
+it('audits an echo offer for a move that leaves the target at one HP', () => {
   const c = party()
   c.run.wins = 1
   const m = c.run.team[0]
@@ -667,7 +668,7 @@ it('rejects a restored echo offer forged for a move that leaves the target at on
   const checkpoint = checkpointFor(game, scope, 1, board)
   const tampered = structuredClone(checkpoint)
   boardOf(journey(tampered.campaign)).choices![echo][0] = m.id + '/skill_shouxialiuqing'
-  expect(() => restore(game, scope, tampered)).toThrow(/Invalid reward targets/)
+  expect(() => restore(game, scope, tampered, 'audit')).toThrow(/Invalid reward targets/)
 })
 
 it('installs gem effects only when the Node sandbox host explicitly enables the expedition extension', async () => {
@@ -747,7 +748,7 @@ it('copies a skill gem to exactly one other compatible owner without recursion',
   const first = c.run.team[0]
   c.run.team.push(...['second', 'third'].map(id => ({ ...first, id })))
   const gem = rest.item('aim.heavy')
-  const b = registerRewards(standardEconomy).benefits({ relics: { prism: 1 } })
+  const b = registerRewards(standardEconomy).benefits({ modifiers: { relics: { prism: 1 } } })
   let hits = 0
   for (let i = 0; i < 100; i++) {
     c.run.seed = 'prism-' + i

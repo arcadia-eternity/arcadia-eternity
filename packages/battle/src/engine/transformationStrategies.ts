@@ -36,9 +36,6 @@ export class PetTransformationStrategy implements TransformationStrategy<PetEnti
     // 更新base引用
     ;(entity as any).base = newBase
 
-    // 更新精灵的基础属性
-    entity.element = newBase.element
-
     // 重新计算属性并更新属性系统的基础值
     // 这样可以保留所有现有的modifier
     const newStats = entity.calculateStats()

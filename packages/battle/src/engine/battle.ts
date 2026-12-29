@@ -19,7 +19,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { KnockoutAction } from './phase/switchSkill'
 import { enableHistory, historyOf, parentSequence, type HistoryOptions } from './history'
-import { prepareOpening, type BattleOpening } from './opening'
+import { doublesStarters, prepareOpening, type BattleOpening } from './opening'
 import { ExecutionBudget } from './execution/budget'
 import { GameRng, type BattleRandomSample } from './rng'
 import { initializeDecisionRng } from './decision-rng'
@@ -40,7 +40,7 @@ import { PhaseManager, BattleStartPhase, BattleLoopPhase, SelectionPhase, Battle
 import { sampleBattleInteger, sampleBattleRandom } from './phase/damage'
 import { EffectExecutionPhase } from './phase/effectExecution'
 import { BattleDecisions } from './battleDecisions'
-import { turnOptions } from './phase/battleActions'
+import { supportsDoublesActions, turnOptions } from './phase/battleActions'
 import { TimerManager } from './timer'
 import { TransformationSystem } from './transformation'
 import { createChildLogger } from './logger'
@@ -97,6 +97,7 @@ export class Battle extends Context {
   public readonly multiplicativeDamageBonuses: boolean
   public readonly selfStatusUsesOpponentEvasion: boolean
   public readonly baseEvasion: number
+  public readonly dualElements: boolean
   public readonly combineMultihitPower: boolean
   public simultaneousSwitchSkills: boolean
   /** Cached seat-private options for this particular knockout window. */
@@ -154,15 +155,25 @@ export class Battle extends Context {
   public readonly petMap: Map<string, Pet> = new Map() // ID -> Pet 实例
   public readonly skillMap: Map<string, SkillInstance> = new Map() // ID -> Skill 实例
   /** Runtime content lookup, rebound by the catalog on create and restore. */
+  public lookupMark?: (id: string) => import('./mark').BaseMark
   public lookupSkill?: (id: string) => BaseSkill
   public lookupSpecies?: (id: string) => Species
   private readonly unequippedSkills = new Set<SkillInstance>()
   private eventSequence = 0
   private sequenceId = 0
 
+  /** Runtime roster additions need stable IDs that also pass the team and action wire schemas. */
+  allocateRosterId(kind: 'fusion' | 'move' | 'innate'): string {
+    let id: string
+    do {
+      id = this.allocateEventId(kind).replace(':', '_').padEnd(21, '_')
+    } while (this.petMap.has(id) || this.skillMap.has(id))
+    return id
+  }
+
   /** Domain identities are independent of observer messages, phase IDs and battle RNG. */
   allocateEventId(kind: string): string {
-    this.eventSequence = (this.eventSequence ?? 0) + 1
+    this.eventSequence++
     return `${kind}:${this.eventSequence}`
   }
 
@@ -170,8 +181,10 @@ export class Battle extends Context {
     public readonly playerA: Player,
     public readonly playerB: Player,
     options?: {
-      /** Two active pets per player, no reserves. Defaults to singles. */
+      /** Two active pets per player. Defaults to singles. */
       format?: 'singles' | 'doubles'
+      /** Fixed autonomous starter, outside the six controllable slots. */
+      alliedPet?: string
       skillParameters?: import('@arcadia-eternity/const').SkillParameterPolicy
       matchups?: import('@arcadia-eternity/const').MatchupPolicy
       elementMultipliers?: Record<string, Record<string, number>>
@@ -180,6 +193,7 @@ export class Battle extends Context {
       multiplicativeDamageBonuses?: boolean
       selfStatusUsesOpponentEvasion?: boolean
       baseEvasion?: number
+      dualElements?: boolean
       combineMultihitPower?: boolean
       simultaneousSwitchSkills?: boolean
       allowFaintSwitch?: boolean
@@ -209,6 +223,7 @@ export class Battle extends Context {
     this.baseEvasion = options?.baseEvasion ?? 0
     if (!Number.isFinite(this.baseEvasion) || this.baseEvasion < 0 || this.baseEvasion > 100)
       throw new RangeError('Base evasion must be between 0 and 100')
+    this.dualElements = options?.dualElements === true
     this.combineMultihitPower = options?.combineMultihitPower === true
     this.simultaneousSwitchSkills = options?.format !== 'doubles' && (options?.simultaneousSwitchSkills ?? false)
     this.allowFaintSwitch = options?.format !== 'doubles' && (options?.allowFaintSwitch ?? true)
@@ -225,7 +240,8 @@ export class Battle extends Context {
     // 初始化玩家计时器
     this.timerManager.initializePlayerTimers([this.playerA.id, this.playerB.id])
     try {
-      if (options?.format === 'doubles') this.initializeDoubles()
+      if (options?.format === 'doubles') this.initializeDoubles(options.alliedPet, options.opening)
+      else if (options?.alliedPet !== undefined) throw Error('Expected an allied starter on a human doubles team')
       if (options?.opening !== undefined) prepareOpening(this, options.opening, resolveMark)
     } catch (error) {
       void this.cleanup()
@@ -233,21 +249,30 @@ export class Battle extends Context {
     }
   }
 
-  private initializeDoubles(): void {
+  private initializeDoubles(alliedPet?: string, opening?: BattleOpening): void {
     const players = [this.playerA, this.playerB]
+    const ally = alliedPet === undefined ? undefined : this.petMap.get(alliedPet)
+    const owner = ally?.owner
+    if (alliedPet !== undefined) {
+      if (!ally || !owner || owner.controller) throw Error('Expected an allied starter on a human doubles team')
+      const lead = owner.team.find(pet => pet.id === opening?.players?.[owner.id]?.activePet)
+      if (!doublesStarters(owner.team, lead).includes(ally)) throw Error('Expected an allied starter on the field')
+    }
     const pets = players.flatMap(player => player.team)
     if (
       this.playerA.id === this.playerB.id ||
-      players.some(player => player.team.length < 2 || player.team.length > 6) ||
+      players.some(player => player.team.length < 2 || player.team.length > (player === owner ? 7 : 6)) ||
       this.petMap.size !== pets.length ||
       pets.some(pet => !pet.isAlive || pet.currentHp <= 0)
     )
-      throw new Error('Doubles requires two distinct players with two to six living pets each')
+      throw new Error(
+        'Doubles requires two distinct players with two living starters and up to six controllable pets each',
+      )
     if (this.skillMap.size !== pets.flatMap(pet => pet.skills).length)
       throw new Error('Doubles requires unique skill instance IDs')
-    if (players.some(player => player.turnActions?.size))
-      throw new Error('Registered turn actions are not supported in doubles')
+    if (!players.every(supportsDoublesActions)) throw new Error('Registered turn action does not support doubles')
     for (const player of players) player.enableDoubles(this.id)
+    if (owner && ally) owner.doubles!.ally = ally
   }
 
   public on<Type extends BattleMessageType>(type: Type, listener: (message: BattleMessage<Type>) => void) {
@@ -537,7 +562,7 @@ export class Battle extends Context {
       this.pendingForcedSwitches.length === 0 &&
       !this.pendingFaintSwitch &&
       !this.isInitialSwitchPhase &&
-      this.phaseManager.getAllPhases().length === 0
+      !this.phaseManager.hasRegisteredPhases()
     )
   }
   public isSnapshotBoundary(): boolean {
@@ -684,12 +709,16 @@ export class Battle extends Context {
     return this.decisions.submit(selection, expectedWindow)
   }
 
+  public collectAllyAction(player: Player): void {
+    this.decisions.collectAllyAction(player)
+  }
+
   /** Trusted training edits replace the controller's current plan, without consuming a second input. */
   public replaceControllerSelection(player: Player, choice: PlayerSelection): boolean {
     return this.decisions.replaceControllerSelection(player, choice)
   }
 
-  /** Inputs accepted through setSelection only; runtime IDs are local to this Battle. */
+  /** Accepted inputs, including controller choices. Runtime IDs are local to this Battle. */
   public getActionLog(): BattleActionRecord[] {
     return JSON.parse(JSON.stringify(this.actionLog)) as BattleActionRecord[]
   }

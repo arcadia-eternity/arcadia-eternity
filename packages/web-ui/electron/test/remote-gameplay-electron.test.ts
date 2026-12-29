@@ -1,10 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { defaultData, ProfileRepository } from '@arcadia-eternity/local-profile'
+import { FileProfileStorage } from '@arcadia-eternity/local-profile/node'
 
 const require = createRequire(import.meta.url)
 const frontend = fileURLToPath(new URL('../../', import.meta.url))
@@ -51,10 +54,23 @@ test(
     }
     try {
       for (const skillName of swf ? ['同步冲击'] : ['同步冲击', '第二服冲击']) {
-        const fixture = await createNpmFixture({ presentation: true, ...(swf ? { remoteUrl: originalUrls[0] } : {}) })
+        const fixture = await createNpmFixture({ presentation: true, includeCatalog: true, remoteUrl: originalUrls[0] })
         fixtures.push(fixture)
         const contentFile = join(fixture.installedDirectory, 'content.json')
         const content = JSON.parse(await readFile(contentFile, 'utf8'))
+        const presentationFile = join(fixture.installedDirectory, 'dist/presentation.json')
+        const presentation = JSON.parse(await readFile(presentationFile, 'utf8'))
+        // Identical digests are shared across servers. Give the second origin a distinct blue pixel.
+        const icon = presentation.resources.find(resource => resource.id === 'icon')
+        if (servers.length) {
+          const blue = Buffer.from(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC',
+            'base64',
+          )
+          await writeFile(join(fixture.installedDirectory, icon.source), blue)
+          icon.sha256 = createHash('sha256').update(blue).digest('hex')
+          icon.bytes = blue.length
+        }
         content.data.species[0].baseStats.hp = swf ? 30 : 10
         if (swf) {
           content.data.skills[0].category = 'Climax'
@@ -64,19 +80,21 @@ test(
           second.id = 'pet-two'
           second.num = 2
           second.name = '原作二号'
-          second.presentation.battle.source = originalUrls[1]
           content.data.species.push(second)
-          const presentationFile = join(fixture.installedDirectory, 'dist/presentation.json')
-          const presentation = JSON.parse(await readFile(presentationFile, 'utf8'))
+          const binding = structuredClone(presentation.bindings[0])
+          binding.id = 'pet-two-display'
+          binding.target.id = second.id
+          binding.battle.source = 'animation-two'
+          presentation.bindings.push(binding)
           presentation.resources.push({
             kind: 'http',
-            id: originalUrls[1],
+            id: binding.battle.source,
             source: originalUrls[1],
             mime: 'application/x-shockwave-flash',
           })
           presentation.locales['zh-CN'].species = { pet: { name: '原作一号' }, 'pet-two': { name: '原作二号' } }
-          await writeFile(presentationFile, JSON.stringify(presentation))
-        } else content.data.species[0].presentation.battle = { renderer: 'image', source: 'assets/icon.png' }
+        } else presentation.bindings[0].battle = { renderer: 'image', source: 'icon' }
+        await writeFile(presentationFile, JSON.stringify(presentation))
         content.data.skills[0].power = 60
         content.data.skills[0].name = skillName
         await writeFile(contentFile, JSON.stringify(content))
@@ -84,7 +102,17 @@ test(
         servers.push(server)
         const environment = await server.environments.prepareNpm(fixture.directory)
         const traffic = []
-        observations.push({ traffic, environment, skillName, mediaHeaders: [] })
+        // The room editor saves to this match. Observe the accepted roster sent back to each seat.
+        const teams = []
+        server.io.on('connection', socket => {
+          socket.onAnyOutgoing((event, update) => {
+            if (event !== 'privateRoomEvent' || update.type !== 'roomUpdate') return
+            update.data.players.forEach((player, index) => {
+              if (player.team) teams[index] = player.team
+            })
+          })
+        })
+        observations.push({ traffic, environment, skillName, iconDigest: icon.sha256, mediaHeaders: [], teams })
         server.httpServer.prependListener('request', request => {
           traffic.push({
             path: request.url,
@@ -97,6 +125,14 @@ test(
       }
       const players = []
       for (const name of ['Host', 'Guest']) {
+        const profile = new FileProfileStorage(join(directory, name, 'profile'))
+        try {
+          const data = defaultData(name)
+          data.settings.battleRenderer = swf ? 'swf' : 'image'
+          await new ProfileRepository(profile).create({ data })
+        } finally {
+          await profile.close()
+        }
         const entry = join(directory, `${name}.mjs`)
         await writeFile(
           entry,
@@ -112,63 +148,50 @@ test(
           timeout: 30000,
         })
         applications.push(application)
-        await application.context().addInitScript(
-          ({ name, swf }) => {
-            if (window !== window.top || location.protocol !== 'arcadia-client:') return
-            if (swf && window.arcadiaSwf) {
-              window.desktopSwfEvents = []
-              window.desktopSwfFrames = {}
-              window.arcadiaSwf.onFrame?.(frame => {
-                const stats = (window.desktopSwfFrames[frame.instance] ??= {
-                  count: 0,
-                  bytes: 0,
-                  maxBytes: 0,
-                  first: performance.now(),
-                  last: 0,
-                })
-                stats.count++
-                stats.bytes += frame.png.byteLength
-                stats.maxBytes = Math.max(stats.maxBytes, frame.png.byteLength)
-                stats.last = performance.now()
+        await application.context().addInitScript(swf => {
+          if (window !== window.top || location.protocol !== 'arcadia-client:') return
+          if (swf && window.arcadiaSwf) {
+            window.desktopSwfEvents = []
+            window.desktopSwfFrames = {}
+            window.arcadiaSwf.onFrame?.(frame => {
+              const stats = (window.desktopSwfFrames[frame.instance] ??= {
+                count: 0,
+                bytes: 0,
+                maxBytes: 0,
+                first: performance.now(),
+                last: 0,
               })
-              window.arcadiaSwf.onEvent(event => {
-                window.desktopSwfEvents.push(event)
-                if (window.desktopSwfEvents.length > 1000) window.desktopSwfEvents.shift()
-              })
-            }
-            if (localStorage.getItem('desktop-gameplay-initialized')) return
-            localStorage.setItem('desktop-gameplay-initialized', '1')
-            const profile = { id: `desktop-${name}`, name }
-            localStorage.setItem('player', JSON.stringify(profile))
-            localStorage.setItem('player-data', JSON.stringify(profile))
-            localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(swf ? 'swf' : 'image'))
-            localStorage.setItem(
-              'petStorage',
-              JSON.stringify({
-                storage: [],
-                teams: [{ name: '同步队伍', pets: [], ruleSetId: 'casual_standard_ruleset' }],
-                currentTeamIndex: 0,
-                lastMatchingConfig: null,
-              }),
-            )
-          },
-          { name, swf },
-        )
+              stats.count++
+              stats.bytes += frame.png.byteLength
+              stats.maxBytes = Math.max(stats.maxBytes, frame.png.byteLength)
+              stats.last = performance.now()
+            })
+            window.arcadiaSwf.onEvent(event => {
+              window.desktopSwfEvents.push(event)
+              if (window.desktopSwfEvents.length > 1000) window.desktopSwfEvents.shift()
+            })
+          }
+        }, swf)
         const manager = await application.firstWindow()
-        await expect(manager.getByTestId('server-address-input')).toBeVisible({ timeout: 60000 })
+        await expect(manager.getByRole('button', { name: /连接设置/ })).toBeVisible({ timeout: 60000 })
         await manager.evaluate(() =>
           sessionStorage.setItem('desktop-official-credential-probe', 'official-secret-not-for-other-servers'),
         )
-        assert.equal((await manager.evaluate(() => window.arcadiaDesktop.listContentPackages())).packages.length, 0)
-        players.push({ name, application, manager })
+        const { packages } = await manager.evaluate(() => window.arcadiaDesktop.listContentPackages())
+        assert.deepEqual(
+          packages.map(({ name, bundled }) => ({ name, bundled })),
+          [{ name: '@arcadia-eternity/data-pack-base', bundled: true }],
+        )
+        players.push({ name, application, manager, packages })
       }
 
       async function openRemote(player, origin) {
         const previous = player.remote
-        const created = player.application.waitForEvent('window')
-        await player.manager.getByTestId('server-address-input').fill(origin)
-        await player.manager.getByTestId('connect-server-button').click()
-        player.remote = await created
+        const [remote] = await Promise.all([
+          player.application.waitForEvent('window'),
+          player.manager.evaluate(url => window.arcadiaDesktop.openRemotePlay({ url }), origin),
+        ])
+        player.remote = remote
         const page = player.remote
         player.imageRequests = []
         const imageTraffic = new Map()
@@ -198,8 +221,12 @@ test(
         })
         page.on('pageerror', error => t.diagnostic(`${player.name}: ${error.message}`))
         page.on('response', response => {
-          if (response.url().startsWith(origin + '/api/v1/environments/') && response.url().includes('/assets/'))
-            observations[audit.serverOrigins.indexOf(origin)].mediaHeaders.push(response.headerValue('cache-control'))
+          const observation = observations[audit.serverOrigins.indexOf(origin)]
+          if (response.url().startsWith(origin + '/api/v1/environments/') && response.url().includes('/assets/')) {
+            observation.mediaHeaders.push(response.headerValue('cache-control'))
+            if (response.ok() && new URL(response.url()).pathname.endsWith('/assets/' + observation.iconDigest))
+              observation.iconLoaded = true
+          }
         })
         await expect(page.getByTestId('create-private-room-button')).toBeEnabled({ timeout: 60000 })
         assert.equal(await page.evaluate(() => location.origin), 'arcadia-client://app')
@@ -207,7 +234,7 @@ test(
         assert.equal(await page.evaluate(() => '__APP_DEBUG__' in window), false)
         assert.equal(await page.evaluate(() => sessionStorage.getItem('desktop-official-credential-probe')), null)
         assert.equal((await page.evaluate(() => window.arcadiaRemotePlay.getBootConfig())).backendOrigin, origin)
-        await expect(page.getByTestId('server-address-input')).toHaveCount(0)
+        await expect(page.getByLabel('服务器地址', { exact: true })).toHaveCount(0)
         await expect(page.getByTestId('current-server-address')).toHaveText(origin)
         if (previous) assert.equal(previous.isClosed(), true)
         audit.uiOrigins.push(await page.evaluate(() => location.origin))
@@ -224,29 +251,36 @@ test(
               if (!error.message.includes('Unauthorized desktop frame')) failed.push(channel)
             }
           }
-          return { count: channels.length, failed }
+          return { channels, failed }
         }, remoteId)
-        assert.ok(denials.count > 40)
+        // macOS exposes manual updates in place of the two in-app download operations.
+        const updates =
+          process.platform === 'darwin'
+            ? ['desktop:open-manual-update']
+            : ['desktop:download-update', 'desktop:download-and-install-update']
+        assert.equal(denials.channels.length, 39 + updates.length)
+        for (const channel of ['desktop:profile', 'desktop:management-request', 'desktop:local-server', ...updates])
+          assert.ok(denials.channels.includes(channel), `Missing manager IPC coverage for ${channel}`)
         assert.deepEqual(denials.failed, [])
-        audit.managerDenials.push(denials.count)
+        audit.managerDenials.push(denials.channels.length)
         return page
       }
-      async function team(page, index) {
+      async function team(page, index, teams) {
         const speciesName = swf ? ['原作一号', '原作二号'][index] : '展示精灵'
-        await page.getByRole('link', { name: '编辑或创建队伍', exact: true }).click()
+        await page.getByRole('link', { name: '编辑队伍', exact: true }).click()
         await expect(page.getByRole('heading', { name: '队伍编辑器', exact: true })).toBeVisible()
         await page.getByRole('button', { name: '添加精灵', exact: true }).click()
-        const species = page.locator('.el-select').first()
+        const species = page.locator('[data-team-field="species"]')
         await species.click()
         await species.locator('input[role=combobox]').fill(speciesName)
         await page.getByRole('option', { name: new RegExp(speciesName) }).click()
+        await page.getByRole('button', { name: '确认更换种族' }).click()
         await expect(page.getByPlaceholder('输入精灵名称')).toHaveValue(speciesName)
-        await page.getByRole('button', { name: '保存', exact: true }).click()
-        const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('petStorage')).teams[0].pets[0])
+        await page.getByRole('button', { name: '用于本场', exact: true }).click()
+        await expect(page).toHaveURL(/\/room\//)
+        const [saved] = teams[index]
         assert.equal(saved.species, swf && index === 1 ? 'example-slow:pet-two' : 'example-slow:pet')
         assert.deepEqual(saved.skills, ['example-slow:strike'])
-        await page.getByRole('link', { name: '返回房间', exact: true }).click()
-        await page.getByTestId('room-team-selector').getByTestId('team-option-0').click()
       }
       const isolatedPlayers = player =>
         player.application.evaluate(({ webContents, BrowserWindow }) =>
@@ -333,17 +367,12 @@ test(
         audit.layout.push({ player: player.name, label, canvases: layout })
       }
       async function captureClimax(page) {
-        const log = page.getByRole('button', { name: '战斗日志', exact: true })
         await page.waitForFunction(
           () => document.querySelector('.climax-effect-container.playing .effect-frame.visible'),
           null,
           { polling: 'raf', timeout: 30000 },
         )
         const layers = await page.evaluate(() => {
-          const button = document.querySelector('button[aria-label="战斗日志"]')
-          const box = button.getBoundingClientRect()
-          const x = box.x + box.width / 2,
-            y = box.y + box.height / 2
           const effect = document.querySelector('.climax-effect-container.playing')
           const black = [...document.querySelectorAll('div')].find(
             element =>
@@ -352,11 +381,6 @@ test(
           )
           return {
             playing: !!effect,
-            clickPoint: { x, y },
-            hitStack: document
-              .elementsFromPoint(x, y)
-              .slice(0, 5)
-              .map(element => ({ tag: element.tagName, className: element.className })),
             effectZ: getComputedStyle(effect.parentElement.parentElement).zIndex,
             black: black && {
               z: getComputedStyle(black).zIndex,
@@ -366,7 +390,6 @@ test(
             canvases: [...document.querySelectorAll('canvas[data-swf-player]')].map(canvas =>
               canvas.getBoundingClientRect().toJSON(),
             ),
-            clickTarget: document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'),
           }
         })
         await writeFile(join(evidence, 'climax-layer-observation.json'), JSON.stringify(layers, null, 2))
@@ -374,19 +397,20 @@ test(
         assert.equal(layers.effectZ, '1060')
         assert.equal(layers.black?.z, '1050')
         assert.equal(layers.black?.pointerEvents, 'none')
-        assert.equal(layers.clickTarget, '战斗日志')
         for (const rect of layers.canvases) {
           assert.ok(layers.black.rect.x <= rect.x + 1 && layers.black.rect.y <= rect.y + 1)
           assert.ok(layers.black.rect.right >= rect.right - 1 && layers.black.rect.bottom >= rect.bottom - 1)
         }
-        await Promise.all([
-          page.screenshot({ path: join(evidence, 'climax-over-both-pets.png'), fullPage: true }),
-          page.mouse.click(layers.clickPoint.x, layers.clickPoint.y),
-        ])
+        await page.screenshot({ path: join(evidence, 'climax-over-both-pets.png'), fullPage: true })
+        audit.climax.push(layers)
+      }
+      async function checkBattleLog(page) {
+        const log = page.getByRole('button', { name: '战斗日志', exact: true })
+        const dialog = page.getByRole('dialog', { name: '战斗日志' })
+        await log.click()
         await expect(log).toHaveAttribute('aria-expanded', 'true')
-        await expect(page.getByRole('dialog', { name: '战斗日志' })).toBeVisible()
-        audit.climax.push({ ...layers, clickOpenedLog: true })
-        await page.getByRole('dialog', { name: '战斗日志' }).getByRole('button', { name: '关闭' }).click()
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole('button', { name: '关闭' }).click()
         await expect(log).toHaveAttribute('aria-expanded', 'false')
       }
       const tokensByServer = []
@@ -416,10 +440,9 @@ test(
         tokensByServer.push(tokens)
         await host.getByTestId('create-private-room-button').click()
         const dialog = host.getByRole('dialog')
-        const timer = dialog.getByRole('switch').first()
-        if ((await timer.getAttribute('aria-checked')) === 'true') await timer.click()
+        await expect(dialog.getByRole('radio', { name: '服务器对战' })).toBeChecked()
         await host.getByTestId('room-environment-select').click()
-        await host.getByRole('option', { name: '@arcadia-example/slow 1.0.0', exact: true }).click()
+        await host.getByRole('option', { name: /@arcadia-example\/slow 1\.0\.0/ }).click()
         await host.getByTestId('confirm-create-private-room-button').click()
         await expect(host).toHaveURL(/\/room\/[A-Za-z0-9_-]+/, { timeout: 30000 })
         const roomCode = new URL(host.url()).pathname.split('/').at(-1)
@@ -428,13 +451,15 @@ test(
         for (const [index, page] of pages.entries()) {
           await expect(page.getByText('玩家 (2/2)')).toBeVisible()
           await expect(page.getByTestId('room-environment')).toContainText('@arcadia-example/slow')
-          await team(page, index)
+          await team(page, index, observations[serverIndex].teams)
         }
         await guest.getByTestId('toggle-ready-button').click()
         await expect(guest.getByTestId('toggle-ready-button')).toContainText('取消准备')
         await expect(host.getByTestId('start-battle-button')).toBeEnabled()
         await host.getByTestId('start-battle-button').click()
-        const skill = page => page.locator('button').filter({ hasText: observations[serverIndex].skillName }).first()
+        const skillName = observations[serverIndex].skillName
+        const skill = page =>
+          page.locator('button[data-skill-base-id="example-slow:strike"]').filter({ hasText: skillName })
         const result = page => page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true }))
         await Promise.all(
           pages.map(async page => {
@@ -509,7 +534,11 @@ test(
             assert.deepEqual(decoded, { width: 1, height: 1 })
             audit.decodedImages.push({ server: serverIndex + 1, ...decoded })
           }
-        const attackLogs = host.getByText(swf ? /原作[一二]号 使用/ : /展示精灵 使用/)
+        const attackLogs = host
+          .getByTestId('battle-log-list')
+          .locator('[data-log-type="SKILL_USE"]')
+          .filter({ hasText: swf ? /原作[一二]号 使用/ : /展示精灵 使用/ })
+          .filter({ hasText: skillName })
         let turns = 0
         const playTurn = async () => {
           turns++
@@ -528,6 +557,7 @@ test(
             .poll(async () => (await result(host).isVisible()) || (await skill(host).isEnabled()), { timeout: 30000 })
             .toBe(true)
         }
+        if (swf) await checkBattleLog(host)
         await playTurn()
         let beforeRefresh
         if (swf) {
@@ -542,6 +572,7 @@ test(
               .poll(async () => (await playback(page)).some(event => event.type === 'complete'), { timeout: 30000 })
               .toBe(true)
           }
+          await checkBattleLog(host)
           beforeRefresh = await playback(guest)
           await host.screenshot({ path: join(evidence, `server-${serverIndex + 1}-canvas-battle.png`), fullPage: true })
         }
@@ -597,6 +628,7 @@ test(
             await expect.poll(async () => (await isolatedPlayers(player)).length).toBe(0)
           }
         }
+        assert.equal(observations[serverIndex].iconLoaded, true)
         assert.ok(observations[serverIndex].mediaHeaders.length > 0)
         assert.equal(
           (await Promise.all(observations[serverIndex].mediaHeaders)).every(value => value === 'no-store'),
@@ -627,9 +659,9 @@ test(
       )
       for (const player of players) {
         assert.equal((await player.manager.evaluate(() => window.arcadiaDesktop.getLocalBattleStatus())).status, 'idle')
-        assert.equal(
-          (await player.manager.evaluate(() => window.arcadiaDesktop.listContentPackages())).packages.length,
-          0,
+        assert.deepEqual(
+          (await player.manager.evaluate(() => window.arcadiaDesktop.listContentPackages())).packages,
+          player.packages,
         )
       }
       audit.mediaRequests = observations.map(({ mediaHeaders }) => mediaHeaders.length)

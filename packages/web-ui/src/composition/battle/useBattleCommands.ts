@@ -4,6 +4,7 @@ import { useGameDataStore } from '@/stores/gameData'
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
 import i18next from 'i18next'
 import {
+  matchupMultiplier,
   BattlePhase,
   BattleStatus as BattleStatusEnum,
   Category,
@@ -74,6 +75,7 @@ export function useBattleCommands({
     !store.isBattleEnd &&
     !store.battleEndReceived &&
     !store.hasPendingBattleMessages &&
+    !selfDisconnected.value &&
     !animating.value &&
     !isWaitingForOpponent.value &&
     !isReplayMode.value &&
@@ -86,9 +88,19 @@ export function useBattleCommands({
     return offer && 'actor' in offer && offer.actor ? store.getPetById(offer.actor) : undefined
   })
   const replacing = computed(() => !!actingPet.value && store.battleState?.currentPhase === BattlePhase.SwitchPhase)
-  watch(actingPet, pet => {
-    if (pet) panelState.value = replacing.value ? PanelState.PETS : PanelState.SKILLS
-  })
+  // The bench can already be open when the first prompt arrives. Animation and
+  // submission temporarily hide the actor, so compare the last two actual prompts.
+  let lastActor: petId | undefined
+  watch(
+    [() => actingPet.value?.id, replacing],
+    ([actor, forced]) => {
+      if (!actor) return
+      if (forced) panelState.value = PanelState.PETS
+      else if (lastActor && actor !== lastActor) panelState.value = PanelState.SKILLS
+      lastActor = actor
+    },
+    { immediate: true },
+  )
   const battleActionsReady = computed(() => turnActions.value.length > 0)
   const registeredActions = computed(() => turnActions.value.filter(a => a.type === 'action'))
   function submitRegistered(action: RegisteredActionSelection) {
@@ -134,6 +146,7 @@ export function useBattleCommands({
   const showTeamSelectionPanel = computed(
     () =>
       !isReplayMode.value &&
+      !selfDisconnected.value &&
       !selectionSubmitted.value &&
       !!teamSelectionConfig.value &&
       (store.teamSelectionActive || store.availableActions.some(action => action.type === 'team-selection')),
@@ -332,8 +345,9 @@ export function useBattleCommands({
     if (!opponentActivePet || !skill.element) return 1
 
     // 从ELEMENT_CHART获取克制倍率
-    const effectiveness = gameDataStore.elementMultipliers[skill.element]?.[opponentActivePet.element]
-    return effectiveness !== undefined ? effectiveness : 1
+    return opponentActivePet.isUnknown
+      ? 1
+      : matchupMultiplier(gameDataStore.elementMultipliers, skill.element, opponentActivePet)
   }
 
   const handleSkillClick = (skillId: string) => {
@@ -413,6 +427,7 @@ export function useBattleCommands({
   }
 
   const onTeamSelectionConfirm = async (selection: BattleTeamSelection) => {
+    if (selfDisconnected.value) return
     try {
       const teamSelectionAction: TeamSelectionAction = {
         type: 'team-selection' as const,

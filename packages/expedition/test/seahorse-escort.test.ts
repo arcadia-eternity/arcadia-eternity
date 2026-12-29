@@ -105,7 +105,7 @@ function choose(current: Journey, key: string, consumed = 0) {
   expect(next.run.wins).toBe(current.run.wins + consumed)
   expect(next.run.phase).toEqual({ kind: 'road' })
   expect(next.run.coins).toBe(current.run.coins)
-  expect(next.run.relics).toEqual(current.run.relics)
+  expect(next.run.modifiers.relics).toEqual(current.run.modifiers.relics)
   expect(next.run.capsules).toEqual(current.run.capsules)
   expect(next.profile.wins).toBe(current.profile.wins)
   expect(next.profile.eggs).toEqual(current.profile.eggs)
@@ -168,7 +168,7 @@ it('locks only the selected water route and resumes all five passengers through 
   let current = choose(grass, 'escort')
   expect(current.profile).toEqual(grass.profile)
   expect(current.run.team).toEqual(grass.run.team)
-  current = reload({ ...current, run: { ...current.run, relics: { ...current.run.relics, atlas: 1 } } })
+  current = reload({ ...current, run: game.rewards.grantRelic(current.run, 'atlas') })
   const accepted = roadWindow(game, current)
   expect(accepted.event).toBeUndefined()
   expect(accepted.offers.map(o => o.stop.region)).toEqual(['water'])
@@ -256,10 +256,10 @@ it('keeps the whistle choice through reunion and trades the music box for immedi
   expect(roadWindow(game, whistle).passengers).toBeUndefined()
   const slow = choose(whistle, 'escort')
   let fast = choose(whistle, 'rapids')
-  expect(fast.run.tailwind).toBe(true)
+  expect(fast.run.modifiers.tailwind).toBe(true)
   expect(roadWindow(game, fast).offers.map(o => o.stop.region)).toEqual(['water'])
   for (let i = 0; i < 4; i++) fast = await win(proceed(fast, 'water'))
-  expect(fast.run.tailwind).toBeUndefined()
+  expect(fast.run.modifiers.tailwind).toBeUndefined()
   expect(roadWindow(game, fast).event?.options.map(o => o.key)).not.toContain('music')
   const reunion = reload({ ...slow, run: { ...slow.run, path: ['grass', 'water'], wins: 14 } })
   const music = choose(reunion, 'music')
@@ -275,7 +275,7 @@ it('starts the escort on a return to grass and keeps it through reload', () => {
   const c = startIn('grass', false)
   const camp = reload({
     ...c,
-    run: { ...c.run, wins: 30, path: ['grass', 'fire', 'grass'], relics: { ...c.run.relics, atlas: 1 } },
+    run: { ...game.rewards.grantRelic(c.run, 'atlas'), wins: 30, path: ['grass', 'fire', 'grass'] },
   })
   const accepted = roadWindow(game, choose(camp, 'escort'))
   expect(accepted.offers.map(o => o.stop.region)).toEqual(['water'])

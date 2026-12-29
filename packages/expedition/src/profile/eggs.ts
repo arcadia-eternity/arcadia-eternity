@@ -7,30 +7,40 @@ export const voucher = z.enum(['regular', 'plus', 'premium', 'gold'])
 export const machine = z.enum(['moves', 'legendary'])
 export type Machine = z.infer<typeof machine>
 export const count = z.int().nonnegative()
+// A finite z.record rejects extra keys. Only read the counters the game uses.
+export function savedCounts<K extends string>(keys: readonly K[], value = count) {
+  const shape = Object.fromEntries(keys.map(key => [key, value])) as Record<K, typeof value>
+  return z.object(shape)
+}
 export const id = z.string().trim().min(1).max(256)
 export const pulls = { regular: 1, plus: 5, premium: 10, gold: 25 } as const
 export const hatchWins = { common: 10, rare: 25, epic: 50, legendary: 100, special: 50 } as const
 export const eggIvFloor = { common: 20, rare: 25, epic: 30, legendary: 31, special: 30 } satisfies Record<Tier, number>
 export const capacity = 99
+export const trainerEggDenominator = 5
 export const moveDenominator = {
   normal: { common: 36, rare: 24, epic: 12, legendary: 6, special: 12 },
   boosted: { common: 12, rare: 8, epic: 6, legendary: 4, special: 6 },
 }
-export const pity = z.strictObject({ rare: count, epic: count, legendary: count })
+export const pity = z.looseObject({ rare: count, epic: count, legendary: count })
 export type Pity = z.infer<typeof pity>
 export const zeroPity = () => ({ rare: 0, epic: 0, legendary: 0 })
-export const egg = z
-  .strictObject({
-    serial: count,
-    tier,
-    remaining: z.int().positive(),
-    source: z.union([machine, z.literal('candy')]),
-    target: id.optional(),
-  })
+export const egg = z.looseObject({
+  serial: count,
+  tier,
+  remaining: count,
+  source: z.union([machine, z.literal('candy'), z.literal('trainer')]),
+  target: id.optional(),
+})
+export const auditEgg = egg
+  .strict()
+  .extend({ remaining: count.positive() })
   .refine(
     e =>
       e.remaining <= hatchWins[e.tier] &&
-      (e.source === 'candy' ? !!e.target : !e.target || (e.source === 'legendary' && e.tier === 'legendary')),
+      (e.source === 'candy' || e.source === 'trainer'
+        ? !!e.target
+        : !e.target || (e.source === 'legendary' && e.tier === 'legendary')),
   )
 export type Egg = z.infer<typeof egg>
 

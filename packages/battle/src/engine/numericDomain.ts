@@ -22,8 +22,13 @@ export function requireBattleInteger(value: unknown, field: string, minimum = -N
   return value
 }
 
-export function validateMarkConfigCounts(config: Partial<MarkConfig> | undefined, label: string): void {
-  if (config?.duration !== undefined) requireBattleInteger(config.duration, `${label} duration`, -1)
-  if (config?.defaultStacks !== undefined) requireBattleInteger(config.defaultStacks, `${label} defaultStacks`, 0)
-  if (config?.maxStacks !== undefined) requireBattleInteger(config.maxStacks, `${label} maxStacks`, 0)
+export function validateMarkConfigCounts(
+  config: Partial<MarkConfig> | undefined,
+  label: string,
+  separator = ' ',
+): void {
+  if (config?.duration !== undefined) requireBattleInteger(config.duration, `${label}${separator}duration`, -1)
+  if (config?.defaultStacks !== undefined)
+    requireBattleInteger(config.defaultStacks, `${label}${separator}defaultStacks`, 0)
+  if (config?.maxStacks !== undefined) requireBattleInteger(config.maxStacks, `${label}${separator}maxStacks`, 0)
 }

@@ -116,7 +116,7 @@ export function buildConditionalMultipliers() {
     effect_skill_power2x_vs_wind_psychic_fighting_trait: multiplySkillPower(
       2,
       targets.opponentActive.condition((_ctx, pets) =>
-        pets.some(pet => (['Wind', 'Psychic', 'Fighting', 'Trait'] as string[]).includes(pet.element)),
+        pets.some(pet => pet.elements.some(element => ['Wind', 'Psychic', 'Fighting', 'Trait'].includes(element))),
       ),
     ),
     effect_skill_reduce_power_on_consecutive_hits_10_max_20: {

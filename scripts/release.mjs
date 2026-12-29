@@ -8,6 +8,7 @@ import { planBatch } from './release-batch.mjs'
 import { releaseMetadataOnly } from './battle-ci-scope.mjs'
 
 const branch = 'release-please--branches--main'
+const sdkBranch = branch + '--components--content-sdk'
 const manifest = '.release-please-manifest.json'
 const run = (cmd, args, input, env) =>
   execFileSync(cmd, args, { encoding: 'utf8', input, env, maxBuffer: 16 * 1024 * 1024 })
@@ -33,9 +34,14 @@ function commitBatch(head, changes) {
   }
 }
 
-if (import.meta.main) {
-  const mode = process.argv[2] ?? '--preview'
-  assert.ok(['--preview', '--prepare', '--merge'].includes(mode) && process.argv.length <= 3)
+function runRelease() {
+  const args = process.argv.slice(2)
+  const sdk = args[0] === '--sdk'
+  if (sdk) args.shift()
+  const mode = args[0] ?? '--preview'
+  assert.ok(['--preview', '--prepare', '--merge'].includes(mode) && args.length <= 1)
+  assert.ok(!sdk || mode !== '--prepare', 'SDK 发行无需同步官方环境')
+  const target = sdk ? sdkBranch : branch
   const [pr] = JSON.parse(
     gh(
       'pr',
@@ -43,24 +49,31 @@ if (import.meta.main) {
       '--base',
       'main',
       '--head',
-      branch,
+      target,
       '--json',
       'number,headRefOid,body,author,isCrossRepository,isDraft,url',
     ),
   )
   if (!pr) {
-    console.log('当前没有待合并的发行 PR')
+    console.log(sdk ? '当前没有待合并的 SDK 发行 PR' : '当前没有待合并的客户端或官方内容发行 PR')
   } else {
     assert.ok(
       !pr.isCrossRepository && !pr.isDraft && ['app/github-actions', 'github-actions[bot]'].includes(pr.author.login),
     )
-    git('fetch', 'origin', 'main', branch)
+    git('fetch', 'origin', 'main', target)
     const main = git('rev-parse', 'origin/main')
-    const head = git('rev-parse', 'origin/' + branch)
+    if (mode === '--prepare' && process.env.GITHUB_SHA !== main) {
+      // A newer push has its own preparation job. Never update its PR from an older checkout.
+      assert.equal(process.env.GITHUB_SHA, git('rev-parse', 'HEAD'))
+      git('merge-base', '--is-ancestor', 'HEAD', main)
+      console.log('main 已前进，由新提交的工作流同步发行 PR')
+      return
+    }
+    const head = git('rev-parse', 'origin/' + target)
     assert.equal(pr.headRefOid, head)
     const start = git('merge-base', main, head)
     if (start !== main) {
-      // Release Please keeps its head when only unrelated docs or chores landed.
+      // A push can land while Release Please is refreshing the branches.
       git(
         'diff',
         '--exit-code',
@@ -76,8 +89,20 @@ if (import.meta.main) {
       )
     }
     const read = ref => path => run('git', ['show', ref + ':' + path])
-    const batch = planBatch(read(start), read(head), pr.body, new Date().toISOString().slice(0, 10))
     const versions = JSON.parse(read(main)(manifest))
+    const next = JSON.parse(read(head)(manifest))
+    const changed = Object.keys(next).filter(path => next[path] !== versions[path])
+    const matchesTarget = sdk
+      ? changed.length === 1 && changed[0] === 'packages'
+      : !changed.includes('packages') && !pr.body.includes('<summary>content-sdk:')
+    if (!matchesTarget) {
+      const message = '发行 PR 的组件与目标不符，刷新前不能合并'
+      if (mode !== '--preview') throw new Error(pr.url + ' ' + message)
+      console.warn(message)
+    }
+    const batch = sdk
+      ? { versions: next, body: pr.body, changes: new Map() }
+      : planBatch(read(start), read(head), pr.body, new Date().toISOString().slice(0, 10))
     console.table(
       Object.entries(batch.versions)
         .filter(([path, v]) => versions[path] !== v)
@@ -85,7 +110,6 @@ if (import.meta.main) {
     )
     console.log(pr.url)
     if (mode === '--prepare') {
-      assert.equal(process.env.GITHUB_SHA, main)
       const sha = batch.changes.size ? commitBatch(head, batch.changes) : head
       if (batch.body !== pr.body) {
         assert.equal(git('ls-remote', 'origin', 'refs/heads/' + branch).split('\t')[0], sha)
@@ -107,3 +131,5 @@ if (import.meta.main) {
     }
   }
 }
+
+if (import.meta.main) runRelease()

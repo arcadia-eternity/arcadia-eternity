@@ -8,10 +8,12 @@ import { natureTranslation } from '@/i18n/environment'
 import { ref } from 'vue'
 import { Setting } from '@element-plus/icons-vue'
 import { useGameSettingStore } from '@/stores/gameSetting'
+import { useVolumeControls } from '@/composition/mediaVolume'
 
 const staticRenderer = distribution.staticRenderer
 const settings = useGameSettingStore()
 const open = ref(false)
+const audio = useVolumeControls(settings)
 const channels = [
   { label: '音乐', mute: 'musicMute', volume: 'musicVolume' },
   { label: '音效', mute: 'soundMute', volume: 'soundVolume' },
@@ -30,17 +32,18 @@ const channels = [
         <div v-for="channel in channels" :key="channel.volume">
           <div class="seer-field">
             <span
-              >{{ channel.label }} <output>{{ settings[channel.volume] }}%</output></span
+              >{{ channel.label }} <output v-if="audio.adjustable">{{ settings[channel.volume] }}%</output></span
             >
             <label class="mute"
               >静音<input
                 class="seer-switch"
                 type="checkbox"
                 :aria-label="channel.label + '静音'"
-                v-model="settings[channel.mute]"
+                v-model="audio[channel.mute]"
             /></label>
           </div>
           <input
+            v-if="audio.adjustable"
             class="seer-range"
             type="range"
             min="0"

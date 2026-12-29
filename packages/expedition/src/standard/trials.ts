@@ -1,10 +1,11 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { Category } from '@arcadia-eternity/const'
+import { effectiveElements, Category } from '@arcadia-eternity/const'
 import type { OriginalTrial, SkillTrial, TrialContext } from '../profile/trials'
 import type { Member } from '../run/member'
 import { initialFamilies } from './departure'
 import { standardRoster } from './roster'
 import { originalTrials, objectives } from './originalTrials.generated'
+import { yiteBrawlGoal } from './yiteBrawlTrial'
 
 function climax(member: Member, { facts, content }: TrialContext) {
   const finisher = facts.find(row => row.member === member.id)?.finisher
@@ -46,7 +47,11 @@ const royal: [string, SkillTrial][] = [
       !!facts
         .find(f => f.member === m.id)
         ?.defeated?.some(id =>
-          e.enemies.some(enemy => enemy.id === id && content.index.getSpecies(enemy.species).element === element),
+          e.enemies.some(
+            enemy =>
+              enemy.id === id &&
+              effectiveElements(content.index.getSpecies(enemy.species), content.index.dualElements).includes(element),
+          ),
         ),
   },
 ])
@@ -160,9 +165,11 @@ export const trialRules = new Map<string, SkillTrial>([
     'skill_yitedaluandou',
     {
       learners: ['pet_zhanyite'],
-      hint: '在场通过终章守关战',
+      hint: `在「伊特大乱斗」事件中累计获胜 ${yiteBrawlGoal} 场，并解锁战伊特`,
+      profileProgress: profile => `${profile.yiteBrawlWins ?? 0}/${yiteBrawlGoal}`,
       exclusive: true,
-      accepts: (_, e) => e.kind === 'champion',
+      // The friendly match and evolution chip settle this trial outside ordinary battles.
+      accepts: () => false,
     },
   ],
   [

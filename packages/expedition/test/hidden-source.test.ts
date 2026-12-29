@@ -41,7 +41,7 @@ import { captureExtension } from '../src/run/combatCapture'
 import { settleOriginalTrials, settleTrials } from '../src/profile/trials'
 import { hiddenTiers, installedTrials, trialRules } from '../src/standard/trials'
 import { trialCounters } from '../src/standard/trialCounters'
-import { groups, config, data } from './base'
+import { auditCampaign, groups, config, data } from './base'
 
 const source = captureExtension.extend(trialCounters.extend(data))
 const index = createContentIndex(source, 'trials', {
@@ -215,6 +215,25 @@ it('shares domain progress but only teaches the current form its own domain', ()
   expect(content.hiddenForms('yite', 'skill_yitedaluandou')).toEqual(['pet_zhanyite'])
 })
 
+it('requires the original knockout goal to unlock Yite Brawl through ordinary battles', () => {
+  const c = start()
+  const skill = 'skill_yitedaluandou'
+  const move = 'skill_zhankuangshankongpo'
+  const m = fighter('pet_zhanyite', [move])
+  const run = { ...c.run, team: [m], lead: m.id }
+  const champion = settleTrials(content, c.profile, run, m.id, { ...trainer, kind: 'champion', enemies: [enemy] })
+  expect(champion.profile.collection.yite.hidden).not.toContain(skill)
+  const prior = { ...c.profile, originalTrialProgress: { [m.species]: { [skill]: 49 } } }
+  const short = settleOriginalTrials(content, prior, run, [evidence(m.id, [move])], true)
+  expect(short.profile.collection.yite.hidden).not.toContain(skill)
+  const original = settleOriginalTrials(content, short.profile, run, [evidence(m.id, [move], move)], true)
+  expect(original.profile.collection.yite.hidden).toContain(skill)
+  expect(original.profile.yiteBrawlWins).toBeUndefined()
+  const saved = checkpointFor(content, scope, 1, { ...c, profile: original.profile })
+  const restored = restore(content, scope, JSON.parse(JSON.stringify(saved)))
+  expect(restored.campaign.profile.collection.yite.hidden).toContain(skill)
+})
+
 it('counts original victories from low levels, persists them, and unlocks without changing acquisition tiers', () => {
   const c = start()
   const m = { ...fighter('pet_dilante', ['skill_paida']), level: 8 }
@@ -342,7 +361,7 @@ it.each([0.34, 0.35])('伊鲁达用烈破斩击倒时仅实际降特防才解锁
   expect(profile.collection.yida.hidden).toEqual(roll < 0.35 ? ['skill_cangbaizhipu'] : [])
 })
 
-it('uses weather only from the defeat event, including the first event after restore', () => {
+it('uses weather only from the defeat event, including the first observed event', () => {
   const c = start()
   const m = fighter('pet_dilante', ['skill_paida'])
   const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [enemy] })
@@ -356,9 +375,9 @@ it('uses weather only from the defeat event, including the first event after res
     type: BattleMessageType.PetDefeated as const,
     data: { pet: enemy.id as petId, killer: m.id as petId },
   }
-  const restored = observeEvidence(sent.run)
-  restored.observe({ ...defeat, stateDelta: diff({}, rain) })
-  expect(restored.snapshot()[0].weatherDefeats).toEqual([{ mark: 'mark_global_yutian' }])
+  const raining = observeEvidence(sent.run)
+  raining.observe({ ...defeat, stateDelta: diff({}, rain) })
+  expect(raining.snapshot()[0].weatherDefeats).toEqual([{ mark: 'mark_global_yutian' }])
 
   const expired = observeEvidence(sent.run)
   expired.observe({ ...event, type: BattleMessageType.TurnStart, data: { turn: 1 }, stateDelta: diff({}, rain) })
@@ -509,44 +528,25 @@ it('keeps repeated casts separate by member and rejects orphan or over-complete 
   expect(finish(9).unlocked).toHaveLength(0)
   expect(finish(10).profile.collection.abao.hidden).toEqual(['skill_lingdangshouhu'])
   expect(finish(10).progress).toBeUndefined()
-  const save = (id: string, value: number) =>
-    checkpointFor(content, scope, 1, { ...c, run: { ...run, trialProgress: counters(id, value) } })
-  expect(() => save(enemy.id, 1)).toThrow('Missing trial member')
-  expect(() => save(first.id, 10)).toThrow('Invalid trial progress')
+  const audit = (id: string, value: number) =>
+    auditCampaign(content, { ...c, run: { ...run, trialProgress: counters(id, value) } })
+  expect(() => audit(enemy.id, 1)).toThrow('Missing trial member')
+  expect(() => audit(first.id, 10)).toThrow('Invalid trial progress')
 })
 
-async function waterRound(c: Journey, restoreAtDebit: boolean, spend: boolean) {
-  let sent = enterBattle(c, { ...trainer, enemies: [enemy] })
-  const input = battleInput(sent.run, content)
-  const make = () => new LocalBattleSystem(createHostBattle(catalog, input), catalog)
-  let system = make(),
-    watch = observeBattle(content, sent.run, system)
+function waterBattle(c: Journey) {
+  return enterBattle(c, { ...trainer, enemies: [enemy] })
+}
+
+async function waterRound(sent: Journey, spend: boolean) {
+  const system = new LocalBattleSystem(createHostBattle(catalog, battleInput(sent.run, content)), catalog)
+  const watch = observeBattle(content, sent.run, system)
   try {
     await system.ready()
     for (let i = 0; i < 50; i++) {
       const decision = await system.waitForPendingDecision()
       const state = await system.getState(undefined, true)
       if (state.status === BattleStatus.Ended) break
-      if (i === 2 && restoreAtDebit) {
-        const snapshot = await system.createRuntimeSnapshot()
-        if (sent.run.phase.kind !== 'battle') throw Error('Missing encounter')
-        const cp = checkpointFor(
-          content,
-          scope,
-          1,
-          { ...sent, run: { ...sent.run, phase: { ...sent.run.phase, evidence: watch.checkpoint() } } },
-          snapshot,
-        )
-        const saved = restore(content, scope, JSON.parse(JSON.stringify(cp)))
-        watch.dispose()
-        await system.cleanup()
-        sent = journey(saved.campaign)
-        system = make()
-        watch = observeBattle(content, sent.run, system)
-        await system.restoreRuntimeSnapshot(saved.battle!)
-        await system.ready()
-        await system.waitForPendingDecision()
-      }
       const key = i === 0 ? 'skill_shuiwenzhenji' : i === 1 && spend ? 'skill_hailangzhenji' : 'skill_paida'
       const skill = state.players[0].team![0].skills!.find(s => s.baseId === key)!
       const action = decision.selections[0].find(a => a.type === 'use-skill' && a.skill === skill.id)
@@ -563,28 +563,32 @@ async function waterRound(c: Journey, restoreAtDebit: boolean, spend: boolean) {
   }
 }
 
-it('counts actual resource debits once across battle and journey restore and ignores unused stacks', async () => {
+it('counts actual resource debits once after replaying a saved encounter and ignores unused stacks', async () => {
   const c = start()
   const m = fighter('pet_akanasi', ['skill_shuiwenzhenji', 'skill_hailangzhenji', 'skill_paida'])
   c.run.team = [m]
   c.run.lead = m.id
-  expect((await waterRound(c, false, false)).run.trialProgress).toBeUndefined()
-  let next = await waterRound(c, true, true)
-  expect(next).toEqual(await waterRound(c, false, true))
+  const sent = waterBattle(c)
+  const saved = checkpointFor(content, scope, 0, sent)
+  expect((await waterRound(sent, false)).run.trialProgress).toBeUndefined()
+  const replay = journey(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign)
+  let next = await waterRound(replay, true)
+  expect(next).toEqual(await waterRound(sent, true))
   for (let n = 1; n < 4; n++) {
     expect(next.run.trialProgress?.[m.id]?.skill_jishuichuanliu).toBe(n)
     expect(skillTrials(content, next.profile, m, next.run).find(t => t.skill === 'skill_jishuichuanliu')?.hint).toBe(
       '一战消耗 2 层水纹震击，或累计消耗 4 层 · ' + n + '/4；或用skill_xushuipao击败对手 · 0/30',
     )
     const cp = checkpointFor(content, scope, n, next)
-    next = await waterRound(journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign), false, true)
+    const resumed = journey(restore(content, scope, JSON.parse(JSON.stringify(cp))).campaign)
+    next = await waterRound(waterBattle(resumed), true)
   }
   expect(next.run.trialProgress).toBeUndefined()
   expect(next.profile.collection.aka.hidden).toEqual(['skill_jishuichuanliu'])
   expect(c.profile.collection.aka.hidden).toHaveLength(0)
 })
 
-it('restores a captured resource spend and credits its victory once without unlocking a knockout trial', async () => {
+it('credits a capture and its resource spend once without unlocking a knockout trial', async () => {
   const c = start()
   const charge = fighter('pet_akanasi', ['skill_shuiwenzhenji', 'skill_hailangzhenji', 'skill_paida'], 'charge')
   const king = fighter('pet_sadan', ['skill_shenpan_jiangtefang'], 'king')
@@ -603,10 +607,11 @@ it('restores a captured resource spend and credits its victory once without unlo
     enemies: [enemy],
     capture: { baseChance: 1 },
   })
-  const make = (state: Journey) =>
-    new LocalBattleSystem(createHostBattle(catalog, journeyBattleInput(content, state)), catalog)
-  let host = make(sent)
-  let watch = observeBattle(content, sent.run, host)
+  const checkpoint = checkpointFor(content, scope, 1, sent)
+  const resumed = journey(restore(content, scope, JSON.parse(JSON.stringify(checkpoint))).campaign)
+  expect(resumed.run.trialProgress).toEqual(run.trialProgress)
+  const host = new LocalBattleSystem(createHostBattle(catalog, journeyBattleInput(content, resumed)), catalog)
+  const watch = observeBattle(content, resumed.run, host)
   try {
     await host.ready()
     const act = async (matches: (selection: PlayerSelection) => boolean) => {
@@ -637,26 +642,6 @@ it('restores a captured resource spend and credits its victory once without unlo
         ?.find(m => m.id === charge.id)
         ?.marks.find(m => m.baseId === 'expedition/trial/mark_shuiwenzhenji')?.stack,
     ).toBe(2)
-    const battleSnapshot = await host.createRuntimeSnapshot()
-    if (sent.run.phase.kind !== 'battle') throw Error('Missing encounter')
-    const savedRun = {
-      ...sent,
-      run: {
-        ...sent.run,
-        phase: { ...sent.run.phase, evidence: watch.checkpoint() },
-      },
-    }
-    const checkpoint = checkpointFor(content, scope, 1, savedRun, battleSnapshot)
-    const restored = restore(content, scope, JSON.parse(JSON.stringify(checkpoint)))
-    watch.dispose()
-    await host.cleanup()
-
-    const resumed = journey(restored.campaign)
-    expect(resumed.run.trialProgress).toEqual(run.trialProgress)
-    host = make(resumed)
-    watch = observeBattle(content, resumed.run, host)
-    await host.restoreRuntimeSnapshot(restored.battle!)
-    await host.ready()
     await act(s => s.type === 'action' && s.action === captureActionId && s.option === 'master')
 
     const { campaign } = await watch.settle(resumed)
@@ -684,7 +669,7 @@ it('restores a captured resource spend and credits its victory once without unlo
   }
 }, 15000)
 
-it('requires both domains from this branch, in order and before the knockout, across a restored decision', () => {
+it('requires both domains from this branch, in order and before the knockout', () => {
   const c = start()
   const first = 'skill_yitelingyu',
     second = 'skill_fengzhilingyu'
@@ -694,9 +679,7 @@ it('requires both domains from this branch, in order and before the knockout, ac
     { ...c, profile, run: { ...c.run, team: [m], lead: m.id } },
     { ...trainer, enemies: [enemy] },
   )
-  if (sent.run.phase.kind !== 'battle') throw Error()
   const run = sent.run
-  const phase = sent.run.phase
   const cast = (baseSkill: string) => ({
     battleId: 'order',
     turn: 1,
@@ -711,22 +694,17 @@ it('requires both domains from this branch, in order and before the knockout, ac
     },
   })
   const check = (moves: string[], before: number) => {
-    const initial = observeEvidence(run)
-    initial.observe(cast(moves[0]))
-    const restored = observeEvidence({
-      ...run,
-      phase: { ...phase, evidence: JSON.parse(JSON.stringify(initial.snapshot())) },
-    })
-    for (const id of moves.slice(1, before)) restored.observe(cast(id))
-    restored.observe({
+    const observer = observeEvidence(run)
+    for (const id of moves.slice(0, before)) observer.observe(cast(id))
+    observer.observe({
       battleId: 'order',
       turn: 3,
       stateDelta: undefined,
       type: BattleMessageType.PetDefeated,
       data: { pet: enemy.id as petId, killer: m.id as petId },
     })
-    for (const id of moves.slice(before)) restored.observe(cast(id))
-    return settleOriginalTrials(content, profile, run, restored.snapshot(), true).profile.collection.yite.hidden
+    for (const id of moves.slice(before)) observer.observe(cast(id))
+    return settleOriginalTrials(content, profile, run, observer.snapshot(), true).profile.collection.yite.hidden
   }
   expect(check([second, first], 2)).not.toContain('skill_longjuankuangfeng')
   expect(check([first, second], 1)).not.toContain('skill_longjuankuangfeng')
@@ -793,12 +771,11 @@ it('credits a marked knockout only to the original learner, with the mark active
   expect(progress(satan.id, true)).toBe(1)
 })
 
-it('does not count a failed cast when resuming a legacy evidence row', () => {
+it('does not advance a hidden trial when a skill fails for lack of rage', () => {
   const c = start()
   const m = fighter('pet_fengyite', ['skill_yitelingyu'])
   const sent = enterBattle({ ...c, run: { ...c.run, team: [m], lead: m.id } }, { ...trainer, enemies: [enemy] })
-  if (sent.run.phase.kind !== 'battle') throw Error()
-  const watch = observeEvidence({ ...sent.run, phase: { ...sent.run.phase, evidence: [evidence(m.id, [])] } })
+  const watch = observeEvidence(sent.run)
   watch.observe({
     battleId: 'fail',
     turn: 1,

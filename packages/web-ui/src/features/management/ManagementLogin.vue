@@ -2,6 +2,7 @@
 import { ElButton, ElCheckbox, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { allowManagementAccount } from '@/services/managementSession'
 import type { ManagementController } from './useManagementController'
+const temporary = !!window.arcadiaRemotePlay
 const { controller } = defineProps<{
   controller: ManagementController
 }>()
@@ -39,7 +40,9 @@ const {
       @click="client && allowManagementAccount(client.context.endpoint)"
       >使用已授权账户登录</RouterLink
     >
-    <ElCheckbox class="remember-device" v-model="remember">记住此设备 30 天（仅限私人设备）</ElCheckbox>
+    <ElCheckbox v-if="!temporary" class="remember-device" v-model="remember"
+      >记住此设备 30 天（仅限私人设备）</ElCheckbox
+    >
     <details class="bootstrap-help">
       <summary>首次设置或恢复管理员访问</summary>
       <p>在服务器主机上运行，使用实际数据目录：</p>

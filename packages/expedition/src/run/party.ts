@@ -9,7 +9,8 @@ import {
 } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
 import { departureCost } from '../profile/progression'
-import { member, type Member, type Campaign, type Journey } from './state'
+import type { Member, Campaign, Journey } from './state'
+import { auditMember, meetsMoveLevel } from './member'
 import { id } from '../profile/eggs'
 
 export function identity(...parts: (string | number)[]) {
@@ -61,7 +62,7 @@ export function createMember(content: ExpeditionContent, seed: string, spec: Mem
   const rng = new GameRng(seed)
   const gender = rollGender(prototype.genderRatio, rng)
   const sample = ([lo, hi]: [number, number]) => Math.round((lo + rng.next() * (hi - lo)) * 100) / 100
-  return member.parse({
+  return auditMember.parse({
     ...spec,
     ...(content.world && prototype.ability.length ? { ability: prototype.ability[0] } : {}),
     id: identity('member', seed),
@@ -133,14 +134,18 @@ export function depart(
     for (const skill of record.hidden) if (content.canInherit(starter, skill)) legal.add(skill)
     if (!record.natures.includes(nature) || skills.some(s => !legal.has(s))) throw Error('Locked starter selection')
     if (world) assertSkillSlots(defaultEditorSkillSlots, skills, k => content.index.getSkill(k))
+    const reservedClimax = skills.find(k => !meetsMoveLevel(content.index, rules.level, k))
+    const opening = skills.filter(k => meetsMoveLevel(content.index, rules.level, k))
+    if (!opening.length) throw Error('Missing opening move')
     const partner = createMember(content, starterSeed(seed, i), {
       name,
       species: starter,
-      skills,
+      skills: opening,
       nature,
       ivs: record.best,
       level: rules.level,
     })
+    if (reservedClimax) partner.reservedClimax = reservedClimax
     partner.gender = gender ?? genders[0] ?? partner.gender
     return partner
   })
@@ -157,7 +162,7 @@ export function depart(
       team,
       lead: team[0].id,
       coins: content.rewards.initial,
-      relics: {},
+      modifiers: { relics: {} },
       capsules: { regular: 5, great: 0, ultra: 0, rogue: 0, master: 0 },
       phase: { kind: 'road' },
     },

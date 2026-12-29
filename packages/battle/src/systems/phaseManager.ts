@@ -1,9 +1,12 @@
-import { type Phase, type PhaseResult, type PhaseState } from './phase'
+import { type Phase, type PhaseResult, PhaseState } from './phase'
 
 /** One manager per host. Nested phases run inline and must finish before the caller resumes. */
 export class PhaseManager<Host, P extends Phase<Host, unknown> = Phase<Host, unknown>> {
   private readonly phases = new Map<string, P>()
+  private readonly active = new Set<P>()
+  private readonly retiredIds = new Set<string>()
   private currentPhase?: P
+  protected retainHistory = true
 
   constructor(protected readonly host: Host) {}
 
@@ -22,7 +25,7 @@ export class PhaseManager<Host, P extends Phase<Host, unknown> = Phase<Host, unk
       this.onError()
       throw error
     } finally {
-      this.leave(phase, previous)
+      if (this.leave(phase, previous)) phase.cleanup()
     }
   }
 
@@ -36,32 +39,41 @@ export class PhaseManager<Host, P extends Phase<Host, unknown> = Phase<Host, unk
       this.onError()
       throw error
     } finally {
-      this.leave(phase, previous)
+      if (this.leave(phase, previous)) await phase.cleanupAsync()
     }
   }
 
   private enter(phase: P): P | undefined {
     if (phase.host !== this.host) throw new Error('Phase belongs to another host')
     this.assertPermitted(phase)
-    if (this.phases.has(phase.id)) throw new Error(`Phase ${phase.id} already registered`)
+    if (this.phases.has(phase.id) || this.retiredIds.has(phase.id))
+      throw new Error(`Phase ${phase.id} already registered`)
     const previous = this.currentPhase
     this.phases.set(phase.id, phase)
+    this.active.add(phase)
     this.currentPhase = phase
     try {
       this.onEnter(phase)
       return previous
     } catch (error) {
+      this.active.delete(phase)
       this.currentPhase = previous
       throw error
     }
   }
 
-  private leave(phase: P, previous: P | undefined): void {
+  /** A retired phase needs cleanup here instead of at host shutdown. Keep failures for diagnostics and snapshots. */
+  private leave(phase: P, previous: P | undefined): boolean {
+    if (!this.active.delete(phase)) return false
     try {
       this.onLeave(phase)
     } finally {
       if (this.currentPhase === phase) this.currentPhase = previous
     }
+    if (this.retainHistory || (phase.state !== PhaseState.Completed && !phase.isCancelled())) return false
+    this.phases.delete(phase.id)
+    this.retiredIds.add(phase.id)
+    return true
   }
 
   async cancelAll(): Promise<void> {
@@ -75,17 +87,34 @@ export class PhaseManager<Host, P extends Phase<Host, unknown> = Phase<Host, unk
 
   async cleanup(): Promise<void> {
     await this.cancelAll()
+    // An interactive operation can return after its cancelled host has already been disposed.
+    // Close its scope here so the eventual finally block won't pop a destroyed host's stack.
+    for (const phase of Array.from(this.active).reverse()) {
+      this.active.delete(phase)
+      this.onLeave(phase)
+    }
     for (const phase of this.phases.values()) {
       if (phase.interactive) await phase.cleanupAsync()
       else phase.cleanup()
     }
     this.phases.clear()
+    this.retiredIds.clear()
   }
 
   getCurrentPhase(): P | undefined {
     return this.currentPhase
   }
 
+  hasRegisteredPhases(): boolean {
+    return this.phases.size > 0 || this.retiredIds.size > 0
+  }
+
+  hasPhaseInState(state: PhaseState): boolean {
+    for (const phase of this.phases.values()) if (phase.state === state) return true
+    return false
+  }
+
+  /** Returns retained phases only. Hosts that retire completed phases may opt into full history for diagnostics. */
   getAllPhases(): P[] {
     return Array.from(this.phases.values())
   }

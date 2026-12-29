@@ -1,13 +1,19 @@
 import i18next from 'i18next'
 import {
+  acquisitionCandy,
+  clearCandyPerMember,
   capsuleChoices,
   capsuleSupply,
+  type Benefits,
   type Run,
   type ExpeditionContent,
   type GemPreview,
   type Reward,
   type Member,
+  type ModifierView,
 } from '@arcadia-eternity/expedition'
+export const candySources = `同一家族共享糖果。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
+
 export function skillName(id: string) {
   return i18next.t(id + '.name', { ns: 'skill', defaultValue: id })
 }
@@ -42,20 +48,24 @@ const labels: Record<string, string> = {
 export function rewardName(id: string) {
   return labels[id] ?? id
 }
+export function modifierTitle({ name, stacks, remaining, status }: ModifierView) {
+  const title = stacks ? `${name} × ${stacks}` : name
+  return [title, remaining && `剩余 ${remaining} 场`, status].filter(Boolean).join(' · ')
+}
 export const bagRun = Symbol('expedition-bag-run')
-export function withRelicCost<T extends { rage: number }>(run: Run | undefined, move: T) {
-  return run?.relics?.['infinite-ring'] ? { ...move, rage: Math.ceil(move.rage * 0.75) } : move
+export function withRelicCost<T extends { rage: number }>(move: T, benefits?: Benefits) {
+  return benefits?.rageDiscount ? { ...move, rage: Math.ceil(move.rage * 0.75) } : move
 }
 const attributes: Record<keyof GemPreview, string> = { power: '威力', rage: '怒耗', priority: '先制', accuracy: '命中' }
-export function skillChanges(run: Run, reward: Reward, target: string) {
+export function skillChanges(run: Run, reward: Reward, target: string, benefits: Benefits) {
   const gem = reward.gem
   if (!gem || !reward.targets(run).includes(target)) return ''
   const [owner, ...parts] = target.split('/')
   const member = run.team.find(m => m.id === owner)
   if (!member) return ''
   const skill = parts.join('/')
-  const before = withRelicCost(run, gem.preview(member, skill))
-  const after = withRelicCost(run, gem.preview(member, skill, true))
+  const before = withRelicCost(gem.preview(member, skill), benefits)
+  const after = withRelicCost(gem.preview(member, skill, true), benefits)
   return (Object.keys(attributes) as (keyof GemPreview)[])
     .filter(k => before[k] !== after[k])
     .map(k => attributes[k] + ' ' + before[k] + ' → ' + after[k])

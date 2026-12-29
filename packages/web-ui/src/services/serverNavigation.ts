@@ -1,5 +1,5 @@
 import { ElMessageBox } from 'element-plus'
-import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
+import { assertServerProtocol } from './serverProtocol'
 import { checkBackendSelection } from '@/bootstrap/deployment'
 import { useAuthStore } from '@/stores/auth'
 import { useBattleClientStore } from '@/stores/battleClient'
@@ -30,7 +30,7 @@ async function checkServer(origin: string, signal?: AbortSignal) {
     .catch(() => null)
   signal?.throwIfAborted()
   if (!info?.serverId) throw new Error('无法访问目标服务器，请检查地址和服务器是否允许此客户端连接')
-  if (info.protocolVersion !== PROTOCOL_VERSION) throw new Error('目标服务器与当前客户端的对战协议版本不兼容')
+  assertServerProtocol(info.protocolVersion, '目标服务器协议版本不兼容')
 }
 
 export async function enterServer(address: string, signal?: AbortSignal): Promise<boolean> {

@@ -11,6 +11,8 @@ export class DetermineSelectionsPhase extends ContextPhase<DetermineSelectionsCo
   }
 
   protected executeOperation(): void {
+    const reservations = this.event.player.doubles?.fusionPartners
+    if (reservations) for (const skill of this.event.pet.skills) reservations.delete(skill.id)
     this.battle.applyEffects(this.event, EffectTrigger.OnDetermineSelections)
     this.event.player.setDisabledSelections(this.event.disabledOptions, this.event.pet)
   }
@@ -51,6 +53,7 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       // Clear previous selections
       this.battle.clearSelections()
       for (const player of [this.battle.playerA, this.battle.playerB]) {
+        player.doubles?.fusionPartners?.clear()
         for (const pet of player.activePets) {
           this.battle.phaseManager.run(new DetermineSelectionsPhase(this.battle, player, pet))
           if (this.battle.victor) return
@@ -63,7 +66,9 @@ export class SelectionPhase extends InteractivePhase<SelectionContext> {
       const players = [this.battle.playerA, this.battle.playerB]
       const seats = players.map(player => player.id)
       this.battle.timerManager.startNewTurn(seats)
+      if (this.battle.isBattleEnded()) return
       collectDecisions(players)
+      if (this.battle.isBattleEnded()) return
       this.battle.emitMessage(BattleMessageType.TurnAction, { player: seats })
     })
     this.battle.timerManager.finishDecisionPhase()

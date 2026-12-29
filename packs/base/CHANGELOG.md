@@ -1,5 +1,31 @@
 # Changelog
 
+## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.4...data-pack-base-v7.5.0) (2026-12-28)
+
+
+### ✨ Features
+
+* **base:** 加入伊达和伊鲁达并接入远征出发与蛋池 ([96897ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/96897ea195e57631b8c2d14ad62721b934223b0d))
+* **base:** 加入武装昔洛进化链和萨伦军火联动 ([9c8a6de](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c8a6de29b46aacd5fc1271d4a054272bedb9fcc))
+* **base:** 实现雷鸣炎破斩与雷伊、凯萨合体为凯伊的战斗规则 ([3621d4a](https://github.com/arcadia-eternity/arcadia-eternity/commit/3621d4a8c1acb8e73a966a599b1909865205d72e))
+* **base:** 添加御三家工坊封面并在构建时生成缩略图 ([244f2ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/244f2ec54fdcbce5d500e6fb754193f86612a706))
+* **base:** 补齐地震和异空间的本系伤害加成 ([7a305cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/7a305cb9a96d22cc5cfff2c6ae904efefeb7102b))
+* **base:** 重做水伊特、火伊特和草伊特的单体技能与领域攻击 ([2dbf752](https://github.com/arcadia-eternity/arcadia-eternity/commit/2dbf7528a17e785bc2b8ff76e4fcc4fa7fc5d806))
+* **battle:** 支持环境双属性与效果驱动的合体、冻结和解体 ([bb4dfe9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bb4dfe9d595c97fa8dc9418234284d3e51a05c80))
+* **battle:** 支持环境配置的本地与联机双打及主副位战斗界面 ([#487](https://github.com/arcadia-eternity/arcadia-eternity/issues/487)) ([a43d3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a43d3e37f8a601081bdb03ef7228e49938b70db4))
+
+
+### 🐛 Bug Fixes
+
+* **base:** 双打按阵营判断敌方目标、伤害来源和击败奖励 ([b8fdcdd](https://github.com/arcadia-eternity/arcadia-eternity/commit/b8fdcdd34f147142224f5338274364163d48b133))
+* **base:** 换场时为原持有者保留 123 项常规增益 ([f4113d1](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4113d16b16afdcfe3039e145efdcc802727464f))
+* **base:** 换场时保留多回合特殊增益和状态进度 ([e1a3830](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1a3830cfa3a014e9ebd7176349283d68da5da6c))
+* **base:** 移除地震、异空间和暴风雪增伤对使用者属性的限制 ([82eb024](https://github.com/arcadia-eternity/arcadia-eternity/commit/82eb024969056208b9e93c683f97a9b06b4cd224))
+* **base:** 限制雷鸣炎破斩仅供原形雷伊、凯萨和合体凯伊使用 ([b15cbd9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b15cbd9a7b0c7d5fac4ef859b24412262053e198))
+* **battle:** 修正双打怒气的归属、目标与回合结算 ([fb1c655](https://github.com/arcadia-eternity/arcadia-eternity/commit/fb1c655f77bd37853927476a320c7dad25f71fa9))
+* **battle:** 双打主位倒下后等技能结算结束再升位 ([bbdcd44](https://github.com/arcadia-eternity/arcadia-eternity/commit/bbdcd442a53c0d25c43f6da546c4031db16a1bca))
+* **content:** 限制合体基础包及配套环境的最低引擎和 SDK 版本 ([2b9d35c](https://github.com/arcadia-eternity/arcadia-eternity/commit/2b9d35c5712ce9b72ba4fa5304597bdcdce73074))
+
 ## [7.4.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.3...data-pack-base-v7.4.4) (2026-12-24)
 
 

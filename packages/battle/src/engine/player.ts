@@ -16,6 +16,7 @@ import {
 import type { Battle } from './battle'
 import type { BattlePolicy } from './controller'
 import type { MarkInstance } from './mark'
+import { reservedPartner } from './fusion'
 import { Pet } from './pet'
 import { PlayerAttributeSystem } from './attributeSystem'
 import { isOfflineSimulation } from './simulation'
@@ -62,10 +63,12 @@ export class Player {
   /** Front position. In doubles the other living teammate is also on the field. */
   public activePet: Pet
   declare doubles?: {
-    slots: [Pet, Pet]
+    slots: [Pet | null, Pet | null]
+    ally?: Pet
     secondAttributes: PlayerAttributeSystem
     firstSelection?: PlayerSelection
     rearDisabled?: PlayerSelection[]
+    fusionPartners?: Map<string, string>
   }
 
   /** Called after registration, once instance IDs and both rosters have been validated. */
@@ -80,7 +83,8 @@ export class Player {
   get fieldPets(): Pet[] {
     if (!this.doubles) return [this.activePet]
     const [first, second] = this.doubles.slots
-    return this.activePet === first ? [first, second] : [second, first]
+    const other = this.activePet === first ? second : first
+    return other ? [this.activePet, other] : [this.activePet]
   }
 
   get activePets(): Pet[] {
@@ -92,8 +96,14 @@ export class Player {
     return this.team.filter(pet => pet.isAlive && !field.includes(pet))
   }
 
+  get isFillingVacancy(): boolean {
+    return !!this.doubles?.slots.includes(null) && this.activePet.isAlive
+  }
+
   get replacementPets(): Pet[] {
     if (!this.doubles) return this.activePet.isAlive ? [] : [this.activePet]
+    // Use the remaining fighter as the decision actor only. Nobody switches out of an empty slot.
+    if (this.isFillingVacancy) return this.reserves.length ? [this.activePet] : []
     return this.fieldPets.filter(pet => !pet.isAlive).slice(0, this.reserves.length)
   }
 
@@ -260,8 +270,13 @@ export class Player {
   }
 
   public getAvailableSkills(ignoreRage = false, pet = this.selectionPet): UseSkillSelection[] {
+    const reserved = reservedPartner(pet)
     return pet.skills
-      .filter(skill => ignoreRage || skill.rage <= pet.currentRage)
+      .filter(skill => {
+        if (!ignoreRage && skill.rage > pet.currentRage) return false
+        const partner = this.doubles?.fusionPartners?.get(skill.id)
+        return !reserved || partner !== reserved
+      })
       .map(
         skill =>
           ({
@@ -275,8 +290,8 @@ export class Player {
   }
 
   public getAvailableSwitch(actor = this.selectionPet): SwitchPetSelection[] {
-    const first = this.doubles?.firstSelection
-    const reserved = first?.type === 'switch-pet' && first.actor !== actor.id ? first.pet : undefined
+    if (actor === this.doubles?.ally && actor.isAlive) return []
+    const reserved = reservedPartner(actor)
     return this.reserves
       .filter(pet => pet.id !== reserved)
       .map(pet => ({
@@ -302,6 +317,12 @@ export class Player {
   public toMessage(viewerId?: string, showHidden = false): PlayerMessage {
     const teamAlives = this.team.filter(p => p.isAlive).length
     const isSelf = viewerId === this.id
+    const field = this.doubles && this.fieldPets
+    const fighter = (pet: Pet) => ({
+      id: pet.id,
+      rage: pet.currentRage,
+      maxRage: this.rageAttributes(pet).getMaxRage(),
+    })
 
     // 只有在是自己或显示隐藏信息时才包含 modifier 状态
     const shouldShowModifiers = isSelf || showHidden
@@ -313,12 +334,9 @@ export class Player {
       name: this.name,
       id: this.id,
       activePet: this.activePet.id,
-      ...(this.doubles && {
-        activePets: this.activePets.map(pet => ({
-          id: pet.id,
-          rage: pet.currentRage,
-          maxRage: this.rageAttributes(pet).getMaxRage(),
-        })),
+      ...(field && {
+        activePets: field.filter(pet => pet.isAlive).map(fighter),
+        ...(field.some(pet => !pet.isAlive) && { fieldPets: field.map(fighter) }),
       }),
       rage: this.currentRage,
       maxRage: this.maxRage,

@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { gzipSync } from 'node:zlib'
 import { packTar } from 'modern-tar'
 import { zipSync } from 'fflate'
-import { OFFICIAL_WORKSHOP_SITES, type WorkshopProject } from '@arcadia-eternity/pack-loader/workshop'
+import { OFFICIAL_WORKSHOP_SITES } from '@arcadia-eternity/pack-loader/workshop'
+import { npmProject, routeWorkshopIndex } from './helpers/workshop-index'
 import { patchOfficialContent, prepareLocalBattle } from './helpers/local-battle-fixture'
 import type { Release } from '../src/services/webInstallationStore'
 import { inc, rcompare } from 'semver'
@@ -26,38 +27,6 @@ async function packageArchive(manifest: Record<string, unknown>, extra: Record<s
 }
 
 const sri = (bytes: Uint8Array) => 'sha512-' + createHash('sha512').update(bytes).digest('base64')
-
-function npmProject(name: string, kind: 'package' | 'environment', title: string): WorkshopProject {
-  return {
-    id: name.split('/')[1]!,
-    name,
-    kind,
-    title,
-    source: { type: 'npm' },
-    official: true,
-    featured: true,
-    summary: title,
-    tags: [],
-    authors: [],
-    license: 'MIT',
-  }
-}
-
-async function routeWorkshopIndex(page: Page, projects: WorkshopProject[]) {
-  for (const site of OFFICIAL_WORKSHOP_SITES)
-    await page.route(site + 'index.json', route =>
-      route.fulfill({
-        json: {
-          type: 'index',
-          spec: 2,
-          registry: 'official',
-          generatedAt: new Date().toISOString(),
-          projects,
-          revocations: [],
-        },
-      }),
-    )
-}
 
 function websiteUpgrade(release: Release) {
   const recipe = release.packages?.find(pkg => pkg.id === release.defaultEnvironment)
@@ -767,6 +736,79 @@ test('moves only selected Git dependencies to the current workshop source withou
   expect(requests).toEqual([])
 })
 
+test('a blocked workshop upgrade releases all readers and can retry after closing the older tab', async ({
+  page,
+  context,
+}) => {
+  const old = await context.newPage()
+  await context.route('**/workspace-fixture', route =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Workspace fixture</title>' }),
+  )
+  await Promise.all([old.goto('/workspace-fixture'), page.goto('/workspace-fixture')])
+  await old.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('arcadia.workshop.environments', 2)
+        open.onupgradeneeded = () => {
+          const environments = open.result.createObjectStore('environments', { keyPath: 'id' })
+          environments.add({ id: 'workshop:saved', editRevision: 'original' })
+          open.result.createObjectStore('materials')
+          open.result.createObjectStore('initialization').put(true, 'shipped')
+        }
+        open.onsuccess = () => {
+          Reflect.set(window, 'oldLibrary', open.result)
+          resolve()
+        }
+        open.onerror = () => reject(open.error)
+      }),
+  )
+  const path = '/src/services/browserWorkshopLibrary.ts'
+  const errors = await page.evaluate(async path => {
+    // The bare fixture bypasses index.html, which normally installs the Vite defines.
+    const client = '/@vite/client'
+    await import(client)
+    const library = await import(path)
+    const results = await Promise.allSettled([
+      library.listBrowserPackages(),
+      library.listBrowserEnvironments(),
+      library.readBrowserInstallation('workshop:saved'),
+    ])
+    return results.map(result => result.status === 'rejected' && result.reason.message)
+  }, path)
+  expect(errors).toEqual(Array(3).fill(expect.stringMatching(/关闭.*标签页.*重试/)))
+  await old.close()
+  await expect
+    .poll(() =>
+      page.evaluate(async path => {
+        const library = await import(path)
+        return library.listBrowserPackages().catch((error: Error) => error.message)
+      }, path),
+    )
+    .toEqual([])
+  await expect(
+    page.evaluate(async path => {
+      const library = await import(path)
+      await library.deleteBrowserEnvironment('workshop:saved', 'stale')
+    }, path),
+  ).rejects.toThrow('环境已更改')
+  // A late v3 success must not keep the next upgrade blocked.
+  const saved = await page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open('arcadia.workshop.environments', 4)
+        open.onblocked = () => reject(Error('Previous upgrade leaked a connection'))
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const row = open.result.transaction('environments').objectStore('environments').get('workshop:saved')
+          row.onsuccess = () => resolve(row.result.editRevision)
+          row.onerror = () => reject(row.error)
+          open.result.close()
+        }
+      }),
+  )
+  expect(saved).toBe('original')
+})
+
 test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {
   test.setTimeout(180_000)
   const id = 'workshop:builtin-server'
@@ -1351,6 +1393,7 @@ test('installs an npm environment atomically, then plays it after reload without
 test('edits and uninstalls one browser copy without changing its identical sibling', async ({ page }) => {
   test.setTimeout(90_000)
   await prepareLocalBattle(page)
+  await routeWorkshopIndex(page, [npmProject('@arcadia-eternity/data-pack-base', 'package', '基础内容包')])
   await page.goto('/environments', { waitUntil: 'domcontentloaded' })
   await page.evaluate(async () => {
     const libraryPath = '/src/services/browserWorkshopLibrary.ts'
@@ -1366,12 +1409,13 @@ test('edits and uninstalls one browser copy without changing its identical sibli
       resources: catalog.resources,
       rules: catalog.rules,
     }
-    // Use legacy metadata without an edit revision or a direct dependency receipt.
     for (const id of ['one', 'two']) {
       await saveBrowserEnvironment(
         {
           id: 'workshop:' + id,
           name: id,
+          editRevision: 'initial-' + id,
+          direct: [],
           packages: catalog.packages,
           environmentVersion: 'e'.repeat(64),
           gameplayRevision: catalog.gameplayRevision,
@@ -1429,7 +1473,7 @@ test('edits and uninstalls one browser copy without changing its identical sibli
     page.evaluate(async staleRevision => {
       const path = '/src/services/browserWorkshopLibrary.ts'
       await (await import(path)).deleteBrowserEnvironment('workshop:two', staleRevision)
-    }, one.version),
+    }, 'initial-two'),
   ).rejects.toThrow('环境已更改')
   await detail.getByRole('button', { name: '编辑', exact: true }).click()
   await editor.getByLabel('名称', { exact: true }).fill('双人练习')
@@ -1592,7 +1636,15 @@ test('scopes optional skin archives to the installed environment after reload', 
         assets,
       )
       await saveBrowserEnvironment(
-        { id, name: '杯赛', environmentVersion: 'base', gameplayRevision: 'rules', packages: [] },
+        {
+          id,
+          name: '杯赛',
+          environmentVersion: 'base',
+          gameplayRevision: 'rules',
+          editRevision: 'edit',
+          direct: [],
+          packages: [],
+        },
         { content: { species: [], marks: [], skills: [] }, rules: { schemaVersion: 2 }, assets, resources: [], skins },
         null,
       )
@@ -1638,7 +1690,7 @@ test('scopes optional skin archives to the installed environment after reload', 
     room.release()
     const after = current()
     setServerContentText(null)
-    await deleteBrowserEnvironment(id, 'base')
+    await deleteBrowserEnvironment(id, 'edit')
     return { shared, before, active, override, restored, roomScale, after }
   }, id)
   const base = '@arcadia-eternity/data-pack-base'

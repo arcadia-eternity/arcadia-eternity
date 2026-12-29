@@ -246,8 +246,8 @@ it('can acquire a package without choosing or modifying an environment', async (
     expect.objectContaining({ action: expect.stringMatching(/^(apply|add-package|select)$/) }),
   )
 })
-it('chooses the environment before acquiring an archive and waits for the join', async () => {
-  const { install } = bridge()
+
+async function openEnvironmentInstall() {
   const localEnvironment = vi.fn(async ({ action }: Record<string, unknown>) => ({
     result:
       action === 'snapshot'
@@ -266,6 +266,12 @@ it('chooses the environment before acquiring an archive and waits for the join',
   await button(page, '添加内容包').trigger('click')
   await flushPromises()
   const dialog = new DOMWrapper(document.body).get('[role=dialog][aria-label="安装内容包"]')
+  return { page, dialog, localEnvironment }
+}
+
+it('chooses the environment before acquiring an archive and waits for the join', async () => {
+  const { install } = bridge()
+  const { page, dialog, localEnvironment } = await openEnvironmentInstall()
   const archive = dialog.findAll('button').find(item => item.text() === '选择归档并加入')!
   expect(archive.attributes('disabled')).toBeDefined()
   await dialog.get('input[aria-label="新环境名称"]').setValue('测试环境')
@@ -277,10 +283,52 @@ it('chooses the environment before acquiring an archive and waits for the join',
       action: 'apply',
       expectedRevision: null,
       copyFrom: 'default',
+      packageSources: {
+        npmRegistry: 'https://registry.npmmirror.com/',
+        githubGitMirror: 'https://gitclone.com/github.com/',
+      },
       document: expect.objectContaining({ name: '测试环境', packages: { [pkg.name]: pkg.version }, sources: ['base'] }),
     }),
   )
   expect(page.text()).toContain('已加入本地客户端环境「测试环境」')
+})
+
+it('uses the selected npm cache for manual offline acquisition and joining a new environment', async () => {
+  const { snapshot, install } = bridge()
+  const spec = `${pkg.name}@${pkg.version}`
+  snapshot.packages[0]!.source = { kind: 'npm', spec, label: spec }
+  let registry = 'https://mirror.example/npm/'
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => (key === 'arcadia.package-sources.npm-registry' ? registry : null),
+  })
+  install.mockImplementationOnce(async () => {
+    registry = 'https://changed.example/npm/'
+    return pkg.id
+  })
+  const { page, dialog, localEnvironment } = await openEnvironmentInstall()
+  await dialog.get('input[placeholder="@author/pets@1.0.0"]').setValue(spec)
+  await dialog
+    .findAll('label')
+    .find(label => label.text() === '仅使用本机已有的 npm 缓存')!
+    .get('input')
+    .setValue(true)
+  await dialog.get('input[aria-label="新环境名称"]').setValue('离线环境')
+  await dialog.get('form').trigger('submit')
+  await flushPromises()
+  const packageSources = {
+    npmRegistry: 'https://mirror.example/npm/',
+    githubGitMirror: 'https://gitclone.com/github.com/',
+  }
+  expect(install).toHaveBeenCalledWith({ spec, offline: true, packageSources })
+  expect(localEnvironment).toHaveBeenCalledWith(
+    expect.objectContaining({
+      action: 'apply',
+      selectedPackage: { name: pkg.name, version: pkg.version },
+      allowDownload: false,
+      packageSources,
+    }),
+  )
+  expect(page.text()).toContain('已加入本地客户端环境「离线环境」')
 })
 
 it('adds a local version in the package detail, reports a failed apply and retries with the latest revision', async () => {
@@ -343,6 +391,10 @@ it('adds a local version in the package detail, reports a failed apply and retri
     name: pkg.name,
     version: pkg.version,
     allowDownload: false,
+    packageSources: {
+      npmRegistry: 'https://registry.npmmirror.com/',
+      githubGitMirror: 'https://gitclone.com/github.com/',
+    },
   })
   expect(friend().text()).toContain('已加入')
 })

@@ -232,6 +232,9 @@ groups:
   - id: kaisa
     species:
       - pet_kaisa
+  - id: kaiyi
+    species:
+      - pet_kaiyi
   - id: dongqigui
     species:
       - pet_dongqigui

@@ -4,14 +4,19 @@ import {
   BattleMessageType,
   TimerState,
   SkillPhase,
+  SwitchPetContext,
+  SwitchPetPhase,
   TurnContext,
   UseSkillContext,
   BattleStatus,
+  defineNativeEffect,
+  EffectTrigger,
+  type effectId,
   type Battle,
   type Player,
   type BattleMessage,
 } from '@arcadia-eternity/battle/engine'
-import { LocalBattleSystem } from '@arcadia-eternity/battle/host'
+import { createHostBattle, LocalBattleSystem } from '@arcadia-eternity/battle/host'
 import { createOfficialContent } from '@arcadia-eternity/data-pack-base/effects'
 import { loadBasePrototypeData } from './base-metadata'
 import { strike } from './original-pet-battle'
@@ -142,6 +147,91 @@ it('moves both actual combatants to main without transferring rage or switching 
   expect(log.some(m => m.type === BattleMessageType.RageChange && m.data.reason === 'switch')).toBe(false)
 })
 
+it('keeps both leads through the last skill effect, including lethal recoil', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [actor, ally] = a.team
+  const [target, partner] = b.team
+  target.currentHp = actor.currentHp = 1
+  const skill = actor.skills[0]
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  cast.setSureHit(100)
+  cast.multihit = 3
+  const observed: unknown[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/late-recoil' as effectId,
+      triggers: [EffectTrigger.SkillUseEnd],
+      apply() {
+        strike(battle, target, actor, 10)
+        observed.push([a.activePet.id, b.activePet.id, actor.isAlive, target.isAlive])
+      },
+    }),
+  )
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUseEnd) observed.push([a.activePet.id, b.activePet.id])
+  })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(cast.landedHitCount).toBe(1)
+  expect(observed).toEqual([
+    [actor.id, target.id, false, false],
+    [ally.id, partner.id],
+  ])
+})
+
+it('promotes before independently targeted follow-ups and skips a locked defeated target', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [target, partner] = b.team
+  target.currentHp = 1
+  const actor = a.activePet
+  const skill = actor.skills[0]
+  const turn = new TurnContext(battle)
+  const cast = new UseSkillContext(turn, a, actor, skill.target, skill)
+  cast.setSureHit(100)
+  cast.followUpCasts.push({ skill, target, freeRage: true }, { skill, freeRage: true })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(turn.appledContexts.map(event => event instanceof UseSkillContext && event.actualTarget?.id)).toEqual([
+    target.id,
+    partner.id,
+  ])
+})
+
+it('promotes after a lethal skill check even when the cast fails', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const [actor, ally] = a.team
+  const skill = actor.skills[0]
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  const leads: string[] = []
+  skill.effects.push(
+    defineNativeEffect({
+      id: 'fixture/lethal-check' as effectId,
+      triggers: [EffectTrigger.BeforeUseSkillCheck],
+      apply() {
+        strike(battle, b.activePet, actor, 9999)
+        leads.push(a.activePet.id)
+      },
+    }),
+  )
+  battle.registerListener(message => {
+    if (message.type === BattleMessageType.SkillUseFail) leads.push(a.activePet.id)
+  })
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(leads).toEqual([actor.id, ally.id])
+})
+
+it('immediately promotes after damage outside a cast', async () => {
+  const battle = create()
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  strike(battle, a.activePet, b.activePet, 9999)
+  expect(b.activePet).toBe(b.team[1])
+})
+
 it('uses priority across sides and skips a defeated actor without prompting for a switch', async () => {
   const battle = create()
   const { playerA: a, playerB: b } = battle
@@ -232,6 +322,47 @@ it.each(['singles', 'doubles'] as const)('applies the original twin ability bonu
   expect(strike(battle, a.team[1], b.team[1], 50).hpLoss).toBe(50 - bonus)
 })
 
+it('催眠只降低带有催眠印记的敌方出手者的伤害', async () => {
+  const [a, b] = content.parsePlayers([
+    { name: 'A', team: [member(30), member(20, 'pet_pipige', 'mark_ability_cuimian')] },
+    { name: 'B', team: [member(10), member(0)] },
+  ])
+  const [ally, holder] = a.team
+  const [marked, unmarked] = b.team
+  const battle = content.createBattle(a, b, {
+    format: 'doubles',
+    timerConfig: { enabled: false },
+    opening: { pets: { [marked.id]: { marks: [{ baseId: 'mark_cuimian' }] } } },
+  })
+  battles.push(battle)
+  await start(battle)
+  expect(strike(battle, ally, marked, 100).hpLoss).toBe(100)
+  expect(strike(battle, unmarked, holder, 100).hpLoss).toBe(100)
+  expect(strike(battle, marked, holder, 100).hpLoss).toBe(90)
+})
+
+it.each([true, false])('光速飞弹只在击倒敌方时回血（目标为搭档 %s）', async friendly => {
+  const [a, b] = content.parsePlayers([
+    { name: 'A', team: [{ ...member(30), skills: ['skill_guangsufeidan'] }, member(20)] },
+    { name: 'B', team: [member(10), member(0)] },
+  ])
+  const battle = content.createBattle(a, b, { format: 'doubles', timerConfig: { enabled: false } })
+  battles.push(battle)
+  await start(battle)
+  const actor = a.activePet
+  const target = friendly ? a.team[1] : b.team[1]
+  const skill = actor.skills[0]
+  actor.currentHp = 100
+  actor.currentRage = 100
+  target.currentHp = 1
+  const cast = new UseSkillContext(new TurnContext(battle), a, actor, skill.target, skill)
+  cast.setActualTarget(target)
+  cast.setSureHit(100)
+  expect(battle.phaseManager.run(new SkillPhase(cast)).success).toBe(true)
+  expect(target.isAlive).toBe(false)
+  expect(actor.currentHp).toBe(friendly ? 100 : 100 + Math.floor(actor.stat.maxHp / 6))
+})
+
 it('counts source-side marks once even when both teammates act', async () => {
   const battle = create()
   await start(battle)
@@ -267,6 +398,29 @@ it('keeps the player clock running until both inputs arrive and autofills missin
       .map(({ selection }) => 'actor' in selection && selection.actor)
       .sort(),
   ).toEqual([...a.team, ...b.team].map(pet => pet.id).sort())
+})
+
+it('keeps a timely first slot and autofills only the missing slot when the second input arrives late', async () => {
+  vi.useFakeTimers()
+  const battle = create({ timed: true })
+  await start(battle)
+  const { playerA: a, playerB: b } = battle
+  const timeout = vi.fn()
+  battle.onTimerEvent('timerTimeout', timeout)
+  choose(b)
+  choose(b)
+  const first = choose(a)
+  const options = battle.getAvailableSelection(a.id)
+  vi.setSystemTime(Date.now() + 3000)
+  expect(battle.setSelection(options[1])).toBe(false)
+  await battle.waitForInputReady()
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: a.id, type: 'turn' }))
+  expect(
+    battle
+      .getActionLog()
+      .filter(entry => entry.selection.player === a.id)
+      .map(entry => entry.selection),
+  ).toEqual([first, options[0]])
 })
 
 it('passes a separate decision view to each controlled pet', async () => {
@@ -515,9 +669,16 @@ it('fills a defeated front behind its surviving partner without spending the nex
   expect(a.activePet.id).toBe(a.team[1].id)
   const rage = a.activePet.currentRage
   const fallenRage = a.team[0].currentRage
+  const before = battle.getState(battle.playerB.id).players.find(p => p.id === a.id)!
+  expect(before.activePets?.map(p => p.id)).toEqual([a.team[1].id])
+  expect(before.fieldPets?.map(p => [p.id, p.rage])).toEqual([
+    [a.team[1].id, rage],
+    [a.team[0].id, fallenRage],
+  ])
   expect(swap(a, 4).actor).toBe(a.team[0].id)
   await battle.waitForInputReady()
   expect(a.activePets.map(p => p.id)).toEqual([a.team[1].id, a.team[4].id])
+  expect(battle.getState(a.id).players.find(p => p.id === a.id)?.fieldPets).toBeUndefined()
   expect(a.activePet.currentRage).toBe(Math.min(100, rage + 15))
   expect(a.team[4].currentRage).toBe(Math.floor(fallenRage * 0.8) + 15)
   expect(battle.currentPhase).toBe(BattlePhase.SelectionPhase)
@@ -682,4 +843,177 @@ it('only blocks voluntary switches for the bearer of the black curtain mark', as
   expect(battle.getAvailableSelection(a.id).some(option => option.type === 'switch-pet')).toBe(true)
   choose(a)
   expect(battle.getAvailableSelection(a.id).some(option => option.type === 'switch-pet')).toBe(false)
+})
+
+function escort(reserve = true, autonomousOpponent = false) {
+  const alliedPet = 'a'.repeat(21)
+  const opponent = 'b'.repeat(21)
+  const ally = { ...member(20), id: alliedPet, skills: ['skill_paida'] }
+  const players = [
+    { name: 'A', team: [member(30), ally, ...(reserve ? [member(5)] : [])] },
+    {
+      name: 'B',
+      id: opponent,
+      team: [autonomousOpponent ? { ...member(10), skills: ['skill_kuaigong'] } : member(10), member(0)],
+    },
+  ]
+  const battle = createHostBattle(content, {
+    players,
+    alliedPet,
+    controllers: autonomousOpponent ? { [opponent]: 'offensive' } : undefined,
+    options: { format: 'doubles', rngSeed: 201, timerConfig: { enabled: false } },
+  })
+  battles.push(battle)
+  return battle
+}
+
+it('reserves the seventh doubles slot for a fixed ally on the human side only', async () => {
+  const alliedPet = 'a'.repeat(21)
+  const player = 'b'.repeat(21)
+  const ally = { ...member(20), id: alliedPet }
+  const team = [member(30), ally, ...Array.from({ length: 5 }, () => member(5))]
+  const players = [
+    { name: 'A', id: player, team },
+    { name: 'B', team: [member(10), member(0)] },
+  ]
+  const input = { players, alliedPet, options: { format: 'doubles' as const, timerConfig: { enabled: false } } }
+  expect(() => content.parsePlayers(players)).toThrow()
+  expect(() => createHostBattle(content, { ...input, alliedPet: undefined })).toThrow()
+  expect(() => createHostBattle(content, { ...input, controllers: { [player]: 'offensive' } })).toThrow()
+  expect(() =>
+    createHostBattle(content, { ...input, players: [players[0], { name: 'B', team: team.map(() => member(5)) }] }),
+  ).toThrow()
+  expect(() =>
+    createHostBattle(content, { ...input, players: [{ ...players[0], team: [...team, member(5)] }, players[1]] }),
+  ).toThrow()
+  const battle = createHostBattle(content, input)
+  const snapshot = content.snapshot(battle)
+  await battle.cleanup()
+  const restored = content.restore(snapshot)
+  battles.push(restored)
+  await start(restored)
+  const owner = restored.playerA
+  expect(owner.doubles?.ally?.id).toBe(alliedPet)
+  expect(owner.getAvailableSwitch(owner.team[0]).map(action => action.pet)).toEqual(
+    owner.team.slice(2).map(pet => pet.id),
+  )
+})
+
+it('keeps a fixed ally autonomous in either position across a human switch and a restored prompt', async () => {
+  const battle = escort()
+  const { playerA: a, playerB: b } = battle
+  const [lead, ally, reserve] = a.team
+  await start(battle)
+  const illegal = { type: 'switch-pet' as const, actor: ally.id, pet: reserve.id, player: a.id }
+  expect(a.getAvailableSwitch(ally)).toEqual([])
+  expect(battle.canExecute(illegal)).toBe(false)
+  expect(battle.setSelection(illegal)).toBe(false)
+  expect(battle.setSelection(a.getAvailableSkills(false, ally)[0])).toBe(false)
+  battle.phaseManager.run(new SwitchPetPhase(new SwitchPetContext(battle, a, reserve, ally)))
+  expect(a.fieldPets).toEqual([lead, ally])
+  expect(swap(a, 2).actor).toBe(lead.id)
+  expect(battle.getAvailableSelection(a.id)).toEqual([])
+  expect(battle.getActionLog().map(record => record.selection)).toMatchObject([
+    { type: 'switch-pet', actor: lead.id },
+    { type: 'use-skill', actor: ally.id },
+  ])
+  choose(b, 'skill_qili')
+  choose(b, 'skill_qili')
+  await battle.waitForInputReady()
+  expect(a.activePet).toBe(ally)
+  expect(a.doubles?.firstSelection).toMatchObject({ type: 'use-skill', actor: ally.id })
+  expect(a.selectionPet).toBe(reserve)
+  const saved = JSON.parse(JSON.stringify(content.snapshot(battle)))
+  async function complete(round: Battle) {
+    expect(round.setSelection({ ...illegal, pet: lead.id })).toBe(false)
+    expect(swap(round.playerA, 0).actor).toBe(reserve.id)
+    choose(round.playerB)
+    choose(round.playerB)
+    await round.waitForInputReady()
+    return { state: round.getState(), log: round.getActionLog() }
+  }
+  const result = await complete(battle)
+  await battle.cleanup()
+  const restored = content.restore(saved)
+  battles.push(restored)
+  await start(restored)
+  expect(restored.playerA.doubles?.ally).toBe(restored.playerA.team[1])
+  expect(await complete(restored)).toEqual(result)
+})
+
+it.each([true, false])('keeps the ally active when the human fighter falls (reserve=%s)', async reserve => {
+  const battle = escort(reserve)
+  const { playerA: a, playerB: b } = battle
+  await start(battle)
+  a.team[0].currentHp = 1
+  choose(a, 'skill_qili')
+  choose(b, 'skill_kuaigong')
+  choose(b, 'skill_qili')
+  await battle.waitForInputReady()
+  expect(a.team[0].isAlive).toBe(false)
+  expect(a.activePet).toBe(a.team[1])
+  if (reserve) {
+    expect(battle.currentPhase).toBe(BattlePhase.SwitchPhase)
+    expect(swap(a, 2).actor).toBe(a.team[0].id)
+    await battle.waitForInputReady()
+    expect(a.selectionPet).toBe(a.team[2])
+    expect(a.doubles?.firstSelection).toMatchObject({ actor: a.team[1].id })
+  } else {
+    expect(battle.currentPhase).toBe(BattlePhase.SelectionPhase)
+    expect(battle.getAvailableSelection(a.id)).toEqual([])
+    expect(a.selection).toMatchObject({ type: 'use-skill', actor: a.team[1].id })
+  }
+})
+
+it('finishes without another player input when the ally is alone against a controller', async () => {
+  const battle = escort(false, true)
+  const { playerA: a } = battle
+  const host = new LocalBattleSystem(battle, content)
+  try {
+    await host.ready()
+    a.team[0].currentHp = 1
+    const command = (await host.getAvailableSelection(a.id)).find(
+      action => action.type === 'use-skill' && battle.getSkillByID(action.skill).baseId === 'skill_qili',
+    )
+    await host.submitAction(command!)
+    await host.waitForCompletion()
+    expect(battle.status).toBe(BattleStatus.Ended)
+    expect(a.team[0].isAlive).toBe(false)
+    expect(battle.currentTurn).toBeGreaterThan(1)
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('rejects a runtime restore that would remove the fixed allied slot', async () => {
+  const source = new LocalBattleSystem(escort(), content)
+  await source.ready()
+  const snapshot = await source.createRuntimeSnapshot()
+  await source.cleanup()
+  const battle = escort()
+  const host = new LocalBattleSystem(battle, content)
+  try {
+    await host.ready()
+    const payload = JSON.parse(snapshot.payload)
+    for (const node of payload.battle.nodes) delete node.fields.ally
+    await expect(host.restoreRuntimeSnapshot({ ...snapshot, payload: JSON.stringify(payload) })).rejects.toThrow(
+      'Mismatched allied pet',
+    )
+    expect(await host.getAvailableSelection(battle.playerA.id)).toContainEqual(
+      expect.objectContaining({ type: 'switch-pet', actor: battle.playerA.team[0].id }),
+    )
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('checks the opening lineup on an initial snapshot before the ally can be displaced', async () => {
+  const battle = escort()
+  const { playerA: player } = battle
+  const saved = JSON.parse(JSON.stringify(content.snapshot(battle)))
+  await battle.cleanup()
+  saved.nodes[saved.root.ref].fields.opening = JSON.stringify({
+    players: { [player.id]: { activePet: player.team[2].id } },
+  })
+  expect(() => content.restore(saved)).toThrow('Invalid doubles snapshot ally')
 })

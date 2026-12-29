@@ -13,6 +13,7 @@ import { writeDesktopCliLauncher } from './desktop-cli-launcher.mjs'
 import { bounded, shutdownDesktopProcess } from './desktop-acceptance-process.mjs'
 
 const exec = promisify(execFile)
+export const previewApplicationId = 'com.arcadia.eternity.preview'
 let previewAccepted = false
 
 const architecture = value =>
@@ -355,7 +356,7 @@ export function previewBuilderConfiguration({ webDist, runtime } = {}) {
       throw new Error('Desktop renderer index is missing')
   }
   return {
-    appId: 'com.arcadia.eternity.preview',
+    appId: previewApplicationId,
     productName: 'Arcadia Eternity Preview',
     directories: { output: 'release-preview' },
     // The preview targets this host, using the same installed, locked Electron

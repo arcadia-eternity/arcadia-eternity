@@ -300,7 +300,9 @@ pnpm --filter @arcadia-eternity/web-ui exec playwright test e2e/skins.spec.ts
 
 ## 发行版媒体分发与预载
 
-发行构建可以给带 SHA-256 的 HTTP 媒体指定分发策略。基础内容包仍声明原始 URL 和哈希。普通 Web 构建不传策略时，沿用原有环境预载和缓存行为。离线 Toy 使用 [toy-media-profile.json](../../packages/web-ui/scripts/toy-media-profile.json)。
+发行构建可以给带 SHA-256 的 HTTP 媒体指定分发策略。普通 Web 和桌面端按原始 URL 逐件下载和缓存。离线 Toy 使用 [toy-media-profile.json](../../packages/web-ui/scripts/toy-media-profile.json)，以 3 并发读取内置分片。`media/` 只允许 `index.json` 和以 SHA-256 命名的 `.bin`，打包时核对分片摘要。
+
+单文件自动预载从 3 并发开始，超过 32 项时从 1 开始，上限 8。手动保存环境从 3 开始，上限 16。每成功下载当前并发数的文件就增加 1 个名额，遇到超时、断网或 HTTP 408、429、5xx 时并发减半，最低为 1。同一轮在途请求只触发一次降速。显式指定 `runtime.workers` 的后台预载保持固定并发。
 
 混合发行版可以默认远程按需读取，把头像随包预载，把音乐随包按需读取，并预载远程背景。
 

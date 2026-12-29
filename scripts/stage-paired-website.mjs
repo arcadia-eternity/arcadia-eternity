@@ -61,8 +61,12 @@ export async function stagePairedWebsite(source, root, version) {
   const sourcePath = fileURLToPath(source)
   const targetPath = fileURLToPath(root)
   for (const entry of await readdir(sourcePath)) {
-    if (entry === 'arcadia-server' || entry === 'pack-lock.yaml' || entry.startsWith('.')) continue
-    await cp(join(sourcePath, entry), join(targetPath, entry), { recursive: true })
+    // Also exclude maintenance tools and debug maps from previously built renderers.
+    if (['arcadia-server', 'pack-lock.yaml', 'scripts'].includes(entry) || entry.startsWith('.')) continue
+    await cp(join(sourcePath, entry), join(targetPath, entry), {
+      recursive: true,
+      filter: path => entry !== 'ruffle' || !path.endsWith('.map'),
+    })
   }
   await writeFile(
     new URL('arcadia-web-manifest.json', root),

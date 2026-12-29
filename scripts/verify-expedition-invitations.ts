@@ -1,3 +1,4 @@
+import { verifyKnights } from './verify-expedition-knights'
 import { collect } from '../packages/expedition/src/profile/profile'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import assert from 'node:assert/strict'
@@ -18,7 +19,7 @@ import {
 } from '../packages/expedition/src'
 import { breaks } from '../packages/expedition/src/world/registry'
 import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
-import { exits, schedule } from '../packages/expedition/src/world/schedule'
+import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 import { advanceMember } from '../packages/expedition/src/world/roster'
 import { experienceAt } from '../packages/expedition/src/run/experience'
 import { openSlots, promisedMember } from '../packages/expedition/src/world/contracts'
@@ -68,7 +69,7 @@ export function verifyInvitations(content: ExpeditionContent) {
   const owner = { account: 'invitations', platform: 'lamp' } as const
   function restored(state: Journey) {
     return journey(
-      restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 0, state)))).campaign,
+      restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 0, state))), 'audit').campaign,
     )
   }
   for (
@@ -108,7 +109,7 @@ export function verifyInvitations(content: ExpeditionContent) {
         assert.equal(alternative.run.dream, undefined)
         assert.equal(roadWindow(content, alternative).event, undefined)
         if (dream === 'pet_gusi') assert.equal(alternative.run.team[0].hp, 1)
-        else assert.equal(alternative.run.scoutedUntil, breaks[chapter + 2])
+        else assert.equal(alternative.run.modifiers.scout, breaks[chapter + 2])
         const selected = choose(scene, dream)
         const next = roadWindow(content, selected)
         assert(!next.event && next.offers.length)
@@ -123,10 +124,12 @@ export function verifyInvitations(content: ExpeditionContent) {
         guests.delete(dream)
       }
       const trialPlan = regionalTrial(content, staged.run, path)?.plan
+      if (chapter < firstTrialChapter) assert.equal(trialPlan, undefined)
       const wins = trialPlan?.at ?? openSlots(world, { ...staged.run, path }, breaks[chapter] + 2)[0]
       if (wins === undefined) continue
       const c = { ...staged, run: { ...staged.run, path: [...path], wins, trialPlan } }
       const road = roadWindow(content, c)
+      if (chapter < firstTrialChapter) assert(!road.event?.id.startsWith('trace-'))
       if (road.event?.id === 'quest-leads') {
         const title = road.event.title
         const declined = roadWindow(content, c)
@@ -139,31 +142,53 @@ export function verifyInvitations(content: ExpeditionContent) {
         leadsSeen.add(title)
         continue
       }
-      if (chapter < 1) {
-        assert(!road.event?.id.startsWith('trace-'))
-        const old = { ...c.run, contracts: undefined, wins: breaks[chapter + 1] - 2 }
-        const trial = world.region(region).trial
-        if (trial)
-          assert(!schedule(world, old, path).some(stop => stop.invitation && stop.roster.includes(trial.species)))
-      }
       let selected: Journey
       if (road.event?.id === 'trace-grass') {
         if (!patrol && road.event.options.some(o => o.key === 'patrol')) {
           const alt = roadWindow(content, c)
           alt.actions.execute(alt.choose('patrol'))
           const route = restored(alt.actions.checkpoint.state)
-          assert.equal(route.run.scoutedUntil, breaks[chapter + 1])
-          assert.equal(route.run.forfeitPick, undefined)
+          assert.equal(route.run.modifiers.scout, breaks[chapter + 1])
+          assert.equal(route.run.modifiers.forfeit, undefined)
           assert(route.run.trialBooking!.stages[0].at > trialPlan!.battle)
           patrol = true
         }
         road.actions.execute(road.choose('track'))
         selected = restored(road.actions.checkpoint.state)
         assert.equal(selected.run.wins, wins)
-        assert.equal(selected.run.forfeitPick, undefined)
+        assert.equal(selected.run.modifiers.forfeit, undefined)
       } else {
         const e = road.event
         if (e?.id === 'guest-stories') {
+          if (e.title === '水脉守卫战' && guests.has('pet_naipu')) {
+            assert.deepEqual(
+              e.options.map(o => o.key),
+              ['guard', 'pass'],
+            )
+            road.actions.execute(road.choose('guard'))
+            const entered = restored(road.actions.checkpoint.state)
+            const { phase, visit } = entered.run
+            assert(phase.kind === 'battle' && visit)
+            assert.equal(phase.encounter.ally?.species, 'pet_naiputulong')
+            assert.equal(phase.encounter.escortTurns, 3)
+            const level = schedule(world, c.run, path)[0].level
+            assert.deepEqual(
+              phase.encounter.enemies.map(m => m.species),
+              ['pet_haikui', evolved('pet_haixiaokui', level)],
+            )
+            const victory = restored({
+              ...entered,
+              run: { ...entered.run, phase: { kind: 'road' }, visit: { ...visit, result: 'won' } },
+            })
+            const reward = roadWindow(content, victory)
+            reward.actions.execute(reward.choose('join'))
+            const joined = restored(reward.actions.checkpoint.state)
+            const partner = joined.run.team.at(-1)!
+            assert.equal(partner.species, evolved('pet_naipu', partner.level))
+            assert.equal(joined.run.wins, wins)
+            guests.delete('pet_naipu')
+            continue
+          }
           for (const { key } of e.options) {
             if (!guests.has(key)) continue
             assert(key !== 'pet_gusi' && key !== 'pet_hema')
@@ -190,7 +215,6 @@ export function verifyInvitations(content: ExpeditionContent) {
               assert.notEqual(key, 'pet_xiaoyuetu')
               const stage = result.run.contract!.stages[0]
               const opponents: Record<string, string> = {
-                pet_naipu: 'pet_naiputulong',
                 pet_haixiaokui: 'pet_haikui',
                 pet_fenfen: 'pet_geleifen',
                 pet_sasa: 'pet_saber',
@@ -261,7 +285,7 @@ export function verifyInvitations(content: ExpeditionContent) {
             cancel.actions.execute(cancel.stop())
             const cancelled = restored(cancel.actions.checkpoint.state)
             assert.equal(cancelled.run.trialBooking, undefined)
-            assert.equal(cancelled.run.nextRageCost, undefined)
+            assert.equal(cancelled.run.modifiers.fatigue, undefined)
             const recall = recallWindow(content, booked)
             const choice = recall.choices.find(o => o.move === option.skill)
             assert(choice)
@@ -270,13 +294,13 @@ export function verifyInvitations(content: ExpeditionContent) {
           }
           assert.equal(booked.run.trialBooking?.id, e.id)
           if (region === 'fire') {
-            assert.equal(booked.run.nextRageCost, undefined)
+            assert.equal(booked.run.modifiers.fatigue, undefined)
             assert(booked.run.trialBooking!.stages[0].at > wins + 1)
           } else if (region === 'fly') {
             assert.equal(booked.run.phase.kind, 'battle')
-            assert.equal(booked.run.tailwind, true)
+            assert.equal(booked.run.modifiers.tailwind, true)
           } else {
-            assert.equal(booked.run.nextRageCost, 15)
+            assert.equal(booked.run.modifiers.fatigue, true)
             assert.equal(booked.run.recall, undefined)
           }
           routes.delete(e.id)
@@ -293,7 +317,8 @@ export function verifyInvitations(content: ExpeditionContent) {
       if (seen.has(target.recruit)) continue
       const cursor = restored(selected)
       assert(target.at < breaks[chapter + 1] - 1)
-      if (region === 'fire' && cursor.run.trialBooking?.id === 'trace-fire') assert.equal(cursor.run.nextRageCost, 15)
+      if (region === 'fire' && cursor.run.trialBooking?.id === 'trace-fire')
+        assert.equal(cursor.run.modifiers.fatigue, true)
       if (region === 'bug' && cursor.run.trialBooking?.id === 'trace-bug') assert(target.at >= wins + 2)
       let action = cursor
       if (cursor.run.wins !== target.at || cursor.run.phase.kind === 'road') {
@@ -336,7 +361,9 @@ export function verifyInvitations(content: ExpeditionContent) {
   verifySharedPurgatoryProgress(content, restored)
   assert.deepEqual(seen, targets)
   console.log('Verified seeded event challenges', seen.size, 'including both purgatory entrances')
-  return new Set([...seen].map(id => content.forSpecies(id)!.id))
+  const families = verifyKnights(content, restored)
+  for (const id of seen) families.add(content.forSpecies(id)!.id)
+  return families
 }
 
 // Find both orders on legal paths, then carry the actual choice and save
@@ -438,10 +465,10 @@ function verifyProphecy(content: ExpeditionContent, restored: (state: Journey) =
     assert(trial.run.spentInvites?.includes('trace-grass'))
     assert.equal(trial.run.contract?.stages[0].recruit, world.region('grass').trial!.species)
     assert(trial.run.contract?.stages[0].optional)
-    assert(!trial.run.nextRage)
+    assert(!trial.run.modifiers.rally)
     const strong = choose(altar, 'rage')
     assert(!strong.run.contract)
-    assert.equal(strong.run.nextRage, 30)
+    assert.equal(strong.run.modifiers.rally, true)
     assert.equal(strong.run.wins, 21)
     assert(!roadWindow(content, strong).event)
     const claimed = restored({

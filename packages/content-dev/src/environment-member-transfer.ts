@@ -148,6 +148,18 @@ export async function copyEnvironmentMember(
   return { archive: archive!, inspection }
 }
 
+/** Attach one already installed root without resolving new versions or replacing existing pins. */
+export async function copyBattlePackage(
+  source: string,
+  name: string,
+  target: string,
+  destination: string,
+  signal?: AbortSignal,
+) {
+  const { inspection } = await copyMember(source, name, target, destination, signal, { battle: true })
+  return inspection
+}
+
 type RequestedRoots = { packages: Readonly<Record<string, string>>; registry: string }
 
 /** Reuse a library checkout's installed bytes without changing its Git declaration or lock provenance. */
@@ -161,7 +173,10 @@ export async function copyGitEnvironmentMember(
   expected: { digest?: string; locations: string[] },
   requested?: RequestedRoots,
 ) {
-  return copyMember(source, name, target, destination, signal, { declaration: gitDeclaration, ...expected }, requested)
+  return copyMember(source, name, target, destination, signal, {
+    git: { declaration: gitDeclaration, ...expected },
+    requested,
+  })
 }
 
 async function copyMember(
@@ -170,8 +185,15 @@ async function copyMember(
   target: string | undefined,
   destination: string,
   signal?: AbortSignal,
-  git?: { declaration: string; digest?: string; locations: string[] },
-  requested?: RequestedRoots,
+  {
+    git,
+    requested,
+    battle,
+  }: {
+    git?: { declaration: string; digest?: string; locations: string[] }
+    requested?: RequestedRoots
+    battle?: boolean
+  } = {},
 ) {
   const gitDeclaration = git?.declaration
   if (git) {
@@ -210,6 +232,11 @@ async function copyMember(
       '{"name":"arcadia-member","version":"1.0.0","private":true,"dependencies":{}}',
   )
   const lock = JSON.parse(files.get('package-lock.json')?.toString() ?? '{"lockfileVersion":3,"packages":{"":{}}}')
+  const installedSpec = sourceLock.packages['']?.dependencies?.[name]
+  if (battle && (typeof installedSpec !== 'string' || root.location !== 'node_modules/' + name))
+    throw contentError('ENVIRONMENT_PACKAGE_MISMATCH')
+  if (battle && lock.packages[root.location])
+    throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT', '环境中已存在内容包：' + name)
   const oldRoot = lock.packages[`node_modules/${name}`]
   if (
     gitDeclaration !== undefined &&
@@ -287,10 +314,16 @@ async function copyMember(
       : location
   let rootArchive: string | undefined
   const copied = new Map<string, Buffer>()
+  const retained = new Set<string>()
   for (const location of selected) {
     const entry = { ...sourceLock.packages[location] }
     const dest = relocate(location)
     const previous = lock.packages[dest]
+    // The selected environment owns its host. The final npm inspection checks dependency ranges.
+    if (battle && previous && byLocation.get(location)?.officialHost) {
+      retained.add(location)
+      continue
+    }
     if (typeof entry.resolved === 'string' && entry.resolved.startsWith('file:')) {
       const bytes = captured.get(entry.resolved.slice(5))
       if (!bytes || typeof entry.integrity !== 'string') throw contentError('ENVIRONMENT_SOURCE_MISSING')
@@ -328,17 +361,21 @@ async function copyMember(
       throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT', '目标环境已使用不同的依赖版本或构建产物')
     lock.packages[dest] = entry
   }
-  if (!rootArchive && gitDeclaration === undefined)
+  if (!battle && !rootArchive && gitDeclaration === undefined)
     throw contentError('ENVIRONMENT_SOURCE_MISSING', '此内容包没有随环境保存的本地归档')
   for (const [path, bytes] of captured) {
     const location = packageLocation(path)
-    if (selected.has(location)) copied.set(relocate(location) + path.slice(location.length), bytes)
+    if (selected.has(location) && !retained.has(location))
+      copied.set(relocate(location) + path.slice(location.length), bytes)
   }
   for (const [path, bytes] of copied) {
     if (files.has(path) && !files.get(path)!.equals(bytes)) throw contentError('ENVIRONMENT_DEPENDENCY_CONFLICT')
     files.set(path, bytes)
   }
-  manifest.dependencies = { ...manifest.dependencies, [name]: gitDeclaration ?? 'file:' + rootArchive }
+  manifest.dependencies = {
+    ...manifest.dependencies,
+    [name]: gitDeclaration ?? (rootArchive ? 'file:' + rootArchive : installedSpec),
+  }
   lock.packages[''] = {
     ...lock.packages[''],
     name: manifest.name,

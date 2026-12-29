@@ -1,64 +1,11 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test } from 'playwright/test'
+import { setupExpeditionBattle } from './helpers/expedition-battle'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
-import { config, groups } from '../../expedition/test/base'
-
-async function setup(page: Page, missFirst = false) {
-  test.setTimeout(90000)
-  const errors: string[] = []
-  page.on('pageerror', e => errors.push(e.message))
-  let downloads = 0
-  page.on('request', r => {
-    if (r.url().endsWith('.tgz')) downloads++
-  })
-  const media = process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA
-  if (media === 'image' || media === 'swf') {
-    await page.addInitScript(renderer => {
-      if (window === window.top) localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(renderer))
-    }, media)
-  } else await prepareLocalBattle(page)
-  await page.goto('/expedition')
-  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
-  const read = await openBattle(page, missFirst)
-  return { read, media, errors, downloadCount: () => downloads }
-}
-async function openBattle(page: Page, missFirst: boolean) {
-  return page.evaluateHandle(
-    async pack => {
-      const path = '/e2e/helpers/expedition-route.ts'
-      return (await import(path)).start(pack)
-    },
-    { groups, config, missFirst },
-  )
-}
-test('restarts an interrupted battle with the pre-battle inventory and turn', async ({ page }) => {
-  const { read, errors } = await setup(page, true)
-  const capture = page.getByRole('button', { name: '捕捉', exact: true })
-  await expect(capture).toBeEnabled()
-  const initial = await read.evaluate(fn => fn('turn'))
-  await page.getByRole('button', { name: '属性克制表' }).click()
-  await expect(page.getByRole('heading', { name: /· 防守/ })).toBeVisible()
-  await page.getByRole('button', { name: '返回战斗' }).click()
-  await expect(capture).toBeEnabled()
-  await capture.click()
-  await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
-  await expect(capture).toBeEnabled()
-  await capture.click()
-  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 4' })).toBeEnabled()
-  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, snapshot: false })
-  await page.goto('/expedition')
-  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
-  const resumed = await openBattle(page, true)
-  await expect(capture).toBeEnabled()
-  expect(await resumed.evaluate(fn => fn('turn'))).toEqual(initial)
-  await capture.click()
-  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 5' })).toBeEnabled()
-  expect(errors).toEqual([])
-})
 
 test('keeps the battlefield through capture, recruits and opens a fresh second battle in the same environment', async ({
   page,
 }) => {
-  const { read, media, errors, downloadCount } = await setup(page)
+  const { read, media, errors, downloadCount } = await setupExpeditionBattle(page)
   const location = page.url()
   const skill = page.locator('[data-skill-base-id="skill_shuipao"]')
   await expect(skill).toBeEnabled()
@@ -127,7 +74,7 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
 })
 
 test('shows recruitment without a KO banner after a successful battle throw', async ({ page }) => {
-  const { read, errors } = await setup(page)
+  const { read, errors } = await setupExpeditionBattle(page)
   await expect(page.locator('[data-skill-base-id="skill_shuipao"]')).toBeEnabled()
   const ko = page.getByAltText('KO Banner')
   await ko.evaluate(banner => {
@@ -151,7 +98,7 @@ test.describe('touch commands', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test('keeps the capsule tray across rotation and returns to skills without spending', async ({ page }) => {
-    const { read, errors } = await setup(page)
+    const { read, errors } = await setupExpeditionBattle(page)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await expect(page.locator('.battle-portrait')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: '皮肤' })).toHaveCount(0)
@@ -245,5 +192,68 @@ test.describe('touch commands', () => {
     await button('加入队伍').tap()
     await expect.poll(() => read.evaluate(fn => fn())).toMatchObject({ team: ['pet_dilan', 'pet_xiuxiu'] })
     expect(errors).toEqual([])
+  })
+})
+
+test('a story ally keeps its own turn and stays on the field when the player switches', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.goto('/expedition?expeditionDev=1')
+  await expect.poll(() => page.evaluate(() => window.expeditionDev?.status().ready), { timeout: 45_000 }).toBe(true)
+  const before = await page.evaluate(async () => {
+    const dev = window.expeditionDev!
+    await dev.start('lantern-fight')
+    const current = await dev.jump(2)
+    dev.forceEvent('lantern-watch')
+    return current.campaign.run!
+  })
+  await page.getByRole('button', { name: /和荧光蝶并肩作战/ }).click()
+  const party = page.getByRole('region', { name: '本场出战顺序' })
+  await expect(party.locator('em')).toHaveText(before.team.map((_, i) => (i ? '替补' : '首发')))
+  await party.getByRole('combobox').nth(1).selectOption('0')
+  await party.getByRole('button', { name: '返回' }).click()
+  await page.getByRole('button', { name: /和荧光蝶并肩作战/ }).click()
+  await expect(party.locator('b').first()).toHaveText(before.team[0].name)
+  await party.getByRole('combobox').nth(1).selectOption('0')
+  await party.getByRole('button', { name: '确认出战' }).click()
+  const acting = page.locator('.doubles-status.left [aria-current="true"]')
+  await expect(acting).toHaveAttribute('data-fighter', before.team[1].name, { timeout: 45_000 })
+  await expect(page.locator('.stage-objective.ally')).toContainText('保护荧光蝶')
+  const ally = page.locator('.doubles-status.left [data-fighter="荧光蝶"]')
+  await expect(ally).toContainText('友军')
+  await page.getByRole('button', { name: '换宠', exact: true }).click()
+  const bench = page.locator('.battle-dock__pets')
+  await expect(bench.getByRole('button', { name: '荧光蝶', exact: true })).toBeDisabled()
+  await bench.getByRole('button', { name: before.team[0].name, exact: true }).click()
+  await expect(acting).toHaveAttribute('data-fighter', before.team[0].name, { timeout: 30_000 })
+  await expect(ally).toContainText('友军')
+  await page.getByTestId('surrender-button').click()
+  await page.getByRole('button', { name: '投降', exact: true }).click()
+  await expect(page.locator('.ally-loss')).toContainText('远征继续')
+  const after = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign.run!)
+  expect(after.phase.kind).toBe('road')
+  expect(after.team).toEqual(before.team)
+  expect(after.wins).toBe(before.wins)
+})
+
+test('six party members can fight alongside a fixed escort ally', async ({ page }) => {
+  test.setTimeout(120_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle')
+  await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
+  const last = await page.evaluate(
+    async path => (await import(path)).stageFullEscort(),
+    '/e2e/helpers/expedition-roster.ts',
+  )
+  await page.goto('/expedition')
+  await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
+  await page.getByRole('button', { name: '换宠', exact: true }).click({ timeout: 45_000 })
+  const bench = page.locator('.battle-dock__pets')
+  await expect(bench.getByRole('button')).toHaveCount(7)
+  await expect(bench.getByRole('button', { name: '荧光蝶', exact: true })).toBeDisabled()
+  const reserve = bench.getByRole('button', { name: last, exact: true })
+  await expect(reserve).toBeInViewport({ ratio: 1 })
+  await reserve.click()
+  await expect(page.locator('.doubles-status.left [aria-current="true"]')).toHaveAttribute('data-fighter', last, {
+    timeout: 30_000,
   })
 })

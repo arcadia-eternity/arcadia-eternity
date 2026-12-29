@@ -332,7 +332,11 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     const execution = runningExecution
     assertExecution(execution)
     const doubles = !!currentPlayer.value?.activePets
-    const oldPetSprite = doubles ? (fighters.get(petSwitchMessage.data.fromPet) ?? null) : petSprites.value[side]
+    const oldPetSprite = petSwitchMessage.data.filling
+      ? null
+      : doubles
+        ? (fighters.get(petSwitchMessage.data.fromPet) ?? null)
+        : petSprites.value[side]
     const battleViewWidth = 1600 // 固定的战斗视图宽度
     const isLeft = side === 'left'
     const offScreenX = isLeft ? -battleViewWidth / 2 - 100 : battleViewWidth / 2 + 100
@@ -447,7 +451,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
         }
       }
     }
-    spriteTransition.value = { side }
+    spriteTransition.value = { side, caster: useSkill.data.user }
 
     // Initialize the caster's next player while its current attack is still on screen.
     for (const message of messages) {
@@ -541,9 +545,10 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
       assertExecution(execution)
       // Register before playback. Missing hit markers fall back to completion, never an early timer.
+      if (spriteTransition.value) spriteTransition.value.playingSkill = { id: baseSkillId, movie: !useImageEffect }
       const animationWait = useImageEffect
         ? playImageSkill(side, category)
-        : waitForSkillAnimation(emitter, side, state)
+        : waitForSkillAnimation(emitter, side, state, currentPlayer.value?.activePets ? useSkill.data.user : undefined)
       void animationWait.complete.then(() => spriteWaits.delete(animationWait.cancel))
       spriteWaits.add(animationWait.cancel)
       execution?.signal.addEventListener('abort', animationWait.cancel, { once: true })
@@ -573,6 +578,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       assertExecution(execution)
       if (!playClimaxIntro && !missedEntirely) playSkillSound(baseSkillId, appearance?.sfx)
 
+      if (spriteTransition.value) spriteTransition.value.playingSkill = undefined
       const reactions = planSkillReactions(messages, missedEntirely)
       const strikes = planSkillStrikes(messages, useSkill.data.skill)
       // Only direct hits from this cast contribute; poison, recoil and counters have their own events.
@@ -685,9 +691,12 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
           const { currentHp, maxHp } = damageData
           const { availableState } = targetPetSprite
           if (damageData.source !== targetPetId && (!skillReactions || damageData.damageType !== DamageType.Effect)) {
-            if (currentHp <= 0 && availableState.includes(ActionState.DEAD)) {
+            // In doubles the field confirms defeat after survival effects resolve.
+            const pendingDefeat = currentHp <= 0 && currentPlayer.value?.activePets
+            if (!pendingDefeat && currentHp <= 0 && availableState.includes(ActionState.DEAD)) {
               targetPetSprite.setState(ActionState.DEAD)
             } else if (
+              !pendingDefeat &&
               currentHp < maxHp * 0.25 &&
               (react || currentHp + damageData.damage >= maxHp * 0.25) &&
               availableState.includes(ActionState.ABOUT_TO_DIE)

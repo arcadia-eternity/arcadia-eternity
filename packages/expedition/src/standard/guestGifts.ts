@@ -1,3 +1,4 @@
+import { rally, tailwind } from '../modifiers/definitions'
 import { Element } from '@arcadia-eternity/const'
 import { addCapsules, capsuleSupply } from '../run/capture'
 import { moveMember, type Run } from '../run/state'
@@ -14,7 +15,7 @@ export function guestAlternatives(ctx: EventContext) {
     return {
       key,
       label,
-      detail: wounded.name + (wounded.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + ' · 放弃同行',
+      detail: wounded.name + (wounded.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力'),
       apply: c => ({
         ...c,
         run: { ...c.run, team: c.run.team.map(m => (m.id === wounded.id ? { ...m, hp: Math.min(1, m.hp + 0.5) } : m)) },
@@ -22,7 +23,7 @@ export function guestAlternatives(ctx: EventContext) {
     }
   }
   function follow(key: string, label: string): EventOption {
-    return { key, label, detail: '侦察本区剩余野生遭遇 · 放弃同行', apply: c => scout(c, ctx.chapter) }
+    return { key, label, detail: '侦察本区剩余野生遭遇', apply: c => scout(c, ctx.chapter) }
   }
   return { wounded, tend, follow }
 }
@@ -43,7 +44,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
             ...guest,
             key: 'light',
             label: '借' + light.name + '的光点亮容器',
-            detail: guest.detail + ' · 天亮前侦察本区',
+            detail: '侦察本区',
             apply: (c: typeof current) => scout(guest.apply(c), ctx.chapter),
           },
         ]
@@ -55,7 +56,6 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
         '问月月怕不怕',
         '月月摇摇头。「我还没见过太阳底下的晓晓呢。明早来这儿找我们，好吗？」晓晓把去沼泽的路画在你手心。',
         [{ ...guest, label: '去敲沼泽里的荧光树' }, follow('map', '照着手心的地图探路')],
-        '听月月的决定，再选是否采光',
       ),
     )
   }
@@ -69,24 +69,17 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
           {
             ...guest,
             label: '陪它打沙袋',
-            detail: guest.detail + ' · 下一战初怒 +30（不叠加）',
-            apply: c => {
-              const next = guest.apply(c)
-              return { ...next, run: { ...next.run, nextRage: 30 } }
-            },
+            detail: '下一战初怒 +30（不叠加）',
+            apply: c => rally.grant(guest.apply(c)),
           },
           {
             ...guest,
             key: 'laps',
             label: '陪它绕训练场跑圈',
-            detail: guest.detail + ' · 下一战首发速度 +1 级',
-            apply: c => {
-              const next = guest.apply(c)
-              return { ...next, run: { ...next.run, tailwind: true } }
-            },
+            detail: '下一战首发速度 +1 级',
+            apply: c => tailwind.grant(guest.apply(c)),
           },
         ],
-        '一起训练后同行 · 选初怒或速度',
       ),
     )
   }
@@ -94,7 +87,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
     return branch({
       key: 'pearls',
       label: '把珍珠分给散场的宾客',
-      detail: '获赠普通扭蛋券 ×1 · 放弃招募',
+      detail: '普通扭蛋券 ×1',
       apply: c => ({
         ...c,
         profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
@@ -103,7 +96,11 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
   if (guest.key === 'pet_gulu' && wounded) return branch(tend('scarf', '把围巾留给受伤的队员'))
   if (guest.key === 'pet_zhanmu') return branch(follow('tracks', '登上沁灵兽雕像搜寻足迹'))
   if (guest.key === 'pet_dayanzai') {
-    return [{ ...guest, label: '循长声扒开草堆' }, { ...options[1], label: '循短声爬上横梁' }, pass]
+    return [
+      { ...guest, label: '循长声扒开草堆', detail: undefined },
+      { ...options[1], label: '循短声爬上横梁', detail: undefined },
+      pass,
+    ]
   }
   if (guest.key === 'pet_yuemi' && ctx.chapter < breaks.length - 2) {
     return [
@@ -111,12 +108,6 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
         const runner = options[1 - i]
         return {
           ...first,
-          detail:
-            first.detail +
-            ' · 下一区收到' +
-            ctx.world.name(runner.key) +
-            '的信和' +
-            (i === 0 ? '下一战首发速度 +1 级' : '普通扭蛋券 ×1'),
           apply: (c: typeof current) => note(first.apply(c), 'relay/' + (ctx.chapter + 1) + '/' + runner.key),
         }
       }),
@@ -128,7 +119,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
       {
         key: 'pay',
         label: '补好收银台的价签',
-        detail: '获得 300 赛尔豆 · 放弃招募',
+        detail: '300 赛尔豆',
         apply: c => ({ ...c, run: { ...c.run, coins: c.run.coins + 300 } }),
       },
     ]
@@ -136,7 +127,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
       pay.push({
         key: 'supply',
         label: '补好胶囊柜的价签',
-        detail: '中级精灵胶囊 ×' + Math.min(99 - run.capsules.great, capsuleSupply.great.amount) + ' · 放弃招募',
+        detail: '中级精灵胶囊 ×' + Math.min(99 - run.capsules.great, capsuleSupply.great.amount),
         apply: c => addCapsules(c, 'great'),
       })
     return [{ ...guest, label: '请小橡同行，慢慢补齐价签' }, ...pay, pass]
@@ -146,14 +137,8 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
       ...options.map((first, i) => ({
         ...first,
         label: i === 0 ? '帮卜古摘下高枝的果子' : '帮兰吉收好地上的落果',
-        detail: first.detail + (i === 0 ? ' · 下一战首发速度 +1 级' : ' · 下一战初怒 +30（不叠加）'),
-        apply: (c: typeof current) => {
-          const next = first.apply(c)
-          return {
-            ...next,
-            run: i === 0 ? { ...next.run, tailwind: true as const } : { ...next.run, nextRage: 30 as const },
-          }
-        },
+        detail: i === 0 ? '下一战首发速度 +1 级' : '下一战初怒 +30（不叠加）',
+        apply: (c: typeof current) => (i === 0 ? tailwind.grant(first.apply(c)) : rally.grant(first.apply(c))),
       })),
       pass,
     ]
@@ -167,21 +152,11 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
         ...guest,
         key: m.id,
         label: m.name + (school ? '带新生报到' : '点燃最后一束烟火'),
-        detail:
-          guest.detail +
-          ' · ' +
-          m.name +
-          '改为首发 · ' +
-          (school ? '下一战首发速度 +1 级' : '下一战初怒 +30（不叠加）'),
+        detail: m.name + '改为首发 · ' + (school ? '下一战首发速度 +1 级' : '下一战初怒 +30（不叠加）'),
         apply(c) {
           const next = guest.apply(c)
-          return {
-            ...next,
-            run: {
-              ...moveMember(next.run, m.id),
-              ...(school ? { tailwind: true as const } : { nextRage: 30 as const }),
-            },
-          }
+          const led = { ...next, run: moveMember(next.run, m.id) }
+          return school ? tailwind.grant(led) : rally.grant(led)
         },
       }))
     if (mentors.length)
@@ -193,7 +168,6 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
             ? '英菲叼起名册，在第一行留了个空。「明天我跟谁晨跑？」'
             : '花焰把火种递过来。「明天领队的，今晚站到最前排！」',
           [...mentors, guest],
-          school ? '指定首发，下一战速度 +1 级' : '指定首发，下一战初怒 +30',
         ),
       )
   }
@@ -203,8 +177,7 @@ export function giftChoices(ctx: EventContext, options: EventOption[]): EventOpt
       return branch({
         ...guest,
         key: 'wish',
-        label: '写下「下一战让' + target.name + '带队」',
-        detail: guest.detail + ' · 下场由它首发并取胜，收到普通扭蛋券 ×1',
+        label: '写下「下一战让' + target.name + '带队取胜」',
         apply: c => note(guest.apply(c), 'wish/' + (run.wins + 2) + '/' + target.id),
       })
   }
@@ -243,7 +216,7 @@ export const guestReply: RoadEvent = {
               key: 'wind',
               label: '解下缎带',
               detail: '下一战首发速度 +1 级',
-              apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+              apply: c => tailwind.grant(c),
             }
           : {
               key: 'ticket',

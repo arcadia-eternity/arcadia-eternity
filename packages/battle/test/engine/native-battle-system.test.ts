@@ -5,12 +5,15 @@ import {
   BattlePhase,
   BattleStatus,
   AttributeSystem,
+  defineNativeEffect,
+  EffectTrigger,
   snapshotBattle,
   restoreBattle,
   setGlobalLogger,
   type Battle,
   type BattleMessage,
   type BattleState,
+  type effectId,
   type playerId,
   type TimerConfig,
 } from '@arcadia-eternity/battle/engine'
@@ -405,6 +408,32 @@ it('reports asynchronous runtime failure through completion and later host calls
   await f.system.ready()
   await expect(f.system.waitForCompletion()).rejects.toThrow('fixture/runtime-failure')
   await expect(f.system.getState()).rejects.toThrow('fixture/runtime-failure')
+})
+
+it('rejects an invalid damage formula without declaring a winner or replaying the failed turn', async () => {
+  const { battle, a, b, system } = fixture()
+  b.activePet.skills[0].effects.push(
+    defineNativeEffect({
+      id: 'fixture/invalid-power' as effectId,
+      triggers: [EffectTrigger.BeforeHit],
+      apply({ parent }) {
+        parent.power = NaN
+      },
+    }),
+  )
+  const events: BattleMessageType[] = []
+  system.BattleEvent(message => events.push(message.type))
+  await system.ready()
+  for (const player of [a, b]) {
+    const skill = (await system.getAvailableSelection(player.id)).find(choice => choice.type === 'use-skill')
+    await system.submitAction(skill!)
+  }
+  await expect(system.waitForCompletion()).rejects.toThrow('Non-finite skill power')
+  await expect(system.waitForPendingDecision()).rejects.toThrow('Non-finite skill power')
+  await expect(system.waitForCompletion()).rejects.toThrow('Non-finite skill power')
+  expect(battle.victor).toBeUndefined()
+  expect(events.filter(type => type === BattleMessageType.TurnEnd)).toHaveLength(1)
+  expect(events).not.toContain(BattleMessageType.BattleEnd)
 })
 
 async function timedFixture(timerConfig?: Partial<TimerConfig>) {

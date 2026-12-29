@@ -28,6 +28,7 @@ export interface ManagementConsoleProps {
   initialTarget?: 'local' | 'server'
   initialTab?: ManagementTab
   scope?: 'server' | 'content'
+  managementWindow?: boolean
 }
 export function useManagementController(
   props: ManagementConsoleProps,
@@ -466,6 +467,7 @@ export function useManagementController(
       result.downloadPath !== `/api/management/v1/transfers/${operation.id}` ||
       typeof result.expiresAt !== 'number' ||
       result.expiresAt <= Date.now() ||
+      state.externalDownloadPage.value ||
       downloading.value
     )
       return

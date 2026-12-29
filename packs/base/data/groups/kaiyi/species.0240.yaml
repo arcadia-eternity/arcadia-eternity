@@ -1,0 +1,22 @@
+- id: pet_kaiyi
+  num: 2999
+  battleOnly: true
+  element: ElfKing
+  baseStats:
+    hp: 180
+    atk: 232
+    def: 206
+    spa: 234
+    spd: 206
+    spe: 221
+  heightRange: [120, 125]
+  weightRange: [60, 65]
+  genderRatio: [0, 10]
+  ability: []
+  emblem: []
+  learnable_skills:
+    - { skill_id: skill_baoyan_100, level: 10, hidden: false }
+    - { skill_id: skill_kaisazhiyan_130, level: 20, hidden: false }
+    - { skill_id: skill_shunleitianxian_160, level: 30, hidden: false }
+    - { skill_id: skill_jiguangren_140, level: 40, hidden: false }
+    - { skill_id: skill_leimingyanpozhan, level: 60, hidden: false }

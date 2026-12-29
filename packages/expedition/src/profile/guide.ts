@@ -1,7 +1,9 @@
 import type { ExpeditionContent } from '../content'
 import type { Profile } from './profile'
-import { acquisitionHint, originalTrialHints, trialDefinition } from './trials'
+import { hiddenCandyPrice } from './progression'
+import { acquisitionHint, originalTrialHints, trialDefinition, trialHint } from './trials'
 import { initialFamilies } from '../standard/departure'
+import { trainerEggDenominator } from './eggs'
 
 const tiers = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
 
@@ -12,15 +14,11 @@ export function collectionGuide(
 ) {
   const world = content.world
   if (!world) throw Error('Missing expedition schedule')
-  const entries = new Map(content.families.map(f => [f.id, { forms: [f.starter], sources: new Set<string>() }]))
-  for (const s of content.index.species) {
-    const f = content.forSpecies(s.id)
-    if (f && s.id !== f.starter) entries.get(f.id)!.forms.push(s.id)
-  }
+  const sourcesByFamily = new Map(content.families.map(f => [f.id, new Set<string>()]))
   function add(species: string, source: string) {
     const family = content.forSpecies(species)
     if (!family) throw Error('Unknown recruitment source: ' + species)
-    entries.get(family.id)!.sources.add(source)
+    sourcesByFamily.get(family.id)!.add(source)
   }
   for (const region of world.spec.regions) {
     for (const site of [...region.common, ...region.uncommon]) add(site.species, region.name + ' · ' + site.location)
@@ -34,8 +32,12 @@ export function collectionGuide(
     add(s.final.species, s.title + ' · ' + s.final.location)
   }
   return content.families.map(f => {
-    const { forms, sources } = entries.get(f.id)!
-    if (initialFamilies.some(k => k === f.id)) sources.add('初始伙伴')
+    const sources = sourcesByFamily.get(f.id)!
+    const forms = [f.starter, ...content.formsOf(f.id).filter(id => id !== f.starter && content.forSpecies(id) === f)]
+    if (initialFamilies.some(k => k === f.id)) {
+      sources.add('初始伙伴')
+      if (f.egg) sources.add(`击败携带该进化线精灵的训练师 · 首次必掉精元蛋，之后 ${100 / trainerEggDenominator}%`)
+    }
     if (f.egg)
       sources.add(
         (f.egg.requiresCollection && !profile.collection[f.id] ? '收集后 · ' : '') + tiers[f.egg.tier] + '精元蛋',
@@ -74,7 +76,9 @@ export function familyLearning(
   return [...f.common, ...f.rare, ...f.trial].map(id => {
     const rule = f.trial.includes(id) || content.trial(id) ? trialDefinition(content, id) : undefined
     const acquisition = acquisitionHint(content, f, id)
-    const hint = [acquisition, rule?.hint].filter(Boolean).join('；或')
+    const hint = [acquisition, rule && !hidden.includes(id) ? trialHint(rule, profile) : rule?.hint]
+      .filter(Boolean)
+      .join('；或')
     const formHints = rule
       ? forms.flatMap(species =>
           originalTrialHints(
@@ -93,6 +97,7 @@ export function familyLearning(
       forms: content.hiddenForms(f.id, id),
       formHints,
       conditions: [...new Set(formHints.map(item => item.hint))],
+      candyPrice: hiddenCandyPrice(content, f.id, id),
       unlocked: hidden.includes(id),
     }
   })

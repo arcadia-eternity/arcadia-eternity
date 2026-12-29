@@ -100,6 +100,8 @@ it('uses workspace material for previews and keeps package versions when the pre
     id: 'workshop:training',
     name: '训练环境',
     gameplayRevision: 'g1',
+    editRevision: 'edit-1',
+    direct: [],
     environmentVersion: 'f'.repeat(64),
     packages: [{ name: '@arcadia-eternity/data-pack-base', version: '4.0.0' }],
   }
@@ -220,6 +222,8 @@ it('offers editing and uninstall for a locally installed browser environment', a
     name: '练习',
     environmentVersion: 'v1',
     gameplayRevision: 'g1',
+    editRevision: 'edit-1',
+    direct: [],
     packages: [],
   }
   const listing = vi.spyOn(library, 'listBrowserEnvironments').mockResolvedValue([installed])

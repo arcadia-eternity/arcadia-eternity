@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
-import { updateBaseLinks } from './release-batch.mjs'
+import { sdkPackages, updateBaseLinks } from './release-batch.mjs'
 import { baseName } from './stage-released-base.mjs'
 
 const jobPackages = {
@@ -33,8 +33,11 @@ const sharedFiles = new Set([
   'scripts/battle-ci-scope.test.mjs',
   'scripts/build-battle-environment.mjs',
   'scripts/build-base-environment.mjs',
+  'scripts/bundled-licenses.ts',
 ])
 
+// Recipe manifests are consumed as data by the website and content tooling.
+const environmentRecipe = /^packs\/environment-[^/]+\/package\.json$/
 const jobFiles = {
   headless: [
     /^scripts\/read-chrome-probe\.mjs$/,
@@ -42,6 +45,7 @@ const jobFiles = {
     /^scripts\/verify-waiting-snapshots\.mjs$/,
     /^scripts\/verify-behavior-uses\.mjs$/,
     /^scripts\/build-environment\.test\.mjs$/,
+    /^scripts\/content-structure(?:\.test)?\.mjs$/,
   ],
   server: [
     /^bin\//,
@@ -50,13 +54,19 @@ const jobFiles = {
     /^scripts\/verify-native-pack\.mjs$/,
   ],
   browser: [
+    environmentRecipe,
+    /^LICENSE$/,
     /^resource\//,
+    /^scripts\/stage-paired-website(?:\.test)?\.mjs$/,
+    /^scripts\/expedition-release(?:\.ts|\.test\.(?:mjs|ts))$/,
+    /^scripts\/verify-expedition(?:-[\w-]+)?\.ts$/,
     /^scripts\/prepare-static-assets(?:\.test)?\.mjs$/,
     /^scripts\/(?:stage-desktop-runtime|desktop-runtime-licenses|verify-desktop-pack)(?:\.test)?\.mjs$/,
     /^scripts\/desktop-license-reference\//,
   ],
   // The offline bundle includes the root entry and lazy legacy command module.
   cli: [
+    environmentRecipe,
     /^bin\//,
     /^rolldown\.config\.js$/,
     /^examples\/ugc\//,
@@ -120,6 +130,7 @@ export function affectedBattleJobs(paths, packages = workspacePackages()) {
           (directories.has('packages/content-dev') &&
             /^docs\/guides\/(?:ugc-authoring-agent|seer2-recreate-pet)\//.test(path)) ||
           sharedFiles.has(path) ||
+          path.startsWith('scripts/release-license-reference/') ||
           /^tsconfig(?:\.[^/]+)?\.json$/.test(path) ||
           path.startsWith('types/') ||
           jobFiles[job].some(pattern => pattern.test(path)) ||
@@ -164,9 +175,7 @@ const allJobs = { headless: true, server: true, browser: true, cli: true }
 const releaseManifest = '.release-please-manifest.json'
 const clientManifests = new Set([
   'package.json',
-  ...['web-ui', 'const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev'].map(
-    name => `packages/${name}/package.json`,
-  ),
+  ...['web-ui', ...sdkPackages].map(name => `packages/${name}/package.json`),
 ])
 const contentManifests = new Set([
   'packs/base/package.json',
@@ -211,6 +220,14 @@ export function releaseMetadataOnly(paths, { before, after }, cwd) {
             : key + '/package.json'
     if (!paths.includes(path)) return false
   }
+  if (changed.includes('packages')) {
+    const required = [
+      ...sdkPackages.map(name => `packages/${name}/package.json`),
+      'packages/content-dev/template/package.json',
+      'examples/ugc/slow/package.json',
+    ]
+    if (changed.length !== 1 || !required.every(path => paths.includes(path))) return false
+  }
   const newBase = changed.includes('packs/base') && versions['packs/base']
   const environments = changed.filter(key => key.startsWith('packs/environment-'))
   if (newBase && environments.length !== 3) return false
@@ -221,6 +238,7 @@ export function releaseMetadataOnly(paths, { before, after }, cwd) {
     const tags = read(before, bundle)
     prior.stable.revision++
     if (newBase) {
+      prior.stable.engine = read(before, 'packs/base/package.json').engines.arcadia
       prior.stable.base.version = newBase
       tags['packs/base'] = 'data-pack-base-v' + newBase
       const lock = ':pnpm-lock.yaml'

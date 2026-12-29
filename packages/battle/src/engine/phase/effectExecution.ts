@@ -1,3 +1,4 @@
+import { Pet } from '../pet'
 import { consumeMarkStacks } from './consumeStack'
 import { activationCost } from '../content/authoring/parameters'
 import { MarkInstanceImpl } from '../mark'
@@ -45,6 +46,7 @@ export class EffectExecutionPhase<T extends EffectTrigger> extends SynchronousPh
     effectQueue.sort((a, b) => b.effect.priority - a.effect.priority)
 
     for (const { effect, context } of effectQueue) {
+      if (context.source.owner instanceof Pet && context.source.owner.frozenBy) continue
       // Apply BeforeEffect effects
       runReplacementSample(context, 'before', () => battle.applyEffects(context, EffectTrigger.BeforeEffect))
 
@@ -165,6 +167,7 @@ function matchesCondition(
 }
 
 export function applyEffect<T extends EffectTrigger>(effect: Effect<T>, context: EffectContext<T>): void {
+  if (context.source.owner instanceof Pet && context.source.owner.frozenBy) return
   const mark = context.source instanceof MarkInstanceImpl ? context.source : undefined
   if (mark && (!mark.isActive || (context.trigger !== EffectTrigger.OnCheckMarkTarget && mark.isSuppressed))) return
   const evaluation = getDamageEvaluation()

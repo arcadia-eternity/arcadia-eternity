@@ -1,3 +1,4 @@
+import { Pet } from '../pet'
 import { removeMark } from './RemoveMarkPhase'
 import { EffectTrigger, BattleMessageType } from '@arcadia-eternity/const'
 import { RemoveMarkContext, ConsumeStackContext, type EffectContext, type DamageContext } from '../context'
@@ -23,6 +24,7 @@ export function consumeMarkStacks(
   amount: number,
   requireFull = false,
 ): number {
+  if (mark.owner instanceof Pet && mark.owner.frozenBy) return 0
   const event = new ConsumeStackContext(parent, mark, amount, amount)
   if (requireFull && (!mark.isActive || amount <= 0 || mark.stack < amount)) return 0
   return parent.battle.phaseManager.run(new ConsumeStackPhase(event, requireFull)).success ? event.actualAmount : 0

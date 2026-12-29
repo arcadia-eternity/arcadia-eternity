@@ -8,11 +8,17 @@ import { createLocalContentLibraryClient } from './contentLibraryClient'
 import { packageJoinRequest, planPackageJoin } from './packageTarget'
 export { libraryDependencySpec } from './packageTarget'
 import type { InstalledContentPackage } from '@/types/contentPackages'
+import type { WorkshopPackageSources } from '@/types/workshop'
+import { readPackageSources } from '@/services/packageSources'
 
 export async function localEnvironmentRequest<T>(input: Record<string, unknown>): Promise<T> {
   const api = window.arcadiaDesktop?.localEnvironment
   if (!api) throw new Error('离线环境库需要桌面客户端')
-  const response = await api(input)
+  const response = await api(
+    input.action === 'apply' || input.action === 'add-package'
+      ? { ...input, packageSources: input.packageSources ?? readPackageSources() }
+      : input,
+  )
   if (response.error) throw new Error(contentTaskError(response.error))
   return response.result as T
 }
@@ -44,6 +50,7 @@ export async function joinLocalPackage(
   pkg: Pick<InstalledContentPackage, 'name' | 'version' | 'source'>,
   allowDownload = false,
   report?: ReportProgress,
+  packageSources?: WorkshopPackageSources,
 ) {
   report?.({ stage: 'preparing', name: target.name })
   const snapshot =
@@ -69,7 +76,11 @@ export async function joinLocalPackage(
       item => item.builtin && item.document.id === snapshot.builtinEnvironmentAliases?.default,
     ) ?? snapshot?.environments.find(item => item.builtin)
   const input = packageJoinRequest(destination, pkg, (copyFrom ? origin : base)?.document, copyFrom?.revision)
-  const { operationId } = await localEnvironmentRequest<{ operationId: string }>({ ...input, allowDownload })
+  const { operationId } = await localEnvironmentRequest<{ operationId: string }>({
+    ...input,
+    allowDownload,
+    ...(packageSources && { packageSources }),
+  })
   let selectedEnvironmentId: string | undefined
   await waitForEnvironmentApply(
     async () => {

@@ -74,6 +74,7 @@ const petDisplayName = computed(() => {
   if (isPetUnknown.value) {
     return i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
   }
+  if (props.pet.fusion) return i18next.t(props.pet.speciesID + '.name', { ns: 'species', defaultValue: props.pet.name })
   return props.pet.name || i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
 })
 
@@ -189,7 +190,14 @@ const resistance = computed(() => {
               />
 
               <template v-if="position === 'bottom' && !isPetUnknown">
-                <div class="pet-slot__element"><ElementIcon :element="pet.element" :size="33" /></div>
+                <div class="pet-slot__element flex flex-col">
+                  <ElementIcon
+                    v-for="kind in pet.elements ?? [pet.element]"
+                    :key="kind"
+                    :element="kind"
+                    :size="pet.elements?.length === 2 ? 23 : 33"
+                  />
+                </div>
                 <span v-if="resistance" class="pet-slot__guard" :data-guard="resistance">
                   {{ resistance }}
                   <svg viewBox="0 0 20 20" aria-hidden="true">

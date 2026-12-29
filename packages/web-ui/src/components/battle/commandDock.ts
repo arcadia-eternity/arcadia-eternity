@@ -1,11 +1,13 @@
 import { getNumericAttributeModifier } from '@/utils/modifierStyles'
+import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 import i18next from 'i18next'
-import { Category, elementMultiplier } from '@arcadia-eternity/const'
+import { Category } from '@arcadia-eternity/const'
 import type BattleGlyph from './BattleGlyph.vue'
 import type { skillId, petId, SkillMessage, PetMessage, AttributeModifierInfo } from '@arcadia-eternity/const'
 export interface CommandTab {
   id: string
   label: string
+  actionLabel?: string
   disabled?: boolean
   icon: InstanceType<typeof BattleGlyph>['$props']['name']
 }
@@ -86,11 +88,11 @@ export function petStat(pet: PetMessage, key: 'currentHp' | 'maxHp' | 'level') {
 export function petMatchup(
   pet: PetMessage,
   foe: PetMessage | undefined,
-  chart: Parameters<typeof elementMultiplier>[0],
+  chart: Parameters<typeof getPetEffectiveness>[2],
 ) {
   if (!foe || pet.isUnknown || foe.isUnknown) return
   return {
-    attack: elementMultiplier(chart, pet.element, foe.element),
-    guard: elementMultiplier(chart, foe.element, pet.element),
+    attack: getPetEffectiveness(pet, foe, chart).multiplier,
+    guard: getPetEffectiveness(foe, pet, chart).multiplier,
   }
 }

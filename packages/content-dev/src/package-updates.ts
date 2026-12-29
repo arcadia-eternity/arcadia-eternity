@@ -83,8 +83,7 @@ export async function withOfficialUpdateDirectory<T>(
   }
 }
 
-/** Only completed version directories are eligible. Offline startup never contacts the registry. */
-/** Newest stored or shipped base release satisfying an environment declaration. */
+/** Newest usable local release satisfying an environment declaration. */
 export async function selectServerBaseInRange(
   store: string,
   shipped: string,
@@ -93,23 +92,11 @@ export async function selectServerBaseInRange(
   validate?: (directory: string) => Promise<void>,
   dependencyOnly = false,
 ) {
-  const bundled = JSON.parse(await readFile(join(shipped, 'package.json'), 'utf8'))
-  const stored = await readdir(store).catch(error => {
-    if (errorCode(error) === 'ENOENT') return [] as string[]
-    throw error
-  })
-  const version = semver.maxSatisfying([...stored.filter(name => semver.valid(name) === name), bundled.version], range)
-  if (!version) return undefined
-  return selectServerBase(
-    store,
-    shipped,
-    host,
-    version === bundled.version ? 'bundled' : version,
-    validate,
-    dependencyOnly,
-  ).catch(() => undefined)
+  const { candidate } = await findInstalledBase(store, shipped, host, { range, validate, dependencyOnly })
+  return candidate
 }
 
+/** Only completed version directories are eligible. Offline startup never contacts the registry. */
 export async function selectServerBase(
   store: string,
   shipped: string,
@@ -118,13 +105,36 @@ export async function selectServerBase(
   validate?: (directory: string) => Promise<void>,
   dependencyOnly = false,
 ) {
+  const { candidate, lastError } = await findInstalledBase(store, shipped, host, { pin, validate, dependencyOnly })
+  if (candidate) return candidate
+  throw new Error('No compatible installed base pack ' + (pin ? 'at version ' + pin : 'for Arcadia ' + host), {
+    cause: lastError,
+  })
+}
+
+async function findInstalledBase(
+  store: string,
+  shipped: string,
+  host: string,
+  {
+    pin,
+    range,
+    validate,
+    dependencyOnly,
+  }: {
+    pin?: string
+    range?: string
+    validate?: (directory: string) => Promise<void>
+    dependencyOnly: boolean
+  },
+) {
   const bundled = JSON.parse(await readFile(join(shipped, 'package.json'), 'utf8'))
   const fallback = { directory: shipped, version: bundled.version as string, cached: false }
   const bundledCompatible = bundled.engines?.arcadia === undefined || semver.satisfies(host, bundled.engines.arcadia)
   if (pin === 'bundled') {
     if (!bundledCompatible) throw new Error('INCOMPATIBLE_OFFICIAL_PACKAGE')
     await validate?.(shipped)
-    return fallback
+    return { candidate: fallback }
   }
   if (pin && semver.valid(pin) !== pin) throw new Error('Invalid base pack version: ' + pin)
   const entries = await readdir(store, { withFileTypes: true }).catch(error => {
@@ -141,6 +151,7 @@ export async function selectServerBase(
   for (const candidate of candidates) {
     const { directory, version, cached } = candidate
     if (pin && version !== pin) continue
+    if (range !== undefined && !semver.satisfies(version, range)) continue
     try {
       if (cached) {
         const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
@@ -162,15 +173,13 @@ export async function selectServerBase(
         }
       }
       await validate?.(directory)
-      return candidate
+      return { candidate }
     } catch (error) {
       lastError = error
       console.warn('Skipping unusable official base', version, directory, error)
     }
   }
-  throw new Error('No compatible installed base pack ' + (pin ? 'at version ' + pin : 'for Arcadia ' + host), {
-    cause: lastError,
-  })
+  return { lastError }
 }
 
 export async function installServerBaseUpdate(

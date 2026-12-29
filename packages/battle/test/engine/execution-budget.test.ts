@@ -1,5 +1,6 @@
 import {
   BattleMessageType,
+  Category,
   codeEffectDefinition,
   EffectContext,
   HealContext,
@@ -10,7 +11,9 @@ import {
   ExecutionBudgetExceeded,
   executionBudgetPolicy,
   setGlobalLogger,
+  SkillPhase,
   TurnContext,
+  UseSkillContext,
   type Battle,
   type effectId,
 } from '@arcadia-eternity/battle/engine'
@@ -29,6 +32,55 @@ function setup() {
   battles.push(fixture.battle)
   return { ...fixture, source: fixture.a.activePet.skills[0] }
 }
+
+function strikes(category: Category, count: number, combined = false) {
+  const { battle, a, b } = makeScenario(7, undefined, false, undefined, undefined, undefined, undefined, combined)
+  battles.push(battle)
+  const skill = a.activePet.skills[0]
+  skill.effects.length = 0
+  const use = new UseSkillContext(new TurnContext(battle), a, a.activePet, skill.target, skill)
+  use.rage = 0
+  use.category = category
+  use.multihit = count
+  use.power = 1
+  return { battle, target: b.activePet, use, run: () => battle.phaseManager.run(new SkillPhase(use)) }
+}
+
+it.each([
+  { category: Category.Status, count: -1, attempts: 0 },
+  { category: Category.Status, count: 1, attempts: 1 },
+  { category: Category.Status, count: 15, attempts: 15, combined: true },
+  { category: Category.Physical, count: 5, attempts: 5, misses: true },
+  { category: Category.Physical, count: 5, attempts: 5 },
+  { category: Category.Physical, count: 5, attempts: 1, combined: true },
+  { category: Category.Physical, count: 5, attempts: 1, lethal: true },
+])(
+  'meters actual $category attempts ($count strikes, $attempts attempts)',
+  ({ category, count, combined, lethal, misses, attempts }) => {
+    const { battle, target, use, run } = strikes(category, count, combined)
+    if (lethal) target.currentHp = 1
+    if (misses) use.setSureMiss(1000)
+    expect(run().success).toBe(true)
+    const damageEvaluations = category === Category.Status || misses ? 0 : attempts
+    expect(use.landedHitCount).toBe(misses ? 0 : attempts)
+    expect(use.damageSummary?.hits).toHaveLength(damageEvaluations)
+    expect(battle.executionBudget.exportState().turnComputations).toBe(attempts + damageEvaluations)
+  },
+)
+
+it('stops before an unaffordable status strike and preserves the original turn computation fault', () => {
+  const { battle, use, run } = strikes(Category.Status, 5)
+  battle.executionBudget.restoreState({
+    turn: battle.currentTurn,
+    turnActions: 0,
+    turnComputations: executionBudgetPolicy.turnComputations - 2,
+  })
+  expect(run).toThrow(ExecutionBudgetExceeded)
+  expect(use.landedHitCount).toBe(2)
+  expect(battle.executionBudget.fault?.dimension).toBe('turnComputations')
+  expect(() => battle.assertRunning()).toThrow(battle.executionBudget.fault)
+  expect(battle.victor).toBeUndefined()
+})
 
 it('stops recursive triggers at the shared depth limit and permanently faults only that battle', () => {
   const { battle, source } = setup()

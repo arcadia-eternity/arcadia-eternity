@@ -3,53 +3,63 @@ import { Category, BattleMessageType, IgnoreStageStrategy, individualValueSpread
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import type { SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import {
+  battleInput,
   bossStatus,
   createMember,
-  depart,
-  enterBattle,
   journeyBattleInput,
+  launch,
   observeBattle,
+  roadWindow,
   standardCampaign,
   starterOptions,
   type ExpeditionContent,
 } from '../packages/expedition/src'
 import { guardian, guardianTraits, guardianBoss, guardianWarning } from '../packages/expedition/src/standard/guardians'
-import { breaks } from '../packages/expedition/src/world/registry'
-import { exits, schedule } from '../packages/expedition/src/world/schedule'
-import { encounterFor } from '../packages/expedition/src/world/roster'
+import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
+import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 
 import { fieldNotice, guardianBreak, recentlyFrozen } from '../packs/expedition-assets/src/standard/guardianBreaks'
 const parasite = 'southern-soul-beasts-community:mark_shifuchong'
 const north = 'northern-spirit-beasts-community:mark_'
 
-// Exercise the invitation supported by pre-commission saves, using real routes,
-// levels and opponents. The harness controls only the test team and battle opening.
+// Follow the seeded clue and accept the invitation before staging the test team.
 function scenario(content: ExpeditionContent, region: string, evolved = false) {
   const world = content.world!
   const campaign = standardCampaign(content, 'guardian')
   const first = starterOptions(content, campaign.profile, 'xiuxiu').choice
   for (let n = 0; n < 512; n++) {
     const seed = 'guardian-' + n
-    const c = depart(content, campaign, seed, [first], {
-      level: world.spec.startLevel,
-      budget: world.spec.budget,
-      stories: world.spec.stories.map(s => s.id),
-    })
     const path: string[] = []
     for (let i = 0; i < 6; i++) {
       const next = exits(world, seed, path)
-      const choices = i < 2 ? next.filter(key => key !== region) : next
+      const choices = i < firstTrialChapter ? next.filter(key => key !== region) : next
       if (!choices.length) break
       path.push(choices.includes(region) ? region : choices[n % choices.length])
       if (path[i] !== region) continue
-      const run = c.run
-      run.wins = breaks[i + 1] - 2
-      run.path = path
+      const c = launch(content, campaign, seed, [first])
+      const trialPlan = regionalTrial(content, c.run, path)?.plan
+      if (!trialPlan) break
+      const clue = roadWindow(content, { ...c, run: { ...c.run, path, wins: trialPlan.at, trialPlan } })
+      assert.equal(clue.event?.id, 'trace-' + region)
+      clue.actions.execute(clue.choose('track'))
+      const booked = clue.actions.checkpoint.state
+      assert.equal(booked.run.trialBooking?.stages[0].at, trialPlan.battle)
+      // The intervening encounter consumes next-battle rage bonuses and costs.
+      const arrival = roadWindow(content, {
+        ...booked,
+        run: {
+          ...booked.run,
+          wins: trialPlan.battle,
+          modifiers: { ...booked.run.modifiers, rally: undefined, fatigue: undefined },
+        },
+      })
+      arrival.actions.execute(arrival.choose('accept'))
+      const battle = arrival.actions.checkpoint.state
+      const { run } = battle
+      assert(run.phase.kind === 'battle')
       const species = world.region(region).trial!.species
-      const stop = schedule(world, run, path).find(s => s.invitation && s.roster[0] === species)
-      assert(stop, region)
-      const enemy = encounterFor(content, run, stop)
-      const foe = enemy.enemies[0]
+      const foe = run.phase.encounter.enemies[0]
+      assert.equal(foe.species, species)
       assert(guardianWarning(species))
       const partner = createMember(content, seed + 'switch', {
         species: 'pet_dilan',
@@ -80,7 +90,6 @@ function scenario(content: ExpeditionContent, region: string, evolved = false) {
         ivs: foe.ivs,
       })
       run.team.push(companion)
-      const battle = enterBattle(c, enemy)
       const original = structuredClone(battle)
       const input = journeyBattleInput(content, battle)
       assert.deepEqual(battle, original)
@@ -134,6 +143,8 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
           players: [challenger, input.players[1]],
           options: {
             ...input.options,
+            // The detonation check needs a landed split, independent of the route seed.
+            ...(region === 'bug' && phase === 2 && { rngSeed: 'parasite-split-hit' }),
             opening: {
               players: {
                 ...opening.players,
@@ -176,18 +187,17 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
       const view = async () => {
         await system.waitForPendingDecision()
         const current = await state()
-        const status = bossStatus(run, await active(1), current.currentTurn, current.players[1].rage)
+        const status = bossStatus(run, await active(1), current.currentTurn)
         assert(status, region + ' phase ' + phase)
         assert.equal(status.phase, phase, region)
         assert(status.field)
         assert.equal(status.segments, guardianBoss(foe.species)!.divisions)
         assert.equal(!!status.trait, !['fly', 'wind'].includes(region))
-        assert(!status.title.includes('疾袭'))
-        assert(!status.title.includes('决胜阶段'))
+        assert.match(status.title, status.trait ? /^(坚守|追势|蓄谋) · / : /俯冲踩踏|瞳神/)
         const conditional = /坚守/.test(status.title)
         if (status.trait) assert.equal(status.trait.active, !conditional || phase === 2)
         if (conditional) assert.match(status.title, phase === 1 ? /50%/ : /已生效/)
-        assert(status.intent?.includes('怒'), region + ' ' + status.intent)
+        assert(!('intent' in status) && !('skill' in status), region + ' exposed its selection')
         return status
       }
       const act = async (switchOut = false) => {
@@ -201,11 +211,12 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
             : a.type === 'use-skill' && moves.some(s => s.id === a.skill && s.baseId === move),
         )
         assert(a, 'Missing action for ' + region)
-        const announced = await view()
+        await view()
         const enemy = await active(1)
         const mark = enemy.marks.find(m => m.baseId === guardian)!
         const expected = guardianBoss(foe.species)!.plannedSkill(mark.stack)
-        assert(expected && enemy.skills!.some(skill => skill.baseId === expected))
+        const selected = enemy.skills!.find(skill => skill.baseId === expected)
+        assert(selected)
         const actions: string[] = []
         const costs: number[] = []
         const off = system.BattleEvent(e => {
@@ -217,8 +228,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         try {
           await system.submitAction(a)
           await system.waitForPendingDecision()
-          assert.equal(costs.length, 1)
-          assert(announced.intent?.endsWith(' · ' + costs[0] + ' 怒'), region + ' forecast cost')
+          assert.deepEqual(costs, [selected.rage], region + ' skill cost')
           assert.deepEqual(actions, [expected], region + ' phase ' + phase)
         } finally {
           off()
@@ -227,6 +237,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
       try {
         await system.ready()
         const before = await view()
+        const decision = (await active(1)).marks.find(m => m.baseId === guardian)!.stack
         const snapshot = await system.createRuntimeSnapshot()
         await system.cleanup()
         system = start()
@@ -234,6 +245,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         await system.ready()
         assert.deepEqual(await view(), before)
         const enemy = await active(1)
+        assert.equal(enemy.marks.find(m => m.baseId === guardian)!.stack, decision)
         assert.equal(enemy.level, 105)
         assert.equal(
           enemy.maxHp,
@@ -258,13 +270,13 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         if (stacks && rage === 45) assert(move.endsWith(stacks === 1 ? 'skill_cichangli' : 'skill_dianchangli'), move)
         if (region === 'shadow' && rage < 100) {
           assert.equal(move, 'expedition-phantom:skill_gouhunlueduo')
-          assert.match((await view()).intent!, /影钩 0\/16/)
+          assert(!enemy.marks.some(m => m.baseId === 'expedition-phantom:mark_yinggou'))
         }
         if (phase === 2 && region === 'bug') assert(move.endsWith('skill_shichongfenlie'))
         if (phase === 2 && region === 'fly') assert(move.endsWith('skill_fuchongcaita'))
         await act()
         if (phase === 2) {
-          // A knockout opens a replacement window, where no attack is forecast.
+          // Resolve a knockout before checking the next decision.
           if ((await active(0)).currentHp === 0) {
             const replacement = (await system.waitForPendingDecision()).selections[0].find(a => a.type === 'switch-pet')
             assert(replacement, region + ' missing replacement')
@@ -282,7 +294,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
             assert(
               !(await active(1)).marks.some(m => m.baseId === north + 'shengkong' || m.baseId === north + 'tengfei'),
             )
-          if (region === 'bug') assert.match(after.intent!, /5 层 × 30 = 150/)
+          if (region === 'bug') assert.equal((await active(0)).marks.find(m => m.baseId === parasite)?.stack, 5)
           await act(region === 'bug')
           if (region === 'bug') {
             const replacement = await active(0)
@@ -356,7 +368,7 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         const pet = rival.team!.find(p => p.id === foe.id)!
         const target = player.team!.find(p => p.id === player.activePet)!
         const plan = pet.marks.find(m => m.baseId === guardian)!.stack
-        return { pet, target, intent: trial.status(plan).intent, skill: trial.plannedSkill(plan) }
+        return { pet, target, skill: trial.plannedSkill(plan) }
       }
       await system.ready()
       const before = await view()
@@ -367,24 +379,17 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         name === 'anyingzhimao',
       )
       assert.equal(before.skill, 'expedition-phantom:skill_' + name)
-      if (name === 'anyingzhuizong') assert.match(before.intent, /250 点固定伤害/)
-      if (name === 'shenanqixing') assert.match(before.intent, /连击 6 次 · 预计解除 5 层追踪/)
-      if (name === 'jingxianghongmo') assert.match(before.intent, /预计解除 4 层追踪/)
-      if (name === 'anyingzhimao')
-        assert(
-          before.intent.includes(
-            '当前附伤 ' + Math.floor((before.pet.maxHp - before.pet.currentHp) / 2) + '，吸血 30%',
-          ),
-        )
       const snapshot = await system.createRuntimeSnapshot()
       await system.cleanup()
       system = start()
       await system.restoreRuntimeSnapshot(snapshot)
       await system.ready()
-      assert.equal((await view()).intent, before.intent)
+      assert.equal((await view()).skill, before.skill)
+      const hits: number[] = []
       const casts: string[] = []
       system.BattleEvent(e => {
         if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id) casts.push(e.data.baseSkill)
+        if (e.type === BattleMessageType.SkillUseEnd && e.data.user === foe.id) hits.push(e.data.landedHitCount ?? 0)
       })
       const action = (await system.waitForPendingDecision()).selections[0].find(a =>
         name === 'anyingzhuizong'
@@ -404,7 +409,10 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         assert.equal(after.pet.marks.find(m => m.baseId === hooks)?.stack, 2)
         assert.notEqual(after.skill, before.skill)
       }
-      if (name === 'shenanqixing') assert(!after.pet.marks.some(m => m.baseId === hooks))
+      if (name === 'shenanqixing') {
+        assert.deepEqual(hits, [count])
+        assert(!after.pet.marks.some(m => m.baseId === hooks))
+      }
     } finally {
       await system.cleanup()
       host.endSession()
@@ -445,7 +453,7 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
       )
       assert(move)
       const side = battle.playerB
-      const show = () => bossStatus(run, side.activePet.toMessage(side.id, true), battle.currentTurn, side.currentRage)
+      const show = () => bossStatus(run, side.activePet.toMessage(side.id, true), battle.currentTurn)
       assert.equal(show()?.phase, lethal ? 2 : 1)
       const attacks: string[] = []
       const damageHp: number[] = []
@@ -466,7 +474,8 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
           const phase = result.campaign.run.phase
           assert(phase.kind === 'recruit')
           assert.equal(phase.attempt, 0)
-          assert.deepEqual(phase.target, foe)
+          const level = schedule(content.world!, run, run.path!)[0].level
+          assert.deepEqual(phase.target, { ...foe, level })
         } else {
           const normal = attacks.filter(id => /skill_(tafeng|qiangjingxi|jufengxiao|yizhao)$/.test(id))
           assert.equal(normal.length, 1, attacks.join(','))
@@ -479,7 +488,6 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
           assert(damageHp[0] > 0 && damageHp[0] * 2 <= side.activePet.stat.maxHp)
           assert.equal(side.activePet.currentHp, damageHp[0] + restored)
           assert.equal(show()?.phase, 2)
-          assert.match(show()!.intent!, /强劲袭|飓风啸|飓风龙卷|瞳神/)
           const snapshot = await system.createRuntimeSnapshot()
           const follow = async (hostSystem: LocalBattleSystem) => {
             const pending = await hostSystem.waitForPendingDecision()
@@ -497,11 +505,12 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
               stop()
             }
           }
-          const announced = guardianBoss(foe.species)!.plannedSkill(
+          const planned = guardianBoss(foe.species)!.plannedSkill(
             side.activePet.marks.find(m => m.baseId === guardian)!.stack,
           )
+          assert.match(planned, /skill_(qiangjingxi|jufengxiao|jufenglongjuan|tongshen)$/)
           const continued = await follow(system)
-          assert.deepEqual(continued, [announced])
+          assert.deepEqual(continued, [planned])
           await system.cleanup()
           host.beginSession()
           const resumed = new LocalBattleSystem(createHostBattle(host.content, input), host.content)
@@ -575,10 +584,9 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
       const play = async (name: string) => {
         const pending = await system.waitForPendingDecision()
         const plan = mark(guardian)!
-        const forecast = boss.plannedSkill(plan.stack)
-        const intent = boss.status(plan.stack).intent
+        const planned = boss.plannedSkill(plan.stack)
         assert.equal(
-          forecast,
+          planned,
           foe.species.split(':')[0] + ':skill_' + name,
           `${region} hp=${hp} rage=${rage} turn=${battle.currentTurn + 1}`,
         )
@@ -590,12 +598,11 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
         casts.length = 0
         await system.submitAction(action)
         await system.waitForPendingDecision()
-        assert.deepEqual(casts, [forecast])
+        assert.deepEqual(casts, [planned])
         if (region === 'psychic') {
           const field = mark(fieldId)
           assert(field?.config.persistent && field.stack >= 0 && field.stack <= 4)
         }
-        return intent
       }
       if (region === 'fly') {
         const altitude = () => mark(north + 'shengkong')?.stack ?? 0
@@ -612,9 +619,7 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
           assert.equal(altitude(), 3)
           assert(target.currentHp * 2 > target.stat.maxHp)
         }
-        const layers = altitude()
-        const intent = await play('fuchongcaita')
-        assert(intent.includes(`升空 ${layers} 层 · 威力 +${20 * layers}`))
+        await play('fuchongcaita')
         assert(!mark(north + 'tengfei') && !mark(north + 'shengkong'))
       } else {
         assert(applied.has(fieldId))
@@ -647,6 +652,12 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
 // No forced boss actions, extra rage or preloaded combo marks. Control only the
 // challenger so the complete sequence can be checked against the native events.
 async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
+  // Preserve the hit and freeze rolls for multi-turn sequences across route changes.
+  const samples = new Map([
+    ['ice', { level: 66, rngSeed: '485494c2e66025c1aa52e' }],
+    ['wind', { level: 96, rngSeed: '6b0b5273e545af773a330' }],
+    ['bug', { level: 100, rngSeed: '1b36e2f1e2326ed26b7d0' }],
+  ])
   const cases = [
     ['grass', 'shengminghongliu boduo', 'hongliu wuli'],
     ['water', 'xueyi xueyong', 'xueyi', 'pet_xiuluosi', 'break'],
@@ -674,10 +685,11 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
   ]
   for (const [region, chain, marks, species = 'pet_bingyite', attack] of cases) {
     const { foe, campaign } = scenario(content, region, true)
+    const sample = samples.get(region)
     const lead = createMember(content, 'chain-' + region + '-' + species, {
       species,
       name: content.world!.name(species),
-      level: foe.level,
+      level: sample?.level ?? foe.level,
       nature: 'Hardy',
       ivs: individualValueSpread(20),
       skills: ['skill_qili', attack === 'break' ? 'skill_yanggong' : 'skill_lizhua'],
@@ -685,6 +697,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
     const run = { ...campaign.run, team: region === 'bug' ? [lead, campaign.run.team[1]] : [lead], lead: lead.id }
     host.beginSession()
     const input = journeyBattleInput(content, { ...campaign, run })
+    if (sample) input.options!.rngSeed = sample.rngSeed
     // Give the target enough HP for a full field cycle outside immediate KO range.
     if (['water', 'ice', 'bug', 'fire'].includes(region)) {
       const side = input.players[0]
@@ -731,7 +744,7 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
         const action = pending.selections[0].find(
           a => a.type === 'use-skill' && battle.getSkillByID(a.skill).baseId === move,
         )
-        assert(action)
+        assert(action, region + ' missing ' + move + ' against ' + name)
         const speed = pet.getEffectiveStat(false, IgnoreStageStrategy.all).spe
         actions.length = hits.length = 0
         await system.submitAction(action)
@@ -779,6 +792,45 @@ async function verifyChains(host: SandboxContent, content: ExpeditionContent) {
     } finally {
       off()
       await system.cleanup()
+    }
+  }
+}
+
+export async function verifyBarrier(host: SandboxContent, content: ExpeditionContent) {
+  const { run, foe } = scenario(content, 'fire')
+  assert.equal(foe.species, 'northern-spirit-beasts-community:pet_huanlingshou')
+  const lead = run.team.find(member => member.species === foe.species)!
+  const skill = 'northern-spirit-beasts-community:skill_bumielieyan'
+  lead.skills = [skill]
+  foe.skills = [skill]
+  for (const [layers, expected] of [150, 187, 225, 262].entries()) {
+    // Use ordinary combat for both copies of the guardian so only the player's relic differs.
+    const relics: Record<string, number> = layers ? { barrier: layers } : {}
+    const input = battleInput({ ...run, team: [lead], lead: lead.id, modifiers: { ...run.modifiers, relics } }, content)
+    const players = input.options!.opening!.players!
+    players[Object.keys(players)[0]].rage = 100
+    players[Object.keys(input.controllers!)[0]] = { rage: 100 }
+    host.beginSession()
+    const battle = createHostBattle(host.content, { ...input, controllers: undefined })
+    const system = new LocalBattleSystem(battle, host.content)
+    try {
+      await system.ready()
+      for (let cast = 0; cast < 2; cast++) {
+        const { selections } = await system.waitForPendingDecision()
+        for (const actions of selections) {
+          const use = actions.find(action => action.type === 'use-skill')
+          assert(use)
+          await system.submitAction(use)
+        }
+        await system.waitForPendingDecision()
+        const shields = [battle.playerA, battle.playerB].map(
+          side => side.activePet.marks.find(m => m.baseId === north + 'bumielieyan')?.stack,
+        )
+        assert.deepEqual(shields, [expected, 150])
+      }
+    } finally {
+      await system.cleanup()
+      host.endSession()
     }
   }
 }

@@ -1,5 +1,8 @@
+import { tailwind } from '../modifiers/definitions'
+import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
 import { yiteBrawl } from './yiteBrawl'
+import { lanternWatch } from './lanternWatch'
 import { guestReply } from './guestGifts'
 import { contest, stoneDoor, knows, note, scout, page } from './series'
 import { guestStories, fishingLesson } from './guestStories'
@@ -15,7 +18,6 @@ import { fieldNoteEvents } from './fieldNotes'
 import { routeEvents } from './routeEvents'
 import { remainingEvents } from './remainingEvents'
 import type { EventOption, EventContext, RoadEvent } from '../world/events'
-import { hourglassOverflow } from '../rewards/relics'
 import { breaks } from '../world/registry'
 import { exits, routeExits, seahorseEscort, seahorseGuide, seahorseJourney } from '../world/schedule'
 import type { Member, Journey } from '../run/state'
@@ -71,7 +73,7 @@ const warmHeart = 'warm-heart'
 function campHeart({ current: { run }, content, world, rng }: EventContext): EventOption | undefined {
   if (
     run.wins >= 40 ||
-    run.relics.hourglass ||
+    run.modifiers.relics.hourglass ||
     run.seenEvents?.includes(sandBottle.id) ||
     knows(run, warmHeart) ||
     !content.forSpecies('pet_lulu') ||
@@ -85,7 +87,7 @@ function campHeart({ current: { run }, content, world, rng }: EventContext): Eve
   return {
     key: warmHeart,
     label: '在篝火旁凝聚温暖之心',
-    detail: '获得温暖之心 ×1 · 可在沙爪唤醒鲁鲁',
+    detail: '沙爪可用',
     apply: c => note(c, warmHeart),
   }
 }
@@ -98,18 +100,15 @@ const sandBottle: RoadEvent = {
   recruits: [{ species: 'pet_lulu', source: '沙爪 · 时沙之瓶的思念（携带篝火营地的温暖之心）' }],
   offer(ctx) {
     const { content, current, region, camp } = ctx
-    if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.relics.hourglass) return
+    if (camp || region !== 'sand' || current.run.wins >= 40 || current.run.modifiers.relics.hourglass) return
     const options: EventOption[] = [
       {
         key: 'keep',
         label: '留下时沙之瓶',
-        detail:
-          '可付费重抽免费奖励与未购货架商品并保留原品质 · 每区首次普通重抽免费 · 第 40 战额外获得 ' +
-          hourglassOverflow * content.rewards.base(40) +
-          ' 赛尔豆',
+        detail: '重抽时保留品质 · 每区首次普通重抽免费',
         apply: c => ({
           ...c,
-          run: { ...content.rewards.grantRelic(c.run, 'hourglass'), regionalReroll: { since: c.run.wins } },
+          run: content.rewards.grantRelic(c.run, 'hourglass', 'event'),
         }),
       },
     ]
@@ -119,7 +118,7 @@ const sandBottle: RoadEvent = {
       options.push({
         ...guest,
         disabled: !ready,
-        detail: ready ? '消耗温暖之心 ×1 · ' + guest.detail : '缺少温暖之心 · 前三次篝火营地随机出现',
+        detail: ready ? '消耗温暖之心 ×1' : '需要温暖之心',
         apply(c) {
           const next = guest.apply(c)
           return { ...next, run: { ...next.run, storyFlags: next.run.storyFlags?.filter(f => f !== warmHeart) } }
@@ -147,7 +146,7 @@ const guardian: RoadEvent = {
       options.push({
         key: 'pursue',
         label: '追到异蘑谷',
-        detail: '缴获制服 · 50% 遭遇帝国伏兵' + (trial ? ' · ' + world.name(trial.species) + '试炼保留' : ''),
+        detail: '可能遭遇伏兵',
         apply: c => note(c, 'uniform'),
       })
     if (
@@ -161,7 +160,6 @@ const guardian: RoadEvent = {
           '让法拉重现梦境',
           '多罗：「它过桥的时候，地上连个脚印都没有！」桥洞下，重甲独角和青蜂正等着你们。',
           [...options],
-          '查看伏兵阵容',
         ),
       )
     return {
@@ -172,19 +170,8 @@ const guardian: RoadEvent = {
       options,
     }
   },
-  ambush({ world, stop, rng, choice }) {
-    if (stop.region !== 'grass' || !['pursue', 'track'].includes(choice) || rng.nextInt(0, 1) === 0) return
-    // Rebuild the precise pre-contract ambush when loading an existing fight.
-    // New expeditions can only choose 'pursue'.
-    if (choice === 'track') {
-      const guards = rng.shuffle([...world.region(stop.region).common]).slice(0, 2)
-      return {
-        name: '萨伦帝国伏兵',
-        location: '异蘑谷',
-        form: 'fixed',
-        roster: guards.map(g => world.form(g.species, stop.level)),
-      }
-    }
+  ambush({ stop, rng, choice }) {
+    if (stop.region !== 'grass' || choice !== 'pursue' || rng.nextInt(0, 1) === 0) return
     return { name: '萨伦帝国伏兵', location: '异蘑谷', roster: ['pet_zhongjiadujiao', 'pet_qingfeng'] }
   },
 }
@@ -205,17 +192,17 @@ const seahorse: RoadEvent = {
     const escort: EventOption = {
       key: 'escort',
       label: '吹一声，沿岸慢慢找',
-      detail: '锁定水脉 · 五兄弟团聚后可打捞八音盒',
+      detail: '锁定水脉',
       apply: remember(seahorseEscort),
     }
     const guide: EventOption = {
       key: 'guide',
       label: '把哨子交给向导',
-      detail: '自由选路 · 下次扎营收到合照',
+      detail: '自由选路',
       apply: remember(seahorseGuide),
     }
     const options = [escort]
-    if (!run.tailwind)
+    if (!tailwind.get(run))
       options.push(
         page(
           'whistle',
@@ -225,16 +212,15 @@ const seahorse: RoadEvent = {
             {
               key: 'rapids',
               label: '吹两声，走急流',
-              detail: '锁定水脉 · 首战首发速度 +1 级 · 错过八音盒',
+              detail: '锁定水脉 · 首战首发速度 +1 级',
               apply(c) {
                 const next = note(escort.apply(c), 'seahorse-rapids')
-                return { ...next, run: { ...next.run, tailwind: true } }
+                return tailwind.grant(next)
               },
             },
             escort,
             guide,
           ],
-          '可走急流，换取首战速度',
         ),
       )
     options.push(guide)
@@ -269,10 +255,7 @@ const bottle: RoadEvent = {
         key: 'map',
         label: '循海图探路',
         detail: '预览下次选区各条航线的野生遭遇',
-        apply: c => ({
-          ...c,
-          run: { ...c.run, scoutedUntil: Math.max(c.run.scoutedUntil ?? 0, breaks[chapter + 2]) },
-        }),
+        apply: c => scout(c, chapter + 1),
       })
     const rapids = knows(run, 'seahorse-rapids')
     if (escort?.reunited && !rapids) {
@@ -285,7 +268,7 @@ const bottle: RoadEvent = {
             {
               key: 'play',
               label: '把曲子送给兰德',
-              detail: '普通扭蛋券 ×1 · 把瓶子和海图留给瑞克克',
+              detail: '把瓶子和海图留给瑞克克',
               apply: c => ({
                 ...c,
                 profile: { ...c.profile, tickets: { ...c.profile.tickets, regular: c.profile.tickets.regular + 1 } },
@@ -293,7 +276,6 @@ const bottle: RoadEvent = {
             },
             ...options,
           ],
-          '听听瓶中最后一个愿望，可改领普通扭蛋券',
         ),
       )
     }
@@ -344,7 +326,7 @@ const bazaar: RoadEvent = {
     const { run } = current
     const { rewards } = content
     const tender = rng.shuffle(
-      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.relics[r.id] > 0),
+      rewards.items.filter(r => r.category === 'relic' && r.rarity === 'common' && run.modifiers.relics[r.id] > 0),
     )[0]
     if (!tender) return
     const moves = rng.shuffle(rewards.items.filter(r => r.gem && r.bind?.mode === 'choice'))
@@ -363,10 +345,8 @@ const bazaar: RoadEvent = {
           skill: target.slice(member.length + 1),
           detail: gem.detail,
           apply(c) {
-            const relics = { ...c.run.relics }
-            if (!relics[tender.id] || !gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
-            if (--relics[tender.id] === 0) delete relics[tender.id]
-            const next = { ...c, run: { ...c.run, relics } }
+            if (!gem.targets(c.run).includes(target)) throw Error('Invalid bazaar exchange')
+            const next = { ...c, run: rewards.consumeRelic(c.run, tender.id) }
             return gem.apply(next, target, rewards.benefits(next.run))
           },
         }))
@@ -409,6 +389,8 @@ const forge: RoadEvent = {
         })
       if (options.length >= 2) break
     }
+    if (!options.length) return
+    options.push(pass)
     return { title: region === 'wind' ? '风涡工房' : '流动工房', text: '缇姆从废料里拆出一枚还能用的零件。', options }
   },
 }
@@ -504,6 +486,9 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...remainingEvents,
     ...growthEvents,
     yiteBrawl,
+    lanternWatch,
+    ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),
+    ...(families?.has('phantom-knights-community:pet_jufeng') ? [phantomKnights] : []),
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]

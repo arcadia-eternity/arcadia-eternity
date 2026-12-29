@@ -2,11 +2,13 @@ import { randomUUID, createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import pg from 'pg'
 import { ContentWorkspace, type StaticPreparer } from '@arcadia-eternity/content-sdk/management-workspace'
 import { openStorage, SQLAccountDirectory } from '@arcadia-eternity/database'
 import { dropTestDatabase } from './helpers/postgres'
+import { runServerBackupCli } from '../server-backup-cli'
+import { openServerStorage, readServerStorageStatus } from '../server-persistence'
 import {
   createServerBackup,
   createOnlineServerBackup,
@@ -17,11 +19,14 @@ import {
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
   for (const close of cleanups.splice(0).reverse()) await close()
 })
 const validate: StaticPreparer = async ({ directory }) => ({
   contentRevision: createHash('sha256')
     .update(await readFile(join(directory, 'package.json')))
+    .update(await readFile(join(directory, 'node_modules', 'fixture', 'content.txt')))
     .digest('hex'),
   packages: [],
 })
@@ -94,6 +99,11 @@ async function fixture() {
     issuer: 'https://example.test',
     subject: 'someone@example.test',
     verifiedAt: Date.now(),
+  })
+  await storage.create('expeditionSaves', {
+    id: serverId + ':' + account.accountId,
+    scope: 'server:' + serverId,
+    value: { updatedAt: Date.now(), payload: 'lamp1.YQ==' },
   })
   await storage.create('principals', {
     id: 'owner',
@@ -175,6 +185,9 @@ describe('server backup, restore and clone', { timeout: 30_000 }, () => {
       workspaceId: backup.workspace.workspaceId,
     })
     expect(await new SQLAccountDirectory(restored.storage, serverId).getStatus(account.accountId)).toBe('active')
+    expect(await restored.storage.get('expeditionSaves', serverId + ':' + account.accountId)).toEqual(
+      backup.storage.records.expeditionSaves[0],
+    )
     const restoredVersion = await restored.workspace.getInstallation(version.installationId)
     expect(await readFile(join(restoredVersion.directory, 'node_modules', 'fixture', 'content.txt'), 'utf8')).toBe(
       'immutable material',
@@ -193,6 +206,7 @@ describe('server backup, restore and clone', { timeout: 30_000 }, () => {
     const snapshot = await cloned.storage.exportSnapshot()
     expect(snapshot.accounts).toEqual([])
     expect(snapshot.identities).toEqual([])
+    expect(snapshot.records.expeditionSaves).toEqual([])
     for (const collection of ['principals', 'grants', 'credentials', 'operations', 'audit', 'sessions'] as const)
       expect(snapshot.records[collection]).toEqual([])
     const binding = snapshot.records.bindings[0]!
@@ -203,6 +217,170 @@ describe('server backup, restore and clone', { timeout: 30_000 }, () => {
     expect((await cloned.workspace.getInstallation(environmentId)).contentRevision).toBe(version.contentRevision)
     expect((snapshot.records.servers[0]?.value as { defaultBindingId: string }).defaultBindingId).toBe(binding.id)
     expect(snapshot.records.retentions).toHaveLength(1)
+  })
+
+  it('preserves saves of deactivated accounts and accepts v1 snapshots without a save collection', async () => {
+    const { root, backup } = await fixture()
+    const account = backup.storage.accounts[0]!
+    account.status = 'deactivated'
+    account.deactivated_at = Date.now()
+    const targetDirectory = join(root, 'deactivated')
+    await restoreServerBackup({ backup, targetDirectory, mode: 'restore', preparer: validate })
+    const restored = await openRestored(targetDirectory)
+    expect(await restored.storage.list('expeditionSaves')).toEqual(backup.storage.records.expeditionSaves)
+    backup.storage.schemaVersion = 1
+    Reflect.deleteProperty(backup.storage.records, 'expeditionSaves')
+    const legacy = join(root, 'legacy')
+    await restoreServerBackup({ backup, targetDirectory: legacy, mode: 'restore', preparer: validate })
+    expect(await (await openRestored(legacy)).storage.list('expeditionSaves')).toEqual([])
+  })
+
+  it('rejects unowned and unreadable saves by row number without disclosing the checkpoint', async () => {
+    const { root, backup, serverId } = await fixture()
+    const targetDirectory = join(root, 'unpublished')
+    const payload = 'lamp1.YQ=='
+    for (const change of [
+      { id: serverId + ':' + randomUUID() },
+      { scope: 'server:other-server' },
+      { value: { payload } },
+      { value: { payload, updatedAt: -1 } },
+      { value: { payload, updatedAt: 1.1 } },
+      { value: { payload, updatedAt: Number.MAX_SAFE_INTEGER } },
+      { value: { payload: 'bad-format', updatedAt: Date.now() } },
+      { value: { payload: 'lamp1.' + 'a'.repeat(2 * 1024 * 1024), updatedAt: Date.now() } },
+      { value: { payload, updatedAt: Date.now(), revision: 0 } },
+    ]) {
+      const broken = structuredClone(backup)
+      Object.assign(broken.storage.records.expeditionSaves[0]!, change)
+      await expect(
+        restoreServerBackup({ backup: broken, targetDirectory, mode: 'restore', preparer: validate }),
+      ).rejects.toThrow(/^BACKUP_EXPEDITION_SAVE_(REFERENCE_)?INVALID: expeditionSaves\[0\]$/)
+    }
+    expect(await readdir(root)).not.toContain('unpublished')
+  })
+
+  it('captures and restores large materials and standalone skin recipes online and offline', async () => {
+    const { root, storage, workspace, serverId, version, backup } = await fixture()
+    const materials = [
+      ['node_modules/fixture/small.bin', Buffer.alloc(1024, 1)],
+      ['node_modules/fixture/large.bin', Buffer.alloc(4 * 1024 * 1024, 2)],
+      ['skins/0/skins.json', Buffer.from('{"name":"Skin","resources":[]}')],
+      ['skins/0/assets/icon.bin', Buffer.from([0, 255])],
+    ] as const
+    await mkdir(join(version.directory, 'skins/0/assets'), { recursive: true })
+    for (const [path, bytes] of materials) await writeFile(join(version.directory, path), bytes)
+    const total =
+      inspectServerBackup(backup).materialBytes + materials.reduce((sum, [, bytes]) => sum + bytes.length, 0)
+    const offline = await createServerBackup({ storage, workspace, serverId, maintenance: work => work() })
+    const online = await createOnlineServerBackup({ storage, workspace, serverId })
+    for (const [mode, archive] of [
+      ['restore', offline],
+      ['clone', online],
+    ] as const) {
+      expect(inspectServerBackup(archive).materialBytes).toBe(total)
+      const targetDirectory = join(root, mode)
+      await restoreServerBackup({ backup: archive, targetDirectory, mode, preparer: validate })
+      const restored = await openRestored(targetDirectory)
+      const installed = await restored.workspace.getInstallation(version.installationId)
+      for (const [path, bytes] of materials)
+        expect((await readFile(join(installed.directory, path))).equals(bytes)).toBe(true)
+    }
+  })
+
+  it('rejects malformed material paths, aliases and Base64 before publishing a server', async () => {
+    const { root, backup } = await fixture()
+    const targetDirectory = join(root, 'unpublished')
+    for (const path of ['skins/a/skins.json', 'skins/1/unexpected.json', 'node_modules/fixture/CONTENT.txt']) {
+      const broken = structuredClone(backup)
+      broken.workspace.installations[0]!.files.push({ path, data: 'YQ==' })
+      expect(() => inspectServerBackup(broken)).toThrow('BACKUP_MATERIAL_PATH_INVALID')
+    }
+    for (const data of ['A', 'A===', '=AAA', 'AA=1', 'AA$=', 'YZ==', 'YWJ=', 'AA==AA==', 'AAA\n']) {
+      const broken = structuredClone(backup)
+      broken.workspace.installations[0]!.files.push({ path: 'skins/0/assets/a.bin', data })
+      await expect(
+        restoreServerBackup({ backup: broken, targetDirectory, mode: 'clone', preparer: validate }),
+      ).rejects.toThrow('BACKUP_MATERIAL_INVALID')
+    }
+    expect(await readdir(root)).not.toContain('unpublished')
+  })
+
+  it('rejects changed installed content on recovery and reports new revisions on explicit migration or clone', async () => {
+    const { root, backup, version } = await fixture()
+    const changed = structuredClone(backup)
+    const content = changed.workspace.installations[0]!.files.find(
+      file => file.path === 'node_modules/fixture/content.txt',
+    )!
+    content.data = Buffer.from('changed material').toString('base64')
+    const targetDirectory = join(root, 'recovery')
+    await expect(
+      restoreServerBackup({ backup: changed, targetDirectory, mode: 'restore', preparer: validate }),
+    ).rejects.toThrow(/CONTENT_REVISION_MISMATCH.*test-env/)
+    expect((await readdir(root)).filter(name => name.includes('recovery'))).toEqual([])
+
+    const preparer = async () => ({ contentRevision: 'next-engine' })
+    for (const mode of ['restore', 'clone'] as const) {
+      const result = await restoreServerBackup({
+        backup,
+        targetDirectory: join(root, mode),
+        mode,
+        allowContentRevisionChange: mode === 'restore',
+        preparer,
+      })
+      expect(result.contentRevisionChanges).toEqual([
+        { environmentId: version.environmentId, previous: version.contentRevision, current: 'next-engine' },
+      ])
+      const restored = await openRestored(result.directory)
+      expect((await restored.workspace.getInstallation(version.installationId)).contentRevision).toBe('next-engine')
+    }
+  })
+
+  it('refuses conflicting CLI paths before staging and reopens recovery with matching path overrides', async () => {
+    const { root, workspace, storage, serverId, account, bindingId } = await fixture()
+    // A draft-only workspace needs no author code or compiled package for CLI preflight.
+    await workspace.clearInstallation('test-env')
+    const backup = await createServerBackup({ storage, workspace, serverId, maintenance: work => work() })
+    const file = join(root, 'backup.json')
+    await writeFile(file, JSON.stringify(backup))
+    const target = join(root, 'new', 'restored')
+    const existing = join(root, 'existing.sqlite')
+    await writeFile(existing, 'keep')
+    vi.stubEnv('DATABASE_URL', undefined)
+    vi.stubEnv('STORAGE_DRIVER', 'sqlite')
+    vi.stubEnv('ARCADIA_WORKSPACE_ROOT', undefined)
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const run = (action: string, ...options: string[]) =>
+      runServerBackupCli([action, '--file', file, '--target', target, ...options])
+    for (const action of ['restore', 'clone']) {
+      for (const path of [join(root, 'missing.sqlite'), existing]) {
+        vi.stubEnv('SQLITE_PATH', path)
+        expect(await run(action)).toBe(1)
+        expect(errors).toHaveBeenLastCalledWith(expect.stringContaining(join(target, 'server.sqlite')))
+      }
+      vi.stubEnv('SQLITE_PATH', join(target, 'server.sqlite'))
+      vi.stubEnv('ARCADIA_WORKSPACE_ROOT', workspace.root)
+      expect(await run(action)).toBe(1)
+      expect(errors).toHaveBeenLastCalledWith(expect.stringContaining(join(target, 'workspace')))
+      vi.stubEnv('ARCADIA_WORKSPACE_ROOT', undefined)
+      expect(await run(action, '--workspace-root', workspace.root)).toBe(1)
+      expect(errors).toHaveBeenLastCalledWith(expect.stringContaining(join(target, 'workspace')))
+    }
+    expect(await readFile(existing, 'utf8')).toBe('keep')
+    expect(await readdir(root)).not.toContain('missing.sqlite')
+    expect(await readdir(root)).not.toContain('new')
+
+    vi.stubEnv('ARCADIA_WORKSPACE_ROOT', join(target, 'workspace'))
+    expect(await run('restore')).toBe(0)
+    expect(await readServerStorageStatus({ dataDir: target })).toMatchObject({ serverId, status: 'ready' })
+    const opened = await openServerStorage({ dataDir: target })
+    cleanups.push(opened.close)
+    expect(await new SQLAccountDirectory(opened.storage, serverId).getStatus(account.accountId)).toBe('active')
+    expect(await opened.storage.get('bindings', bindingId)).toMatchObject({ value: { environmentId: 'test-env' } })
+    const recovered = await ContentWorkspace.open(opened.config.workspaceRoot)
+    cleanups.push(() => recovered.close())
+    expect(recovered.workspaceId).toBe(workspace.workspaceId)
+    expect((await recovered.getDraft('test-env')).document.name).toBe('Test')
   })
 
   it('rejects invalid domain references before creating any target or touching the source', async () => {

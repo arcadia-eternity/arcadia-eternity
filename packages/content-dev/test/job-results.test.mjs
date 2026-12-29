@@ -2,13 +2,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm, writeFile, chmod } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AuthorJobs } from '../src/jobs.ts'
 import { JobJournal } from '../src/job-journal.ts'
 
-async function fixture(t, options = {}) {
+const receiptLimit = 2 * 1024 * 1024
+
+async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'author-job-results-'))
   const workspace = new EventEmitter()
   workspace.root = root
@@ -18,20 +20,28 @@ async function fixture(t, options = {}) {
     return 'revision'
   }
   workspace.snapshot = async () => ({ diagnostics: [] })
-  const jobs = new AuthorJobs(workspace, options)
   const journal = new JobJournal(root)
-  await jobs.initialize()
+  const sessions = []
+  async function open(script) {
+    const executable = script && join(root, 'output.mjs')
+    if (script) await writeFile(executable, `#!${process.execPath}\n${script}\n`, { mode: 0o700 })
+    const jobs = new AuthorJobs(workspace, { executable })
+    sessions.push(jobs)
+    await jobs.initialize()
+    return jobs
+  }
   t.after(async () => {
-    await jobs.close()
+    for (const jobs of sessions) if (!jobs.closed) await jobs.close()
     await rm(root, { recursive: true, force: true })
   })
-  return { root, workspace, jobs, journal }
+  return { workspace, jobs: await open(), journal, open }
 }
 function receipt(overrides = {}) {
   return {
     jobId: randomUUID(),
     kind: 'test',
     state: 'succeeded',
+    phase: 'finished',
     stale: false,
     sourceRevision: 'revision',
     contentRevision: 'revision',
@@ -39,7 +49,7 @@ function receipt(overrides = {}) {
     createdAt: Date.now(),
     diagnostics: [],
     output: '',
-    outputCursor: 0,
+    outputCursor: overrides.output?.length ?? 0,
     ...overrides,
   }
 }
@@ -73,6 +83,9 @@ test('reconnected sessions discover paginated compact jobs and retain candidate 
   assert.equal(filtered.items[0].jobId, first.jobId)
   assert.equal(filtered.nextOffset, null)
   const details = await jobs.queryJob({ jobId: first.jobId })
+  assert.equal(details.phase, first.phase)
+  assert.equal(details.outputStartCursor, 0)
+  assert.equal(details.outputCursor, first.output.length)
   assert.equal('output' in details, false)
   assert.equal(details.diagnosticCount, 101)
   assert.equal(details.diagnostics.length, 100)
@@ -116,21 +129,82 @@ test('log cursors remain monotonic after truncation and reconnect without duplic
   await assert.rejects(jobs.readJobOutput({ jobId: job.jobId, cursor: 116 }), { code: 'TASK_QUERY_INVALID' })
 })
 
-test('legacy receipts start their log cursor at zero', async t => {
-  const { jobs, journal } = await fixture(t)
-  const job = receipt({ output: 'old output' })
-  delete job.outputCursor
+test('receipt limits include JSON escapes and never retain a partial surrogate pair', async t => {
+  const { journal, jobs } = await fixture(t)
+  const job = receipt({ outputCursor: 2000000 })
+  const overhead = Buffer.byteLength(JSON.stringify({ pid: process.pid, live: false, job }))
+  const budget = receiptLimit - overhead
+  // Fill the exact budget after escaping, with enough room for only part of the preceding emoji.
+  const unit = '\u0000"\\\n测'
+  const bytes = Buffer.byteLength(JSON.stringify(unit)) - 2
+  const exact = unit.repeat(Math.floor(budget / bytes)) + 'x'.repeat(budget % bytes)
+  job.output = exact
   await journal.save(job, false)
-  const result = await jobs.readJobOutput({ jobId: job.jobId, limit: 3 })
-  assert.equal(result.cursor, 0)
-  assert.equal(result.nextCursor, 3)
-  assert.equal(result.endCursor, 10)
-  assert.equal(result.text, 'old')
+  const file = journal.file(job.jobId)
+  assert.equal((await stat(file)).size, receiptLimit)
+  await jobs.refresh()
+  assert.equal(jobs.get(job.jobId).output, exact)
+  const suffix = exact.slice(1) + 'xxx'
+  job.output = '🙂' + suffix
+  await journal.save(job, false)
+  assert.equal((await stat(file)).size, receiptLimit - 3)
+  await jobs.refresh()
+  assert.equal(jobs.get(job.jobId).output, suffix)
+  // A valid but oversized receipt written elsewhere still fails the reader's size check.
+  await writeFile(file, JSON.stringify({ pid: process.pid, live: false, job }))
+  assert.deepEqual(await journal.read(), [])
+})
+
+test('overfull diagnostics and result data preserve terminal state and candidate identity', async t => {
+  const { journal, jobs } = await fixture(t)
+  const candidate = { integrity: 'sha512-example', build: 'build-id', environmentRevision: 'env' }
+  const job = receipt({
+    state: 'failed',
+    finishedAt: new Date().toISOString(),
+    diagnostics: Array.from({ length: 1000 }, () => ({ code: 'TEST', message: '诊'.repeat(1000) })),
+    result: { candidate, files: ['测'.repeat(750000)] },
+    output: 'finished',
+  })
+  await journal.save(job, false)
+  assert.ok((await stat(journal.file(job.jobId))).size <= receiptLimit)
+  const details = await jobs.queryJob({ jobId: job.jobId, includeOutput: true })
+  assert.equal(details.state, 'failed')
+  assert.equal(details.finishedAt, job.finishedAt)
+  assert.equal(details.diagnosticCount, job.diagnostics.length + 1)
+  assert.equal(details.diagnosticsTruncated, true)
+  assert.ok(details.diagnostics.some(item => item.code === 'TASK_RECEIPT_TRUNCATED'))
+  assert.ok(details.diagnostics.some(item => item.code === 'TEST'))
+  assert.deepEqual(details.result.candidate, candidate)
+  assert.equal(details.output.text, 'finished')
+  assert.equal(job.diagnostics.length, 1000)
+  assert.equal(job.result.files.length, 1)
+})
+
+test('an oversized candidate retains its identity and live control endpoint', async t => {
+  const { journal, jobs } = await fixture(t)
+  const identity = { integrity: 'sha512-preview', environmentRevision: 'env' }
+  const preview = { endpoint: 'http://127.0.0.1:12345/private', clientPath: '/preview' }
+  const job = receipt({
+    kind: 'preview',
+    phase: 'ready',
+    result: {
+      candidate: { ...identity, members: ['测'.repeat(750000)] },
+      sourceRevisions: { dependency: 'x'.repeat(receiptLimit) },
+      preview,
+    },
+  })
+  await journal.save(job, true)
+  const details = await jobs.queryJob({ jobId: job.jobId })
+  assert.deepEqual(details.result.candidate, identity)
+  assert.deepEqual(details.result.preview, preview)
+  assert.equal(details.stale, true)
+  await jobs.cancel(job.jobId)
+  assert.equal(await journal.cancelled(job.jobId), true)
 })
 
 test('waiting observes peer progress without repeatedly hashing the source tree', async t => {
   const { jobs, journal, workspace } = await fixture(t)
-  const job = receipt({ state: 'running', output: 'start', outputCursor: 5 })
+  const job = receipt({ state: 'running', phase: 'testing', output: 'start', outputCursor: 5 })
   await journal.save(job, false)
   workspace.revisionCalls = 0
   const pending = jobs.queryJob({ jobId: job.jobId, waitMs: 1000, afterCursor: 5 })
@@ -149,7 +223,7 @@ test('waiting observes peer progress without repeatedly hashing the source tree'
 
 test('wait duration is bounded and closing wakes a pending reader', async t => {
   const { jobs, journal } = await fixture(t)
-  const job = receipt({ state: 'running' })
+  const job = receipt({ state: 'running', phase: 'testing' })
   await journal.save(job, false)
   let started = Date.now()
   const unchanged = await jobs.queryJob({ jobId: job.jobId, waitMs: 40 })
@@ -167,14 +241,8 @@ test('wait duration is bounded and closing wakes a pending reader', async t => {
 })
 
 test('real child output records an absolute cursor across the retained log limit', async t => {
-  const { root, workspace, jobs: unused } = await fixture(t)
-  await unused.close()
-  const executable = join(root, 'output.mjs')
-  await writeFile(executable, `#!${process.execPath}\nprocess.stdout.write('x'.repeat(1024 * 1024 + 20) + 'END')\n`)
-  await chmod(executable, 0o755)
-  const jobs = new AuthorJobs(workspace, { executable })
-  await jobs.initialize()
-  t.after(() => jobs.close())
+  const { open } = await fixture(t)
+  const jobs = await open("process.stdout.write('x'.repeat(1024 * 1024 + 20) + 'END')")
   let job = await jobs.start({ kind: 'check' })
   while (['queued', 'running'].includes(job.state)) job = await jobs.queryJob({ jobId: job.jobId, waitMs: 1000 })
   assert.equal(job.state, 'succeeded')
@@ -186,18 +254,65 @@ test('real child output records an absolute cursor across the retained log limit
   assert.equal(jobs.get(job.jobId).output.length, 1024 * 1024)
 })
 
+test('large Chinese logs remain discoverable by peers and after restart', async t => {
+  const { open, jobs: peer, journal } = await fixture(t)
+  const owner = await open("process.stdout.write('测'.repeat(750000) + '结束🙂')")
+  let job = await owner.start({ kind: 'check' })
+  const { jobId } = job
+  while (['queued', 'running'].includes(job.state)) job = await owner.queryJob({ jobId, waitMs: 1000 })
+  await owner.refresh()
+  assert.equal(job.state, 'succeeded')
+  assert.equal(job.outputCursor, 750004)
+  assert.equal(owner.get(jobId).output.length, job.outputCursor)
+  assert.ok((await stat(journal.file(jobId))).size <= receiptLimit)
+  const remote = await peer.queryJob({ jobId, includeOutput: true, limit: 5 })
+  assert.equal(remote.state, 'succeeded')
+  assert.equal(remote.outputCursor, job.outputCursor)
+  assert.ok(remote.outputStartCursor > 0)
+  assert.equal(remote.output.cursor, remote.outputStartCursor)
+  assert.equal(remote.output.truncated, true)
+  assert.equal(remote.output.text, '测'.repeat(5))
+  assert.equal(remote.output.hasMore, true)
+  await owner.close()
+  const reopened = await open()
+  const restored = await reopened.queryJob({ jobId, afterCursor: 750000, includeOutput: true })
+  assert.equal(restored.state, 'succeeded')
+  assert.equal(restored.outputStartCursor, remote.outputStartCursor)
+  assert.equal(restored.output.text, '结束🙂')
+  assert.equal(restored.output.truncated, false)
+  assert.equal(restored.output.nextCursor, 750004)
+  assert.equal(restored.output.hasMore, false)
+})
+
+test('a peer can cancel a running child with a truncated log', { timeout: 15000 }, async t => {
+  const { open, jobs: peer } = await fixture(t)
+  const owner = await open("process.stdout.write('🙂'.repeat(524288) + 'x')\nsetInterval(() => {}, 1000)")
+  const { jobId } = await owner.start({ kind: 'check' })
+  let job = owner.get(jobId)
+  while (job.state === 'running' && job.outputCursor < 1048577)
+    job = await owner.queryJob({ jobId, waitMs: 1000, afterCursor: job.outputCursor })
+  assert.equal(job.state, 'running')
+  assert.ok(owner.get(jobId).output.startsWith('🙂'))
+  assert.equal(owner.get(jobId).output.length, 1048575)
+  await owner.refresh()
+  const remote = await peer.queryJob({ jobId, includeOutput: true, limit: 3 })
+  assert.equal(remote.output.text, '🙂')
+  assert.equal(remote.output.truncated, true)
+  const next = await peer.readJobOutput({ jobId, cursor: remote.output.nextCursor, limit: 1 })
+  assert.equal(next.text, '🙂')
+  assert.equal(next.nextCursor, remote.output.cursor + 4)
+  await peer.cancel(jobId)
+  let stopped = remote
+  while (stopped.state === 'running') stopped = await peer.queryJob({ jobId, waitMs: 1000 })
+  assert.equal(stopped.state, 'cancelled')
+  assert.equal(stopped.outputCursor, 1048577)
+})
+
 test('incremental decoding preserves Unicode split across child output chunks', async t => {
-  const { root, workspace, jobs: unused } = await fixture(t)
-  await unused.close()
-  const executable = join(root, 'unicode.mjs')
-  await writeFile(
-    executable,
-    `#!${process.execPath}\nfor (const byte of Buffer.from('开始🙂结束')) { process.stdout.write(Buffer.from([byte])); await new Promise(resolve => setTimeout(resolve, 2)) }\n`,
+  const { open } = await fixture(t)
+  const jobs = await open(
+    "for (const byte of Buffer.from('开始🙂结束')) { process.stdout.write(Buffer.from([byte])); await new Promise(resolve => setTimeout(resolve, 2)) }",
   )
-  await chmod(executable, 0o755)
-  const jobs = new AuthorJobs(workspace, { executable })
-  await jobs.initialize()
-  t.after(() => jobs.close())
   let job = await jobs.start({ kind: 'check' })
   while (['queued', 'running'].includes(job.state)) job = await jobs.queryJob({ jobId: job.jobId, waitMs: 1000 })
   const output = await jobs.readJobOutput({ jobId: job.jobId })

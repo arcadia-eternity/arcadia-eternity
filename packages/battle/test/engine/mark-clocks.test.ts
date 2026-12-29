@@ -891,6 +891,67 @@ it.each([
   },
 )
 
+it.each([
+  { destroyable: false, suppressed: false },
+  { destroyable: true, suppressed: false },
+  { destroyable: false, suppressed: true },
+])(
+  'releases non-retained switch bindings once (destroyable=$destroyable, suppressed=$suppressed)',
+  ({ destroyable, suppressed }) => {
+    const { battle, a } = fixture()
+    const holder = a.activePet
+    const defense = holder.actualStat.def
+    const destroyed: string[] = []
+    const base = timed('switch-defense', { destroyable, keepOnSwitchOut: false }, [
+      compileEffect({
+        id: 'fixture/clock/switch-debuff',
+        triggers: [EffectTrigger.OnMarkCreated],
+        apply: targets.ownerPet.apply(ops.addAttributeModifier('def', 'delta', -5)),
+      }),
+      effect('nested-destroy', EffectTrigger.OnMarkDestroy, context => {
+        if (!(context.source instanceof MarkInstanceImpl)) throw new Error('Expected mark')
+        destroyed.push(context.source.id)
+        removeMark(new RemoveMarkContext(context, context.source))
+      }),
+    ])
+    const mark = apply(battle, base, holder)
+    expect(holder.actualStat.def).toBe(defense - 5)
+    expect(mark.attributeModifierCleanups).toHaveLength(1)
+    if (!destroyable) {
+      removeMark(new RemoveMarkContext(new TurnContext(battle), mark))
+      expect(holder.marks).toContain(mark)
+    }
+    mark.isSuppressed = suppressed
+    const messages = listen(battle)
+    advanceDeferredTurn(battle, 'switch')
+    advanceDeferredTurn(battle, 'switch')
+    expect(a.activePet).toBe(holder)
+    expect(holder.marks).not.toContain(mark)
+    expect(mark.isActive).toBe(false)
+    expect(mark.owner).toBeNull()
+    expect(mark.attributeModifierCleanups).toEqual([])
+    expect(destroyed).toEqual(suppressed ? [] : [mark.id])
+    expect(messages.filter(m => m.type === BattleMessageType.MarkDestroy).map(m => m.data.mark)).toEqual([mark.id])
+    expect(holder.actualStat.def).toBe(defense)
+    apply(battle, base, holder)
+    expect(holder.actualStat.def).toBe(defense - 5)
+  },
+)
+
+it.each([true, false])('preserves an undispellable mark on its configured owner (transfer=%s)', transferOnSwitch => {
+  const { battle, a } = fixture()
+  const holder = a.activePet
+  const base = timed('switch-keep', { destroyable: false, transferOnSwitch, keepOnSwitchOut: !transferOnSwitch })
+  const mark = apply(battle, base, holder)
+  const messages = listen(battle)
+  advanceDeferredTurn(battle, 'switch')
+  const owner = transferOnSwitch ? a.activePet : holder
+  expect(owner.marks).toContain(mark)
+  expect(mark.owner).toBe(owner)
+  expect(mark.isActive).toBe(true)
+  expect(messages.filter(m => m.type === BattleMessageType.MarkDestroy)).toEqual([])
+})
+
 it('keeps the live switch-out mark list when removing a later mark expires an earlier retained mark', () => {
   const { battle, a } = fixture()
   const holder = a.activePet
@@ -1176,26 +1237,10 @@ it.each([petSource, playerSource])(
       kind: clock.kind,
       actorId: a.id,
     })
-    if (clock.kind === 'petAction') {
-      const run = (battle: Battle) => {
-        const messages = listen(battle)
-        advanceDeferredTurn(battle, 'switch')
-        expect(messages.filter(message => message.type === BattleMessageType.Damage)).toHaveLength(1)
-        expect(battle.marks).toHaveLength(0)
-        return messages
-      }
-      const expected = run(restored)
-      await restored.cleanup()
-      const legacy = structuredClone(saved)
-      const legacyBinding = legacy.nodes.find(
-        (node: { fields: Record<string, unknown> }) => node.fields.kind === clock.kind && node.fields.actorId,
-      )
-      legacyBinding.fields.actorId = a.activePet.id
-      const migrated = restoreBattle(legacy, catalog)
-      battles.push(migrated)
-      expect(migrated.marks[0]?.actionClock).toEqual({ kind: clock.kind, actorId: a.id })
-      expect(run(migrated)).toEqual(expected)
-    }
+    const messages = listen(restored)
+    advanceDeferredTurn(restored, 'switch')
+    expect(messages.filter(message => message.type === BattleMessageType.Damage)).toHaveLength(1)
+    expect(restored.marks).toHaveLength(0)
   },
 )
 

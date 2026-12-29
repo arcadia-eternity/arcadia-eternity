@@ -25,6 +25,7 @@ export class HealPhase extends ContextPhase<HealContext> {
 }
 
 export function prepareHeal(context: HealContext, battle: Battle): number | undefined {
+  if (context.target.frozenBy) return
   const modifiers = collectEventTerms(battle, {
     event: 'heal',
     field: 'amount',

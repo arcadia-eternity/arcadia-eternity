@@ -297,6 +297,29 @@ it.each(['different-version', undefined])(
   },
 )
 
+it('keeps the author battle locale when setup unmounts across separate Pinia action proxies', async () => {
+  const store = useGameDataStore()
+  const id = 'project:strike'
+  const content = {
+    species: [],
+    skills: [{ ...data.skills[0], id }],
+    marks: [],
+    locales: { defaultLocale: 'zh-CN', bundles: { 'zh-CN': { skill: { [id]: { name: '霜击' } } } } },
+  }
+  const setup = new Proxy(store, {}).useLocalBattleContent(content)
+  const battle = new Proxy(store, {}).useLocalBattleContent(content, { pinned: true })
+  try {
+    setup()
+    await store.whenReady()
+    expect(serverText('skill', id, 'name')).toBe('霜击')
+    expect(store.getSkill(id)?.id).toBe(id)
+    expect(loadMetadata).not.toHaveBeenCalled()
+  } finally {
+    battle()
+  }
+  expect(serverText('skill', id, 'name')).toBeUndefined()
+})
+
 it('overlapping trials released out of order never resurrect disposed content', async () => {
   const store = useGameDataStore()
   await store.initialize()
@@ -541,4 +564,51 @@ it('propagates an active-loader AbortError instead of retrying the same scope fo
   const store = useGameDataStore()
   await expect(store.whenReady()).rejects.toMatchObject({ name: 'AbortError', message: 'current loader aborted' })
   expect(loadMetadata).toHaveBeenCalledOnce()
+})
+
+it('publishes the entire expedition display together and preserves the active catalog on cancellation', async () => {
+  const store = useGameDataStore()
+  const rows = {
+    species: data.species.slice(0, 65),
+    skills: data.skills.slice(0, 65),
+    marks: data.marks.slice(0, 65),
+  }
+  const options = { environmentVersion: 'expedition', pinned: true }
+  const expected = store.buildDisplayCatalog(rows, options)
+  const current = store.useLocalBattleContent({ species: [], skills: [], marks: [] }, { environmentVersion: 'base' })
+  const previous = store.species
+  const controller = new AbortController()
+  let batches = 0
+  const pending = store.useLocalBattleContentInBatches(rows, options, async () => {
+    expect(store.species).toBe(previous)
+    expect(store.environmentVersion).toBe('base')
+    if (++batches === 2) controller.abort()
+    controller.signal.throwIfAborted()
+  })
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(store.species).toBe(previous)
+  const checkpoint = vi.fn(async () => {
+    expect(store.species).toBe(previous)
+    expect(store.skills.allIds).toHaveLength(0)
+  })
+  const release = await store.useLocalBattleContentInBatches(rows, options, checkpoint)
+  expect(checkpoint.mock.calls.length).toBeGreaterThan(3)
+  expect(store.environmentVersion).toBe('expedition')
+  expect(store.species).toEqual(expected.species)
+  expect(store.skills).toEqual(expected.skills)
+  expect(store.marks).toEqual(expected.marks)
+  release()
+  expect(store.species).toBe(previous)
+  current()
+})
+
+it('does not attach an old view if the server replaces its scope during parsing', async () => {
+  const store = useGameDataStore()
+  const content = { species: data.species.slice(0, 2), skills: [], marks: [] }
+  const pending = store.useLocalBattleContentInBatches(content, { pinned: true }, async () => {})
+  store.applyServerEnvironment({ species: [], skills: [], marks: [] }, { environmentVersion: 'new-room' })
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(store.environmentVersion).toBe('new-room')
+  expect(store.species.allIds).toHaveLength(0)
+  store.reset()
 })

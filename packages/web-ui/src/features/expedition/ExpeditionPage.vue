@@ -7,13 +7,14 @@ import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
+import SupportButton from '@/features/support/SupportButton.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { prepareAppOffline } from '@/app/registerWorker'
 import { computed, provide, onMounted, onUnmounted, watch, onErrorCaptured } from 'vue'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import { expeditionSaveLimit, standardLength } from '@arcadia-eternity/expedition'
+import { expeditionSaveLimit, lastDeparture, standardLength } from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
@@ -92,7 +93,6 @@ useDiagnosticSection('expedition', () => ({
   revision: revision(content.value?.revision),
   sequence: saved.value?.sequence,
   slots: slots.value.length,
-  snapshot: !!saved.value?.battle,
   phase: phase(),
   wins: campaign.value?.run?.wins,
   sync: syncStatus.value,
@@ -160,6 +160,7 @@ async function confirmAbandon(serial: number) {
     @pointerover.capture="interact"
     @click.capture="interact"
     :data-hide-site-navigation="!error && !!(campaign || incompatible) ? '' : undefined"
+    :data-hide-app-update="!error && view !== 'home' ? '' : undefined"
     :style="{ backgroundImage: backdrop ? 'url(' + backdrop + ')' : undefined }"
   >
     <NowPlaying v-if="notice" :key="notice.id" :track="notice" :analyser="analyser" />
@@ -265,11 +266,13 @@ async function confirmAbandon(serial: number) {
             <small v-if="campaign.profile.eggs.length" aria-hidden="true">{{ campaign.profile.eggs.length }}</small>
           </button>
         </div>
+        <SupportButton expedition />
       </div>
     </div>
     <DepartureHall
       v-else-if="view === 'party'"
       :profile="campaign.profile"
+      :previous="lastDeparture(saved)"
       :content="content"
       :busy="busy"
       @back="view = 'home'"
@@ -293,6 +296,7 @@ async function confirmAbandon(serial: number) {
       :initial="encounter"
       @saved="saved = $event"
       @error="fail"
+      @reload="reload"
     >
       <template #settled
         ><Interlude :campaign="campaign" :content="content" :busy="busy" @change="change" @pause="pause"
@@ -304,7 +308,8 @@ async function confirmAbandon(serial: number) {
 
 <style scoped>
 /* Keep navigation available during initial loading and errors. */
-:global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])) {
+:global(.site-navigation:has(~ main > .voyage[data-hide-site-navigation])),
+:global(.app-update:has(~ main > .voyage[data-hide-app-update])) {
   display: none;
 }
 .launch {
@@ -369,10 +374,22 @@ async function confirmAbandon(serial: number) {
     transition: width 200ms ease-out;
   }
 }
+.voyage-home,
+.launch {
+  --camp-top: 12px;
+  --camp-side: 12px;
+}
+@supports (width: 1cqw) {
+  .voyage-home,
+  .launch {
+    --camp-top: max(12px, 3cqh);
+    --camp-side: max(12px, 3cqw);
+  }
+}
 .camp-preload {
   position: absolute;
-  top: max(12px, 3cqh);
-  left: calc(max(12px, 3cqw) + 52px);
+  top: var(--camp-top);
+  left: calc(var(--camp-side) + 52px);
   z-index: 5;
 }
 .camp-exit,
@@ -384,8 +401,8 @@ async function confirmAbandon(serial: number) {
 }
 .camp-exit {
   position: absolute;
-  top: max(12px, 3cqh);
-  left: max(12px, 3cqw);
+  top: var(--camp-top);
+  left: var(--camp-side);
   padding: 8px 12px;
   min-height: 44px;
   text-decoration: none;
@@ -394,8 +411,8 @@ async function confirmAbandon(serial: number) {
   display: flex;
   gap: 8px;
   position: absolute;
-  top: max(12px, 3cqh);
-  right: max(12px, 3cqw);
+  top: var(--camp-top);
+  right: var(--camp-side);
 }
 @container (width < 650px) {
   .camp-tools :deep(.camp-guide span) {
@@ -410,8 +427,8 @@ async function confirmAbandon(serial: number) {
 }
 .camp-links {
   position: absolute;
-  top: max(12px, 3cqh);
-  left: max(12px, 3cqw);
+  top: var(--camp-top);
+  left: var(--camp-side);
   display: flex;
   gap: 8px;
 }
@@ -424,6 +441,20 @@ async function confirmAbandon(serial: number) {
   .camp-links .camp-exit span {
     display: none;
   }
+}
+@container (width < 370px) {
+  .camp-links,
+  .camp-tools {
+    gap: 2px;
+  }
+  .camp-links .camp-exit {
+    min-width: 44px;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+}
+.camp-exit:hover {
+  background: #133555;
 }
 .camp-exit:focus-visible {
   outline: 3px solid var(--battle-gold);
@@ -535,6 +566,41 @@ async function confirmAbandon(serial: number) {
 }
 .depart-actions small {
   color: var(--battle-gold);
+}
+@supports not (container-type: size) {
+  .voyage-home {
+    gap: 20px;
+  }
+  .voyage-home h1 {
+    width: min(88%, 65vh, 560px);
+  }
+  @media (max-width: 649px) {
+    .camp-tools :deep(.camp-guide span),
+    .camp-links .camp-exit span {
+      display: none;
+    }
+    .camp-links,
+    .camp-tools {
+      gap: 2px;
+    }
+    .camp-links .camp-exit {
+      min-width: 44px;
+      padding-inline: 4px;
+      font-size: 14px;
+    }
+  }
+  @media (max-height: 529px) and (orientation: landscape) {
+    .voyage-home {
+      flex-direction: row;
+      padding-block: 64px 12px;
+    }
+    .voyage-home h1 {
+      width: 32%;
+    }
+    .camp-menu {
+      margin-block: auto;
+    }
+  }
 }
 @container (height < 530px) and (width > 640px) {
   .voyage-home:has(.camp-menu) {

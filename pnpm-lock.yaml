@@ -72,7 +72,6 @@ overrides:
   lodash: '>=4.18.0'
   lodash-es: '>=4.18.0'
   follow-redirects: '>=1.16.0'
-  brace-expansion: ^5.0.12
   flatted: '>=3.4.2'
   socket.io-parser: ^4.2.7
   defu: '>=6.1.5'
@@ -853,6 +852,9 @@ importers:
       nanoid:
         specifier: 'catalog:'
         version: 6.0.2
+      p-limit:
+        specifier: 7.3.3
+        version: 7.3.3
       pinia:
         specifier: ^4.1.0
         version: 4.1.0(@vue/devtools-api@8.2.1)(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
@@ -935,6 +937,9 @@ importers:
       '@vue/tsconfig':
         specifier: ^0.9.1
         version: 0.9.1(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2)(vue@3.5.45(typescript-native-bridge@6.0.3-bridge.23.tsgo.7.0.2))
+      browserslist-useragent-regexp:
+        specifier: ^5.0.1
+        version: 5.0.1(browserslist@4.29.5)
       cross-env:
         specifier: ^10.1.0
         version: 10.1.0
@@ -1048,47 +1053,47 @@ importers:
   packs/environment-default:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.13
-        version: 0.1.13
+        specifier: 0.1.14
+        version: 0.1.14
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.4
+        specifier: workspace:7.5.0
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.13
+        version: 0.1.13
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.12
         version: 0.1.12
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.11
-        version: 0.1.11
 
   packs/environment-random-battle:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.13
-        version: 0.1.13
+        specifier: 0.1.14
+        version: 0.1.14
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.4
+        specifier: workspace:7.5.0
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.13
+        version: 0.1.13
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.12
         version: 0.1.12
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.11
-        version: 0.1.11
 
   packs/environment-training-120:
     dependencies:
       '@arcadia-eternity/celestial-guardians-community':
-        specifier: 0.1.13
-        version: 0.1.13
+        specifier: 0.1.14
+        version: 0.1.14
       '@arcadia-eternity/data-pack-base':
-        specifier: workspace:7.4.4
+        specifier: workspace:7.5.0
         version: link:../base
       '@arcadia-eternity/golden-zodiac-community':
+        specifier: 0.1.13
+        version: 0.1.13
+      '@arcadia-eternity/seven-purgatories-community':
         specifier: 0.1.12
         version: 0.1.12
-      '@arcadia-eternity/seven-purgatories-community':
-        specifier: 0.1.11
-        version: 0.1.11
 
   packs/expedition-assets:
     dependencies:
@@ -1098,9 +1103,14 @@ importers:
       '@arcadia-eternity/const':
         specifier: workspace:*
         version: link:../../packages/const
+      '@arcadia-eternity/data-pack-base':
+        specifier: workspace:*
+        version: link:../base
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+
+  packs/training-kit: {}
 
 packages:
 
@@ -1110,16 +1120,16 @@ packages:
     peerDependencies:
       ajv: '>=8'
 
-  '@arcadia-eternity/celestial-guardians-community@0.1.13':
-    resolution: {integrity: sha512-zDPugCf5XgahsIgk9qFVcFZg7OYaVCGxyLLtruiR6yk+0FRxghTkXdYAcyQuNIwgjA/1bZwdPuFOlHWpSrz2NA==}
+  '@arcadia-eternity/celestial-guardians-community@0.1.14':
+    resolution: {integrity: sha512-EzEuooBg0X87MqQ0GTbbBW/eTR2mGu4DKq4c2WSTe6O7RdXa9S8L+4y6LPuwqEQhCHkLuQkCm2vv+Huxig75Ww==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
-  '@arcadia-eternity/golden-zodiac-community@0.1.12':
-    resolution: {integrity: sha512-VVDtsJOtRQVdM2TAMxFRSPnxUyv/M+PAV+16zRgku66CFO/guHADllWbQYXt22PBLDYTfqlbtP44ckAF9KoRbw==}
+  '@arcadia-eternity/golden-zodiac-community@0.1.13':
+    resolution: {integrity: sha512-yX5DABCUUHHsXs0GRpWaIeoSXW2u7BAhWihQPC9tvyfFF3ycQQyVYK3axeYSh0iQdS/jrU4wAoM8GUYNbm9w2g==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
-  '@arcadia-eternity/seven-purgatories-community@0.1.11':
-    resolution: {integrity: sha512-i0AoBa2AB/OFkUX/CLFS6wa/kGvfSyW3Zt0TtN+0hZbkm2+3HY3hER+VOA70xxRXSyTx9DSLcE+jQSQTacLzyw==}
+  '@arcadia-eternity/seven-purgatories-community@0.1.12':
+    resolution: {integrity: sha512-luK/MisNBZc0q9E0BzNYwaLEWdsvu5nC/qw4PHvI/c9TtOzwvNUb2QCLvZOaXUgKeutaa7LB1vTaU2NUHpBSOA==}
     engines: {arcadia: ^7.0.1, node: '>=24 <25'}
 
   '@arkntools/fmod@1.0.4':
@@ -4329,6 +4339,10 @@ packages:
     resolution: {integrity: sha512-6WxZv61e68WtkWfKkZSMJ85ErP5DKMr2O8J9cJ9AF/55fAJKq4PzPyVCmP26LGqtqyYhbLcZCAwlUiACYl0sZQ==}
     engines: {node: ^22.13.0 || >=24, npm: '>=10'}
 
+  argue-cli@3.2.1:
+    resolution: {integrity: sha512-h8QG03KSAympQnbZe0k5h/mnQCCkoKO9rVQ0L+F99+NNTV4vm18Lq70WwIKE0aLN3mM1EUf42l960bl6Dd0jOw==}
+    engines: {node: '>=22'}
+
   array-buffer-byte-length@1.0.2:
     resolution: {integrity: sha512-LHE+8BuR7RYGDKvnrmcuSq3tDcKv9OFEXQt/HpbZhY7V6h0zlUXutnAD82GiFx9rdieCMjkvtcsPqBwgUl1Iiw==}
     engines: {node: '>= 0.4'}
@@ -4412,6 +4426,9 @@ packages:
     resolution: {integrity: sha512-M762rNHfSF1EV3SLtnCJXFoQbbIIz0OyRwnCmV0KPC7qosSfCO0QLTSuJX3ayAebubhE6oYBAYPrBA5ljowaZg==}
     peerDependencies:
       '@babel/core': ^7.29.6
+
+  balanced-match@1.0.2:
+    resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
 
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
@@ -4529,8 +4546,14 @@ packages:
     resolution: {integrity: sha512-d0II/GO9uf9lfUHH2BQsjxzRJZBdsjgsBiW4BvhWk/3qoKwQFjIDVN19PfX8F2D/r9PCMTtLWjYVCFrpeYUzsw==}
     deprecated: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
 
-  brace-expansion@5.0.12:
-    resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
+  brace-expansion@1.1.22:
+    resolution: {integrity: sha512-CKLDTuSsN0+r1ThM0WkzzBI7dnPI6xEGfa/JnVYIK9JNBA1N1NyPwXVHor//NKD/y3sDxp764sZdLhFK7pH8XQ==}
+
+  brace-expansion@2.1.8:
+    resolution: {integrity: sha512-BnlDzDYQoplTsZSvPi86CNzmbcb07X8ufR8fk1zivaiEJlXJkiq1MQyDCVmlWcsWbj6aWXqHnrwwevbrm/Saig==}
+
+  brace-expansion@5.1.6:
+    resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
 
   braces@3.0.3:
@@ -4540,6 +4563,13 @@ packages:
   browserslist-to-esbuild@2.1.1:
     resolution: {integrity: sha512-KN+mty6C3e9AN8Z5dI1xeN15ExcRNeISoC3g7V0Kax/MMF9MSoYA2G7lkTTcVUFntiEjkpI0HNgqJC1NjdyNUw==}
     engines: {node: '>=18'}
+    hasBin: true
+    peerDependencies:
+      browserslist: ^4.28.7
+
+  browserslist-useragent-regexp@5.0.1:
+    resolution: {integrity: sha512-0E3xnF+MODUI6W3PqhgXDzzHTtrVZOqzvghIZwc8S5B+ZSfjyy0zgpVNuukDyEySnLZCt0ghgHlwFEfwIfLvzw==}
+    engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
       browserslist: ^4.28.7
@@ -4667,6 +4697,10 @@ packages:
   clone-response@1.0.3:
     resolution: {integrity: sha512-ROoL94jJH2dUVML2Y/5PEDNaSHgeOdSDicUyS7izcF63G6sTc/FTjLub4b8Il9S8S0beOfYt0TaA5qvFK+w0wA==}
 
+  clone@1.0.4:
+    resolution: {integrity: sha512-JQHZ2QMW6l3aH/j6xCqQThY/9OH4D/9ls34cgkUBiEeocRTU04tHfKPBsUK1PqZCUQM7GiA0IIXJSuXHI64Kbg==}
+    engines: {node: '>=0.8'}
+
   clsx@2.1.1:
     resolution: {integrity: sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA==}
     engines: {node: '>=6'}
@@ -4711,6 +4745,9 @@ packages:
   compare-version@0.1.2:
     resolution: {integrity: sha512-pJDh5/4wrEnXX/VWRZvruAGHkzKdr46z11OlTPN+VrATlWWhSKewNCJ1futCO5C7eJB3nPMFZA1LeYtcFboZ2A==}
     engines: {node: '>=0.10.0'}
+
+  concat-map@0.0.1:
+    resolution: {integrity: sha512-/Srv4dswyQNBfohGpz9o6Yb3Gz3SrUDqBH5rTuhGR7ahtlbYKnVxw2bCFMRljaA7EXHaXZ8wsHdodFvbkhKmqg==}
 
   confbox@0.1.8:
     resolution: {integrity: sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w==}
@@ -4835,6 +4872,9 @@ packages:
     resolution: {integrity: sha512-m1pAzaJgZ/gssEqlOhJkPJp8Xly7QyW6xcrkUa2KKcDeDSEMP7X8xipU3snUcfisTQx0w1AGae+9UtJSfVnXGw==}
     engines: {node: '>=18'}
 
+  defaults@1.0.4:
+    resolution: {integrity: sha512-eFuaLoy/Rxalv2kr+lqMlUnrDWV+3j4pljOIJgLIhI058IQfWJ7vXhyEIHu+HtC738klGALYxOKDO0bQP3tg8A==}
+
   defer-to-connect@2.0.1:
     resolution: {integrity: sha512-4tvttepXG1VaYGrRibk5EwJd1t4udunSOVMdLSAL6mId1ix438oPwPZMALY41FCijukO1L0twNcGsdzS7dHgDg==}
     engines: {node: '>=10'}
@@ -4907,6 +4947,9 @@ packages:
 
   earcut@3.2.4:
     resolution: {integrity: sha512-FHc6yNpnTORB0tM5kmZ03iD2mDuNakDE2lvf4Hw1XkfxtEHIGVi01B/GqUSwx+NcC1WGjidAfpTXzeALtPtfpg==}
+
+  easy-table@1.2.0:
+    resolution: {integrity: sha512-OFzVOv03YpvtcWGe5AayU5G2hgybsg3iqA6drU8UaoZyB9jLGMTrz9+asnLp/E+6qPh88yEI1gvyZFZ41dmgww==}
 
   editorconfig@3.0.2:
     resolution: {integrity: sha512-T0ix8GhtxyKVfUFEcvdNDt3YGqlwkFHbD4/5bgFUDgFmxhI/cSRAeJ87/Sz//Cq8Eam6JX/e23RkoFO71P7aAA==}
@@ -6661,6 +6704,10 @@ packages:
     resolution: {integrity: sha512-TYOanM3wGwNGsZN2cVTYPArw454xnXj5qmWF1bEoAc4+cU/ol7GVh7odevjp1FNHduHc3KZMcFduxU5Xc6uJRQ==}
     engines: {node: '>=10'}
 
+  p-limit@7.3.3:
+    resolution: {integrity: sha512-SKgVvDU5TNIxQ4r30U75BNLC6a+6GOEjngrk/ysM5+Zu3oJuk1SC5ApzIzY/7PjCEjoVPMWJ0zho/4QUiEB7TQ==}
+    engines: {node: '>=20'}
+
   p-locate@5.0.0:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
@@ -7067,6 +7114,10 @@ packages:
 
   regenerator-runtime@0.14.1:
     resolution: {integrity: sha512-dYnhHh0nJoMfnkZs6GmmhFknAGRrLznOu5nc9ML+EJxGvrx6H7teuevqVqCuPcPK//3eDrrjQhehXVx9cnkGdw==}
+
+  regexp-tree@0.1.27:
+    resolution: {integrity: sha512-iETxpjK6YoRWJG5o6hXLwvjYAoW+FEZn9os0PD/b6AP6xQwsa/Y7lCVgIixBbUPMfhu+i2LtdeAqVTgGlQarfA==}
+    hasBin: true
 
   regexp.prototype.flags@1.5.4:
     resolution: {integrity: sha512-dYqgNSZbDwkaJ2ceRd9ojCGjBq+mOm9LmtXnAnEGyHhN/5R7iDW2TRw3h+o/jCFxus3P2LfWIIiwowAjANm7IA==}
@@ -7732,6 +7783,10 @@ packages:
     resolution: {integrity: sha512-t+3Ktbq0Ies2vaSezfOaWiolH4OigQIO1dk+1xDpOydB1COVPocVYOrEV5rqZ0kFY9XYG1v9LutCyMgYBpABcw==}
     hasBin: true
 
+  ua-regexes-lite@1.3.3:
+    resolution: {integrity: sha512-ggzlmpdokYXnVSfeRQYmFdKmnpI8BXLhCVBWz7fq992p5/xsZpzLq1N/09rP4UJ/BeRJc0Lj+VxZ2gZRD4x+Ww==}
+    engines: {node: '>=14'}
+
   ufo@1.6.4:
     resolution: {integrity: sha512-JFNbkD1Svwe0KvGi8GOeLcP4kAWQ609twvCdcHxq1oSL8svv39ZuSvajcD8B+5D0eL4+s1Is2D/O6KN3qcTeRA==}
 
@@ -8125,6 +8180,9 @@ packages:
   wasm-webp@0.1.0:
     resolution: {integrity: sha512-Z1Sop+mLKogzDK3vJzSPfSxRF1yj/zbmn+XJuU9+7fvarxcuGhGkeLBqJr5H8LdgWuAwEKuZelCzx7ujztfhVQ==}
 
+  wcwidth@1.0.1:
+    resolution: {integrity: sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg==}
+
   webcrypto-core@1.9.2:
     resolution: {integrity: sha512-gsXecm82UQNlTBURJGuqOWy1Ww08S3kZUcr3aOJS02Pk0xLtkfeUAVC0u0xhgdonFme80edSJUIJyuvL/7250Q==}
 
@@ -8333,6 +8391,10 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
+  yocto-queue@1.2.2:
+    resolution: {integrity: sha512-4LCcse/U2MHZ63HAJVE+v71o7yOdIe4cZ70Wpf8D/IyjDKYQLV5GD46B+hSTjJsvV5PztjvHoU580EftxjDZFQ==}
+    engines: {node: '>=12.20'}
+
   zod-to-json-schema@3.25.2:
     resolution: {integrity: sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA==}
     peerDependencies:
@@ -8358,15 +8420,15 @@ snapshots:
       jsonpointer: 5.0.1
       leven: 3.1.0
 
-  '@arcadia-eternity/celestial-guardians-community@0.1.13':
+  '@arcadia-eternity/celestial-guardians-community@0.1.14':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 
-  '@arcadia-eternity/golden-zodiac-community@0.1.12':
+  '@arcadia-eternity/golden-zodiac-community@0.1.13':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 
-  '@arcadia-eternity/seven-purgatories-community@0.1.11':
+  '@arcadia-eternity/seven-purgatories-community@0.1.12':
     dependencies:
       '@arcadia-eternity/data-pack-base': link:packs/base
 
@@ -11759,6 +11821,8 @@ snapshots:
 
   argsclopts@1.1.1: {}
 
+  argue-cli@3.2.1: {}
+
   array-buffer-byte-length@1.0.2:
     dependencies:
       call-bound: 1.0.4
@@ -11862,6 +11926,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  balanced-match@1.0.2: {}
+
   balanced-match@4.0.4: {}
 
   base64-js@1.5.1: {}
@@ -11946,7 +12012,16 @@ snapshots:
   boolean@3.2.0:
     optional: true
 
-  brace-expansion@5.0.12:
+  brace-expansion@1.1.22:
+    dependencies:
+      balanced-match: 1.0.2
+      concat-map: 0.0.1
+
+  brace-expansion@2.1.8:
+    dependencies:
+      balanced-match: 1.0.2
+
+  brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
 
@@ -11958,6 +12033,15 @@ snapshots:
     dependencies:
       browserslist: 4.29.5
       meow: 13.2.0
+
+  browserslist-useragent-regexp@5.0.1(browserslist@4.29.5):
+    dependencies:
+      argue-cli: 3.2.1
+      browserslist: 4.29.5
+      easy-table: 1.2.0
+      picocolors: 1.1.1
+      regexp-tree: 0.1.27
+      ua-regexes-lite: 1.3.3
 
   browserslist@4.29.5:
     dependencies:
@@ -12121,6 +12205,9 @@ snapshots:
     dependencies:
       mimic-response: 1.0.1
 
+  clone@1.0.4:
+    optional: true
+
   clsx@2.1.1: {}
 
   color-convert@2.0.1:
@@ -12149,6 +12236,8 @@ snapshots:
   common-tags@1.8.2: {}
 
   compare-version@0.1.2: {}
+
+  concat-map@0.0.1: {}
 
   confbox@0.1.8: {}
 
@@ -12256,6 +12345,11 @@ snapshots:
       bundle-name: 4.1.1
       default-browser-id: 5.0.1
 
+  defaults@1.0.4:
+    dependencies:
+      clone: 1.0.4
+    optional: true
+
   defer-to-connect@2.0.1: {}
 
   define-data-property@1.1.4:
@@ -12325,6 +12419,12 @@ snapshots:
       readable-stream: 2.3.8
 
   earcut@3.2.4: {}
+
+  easy-table@1.2.0:
+    dependencies:
+      ansi-regex: 5.0.1
+    optionalDependencies:
+      wcwidth: 1.0.1
 
   editorconfig@3.0.2:
     dependencies:
@@ -13958,24 +14058,24 @@ snapshots:
 
   minimatch@10.2.6:
     dependencies:
-      brace-expansion: 5.0.12
+      brace-expansion: 5.1.6
 
   minimatch@11.0.22:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.10
-      brace-expansion: 5.0.12
+      brace-expansion: 5.1.6
 
   minimatch@3.1.5:
     dependencies:
-      brace-expansion: 5.0.12
+      brace-expansion: 1.1.22
 
   minimatch@5.1.9:
     dependencies:
-      brace-expansion: 5.0.12
+      brace-expansion: 2.1.8
 
   minimatch@9.0.9:
     dependencies:
-      brace-expansion: 5.0.12
+      brace-expansion: 2.1.8
 
   minimist@1.2.8: {}
 
@@ -14302,6 +14402,10 @@ snapshots:
   p-limit@3.1.0:
     dependencies:
       yocto-queue: 0.1.0
+
+  p-limit@7.3.3:
+    dependencies:
+      yocto-queue: 1.2.2
 
   p-locate@5.0.0:
     dependencies:
@@ -14688,6 +14792,8 @@ snapshots:
   regenerate@1.5.0: {}
 
   regenerator-runtime@0.14.1: {}
+
+  regexp-tree@0.1.27: {}
 
   regexp.prototype.flags@1.5.4:
     dependencies:
@@ -15541,6 +15647,8 @@ snapshots:
       is-standalone-pwa: 0.1.1
       ua-is-frozen: 0.1.2
 
+  ua-regexes-lite@1.3.3: {}
+
   ufo@1.6.4: {}
 
   uint8array-extras@1.6.0: {}
@@ -15928,6 +16036,11 @@ snapshots:
 
   wasm-webp@0.1.0: {}
 
+  wcwidth@1.0.1:
+    dependencies:
+      defaults: 1.0.4
+    optional: true
+
   webcrypto-core@1.9.2:
     dependencies:
       '@peculiar/asn1-schema': 2.11.1
@@ -16194,6 +16307,8 @@ snapshots:
       pend: 1.2.0
 
   yocto-queue@0.1.0: {}
+
+  yocto-queue@1.2.2: {}
 
   zod-to-json-schema@3.25.2(zod@4.6.7):
     dependencies:

@@ -1,6 +1,7 @@
 type Side = 'left' | 'right'
 export interface SpriteAnimationEvent {
   side: Side
+  petId?: string
   state: string
 }
 type Event = 'attack-hit' | 'animation-complete' | 'animation-start'
@@ -10,7 +11,7 @@ interface SpriteEvents {
 }
 
 /** Register before starting the sprite, so even synchronous hit events are retained. */
-export function waitForSkillAnimation(events: SpriteEvents, side: Side, state: string) {
+export function waitForSkillAnimation(events: SpriteEvents, side: Side, state: string, petId?: string) {
   let resolveHit!: () => void
   let resolveComplete!: () => void
   const hit = new Promise<void>(resolve => {
@@ -19,7 +20,8 @@ export function waitForSkillAnimation(events: SpriteEvents, side: Side, state: s
   const complete = new Promise<void>(resolve => {
     resolveComplete = resolve
   })
-  const matches = (event: SpriteAnimationEvent) => event.side === side && event.state === state
+  const sameSprite = (event: SpriteAnimationEvent) => event.side === side && event.petId === petId
+  const matches = (event: SpriteAnimationEvent) => sameSprite(event) && event.state === state
   const onHit = (event: SpriteAnimationEvent) => {
     if (matches(event)) resolveHit()
   }
@@ -36,7 +38,7 @@ export function waitForSkillAnimation(events: SpriteEvents, side: Side, state: s
   // A reaction such as self-inflicted damage replaces the cast, so the awaited
   // state can never report its own completion.
   const onStart = (event: SpriteAnimationEvent) => {
-    if (event.side === side && event.state !== state) cancel()
+    if (sameSprite(event) && event.state !== state) cancel()
   }
   events.on('attack-hit', onHit)
   events.on('animation-complete', onComplete)

@@ -69,7 +69,7 @@ const mockedSocketIo = vi.hoisted(() => {
 
     timeout() {
       return {
-        emitWithAck: (event: string) => new Promise(resolve => this.emit(event, resolve)),
+        emitWithAck: (event: string, ...args: unknown[]) => new Promise(resolve => this.emit(event, ...args, resolve)),
       }
     }
 
@@ -203,6 +203,23 @@ describe('BattleClient reconnect regressions', () => {
     vi.unstubAllGlobals()
   })
 
+  it('sends the cache hint only on request and accepts full snapshots from older room servers', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const received: unknown[] = []
+    const full = { id: 'room-1', environment: { id: 'env', resourceRevision: 'r' } }
+    socket.setResponder('getPrivateRoomInfo', (request, ack) => {
+      received.push(request)
+      // A legacy server reads only roomCode, even when sent a cache hint.
+      if (request.roomCode === 'ABC123') ack({ status: 'SUCCESS', data: full })
+      else ack({ status: 'ERROR', code: 'ROOM_NOT_FOUND' })
+    })
+    const knownEnvironment = { roomId: 'room-1', environmentId: 'env', resourceRevision: 'r' }
+    await expect(client.getPrivateRoomInfo('ABC123')).resolves.toEqual(full)
+    await expect(client.getPrivateRoomInfo('ABC123', knownEnvironment)).resolves.toEqual(full)
+    expect(received).toEqual([{ roomCode: 'ABC123' }, { roomCode: 'ABC123', knownEnvironment }])
+    await expect(client.getPrivateRoomInfo('OTHER', knownEnvironment)).rejects.toThrow('ROOM_NOT_FOUND')
+  })
+
   it('filters the original stream without recording and supports once, off and unsubscribe', async () => {
     const { client, socket } = await createConnectedBattleClient()
     const raw = vi.fn()
@@ -327,6 +344,42 @@ describe('BattleClient reconnect regressions', () => {
     expect(client.currentState.matchmaking).toBe('idle')
     expect(client.currentState.roomId).toBeUndefined()
     expect(battleTerminated).toHaveBeenCalledWith({ reason: 'room-closed' })
+  })
+
+  it('orders timer refreshes and pushes on the host clock without replacing a newer push', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const config: TimerConfig = {
+      enabled: true,
+      turnTimeLimit: 15,
+      totalTimeLimit: 150,
+      animationPauseEnabled: true,
+      maxAnimationDuration: 20000,
+    }
+    const state: PlayerTimerState = {
+      playerId: 'seat' as playerId,
+      state: TimerState.Running,
+      remainingTurnTime: 15,
+      remainingTotalTime: 150,
+      lastUpdateTime: 1000,
+    }
+    const onSnapshot = vi.fn()
+    client.onTimerEvent('timerSnapshot', onSnapshot)
+    socket.setResponder('getAllPlayerTimerStates', ack => ack({ status: 'SUCCESS', data: [state] }))
+    socket.setResponder('getTimerConfig', ack => ack({ status: 'SUCCESS', data: config }))
+    await client.refreshTimerSnapshotsFromServer()
+    expect(client.getPlayerTimerSnapshot(state.playerId)).toMatchObject({ timestamp: 1000, hasActiveAnimations: false })
+    const refresh = client.refreshTimerSnapshotsFromServer()
+    const push = { ...state, timestamp: 2000, config, hasActiveAnimations: true, remainingTurnTime: 14 }
+    socket.trigger('timerSnapshot', { snapshots: [push] })
+    await refresh
+    socket.trigger('timerSnapshot', { snapshots: [{ ...push, timestamp: 1500, remainingTurnTime: 14.5 }] })
+    expect(client.getPlayerTimerSnapshot(state.playerId)).toEqual(push)
+    expect(onSnapshot).toHaveBeenCalledTimes(2)
+    socket.setResponder('getAllPlayerTimerStates', ack =>
+      ack({ status: 'SUCCESS', data: [{ ...state, lastUpdateTime: 3000, hasActiveAnimations: true }] }),
+    )
+    await client.refreshTimerSnapshotsFromServer()
+    expect(client.getPlayerTimerSnapshot(state.playerId)).toMatchObject({ timestamp: 3000, hasActiveAnimations: true })
   })
 
   it('refreshes timer snapshots from server and emits timerSnapshot event', async () => {
@@ -550,6 +603,51 @@ describe('BattleClient command ordering', () => {
       expectedWindow: '4/switch/8',
       requestId: expect.any(String),
     })
+  })
+
+  it('ignores an acknowledged state if the connection changed before its promise settled', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    socket.setResponder('getState', ack => ack({ status: 'SUCCESS', data: { status: 'Ended', currentTurn: 1 } }))
+    const old = client.getBattleState()
+    socket.disconnect().connect()
+    socket.trigger('battleReconnect', { roomId: 'room-1', fullBattleState: { currentTurn: 4 } })
+    await expect(old).rejects.toThrow('Stale battle request')
+    expect(client.currentState).toMatchObject({ roomId: 'room-1', battle: 'active' })
+    const submit = vi.fn((_request, ack) => ack({ status: 'SUCCESS' }))
+    socket.setResponder('submitPlayerSelection', submit)
+    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ expectedTurn: 4 }), expect.any(Function))
+  })
+
+  it('only requests a seat check for missing rooms on the active battle', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const verify = vi.fn()
+    client.on('battleRoomMissing', verify)
+    const missing = { status: 'ERROR', code: 'ROOM_NOT_FOUND' }
+    socket.setResponder('joinPrivateRoom', (_request, ack) => ack(missing))
+    await expect(client.joinPrivateRoom({ roomCode: 'UNKNWN' })).rejects.toThrow('ROOM_NOT_FOUND')
+    socket.setResponder('getState', ack => ack(missing))
+    const old = client.getBattleState()
+    client.adoptPrivateRoomBattle('new-battle')
+    await expect(old).rejects.toThrow('Stale battle request')
+    expect(verify).not.toHaveBeenCalled()
+    await expect(client.getBattleState()).rejects.toThrow('ROOM_NOT_FOUND')
+    expect(verify).toHaveBeenCalledExactlyOnceWith({ roomId: 'new-battle' })
+    expect(client.currentState.battle).toBe('active')
+  })
+
+  it('preserves the current turn and history when the same room is announced again', async () => {
+    const { client, socket } = await createConnectedBattleClient()
+    const history = client.history
+    socket.trigger('battleEvent', { battleId: 'id', type: 'TURN_START', data: { turn: 4 }, sequenceId: 1 })
+    socket.trigger('battleReconnect', { roomId: 'room-1', fullBattleState: { currentTurn: 3, sequenceId: 0 } })
+    socket.trigger('matchSuccess', { status: 'SUCCESS', data: { roomId: 'room-1' } })
+    socket.trigger('roomClosed', { roomId: 'previous' })
+    expect(history.get(1)?.type).toBe(BattleMessageType.TurnStart)
+    const submit = vi.fn((_request, ack) => ack({ status: 'SUCCESS' }))
+    socket.setResponder('submitPlayerSelection', submit)
+    await client.sendplayerSelection({ player: 'seat-a', type: 'do-nothing' })
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ expectedTurn: 4 }), expect.any(Function))
   })
 
   it('tracks turn deltas and full reconnect state before sending a new command', async () => {

@@ -39,6 +39,7 @@ export class TimerManager {
   private emitter: Emitter<TimerManagerEvents> = mitt<TimerManagerEvents>()
   private restoredPending = false
   private restoredResetAt?: number
+  private settlingDeadlines?: Set<playerId>
 
   // 追踪玩家选择状态
   private playerSelectionStatus: Map<playerId, boolean> = new Map()
@@ -168,23 +169,29 @@ export class TimerManager {
     this.currentPhase = saved.phase
     this.isActive = saved.active
     this.playerSelectionStatus = new Map(saved.selections.map(([id, selected]) => [id as playerId, selected]))
-    this.animationTracker.restoreRuntimeState(saved.animations ?? [])
-    const deadline = saved.animations?.length
+    this.animationTracker.restoreRuntimeState(saved.animations)
+    const deadline = saved.animations.length
       ? Math.max(...saved.animations.map(animation => animation.startTime + animation.expectedDuration + 1000))
       : undefined
-    this.pendingTurnReset = saved.pendingTurnReset
-      ? { playerIds: saved.pendingTurnReset.map(id => id as playerId) }
-      : null
-    this.restoredResetAt = saved.pendingTurnReset ? deadline : undefined
+    this.pendingTurnReset =
+      saved.pendingTurnReset && this.config.animationPauseEnabled
+        ? { playerIds: saved.pendingTurnReset.map(id => id as playerId) }
+        : null
+    this.restoredResetAt = this.pendingTurnReset ? deadline : undefined
     for (const state of saved.players) {
-      const timer = new BattleTimer(state.playerId as playerId, state.config)
+      const timer = new BattleTimer(state.playerId as playerId, state.config, () => this.settleDeadlines())
       timer.setHasActiveAnimationsCallback(
         () => this.config.animationPauseEnabled && this.animationTracker.hasActiveAnimations(),
       )
       timer.on('timerEvent', event => this.handleTimerEvent(event))
       timer.restoreRuntimeState(state, {
         animationPauseUntil: this.config.animationPauseEnabled ? deadline : undefined,
-        resetTurnAt: saved.pendingTurnResetApplied ? undefined : this.restoredResetAt,
+        // Older snapshots could defer a reset even with animation pausing
+        // disabled. Start those seats at capture, without charging earlier time.
+        resetTurnAt:
+          !saved.pendingTurnResetApplied && saved.pendingTurnReset?.includes(state.playerId)
+            ? (this.restoredResetAt ?? saved.capturedAt)
+            : undefined,
         selected: this.playerSelectionStatus.get(state.playerId as playerId) ?? false,
       })
       this.playerTimers.set(state.playerId as playerId, timer)
@@ -209,6 +216,7 @@ export class TimerManager {
           completedReset.playerIds.map(id => [id, this.playerTimers.get(id)!.getState().remainingTotalTime]),
         ),
       })
+    this.settleDeadlines()
     for (const timer of this.playerTimers.values()) timer.activateRestoredState()
     if (emitSnapshot) this.emitSnapshotEvent()
   }
@@ -225,7 +233,7 @@ export class TimerManager {
 
     // 为每个玩家创建计时器
     playerIds.forEach(playerId => {
-      const timer = new BattleTimer(playerId, this.config)
+      const timer = new BattleTimer(playerId, this.config, () => this.settleDeadlines())
       this.playerTimers.set(playerId, timer)
 
       // 设置检查活跃动画的回调
@@ -265,6 +273,42 @@ export class TimerManager {
     this.activateRestoredState(false)
   }
 
+  /**
+   * Charge every undecided seat to the same instant before accepting input.
+   * Expiry callbacks submit defaults synchronously, including both doubles
+   * slots. They may finish their own seat but cannot claim another overdue one.
+   */
+  public settleDeadlines(now = Date.now(), submitting?: playerId, opening = false): boolean {
+    if (!this.isActive || this.currentPhase === 'execution') return true
+    if (this.settlingDeadlines) return !submitting || !this.settlingDeadlines.has(submitting)
+
+    const expired = new Map<playerId, TimeoutType>()
+    // Preserve roster order for simultaneous expiry, including after a restore.
+    for (const { id } of [this.battle.playerA, this.battle.playerB]) {
+      if (this.playerSelectionStatus.get(id) !== false) continue
+      const timer = this.playerTimers.get(id)!
+      timer.getState(now)
+      const { type } = timer.isTimeout()
+      if (type && (!opening || type === TimeoutType.Total)) expired.set(id, type)
+    }
+    if (!expired.size) return true
+    // Restored hosts must attach their listeners and preparation callbacks
+    // before timeouts can fire. Reject late input until activation does so.
+    if (this.restoredPending)
+      return !!submitting && !expired.has(submitting) && ![...expired.values()].includes(TimeoutType.Total)
+    this.settlingDeadlines = new Set(expired.keys())
+    try {
+      for (const [id, type] of expired) {
+        this.settlingDeadlines.delete(id)
+        if (!this.isActive) return false
+        this.playerTimers.get(id)!.forceTimeout(type)
+      }
+      return this.isActive && (!submitting || !expired.has(submitting))
+    } finally {
+      this.settlingDeadlines = undefined
+    }
+  }
+
   private startDecisionPhase(
     playerIds: playerId[],
     phase: 'selection' | 'switch' | 'team-selection',
@@ -283,14 +327,13 @@ export class TimerManager {
       this.playerSelectionStatus.set(playerId, false)
     })
 
-    // 检查是否有活跃的动画
-    if (this.animationTracker.hasActiveAnimations()) {
+    const now = Date.now()
+    if (!this.settleDeadlines(now, undefined, true)) return
+    if (this.config.animationPauseEnabled && this.animationTracker.hasActiveAnimations()) {
       this.logger.debug('Timer startNewTurn: active animations detected, deferring timer reset')
-      // 如果有活跃动画，先暂停所有计时器，等动画结束后再重置
-      this.pauseTimers(playerIds, 'system')
-
       // 记录需要重置的玩家ID，等动画结束后处理
       this.pendingTurnReset = { playerIds }
+      this.pauseTimers(playerIds, 'system', now)
 
       // 发送计时器开始事件（使用当前状态）
       const remainingTotalTime: { [key: string]: number } = {}
@@ -317,7 +360,7 @@ export class TimerManager {
       const timer = this.playerTimers.get(playerId)
       if (timer) {
         this.logger.debug(`Timer startNewTurn: resetting and starting timer for player ${playerId}`)
-        timer.resetTurn(timeLimit) // 重置并启动
+        timer.resetTurn(timeLimit, now)
         const state = timer.getState()
         remainingTotalTime[playerId] = state.remainingTotalTime
       }
@@ -349,7 +392,7 @@ export class TimerManager {
   /**
    * 暂停计时器（动画播放期间）
    */
-  public pauseTimers(playerIds: playerId[], reason: 'animation' | 'system' = 'animation'): void {
+  public pauseTimers(playerIds: playerId[], reason: 'animation' | 'system' = 'animation', now = Date.now()): void {
     this.logger.debug(
       `Timer pauseTimers: enabled=${this.config.enabled}, animationPauseEnabled=${this.config.animationPauseEnabled}, reason=${reason}, players=${playerIds.join(', ')}`,
     )
@@ -359,15 +402,7 @@ export class TimerManager {
       return
     }
 
-    playerIds.forEach(playerId => {
-      const timer = this.playerTimers.get(playerId)
-      if (timer) {
-        const stateBefore = timer.getState().state
-        timer.pause(reason)
-        const stateAfter = timer.getState().state
-        this.logger.debug(`Timer pauseTimers: player ${playerId} state changed from ${stateBefore} to ${stateAfter}`)
-      }
-    })
+    for (const id of playerIds) this.playerTimers.get(id)?.pause(reason, now)
 
     // 发送暂停事件
     this.battle.emitter.emit('timerPause', {
@@ -424,13 +459,17 @@ export class TimerManager {
    * 处理玩家选择状态变化
    * 当一方选择完毕且等待对方选择时，暂停己方的timer
    */
-  public handlePlayerSelectionChange(playerId: playerId, hasSelection: boolean): void {
+  public handlePlayerSelectionChange(playerId: playerId, hasSelection: boolean, now = Date.now()): void {
     if (!this.config.enabled || !['selection', 'switch', 'team-selection'].includes(this.currentPhase ?? '')) return
 
     this.logger.debug(`Timer handlePlayerSelectionChange: player ${playerId} selection status: ${hasSelection}`)
 
     // 更新选择状态
     this.playerSelectionStatus.set(playerId, hasSelection)
+    if (this.pendingTurnReset && (this.restoredResetAt === undefined || now < this.restoredResetAt)) {
+      this.playerTimers.get(playerId)?.setDeferredSelection(hasSelection)
+      return
+    }
 
     // 获取所有玩家的选择状态
     const allPlayerIds = Array.from(this.playerSelectionStatus.keys())
@@ -449,14 +488,14 @@ export class TimerManager {
 
       playersWithSelection.forEach(id => {
         const timer = this.playerTimers.get(id)
-        if (timer && timer.getState().state === 'running') {
+        if (timer && timer.getState(now).state === 'running') {
           playersToPause.push(id)
         }
       })
 
       playersWithoutSelection.forEach(id => {
         const timer = this.playerTimers.get(id)
-        if (timer && timer.getState().state === 'paused') {
+        if (timer && timer.getState(now).state === 'paused') {
           playersToResume.push(id)
         }
       })
@@ -465,7 +504,7 @@ export class TimerManager {
         this.logger.debug(
           `Timer handlePlayerSelectionChange: pausing timers for players who have made selections: [${playersToPause.join(', ')}]`,
         )
-        this.pauseTimers(playersToPause, 'system')
+        this.pauseTimers(playersToPause, 'system', now)
       }
 
       if (playersToResume.length > 0) {
@@ -477,7 +516,7 @@ export class TimerManager {
     } else if (playersWithSelection.length === allPlayerIds.length) {
       // 所有玩家都已选择，暂停所有timer
       this.logger.debug('Timer handlePlayerSelectionChange: all players have made selections, pausing all timers')
-      this.pauseTimers(allPlayerIds, 'system')
+      this.pauseTimers(allPlayerIds, 'system', now)
     } else if (playersWithSelection.length === 0 && playersWithoutSelection.length === allPlayerIds.length) {
       // 所有玩家都没有选择，恢复所有被系统暂停的timer
       this.logger.debug(
@@ -492,10 +531,12 @@ export class TimerManager {
           // 只恢复被系统暂停的计时器，不恢复被动画暂停的计时器
           if (state === 'paused') {
             // 检查是否有活跃动画正在影响这个玩家的计时器
-            const hasActiveAnimationForPlayer = this.animationTracker.getActiveAnimations().some(animation => {
-              const animationOwner = this.animationTracker.getAnimationOwner(animation.id)
-              return animationOwner === id
-            })
+            const hasActiveAnimationForPlayer =
+              this.config.animationPauseEnabled &&
+              this.animationTracker.getActiveAnimations().some(animation => {
+                const animationOwner = this.animationTracker.getAnimationOwner(animation.id)
+                return animationOwner === id
+              })
 
             if (!hasActiveAnimationForPlayer) {
               playersToResume.push(id)
@@ -530,6 +571,8 @@ export class TimerManager {
       return 'disabled'
     }
 
+    // Charge time through animation start before the clock starts ignoring it.
+    if (this.config.animationPauseEnabled && !this.settleDeadlines()) return 'disabled'
     const animationId = this.animationTracker.startAnimation(source, expectedDuration, undefined, ownerId)
 
     this.logger.debug(
@@ -543,6 +586,7 @@ export class TimerManager {
       source: source as Events['animationStart']['source'],
     })
 
+    if (this.isActive && this.config.animationPauseEnabled) this.emitSnapshotEvent()
     return animationId
   }
 
@@ -575,12 +619,13 @@ export class TimerManager {
       // 重置并启动计时器到新回合状态
       const remainingTotalTime: { [key: string]: number } = {}
 
+      const now = Date.now()
       pending.playerIds.forEach(playerId => {
         const timer = this.playerTimers.get(playerId)
         if (timer) {
           this.logger.debug(`Timer endAnimation: resetting timer for player ${playerId}`)
-          timer.resetTurn()
-          if (this.playerSelectionStatus.get(playerId)) timer.pause('system')
+          timer.resetTurn(this.config.turnTimeLimit, now)
+          if (this.playerSelectionStatus.get(playerId)) timer.pause('system', now)
           const state = timer.getState()
           remainingTotalTime[playerId] = state.remainingTotalTime
         }
@@ -599,6 +644,8 @@ export class TimerManager {
       animationId,
       actualDuration: actualDuration || 0,
     })
+    if (this.isActive && this.config.animationPauseEnabled && !this.animationTracker.hasActiveAnimations())
+      this.emitSnapshotEvent()
   }
 
   /**

@@ -3,8 +3,9 @@ import type { Journey, Member } from '../run/state'
 import type { ExpeditionContent } from '../content'
 import type { Reward } from '../rewards/catalog'
 import { ordinaryMoves } from '../world/roster'
-import { growthReport } from '../run/report'
+import { updateGrowthReport } from '../run/report'
 import { selectLoadout } from '../world/slots'
+import { unlockYiteBrawl } from './yiteBrawlTrial'
 
 // ItemConfig 200301–305, 200308–312, 200331–333, 200352, 200360,
 // 200368, 206541, 206547, 206556. Only explicit family branches are eligible.
@@ -49,12 +50,7 @@ const regions = new Map<string, readonly string[]>([
   ['pet_falali', ['wind']],
 ])
 
-interface Chip {
-  stone: string
-  from: string[]
-  to: string
-  level: number
-}
+type Chip = NonNullable<Reward['chip']>
 
 // EvolvFlag 13, 17, 18, 19, 26, 27 from PetConfig. The second step of
 // 英菲 is a natural evolution, never a consumable reward.
@@ -118,39 +114,20 @@ function change(
     blessing: undefined,
     emblem: m.emblem && form.emblem.includes(m.emblem) ? m.emblem : undefined,
   }
-  const report = c.run.report
   const family = content?.forSpecies(chip.to)
   const inherited =
     content && family && content.branchForms(family.id)?.includes(chip.to)
       ? c.profile.collection[family.id].hidden.filter(id => content.canInherit(chip.to, id))
       : []
-  const nextReport =
-    c.run.slotRules && content
-      ? {
-          ...report,
-          income: report?.income ?? 0,
-          tickets: report?.tickets ?? {},
-          hatched: report?.hatched ?? [],
-          growth: [
-            ...(report?.growth.filter(row => row.member !== key) ?? []),
-            growthReport(
-              content,
-              m,
-              evolved,
-              report?.growth.find(row => row.member === key),
-              inherited,
-            ),
-          ],
-        }
-      : report
-  return {
+  const next = {
     ...c,
     run: {
       ...c.run,
       team: c.run.team.map(p => (p.id === key ? evolved : p)),
-      ...(nextReport && { report: nextReport }),
+      ...(content && { report: updateGrowthReport(content, c.run, m, evolved, inherited) }),
     },
   }
+  return content && chip.to === 'pet_zhanyite' ? unlockYiteBrawl(content, next) : next
 }
 
 export type ChipLevels = ReadonlyMap<string, { from: string; level: number }>
@@ -179,6 +156,7 @@ function chipDefinitions(index: ContentIndex, levels: ChipLevels): Chip[] {
 
 export function chipRewards(index: ContentIndex, nameOf: (species: string) => string, levels: ChipLevels): Reward[] {
   return chipDefinitions(index, levels).map(chip => ({
+    chip,
     id: 'chip.' + chip.to,
     category: 'chip',
     favored: run => run.wins <= 56 && !!regions.get(chip.to)?.includes(run.path?.at(-1) ?? ''),

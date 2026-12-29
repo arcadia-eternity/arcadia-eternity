@@ -44,10 +44,16 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const requester = () => vi.fn<typeof fetch>()
 
 describe('server session identity boundaries', () => {
+  it('requests a client update only for a newer server protocol, before sending a profile', async () => {
+    const request = requester().mockResolvedValueOnce(json({ ...info, protocolVersion: PROTOCOL_VERSION + 1 }))
+    const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
+    await expect(client.ensure(profile)).rejects.toThrow('请更新客户端')
+    expect(request).toHaveBeenCalledTimes(1)
+  })
   it('rejects a server with the previous protocol before opening a session', async () => {
     const request = requester().mockResolvedValueOnce(json({ ...info, protocolVersion: PROTOCOL_VERSION - 1 }))
     const client = new ServerSessionClient('https://game.example/api/v1', storage(), request)
-    await expect(client.ensure(profile)).rejects.toThrow('服务器协议版本不兼容')
+    await expect(client.ensure(profile)).rejects.toThrow('服务器协议版本不兼容，请等待服务器更新')
     expect(request).toHaveBeenCalledTimes(1)
   })
   it('clears retired in-memory credentials even when storage removal fails', async () => {
@@ -117,6 +123,68 @@ describe('server session identity boundaries', () => {
     expect(url).toBe('https://game.example/api/v1/session')
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer secret-seat-1' })
     expect(init?.body).toBeUndefined()
+  })
+
+  it('discards malformed tab sessions before retrying browser recovery without a bearer token', async () => {
+    const origin = 'https://game.example'
+    const base = origin + '/api/v1'
+    const key = 'server-session:' + encodeURIComponent(base) + ':' + info.serverId
+    const valid = makeSession('seat')
+    const account = makeSession('new', { principal: { kind: 'account', accountId: 'a1' } })
+    const malformed = [
+      '{',
+      ...['serverId', 'bootId', 'sessionId', 'seatId', 'token', 'principal', 'profile', 'expiresAt'].map(field =>
+        JSON.stringify({ ...valid, [field]: undefined }),
+      ),
+      ...[
+        { serverId: 'other' },
+        { token: 1 },
+        { seatId: '' },
+        { expiresAt: 'never' },
+        { principal: { kind: 'unknown' } },
+        { principal: { kind: 'account', guestId: 'g1' } },
+        { principal: { kind: 'guest', guestId: 1 } },
+        { profile: { id: 'profile' } },
+        { profile: { name: 'Player' } },
+      ].map(changes => JSON.stringify({ ...valid, ...changes })),
+    ]
+    vi.stubGlobal('location', new URL(origin))
+    try {
+      const browserInfo = { ...info, browserLoginOrigin: origin }
+      for (const broken of malformed) {
+        const data = storage()
+        data.setItem(key, broken)
+        data.setItem('local-profile', JSON.stringify(profile))
+        const request = requester()
+          .mockResolvedValueOnce(json(browserInfo))
+          .mockResolvedValueOnce(json({ session: null }))
+          .mockResolvedValueOnce(json(browserInfo))
+          .mockResolvedValueOnce(json({ session: account }))
+        const client = new ServerSessionClient(base, data, request)
+        expect((await client.refresh()).session).toBeNull()
+        expect(data.getItem(key)).toBeNull()
+        expect((await client.refresh()).session).toEqual(account)
+        expect(data.getItem('local-profile')).toBe(JSON.stringify(profile))
+        for (const index of [1, 3]) {
+          expect(request.mock.calls[index][0]).toBe(base + '/auth/browser-session')
+          expect(request.mock.calls[index][1]?.headers).not.toHaveProperty('Authorization')
+        }
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('lets the server verify an expired-looking account credential from a previous boot', async () => {
+    const base = 'https://game.example/api/v1'
+    const data = storage()
+    const old = makeSession('old', { principal: { kind: 'account', accountId: 'a1' }, bootId: 'old', expiresAt: 1 })
+    const renewed = makeSession('renewed', { principal: old.principal })
+    data.setItem('server-session:' + encodeURIComponent(base) + ':' + info.serverId, JSON.stringify(old))
+    const request = requester().mockResolvedValueOnce(json(info)).mockResolvedValueOnce(json(renewed))
+    const client = new ServerSessionClient(base, data, request)
+    expect((await client.refresh()).session).toEqual(renewed)
+    expect(request.mock.calls[1][1]?.headers).toMatchObject({ Authorization: 'Bearer ' + old.token })
   })
 
   it('isolates two tabs even when they share the same local profile UID', async () => {
@@ -447,6 +515,56 @@ describe('server session identity boundaries', () => {
     request.mockResolvedValueOnce(new Response(null, { status: 204 }))
     await client.logout()
     expect(client.session).toBeNull()
+  })
+
+  it.each([204, 401])('keeps browser logout retryable until confirmed by a %i response', async status => {
+    const origin = 'https://game.example'
+    const base = origin + '/api/v1'
+    const account = makeSession('current', { principal: { kind: 'account', accountId: 'a1' } })
+    const browserInfo = { ...info, browserLoginOrigin: origin }
+    const data = storage()
+    const key = 'server-session:' + encodeURIComponent(base) + ':' + info.serverId
+    const invalidated = vi.fn()
+    const request = requester()
+      .mockResolvedValueOnce(json(browserInfo))
+      .mockResolvedValueOnce(json({ session: account }))
+    vi.stubGlobal('location', new URL(origin))
+    try {
+      const client = new ServerSessionClient(base, data, request, invalidated)
+      await client.refresh()
+      for (const denial of [
+        new Response('Sign in', { status: 401 }),
+        new Response('Forbidden', { status: 403 }),
+        json({ code: 'INVALID_AUTH_ORIGIN' }, 403),
+        json({ code: 'OTHER' }, 410),
+        json({ pending: true }, 202),
+      ]) {
+        request.mockResolvedValueOnce(denial)
+        await expect(client.logout()).rejects.toThrow()
+        expect(client.session).toEqual(account)
+        expect(JSON.parse(data.getItem(key)!)).toEqual(account)
+        expect(invalidated).not.toHaveBeenCalled()
+      }
+      request.mockResolvedValueOnce(
+        status === 204 ? new Response(null, { status }) : json({ code: 'INVALID_SESSION' }, status),
+      )
+      await client.logout()
+      expect(request.mock.calls.at(-1)?.[1]).toMatchObject({
+        method: 'DELETE',
+        credentials: 'include',
+        body: JSON.stringify({ forgetBrowser: true }),
+        headers: { Authorization: 'Bearer ' + account.token },
+      })
+      expect(client.session).toBeNull()
+      expect(data.getItem(key)).toBeNull()
+      expect(invalidated).toHaveBeenCalledOnce()
+      request.mockResolvedValueOnce(json(browserInfo)).mockResolvedValueOnce(json({ session: null }))
+      const reloaded = new ServerSessionClient(base, data, request)
+      expect((await reloaded.refresh()).session).toBeNull()
+      expect(request.mock.calls.at(-1)?.[1]?.headers).not.toHaveProperty('Authorization')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('does not resurrect a session when logout races an in-flight resume', async () => {

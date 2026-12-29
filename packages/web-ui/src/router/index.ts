@@ -9,6 +9,7 @@ import { battleGuard } from './guards'
 const TeamBuilder = () => import('@/pages/teamBuilder.vue')
 import { isDesktop, isStaticMode } from '@/utils/env'
 import { captureOAuthCallbackAtBoot } from '@/services/serverSession'
+import { isManagementWindow } from '@/bootstrap/deployment'
 
 // 战报相关组件
 const LocalBattleReports = () => import('@/components/battleReport/LocalBattleReports.vue')
@@ -291,7 +292,16 @@ const router = createRouter({
 })
 
 // 全局路由守卫
-router.beforeEach(battleGuard)
+if (isManagementWindow()) {
+  router.beforeEach(to => {
+    if (to.name === 'Account') {
+      if (to.query.returnTo === 'management') return true
+      return { name: 'Account', query: { returnTo: 'management' }, replace: true }
+    }
+    if ((to.name === 'Management' || to.name === 'Environments') && to.query.target === 'server') return true
+    return { name: 'Management', query: { target: 'server' }, replace: true }
+  })
+} else router.beforeEach(battleGuard)
 router.afterEach((to, from) => {
   if (from.name === 'Battle' && to.name !== 'Battle') {
     void import('@/app/registerWorker').then(({ applyAppUpdateAfterBattle }) => applyAppUpdateAfterBattle())

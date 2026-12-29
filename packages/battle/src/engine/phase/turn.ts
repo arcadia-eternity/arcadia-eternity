@@ -66,6 +66,10 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     const first = player.doubles?.firstSelection
     const choices = first ? [first, player.selection] : [player.selection]
     const pets = player.activePets
+    // A team action consumes the rear pet's window too. Tick its action clocks as
+    // for an ordinary wait without recording a second input or preparing a second phase.
+    if (player.selection?.type === 'action' && pets.length === 2)
+      choices.push({ type: 'do-nothing', player: player.id, actor: pets[1].id })
     if (choices.length !== pets.length) throw new Error('Expected one choice per active pet')
     for (const [index, pet] of pets.entries()) {
       if (battle.victor) break
@@ -95,6 +99,11 @@ export function executeTurnOperation(context: TurnContext, battle: Battle): void
     const acted = battle.format === 'doubles' ? new Set<Player>() : undefined
     for (const { player, pet, phase } of scheduled) {
       if (battle.victor) return
+      // Turn-start effects may have replaced the actor after the schedule was built.
+      if (context.fusionParticipants?.has(pet) || !player.team.includes(pet)) {
+        if (phase) context.contextQueue.pop()
+        continue
+      }
       if (player.doubles) {
         // A side with living reserves still gets a turn boundary before the replacement prompt.
         if (!battle.playerA.activePet.isAlive || !battle.playerB.activePet.isAlive) {

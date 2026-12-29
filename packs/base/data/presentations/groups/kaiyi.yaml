@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/presentation.schema.json
+- id: species.pet_kaiyi
+  target: { kind: species, id: pet_kaiyi }
+  icon: icon:pet_kaiyi
+  portrait: portrait:pet_kaiyi
+  battle:
+    renderer: seer2-swf
+    source: swf:pet_kaiyi
+    fallback: portrait:pet_kaiyi
+  cry: petSound:num:2999
+  skills:
+    skill_leimingyanpozhan:
+      action: 必杀
+- id: skills.skill_leimingyanpozhan
+  target: { kind: skills, id: skill_leimingyanpozhan }
+  sfx: skillSound:11619
+- id: skills.skill_baoyan_100
+  target: { kind: skills, id: skill_baoyan_100 }
+  sfx: skillSound:01_2_001
+  vfx: skillVfx:01_2_003
+- id: skills.skill_kaisazhiyan_130
+  target: { kind: skills, id: skill_kaisazhiyan_130 }
+  sfx: skillSound:01_2_002
+  vfx: skillVfx:01_2_002
+- id: skills.skill_shunleitianxian_160
+  target: { kind: skills, id: skill_shunleitianxian_160 }
+  sfx: skillSound:01_1_002
+  vfx: skillVfx:01_1_001
+- id: skills.skill_jiguangren_140
+  target: { kind: skills, id: skill_jiguangren_140 }
+  sfx: skillSound:01_1_003
+  vfx: skillVfx:01_1_001
+- id: marks.mark_heti
+  target: { kind: marks, id: mark_heti }
+  icon: mark:mark_heti
+- id: marks.mark_shunsha
+  target: { kind: marks, id: mark_shunsha }
+  icon: mark:mark_shunsha

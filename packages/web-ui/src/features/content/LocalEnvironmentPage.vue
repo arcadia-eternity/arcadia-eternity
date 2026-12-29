@@ -462,7 +462,7 @@ async function addCandidate() {
 async function applyDocument(
   document: ManagedEnvironmentDocument,
   expectedRevision: string | null,
-  copyFrom?: string,
+  source?: { copyFrom: string; copyFromRevision?: string },
   dependencyUpdate?: DependencyRequest,
   notify: ReportProgress = report,
 ) {
@@ -471,7 +471,7 @@ async function applyDocument(
     action: 'apply',
     document,
     expectedRevision,
-    ...(copyFrom && { copyFrom }),
+    ...source,
     allowDownload: allowDownload.value,
     ...(dependencyUpdate && { dependencyUpdate }),
   })
@@ -516,8 +516,14 @@ async function applyEnvironmentReleaseUpdate(
   if (!plan) throw new Error('无法预览更新')
   return { ...plan, apply: (current: ReportProgress) => apply(() => plan.apply(current)) }
 }
-async function save(document: ManagedEnvironmentDocument, expectedRevision: string | null, copyFrom?: string) {
-  const saved = await run(() => applyDocument(document, expectedRevision, copyFrom), '环境已保存并应用。')
+async function save(
+  document: ManagedEnvironmentDocument,
+  expectedRevision: string | null,
+  copyFrom?: string,
+  copyFromRevision?: string,
+) {
+  const source = copyFrom ? { copyFrom, copyFromRevision } : undefined
+  const saved = await run(() => applyDocument(document, expectedRevision, source), '环境已保存并应用。')
   if (saved && !disposed) saveSequence.value++
 }
 function previewExport(installationId: string) {

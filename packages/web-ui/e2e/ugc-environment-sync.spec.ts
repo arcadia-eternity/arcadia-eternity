@@ -1,4 +1,5 @@
 import { readPersistedTeam } from './helpers/profile'
+import { expectProductionRequests } from './helpers/production-requests'
 import { expect, test, type Page } from 'playwright/test'
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
@@ -95,9 +96,7 @@ test('clean production clients synchronize custom content, form teams, play a tu
     await openCleanClient(guest, origin, 'Guest')
     console.log('Creating custom room')
     await host.getByTestId('create-private-room-button').click()
-    const dialog = host.getByRole('dialog')
-    const timer = dialog.getByRole('switch').first()
-    if ((await timer.getAttribute('aria-checked')) === 'true') await timer.click()
+    await expect(host.getByRole('dialog').getByRole('radio', { name: '服务器对战' })).toBeChecked()
     await host.getByTestId('room-environment-select').click()
     await host.getByRole('option', { name: /@arcadia-example\/slow 1\.0\.0/ }).click()
     await host.getByTestId('confirm-create-private-room-button').click()
@@ -116,8 +115,14 @@ test('clean production clients synchronize custom content, form teams, play a tu
       await expect(page.getByText('玩家 (2/2)')).toBeVisible()
       await formCustomTeam(page)
     }
-    const catalog = await host.request.get(`${origin}/api/v1/environments/${environment.id}/content`)
-    expect(catalog.headers()['cache-control']).toBe('no-store')
+    const catalogUrl = `${origin}/api/v1/environments/${environment.id}/content`
+    const catalog = await host.request.get(catalogUrl)
+    expect(catalog.headers()['cache-control']).toBe('private, no-cache, must-revalidate')
+    const etag = catalog.headers().etag
+    expect(etag).toBeTruthy()
+    const revalidated = await host.request.get(catalogUrl, { headers: { 'If-None-Match': etag } })
+    expect(revalidated.status()).toBe(304)
+    expect(revalidated.headers().etag).toBe(etag)
     const published = await catalog.json()
     expect(published.species.some((row: { id: string }) => row.id === 'pet_dilan')).toBe(true)
     expect(published.species.some((row: { id: string }) => row.id === 'example-slow:pet')).toBe(true)
@@ -175,7 +180,7 @@ test('clean production clients synchronize custom content, form teams, play a tu
         page.getByText('胜利！', { exact: true }).or(page.getByText('失败...', { exact: true })),
       ).toBeVisible({ timeout: 30_000 })
     await host.screenshot({ path: testInfo.outputPath('custom-battle-result.png'), fullPage: true })
-    expect(requests.some(url => /\/src\/|\/node_modules\/|\.tgz(?:[?#]|$)|\.ts(?:[?#]|$)/.test(url))).toBe(false)
+    await expectProductionRequests(root, origin, requests)
     expect(requests.some(url => url.includes('not-fetched.swf'))).toBe(false)
     if (missingMedia) expect(mediaHeaders).toHaveLength(0)
     else expect(mediaHeaders.length).toBeGreaterThan(0)

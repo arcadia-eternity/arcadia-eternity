@@ -66,7 +66,23 @@ try {
   await expect(page.getByText('已完成', { exact: true })).toBeVisible()
   assert.deepEqual(chunks.sort(), archives.sort())
   await details.click()
-  for (const name of ['组建队伍', '出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
+  // Preloading archives can succeed even when the display catalog cannot resolve their entries.
+  const expectBackground = async locator => {
+    await expect(locator).toHaveCSS('background-image', /^url\("blob:.+"\)$/)
+    await locator.evaluate(async element => {
+      const image = new Image()
+      image.src = getComputedStyle(element).backgroundImage.match(/^url\("(.+)"\)$/)[1]
+      await image.decode()
+    })
+  }
+  await expectBackground(page.getByRole('main'))
+  await page.getByRole('button', { name: '组建队伍', exact: true }).click()
+  await page.getByRole('button', { name: '选择三主宠', exact: true }).click()
+  const icons = page.getByLabel('出发阵容').getByRole('img', { name: /^Pet icon / })
+  await expect(icons).toHaveCount(3)
+  for (const icon of await icons.all()) await expectBackground(icon)
+  await page.locator('.inspector .partner-art img').evaluate(image => image.decode())
+  for (const name of ['出发', '下一战']) await page.getByRole('button', { name, exact: true }).click()
   const skill = page.locator('[data-skill-base-id="skill_paida"]')
   await skill.click()
   await expect(page.getByText(/迪兰 使用 拍打/).first()).toBeVisible({ timeout: 15000 })

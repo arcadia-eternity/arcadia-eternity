@@ -37,7 +37,41 @@ export function createDiscount(content: ExpeditionContent) {
   )
 }
 
-export type Milestone = { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[] }
+export function hiddenCandyPrice(content: ExpeditionContent, family: string, skill: string) {
+  const f = content.find(family)
+  if (!f || content.trial(skill)?.exclusive) return
+  if (f.common.includes(skill)) return 2
+  if (f.rare.includes(skill)) return 3
+}
+
+export function createHiddenUnlock(content: ExpeditionContent) {
+  return defineAction(
+    'collection.unlockHidden',
+    z.tuple([id, id]),
+    (p: Profile, family, skill): Profile => {
+      const entry = p.collection[family]
+      const price = hiddenCandyPrice(content, family, skill)!
+      return {
+        ...p,
+        collection: {
+          ...p.collection,
+          [family]: { ...entry, candy: entry.candy - price, hidden: [...entry.hidden, skill] },
+        },
+      }
+    },
+    {
+      canExecute: (p, family, skill) => {
+        const price = hiddenCandyPrice(content, family, skill)
+        const entry = p.collection[family]
+        return price !== undefined && entry?.candy >= price && !entry.hidden.includes(skill)
+      },
+    },
+  )
+}
+
+export const clearCandyPerMember = 1
+export type Milestone =
+  { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[]; team: readonly string[] }
 export function award(p: Profile, reward: Milestone): Profile {
   const tickets = { ...p.tickets }
   const discover = (profile: Profile) =>
@@ -53,7 +87,13 @@ export function award(p: Profile, reward: Milestone): Profile {
       if (!ribbons.has(key)) tickets.plus++
       ribbons.add(key)
     }
-    return discover({ ...p, clears: p.clears + 1, ribbons: [...ribbons], tickets })
+    const collection = { ...p.collection }
+    for (const key of reward.team) {
+      const entry = collection[key]
+      if (!entry) throw Error('Unknown clearing partner')
+      collection[key] = { ...entry, candy: entry.candy + clearCandyPerMember }
+    }
+    return discover({ ...p, collection, clears: p.clears + 1, ribbons: [...ribbons], tickets })
   }
   const repeat = p.defeated.includes(reward.id)
   tickets[reward.kind === 'leader' ? (repeat ? 'regular' : 'plus') : repeat ? 'plus' : 'premium']++

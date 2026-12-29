@@ -1,3 +1,14 @@
+import {
+  completeFusion,
+  completeSeparation,
+  prepareFusion,
+  fixedFusionOptions,
+  frozenMembers,
+  fusionOptions,
+  fusionPartner,
+  fusionView,
+  separationOptions,
+} from '../../fusion'
 import { transferMarksWithStackBonus } from '../../phase/MarkTransferPhase'
 import { heal } from '../../phase/heal'
 import { consumeMarkStacks } from '../../phase/consumeStack'
@@ -257,6 +268,10 @@ function skillEffects(skill: BaseSkillView | SkillView) {
   return effectiveEffects(skill)
 }
 
+export function markRelationsOf(mark: BaseMarkView) {
+  return operationSources(mark).flatMap(effect => effectRelations(effect, mark))
+}
+
 export function skillMarkRelations(
   skill: BaseSkillView | SkillView,
   filter: C.MarkRelationFilter = {},
@@ -446,7 +461,11 @@ export const selectFrom: typeof C.selectFrom = members => {
     ordered: true,
   })
 }
-function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelection = {}): C.Selector<T> {
+function selector<T>(
+  query: (ctx: Frame) => readonly T[],
+  selection: MarkSelection = {},
+  property?: string,
+): C.Selector<T> {
   return {
     byMarkId: input => {
       const requested = markIds(input)
@@ -498,7 +517,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
         })
       }
       actionBindings.set(action, actionBindings.get(operator) ?? [])
-      applyOperation(action, operator, selection.target)
+      applyOperation(action, operator, selection.target, property)
       applyRelations(action, operator, selection)
       return action
     },
@@ -532,6 +551,7 @@ function selector<T>(query: (ctx: Frame) => readonly T[], selection: MarkSelecti
             return ref
           }),
         selection,
+        key,
       )
     },
   }
@@ -719,12 +739,37 @@ function skillOrder(position: 'first' | 'last'): C.Condition {
     return entries.find(entry => entry instanceof UseSkillContext) === skill
   }
 }
+const healthTests = new WeakMap<object, C.SkillHealthTest>()
+export function skillHealthTest(effect: object) {
+  return healthTests.get(effect)
+}
 export const conditions: typeof C.conditions = {
+  petHealth(subject, test) {
+    const condition = subject.condition((_, pets) => pets.some(pet => test(pet.currentHp, pet.stat.maxHp)))
+    if (subject === targets.ownerPet) healthTests.set(condition, (hp, _, max) => test(hp, max))
+    if (subject === targets.skillTarget) healthTests.set(condition, (_, hp, __, max) => test(hp, max))
+    return condition
+  },
+  skillHealth(test) {
+    const condition: C.Condition = ctx => {
+      const owner = ctx.read(targets.ownerPet.first())
+      const target = ctx.read(targets.skillTarget.first())
+      return !!owner && !!target && test(owner.currentHp, target.currentHp, owner.stat.maxHp, target.stat.maxHp)
+    }
+    healthTests.set(condition, test)
+    return condition
+  },
   markInCountingRound(ctx) {
     const { source, battle } = engine(ctx)
     return source instanceof MarkInstanceImpl && markInCountingRound(source, battle.currentTurn)
   },
-  all: (...items) => combinedConditions(ctx => items.every(item => item(ctx)), items),
+  all<T extends C.Trigger>(...items: readonly C.Condition<T>[]) {
+    const result = combinedConditions<C.Condition<T>>(ctx => items.every(item => item(ctx)), items)
+    // Only conjuncts are necessary conditions. Never infer a gate across any/not.
+    const tests = items.flatMap(item => healthTests.get(item) ?? [])
+    if (tests.length) healthTests.set(result, (...args) => tests.every(test => test(...args)))
+    return result
+  },
   any: (...items) => combinedConditions(ctx => items.some(item => item(ctx)), items),
   not: item => combineRelations(ctx => !item(ctx), item),
   selfUsesSkill(ctx) {
@@ -1013,6 +1058,8 @@ function assertWriteTarget(ctx: Frame, input: unknown): void {
       : target instanceof Pet
         ? target.owner?.battle
         : owner && markOwnerBattle(owner)
+  if ((target instanceof Pet && target.frozenBy) || (owner instanceof Pet && owner.frozenBy))
+    throw new Error('Cannot change a frozen fusion member')
   if (battle !== engine(ctx).battle) throw new Error('Cross-battle or unowned write target')
 }
 /** Source identity survives detachment; only source lifecycle operations may use this exception. */
@@ -1967,6 +2014,68 @@ const operatorFactories: OperatorFactories = {
       if (bonus > 0) addAttributeModifier<Pet>(to, 'delta', bonus)(ctx, [pet])
     }
   },
+  requireFusionPartner: input => (ctx, selected) => {
+    const event = engine(ctx).parent
+    if (!(event instanceof DetermineSelectionsContext || event instanceof UseSkillContext))
+      throw new Error('Fusion check requires a selection or cast')
+    const partner = read(ctx, input)
+    for (const skill of selected) {
+      assertWriteTarget(ctx, skill)
+      if (skill.owner !== event.pet) continue
+      const available = fusionPartner(event.pet, partner)
+      if (event instanceof DetermineSelectionsContext) {
+        if (!available) event.disable(option => option.type === 'use-skill' && option.skill === skill.id)
+        else if (event.player.doubles) (event.player.doubles.fusionPartners ??= new Map()).set(skill.id, available.id)
+      } else if (event.skill === skill) {
+        const reserved = event.pet.owner?.doubles?.fusionPartners?.get(skill.id)
+        if (!available || (reserved && available.id !== reserved)) event.available = false
+      }
+    }
+  },
+  fuse: (input, ...args) => {
+    const [result, config] = args
+    const build =
+      typeof result === 'function'
+        ? result
+        : fusionOptions.parse({ ...fixedFusionOptions.parse(config), species: result })
+    return (ctx, selected) => {
+      if (!selected.length) return
+      if (selected.length !== 1) throw new Error('Fusion requires one initiator')
+      const actor = selected[0]
+      assertWriteTarget(ctx, actor)
+      const partner = fusionPartner(actor, read(ctx, input))
+      const event = nearestContext(ctx, UseSkillContext)
+      const reserved = event && actor.owner?.doubles?.fusionPartners?.get(event.skill.id)
+      if (!partner || (reserved && partner.id !== reserved)) return
+      const options =
+        typeof build === 'function' ? fusionOptions.parse(build(fusionView(actor), fusionView(partner))) : build
+      const request = prepareFusion(engine(ctx), actor, partner, options)
+      request.turn = nearestContext(ctx, TurnContext)
+      if (event) event.pendingFusion ??= request
+      else completeFusion(request)
+    }
+  },
+  separate: (config = {}) => {
+    const build = typeof config === 'function' ? config : separationOptions.parse(config)
+    return (ctx, selected) => {
+      for (const joined of selected) {
+        assertWriteTarget(ctx, joined)
+        const pair = frozenMembers(joined)
+        if (!pair) continue
+        const options =
+          typeof build === 'function'
+            ? separationOptions.parse(build(fusionView(joined), fusionView(pair[0]), fusionView(pair[1])))
+            : build
+        const request = { joined, options }
+        const event = nearestContext(ctx, DefeatContext)
+        const switching = nearestContext(ctx, SwitchPetContext)
+        if (event?.target === joined) event.pendingSeparation ??= request
+        else if (switching?.switchOutPet === joined && joined.owner?.fieldPets.includes(joined))
+          switching.pendingSeparation ??= request
+        else completeSeparation(request)
+      }
+    }
+  },
   transformPet: id => (ctx, selected) => {
     const { battle, source } = engine(ctx)
     const species = battle.lookupSpecies?.(id)
@@ -2164,6 +2273,8 @@ export function compileEffect<
   if (definition.rebindOnOwnerTransfer) registerOwnerContribution(effect)
   compiledParameters.set(effect, parameterSet)
   const entries = new Map(parameterSet.descriptions.map(entry => [resolved.parameters[entry.name], entry]))
+  const health = definition.when && healthTests.get(definition.when)
+  if (health) healthTests.set(effect, health)
   compileOperations(effect, definition, entries)
   compileMarkRelations(effect, definition, resolved.parameters, entries)
   return effect

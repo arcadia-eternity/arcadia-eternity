@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { AuthorWorkspace, WorkspaceError, diagnostic } from './workspace.ts'
-import { JobJournal } from './job-journal.ts'
+import { JobJournal, splitsSurrogatePair } from './job-journal.ts'
 import { DebugEnvironments } from './debug-environments.ts'
 import { siblingModulePath } from './module-path.ts'
 
@@ -57,6 +57,7 @@ export interface Job {
   output: string
   outputCursor: number
   diagnostics: JobDiagnostic[]
+  omittedDiagnostics?: number
   createdAt: number
   finishedAt?: string
   result?: JobResult
@@ -69,12 +70,6 @@ interface JobControl {
   done?: Promise<void>
 }
 
-function outputRange(job: Pick<Job, 'output' | 'outputCursor'>) {
-  const text = typeof job.output === 'string' ? job.output : ''
-  // Receipts written by older versions have no cursor; their retained output starts at zero.
-  const end = Number.isSafeInteger(job.outputCursor) ? Math.max(job.outputCursor, text.length) : text.length
-  return { text, start: end - text.length, end }
-}
 function resultSummary(result: unknown) {
   if (!result || typeof result !== 'object') return undefined
   const record = result as Record<string, unknown>
@@ -100,21 +95,20 @@ function resultSummary(result: unknown) {
   return summary
 }
 function jobSummary(job: Job, details = false) {
-  const { start, end } = outputRange(job)
   const summary: Record<string, unknown> = {
     jobId: job.jobId,
     kind: job.kind,
     state: job.state,
-    phase: job.phase ?? job.state,
+    phase: job.phase,
     stale: !!job.stale,
     sourceRevision: job.sourceRevision,
     contentRevision: job.contentRevision,
     environmentId: job.environmentId,
     createdAt: job.createdAt,
     ...(job.finishedAt ? { finishedAt: job.finishedAt } : {}),
-    diagnosticCount: job.diagnostics.length,
-    outputStartCursor: start,
-    outputCursor: end,
+    diagnosticCount: job.diagnostics.length + (job.omittedDiagnostics ?? 0),
+    outputStartCursor: job.outputCursor - job.output.length,
+    outputCursor: job.outputCursor,
   }
   if (details) {
     summary.diagnostics = job.diagnostics.slice(0, 100).map((item: JobDiagnostic) => ({
@@ -122,7 +116,9 @@ function jobSummary(job: Job, details = false) {
       message: typeof item.message === 'string' ? item.message.slice(0, 4000) : item.message,
     }))
     summary.diagnosticsTruncated =
-      job.diagnostics.length > 100 || job.diagnostics.some(item => item.message?.length > 4000)
+      !!job.omittedDiagnostics ||
+      job.diagnostics.length > 100 ||
+      job.diagnostics.some(item => item.message?.length > 4000)
     const result = resultSummary(job.result)
     if (result) summary.result = result
   }
@@ -340,7 +336,7 @@ export class AuthorJobs {
     return structuredClone(control.job)
   }
   list(): Job[] {
-    return [...this.#jobs.keys()].map(id => this.get(id)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    return [...this.#jobs.keys()].map(id => this.get(id)).sort((a, b) => b.createdAt - a.createdAt)
   }
   /** Compact task discovery; listing never switches or replaces a desktop preview. */
   async queryJobs({
@@ -358,7 +354,7 @@ export class AuthorJobs {
     const rows = [...this.#jobs.values()]
       .map(({ job }) => job)
       .filter(job => (!state || job.state === state) && (!kind || job.kind === kind))
-      .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0) || a.jobId.localeCompare(b.jobId))
+      .sort((a, b) => b.createdAt - a.createdAt || a.jobId.localeCompare(b.jobId))
     return {
       total: rows.length,
       offset,
@@ -386,13 +382,13 @@ export class AuthorJobs {
     if (typeof includeOutput !== 'boolean') queryError('includeOutput 需要布尔值')
     await this.refresh()
     let job = this.get(jobId)
-    if (afterCursor !== undefined && afterCursor > outputRange(job).end) queryError('日志游标超出当前输出')
+    if (afterCursor !== undefined && afterCursor > job.outputCursor) queryError('日志游标超出当前输出')
     const observed = JSON.stringify(jobSummary(job, true))
     const deadline = Date.now() + waitMs
     while (
       !this.#closed &&
       !terminal.has(job.state) &&
-      (afterCursor === undefined || outputRange(job).end <= afterCursor) &&
+      (afterCursor === undefined || job.outputCursor <= afterCursor) &&
       JSON.stringify(jobSummary(job, true)) === observed &&
       Date.now() < deadline
     ) {
@@ -412,10 +408,13 @@ export class AuthorJobs {
     return this.#output(jobId, cursor, limit)
   }
   #output(jobId: string, cursor: number, limit: number) {
-    const { text, start, end } = outputRange(this.get(jobId))
+    const { output: text, outputCursor: end } = this.get(jobId)
+    const start = end - text.length
     if (cursor > end) queryError('日志游标超出当前输出')
     const first = Math.max(cursor, start)
-    const nextCursor = Math.min(first + limit, end)
+    let nextCursor = Math.min(first + limit, end)
+    // Always advance by a complete code point, even for a one-unit request.
+    if (splitsSurrogatePair(text, nextCursor - start)) nextCursor += limit === 1 ? 1 : -1
     return {
       jobId,
       text: text.slice(first - start, nextCursor - start),
@@ -646,8 +645,10 @@ export class AuthorJobs {
         testedArchive = false
       const output = (text: string) => {
         if (!text) return
-        job.outputCursor = outputRange(job).end + text.length
-        job.output = (job.output + text).slice(-outputLimit)
+        job.outputCursor += text.length
+        const combined = job.output + text
+        const start = Math.max(0, combined.length - outputLimit)
+        job.output = combined.slice(splitsSurrogatePair(combined, start) ? start + 1 : start)
         this.#notify()
         if ((!preview || ready) && (!release || testedArchive)) return
         buffer += text

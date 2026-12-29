@@ -12,13 +12,13 @@ export interface BattleFullscreen {
 
 export const battleFullscreenKey: InjectionKey<BattleFullscreen> = Symbol('battleFullscreen')
 
-export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>) {
+export function useBattleViewport(battleContainerRef: Readonly<Ref<HTMLElement | null>>, allowPortrait = () => true) {
   const battleViewStore = useBattleViewStore()
   let resizeObserver: ResizeObserver | null = null
 
   const size = ref({ width: 0, height: 0 })
   // Portrait UI has its own coordinates. Only the effects scene uses 1600 × 900.
-  const portrait = computed(() => size.value.height > size.value.width && size.value.width > 0)
+  const portrait = computed(() => allowPortrait() && size.value.height > size.value.width && size.value.width > 0)
   const uiScale = computed(() =>
     portrait.value ? Math.min(size.value.width / 390, size.value.height / 680) : battleViewStore.scale,
   )

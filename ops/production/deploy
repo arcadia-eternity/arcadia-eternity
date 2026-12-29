@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+installed=$(sha256sum < "${BASH_SOURCE[0]}")
 cd /opt/battle
-read -rt 15 digest revision
+read -rt 15 digest revision helper
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ && "$revision" =~ ^[0-9a-f]{40}$ ]] || exit 2
+if [[ "$helper" != "${installed%% *}" ]]; then
+  echo "Deployment helper mismatch. Installed SHA-256: ${installed%% *}" >&2
+  exit 2
+fi
 exec 9>deploy.lock
 flock -n 9
 [[ -s state/identity.json && -s state/server.sqlite && -s crossdomain.xml && -s runtime.env ]] || exit 3
@@ -12,6 +17,17 @@ check() {
   curl -fsS --max-time 3 http://127.0.0.1:8102/health | jq -e '.status == "ok"' >/dev/null &&
     curl -fsS --max-time 5 http://127.0.0.1:8102/api/v1/server-info |
     jq -e '.serverId == "arcadia-official" and (.accountProviders | contains(["email","github"]))' >/dev/null
+}
+
+save_digest() {
+  local pin=
+  if [[ ! -d .env ]] && pin=$(mktemp .env.XXXXXXXX) &&
+    printf 'BATTLE_DIGEST=%s\n' "$digest" >"$pin" && mv -f "$pin" .env; then
+    return 0
+  fi
+  echo "Failed to persist $digest. Check the running image and .env before using docker compose." >&2
+  if [[ -n "$pin" ]]; then rm -f "$pin"; fi
+  return 1
 }
 
 export BATTLE_DIGEST="$digest"
@@ -24,7 +40,9 @@ previous=
 if [[ -n "$current" ]]; then
   previous=$(docker inspect -f '{{.Config.Image}}' "$current")
   if [[ "$previous" == "$image" ]] && check; then
+    save_digest
     echo "Already running $revision"
+    echo "deploy-ok $digest $revision $helper"
     exit 0
   fi
 fi
@@ -48,8 +66,7 @@ if [[ -n "$previous" ]]; then
 fi
 docker compose up -d --wait --wait-timeout 180
 check || rollback
-printf 'BATTLE_DIGEST=%s\n' "$digest" >.env.next
-mv .env.next .env
+save_digest
 trap - ERR
 echo "Healthy at $revision"
 
@@ -63,3 +80,4 @@ while read -r ref; do
     docker image rm "$ref" || echo "Could not remove $ref" >&2
   fi
 done < <(docker image ls --digests --no-trunc --format '{{.Repository}}@{{.Digest}}')
+echo "deploy-ok $digest $revision $helper"

@@ -23,6 +23,7 @@ import { scoreMove } from './scoring'
 
 export const liberation = 'expedition/liberation'
 export const awakening = 'expedition/awakening'
+export const underworld = 'expedition/underworld'
 export const plannerId = 'expedition/finale-plan' as effectId
 export const finaleEffectId = 'expedition/finale' as effectId
 export const finaleLevel = 105
@@ -268,7 +269,7 @@ export const finaleMarks = [liberation, awakening].map(id => ({
     maxStacks: 4 * radix ** 3 - 1,
   },
 }))
-// Run after status seals have removed their options. The policy consumes this exact forecast.
+// Run after status seals have removed their options. The policy uses the saved selection.
 export const planner = defineNativeEffect({
   id: plannerId,
   triggers: [At.OnDetermineSelections],

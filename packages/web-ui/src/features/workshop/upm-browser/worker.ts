@@ -1,6 +1,6 @@
 import '../../../bootstrap/workerCompatibility'
 import type { RootManifest } from 'upm/resolver'
-import { validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
+import { validatePackagePath } from '@arcadia-eternity/pack-loader/workshop'
 import { fs, installShim, walk } from './node'
 import { createOpfsBackend } from './opfs'
 import { browserNpmArchiveUrl, browserWorkshopLockRegistry, DEFAULT_NPM_REGISTRY } from '@/services/packageSources'

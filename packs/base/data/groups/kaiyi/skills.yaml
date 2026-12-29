@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../../../packages/schema/schema/skill.schema.json
+- id: skill_leimingyanpozhan
+  element: Normal
+  category: Climax
+  target: opponent
+  power: 270
+  rage: 100
+  accuracy: 100
+  sureHit: true
+  effect:
+    - effect_skill_require_living_thunder_fire_partner_in_singles
+    - effect_skill_fuse_thunder_fire_pair_after_hit
+- id: skill_baoyan_100
+  element: Fire
+  category: Special
+  target: opponent
+  power: 100
+  rage: 20
+  accuracy: 95
+  effect:
+    - effect_skill_add_20_crit_rate
+    - effect_skill_add_crit_rate_20_percent_if_hp_lt_half
+- id: skill_kaisazhiyan_130
+  element: Fire
+  category: Special
+  target: opponent
+  power: 130
+  rage: 35
+  accuracy: 100
+  sureHit: true
+  ignoreOpponentStageStrategy: positive
+- id: skill_shunleitianxian_160
+  element: Electric
+  category: Physical
+  target: opponent
+  power: 160
+  rage: 45
+  accuracy: 100
+  effect:
+    - effect_skill_add_mark_opponent_mabi_25_percent
+- id: skill_jiguangren_140
+  element: Normal
+  category: Physical
+  target: opponent
+  power: 140
+  rage: 35
+  accuracy: 95
+  effect:
+    - effect_skill_opponent_clear_stage

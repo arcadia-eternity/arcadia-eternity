@@ -1,9 +1,32 @@
 import { checkOpponentSkin, installOpponentSkin, selectUninstalledSkin } from './helpers/online-skin'
 import { expect, test, type BrowserContext, type Page } from 'playwright/test'
+import { npmProject, routeWorkshopIndex } from './helpers/workshop-index'
+import { createSingleProcessApp } from '../../server/src/runtime/app'
 
 test.setTimeout(180_000)
 
 const requestedTransport = (process.env.PLAYWRIGHT_P2P_TRANSPORT ?? 'relay') as 'relay' | 'webrtc' | 'auto'
+
+// The CLI publishes server-only environments. The bundled runtime also serves peer materials.
+let peerServer: ReturnType<typeof createSingleProcessApp> | undefined
+
+async function openPeerLobby(context: BrowserContext) {
+  if (!process.env.PLAYWRIGHT_BASE_URL) {
+    if (!peerServer) {
+      const origin = new URL(test.info().project.use.baseURL!).origin
+      peerServer = createSingleProcessApp({ host: '127.0.0.1', port: 0, corsOrigins: [origin] })
+      await peerServer.start()
+      expect(peerServer.environments.list().find(entry => entry.isDefault)?.peerRevision).toBeTruthy()
+    }
+    const backendOrigin = `http://127.0.0.1:${peerServer.address!.port}`
+    await context.route('**/arcadia-client.json', route => route.fulfill({ json: { schemaVersion: 1, backendOrigin } }))
+  }
+  return openFreshLobby(context)
+}
+
+test.afterAll(async () => {
+  await peerServer?.stop()
+})
 
 const ALLOWED_CONSOLE_PATTERNS = [
   /未找到标记图片/i,
@@ -49,37 +72,22 @@ async function logStage(page: Page, stage: string) {
 }
 
 async function openFreshLobby(context: BrowserContext) {
+  if (!process.env.PLAYWRIGHT_BASE_URL) {
+    await routeWorkshopIndex(context, [npmProject('@arcadia-eternity/data-pack-base', 'package', '基础内容包')])
+  }
   const page = await context.newPage()
   await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
   const { unexpectedConsoleErrors, debugConsole } = collectUnexpectedConsole(page)
   const createRoomButton = page.getByTestId('create-private-room-button')
-  const disconnectedBadge = page.getByText('连接断开')
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-    if (await createRoomButton.isVisible({ timeout: 20_000 }).catch(() => false)) {
-      break
-    }
-    await page.reload({ waitUntil: 'domcontentloaded' })
-  }
-
-  await expect(createRoomButton).toBeVisible({ timeout: 30_000 })
-  for (let attempt = 0; attempt < 10; attempt += 1) {
-    if (await createRoomButton.isEnabled().catch(() => false)) {
-      break
-    }
-    if (attempt >= 4 && (await disconnectedBadge.isVisible().catch(() => false))) {
-      await disconnectedBadge.click({ force: true })
-    }
-    await page.waitForTimeout(3_000)
-  }
 
   try {
+    await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30_000 })
+    await expect(createRoomButton).toBeVisible({ timeout: 30_000 })
     await expect(createRoomButton).toBeEnabled({ timeout: 20_000 })
   } catch (error) {
     const connectionStatus = await page
       .locator('body')
-      .textContent()
+      .textContent({ timeout: 1_000 })
       .catch(() => '')
     console.log('LOBBY DEBUG URL', page.url())
     console.log('LOBBY DEBUG BODY\n' + (connectionStatus ?? ''))
@@ -224,33 +232,35 @@ async function waitForBattleInteractionReady(page: Page, timeout = 60_000) {
     .toBeGreaterThan(0)
 }
 
-test('merges versioned snapshots from the previous room library and preserves unversioned entries', async ({
-  context,
-}) => {
+test('merges saved room snapshots by installation version and preserves unversioned entries', async ({ context }) => {
   const { page } = await openFreshLobby(context)
+  const createRoom = page.getByTestId('create-private-room-button')
+  await createRoom.click()
+  const dialog = page.getByRole('dialog', { name: '创建私人房间' })
+  await dialog.getByRole('button', { name: '取消', exact: true }).click()
+  await expect(dialog).toBeHidden()
   await page.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('arcadia.personal-environments', 1)
-      open.onupgradeneeded = () => {
-        const store = open.result.createObjectStore('snapshots', { keyPath: 'id' })
-        store.createIndex('labels', ['name', 'id'])
-        const version = 'a'.repeat(64)
-        store.add({ id: '1'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
-        store.add({ id: '2'.repeat(64), name: '旧杯赛', share: { installationVersion: version } })
-        store.add({ id: '3'.repeat(64), name: '旧杯赛' })
-      }
+      const open = indexedDB.open('arcadia.personal-environments')
       open.onerror = () => reject(open.error)
       open.onsuccess = () => {
+        const tx = open.result.transaction('snapshots', 'readwrite')
+        tx.oncomplete = () => resolve()
+        tx.onabort = () => reject(tx.error)
+        const store = tx.objectStore('snapshots')
+        const version = 'a'.repeat(64)
+        store.add({ id: '1'.repeat(64), name: '测试杯赛', share: { installationVersion: version } })
+        store.add({ id: '2'.repeat(64), name: '测试杯赛', share: { installationVersion: version } })
+        store.add({ id: '3'.repeat(64), name: '测试杯赛' })
         open.result.close()
-        resolve()
       }
     })
   })
-  await page.getByTestId('create-private-room-button').click()
+  await createRoom.click()
   await page.getByTestId('room-environment-select').click()
-  const cups = page.getByRole('option', { name: /旧杯赛/ })
+  const cups = page.getByRole('option', { name: /测试杯赛/ })
   await expect(cups).toHaveCount(2)
-  await expect(cups).toHaveText(['旧杯赛 · aaaaaaaaaaaa', '旧杯赛 · 333333333333'])
+  await expect(cups).toHaveText(['测试杯赛 · aaaaaaaaaaaa', '测试杯赛 · 333333333333'])
 })
 
 test('a browser host can create a room with an installed environment', async ({ context }) => {
@@ -331,12 +341,12 @@ test('online private room can be created and joined by two guests', async ({ bro
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -361,12 +371,12 @@ test('online private room can start a p2p battle', async ({ browser }) => {
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -393,13 +403,24 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
   let droppedSequence: number | undefined
   let replayed = false
   let snapshotsAfterLoss = 0
+  let offeredWindow: string | undefined
+  let submittedWindow: string | undefined
   if (requestedTransport === 'relay') {
     await guestContext.routeWebSocket(/\/socket\.io\//, socket => {
       const server = socket.connectToServer()
+      socket.onMessage(frame => {
+        if (typeof frame === 'string' && /^42\d*\["sendPrivateRoomPeerSignal",/.test(frame)) {
+          const [, request] = JSON.parse(frame.slice(frame.indexOf('[')))
+          const message = request.signal.payload
+          if (message?.type === 'p2p-battle-submit-action') submittedWindow = message.payload.expectedWindow
+        }
+        server.send(frame)
+      })
       server.onMessage(frame => {
         if (typeof frame === 'string' && frame.startsWith('42["privateRoomPeerSignal",')) {
           const [, event] = JSON.parse(frame.slice(2))
           const message = event.signal.payload
+          if (message?.payload?.availableSelections?.length) offeredWindow ??= message.payload.window
           if (message?.type === 'p2p-battle-event') {
             const sequence = message.payload.message.sequenceId
             if (dropNext) {
@@ -420,12 +441,12 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   const roomCode = await createPrivateRoom(hostPage)
   await joinPrivateRoom(guestPage, roomCode)
@@ -476,6 +497,8 @@ test('online p2p battle can submit actions and sync battle log', async ({ browse
     await expect(guestQiLiButton).toBeEnabled({ timeout: 30_000 })
     expect(await guestPlayback.evaluate(result => result.completedWhenUnlocked)).toBe(2)
     if (requestedTransport === 'relay') {
+      expect(offeredWindow).toBeTruthy()
+      expect(submittedWindow).toBe(offeredWindow)
       expect(droppedSequence).toBeDefined()
       expect(replayed).toBe(true)
       expect(snapshotsAfterLoss).toBe(0)
@@ -502,12 +525,12 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
     page: hostPage,
     unexpectedConsoleErrors: hostConsole,
     debugConsole: hostDebug,
-  } = await openFreshLobby(hostContext)
+  } = await openPeerLobby(hostContext)
   const {
     page: guestPage,
     unexpectedConsoleErrors: guestConsole,
     debugConsole: guestDebug,
-  } = await openFreshLobby(guestContext)
+  } = await openPeerLobby(guestContext)
 
   await installOpponentSkin(guestPage)
   const roomCode = await createPrivateRoom(hostPage)
@@ -536,6 +559,16 @@ test('online p2p peer can reload battle page and rejoin active battle', async ({
 
     await expect(battleLogEntry(hostPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
     await expect(battleLogEntry(guestPage, '休罗斯 使用 气力')).toBeVisible({ timeout: 30_000 })
+    await waitForBattleInteractionReady(guestPage)
+
+    // The host's worker disappears on reload. Both seats must leave the
+    // interrupted battle before another round can start in the same room.
+    await hostPage.reload()
+    for (const page of [hostPage, guestPage]) {
+      await expect(page).toHaveURL(new RegExp(`/room/${roomCode}$`), { timeout: 30_000 })
+      await expect(page.locator('.battle-result')).toContainText('本场对战中止')
+    }
+    await expect(guestPage.getByTestId('toggle-ready-button')).toHaveText('准备')
   } catch (error) {
     console.log('HOST DEBUG CONSOLE\n' + hostDebug.join('\n'))
     console.log('GUEST DEBUG CONSOLE\n' + guestDebug.join('\n'))

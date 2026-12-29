@@ -1,7 +1,7 @@
 {
   "name": "@arcadia-eternity/pack-loader",
-  "version": "7.7.1",
-  "arcadiaEngineVersion": "7.0.1",
+  "version": "7.9.0",
+  "arcadiaEngineVersion": "7.1.0",
   "description": "",
   "type": "module",
   "repository": {
@@ -31,6 +31,10 @@
     "./browser-install": {
       "types": "./dist/browser-install.d.ts",
       "import": "./dist/browser-install.js"
+    },
+    "./staged-install": {
+      "types": "./dist/staged-install.d.ts",
+      "import": "./dist/staged-install.js"
     },
     "./effect-build": {
       "types": "./dist/effect-build.d.ts",

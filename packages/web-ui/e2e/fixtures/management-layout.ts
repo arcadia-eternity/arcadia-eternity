@@ -2,10 +2,11 @@
 import { createApp, h } from 'vue'
 import { loadDeploymentConfig } from '../../src/bootstrap/deployment'
 import { createPinia } from 'pinia'
-import { createRouter, createMemoryHistory } from 'vue-router'
+import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 // Include the application's actual global styles without mounting its networked game shell.
 import '../../src/App.vue'
 import ManagementConsole from '../../src/features/management/ManagementConsole.vue'
+import ServerEnvironmentPanel from '../../src/features/content/ServerEnvironmentPanel.vue'
 import './management-layout.css'
 
 const settings = {
@@ -123,14 +124,18 @@ const app = createApp({
   render: () =>
     h('div', { class: 'fixture-app' }, [
       h('header', { class: 'fixture-navigation' }, 'Arcadia Eternity'),
-      h('main', { class: 'fixture-route' }, [h(ManagementConsole, { initialTarget: 'local', initialTab: 'tasks' })]),
+      h('main', { class: 'fixture-route' }, [h(RouterView)]),
     ]),
 })
 app.use(createPinia())
 app.use(
   createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/:pathMatch(.*)*', component: { render: () => null } }],
+    routes: [
+      { path: '/', component: ManagementConsole, props: { initialTarget: 'local', initialTab: 'tasks' } },
+      { path: '/environments', component: ServerEnvironmentPanel, props: route => ({ target: route.query.target }) },
+      { path: '/:pathMatch(.*)*', component: { render: () => null } },
+    ],
   }),
 )
 app.mount('#app')

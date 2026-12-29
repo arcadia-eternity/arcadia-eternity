@@ -382,7 +382,9 @@ it('runs fantasy consumption and re-queries owner after the removal hook', () =>
 })
 it('reads HP again in execution after admission and preserves lazy branches', () => {
   const f = fixture()
-  const source = f.add('damage-source', [compileEffect(damageBoostByHp)])
+  const damageEffect = compileEffect(damageBoostByHp)
+  effectParameters(damageEffect).install(f.battle.configSystem)
+  const source = f.add('damage-source', [damageEffect])
   f.owner.currentHp = Math.floor(f.owner.stat.maxHp * 0.6)
   let changed = 0
   f.add('before-effect', [

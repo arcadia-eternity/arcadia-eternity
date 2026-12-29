@@ -178,6 +178,27 @@ it.each([
   if (skill === 'skill_jinuyouming') expect(actor.currentRage).toBe(60)
 })
 
+it.each(['skill_qili', 'skill_zuzhoubengdai'])('息怒在 %s 命中时只扣原主位的怒气', skill => {
+  const { target, partner, cast } = setup({ rear: member('pet_abu', skill) })
+  target.currentHp = 1
+  target.currentRage = 50
+  partner.currentRage = 80
+  cast()
+  expect(target.isAlive).toBe(skill === 'skill_qili')
+  expect([target.currentRage, partner.currentRage]).toEqual([40, 80])
+})
+
+it('毁灭沙暴击倒主位后不会再斩杀残血搭档', () => {
+  const { actor, target, partner, cast } = setup({ rear: member('pet_dilan', 'skill_huimieshabao') })
+  actor.currentRage = 100
+  target.currentHp = 1
+  partner.currentHp = 74
+  cast()
+  expect(target.isAlive).toBe(false)
+  expect(partner.currentHp).toBe(74)
+  expect(partner.owner!.activePet).toBe(partner)
+})
+
 it('投降只清空使用者与敌方主位的怒气', () => {
   const { lead, actor, target, partner, cast } = setup({ rear: member('pet_dilan', 'skill_touxiang') })
   cast()

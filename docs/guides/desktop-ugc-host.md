@@ -26,7 +26,13 @@ node scripts/stage-desktop-runtime.mjs --output packages/web-ui/dist/arcadia-ser
 
 默认离线使用已缓存依赖；需要获取缺失依赖时可显式加 `--online`。输出目录必须不存在，脚本不会覆盖已有目录。发生错误时检查输出目录；若存在未完成的目录，应手动移除或选用新目录，清单在所有文件完成后才写入。staging 已加入跨平台路径/调用处理；实际四平台执行由非发布 CI 验证，不能把模拟 Windows 路径测试当作 Windows 安装验收。
 
-正式包和预览包在打包前用 Rolldown 从 Electron 主进程和子进程入口构建模块。相对路径和项目别名导入的代码会随入口打进产物；preload 脚本和图标按路径复制。发行流程在上传前从 macOS DMG、Windows ZIP 或 Linux AppImage 启动应用，使用独立档案打开本地页面并读取工坊注册表。Windows ZIP 与 NSIS 使用同一份打包应用。
+正式包和预览包在打包前用 Rolldown 从 Electron 主进程和子进程入口构建模块。相对路径和项目别名导入的代码会随入口打进产物，preload 脚本和图标按路径复制。Windows ZIP 与 NSIS 使用同一份打包应用。发行流程按平台并行打包和上传。手动运行 [Desktop runtime validation](../../.github/workflows/desktop-runtime-validation.yml) 可验收预览包的首次安装、同版本替换和数据保留。
+
+在目标系统上，可用以下命令从本机可信的正式版 DMG、Windows ZIP 或 Linux AppImage 验证启动。脚本使用临时目录和独立档案，等待本地页面、工坊注册表和内置内容就绪并检查正常退出。在新的证据目录中查看 `startup.json` 内的安装包 SHA-256、应用版本、精灵与技能数量和退出码。
+
+```sh
+node scripts/verify-desktop-installation.mjs --startup "<安装包路径>" "<证据目录>"
+```
 
 Electron Builder 会在打包前检查 staging 清单，并在打包后重新核对复制结果；运行 `pnpm --filter @arcadia-eternity/web-ui build:desktop` 会先构建、准备运行时再打包，且不会自动发布。构建和发布默认收集原始许可证文本，将缺失或声明不一致记录为提示，不以此阻止发布；运行入口、依赖、路径边界、清单一致性和 native ABI 检查仍会失败退出。仓库与各自有包统一采用 MIT 许可证，版权署名为 Arcadia Eternity contributors；桌面打包会收录根目录的完整 MIT 文本，并用于声明一致且未携带独立许可证文本的自有包。
 
@@ -34,7 +40,7 @@ Electron Builder 会在打包前检查 staging 清单，并在打包后重新核
 
 当前许可清单保留 `@npmcli/agent@5.0.2` 缺少适用原文、`@npmcli/redact@5.0.0` 声明与文本不一致两项提示。四平台真实安装与同版本替换已通过；按用户确定的范围，Developer ID 签名和公证暂缓，历史版本升级不作为本轮验收要求。具体提交和结果见[后续验证记录](validation/unified-management-followup-2026-11-05.md)。
 
-macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。macOS 构建使用 ad-hoc 签名封装完整应用，发布流程对 DMG 中的应用执行严格的签名完整性检查。Developer ID 签名和 Apple 公证仍待配置。
+macOS 仅发布 `.dmg`，首次安装和手动升级均使用此格式。Apple Silicon 下载 `Arcadia-Eternity-<version>-mac-arm64.dmg`，Intel 下载 `Arcadia-Eternity-<version>-mac-x64.dmg`。打开磁盘映像后，将应用拖到“应用程序”文件夹。手动升级可从客户端“版本信息”打开下载页，安装前退出客户端，再用新版替换原应用。macOS 构建使用 ad-hoc 签名封装应用。安装验收会分别检查只读 DMG 内的 `.app` 和安装副本的签名、应用标识与主程序，核对两份签名的 CDHash 后再启动。ad-hoc 签名只能检查应用完整性，无法证明发行者身份。Developer ID 签名和 Apple 公证仍待配置。
 
 本机功能验证可以使用独立预览构建：
 
@@ -48,7 +54,9 @@ pnpm --filter @arcadia-eternity/web-ui build:desktop:preview
 
 ### Remote play permission boundary (#251)
 
-The desktop manager opens a third-party backend in a separate window running the bundled client UI. Each opening uses a new nonpersistent Electron session; switching play servers destroys the previous play window and clears its storage and connections. Opening with `mode: management` creates an independent window with auto-connect disabled and leaves the active play window intact. Server identity and authentication start from the host-selected HTTP(S) origin, not a server-reported ID or a page query. The remote preload exposes the host boot configuration, window close, and the bounded SWF presentation bridge; the manager preload retains the explicit local authoring, package and hosting operations.
+The server list switches play servers in the main window, retaining the local profile and Expedition progress. The desktop controller also supports a separate play window. Replacing that window closes the previous session and clears its storage and connections.
+
+Selecting “管理员登录” under “更多” opens an independent, nonpersistent window with automatic game connection disabled. The host supplies the selected HTTP(S) origin and window purpose on every load. The management window only admits the management console, server environments and account login. “返回主窗口” closes it and focuses the main window. For a completed server backup or environment export, copy the displayed management address into a browser and sign in again before the file expires. A headless server needs a separately deployed web client connected to the same server.
 
 Every `desktop:*` IPC handler, including legacy workspace, download and updater handlers, requires the registered manager WebContents and its current main frame. Remote main frames and nested frames cannot invoke those handlers. Windows deny popups, external navigation and webviews; remote sessions deny permissions and downloads and keep web security enabled. The legacy loopback workspace HTTP endpoint requires a random main-process token injected only into manager requests. It is not available to remote windows, ordinary webpages or arbitrary local HTTP clients. The legacy pet download operation accepts only its built-in resource URL.
 

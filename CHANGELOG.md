@@ -1,5 +1,175 @@
 # Changelog
 
+## [7.15.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.3...arcadia-eternity-v7.15.4) (2026-12-29)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** enforce decision deadlines, release phases and replay changing rosters ([baeb202](https://github.com/arcadia-eternity/arcadia-eternity/commit/baeb202e2d3a156298693cc7b96510affe8f8092))
+* **build:** retain verified upstream notices and flag distribution reviews ([9a18f2e](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a18f2e366591ae3cf265c8c0010f75ee9bec6ee))
+* **ci:** cover workspace regressions and promote only current verified images ([e0378dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/e0378dd318d53898b166bf232c8c38a6ed201f1e))
+* **content:** validate and share prepared materials and bound authoring jobs ([b39bd41](https://github.com/arcadia-eternity/arcadia-eternity/commit/b39bd41bbb158d92f61d3708cc2bc3dd5676ffc5))
+* **deps:** respect minimatch expansion APIs and declare expedition metadata ([661651d](https://github.com/arcadia-eternity/arcadia-eternity/commit/661651d32f2009a73f665aba71517b7236ffaf7d))
+* **desktop:** isolate management windows and release content leases and stale sessions ([e1a60c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1a60c50567a246e0d4ea209394d787fe6dea9fb))
+* **desktop:** verify mounted and installed signatures and wait for bundled content ([c1e0460](https://github.com/arcadia-eternity/arcadia-eternity/commit/c1e046084a7d0811b17737b8a43d2d403e23c0da))
+* **expedition:** bound orphan shard retention when a Toy clock runs ahead ([816033d](https://github.com/arcadia-eternity/arcadia-eternity/commit/816033ddc610fbb6623a39b96e5f669eaad9091e))
+* **expedition:** compare merged progress with the published Toy branch ([2a6f7c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a6f7c26c67cbb51c66302f4ab3f119200ffde5a))
+* **expedition:** coordinate Toy publishers before switching cloud generations ([c5d75f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/c5d75f0a388d8b94f24b09ef8fcbf26bea30b675))
+* **expedition:** protect restored saves, recover stalled battles and keep market offers ([45ad82e](https://github.com/arcadia-eternity/arcadia-eternity/commit/45ad82e0573c62ec5f488640f298b01ffb0b411a))
+* **expedition:** 移除影灵的幻视及其他首领的出招预告 ([da3d8de](https://github.com/arcadia-eternity/arcadia-eternity/commit/da3d8de6a13b5ee1b8498fbebe9ba8cfd32db7f4))
+* **multiplayer:** recover interrupted battles and enforce P2P lifecycle and timer limits ([f4feae9](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4feae9dcabfc6e40a99343103701e873f30a0f5))
+* **ops:** verify host deployment helper and support atomic upgrades ([3131c92](https://github.com/arcadia-eternity/arcadia-eternity/commit/3131c9260e10f663aeeb900795e0205e34b49b40))
+* **p2p:** handle early ICE candidates and honor explicit room STUN settings ([d63de90](https://github.com/arcadia-eternity/arcadia-eternity/commit/d63de90a0452c35ad75712238b574f7e4155c61e))
+* **p2p:** let the battle guard finish interrupted sessions without surrender ([591f160](https://github.com/arcadia-eternity/arcadia-eternity/commit/591f160c110b641ce49578b27698c8c5d3b8c4a9))
+* **profile:** guard revisions across repairs and preserve exact backup bytes ([4b22eda](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b22edaa7a54876f294c1c6128421c6a754190d4))
+* **server:** protect restores, reconcile operations and bound room and account admission ([b4a00a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4a00a6a174854d18158ab4d348ba1d0b56b237a))
+* **ui:** preserve local drafts, reports and settings through cancellation and storage failures ([0f9a1b1](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f9a1b18d662d2c908bf69401794d3ea679861f8))
+* **web-ui:** 修正双打对方主副位头像朝向 ([8b0230b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8b0230b7e5124224f17968f37eab14ec5e28385f))
+* **web:** verify offline updates, deduplicate shipped packs and recover media caches ([3e7fb40](https://github.com/arcadia-eternity/arcadia-eternity/commit/3e7fb403827df150f79266d24036fbe19b349b04))
+
+
+### ⚡ Performance Improvements
+
+* **web:** parse startup and expedition displays in cancellable batches ([8aaed04](https://github.com/arcadia-eternity/arcadia-eternity/commit/8aaed04114acb4ca467554d47a3f7a87880b41a1))
+
+
+### 📚 Documentation
+
+* **expedition:** 同步守护兽选招与实战验收说明 ([f68cc48](https://github.com/arcadia-eternity/arcadia-eternity/commit/f68cc48a667b6c1dc5732a538e188c10de00626a))
+
+## [7.15.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.2...arcadia-eternity-v7.15.3) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **web-ui:** 联网优先加载最新网页，协议落后时提示更新客户端 ([07c90cc](https://github.com/arcadia-eternity/arcadia-eternity/commit/07c90cc2e910b60c2db7a8baa4db1a63df74e3c7))
+
+## [7.15.2](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.1...arcadia-eternity-v7.15.2) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** 双打战败精灵和血条保留至替换，避免升位时闪回立绘 ([e96773c](https://github.com/arcadia-eternity/arcadia-eternity/commit/e96773c5c789a752db14ea0b90791a3f7bee3644))
+* **expedition:** 读档时保留额外字段，保存和导出时再清理 ([68468cb](https://github.com/arcadia-eternity/arcadia-eternity/commit/68468cb614f6f002b026a4188a83fee70f7c5518))
+
+## [7.15.1](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.0...arcadia-eternity-v7.15.1) (2026-12-28)
+
+
+### 🐛 Bug Fixes
+
+* **content:** 更新三个官方环境和远征的社区包，带入双打修复 ([18f1f2b](https://github.com/arcadia-eternity/arcadia-eternity/commit/18f1f2ba99ac189244fb93b6b38db23d14dc81c4))
+* **expedition:** 读档时忽略多余字段，保留各个槽位的远征进度 ([aa1bdc9](https://github.com/arcadia-eternity/arcadia-eternity/commit/aa1bdc929415fa755b2c872d984f35a7955dacbf))
+* **web:** 恢复受击和必杀时整个战斗界面的震屏效果 ([a3f2ce0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3f2ce00c15a2990649205d3125f0b0f9f53b477))
+
+## [7.15.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.3...arcadia-eternity-v7.15.0) (2026-12-28)
+
+
+### ✨ Features
+
+* **base:** 加入伊达和伊鲁达并接入远征出发与蛋池 ([96897ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/96897ea195e57631b8c2d14ad62721b934223b0d))
+* **base:** 添加御三家工坊封面并在构建时生成缩略图 ([244f2ec](https://github.com/arcadia-eternity/arcadia-eternity/commit/244f2ec54fdcbce5d500e6fb754193f86612a706))
+* **battle:** 支持公开印记计数和读取对手克制倍率 ([aea4c55](https://github.com/arcadia-eternity/arcadia-eternity/commit/aea4c55057732881d0e9fed8059469d3824ada7d))
+* **battle:** 支持双打场上合体和效果控制的共同行动、怒气与解体 ([eae1c7c](https://github.com/arcadia-eternity/arcadia-eternity/commit/eae1c7cd5850092b6442270c8db61be1d6c21841))
+* **battle:** 支持环境双属性与效果驱动的合体、冻结和解体 ([bb4dfe9](https://github.com/arcadia-eternity/arcadia-eternity/commit/bb4dfe9d595c97fa8dc9418234284d3e51a05c80))
+* **battle:** 支持环境配置的本地与联机双打及主副位战斗界面 ([#487](https://github.com/arcadia-eternity/arcadia-eternity/issues/487)) ([a43d3e3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a43d3e37f8a601081bdb03ef7228e49938b70db4))
+* **expedition:** add clipboard fallback for local save exports ([06e714d](https://github.com/arcadia-eternity/arcadia-eternity/commit/06e714d32b10dfb4cf84999bbd7fb5e600f0f4d4))
+* **expedition:** lock quality rerolls for shelf offers ([8787682](https://github.com/arcadia-eternity/arcadia-eternity/commit/878768281bbc23c516d8410148426d9339ce8d6f))
+* **expedition:** show party genders and let players select captured genders ([9fba6be](https://github.com/arcadia-eternity/arcadia-eternity/commit/9fba6be350492bcc35474b4f1464c92a1c177b16))
+* **expedition:** 凯伊仅选已装备招式，个体值逐项取高并继承炎帝特性 ([2d714ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/2d714ff648cf48e0e0b3e5864e9920e24e1bf78a))
+* **expedition:** 凯伊自动同步换招、继承双纹章并完善合体展示 ([1aadde3](https://github.com/arcadia-eternity/arcadia-eternity/commit/1aadde3f8ae62ce2301448de450dab84d9305fac))
+* **expedition:** 加入固定友军双打和「最后一盏灯」护送事件 ([aad5f41](https://github.com/arcadia-eternity/arcadia-eternity/commit/aad5f41db1bade8795bd6973e08a1fe939a2bbf8))
+* **expedition:** 加入雷鸣炎破之战、凯伊合体配招与影灵兽重逢事件 ([dfff6bd](https://github.com/arcadia-eternity/arcadia-eternity/commit/dfff6bdb5fa6748931e7f8c87c92db627921181e))
+* **expedition:** 地月氏族改用《寂灭序曲 战斗》 ([c8a91ed](https://github.com/arcadia-eternity/arcadia-eternity/commit/c8a91ed255dc2ae8ae6437dcb2c24de32f5dc4ff))
+* **expedition:** 完善影灵兽试炼的影钩连招、追踪结算与战斗预告 ([6de8d29](https://github.com/arcadia-eternity/arcadia-eternity/commit/6de8d29bc6b417a6f0be56a728d1097a1b229b1c))
+* **expedition:** 将双子之门改为限选两只精灵的双打挑战 ([7c7ca16](https://github.com/arcadia-eternity/arcadia-eternity/commit/7c7ca16439d213f82b7f00213d84ab6029703bf9))
+* **expedition:** 将影灵兽移至暗影氏族试炼并兼容旧入侵委托 ([a8df5d3](https://github.com/arcadia-eternity/arcadia-eternity/commit/a8df5d3d23d3c5763c8084c2d9828e9e6455d4b2))
+* **expedition:** 展示进化条件，修复图鉴与整备的印记悬浮和触屏详情 ([dceaf8d](https://github.com/arcadia-eternity/arcadia-eternity/commit/dceaf8db533b7f2b1d6287feae9e5cf4993fdd07))
+* **expedition:** 护送战允许六只精灵参战，全倒后首发以 1 HP 复活 ([5d0509a](https://github.com/arcadia-eternity/arcadia-eternity/commit/5d0509abaa115d90fb1b8f4112fbd160956a3eb6))
+* **expedition:** 按本场排序确定限员事件的出战精灵 ([20987c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/20987c9c432a58d9be66d511b9a6f05973f3aa97))
+* **expedition:** 按进化分支继承伊特隐技并调整精元权重 ([bb93d42](https://github.com/arcadia-eternity/arcadia-eternity/commit/bb93d42dabffb9c2209ee61338138af7989ab3d7))
+* **expedition:** 接入幻灵骑士团与伊鲁达的两场双打事件 ([2f4a9e5](https://github.com/arcadia-eternity/arcadia-eternity/commit/2f4a9e5db41d5309b8b2f2fc3ef8c6a38d937462))
+* **expedition:** 支持用家族糖果解锁普通和稀有隐技并展示糖果来源 ([9ee448f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9ee448f255b34759a1989649d10933a8787e1f18))
+* **expedition:** 普通野战支持双打、整队捕捉和三种花蜜诱饵 ([b1b6fb9](https://github.com/arcadia-eternity/arcadia-eternity/commit/b1b6fb9b72e5b4fe876a35ec473991b178ecb074))
+* **expedition:** 水脉守卫战改为与耐普图隆并肩防守三回合 ([6449575](https://github.com/arcadia-eternity/arcadia-eternity/commit/6449575c9a8368fcc2cb16d2b9ae783993166a8f))
+* **expedition:** 用事件累计五胜并解锁战伊特替代伊特大乱斗的终章条件 ([f4bba9e](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4bba9e17a78d247a08db8ede55a93663f84c63e))
+* **expedition:** 用独立名单控制基础包和社区包的可用精灵形态 ([2e3b91b](https://github.com/arcadia-eternity/arcadia-eternity/commit/2e3b91bc2bdcea59b06b90aa8961bd69f368d507))
+* **expedition:** 第六章保底邀战解锁凯伊，随机复战奖励高级扭蛋券和糖果 ([4d628ea](https://github.com/arcadia-eternity/arcadia-eternity/commit/4d628eae38690386cf4540fce881fabd06144ee5))
+* **expedition:** 补齐伊鲁达四个隐藏技能的解锁条件 ([ff9c5ef](https://github.com/arcadia-eternity/arcadia-eternity/commit/ff9c5ef337df0a1d58d7e5c46cee2ef97021139e))
+* **expedition:** 补齐新增事件的场景、人物与道具美术 ([f34e473](https://github.com/arcadia-eternity/arcadia-eternity/commit/f34e473dbd718fa3028bfc9e3fd943f22442bcbc))
+* **expedition:** 训练师掉落三主宠精元蛋，通关时给全队发放糖果 ([04ecfda](https://github.com/arcadia-eternity/arcadia-eternity/commit/04ecfda625f48508b9e95a7a6ee9fe914790af01))
+* **web-ui:** 为灯泡和远征添加调试信息导出 ([8886181](https://github.com/arcadia-eternity/arcadia-eternity/commit/88861817888141c50a7634cd6747b55895e86c3b))
+* **web:** 为灯泡和远征添加赞助入口与感谢名单 ([871c108](https://github.com/arcadia-eternity/arcadia-eternity/commit/871c108bd1e7adb457df0e4202078a5a022d9462))
+* **web:** 在赞助弹窗添加财务公示账本链接 ([a3cfdc0](https://github.com/arcadia-eternity/arcadia-eternity/commit/a3cfdc0466132ee26eadd929c7bd3bd28a7cea31))
+* **web:** 支持本地对战临时附加内容包并提供独立训练沙包 ([bc3f28a](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc3f28af54a105a45163053cf3952d08e0ce8aed))
+* **web:** 统一官网与远征 Toy 的浏览器最低版本和升级提示 ([5af0d74](https://github.com/arcadia-eternity/arcadia-eternity/commit/5af0d74a423870c8422a6e6faeac4017ac7f6f05))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** 补齐基础包封面缩略图并避免过期任务更新发行 PR ([4b7c594](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b7c5945b5fee561db8ede19625809b9e3229f4d))
+* **content:** 限制合体基础包及配套环境的最低引擎和 SDK 版本 ([2b9d35c](https://github.com/arcadia-eternity/arcadia-eternity/commit/2b9d35c5712ce9b72ba4fa5304597bdcdce73074))
+* **expedition:** preserve Lulu level evolution ([87ffc96](https://github.com/arcadia-eternity/arcadia-eternity/commit/87ffc9641e9db9660c05929cbf695871414dbed0))
+* **expedition:** require a warm heart to recruit Lulu and clarify hourglass rewards ([9c6446f](https://github.com/arcadia-eternity/arcadia-eternity/commit/9c6446fee7ee2a5d9c6f61358971bbf7e479db40))
+* **expedition:** 允许放弃招式改造和学习力分配 ([693c13c](https://github.com/arcadia-eternity/arcadia-eternity/commit/693c13c557f5e56f3796a2011de928de76dbd13c))
+* **expedition:** 在图鉴中隐藏已获得终章首领的招募条件 ([4080d44](https://github.com/arcadia-eternity/arcadia-eternity/commit/4080d44fac0476b2414ec3d5c652519654457795))
+* **expedition:** 将伊达和幽冥的初始出发费用上调至 4 费 ([c82735a](https://github.com/arcadia-eternity/arcadia-eternity/commit/c82735a2f1bbf4716278f0040d571d4644b869e4))
+* **expedition:** 将存档合理性校验移到开发审计 ([bdb2153](https://github.com/arcadia-eternity/arcadia-eternity/commit/bdb21538cb8da79c8540bef75be10348aa49ddff))
+* **expedition:** 将影灵的幻视的初始出发费用上调至 8 费 ([711838a](https://github.com/arcadia-eternity/arcadia-eternity/commit/711838a71f302f153602ddd36812517400e74681))
+* **expedition:** 按实际效果修正遗物和宝石描述，保留商店预览中的使用限制 ([6fb1339](https://github.com/arcadia-eternity/arcadia-eternity/commit/6fb133979f406eadfe30aaed1dddde8d544ec173))
+* **expedition:** 按家族配置显示远征图鉴中的进化顺序 ([1b888c9](https://github.com/arcadia-eternity/arcadia-eternity/commit/1b888c9c3b3dbd812fdfd76b4bb659411a56247d))
+* **expedition:** 独立维护凯伊和合体必杀技，修复 Toy 预览资源显示 ([f2fea5c](https://github.com/arcadia-eternity/arcadia-eternity/commit/f2fea5c8578ebab1c8bbb9aca7e007a8a4f4bb64))
+* **expedition:** 补齐暗影氏族试炼的影月林场景 ([6177a1d](https://github.com/arcadia-eternity/arcadia-eternity/commit/6177a1d82fea1ca5e2cd57ca0a2fb800549d3b37))
+* **expedition:** 返回营地时同步退出已结算的战斗视图 ([cadd933](https://github.com/arcadia-eternity/arcadia-eternity/commit/cadd933962de79d5a2b0d960cb777db3d75ea45d))
+* **toy:** 从赞助弹窗构建中移除网页收款配置 ([b9b8a8c](https://github.com/arcadia-eternity/arcadia-eternity/commit/b9b8a8c30bf48b605d1c89ab55190972a48bca5c))
+* **web:** 在图鉴和战斗中补充社区技能描述引用的印记 ([b2cb998](https://github.com/arcadia-eternity/arcadia-eternity/commit/b2cb9988502f5461b706d46aba2a847e6f4f9d5b))
+* **web:** 提醒赞助者付款时备注昵称或匿名 ([45437a1](https://github.com/arcadia-eternity/arcadia-eternity/commit/45437a124ed3e27b4cb747c6941e9d0d719f682e))
+* 修复远征存档、护盾与学习力交互，清理开发期兼容逻辑 ([d54d42c](https://github.com/arcadia-eternity/arcadia-eternity/commit/d54d42c272c34534b00bb7c6d4b41d61563be391))
+
+
+### 📚 Documentation
+
+* describe Lulu recruitment and hourglass rewards ([28441d6](https://github.com/arcadia-eternity/arcadia-eternity/commit/28441d69b3087d1748bc14d0351b0b158775bcdc))
+* **expedition:** 记录暗影氏族试炼和招募验收结果 ([459c55d](https://github.com/arcadia-eternity/arcadia-eternity/commit/459c55d907285a471c2cff84b3c5a044e0ae2015))
+* **expedition:** 说明分支隐技继承和精元孵化规则 ([b303d51](https://github.com/arcadia-eternity/arcadia-eternity/commit/b303d512de8b688a5d326c9cf33a7ddd07bfb331))
+* 区分 SDK 依赖跟进与社区包自身升版 ([ff5e903](https://github.com/arcadia-eternity/arcadia-eternity/commit/ff5e9037bbdde4a797178dd52ccf2c224f8591e4))
+* 按实际依赖跟进 SDK 发布后的社区包测试 ([84fd0ad](https://github.com/arcadia-eternity/arcadia-eternity/commit/84fd0ad1ad6413be3fba1a8d4694112d15d045f4))
+* 明确复刻精灵时己方增益的换场保留规则 ([fc1fcbc](https://github.com/arcadia-eternity/arcadia-eternity/commit/fc1fcbcb0a71dc52d7c41a97ff7d33fc98f2d04a))
+* 明确社区包测试依赖和离线环境锁的检查方式 ([ea78b34](https://github.com/arcadia-eternity/arcadia-eternity/commit/ea78b34235329f21ce48a60fa153d1f2158d1fa8))
+* 更新双子之门的出战和结算规则 ([d023ff9](https://github.com/arcadia-eternity/arcadia-eternity/commit/d023ff91c94c3f748f45570485edfd590f92f6e5))
+* 更新合体搭档选择和双打补位规则 ([3e33ec3](https://github.com/arcadia-eternity/arcadia-eternity/commit/3e33ec345685c927ae885f3dd2e9e3fef90025f8))
+* 更新水脉守卫战的友军双打和招募规则 ([3be2556](https://github.com/arcadia-eternity/arcadia-eternity/commit/3be255641d97b521ed4551bd9cc0610192af12e2))
+* 更新远征存档恢复规则和开发说明 ([4bdd54e](https://github.com/arcadia-eternity/arcadia-eternity/commit/4bdd54eec21163504f244fad300d83849ccf83e9))
+* 更新远征宝石列表和抽取权重，标明初版验收记录 ([64648fb](https://github.com/arcadia-eternity/arcadia-eternity/commit/64648fb0893e494f926db04a3c7e53049323e57d))
+* 补充本地对战临时附加包和训练沙包用法 ([69a9cdb](https://github.com/arcadia-eternity/arcadia-eternity/commit/69a9cdb89b8d93d91cec73e94b4a968450589cf4))
+* 记录伊鲁达与幻灵骑士团的剧情分支和双打规则 ([999b4fd](https://github.com/arcadia-eternity/arcadia-eternity/commit/999b4fdca23a87960424d38dd6d5ee67c74c8821))
+* 记录影灵兽试炼的分章战绩、出招统计与招募验收 ([73e1ee7](https://github.com/arcadia-eternity/arcadia-eternity/commit/73e1ee7726bebf8c82c6adb8e82a793ddab6ba3a))
+* 记录远征事件新增美术的原始出处和导出方式 ([3a8b016](https://github.com/arcadia-eternity/arcadia-eternity/commit/3a8b016467f696515a6c9bdd310bf556f1000774))
+* 记录远征糖果来源和隐技兑换规则 ([e9e75db](https://github.com/arcadia-eternity/arcadia-eternity/commit/e9e75db1546981cb9014737d31e78edaccb56aa2))
+* 说明 SDK 独立发行和依赖最小范围更新规则 ([ba65339](https://github.com/arcadia-eternity/arcadia-eternity/commit/ba653398e80199e7c2f8a0752e6c53bf1350f772))
+* 说明印记公开计数和实例存储的用法 ([196e404](https://github.com/arcadia-eternity/arcadia-eternity/commit/196e4047ef5e382b1a56865b523ddcbe668d31a1))
+* 说明双属性回退与合体、解体效果的编写方式 ([63c7560](https://github.com/arcadia-eternity/arcadia-eternity/commit/63c75601453f547434b7a2e356540319e3626e5b))
+* 说明双打升位时机与追击目标规则 ([46763ae](https://github.com/arcadia-eternity/arcadia-eternity/commit/46763aefeea15cb032788b6b65b80a9c3c8cf4e6))
+* 说明双打场上合体的选招、站位与怒气规则 ([7e2929a](https://github.com/arcadia-eternity/arcadia-eternity/commit/7e2929af7278d3b7d7b024f66c3b37961cd13970))
+* 说明双打怒气效果的目标与计时规则 ([ed567be](https://github.com/arcadia-eternity/arcadia-eternity/commit/ed567be80d6bdee172b6f6630024118369c6ef24))
+* 说明双打效果如何区分搭档和对手 ([87ebb1e](https://github.com/arcadia-eternity/arcadia-eternity/commit/87ebb1ea85ffd9364cd3f21e5d2df99c318c8c3c))
+* 说明官方环境的单属性规则和合体触发方式 ([557c5b9](https://github.com/arcadia-eternity/arcadia-eternity/commit/557c5b9e17c3c648ab2fd8a6927208660d4d8e49))
+* 说明护送战出战人数和全倒后的复活规则 ([1bfad13](https://github.com/arcadia-eternity/arcadia-eternity/commit/1bfad131588583bafb908836182692f3ecff9618))
+* 说明标准远征独立开启双属性 ([56261f5](https://github.com/arcadia-eternity/arcadia-eternity/commit/56261f5817bc7eff908308fa5768421e36410ec8))
+* 说明玩家存档与开发审计的边界 ([3475901](https://github.com/arcadia-eternity/arcadia-eternity/commit/3475901fed4158f916fad56fc389b6de2e5194b0))
+* 说明远征专属数据和等级适配的维护范围 ([f74cb17](https://github.com/arcadia-eternity/arcadia-eternity/commit/f74cb17668151ae994c055d806c50bfed28a781e))
+* 说明远征友军出战与护送事件结算规则 ([f2da33a](https://github.com/arcadia-eternity/arcadia-eternity/commit/f2da33a317fd0cbdadbb2989c6c55bf8e3fb371a))
+* 说明远征训练师掉蛋与全队通关糖果规则 ([a32889b](https://github.com/arcadia-eternity/arcadia-eternity/commit/a32889b7e59617ce4a2f049ce6a83d1b31bcb604))
+* 说明远征限员战斗的排序和出战规则 ([aeb335d](https://github.com/arcadia-eternity/arcadia-eternity/commit/aeb335da9e5a4514b4e5667a91d87aa98a6d14e4))
+
+
+### ♻️ Code Refactoring
+
+* **battle:** 由效果选择合体搭档，统一只占一个出战位 ([2b52585](https://github.com/arcadia-eternity/arcadia-eternity/commit/2b52585b4d5e369b113f9152a9ed42b20ed2b908))
+* **battle:** 移除合体环境开关，由效果直接触发合体 ([dda926c](https://github.com/arcadia-eternity/arcadia-eternity/commit/dda926ce695ac7f638c854d835cb61d447fc964c))
+* **expedition:** 抽象合体配招与双人挑战，将凯伊规则移入内容包 ([117f064](https://github.com/arcadia-eternity/arcadia-eternity/commit/117f064d0469a56b8783d99323590f8e0423ccdd))
+* **expedition:** 精简两场护送事件的选项文案 ([033f60e](https://github.com/arcadia-eternity/arcadia-eternity/commit/033f60e62f17e9ee3dfdb810390534535e5f503a))
+* **expedition:** 精简事件选项文案，避免提前透露后续剧情 ([ffa3b1c](https://github.com/arcadia-eternity/arcadia-eternity/commit/ffa3b1cc219d5ad544a90031d9bad9b7dc0c89bf))
+
 ## [7.14.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.14.2...arcadia-eternity-v7.14.3) (2026-12-25)
 
 

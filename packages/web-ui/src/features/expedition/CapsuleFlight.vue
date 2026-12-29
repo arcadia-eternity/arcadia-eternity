@@ -194,11 +194,12 @@ defineEmits<{ done: [] }>()
 </style>
 <style>
 /* Scope the effect to the mounted camera and retain any transform owned by the sprite player. */
-.battle-shell:has(.capsule-flight) :is(.battle-scenery .right-0, .resting.opponent) {
+.battle-shell:has(.capsule-flight) :is(.battle-scenery .right-0, .double-sprite.right:not(.rear), .resting.opponent) {
   animation: capsule-absorb 1.4s both;
   transform-origin: 67% 50%;
 }
-.battle-shell:has(.capsule-flight[data-result='caught']) :is(.battle-scenery .right-0, .resting.opponent) {
+.battle-shell:has(.capsule-flight[data-result='caught'])
+  :is(.battle-scenery .right-0, .double-sprite.right:not(.rear), .resting.opponent) {
   animation-name: capsule-absorb-success;
 }
 @keyframes capsule-absorb {

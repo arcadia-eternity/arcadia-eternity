@@ -14,6 +14,7 @@ function mountGuide() {
     common: [],
     rare: [],
     trial: [],
+    ...(id === 'b' && { finale: { required: ['a'], roster: ['a'], minimum: 1 } }),
   }))
   const baseStats = { hp: 88, atk: 115, def: 121, spa: 105, spd: 120, spe: 100 }
   const species = ['a', 'a2', 'b'].map((id, num) => ({
@@ -21,15 +22,23 @@ function mountGuide() {
     num,
     baseStats,
     element: id === 'a2' ? 'Fire' : 'Water',
+    ability: [],
+    emblem: [],
     learnable_skills: [{ level: num + 2, skill_id: id + '-move' }],
   }))
   const content = {
     families,
     events: [],
+    canCapture: (_family: unknown, p: Profile) => !!(p.collection.a || p.collection.b),
     family: (key: string) => families.find(f => f.id === key),
     forSpecies: (id: string) => families.find(f => id.startsWith(f.id)),
     formsOf: (key: string) => species.filter(s => s.id.startsWith(key)).map(s => s.id),
-    world: { name: (id: string) => id, spec: { regions: [], invitations: [], stories: [] } },
+    rewards: { findItem: () => undefined },
+    branchForms: () => undefined,
+    world: {
+      name: (id: string) => id,
+      spec: { growth: [{ from: 'a', to: 'a2', level: 20 }], regions: [], invitations: [], stories: [] },
+    },
     index: {
       species,
       getSpecies: (id: string) => species.find(s => s.id === id),
@@ -47,6 +56,21 @@ function mountGuide() {
     },
   })
 }
+
+it('hides finale requirements only after the boss has been obtained', async () => {
+  const wrapper = mountGuide()
+  await wrapper.get('[data-family="b"]').trigger('click')
+  const sheet = wrapper.get('.book-sheet')
+  expect(sheet.text()).toContain('已满足招募条件')
+  const profile = wrapper.props('profile')
+  await wrapper.setProps({ profile: { ...profile, collection: {} } })
+  expect(sheet.get('[data-missing="a"]').text()).toBe('a')
+  await wrapper.setProps({ profile: { ...profile, collection: { b: profile.collection.a } } })
+  expect(wrapper.get('[data-family="b"]').attributes('aria-label')).toContain('已获得')
+  expect(sheet.text()).not.toContain('终章招募')
+  expect(sheet.text()).not.toContain('已满足招募条件')
+  expect(sheet.find('[aria-label="缺失家族"]').exists()).toBe(false)
+})
 
 it('combines current costs, form elements, search and ownership and resets empty results', async () => {
   const wrapper = mountGuide()
@@ -75,6 +99,7 @@ it('shows family prices, reopens on selection and switches level skills with the
   expect(wrapper.text()).toContain('原价 5 费')
   await wrapper.get('.book-moves button').trigger('click')
   expect(wrapper.get('.book-move-detail').getComponent(ExpeditionSkill).props('move')).toBe('a-move')
+  expect(wrapper.get('.book-forms button:last-child').text()).toContain('Lv.20 自动进化')
   await wrapper.get('.book-forms button:last-child').trigger('click')
   expect(wrapper.get('.book-moves').text()).toContain('Lv.3')
   expect(wrapper.find('.book-move-detail').exists()).toBe(false)

@@ -55,18 +55,37 @@ it('serves config and deep links while missing service/resource paths remain err
   })
   for (const path of [
     '/',
+    '/lobby',
+    '/account',
+    '/profile',
+    '/profile/?returnTo=expedition',
     '/expedition',
     '/management',
     '/management/',
     '/matchmaking',
     '/room/invite',
+    '/battle',
     '/team-builder',
+    '/storage',
+    '/local-battle',
+    '/local-battle-reports',
+    '/servers',
+    '/download',
     '/creation',
     '/workshop',
     '/environments',
+    '/environments/source/demo',
+    '/environments/source/demo/?panel=files',
     '/packages',
+    '/settings/local-service',
     '/creation/preview',
+    '/creation/development',
+    '/creation/edit',
     '/creation/edit/project-id',
+    '/dex',
+    '/dex/type-chart',
+    '/dex/mark/mark-id',
+    '/dex/skill/skill-id',
     '/dex/species/pet',
     '/local-battle-reports/id/play',
   ]) {
@@ -77,10 +96,18 @@ it('serves config and deep links while missing service/resource paths remain err
     expect(response.headers.get('cross-origin-embedder-policy')).toBeNull()
     expect(response.headers.get('content-security-policy')).toBe("frame-src 'none'")
     expect(await response.text()).toContain('paired site')
+    const head = await fetch(`${base}${path}`, { method: 'HEAD', headers: { Accept: 'text/html' } })
+    expect(head.status, path).toBe(200)
+    expect(head.headers.get('content-type'), path).toContain('text/html')
+    expect(await head.text(), path).toBe('')
   }
   for (const path of [
     '/api/v1/missing',
     '/api/management/v1/missing',
+    '/profile/missing.js',
+    '/environments/source',
+    '/environments/source/demo/extra',
+    '/assets/missing.js',
     '/management/unknown',
     '/api/v1/environments/id/assets/hash',
     '/socket.io/missing',

@@ -54,6 +54,8 @@ export class HealOnHit {
 
 选择器可以直接执行操作，例如 `targets.ownerPet.apply(ops.heal(20))(context)`。已有目标时，可写 `ops.heal(20)(context, [target])`。随机整数使用本局 RNG，包含两个端点。
 
+[合体和双属性](fusion-and-dual-elements.md)介绍了如何用 `ops.requireFusionPartner` 限制选招和出手、用 `ops.fuse` 决定合体形态，以及用 `ops.separate` 控制解体、击败和恢复。
+
 ### 按比例恢复与反伤
 
 在 `OnDamage` 中，`targets.ownerPet.apply(ops.lifesteal(25))` 恢复本次实际扣血量的 25%。`targets.damageOriginPet.apply(ops.reflectDamage(50))` 向伤害来源造成实际扣血量的 50% 作为效果伤害。两者都取最近一次伤害上下文的 `result.hpLoss`，尚无结果时跳过。由 `when` 限定出招者、受击者和伤害类型。每击触发时逐击计算，整招合计需在出招结束时读取 `damageSummary`。

@@ -80,7 +80,6 @@ declare module 'vue' {
     ElTag: typeof import('element-plus/es')['ElTag']
     ElText: typeof import('element-plus/es')['ElText']
     ElTooltip: typeof import('element-plus/es')['ElTooltip']
-    ElUpload: typeof import('element-plus/es')['ElUpload']
     FeatureRow: typeof import('./src/components/FeatureRow.vue')['default']
     GameSettings: typeof import('./src/components/battle/GameSettings.vue')['default']
     GenderIcon: typeof import('./src/components/GenderIcon.vue')['default']

@@ -38,7 +38,7 @@ export const forcedExpeditionEvent: InjectionKey<Readonly<ShallowRef<string | un
 interface Cheats {
   coins?: number
   capsules?: Partial<Run['capsules']>
-  relics?: Run['relics']
+  relics?: Run['modifiers']['relics']
   level?: number
   heal?: boolean
   hp?: number
@@ -49,7 +49,17 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
   provide(forcedExpeditionEvent, forced)
   watch(
     expedition.saved,
-    () => {
+    (next, previous) => {
+      // A branch and its return action still belong to the forced event.
+      const run = next?.campaign.run
+      const page = previous?.campaign.run?.eventPage
+      if (
+        forced.value &&
+        run?.phase.kind === 'road' &&
+        (run.eventPage?.id === forced.value ||
+          (page?.id === forced.value && run.wins === page.wins && run.visit?.wins !== run.wins))
+      )
+        return
       forced.value = undefined
     },
     { flush: 'sync' },
@@ -115,7 +125,7 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
           ...run,
           coins: options.coins ?? run.coins,
           capsules: { ...run.capsules, ...options.capsules },
-          relics: { ...run.relics, ...options.relics },
+          modifiers: { ...run.modifiers, relics: { ...run.modifiers.relics, ...options.relics } },
           team: run.team.map(m => ({
             ...m,
             level: options.level ?? m.level,
@@ -164,7 +174,7 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
       current.actions.execute(action)
       return save(current.actions.checkpoint.state)
     },
-    reset: expedition.reload,
+    reset: expedition.resetConsole,
   })
   onMounted(() => {
     window.expeditionDev = api

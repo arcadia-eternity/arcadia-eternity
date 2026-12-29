@@ -10,13 +10,14 @@ const mocks = vi.hoisted(() => ({
   createHost: vi.fn(),
   preparePeer: vi.fn(),
   gameData: { loaded: true, clearServerEnvironment: vi.fn(), applyServerEnvironment: vi.fn() },
-  transports: [] as Array<{ change(state: string): void }>,
+  transports: [] as Array<{ change(state: string): void; config?: RTCConfiguration }>,
   client: {
     playerId: 'host',
     serverUrl: 'https://server-a.test',
     currentState: { matchmaking: 'idle' },
     _instance: { finishPrivateRoomBattle: vi.fn().mockResolvedValue(undefined) },
     on: vi.fn(),
+    getCurrentPrivateRoom: vi.fn(),
     getPrivateRoomInfo: vi.fn(),
     leavePrivateRoom: vi.fn(),
   },
@@ -25,7 +26,7 @@ const mocks = vi.hoisted(() => ({
     resetBattleWithoutSurrender: vi.fn().mockResolvedValue(undefined),
     ready: vi.fn(),
     fetchAvailableSelection: vi.fn(),
-    battleInterface: null,
+    battleInterface: null as object | null,
     installBattleSnapshot: vi.fn(() => true),
     lastProcessedSequenceId: -1,
     availableActions: [],
@@ -48,13 +49,18 @@ vi.mock('@/stores/player', () => ({ usePlayerStore: () => ({ player: { name: 'Ho
 vi.mock('@/stores/petStorage', () => ({ usePetStorageStore: () => ({ getCurrentTeam: () => [] }) }))
 vi.mock('@/stores/gameData', () => ({ useGameDataStore: () => mocks.gameData }))
 vi.mock('@/stores/serverState', () => ({ useServerStateStore: () => ({ updateServerState: vi.fn() }) }))
-vi.mock('@/services/serverEnvironment', () => ({ listServerEnvironments: vi.fn(), prepareServerEnvironment: vi.fn() }))
+vi.mock('@/services/serverEnvironment', () => ({
+  listServerEnvironments: vi.fn(),
+  prepareServerEnvironment: vi.fn().mockResolvedValue({ content: { species: [], skills: [], marks: [] } }),
+}))
 vi.mock('@/services/peerEnvironment', () => ({ preparePeerEnvironment: mocks.preparePeer }))
 vi.mock('@/p2p/p2pBattleSystem', () => ({ createP2PHostBattleSystem: mocks.createHost, P2PPeerBattleSystem: class {} }))
 vi.mock('@/p2p/webRtcPeerTransport', () => ({
   WebRTCPeerTransport: class {
     listeners = new Set<(state: string) => void>()
-    constructor() {
+    readonly config?: RTCConfiguration
+    constructor(options: { config?: RTCConfiguration }) {
+      this.config = options.config
       mocks.transports.push(this)
     }
     onStateChange(listener: (state: string) => void) {
@@ -119,9 +125,14 @@ function start(battleRoomId = 'battle-a'): Promise<void> {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.transports.length = 0
+  mocks.battle.battleInterface = null
+  mocks.battle.initBattle.mockImplementation(async system => {
+    mocks.battle.battleInterface = system
+  })
   reactive(mocks.client).serverUrl = 'https://server-a.test'
   mocks.client.leavePrivateRoom.mockReset().mockResolvedValue(undefined)
   mocks.client.getPrivateRoomInfo.mockReset().mockResolvedValue(room())
+  mocks.client.getCurrentPrivateRoom.mockReset().mockResolvedValue(room())
   mocks.preparePeer.mockReset().mockResolvedValue(prepared)
   mocks.createHost.mockReset().mockImplementation(
     ({ signal }: { signal: AbortSignal }) =>
@@ -134,7 +145,104 @@ beforeEach(() => {
   store.currentRoom = room() as typeof store.currentRoom
 })
 afterEach(() => {
+  vi.unstubAllEnvs()
   store.cleanup()
+})
+
+it.each([
+  [undefined, []],
+  ['', []],
+  [
+    'stun:first.example:3478,  , stun:second.example:3478 ',
+    [{ urls: ['stun:first.example:3478', 'stun:second.example:3478'] }],
+  ],
+] as const)('only uses explicitly configured STUN servers for private battles (%s)', async (urls, iceServers) => {
+  vi.stubEnv('VITE_ROOM_STUN_URLS', urls)
+  const starting = start()
+  try {
+    await vi.waitFor(() => expect(mocks.transports).toHaveLength(1))
+    expect(mocks.transports[0].config?.iceServers ?? []).toEqual(iceServers)
+  } finally {
+    await store.leaveRoom()
+    await starting
+  }
+})
+
+it.each(['auto', 'relay'] as const)('keeps %s battles on relay when STUN is configured', async mode => {
+  vi.stubEnv('VITE_ROOM_STUN_URLS', 'stun:room.example:3478')
+  vi.stubEnv('VITE_P2P_TRANSPORT', undefined)
+  const captured = room()
+  captured.config.p2pTransport = mode
+  mocks.client.getPrivateRoomInfo.mockResolvedValue(captured)
+  store.currentRoom = captured
+  const starting = start()
+  try {
+    await vi.waitFor(() => expect(mocks.createHost).toHaveBeenCalledOnce())
+    expect(mocks.transports).toHaveLength(0)
+  } finally {
+    await store.leaveRoom()
+    await starting
+  }
+})
+
+it('aborts a restored host seat once without replaying a battle, then starts a new battle ID', async () => {
+  store.currentRoom = null
+  const handle = mocks.client.on.mock.calls.find(([name]) => name === 'privateRoomEvent')![1]
+  await handle({ type: 'roomUpdate', data: room() })
+  await store.checkCurrentRoom()
+  await store.resumeActiveBattle()
+  await start()
+  expect(mocks.createHost).not.toHaveBeenCalled()
+  expect(mocks.client._instance.finishPrivateRoomBattle).toHaveBeenCalledExactlyOnceWith({
+    battleRoomId: 'battle-a',
+    winner: null,
+    reason: 'environment_runtime_failed',
+  })
+  await handle({
+    type: 'battleFinished',
+    data: { battleResult: { battleRoomId: 'battle-a', winner: null, reason: 'environment_runtime_failed' } },
+  })
+  expect(mocks.push).toHaveBeenCalledWith('/room/ABC123')
+  const next = room('battle-b')
+  mocks.client.getPrivateRoomInfo.mockResolvedValue(next)
+  mocks.createHost.mockResolvedValueOnce({ BattleEvent: () => () => {}, getState: async () => ({ sequenceId: 0 }) })
+  await handle({ type: 'roomUpdate', data: next })
+  await start('battle-b')
+  expect(mocks.createHost).toHaveBeenCalledOnce()
+  expect(mocks.battle.ready).toHaveBeenCalledOnce()
+  expect(mocks.client._instance.finishPrivateRoomBattle).toHaveBeenCalledOnce()
+})
+
+it('preserves the same pending or running host across reconnects and duplicate room updates', async () => {
+  const host = { BattleEvent: () => () => {}, getState: async () => ({ sequenceId: 18 }) }
+  const pending = Promise.withResolvers<typeof host>()
+  mocks.createHost.mockReturnValueOnce(pending.promise)
+  const handle = mocks.client.on.mock.calls.find(([name]) => name === 'privateRoomEvent')![1]
+  await handle({ type: 'roomUpdate', data: room() })
+  const starting = start()
+  await vi.waitFor(() => expect(mocks.createHost).toHaveBeenCalledOnce())
+  const reconnecting = store.resumeActiveBattle()
+  pending.resolve(host)
+  await Promise.all([starting, reconnecting])
+  await handle({ type: 'roomUpdate', data: room() })
+  await store.checkCurrentRoom()
+  await store.resumeActiveBattle()
+  expect(mocks.createHost).toHaveBeenCalledOnce()
+  expect(mocks.battle.battleInterface).toBe(host)
+  expect(mocks.client._instance.finishPrivateRoomBattle).not.toHaveBeenCalled()
+  mocks.battle.battleInterface = null
+  await start()
+  await store.resumeActiveBattle()
+  expect(mocks.createHost).toHaveBeenCalledOnce()
+  expect(mocks.client._instance.finishPrivateRoomBattle).toHaveBeenCalledOnce()
+})
+
+it('retries an interrupted host abort without allocating a replacement worker', async () => {
+  mocks.client._instance.finishPrivateRoomBattle.mockRejectedValueOnce(new Error('offline'))
+  await expect(store.resumeActiveBattle()).rejects.toThrow('offline')
+  await store.resumeActiveBattle()
+  expect(mocks.client._instance.finishPrivateRoomBattle).toHaveBeenCalledTimes(2)
+  expect(mocks.createHost).not.toHaveBeenCalled()
 })
 
 it('starts the peer host with the timer and team selection of the captured room environment', async () => {

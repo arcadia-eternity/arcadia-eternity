@@ -4,9 +4,9 @@ import { z } from 'zod'
 import type { ExpeditionContent } from '../content'
 import { id } from '../profile/eggs'
 import { discoverExpeditionItems } from '../profile/itemDiscoveries'
-import { counters, merchantSlot, visitingMerchant, type Counter } from './counters'
+import { counters, visitingMerchant, type Counter } from './counters'
 import { breaks } from '../world/registry'
-import { chapterFor } from '../world/schedule'
+import { settleMarket } from '../modifiers/runtime'
 import { identity } from '../run/party'
 import { capsule, type Journey, type Run } from '../run/state'
 import type { Rarity, Reward, RewardCatalog } from './catalog'
@@ -85,7 +85,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     throw Error('Invalid refined gem')
   if (
     board.treasure &&
-    (run.treasureWin !== run.wins ||
+    (!catalog.benefits(run).treasure ||
       p.round > 0 ||
       !board.free.includes(board.treasure) ||
       !['gem', 'emblem'].includes(catalog.item(board.treasure).category))
@@ -101,12 +101,12 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
       throw Error('Invalid resolved rewards')
     for (const key of keys) catalog.item(key)
   }
-  if (run.forfeitPick === run.wins && board.free.length) throw Error('Clue already claimed')
+  if (catalog.benefits(run).forfeit && board.free.length) throw Error('Clue already claimed')
   if (p.merchant && (!p.counter || run.merchantVisitedAt !== run.wins || board.free.length || board.resolvedFree))
     throw Error('Invalid merchant board')
   if (
     p.counter &&
-    (!merchantSlot(run) ||
+    (!visitingMerchant(run) ||
       board.shelf.length > counters[p.counter].size ||
       board.shelf.some(k => !counters[p.counter!].accepts(catalog.item(k))))
   )
@@ -130,7 +130,7 @@ export function validateBindings(catalog: RewardCatalog, run: Run, board: Board)
     if (
       used.has(group) ||
       new Set(targets).size !== targets.length ||
-      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t)))
+      targets.some(t => binding.group(t) !== group || (!board.sold.includes(key) && !binding.accepts(run, t, 'audit')))
     )
       throw Error('Invalid reward targets')
     used.add(group)
@@ -180,11 +180,11 @@ function roll(
       (!specialty && d.counterOnly) ||
       (hasNature && d.category === 'nature') ||
       exclude.includes(d.id) ||
-      (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
+      (shelf && (d.freeOnly || d.supplyPrice !== undefined || r.wins < (d.shelfOffer?.from ?? 0))) ||
       !accept(d)
     )
       continue
-    const modifier = rewards.drawWeight?.(d, r.wins, r.team) ?? 1
+    const modifier = shelf && d.shelfOffer ? 1 : (rewards.drawWeight?.(d, r.wins, r.team) ?? 1)
     if (modifier === 0) continue
     weights.set(d, Math.max(1, Math.round(rewards.weight(d, bonuses) * modifier)))
     const pool = candidates(d, current, content).filter(
@@ -340,7 +340,6 @@ function qualityDeal(content: ExpeditionContent, c: Journey) {
     }
   }
   if (!units) return
-  validateBindings(catalog, c.run, board)
   const cost = Math.ceil(catalog.base(c.run.wins) * Math.max(2, units) * 2 ** p.round)
   return { board, cost }
 }
@@ -358,11 +357,12 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
     board.free.push(keep)
     copyOffer(board, p.offers!, keep)
   }
-  if (c.run.forfeitPick !== c.run.wins) {
-    const size = 4 + Number(c.run.wins >= breaks[1]) + rewards.benefits(c.run).freeSlots
+  const benefits = rewards.benefits(c.run)
+  if (!benefits.forfeit) {
+    const size = 4 + Number(c.run.wins >= breaks[1]) + benefits.freeSlots
     roll(content, c, board, size, false, reroll === 'regional' ? -2 : round, undefined, false, undefined, true)
   }
-  if (!p.offers && board.free.length && c.run.treasureWin === c.run.wins) {
+  if (!p.offers && board.free.length && benefits.treasure) {
     const size = board.free.length
     for (const category of ['emblem', 'gem']) {
       roll(content, c, board, size + 1, false, -5, d => d.category === category)
@@ -372,9 +372,8 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
       }
     }
   }
-  const shelfSize = rewards.shelfSize + rewards.benefits(c.run).shelfSlots
+  const shelfSize = rewards.shelfSize(c.run) + benefits.shelfSlots
   if (!p.offers && shelfSize) roll(content, c, board, shelfSize, true, 0)
-  validateBindings(rewards, c.run, board)
   return update(c, { ...p, round, offers: board })
 }
 function removeTreasure(board: Board) {
@@ -450,7 +449,6 @@ export function refreshMarket(content: ExpeditionContent, c: Journey): Journey {
     }
     slot++
   }
-  validateBindings(content.rewards, c.run, board)
   return update(c, { ...p, offers: board })
 }
 
@@ -465,7 +463,6 @@ export function merchantStalls(content: ExpeditionContent, c: Journey) {
       { ...c, run: { ...c.run, merchantVisitedAt: c.run.wins } },
       { kind: 'reward', round: 0, sequence: 0, merchant: true, counter: key, offers: board },
     )
-    validateBindings(content.rewards, next.run, board)
     return [{ key, title: stall.title, size: board.shelf.length, next }]
   })
 }
@@ -496,7 +493,11 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     )
       return false
     if (source === 'free') return board.free.includes(key)
-    if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
+    if (
+      source === 'shop' &&
+      (!board.shelf.includes(key) || board.sold.includes(key) || c.run.wins < (d.shelfOffer?.from ?? 0))
+    )
+      return false
     if (source === 'supply' && (phase(c.run).merchant || !catalog.stocked(d, c.run.wins))) return false
     return c.run.coins >= price(c, key, source === 'supply')
   }
@@ -517,9 +518,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     }
     return { ...run, statistics: { ...run.statistics, choices } }
   }
-  function leave(c: Journey): Journey {
-    // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
-    const run = { ...choices(c.run, phase(c.run).offers?.free ?? []) }
+  function projectRoad(c: Journey): Journey {
+    const run = { ...c.run }
+    delete run.recall
     if (run.contract && !run.contract.stages.some(s => s.at >= run.wins)) delete run.contract
     if (run.trialBooking && !run.trialBooking.stages.some(s => s.at >= run.wins)) delete run.trialBooking
     return {
@@ -531,15 +532,30 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       },
     }
   }
+  function leave(c: Journey, next = projectRoad(c)): Journey {
+    return { ...next, run: choices(next.run, offers(c.run).free) }
+  }
+  function changeRoad(next: Journey): Journey {
+    const current = actions.checkpoint.state
+    if (current.run.recall) throw Error('Recall in progress')
+    if (next.run.phase.kind !== 'road' || next.run.wins !== current.run.wins) return leave(current, next)
+    // Team changes keep the dealt board and any plans omitted from the road preview.
+    // An explicit contract cancellation overwrites the corresponding plan with undefined.
+    return refreshMarket(content, {
+      ...next,
+      run: { ...current.run, ...next.run, phase: current.run.phase },
+    })
+  }
   function resolveFree(c: Journey, next: Journey, picked?: { key: string; target: string }) {
     const p = phase(c.run)
     const board = structuredClone(offers(c.run))
+    const chance = catalog.benefits(c.run).extraPickChance
     const bonus =
       picked &&
       !p.extraPick &&
       board.free.length > 1 &&
-      catalog.benefits(c.run).extraPick &&
-      new GameRng(identity(c.run.seed, c.run.wins, 'greedy-chest')).nextInt(1, 100) <= 25
+      chance &&
+      new GameRng(identity(c.run.seed, c.run.wins, 'greedy-chest')).nextInt(1, 100) <= chance
     next = { ...next, run: choices(next.run, bonus ? [picked.key] : board.free, picked?.key) }
     if (bonus) {
       board.free = board.free.filter(k => k !== picked.key)
@@ -579,7 +595,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       key === 'memory-mushroom' ? preview(c, target, 'free') : resolveFree(c, apply(c, key, target), { key, target }),
     { canExecute: (c, k, t) => valid(c, k, t, 'free') },
   )
-  const pass = defineAction('market.pass', z.tuple([]), leave, { canExecute: (c: Journey) => !c.run.recall })
+  const pass = defineAction('market.pass', z.tuple([]), (c: Journey) => leave(c), {
+    canExecute: c => !c.run.recall,
+  })
   function purchase(c: Journey, key: string, target: string, source: 'shop' | 'supply'): Journey {
     const p = phase(c.run)
     const board = offers(c.run)
@@ -589,7 +607,7 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       purchases: (c.run.statistics?.purchases ?? 0) + 1,
       spent: (c.run.statistics?.spent ?? 0) + c.run.coins - coins,
     }
-    const next = apply({ ...c, run: { ...c.run, coins, statistics } }, key, target)
+    const next = apply({ ...c, run: { ...settleMarket(c.run, 'purchase'), coins, statistics } }, key, target)
     const sold = source === 'shop' ? [...board.sold, key] : board.sold
     return refreshMarket(content, update(next, { ...p, sequence: p.sequence + 1, offers: { ...board, sold } }))
   }
@@ -607,13 +625,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       key === 'memory-mushroom' ? preview(c, target, source) : purchase(c, key, target, source),
     { canExecute: valid },
   )
-  function regional(c: Journey) {
-    const roll = c.run.regionalReroll
-    if (!roll || c.run.wins <= roll.since || c.run.wins > 56) return false
-    return !roll.usedAt || chapterFor(roll.usedAt - 1) !== chapterFor(c.run.wins - 1)
-  }
   function rerollPrice(c: Journey) {
-    if (regional(c)) return 0
+    if (catalog.benefits(c.run).freeReroll) return 0
     const p = phase(c.run)
     return catalog.rerollBase(c.run.wins) * 2 ** p.round
   }
@@ -658,18 +671,13 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       const board: Board = { free: [key], shelf: old.shelf, sold: old.sold, bound: {} }
       for (const keep of [...board.shelf, key]) copyOffer(board, old, keep)
       roll(content, c, board, old.free.length - Number(!!old.treasure), false, -1)
-      validateBindings(catalog, c.run, board)
-      return update(
-        { ...c, run: { ...c.run, savedPick: { wins: c.run.wins, used: true } } },
-        { ...p, sequence: p.sequence + 1, offers: board },
-      )
+      return update({ ...c, run: settleMarket(c.run, 'preserve') }, { ...p, sequence: p.sequence + 1, offers: board })
     },
     {
       canExecute: (c, key) =>
         !phase(c.run).extraPick &&
         !c.run.recall &&
-        c.run.savedPick?.wins === c.run.wins &&
-        !c.run.savedPick.used &&
+        !!catalog.benefits(c.run).preserve &&
         key !== offers(c.run).treasure &&
         offers(c.run).free.length > 1 &&
         offers(c.run).free.includes(key),
@@ -680,11 +688,10 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   }
   function rerollBoard(c: Journey, keep?: string) {
     const p = phase(c.run)
-    const free = regional(c)
-    const next = free
-      ? { ...c, run: { ...c.run, regionalReroll: { ...c.run.regionalReroll!, usedAt: c.run.wins } } }
-      : charge(c, rerollPrice(c))
-    next.run.statistics = { ...next.run.statistics, refreshes: (next.run.statistics?.refreshes ?? 0) + 1 }
+    const free = catalog.benefits(c.run).freeReroll
+    const run = free ? settleMarket(c.run, 'freeReroll') : charge(c, rerollPrice(c)).run
+    const statistics = { ...run.statistics, refreshes: (run.statistics?.refreshes ?? 0) + 1 }
+    const next = { ...c, run: { ...run, statistics } }
     return deal(content, update(next, { ...p, sequence: p.sequence + 1 }), free ? 'regional' : 'paid', keep)
   }
   const reroll = defineAction('market.reroll', z.tuple([]), (c: Journey) => rerollBoard(c), {
@@ -747,6 +754,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   )
   return {
     actions,
+    previewRoad: () => projectRoad(actions.checkpoint.state),
+    changeRoad,
     redraw,
     take,
     pass,

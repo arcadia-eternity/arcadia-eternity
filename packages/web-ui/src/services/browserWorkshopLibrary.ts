@@ -26,11 +26,11 @@ export interface BrowserEnvironmentInfo {
   name: string
   environmentVersion: string
   gameplayRevision: string
-  editRevision?: string
+  editRevision: string
   previousEnvironmentVersions?: string[]
   external?: boolean
   environmentPackage?: { name: string; version: string; resolved?: string }
-  direct?: BrowserEnvironmentInfo['packages']
+  direct: BrowserEnvironmentInfo['packages']
   dependencySpecs?: Record<string, string>
   packages: (ContentPackageSummary & { resolved?: string })[]
 }
@@ -53,7 +53,18 @@ export interface BrowserEnvironmentMaterial {
   effectMarkRelations?: EffectMarkRelations
 }
 
-async function openLibrary() {
+class WorkshopUpgradeBlocked extends Error {
+  constructor() {
+    super('请关闭其他打开本游戏的标签页后重试。')
+  }
+}
+
+// Only the first open in an upgrade queue receives "blocked". Share that
+// request (including a blocked rejection) until the browser finishes it.
+let opening: Promise<IDBDatabase> | undefined
+
+function openLibrary() {
+  if (opening) return opening
   const open = indexedDB.open('arcadia.workshop.environments', 3)
   open.onupgradeneeded = event => {
     if (event.oldVersion === 0) {
@@ -66,10 +77,31 @@ async function openLibrary() {
       .createIndex('release', ['name', 'version'], { unique: true })
     open.result.createObjectStore('packageFiles')
   }
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    open.onsuccess = () => resolve(open.result)
-    open.onerror = () => reject(open.error)
+  opening = new Promise<IDBDatabase>((resolve, reject) => {
+    let abandoned = false
+    const blocked = () => {
+      clearTimeout(timeout)
+      abandoned = true
+      reject(new WorkshopUpgradeBlocked())
+    }
+    // Another tab may already have queued an upgrade ahead of us.
+    const timeout = setTimeout(blocked, 10_000)
+    open.onblocked = blocked
+    open.onsuccess = () => {
+      clearTimeout(timeout)
+      opening = undefined
+      const db = open.result
+      if (abandoned) return db.close()
+      db.onversionchange = () => db.close()
+      resolve(db)
+    }
+    open.onerror = () => {
+      clearTimeout(timeout)
+      opening = undefined
+      reject(open.error)
+    }
   })
+  return opening
 }
 
 async function transact<T>(
@@ -161,14 +193,10 @@ export async function refreshBrowserRecipes(signal: AbortSignal) {
 async function initializeBrowserWorkspace(refresh?: AbortSignal) {
   const { hasPreparedWebEnvironment } = await import('./preparedWebEnvironment')
   if (!hasPreparedWebEnvironment()) return
-  const db = await openLibrary()
   let report: ReturnType<typeof automaticInstallation> | undefined
   try {
-    const imported = await new Promise<string[]>((resolve, reject) => {
-      const request = db.transaction('initialization').objectStore('initialization').get('shipped')
-      request.onsuccess = () => resolve(importedRecipes(request.result))
-      request.onerror = () => reject(request.error)
-    })
+    const marker = await transact('readonly', tx => tx.objectStore('initialization').get('shipped'), ['initialization'])
+    const imported = importedRecipes(marker)
     const { readWebInstallation, usesWebInstallation } = await import('./webInstallation')
     if (imported.length && !usesWebInstallation) return
     let shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
@@ -196,16 +224,16 @@ async function initializeBrowserWorkspace(refresh?: AbortSignal) {
     report = automaticInstallation({ stage: 'preparing', name: '官方环境' })
     const installations = await shippedBrowserInstallations(shipped)
     refresh?.throwIfAborted()
-    if (missing) await importMissingShippedEnvironments(db, installations)
+    if (missing) await importMissingShippedEnvironments(installations)
     for (const [index, { info, recipe }] of updates.entries()) {
       report({ stage: 'committing', name: info.name, completed: index, total: updates.length })
       const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
       if (!incoming) continue
       const previous = await readInstallation(info.id)
-      if (!previous || installationRevision(previous.info) !== installationRevision(info)) continue
+      if (!previous || previous.info.editRevision !== info.editRevision) continue
       try {
         const next = await updateShippedInstallation(previous, incoming)
-        await updateBrowserEnvironmentRelease(next.info, next.material, installationRevision(info))
+        await updateBrowserEnvironmentRelease(next.info, next.material, info.editRevision)
       } catch (error) {
         // Keep the previous revision if its rules cannot be prepared, or it changed in another tab.
         console.warn('无法自动更新浏览器环境', info.id, error)
@@ -213,7 +241,6 @@ async function initializeBrowserWorkspace(refresh?: AbortSignal) {
     }
   } finally {
     report?.()
-    db.close()
   }
 }
 
@@ -222,42 +249,43 @@ function importedRecipes(value: unknown): string[] {
   return Array.isArray(value) ? value : []
 }
 
-function importMissingShippedEnvironments(
-  db: IDBDatabase,
+async function importMissingShippedEnvironments(
   installations: { info: BrowserEnvironmentInfo; material: BrowserEnvironmentMaterial }[],
 ) {
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['initialization', 'environments', 'materials'], 'readwrite')
-    const marker = tx.objectStore('initialization')
-    const environments = tx.objectStore('environments')
-    const materials = tx.objectStore('materials')
-    const check = marker.get('shipped')
-    check.onsuccess = () => {
-      const imported = new Set(importedRecipes(check.result))
-      const existing = environments.getAll()
-      existing.onsuccess = () => {
-        for (const { info, material } of installations) {
-          if (imported.has(info.id)) continue
-          imported.add(info.id)
-          if (
-            existing.result.some(
-              row =>
-                row.id === info.id ||
-                (info.environmentPackage &&
-                  isExternalBrowserEnvironment(row) &&
-                  row.environmentPackage?.name === info.environmentPackage.name),
+  await transact(
+    'readwrite',
+    tx => {
+      const marker = tx.objectStore('initialization')
+      const environments = tx.objectStore('environments')
+      const materials = tx.objectStore('materials')
+      const check = marker.get('shipped')
+      check.onsuccess = () => {
+        const imported = new Set(importedRecipes(check.result))
+        const existing = environments.getAll()
+        existing.onsuccess = () => {
+          for (const { info, material } of installations) {
+            if (imported.has(info.id)) continue
+            imported.add(info.id)
+            if (
+              existing.result.some(
+                row =>
+                  row.id === info.id ||
+                  (info.environmentPackage &&
+                    isExternalBrowserEnvironment(row) &&
+                    row.environmentPackage?.name === info.environmentPackage.name),
+              )
             )
-          )
-            continue
-          environments.add(info)
-          materials.put(material, info.id)
+              continue
+            environments.add(info)
+            materials.put(material, info.id)
+          }
+          marker.put([...imported], 'shipped')
         }
-        marker.put([...imported], 'shipped')
       }
-    }
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
-  })
+      return check
+    },
+    ['initialization', 'environments', 'materials'],
+  )
 }
 
 function ensureBrowserWorkspace() {
@@ -280,6 +308,7 @@ export async function readBrowserInstallation(id: string) {
   try {
     await ensureBrowserWorkspace()
   } catch (error) {
+    if (error instanceof WorkshopUpgradeBlocked) throw error
     const existing = await readInstallation(id)
     if (existing) return existing
     throw error
@@ -289,25 +318,12 @@ export async function readBrowserInstallation(id: string) {
   return installed
 }
 
-function installationRevision(info: BrowserEnvironmentInfo) {
-  return info.editRevision ?? info.environmentVersion
-}
-
-export function browserDirectPackages(info: BrowserEnvironmentInfo) {
-  // Earlier releases stored the selected workshop project first in the receipt.
-  return info.direct ?? info.packages.slice(0, 1)
-}
-
 /** Declared dependencies. Earlier receipts only kept the installed releases. */
 export function browserDeclarations(info: BrowserEnvironmentInfo): Record<string, string> {
   const base = info.packages.find(pkg => pkg.name === baseName)
   const declarations = info.dependencySpecs
     ? { ...info.dependencySpecs }
-    : Object.fromEntries(
-        browserDirectPackages(info)
-          .filter(pkg => pkg.name !== baseName)
-          .map(pkg => [pkg.name, pkg.version]),
-      )
+    : Object.fromEntries(info.direct.filter(pkg => pkg.name !== baseName).map(pkg => [pkg.name, pkg.version]))
   if (base && !Object.hasOwn(declarations, baseName)) declarations[baseName] = '^' + base.version
   return declarations
 }
@@ -328,7 +344,7 @@ async function changeBrowserInstallation(
     const request = tx.objectStore('environments').get(id)
     request.onsuccess = () => {
       const info = request.result as BrowserEnvironmentInfo | undefined
-      if (!info || installationRevision(info) !== expectedRevision) tx.abort()
+      if (!info || info.editRevision !== expectedRevision) tx.abort()
       else if (!allowReadOnly && isExternalBrowserEnvironment(info)) {
         readOnly = true
         tx.abort()
@@ -401,6 +417,7 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
     try {
       await ensureBrowserWorkspace()
     } catch (error) {
+      if (error instanceof WorkshopUpgradeBlocked) throw error
       const existing: BrowserEnvironmentInfo[] = await transact('readonly', tx =>
         tx.objectStore('environments').getAll(),
       )
@@ -488,8 +505,8 @@ export function browserWorkspaceSnapshot(
   material?: BrowserEnvironmentMaterial,
   content: ServerEnvironmentContent | undefined = material?.content,
 ) {
-  const direct = browserDirectPackages(entry)
-  const revision = entry.editRevision ?? entry.environmentVersion
+  const direct = entry.direct
+  const revision = entry.editRevision
   const document: ManagedEnvironmentDocument = {
     schemaVersion: 2,
     id: entry.id.slice('workshop:'.length),

@@ -142,7 +142,15 @@ export function buildAbilityAndEmblemModifiers() {
     effect_ability_reduce_damage_10_percent_when_opponent_has_cuimian: {
       triggers: [EffectTrigger.OnBeforeCalculateDamage],
       priority: 0,
-      when: conditions.all(conditions.skillActorDiffersFromOwner, opponentHasMark('mark_cuimian')),
+      markRelations: [{ operation: 'check', target: 'opponent', markId: 'mark_cuimian' }],
+      when: conditions.all(conditions.ownerIsActive, conditions.skillActorDiffersFromOwner, ctx => {
+        const attacker = ctx.read(targets.damageOriginPet.first())
+        return (
+          !!attacker &&
+          attacker.owner === ctx.read(targets.opponentPlayer.first()) &&
+          attacker.marks.some(mark => mark.baseId === 'mark_cuimian')
+        )
+      }),
       apply: changeDamagePercent(-10),
     },
     effect_ability_reduce_damage_when_max_hp_over_500: {

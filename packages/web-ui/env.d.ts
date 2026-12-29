@@ -4,7 +4,7 @@ declare module 'virtual:expedition/effects' {
   const bundle:import('@arcadia-eternity/battle/sandbox/effects').BundledEffects
   export default bundle
 }
-declare module 'virtual:expedition/purgatory-groups' {
+declare module 'virtual:expedition/community-groups' {
   const groups: unknown
   export default groups
 }

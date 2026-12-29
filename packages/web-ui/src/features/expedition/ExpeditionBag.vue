@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Member, Run } from '@arcadia-eternity/expedition'
-import ContentDescription from '@/components/ContentDescription'
-import { computed, provide, toRef } from 'vue'
-import { bagRun, emblemName, emblemDescription } from './labels'
+import type { FusionOption, Member, Run } from '@arcadia-eternity/expedition'
+import ExpeditionTraits from './ExpeditionTraits.vue'
+import { provide, toRef } from 'vue'
+import { bagRun } from './labels'
 import PartnerArt from './PartnerArt.vue'
 import ExpeditionParty from './ExpeditionParty.vue'
 import ExpeditionMemberHeader from './ExpeditionMemberHeader.vue'
@@ -11,16 +11,15 @@ import { useGameDataStore } from '@/stores/gameData'
 const data = useGameDataStore()
 const props = defineProps<{
   run: Run
+  team?: Member[]
   member: Member
+  fusion?: FusionOption
+  doubles?: boolean
   selected?: string
   locked?: boolean
   status?: string
   eligible?: string[]
 }>()
-const traits = computed(() => [
-  ...(props.member.ability ? [{ label: '特性', id: props.member.ability }] : []),
-  { label: '纹章', id: props.member.emblem },
-])
 provide(bagRun, toRef(props, 'run'))
 const emit = defineEmits<{ select: [id: string] }>()
 </script>
@@ -29,28 +28,21 @@ const emit = defineEmits<{ select: [id: string] }>()
     <aside class="profile seer-display">
       <div class="dossier seer-scroll">
         <div class="identity">
-          <ExpeditionMemberHeader :member="member" :status="status" />
+          <ExpeditionMemberHeader :member="member" :status="status" :fusion="!!fusion" />
           <div class="habitat seer-pedestal">
             <div class="seer-radar" aria-hidden="true"></div>
-            <PartnerArt :key="member.id" :species="member.species" />
+            <PartnerArt :key="member.species" :species="member.species" />
           </div>
           <span class="nature"
             >性格　<b>{{ gameplayName('nature', member.nature, data.getNature(member.nature)?.name) }}</b></span
           >
           <slot name="profile" />
         </div>
-        <div class="traits">
-          <div v-for="trait in traits" :key="trait.label">
-            {{ trait.label }} <strong>{{ trait.id ? emblemName(trait.id) : '无' }}</strong>
-            <ContentDescription
-              v-if="trait.id"
-              namespace="mark"
-              :content-id="trait.id"
-              :fallback="emblemDescription(trait.id)"
-              :context="{ mark: data.getMark(trait.id) }"
-            />
-          </div>
-        </div>
+        <ExpeditionTraits
+          :fusion="fusion"
+          :abilities="member.ability ? [member.ability] : []"
+          :emblems="member.emblem ? [member.emblem] : []"
+        />
       </div>
     </aside>
     <div class="sheet seer-scroll">
@@ -59,6 +51,8 @@ const emit = defineEmits<{ select: [id: string] }>()
     <ExpeditionParty
       compact
       :run="run"
+      :team="team"
+      :doubles="doubles"
       :selected="selected ?? member.id"
       :disabled="locked"
       :eligible="eligible"

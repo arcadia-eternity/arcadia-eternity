@@ -38,7 +38,7 @@
             🏆 胜利者: {{ getPlayerName(privateRoomStore.currentRoom.lastBattleResult.winner) }}
           </strong>
           <strong v-else-if="privateRoomStore.currentRoom.lastBattleResult.reason === 'environment_runtime_failed'"
-            >对战环境执行失败</strong
+            >本场对战中止</strong
           >
           <strong v-else class="draw">🤝 平局</strong>
           <span

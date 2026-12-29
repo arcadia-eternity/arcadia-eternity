@@ -5,6 +5,7 @@ import {
   BattleMessageType,
   BattlePhase,
   BattleStatus,
+  ELEMENT_CHART,
   type BattleMessage,
   type HistoryFilter,
   type PlayerSelection,
@@ -314,6 +315,7 @@ export class LocalBattleSystem implements IBattleSystem {
     )
     const battle = this.battle
     const opening = pendingOpening(battle)
+    const chart: Record<string, Record<string, number>> = battle.elementMultipliers ?? ELEMENT_CHART
     return {
       ...(opening && {
         opening: structuredClone({
@@ -337,16 +339,29 @@ export class LocalBattleSystem implements IBattleSystem {
       ...(battle.multiplicativeDamageBonuses && { multiplicativeDamageBonuses: true }),
       ...(battle.selfStatusUsesOpponentEvasion && { selfStatusUsesOpponentEvasion: true }),
       ...(battle.baseEvasion && { baseEvasion: battle.baseEvasion }),
+      ...(battle.dualElements && { dualElements: true }),
       ...(battle.combineMultihitPower && { combineMultihitPower: true }),
       ...(battle.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
       showHidden: battle.showHidden,
       individualValueMax: battle.individualValueMax,
+      enhancementActive: battle.enhancementActive === true,
+      // Missing cells are neutral. Ignore insertion order and prototype changes across JSON/Worker boundaries.
+      elementMultipliers: Object.keys(chart)
+        .sort()
+        .map(attack => [
+          attack,
+          Object.keys(chart[attack])
+            .sort()
+            .filter(defense => chart[attack][defense] !== 1)
+            .map(defense => [defense, chart[attack][defense]]),
+        ]),
       rng: saved.battle.nodes[rng.ref],
       timer: battle.getTimerConfig(),
       teamSelection: saved.teamSelection,
       reconnect: saved.reconnect,
       players: [battle.playerA, battle.playerB].map((player, index) => ({
         ...(controllers[index] && { controller: controllers[index] }),
+        ...(player.doubles?.ally && { alliedPet: player.team.indexOf(player.doubles.ally) }),
         name: player.name,
         rage: player.currentRage,
         active: player.team.indexOf(player.activePet),
@@ -357,6 +372,8 @@ export class LocalBattleSystem implements IBattleSystem {
           evs: { ...pet.evs },
           ivs: { ...pet.ivs },
           nature: pet.nature,
+          ...(pet.natureMultipliers && { natureMultipliers: { ...pet.natureMultipliers } }),
+          ...(battle.enhancementActive && pet.enhancementBonus && { enhancementBonus: { ...pet.enhancementBonus } }),
           gender: pet.gender,
           weight: pet.weight,
           height: pet.height,
@@ -413,6 +430,11 @@ export class LocalBattleSystem implements IBattleSystem {
     const restored = this.content.restore(payload.battle)
     const previous = this.battle
     try {
+      if (
+        previous.playerA.doubles?.ally?.id !== restored.playerA.doubles?.ally?.id ||
+        previous.playerB.doubles?.ally?.id !== restored.playerB.doubles?.ally?.id
+      )
+        throw new Error('Mismatched allied pet')
       for (const pet of [...restored.playerA.team, ...restored.playerB.team]) {
         const id = payload.appearances?.[pet.id]
         if (typeof id === 'string' && id.length <= 257 && skinIdPattern.test(id)) assignSkin(pet, id)

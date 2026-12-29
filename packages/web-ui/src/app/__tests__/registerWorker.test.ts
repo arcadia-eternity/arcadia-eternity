@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { applyAppUpdate, applyAppUpdateAfterBattle, prepareAppOffline, subscribeToAppUpdate } from '../registerWorker'
+import {
+  applyAppUpdate,
+  applyAppUpdateAfterBattle,
+  checkAppUpdate,
+  deferAppUpdate,
+  prepareAppOffline,
+  subscribeToAppUpdate,
+} from '../registerWorker'
 
 const register = vi.hoisted(() => vi.fn().mockResolvedValue({}))
 const workerInstances: EventTarget[] = []
@@ -55,13 +62,15 @@ it('waits for the user to apply an update and reloads after it takes control', (
   unsubscribe()
 })
 
-it('does not reload on first install', () => {
+it('skips only the first install and reloads after a later update in the same tab', () => {
   vi.stubGlobal('navigator', { serviceWorker: { controller: null }, onLine: true })
   const reload = vi.fn()
   vi.stubGlobal('location', { href: 'https://example.test/', pathname: '/', reload })
   prepareAppOffline()
   workerInstances.at(-1)!.dispatchEvent(new Event('controlling'))
   expect(reload).not.toHaveBeenCalled()
+  workerInstances.at(-1)!.dispatchEvent(new Event('controlling'))
+  expect(reload).toHaveBeenCalledOnce()
 })
 
 it('does not apply an update before the user requests it', () => {
@@ -79,4 +88,65 @@ it('defers a controller change from another tab until battle exit', () => {
   expect(reload).not.toHaveBeenCalled()
   applyAppUpdateAfterBattle()
   expect(reload).toHaveBeenCalledOnce()
+})
+
+it('keeps an embedded battle and pending save alive when another tab applies the update', () => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { href: 'https://example.test/expedition', pathname: '/expedition', reload })
+  prepareAppOffline()
+  const worker = workerInstances.at(-1)!
+  const finishBattle = deferAppUpdate()
+  worker.dispatchEvent(new Event('controlling'))
+  const finishWrite = deferAppUpdate()
+  finishBattle()
+  applyAppUpdateAfterBattle()
+  worker.dispatchEvent(new Event('controlling'))
+  expect(reload).not.toHaveBeenCalled()
+  finishWrite()
+  finishWrite()
+  finishBattle()
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it('hides an update throughout an encounter and offers it again after settlement without auto-applying', () => {
+  prepareAppOffline()
+  const worker = workerInstances.at(-1)!
+  const sw = { postMessage: vi.fn() }
+  const ready = vi.fn()
+  const unsubscribe = subscribeToAppUpdate(ready)
+  worker.dispatchEvent(Object.assign(new Event('waiting'), { sw }))
+  expect(ready).toHaveBeenLastCalledWith(true, false)
+  const finish = deferAppUpdate()
+  expect(ready).toHaveBeenLastCalledWith(false, true)
+  worker.dispatchEvent(Object.assign(new Event('waiting'), { sw }))
+  expect(ready).toHaveBeenLastCalledWith(false, true)
+  expect(applyAppUpdate()).toBe(false)
+  finish()
+  expect(ready).toHaveBeenLastCalledWith(true, false)
+  expect(sw.postMessage).not.toHaveBeenCalled()
+  expect(applyAppUpdate()).toBe(true)
+  unsubscribe()
+})
+
+it('checks an active PWA again on protocol mismatch and waits for consent before refreshing', async () => {
+  const next = { postMessage: vi.fn() }
+  const active = { waiting: null as typeof next | null, update: vi.fn() }
+  active.update.mockImplementation(async () => {
+    active.waiting = next
+  })
+  register.mockResolvedValueOnce(active)
+  prepareAppOffline()
+  expect(await checkAppUpdate()).toBe('ready')
+  expect(await checkAppUpdate()).toBe('ready')
+  expect(active.update).toHaveBeenCalledOnce()
+  expect(next.postMessage).not.toHaveBeenCalled()
+  expect(applyAppUpdate()).toBe(true)
+  expect(next.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+})
+
+it('does not promise an update if the host still serves the installed build', async () => {
+  register.mockResolvedValueOnce({ update: vi.fn() })
+  prepareAppOffline()
+  expect(await checkAppUpdate()).toBe('current')
+  expect(applyAppUpdate()).toBe(false)
 })

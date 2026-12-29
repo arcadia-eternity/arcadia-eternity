@@ -1,3 +1,4 @@
+import { effectiveElements, resolveEnvironmentBattleOptions } from '@arcadia-eternity/const'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
@@ -209,6 +210,8 @@ test('official source recipes resolve to the same rules and exact base dependenc
     const source = JSON.parse(await readFile(new URL(`../../../packs/${directory}/package.json`, import.meta.url)))
     const document = environmentProjectDocument(source)
     assert.equal(document.id, id)
+    const { dualElements } = resolveEnvironmentBattleOptions(document.rules)
+    assert.deepEqual(effectiveElements({ element: 'Normal', elements: ['Fire', 'Electric'] }, dualElements), ['Normal'])
     assert.equal(document.rules.mechanics.individualValues.max, max)
     assert.equal(Object.keys(document.packages).length, 4)
     assert.ok(await matchesShippedRecipe(document))
@@ -718,5 +721,17 @@ test('battle format is optional and a doubles environment admits only viable ros
   )
   for (const input of [{ schemaVersion: 1 }, { schemaVersion: 2, mechanics: { format: 'singles' } }]) {
     assert.doesNotThrow(() => assertEnvironmentTeam(input, [pet()]))
+  }
+})
+
+test('dual elements opt in per environment while fusion is available directly to effects', () => {
+  const prepared = prepareEnvironmentRules({ schemaVersion: 2, mechanics: { dualElements: true } })
+  assert.ok(prepared.requiredCapabilities.includes('battle.dual-elements.v1'))
+  assert.equal(resolveEnvironmentBattleOptions(prepared.rules).dualElements, true)
+  assert.doesNotThrow(() => assertEnvironmentRequirements({ capabilities: ['battle.fusion.v1'] }))
+  for (const mechanics of [{ dualElements: 1 }, { fusion: true }, { fusion: false }]) {
+    assert.throws(() => validateEnvironmentRules({ schemaVersion: 2, mechanics }), {
+      code: 'ENVIRONMENT_RULES_INVALID',
+    })
   }
 })

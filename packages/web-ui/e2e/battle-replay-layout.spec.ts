@@ -4,6 +4,56 @@ import { loadBaseMetadata } from '../../battle/test/engine/base-metadata'
 import { installSkin } from './helpers/install-skin'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
+test('imports local reports from either button and replays a saved file after reload', async ({ page }) => {
+  test.setTimeout(60_000)
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle-reports')
+  async function chooseFile(button: string, id?: string) {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: button, exact: true }).click()
+    const report = {
+      id,
+      name: `录像${id}`,
+      savedAt: '2026-01-01',
+      battleRecord: {
+        id,
+        player_a_name: '甲',
+        player_b_name: '乙',
+        player_a_id: 'a',
+        final_state: {},
+        battle_messages: [
+          { type: 'TURN_START', sequenceId: 0, data: { turn: 1 }, stateDelta: { currentTurn: [1] } },
+          { type: 'TURN_START', sequenceId: 1, data: { turn: 2 }, stateDelta: { currentTurn: [1, 2] } },
+        ],
+      },
+    }
+    await (
+      await chooser
+    ).setFiles({
+      name: 'report.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(id ? JSON.stringify(report) : '{'),
+    })
+  }
+  await chooseFile('导入战报文件')
+  await expect(page.getByText('战报文件格式不正确')).toBeVisible()
+  await chooseFile('导入战报文件', '甲')
+  await expect(page.locator('.report-card')).toHaveCount(1)
+  await chooseFile('导入战报', '乙')
+  await expect(page.locator('.report-card')).toHaveCount(2)
+  await expect(page.locator('.stats-section').getByText('2', { exact: true })).toBeVisible()
+  await expect(page.locator('.local-battle-reports input[type=file]')).toHaveValue('')
+  await chooseFile('导入战报', '乙')
+  await expect(page.getByText('这场战斗的战报已存在')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('.report-card')).toHaveCount(2)
+  await page.locator('.report-card').filter({ hasText: '录像乙' }).getByRole('button', { name: '播放战报' }).click()
+  const progress = page.getByRole('slider', { name: '回放进度' })
+  await expect(progress).toBeEnabled()
+  await progress.press('End')
+  await expect(page.getByText('回合 2 / 2', { exact: true })).toBeVisible()
+})
+
 test('seeking through a long replay keeps the battlefield and the log in place', async ({ page }) => {
   await prepareLocalBattle(page)
   await page.addInitScript(() => {

@@ -22,7 +22,7 @@ const catalog = createContentCatalog(
 )
 function prepare(
   relics: Record<string, number>,
-  move: string,
+  move: string | string[],
   {
     partners,
     ambush = false,
@@ -39,15 +39,15 @@ function prepare(
       nature: 'Hardy',
       ivs: individualValueSpread(22),
     })
-  const first = member('first', [move])
+  const first = member('first', Array.isArray(move) ? move : [move])
   first.hp = ambush ? 0.001 : 0.239
   first.partnerGems = partners
-  if (gem) first.gems = { [gem]: [move] }
+  if (gem) first.gems = { [gem]: [first.skills[0]] }
   const next = member('next', ['skill_qili'])
   next.hp = 0.657
   next.emblem = 'mark_emblem_zhiyu'
   const foe = member('enemy', [ambush ? 'skill_paida' : move === 'skill_zhifanghudun' ? move : 'skill_qili'])
-  const benefits = content.rewards.benefits({ relics })
+  const benefits = content.rewards.benefits({ modifiers: { relics } })
   const player = identity('user')
   const enemy = identity('rival')
   const input = {
@@ -161,6 +161,47 @@ it('does not discount a forced replacement after the lead faints', async () => {
   }
 })
 
+it.each([
+  ['shandianshoushu', 150, 187],
+  ['xuezhiwaiyi', 100, 125],
+] as const)('boosts capped %s shields without compounding their limit on recast', async (move, base, boosted) => {
+  const { host, battle } = prepare({ barrier: 1 }, 'skill_' + move)()
+  try {
+    await host.ready()
+    for (let i = 0; i < 2; i++) {
+      await turn(host)
+      const shield = battle.playerA.activePet.marks.find(mark => mark.baseId === 'mark_' + move)!
+      expect(shield.stack).toBe(boosted)
+      expect(shield.config.maxStacks).toBe(boosted)
+      expect(shield.base.config.maxStacks).toBe(base)
+    }
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('allows a stronger shield to replace a partial one after switching to sweet filling', async () => {
+  const wrap = 'skill_zongyebaoguo'
+  const filling = 'skill_meiweizongzi'
+  const { host, battle } = prepare({ barrier: 1 }, [wrap, filling], { rage: 100 })()
+  try {
+    await host.ready()
+    const pet = battle.playerA.activePet
+    const values: number[] = []
+    for (const move of [wrap, filling, filling, wrap]) {
+      const { selections } = await host.waitForPendingDecision()
+      const skill = pet.skills.find(s => s.baseId === move)!
+      const use = selections[0].find(action => action.type === 'use-skill' && action.skill === skill.id)!
+      await host.submitAction(use)
+      await host.waitForPendingDecision()
+      values.push(pet.marks.find(m => m.baseId === 'mark_zongyebaoguo')!.stack)
+    }
+    expect(values).toEqual([125, 125, 125, 187])
+  } finally {
+    await host.cleanup()
+  }
+})
+
 it('boosts the received native fat shield once without increasing opponent shields', async () => {
   async function shield(count: number) {
     const { battle, host } = prepare(count ? { barrier: count } : {}, 'skill_zhifanghudun')()
@@ -218,7 +259,7 @@ it('amplifies medicine but never the recovery from revival', () => {
     level: 20,
     stories: ['joseph'],
   })
-  c.run.relics = { 'medical-amp': 3 }
+  c.run.modifiers.relics = { 'medical-amp': 3 }
   const benefits = content.rewards.benefits(c.run)
   c.run.team[0].hp = 0.1
   const lead = c.run.team[0]

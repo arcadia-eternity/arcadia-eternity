@@ -1,26 +1,31 @@
 import { VitePWA } from 'vite-plugin-pwa'
 import { battleWorkerBundle } from './scripts/battle-worker-bundle.ts'
+import { webLicenses } from './scripts/web-licenses.ts'
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, loadEnv, normalizePath, type UserConfig } from 'vite'
 import legacy from '@vitejs/plugin-legacy'
+import { browserCheck } from './scripts/browser-check.ts'
+import { modernTargets } from './scripts/browser-targets.ts'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { expeditionPlugin } from './scripts/expedition-bundle.ts'
 import { stageExpeditionAssets } from './scripts/expedition-assets.mjs'
 import expeditionRecipe from '../expedition/standard-packages.ts'
-import { buildWebInstallation, stageBundledArchives } from './scripts/web-installation.mjs'
+import { assertArchiveDistribution, buildWebInstallation, stageBundledArchives } from './scripts/web-installation.mjs'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import tailwindcss from '@tailwindcss/vite'
 import { execSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { buildWebContent } from './scripts/build-web-content.mjs'
 import { ruffleRuntimeHashes, swfContainerHashes } from './scripts/ruffle-runtime.ts'
 import { desktopMirrorBase } from './src/config/desktopReleaseMirror.ts'
+import { releaseName } from './src/services/installationPaths.ts'
 
 // Auto-imported styles are injected after Vite's initial dependency scan.
 const elementPlusComponents = new URL('./components/', import.meta.resolve('element-plus'))
@@ -50,7 +55,12 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       normalizePath(fileURLToPath(new URL('./src/stores/' + name + '.ts', import.meta.url))),
     ),
   )
-  const browserOnly = command === 'build' && process.env.ARCADIA_DESKTOP_RENDERER !== '1'
+  const desktop = process.env.ARCADIA_DESKTOP_RENDERER === '1'
+  const ruffle = ruffleRuntimeHashes()
+  const licenses = webLicenses(Object.keys(ruffle))
+  const workerPlugins = () => [expedition(), licenses.worker()]
+  const browserOnly = command === 'build' && !desktop
+  const checkBrowser = !desktop && (toy || !staticMode)
   const env = loadEnv(mode, process.cwd())
   const environmentProject = toy ? undefined : process.env.ARCADIA_WEB_ENVIRONMENT_PROJECT?.trim() || undefined
   const {
@@ -58,6 +68,15 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     mediaTargets,
     dispose,
   } = environmentProject ? await buildWebContent(environmentProject) : await buildWebInstallation(toy)
+  // Online navigation can return the new entry while the previous worker still owns release.json.
+  // Keep that URL for older clients and precache the build-specific copy alongside it.
+  let releaseDigest = ''
+  if (browserOnly && !toy && !staticMode && !environmentProject) {
+    const release = webContent.get('official-content/' + releaseName())
+    if (!release) throw Error('Missing web content release')
+    releaseDigest = createHash('sha256').update(release).digest('hex')
+    webContent.set('official-content/' + releaseName(releaseDigest), release)
+  }
   const archiveHashes = await stageBundledArchives(webContent, toy)
   await stageExpeditionAssets(webContent, expeditionRecipe.base, expeditionRecipe.extensions, toy)
   const backendOrigin = process.env.VITE_BACKEND_ORIGIN ?? env.VITE_BACKEND_ORIGIN ?? '/'
@@ -84,10 +103,11 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
         'import.meta.env.VITE_MEDIA_DISTRIBUTION': JSON.stringify({ workers: 3, autoRetry: true }),
       }),
       'import.meta.env.VITE_WEB_INSTALLATION': JSON.stringify(environmentProject ? '0' : '1'),
+      'import.meta.env.VITE_WEB_RELEASE_SHA256': JSON.stringify(releaseDigest),
       __BUNDLED_ARCHIVES__: JSON.stringify(archiveHashes),
       __HAS_BASE_SKINS__: webContent.has('environment/skins.json'),
       __SWF_CONTAINER_SHA256__: JSON.stringify(swfContainerHashes()),
-      __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffleRuntimeHashes()),
+      __RUFFLE_RUNTIME_SHA256__: JSON.stringify(ruffle),
       'import.meta.env.VITE_PREPARED_ENVIRONMENT': JSON.stringify('1'),
       'import.meta.env.VITE_MIRROR_OFFICIAL_MEDIA': JSON.stringify(toy || environmentProject ? '0' : '1'),
       // 注入构建时间和commit hash
@@ -113,7 +133,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
         },
       },
     },
-    worker: { format: 'es', plugins: () => [expedition()] },
+    worker: { format: 'es', plugins: workerPlugins },
     optimizeDeps: {
       include: [
         'element-plus/es',
@@ -200,6 +220,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
           },
           integration: { closeBundleOrder: 'post' },
           injectManifest: {
+            buildPlugins: { vite: [licenses.serviceWorker] },
             rollupFormat: 'iife',
             maximumFileSizeToCacheInBytes: 32 * 1024 * 1024,
             globPatterns: ['**/*.*'],
@@ -207,15 +228,17 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             modifyURLPrefix: toy ? { 'toy.html': 'index.html' } : {},
           },
         }),
+      checkBrowser && browserCheck(),
       // Web and Toy share the same module-capable WebView baseline.
       browserOnly &&
         legacy({
-          modernTargets: ['Chrome >= 100', 'iOS >= 16', 'Safari >= 16'],
+          modernTargets,
           modernPolyfills: true,
           renderLegacyChunks: false,
         }),
       expedition(),
-      battleWorkerBundle(expedition),
+      battleWorkerBundle(workerPlugins),
+      licenses.renderer,
       (staticMode || toy) && {
         // These modules only define Pinia stores. Shared pages can drop their
         // imports when the online branches are compiled out.
@@ -273,6 +296,9 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
         generateBundle() {
           for (const [fileName, source] of webContent) this.emitFile({ type: 'asset', fileName, source })
         },
+        writeBundle(_, bundle) {
+          assertArchiveDistribution(webContent, bundle)
+        },
         async closeBundle() {
           await dispose()
         },
@@ -327,21 +353,14 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             src: normalizePath(target.src),
             rename: { stripBase: true as const },
           })),
-          ...(toy
-            ? ['LICENSE_MIT', 'LICENSE_APACHE'].map(name => ({
-                src: 'node_modules/@ruffle-rs/ruffle/' + name,
-                dest: 'licenses',
-                rename: { stripBase: true as const, name: 'ruffle-' + name + '.txt' },
-              }))
-            : [
-                {
-                  src: '../../scripts/**/*.{js,mjs}',
-                  dest: '.',
-                },
-              ]),
-          // 复制 @ruffle-rs/ruffle 包的所有文件到 ruffle 文件夹
+          ...['LICENSE_MIT', 'LICENSE_APACHE'].map(name => ({
+            src: 'node_modules/@ruffle-rs/ruffle/' + name,
+            dest: 'licenses',
+            rename: { stripBase: true as const, name: 'ruffle-' + name + '.txt' },
+          })),
+          // Ship the same entry and JS/WASM pairs the player verifies.
           {
-            src: toy ? 'node_modules/@ruffle-rs/ruffle/*.{js,wasm}' : 'node_modules/@ruffle-rs/ruffle/*',
+            src: Object.keys(ruffle).map(name => 'node_modules/@ruffle-rs/ruffle/' + name),
             dest: 'ruffle',
             rename: { stripBase: true },
           },
@@ -355,6 +374,10 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
     ],
     resolve: {
       alias: {
+        // Bind SDK release approvals to the same local archives as the main app.
+        '@arcadia-eternity/pack-loader/browser-install': fileURLToPath(
+          new URL('./src/services/bundledPacks.ts', import.meta.url),
+        ),
         '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
     },

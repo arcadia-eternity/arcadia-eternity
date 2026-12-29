@@ -11,6 +11,9 @@ on:
 permissions:
   contents: read
 
+env:
+  BATCH_ARCHIVE: ${{ contains(inputs.tags, 'content-sdk-v') && 'ugc-npm-sdk' || 'ugc-npm-batch' }}
+
 jobs:
   release-source:
     if: github.ref == 'refs/heads/main'
@@ -79,7 +82,7 @@ jobs:
           done < <(jq -r 'sort_by(startswith("data-pack-base-v") | not)[]' <<< "$TAGS")
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: ugc-npm-batch
+          name: ${{ env.BATCH_ARCHIVE }}
           path: dist/ugc-release/
           if-no-files-found: error
           overwrite: true
@@ -134,12 +137,15 @@ jobs:
                 ((.head_branch == "main" and (.event == "push" or .event == "workflow_dispatch" or .event == "repository_dispatch")) or
                  (.path == ".github/workflows/publish-packages.yaml" and .event == "push" and .head_branch == $tag))
               ) | .head_sha' > "$RUNNER_TEMP/archive-run-head"
-          if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts" --jq '.artifacts[].name' | grep -Fxq "ugc-npm-packages-$RELEASE_TAG"; then
+          artifacts=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN/artifacts" --jq '.artifacts[].name')
+          if grep -Fxq "ugc-npm-packages-$RELEASE_TAG" <<< "$artifacts"; then
             echo "OLD_ARCHIVE=ugc-npm-packages-$RELEASE_TAG" >> "$GITHUB_ENV"
+          elif ! grep -Fxq 'ugc-npm-sdk' <<< "$artifacts"; then
+            echo "BATCH_ARCHIVE=ugc-npm-batch" >> "$GITHUB_ENV"
           fi
       - uses: actions/download-artifact@v8.0.2
         with:
-          name: ${{ env.OLD_ARCHIVE || 'ugc-npm-batch' }}
+          name: ${{ env.OLD_ARCHIVE || env.BATCH_ARCHIVE }}
           path: dist/ugc-release/
           github-token: ${{ github.token }}
           run-id: ${{ inputs.verified_run_id || github.run_id }}

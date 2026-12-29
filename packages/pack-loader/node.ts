@@ -2,12 +2,8 @@ import type { ContentCatalog } from '@arcadia-eternity/battle/engine'
 import * as resolver from '@arcadia-eternity/battle/pack'
 import { NativePackLoader } from './src/native-loader'
 export { readNpmAdmission } from './src/npm/admission'
-export {
-  readEmbeddedArchives,
-  matchesShippedPacks,
-  matchesShippedRecipe,
-  readShippedPacks,
-} from './src/npm/shipped-packs'
+export { matchesShippedPacks, matchesShippedRecipe } from './src/npm/shipped-packs'
+export { readEmbeddedArchives, readShippedArchives, readShippedPacks } from './src/npm/embedded-packs'
 export { npmProcessEnvironment, resolveNpmInvocation } from './src/npm/runner'
 export { parseNpmPackOutput, type NpmPackEntry, type NpmPackFile } from './src/npm/pack-output'
 export { inspectNpmProject, type NpmProjectInspection, type NpmContentManifest } from './src/npm/inspect'

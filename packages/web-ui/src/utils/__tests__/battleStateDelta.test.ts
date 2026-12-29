@@ -35,3 +35,26 @@ it('replays authoritative HP and marks without interpreting life rules or subtra
     expect(state).toEqual(after)
   }
 })
+
+it('previews a fused fighter absent from the old roster and replaces both members when applying the delta', () => {
+  const before = { players: [{ id: 'owner', activePet: 'lead', team: [{ id: 'lead' }, { id: 'reserve' }] }] }
+  const result = {
+    id: 'new',
+    speciesID: 'pair',
+    isUnknown: false,
+    elements: ['Fire', 'Electric'],
+    fusion: { members: ['lead', 'reserve'] },
+  }
+  const after = { players: [{ id: 'owner', activePet: 'new', team: [result] }] }
+  const state = structuredClone(before) as BattleState
+  const message = {
+    type: BattleMessageType.PetSwitch,
+    data: { player: 'owner', fromPet: 'lead', toPet: 'new', currentHp: 100 },
+    battleId: 'join',
+    stateDelta: diff(before, after),
+  } as PetSwitchMessage
+  expect(previewSwitchIn(state, message)).toEqual(result)
+  expect(state).toEqual(before)
+  applyBattleStateDelta(state, message.stateDelta)
+  expect(state).toEqual(after)
+})

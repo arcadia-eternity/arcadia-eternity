@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { sdkPackages as sdk } from './release-batch.mjs'
 import { baseVersion, communityDependencies } from './stage-released-base.mjs'
 import { execFileSync } from 'node:child_process'
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,6 @@ import {
 const semver = createRequire(new URL('../packages/content-dev/package.json', import.meta.url))('semver')
 const file = 'releases/stable.json'
 const json = path => JSON.parse(readFileSync(path, 'utf8'))
-const sdk = ['const', 'schema', 'protocol', 'interface', 'battle', 'pack-loader', 'content-dev']
 const scope = '@arcadia-eternity/'
 const engine = json('packages/pack-loader/package.json').arcadiaEngineVersion
 const recipes = Object.entries(environments)
@@ -148,7 +148,7 @@ export function checkRevision(before, after) {
 
 export function suggest(row, bump, targetBase, pinnedBase) {
   const env = !!pinnedBase
-  const batch = row.component === '客户端' ? '独立' : '同批'
+  const batch = row.component === 'SDK' ? 'SDK 独立发行' : '客户端与官方内容'
   const repin = env && targetBase && targetBase !== pinnedBase
   const result = (reason, next = null) => ({ component: row.component, batch, current: row.workspace, next, reason })
   if (row.source === '缺少基准标签' || row.npm === '?' || row.npm.includes(',')) return result('核对标签或 npm 版本')
@@ -250,17 +250,11 @@ function changed(tag, paths) {
 async function report(channels, plan) {
   const versions = json('.release-please-manifest.json')
   const groups = sdk.map(d => json('packages/' + d + '/package.json').name)
+  const exclude = key =>
+    json('.github/release-please-config.json').packages[key]['exclude-paths'].map(p => ':(exclude)' + p + '/**')
   const tracks = [
-    [
-      '客户端',
-      '.',
-      'arcadia-eternity',
-      [
-        '.',
-        ...json('.github/release-please-config.json').packages['.']['exclude-paths'].map(p => ':(exclude)' + p + '/**'),
-      ],
-    ],
-    ['SDK', 'packages', 'content-sdk', sdk.map(d => 'packages/' + d)],
+    ['客户端', '.', 'arcadia-eternity', ['.', ...exclude('.')]],
+    ['SDK', 'packages', 'content-sdk', [...sdk.map(d => 'packages/' + d), ...exclude('packages')]],
     ['基础包', 'packs/base', 'data-pack-base', ['packs/base']],
     ...recipes.map(([id, name]) => [id, 'packs/' + short(name), short(name), ['packs/' + short(name)]]),
   ]

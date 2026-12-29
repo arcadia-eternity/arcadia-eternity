@@ -31,7 +31,9 @@ const rates = computed(() => {
       :original-species-id="pet.originalSpeciesID"
       :is-unknown="pet.isUnknown"
     />
-    <ElementIcon v-if="!compact && !pet.isUnknown" :element="pet.element" :size="side ? 23 : 19" />
+    <span v-if="!compact && !pet.isUnknown" class="kinds"
+      ><ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="side ? 23 : 19"
+    /></span>
   </span>
   <span v-if="!compact" class="identity" :class="{ heading: side }">
     <span class="name"
@@ -85,7 +87,8 @@ const rates = computed(() => {
   border-radius: inherit;
   overflow: hidden;
 }
-.face :deep(.element-icon) {
+.face .kinds {
+  display: flex;
   position: absolute;
   top: -5px;
   left: -5px;

@@ -6,6 +6,7 @@ import {
   type SendPrivateRoomPeerSignalData,
 } from '@arcadia-eternity/client'
 import type {
+  GetPrivateRoomInfoRequest,
   PetSchemaType,
   PlayerSelectionSchemaType,
   PrivateRoomBattleStartInfo,
@@ -18,6 +19,7 @@ import type {
 } from '@arcadia-eternity/protocol'
 import { defineStore } from 'pinia'
 import { ref, shallowRef, computed } from 'vue'
+import { ClientUpdateRequiredError } from '@/services/serverProtocol'
 import { useAuthStore } from './auth'
 import { usePlayerStore } from './player'
 import { checkBackendSelection } from '@/bootstrap/deployment'
@@ -79,7 +81,19 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     }
   })
 
-  const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  const waitForRetry = (ms: number) =>
+    new Promise<void>(resolve => {
+      const controller = new AbortController()
+      warmupControllers.add(controller)
+      const finish = () => {
+        clearTimeout(timer)
+        controller.signal.removeEventListener('abort', finish)
+        warmupControllers.delete(controller)
+        resolve()
+      }
+      const timer = setTimeout(finish, ms)
+      controller.signal.addEventListener('abort', finish, { once: true })
+    })
 
   const resolveReadyUrl = (serverUrl: string): string => {
     const wsUrl = new URL(serverUrl, window.location.origin)
@@ -96,58 +110,49 @@ export const useBattleClientStore = defineStore('battleClient', () => {
       if (_instance.value !== instance || connectionGeneration !== generation) throw new Error('连接已取消')
     }
     const readyUrl = resolveReadyUrl(instance.serverUrl)
-    const startedAt = Date.now()
+    const deadline = performance.now() + maxWaitMs
+    const remaining = () => deadline - performance.now()
     serverWarmupState.value = 'waking'
     serverWarmupError.value = null
 
-    while (Date.now() - startedAt < maxWaitMs) {
+    while (remaining() > 0) {
       assertCurrent()
       const controller = new AbortController()
       warmupControllers.add(controller)
-      const timeout = setTimeout(() => controller.abort(), 3000)
-      let response: Response | null = null
+      const timeout = setTimeout(() => controller.abort(), Math.min(3000, remaining()))
+      let ready = false
+      let draining = false
 
       try {
-        response = await fetch(readyUrl, {
+        const response = await fetch(readyUrl, {
           method: 'GET',
           cache: 'no-store',
           signal: controller.signal,
         })
+        ready = response.ok
+        if (!ready) draining = (await response.json())?.state === 'draining'
       } catch {
-        // ignore network errors while server is warming up
+        // Retry transient network errors and incomplete health responses.
       } finally {
         clearTimeout(timeout)
         warmupControllers.delete(controller)
       }
       assertCurrent()
 
-      if (!response) {
-        await delay(1000)
-        continue
-      }
-
-      if (response.ok) {
+      if (ready) {
         serverWarmupState.value = 'ready'
         serverWarmupError.value = null
         return
       }
 
-      let state = 'starting'
-      try {
-        const body = await response.json()
-        state = body?.state || state
-      } catch {
-        // ignore invalid json
-      }
-      assertCurrent()
-
-      if (state === 'draining') {
+      if (draining) {
         serverWarmupState.value = 'failed'
         serverWarmupError.value = '服务器正在重启中，请稍后重试'
         throw new Error(serverWarmupError.value)
       }
 
-      await delay(1000)
+      const backoff = Math.min(1000, remaining())
+      if (backoff > 0) await waitForRetry(backoff)
     }
 
     assertCurrent()
@@ -233,14 +238,16 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     assertCurrent()
   }
 
-  const connectionError = ref('')
+  const connectionFailure = shallowRef<Error>()
+  const connectionError = computed(() => connectionFailure.value?.message ?? '')
+  const clientUpdateRequired = computed(() => connectionFailure.value instanceof ClientUpdateRequiredError)
   const isConnecting = ref(false)
   let connectionTask: Promise<void> | null = null
   const connect = (): Promise<void> => {
     if (profileSwitching.value) return Promise.reject(new Error('正在切换个人资料'))
     if (connectionTask) return connectionTask
     isConnecting.value = true
-    connectionError.value = ''
+    connectionFailure.value = undefined
     const generation = connectionGeneration
     const start = profileInitialized()
       ? holdProfileConnection().then(async release => {
@@ -259,7 +266,8 @@ export const useBattleClientStore = defineStore('battleClient', () => {
           releaseProfile?.()
           releaseProfile = undefined
         }
-        if (connectionTask === task) connectionError.value = error instanceof Error ? error.message : '连接失败，请重试'
+        if (connectionTask === task)
+          connectionFailure.value = error instanceof Error ? error : new Error('连接失败，请重试')
         throw error
       })
       .finally(() => {
@@ -275,7 +283,7 @@ export const useBattleClientStore = defineStore('battleClient', () => {
   const disconnect = () => {
     connectionTask = null
     isConnecting.value = false
-    connectionError.value = ''
+    connectionFailure.value = undefined
     connectionGeneration++
     for (const controller of warmupControllers) controller.abort()
     warmupControllers.clear()
@@ -473,12 +481,15 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     return await _instance.value.sendPrivateRoomPeerSignal(data)
   }
 
-  const getPrivateRoomInfo = async (roomCode: string): Promise<PrivateRoomInfo | null> => {
+  const getPrivateRoomInfo = async (
+    roomCode: string,
+    knownEnvironment?: GetPrivateRoomInfoRequest['knownEnvironment'],
+  ): Promise<PrivateRoomInfo | null> => {
     if (!_instance.value) {
       throw new Error('BattleClient not initialized')
     }
 
-    return (await _instance.value.getPrivateRoomInfo(roomCode)) as PrivateRoomInfo | null
+    return (await _instance.value.getPrivateRoomInfo(roomCode, knownEnvironment)) as PrivateRoomInfo | null
   }
 
   const getCurrentPrivateRoom = async (): Promise<PrivateRoomInfo | null> => {
@@ -601,6 +612,7 @@ export const useBattleClientStore = defineStore('battleClient', () => {
     markInitComplete,
     isConnecting,
     connectionError,
+    clientUpdateRequired,
     joinMatchmaking,
     cancelMatchmaking,
     sendplayerSelection,

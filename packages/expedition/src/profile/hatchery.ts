@@ -13,12 +13,15 @@ import {
   pulls,
   resolveRoll,
   rotatedTarget,
+  trainerEggDenominator,
   voucher,
   type Tier,
   type Egg,
 } from './eggs'
 import { collect, type Profile, type Acquisition } from './profile'
 import type { ExpeditionContent, Family } from '../content'
+import { initialFamilies } from '../standard/departure'
+import type { Encounter } from '../run/state'
 
 function pick<T>(rng: GameRng, values: readonly T[]) {
   if (!values.length) throw Error('Empty pool')
@@ -40,6 +43,12 @@ function weighted(rng: GameRng, pool: readonly Family[], content: ExpeditionCont
 
 function stream(p: Profile, serial: number, phase: string) {
   return new GameRng(JSON.stringify(['hatchery', p.seed, serial, phase]))
+}
+
+export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
+  if (!egg.target) return egg.source !== 'candy' && egg.source !== 'trainer'
+  const offer = content.find(egg.target)?.egg
+  return offer?.tier === egg.tier && (!offer.requiresCollection || !!profile.collection[egg.target])
 }
 
 export function createHatchery(content: ExpeditionContent) {
@@ -84,6 +93,32 @@ export function createHatchery(content: ExpeditionContent) {
     { canExecute: (p, _m, v) => p.tickets[v] > 0 && p.eggs.length + pulls[v] <= capacity },
   )
 
+  function targetedEgg(p: Profile, target: string, source: 'candy' | 'trainer'): Profile {
+    const tier = content.family(target).egg!.tier
+    return {
+      ...p,
+      serial: p.serial + 1,
+      eggs: [...p.eggs, { serial: p.serial, source, tier, remaining: hatchWins[tier], target }],
+    }
+  }
+
+  function trainerDrop(p: Profile, encounter: Encounter, battle: string): Profile {
+    if (!encounter.trainer || p.eggs.length >= capacity) return p
+    const target = initialFamilies.find(id => encounter.enemies.some(m => content.forSpecies(m.species)?.id === id))
+    if (!target) return p
+    const offer = content.family(target).egg
+    if (!offer || (offer.requiresCollection && !p.collection[target])) return p
+    // Novices share a name across regions. Track the guarantee by partner line across runs.
+    const marker = 'trainer-egg/' + target
+    const repeat = p.defeated.includes(marker)
+    if (repeat) {
+      const rng = new GameRng(JSON.stringify(['trainer-egg', battle, target]))
+      if (rng.nextInt(1, trainerEggDenominator) !== 1) return p
+    }
+    const rewarded = targetedEgg(p, target, 'trainer')
+    return repeat ? rewarded : { ...rewarded, defeated: [...p.defeated, marker] }
+  }
+
   const exchange = defineAction(
     'eggs.exchange',
     z.tuple([id]),
@@ -91,13 +126,8 @@ export function createHatchery(content: ExpeditionContent) {
       const offer = content.family(family).egg!
       const entry = p.collection[family]
       return {
-        ...p,
-        serial: p.serial + 1,
+        ...targetedEgg(p, family, 'candy'),
         collection: { ...p.collection, [family]: { ...entry, candy: entry.candy - offer.candy } },
-        eggs: [
-          ...p.eggs,
-          { serial: p.serial, source: 'candy', tier: offer.tier, remaining: hatchWins[offer.tier], target: family },
-        ],
       }
     },
     {
@@ -115,7 +145,6 @@ export function createHatchery(content: ExpeditionContent) {
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
     const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
-    if (f.egg?.tier !== t) throw Error('Egg target outside pool')
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
     if (e.source !== 'candy') {
@@ -152,7 +181,9 @@ export function createHatchery(content: ExpeditionContent) {
     const hatched: Acquisition[] = []
     let profile = { ...p, wins: p.wins + 1, eggs }
     for (const e of p.eggs) {
-      if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
+      // A saved target can leave its pool. Keep the promise and progress until it returns.
+      if (!canHatchEgg(content, profile, e)) eggs.push(e)
+      else if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
       else {
         const result = hatch(profile, e)
         profile = result.profile
@@ -161,5 +192,5 @@ export function createHatchery(content: ExpeditionContent) {
     }
     return { profile, hatched }
   }
-  return { banner, draw, exchange, victory }
+  return { banner, draw, exchange, trainerDrop, victory }
 }

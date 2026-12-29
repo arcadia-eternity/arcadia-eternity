@@ -1,6 +1,6 @@
 {
   "name": "@arcadia-eternity/data-pack-base",
-  "version": "7.4.4",
+  "version": "7.5.0",
   "license": "MIT",
   "type": "module",
   "description": "Arcadia Eternity base content and effects",
@@ -11,7 +11,7 @@
       "en": "Base Pack"
     }
   },
-  "arcadiaSdkRange": "^7.5.0",
+  "arcadiaSdkRange": "^7.9.0",
   "arcadiaEternityPack": "dist/pack.json",
   "arcadiaSkins": "skins.json",
   "arcadia": {
@@ -36,6 +36,8 @@
   },
   "files": [
     "skins.json",
+    "workshop-cover.png",
+    "workshop-cover-thumb.png",
     "assets/**/*",
     "dist/**/*",
     "!dist/**/*.tsbuildinfo",
@@ -78,6 +80,6 @@
     "@arcadia-eternity/pack-loader": "workspace:*"
   },
   "engines": {
-    "arcadia": "^7.0.0"
+    "arcadia": "^7.1.0"
   }
 }

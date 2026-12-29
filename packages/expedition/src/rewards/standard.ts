@@ -1,21 +1,22 @@
+import { memberMaxHp } from '../run/member'
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
-import { growthReport } from '../run/report'
+import { updateGrowthReport } from '../run/report'
 import { advanceMember } from '../world/roster'
 import { experienceOf, experienceProgress, raiseLevels } from '../run/experience'
 import { GameRng } from '@arcadia-eternity/battle/engine'
 import { identity } from '../run/party'
 import { expeditionRelics } from './relics'
-import { StatType, trainingLimits, trainingStat } from '@arcadia-eternity/const'
+import { StatType, trainingLimits } from '@arcadia-eternity/const'
 import { capsuleSupply, addCapsules } from '../run/capture'
-import { capsule, type Journey, type Member } from '../run/state'
+import { nectars, ragePotion, type Nectar } from '../modifiers/definitions'
+import { capsule, type Journey, type Member, type Run } from '../run/state'
+import { due } from '../world/contracts'
+import { breaks, type World } from '../world/registry'
+import { chapterFor, schedule } from '../world/schedule'
 import { registerRewards, type Rarity, type Reward, type Economy } from './catalog'
 
 function modify(c: Journey, key: string, change: (m: Member) => Member): Journey {
   return { ...c, run: { ...c.run, team: c.run.team.map(m => (m.id === key ? change(m) : m)) } }
-}
-function memberMaxHp(index: ContentIndex, m: Member) {
-  const base = index.getSpecies(m.species).baseStats.hp
-  return trainingStat('hp', base, m.level, m.ivs.hp, m.evs.hp, index.getNature(m.nature).multipliers.hp)
 }
 // Basis for free drops only. The fixed shop uses supplyFrom regardless of damage.
 const healing = {
@@ -68,7 +69,7 @@ const healing = {
 export function medicineWeight(index: ContentIndex, item: Reward, team: readonly Member[]) {
   if (item.drawPool === 'revive' || item.id === 'revive.party') {
     const fainted = team.filter(m => m.hp === 0).length
-    if (item.id === 'revive.party') return fainted * 2 >= team.length ? 1 : 0
+    if (item.id === 'revive.party') return Math.max(0, fainted - 1)
     return Math.min(3, fainted) * (item.id === 'revive' ? 3 : 1)
   }
   if (!Object.hasOwn(healing, item.id)) return 1
@@ -235,22 +236,58 @@ function trainingReward(
             )
       const next = advanceMember(content, before, total)
       const result = modify(c, target, () => next)
-      const report = result.run.report
-      if (!content?.world || !report) return result
-      const old = report.growth.find(row => row.member === target)
-      const row = growthReport(content, before, next, old)
-      const growth = report.growth.filter(
-        g => g.member !== target && (!g.member || result.run.team.some(m => m.id === g.member)),
-      )
-      result.run.report = { ...report, growth: [...growth, row] }
+      if (content?.world && result.run.report) result.run.report = updateGrowthReport(content, result.run, before, next)
       return result
     },
+  }
+}
+function nectar(key: Nectar, rarity: Rarity): Reward {
+  const effect = nectars[key]
+  const { duration } = effect
+  function targets(run: Run, world?: World) {
+    if (!run.wildDoubles || run.wins < breaks[1] || effect.full(run) || run.team.filter(m => m.hp > 0).length < 2)
+      return []
+    // The chapter leader and finale cannot be wild doubles. Do not sell a
+    // bottle that would expire entirely on reserved or non-wild encounters.
+    const end = Math.min(run.wins + duration, breaks[6] - 1)
+    for (let wins = run.wins; wins < end; wins++) {
+      const chapter = chapterFor(wins)
+      if (!world || !run.path?.[chapter]) return ['party'] // Next region not yet chosen.
+      const position = { ...run, wins }
+      const stage = due(position)
+      if (stage && !stage.optional) continue
+      if (world.region(run.path[chapter]).common.length > 1 && schedule(world, position, run.path)[0].ordinary)
+        return ['party']
+    }
+    return []
+  }
+  return {
+    id: effect.id,
+    title: effect.name,
+    category: 'nectar',
+    rarity,
+    detail: `接下来 ${duration} 场战斗，${effect.detail}。同种刷新，异种叠乘。`,
+    targets: run => targets(run),
+    validTargets: ({ run }, content) => targets(run, content.world),
+    apply: effect.grant,
   }
 }
 const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
 export const standardEconomy: Economy = {
   revision: 'standard-1',
   initial: 300,
+  shelfSize(run) {
+    const ranges = [
+      [1, 2],
+      [1, 3],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+      [3, 5],
+    ] as const
+    const [min, max] = ranges[Math.max(0, Math.min(5, Math.floor((run.wins - 1) / 10)))]
+    return new GameRng(identity(run.seed, run.wins, 'shelf-size')).nextInt(min, max)
+  },
   preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
   // Keep opening income stable. Later income accelerates while rerolls step every five wins.
   base: wins => 100 + 10 * (wins - 1 + Math.floor(Math.max(0, wins - 10) ** 2 / 40)),
@@ -261,6 +298,7 @@ export const standardEconomy: Economy = {
     effort: 3,
     relic: 12,
     medicine: 12,
+    nectar: 3,
     money: 8,
     gem: 4,
     ...Object.fromEntries(capsule.options.map(k => ['capsule.' + k, capsuleSupply[k].weight])),
@@ -300,14 +338,13 @@ export const standardEconomy: Economy = {
     medicine('potion.full'),
     medicine('potion.max'),
     {
-      id: 'potion.rage',
-      title: '高级怒气药剂',
-      detail: '下一战开场怒气 +30',
+      id: ragePotion.id,
+      title: ragePotion.name,
+      detail: `${ragePotion.detail}，持续 ${ragePotion.duration} 场。再次获得时刷新至 ${ragePotion.duration} 场`,
       category: 'medicine',
       rarity: 'rare',
-      supplyPrice: 2,
-      targets: r => (r.nextRage ? [] : ['party']),
-      apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+      targets: r => (ragePotion.full(r) ? [] : ['party']),
+      apply: c => ragePotion.grant(c),
     },
     revive(false),
     revive(true),
@@ -318,8 +355,7 @@ export const standardEconomy: Economy = {
       category: 'medicine',
       drawPool: 'revive.party',
       rarity: 'epic',
-      supplyPrice: 18,
-      supplyFrom: 52,
+      shelfOffer: { from: 31, price: 10 },
       targets: r => (r.team.some(m => m.hp === 0) ? ['party'] : []),
       apply: c => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.hp === 0 ? { ...m, hp: 1 } : m)) } }),
     },
@@ -332,6 +368,9 @@ export const standardEconomy: Economy = {
     effort('training.40', 160, '高级学习力果实', 'epic'),
     effort('training.255', trainingLimits.effort, '至尊学习力果实', 'legendary'),
     trainingReward('training.level', '升级果', 'common', { levels: 1 }),
+    nectar('sweet', 'common'),
+    nectar('honey', 'rare'),
+    nectar('gardenia', 'epic'),
     ...capsule.options.map((key, i): Reward => ({
       id: 'capsule.' + key,
       category: 'capsule.' + key,

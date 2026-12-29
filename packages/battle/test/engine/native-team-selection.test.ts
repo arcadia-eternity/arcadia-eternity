@@ -277,6 +277,34 @@ it('uses the preparation limit, pauses a submitted player and preserves spent to
   expect(stop).toHaveBeenCalledTimes(1)
 })
 
+for (const limit of ['turn', 'total'])
+  it(`settles the preparation ${limit} deadline before recording a late host input`, async () => {
+    vi.useFakeTimers()
+    const f = fixture(
+      { maxTeamSize: 1, timeLimit: limit === 'turn' ? 1 : 10 },
+      { enabled: true, turnTimeLimit: 3, totalTimeLimit: limit === 'total' ? 1 : 100 },
+    )
+    await f.system.ready()
+    await f.system.submitAction(choice(f.b))
+    const accepted = vi.fn()
+    const timeout = vi.fn()
+    f.system.onInputAccepted(accepted)
+    f.system.onTimerEvent('timerTimeout', timeout)
+    const lead = f.a.team[0]
+    vi.setSystemTime(Date.now() + 1000)
+    await expect(f.system.submitAction(choice(f.a, [1]))).rejects.toThrow('Invalid native team selection')
+    expect(accepted).not.toHaveBeenCalled()
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: f.a.id, type: limit }))
+    if (limit === 'total') {
+      await f.system.waitForCompletion()
+      expect(f.battle.victor).toBe(f.b)
+    } else {
+      await nextInput(f)
+      expect(f.a.activePet).toBe(lead)
+      expect(f.a.team).toHaveLength(1)
+    }
+  })
+
 it('does not submit a timeout default after the timeout listener completes selection', async () => {
   vi.useFakeTimers()
   const f = fixture({ maxTeamSize: 1, timeLimit: 2 }, { enabled: true, turnTimeLimit: 30, totalTimeLimit: 100 })

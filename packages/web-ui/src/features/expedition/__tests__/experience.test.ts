@@ -18,12 +18,31 @@ it('shows partial progress after a catch without leveling and hides the meter at
     experience: experienceAt(8) + 93,
   } as Member
   const wrapper = mount(ExpeditionMemberHeader, { props: { member } })
-  expect(wrapper.get('.name').text()).toContain('雄性')
+  expect(wrapper.get('.name img.seer-gender-icon').attributes('alt')).toBe('雄性')
   const progress = wrapper.get('progress').element
   expect(progress.value).toBe(93)
   expect(progress.max).toBe(experienceAt(9) - experienceAt(8))
   await wrapper.setProps({ member: { ...member, level: 100, experience: experienceAt(100) } })
   expect(wrapper.find('progress').exists()).toBe(false)
+  wrapper.unmount()
+})
+
+it('shows experience only on the two partners when switching between them and their fusion', async () => {
+  const member = { name: '凯伊', species: 'expedition:pet_kaiyi', gender: 'Fusion', level: 50, hp: 1 } as Member
+  const props = { member, fusion: true }
+  const wrapper = mount(ExpeditionMemberHeader, { props })
+  expect(wrapper.text()).toContain('Lv.50')
+  expect(wrapper.find('progress').exists()).toBe(false)
+  for (const [species, name, progress] of [
+    ['pet_leiyi', '雷伊', 73],
+    ['pet_kaisa', '凯萨', 96],
+  ] as const) {
+    await wrapper.setProps({
+      member: { ...member, species, name, gender: 'Male', experience: experienceAt(50) + progress } as Member,
+      fusion: false,
+    })
+    expect(wrapper.get('progress').element.value).toBe(progress)
+  }
   wrapper.unmount()
 })
 
@@ -44,6 +63,34 @@ it('shows which evolved form inherits a hatch without changing the hatched speci
   wrapper.unmount()
 })
 
+it('distinguishes a trainer egg drop from a hatch and shows the per-member clear reward', async () => {
+  const content = {
+    world: { name: () => '拉奥' },
+    family: () => ({ starter: 'pet_laao' }),
+  } as unknown as ExpeditionContent
+  const report = { income: 0, tickets: {}, growth: [], hatched: [] }
+  const run = { phase: { kind: 'reward' }, report: { ...report, trainerEgg: 'laao' } } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
+  expect(wrapper.text()).toBe('拉奥精元蛋 × 1')
+  await wrapper.setProps({ run: { ...run, phase: { kind: 'cleared' }, report: { ...report, candyPerMember: 1 } } })
+  expect(wrapper.text()).toBe('终战队员各获糖果 × 1')
+  wrapper.unmount()
+})
+
+it('shows both family candies and the ten-pull voucher for a rematch', () => {
+  const content = {
+    world: { name: (id: string) => (id === 'pet_leiyi' ? '雷伊' : '凯萨') },
+    family: (id: string) => ({ starter: 'pet_' + id }),
+  } as unknown as ExpeditionContent
+  const run = {
+    phase: { kind: 'reward' },
+    report: { income: 0, tickets: { premium: 1 }, eventCandy: { leiyi: 1, kaisa: 1 }, growth: [], hatched: [] },
+  } as unknown as Run
+  const wrapper = mount(VictoryNews, { props: { content, run }, global: { stubs: { ItemIcon: true } } })
+  expect(wrapper.findAll('li').map(row => row.text())).toEqual(['雷伊糖果 × 1', '凯萨糖果 × 1', '10 连券 × 1'])
+  wrapper.unmount()
+})
+
 it('shows awarded experience in the victory summary even without a level change', () => {
   const content = { world: { name: () => '迪兰' } } as unknown as ExpeditionContent
   const run = {
@@ -52,7 +99,7 @@ it('shows awarded experience in the victory summary even without a level change'
       income: 0,
       tickets: {},
       hatched: [],
-      growth: [{ species: 'pet_dilan', level: 8, experienceGain: 93, moves: [], equipped: [] }],
+      growth: [{ member: 'd'.repeat(21), species: 'pet_dilan', level: 8, experienceGain: 93, moves: [], equipped: [] }],
     },
   } as unknown as Run
   const wrapper = mount(VictoryNews, { props: { content, run } })

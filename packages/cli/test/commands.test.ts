@@ -5,6 +5,7 @@ import { cp, mkdir, mkdtemp, readFile, symlink, writeFile, rm } from 'node:fs/pr
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { RunResult, Replay } from '../src/application/types'
+import { fusionSpec } from './fusion-fixture'
 
 // Real WASM cold starts happen per battle, including every run in a batch.
 vi.setConfig({ testTimeout: 60000 })
@@ -508,3 +509,43 @@ it('loads a namespaced work archive offline and verifies its replay in another p
   await writeFile(tampered, JSON.stringify(replay))
   await invoke(['battle', 'replay', tampered, '--json'], 3)
 }, 120_000)
+
+describe('fusion moves in independent Workers', () => {
+  let file: string, args: string[], result: RunResult
+  beforeAll(async () => {
+    file = output('fusion')
+    const spec = fusionSpec(1500)
+    const players = [output('pair'), output('target')]
+    for (const [i, team] of spec.teams.entries()) await writeFile(players[i], JSON.stringify(team))
+    args = battle('--pack-ref', 'builtin:base', '--seed', spec.seed, '--player1', players[0], '--player2', players[1])
+    result = (await invoke([...args, '--replay-out', file])).json().results[0]
+  }, 60_000)
+
+  it('reports the same final slots and action count when recording is disabled', async () => {
+    const plain = (await invoke(args)).json().results[0]
+    expect(plain).toMatchObject({ status: 'completed', winner: 0 })
+    expect(plain.players[0]).toMatchObject({ active: 2, team: [{ slot: 2, species: 'pet_kaiyi' }] })
+    expect(plain).toEqual(result)
+  })
+
+  it('verifies the newly equipped skills from another process', async () => {
+    const saved = JSON.parse(await readFile(file, 'utf8')) as Replay
+    expect(saved.inputs.some(input => input.type === 'use-skill' && input.skill?.pet === 2)).toBe(true)
+    const verified = (await invoke(['battle', 'replay', file, '--verify', '--json'])).json()
+    expect(verified.verified).toBe(true)
+    expect(verified.result).toEqual(result)
+  })
+
+  it('rejects a changed matchup before executing the original inputs', async () => {
+    const saved = JSON.parse(await readFile(file, 'utf8')) as Replay
+    const changed = output('matchup')
+    saved.spec.rules = {
+      ...saved.spec.rules,
+      schemaVersion: 2,
+      matchups: { adjustments: [{ attack: 'Normal', defense: 'Water', multiplier: 0 }] },
+    }
+    await writeFile(changed, JSON.stringify(saved))
+    const invalid = (await invoke(['battle', 'replay', changed, '--verify', '--json'], 3)).json()
+    expect(invalid.diagnostics[0].code).toBe('REPLAY_INITIAL')
+  })
+})

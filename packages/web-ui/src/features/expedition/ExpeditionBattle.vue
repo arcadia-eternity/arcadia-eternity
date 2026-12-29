@@ -9,10 +9,11 @@ import pursuitIcon from './guardian-marks/pursuit.webp'
 import schemeIcon from './guardian-marks/scheme.webp'
 import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/markVisibility'
 import { clockKey } from './playClock'
-import { inject, computed, provide, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
   standardLength,
   journeyBattleInput,
+  challengeTeam,
   bossStatus,
   expeditionBackground,
   internalPetMarks,
@@ -32,6 +33,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { createReusableTemplate } from '@vueuse/core'
 import BattlePage from '@/pages/battlePage.vue'
+import { deferAppUpdate } from '@/app/registerWorker'
 import { useBattleStore } from '@/stores/battle'
 import { BattleMessageType, type RegisteredActionSelection } from '@arcadia-eternity/const'
 import ItemTray from './ItemTray.vue'
@@ -42,6 +44,8 @@ import EggReveal, { type Reveal } from './EggReveal.vue'
 import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
+import BattleRecovery from './BattleRecovery.vue'
+import ThunderShout from './ThunderShout.vue'
 import StageObjective from './StageObjective.vue'
 import RoadVignette from './RoadVignette.vue'
 import { eventScene } from './roadScene'
@@ -67,7 +71,7 @@ const props = defineProps<{
   settledTarget?: string
 }>()
 const stamp = inject(clockKey, next => next)
-const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown] }>()
+const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown]; reload: [] }>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
@@ -78,9 +82,8 @@ function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
   return !!family && (save.value.campaign.profile.collection[family.id]?.captured ?? 0) > 0
 }
-const caughtInBattle = () =>
-  store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
 const lifetime = new AbortController()
+const monitored = shallowRef<Awaited<ReturnType<typeof environment.create>>>()
 let disposed = false
 const active = () => !disposed
 const ready = ref(false)
@@ -99,10 +102,26 @@ const shadowTrial =
   departure.run.trialBooking?.id === 'trace-shadow' &&
   departure.run.trialBooking.stages[0].at === departure.run.wins
 const farewell = ref(shadowTrial)
-const friendlyName =
-  departure.run.phase.kind === 'battle' && departure.run.phase.encounter.loaners
-    ? departure.run.phase.encounter.id
-    : undefined
+const encounter = departure.run.phase.kind === 'battle' ? departure.run.phase.encounter : undefined
+let releaseBattleUpdate: (() => void) | undefined
+const ally = encounter?.ally
+const challenge = encounter && challengeTeam(departure.run) ? encounter.id : undefined
+const friendlyDoubles = !!(ally || encounter?.lineup)
+const friendlyName = encounter && (encounter.loaners || friendlyDoubles) ? encounter.id : undefined
+const eventNotice = ref('')
+let escortWipe: { revived?: string } | undefined
+const lossNotice = ref<HTMLElement>()
+// The next road stop can open a modal during this same render. Show the
+// non-interactive notice above it after the stop has mounted.
+watch(lossNotice, async notice => {
+  await nextTick()
+  if (notice?.isConnected) notice.showPopover?.()
+})
+function skipKnockout() {
+  // An ally can fall while our own active pet is still standing.
+  if (ally && !encounter?.allyRole) return store.victor !== store.playerId
+  return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
+}
 const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
@@ -124,13 +143,8 @@ const boss = computed(() => {
     departure.run,
     opponentPet.value,
     store.battleState.currentTurn,
-    store.opponent.rage,
     store.currentPlayer ? store.getPetById(store.currentPlayer.activePet) : undefined,
   )
-})
-const shadowForecast = computed(() => {
-  if (!shadowTrial || store.waitingForResponse || !store.availableActions.some(a => a.type === 'use-skill')) return
-  return boss.value
 })
 provide(battleMarkPresentation, id => {
   const mark = trialMarks.find(m => m.id === id)
@@ -151,9 +165,14 @@ const sceneBackground = expeditionBackground(departure.run)
 const stock = computed(() => store.currentPlayer && inventory(store.currentPlayer))
 const tabs = computed(() => {
   if (!stock.value?.present || !capsuleChoices.some(i => stock.value?.count(i.key))) return []
+  // A doubles throw takes both actions. Only the first decision may offer it,
+  // and only after the other wild opponent has fallen.
+  const doubles = !!store.opponent?.activePets
   const disabled =
     failed.value || !store.availableActions.some(a => a.type === 'action' && a.action === captureActionId)
-  return [{ id: 'capture', label: '捕捉', icon: 'capsule', disabled }] as const
+  if (doubles && disabled) return []
+  const actionLabel = doubles && opponentPet.value ? '全队投掷 · ' + opponentPet.value.name : undefined
+  return [{ id: 'capture', label: '捕捉', icon: 'capsule', actionLabel, disabled }] as const
 })
 function offer(actions: RegisteredActionSelection[], key: Capsule) {
   return actions.find(a => a.action === captureActionId && a.option === key)
@@ -184,23 +203,55 @@ function submitThrow(
 }
 function fail(error: unknown) {
   if (!active()) return
+  monitored.value = undefined
   failed.value = true
   emit('error', error)
+}
+function reload() {
+  if (!active() || !monitored.value || (ready.value && store.battleInterface !== monitored.value)) return
+  disposed = true
+  monitored.value = undefined
+  lifetime.abort()
+  emit('reload')
 }
 
 async function transition(change: (current: Journey) => Journey | Promise<Journey>, capsule?: Capsule) {
   if (busy.value || failed.value || !active()) return
   busy.value = true
+  // Capture and recruitment decisions after settlement get their own short hold.
+  const releaseUpdate = releaseBattleUpdate ?? deferAppUpdate()
   try {
     const previous = save.value
     const updated = await change(journey(previous.campaign))
     if (!active()) return
+    // Once a write starts only its completion can release the hold, even on unmount.
+    releaseBattleUpdate = undefined
+    // The worker's final state is in hand. Never offer to restart during or after the write.
+    monitored.value = undefined
     const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
     if (previous.campaign.run?.phase.kind === 'battle') {
+      const unlocked = updated.profile.unlockedFusions?.find(
+        key => !previous.campaign.profile.unlockedFusions?.includes(key),
+      )
+      if (unlocked) {
+        eventNotice.value = content.fusions.get(unlocked)?.unlockNotice ?? ''
+      } else if (updated.run.visit?.id === 'thunder-rescue' && updated.run.visit.choice === 'lost') {
+        eventNotice.value = '雷伊为全队恢复了全部体力'
+      } else if (challenge && updated.run.visit?.choice === 'lost') {
+        eventNotice.value = challenge + '挑战未通过'
+      } else if (friendlyDoubles && updated.run.visit?.choice === 'lost') {
+        const escort = ally && !encounter?.allyRole
+        const fell = escort && store.log.some(m => m.type === BattleMessageType.PetDefeated && m.data.pet === ally.id)
+        if (escortWipe) {
+          eventNotice.value =
+            (escort ? '己方全倒，护送失败' : '出战精灵全倒，挑战未通过') +
+            (escortWipe.revived ? ' · ' + escortWipe.revived + '以 1 HP 复活' : '')
+        } else eventNotice.value = fell && ally ? ally.name + '倒下了，护送失败' : '已退出「' + friendlyName + '」'
+      }
       hatches.value = (updated.run.report?.hatched ?? []).map(hatch => {
         const species = content.family(hatch.family).starter
         return {
@@ -216,23 +267,26 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     fail(error)
   } finally {
     busy.value = false
+    releaseBattleUpdate = undefined
+    releaseUpdate()
   }
 }
 
 onMounted(async () => {
   const { run } = departure
   if (run.phase.kind !== 'battle') return
+  releaseBattleUpdate = deferAppUpdate()
   let host: Awaited<ReturnType<typeof environment.create>> | undefined
   try {
     host = await environment.create(journeyBattleInput(content, departure), lifetime.signal)
     const worker = host
+    lifetime.signal.throwIfAborted()
+    monitored.value = worker
     worker.onClosed(() => {
       const fault = worker.status().fault
-      if (fault && ready.value) fail(fault)
+      if (fault && ready.value && monitored.value === worker) fail(fault)
     })
-    lifetime.signal.throwIfAborted()
     observation = observeBattle(content, run, host)
-    if (save.value.battle) await host.restoreRuntimeSnapshot(save.value.battle)
     const player = (await host.getState(undefined, true)).players[0].id
     lifetime.signal.throwIfAborted()
     await store.initBattle(host, player, 'local', active)
@@ -252,7 +306,11 @@ watch(
   ended => {
     const result = observation
     if (!ended || !result || !active()) return
-    void transition(async current => (await result.settle(current)).campaign).finally(() => {
+    void transition(async current => {
+      const settled = await result.settle(current)
+      if ('escortWipe' in settled) escortWipe = settled.escortWipe
+      return settled.campaign
+    }).finally(() => {
       if (observation === result) {
         observation = undefined
         result.dispose()
@@ -280,6 +338,7 @@ function recruit(choice: string) {
 
 onBeforeUnmount(() => {
   disposed = true
+  releaseBattleUpdate?.()
   // After handoff BattlePage owns normal cleanup. Aborting a live Worker would mark it faulted.
   if (!ready.value) lifetime.abort()
   observation?.dispose()
@@ -311,20 +370,34 @@ onBeforeUnmount(() => {
     />
     <Teleport v-else-if="showInterlude" :to="settledTarget ?? screen?.$el" :disabled="!settledTarget && !screen">
       <slot name="settled" :checkpoint="save" />
+      <aside
+        v-if="eventNotice"
+        ref="lossNotice"
+        popover="manual"
+        role="status"
+        class="ally-loss"
+        @animationend="eventNotice = ''"
+      >
+        {{ eventNotice }} · 远征继续
+      </aside>
     </Teleport>
   </DefineOutcome>
   <BattlePage
     :boss-segments="bossSegments"
+    :allied-pet="ally?.id"
     ref="screen"
     v-if="ready && !failed"
     v-bind="$attrs"
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
-    :skip-knockout="caughtInBattle"
+    :skip-knockout="skipKnockout"
     :scene-background="sceneBackground"
     hide-skins
     skip-loading-screen
   >
+    <template #skill-overlay="{ caster, skill, movie }">
+      <ThunderShout :run="departure.run" :caster="caster" :skill="skill" :movie="movie" />
+    </template>
     <template #opponent-badge="{ pet }">
       <span
         v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
@@ -375,15 +448,45 @@ onBeforeUnmount(() => {
     ><Outcome
   /></CaptureBackdrop>
   <div v-else-if="save.campaign.run?.phase.kind !== 'battle'" class="battle-theme" v-bind="$attrs"><Outcome /></div>
+  <Teleport v-if="monitored" :to="screen?.$el ?? 'body'" :disabled="!screen">
+    <BattleRecovery :worker="monitored" @reload="reload" />
+  </Teleport>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" :forecast="shadowForecast" />
+    <StageObjective :run="departure.run" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 </template>
 <style scoped>
+.ally-loss {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top)) 0 auto;
+  margin: 0 auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 95vw;
+  z-index: 9999;
+  font-size: clamp(14px, 1.4vw, 20px);
+  color: var(--battle-gold);
+  font-weight: 700;
+  text-align: center;
+  background: #07192ef5;
+  padding: 0.6em 1.1em;
+  border: 1px solid #77acbf;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: fade-loss 3.5s both;
+}
+@keyframes fade-loss {
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 .guide-farewell {
   font-size: 26px;
 }

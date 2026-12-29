@@ -8,23 +8,34 @@ import { networkInterfaces, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRequire } from 'node:module'
-import { parseNpmPackOutput } from '@arcadia-eternity/pack-loader/node'
+import { validateWorkspaceProject } from '@arcadia-eternity/server'
+import {
+  parseNpmPackOutput,
+  withShippedCatalogArchive,
+  withShippedEnvironmentProject,
+} from '@arcadia-eternity/pack-loader/node'
 import { ContentLibrary } from '../content-library.ts'
 import { LocalBattleHost } from '../local-battle-host.ts'
 import { DesktopWorkspaceOwner } from '../desktop-workspace-owner.ts'
 import { runContentCommand } from '../content-projects.ts'
-import { ContentWorkspace } from '../../../content-dev/src/content-workspace.ts'
+import { LocalServerController } from '../local-server-controller.ts'
+import { openBuiltinEnvironment, shippedEnvironmentResolver } from '../builtin-environment.ts'
+import {
+  ContentWorkspace,
+  readOfficialEnvironments,
+  synchronizeShippedEnvironments,
+} from '../../../content-dev/src/content-workspace.ts'
 
 const { io } = createRequire(new URL('../../../server/package.json', import.meta.url))('socket.io-client')
 const exec = promisify(execFile)
 const repository = fileURLToPath(new URL('../../../../', import.meta.url))
 const rendererOrigin = 'arcadia-client://app'
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const base = join(repository, 'packs/base')
 
 function lanInterface() {
   const candidates = Object.entries(networkInterfaces()).flatMap(([name, addresses]) =>
     addresses
-      .filter(address => address.family === 'IPv4' && !address.internal && !address.address.startsWith('127.'))
+      .filter(address => address.family === 'IPv4' && !address.internal && !/^(127\.|169\.254\.)/.test(address.address))
       .map(address => ({ name, address: address.address })),
   )
   // Prefer a physical network to a VPN/tunnel, but never substitute loopback.
@@ -93,31 +104,46 @@ test(
     )
     const root = await realpath(await mkdtemp(join(tmpdir(), 'arcadia-desktop-lan-')))
     const sockets = []
+    let builtin
     const host = new LocalBattleHost({
       executable: process.execPath,
       cli: resolve(repository, 'dist/cli.js'),
+      webRoot: join(repository, 'dist/web'),
       rendererOrigin,
       stateDirectory: join(root, 'server'),
       workspaceRoot: join(root, 'library'),
-      attachWorkspace: child => {
-        child.on('message', message => {
-          if (message?.type === 'arcadia.desktop.listener')
-            t.diagnostic(`Private listener ready: ${JSON.stringify(message)}`)
-        })
-        return owner.attach(child)
-      },
+      attachWorkspace: (child, publish) => owner.attach(child, publish ? () => personal : undefined),
       startupTimeoutMs: 90000,
       shutdownTimeoutMs: 5000,
     })
     const library = new ContentLibrary({
       root: join(root, 'library'),
       host,
+      withDefaultArchive: use => withShippedCatalogArchive(base, undefined, use),
       run: (args, signal) => runContentCommand({ ...host, npmCacheDirectory: join(root, 'cache') }, args, signal),
+    })
+    const personal = await ContentWorkspace.open(join(root, 'local-environments'), {
+      retentions: { list: async () => [] },
     })
     const owner = new DesktopWorkspaceOwner({
       root: join(root, 'library'),
       library,
       openWorkspace: ContentWorkspace.open,
+      builtinId: () => builtin?.id,
+      synchronize: async workspace => {
+        builtin = await openBuiltinEnvironment({
+          workspace,
+          library,
+          withShippedEnvironmentProject,
+          validate: validateWorkspaceProject,
+          catalog: await readOfficialEnvironments(base, shippedEnvironmentResolver(join(repository, 'packs'))),
+          synchronizeShippedEnvironments,
+        })
+      },
+    })
+    const controller = new LocalServerController({
+      host,
+      defaultProject: async () => (await builtin.workspace.getInstallation(builtin.id)).directory,
     })
     const request = async (method, path, body, headers) => {
       const response = await host.managementRequest({
@@ -139,21 +165,40 @@ test(
           env: { ...process.env, npm_config_cache: join(root, 'cache') },
         },
       )
-      await library.installFile(join(root, parseNpmPackOutput(packed.stdout)[0].filename), true)
-      for (let attempt = 0; ; attempt++) {
-        const state = await library.list()
-        if (state.selection.status === 'failed') throw new Error(state.selection.message)
-        if (state.selection.status === 'ready') break
-        assert.ok(attempt < 1200, 'Content preparation timed out')
-        await sleep(50)
+      const installed = await library.installFile(join(root, parseNpmPackOutput(packed.stdout)[0].filename), true)
+      const pkg = (await library.list()).packages.find(item => item.id === installed)
+      assert.equal(pkg?.name, '@arcadia-example/slow')
+      const document = {
+        schemaVersion: 2,
+        id: 'lan-battle',
+        name: '局域网对战',
+        packages: { [pkg.name]: pkg.version },
+        sources: [],
+        rules: { schemaVersion: 1 },
+        requires: {},
       }
+      const lease = await library.prepareEnvironmentProject(document, { offline: true })
+      try {
+        await personal.prepareEnvironment(
+          { environmentId: document.id, expectedRevision: null, document, projectDirectory: lease.directory },
+          validateWorkspaceProject,
+        )
+      } finally {
+        await lease.release()
+      }
+      assert.equal((await personal.getInstallation(document.id)).status, 'ready')
       const projects = await readdir(join(root, 'library/projects'))
       t.diagnostic('Starting the default loopback host')
-      await library.start()
-      const local = host.status()
+      const launched = await controller.request({
+        action: 'start',
+        configuration: { name: '局域网测试', scope: 'local', port: 0 },
+      })
+      assert.equal(launched.error, undefined)
+      const local = launched.host
       assert.equal(local.status, 'running')
       assert.equal(new URL(local.url).hostname, '127.0.0.1')
       assert.equal(local.network.scope, 'local')
+      assert.ok(local.network.availableHosts.includes(network.address))
       assert.deepEqual(local.network.inviteUrls, [])
       assert.equal((await fetch(`${local.url}/api/management/v1/servers`)).status, 401)
       const before = (await request('GET', '/servers')).servers[0]
@@ -185,8 +230,9 @@ test(
       assert.equal(host.status().url, local.url, 'saving desired settings must not move the running listener')
       await host.stop()
       t.diagnostic('Restarting with the saved nonloopback listener')
-      await library.start()
-      const hosted = host.status()
+      const resumed = await controller.request({ action: 'start' })
+      assert.equal(resumed.error, undefined)
+      const hosted = resumed.host
       assert.equal(hosted.status, 'running')
       assert.equal(hosted.serverId, local.serverId)
       assert.equal(hosted.url, lanUrl)
@@ -195,6 +241,7 @@ test(
         port,
         publicOrigin: lanUrl,
         scope: 'network',
+        availableHosts: local.network.availableHosts,
         inviteUrls: [lanUrl],
       })
       assert.ok(hosted.network.inviteUrls.every(value => !['0.0.0.0', '[::]'].includes(new URL(value).hostname)))
@@ -245,7 +292,7 @@ test(
       const environment = catalog.environments.find(item =>
         item.packages.some(pkg => pkg.name === '@arcadia-example/slow'),
       )
-      assert.ok(environment, 'LAN catalog publishes the selected client environment')
+      assert.equal(environment?.environmentId, document.id, 'LAN catalog publishes the selected client environment')
       const content = await (await fetch(`${lanUrl}/api/v1/environments/${environment.id}/content`)).json()
       assert.ok(content.species.some(item => item.id === 'example-slow:pet'))
       for (const privateValue of [root, version.directory, 'arcadia-admission', 'createEffects', 'filesDigest']) {
@@ -350,6 +397,7 @@ test(
       for (const socket of sockets) socket.disconnect()
       await host.stop()
       await owner.close()
+      await personal.close()
       await library.close()
       await rm(root, { recursive: true, force: true })
     }

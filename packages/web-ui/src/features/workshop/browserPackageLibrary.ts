@@ -1,4 +1,5 @@
 import { satisfies, valid } from 'semver'
+import { canonical } from '@arcadia-eternity/pack-loader/native'
 import { sha256Hex } from '@arcadia-eternity/const'
 import { assertEnvironmentRequirements } from '@arcadia-eternity/content-sdk/environment-rules'
 import { EnvironmentDocumentV2Schema, fileDigest } from '@arcadia-eternity/content-sdk/environment-transfer'
@@ -12,12 +13,13 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { ManagedEnvironmentDocument } from '@arcadia-eternity/protocol'
 import type { InstalledContentPackage } from '@/types/contentPackages'
-import { importBrowserMedia } from '@/services/browserMediaArchive'
+import { browserMediaImportWarning, importBrowserMedia } from '@/services/browserMediaArchive'
 import { browserWorkshopLockRegistry } from '@/services/packageSources'
 import {
   browserWorkspaceSnapshot,
   isExternalBrowserEnvironment,
   listBrowserPackages,
+  leaseBrowserInstallation,
   readBrowserInstallation,
   readBrowserPackage,
   saveBrowserEnvironment,
@@ -56,7 +58,7 @@ function digest(files: Map<string, Uint8Array>) {
 
 async function snapshot(id: string, revision: string) {
   const prior = await readBrowserInstallation(id)
-  if ((prior.info.editRevision ?? prior.info.environmentVersion) !== revision) throw Error('环境已更改，请刷新后重试')
+  if (prior.info.editRevision !== revision) throw Error('环境已更改，请刷新后重试')
   return prior
 }
 
@@ -294,8 +296,8 @@ export async function installBrowserPackage(input: BrowserPackageInput, report?:
     try {
       report?.({ stage: 'media' })
       await importBrowserMedia(media)
-    } catch {
-      return { id, warning: '内容包已安装，缓存资源未完整写入。请检查浏览器存储空间。' }
+    } catch (error) {
+      return { id, warning: '内容包已安装，' + browserMediaImportWarning(error) }
     }
   }
   return { id }
@@ -353,6 +355,54 @@ function declarations(prior: Prior) {
     }
   }
   return document
+}
+
+/** Reuse the installed file trees, keeping the composed material out of IndexedDB. */
+export async function acquireBrowserBattlePackages(
+  id: string,
+  ids: string[],
+  signal: AbortSignal,
+  authorize: (names: string[]) => Promise<boolean>,
+) {
+  const [prior, library] = await Promise.all([readBrowserInstallation(id), listBrowserPackages()])
+  const document = declarations(prior)
+  const names = new Set(prior.info.packages.map(pkg => pkg.name))
+  const trees: BrowserPackageFiles[] = []
+  const host = prior.info.packages.find(pkg => pkg.name === baseName)
+  if (host) document.packages[baseName] = host.version
+  for (const key of ids) {
+    signal.throwIfAborted()
+    const pkg = library.find(row => row.id === key)
+    if (!pkg || pkg.bundled || pkg.error) throw Error('附加包已不可用，请重新选择')
+    if (names.has(pkg.name) || pkg.name === baseName) throw Error('已存在同名内容包：' + pkg.name)
+    names.add(pkg.name)
+    const tree = await readBrowserPackage(key)
+    const root = tree.packages.find(row => row.location === tree.direct[pkg.name])
+    if (!root || root.name !== pkg.name || root.version !== pkg.version || Object.keys(tree.direct).length !== 1)
+      throw Error('附加包已更改，请重新选择')
+    document.packages[pkg.name] = libraryDependencySpec(pkg)
+    trees.push(tree)
+  }
+  const next = await prepare(EnvironmentDocumentV2Schema.parse(document), trees, prior)
+  signal.throwIfAborted()
+  for (const pkg of prior.info.packages) {
+    if (pkg.name === prior.info.environmentPackage?.name) continue
+    if (
+      !next.info.packages.some(
+        row => row.name === pkg.name && row.version === pkg.version && row.resolved === pkg.resolved,
+      )
+    )
+      throw Error('附加包会改变已有依赖：' + pkg.name)
+  }
+  if (canonical(next.material.rules) !== canonical(prior.material.rules)) throw Error('附加包会改变当前对战规则')
+  const previous = new Map(prior.material.runtime.modules.map(row => [row.artifact.packageId, row.artifact.source]))
+  const effects = next.material.runtime.modules.filter(
+    row => previous.get(row.artifact.packageId) !== row.artifact.source,
+  )
+  if (effects.length && !(await authorize(effects.map(row => row.artifact.packageId))))
+    throw Error('未授权使用附加包效果')
+  signal.throwIfAborted()
+  return leaseBrowserInstallation(next)
 }
 
 export async function joinBrowserPackage(

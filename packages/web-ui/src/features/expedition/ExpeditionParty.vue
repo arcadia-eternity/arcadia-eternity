@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { openingMember, type Run } from '@arcadia-eternity/expedition'
+import { computed } from 'vue'
+import { effectiveElements } from '@arcadia-eternity/const'
+import { activePair, type Member, type Run } from '@arcadia-eternity/expedition'
 import { Flag, WarningFilled } from '@element-plus/icons-vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
@@ -7,17 +9,35 @@ import PetIcon from '@/components/PetIcon.vue'
 import GenderIcon from '@/components/GenderIcon.vue'
 import { memberHpLabel } from './memberHp'
 
-defineProps<{ run: Run; selected?: string; disabled?: boolean; eligible?: string[]; compact?: boolean }>()
+const props = defineProps<{
+  run: Run
+  team?: Member[]
+  selected?: string
+  disabled?: boolean
+  eligible?: string[]
+  compact?: boolean
+  doubles?: boolean
+}>()
 const emit = defineEmits<{ select: [id: string] }>()
 const data = useGameDataStore()
+// Rewards and replacements still target individual party members.
+const pair = computed(() => (props.team ? undefined : activePair(props.run)))
+const members = computed(() => props.team ?? props.run.team)
+const openers = computed(() =>
+  members.value.filter(m => m.hp > 0 && m !== pair.value?.[1]).slice(0, props.doubles ? 2 : 1),
+)
+function elements(id: string) {
+  const species = data.getSpecies(id)
+  return species ? effectiveElements(species, data.rules?.mechanics?.dualElements) : []
+}
 </script>
 
 <template>
   <div class="party-strip seer-scroll" :class="{ compact }" role="group" aria-label="当前队伍">
     <button
-      v-for="m in run.team"
-      :key="m.id"
-      :class="{ 'seer-avatar': compact, lead: compact && m.id === openingMember(run)?.id }"
+      v-for="m in members"
+      :key="m.id + m.species"
+      :class="{ 'seer-avatar': compact, lead: compact && openers.includes(m) }"
       :aria-pressed="selected === m.id"
       :disabled="disabled || (eligible && !eligible.includes(m.id))"
       type="button"
@@ -31,14 +51,16 @@ const data = useGameDataStore()
       />
       <span
         ><b>
-          <Flag v-if="!compact && m.id === openingMember(run)?.id" aria-hidden="true" />
-          <span v-if="m.id === openingMember(run)?.id" class="lead-tag">首发</span>{{ m.name }}
+          <Flag v-if="!compact && openers.includes(m)" aria-hidden="true" />
+          <span v-if="openers.includes(m)" class="lead-tag">首发</span>{{ m.name
+          }}<small v-if="pair?.includes(m)"> · 合体中</small>
           <GenderIcon :gender="m.gender" />
         </b>
         <small>
           <ElementIcon
-            v-if="data.getSpecies(m.species)"
-            :element="data.getSpecies(m.species)!.element"
+            v-for="element in elements(m.species)"
+            :key="element"
+            :element="element"
             :size="16"
             aria-hidden="true"
           />
@@ -86,6 +108,9 @@ const data = useGameDataStore()
   width: 1em;
   height: 1em;
   color: #9cd4ff;
+}
+.party-strip small > span {
+  white-space: nowrap;
 }
 .party-strip .fainted {
   color: #ffb0a2;

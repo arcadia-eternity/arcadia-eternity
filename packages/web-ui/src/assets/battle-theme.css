@@ -359,6 +359,21 @@
   grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
+.battle-dock__pets:has(> :nth-child(7)) {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.battle-dock__pets .size-35 {
+  width: 80px;
+  height: 80px;
+}
+.battle-dock__pets .size-15 {
+  width: 24px;
+  height: 24px;
+}
+.battle-dock__pets .pet-icon > .relative > .absolute.-top-3 {
+  top: 2px;
+  left: 2px;
+}
 .battle-dock__actions {
   display: flex;
   flex-direction: column;
@@ -1524,6 +1539,9 @@
 .double-sprite.rear {
   transform: scale(0.55) translateY(-5px);
   z-index: 3;
+}
+.double-sprite.defeated {
+  filter: grayscale(0.9) brightness(0.76);
 }
 .double-sprite.acting::after {
   content: '';

@@ -1,5 +1,5 @@
 import { onUnmounted, provide, watch, ref, type Ref, type InjectionKey } from 'vue'
-import type { Campaign, Checkpoint, Run } from '@arcadia-eternity/expedition'
+import { journeyKey, type Campaign, type Checkpoint, type Run } from '@arcadia-eternity/expedition'
 
 export const clockKey: InjectionKey<(next: Campaign) => Campaign> = Symbol()
 export const pendingTime: InjectionKey<Ref<{ total: number; run: number }>> = Symbol()
@@ -104,17 +104,21 @@ export function usePlayClock(saved: Ref<Checkpoint | undefined>, view: Ref<strin
   })
   function stamp(next: Campaign): Campaign {
     tick()
-    const prior = saved.value?.campaign.run
+    const prior = saved.value?.campaign
     const run = next.run
     const profile = { ...next.profile, playMs: (next.profile.playMs ?? 0) + pending.value.total }
-    if (!run || run.serial !== prior?.serial || !prior || finished(prior) || (!playing && !pending.value.run))
-      return { ...next, profile }
+    if (!run || !prior?.run || finished(prior.run) || (!playing && !pending.value.run)) return { ...next, profile }
+    const key = journeyKey(run)
+    if (key !== journeyKey(prior.run)) return { ...next, profile }
     const statistics = {
       ...run.statistics,
       elapsed: (run.statistics?.elapsed ?? 0) + pending.value.run,
       updated: Date.now(),
     }
-    if (finished(run)) profile.history = profile.history.map(r => (r.serial === run.serial ? { ...r, statistics } : r))
+    // Replaying an older checkpoint of a settled journey must not retime its original record.
+    if (finished(run) && !prior.profile.history.some(r => journeyKey(r) === key)) {
+      profile.history = profile.history.map(r => (journeyKey(r) === key ? { ...r, statistics } : r))
+    }
     return { ...next, profile, run: { ...run, statistics } }
   }
   provide(clockKey, stamp)

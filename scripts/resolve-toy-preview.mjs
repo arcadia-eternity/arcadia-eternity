@@ -69,7 +69,10 @@ export function resolvePreview({ repository, branch, tag, runId, sha }, api) {
     if (!tag && !runId && sha && source !== sha) continue
     return { run: run.id, artifact, attempt: run.run_attempt, url: run.html_url }
   }
-  throw Error(`找不到 ${runId || tag || branch} 对应的成功预览，请先运行 Expedition Toy Preview`)
+  throw Error(
+    `找不到 ${runId || tag || branch} 对应的成功预览。仅接受整次运行成功且产物未过期的预览。` +
+      '若自动提审失败，请先核对 Toy 后台。确认需补提后，在 main 用原标签新建 Expedition Toy Preview，关闭 auto_submit，核对新摘要后指定新运行 ID。',
+  )
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

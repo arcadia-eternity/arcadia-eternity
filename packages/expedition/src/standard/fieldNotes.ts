@@ -1,7 +1,8 @@
-import { StatType, trainingLimits } from '@arcadia-eternity/const'
+import { rally, tailwind } from '../modifiers/definitions'
+import { StatType } from '@arcadia-eternity/const'
 import type { Run, Journey } from '../run/state'
 import type { EventOption, RoadEvent } from '../world/events'
-import { knows, note, page, scout } from './series'
+import { back, canScout, knows, note, page, scout, train } from './series'
 import { pass } from './expeditions'
 import { join, remember } from './growthEvents'
 import { breaks } from '../world/registry'
@@ -30,23 +31,15 @@ const friendship: RoadEvent = {
         return green ? note(marked, greenMark) : marked
       }
       const targets: EventOption[] = run.team.flatMap(m => {
-        const gain = effort(m, stat)
-        if (gain <= 0) return []
+        const training = train(m, stat, 10)
+        if (!training) return []
         return [
           {
             key: m.id,
             label: m.name,
-            detail: (green ? '速度' : '体力') + '学习力 +' + gain,
-            apply: (c: Journey) =>
-              paint({
-                ...c,
-                run: {
-                  ...c.run,
-                  team: c.run.team.map(t =>
-                    t.id === m.id ? { ...t, evs: { ...t.evs, [stat]: t.evs[stat] + gain } } : t,
-                  ),
-                },
-              }),
+            detail: (green ? '速度' : '体力') + '学习力 +' + training.gain,
+            effort: training.effort,
+            apply: (c: Journey) => paint(training.apply(c)),
           },
         ]
       })
@@ -56,16 +49,17 @@ const friendship: RoadEvent = {
             green ? 'green' : 'orange',
             green ? '调出绿色花粉' : '调出橙色花粉',
             '呆呆葵在最后一排针孔旁按了朵小花。「要是它哪天回来了，一眼就能看见！」它把剩下的花粉捧给你。',
-            targets,
+            [...targets, back, pass],
             (green ? '速度' : '体力') + '学习力最多 +10 · 开通前往水脉的航线',
           ),
         )
     }
+    if (!options.length) return
     return {
       speaker: 'pet_daidaokui',
       title: '不曾见面的友谊',
       text: '荆棘林的老树上，一排花瓣挨着一排歪歪扭扭的针孔。最后几朵花旁边却空着。\n「小时候，我每天都来留个记号，给自己壮胆。后来，每天都有谁陪我留一个。」呆呆葵摆开三罐花粉。「它好久没来了。帮我调个它没见过的颜色吧？」',
-      options,
+      options: [...options, pass],
     }
   },
 }
@@ -90,7 +84,6 @@ const reunion: RoadEvent = {
       {
         key: 'pollen',
         label: '让它们再多待一会儿',
-        detail: '传说遗物 · 花粉记号 · 每场战斗首次主动换宠时，换入的精灵恢复 15% 最大体力',
         apply: c => ({ ...c, run: content.rewards.grantRelic(c.run, 'pollen-mark') }),
       },
     ]
@@ -124,11 +117,6 @@ const reunion: RoadEvent = {
   },
 }
 
-function effort(m: Run['team'][number], stat: StatType.hp | StatType.spe) {
-  const capacity = trainingLimits.effortTotal - Object.values(m.evs).reduce((a, b) => a + b, 0)
-  return Math.min(10, capacity, trainingLimits.effort - m.evs[stat])
-}
-
 // Finish letters already sent in earlier saves.
 const answered = (run: Run) => !!run.friendship && run.wins >= run.friendship.at
 const response: RoadEvent = {
@@ -140,22 +128,17 @@ const response: RoadEvent = {
     const target = run.team.find(m => m.id === run.friendship?.member)
     const green = knows(run, greenMark)
     const stat = green ? StatType.spe : StatType.hp
-    const amount = target ? effort(target, stat) : 0
+    const training = target && train(target, stat, 10)
     const options: EventOption[] = [
       {
         key: 'read',
         label: '收起回信',
-        detail: amount > 0 ? target!.name + (green ? ' · 速度学习力 +' : ' · 体力学习力 +') + amount : undefined,
-        apply: c => ({
-          ...c,
-          run: {
-            ...c.run,
-            friendship: undefined,
-            team: c.run.team.map(m =>
-              m.id === target?.id && amount > 0 ? { ...m, evs: { ...m.evs, [stat]: m.evs[stat] + amount } } : m,
-            ),
-          },
-        }),
+        detail: training ? target!.name + (green ? ' · 速度学习力 +' : ' · 体力学习力 +') + training.gain : undefined,
+        effort: training?.effort,
+        apply(c) {
+          const next = training ? training.apply(c) : c
+          return { ...next, run: { ...next.run, friendship: undefined } }
+        },
       },
     ]
     let text = '两个花粉记号挨在一起。信上画了一条小路，绕过荆棘，一直通到你们脚下。'
@@ -165,7 +148,7 @@ const response: RoadEvent = {
         key: 'pollen',
         label: '用信上的花粉包扎',
         detail:
-          target.name + (target.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + (amount > 0 ? ' · 放弃学习力' : ''),
+          target.name + (target.hp ? ' · 恢复 50% 体力' : ' · 复活至 50% 体力') + (training ? ' · 放弃学习力' : ''),
         apply: c => ({
           ...c,
           run: {
@@ -191,7 +174,7 @@ const starlight: RoadEvent = {
   id: 'starlight',
   timing: 'localMeeting',
   once: 'starlight',
-  offer({ camp, content, region, current }) {
+  offer({ camp, content, region }) {
     if (camp || region !== 'bug' || !content.forSpecies(ladybug)) return
     const record = '后花园 · 星小瓢把掉队的同伴接回瓢群，叶间的光点拼成了一幅星图。'
     return {
@@ -202,16 +185,11 @@ const starlight: RoadEvent = {
         {
           key: 'pollen',
           label: '循着花粉授粉',
-          detail: '出口收取花蜜 · 治疗一名队员或为下一战积攒怒气',
           apply: c => ({ ...c, run: { ...c.run, spentInvites: [...(c.run.spentInvites ?? []), pollen] } }),
         },
         {
           key: 'escort',
           label: '托起叶片，送它追上瓢群',
-          detail:
-            (current.profile.discoveries?.some(n => n.species === ladybug && n.source === record)
-              ? ''
-              : '登记星小瓢异闻 · ') + '出口跟随星光，下一战首发速度 +1 级',
           apply: c => note(remember(c, ladybug, record), 'starlight-escort'),
         },
         pass,
@@ -225,7 +203,7 @@ const bloom: RoadEvent = {
   milestone: run =>
     breaks.slice(1).some(n => n === run.wins) &&
     (!!run.spentInvites?.includes(pollen) || !!knows(run, 'starlight-escort')),
-  offer({ current, camp }) {
+  offer({ current, camp, content }) {
     const { run } = current
     const next = chapterFor(run.wins)
     if (!camp || run.path?.[next - 1] !== 'bug') return
@@ -235,10 +213,10 @@ const bloom: RoadEvent = {
           key: 'fly',
           label: '跟着它冲出花园',
           detail: '下一战首发速度 +1 级',
-          apply: c => ({ ...c, run: { ...c.run, tailwind: true } }),
+          apply: c => tailwind.grant(c),
         },
       ]
-      if (next < breaks.length - 1 && (run.scoutedUntil ?? 0) < breaks[next + 1])
+      if (next < breaks.length - 1 && canScout(run, next))
         options.push({
           key: 'chart',
           label: '把瓢群排出的星图描下来',
@@ -253,6 +231,7 @@ const bloom: RoadEvent = {
       }
     }
     if (!run.spentInvites?.includes(pollen)) return
+    const sweet = content.rewards.findItem('nectar.sweet')
     return {
       title: '出口的花开了',
       speaker: ladybug,
@@ -275,13 +254,24 @@ const bloom: RoadEvent = {
               },
             }),
           })),
-        ...(!run.nextRage
+        ...(!rally.get(run)
           ? [
               {
                 key: 'nectar',
                 label: '把花蜜酿成出发前的甜饮',
-                detail: '下一战初怒 +30 · 不再分食',
-                apply: (c: typeof current) => ({ ...c, run: { ...c.run, nextRage: 30 as const } }),
+                detail: '下一战初怒 +30',
+                apply: (c: typeof current) => rally.grant(c),
+              },
+            ]
+          : []),
+        ...(sweet?.validTargets?.(current, content).includes('party')
+          ? [
+              {
+                key: 'lure',
+                label: '用香甜花蜜引来精灵',
+                detail: sweet.detail,
+                rewardId: sweet.id,
+                apply: (c: Journey) => sweet.apply(c, 'party', content.rewards.benefits(c.run), content),
               },
             ]
           : []),

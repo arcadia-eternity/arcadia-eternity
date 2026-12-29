@@ -100,6 +100,7 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
     '/expedition',
     '/matchmaking',
     '/account',
+    '/profile',
     '/management',
     '/servers',
     '/team-builder',
@@ -121,13 +122,14 @@ export function mountPairedWebsite(app: Express, directory: string, autoConnect 
   ])
   app.use((req, res, next) => {
     // Only actual client routes receive HTML. Missing resources and service paths remain errors.
+    const path = req.path.replace(/\/$/, '') || '/'
     if (
       !['GET', 'HEAD'].includes(req.method) ||
       !req.accepts('html') ||
       !(
-        routes.has(req.path.replace(/\/$/, '') || '/') ||
-        /^\/(?:room\/[^/]+|dex\/(?:species|skill|mark)\/[^/]+|dex\/type-chart|local-battle-reports\/[^/]+\/play|creation\/edit\/[^/]+)$/.test(
-          req.path,
+        routes.has(path) ||
+        /^\/(?:room\/[^/]+|dex\/(?:species|skill|mark)\/[^/]+|dex\/type-chart|local-battle-reports\/[^/]+\/play|(?:creation\/edit|environments\/source)\/[^/]+)$/.test(
+          path,
         )
       )
     )

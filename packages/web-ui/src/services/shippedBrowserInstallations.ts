@@ -8,7 +8,6 @@ import semver from 'semver'
 import { readPreparedWebCatalog, readPreparedWebRuntime, resolveWebCatalog } from './preparedWebEnvironment'
 import { readWebInstallation, readWebBase, usesWebInstallation } from './webInstallation'
 import {
-  browserDirectPackages,
   isExternalBrowserEnvironment,
   type BrowserEnvironmentInfo,
   type BrowserEnvironmentMaterial,
@@ -40,7 +39,7 @@ export function newerShippedRecipe(
     })
   )
     return
-  const direct = browserDirectPackages(info)
+  const direct = info.direct
   const extras = info.packages.filter(pkg => pkg.name !== installed.name && pkg.name !== baseName)
   if (
     direct.length !== 1 ||
@@ -93,6 +92,7 @@ export async function assembleBundledInstallation(
   base: Awaited<ReturnType<typeof readWebBase>>,
   packs: Awaited<ReturnType<typeof readBundledPacks>>,
   identity: { id: string; name: string },
+  signal?: AbortSignal,
 ) {
   const dependencies = Object.fromEntries(packs.map(pin => [pin.name, pin.version]))
   dependencies[baseName] = base.release.version
@@ -106,12 +106,13 @@ export async function assembleBundledInstallation(
       { name, version, resolved, integrity, dependencies },
     ]),
   )
+  const timeout = AbortSignal.timeout(120_000)
   const installation = await replayNpmLock(
     { lockfileVersion: 3, packages: { '': root, ...pins } },
     root,
     { version: base.release.version, integrity: await archiveIntegrity(base.archive), files: base.files },
     undefined,
-    AbortSignal.timeout(120_000),
+    signal ? AbortSignal.any([signal, timeout]) : timeout,
     location => {
       const pack = packs.find(pin => 'node_modules/' + pin.name === location)
       if (!pack) throw Error('SHIPPED_DEPENDENCY_MISMATCH')
@@ -130,7 +131,7 @@ export async function assembleBundledInstallation(
         ...(name !== baseName && { resolved }),
       })),
     },
-    { ...identity, direct: [], shipped: true },
+    { ...identity, direct: [], shipped: true, signal },
   )
 }
 

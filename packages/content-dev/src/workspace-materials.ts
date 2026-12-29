@@ -5,6 +5,7 @@ import { errorCode, isRecord, type UnknownRecord } from './types.ts'
 import {
   forbiddenMaterialNames,
   hasArchiveCredentials,
+  materialDataByteLength,
   materialRoots,
   validMaterialPath,
 } from './environment-transfer.ts'
@@ -140,15 +141,15 @@ export async function writeMaterials(
     const alias = path.toLowerCase()
     if (seen.has(alias)) throw contentError('MATERIAL_PATH_DUPLICATE')
     seen.add(alias)
-    const data = typeof file.data === 'string' ? file.data : undefined
-    if (!Buffer.isBuffer(file.bytes) && data === undefined) throw contentError('MATERIAL_ENCODING_INVALID')
-    if (
-      !Buffer.isBuffer(file.bytes) &&
-      data !== undefined &&
-      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data)
-    )
-      throw contentError('MATERIAL_ENCODING_INVALID')
-    const bytes = Buffer.isBuffer(file.bytes) ? file.bytes : Buffer.from(data!, 'base64')
+    let bytes: Buffer
+    if (Buffer.isBuffer(file.bytes)) bytes = file.bytes
+    else {
+      if (typeof file.data !== 'string') throw contentError('MATERIAL_ENCODING_INVALID')
+      const size = materialDataByteLength(file.data, maxBytes - total)
+      if (size === 'limit') throw contentError('MATERIAL_LIMIT')
+      if (size === 'invalid') throw contentError('MATERIAL_ENCODING_INVALID')
+      bytes = Buffer.from(file.data, 'base64')
+    }
     total += bytes.length
     if (total > maxBytes) throw contentError('MATERIAL_LIMIT')
     await mkdir(dirname(join(root, path)), { recursive: true })

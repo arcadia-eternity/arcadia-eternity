@@ -265,7 +265,7 @@ it('keeps creation pending when reopening cancels the previous catalog request',
   expect(createRoom).toHaveBeenLastCalledWith(expect.objectContaining({ battleMode: 'server' }), 'default', undefined)
 })
 
-it('disables P2P creation when no published environment offers peer materials', async () => {
+it('allows a local environment for P2P when the server only publishes server-hosted battles', async () => {
   refreshEnvironments.mockImplementationOnce(async () => {
     privateRoom.environments = [{ id: 'server', isDefault: true, executionPolicy: 'server', packages: [] }]
   })
@@ -277,13 +277,29 @@ it('disables P2P creation when no published environment offers peer materials', 
     .find(label => label.text() === '房主运行对战')!
     .get('input')
     .setValue(true)
-  expect(
-    page
-      .get('[data-testid="room-environment-select"]')
-      .findAll('option:not([hidden])')
-      .map(option => option.text()),
-  ).toEqual(['导入环境…'])
-  expect(page.get('[data-testid="confirm-create-private-room-button"]').attributes('disabled')).toBeDefined()
+  const select = page.get('[data-testid="room-environment-select"]')
+  const create = page.get('[data-testid="confirm-create-private-room-button"]')
+  expect(select.findAll('option:not([hidden])').map(option => option.text())).toEqual(['导入环境…'])
+  expect(create.attributes('disabled')).toBeDefined()
+  const picker = page.getComponent({ name: 'PersonalEnvironmentPicker' })
+  picker.vm.$emit('choices', [
+    { id: 'cup', key: 'browser/cup', source: '此浏览器', name: '本地杯赛', environmentVersion: 'cup-v1' },
+  ])
+  await flushPromises()
+  expect(select.get('option[hidden]').text()).toBe('选择对战环境')
+  expect(select.findAll('option:not([hidden])').map(option => option.text())).toEqual(['本地杯赛', '导入环境…'])
+  await select.setValue('version/cup-v1')
+  expect(picker.props('selection')).toBe('browser/cup')
+  expect(create.attributes('disabled')).toBeDefined()
+  await page.get('[data-testid="accept-personal-environment"]').trigger('click')
+  await flushPromises()
+  expect(create.attributes('disabled')).toBeUndefined()
+  await create.trigger('click')
+  expect(createRoom).toHaveBeenCalledWith(
+    expect.objectContaining({ battleMode: 'p2p' }),
+    undefined,
+    personalEnvironment.reference,
+  )
   page.unmount()
 })
 

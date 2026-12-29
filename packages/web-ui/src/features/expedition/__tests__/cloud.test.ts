@@ -1,18 +1,23 @@
 // @vitest-environment node
+import { gzipSync } from 'node:zlib'
 import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
+  archiveJourney,
   collect,
   createMember,
   createHatchery,
   commitCheckpoint,
+  depart,
   historyRecord,
+  journey,
   newProfile,
+  restore,
   type Checkpoint,
   type SaveStore,
 } from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
-import { inspectSync, pauseForRollback } from '../cloudSync'
+import { checkToyRestore, inspectSync, pauseForRollback } from '../cloudSync'
 import { inspectSlot } from '../cloud'
 import { parseSaveFile, serializeSaveFile } from '../saveFile'
 import { lampCloud, toyAccount, toyCloud, type ToyStorage } from '../cloudAdapters'
@@ -182,6 +187,25 @@ it('round-trips a complete checkpoint through the manual JSON file format', asyn
   expect(() => parseSaveFile(content, '{')).toThrow()
 })
 
+it('checks file egg targets after tier migration without auditing unrelated legacy data', async () => {
+  const { local } = await device('file-owner')
+  const profile = local.campaign.profile
+  profile.serial = 9
+  profile.eggs = [{ tier: 'common', source: 'candy', target: 'dilan', remaining: 1, serial: 8 }]
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+  local.revision = 'older'
+  profile.legacy = 'retained'
+  const migrated = parseSaveFile(content, JSON.stringify(local))
+  expect(migrated.save.campaign.profile).toMatchObject({
+    legacy: 'retained',
+    eggs: [{ ...profile.eggs[0], tier: 'rare' }],
+  })
+  profile.eggs[0].target = 'retired'
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+  delete profile.eggs[0].target
+  expect(() => parseSaveFile(content, serializeSaveFile(local))).toThrow('精元蛋 #9')
+})
+
 it('round-trips Toy cloud saves larger than one value and accepts the legacy record format', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
@@ -276,6 +300,42 @@ it('keeps detailed expedition history local while syncing progress and avoids hi
   expect(downloaded.campaign.profile.history.map(record => record.seed)).toEqual(['receiver-local-history'])
 })
 
+it.each(['shared', 'other'])('keeps same-numbered departures across downloads from a %s profile', async seed => {
+  const slot = await toyCloud(toyFixture().sdk, new AbortController().signal)
+  const local = await device(slot.owner.account, 'toy', 'shared')
+  const remote = await device(slot.owner.account, 'toy', seed)
+  function launch(cp: Checkpoint, runSeed: string) {
+    const start = { family: 'dilan', nature: 'Hardy', name: runSeed, skills: ['skill_paida'] }
+    const profile = collect(content, cp.campaign.profile, { ...start, ivs: individualValueSpread(20) }, 'starter')
+    return depart(content, { ...cp.campaign, profile }, runSeed, [start], {
+      budget: 10,
+      level: 20,
+      stories: ['joseph'],
+    })
+  }
+  function finish(c: ReturnType<typeof launch>) {
+    return archiveJourney({ ...c, run: { ...c.run, phase: { kind: 'failed' } } })
+  }
+  const first = finish(launch(local.local, 'local-run'))
+  const before = await commitCheckpoint(local.store, content, local.local, first)
+  const other = await commitCheckpoint(remote.store, content, remote.local, launch(remote.local, 'remote-run'))
+  await (await inspectSlot(content, remote.store, other, slot)).upload()
+  const download = async (cp: Checkpoint) => (await inspectSlot(content, local.store, cp, slot)).download()
+  const imported = await download(before)
+  const active = restore(content, local.store.owner, imported, 'audit')
+  const settled = finish(journey(active.campaign))
+  expect(archiveJourney(settled)).toBe(settled)
+  const result = await commitCheckpoint(local.store, content, imported, settled)
+  const { history } = restore(content, local.store.owner, await local.store.read(), 'audit').campaign.profile
+  expect(history.map(r => [r.serial, r.seed, r.team[0].name])).toEqual([
+    [0, 'remote-run', 'remote-run'],
+    [0, 'local-run', 'local-run'],
+  ])
+  const replay = await download(result)
+  expect(() => restore(content, local.store.owner, replay, 'audit')).toThrow('Already archived expedition')
+  expect(finish(journey(replay.campaign)).profile.history).toEqual(history)
+})
+
 it('keeps the committed Toy save readable when staging a replacement fails', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
@@ -317,6 +377,199 @@ it('keeps a Toy branch conflict when the remote generation has no ancestry proof
   expect((await inspect(b, right)).decision).toBe('conflict')
 })
 
+it.each([false, true])(
+  'excludes a second Toy publisher while a manifest is in flight (existing save: %s)',
+  async existing => {
+    const host = toyFixture()
+    const writer = await toyCloud(host.sdk, new AbortController().signal)
+    const challenger = await toyCloud({ ...host.sdk }, new AbortController().signal)
+    if (existing) await writer.write(null, 'toy1.original')
+    const previous = await writer.read()
+    const pending = Promise.withResolvers<void>()
+    const resume = Promise.withResolvers<void>()
+    let switches = 0
+    host.write.mockImplementation(async items => {
+      if (Object.values(items).some(value => value.includes('arcadia-expedition-cloud')) && ++switches === 1) {
+        pending.resolve()
+        await resume.promise
+      }
+      Object.assign(host.records, items)
+    })
+    const first = writer.write(previous, 'toy1.first')
+    await pending.promise
+    try {
+      await expect(challenger.write(previous, 'toy1.second')).rejects.toThrow('另一台设备')
+      expect(await challenger.read()).toEqual(previous)
+    } finally {
+      resume.resolve()
+      await first
+    }
+    expect(switches).toBe(1)
+    expect(await challenger.read()).toMatchObject({ payload: 'toy1.first' })
+    expect(Object.keys(host.records).some(name => name.startsWith('ARCADIAEXPEDITION_WRITE_'))).toBe(false)
+    await challenger.write(await challenger.read(), 'toy1.next')
+    expect(await writer.read()).toMatchObject({ payload: 'toy1.next' })
+  },
+)
+
+it('rechecks competing Toy claims after both devices started from the same cloud snapshot', async () => {
+  const host = toyFixture()
+  const first = await toyCloud(host.sdk, new AbortController().signal)
+  const second = await toyCloud({ ...host.sdk }, new AbortController().signal)
+  const staged = Promise.withResolvers<void>()
+  let count = 0
+  host.write.mockImplementation(async items => {
+    if (Object.values(items).some(value => value.includes('arcadia-expedition-cloud'))) {
+      Object.assign(host.records, items)
+      return
+    }
+    if (++count === 2) staged.resolve()
+    await staged.promise
+    Object.assign(host.records, items)
+  })
+  const results = await Promise.allSettled([first.write(null, 'toy1.a'), second.write(null, 'toy1.b')])
+  expect(results.filter(r => r.status === 'fulfilled').length).toBeLessThanOrEqual(1)
+  expect(results.some(r => r.status === 'rejected' && r.reason.message.includes('另一台设备'))).toBe(true)
+  expect(Object.keys(host.records).some(name => name.startsWith('ARCADIAEXPEDITION_WRITE_'))).toBe(false)
+  await first.write(await first.read(), 'toy1.recovered')
+  expect(await second.read()).toMatchObject({ payload: 'toy1.recovered' })
+})
+
+it.each([-1, 1])('times a stalled Toy writer locally despite a clock offset of %i day', async offset => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    const signal = new AbortController().signal
+    const generation = (Date.now() + offset * 86_400_000).toString(36).toUpperCase().padStart(9, '0') + 'CAFE0123'
+    const claim = 'ARCADIAEXPEDITION_WRITE_' + generation
+    const otherChunk = 'ARCADIAEXPEDITION_V2_' + generation + '_0'
+    host.records[claim] = sha256Hex('')
+    host.records[otherChunk] = 'staged'
+    const slot = await toyCloud(host.sdk, signal)
+    await expect(slot.write(null, 'toy1.test')).rejects.toThrow('另一台设备')
+    await vi.advanceTimersByTimeAsync(59_999)
+    await expect((await toyCloud(host.sdk, signal)).write(null, 'toy1.test')).rejects.toThrow('另一台设备')
+    expect(host.remove).not.toHaveBeenCalled()
+    expect(host.write).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await (await toyCloud(host.sdk, signal)).write(null, 'toy1.retry')
+    expect(host.records[claim]).toBeUndefined()
+    expect(await slot.read()).toMatchObject({ payload: 'toy1.retry' })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('reclaims abandoned Toy shards after a full local grace period even if the other clock was ahead', async () => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    for (let i = 0; i < 124; i++) host.records['OTHER_' + i] = 'reserved'
+    const generation = (Date.now() + 86_400_000).toString(36).toUpperCase().padStart(9, '0') + 'CAFE0123'
+    const shard = 'ARCADIAEXPEDITION_V2_' + generation + '_0'
+    host.records['ARCADIAEXPEDITION_WRITE_' + generation] = sha256Hex('')
+    host.records[shard] = 'unconfirmed'
+    const slot = await toyCloud(host.sdk, new AbortController().signal)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('另一台设备')
+    await vi.advanceTimersByTimeAsync(60_000)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('云存档空间不足')
+    await vi.advanceTimersByTimeAsync(3_539_999)
+    await expect(slot.write(null, 'toy1.next')).rejects.toThrow('云存档空间不足')
+    expect(host.records[shard]).toBe('unconfirmed')
+    await vi.advanceTimersByTimeAsync(1)
+    await slot.write(null, 'toy1.next')
+    expect(host.records[shard]).toBeUndefined()
+    expect(await slot.read()).toMatchObject({ payload: 'toy1.next' })
+    expect(Object.keys(host.records)).toHaveLength(126)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('does not reuse another Toy account’s observed timeout', async () => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    const signal = new AbortController().signal
+    host.records.ARCADIAEXPEDITION_WRITE_000000000CAFE0123 = sha256Hex('')
+    await expect((await toyCloud(host.sdk, signal)).write(null, 'toy1.test')).rejects.toThrow('另一台设备')
+    await vi.advanceTimersByTimeAsync(61_000)
+    host.change()
+    await expect((await toyCloud(host.sdk, signal)).write(null, 'toy1.test')).rejects.toThrow('另一台设备')
+    expect(host.remove).not.toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('stops before publishing when the host loses just the Toy writer announcement', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  host.write.mockImplementationOnce(async items => {
+    for (const [name, value] of Object.entries(items))
+      if (!name.startsWith('ARCADIAEXPEDITION_WRITE_')) host.records[name] = value
+  })
+  await expect(slot.write(null, 'toy1.test')).rejects.toThrow('本次上传已失效')
+  expect(host.write).toHaveBeenCalledTimes(1)
+  expect(host.records).toEqual({})
+})
+
+it('will not publish a suspended Toy write on resuming after the writer window', async () => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    const slot = await toyCloud(host.sdk, new AbortController().signal)
+    const pause = async () => {
+      if (host.write.mock.calls.length) await vi.advanceTimersByTimeAsync(61_000)
+    }
+    await expect(slot.write(null, 'toy1.test', pause)).rejects.toThrow('本次上传已失效')
+    expect(host.write).toHaveBeenCalledTimes(1)
+    expect(host.records).toEqual({})
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps the 128-key Toy limit through publication, replacement and a quota retry', async () => {
+  vi.useFakeTimers()
+  try {
+    const host = toyFixture()
+    for (let i = 0; i < 124; i++) host.records['OTHER_' + i] = 'reserved'
+    const slot = await toyCloud(host.sdk, new AbortController().signal)
+    let peak = 0
+    let rejected = false
+    host.write.mockImplementation(async items => {
+      if (!rejected && Object.values(items).some(value => value.includes('arcadia-expedition-cloud'))) {
+        rejected = true
+        throw { code: 307044 }
+      }
+      Object.assign(host.records, items)
+      peak = Math.max(peak, Object.keys(host.records).length)
+    })
+    const upload = slot.write(null, 'toy1.first')
+    await vi.advanceTimersByTimeAsync(1000)
+    await upload
+    expect(rejected).toBe(true)
+    await slot.write(await slot.read(), 'toy1.next')
+    expect(peak).toBe(128)
+    expect(Object.keys(host.records)).toHaveLength(126)
+    host.records.OTHER_EXTRA = 'reserved'
+    await expect(slot.write(await slot.read(), 'toy1.excess')).rejects.toThrow('云存档空间不足')
+    expect(await slot.read()).toMatchObject({ payload: 'toy1.next' })
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+// Model a legacy writer, or an SDK snapshot that does not expose another
+// device's announcement yet. Manifest and chunk visibility stay unchanged.
+function hideOutstandingClaims(host: ReturnType<typeof toyFixture>) {
+  const hidden = new Set(Object.keys(host.records).filter(name => name.startsWith('ARCADIAEXPEDITION_WRITE_')))
+  host.read.mockImplementation(async () =>
+    Object.fromEntries(Object.entries(host.records).filter(([key]) => !hidden.has(key))),
+  )
+}
+
 it('detects a competing Toy upload that changes the manifest while this upload stages shards', async () => {
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
@@ -324,6 +577,7 @@ it('detects a competing Toy upload that changes the manifest while this upload s
   const previous = await slot.read()
   host.write.mockImplementationOnce(async items => {
     Object.assign(host.records, items)
+    hideOutstandingClaims(host)
     await slot.write(previous, 'toy1.concurrent-winner')
   })
 
@@ -378,7 +632,7 @@ it('checks Toy key capacity before staging and leaves existing cloud entries unt
   for (let index = 0; index < 128; index++) host.records[`OTHER_${index}`] = 'reserved'
   const slot = await toyCloud(host.sdk, new AbortController().signal)
   await expect(slot.write(null, 'toy1.payload')).rejects.toThrow(
-    '云存档空间不足，当前云档未更改（现有 128 项，旧档 0 个分片，新档 1 个分片，替换峰值 129 项，后续更新预留 130 项，上限 128 项）',
+    '云存档空间不足，当前云档未更改（现有 128 项，旧档 0 个分片，新档 1 个分片，替换峰值 131 项，后续更新预留 132 项，上限 128 项）',
   )
   expect(host.write).not.toHaveBeenCalled()
   expect(host.remove).not.toHaveBeenCalled()
@@ -675,6 +929,87 @@ function syncMetadata() {
   }
 }
 
+it.each(['toy', 'lamp'] as const)(
+  'imports the same released effects from a file and %s cloud without re-uploading',
+  async platform => {
+    const { store, local } = await device('migrating', platform)
+    const starter = { family: 'dilan', name: '迪兰', nature: 'Hardy', skills: ['skill_paida'] }
+    const profile = collect(content, local.campaign.profile, { ...starter, ivs: individualValueSpread(20) }, 'starter')
+    const run = depart(content, { ...local.campaign, profile }, 'trip', [starter], {
+      budget: 10,
+      level: 20,
+      stories: ['joseph'],
+    })
+    const { modifiers: _modifiers, ...position } = run.run
+    const raw = JSON.stringify({
+      ...local,
+      revision: 'released',
+      campaign: { ...run, run: { ...position, relics: { battery: 1 }, nextRage: 30, tailwind: true } },
+    })
+    const file = parseSaveFile(content, raw)
+    const payload = platform + '1.' + gzipSync(raw).toString('base64')
+    const slot = {
+      owner: store.owner,
+      check() {},
+      read: async () => ({ revision: 1, updatedAt: 1, payload }),
+      write: vi.fn(),
+    }
+    const metadata = syncMetadata()
+    const preview = await inspectSync(content, store, local, slot, metadata)
+    expect(preview.losses).toEqual([])
+    expect(preview.remote).toEqual(file.save)
+    expect(preview.decision).toBe('download')
+    expect(await store.read()).toEqual(local)
+    const loaded = await preview.download()
+    expect(loaded.campaign.run?.modifiers).toEqual({ relics: { battery: 1 }, rally: true, tailwind: true })
+    expect((await inspectSync(content, store, loaded, slot, metadata)).decision).toBe('idle')
+    expect(slot.write).not.toHaveBeenCalled()
+  },
+)
+
+it('protects the confirmed local Toy branch if a delayed manifest replaces it after readback', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account, 'toy', 'left')
+  const b = await device(slot.owner.account, 'toy', 'right')
+  const left = syncMetadata()
+  const right = syncMetadata()
+  const paused = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  let hold = true
+  host.write.mockImplementation(async data => {
+    if (hold && Object.values(data).some(value => value.includes('arcadia-expedition-cloud'))) {
+      hold = false
+      paused.resolve()
+      await resume.promise
+    }
+    Object.assign(host.records, data)
+  })
+  for (const d of [a, b]) {
+    d.local = await commitCheckpoint(d.store, content, d.local, { ...d.local.campaign, attempts: 1 })
+  }
+  const inspectLeft = () => inspectSync(content, a.store, a.local, slot, left)
+  const first = await inspectLeft()
+  const second = await inspectSync(content, b.store, b.local, slot, right)
+  expect([first.decision, second.decision]).toEqual(['upload', 'upload'])
+  const delayed = second.upload()
+  await paused.promise
+  hideOutstandingClaims(host)
+  try {
+    await first.upload()
+    await checkToyRestore(a.store, async () => slot, left)
+  } finally {
+    resume.resolve()
+    await delayed
+  }
+  await expect(checkToyRestore(a.store, async () => slot, left)).rejects.toThrow('云端存档已变化')
+  const current = await inspectLeft()
+  expect(current.decision).toBe('conflict')
+  expect(current.revision).toBe(1)
+  expect(current.remote?.campaign.profile.seed).toBe('right')
+  expect(await a.store.read()).toEqual(a.local)
+})
+
 it('relinks an acknowledged-late Toy upload but requires explicit sync after rollback', async () => {
   const d = await device('alice')
   const storage = syncMetadata()
@@ -786,6 +1121,32 @@ it('requires a first Lamp upload and blocks automatic rebinding when the server 
   slot.owner.account = 'bob'
   expect((await inspectSync(content, d.store, d.local, slot, storage)).decision).toBe('conflict')
   expect(slot.write).toHaveBeenCalledTimes(1)
+})
+
+it('publishes a merged Toy save even when the local branch already contains all remote progress', async () => {
+  const host = toyFixture()
+  const slot = await toyCloud(host.sdk, new AbortController().signal)
+  const a = await device(slot.owner.account)
+  const b = await device(slot.owner.account)
+  const left = syncMetadata()
+  const right = syncMetadata()
+  const inspect = (d: typeof a) => inspectSync(content, d.store, d.local, slot, d === a ? left : right)
+  await (await inspect(a)).upload()
+  b.local = await (await inspect(b)).download()
+  for (const d of [a, b]) {
+    d.local = await commitCheckpoint(d.store, content, d.local, {
+      ...d.local.campaign,
+      profile: { ...d.local.campaign.profile, playMs: d === a ? 100 : 200 },
+    })
+  }
+  await (await inspect(a)).upload()
+  b.local = await (await inspect(b)).merge()
+  expect(b.local.campaign.profile.playMs).toBe(200)
+  const next = await inspect(b)
+  expect(next.decision).toBe('upload')
+  await next.upload()
+  expect((await inspect(a)).remote?.campaign.profile.playMs).toBe(200)
+  expect((await inspect(b)).decision).toBe('idle')
 })
 
 it('merges proven Toy branches locally before retryable publication and rechecks the cloud', async () => {

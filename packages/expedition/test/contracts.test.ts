@@ -27,7 +27,7 @@ import { due, openSlots } from '../src/world/contracts'
 import { guestStories } from '../src/standard/guestStories'
 import { schedule } from '../src/world/schedule'
 import type { RoadEvent, Stage } from '../src/world/events'
-import { config, groups, data, index } from './base'
+import { auditCampaign, config, groups, data, index } from './base'
 
 const area = ['grass', 'water', 'fire', 'ice', 'wind', 'bug']
 const site = (species: string) => ({ species, location: species })
@@ -209,7 +209,7 @@ it('reserves only ordinary wild stops, releases declined pursuit and restores se
   expect(() => road.actions.execute(road.choose('start'))).toThrow()
   const changed = structuredClone(start)
   changed.run.contract!.stages[1].at = 7
-  expect(() => reload(changed)).toThrow(/contract/)
+  expect(() => auditCampaign(content, changed)).toThrow(/contract/)
   const first = await fight(start, true)
   expect(first.run.wins).toBe(start.run.wins + 1)
   expect(first.run.coins - start.run.coins).toBe(17 + content.rewards.base(first.run.wins) * 2)
@@ -240,6 +240,17 @@ it('reserves only ordinary wild stops, releases declined pursuit and restores se
   expect(joined.run.team.at(-1)?.species).toBe('pet_maoguai')
   expect(joined.run.coins).toBe(won.run.coins)
   const after = marketWindow(content, joined)
+  const preview = roadWindow(content, after.previewRoad())
+  expect(preview.actions.checkpoint.state.run).not.toHaveProperty('contract')
+  preview.actions.execute(preview.reorder(joined.run.lead, 1))
+  const prepared = reload(after.changeRoad(preview.actions.checkpoint.state))
+  expect(prepared.run.contract).toEqual(joined.run.contract)
+  const supply = marketWindow(content, prepared)
+  const onward = roadWindow(content, supply.previewRoad())
+  onward.actions.execute(onward.proceed(onward.offers[0].key))
+  const battle = reload(supply.changeRoad(onward.actions.checkpoint.state))
+  expect(battle.run.phase.kind).toBe('battle')
+  expect(battle.run.contract).toBeUndefined()
   after.actions.execute(after.pass())
   expect(after.actions.checkpoint.state.run).not.toHaveProperty('contract')
   const finished = reload(after.actions.checkpoint.state)
@@ -253,6 +264,12 @@ it('can cancel a saved optional pursuit before arrival without spending a battle
   road.actions.execute(road.choose('start'))
   const first = await fight(reload(road.actions.checkpoint.state), true)
   const shop = marketWindow(content, first)
+  const pending = roadWindow(content, shop.previewRoad())
+  pending.actions.execute(pending.cancelContract())
+  const duringSupply = reload(shop.changeRoad(pending.actions.checkpoint.state))
+  expect(duringSupply.run.contract).toBeUndefined()
+  expect(duringSupply.run.phase).toEqual(shop.actions.checkpoint.state.run.phase)
+  expect(duringSupply.run.statistics?.choices).toEqual(first.run.statistics?.choices)
   shop.actions.execute(shop.pass())
   const saved = reload(shop.actions.checkpoint.state)
   const wait = roadWindow(content, saved)

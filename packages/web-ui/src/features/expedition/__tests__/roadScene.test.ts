@@ -1,3 +1,4 @@
+import ThunderShout from '../ThunderShout.vue'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
@@ -7,6 +8,8 @@ import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { phantom } from '../../../../../expedition/src/standard/expeditions'
 import RoadVignette from '../RoadVignette.vue'
+import StageObjective from '../StageObjective.vue'
+import type { Run } from '@arcadia-eternity/expedition'
 import { registerExpeditionArt } from '../expeditionArt'
 import { acquireImageUrl } from '@/services/mediaLoader'
 
@@ -102,6 +105,47 @@ it('keeps the invited speaker local to that event, and identifies each victory c
   expect(objectiveText(run)).toBeUndefined()
 })
 
+it('places the lantern watch on the current route and distinguishes its ally from a regular protect target', async () => {
+  expect(eventScene('lantern-watch', 'pet_yingguangdie', '冰脊山脉', 'ice')).toMatchObject({
+    place: 'map-620',
+    species: 'pet_yingguangdie',
+    mood: 'dusk',
+  })
+  const run = {
+    phase: { kind: 'battle', encounter: { ally: { name: '荧光蝶' } } },
+    team: [{ id: 'one', name: '迪兰' }],
+    wins: 2,
+    contract: { stages: [{ at: 2, objective: { kind: 'protect', member: 'one' } }] },
+  } as Run
+  const view = mount(StageObjective, { props: { run } })
+  expect(view.get('[role=status]').text()).toContain('保护荧光蝶')
+  expect(view.text()).toMatch(/自主行动.*不可换下.*友军倒下或己方全倒则护送失败/)
+  await view.setProps({
+    run: { ...run, phase: { kind: 'battle', encounter: { ally: { name: '耐普图隆' }, escortTurns: 3 } } } as Run,
+  })
+  expect(view.get('[role=status]').text()).toContain('和耐普图隆守住 3 回合或击败对手')
+  await view.setProps({
+    run: {
+      ...run,
+      phase: { kind: 'battle', encounter: { id: '幻灵骑士团', ally: { name: '伊鲁达' }, allyRole: 'support' } },
+    } as Run,
+  })
+  expect(view.get('[role=status]').text()).toContain('击败幻灵骑士团')
+  expect(view.text()).toContain('倒下后仍可继续战斗')
+  expect(view.text()).not.toContain('护送失败')
+  await view.setProps({
+    run: {
+      ...run,
+      phase: { kind: 'battle', encounter: { id: '幻翼幽冥和它的影子', ally: { name: '伊鲁达' }, allyRole: 'partner' } },
+    } as Run,
+  })
+  expect(view.text()).toContain('由你指挥首发和伊鲁达')
+  expect(view.text()).not.toMatch(/自主行动|护送失败/)
+  await view.setProps({ run: { ...run, phase: { kind: 'road' } } })
+  expect(view.get('[role=status]').text()).toBe('保护迪兰')
+  view.unmount()
+})
+
 it.each([
   ['实验室', 'ground', { place: 'map-20' }],
   ['冰脊山脉', 'ice', { place: 'map-620' }],
@@ -120,7 +164,8 @@ it('uses the current region for guest replies and falls back to the plaza withou
 })
 
 it('resolves the standard encounters without requiring a generic fallback or consulting wall time', () => {
-  const events = standardEvents(new Map(), new Map([[phantom, phantom]]))
+  const species = [phantom, 'pet_yida', 'pet_huanyiyouming', 'phantom-knights-community:pet_jufeng']
+  const events = standardEvents(new Map(), new Map(species.map(id => [id, id])))
   expect(events.some(e => e.id === 'invasion')).toBe(true)
   expect(eventScene('quest-leads', undefined, undefined, 'grass')).toMatchObject({ place: 'map-152', actor: 'fisher' })
   expect(eventScene('guest-stories', undefined, undefined, 'water').place).toBe('water-battle')
@@ -137,6 +182,43 @@ it('resolves the standard encounters without requiring a generic fallback or con
 it('starts the shadow trial in 影月林 and follows the guide to 能源之潮', () => {
   expect(eventScene('trace-shadow')).toMatchObject({ place: 'map-3847', prop: 'shadow' })
   expect(eventScene('trace-shadow', phantom, '能源之潮')).toMatchObject({ place: 'tide', species: phantom })
+})
+
+it('shows the guide only at the tide, with the partners actually present', () => {
+  const ray = { species: 'pet_leiyi', hp: 1 }
+  const fire = { species: 'pet_kaisa', hp: 1 }
+  const kaiyi = { species: 'expedition:pet_kaiyi', hp: 1 }
+  const shadow = (team: (typeof ray)[], speaker?: string) =>
+    eventScene('trace-shadow', speaker, speaker ? '能源之潮' : undefined, 'shadow', undefined, { team, wins: 24 })
+  expect(shadow([ray, fire]).cast).toBeUndefined()
+  expect(shadow([kaiyi]).species).toBe(kaiyi.species)
+  expect(shadow([kaiyi], phantom).cast).toEqual([kaiyi.species, phantom])
+  expect(shadow([ray, fire], phantom).cast).toEqual([ray.species, fire.species, phantom])
+  expect(shadow([ray, { ...fire, hp: 0 }], phantom).cast).toEqual([phantom])
+})
+
+it('limits the radio portrait and the Yite medal to their own dialogue', () => {
+  const tunnel = (species: string) =>
+    eventScene('time-traveler-yiluda', 'pet_yiluda', '幻空通道', 'fire', undefined, {
+      team: [{ species, hp: 1 }],
+      wins: 11,
+    })
+  expect(tunnel('pet_dilan').prop).toBe('npc-6_0')
+  expect(tunnel('pet_yida').prop).toBeUndefined()
+  expect(tunnel('pet_yiluda').prop).toBeUndefined()
+  const visit = { id: 'yite-brawl', choice: 'play', wins: 12, result: 'won' as const }
+  const medal = (wins: number) =>
+    eventScene(visit.id, 'pet_zhanyite', undefined, 'sand', undefined, { team: [], visit, wins })
+  expect(medal(12).prop).toBe('items-400128')
+  expect(medal(13).prop).toBeUndefined()
+  expect(eventScene('sand-bottle').species).toBe('pet_lulu')
+})
+
+it('leaves the captain in the fortress when the twins take the stage', () => {
+  expect(eventScene('ingvar').actor).toBe('npc-136_0')
+  const gate = eventScene('ingvar', undefined, undefined, 'ice', 'twins')
+  expect(gate.place).toBe('map-420')
+  expect(gate.actor).toBeUndefined()
 })
 
 it('shows conditions and choices only on the decision page and resets for the next scene', async () => {
@@ -174,6 +256,10 @@ it.each([
   ['post', '空港', 'map-770'],
   ['postcard', '时镜之岛', 'map-700'],
   ['kaiser', '蛮神战场', 'map-240'],
+  ['thunder-fire', '蛮神战场', 'map-240'],
+  ['time-traveler-yiluda', '幻空通道', 'map-291'],
+  ['phantom-knights', '时镜之岛', 'map-700'],
+  ['ingvar', '英格瓦要塞', 'map-81'],
 ])('matches %s to the route preview at %s regardless of region', (id, location, asset) => {
   expect(eventScene(id).place).toBe(asset)
   expect(journeyBackdrop('water', location)).toBe(asset)
@@ -250,4 +336,21 @@ it.each([
     cast: ['pet_fana', sleeper, partner],
   })
   expect(journeyBackdrop('fire', location)).toBe(place)
+})
+
+it.each(['ray', 'thunder-rescue'])('shows the shout only for the rival thunder finisher in %s', async id => {
+  const run = {
+    wins: 12,
+    contract: { id, stages: [{ at: 12, roster: ['pet_leiyi'] }] },
+    phase: { kind: 'battle', encounter: { enemies: [{ id: 'rival', species: 'pet_leiyi' }] } },
+  } as Run
+  const view = mount(ThunderShout, { props: { run, caster: 'mine', skill: 'skill_leishentianmingshan' } })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ caster: 'rival' })
+  expect(view.get('img').attributes('alt')).toBe('我要秒杀你！')
+  await view.setProps({ skill: 'skill_shanguangji' })
+  expect(view.find('img').exists()).toBe(false)
+  await view.setProps({ skill: 'skill_leishentianmingshan', run: { ...run, contract: undefined } })
+  expect(view.find('img').exists()).toBe(false)
+  view.unmount()
 })

@@ -1781,7 +1781,7 @@ mark_jingxiaguodu:
   description: 使对手受到的攻击技能伤害增加35点
 mark_maoshengzhihuan:
   name: 茂盛之环
-  description: 受击时恢复自身50点体力 每3回合恢复50点体力 受到攻击伤害降低20点
+  description: 每段攻击伤害降低20点 每次攻击首次命中时恢复50点体力 每3回合恢复50点体力
 mark_caozhilingyu:
   name: 草之领域
   description: 自身恢复量增加20% 对手造成伤害减少10%
@@ -1863,3 +1863,9 @@ mark_zhuzhouweinue:
 mark_salunjunhuo:
   name: 萨伦军火
   description: 攻击技能每次命中有30%概率附加<damage>60点固伤</damage>
+mark_heti:
+  name: 合体
+  description: 从下回合起持续5回合，期间无法主动换场。到期或凯伊被击败时，雷伊与凯萨同时阵亡
+mark_shunsha:
+  name: 瞬杀
+  description: 攻击技能命中时有5%概率秒杀对手

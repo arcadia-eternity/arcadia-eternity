@@ -5,10 +5,12 @@ import { rewardIcon } from './itemArt'
 import ExpeditionImage from './ExpeditionImage.vue'
 import { computed, ref, watch } from 'vue'
 import {
+  canHatchEgg,
   createHatchery,
   pulls,
   capacity,
   hatchWins,
+  type Egg,
   type ExpeditionContent,
   type Profile,
   type Machine,
@@ -23,6 +25,10 @@ const { draw, banner } = createHatchery(props.content)
 const day = Math.floor(Date.now() / 86400000)
 const featured = computed(() => props.content.family(banner(day, props.profile)).starter)
 const names = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说', special: '特殊' }
+function eggName(egg: Egg) {
+  const family = egg.target && props.content.find(egg.target)
+  return (family ? props.content.world!.name(family.starter) : names[egg.tier]) + '精元蛋'
+}
 const free = computed(() => capacity - props.profile.eggs.length)
 const queue = computed(() => [...props.profile.eggs].sort((a, b) => a.remaining - b.remaining))
 const drawHint = computed(() => {
@@ -38,8 +44,7 @@ watch(
   (_, start) => {
     prizes.value = newDraws(props.profile, start).map(egg => ({
       tier: egg.tier,
-      label:
-        (egg.target ? props.content.world!.name(props.content.family(egg.target).starter) : names[egg.tier]) + '精元蛋',
+      label: eggName(egg),
     }))
   },
 )
@@ -103,8 +108,9 @@ watch(
         <ol v-else class="seer-scan seer-scroll" aria-label="孵化进度">
           <li v-for="egg in queue" :key="egg.serial" :class="egg.tier">
             <ExpeditionImage asset="egg" alt="" />
-            <b>{{ egg.target ? content.world!.name(content.family(egg.target).starter) : names[egg.tier] }}精元蛋</b>
-            <span>还需 {{ egg.remaining }} 胜</span>
+            <b>{{ eggName(egg) }}</b>
+            <span v-if="canHatchEgg(content, profile, egg)">还需 {{ egg.remaining }} 胜</span>
+            <span v-else>#{{ egg.serial + 1 }} 暂停孵化</span>
             <progress
               class="seer-progress"
               aria-label="孵化进度"
@@ -113,7 +119,7 @@ watch(
             />
           </li>
         </ol>
-        <div class="seer-notice">每场胜利推进所有精元蛋的孵化进度</div>
+        <div class="seer-notice">每场胜利推进孵化进度</div>
       </section>
     </div>
   </section>

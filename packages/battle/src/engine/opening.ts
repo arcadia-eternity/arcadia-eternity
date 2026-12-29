@@ -39,6 +39,12 @@ export function pendingOpening(battle: Battle) {
   return pending.get(battle)?.input
 }
 
+export function doublesStarters(team: readonly Pet[], lead: Pet = team[0]): [Pet, Pet] {
+  const partner = team.find(pet => pet !== lead)
+  if (!partner) throw new Error('Doubles requires two living starters')
+  return [lead, partner]
+}
+
 export function prepareOpening(battle: Battle, input: unknown, resolveMark?: (id: string) => unknown) {
   const opening = openingSchema.parse(input)
   const players = [battle.playerA, battle.playerB]
@@ -109,7 +115,7 @@ export function installOpening(battle: Battle) {
     const starter = player.team.find(pet => pet.id === setup?.activePet)
     if (starter) {
       player.activePet = starter
-      if (player.doubles) player.doubles.slots = [starter, player.team.find(pet => pet !== starter)!]
+      if (player.doubles) player.doubles.slots = doublesStarters(player.team, starter)
       for (const pet of player.team) pet.appeared = player.fieldPets.includes(pet)
     }
     for (const pet of player.team) {

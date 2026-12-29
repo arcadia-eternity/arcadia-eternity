@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ContentWorkspace, resolveEnvironmentPackageChange } from '../../../content-dev/src/content-workspace.ts'
 import { LocalEnvironments } from '../local-environments.ts'
+import { parsePackageSources } from '../workshop.ts'
 import { AuthorWorkspaces } from '../author-workspaces.ts'
 import * as authorApi from '@arcadia-eternity/content-sdk/workspace'
 import { PlayerBattleEnvironments } from '../player-battle-environment.ts'
@@ -62,6 +63,7 @@ async function fixture(t) {
       library,
       validate,
       resolvePackageChange: resolveEnvironmentPackageChange,
+      parsePackageSources,
       ...options,
     })
     instances.push(api)
@@ -510,6 +512,7 @@ test('local add-package accepts a new version declaration and applies it atomica
     name: 'sample',
     version: '^1.0.0',
     selectedPackage: { name: 'sample', version: '1.0.0' },
+    packageSources: { npmRegistry: 'https://registry.npmmirror.com/' },
     expectedRevision: saved.revision,
   }
   await assert.rejects(api.request({ ...input, enabled: true }), { code: 'INVALID_REQUEST' })
@@ -517,10 +520,27 @@ test('local add-package accepts a new version declaration and applies it atomica
   const started = await api.request(input)
   assert.equal((await complete(api, started.operationId)).status, 'succeeded')
   assert.deepEqual(f.requests[0].options.dependencyUpdate, { versions: { sample: '1.0.0' } })
+  assert.equal(f.requests[0].options.offline, true)
+  assert.deepEqual(f.requests[0].options.packageSources, input.packageSources)
   assert.equal((await workspace.getDraft(document.id)).document.packages.sample, '^1.0.0')
   const revision = (await workspace.getDraft(document.id)).revision
   await assert.rejects(api.request(input), { code: 'REVISION_CONFLICT' })
   assert.equal((await workspace.getDraft(document.id)).revision, revision)
+})
+
+test('new local environments use the selected registry cache without authorizing downloads', async t => {
+  const f = await fixture(t)
+  const api = f.open()
+  const input = { action: 'apply', document, expectedRevision: null, allowDownload: false }
+  await assert.rejects(
+    api.request({ ...input, packageSources: { npmRegistry: 'http://registry.invalid/' } }),
+    /WORKSHOP_REQUEST_INVALID/,
+  )
+  assert.equal(f.requests.length, 0)
+  const started = await api.request({ ...input, packageSources: { npmRegistry: 'https://registry.example/npm' } })
+  assert.equal((await complete(api, started.operationId)).status, 'succeeded')
+  assert.equal(f.requests[0].options.offline, true)
+  assert.deepEqual(f.requests[0].options.packageSources, { npmRegistry: 'https://registry.example/npm/' })
 })
 
 test('archives legacy removed declarations before rewriting an environment', async t => {
@@ -550,7 +570,8 @@ test('recovering an interrupted import archives legacy declarations before repla
     async () => ({ contentRevision: 'test', packages: [] }),
   )
   const directory = join(workspace.root, 'environments', document.id)
-  const manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+  const preparedManifest = await readFile(join(directory, 'package.json'), 'utf8')
+  const manifest = JSON.parse(preparedManifest)
   manifest.arcadiaEnvironment.disabled = { packages: { old: '^1' }, sources: [] }
   const original = JSON.stringify(manifest)
   await writeFile(join(directory, 'package.json'), original)
@@ -559,8 +580,8 @@ test('recovering an interrupted import archives legacy declarations before repla
   const staging = 'prepare-' + randomUUID()
   const stagedDirectory = join(workspace.root, 'staging', staging)
   await cp(directory, stagedDirectory, { recursive: true })
-  delete manifest.arcadiaEnvironment.disabled
-  await writeFile(join(stagedDirectory, 'package.json'), JSON.stringify(manifest))
+  // Staging must match the exact bytes hashed by the preparation receipt.
+  await writeFile(join(stagedDirectory, 'package.json'), preparedManifest)
   const metadata = JSON.parse(await readFile(join(stagedDirectory, '.arcadia-prepared.json'), 'utf8'))
   await writeFile(join(stagedDirectory, '.arcadia-prepared.json'), JSON.stringify({ ...metadata, importId }))
   await writeFile(

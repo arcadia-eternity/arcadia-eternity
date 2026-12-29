@@ -11,6 +11,8 @@ import { createIpcManagementClient } from '@/services/managementClient'
 import { enterLocalServer, enterServer, serverOrigin } from '@/services/serverNavigation'
 import { isRetiredSelection } from '@/config/officialServer'
 import { isOfficialServer } from '@/services/connectionPresentation'
+import { ClientUpdateRequiredError } from '@/services/serverProtocol'
+import ClientUpdateButton from './ClientUpdateButton.vue'
 import ServerConnection from './ServerConnection.vue'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
 import type { LocalServerRequest } from '@/types/localServer'
@@ -23,7 +25,7 @@ const client = useBattleClientStore()
 const rooms = usePrivateRoomStore()
 const local = useLocalServerStore()
 const address = ref('')
-const error = ref('')
+const error = ref<string | Error>('')
 const notice = ref('')
 const connecting = ref('')
 const summary = ref<ManagedServer>()
@@ -141,7 +143,7 @@ async function enter() {
   try {
     if ((await enterLocalServer()) && !disposed) await router.push(destination.value)
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : '无法进入服务器'
+    error.value = cause instanceof Error ? cause : '无法进入服务器'
   } finally {
     connecting.value = ''
   }
@@ -161,7 +163,7 @@ async function play(value: string) {
     await router.push(destination.value)
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : '无法连接服务器'
-    if (message !== client.connectionError) error.value = message
+    if (message !== client.connectionError) error.value = cause instanceof Error ? cause : message
   } finally {
     connecting.value = ''
   }
@@ -207,7 +209,10 @@ async function copy(value: string) {
 <template>
   <main class="server-page server-stack">
     <h1>服务器</h1>
-    <p v-if="error || local.error" role="alert" class="server-error">{{ error || local.error }}</p>
+    <p v-if="error || local.error" role="alert" class="server-error">
+      {{ error instanceof Error ? error.message : error || local.error }}
+      <ClientUpdateButton v-if="error instanceof ClientUpdateRequiredError" />
+    </p>
     <p v-if="notice" role="status" class="server-notice">{{ notice }}</p>
     <section v-if="!isStaticMode" class="server-panel server-stack" aria-label="当前服务器">
       <ServerConnection page="servers">

@@ -64,3 +64,6 @@
     - skill_id: skill_yandidezizun
       level: 60
       hidden: true
+    - skill_id: skill_leimingyanpozhan
+      level: 60
+      hidden: true
