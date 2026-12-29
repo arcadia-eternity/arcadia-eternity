@@ -1,5 +1,6 @@
 import {
   guardianBreak,
+  heatOf,
   needsFirstMove,
   reactions,
   recentlyFrozen,
@@ -61,7 +62,7 @@ interface Perception {
   self: Pet
   target: Pet
   rage: number
-  counter: (name: string, levels: number, followingUp?: boolean) => number
+  counter: (name: string | readonly string[], levels: number, followingUp?: boolean) => number
 }
 interface Tactic {
   emblem?: string
@@ -110,14 +111,13 @@ const stageCount = (p: Pet, direction: 'up' | 'down') =>
         : sum,
     0,
   )
-const boosted = (p: Pet, threshold = 1) =>
-  p.marks.some(
-    m =>
-      m.isActive &&
-      !m.isSuppressed &&
-      m.baseId.startsWith('stat_stage_') &&
-      m.baseId.endsWith('_up') &&
-      m.stack >= threshold,
+const highestBoost = (p: Pet) =>
+  p.marks.reduce(
+    (peak, m) =>
+      m.isActive && !m.isSuppressed && m.baseId.startsWith('stat_stage_') && m.baseId.endsWith('_up')
+        ? Math.max(peak, m.stack)
+        : peak,
+    0,
   )
 // Mirror deterministic bonuses only. Proc chances are tactical preferences, never guaranteed KOs.
 function estimate(name: string, self: Pet, target: Pet, rage: number) {
@@ -192,6 +192,8 @@ function usefulAgainstImmunity(name: string, self: Pet, target: Pet, weights: Re
       return !count(self, north + 'mark_yuelinghujia')
     case 'nuyi':
     case 'dixian':
+    case 'shiyanlian':
+    case 'jingfengjuan':
       return weights[name] > 0
     default:
       return false
@@ -202,18 +204,33 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_mulingshou']: {
     trait: 'resolve',
     warning: '生命洪流会持续扣血',
-    moves: ['shengmingtongdao', 'jinghua', 'tida', 'tiancaojianglin', 'shenmu', 'shengminghongliu', 'boduo'],
-    weights: ({ late, self, target, previous, rage }) => {
+    moves: [
+      'shengmingtongdao',
+      'jinghua',
+      'tida',
+      'tiancaojianglin',
+      'shenmu',
+      'shengminghongliu',
+      'boduo',
+      'chunjingzhiye',
+    ],
+    weights: ({ late, self, target, previous, rage, counter }) => {
       const missing = self.stat.maxHp - self.currentHp
       const drain = Math.min(100, Math.floor(target.currentHp * 0.13))
       const blocked =
         healingBlocked(self) ||
         self.marks.some(m => m.isActive && !m.isSuppressed && m.baseId.endsWith('mark_anyingjisheng'))
       const scale = blocked ? 0 : count(self, 'mark_shadu') ? 0.5 : 1
+      const flood = count(target, north + 'mark_hongliu')
+      const exhausted = count(target, north + 'mark_wuli')
+      const recover = !blocked && late && missing * 2 >= self.stat.maxHp && previous !== 'jinghua'
+      const cleanse = counter('chunjingzhiye', stageCount(self, 'down'), previous === 'shengminghongliu')
       return {
-        shengminghongliu: rage === 100 || count(target, north + 'mark_hongliu') ? -55 : missing === 0 ? 70 : 32,
-        boduo: rage === 100 || count(target, north + 'mark_wuli') ? -40 : previous === 'shengminghongliu' ? 80 : 20,
-        jinghua: !blocked && late && missing * 2 >= self.stat.maxHp && previous !== 'jinghua' ? 140 * scale : -150,
+        shengminghongliu: rage === 100 || flood ? -55 : missing === 0 ? 70 : 32,
+        boduo: rage === 100 || exhausted ? -40 : previous === 'shengminghongliu' ? 80 : 20,
+        jinghua: recover ? 140 * scale : -150,
+        // Let the flood tick while the target is too weak to punish a turn spent cleansing.
+        chunjingzhiye: cleanse && !recover && rage < 100 ? 34 * cleanse + (flood && exhausted ? 56 : -15) : -Infinity,
         shengmingtongdao: 12 + Math.min(missing, drain * scale) / 2,
         tiancaojianglin: !blocked && missing > 0 ? Math.min(70, Math.min(missing, (self.currentHp * scale) / 2)) : -32,
       }
@@ -235,13 +252,17 @@ const tactics: Record<string, Tactic> = {
       'xuemaikuosan',
       'xuemaixijing',
     ],
-    weights: ({ self, target, previous, rage, turn }) => {
+    weights: ({ self, target, previous, rage, turn, counter }) => {
       const drowning = count(target, 'mark_nishui')
       const canDrown = target.element !== 'Water' && !immune(target, 'status')
       const shield = count(self, north + 'mark_xueyi')
       const protect = self.currentHp > 1 && !shield && previous !== 'xueyi'
       const safe = shield > self.stat.maxHp * 0.42
       const tide = tideTurn(turn)
+      const wash = counter('xuemaixijing', highestBoost(target), !!drowning)
+      // At 1 HP the ability refills rage every turn. Keep the first floor hit,
+      // then weigh the other climax while its three-turn immunity is missing.
+      const lastStand = self.currentHp === 1
       return {
         xueyi: protect ? 5000 : -5000,
         xueyong:
@@ -253,24 +274,33 @@ const tactics: Record<string, Tactic> = {
         xuemaikuosan: self.currentHp > 45 ? 36 : -50,
         xuemaikuangtao: self.currentHp > 55 ? 73 : -35,
         feixue: self.currentHp > 65 ? 45 : -45,
-        xuemaixijing: boosted(target, 2) && safe && previous !== 'xuemaixijing' ? 200 : -500,
-        shenmai: self.currentHp === 1 ? 5000 : target.currentHp <= 200 ? 160 : 20,
-        haitianyise: 25,
+        xuemaixijing: wash && safe && rage < 100 && !(drowning && previous === 'xueyong') ? 55 + 42 * wash : -Infinity,
+        shenmai: lastStand && previous !== 'shenmai' ? 5000 : target.currentHp <= 200 ? 160 : 20,
+        haitianyise: lastStand && !count(self, 'mark_mianyiyichang') ? 105 : 25,
       }
     },
   },
   [north + 'pet_huanlingshou']: {
     trait: 'pursuit',
     warning: '储存的怒气会转为额外伤害',
-    moves: ['nuyanzhao', 'huankonghuo', 'fenhuotianqu', 'tupo', 'shenhuan', 'huoyingwuzong'],
-    weights: ({ self, target, rage, late }) => {
+    moves: ['nuyanzhao', 'huankonghuo', 'fenhuotianqu', 'tupo', 'shenhuan', 'huoyingwuzong', 'shiyanlian'],
+    weights: ({ self, target, previous, rage, late, counter }) => {
       // Overflow is captured before payment, then spent to refill lost rage.
       const reserve = count(self, stored)
+      const burst = heatOf(count(self, guardianBreak)) >= 100
+      const spent = previous === 'fenhuotianqu' || previous === 'shenhuan'
+      const chain = counter('shiyanlian', stageCount(self, 'down'), rage <= 50)
       return {
+        // Overflow can refill the entire bar. Keep the first climax and the
+        // guaranteed crit, then let a serious drop interrupt the next one.
+        shiyanlian:
+          chain && !burst && (rage < 100 || spent)
+            ? 32 * chain + (count(self, 'stat_stage_atk_down') ? 18 : 0) + (rage === 100 ? 44 : 0)
+            : -Infinity,
         huoyingwuzong: late && self.actualStat.spe <= target.actualStat.spe && target.currentHp < 100 ? 48 : -10,
         nuyanzhao: rage <= 50 || (late && rage < 80) ? 52 : 4,
         huankonghuo: rage > 50 ? 32 : -10,
-        fenhuotianqu: reserve ? Math.min(90, reserve + 25) : -45,
+        fenhuotianqu: !reserve ? -45 : previous === 'fenhuotianqu' ? 0 : Math.min(90, reserve + 25),
       }
     },
   },
@@ -312,12 +342,27 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_yuelingshou']: {
     trait: 'resolve',
     warning: '地陷可封锁下回合攻击',
-    moves: ['nuyi', 'dizhen', 'diyuehujia', 'dixian', 'yingjiao', 'shanbengdilie', 'shenyue', 'juedituxi'],
-    weights: ({ late, previous, self, target, rage }) => {
+    moves: [
+      'nuyi',
+      'dizhen',
+      'diyuehujia',
+      'dixian',
+      'yingjiao',
+      'shanbengdilie',
+      'shenyue',
+      'juedituxi',
+      'lingyuejinghua',
+    ],
+    weights: ({ late, previous, self, target, rage, counter }) => {
       const weak = stageCount(target, 'down') > 0 || !!count(target, north + 'mark_nuyi')
       const armored = count(self, north + 'mark_diyuehujia')
       const locked = count(target, north + 'mark_dixian')
+      const cleanse = counter('lingyuejinghua', stageCount(self, 'down'), weak && previous !== 'dizhen')
       return {
+        lingyuejinghua:
+          cleanse && rage < 100 && !(weak && previous === 'nuyi')
+            ? 34 * cleanse + (armored || locked || previous === 'dizhen' ? 45 : -12)
+            : -Infinity,
         juedituxi: count(target, bleeding) ? -35 : target.element === 'Flying' && rage < 100 ? 82 : weak ? 0 : 30,
         diyuehujia: rage < 100 && !armored && previous !== 'diyuehujia' && !weak && late ? 115 : -130,
         dixian: previous === 'dixian' || locked ? -65 : late && !weak ? 66 : 12,
@@ -392,20 +437,27 @@ const tactics: Record<string, Tactic> = {
       'shunshiqiangxi',
       'kuangfengchao',
       'tongli',
+      'jingfengjuan',
     ],
-    weights: ({ self, target, previous, late, rage }) => {
+    weights: ({ self, target, previous, late, rage, counter }) => {
       const ice = target.element === 'Ice'
       const marked = count(target, reverseWind)
       const first = self.actualStat.spe > target.actualStat.spe
       const canHeal = self.currentHp < self.stat.maxHp && !healingBlocked(self)
+      // Outside the ice matchup, start a two-hit sequence only with room
+      // to finish it before a climax or a last exchange.
+      const setUp =
+        ice || (!late && rage < 75 && previous === 'qiangjingxi' && target.currentHp * 2 > target.stat.maxHp)
+      const gust = counter('jingfengjuan', stageCount(target, 'up'), previous === 'tafeng' || previous === 'tongli')
       return {
+        jingfengjuan: gust && rage < 100 && !(marked && previous === 'niliufeng') ? 38 * gust : -Infinity,
         tongshen: ice && Math.floor(target.stat.maxHp * 0.13) < 200 ? 24 : 0,
-        niliufeng: ice && rage < 100 && !marked && previous !== 'niliufeng' ? 55 : -40,
+        niliufeng: setUp && rage < 100 && !marked && previous !== 'niliufeng' ? 55 : -40,
         shunshiqiangxi: marked && previous === 'niliufeng' ? 84 : marked ? 16 : -50,
         kuangfengchao: ice && previous !== 'kuangfengchao' ? 42 : -15,
         tongli: !ice && !late && previous === 'tafeng' && !stageCount(target, 'down') ? 110 : -95,
         tafeng: !ice && !first && !canHeal && previous !== 'tafeng' && count(self, 'stat_stage_spe_up') < 2 ? 95 : -120,
-        qiangjingxi: first ? 65 : 0,
+        qiangjingxi: !first ? 0 : previous === 'qiangjingxi' ? 30 : 65,
         jufengxiao: first ? -20 : canHeal ? 60 : 24,
         jufenglongjuan: count(target, south + 'mark_ganlie') || count(target, 'mark_ganlie') ? -48 : 16,
       }
@@ -414,13 +466,27 @@ const tactics: Record<string, Tactic> = {
   [south + 'pet_shihunshou']: {
     trait: 'scheme',
     warning: '蚀虫分裂会使寄生层数翻倍',
-    moves: ['shifuchong', 'shichongfenlie', 'chonghuanshajie', 'zheji', 'shihunchongqun', 'shishen', 'xuejichong'],
-    weights: ({ self, target, late, rage }) => {
+    moves: [
+      'shifuchong',
+      'shichongfenlie',
+      'chonghuanshajie',
+      'zheji',
+      'shihunchongqun',
+      'shishen',
+      'xuejichong',
+      'tunshifuchong',
+    ],
+    weights: ({ self, target, late, rage, counter }) => {
       const n = count(target, parasites)
       const lethal = n * 30 >= target.currentHp
       // BeforeHit doubles existing stacks, then the attack ability adds one (cap 20).
       const split = n > 0 && n < (late ? 5 : 8) && (rage >= 20 || n < 4)
+      // Recover between infestations. Do not consume the turn needed to split or detonate.
+      const defenses = count(self, 'stat_stage_def_down') + count(self, 'stat_stage_spd_down')
+      const fortify = counter('tunshifuchong', defenses)
+      const wounded = self.stat.maxHp - self.currentHp >= Math.min(85, Math.floor(self.stat.maxHp * 0.12))
       return {
+        tunshifuchong: fortify && !n && wounded && !healingBlocked(self) && rage < 100 ? 66 + 33 * fortify : -Infinity,
         xuejichong: !late && !n && rage < 100 && self.currentHp - 80 > self.stat.maxHp / 2 ? 110 : -180,
         shifuchong: n || rage === 100 ? -160 : 90,
         shichongfenlie: split ? (rage === 100 ? 34 : 92) : -20,
@@ -488,8 +554,9 @@ const tactics: Record<string, Tactic> = {
       'dianchangli',
       'cichangli',
       'gaoyachang',
+      'yiniandan',
     ],
-    weights: ({ self, target, previous, late, rage }) => {
+    weights: ({ self, target, previous, rage, counter }) => {
       const ownWarp = count(self, south + 'mark_niuqulichang')
       const theirWarp = count(target, south + 'mark_niuqulichang')
       const strength = count(self, field)
@@ -498,21 +565,22 @@ const tactics: Record<string, Tactic> = {
       const paralyze = canInflict && !paralysisResists.has(target.element) && !numb && strength > 0
       const combo =
         canInflict && numb && !count(target, 'mark_hunluan') && (previous === 'dianchangli' || previous === 'cichangli')
+      const def = count(target, 'stat_stage_def_up')
+      const spd = count(target, 'stat_stage_spd_up')
+      const absorb = counter(['yinianquan', 'yiniandan'], Math.max(def, spd), paralyze)
+      const steal = absorb && !ownWarp && !combo && rage < 100
+      const recover = previous === 'gaoyachang' && rage < 100 ? 105 : 0
+      const warp = counter('niuqulichang', Math.max(stageCount(self, 'down'), highestBoost(target)), paralyze)
       return {
         gaoyachang: rage < 100 && (numb || theirWarp) && previous !== 'gaoyachang' ? 65 : -28,
-        niuqulichang:
-          !ownWarp &&
-          !theirWarp &&
-          previous !== 'niuqulichang' &&
-          (stageCount(self, 'down') || (late && !paralyze && !combo))
-            ? 90
-            : -140,
+        niuqulichang: !ownWarp && !theirWarp && !combo && rage < 100 && warp ? 38 * warp : -Infinity,
         dianchangli: paralyze && strength >= 2 ? 78 : 0,
         cichangli: paralyze && strength === 1 ? 78 : 0,
-        xiangweiwenluan: combo && rage < 100 ? 120 : ownWarp && stageCount(target, 'up') ? 65 : -65,
-        // Recover rage with a cheap attack instead of looping control moves.
-        yinianquan:
-          previous === 'gaoyachang' && rage < 100 ? 105 : count(target, 'stat_stage_def_up') && !ownWarp ? 58 : 0,
+        xiangweiwenluan: combo && rage < 100 ? 120 : ownWarp && highestBoost(target) >= 2 ? 65 : -65,
+        // Both five-rage builders steal a different defense. Hit the unboosted
+        // side when recovering rage unless the boost merits an actual response.
+        yinianquan: !def ? recover : steal && def >= spd ? 55 + 35 * absorb : -150,
+        yiniandan: steal && spd > def ? 55 + 35 * absorb : def && !spd ? recover : -150,
         qusuhundun: count(target, south + 'mark_hunluanlichang') ? -45 : 6,
       }
     },
@@ -673,6 +741,11 @@ export const guardianEffect = defineNativeEffect({
       // Leave a new challenger an action before starting the paralysis combo.
       const control = (id: string) => id === south + 'skill_dianchangli' || id === south + 'skill_cichangli'
       const spare = needsFirstMove(self, target) && available.some(s => !control(s.baseId))
+      const counter: Perception['counter'] = (name, levels, followingUp) => {
+        const moves = typeof name === 'string' ? [name] : name
+        if (moves.includes(names[plan.previous - 1]) || moves.includes(names[plan.prior - 1])) return 0
+        return counterUrgency(levels, target.currentHp / target.stat.maxHp, opponent.currentRage, followingUp)
+      }
       const weights: Record<string, number> =
         tactic.weights?.({
           turn: ctx.battle.currentTurn + 1,
@@ -681,10 +754,7 @@ export const guardianEffect = defineNativeEffect({
           self,
           target,
           rage,
-          counter: (name, levels, followingUp) =>
-            names[plan.previous - 1] === name || names[plan.prior - 1] === name
-              ? 0
-              : counterUrgency(levels, target.currentHp / target.stat.maxHp, opponent.currentRage, followingUp),
+          counter,
         }) ?? {}
       const user = { level: self.level, element: self.element, stats: self.actualStat }
       const chart = ctx.battle.elementMultipliers ?? ELEMENT_CHART
@@ -729,7 +799,12 @@ export const guardianEffect = defineNativeEffect({
           if (finisher) score += 80
           if (name === 'hanbingxueci') score += blood && hurt >= 40 ? 111 : !blood ? 45 : 12
           if (name === 'hanbingzhui') score += frost ? 46 : -38
-          if (name === 'qinlingzhixi') score += weak && hurt >= self.stat.maxHp * 0.06 ? 92 : -85
+          if (name === 'qinlingzhixi') {
+            const breath = counter(name, weak)
+            if (!breath || free || rage === 100) continue
+            const heal = healingBlocked(self) ? 0 : Math.min(hurt / self.stat.maxHp, weak * 0.07)
+            score += 28 * breath + Math.round(heal * 350)
+          }
           if (name === 'qinlingzhiying')
             score +=
               !fast && !vsIce && ratio > 0.3
@@ -742,7 +817,15 @@ export const guardianEffect = defineNativeEffect({
           if (name === 'xuemaidongjie') score += !healingBlocked(target) && target.currentHp > 200 ? 10 : 0
           if (name === 'qinlingdongjie')
             score +=
-              immune(target, 'exceptional') || shock ? -60 : boosted(target, 3) ? 130 : !fast ? 62 : danger ? 40 : 0
+              immune(target, 'exceptional') || shock
+                ? -60
+                : highestBoost(target) >= 3
+                  ? 130
+                  : !fast
+                    ? 62
+                    : danger
+                      ? 40
+                      : 0
           if (name === 'hanbingjienan') score += isCrit ? (hit.lethal ? 165 : ready ? 85 : -45) : -30
           if (name === 'qinlingjuexing') {
             const risk = ratio > 0.62 && target.currentHp > 145

@@ -41,6 +41,14 @@ export async function verifyGuardianJourney(
   const world = content.world!
   const party = standardCampaign(content, 'guardian-road')
   const starters = initialFamilies.map(f => starterOptions(content, party.profile, f).choice)
+  function training(species: string) {
+    const base = content.index.getSpecies(species).baseStats
+    const evs = individualValueSpread(0)
+    evs[base.atk > base.spa ? 'atk' : 'spa'] = 252
+    evs.spe = 252
+    evs.hp = 6
+    return { ivs: individualValueSpread(31), evs }
+  }
   function choose(c: Journey, key: string) {
     const road = roadWindow(content, c)
     const action = road.choose(key)
@@ -240,6 +248,8 @@ export async function verifyGuardianJourney(
         const profile = collect(content, c.profile, { family: content.forSpecies(species)!.id, nature, ivs }, 'capture')
         c = { ...c, profile, run: { ...c.run, team: [...c.run.team, member] } }
       }
+      // The trainer before the psychic trial already faces a level-capped party.
+      if (region === 'psychic') c.run.team = c.run.team.map(m => ({ ...m, ...training(m.species) }))
       c = save(c)
       assert.equal(c.run.team.length, fullTeam ? 6 : 5)
     }
@@ -282,22 +292,14 @@ export async function verifyGuardianJourney(
     assert(original.run.phase.kind === 'battle' && !original.run.phase.encounter.invitation)
     // Stage a trained challenger for the recruitment and save round trip.
     // Levels alone cannot outscale an opponent that follows the highest level.
-    const team = c.run.team.map(m => {
-      const base = content.index.getSpecies(m.species).baseStats
-      const evs = individualValueSpread(0)
-      evs[base.atk > base.spa ? 'atk' : 'spa'] = 252
-      evs.spe = 252
-      evs.hp = 6
-      return {
-        ...m,
-        ivs: individualValueSpread(31),
-        evs,
-        hp: 1,
-        // Survive the low-HP spear and retaliate during the depleted-hook window.
-        ...(region === 'shadow' && m.species === 'pet_dilante' && { partnerGems: { survival: 1, berserk: 1 } }),
-        skills: loadout(content.index, m.species, m.level),
-      }
-    })
+    const team = c.run.team.map(m => ({
+      ...m,
+      ...training(m.species),
+      hp: 1,
+      // Survive the low-HP spear and retaliate during the depleted-hook window.
+      ...(region === 'shadow' && m.species === 'pet_dilante' && { partnerGems: { survival: 1, berserk: 1 } }),
+      skills: loadout(content.index, m.species, m.level),
+    }))
     c = save({ ...c, run: { ...c.run, team } })
     const leads: Record<string, string> = {
       grass: 'pet_xiuluosi',

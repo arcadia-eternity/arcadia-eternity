@@ -220,9 +220,11 @@ function scorer(
           weight =
             boosts < 2 && !danger && pct(foe) > 0.45 && !recent.includes(id) ? 134 : held && boosts < 4 ? 115 : -100
           break
-        case 'shenyuanchanhui':
-          weight = drops >= 2 && previous !== id ? 121 : -50
+        case 'shenyuanchanhui': {
+          const urgency = counterUrgency(drops, pct(foe), foeRage, held)
+          weight = urgency && !recent.includes(id) && rage < 100 ? 70 + 26 * urgency : -50
           break
+        }
         case 'xuruozhiyi':
           weight = !foeDrops && !recent.includes(id) && pct(foe) > 0.66 && (held || foeBoosts >= 2) ? 111 : -60
           break
@@ -234,7 +236,8 @@ function scorer(
             boosts > foeBoosts && !has(foe, 'mark_kongju') && !held && !recent.includes(id) ? (lethal ? 0 : 64) : -22
           break
         case 'dujizhiyi':
-          weight += boosts < foeBoosts ? 62 : 0
+          if (!lethal && recent.includes(id)) weight -= 50
+          else if (boosts < foeBoosts) weight += 62
           break
         case 'baoshizhixin':
           weight += fresh ? 35 : -8

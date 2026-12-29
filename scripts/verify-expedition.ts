@@ -961,9 +961,7 @@ async function main(root: string) {
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)
-      const joseph = fixtures.find(c => c.run.story === 'joseph' && c.run.wins === 59)
-      assert(joseph)
-      await verifyCounterplay(host, content, joseph)
+      await verifyCounterplay(host, content, fixtures)
       await verifyJourney()
       await verifyGrowth(host, content)
       if (values['targeted-only']) return
