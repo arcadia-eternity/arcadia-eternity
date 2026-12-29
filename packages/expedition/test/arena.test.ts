@@ -9,6 +9,7 @@ import {
   checkpointFor,
   continueOrdinaryEncounter,
   expeditionExtension as ext,
+  experienceAt,
   journey,
   journeyBattleInput,
   launch,
@@ -22,11 +23,13 @@ import {
   type Journey,
 } from '../src'
 import { jumpToRoad } from '../src/debug'
+import { updateGrowthReport } from '../src/run/report'
 import { expeditionBehaviors, expeditionThresholds } from '../src/standard/adaptation'
 import { priceMatch, settleArena } from '../src/standard/arena'
 import { program } from '../src/standard/arenaProgram'
 import { arenaSamples } from '../src/standard/arenaSamples'
 import { standardEvents } from '../src/standard/events'
+import { advanceMember } from '../src/world/roster'
 import { auditCampaign, config, data, groups, index } from './base'
 
 const site = (species: string) => ({ species, location: species })
@@ -204,6 +207,31 @@ it('locks the card and auto-plays the same match for spectators and either bet a
     expect(choose(settled, 'leave').run.arena).toBeUndefined()
   }
 }, 30_000)
+
+it.each(['watch', 'bet/red/2'])('keeps a newly learned move available through %s and a reload', async choice => {
+  const c = start()
+  const before = advanceMember(game, { ...c.run.team[0], species: 'pet_didilan' }, experienceAt(24))
+  const member = advanceMember(game, before, experienceAt(25))
+  c.run.team = [member]
+  c.run.report = updateGrowthReport(game, c.run, before, member)
+  const move = 'skill_sashui'
+  expect(member.skills).toHaveLength(4)
+  expect(roadWindow(game, c).moveOptions(member, move).replace).toEqual(member.skills)
+
+  const pending = choose(choose(c, 'enter'), choice)
+  auditCampaign(game, pending)
+  const left = choose(await play(pending), 'leave')
+  const road = roadWindow(game, left)
+  expect(road.moveOptions(left.run.team[0], move).replace).toEqual(member.skills)
+  road.actions.execute(road.replaceNewMove(member.id, move, member.skills[0]))
+  const equipped = reload(road.actions.checkpoint.state)
+  expect(equipped.run.team[0].skills).toEqual([...member.skills.slice(1), move])
+  expect(equipped.run.coins).toBe(left.run.coins)
+
+  const next = roadWindow(game, equipped)
+  next.actions.execute(next.proceed(next.offers[0].key))
+  expect(next.actions.checkpoint.state.run.report).toBeUndefined()
+})
 
 it('rejects an altered stake in an audit and refunds an incompatible battle only once on resume', () => {
   const desk = choose(start(), 'enter')

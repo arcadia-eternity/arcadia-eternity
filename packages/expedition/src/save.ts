@@ -187,7 +187,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       throw Error('Invalid run')
     validateTrials(content, run, profile)
     if (run.report) {
-      if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
+      if (!run.wins || (run.phase.kind === 'battle' && !run.arena) || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
       const { trainerEgg, candyPerMember } = run.report
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))

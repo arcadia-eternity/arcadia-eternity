@@ -290,7 +290,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
-    if (previous.campaign.run?.phase.kind === 'battle') {
+    if (!arena && previous.campaign.run?.phase.kind === 'battle') {
       const unlocked = updated.profile.unlockedFusions?.find(
         key => !previous.campaign.profile.unlockedFusions?.includes(key),
       )

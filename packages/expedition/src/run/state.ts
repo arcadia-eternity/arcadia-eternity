@@ -336,8 +336,15 @@ export function enterBattle(c: Journey, input: Encounter): Journey {
   if (isWildDouble(e) && c.run.team.filter(m => m.hp > 0).length < 2) throw Error('Missing doubles partner')
   const participants = [...c.run.team, ...e.enemies, ...(e.loaners ?? []), ...(e.ally ? [e.ally] : [])]
   if (new Set(participants.map(m => m.id)).size !== participants.length) throw Error('Duplicate participant')
-  const { report: _report, unlock: _unlock, otherUnlocks: _otherUnlocks, ...run } = c.run
-  return { ...c, run: { ...run, phase: { kind: 'battle', encounter: e } } }
+  const run = { ...c.run }
+  // Spectating leaves the party at the same stop, including its chance to equip new moves.
+  if (!run.arena) {
+    delete run.report
+    delete run.unlock
+    delete run.otherUnlocks
+  }
+  run.phase = { kind: 'battle', encounter: e }
+  return { ...c, run }
 }
 export function journey(c: Campaign): Journey {
   if (!c.run) throw Error('No current expedition')
