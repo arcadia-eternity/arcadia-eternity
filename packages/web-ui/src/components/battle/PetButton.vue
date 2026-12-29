@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { petMatchup, petStat } from './commandDock'
+import { petMatchup, petName, petStat } from './commandDock'
 import { computed } from 'vue'
 import PetIcon from '../PetIcon.vue'
 import ElementIcon from './ElementIcon.vue'
@@ -8,7 +8,6 @@ import type { PetMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
 import { Z_INDEX } from '@/constants/zIndex'
-import i18next from 'i18next'
 import BattlePetDetails from './BattlePetDetails.vue'
 
 const gameDataStore = useGameDataStore()
@@ -70,13 +69,7 @@ const petIconId = computed(() => {
 })
 
 // 计算pet名称
-const petDisplayName = computed(() => {
-  if (isPetUnknown.value) {
-    return i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
-  }
-  if (props.pet.fusion) return i18next.t(props.pet.speciesID + '.name', { ns: 'species', defaultValue: props.pet.name })
-  return props.pet.name || i18next.t('unknown_pet', { ns: 'webui' }) || '未知精灵'
-})
+const petDisplayName = computed(() => petName(props.pet))
 
 const foe = computed(() => {
   const player = props.opponent ? battleStore.currentPlayer : battleStore.opponent

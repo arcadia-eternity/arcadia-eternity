@@ -138,8 +138,11 @@ function equip(move: string, old: string) {
   >
     <template #profile>
       <div v-if="active && joined" class="forms" role="group" aria-label="合体与队员">
-        <button type="button" :aria-pressed="!!form" @click="selectMember(joined.id)">{{ joined.name }}</button>
+        <button class="seer-tab seer-tab--gold" type="button" :aria-pressed="!!form" @click="selectMember(joined.id)">
+          {{ joined.name }}
+        </button>
         <button
+          class="seer-tab"
           v-for="source in active.pair"
           :key="source.id"
           type="button"

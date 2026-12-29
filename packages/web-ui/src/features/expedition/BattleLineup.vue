@@ -28,14 +28,16 @@ function move(from: number, to: number) {
 
 <template>
   <section class="lineup" aria-label="本场出战顺序">
-    <strong>排在前 {{ participants.length }} 位的精灵出战</strong>
+    <strong class="seer-section-title">排在前 {{ participants.length }} 位的精灵出战</strong>
     <ol aria-live="polite">
       <li
         v-for="(member, index) in members"
         :key="member.id"
         :class="{ active: index < participants.length, fainted: !member.hp }"
       >
-        <PetIcon class="portrait" :species="data.getSpecies(member.species)" aria-hidden="true" />
+        <div class="portrait seer-avatar-frame">
+          <PetIcon class="size-full" :species="data.getSpecies(member.species)" aria-hidden="true" />
+        </div>
         <div>
           <b>{{ member.name }}</b>
           <span>Lv.{{ member.level }} · {{ memberHpLabel(member, data) }}</span>
@@ -56,9 +58,11 @@ function move(from: number, to: number) {
       </li>
     </ol>
     <div class="actions">
-      <button type="button" :disabled="busy" @click="emit('back')">{{ backLabel }}</button>
+      <button class="seer-btn seer-btn--clear" type="button" :disabled="busy" @click="emit('back')">
+        {{ backLabel }}
+      </button>
       <button
-        class="go"
+        class="go seer-btn seer-btn--gold"
         type="button"
         :disabled="busy || participants.length < lineup.starters"
         @click="emit('confirm', participants)"
@@ -79,28 +83,44 @@ ol {
   gap: 0.45em;
   margin-block: 0.6em;
   padding: 0;
+  counter-reset: slot;
 }
 li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.5em;
-  border: 1px solid #50647b;
-  background: #101e31;
-  border-radius: 10px;
+  counter-increment: slot;
+  border: 1px solid var(--seer-rule);
+  background: #030b16;
+  border-radius: 5px;
   padding: 0.4em 0.6em;
   color: #b8cad9;
 }
 li.active {
   color: white;
   border-color: #4cbeca;
-  background: linear-gradient(110deg, #154762, #10273f);
+  background: var(--seer-sheen), #071827;
 }
 .portrait {
+  position: relative;
   width: 2.6em;
   height: 2.6em;
 }
-li span {
+.portrait::after {
+  content: counter(slot);
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #041021;
+  padding: 0 3px;
+  color: var(--seer-sub);
+  font: 1em/1.12 var(--seer-number);
+}
+.active .portrait::after {
+  color: var(--seer-gold);
+}
+li div span {
   display: block;
   font-size: 0.8em;
   color: #c7dfef;
@@ -117,7 +137,7 @@ li em {
   opacity: 0.7;
 }
 .lineup li select {
-  padding: 0.35em;
+  padding-block: 0.35em;
   font-size: 0.9em;
 }
 .actions {

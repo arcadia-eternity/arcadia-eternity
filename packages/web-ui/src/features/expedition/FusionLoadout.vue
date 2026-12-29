@@ -45,9 +45,12 @@ function apply(active: boolean) {
 <template>
   <ExpeditionSelection :title="options.pair.map(m => m.name).join('与') + ' · 合体'" @close="emit('close')">
     <div class="loadout">
-      <aside>
+      <aside class="seer-display seer-scroll">
         <ExpeditionMemberHeader :member="form" fusion />
-        <PartnerArt :species="options.rule.species" />
+        <div class="fusion-stage seer-pedestal">
+          <div class="seer-radar seer-radar--segments" aria-hidden="true"></div>
+          <PartnerArt :species="options.rule.species" />
+        </div>
         <ExpeditionTraits :fusion="options" />
         <p v-if="gems.length" class="chips">
           <span v-for="g in gems" :key="g.id">{{ g.name }} × {{ form.partnerGems?.[g.id] }}</span>
@@ -58,9 +61,10 @@ function apply(active: boolean) {
         <b>{{ form.level < climaxLevel ? climaxLevel + ' 级必杀' : '必杀' }} · {{ skillName(options.rule.climax) }}</b>
       </aside>
       <section v-for="source in options.pair" :key="source.id">
-        <h3>{{ source.name }}</h3>
+        <h3 class="seer-section-title">{{ source.name }}</h3>
         <template v-for="choice in options.pool" :key="choice.member + choice.skill">
           <button
+            class="seer-skill"
             v-if="choice.member === source.id"
             type="button"
             :aria-pressed="!!rank(source.id, choice.skill)"
@@ -82,8 +86,8 @@ function apply(active: boolean) {
     <template #actions>
       <div class="controls">
         <span>普通技能 {{ choices.length }} / {{ limit }} · {{ form.name }}倒下时两只同时倒下</span>
-        <button v-if="options.active" type="button" @click="apply(false)">解体</button>
-        <button type="button" :disabled="!choices.length" @click="apply(true)">
+        <button class="seer-btn seer-btn--clear" v-if="options.active" type="button" @click="apply(false)">解体</button>
+        <button class="seer-btn seer-btn--gold" type="button" :disabled="!choices.length" @click="apply(true)">
           {{ options.active ? '保存配招' : '合体' }}
         </button>
       </div>
@@ -107,18 +111,22 @@ function apply(active: boolean) {
   justify-content: flex-end;
 }
 .controls button {
-  white-space: nowrap;
-  width: auto;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-}
-.controls button:last-child {
-  background: #147060;
-  border-color: #63dbc7;
   min-width: 6rem;
 }
+.fusion-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+}
+.fusion-stage .seer-radar {
+  position: absolute;
+  height: 96%;
+  z-index: -1;
+}
 .partner-art {
+  position: relative;
+  z-index: 1;
   height: clamp(5rem, 18vh, 12rem);
   margin: 0.5rem auto;
 }
@@ -132,8 +140,8 @@ aside {
   top: 0;
   max-height: calc(100dvh - 12rem);
   overflow: auto;
-  background: #142a43;
-  border-radius: 1rem;
+  grid-column: 2;
+  grid-row: 1;
   padding: 1rem;
 }
 h3 {
@@ -157,19 +165,15 @@ section button {
   align-items: start;
   gap: 0.5rem;
   text-align: left;
-  background: #172f4a;
-  color: inherit;
-  border: 1px solid #42617e;
   padding: 0.75rem;
-  border-radius: 0.6rem;
 }
 section button[aria-pressed='true'] {
-  background: #16465a;
-  border-color: #72ebcf;
+  border-color: var(--seer-gold);
+  box-shadow: inset 0 0 10px #ffc52940;
 }
 section button b {
-  color: #92f5da;
-  font-size: 1.05rem;
+  color: var(--seer-green);
+  font: 1.15rem var(--seer-number);
 }
 section button:disabled {
   opacity: 0.65;
@@ -183,7 +187,7 @@ section button:disabled {
     max-height: none;
     grid-column: 1/-1;
   }
-  .partner-art {
+  .fusion-stage {
     display: none;
   }
 }

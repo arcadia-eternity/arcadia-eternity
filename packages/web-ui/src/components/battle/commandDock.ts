@@ -85,6 +85,11 @@ export function petStat(pet: PetMessage, key: 'currentHp' | 'maxHp' | 'level') {
   return getNumericAttributeModifier(pet.modifierState, key)?.currentValue ?? pet[key]
 }
 
+export function petName(pet: PetMessage) {
+  if (pet.isUnknown) return i18next.t('unknown_pet', { ns: 'webui' })
+  return pet.fusion ? i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) : pet.name
+}
+
 export function petMatchup(
   pet: PetMessage,
   foe: PetMessage | undefined,

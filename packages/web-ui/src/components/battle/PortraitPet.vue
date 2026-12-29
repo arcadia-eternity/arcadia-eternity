@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { PetMessage } from '@arcadia-eternity/const'
 import { useGameDataStore } from '@/stores/gameData'
-import { petMatchup, petStat } from './commandDock'
+import { petMatchup, petName, petStat } from './commandDock'
 import PetIcon from '../PetIcon.vue'
 import ElementIcon from './ElementIcon.vue'
 const props = defineProps<{ pet: PetMessage; foe?: PetMessage; compact?: boolean; side?: string }>()
@@ -37,7 +37,7 @@ const rates = computed(() => {
   </span>
   <span v-if="!compact" class="identity" :class="{ heading: side }">
     <span class="name"
-      >{{ pet.isUnknown ? '未知精灵' : pet.name }}<small v-if="side">{{ side }}精灵</small></span
+      >{{ petName(pet) }}<small v-if="side">{{ side }}精灵</small></span
     >
     <template v-if="!pet.isUnknown">
       <span class="hp">LV.{{ value('level') }} HP {{ value('currentHp') }} / {{ value('maxHp') }}</span>

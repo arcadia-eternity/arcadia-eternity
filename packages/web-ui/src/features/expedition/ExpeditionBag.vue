@@ -125,20 +125,6 @@ const emit = defineEmits<{ select: [id: string] }>()
   overflow-wrap: anywhere;
   margin-top: 10px;
 }
-.traits > div {
-  color: var(--seer-cyan);
-  border-top: 1px solid var(--seer-rule);
-  padding: 7px 0;
-}
-.traits strong {
-  color: var(--seer-gold);
-  margin-left: 0.45em;
-}
-.traits .content-description {
-  color: var(--seer-text);
-  font-size: 0.92em;
-  margin-top: 3px;
-}
 .squad > .party-strip {
   grid-column: 1/-1;
   border-top: 1px solid #24788d;
@@ -179,9 +165,6 @@ const emit = defineEmits<{ select: [id: string] }>()
   }
   .traits {
     margin-top: 6px;
-  }
-  .traits > div {
-    padding: 4px 0;
   }
   .sheet {
     flex: 1;

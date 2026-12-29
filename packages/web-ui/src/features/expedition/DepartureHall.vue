@@ -369,6 +369,7 @@ function launch() {
         <div class="candy">
           <span>糖果 × {{ entry.candy }}</span>
           <button
+            class="seer-tab"
             v-if="discount"
             :disabled="busy || !reduction.canExecute(profile, [current])"
             @click="emit('profile', reduction.execute(profile, [current]))"
@@ -376,6 +377,7 @@ function launch() {
             降费 −{{ discount.price }}
           </button>
           <button
+            class="seer-tab"
             v-if="family.egg"
             :disabled="busy || !exchange.canExecute(profile, [current])"
             @click="emit('profile', exchange.execute(profile, [current]))"
@@ -387,16 +389,17 @@ function launch() {
         <HiddenLearning :key="current" :content="content" :profile="profile" :species="family.starter">
           <template #default="{ skill, price }">
             <button
-              class="unlock-toggle"
+              class="unlock-toggle seer-tab"
               :aria-expanded="pendingUnlock === skill"
               :aria-label="skillName(skill) + ' · ' + price + ' 颗糖果解锁'"
               @click="pendingUnlock = pendingUnlock === skill ? '' : skill"
             >
               {{ pendingUnlock === skill ? '收起' : '糖果解锁 · ' + price + ' 颗' }}
             </button>
-            <div v-if="pendingUnlock === skill" class="unlock">
+            <div v-if="pendingUnlock === skill" class="unlock seer-inset seer-scan">
               <ExpeditionSkill :content="content" :move="skill" />
               <button
+                class="seer-btn seer-btn--gold"
                 :disabled="busy || !unlock.canExecute(profile, [current, skill])"
                 @click="emit('profile', unlock.execute(profile, [current, skill]))"
               >

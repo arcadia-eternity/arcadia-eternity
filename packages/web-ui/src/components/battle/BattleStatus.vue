@@ -17,6 +17,7 @@ import type { PlayerMessage } from '@arcadia-eternity/const'
 import ElementIcon from './ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { useBattleStore } from '@/stores/battle'
+import { petName } from './commandDock'
 import i18next from 'i18next'
 import { getPetEffectiveness } from '@/utils/typeEffectiveness'
 
@@ -151,7 +152,7 @@ const typeEffectivenessConfig = computed(() => {
           <button
             type="button"
             class="battle-status__portrait"
-            :aria-label="`${activePet.name} ${i18next.t('stats.title', { ns: 'webui' })}`"
+            :aria-label="`${petName(activePet)} ${i18next.t('stats.title', { ns: 'webui' })}`"
             :aria-expanded="statsOpen"
             :aria-haspopup="portrait ? 'dialog' : undefined"
             @click="portrait ? emit('stats', side) : (statsOpen = !statsOpen)"
@@ -172,11 +173,7 @@ const typeEffectivenessConfig = computed(() => {
       </Tooltip>
 
       <div class="battle-status__name">
-        {{
-          activePet.fusion
-            ? i18next.t(activePet.speciesID + '.name', { ns: 'species', defaultValue: activePet.name })
-            : activePet.name
-        }}
+        {{ petName(activePet) }}
       </div>
       <div class="battle-status__level">
         <span>LV:</span>

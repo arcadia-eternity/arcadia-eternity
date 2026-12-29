@@ -341,6 +341,7 @@ input::placeholder {
   padding: 4px 9px;
 }
 .unlock {
+  padding: 0.65em;
   margin-top: 0.4em;
 }
 .unlock button {
