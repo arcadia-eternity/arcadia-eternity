@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import './archive.css'
 import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
+import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
+import { skillDirectorKey } from '@/composition/skillAnimationWait'
+import { useSound } from '@/composition/sound'
+import { traineeAct } from './traineeAct'
+import { thunderAct } from './thunderAct'
+import bounce from './bounce.mp3'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
@@ -11,6 +17,7 @@ import { battleMarkPresentation, hiddenBattleMarks } from '@/components/battle/m
 import { clockKey } from './playClock'
 import { inject, computed, provide, onBeforeUnmount, onMounted, nextTick, ref, shallowRef, watch } from 'vue'
 import {
+  arenaBoard,
   standardLength,
   encounterRules,
   journeyBattleInput,
@@ -45,6 +52,8 @@ import EggReveal, { type Reveal } from './EggReveal.vue'
 import { hiddenSkillName } from './labels'
 import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
+import ArenaSpectator from './ArenaSpectator.vue'
+import ArenaCast from './ArenaCast.vue'
 import BattleRecovery from './BattleRecovery.vue'
 import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
@@ -98,6 +107,49 @@ const failed = ref(false)
 let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
+const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
+// The local view follows red for playback. Both corners keep their own names in the log.
+if (arena) provide(battleLogPlayerName, ref<string>())
+if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
+if (arena?.id === 's7') {
+  const { playBundledEffect } = useSound()
+  provide(
+    skillDirectorKey,
+    traineeAct(arena.flipped, strength => playBundledEffect(bounce, strength)),
+  )
+}
+const fastPlayback = ref(false)
+const skipping = ref(false)
+const wager = arena?.ticket?.pick === 'prop' ? arena.propKey : undefined
+const threshold = computed(() => {
+  if (wager !== 'close') return
+  const limit = (id?: string) => {
+    const hp = id && store.getPetById(id)?.maxHp
+    return hp ? 500 / hp + '%' : undefined
+  }
+  return {
+    '--red-limit': limit(store.currentPlayer?.activePet),
+    '--blue-limit': limit(store.opponent?.activePet),
+  }
+})
+
+// Only advance the local presentation after the worker has emitted its final
+// message. A terminal snapshot cancels queued animations and uses normal settlement.
+watch(
+  () => skipping.value && store.battleEndReceived,
+  async skip => {
+    const worker = monitored.value
+    const player = store.currentPlayer
+    if (!skip || !worker || !player || store.isBattleEnd) return
+    try {
+      const state = await worker.getState(player.id, false)
+      if (active() && monitored.value === worker && store.battleInterface === worker && !store.isBattleEnd)
+        store.installBattleSnapshot(state)
+    } catch (error) {
+      if (monitored.value === worker && !store.isBattleEnd) fail(error)
+    }
+  },
+)
 const shadowTrial =
   departure.run.phase.kind === 'battle' &&
   departure.run.trialBooking?.id === 'trace-shadow' &&
@@ -120,6 +172,11 @@ watch(lossNotice, async notice => {
   if (notice?.isConnected) notice.showPopover?.()
 })
 function skipKnockout() {
+  if (arena) {
+    // Both teams can still be standing at the turn limit.
+    const alive = store.battleState?.players.filter(player => player.team?.some(pet => pet.currentHp > 0))
+    return skipping.value || !store.victor || alive?.length !== 1
+  }
   // An ally can fall while our own active pet is still standing.
   if (ally && !encounter?.allyRole) return store.victor !== store.playerId
   return store.log.some(msg => msg.type === BattleMessageType.Info && msg.data.message === '捕捉成功')
@@ -233,7 +290,7 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
     if (capsule) await play(capsule, updated.run.phase.kind === 'recruit')
     if (!active()) return
-    if (previous.campaign.run?.phase.kind === 'battle') {
+    if (!arena && previous.campaign.run?.phase.kind === 'battle') {
       const unlocked = updated.profile.unlockedFusions?.find(
         key => !previous.campaign.profile.unlockedFusions?.includes(key),
       )
@@ -391,16 +448,28 @@ onBeforeUnmount(() => {
     :inert="!!settledTarget && showInterlude"
     :command-tabs="tabs"
     :skip-knockout="skipKnockout"
+    :spectator-mode="!!arena"
+    :fast-playback="fastPlayback"
+    :class="{ 'arena-close': wager === 'close' }"
+    :style="threshold"
     :scene-background="sceneBackground"
     hide-skins
     skip-loading-screen
   >
     <template #skill-overlay="{ caster, skill, movie }">
-      <EventSkillOverlay :overlay="rules?.overlay" :caster="caster" :skill="skill" :movie="movie" />
+      <ArenaCast v-if="arena" :match="arena.id" :skill="skill" :blue="caster === store.opponent?.activePet" />
+      <EventSkillOverlay v-else :overlay="rules?.overlay" :caster="caster" :skill="skill" :movie="movie" />
+    </template>
+    <template v-if="arena" #spectator>
+      <ArenaSpectator :board="arena" v-model:fast="fastPlayback" :skipping="skipping" @skip="skipping = true" />
+    </template>
+    <template v-if="arena" #player-badge>
+      <span class="corner red">红</span>
     </template>
     <template #opponent-badge="{ pet }">
+      <span v-if="arena" class="corner blue">蓝</span>
       <span
-        v-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
+        v-else-if="previouslyCaptured(pet.originalSpeciesID ?? pet.speciesID)"
         class="capture-badge"
         title="已捕捉"
         role="img"
@@ -410,7 +479,13 @@ onBeforeUnmount(() => {
       </span>
     </template>
     <template #progress>
-      <div class="expedition-progress">
+      <div v-if="arena" class="expedition-progress">
+        <span>第 {{ arena.round }} 场</span>
+        <span v-if="wager === 'quick'">限 5 回合</span>
+        <span v-else-if="wager === 'fifth'">看第 5 回合</span>
+        <span v-else>限 8 回合</span>
+      </div>
+      <div v-else class="expedition-progress">
         <span v-if="friendlyName">{{ friendlyName }}</span>
         <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
@@ -448,13 +523,43 @@ onBeforeUnmount(() => {
   </Teleport>
   <Teleport v-if="ready && !store.isBattleEnd && camera" :to="camera">
     <BattleFeedback :marks="content.index.marks" />
-    <StageObjective :run="departure.run" />
+    <StageObjective v-if="!arena" :run="departure.run" />
   </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
 </template>
 <style scoped>
+.corner {
+  position: absolute;
+  bottom: 0;
+  padding: 2px 6px;
+  border: 1px solid #ffedbc;
+  border-radius: 6px;
+  color: white;
+  font-size: 15px;
+  font-weight: bold;
+}
+.corner.red {
+  left: 0;
+  background: #ae292c;
+}
+.corner.blue {
+  right: 0;
+  background: #096ca9;
+}
+.arena-close :deep(.battle-bars__row--hp .battle-bars__track)::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 var(--red-limit);
+  width: 3px;
+  background: #fff3ad;
+  box-shadow: 0 0 3px #271307;
+}
+.arena-close :deep(.battle-bars--reverse .battle-bars__row--hp .battle-bars__track)::after {
+  left: auto;
+  right: var(--blue-limit);
+}
 .ally-loss {
   position: fixed;
   inset: max(14px, env(safe-area-inset-top)) 0 auto;

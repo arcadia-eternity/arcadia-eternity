@@ -1,3 +1,5 @@
+import { arenaInput, settleArena } from '../standard/arena'
+import { createArenaRecord } from '../standard/arenaRecord'
 import { deployParty, expeditionTeam } from './fusion'
 import { activePair } from './pairs'
 import { memberMaxHp } from './member'
@@ -45,6 +47,7 @@ function ticket(run: Run) {
     run.story,
     run.wins,
     JSON.stringify(run.phase.encounter),
+    ...(run.arena ? [JSON.stringify(run.arena)] : []),
     ...(pair ?? []),
     ...(run.fusion?.active ? [JSON.stringify(run.fusion)] : []),
   )
@@ -88,6 +91,10 @@ function friendlyTeam(run: Run, encounter: Encounter) {
 export function battleInput(run: Run, content?: ExpeditionContent): HostBattleInput {
   const key = ticket(run)
   if (run.phase.kind !== 'battle') throw Error('No encounter')
+  if (run.arena) {
+    if (!content) throw Error('Missing arena content')
+    return arenaInput(content, run)
+  }
   const encounter = run.phase.encounter
   const rules = encounterRules(content, run)
   const participants = friendlyTeam(run, encounter)
@@ -330,8 +337,10 @@ export function observeBattle(
   const evidence = friendly ? { observe: () => {}, snapshot: () => [] } : observeEvidence(run, content, starters)
   const rules = encounterRules(content, run)
   const session = rules.start?.(run)
+  const arena = run.arena && createArenaRecord(arenaInput(content, run), run.arena.matches[run.arena.index].flipped)
   const off = host.BattleEvent(
     m => {
+      arena?.observe(m)
       evidence.observe(m)
       session?.observe(m)
       if (m.type === BattleMessageType.BattleEnd) winner = m.data.winner
@@ -348,6 +357,7 @@ export function observeBattle(
       if (winner === undefined) throw Error('Missing battle end')
       if (settled) throw Error('Stale battle result')
       settled = true
+      if (arena) return { campaign: settleArena(c, arena.result(state, winner)), hatched: [] }
       if (friendly) {
         const visit = c.run.visit
         if (!visit || visit.wins !== c.run.wins) throw Error('Missing friendly match')

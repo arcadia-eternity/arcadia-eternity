@@ -415,3 +415,28 @@ it('plays bundled loading audio with the current settings and honors an active p
   expect(vanish.load).toHaveBeenCalledOnce()
   expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:loading-vanish')
 })
+
+it('keeps the relative level of a bundled impact when volume changes and respects mute', async () => {
+  vi.stubGlobal('Audio', vi.fn(TestAudio))
+  const settings = useGameSettingStore()
+  const { sound, wrapper } = consumer()
+  const previous = { soundVolume: settings.soundVolume, soundMute: settings.soundMute, mute: settings.mute }
+  try {
+    settings.$patch({ soundVolume: 40, soundMute: false, mute: false })
+    sound.playBundledEffect('bounce.mp3', 0.5)
+    const clip = vi.mocked(Audio).mock.instances[0]
+    expect(clip.volume).toBeCloseTo(0.2)
+    settings.soundVolume = 20
+    await nextTick()
+    expect(clip.volume).toBeCloseTo(0.1)
+    settings.soundMute = true
+    await nextTick()
+    expect(clip.muted).toBe(true)
+    sound.playBundledEffect('bounce.mp3')
+    expect(Audio).toHaveBeenCalledOnce()
+    expect(mocks.bytes).not.toHaveBeenCalled()
+  } finally {
+    wrapper.unmount()
+    settings.$patch(previous)
+  }
+})

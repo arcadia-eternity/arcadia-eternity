@@ -9,6 +9,7 @@ import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
+import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
@@ -91,6 +92,7 @@ function validateMember(content: ExpeditionContent, m: Member, profile: Campaign
 // A pending choice can outlive its candidates when content changes. Finish
 // only that choice. The collection, payment and completed moves stay intact.
 function resumeChoices(content: ExpeditionContent, current: Journey) {
+  resumeArena(content, current.run)
   const { run } = current
   const recall = run.recall
   if (recall) {
@@ -185,7 +187,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       throw Error('Invalid run')
     validateTrials(content, run, profile)
     if (run.report) {
-      if (!run.wins || run.phase.kind === 'battle' || run.phase.kind === 'failed')
+      if (!run.wins || (run.phase.kind === 'battle' && !run.arena) || run.phase.kind === 'failed')
         throw Error('Unexpected victory report')
       const { trainerEgg, candyPerMember } = run.report
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))

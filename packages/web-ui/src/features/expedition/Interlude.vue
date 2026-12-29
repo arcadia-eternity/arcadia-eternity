@@ -5,6 +5,7 @@ import { Coin, Present } from '@element-plus/icons-vue'
 import {
   journey,
   marketWindow,
+  roadWindow,
   type ExpeditionContent,
   type Campaign,
   type Journey,
@@ -15,6 +16,7 @@ import { rewardIcon } from './itemArt'
 import { modifierTitle } from './labels'
 import MarketDock from './MarketDock.vue'
 import RecallDock from './RecallDock.vue'
+import ArenaDesk from './ArenaDesk.vue'
 import RoadDock from './RoadDock.vue'
 import ExpeditionResult from './ExpeditionResult.vue'
 const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy: boolean }>()
@@ -27,7 +29,9 @@ const market = computed(() =>
 )
 const marketOpen = computed(() => !!market.value && !run.value.recall)
 const merchantOpen = computed(() => run.value.phase.kind === 'reward' && run.value.phase.merchant === true)
-const showRoad = computed(() => run.value.phase.kind === 'reward' || run.value.phase.kind === 'road')
+const showRoad = computed(
+  () => !run.value.arena && (run.value.phase.kind === 'reward' || run.value.phase.kind === 'road'),
+)
 const roadPreview = computed(() => {
   if (market.value) return market.value.previewRoad()
   return run.value.recall ? { ...current.value, run: { ...run.value, recall: undefined } } : current.value
@@ -44,6 +48,13 @@ function leaveSupply() {
   emit('change', supply.actions.checkpoint.state)
 }
 
+function chooseArena(key: string) {
+  if (props.busy) return
+  const { actions, choose } = roadWindow(props.content, current.value)
+  actions.execute(choose(key))
+  emit('change', actions.checkpoint.state)
+}
+
 function changeRoad(next: Journey) {
   if (run.value.recall) return
   emit('change', market.value ? market.value.changeRoad(next) : next)
@@ -51,7 +62,8 @@ function changeRoad(next: Journey) {
 </script>
 <template>
   <section class="exp-interlude" :inert="busy">
-    <div v-if="showRoad" class="road-tools">
+    <ArenaDesk v-if="run.arena" :run="run" :busy="busy" @choose="chooseArena" />
+    <div v-else-if="showRoad" class="road-tools">
       <button class="pause-expedition" @click="emit('pause')">返回营地</button><GameSettings />
       <span v-for="effect in effects" :key="effect.id" class="modifier">
         <ItemIcon :icon="rewardIcon(effect.icon)" />

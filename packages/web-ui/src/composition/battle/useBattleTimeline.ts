@@ -24,6 +24,7 @@ export function useBattleTimeline(
     applyAnimationDelta,
     handleCombatEventMessage,
     switchPetAnimate,
+    withTransformations,
     useSkillAnimate,
   } = stage
   const assertExecution: BattleStage['assertExecution'] = stage.assertExecution
@@ -46,7 +47,15 @@ export function useBattleTimeline(
                 const firstMessage = (task as MessageAnimationTask).messages?.[0]
                 const skill = firstMessage?.type === BattleMessageType.SkillUse ? firstMessage : undefined
                 const switchMessage = firstMessage?.type === BattleMessageType.PetSwitch ? firstMessage : undefined
-                const petId = skill?.data.user ?? switchMessage?.data.toPet
+                const transform =
+                  firstMessage?.type === BattleMessageType.Transform ||
+                  firstMessage?.type === BattleMessageType.TransformEnd
+                    ? firstMessage
+                    : undefined
+                const petId =
+                  skill?.data.user ??
+                  switchMessage?.data.toPet ??
+                  (transform?.data.targetType === 'pet' ? transform.data.target : undefined)
                 const category = skill ? gameDataStore.getSkill(skill.data.baseSkill)?.category : undefined
                 const execution = controller.beginAnimation({
                   messageType: firstMessage?.type ?? BattleMessageType.TurnAction,
@@ -77,6 +86,8 @@ export function useBattleTimeline(
                 controller.onAnimationPlaying(execution)
                 return from(waitForAnimationOperation(Promise.resolve().then(task), execution.signal, 60000)).pipe(
                   catchError(async err => {
+                    // A seek may move backwards. Never reapply the old task over the new snapshot.
+                    if ((task as MessageAnimationTask).isCurrent?.() === false) return null
                     if (!(err instanceof DOMException && err.name === 'AbortError')) {
                       console.error('动画执行失败:', err)
                       if (controller.isTaskCurrent(execution)) controller.healthMonitor.forceRecovery()
@@ -148,7 +159,7 @@ export function useBattleTimeline(
                       await applyAnimationDelta(m, execution)
                     }
                   } else {
-                    await useSkillAnimate(messages, missedEntirely)
+                    await withTransformations(messages, () => useSkillAnimate(messages, missedEntirely))
                   }
                   assertExecution(execution)
                 }
@@ -164,7 +175,12 @@ export function useBattleTimeline(
               // Skip animation if state machine is catching up or recovering
               const shouldSkip = stage.controller?.stateMachine.shouldSkipAnimation ?? false
 
-              if (msg.type === BattleMessageType.PetSwitch) {
+              if (
+                !shouldSkip &&
+                (msg.type === BattleMessageType.Transform || msg.type === BattleMessageType.TransformEnd)
+              ) {
+                await withTransformations([msg], () => applyAnimationDelta(msg, execution))
+              } else if (msg.type === BattleMessageType.PetSwitch) {
                 if (shouldSkip) {
                   // Apply state delta directly without animation
                   await applyAnimationDelta(msg, execution)
@@ -218,7 +234,7 @@ export function useBattleTimeline(
                 }
               }
             } catch (error) {
-              console.error('Error executing message task for:', msg.type, error)
+              if (!execution.signal.aborted) console.error('Error executing message task for:', msg.type, error)
               throw error
             }
           }
@@ -233,6 +249,7 @@ export function useBattleTimeline(
         startWith(undefined),
         switchMap(() => {
           generation++
+          if (generation > 1) stage.controller?.onSnapshotApplied()
           return createTasks()
         }),
       )

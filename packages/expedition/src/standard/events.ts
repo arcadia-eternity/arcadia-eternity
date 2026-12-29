@@ -2,6 +2,7 @@ import { competitive } from './challengePolicies'
 import { tailwind } from '../modifiers/definitions'
 import { phantomKnights, timeTraveler } from './phantomKnights'
 import { campDreams } from './dreams'
+import { sandArena } from './arena'
 import { yiteBrawl } from './yiteBrawl'
 import { lanternWatch } from './lanternWatch'
 import { guestReply } from './guestGifts'
@@ -487,6 +488,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     ...routeEvents,
     ...remainingEvents,
     ...growthEvents,
+    sandArena,
     yiteBrawl,
     lanternWatch,
     ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),

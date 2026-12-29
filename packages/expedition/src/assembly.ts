@@ -1,3 +1,5 @@
+import { arenaExtension, disguise, growth } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
+import { arenaPolicies } from './standard/arenaFighters'
 import { challengePolicies } from './standard/challengePolicies'
 import { thunderDuel, thunderExtension } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
 import { fusionExtension, type FusionRule } from '@arcadia-eternity/expedition-assets/battle/run/fusions'
@@ -55,6 +57,8 @@ export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
   underworld,
+  disguise,
+  growth,
   gemMark,
   guardian,
   guardianBreak,
@@ -68,6 +72,7 @@ const gemsFor = (marks: readonly unknown[], nameOf?: (id: string) => string) =>
   defineSkillGems(standardGems(marks, nameOf), standardPartnerGems)
 
 const layers = [
+  arenaExtension,
   forms,
   captureExtension,
   combatRelics,
@@ -87,9 +92,15 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.7',
+  revision: 'expedition.gems.8',
   actions: captureExtension.actions,
-  policies: { ...bossPolicies, ...trainerPolicies, ...challengePolicies, [thunderDuel]: thunderPolicy },
+  policies: {
+    ...arenaPolicies,
+    ...bossPolicies,
+    ...trainerPolicies,
+    ...challengePolicies,
+    [thunderDuel]: thunderPolicy,
+  },
   extend: base => layers.reduce((data, layer) => layer.extend(data), gemsFor(base.marks).extend(base)),
   effects: parent => marks =>
     layers.reduce((factory, layer) => layer.effects(factory), gemsFor([...marks.values()]).effects(parent))(marks),
