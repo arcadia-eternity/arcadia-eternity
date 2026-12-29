@@ -180,11 +180,11 @@ function roll(
       (!specialty && d.counterOnly) ||
       (hasNature && d.category === 'nature') ||
       exclude.includes(d.id) ||
-      (shelf && (d.freeOnly || d.supplyPrice !== undefined)) ||
+      (shelf && (d.freeOnly || d.supplyPrice !== undefined || r.wins < (d.shelfOffer?.from ?? 0))) ||
       !accept(d)
     )
       continue
-    const modifier = rewards.drawWeight?.(d, r.wins, r.team) ?? 1
+    const modifier = shelf && d.shelfOffer ? 1 : (rewards.drawWeight?.(d, r.wins, r.team) ?? 1)
     if (modifier === 0) continue
     weights.set(d, Math.max(1, Math.round(rewards.weight(d, bonuses) * modifier)))
     const pool = candidates(d, current, content).filter(
@@ -371,7 +371,7 @@ function deal(content: ExpeditionContent, c: Journey, reroll?: 'paid' | 'regiona
       }
     }
   }
-  const shelfSize = rewards.shelfSize + rewards.benefits(c.run).shelfSlots
+  const shelfSize = rewards.shelfSize(c.run) + rewards.benefits(c.run).shelfSlots
   if (!p.offers && shelfSize) roll(content, c, board, shelfSize, true, 0)
   return update(c, { ...p, round, offers: board })
 }
@@ -492,7 +492,11 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     )
       return false
     if (source === 'free') return board.free.includes(key)
-    if (source === 'shop' && (!board.shelf.includes(key) || board.sold.includes(key))) return false
+    if (
+      source === 'shop' &&
+      (!board.shelf.includes(key) || board.sold.includes(key) || c.run.wins < (d.shelfOffer?.from ?? 0))
+    )
+      return false
     if (source === 'supply' && (phase(c.run).merchant || !catalog.stocked(d, c.run.wins))) return false
     return c.run.coins >= price(c, key, source === 'supply')
   }

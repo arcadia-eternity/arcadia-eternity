@@ -279,7 +279,7 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   await expect(page.getByRole('button', { name: '开始本地对战', exact: true })).toBeEnabled({ timeout: 30_000 })
   const wins = await page.evaluate(async () => {
     const path = '/e2e/helpers/expedition-roster.ts'
-    return (await import(path)).stageOrdinaryReward() as Promise<number>
+    return (await import(path)).stageOrdinaryReward({ rageReward: true }) as Promise<number>
   })
   await page.goto('/expedition')
   await page.getByRole('button', { name: /继续远征/ }).click({ timeout: 45_000 })
@@ -294,15 +294,16 @@ test('battle rewards, shop and team preparation share the next encounter screen'
   expect(bounds?.y).toBe(0)
 
   const market = screen.locator('.market')
-  const ragePotion = market.locator('.reward-card[data-source="supply"]').filter({ hasText: '高级怒气药剂' })
-  const tooltip = page.getByRole('tooltip').filter({ hasText: '下一战开场怒气 +30' })
+  await expect(market.locator('header')).toContainText('剩余 1 场')
+  const ragePotion = market.locator('.reward-card[data-source="free"]').filter({ hasText: '高级怒气药剂' })
+  const tooltip = page.getByRole('tooltip').filter({ hasText: '再次获得时刷新至 3 场' })
   const horizontalOverflow = (element: Element) => element.scrollWidth - element.clientWidth
   const expectMarketFits = async () => {
     expect(await market.evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
     expect(await market.locator('.spoils').evaluate(horizontalOverflow)).toBeLessThanOrEqual(1)
   }
   await expectMarketFits()
-  await expect(ragePotion).not.toContainText('下一战开场怒气 +30')
+  await expect(ragePotion).not.toContainText('再次获得时刷新至 3 场')
   await ragePotion.hover()
   await expect(tooltip).toBeVisible()
   await market.getByRole('heading').hover()
@@ -338,6 +339,11 @@ test('battle rewards, shop and team preparation share the next encounter screen'
       return ctx.getImageData(0, 0, 1, 1).data[3]
     }),
   ).toBe(0)
+  await ragePotion.getByRole('button').click()
+  await expect(market.locator('header')).toContainText('剩余 3 场')
+  await expect(market.locator('header strong')).toHaveText(coins)
+  await expect(ragePotion.getByRole('button')).toBeDisabled()
+  await expectMarketFits()
   const preview = screen.locator('article.path-choice')
   await expect(preview).toHaveAttribute('data-scene', /wreck-passage|water-battle/)
   await expect(preview.locator('.path-scene')).toHaveAttribute('src', /^blob:/)

@@ -257,6 +257,7 @@ function runFields(mode: SaveMode) {
       usedAt: (audit ? count.positive().max(59) : count).optional(),
     }).optional(),
     savedPick: object({ wins: wins(59), used: z.boolean() }).optional(),
+    ragePotionBattles: count.min(1).max(3).optional(),
     nextRage: z.literal(30).optional(),
     relics: z.record(id, z.int().positive()),
     capsules: audit ? stock : savedCounts(capsule.options),

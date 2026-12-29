@@ -133,7 +133,8 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
   expect(weight(55, [0.6], 'potion.max')).toBe(0)
   expect(weight(55, [0.4], 'potion.max')).toBeGreaterThan(0)
   expect(weight(55, [0, 1, 1], 'revive.party')).toBe(0)
-  expect(weight(55, [0, 1, 0, 1], 'revive.party')).toBeGreaterThan(0)
+  expect(weight(55, [0, 1, 0, 1, 1, 1], 'revive.party')).toBe(1)
+  expect(weight(55, [0, 0, 0, 0, 1, 1], 'revive.party')).toBe(3)
   const c = { run: { team: [0, 0.2, 0, 1].map(hp => ({ ...member, hp })), relics: {} } } as unknown as Journey
   expect(
     rewards
@@ -146,8 +147,8 @@ it('weights medicine by damage and missing HP independent of chapter', () => {
 it('prices healing and revival supplies against the same wave income', () => {
   const run = { wins: 60, relics: {} } as Journey['run']
   const ids = ['potion', 'potion.large', 'potion.full', 'potion.max', 'revive', 'revive.full', 'revive.party']
-  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), true))).toEqual([
-    328, 786, 1310, 2358, 5240, 7205, 23580,
+  expect(ids.map(id => standardRewards.price(run, standardRewards.item(id), id !== 'revive.party'))).toEqual([
+    328, 786, 1310, 2358, 5240, 7205, 13100,
   ])
 })
 
@@ -161,10 +162,35 @@ it('unlocks fixed supplies on the 60-stop schedule and accelerates late income',
     ['memory-mushroom', 25],
     ['revive.full', 25],
     ['potion.max', 34],
-    ['revive.party', 52],
   ] as const) {
     expect(rewards.supplies(wins - 1)).not.toContain(key)
     expect(rewards.supplies(wins)).toContain(key)
+  }
+  const ranges = [
+    [1, 2],
+    [1, 2, 3],
+    [2, 3],
+    [2, 3, 4],
+    [3, 4],
+    [3, 4, 5],
+  ]
+  for (const [chapter, sizes] of ranges.entries()) {
+    const seen = new Set<number>()
+    for (let i = 0; i < 50; i++) {
+      const run = { seed: 'size-' + i, wins: chapter * 10 + 1 + (i % 10) }
+      seen.add(rewards.shelfSize(run))
+      if (run.wins >= 34)
+        expect(rewards.supplies(run.wins)).toEqual([
+          'potion',
+          'potion.large',
+          'potion.full',
+          'potion.max',
+          'revive',
+          'revive.full',
+          'memory-mushroom',
+        ])
+    }
+    expect([...seen].sort()).toEqual(sizes)
   }
   expect([1, 10, 20, 40, 60].map(rewards.base)).toEqual([100, 190, 310, 710, 1310])
   expect([1, 5, 6, 59].map(rewards.rerollBase)).toEqual([150, 150, 250, 1250])

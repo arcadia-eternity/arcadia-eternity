@@ -14,15 +14,18 @@ watch(source, () => {
 </script>
 
 <template>
-  <span class="item-art" aria-hidden="true">
+  <span class="item-art" :class="{ bundle: icon.bundle }" aria-hidden="true">
     <MarkIcon v-if="icon.markId" :mark-id="icon.markId" />
-    <ExpeditionImage
-      v-else
-      :asset="source && !failed ? icon.asset : 'items-201080'"
-      alt=""
-      draggable="false"
-      @error="failed = true"
-    />
+    <template v-else>
+      <ExpeditionImage
+        v-for="n in icon.bundle ? 3 : 1"
+        :key="n"
+        :asset="source && !failed ? icon.asset : 'items-201080'"
+        alt=""
+        draggable="false"
+        @error="failed = true"
+      />
+    </template>
   </span>
 </template>
 
@@ -40,6 +43,20 @@ watch(source, () => {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+.item-art.bundle img {
+  grid-area: 1 / 1;
+  width: 70%;
+  height: 70%;
+}
+.bundle img:first-child {
+  transform: translate(-30%, -12%) rotate(-20deg);
+}
+.bundle img:nth-child(2) {
+  transform: translate(30%, -12%) rotate(20deg);
+}
+.bundle img:last-child {
+  transform: translateY(20%);
 }
 .item-art .mark-icon {
   width: 100% !important;

@@ -316,6 +316,9 @@ const otherTargets = computed(() =>
     <header>
       <h2><Present />{{ merchant ? '巡回商人' : '战后补给' }}</h2>
       <strong aria-live="polite"><Coin />{{ state.run.coins }} 赛尔豆</strong>
+      <span v-if="state.run.ragePotionBattles" title="开场怒气 +30">
+        <ItemIcon :icon="rewardIcon('potion.rage')" />怒气 +30 · 剩余 {{ state.run.ragePotionBattles }} 场
+      </span>
       <VictoryNews v-if="!merchant" :run="state.run" :content="content" omit-moves />
     </header>
     <ExpeditionSelection v-if="selected" :title="name(selected)" @close="selected = ''">

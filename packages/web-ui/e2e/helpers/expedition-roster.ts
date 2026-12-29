@@ -121,6 +121,7 @@ export async function stageOrdinaryReward({
   burn = false,
   merchant = false,
   bagItems = false,
+  rageReward = false,
   withMoves = false,
 } = {}) {
   const { continueOrdinaryEncounter, initialFamilies, launch, marketWindow, starterOptions } =
@@ -146,6 +147,15 @@ export async function stageOrdinaryReward({
       )
         continue
       c.run = { ...c.run, phase: { kind: 'reward', round: 0, sequence: 0 } }
+      if (rageReward) {
+        c.run.ragePotionBattles = 1
+        c.run.phase.offers = {
+          free: ['potion.rage', 'capsule.regular', 'capsule.great', 'training.10'],
+          shelf: [],
+          sold: [],
+          bound: {},
+        }
+      }
       if (burn) c.run.team[0].skills = ['skill_tahuochongzhuang']
       if (withMoves) {
         c.run.report = {

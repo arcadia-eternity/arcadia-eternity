@@ -2,6 +2,8 @@ import type { BattleEvidence } from '../run/evidence'
 import type { GemPreview } from '../gems'
 import type { Journey, Member, Run } from '../run/state'
 
+type StockContext = Pick<Run, 'seed' | 'wins'>
+
 export interface Benefits {
   relayStages?: boolean
   statusRefund?: boolean
@@ -67,6 +69,7 @@ export interface Reward {
   readonly nature?: string
   readonly supplyPrice?: number
   readonly supplyFrom?: number
+  readonly shelfOffer?: { from: number; price: number }
   readonly partnerGem?: {
     readonly id: string
     readonly validate?: (member: Member) => void
@@ -115,7 +118,7 @@ export interface Economy {
   revision: string
   preview?: (member: Member, skill: string) => GemPreview
   drawWeight?: (item: Reward, wins: number, team: readonly Member[]) => number
-  shelfSize?: number
+  shelfSize?: number | ((run: StockContext) => number)
   partnerShare?: number
   legendaryPartnerShare?: number
   tierCategories?: Partial<Record<Rarity, Record<string, number>>>
@@ -159,6 +162,12 @@ export function registerRewards(config: Economy) {
       tier.weight <= 0 ||
       !Number.isSafeInteger(tier.price) ||
       tier.price <= 0 ||
+      (def.shelfOffer &&
+        (def.supplyPrice !== undefined ||
+          !Number.isSafeInteger(def.shelfOffer.from) ||
+          def.shelfOffer.from < 1 ||
+          !Number.isSafeInteger(def.shelfOffer.price * 100) ||
+          def.shelfOffer.price <= 0)) ||
       (def.supplyFrom !== undefined &&
         (!Number.isSafeInteger(def.supplyFrom) || def.supplyFrom < 1 || def.supplyPrice === undefined)) ||
       (def.supplyPrice !== undefined && (!Number.isSafeInteger(def.supplyPrice * 100) || def.supplyPrice <= 0))
@@ -264,6 +273,7 @@ export function registerRewards(config: Economy) {
   const activeItems = Object.freeze([...items.values()])
   const supplies = activeItems.filter(d => d.supplyPrice !== undefined)
   const stocked = (d: Reward, wins: number) => d.supplyPrice !== undefined && wins >= (d.supplyFrom ?? 1)
+  const shelfSize = config.shelfSize ?? 0
   for (const saved of config.savedItems ?? []) register(saved)
   function item(key: string) {
     const value = items.get(key)
@@ -274,7 +284,7 @@ export function registerRewards(config: Economy) {
     revision,
     partnerShare,
     legendaryPartnerShare,
-    shelfSize: config.shelfSize ?? 0,
+    shelfSize: typeof shelfSize === 'function' ? shelfSize : () => shelfSize,
     stocked,
     supplies: (wins: number) => supplies.filter(d => stocked(d, wins)).map(d => d.id),
     preservePick: config.preservePick,
@@ -298,7 +308,7 @@ export function registerRewards(config: Economy) {
     weight: (d: Reward, b?: Benefits) =>
       Math.round(categoryWeight(d) * (d.category === 'emblem' ? 1 + (b?.emblemWeight ?? 0) : 1)),
     price: (r: Run, d: Reward, supply: boolean) => {
-      const percent = (supply ? d.supplyPrice! : tiers[d.rarity].price) * 100
+      const percent = (supply ? d.supplyPrice! : (d.shelfOffer?.price ?? tiers[d.rarity].price)) * 100
       return Math.ceil((base(r.wins) * percent * (100 - benefits(r).discountPercent)) / 10000)
     },
   })

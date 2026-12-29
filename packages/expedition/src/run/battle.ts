@@ -133,7 +133,8 @@ export function battleInput(run: Run, content?: ExpeditionContent): HostBattleIn
   const lead = pair?.[0].id ?? openingMember(run)?.id
   if (!lead) throw Error('No survivors')
   const relay = run.previousLead && run.previousLead !== lead ? bonuses?.relayRage : 0
-  const extra = (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
+  const potion = run.ragePotionBattles ? 30 : 0
+  const extra = potion + (run.nextRage ?? 0) + (bonuses?.openingRage ?? 0) + (relay ?? 0)
   const objectives = objectiveOpening(run)
   const doubles = !!pair || isWildDouble(encounter)
   const party = pair ? { team: pair } : deployParty(run, content)
@@ -322,6 +323,7 @@ function carry(run: Run, key: string, state: BattleState, winner: string | null)
     {
       ...run,
       previousLead: pair?.[0].id ?? openingMember(run)?.id,
+      ragePotionBattles: run.ragePotionBattles && run.ragePotionBattles > 1 ? run.ragePotionBattles - 1 : undefined,
       nextRage: undefined,
       nextRageCost: undefined,
       tailwind: undefined,

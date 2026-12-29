@@ -69,7 +69,7 @@ const healing = {
 export function medicineWeight(index: ContentIndex, item: Reward, team: readonly Member[]) {
   if (item.drawPool === 'revive' || item.id === 'revive.party') {
     const fainted = team.filter(m => m.hp === 0).length
-    if (item.id === 'revive.party') return fainted * 2 >= team.length ? 1 : 0
+    if (item.id === 'revive.party') return Math.max(0, fainted - 1)
     return Math.min(3, fainted) * (item.id === 'revive' ? 3 : 1)
   }
   if (!Object.hasOwn(healing, item.id)) return 1
@@ -280,6 +280,18 @@ const tiers = ['common', 'rare', 'epic', 'legendary', 'mythic'] as const
 export const standardEconomy: Economy = {
   revision: 'standard-1',
   initial: 300,
+  shelfSize(run) {
+    const ranges = [
+      [1, 2],
+      [1, 3],
+      [2, 3],
+      [2, 4],
+      [3, 4],
+      [3, 5],
+    ] as const
+    const [min, max] = ranges[Math.max(0, Math.min(5, Math.floor((run.wins - 1) / 10)))]
+    return new GameRng(identity(run.seed, run.wins, 'shelf-size')).nextInt(min, max)
+  },
   preservePick: facts => facts.some(row => row.direct.includes('skill_shengcai')),
   // Keep opening income stable. Later income accelerates while rerolls step every five wins.
   base: wins => 100 + 10 * (wins - 1 + Math.floor(Math.max(0, wins - 10) ** 2 / 40)),
@@ -332,12 +344,11 @@ export const standardEconomy: Economy = {
     {
       id: 'potion.rage',
       title: '高级怒气药剂',
-      detail: '下一战开场怒气 +30',
+      detail: '开场怒气 +30，持续 3 场。再次获得时刷新至 3 场',
       category: 'medicine',
       rarity: 'rare',
-      supplyPrice: 2,
-      targets: r => (r.nextRage ? [] : ['party']),
-      apply: c => ({ ...c, run: { ...c.run, nextRage: 30 } }),
+      targets: r => (r.ragePotionBattles === 3 ? [] : ['party']),
+      apply: c => ({ ...c, run: { ...c.run, ragePotionBattles: 3 } }),
     },
     revive(false),
     revive(true),
@@ -348,8 +359,7 @@ export const standardEconomy: Economy = {
       category: 'medicine',
       drawPool: 'revive.party',
       rarity: 'epic',
-      supplyPrice: 18,
-      supplyFrom: 52,
+      shelfOffer: { from: 31, price: 10 },
       targets: r => (r.team.some(m => m.hp === 0) ? ['party'] : []),
       apply: c => ({ ...c, run: { ...c.run, team: c.run.team.map(m => (m.hp === 0 ? { ...m, hp: 1 } : m)) } }),
     },
