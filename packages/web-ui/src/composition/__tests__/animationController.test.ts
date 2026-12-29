@@ -184,41 +184,18 @@ describe('AnimationController', () => {
     })
   })
 
-  describe('checkDeltaForTransform', () => {
-    it('detects [oldSpeciesID, newSpeciesID] diff array', () => {
-      const delta = {
-        players: {
-          '0': {
-            team: {
-              '0': {
-                id: 'pet-1',
-                speciesID: ['oldSpecies', 'newSpecies'],
-              },
-            },
-          },
-        },
-      }
-      const result = ctrl.checkDeltaForTransform(delta as any, 'pet-1')
-      expect(result).toBe(true)
-    })
-
-    it('returns false for non-transform delta', () => {
-      const delta = {
-        players: {
-          '0': {
-            team: {
-              '0': {
-                id: 'pet-1',
-                speciesID: 'sameSpecies',
-              },
-            },
-          },
-        },
-      }
-      vi.spyOn(ctrl as any, 'findPetInState').mockReturnValue('sameSpecies')
-      const result = ctrl.checkDeltaForTransform(delta as any, 'pet-1')
-      expect(result).toBe(false)
-    })
+  it('aborts an unfinished transformation when a local snapshot supersedes it', () => {
+    const options = { messageType: 'TRANSFORM' as any, side: 'right' as const, sequenceId: 9, expectedDuration: 1000 }
+    const old = ctrl.beginAnimation(options)!
+    ctrl.onAnimationPlaying(old)
+    ctrl.stateMachine.markTransform('pet')
+    ctrl.onSnapshotApplied()
+    expect(old.signal.aborted).toBe(true)
+    expect(ctrl.stateMachine.canAcceptNewTask).toBe(true)
+    const current = ctrl.beginAnimation({ ...options, sequenceId: 3 })
+    expect(ctrl.isTaskCurrent(current)).toBe(true)
+    expect(ctrl.stateMachine.context.hasTransform).toBe(false)
+    ctrl.destroy()
   })
 
   describe('onDisconnect', () => {

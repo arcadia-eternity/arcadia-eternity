@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import unknownPet from '@/assets/images/unknown-pet.svg'
 import { ActionState } from 'seer2-pet-animator/core'
-import { computed, inject, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, inject, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createAnimationPlayer, type AnimationPlayer } from '@/services/animation/player'
@@ -28,6 +28,17 @@ const props = withDefaults(
     allowRecovery: true,
   },
 )
+// The store can advance on the hit frame. Keep the outgoing player and its skin
+// together until the stage uncovers the new form, even for a non-caster.
+const heldForm = shallowRef<Pick<typeof props, 'presentation' | 'skin' | 'nextPresentation'>>()
+const form = computed(() => heldForm.value ?? props)
+function prepareTransformation(nextPresentation: SpeciesPresentation) {
+  const held = { presentation: props.presentation, skin: props.skin, nextPresentation }
+  heldForm.value = held
+  return () => {
+    if (heldForm.value === held) heldForm.value = undefined
+  }
+}
 const emit = defineEmits<{
   hit: [detail: { state: string; instanceId: string }]
   animateStart: [detail: { state: string }]
@@ -57,15 +68,15 @@ const failedImages = ref(new Set<string>())
 watch(
   [
     mediaScope,
-    () => props.skin?.key,
-    () => props.skin?.version,
-    () => animationKey(props.skin ?? {}),
-    () => props.skin?.portrait,
-    () => props.skin?.battle?.fallback,
-    () => props.presentation.portrait,
-    () => props.presentation.icon,
-    () => props.presentation.battle?.source,
-    () => props.presentation.battle?.fallback,
+    () => form.value.skin?.key,
+    () => form.value.skin?.version,
+    () => animationKey(form.value.skin ?? {}),
+    () => form.value.skin?.portrait,
+    () => form.value.skin?.battle?.fallback,
+    () => form.value.presentation.portrait,
+    () => form.value.presentation.icon,
+    () => form.value.presentation.battle?.source,
+    () => form.value.presentation.battle?.fallback,
   ],
   () => {
     failedMovie.value = false
@@ -76,9 +87,9 @@ watch(
 function firstImage(...urls: (string | undefined)[]) {
   return urls.find(url => url && !failedImages.value.has(url))
 }
-const skinFallback = computed(() => firstImage(props.skin?.battle?.fallback, props.skin?.portrait))
-const skin = computed(() => {
-  const selected = props.skin
+const skinFallback = computed(() => firstImage(form.value.skin?.battle?.fallback, form.value.skin?.portrait))
+const displaySkin = computed(() => {
+  const selected = form.value.skin
   if (!selected?.battle) return selected
   const { battle, ...rest } = selected
   const failed = battle.renderer === 'image' ? failedImages.value.has(battle.source) : failedMovie.value
@@ -86,12 +97,12 @@ const skin = computed(() => {
   if (skinFallback.value) return { ...rest, battle: { renderer: 'image' as const, source: skinFallback.value } }
   return rest
 })
-const appearance = computed(() => mergeAppearance(props.presentation, skin.value))
+const appearance = computed(() => mergeAppearance(form.value.presentation, displaySkin.value))
 const model = computed(() => appearance.value.battle)
 const movieUrl = computed(() => (model.value && model.value.renderer !== 'image' ? model.value.source : ''))
 const imageUrl = computed(() => (model.value?.renderer === 'image' ? firstImage(model.value.source) : ''))
 const fallbackUrl = computed(() => {
-  const base = props.presentation
+  const base = form.value.presentation
   return firstImage(
     skinFallback.value,
     base.battle?.renderer === 'image' ? base.battle.source : undefined,
@@ -226,7 +237,7 @@ function loadMovie(presentation: SpeciesPresentation, host: HTMLDivElement): Mov
           loadedStates.value = []
           availableState.value = []
           fallbackActive.value = true
-          if (model.value && props.skin?.battle === model.value) failedMovie.value = true
+          if (model.value && form.value.skin?.battle === model.value) failedMovie.value = true
           return
         }
         if (!inited.value) return
@@ -277,7 +288,7 @@ watch(
     } catch (error) {
       if (current !== generation) return
       settled?.()
-      if (model.value && props.skin?.battle === model.value) {
+      if (model.value && form.value.skin?.battle === model.value) {
         failedMovie.value = true
         return
       }
@@ -291,7 +302,7 @@ watch(
   { flush: 'post' },
 )
 watch(
-  [() => props.nextPresentation, animationUrl, petRenderRef, mediaScope, currentKey],
+  [() => form.value.nextPresentation, animationUrl, petRenderRef, mediaScope, currentKey],
   ([next, url, host]) => {
     if (preparedFor(url)) return
     preparedMovie?.dispose()
@@ -373,11 +384,21 @@ watch([() => props.defeated, availableState], ([defeated, states], [previous]) =
   else if (!defeated && previous) void setState(ActionState.IDLE)
 })
 const nextMovieReady = () => preparedMovie?.ready
-defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieReady, activateLoadedSwf, nextMovieReady })
+defineExpose({
+  setState,
+  getState,
+  canPlaySkill,
+  availableState,
+  ready,
+  movieReady,
+  activateLoadedSwf,
+  nextMovieReady,
+  prepareTransformation,
+})
 </script>
 <template>
   <div class="w-full h-full overflow-visible">
-    <div class="absolute inset-0" :style="pose" :data-skin="skin?.key">
+    <div class="absolute inset-0" :style="pose" :data-skin="displaySkin?.key">
       <div
         v-if="!inited"
         class="battle-pet-fallback"
@@ -399,7 +420,7 @@ defineExpose({ setState, getState, canPlaySkill, availableState, ready, movieRea
         </svg>
       </div>
       <div
-        v-if="!imageOnly && (!imageUrl || nextPresentation)"
+        v-if="!imageOnly && (!imageUrl || form.nextPresentation)"
         class="relative overflow-visible pet-render w-full h-full"
         :style="{ opacity: inited ? 1 : 0 }"
         ref="pet-render"

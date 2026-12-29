@@ -47,10 +47,17 @@ describe('image skill playback', () => {
       completed = true
     })
     expect(root.querySelector('[data-battle-effect="skill-wave"]')).not.toBeNull()
+    // A delayed browser frame can cross both the hit and the entire fade.
+    // Inspect the actual end of the flight before advancing the fade.
+    const wave = root.querySelector('svg')!
+    const flight = gsap.getTweensOf(wave).find(tween => tween.vars.x !== undefined)!
+    const timeline = flight.parent!
+    timeline.pause().time(flight.endTime(), false)
     await playback.hit
     expect(completed).toBe(false)
-    const wave = root.querySelector('svg')!
+    expect(wave.isConnected).toBe(true)
     expect(wave.style.transform).toContain(side === 'left' ? '736' : '-736')
+    timeline.progress(1, false)
     await playback.complete
     expect(root.children).toHaveLength(0)
   })

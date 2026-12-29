@@ -21,10 +21,10 @@ export function useSound() {
   const { mute, soundMute } = storeToRefs(gameSettingStore)
   const selfMute = computed(() => mute.value || soundMute.value || !volume.value)
 
-  const playing = new Set<HTMLAudioElement>()
+  const playing = new Map<HTMLAudioElement, number>()
   watch([volume, selfMute], () => {
-    for (const audio of playing) {
-      if (adjustable) audio.volume = volume.value
+    for (const [audio, gain] of playing) {
+      if (adjustable) audio.volume = volume.value * gain
       audio.muted = selfMute.value
     }
   })
@@ -36,6 +36,7 @@ export function useSound() {
     bundled?: string,
     detached = false,
     fallback?: string,
+    gain = 1,
   ): Promise<void> => {
     if (selfMute.value || !source) return
     const controller = new AbortController()
@@ -65,9 +66,9 @@ export function useSound() {
         }
       }
       audio = new Audio(url ?? bundled)
-      if (adjustable) audio.volume = volume.value
+      if (adjustable) audio.volume = volume.value * gain
       audio.muted = selfMute.value
-      playing.add(audio)
+      playing.set(audio, gain)
       audio.addEventListener('ended', dispose, { signal: controller.signal })
       audio.addEventListener(
         'error',
@@ -82,6 +83,9 @@ export function useSound() {
       if (!controller.signal.aborted && fallback) void playOnce(fallback)
       dispose()
     }
+  }
+  const playBundledEffect = (source: string, gain = 1) => {
+    void playOnce(source, undefined, source, false, undefined, Math.max(0, Math.min(1, gain)))
   }
   const playSkillSound = (id: baseSkillId, override?: string) => {
     const original = resolveSkillSfxUrl(gameDataStore.getSkill(id))
@@ -122,6 +126,7 @@ export function useSound() {
   }
 
   return {
+    playBundledEffect,
     playSkillSound,
     playPetSound,
     playVictorySound,

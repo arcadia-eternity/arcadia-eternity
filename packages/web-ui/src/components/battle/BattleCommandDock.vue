@@ -229,10 +229,12 @@ const view = useBattleViewStore()
           @click="$emit('pet', pet.id)"
         />
       </div>
-      <div v-if="spectator" class="battle-dock__spectator">
-        <BattleGlyph name="shield" /><span>正在观看对战</span
-        ><button class="battle-control" @click="$emit('exit')">退出观战</button>
-      </div>
+      <slot v-if="spectator" name="spectator">
+        <div class="battle-dock__spectator">
+          <BattleGlyph name="shield" /><span>正在观看对战</span>
+          <button class="battle-control" @click="$emit('exit')">退出观战</button>
+        </div>
+      </slot>
     </div>
     <div v-if="!spectator" class="battle-dock__actions command-actions">
       <button

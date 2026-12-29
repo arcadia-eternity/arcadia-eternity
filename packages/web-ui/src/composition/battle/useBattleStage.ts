@@ -1,4 +1,4 @@
-import { type SpriteAnimationEvent, waitForSkillAnimation } from '@/composition/skillAnimationWait'
+import { skillDirectorKey, type SpriteAnimationEvent, waitForSkillAnimation } from '@/composition/skillAnimationWait'
 import { usePreferredReducedMotion } from '@vueuse/core'
 import { selectedSkin } from '@/services/skins'
 import PetSprite from '@/components/battle/PetSprite.vue'
@@ -6,7 +6,13 @@ import { useClimaxIntro } from './useClimaxIntro'
 import { useSound } from '@/composition/sound'
 import { useBattleAnimations } from '@/composition/useBattleAnimations'
 import { waitForAnimationOperation } from '@/composition/animationTask'
-import { planSkillReactions, planSkillStrikes, type StrikeCue } from '@/composition/animationMessageBatch'
+import { playTransformation } from './playTransformation'
+import {
+  planPetTransformations,
+  planSkillReactions,
+  planSkillStrikes,
+  type StrikeCue,
+} from '@/composition/animationMessageBatch'
 import { AnimationController, type AnimationTask } from '@/composition/animationController'
 import { useBattleStore } from '@/stores/battle'
 import { previewSwitchIn } from '@/utils/battleStateDelta'
@@ -17,12 +23,22 @@ import { mergeAppearance, resolveSkillVfxUrl, resolveSpeciesSpriteAsset } from '
 import gsap from 'gsap'
 import mitt from 'mitt'
 import { ActionState } from 'seer2-pet-animator/core'
-import type { Delta } from 'jsondiffpatch'
 import { peekMediaBytes, warmMedia } from '@/services/mediaLoader'
 import { withDeadline } from '@/composition/useBattlePreparation'
 import { useBattleMedia } from './useBattleMedia'
 import { Z_INDEX } from '@/constants/zIndex'
-import { computed, nextTick, onUnmounted, ref, shallowReactive, unref, useTemplateRef, watch, type Ref } from 'vue'
+import {
+  computed,
+  inject,
+  nextTick,
+  onUnmounted,
+  ref,
+  shallowReactive,
+  unref,
+  useTemplateRef,
+  watch,
+  type Ref,
+} from 'vue'
 import {
   BattleMessageType,
   Category,
@@ -44,7 +60,12 @@ type AnimationEvents = {
   'animation-start': SpriteAnimationEvent
   'animation-complete': SpriteAnimationEvent
 }
-export function useBattleStage(props: { readonly replayMode: boolean; readonly sceneBackground?: string }) {
+export function useBattleStage(props: {
+  readonly replayMode: boolean
+  readonly sceneBackground?: string
+  readonly fastPlayback?: boolean
+}) {
+  const directSkill = inject(skillDirectorKey, undefined)
   const media = useBattleMedia(() => props.sceneBackground)
   const {
     leftSkin,
@@ -122,6 +143,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     showHealMessage,
     showUseSkillMessage,
     playImageSkill,
+    playTimedSkill,
     waitForStrike,
     playStrikeRecoil,
     waitForRecoil,
@@ -194,6 +216,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
   }
 
   const switchMovieWaitMs = 350
+  const transformMovieWaitMs = 1200
   const presentTimeoutMs = 5000
   // Covers the message hop to the player and its next 24 fps frame.
   const presentRevealDelayMs = 150
@@ -282,7 +305,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
               3000,
             ) // 切换动画预期时长
         } catch (error) {
-          console.warn('Failed to start switch animation tracking:', error)
+          if (!execution.signal.aborted) console.warn('Failed to start switch animation tracking:', error)
         }
       }
 
@@ -340,6 +363,91 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     }
   })
 
+  function visibleSprite(id: petId) {
+    const side = getTargetSide(id)
+    const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
+    if (player?.activePets) return player.activePets.some(entry => entry.id === id) ? fighters.get(id) : undefined
+    return player?.activePet === id ? petSprites.value[side] : undefined
+  }
+
+  async function revealForm(sprite: Sprite, release: () => void, execution: AnimationTask) {
+    assertExecution(execution)
+    // Reduced motion has no light to cover a loading portrait. Spend the
+    // loading budget on the still-moving outgoing form, before changing props.
+    const next = sprite.nextMovieReady()
+    if (next) await waitForAnimationOperation(next, execution.signal, transformMovieWaitMs).catch(() => {})
+    assertExecution(execution)
+    release()
+    await nextTick()
+    assertExecution(execution)
+    // A failed standby can still be retried by the normal player.
+    await waitForAnimationOperation(
+      Promise.all([sprite.movieReady, sprite.ready]),
+      execution.signal,
+      switchMovieWaitMs,
+    ).catch(() => {})
+    assertExecution(execution)
+    sprite.activateLoadedSwf()
+    await nextTick()
+    assertExecution(execution)
+  }
+
+  // Look through the whole cast first. An AfterTransform effect (such as a
+  // heal) can already carry the species change before TRANSFORM is emitted.
+  async function withTransformations(messages: BattleMessage[], perform: () => Promise<void>) {
+    const forms = planPetTransformations(messages)
+    if (!forms.size) return perform()
+    const execution = runningExecution
+    assertExecution(execution)
+    const pending: Array<{ id: petId; sprite: Sprite; release: () => void }> = []
+    const releaseAll = () => {
+      for (const { id, sprite, release } of pending.splice(0)) {
+        // A skip should reveal the result immediately. Keep the moving sprite
+        // behind the result until its replacement is ready, without blocking it.
+        const finishing =
+          execution.signal.aborted && store.isBattleEnd && store.getPetById(id)?.speciesID === forms.get(id)
+        const next = finishing && sprite.nextMovieReady()
+        if (next) void withDeadline(next, transformMovieWaitMs).then(release, release)
+        else release()
+      }
+    }
+    execution.signal.addEventListener('abort', releaseAll, { once: true })
+    try {
+      for (const [id, to] of forms) {
+        const pet = store.getPetById(id)
+        const sprite = visibleSprite(id)
+        const species = gameDataStore.getSpecies(to)
+        if (!sprite || !pet || pet.isUnknown || !species || pet.speciesID === to) continue
+        const skin = selectedSkin(to, pet.skinId, pet.originalSpeciesID ?? pet.speciesID)
+        const asset = mergeAppearance(resolveSpeciesSpriteAsset(species), skin)
+        const portrait =
+          asset.battle?.renderer === 'image' ? asset.battle.source : (asset.battle?.fallback ?? asset.portrait)
+        if (portrait) void warmMedia(portrait, { kind: 'image', signal: execution.signal }).catch(() => {})
+        pending.push({ id, sprite, release: sprite.prepareTransformation(asset) })
+      }
+      await perform()
+      await nextTick()
+      assertExecution(execution)
+      await Promise.all(
+        pending.map(({ id, sprite, release }) => {
+          if (visibleSprite(id) !== sprite || store.getPetById(id)?.speciesID !== forms.get(id)) return
+          animationController?.stateMachine.markTransform(id)
+          return playTransformation(
+            sprite.$el,
+            getTargetSide(id),
+            effectiveMotion.value,
+            !!props.fastPlayback,
+            playTimedSkill,
+            () => revealForm(sprite, release, execution),
+          )
+        }),
+      )
+    } finally {
+      execution.signal.removeEventListener('abort', releaseAll)
+      releaseAll()
+    }
+  }
+
   const spriteWaits = new Set<() => void>()
   function cancelSpriteWaits() {
     climax.stop()
@@ -370,20 +478,6 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
     }
     spriteTransition.value = { side, caster: useSkill.data.user }
-
-    // Initialize the caster's next player while its current attack is still on screen.
-    for (const message of messages) {
-      if (message.type !== BattleMessageType.Transform || message.data.targetType !== 'pet') continue
-      const species = gameDataStore.getSpecies(message.data.toBase)
-      if (!species) continue
-      const pet = store.getPetById(message.data.target)
-      const nextSkin = selectedSkin(species.id, pet?.skinId, pet?.originalSpeciesID ?? pet?.speciesID)
-      const asset = mergeAppearance(resolveSpeciesSpriteAsset(species), nextSkin)
-      const portrait =
-        asset.battle?.renderer === 'image' ? asset.battle.source : (asset.battle?.fallback ?? asset.portrait)
-      if (portrait) void warmMedia(portrait, { kind: 'image', signal: execution.signal }).catch(() => {})
-      if (message.data.target === useSkill.data.user) spriteTransition.value.nextPresentation = asset
-    }
 
     if (!currentPlayer.value?.activePets) await applyAnimationDelta(useSkill, execution)
 
@@ -426,7 +520,15 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     ])
     const state = stateMap.get(category) || ActionState.ATK_PHY
 
-    const useImageEffect = !source || !source.canPlaySkill(state, baseSkillId)
+    // The movie owns its hit frame. Fast playback uses a shorter, timed cue
+    // for the whole skill rather than cutting off a movie already in progress.
+    const fast = !!props.fastPlayback
+    const target = petSprites.value[side === 'left' ? 'right' : 'left']
+    const action =
+      source && target && effectiveMotion.value !== 'reduced'
+        ? directSkill?.({ skill: baseSkillId, side, actor: source.$el, target: target.$el, missed: missedEntirely })
+        : undefined
+    const useImageEffect = !!action || fast || !source || !source.canPlaySkill(state, baseSkillId)
 
     // 开始动画追踪（仅在非回放模式下）
     let animationId: string | null = null
@@ -444,7 +546,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
             3000,
           )
       } catch (error) {
-        console.warn('Failed to start animation tracking:', error)
+        if (!execution.signal.aborted) console.warn('Failed to start animation tracking:', error)
       }
     }
 
@@ -463,10 +565,18 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
       }
       assertExecution(execution)
       // Register before playback. Missing hit markers fall back to completion, never an early timer.
-      if (spriteTransition.value) spriteTransition.value.playingSkill = { id: baseSkillId, movie: !useImageEffect }
-      const animationWait = useImageEffect
-        ? playImageSkill(side, category)
-        : waitForSkillAnimation(emitter, side, state, currentPlayer.value?.activePets ? useSkill.data.user : undefined)
+      if (!action && spriteTransition.value)
+        spriteTransition.value.playingSkill = { id: baseSkillId, movie: !useImageEffect }
+      const animationWait = action
+        ? playTimedSkill(fast, action)
+        : useImageEffect
+          ? playImageSkill(side, category, fast)
+          : waitForSkillAnimation(
+              emitter,
+              side,
+              state,
+              currentPlayer.value?.activePets ? useSkill.data.user : undefined,
+            )
       void animationWait.complete.then(() => spriteWaits.delete(animationWait.cancel))
       spriteWaits.add(animationWait.cancel)
       execution?.signal.addEventListener('abort', animationWait.cancel, { once: true })
@@ -519,23 +629,11 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
           await handleCombatEventMessage(msg as CombatEventMessageWithTarget, reactions, cue)
         } else {
           await applyAnimationDelta(msg, execution)
-          // Check if the delta contains a transform for the active pet
-          if (animationController && msg.data) {
-            const activePetId = side === 'left' ? currentPlayer.value?.activePet : opponentPlayer.value?.activePet
-            if (activePetId) {
-              animationController.checkDeltaForTransform(msg.data as Delta, activePetId)
-            }
-          }
         }
       }
 
       await Promise.all([animateCompletePromise, waitForRecoil()])
       assertExecution(execution)
-      const nextMovie = source?.nextMovieReady()
-      if (nextMovie) {
-        await waitForAnimationOperation(nextMovie, execution.signal, switchMovieWaitMs).catch(() => {})
-        assertExecution(execution)
-      }
     } finally {
       if (runningExecution === execution && source) source.$el.style.zIndex = ''
 
@@ -702,6 +800,7 @@ export function useBattleStage(props: { readonly replayMode: boolean; readonly s
     rightPetRef,
     handleCombatEventMessage,
     switchPetAnimate,
+    withTransformations,
     useSkillAnimate,
     getTargetSide,
     assertExecution,
