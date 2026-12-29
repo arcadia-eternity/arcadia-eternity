@@ -11,7 +11,7 @@ import { verifyPhantom } from './verify-expedition-phantom.ts'
 import { verifyTrialRoutes } from './verify-expedition-trials.ts'
 import { verifyInvitations } from './verify-expedition-invitations.ts'
 import { verifyGuardianJourney } from './verify-expedition-guardian-journey.ts'
-import { verifyBarrier, verifyGuardians } from './verify-expedition-guardians.ts'
+import { verifyBarrier, verifyCounterplay, verifyGuardians } from './verify-expedition-guardians.ts'
 import assert from 'node:assert/strict'
 import { parseArgs } from 'node:util'
 import { mkdtemp, writeFile, rm, readFile } from 'node:fs/promises'
@@ -961,6 +961,9 @@ async function main(root: string) {
       await verifyPhantom(host, content)
       if (values['phantom-only']) return
       await verifyGuardians(host, content)
+      const joseph = fixtures.find(c => c.run.story === 'joseph' && c.run.wins === 59)
+      assert(joseph)
+      await verifyCounterplay(host, content, joseph)
       await verifyJourney()
       await verifyGrowth(host, content)
       if (values['targeted-only']) return

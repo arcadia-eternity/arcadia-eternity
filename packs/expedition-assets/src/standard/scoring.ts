@@ -23,6 +23,13 @@ interface ScoredMove {
   multihit: number | readonly number[]
 }
 
+// SPT rolls against this urgency. Trial and finale bosses weigh it against
+// their attacks without rolling again when the same decision window is read.
+export function counterUrgency(levels: number, foeHpRatio: number, foeRage: number, followingUp = false) {
+  if (levels < 2 || foeHpRatio <= 0.25) return 0
+  return Math.min(4, levels - 1 + Number(foeRage >= 80) - Number(followingUp))
+}
+
 // Opponent stats are private. Estimate neutral defense from level and visible stages.
 export function scoreMove(
   user: Combatant,

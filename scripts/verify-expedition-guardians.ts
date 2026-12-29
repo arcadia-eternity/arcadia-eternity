@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
-import { Category, BattleMessageType, IgnoreStageStrategy, individualValueSpread } from '@arcadia-eternity/const'
+import {
+  Category,
+  BattleMessageType,
+  EffectTrigger,
+  IgnoreStageStrategy,
+  StatTypeWithoutHp,
+  individualValueSpread,
+} from '@arcadia-eternity/const'
+import { addStatStage, EffectContext } from '@arcadia-eternity/battle/engine'
 import { LocalBattleSystem, createHostBattle } from '@arcadia-eternity/battle/host'
 import type { SandboxContent } from '@arcadia-eternity/battle/sandbox/effects'
 import {
@@ -13,6 +21,7 @@ import {
   standardCampaign,
   starterOptions,
   type ExpeditionContent,
+  type Journey,
 } from '../packages/expedition/src'
 import { guardian, guardianTraits, guardianBoss, guardianWarning } from '../packages/expedition/src/standard/guardians'
 import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
@@ -317,19 +326,23 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
 async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
   const hooks = 'expedition-phantom:mark_yinggou'
   const pursuit = 'expedition-phantom:mark_anyingzhuizong'
-  const attack = 'stat_stage_atk_up'
-  for (const [name, count, layers, expected] of [
-    ['anyingbianta', 0, 0, 0],
-    ['anyingzhuizong', 5, 0, 5],
-    ['shenanqixing', 6, 5, 0],
-    ['jingxianghongmo', 6, 6, 2],
-    ['anyingzhimao', 6, 5, 5],
-    ['shenying', 0, 0, 0],
+  for (const [name, count, layers, expected, boost, playerRage = 20] of [
+    ['anyingbianta', 0, 0, 0, 0],
+    ['anyingzhuizong', 5, 0, 5, 1],
+    // Same two stages and four hooks. Only the challenger's rage changes.
+    ['anyingzhuizong', 4, 0, 4, 2, 20],
+    ['jingxianghongmo', 4, 0, 0, 2, 80],
+    ['shenanqixing', 6, 5, 0, 0],
+    ['shenanqixing', 7, 0, 0, 4],
+    ['jingxianghongmo', 6, 6, 2, 4],
+    ['anyingzhimao', 6, 5, 5, 4],
+    ['shenying', 0, 0, 0, 0],
   ] as const) {
     const { input, foe, run } = scenario(content, 'shadow', true)
     const trial = guardianBoss(foe.species)!
     const side = input.players[0]
     assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
+    assert('id' in side && typeof side.id === 'string')
     side.team[0].maxHp = 5000
     const opening = input.options!.opening!
     const finisher = name === 'anyingzhimao' || name === 'shenying'
@@ -339,15 +352,14 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
       options: {
         ...input.options,
         opening: {
-          players: { ...opening.players, [opponent]: { rage: finisher ? 100 : name === 'anyingbianta' ? 5 : 45 } },
+          players: {
+            ...opening.players,
+            [side.id]: { ...opening.players![side.id], rage: playerRage },
+            [opponent]: { rage: finisher ? 100 : name === 'anyingbianta' ? 5 : 45 },
+          },
           pets: {
             ...opening.pets,
-            [run.lead]: {
-              marks: [
-                ...(layers ? [{ baseId: pursuit, stack: layers }] : []),
-                ...(name === 'jingxianghongmo' ? [{ baseId: attack, stack: 1 }] : []),
-              ],
-            },
+            [run.lead]: { marks: layers ? [{ baseId: pursuit, stack: layers }] : [] },
             [foe.id]: {
               ...opening.pets![foe.id],
               hp: { ratio: name === 'anyingzhimao' ? 0.4 : 1 },
@@ -358,7 +370,16 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
       },
     }
     host.beginSession()
-    const start = () => new LocalBattleSystem(createHostBattle(host.content, battleInput), host.content)
+    const start = () => {
+      const battle = createHostBattle(host.content, battleInput)
+      battle.registerListener(e => {
+        if (!boost || e.type !== BattleMessageType.BattleStart) return
+        const pet = battle.playerA.activePet
+        const ctx = new EffectContext(battle, EffectTrigger.OnBattleStart, pet.skills[0])
+        addStatStage(ctx, pet, StatTypeWithoutHp.atk, boost)
+      })
+      return new LocalBattleSystem(battle, host.content)
+    }
     let system = start()
     try {
       const view = async () => {
@@ -406,12 +427,101 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         assert.equal(after.skill, 'expedition-phantom:skill_shenanqixing')
       }
       if (name === 'jingxianghongmo') {
-        assert.equal(after.pet.marks.find(m => m.baseId === hooks)?.stack, 2)
+        assert.equal(after.pet.marks.find(m => m.baseId === hooks)?.stack ?? 0, count - 4)
+        assert((after.pet.marks.find(m => m.baseId === 'stat_stage_spa_up')?.stack ?? 0) >= boost)
         assert.notEqual(after.skill, before.skill)
       }
       if (name === 'shenanqixing') {
         assert.deepEqual(hits, [count])
         assert(!after.pet.marks.some(m => m.baseId === hooks))
+      }
+    } finally {
+      await system.cleanup()
+      host.endSession()
+    }
+  }
+}
+
+// A durable challenger keeps the decision open through the setup and the payoff.
+export async function verifyCounterplay(host: SandboxContent, content: ExpeditionContent, finale: Journey) {
+  const challenger = createMember(content, 'counterplay', {
+    species: 'pet_xiuluosi',
+    name: '休罗斯',
+    level: 100,
+    nature: 'Hardy',
+    ivs: individualValueSpread(24),
+    skills: ['skill_qili'],
+  })
+  for (const [region, boost, drop, dive] of [
+    ['joseph', 0, 0, false],
+    ['sand', 1, -1, false],
+    ['sand', 1, -3, false],
+    ['fly', 1, -1, false],
+    ['fly', 3, -3, false],
+    ['fly', 3, -3, true],
+  ] as const) {
+    const journey = region === 'joseph' ? finale : scenario(content, region, true).campaign
+    const run = { ...journey.run, team: [challenger], lead: challenger.id }
+    assert(run.phase.kind === 'battle')
+    const foe = run.phase.encounter.enemies[0]
+    const input = journeyBattleInput(content, { ...journey, run })
+    const [side] = input.players
+    assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
+    assert('id' in side && typeof side.id === 'string')
+    side.team[0].maxHp = 4000
+    const opening = input.options!.opening!
+    const enemy = opening.pets![foe.id]
+    enemy.hp = { ratio: region === 'joseph' ? 0.5 : 0.8 }
+    if (dive) enemy.marks!.push({ baseId: north + 'tengfei' }, { baseId: north + 'shengkong', stack: 3 })
+    opening.players![side.id].rage = 30
+    opening.players![Object.keys(input.controllers!)[0]].rage = 55
+    host.beginSession()
+    const battle = createHostBattle(host.content, input)
+    const casts: string[] = []
+    battle.registerListener(e => {
+      if (e.type === BattleMessageType.BattleStart) {
+        const lead = battle.playerA.activePet
+        const ctx = new EffectContext(battle, EffectTrigger.OnBattleStart, lead.skills[0])
+        if (boost) addStatStage(ctx, lead, StatTypeWithoutHp.spa, boost)
+        if (drop) addStatStage(ctx, battle.playerB.activePet, StatTypeWithoutHp.atk, drop)
+      }
+      if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id)
+        casts.push(e.data.baseSkill.split('_').at(-1)!)
+    })
+    const system = new LocalBattleSystem(battle, host.content)
+    try {
+      await system.ready()
+      const play = async () => {
+        const pending = await system.waitForPendingDecision()
+        const action = pending.selections[0].find(a => a.type === 'use-skill')
+        assert(action)
+        await system.submitAction(action)
+        await system.waitForPendingDecision()
+      }
+      await play()
+      const mark = (id: string) => battle.playerB.activePet.marks.find(m => m.isActive && m.baseId === id)
+      if (region === 'joseph') {
+        for (let i = 1; i < 8; i++) await play()
+        const first = casts.indexOf('qingtianxiuluo')
+        assert(first >= 3 && casts.slice(0, first).includes('baolihuangquan'), casts.join(' '))
+        assert(!casts.slice(first + 1, first + 3).includes('qingtianxiuluo'))
+      } else if (drop === -1) {
+        assert.equal(casts[0], region === 'sand' ? 'lingzhaofazhou' : 'kongzhizhuzai')
+        assert(mark('stat_stage_atk_down'))
+      } else if (region === 'sand') {
+        assert.equal(casts[0], 'shabaotunshi')
+        assert(!mark('stat_stage_atk_down'))
+        assert.equal(mark(north + 'shabaotunshi')?.stack, 3)
+        await play()
+        assert.equal(casts[1], 'baolishaquan')
+        assert(!mark(north + 'shabaotunshi'))
+      } else if (dive) {
+        assert.equal(casts[0], 'fuchongcaita')
+        assert(!mark(north + 'shengkong'))
+      } else {
+        assert.equal(casts[0], 'caihongxili')
+        assert(!mark('stat_stage_atk_down'))
+        assert(!battle.playerA.activePet.marks.some(m => m.isActive && m.baseId === 'stat_stage_spa_up'))
       }
     } finally {
       await system.cleanup()

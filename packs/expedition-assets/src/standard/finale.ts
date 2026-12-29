@@ -19,7 +19,7 @@ import {
   type SkillMessage,
   type effectId,
 } from '@arcadia-eternity/const'
-import { scoreMove } from './scoring'
+import { counterUrgency, scoreMove } from './scoring'
 
 export const liberation = 'expedition/liberation'
 export const awakening = 'expedition/awakening'
@@ -177,9 +177,14 @@ function scorer(
           weight +=
             noDefense || recent.includes(id) ? -70 : !lethal && foeRage >= 45 && rage <= 80 && pct(foe) > 0.6 ? 76 : -18
           break
-        case 'qingtianxiuluo':
-          weight += foeBoosts >= 2 ? 135 : foeBoosts ? 52 : -12
+        case 'qingtianxiuluo': {
+          // Preserve a soul capture or a protected counterattack. The priority
+          // hit can still finish a target even when there is nothing to dispel.
+          const urgency = counterUrgency(foeBoosts, pct(foe), foeRage, covered)
+          if (shapo || recent.includes(id) || !urgency) weight -= lethal ? 12 : 100
+          else weight += 44 * urgency - 30
           break
+        }
         case 'buhuolinghun':
           weight += hasReserve ? (lethal ? (rage >= 90 ? 170 : 115) : pct(foe) < 0.46 ? 12 : -14) : -12
           break
@@ -202,7 +207,8 @@ function scorer(
           weight += lethal ? 12 : rage > 60 ? -32 : 4
           break
         case 'baolihuangquan':
-          weight += foeBoosts * 16 - 10
+          // Each enemy stage adds 20 points of crit chance. Shapo already guarantees it.
+          weight += (shapo ? 0 : Math.min(5, foeBoosts) * 26) - 10
           break
         case 'shengmingtongdao':
           weight += missing >= 55 && !recent.includes(id) && foe.currentHp > 245 && previous !== id ? 48 : 0

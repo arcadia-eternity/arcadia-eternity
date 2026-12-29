@@ -8,6 +8,7 @@ import {
   matchupMultiplier,
   RAGE_PER_TURN,
 } from '@arcadia-eternity/const'
+import { counterUrgency } from '@arcadia-eternity/expedition-assets/battle/standard/scoring'
 import type { EncounterRules } from '../run/encounters'
 import { climaxLevel, meetsMoveLevel, type Member } from '../run/member'
 import { chapterFor } from '../world/registry'
@@ -112,9 +113,8 @@ function priorities(ctx: DecisionContext, recent: readonly string[], moves: read
   // Let a small boost stand. An imminent climax makes larger boosts more
   // urgent, while abandoning an earned follow-up costs an opportunity.
   const respond = (id: string, levels: number, followingUp = false) => {
-    if (levels < 2 || recent.slice(-2).includes(id) || foe.currentHp <= foe.maxHp / 4) return false
-    if (!moves.some(m => m.skill.baseId === id)) return false
-    const urgency = levels - 1 + Number(highRage) - Number(followingUp)
+    if (recent.slice(-2).includes(id) || !moves.some(m => m.skill.baseId === id)) return false
+    const urgency = counterUrgency(levels, foe.currentHp / foe.maxHp, ctx.opponent.rage, followingUp)
     return urgency >= 3 || (urgency > 0 && ctx.randomInt(1, 3) <= urgency)
   }
 

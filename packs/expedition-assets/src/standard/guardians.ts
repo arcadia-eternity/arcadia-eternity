@@ -20,7 +20,7 @@ import {
   type BattlePolicy,
 } from '@arcadia-eternity/battle/engine'
 import { Category, ELEMENT_CHART, IgnoreStageStrategy, elementMultiplier, type effectId } from '@arcadia-eternity/const'
-import { nextFinisher, scoreMove } from './scoring'
+import { counterUrgency, nextFinisher, scoreMove } from './scoring'
 
 export const guardian = 'expedition/guardian'
 export const guardianEffectId = 'expedition/guardian-plan' as effectId
@@ -61,6 +61,7 @@ interface Perception {
   self: Pet
   target: Pet
   rage: number
+  counter: (name: string, levels: number, followingUp?: boolean) => number
 }
 interface Tactic {
   emblem?: string
@@ -284,26 +285,27 @@ const tactics: Record<string, Tactic> = {
       'shapubaimuzang',
       'shenzhao',
       'lingzhaofazhou',
+      'shabaotunshi',
     ],
-    weights: ({ late, previous, self, target, rage }) => {
+    weights: ({ late, previous, self, target, rage, counter }) => {
       const stages = stageCount(target, 'up')
-      const burst = count(self, north + 'mark_songzang')
+      const charged = count(self, north + 'mark_shabaotunshi')
+      const burst = count(self, north + 'mark_songzang') || charged
+      const cursed = count(target, north + 'mark_fazhou')
+      const swallow = counter('shabaotunshi', stageCount(self, 'down'), !!cursed)
       const train = !burst && !stages && !stageCount(target, 'down') && previous !== 'zhaolingzhaohuan'
       return {
+        // Convert real penalties into the next punch. Spend a charged hit or
+        // a ready climax first, especially during the burial damage window.
+        shabaotunshi:
+          swallow && !burst && rage < 100 ? 48 * swallow + (count(self, 'stat_stage_atk_down') ? 58 : 0) : -Infinity,
         lingzhaofazhou:
-          !burst &&
-          !stageCount(target, 'down') &&
-          !count(target, north + 'mark_fazhou') &&
-          rage < 85 &&
-          previous !== 'lingzhaofazhou'
-            ? 92
-            : -45,
+          !burst && !stageCount(target, 'down') && !cursed && rage < 85 && previous !== 'lingzhaofazhou' ? 92 : -45,
         zhaolingzhaohuan: train && rage < 100 && count(self, 'stat_stage_atk_up') < (late ? 2 : 1) ? 85 : -140,
         baolishaquan: 12 + Math.min(5, stages) * 12 + (burst ? 60 : rage === 100 ? -40 : 0),
         // The curse resolves at TurnStart, after this selection has already been made.
-        shabaoquan:
-          (stageCount(target, 'down') || count(target, north + 'mark_fazhou')) && rage < 85 && !burst ? 95 : 0,
-        shapubaimuzang: burst ? -55 : 12,
+        shabaoquan: (stageCount(target, 'down') || cursed) && rage < 85 && !burst ? 95 : 0,
+        shapubaimuzang: charged ? 55 : burst ? -55 : 12,
       }
     },
   },
@@ -344,16 +346,33 @@ const tactics: Record<string, Tactic> = {
   [north + 'pet_yilingshou']: {
     warning: '升空层数越高，俯冲踩踏越强',
     battleTitle: '俯冲踩踏 · 每层升空威力 +20 · 俯冲后落地',
-    moves: ['kongzhizhuzai', 'fuchongcaita', 'jianjiao', 'qicaishenghongbo', 'shenyi', 'wucailingbo', 'dujiaochuanci'],
-    weights: ({ late, self, target, rage }) => {
+    moves: [
+      'kongzhizhuzai',
+      'fuchongcaita',
+      'jianjiao',
+      'qicaishenghongbo',
+      'shenyi',
+      'wucailingbo',
+      'dujiaochuanci',
+      'caihongxili',
+    ],
+    weights: ({ late, self, target, rage, counter }) => {
       const layers = count(self, altitude)
       const flying = count(self, flight)
+      const dive = layers >= 2 && (late || target.currentHp * 2 <= target.stat.maxHp || layers >= 3)
+      // Piercing already answers defense. A wash earns its turn when it
+      // removes pressure on both sides, without abandoning a prepared dive.
+      const offense = stageCount(target, 'up') - count(target, 'stat_stage_def_up') - count(target, 'stat_stage_spd_up')
+      const drops = stageCount(self, 'down')
+      const wash = counter('caihongxili', Math.max(offense, drops), !!layers)
+      const relief = Math.min(2, drops) * 18 + (offense && drops ? 30 : 0)
       // A dive removes both marks. Retain evasion until the dive pays off.
       return {
         kongzhizhuzai: flying ? -55 : rage === 100 ? 0 : 60,
         wucailingbo: layers && rage < 85 ? 50 : 0,
         dujiaochuanci: count(target, 'stat_stage_def_up') ? 52 : flying && !layers ? 22 : 0,
-        fuchongcaita: layers >= 2 && (late || target.currentHp * 2 <= target.stat.maxHp || layers >= 3) ? 110 : -55,
+        fuchongcaita: dive ? 110 : -55,
+        caihongxili: wash && !dive && rage < 100 ? 36 * wash + relief - 20 : -Infinity,
         qicaishenghongbo: count(target, 'mark_chenmo') ? -45 : 8,
       }
     },
@@ -426,15 +445,20 @@ const tactics: Record<string, Tactic> = {
       'heianhunpo',
       'anyingcichang',
     ],
-    weights: ({ self, target, rage, previous, late }) => {
+    weights: ({ self, target, rage, previous, late, counter }) => {
       const n = hooks(self)
       const reserve = target.owner!.team.some(p => p !== target && p.isAlive)
       const trapped = count(target, pursuit)
       const fallen = [...self.owner!.team, ...target.owner!.team].filter(p => !p.isAlive).length
       const spear = self.currentHp * 2 <= self.stat.maxHp && n > 0
-      const mirror = n >= 4 && boosted(target) && previous !== 'jingxianghongmo'
       // A switch can clear the trap immediately. Finish the combo instead of trapping every replacement.
       const follow = previous === 'anyingzhuizong'
+      // Mirror costs four hooks. Keep a full seven-hit volley if spending
+      // those hooks would cut it short, and always follow through on pursuit.
+      const mirror =
+        n >= 4 && (n < 7 || n >= 11) && !follow && rage < 100
+          ? counter('jingxianghongmo', stageCount(target, 'up'), !!trapped)
+          : 0
       const trace = n >= 4 && n <= 6 && reserve && !trapped && !follow
       const burst = n >= 7 || (n >= 5 && !!trapped) || (n >= 4 && (follow || !reserve))
       const harvest = late && fallen >= 2 && n < 4
@@ -442,7 +466,7 @@ const tactics: Record<string, Tactic> = {
       return {
         anyingzhimao: spear ? 600 : 0,
         shenying: spear ? 0 : 600,
-        jingxianghongmo: mirror && rage < 100 ? 580 : -Infinity,
+        jingxianghongmo: mirror ? 108 + 41 * mirror : -Infinity,
         anyingzhuizong: trace ? 160 : -Infinity,
         shenanqixing: burst ? 140 : -Infinity,
         anyingcichang: late && n >= 7 && rage < 100 && self.actualStat.spe < target.actualStat.spe ? 190 : -Infinity,
@@ -499,16 +523,17 @@ const tactics: Record<string, Tactic> = {
 // encounter's authored moves, never the display order of a PetMessage.
 interface Plan {
   late: boolean
+  prior: number
   previous: number
   selected: number
   lastFinisher: number
 }
-const start: Plan = { late: false, previous: 0, selected: 0, lastFinisher: 0 }
+const start: Plan = { late: false, prior: 0, previous: 0, selected: 0, lastFinisher: 0 }
 
 // Reserve one empty slot plus the complete 17-move learnset.
 const radix = 18
 function encode(p: Plan) {
-  const moves = p.previous + radix * p.selected
+  const moves = p.previous + radix * (p.selected + radix * p.prior)
   const stack = 1 + Number(p.late) + 2 * (p.lastFinisher + radix * moves)
   if (!Number.isSafeInteger(stack)) throw Error('Guardian plan overflow')
   return stack
@@ -521,6 +546,7 @@ function decode(stack: number): Plan {
     lastFinisher: Math.floor(fields / 2) % radix,
     previous: moves % radix,
     selected: Math.floor(moves / radix) % radix,
+    prior: Math.floor(moves / radix / radix) % radix,
   }
 }
 
@@ -637,7 +663,8 @@ export const guardianEffect = defineNativeEffect({
       const options = ctx.parent
       if (options.player !== self.owner || !self.isActive()) return
       if (!plan.late && self.currentHp * 2 <= self.stat.maxHp) plan = { ...plan, late: true }
-      const target = ctx.battle.getOpponent(self.owner).activePet
+      const opponent = ctx.battle.getOpponent(self.owner)
+      const target = opponent.activePet
       const rage = self.owner.currentRage
       const available = options.options
         .filter(o => !options.disabledOptions.includes(o))
@@ -654,6 +681,10 @@ export const guardianEffect = defineNativeEffect({
           self,
           target,
           rage,
+          counter: (name, levels, followingUp) =>
+            names[plan.previous - 1] === name || names[plan.prior - 1] === name
+              ? 0
+              : counterUrgency(levels, target.currentHp / target.stat.maxHp, opponent.currentRage, followingUp),
         }) ?? {}
       const user = { level: self.level, element: self.element, stats: self.actualStat }
       const chart = ctx.battle.elementMultipliers ?? ELEMENT_CHART
@@ -743,6 +774,7 @@ export const guardianEffect = defineNativeEffect({
       if (slot >= 0) {
         source.stack = encode({
           ...plan,
+          prior: plan.previous,
           previous: slot + 1,
           lastFinisher: parent.skill.category === Category.Climax ? slot + 1 : plan.lastFinisher,
         })
