@@ -1,9 +1,13 @@
+import { Blob as NodeBlob } from 'node:buffer'
+import { gzipSync } from 'node:zlib'
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 import { checkpointFor, newProfile, type ExpeditionContent } from '@arcadia-eternity/expedition'
 import { toyGuest } from '@arcadia-eternity/expedition/browser'
 import { testDevice } from '../../../../../expedition/test/localStore'
 import CloudArchive from '../CloudArchive.vue'
+import type { CloudSlot } from '../cloud'
+import * as adapters from '../cloudAdapters'
 import { parseSaveFile } from '../saveFile'
 
 vi.mock('@/stores/auth', () => ({ useAuthStore: () => ({ isAccount: true }) }))
@@ -14,6 +18,7 @@ const local = checkpointFor(content, owner, 3, { profile: newProfile('test'), ru
 
 enableAutoUnmount(afterEach)
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })
@@ -40,6 +45,29 @@ async function openArchive(writeText?: (text: string) => Promise<void>, save = l
       .trigger('click')
   return { view, click, store }
 }
+
+it('allows a damaged cloud checkpoint to be replaced only after explicit upload confirmation', async () => {
+  vi.stubGlobal('Blob', NodeBlob)
+  const current = checkpointFor(content, { platform: 'lamp', account: 'local' }, 3, local.campaign)
+  const account = { platform: 'lamp', account: 'cloud' } as const
+  const damaged = { ...current, owner: account, sequence: 0, campaign: { ...current.campaign, profile: null } }
+  const payload = 'lamp1.' + gzipSync(JSON.stringify(damaged)).toString('base64')
+  const record = { revision: 4, updatedAt: 1, payload }
+  const write = vi.fn<CloudSlot['write']>().mockResolvedValue(undefined)
+  vi.spyOn(adapters, 'lampCloud').mockReturnValueOnce({ owner: account, check() {}, read: async () => record, write })
+
+  const { view, click, store } = await openArchive(undefined, current)
+  await vi.waitFor(() => expect(view.text()).not.toContain('同步中…'))
+  expect(view.text()).toContain('无法读取云端存档')
+  expect(view.findAll('button').find(button => button.text() === '恢复到本机')?.element.disabled).toBe(true)
+  await click('存入云端')
+  expect(view.text()).toContain('将覆盖云端')
+  expect(write).not.toHaveBeenCalled()
+  await click('确认上传')
+  await vi.waitFor(() => expect(view.text()).toContain('已存入云端'))
+  expect(write).toHaveBeenCalledExactlyOnceWith(record, expect.stringMatching(/^lamp1\./), expect.any(Function), false)
+  expect(await store.read()).toEqual(current)
+})
 
 it.each(['saved', 'stale', 'quota', 'unavailable'])('pauses sync atomically with a Lamp import (%s)', async outcome => {
   const current = checkpointFor(content, { platform: 'lamp', account: 'test' }, 7, { ...local.campaign, attempts: 1 })

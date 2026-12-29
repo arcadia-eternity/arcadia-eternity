@@ -340,19 +340,40 @@ describe.each(['lamp', 'toy'] as const)('%s cloud sync', platform => {
     expect((await b.inspect()).decision).toBe('conflict')
   })
 
-  it('allows explicit replacement of an unreadable payload only against the inspected version', async () => {
+  it.each(['gzip', 'progress'])(
+    'allows explicit repair of damaged %s only against the inspected cloud version',
+    async damage => {
+      const { a, write, replace, record } = await setup()
+      const broken = structuredClone(a.local())
+      broken.campaign.profile.tickets.regular = -1
+      const payload = damage === 'gzip' ? platform + '1.AAAA' : encode({ ...broken, owner })
+      replace({ ...record(), payload })
+      const bad = await a.inspect()
+      expect(bad).toMatchObject({ decision: 'conflict', unreadable: true, remote: null, revision: 1 })
+      await expect(bad.download()).rejects.toThrow()
+      expect(write).toHaveBeenCalledTimes(1)
+      expect(await a.open().read()).toEqual(a.local())
+      replace({ ...record(), revision: 2 })
+      await expect(bad.upload()).rejects.toThrow('云端存档已变化')
+      await (await a.inspect()).upload()
+      expect((await a.inspect()).decision).toBe('idle')
+    },
+  )
+
+  it('does not offer repair for damaged progress with an incompatible or foreign header', async () => {
     const { a, write, replace, record } = await setup()
-    replace({ ...record(), payload: platform + '1.AAAA' })
-    const bad = await a.inspect()
-    expect(bad.decision).toBe('conflict')
-    expect(bad.unreadable).toBe(true)
-    expect(bad.remote).toBeNull()
-    await expect(bad.download()).rejects.toThrow()
+    const broken = { ...a.local(), owner, campaign: null }
+    for (const header of [
+      { owner: { ...owner, account: 'someone-else' } },
+      { owner: { ...owner, platform: platform === 'lamp' ? 'toy' : 'lamp' } },
+      { format: 'unknown' },
+      { version: 2 },
+      { revision: 'unknown-content' },
+    ]) {
+      replace({ ...record(), payload: encode({ ...broken, ...header }) })
+      await expect(a.inspect()).rejects.toThrow()
+    }
     expect(write).toHaveBeenCalledTimes(1)
-    replace({ ...record(), revision: 2 })
-    await expect(bad.upload()).rejects.toThrow('云端存档已变化')
-    await (await a.inspect()).upload()
-    expect((await a.inspect()).decision).toBe('idle')
   })
 
   it('rejects a valid but lossy baseline before inferring one-sided changes', async () => {

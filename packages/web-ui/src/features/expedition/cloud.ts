@@ -1,5 +1,6 @@
 import { sha256Hex } from '@arcadia-eternity/const'
 import {
+  assertCurrentCheckpointHeader,
   readCheckpoint,
   commitCheckpoint,
   journeyKey,
@@ -126,8 +127,7 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
   if (platform === 'toy' && account !== store.owner.account) throw Error('Wrong save owner')
   const { save: source, losses: localLosses } = readCheckpoint(content, store.owner, local)
   const record = await slot.read()
-  // Keep the version for an explicit CAS repair if the compressed stream
-  // cannot be decoded. Never present a damaged record as an empty slot.
+  // Keep the version for explicit CAS repair. A damaged record is never an empty slot.
   const owner = { platform, account }
   let unreadable = false
   let loaded: ReturnType<typeof readCheckpoint> | undefined
@@ -136,7 +136,15 @@ export async function inspectSlot(content: ExpeditionContent, store: SaveStore, 
       if (!record.payload.startsWith(platform + '1.')) throw error
       unreadable = true
     })
-    if (!unreadable) loaded = readCheckpoint(content, owner, raw)
+    if (!unreadable) {
+      try {
+        loaded = readCheckpoint(content, owner, raw)
+      } catch {
+        // A failed migration or foreign save must not offer an overwrite.
+        assertCurrentCheckpointHeader(content, owner, raw)
+        unreadable = true
+      }
+    }
   }
   const remote = loaded?.save ?? null
   const version = record && {

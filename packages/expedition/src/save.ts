@@ -352,7 +352,7 @@ export async function commitCheckpoint(
   backup?: 'download' | 'rollback' | 'merge',
   sync?: SyncUpdate,
 ) {
-  if (previous) checkIdentity(content, store.owner, checkpointHeader.parse(previous))
+  if (previous) assertCurrentCheckpointHeader(content, store.owner, previous)
   const expected = previous?.sequence ?? null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, parked ?? undefined)
   const saved = sync
@@ -365,6 +365,10 @@ export async function commitCheckpoint(
 const checkpointHeader = checkpoint
   .pick({ format: true, version: true, owner: true, revision: true, sequence: true })
   .strip()
+
+export function assertCurrentCheckpointHeader(content: ExpeditionContent, scope: Owner, input: unknown) {
+  checkIdentity(content, scope, checkpointHeader.parse(input))
+}
 
 export function incompatibleCheckpointSequence(content: ExpeditionContent, owner: Owner, input: unknown) {
   const header = checkpointHeader.safeParse(input)
