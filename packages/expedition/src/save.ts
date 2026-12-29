@@ -325,15 +325,22 @@ export function checkpointFor(
   })
 }
 
+// The binding and compressed cloud snapshot are one opaque, device-local record.
+// A download, merge or rollback can replace it in the checkpoint's CAS.
+export type SyncUpdate = { expected: string | null; next: string }
+
 // One conditional write covers the run, any pending decision and collection grants.
 // Each platform provides its own storage and account namespace.
 export interface SaveStore {
   readonly owner: Owner
   read(): Promise<unknown | null>
+  readSync?(): Promise<string | null>
+  compareAndSetSync?(sequence: number, expected: string | null, next: string): Promise<boolean>
   compareAndSet(
     previousSequence: number | null,
     next: Checkpoint,
     backup?: 'download' | 'rollback' | 'merge',
+    sync?: SyncUpdate,
   ): Promise<boolean>
 }
 export async function commitCheckpoint(
@@ -343,11 +350,15 @@ export async function commitCheckpoint(
   campaign: Campaign,
   parked: Checkpoint['parked'] | null = previous?.parked,
   backup?: 'download' | 'rollback' | 'merge',
+  sync?: SyncUpdate,
 ) {
   if (previous) checkIdentity(content, store.owner, checkpointHeader.parse(previous))
   const expected = previous?.sequence ?? null
   const next = checkpointFor(content, store.owner, (expected ?? -1) + 1, campaign, parked ?? undefined)
-  if (!(await store.compareAndSet(expected, next, backup))) throw Error('Stale expedition save')
+  const saved = sync
+    ? await store.compareAndSet(expected, next, backup, sync)
+    : await store.compareAndSet(expected, next, backup)
+  if (!saved) throw Error('Stale expedition save')
   return next
 }
 
