@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.6.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.5.0...data-pack-base-v7.6.0) (2026-12-29)
+
+
+### ✨ Features
+
+* **expedition:** score move synergies and script Ray’s event duels ([bc45418](https://github.com/arcadia-eternity/arcadia-eternity/commit/bc45418c6ceefb1aae42b95648cc2b658179b37b))
+
+
+### 🐛 Bug Fixes
+
+* **content:** require compatible hosts and SDK for base effects ([1099fe6](https://github.com/arcadia-eternity/arcadia-eternity/commit/1099fe6bd31ab528b59f1c5744c45df4b5057854))
+
 ## [7.5.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/data-pack-base-v7.4.4...data-pack-base-v7.5.0) (2026-12-28)
 
 
