@@ -1567,6 +1567,41 @@ it('lets survival intercept the opening thunder flash', async () => {
   expect(await observeRay(game, start, 1, true)).toMatchObject({ casts: [1], hp: 1 })
 })
 
+it.each([
+  ['ray', 'water', 'duel'],
+  ['ray', 'water', 'rush'],
+  ['kaiser', 'fire', 'duel'],
+  ['kaiser', 'fire', 'lead'],
+])('returns to the same road slot after losing %s via %s (%s)', async (id, region, choice) => {
+  const { c, game, choose, reload } = sample(id, region)
+  c.run.team[0].hp = 0.5
+  c.run.modifiers.rally = true
+  if (choice === 'lead') c.run.team.push(healthyReserve(game, c))
+  const start = choose(c, choice === 'lead' ? 'lead-' + c.run.team[1].id : choice)
+  const battle = createHostBattle(catalog, journeyBattleInput(game, start))
+  const system = new LocalBattleSystem(battle, catalog)
+  const observer = observeBattle(game, start.run, system)
+  try {
+    await system.ready()
+    const pending = await system.waitForPendingDecision()
+    if (id === 'ray') await system.submitAction(pending.selections[0].find(a => a.type === 'use-skill')!)
+    else await system.submitAction({ type: 'surrender', player: battle.playerA.id })
+    const lost = reload((await observer.settle(start)).campaign)
+    expect(lost.profile).toEqual(start.profile)
+    expect(lost.run.team).toEqual(start.run.team)
+    expect(lost.run.modifiers).toEqual(c.run.modifiers)
+    expect(lost.run.wins).toBe(c.run.wins)
+    expect(lost.run.phase.kind).toBe('road')
+    expect(lost.run.contract).toBeUndefined()
+    const road = roadWindow(game, lost)
+    expect(road.event).toBeUndefined()
+    expect(road.offers.length).toBeGreaterThan(0)
+  } finally {
+    observer.dispose()
+    await system.cleanup()
+  }
+})
+
 it('trades opening rage for one battle of speed against Ray', async () => {
   const { c, choose, win } = sample('ray', 'water')
   const rush = choose(c, 'rush')

@@ -223,8 +223,19 @@ const thunder: RoadEvent = {
   },
 }
 
+const sparring = { continueOnDefeat: true, defeatNotice: '切磋落败，队伍体力已恢复至战前状态' }
+const sparringDetail = '落败保留战前体力，继续远征'
+
 const ray: RoadEvent = {
-  battle: encounter => thunderBattle(encounter, 3),
+  battle: encounter => ({
+    ...thunderBattle(encounter, 3),
+    ...sparring,
+    // Protected losses preserve pending effects, but the head start belongs to this duel alone.
+    start: run => ({
+      observe() {},
+      settle: (_, current) => (run.contract?.choice === 'rush' ? fatigue.remove(tailwind.remove(current)) : current),
+    }),
+  }),
   id: 'ray',
   timing: 'legend',
   group: 'challenge',
@@ -232,14 +243,14 @@ const ray: RoadEvent = {
   recruits: [{ species: 'pet_leiyi', source: '落雷 · 雷伊切磋' }],
   offer({ chapter, camp, openSlots, current: { run } }) {
     if (chapter === 0 || camp || !openSlots.length) return
-    const duel = accept('duel', '等雷声落下再出手', rayDuel(openSlots[0]))
+    const duel = accept('duel', '等雷声落下再出手', { ...rayDuel(openSlots[0]), detail: sparringDetail })
     const options = [duel]
     if (!tailwind.get(run) && !fatigue.get(run) && openSlots[0] === run.wins)
       options.push({
         ...duel,
         key: 'rush',
         label: '趁闪电亮起抢跑',
-        detail: '本战首发速度 +1 级 · 初怒 −15',
+        detail: '本战首发速度 +1 级 · 初怒 −15 · ' + sparringDetail,
         apply: c => fatigue.grant(tailwind.grant(c)),
       })
     return {
@@ -252,7 +263,7 @@ const ray: RoadEvent = {
 
 const kaiser: RoadEvent = {
   id: 'kaiser',
-  battle: () => kaiserDuel,
+  battle: () => ({ ...kaiserDuel, ...sparring }),
   timing: 'legend',
   group: 'challenge',
   rare: true,
@@ -265,7 +276,7 @@ const kaiser: RoadEvent = {
       location: '蛮神战场',
       roster: ['pet_kaisa'],
       recruit: 'pet_kaisa',
-      detail: '自行安排首发',
+      detail: sparringDetail,
     })
     const options = [duel]
     const target = run.team.find(m => m.hp > 0 && m.id !== openingMember(run)?.id)
@@ -274,7 +285,6 @@ const kaiser: RoadEvent = {
         ...duel,
         key: 'lead-' + target.id,
         label: '让' + target.name + '首发',
-        detail: undefined,
         apply: c => ({ ...c, run: moveMember(c.run, target.id) }),
       })
     return {
