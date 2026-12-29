@@ -1,6 +1,10 @@
+import { bytesToHex } from '@noble/hashes/utils.js'
+import { parseDeploymentConfig } from '@/bootstrap/deploymentConfig'
+
 interface OfflineFile {
   path: string
   size: number
+  sha256?: string
 }
 export interface OfflineManifest {
   version: string
@@ -34,15 +38,34 @@ export async function saveOfflineResources(
   manifest: OfflineManifest,
   progress: (completed: number) => void,
 ): Promise<void> {
-  const name = `${prefix()}${manifest.version}`
-  const cache = await caches.open(name)
-  const alreadyReady = Boolean(await cache.match(readyUrl()))
-  const estimate = await navigator.storage?.estimate?.()
-  if (!alreadyReady && estimate?.quota !== undefined && manifest.bytes > estimate.quota - (estimate.usage ?? 0)) {
-    throw new Error('浏览器空间不足，无法保存离线资源。请释放空间后重试；仍可直接开始本地对战。')
+  const mount = prefix()
+  if (navigator.locks) {
+    return navigator.locks.request(mount, () => saveBuild(manifest, progress, mount, true))
+  }
+  // Without cross-tab exclusion we can share verified writes, but cannot
+  // safely delete a cache that another tab may be downloading or activating.
+  return saveBuild(manifest, progress, mount, false)
+}
+
+async function saveBuild(
+  manifest: OfflineManifest,
+  progress: (completed: number) => void,
+  mount: string,
+  exclusive: boolean,
+): Promise<void> {
+  const name = `${mount}${manifest.version}`
+  const alreadyReady = Boolean(await caches.match(readyUrl(), { cacheName: name }))
+  if (!alreadyReady) {
+    // A closed tab releases its lock, but may leave a partial build occupying quota.
+    if (exclusive) await caches.delete(name)
+    const estimate = await navigator.storage?.estimate?.()
+    if (estimate?.quota !== undefined && manifest.bytes > estimate.quota - (estimate.usage ?? 0)) {
+      throw new Error('浏览器空间不足，无法保存离线资源。请释放空间后重试；仍可直接开始本地对战。')
+    }
   }
   try {
     if (!alreadyReady) {
+      const cache = await caches.open(name)
       let completed = 0
       let next = 0
       let failure: unknown
@@ -58,9 +81,15 @@ export async function saveOfflineResources(
               const response = await fetch(url, { cache: 'no-cache', signal: AbortSignal.timeout(60_000) })
               if (!response.ok) throw new Error(`资源下载失败：${file.path} (${response.status})`)
               const data = await response.clone().arrayBuffer()
-              // Paired servers generate their own deployment settings.
-              if (file.path === 'arcadia-client.json') JSON.parse(new TextDecoder().decode(data))
-              else if (data.byteLength !== file.size) throw new Error('资源版本已更新，请刷新页面后重新保存。')
+              // A previous worker may have supplied its offline fallback for the same path.
+              if (file.path === 'arcadia-client.json') {
+                parseDeploymentConfig(JSON.parse(new TextDecoder().decode(data)), location.origin)
+              } else if (
+                data.byteLength !== file.size ||
+                bytesToHex(new Uint8Array(await crypto.subtle.digest('SHA-256', data))) !== file.sha256
+              ) {
+                throw new Error('资源版本已更新，请刷新页面后重新保存。')
+              }
               await cache.put(url.href, response)
               progress(++completed)
             } catch (error) {
@@ -95,13 +124,15 @@ export async function saveOfflineResources(
         changed()
       })
     }
-    // Remove only previous complete builds for this mount, after the new one is usable.
-    for (const old of await caches.keys()) if (old.startsWith(prefix()) && old !== name) await caches.delete(old)
   } catch (error) {
-    if (!alreadyReady) await caches.delete(name)
+    if (exclusive && !alreadyReady) await caches.delete(name)
     if (error instanceof DOMException && error.name === 'QuotaExceededError') {
       throw new Error('浏览器空间不足，离线资源未保存。仍可直接开始本地对战。')
     }
     throw error
+  }
+  // Cleanup failures must never roll back an already activated worker's cache.
+  if (exclusive) {
+    for (const old of await caches.keys()) if (old.startsWith(mount) && old !== name) await caches.delete(old)
   }
 }

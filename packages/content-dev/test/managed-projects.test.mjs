@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ContentWorkspace } from '../src/content-workspace.ts'
 import { ManagedProjects } from '../src/managed-projects.ts'
-import { inspectNpmProject, withShippedEnvironmentProject } from '@arcadia-eternity/pack-loader/node'
+import { selectServerBase, selectServerBaseInRange } from '../src/package-updates.ts'
+import {
+  catalogMaterialDigest,
+  inspectNpmProject,
+  withShippedEnvironmentProject,
+} from '@arcadia-eternity/pack-loader/node'
 
 const document = { schemaVersion: 1, id: 'main', name: 'Main', packages: {}, sources: [] }
 async function fixture(t, options = {}) {
@@ -431,6 +436,66 @@ test('a base-only update keeps the installed Git package when its repository is 
   const lock = JSON.parse(await readFile(join(workspace.root, 'environments/main/package-lock.json')))
   assert.equal(lock.packages['node_modules/sample'].resolved, resolved)
   assert.deepEqual((await workspace.getDraft('main')).document.packages, dependencies)
+})
+
+test('offline base ranges skip unusable releases without relaxing pins or changing startup', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'offline-base-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const name = '@arcadia-eternity/data-pack-base'
+  const shipped = join(root, 'shipped')
+  const store = join(root, 'environment-releases')
+  const host = '4.1.0'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected download'))
+  const warn = t.mock.method(console, 'warn', () => {})
+  const release = async (version, engine = '*', directory = join(store, version, 'package')) => {
+    const arcadia = {
+      content: 'data.json',
+      presentation: 'presentation.json',
+      effectArtifact: 'effects.json',
+      catalog: 'catalog.json',
+    }
+    const manifest = { name, version, engines: { arcadia: engine }, arcadia, arcadiaEternityPack: 'pack.json' }
+    const presentation = { version: 2, defaultLocale: 'zh-CN', bindings: [], resources: [], locales: {} }
+    await mkdir(directory, { recursive: true })
+    await writeFile(join(directory, 'package.json'), JSON.stringify(manifest))
+    await writeFile(join(directory, arcadia.presentation), JSON.stringify(presentation))
+    for (const file of [arcadia.content, arcadia.effectArtifact, arcadia.catalog, manifest.arcadiaEternityPack])
+      await writeFile(join(directory, file), '{}')
+    if (directory !== shipped)
+      await writeFile(join(store, version, '.arcadia-release-digest'), await catalogMaterialDigest(directory))
+    return directory
+  }
+  await release('1.0.0', '*', shipped)
+  await release('1.0.0', '^4')
+  const usable = await release('2.0.0')
+  const invalid = await release('2.1.0')
+  const damaged = await release('2.2.0')
+  await writeFile(join(damaged, 'data.json'), 'changed')
+  await release('2.3.0', '^5')
+  const checked = []
+  const validate = async directory => {
+    checked.push(directory)
+    if (directory === invalid) throw new Error('invalid content')
+  }
+  const select = range => selectServerBaseInRange(store, shipped, host, range, validate, true)
+  const { projects } = await fixture(t, {
+    bundledPackageRoot: shipped,
+    resolveBaseVersion: async range => (await select(range))?.directory,
+  })
+  const installed = await projects.prepareProject(
+    { ...document, packages: { [name]: '^2.0.0' } },
+    {},
+    async dir => JSON.parse(await readFile(join(dir, 'node_modules', name, 'package.json'))).version,
+  )
+  assert.equal(installed, '2.0.0')
+  assert.deepEqual(checked, [invalid, usable])
+  assert.equal(await select('^2.1.0'), undefined)
+  assert.equal(await select('2.3.0'), undefined)
+  await assert.rejects(selectServerBase(store, shipped, host, '2.3.0', validate, true), /No compatible/)
+  assert.equal((await select('^1.0.0')).directory, shipped)
+  assert.ok(warn.mock.calls.some(call => call.arguments[0] === 'OFFICIAL_BASE_VERSION_CONFLICT'))
+  assert.equal((await selectServerBase(store, shipped, host)).directory, shipped)
+  assert.equal(fetch.mock.callCount(), 0)
 })
 
 test('base updates are explicit, stay within each declaration and keep exact pins', async t => {

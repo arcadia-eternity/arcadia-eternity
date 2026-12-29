@@ -47,10 +47,13 @@ export async function reserveOutputs(paths: string[]): Promise<void> {
     throw new CliError('OUTPUT_EXISTS', `Output already exists: ${path}`)
   }
 }
-export async function writeJson(path: string, value: unknown): Promise<void> {
+export function writeJson(path: string, value: unknown): Promise<void> {
+  return writeOutput(path, JSON.stringify(value, null, 2) + '\n')
+}
+export async function writeOutput(path: string, value: string | Uint8Array): Promise<void> {
   const temporary = resolve(dirname(path), `.arcadia-${randomUUID()}.tmp`)
   try {
-    await writeFile(temporary, JSON.stringify(value, null, 2) + '\n', { flag: 'wx' })
+    await writeFile(temporary, value, { flag: 'wx' })
     await link(temporary, path)
   } finally {
     await unlink(temporary).catch(() => undefined)

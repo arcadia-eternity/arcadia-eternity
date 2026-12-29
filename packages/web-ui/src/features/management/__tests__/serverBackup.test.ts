@@ -33,6 +33,7 @@ function deferred<T = unknown>() {
 }
 async function open(
   input: {
+    endpoint?: string
     cap?: ManagementCapabilities
     operation?: ManagementOperation
     handler?: (method: ManagementMethod, path: string) => Promise<unknown>
@@ -59,7 +60,9 @@ async function open(
     return input.handler?.(method, path)
   })
   const client: ManagementClient = {
-    context: { transport: 'ipc', endpoint: 'local', label: '本机' },
+    context: input.endpoint
+      ? { transport: 'http', endpoint: input.endpoint, label: '远程' }
+      : { transport: 'ipc', endpoint: 'local', label: '本机' },
     request: request as ManagementClient['request'],
     setCsrfToken() {},
   }
@@ -77,6 +80,21 @@ async function open(
 }
 
 describe('whole-server backup management', () => {
+  it('blocks archive reads in isolated desktop windows and discards the browser address on disconnect', async () => {
+    vi.stubGlobal('arcadiaRemotePlay', {})
+    try {
+      const { state, operation, request } = await open({ endpoint: 'https://remote.test:8102' })
+      expect(state.canBackup.value).toBe(true)
+      expect(state.externalDownloadPage.value).toBe('https://remote.test:8102/management?target=server&tab=tasks')
+      expect(await state.readServerBackup(operation)).toBeUndefined()
+      expect(request.mock.calls.some(([, path]) => path.startsWith('/backups/'))).toBe(false)
+      state.setClient(undefined)
+      expect(state.externalDownloadPage.value).toBeUndefined()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each(['capability', 'server-permission', 'workspace-permission'])(
     'requires both scoped permissions and advertised capability: %s',
     async missing => {

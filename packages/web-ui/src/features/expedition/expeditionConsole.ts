@@ -174,7 +174,7 @@ export function useExpeditionConsole(expedition: ReturnType<typeof useExpedition
       current.actions.execute(action)
       return save(current.actions.checkpoint.state)
     },
-    reset: expedition.reload,
+    reset: expedition.resetConsole,
   })
   onMounted(() => {
     window.expeditionDev = api

@@ -3,7 +3,7 @@ vi.mock('@/bootstrap/deployment', () => ({
   canSelectBackend: () => true,
   checkBackendSelection: () => {},
 }))
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { reactive } from 'vue'
 
@@ -86,6 +86,120 @@ beforeEach(() => {
     vi.fn(async () => new Response('{}', { status: 200 })),
   )
   setActivePinia(createPinia())
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+function stalledHealth(signal: AbortSignal) {
+  return new Response(
+    new ReadableStream({
+      start(stream) {
+        stream.enqueue(new TextEncoder().encode('{'))
+        signal.addEventListener('abort', () => stream.error(signal.reason))
+      },
+    }),
+    { status: 503 },
+  )
+}
+
+it.each(['headers', 'body'])(
+  'limits health checks with stalled %s to the warmup budget and allows retry',
+  async phase => {
+    vi.useFakeTimers()
+    const request = vi.fn(async (_url: string, { signal }: { signal: AbortSignal }) => {
+      if (phase === 'headers')
+        return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+      return stalledHealth(signal)
+    })
+    vi.stubGlobal('fetch', request)
+    const store = useBattleClientStore()
+    store.initialize()
+    const failure = expect(store.connect()).rejects.toThrow('服务器唤醒超时')
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(request.mock.calls[0][1].signal.aborted).toBe(true)
+    await vi.advanceTimersByTimeAsync(6999)
+    expect(request).toHaveBeenCalledTimes(3)
+    expect(store.isConnecting).toBe(true)
+    expect(store.isServerWaking).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    await failure
+    expect(request.mock.calls[2][1].signal.aborted).toBe(true)
+    expect(mocks.auth.ensureSession).not.toHaveBeenCalled()
+    expect(store.isConnecting).toBe(false)
+    expect(store.isServerWaking).toBe(false)
+    request.mockResolvedValueOnce(new Response(null, { status: 200 }))
+    await store.connect()
+    expect(store.isConnected).toBe(true)
+    expect(store.connectionError).toBe('')
+  },
+)
+
+it('aborts an incomplete health body immediately when switching servers', async () => {
+  vi.useFakeTimers()
+  const request = vi.fn(async (_url: string, { signal }: { signal: AbortSignal }) => stalledHealth(signal))
+  vi.stubGlobal('fetch', request)
+  const store = useBattleClientStore()
+  store.initialize()
+  const first = store.connect()
+  await vi.advanceTimersByTimeAsync(1)
+  store.replaceServer('https://b.test')
+  expect(request.mock.calls[0][1].signal.aborted).toBe(true)
+  await expect(first).rejects.toThrow('连接已取消')
+  expect(store.connectionError).toBe('')
+  expect(store.serverWarmupState).toBe('idle')
+  expect(mocks.auth.ensureSession).not.toHaveBeenCalled()
+})
+
+it('retries a starting server and stops immediately for a complete draining response', async () => {
+  vi.useFakeTimers()
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ state: 'starting' }, { status: 503 }))
+    .mockResolvedValueOnce(Response.json({ state: 'draining' }, { status: 503 }))
+  vi.stubGlobal('fetch', request)
+  const store = useBattleClientStore()
+  store.initialize()
+  const failure = expect(store.connect()).rejects.toThrow('服务器正在重启中')
+  await vi.advanceTimersByTimeAsync(1000)
+  await failure
+  expect(request).toHaveBeenCalledTimes(2)
+  expect(store.isConnecting).toBe(false)
+  expect(store.isServerWaking).toBe(false)
+  expect(mocks.auth.ensureSession).not.toHaveBeenCalled()
+})
+
+it('clips the final retry delay when a complete 503 arrives near the deadline', async () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', async () => {
+    await new Promise(resolve => setTimeout(resolve, 500))
+    return Response.json({ state: 'starting' }, { status: 503 })
+  })
+  const store = useBattleClientStore()
+  store.initialize()
+  const failure = expect(store.connect()).rejects.toThrow('服务器唤醒超时')
+  await vi.advanceTimersByTimeAsync(9500)
+  expect(store.isServerWaking).toBe(true)
+  await vi.advanceTimersByTimeAsync(500)
+  expect(store.isConnecting).toBe(false)
+  await failure
+})
+
+it('cancels the old retry delay on a server switch without waiting for the next poll', async () => {
+  vi.useFakeTimers()
+  const request = vi.fn(async () => Response.json({ state: 'starting' }, { status: 503 }))
+  vi.stubGlobal('fetch', request)
+  const store = useBattleClientStore()
+  store.initialize()
+  const first = store.connect()
+  await vi.advanceTimersByTimeAsync(1)
+  store.replaceServer('https://b.test')
+  await expect(first).rejects.toThrow('连接已取消')
+  expect(request).toHaveBeenCalledTimes(1)
+  expect(store.isConnecting).toBe(false)
+  expect(store.serverWarmupState).toBe('idle')
 })
 
 it('scopes socket credentials and preserves room subscriptions when replacing a connection', async () => {

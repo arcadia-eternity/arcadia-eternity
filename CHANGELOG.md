@@ -1,5 +1,42 @@
 # Changelog
 
+## [7.15.4](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.3...arcadia-eternity-v7.15.4) (2026-12-29)
+
+
+### 🐛 Bug Fixes
+
+* **battle:** enforce decision deadlines, release phases and replay changing rosters ([baeb202](https://github.com/arcadia-eternity/arcadia-eternity/commit/baeb202e2d3a156298693cc7b96510affe8f8092))
+* **build:** retain verified upstream notices and flag distribution reviews ([9a18f2e](https://github.com/arcadia-eternity/arcadia-eternity/commit/9a18f2e366591ae3cf265c8c0010f75ee9bec6ee))
+* **ci:** cover workspace regressions and promote only current verified images ([e0378dd](https://github.com/arcadia-eternity/arcadia-eternity/commit/e0378dd318d53898b166bf232c8c38a6ed201f1e))
+* **content:** validate and share prepared materials and bound authoring jobs ([b39bd41](https://github.com/arcadia-eternity/arcadia-eternity/commit/b39bd41bbb158d92f61d3708cc2bc3dd5676ffc5))
+* **deps:** respect minimatch expansion APIs and declare expedition metadata ([661651d](https://github.com/arcadia-eternity/arcadia-eternity/commit/661651d32f2009a73f665aba71517b7236ffaf7d))
+* **desktop:** isolate management windows and release content leases and stale sessions ([e1a60c5](https://github.com/arcadia-eternity/arcadia-eternity/commit/e1a60c50567a246e0d4ea209394d787fe6dea9fb))
+* **desktop:** verify mounted and installed signatures and wait for bundled content ([c1e0460](https://github.com/arcadia-eternity/arcadia-eternity/commit/c1e046084a7d0811b17737b8a43d2d403e23c0da))
+* **expedition:** bound orphan shard retention when a Toy clock runs ahead ([816033d](https://github.com/arcadia-eternity/arcadia-eternity/commit/816033ddc610fbb6623a39b96e5f669eaad9091e))
+* **expedition:** compare merged progress with the published Toy branch ([2a6f7c2](https://github.com/arcadia-eternity/arcadia-eternity/commit/2a6f7c26c67cbb51c66302f4ab3f119200ffde5a))
+* **expedition:** coordinate Toy publishers before switching cloud generations ([c5d75f0](https://github.com/arcadia-eternity/arcadia-eternity/commit/c5d75f0a388d8b94f24b09ef8fcbf26bea30b675))
+* **expedition:** protect restored saves, recover stalled battles and keep market offers ([45ad82e](https://github.com/arcadia-eternity/arcadia-eternity/commit/45ad82e0573c62ec5f488640f298b01ffb0b411a))
+* **expedition:** 移除影灵的幻视及其他首领的出招预告 ([da3d8de](https://github.com/arcadia-eternity/arcadia-eternity/commit/da3d8de6a13b5ee1b8498fbebe9ba8cfd32db7f4))
+* **multiplayer:** recover interrupted battles and enforce P2P lifecycle and timer limits ([f4feae9](https://github.com/arcadia-eternity/arcadia-eternity/commit/f4feae9dcabfc6e40a99343103701e873f30a0f5))
+* **ops:** verify host deployment helper and support atomic upgrades ([3131c92](https://github.com/arcadia-eternity/arcadia-eternity/commit/3131c9260e10f663aeeb900795e0205e34b49b40))
+* **p2p:** handle early ICE candidates and honor explicit room STUN settings ([d63de90](https://github.com/arcadia-eternity/arcadia-eternity/commit/d63de90a0452c35ad75712238b574f7e4155c61e))
+* **p2p:** let the battle guard finish interrupted sessions without surrender ([591f160](https://github.com/arcadia-eternity/arcadia-eternity/commit/591f160c110b641ce49578b27698c8c5d3b8c4a9))
+* **profile:** guard revisions across repairs and preserve exact backup bytes ([4b22eda](https://github.com/arcadia-eternity/arcadia-eternity/commit/4b22edaa7a54876f294c1c6128421c6a754190d4))
+* **server:** protect restores, reconcile operations and bound room and account admission ([b4a00a6](https://github.com/arcadia-eternity/arcadia-eternity/commit/b4a00a6a174854d18158ab4d348ba1d0b56b237a))
+* **ui:** preserve local drafts, reports and settings through cancellation and storage failures ([0f9a1b1](https://github.com/arcadia-eternity/arcadia-eternity/commit/0f9a1b18d662d2c908bf69401794d3ea679861f8))
+* **web-ui:** 修正双打对方主副位头像朝向 ([8b0230b](https://github.com/arcadia-eternity/arcadia-eternity/commit/8b0230b7e5124224f17968f37eab14ec5e28385f))
+* **web:** verify offline updates, deduplicate shipped packs and recover media caches ([3e7fb40](https://github.com/arcadia-eternity/arcadia-eternity/commit/3e7fb403827df150f79266d24036fbe19b349b04))
+
+
+### ⚡ Performance Improvements
+
+* **web:** parse startup and expedition displays in cancellable batches ([8aaed04](https://github.com/arcadia-eternity/arcadia-eternity/commit/8aaed04114acb4ca467554d47a3f7a87880b41a1))
+
+
+### 📚 Documentation
+
+* **expedition:** 同步守护兽选招与实战验收说明 ([f68cc48](https://github.com/arcadia-eternity/arcadia-eternity/commit/f68cc48a667b6c1dc5732a538e188c10de00626a))
+
 ## [7.15.3](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.2...arcadia-eternity-v7.15.3) (2026-12-28)
 
 

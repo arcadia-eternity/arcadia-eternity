@@ -3,7 +3,9 @@ import { isIP } from 'node:net'
 import type { TLSSocket } from 'node:tls'
 import { ManagementAuthError, type ManagementSession } from './auth'
 import { type ManagementService, type ManagementResponse } from './service'
-import type { SessionRegistry } from '../session'
+import { AdmissionWindow } from '../admission'
+import { SessionError, type SessionRegistry } from '../session'
+import type { ServerSession } from '@arcadia-eternity/protocol'
 
 const PREFIX = '/api/management/v1'
 const COOKIE = 'arcadia_management'
@@ -41,6 +43,7 @@ export function managementFailure(error: unknown): ManagementResponse {
           : 'INTERNAL_ERROR'
   const status =
     item.status ??
+    (error instanceof SessionError ? error.statusCode : undefined) ??
     (code === 'REVISION_CONFLICT'
       ? 412
       : code === 'ALREADY_EXISTS'
@@ -78,7 +81,9 @@ export function mountManagementApi(
   service: ManagementService,
   options: ManagementHttpPolicy & {
     acceptsOrigin(request: Request): boolean
+    source?(request: Request): string
     sessions: SessionRegistry
+    authenticatePlayer?(token?: string): Promise<ServerSession | undefined>
     publicOrigin?: string
   },
 ) {
@@ -96,7 +101,9 @@ export function mountManagementApi(
       express.json({ limit: large ? '130mb' : '2mb', strict: true })(req, res, ((error?: unknown) =>
         error ? reject(error) : resolve()) as NextFunction)
     })
-  const attempts = new Map<string, { count: number; until: number }>()
+  const attempts = new AdmissionWindow(4096)
+  const accountAttempts = new AdmissionWindow(4096)
+  let pendingLogins = 0
   const cookie = (value: string, maxAge: number) =>
     `${cookieName}=${value}; Path=${PREFIX}; HttpOnly; SameSite=${sameSite}; Max-Age=${maxAge}${secure ? '; Secure' : ''}${partitioned ? '; Partitioned' : ''}`
   const deviceCookie = (value: string, maxAge: number) =>
@@ -121,6 +128,7 @@ export function mountManagementApi(
   })
   app.use(PREFIX, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
+    let loggingIn = false
     try {
       if (req.headers.origin && !options.acceptsOrigin(req)) throw new ManagementAuthError('ORIGIN_FORBIDDEN')
       if (
@@ -146,19 +154,35 @@ export function mountManagementApi(
           '/session/passkey',
         ].includes(path)
       ) {
+        // Only these fixed paths are safe as metric labels.
+        res.locals.managementLoginRoute = PREFIX + path
         const refreshing = path === '/session/refresh'
         // Passive discovery without a saved device is not a failed login attempt.
         if (refreshing && !cookieToken(req, `${cookieName}_device`))
           throw new ManagementAuthError('MANAGEMENT_UNAUTHENTICATED', 401)
+        if (pendingLogins >= 32) throw new ManagementAuthError('LOGIN_RATE_LIMITED', 429)
+        pendingLogins++
+        loggingIn = true
         await bodyParser(req, res)
-        const key = `${req.socket.remoteAddress ?? 'unknown'}:${refreshing ? 'refresh' : 'login'}`,
-          now = Date.now()
-        for (const [address, entry] of attempts) if (entry.until <= now) attempts.delete(address)
-        const attempt = attempts.get(key) ?? { count: 0, until: now + 60_000 }
-        if (attempt.count >= (refreshing ? 60 : 10) || attempts.size > 4096)
-          throw new ManagementAuthError('LOGIN_RATE_LIMITED', 429)
-        attempt.count++
-        attempts.set(key, attempt)
+        const now = Date.now()
+        let player: ServerSession | undefined
+        if (path === '/session/account') {
+          const token = bearerToken(req)
+          player = options.authenticatePlayer
+            ? await options.authenticatePlayer(token)
+            : options.sessions.authenticate(token)
+        }
+        // Verified players automatically discover administration on login. Their
+        // budget follows the account across tabs, never a client-supplied ID.
+        const accountId =
+          player?.serverId === service.options.serverId && player.principal.kind === 'account'
+            ? player.principal.accountId
+            : undefined
+        const source = options.source?.(req) ?? req.socket.remoteAddress ?? 'unknown'
+        const admitted = accountId
+          ? accountAttempts.take(accountId, 10, now)
+          : attempts.take(`${refreshing ? 'refresh' : 'login'}:${source}`, refreshing ? 60 : 10, now)
+        if (!admitted) throw new ManagementAuthError('LOGIN_RATE_LIMITED', 429)
         if (path === '/session/passkey/options') {
           res.json(await service.auth.passkeyLoginOptions(passkeyOrigin(req)))
           return
@@ -177,9 +201,8 @@ export function mountManagementApi(
         if (path === '/session/bootstrap') session = await service.auth.exchangeBootstrap(req.body?.code)
         else if (path === '/session/passkey') session = await service.auth.loginPasskey(passkeyOrigin(req), req.body)
         else {
-          const player = options.sessions.authenticate(bearerToken(req))
-          if (player?.principal.kind !== 'account') throw new ManagementAuthError('VERIFIED_ACCOUNT_REQUIRED', 401)
-          session = await service.auth.exchangeAccount(service.options.serverId, player.principal.accountId)
+          if (!accountId) throw new ManagementAuthError('VERIFIED_ACCOUNT_REQUIRED', 401)
+          session = await service.auth.exchangeAccount(service.options.serverId, accountId)
         }
         const cookies = [cookie(session.token, Math.max(0, Math.floor((session.expiresAt - now) / 1000)))]
         if (req.body?.remember === true) {
@@ -267,6 +290,8 @@ export function mountManagementApi(
     } catch (error) {
       const result = managementFailure(error)
       res.status(result.status).json(result.body)
+    } finally {
+      if (loggingIn) pendingLogins--
     }
   })
 }

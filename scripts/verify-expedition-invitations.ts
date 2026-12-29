@@ -69,7 +69,7 @@ export function verifyInvitations(content: ExpeditionContent) {
   const owner = { account: 'invitations', platform: 'lamp' } as const
   function restored(state: Journey) {
     return journey(
-      restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 0, state)))).campaign,
+      restore(content, owner, JSON.parse(JSON.stringify(checkpointFor(content, owner, 0, state))), 'audit').campaign,
     )
   }
   for (

@@ -5,6 +5,7 @@ import {
   BattleMessageType,
   BattlePhase,
   BattleStatus,
+  ELEMENT_CHART,
   type BattleMessage,
   type HistoryFilter,
   type PlayerSelection,
@@ -314,6 +315,7 @@ export class LocalBattleSystem implements IBattleSystem {
     )
     const battle = this.battle
     const opening = pendingOpening(battle)
+    const chart: Record<string, Record<string, number>> = battle.elementMultipliers ?? ELEMENT_CHART
     return {
       ...(opening && {
         opening: structuredClone({
@@ -342,6 +344,17 @@ export class LocalBattleSystem implements IBattleSystem {
       ...(battle.simultaneousSwitchSkills && { simultaneousSwitchSkills: true }),
       showHidden: battle.showHidden,
       individualValueMax: battle.individualValueMax,
+      enhancementActive: battle.enhancementActive === true,
+      // Missing cells are neutral. Ignore insertion order and prototype changes across JSON/Worker boundaries.
+      elementMultipliers: Object.keys(chart)
+        .sort()
+        .map(attack => [
+          attack,
+          Object.keys(chart[attack])
+            .sort()
+            .filter(defense => chart[attack][defense] !== 1)
+            .map(defense => [defense, chart[attack][defense]]),
+        ]),
       rng: saved.battle.nodes[rng.ref],
       timer: battle.getTimerConfig(),
       teamSelection: saved.teamSelection,
@@ -359,6 +372,8 @@ export class LocalBattleSystem implements IBattleSystem {
           evs: { ...pet.evs },
           ivs: { ...pet.ivs },
           nature: pet.nature,
+          ...(pet.natureMultipliers && { natureMultipliers: { ...pet.natureMultipliers } }),
+          ...(battle.enhancementActive && pet.enhancementBonus && { enhancementBonus: { ...pet.enhancementBonus } }),
           gender: pet.gender,
           weight: pet.weight,
           height: pet.height,

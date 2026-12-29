@@ -44,6 +44,7 @@ export class BattleTimer {
   constructor(
     private readonly playerId: playerId,
     private readonly config: TimerConfig,
+    private readonly settleDeadlines?: () => void,
   ) {
     this.remainingTotalTime = config.totalTimeLimit || Infinity
   }
@@ -76,13 +77,13 @@ export class BattleTimer {
   /**
    * 重置回合时间并启动计时器
    */
-  public resetTurn(timeLimit = this.config.turnTimeLimit): void {
+  public resetTurn(timeLimit = this.config.turnTimeLimit, now = Date.now()): void {
     if (!this.config.enabled) return
 
     this.remainingTurnTime = timeLimit || Infinity
     this.state = TimerState.Running
     this.pauseReason = undefined
-    this.lastUpdateTime = Date.now()
+    this.lastUpdateTime = now
     this.totalPausedTime = 0
     this.pauseStartTime = undefined
 
@@ -94,16 +95,22 @@ export class BattleTimer {
   /**
    * 暂停计时器
    */
-  public pause(reason: 'animation' | 'system' = 'system'): void {
+  public pause(reason: 'animation' | 'system' = 'system', now = Date.now()): void {
     if (this.state !== TimerState.Running) return
 
+    this.updateTime(now)
     this.state = TimerState.Paused
     this.pauseReason = reason
-    this.pauseStartTime = Date.now()
+    this.pauseStartTime = now
     this.stopUpdateTimer()
 
     this.emitStateChangeIfNeeded()
     this.emitEvent(TimerEventType.Pause, { reason })
+  }
+
+  /** A restored host can accept a choice before activating its animation callbacks. */
+  public setDeferredSelection(selected: boolean): void {
+    if (this.restoredTurnReset) this.restoredTurnReset.selected = selected
   }
 
   /**
@@ -154,8 +161,8 @@ export class BattleTimer {
   /**
    * 获取当前状态
    */
-  public getState(): PlayerTimerState {
-    this.updateTime()
+  public getState(now = Date.now()): PlayerTimerState {
+    this.updateTime(now)
 
     return {
       playerId: this.playerId,
@@ -163,6 +170,7 @@ export class BattleTimer {
       remainingTurnTime: Math.max(0, this.remainingTurnTime),
       remainingTotalTime: Math.max(0, this.remainingTotalTime),
       lastUpdateTime: this.lastUpdateTime,
+      ...(this.hasActiveAnimationsCallback?.() && { hasActiveAnimations: true }),
     }
   }
 
@@ -249,14 +257,18 @@ export class BattleTimer {
       return
     }
 
-    const elapsed = (now - this.lastUpdateTime) / 1000 // 转换为秒
+    if (now <= this.lastUpdateTime) return
+    const elapsedMs = now - this.lastUpdateTime
+    // Host time has millisecond resolution. Repeated reads must not leave a
+    // fractional second at the deadline (for example 1 - 0.7 - 0.3).
+    const remaining = (seconds: number) => Math.max(0, Math.round(seconds * 1000) - elapsedMs) / 1000
 
     // 只有在设置了时间限制时才减少时间
     if (Number.isFinite(this.remainingTurnTime)) {
-      this.remainingTurnTime = Math.max(0, this.remainingTurnTime - elapsed)
+      this.remainingTurnTime = remaining(this.remainingTurnTime)
     }
     if (this.config.totalTimeLimit) {
-      this.remainingTotalTime = Math.max(0, this.remainingTotalTime - elapsed)
+      this.remainingTotalTime = remaining(this.remainingTotalTime)
     }
     this.lastUpdateTime = now
   }
@@ -267,7 +279,8 @@ export class BattleTimer {
   private checkTimeout(): void {
     const timeoutCheck = this.isTimeout()
     if (timeoutCheck.timeout && timeoutCheck.type) {
-      this.forceTimeout(timeoutCheck.type)
+      if (this.settleDeadlines) this.settleDeadlines()
+      else this.forceTimeout(timeoutCheck.type)
     }
   }
 

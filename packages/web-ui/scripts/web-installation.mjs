@@ -4,7 +4,7 @@ import { dirname, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import { parseSkinRelease, verifyPresentationFile } from '@arcadia-eternity/schema'
-import { archiveName, packAssetPath } from '../src/services/installationPaths.ts'
+import { archiveName, bundledArchiveKey, packAssetPath } from '../src/services/installationPaths.ts'
 import { releaseMedia } from '../src/features/expedition/releaseMedia.ts'
 import expedition from '../../expedition/standard-packages.json' with { type: 'json' }
 import { readShippedPacks, readBundledPacks, validatePackagePath } from '@arcadia-eternity/pack-loader/browser-install'
@@ -14,12 +14,30 @@ import { readOfficialEnvironments } from '@arcadia-eternity/content-sdk/manageme
 
 export async function stageBundledArchives(files, toy = false) {
   const hashes = {}
-  for (const { namespace, bytes } of await readEmbeddedArchives()) {
+  for (const { namespace, bytes } of await readEmbeddedArchives({ includeAdditional: true })) {
     const hash = createHash('sha256').update(bytes).digest('hex')
+    const integrity = 'sha512-' + createHash('sha512').update(bytes).digest('base64')
     files.set('bundled-packs/' + archiveName(hash, toy), Buffer.from(bytes))
-    hashes[namespace] = hash
+    hashes[bundledArchiveKey(namespace, integrity)] = hash
   }
   return hashes
+}
+
+// Vite also emits worker scripts as assets. Check both shapes before the PWA inventories them.
+export function assertArchiveDistribution(files, bundle) {
+  const archives = new Map()
+  for (const [name, bytes] of files) {
+    if (!name.startsWith('bundled-packs/')) continue
+    const output = bundle[name]
+    if (output?.type !== 'asset' || !bytes.equals(output.source)) throw Error('Missing bundled archive: ' + name)
+    archives.set(name, bytes.toString('base64'))
+  }
+  for (const [name, output] of Object.entries(bundle)) {
+    if (!name.endsWith('.js')) continue
+    const code = output.type === 'chunk' ? output.code : Buffer.from(output.source).toString()
+    for (const [archive, encoded] of archives)
+      if (code.includes(encoded)) throw Error('Embedded copy of ' + archive + ' in ' + name)
+  }
 }
 
 /** Stage a relocatable content-only npm archive, including the package's client locales and skins. */

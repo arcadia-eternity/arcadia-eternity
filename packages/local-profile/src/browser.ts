@@ -47,7 +47,9 @@ export class BrowserProfileStorage implements ProfileStorage {
           if (
             typeof expected === 'object' && expected !== null
               ? JSON.stringify(current) !== ('legacy' in expected ? expected.legacy : expected.corrupt)
-              : (current?.current?.revision ?? null) !== expected
+              : expected === null
+                ? current !== undefined
+                : current?.current?.revision !== expected
           ) {
             conflict = true
             tx.abort()

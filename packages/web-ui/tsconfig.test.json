@@ -8,6 +8,13 @@
     "resolveJsonModule": true,
     "lib": ["ESNext", "DOM", "DOM.Iterable"]
   },
-  "include": ["../../types/effect-module.d.ts", "env.d.ts", "auto-imports.d.ts", "src/**/*.ts", "src/**/*.vue"],
+  "include": [
+    "../../types/effect-module.d.ts",
+    "env.d.ts",
+    "auto-imports.d.ts",
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "e2e/helpers/expedition-route.ts"
+  ],
   "exclude": ["node_modules", "dist"]
 }

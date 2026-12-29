@@ -193,7 +193,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         const conditional = /坚守/.test(status.title)
         if (status.trait) assert.equal(status.trait.active, !conditional || phase === 2)
         if (conditional) assert.match(status.title, phase === 1 ? /50%/ : /已生效/)
-        assert(status.intent?.includes('怒'), region + ' ' + status.intent)
+        assert(!('intent' in status) && !('skill' in status), region + ' exposed its selection')
         return status
       }
       const act = async (switchOut = false) => {
@@ -207,11 +207,12 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
             : a.type === 'use-skill' && moves.some(s => s.id === a.skill && s.baseId === move),
         )
         assert(a, 'Missing action for ' + region)
-        const announced = await view()
+        await view()
         const enemy = await active(1)
         const mark = enemy.marks.find(m => m.baseId === guardian)!
         const expected = guardianBoss(foe.species)!.plannedSkill(mark.stack)
-        assert(expected && enemy.skills!.some(skill => skill.baseId === expected))
+        const selected = enemy.skills!.find(skill => skill.baseId === expected)
+        assert(selected)
         const actions: string[] = []
         const costs: number[] = []
         const off = system.BattleEvent(e => {
@@ -223,8 +224,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         try {
           await system.submitAction(a)
           await system.waitForPendingDecision()
-          assert.equal(costs.length, 1)
-          assert(announced.intent?.endsWith(' · ' + costs[0] + ' 怒'), region + ' forecast cost')
+          assert.deepEqual(costs, [selected.rage], region + ' skill cost')
           assert.deepEqual(actions, [expected], region + ' phase ' + phase)
         } finally {
           off()
@@ -233,6 +233,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
       try {
         await system.ready()
         const before = await view()
+        const decision = (await active(1)).marks.find(m => m.baseId === guardian)!.stack
         const snapshot = await system.createRuntimeSnapshot()
         await system.cleanup()
         system = start()
@@ -240,6 +241,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         await system.ready()
         assert.deepEqual(await view(), before)
         const enemy = await active(1)
+        assert.equal(enemy.marks.find(m => m.baseId === guardian)!.stack, decision)
         assert.equal(enemy.level, 105)
         assert.equal(
           enemy.maxHp,
@@ -264,13 +266,13 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
         if (stacks && rage === 45) assert(move.endsWith(stacks === 1 ? 'skill_cichangli' : 'skill_dianchangli'), move)
         if (region === 'shadow' && rage < 100) {
           assert.equal(move, 'expedition-phantom:skill_gouhunlueduo')
-          assert.match((await view()).intent!, /影钩 0\/16/)
+          assert(!enemy.marks.some(m => m.baseId === 'expedition-phantom:mark_yinggou'))
         }
         if (phase === 2 && region === 'bug') assert(move.endsWith('skill_shichongfenlie'))
         if (phase === 2 && region === 'fly') assert(move.endsWith('skill_fuchongcaita'))
         await act()
         if (phase === 2) {
-          // A knockout opens a replacement window, where no attack is forecast.
+          // Resolve a knockout before checking the next decision.
           if ((await active(0)).currentHp === 0) {
             const replacement = (await system.waitForPendingDecision()).selections[0].find(a => a.type === 'switch-pet')
             assert(replacement, region + ' missing replacement')
@@ -288,7 +290,7 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
             assert(
               !(await active(1)).marks.some(m => m.baseId === north + 'shengkong' || m.baseId === north + 'tengfei'),
             )
-          if (region === 'bug') assert.match(after.intent!, /5 层 × 30 = 150/)
+          if (region === 'bug') assert.equal((await active(0)).marks.find(m => m.baseId === parasite)?.stack, 5)
           await act(region === 'bug')
           if (region === 'bug') {
             const replacement = await active(0)
@@ -362,7 +364,7 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         const pet = rival.team!.find(p => p.id === foe.id)!
         const target = player.team!.find(p => p.id === player.activePet)!
         const plan = pet.marks.find(m => m.baseId === guardian)!.stack
-        return { pet, target, intent: trial.status(plan).intent, skill: trial.plannedSkill(plan) }
+        return { pet, target, skill: trial.plannedSkill(plan) }
       }
       await system.ready()
       const before = await view()
@@ -373,24 +375,17 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         name === 'anyingzhimao',
       )
       assert.equal(before.skill, 'expedition-phantom:skill_' + name)
-      if (name === 'anyingzhuizong') assert.match(before.intent, /250 点固定伤害/)
-      if (name === 'shenanqixing') assert.match(before.intent, /连击 6 次 · 预计解除 5 层追踪/)
-      if (name === 'jingxianghongmo') assert.match(before.intent, /预计解除 4 层追踪/)
-      if (name === 'anyingzhimao')
-        assert(
-          before.intent.includes(
-            '当前附伤 ' + Math.floor((before.pet.maxHp - before.pet.currentHp) / 2) + '，吸血 30%',
-          ),
-        )
       const snapshot = await system.createRuntimeSnapshot()
       await system.cleanup()
       system = start()
       await system.restoreRuntimeSnapshot(snapshot)
       await system.ready()
-      assert.equal((await view()).intent, before.intent)
+      assert.equal((await view()).skill, before.skill)
+      const hits: number[] = []
       const casts: string[] = []
       system.BattleEvent(e => {
         if (e.type === BattleMessageType.SkillUse && e.data.user === foe.id) casts.push(e.data.baseSkill)
+        if (e.type === BattleMessageType.SkillUseEnd && e.data.user === foe.id) hits.push(e.data.landedHitCount ?? 0)
       })
       const action = (await system.waitForPendingDecision()).selections[0].find(a =>
         name === 'anyingzhuizong'
@@ -410,7 +405,10 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
         assert.equal(after.pet.marks.find(m => m.baseId === hooks)?.stack, 2)
         assert.notEqual(after.skill, before.skill)
       }
-      if (name === 'shenanqixing') assert(!after.pet.marks.some(m => m.baseId === hooks))
+      if (name === 'shenanqixing') {
+        assert.deepEqual(hits, [count])
+        assert(!after.pet.marks.some(m => m.baseId === hooks))
+      }
     } finally {
       await system.cleanup()
       host.endSession()
@@ -486,7 +484,6 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
           assert(damageHp[0] > 0 && damageHp[0] * 2 <= side.activePet.stat.maxHp)
           assert.equal(side.activePet.currentHp, damageHp[0] + restored)
           assert.equal(show()?.phase, 2)
-          assert.match(show()!.intent!, /强劲袭|飓风啸|飓风龙卷|瞳神/)
           const snapshot = await system.createRuntimeSnapshot()
           const follow = async (hostSystem: LocalBattleSystem) => {
             const pending = await hostSystem.waitForPendingDecision()
@@ -504,11 +501,12 @@ async function verifyCrossing(host: SandboxContent, content: ExpeditionContent) 
               stop()
             }
           }
-          const announced = guardianBoss(foe.species)!.plannedSkill(
+          const planned = guardianBoss(foe.species)!.plannedSkill(
             side.activePet.marks.find(m => m.baseId === guardian)!.stack,
           )
+          assert.match(planned, /skill_(qiangjingxi|jufengxiao|jufenglongjuan|tongshen)$/)
           const continued = await follow(system)
-          assert.deepEqual(continued, [announced])
+          assert.deepEqual(continued, [planned])
           await system.cleanup()
           host.beginSession()
           const resumed = new LocalBattleSystem(createHostBattle(host.content, input), host.content)
@@ -582,10 +580,9 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
       const play = async (name: string) => {
         const pending = await system.waitForPendingDecision()
         const plan = mark(guardian)!
-        const forecast = boss.plannedSkill(plan.stack)
-        const intent = boss.status(plan.stack).intent
+        const planned = boss.plannedSkill(plan.stack)
         assert.equal(
-          forecast,
+          planned,
           foe.species.split(':')[0] + ':skill_' + name,
           `${region} hp=${hp} rage=${rage} turn=${battle.currentTurn + 1}`,
         )
@@ -597,12 +594,11 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
         casts.length = 0
         await system.submitAction(action)
         await system.waitForPendingDecision()
-        assert.deepEqual(casts, [forecast])
+        assert.deepEqual(casts, [planned])
         if (region === 'psychic') {
           const field = mark(fieldId)
           assert(field?.config.persistent && field.stack >= 0 && field.stack <= 4)
         }
-        return intent
       }
       if (region === 'fly') {
         const altitude = () => mark(north + 'shengkong')?.stack ?? 0
@@ -619,9 +615,7 @@ async function verifyAdaptiveChoices(host: SandboxContent, content: ExpeditionCo
           assert.equal(altitude(), 3)
           assert(target.currentHp * 2 > target.stat.maxHp)
         }
-        const layers = altitude()
-        const intent = await play('fuchongcaita')
-        assert(intent.includes(`升空 ${layers} 层 · 威力 +${20 * layers}`))
+        await play('fuchongcaita')
         assert(!mark(north + 'tengfei') && !mark(north + 'shengkong'))
       } else {
         assert(applied.has(fieldId))

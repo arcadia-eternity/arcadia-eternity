@@ -31,7 +31,10 @@ export interface ManagedServer {
   requiresRestart?: boolean
   activeBattles?: number
   rooms?: number
+  /** Battles waiting for a worker. Older servers also included matchmaking entries. */
   queued?: number
+  /** Prepared players still waiting to be paired. */
+  matchmakingQueue?: number
   listenAddress?: { host: string; port: number }
 }
 export interface ManagedServerSettings {

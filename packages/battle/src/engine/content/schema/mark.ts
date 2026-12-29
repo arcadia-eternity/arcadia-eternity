@@ -36,3 +36,10 @@ export const MarkSchema = z.object({
   effect: z.array(z.string()).optional(),
   behaviors: z.array(BehaviorUseSchema).optional(),
 })
+
+/** Species references and team choices may equip unscoped legacy marks or pet marks. */
+export function requirePetMark<T extends Pick<z.infer<typeof MarkSchema>, 'id' | 'scope'>>(mark: T, path?: string): T {
+  if (mark.scope && mark.scope !== 'pet')
+    throw new Error(`${path ? path + ': ' : ''}Mark ${mark.id} cannot be equipped by a pet`)
+  return mark
+}

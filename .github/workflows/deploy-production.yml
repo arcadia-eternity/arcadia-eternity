@@ -23,25 +23,77 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
+    permissions:
+      contents: read
+      packages: write
+    env:
+      DIGEST: ${{ github.event.client_payload.image_digest || inputs.image_digest }}
+      REVISION: ${{ github.event.client_payload.source_commit || inputs.source_commit }}
+      VERSION: ${{ github.event.client_payload.version }}
     steps:
       - name: Deploy a verified image and check the public API
+        id: deploy
         env:
-          DIGEST: ${{ github.event.client_payload.image_digest || inputs.image_digest }}
-          REVISION: ${{ github.event.client_payload.source_commit || inputs.source_commit }}
+          GH_TOKEN: ${{ github.token }}
           HOST: ${{ secrets.PRODUCTION_SSH_HOST }}
           DEPLOY_KEY: ${{ secrets.PRODUCTION_DEPLOY_KEY }}
           KNOWN_HOSTS: ${{ secrets.PRODUCTION_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$REVISION" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          check_target() {
+            # A manual digest rollback may intentionally target an older release.
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] && return 0
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            local tree production
+            tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/arcadia-eternity-v$VERSION" |
+              jq -er --arg revision "$REVISION" 'select(.sha == $revision) | .commit.tree.sha')
+            production=$(gh api "repos/$GITHUB_REPOSITORY/commits/heads/production" | jq -er .commit.tree.sha)
+            if [[ "$tree" != "$production" ]]; then
+              echo "::notice::Production no longer selects $REVISION. Skipping remaining steps."
+              exit 0
+            fi
+          }
+          check_target
           umask 077
           dir="$(mktemp -d)"
           trap 'rm -rf "$dir"' EXIT
+          # Pin the operator-installed helper to this workflow, even for an older image rollback.
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/$GITHUB_REPOSITORY/contents/ops/production/deploy?ref=$GITHUB_SHA" > "$dir/deploy"
+          test -s "$dir/deploy"
+          helper=$(sha256sum < "$dir/deploy")
+          helper=${helper%% *}
+          echo "Required ops/production/deploy SHA-256 at $GITHUB_SHA: $helper"
           printf '%s\n' "$DEPLOY_KEY" > "$dir/key"
           printf '%s\n' "$KNOWN_HOSTS" > "$dir/known_hosts"
-          printf '%s %s\n' "$DIGEST" "$REVISION" |
+          request="$DIGEST $REVISION $helper"
+          if ! printf '%s\n' "$request" |
             ssh -T -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
               -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-              -o ConnectTimeout=15 -o ServerAliveInterval=20 "ubuntu@$HOST" deploy
+              -o ConnectTimeout=15 -o ServerAliveInterval=20 "ubuntu@$HOST" deploy |
+            tee "$dir/result" || ! grep -Fxq "deploy-ok $request" "$dir/result"; then
+            echo "::error::Deployment not confirmed. Check SSH, host logs and the installed helper per ops/production/README.md."
+            exit 1
+          fi
           curl --fail --silent --show-error --retry 3 --max-time 15 \
             https://api.battle.yuuinih.com/health | jq -e '.status == "ok"'
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+            check_target
+            echo "promote=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log into GitHub Container Registry
+        if: steps.deploy.outputs.promote == 'true'
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Promote the healthy candidate by digest
+        if: steps.deploy.outputs.promote == 'true'
+        run: |
+          image="ghcr.io/$(tr '[:upper:]' '[:lower:]' <<< "$GITHUB_REPOSITORY")"
+          docker buildx imagetools create --prefer-index=false \
+            --tag "$image:v$VERSION" --tag "$image:production" --tag "$image:latest" "$image@$DIGEST"

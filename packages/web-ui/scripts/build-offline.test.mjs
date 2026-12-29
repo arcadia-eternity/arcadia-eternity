@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -33,6 +34,10 @@ test('offline builds exclude host configuration and stale worker output, retaini
     await writeFile(join(dist, 'assets/battle.js'), 'console.log("edit")')
     const updated = await buildOffline(dist)
     assert.notEqual(updated.version, first.version)
+    assert.equal(updated.files[0].size, first.files[0].size)
+    assert.notEqual(updated.files[0].sha256, first.files[0].sha256)
+    assert.equal(updated.files[0].sha256, createHash('sha256').update('console.log("edit")').digest('hex'))
+    assert.equal(updated.files[1].sha256, first.files[1].sha256)
     const worker = await readFile(join(dist, updated.worker), 'utf8')
     assert.ok(worker.includes(updated.version))
     assert.ok(!worker.includes('_headers'))

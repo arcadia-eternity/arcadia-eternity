@@ -4,6 +4,29 @@ import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 const dummyWidth = readFileSync(new URL('../../../packs/training-kit/dummy.png', import.meta.url)).readUInt32BE(16)
 
+test('a roster minimum disables the dummy while leaving a legal AI team playable', async ({ page }) => {
+  test.setTimeout(150_000)
+  await prepareLocalBattle(page, 0, { schemaVersion: 2, team: { minSize: 2 } })
+  await page.goto('/local-battle')
+  const start = page.getByRole('button', { name: '开始本地对战', exact: true })
+  await expect(start).toBeEnabled({ timeout: 45000 })
+  await page
+    .locator('.el-select')
+    .filter({ has: page.getByRole('combobox', { name: '临时附加包' }) })
+    .click()
+  await page.getByRole('option', { name: '训练工具包' }).click()
+  await page.keyboard.press('Escape')
+  await expect(start).toBeEnabled({ timeout: 45000 })
+  const dummy = page.getByRole('checkbox', { name: '对手使用训练沙包' })
+  await expect(dummy).toBeDisabled()
+  await expect(dummy).not.toBeChecked()
+  await expect(page.getByText('训练沙包：队伍需要 2–6 只精灵，当前为 1 只')).toBeVisible()
+  await expect(page.getByRole('combobox', { name: '玩家2队伍（AI）' })).toBeEnabled()
+  await start.click()
+  await page.waitForURL(/\/battle\?dev=true/)
+  await expect(page.locator('[data-battle-status="right"]')).toContainText('休罗斯')
+})
+
 for (const preset of ['默认环境', '120 资质']) {
   test(`attaches the training kit for one battle without changing ${preset}`, async ({ page }) => {
     test.setTimeout(150_000)

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -16,7 +16,9 @@ async function inventory(directory, prefix = '') {
       !relative.endsWith('.map')
     ) {
       const data = await readFile(path)
-      files.push({ path: relative, size: data.byteLength })
+      // A paired host supplies its own deployment settings at this path.
+      const sha256 = relative === 'arcadia-client.json' ? undefined : createHash('sha256').update(data).digest('hex')
+      files.push({ path: relative, size: data.byteLength, sha256 })
     }
   }
   return files

@@ -269,7 +269,7 @@ export const finaleMarks = [liberation, awakening].map(id => ({
     maxStacks: 4 * radix ** 3 - 1,
   },
 }))
-// Run after status seals have removed their options. The policy consumes this exact forecast.
+// Run after status seals have removed their options. The policy uses the saved selection.
 export const planner = defineNativeEffect({
   id: plannerId,
   triggers: [At.OnDetermineSelections],

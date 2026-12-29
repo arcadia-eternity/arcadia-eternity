@@ -1,0 +1,83 @@
+name: Retry unavailable macOS runner
+
+on:
+  workflow_run:
+    workflows: [Release Desktop App]
+    types: [completed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3 &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/release.yaml' &&
+      (github.event.workflow_run.event == 'repository_dispatch' ||
+       github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: write
+      checks: read
+    concurrency:
+      group: desktop-runner-retry-${{ github.event.workflow_run.id }}
+      cancel-in-progress: false
+    steps:
+      - name: Retry only an unallocated Apple Silicon release job
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          # Pin the attempt, so a delayed event cannot select a newer job.
+          jobs=$(gh api "$repo/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs?per_page=100" --paginate --slurp)
+          job_id=$(jq -r '
+            [.[].jobs[]] as $jobs |
+            [$jobs[] | select(
+              .name == "build-desktop / build-desktop (macos-15, darwin, arm64, mac, mac, --mac dmg --arm64)" and
+              .conclusion == "cancelled" and .runner_id == 0 and .steps == []
+            )] as $matches |
+            if ($matches | length) == 1 and
+              all($jobs[]; .id == $matches[0].id or .conclusion == "success" or
+                (.name == "finalize-release" and .conclusion == "skipped"))
+            then $matches[0].id else empty end
+          ' <<< "$jobs")
+          if [[ -z "$job_id" ]]; then
+            echo "No isolated unallocated arm64 job; leave the failure visible."
+            exit 0
+          fi
+
+          check_id=$(jq -r --argjson id "$job_id" '
+            .[].jobs[] | select(.id == $id) | .check_run_url | split("/") | last
+          ' <<< "$jobs")
+          [[ "$check_id" =~ ^[0-9]+$ ]] || exit 1
+          annotations=$(gh api "$repo/check-runs/$check_id/annotations?per_page=100" --paginate --slurp)
+          if ! jq -e 'any(.[][]; .message == "The job was not acquired by Runner of type hosted even after multiple attempts")' \
+            <<< "$annotations" > /dev/null; then
+            echo "No hosted-runner acquisition failure annotation; do not retry."
+            exit 0
+          fi
+
+          # Avoid immediately competing for the same constrained pool.
+          # Attempt 1 waits 10 minutes; attempt 2 waits 20; attempt 3 is final.
+          sleep "$((RUN_ATTEMPT * 600))"
+
+          run=$(gh api "$repo/actions/runs/$RUN_ID")
+          if ! jq -e --argjson attempt "$RUN_ATTEMPT" '
+            .run_attempt == $attempt and .status == "completed" and .conclusion == "failure"
+          ' <<< "$run" > /dev/null; then
+            echo "The run changed while waiting; do not retry."
+            exit 0
+          fi
+          latest_id=$(gh api "$repo/actions/workflows/release.yaml/runs?branch=main&per_page=1" --jq '.workflow_runs[0].id')
+          if [[ "$latest_id" != "$RUN_ID" ]]; then
+            echo "A newer release run exists; do not retry the older one."
+            exit 0
+          fi
+
+          # GitHub retains the other jobs' outputs and reruns dependent finalization.
+          gh api --method POST "$repo/actions/jobs/$job_id/rerun"

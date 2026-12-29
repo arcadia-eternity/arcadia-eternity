@@ -186,6 +186,14 @@ it('reads special attack, special defense, and the element matchup on the expiry
   expect(resisted.damage).toBeLessThan(normal)
 })
 
+it('applies the same defense floor when a delayed attack expires at zero special defense', () => {
+  const delayed = (defense: number) => damageWith(f => f.b.activePet.attributeSystem.updateBaseValue('spd', defense))
+  const zero = delayed(0)
+  expect(zero.damageType).toBe(DamageType.Special)
+  expect(zero.damage).toBe(delayed(1).damage)
+  expect(zero.damage).toBeGreaterThan(delayed(2).damage)
+})
+
 it('uses live power by default and supports explicitly capturing only power on cast', () => {
   const base = damageWith().damage
   const doublePower = (f: ReturnType<typeof fixture>) => {

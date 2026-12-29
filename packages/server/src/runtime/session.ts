@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '@arcadia-eternity/protocol'
-import { randomBytes } from 'node:crypto'
+import { createHmac, randomBytes } from 'node:crypto'
 import { nanoid } from 'nanoid'
 import type { LocalProfile, ServerInfo, ServerPrincipal, ServerSession } from '@arcadia-eternity/protocol'
 
@@ -21,6 +21,8 @@ export interface SessionRegistryOptions {
   accountEnabled?: boolean
   ttlMs?: number
   maxSessions?: number
+  /** The host owns room, queue, socket and profile-change state. */
+  isSessionInUse?: (session: ServerSession) => boolean
 }
 
 export class SessionError extends Error {
@@ -56,6 +58,13 @@ export class SessionRegistry {
   readonly serverId: string
   readonly bootId: string
   private readonly sessions = new Map<string, ServerSession>()
+  /** Committed SQL credentials only, oldest access first. Value protects recent disconnects. */
+  private readonly recoverable = new Map<string, number>()
+  private readonly isSessionInUse?: SessionRegistryOptions['isSessionInUse']
+  private readonly identityKey = randomBytes(32)
+  private nextExpiry = Infinity
+  private capacityRejections = 0
+  private evictions = 0
   private readonly accountProvider?: AccountProvider
   private readonly accountEnabled: boolean
   private readonly blockedAccounts = new Set<string>()
@@ -74,6 +83,7 @@ export class SessionRegistry {
     this.bootId = options.bootId ?? nanoid()
     this.accountProvider = options.accountProvider
     this.accountEnabled = options.accountEnabled ?? false
+    this.isSessionInUse = options.isSessionInUse
     this.accountTtlMs = options.ttlMs ?? 7 * 24 * 60 * 60 * 1000
     this.ttlMs = options.ttlMs ?? 24 * 60 * 60 * 1000
     this.maxSessions = options.maxSessions ?? 10_000
@@ -95,7 +105,7 @@ export class SessionRegistry {
     if (this.closed) throw new SessionError('SESSION_REGISTRY_RESET', 503)
     const profile = readProfile(value)
     const generation = this.generation
-    if (this.size >= this.maxSessions) throw new SessionError('SESSION_CAPACITY', 503)
+    if (!this.recoverable.size) this.reserveCapacity()
 
     let principal: ServerPrincipal
     if (accountProof === undefined) {
@@ -128,13 +138,53 @@ export class SessionRegistry {
   }
 
   /** Only called after the durable account credential and account status were verified. */
-  restoreVerifiedAccount(profile: LocalProfile, accountId: string, token: string, expiresAt: number): ServerSession {
-    const session = this.issueVerifiedAccount(profile, accountId)
-    this.sessions.delete(session.token)
-    session.token = token
-    session.expiresAt = expiresAt
-    this.sessions.set(token, session)
-    return structuredClone(session)
+  restoreVerifiedAccount(
+    profile: LocalProfile,
+    accountId: string,
+    token: string,
+    expiresAt: number,
+    profileRevision = 0,
+  ): ServerSession {
+    if (!this.accountEnabled || !boundedString(accountId, 256)) throw new SessionError('ACCOUNT_AUTH_UNAVAILABLE', 503)
+    return this.issue(readProfile(profile), { kind: 'account', accountId }, this.generation, expiresAt, {
+      token,
+      profileRevision,
+    })
+  }
+
+  // Derive independent public identifiers for this process and tab. Eviction
+  // must not change an in-flight link intent. No seat or room goes into SQL.
+  private accountIds(token: string, profileRevision: number) {
+    const ids = createHmac('sha256', this.identityKey).update(`${token}:${profileRevision}`).digest('base64url')
+    return { sessionId: ids.slice(0, 21), seatId: ids.slice(21, 42) }
+  }
+
+  /** Called only after committing the corresponding durable account login. */
+  markRecoverable(token: string) {
+    if (this.sessions.get(token)?.principal.kind === 'account' && !this.recoverable.has(token))
+      this.recoverable.set(token, 0)
+  }
+
+  protectReconnect(session: ServerSession, graceMs: number) {
+    if (this.recoverable.has(session.token) && this.sessions.get(session.token)?.seatId === session.seatId)
+      this.recoverable.set(session.token, Date.now() + graceMs)
+  }
+
+  private reserveCapacity() {
+    if (this.sessions.size < this.maxSessions || this.size < this.maxSessions) return
+    const now = Date.now()
+    for (const [token, protectedUntil] of this.recoverable) {
+      if (protectedUntil > now || this.isSessionInUse?.(this.sessions.get(token)!)) continue
+      this.revoke(token)
+      this.evictions++
+      return
+    }
+    this.capacityRejections++
+    throw new SessionError('SESSION_CAPACITY', 503)
+  }
+
+  get hasEvictedSessions() {
+    return this.evictions > 0
   }
 
   private issue(
@@ -142,21 +192,27 @@ export class SessionRegistry {
     principal: ServerPrincipal,
     generation: number,
     expiresBy = Infinity,
+    restored?: { token: string; profileRevision: number },
   ): ServerSession {
     if (this.closed || generation !== this.generation) throw new SessionError('SESSION_REGISTRY_RESET', 503)
     if (principal.kind === 'account' && this.blockedAccounts.has(principal.accountId))
       throw new SessionError('ACCOUNT_DEACTIVATED', 403)
-    if (this.size >= this.maxSessions) throw new SessionError('SESSION_CAPACITY', 503)
+    this.reserveCapacity()
+    const token = restored?.token ?? randomBytes(32).toString('base64url')
     const session: ServerSession = {
       serverId: this.serverId,
       bootId: this.bootId,
-      sessionId: nanoid(),
-      seatId: nanoid(),
-      token: randomBytes(32).toString('base64url'),
+      ...(principal.kind === 'account'
+        ? this.accountIds(token, restored?.profileRevision ?? 0)
+        : { sessionId: nanoid(), seatId: nanoid() }),
+      token,
       principal,
       profile,
-      expiresAt: Math.min(expiresBy, Date.now() + (principal.kind === 'account' ? this.accountTtlMs : this.ttlMs)),
+      expiresAt: restored
+        ? expiresBy
+        : Math.min(expiresBy, Date.now() + (principal.kind === 'account' ? this.accountTtlMs : this.ttlMs)),
     }
+    this.nextExpiry = Math.min(this.nextExpiry, session.expiresAt)
     this.sessions.set(session.token, session)
     return structuredClone(session)
   }
@@ -166,22 +222,31 @@ export class SessionRegistry {
     const session = this.sessions.get(token)
     if (!session) return undefined
     if (session.principal.kind === 'account' && this.blockedAccounts.has(session.principal.accountId)) {
-      this.sessions.delete(token)
+      this.revoke(token)
       return undefined
     }
     if (session.expiresAt <= Date.now()) {
-      this.sessions.delete(token)
+      this.revoke(token)
       return undefined
+    }
+    const protectedUntil = this.recoverable.get(token)
+    if (protectedUntil !== undefined) {
+      this.recoverable.delete(token)
+      this.recoverable.set(token, protectedUntil)
     }
     return structuredClone(session)
   }
 
   /** Called only after the host has excluded connections and active room membership. */
-  replaceProfile(token: string, value: unknown): ServerSession {
+  replaceProfile(token: string, value: unknown, profileRevision?: number): ServerSession {
     const previous = this.authenticate(token)
     if (!previous) throw new SessionError('INVALID_SESSION', 401)
     const profile = readProfile(value)
-    const next = { ...previous, profile, sessionId: nanoid(), seatId: nanoid() }
+    const ids =
+      profileRevision === undefined
+        ? { sessionId: nanoid(), seatId: nanoid() }
+        : this.accountIds(token, profileRevision)
+    const next = { ...previous, profile, ...ids }
     this.sessions.set(token, next)
     return structuredClone(next)
   }
@@ -198,26 +263,22 @@ export class SessionRegistry {
   }
 
   revoke(token: unknown): boolean {
-    return typeof token === 'string' && this.sessions.delete(token)
+    if (typeof token !== 'string') return false
+    this.recoverable.delete(token)
+    return this.sessions.delete(token)
   }
 
   /** Immediately denies new account sessions and removes every live capability for it. */
   blockAccount(accountId: string): ServerSession[] {
     this.blockedAccounts.add(accountId)
-    const removed: ServerSession[] = []
-    for (const [token, session] of this.sessions) {
-      if (session.principal.kind !== 'account' || session.principal.accountId !== accountId) continue
-      this.sessions.delete(token)
-      removed.push(structuredClone(session))
-    }
-    return removed
+    return this.revokeAccount(accountId)
   }
 
   revokeAccount(accountId: string): ServerSession[] {
     const removed: ServerSession[] = []
     for (const [token, session] of this.sessions) {
       if (session.principal.kind !== 'account' || session.principal.accountId !== accountId) continue
-      this.sessions.delete(token)
+      this.revoke(token)
       removed.push(structuredClone(session))
     }
     return removed
@@ -227,13 +288,26 @@ export class SessionRegistry {
     this.closed = true
     this.generation++
     this.sessions.clear()
+    this.recoverable.clear()
   }
 
   get size(): number {
     const now = Date.now()
+    if (now < this.nextExpiry) return this.sessions.size
+    this.nextExpiry = Infinity
     for (const [token, session] of this.sessions) {
-      if (session.expiresAt <= now) this.sessions.delete(token)
+      if (session.expiresAt <= now) this.revoke(token)
+      else this.nextExpiry = Math.min(this.nextExpiry, session.expiresAt)
     }
     return this.sessions.size
+  }
+
+  get capacity() {
+    return {
+      used: this.size,
+      limit: this.maxSessions,
+      rejections: this.capacityRejections,
+      evictions: this.evictions,
+    }
   }
 }

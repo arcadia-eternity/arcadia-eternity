@@ -3,6 +3,7 @@ import { getDefaultTeam } from './defaultTeam'
 import {
   ProfileRepository,
   ProfileError,
+  MAX_BACKUP_BYTES,
   defaultData,
   defaultSettings,
   migrateEmbeddedLibrary,
@@ -36,6 +37,8 @@ let pending = false
 let migrationCandidate: ProfileData | undefined
 let channel: BroadcastChannel | undefined
 let desktopChangeSubscription: (() => void) | undefined
+const profileOwner = ref<string>()
+let ownerCheck: Promise<void> | undefined
 
 export function currentProfileData() {
   return structuredClone(data)
@@ -46,23 +49,92 @@ export function profileInitialized() {
 export function profileReady() {
   return profileStatus.value !== 'loading' && profileStatus.value !== 'blocked' && !profileSwitching.value
 }
+// A stale team or settings snapshot must stop accepting edits immediately.
+// An independent expedition may keep its scene while we check its owner.
+export function hasProfileOwner(uid: string) {
+  return !profileSwitching.value && profileOwner.value === uid
+}
+export async function withProfileOwner<T>(uid: string, action: () => Promise<T>): Promise<T> {
+  const write = async () => {
+    if (hasProfileOwner(uid) && !remote && profileStatus.value !== 'memory-only') {
+      // A suspended tab can miss the notification. Verify under the same lock
+      // used by UID switches, including when BroadcastChannel is unavailable.
+      if (!ownerCheck) checkOwner()
+      while (ownerCheck) await ownerCheck
+    }
+    if (!hasProfileOwner(uid)) throw new ProfileError('PROFILE_BUSY', '请先恢复本机档案')
+    return action()
+  }
+  return navigator.locks ? navigator.locks.request('arcadia-profile-connection', { mode: 'shared' }, write) : write()
+}
+function blockEdits() {
+  writable = false
+  profileStatus.value = 'blocked'
+  profileReadErrorCode.value = 'REVISION_CONFLICT'
+  profileFailure.value = '其他窗口已修改资料，请重新载入'
+}
+function checkOwner() {
+  const check: Promise<void> = repository
+    .open()
+    .then(
+      state => {
+        if (ownerCheck !== check || state?.current.data.profile.id === profileOwner.value) return
+        blockEdits()
+        profileOwner.value = undefined
+      },
+      error => {
+        if (ownerCheck !== check) return
+        blockEdits()
+        profileOwner.value = undefined
+        profileReadErrorCode.value = error instanceof ProfileError ? error.code : undefined
+        profileFailure.value = error instanceof Error ? error.message : '无法读取个人资料'
+      },
+    )
+    .finally(() => {
+      if (ownerCheck === check) ownerCheck = undefined
+    })
+  ownerCheck = check
+}
+function profileChanged() {
+  if (remote || !snapshot || profileStatus.value === 'memory-only') return
+  blockEdits()
+  checkOwner()
+}
 function failure(error: unknown) {
   localStorageUnavailable.value = true
-  profileFailure.value = error instanceof Error ? error.message : '资料保存失败'
+  if (profileStatus.value === 'blocked') return
+  if (
+    !remote &&
+    snapshot &&
+    error instanceof ProfileError &&
+    ['REVISION_CONFLICT', 'PROFILE_CORRUPT', 'UNSUPPORTED_VERSION'].includes(error.code)
+  )
+    return profileChanged()
+  profileFailure.value = error instanceof Error && error.message ? error.message : '资料保存失败'
   profileStatus.value = 'unsaved'
 }
-function publish(next: ProfileSnapshot) {
+function publish(next: ProfileSnapshot, notify = true) {
+  ownerCheck = undefined
+  profileOwner.value = next.data.profile.id
   snapshot = next
   data = structuredClone(next.data)
   profileStatus.value = remote ? 'memory-only' : 'saved'
   profileFailure.value = ''
+  profileReadErrorCode.value = undefined
   localStorageUnavailable.value = false
-  channel?.postMessage({ revision: next.revision })
+  if (notify) channel?.postMessage({ revision: next.revision })
 }
 function saveSoon() {
   profileStatus.value = remote || !writable ? 'memory-only' : 'unsaved'
   if (remote) {
-    void window.arcadiaRemotePlay?.updateProfileDraft?.(currentProfileData()).catch(failure)
+    const draft = currentProfileData()
+    queue = queue
+      .then(async () => {
+        await window.arcadiaRemotePlay?.updateProfileDraft?.(draft)
+        profileFailure.value = ''
+        localStorageUnavailable.value = false
+      })
+      .catch(failure)
     return
   }
   if (pending || !writable) return
@@ -70,24 +142,34 @@ function saveSoon() {
   queue = queue
     .then(async () => {
       pending = false
+      if (!writable) return
       const captured = structuredClone(data)
+      const previous = snapshot?.revision
       const next = snapshot
         ? await repository.update({ expectedRevision: snapshot.revision, data: captured })
         : await repository.create({ data: captured })
+      if (!writable) return
       snapshot = next
       if (!pending) profileStatus.value = 'saved'
       profileFailure.value = ''
       localStorageUnavailable.value = false
-      channel?.postMessage({ revision: next.revision })
+      if (previous !== next.revision) channel?.postMessage({ revision: next.revision })
     })
     .catch(failure)
 }
+async function waitForWrites() {
+  let batch: Promise<void>
+  do {
+    batch = queue
+    await batch
+  } while (batch !== queue)
+}
 export async function flushProfile() {
-  await queue
-  if (pending) await flushProfile()
+  await waitForWrites()
   if (profileFailure.value) throw new Error(profileFailure.value)
 }
 export async function retryProfileSave() {
+  if (!profileReady()) throw new ProfileError('PROFILE_BUSY')
   profileFailure.value = ''
   saveSoon()
   await flushProfile()
@@ -162,7 +244,11 @@ function migrate(prefer?: 'player' | 'player-data'): ProfileData {
 }
 
 export async function initializeProfile(prefer?: 'player' | 'player-data') {
-  await queue
+  await waitForWrites()
+  ownerCheck = undefined
+  profileOwner.value = undefined
+  snapshot = null
+  writable = false
   profileStatus.value = 'loading'
   profileReadErrorCode.value = undefined
   remote = !!window.arcadiaRemotePlay
@@ -192,11 +278,17 @@ export async function initializeProfile(prefer?: 'player' | 'player-data') {
       const config = await window.arcadiaRemotePlay!.getBootConfig()
       data = config.profile ? validateData(config.profile.data) : defaultWebProfile()
       snapshot = config.profile ?? null
-      writable = false
+      profileOwner.value = data.profile.id
       profileStatus.value = 'memory-only'
     } else {
+      if (!channel && typeof BroadcastChannel !== 'undefined') {
+        channel = new BroadcastChannel('arcadia-profile')
+        channel.onmessage = event => {
+          if (event.data?.revision !== snapshot?.revision) profileChanged()
+        }
+      }
       const state = await repository.open()
-      if (state) publish(state.current)
+      if (state) publish(state.current, false)
       else {
         migrationCandidate = prefer ? migrate(prefer) : (migrationCandidate ?? migrate())
         data = migrationCandidate
@@ -204,17 +296,6 @@ export async function initializeProfile(prefer?: 'player' | 'player-data') {
         migrationCandidate = undefined
       }
       writable = true
-      if (!channel && typeof BroadcastChannel !== 'undefined') {
-        channel = new BroadcastChannel('arcadia-profile')
-        channel.onmessage = event => {
-          if (event.data.revision !== snapshot?.revision) {
-            writable = false
-            profileStatus.value = 'blocked'
-            profileReadErrorCode.value = undefined
-            profileFailure.value = '其他窗口已修改资料，请重新载入'
-          }
-        }
-      }
     }
   } catch (error) {
     writable = false
@@ -222,12 +303,7 @@ export async function initializeProfile(prefer?: 'player' | 'player-data') {
     profileReadErrorCode.value = error instanceof ProfileError ? error.code : undefined
     profileFailure.value = error instanceof Error ? error.message : '无法读取个人资料'
   }
-  desktopChangeSubscription ??= window.arcadiaDesktop?.onProfileChanged?.(() => {
-    writable = false
-    profileStatus.value = 'blocked'
-    profileReadErrorCode.value = undefined
-    profileFailure.value = '个人资料已更新，请重新载入'
-  })
+  desktopChangeSubscription ??= window.arcadiaDesktop?.onProfileChanged?.(profileChanged)
   installProfileStorage({
     read(key) {
       if (key === 'player' || key === 'player-data') return JSON.stringify(data.profile)
@@ -236,7 +312,7 @@ export async function initializeProfile(prefer?: 'player' | 'player-data') {
       return setting in data.settings ? JSON.stringify(data.settings[setting]) : null
     },
     write(key, value) {
-      if (profileStatus.value === 'blocked' || profileSwitching.value) return false
+      if (!profileReady()) return false
       try {
         const parsed = JSON.parse(value)
         if (key === 'player' || key === 'player-data') {
@@ -263,17 +339,32 @@ export async function initializeProfile(prefer?: 'player' | 'player-data') {
   })
 }
 export function useTemporaryProfile() {
+  ownerCheck = undefined
+  profileOwner.value = data.profile.id
   writable = false
   profileStatus.value = 'memory-only'
   profileFailure.value = ''
 }
 export async function exportProfile() {
-  await queue
+  await waitForWrites()
   return repository.exportBackup(data)
 }
-export async function inspectProfile(bytes: string) {
+export async function exportProfileBytes() {
+  await waitForWrites()
+  return repository.exportBackupBytes(data)
+}
+export async function readProfileFile(file: File) {
+  if (file.size > MAX_BACKUP_BYTES) throw new Error(`资料文件超过 ${MAX_BACKUP_BYTES / 1024 / 1024} MiB`)
+  return new Uint8Array(await file.arrayBuffer())
+}
+export async function inspectProfile(bytes: string | Uint8Array) {
   if (profileStatus.value !== 'blocked') await flushProfile()
-  return repository.inspectImport(bytes)
+  const preview = await repository.inspectImport(bytes)
+  if (snapshot && preview.expectedRevision !== snapshot.revision) {
+    profileChanged()
+    throw new ProfileError('REVISION_CONFLICT', '其他窗口已修改资料，请重新载入')
+  }
+  return preview
 }
 export async function profileRecovery() {
   await flushProfile()
@@ -333,7 +424,7 @@ export async function holdProfileConnection(): Promise<() => void> {
 export async function rawProfileData() {
   return repository.rawData()
 }
-export async function repairProfile(bytes: string, raw: string) {
+export async function repairProfile(bytes: string | Uint8Array, raw: string) {
   publish(await repository.repair(bytes, raw))
   writable = true
 }

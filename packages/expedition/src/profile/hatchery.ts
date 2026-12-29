@@ -45,6 +45,12 @@ function stream(p: Profile, serial: number, phase: string) {
   return new GameRng(JSON.stringify(['hatchery', p.seed, serial, phase]))
 }
 
+export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
+  if (!egg.target) return egg.source !== 'candy' && egg.source !== 'trainer'
+  const offer = content.find(egg.target)?.egg
+  return offer?.tier === egg.tier && (!offer.requiresCollection || !!profile.collection[egg.target])
+}
+
 export function createHatchery(content: ExpeditionContent) {
   const pools = new Map<Tier, Family[]>()
   for (const f of content.families)
@@ -139,7 +145,6 @@ export function createHatchery(content: ExpeditionContent) {
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
     const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
-    if (f.egg?.tier !== t) throw Error('Egg target outside pool')
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
     if (e.source !== 'candy') {
@@ -176,7 +181,9 @@ export function createHatchery(content: ExpeditionContent) {
     const hatched: Acquisition[] = []
     let profile = { ...p, wins: p.wins + 1, eggs }
     for (const e of p.eggs) {
-      if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
+      // A saved target can leave its pool. Keep the promise and progress until it returns.
+      if (!canHatchEgg(content, profile, e)) eggs.push(e)
+      else if (e.remaining > steps) eggs.push({ ...e, remaining: e.remaining - steps })
       else {
         const result = hatch(profile, e)
         profile = result.profile

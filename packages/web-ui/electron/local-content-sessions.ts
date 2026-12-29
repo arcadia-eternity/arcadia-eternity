@@ -48,6 +48,11 @@ interface LocalContentOptions {
 }
 
 type PreparedProject = Awaited<ReturnType<typeof prepareNpmProject>>
+interface ProjectCapture {
+  ready: Promise<PreparedProject>
+  readers: number
+  reusable: boolean
+}
 type DisplayCatalog = ReturnType<typeof buildDisplayCatalog> &
   Pick<ServerEnvironmentContent, 'effectIds' | 'effectMarkRelations'> & {
     locales: ReturnType<typeof buildDisplayLocales>
@@ -56,7 +61,7 @@ type DisplayCatalog = ReturnType<typeof buildDisplayCatalog> &
 interface ContentSession {
   files: Map<string, { file: string; mime: string }>
   prepared: PreparedProject
-  lease: ProjectLease
+  release(): Promise<void>
   owner?: string
   environment: SandboxEnvironment
   runtimeIdentity: NativeRuntimeIdentity
@@ -112,9 +117,9 @@ async function readLocalSkins(
 /** Static preparation only: author modules are compiled by the loader, never evaluated here. */
 export function createLocalContentSessions({ library, load, assetUrl }: LocalContentOptions) {
   const sessions = new Map<string, ContentSession>()
-  const cache = new Map<string, PreparedProject>()
-  const retired = new Set<PreparedProject>()
-  const pending = new Map<string, Promise<PreparedProject>>()
+  const cache = new Map<string, ProjectCapture>()
+  const retired = new Set<ProjectCapture>()
+  const pending = new Map<string, ProjectCapture>()
   const catalogs = new WeakMap<PreparedProject, DisplayCatalog>()
   const operations = new Set<Promise<unknown>>()
   const retiredOwners = new Set<string>()
@@ -123,28 +128,48 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
   const assertOpen = () => {
     if (closed) throw new Error('LOCAL_CONTENT_CLOSED')
   }
+  function assertOwner(owner?: string) {
+    assertOpen()
+    if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
+  }
   let activeDirectory: string | undefined
   async function collect() {
-    const held = new Set([...sessions.values()].map(session => session.prepared))
-    for (const prepared of [...retired])
-      if (!held.has(prepared)) {
-        retired.delete(prepared)
-        await prepared.dispose()
+    // Leased read directories disappear on release. Only explicitly prepared projects can be reused later.
+    let kept = 0
+    for (const [directory, project] of [...cache].reverse()) {
+      if (project.readers || pending.get(directory) === project) continue
+      if (!closed && directory === activeDirectory) continue
+      if (!closed && project.reusable && kept < 2) {
+        kept++
+        continue
       }
-    const idle = [...cache].filter(([directory, prepared]) => directory !== activeDirectory && !held.has(prepared))
-    for (const [directory, prepared] of idle.slice(0, Math.max(0, idle.length - 2))) {
       cache.delete(directory)
-      await prepared.dispose()
+      retired.add(project)
     }
+    // Claim the whole batch before yielding to another release or a refresh of the same directory.
+    const idle = [...retired].filter(project => !project.readers)
+    for (const project of idle) retired.delete(project)
+    await Promise.all(idle.map(async project => (await project.ready).dispose()))
   }
-  function compileProject(directory: string, refresh = false): Promise<PreparedProject> {
+  function compileProject(directory: string, refresh = false): ProjectCapture {
     assertOpen()
     if (!directory) throw new Error('LOCAL_ENVIRONMENT_NOT_PREPARED')
     const compiling = pending.get(directory)
-    if (compiling) return compiling
+    if (compiling) {
+      if (refresh) compiling.reusable = true
+      return compiling
+    }
     const cached = cache.get(directory)
-    if (!refresh && cached) return Promise.resolve(cached)
-    const task = (async () => {
+    if (!refresh && cached) return cached
+    const project: ProjectCapture = {
+      ready: compile().finally(() => pending.delete(directory)),
+      readers: 0,
+      reusable: refresh,
+    }
+    pending.set(directory, project)
+    return project
+
+    async function compile() {
       const runtime = await load()
       assertOpen()
       const prepared = await runtime.prepareNpmProject(directory, runtime.host, {
@@ -155,14 +180,10 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         throw new Error('LOCAL_CONTENT_CLOSED')
       }
       const previous = cache.get(directory)
-      cache.set(directory, prepared)
+      cache.set(directory, project)
       if (previous) retired.add(previous)
       return prepared
-    })().finally(() => {
-      pending.delete(directory)
-    })
-    pending.set(directory, task)
-    return task
+    }
   }
   async function prepare(
     owner?: string,
@@ -176,34 +197,23 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
       environmentId?: string
     } = {},
   ) {
-    assertOpen()
-    if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
-    const acquired = extras?.length
+    assertOwner(owner)
+    const lease = extras?.length
       ? await library.acquireProject(environmentId, extras)
       : await library.acquireProject(environmentId)
-    let leaseReleased = false
-    const lease = {
-      ...acquired,
-      release: async () => {
-        if (!leaseReleased) {
-          leaseReleased = true
-          if (extras?.length) {
-            const project = cache.get(acquired.directory)
-            if (project) {
-              cache.delete(acquired.directory)
-              retired.add(project)
-            }
-          }
-          await acquired.release()
-          if (extras?.length) await collect()
-        }
-      },
+    let project: ProjectCapture | undefined
+    async function releaseLease() {
+      if (project) project.readers--
+      await Promise.all([collect(), lease.release()])
     }
     try {
       const runtime = await load()
-      const prepared = await compileProject(lease.directory)
-      assertOpen()
-      if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
+      assertOwner(owner)
+      // A refresh can retire this capture while the session is still being built.
+      project = compileProject(lease.directory)
+      project.readers++
+      const prepared = await project.ready
+      assertOwner(owner)
       if (!prepared.sandbox) throw new Error('LOCAL_SANDBOX_MISSING')
       const token = randomUUID()
       const files: ContentSession['files'] = new Map()
@@ -262,22 +272,13 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
             row.presentation = runtime.mapPresentationResources(row.presentation, ref => resolveResource(row.id, ref))
       const { prepareRulesForContent, assertEnvironmentRequirements } =
         await import('@arcadia-eternity/content-sdk/environment-rules')
+      assertOwner(owner)
       assertEnvironmentRequirements(lease.document?.requires)
       const { rules } = prepareRulesForContent(lease.document?.rules, prepared.data)
       const skins = displayOnly
         ? await readLocalSkins(lease.directory, prepared, files, hash => assetUrl(token, hash))
         : []
-      const result = {
-        ...(skins.length && { skins }),
-        token,
-        rules,
-        environmentId: lease.document?.id,
-        environmentName: lease.document?.name,
-        draftRevision: lease.draftRevision,
-        ...(displayOnly ? {} : { environment: prepared.sandbox }),
-        content,
-        resources: resourceIndex,
-      }
+      assertOwner(owner)
       const runtimeIdentity: NativeRuntimeIdentity = {
         kind: 'native-v4',
         contentRevision: prepared.revision,
@@ -296,15 +297,34 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
         namespace,
         ...(displayOnly && displayName && { displayName }),
       }))
-      sessions.set(token, { files, prepared, lease, owner, environment: prepared.sandbox, runtimeIdentity, packages })
-      // Acquiring a fixed old configuration must not change the library's current selection.
-      if (!extras?.length && activeDirectory === undefined) activeDirectory = lease.directory
-      await collect()
-      assertOpen()
-      if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
-      return { ...result, gameplayRevision, ...(prepared.presentationRevision ? { environmentVersion } : {}), packages }
+      const response = {
+        ...(skins.length && { skins }),
+        token,
+        rules,
+        environmentId: lease.document?.id,
+        environmentName: lease.document?.name,
+        draftRevision: lease.draftRevision,
+        ...(displayOnly ? {} : { environment: prepared.sandbox }),
+        content,
+        resources: resourceIndex,
+        gameplayRevision,
+        ...(prepared.presentationRevision ? { environmentVersion } : {}),
+        packages,
+      }
+      // Transfer ownership only after all fallible work. Nothing can yield between validation and publication.
+      assertOwner(owner)
+      sessions.set(token, {
+        files,
+        prepared,
+        release: releaseLease,
+        owner,
+        environment: prepared.sandbox,
+        runtimeIdentity,
+        packages,
+      })
+      return response
     } catch (error) {
-      await lease.release()
+      await releaseLease()
       throw error
     }
   }
@@ -312,8 +332,7 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
     const session = sessions.get(token)
     if (!session) return
     sessions.delete(token)
-    await session.lease.release()
-    await collect()
+    await session.release()
   }
   /** Explicit sharing copies only already captured package media, never arbitrary caller paths. */
   async function capturePersonalEnvironment(owner?: string, environmentId?: string) {
@@ -351,8 +370,7 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
       const assets = []
       let bytes = 0
       for (const id of referenced) {
-        assertOpen()
-        if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
+        assertOwner(owner)
         const file = session.files.get(id)!
         const handle = await open(file.file, 'r')
         try {
@@ -367,8 +385,7 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
           await handle.close()
         }
       }
-      assertOpen()
-      if (owner !== undefined && retiredOwners.has(owner)) throw new Error('LOCAL_CONTENT_OWNER_RELEASED')
+      assertOwner(owner)
       const installation = session.prepared.installation
       const direct = installation.members.filter(item => item.direct && item.namespace !== 'base')
       const workshop = direct.flatMap(({ name, version }) => {
@@ -401,12 +418,12 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
     }
   }
   async function prepareProject({ directory }: { directory: string }) {
-    await compileProject(directory, true)
+    await compileProject(directory, true).ready
     await collect()
   }
   function selectProject({ directory }: { directory: string }) {
     activeDirectory = directory
-    void collect().catch(() => {})
+    void tracked(collect)().catch(() => {})
   }
   async function releaseOwner(owner: string) {
     retiredOwners.add(owner)
@@ -429,12 +446,9 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
     if (closing) return closing
     closed = true
     closing = (async () => {
-      await Promise.allSettled([...operations, ...pending.values()])
+      while (operations.size) await Promise.allSettled(operations)
       await Promise.all([...sessions.keys()].map(release))
-      const prepared = new Set([...cache.values(), ...retired])
-      cache.clear()
-      retired.clear()
-      await Promise.all([...prepared].map(item => item.dispose()))
+      await collect()
     })()
     return closing
   }
@@ -448,8 +462,8 @@ export function createLocalContentSessions({ library, load, assetUrl }: LocalCon
     capturePersonalEnvironment: tracked(capturePersonalEnvironment),
     prepareProject: tracked(prepareProject),
     selectProject,
-    release,
-    releaseOwner,
+    release: tracked(release),
+    releaseOwner: tracked(releaseOwner),
     assetFile: (token: string, id: string) => sessions.get(token)?.files.get(id),
     close,
   }

@@ -15,8 +15,9 @@ type Progress = NonNullable<PrepareEnvironmentInput['onProgress']>
 type ContentProjectLease = { directory: string; release: () => void | Promise<void> }
 type WorkspaceChild = Pick<ChildProcess, 'connected' | 'on' | 'once' | 'off' | 'send'>
 type OpenClientWorkspace = () => Promise<Pick<ContentWorkspace, 'acquire' | 'listInstallations'>>
-type PrepareRequest = Omit<PrepareEnvironmentInput, 'signal' | 'beforeCommit' | 'onProgress'> & {
+type PrepareRequest = Omit<PrepareEnvironmentInput, 'signal' | 'beforeCommit' | 'onCommitted' | 'onProgress'> & {
   hasBeforeCommit?: boolean
+  hasCommitted?: boolean
   hasProgress?: boolean
 }
 type ImportOptions = Parameters<ContentWorkspace['importEnvironment']>[1]
@@ -25,6 +26,7 @@ type CallbackResults = {
   prepare: Awaited<ReturnType<StaticPreparer>>
   progress: void
   beforeCommit: void
+  committed: void
   'retention.list': Awaited<ReturnType<Retentions['list']>>
   'retention.put': void
   'retention.remove': void
@@ -279,6 +281,8 @@ export class DesktopWorkspaceOwner {
           }
           if (input.hasBeforeCommit) input.beforeCommit = () => callback('beforeCommit', {}, id)
           delete input.hasBeforeCommit
+          if (input.hasCommitted) input.onCommitted = receipt => callback('committed', receipt, id)
+          delete input.hasCommitted
           if (input.hasProgress) input.onProgress = progress => callback('progress', progress, id)
           delete input.hasProgress
           if (

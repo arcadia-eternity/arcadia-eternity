@@ -1,6 +1,6 @@
 # 阿卡迪亚远征环境
 
-标准远征使用基础包和五个固定版本的内容包。扩展包的下载地址、版本和完整性校验值由 [standard-packages.json](../../packages/expedition/standard-packages.json) 维护。基础包版本来自当前构建使用的基础包。Web 和 Toy 发行物附带 `expedition/environment.json`，可直接查看该次构建的包清单。
+标准远征使用当前构建的基础包和 [standard-packages.json](../../packages/expedition/standard-packages.json) 中锁定的扩展包。该配方记录扩展包的来源、版本和完整性校验值。Web 和 Toy 发行物附带 `expedition/environment.json`，可直接查看该次构建的包清单。
 
 | 内容包     | npm 包名（统一使用 `@arcadia-eternity/` 前缀） |
 | ---------- | ---------------------------------------------- |
@@ -9,7 +9,8 @@
 | 北半球灵兽 | `northern-spirit-beasts-community`             |
 | 七宗罪     | `seven-purgatories-community`                  |
 | 南半球魂兽 | `southern-soul-beasts-community`               |
-| 远征幻影   | `expedition-phantom`                           |
+| 幻灵骑士团 | `phantom-knights-community`                    |
+| 远征幻影   | `expedition-phantom`（本地归档）               |
 
 标准远征在浏览器中通过内容包安装流程装配这套环境。发行构建用同一配方校验包版本和战斗执行材料。自定义远征仍从选中的本地环境读取战斗内容。
 

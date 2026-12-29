@@ -14,6 +14,7 @@ for (const path of [
   'README.md',
   '.github/release-please-config.json',
   'docs/guides/effect-value-semantics.md',
+  'packs/environment-default/CHANGELOG.md',
   '.github/workflows/release.yaml',
   'monitoring/load-balancing-dashboard.json',
 ]) {
@@ -27,6 +28,7 @@ for (const path of [
   'packs/base/data/species.yaml',
   'packs/base/locales/zh-CN/mark.yaml',
   'packages/const/src/index.ts',
+  'packages/schema/test/generated-schema.test.ts',
   'packages/pack-loader/src/native-loader.ts',
   'pnpm-lock.yaml',
   '.pnpmfile.cjs',
@@ -39,6 +41,8 @@ for (const path of [
   'scripts/lib/rolldown.mjs',
   'scripts/tsgo.mjs',
   'scripts/build-base-environment.mjs',
+  'scripts/bundled-licenses.ts',
+  'scripts/release-license-reference/pixi-colord-2.9.6.txt',
   '.github/actions/install-ci-dependencies/action.yml',
   '.github/actions/restore-ci-build/action.yml',
   '.github/workflows/battle-baseline.yml',
@@ -88,7 +92,17 @@ test('npm authoring examples run their compilation and actual package acceptance
 
 for (const path of [
   'packages/web-ui/src/pages/localBattlePage.vue',
+  'LICENSE',
+  'packages/web-ui/src/stores/battle.ts',
+  'packages/web-ui/e2e/expedition-slots.spec.ts',
   'resource/background.yaml',
+  'scripts/stage-paired-website.mjs',
+  'scripts/stage-paired-website.test.mjs',
+  'scripts/expedition-release.ts',
+  'scripts/expedition-release.test.mjs',
+  'scripts/expedition-release.test.ts',
+  'scripts/verify-expedition.ts',
+  'scripts/verify-expedition-guardian-journey.ts',
   'scripts/prepare-static-assets.mjs',
   'scripts/prepare-static-assets.test.mjs',
   'scripts/stage-desktop-runtime.mjs',
@@ -104,8 +118,10 @@ for (const path of [
 test('client, database and P2P changes cover server and browser without offline CLI', () => {
   for (const path of [
     'packages/client/src/index.ts',
+    'packages/client/test/battleClient.reconnect-regression.test.ts',
     'packages/database/src/index.ts',
     'packages/p2p-transport/src/index.ts',
+    'packages/p2p-transport/test/webRtcPeerTransport.test.ts',
   ])
     assert.deepEqual(affectedBattleJobs([path], packages), { ...none, server: true, browser: true })
 })
@@ -115,13 +131,33 @@ for (const path of [
   'scripts/verify-waiting-snapshots.mjs',
   'scripts/verify-behavior-uses.mjs',
   'scripts/build-environment.test.mjs',
+  'scripts/content-structure.mjs',
+  'scripts/content-structure.test.mjs',
 ]) {
   test(`headless test input runs headless checks: ${path}`, () => {
     assert.deepEqual(affectedBattleJobs([path], packages), { ...none, headless: true })
   })
 }
 
+test('standalone environment recipes exercise browser installation and content rules', () => {
+  for (const name of ['default', 'random-battle', 'training-120']) {
+    assert.deepEqual(affectedBattleJobs([`packs/environment-${name}/package.json`], packages), {
+      ...none,
+      browser: true,
+      cli: true,
+    })
+  }
+})
+
 test('mixed changed paths combine job scopes', () => {
+  assert.deepEqual(
+    affectedBattleJobs(['scripts/expedition-release.ts', 'scripts/build-environment.test.mjs'], packages),
+    {
+      ...none,
+      headless: true,
+      browser: true,
+    },
+  )
   assert.deepEqual(affectedBattleJobs(['bin/cli.ts', 'resource/background.yaml'], packages), {
     headless: false,
     server: true,

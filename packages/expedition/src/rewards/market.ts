@@ -513,9 +513,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
     }
     return { ...run, statistics: { ...run.statistics, choices } }
   }
-  function leave(c: Journey): Journey {
-    // Keep the plan through recruitment, where restore needs to reconstruct the promised member.
-    const run = { ...choices(c.run, phase(c.run).offers?.free ?? []) }
+  function projectRoad(c: Journey): Journey {
+    const run = { ...c.run }
+    delete run.recall
     if (run.contract && !run.contract.stages.some(s => s.at >= run.wins)) delete run.contract
     if (run.trialBooking && !run.trialBooking.stages.some(s => s.at >= run.wins)) delete run.trialBooking
     return {
@@ -526,6 +526,20 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
         phase: { kind: 'road' },
       },
     }
+  }
+  function leave(c: Journey, next = projectRoad(c)): Journey {
+    return { ...next, run: choices(next.run, offers(c.run).free) }
+  }
+  function changeRoad(next: Journey): Journey {
+    const current = actions.checkpoint.state
+    if (current.run.recall) throw Error('Recall in progress')
+    if (next.run.phase.kind !== 'road' || next.run.wins !== current.run.wins) return leave(current, next)
+    // Team changes keep the dealt board and any plans omitted from the road preview.
+    // An explicit contract cancellation overwrites the corresponding plan with undefined.
+    return refreshMarket(content, {
+      ...next,
+      run: { ...current.run, ...next.run, phase: current.run.phase },
+    })
   }
   function resolveFree(c: Journey, next: Journey, picked?: { key: string; target: string }) {
     const p = phase(c.run)
@@ -575,7 +589,9 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
       key === 'memory-mushroom' ? preview(c, target, 'free') : resolveFree(c, apply(c, key, target), { key, target }),
     { canExecute: (c, k, t) => valid(c, k, t, 'free') },
   )
-  const pass = defineAction('market.pass', z.tuple([]), leave, { canExecute: (c: Journey) => !c.run.recall })
+  const pass = defineAction('market.pass', z.tuple([]), (c: Journey) => leave(c), {
+    canExecute: c => !c.run.recall,
+  })
   function purchase(c: Journey, key: string, target: string, source: 'shop' | 'supply'): Journey {
     const p = phase(c.run)
     const board = offers(c.run)
@@ -742,6 +758,8 @@ export function marketWindow(content: ExpeditionContent, c: Journey) {
   )
   return {
     actions,
+    previewRoad: () => projectRoad(actions.checkpoint.state),
+    changeRoad,
     redraw,
     take,
     pass,

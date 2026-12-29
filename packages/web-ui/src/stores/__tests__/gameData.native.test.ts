@@ -565,3 +565,50 @@ it('propagates an active-loader AbortError instead of retrying the same scope fo
   await expect(store.whenReady()).rejects.toMatchObject({ name: 'AbortError', message: 'current loader aborted' })
   expect(loadMetadata).toHaveBeenCalledOnce()
 })
+
+it('publishes the entire expedition display together and preserves the active catalog on cancellation', async () => {
+  const store = useGameDataStore()
+  const rows = {
+    species: data.species.slice(0, 65),
+    skills: data.skills.slice(0, 65),
+    marks: data.marks.slice(0, 65),
+  }
+  const options = { environmentVersion: 'expedition', pinned: true }
+  const expected = store.buildDisplayCatalog(rows, options)
+  const current = store.useLocalBattleContent({ species: [], skills: [], marks: [] }, { environmentVersion: 'base' })
+  const previous = store.species
+  const controller = new AbortController()
+  let batches = 0
+  const pending = store.useLocalBattleContentInBatches(rows, options, async () => {
+    expect(store.species).toBe(previous)
+    expect(store.environmentVersion).toBe('base')
+    if (++batches === 2) controller.abort()
+    controller.signal.throwIfAborted()
+  })
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(store.species).toBe(previous)
+  const checkpoint = vi.fn(async () => {
+    expect(store.species).toBe(previous)
+    expect(store.skills.allIds).toHaveLength(0)
+  })
+  const release = await store.useLocalBattleContentInBatches(rows, options, checkpoint)
+  expect(checkpoint.mock.calls.length).toBeGreaterThan(3)
+  expect(store.environmentVersion).toBe('expedition')
+  expect(store.species).toEqual(expected.species)
+  expect(store.skills).toEqual(expected.skills)
+  expect(store.marks).toEqual(expected.marks)
+  release()
+  expect(store.species).toBe(previous)
+  current()
+})
+
+it('does not attach an old view if the server replaces its scope during parsing', async () => {
+  const store = useGameDataStore()
+  const content = { species: data.species.slice(0, 2), skills: [], marks: [] }
+  const pending = store.useLocalBattleContentInBatches(content, { pinned: true }, async () => {})
+  store.applyServerEnvironment({ species: [], skills: [], marks: [] }, { environmentVersion: 'new-room' })
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(store.environmentVersion).toBe('new-room')
+  expect(store.species.allIds).toHaveLength(0)
+  store.reset()
+})

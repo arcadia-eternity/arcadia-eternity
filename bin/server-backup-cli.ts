@@ -1,5 +1,6 @@
 import { Command, CommanderError } from 'commander'
 import { open, readFile, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { ContentWorkspace } from '@arcadia-eternity/content-sdk/management-workspace'
 import { validateWorkspaceProject } from '@arcadia-eternity/server'
 import { persistentServerConfig } from './server-config'
@@ -11,9 +12,14 @@ export async function runServerBackupCli(args: string[]): Promise<number> {
     .exitOverride()
     .argument('<action>', 'create, inspect, restore, or clone')
     .requiredOption('--file <path>', 'Backup file (new file for create)')
-    .option('--target <directory>', 'New empty destination for restore/clone')
+    .option('--target <directory>', 'Destination for restore/clone (must not exist)')
+    .option('--allow-content-revision-change', 'Restore across engine versions and report changed content revisions')
     .option('--data-dir <directory>', 'Source server data directory', process.env.ARCADIA_DATA_DIR)
-    .option('--workspace-root <directory>', 'Source content workspace', process.env.ARCADIA_WORKSPACE_ROOT)
+    .option(
+      '--workspace-root <directory>',
+      'Content workspace (restore/clone require <target>/workspace)',
+      process.env.ARCADIA_WORKSPACE_ROOT,
+    )
     .option('--server-id <id>', 'Expected source identity', process.env.SERVER_ID)
     .option(
       '--allow-third-party-execution',
@@ -59,11 +65,20 @@ export async function runServerBackupCli(args: string[]): Promise<number> {
     }
     if (action !== 'restore' && action !== 'clone') throw new Error('Unknown restore mode')
     if (!options.target) throw new Error('--target is required for restore or clone')
-    const config = persistentServerConfig({ dataDir: options.target })
+    const config = persistentServerConfig({ dataDir: options.target, workspaceRoot: options.workspaceRoot })
+    const sqlite = join(config.dataDirectory, 'server.sqlite')
+    const workspaceRoot = join(config.dataDirectory, 'workspace')
+    if (config.storage.driver === 'sqlite' && config.storage.filename !== sqlite)
+      throw new Error(`SQLITE_PATH points to ${config.storage.filename}. For ${action}, unset it or use ${sqlite}`)
+    if (config.workspaceRoot !== workspaceRoot)
+      throw new Error(
+        `ARCADIA_WORKSPACE_ROOT or --workspace-root points to ${config.workspaceRoot}. For ${action}, unset it or use ${workspaceRoot}`,
+      )
     const restored = await restoreServerBackup({
       backup,
       targetDirectory: options.target,
       mode: action,
+      allowContentRevisionChange: options.allowContentRevisionChange,
       ...(config.storage.driver === 'postgres'
         ? { postgres: { connectionString: config.storage.connectionString } }
         : {}),

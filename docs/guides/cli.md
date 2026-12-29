@@ -74,9 +74,11 @@ arcadia server --host 127.0.0.1 --port 8102 --data-dir ./league-server
 
 ## Minimal replay
 
-`--replay-out` is available for a single simulation. It saves the resolved teams, effective settings and seed, frozen pure content metadata and ordered package identities, trusted build identity, current native v3 initial checkpoint, accepted inputs and normalized expected result. Team selection, ordinary skills and forced/reward switches all cross the same host boundary. Inputs address seats, original roster slots and skill slots rather than random IDs.
+`--replay-out` is available for a single simulation. It saves the resolved teams, effective settings and seed, frozen pure content metadata and ordered package identities, trusted build identity, current native v3 initial checkpoint, accepted inputs and normalized expected result. Team selection, ordinary skills and forced/reward switches all cross the same host boundary.
 
-Replay checks its protocol/build/content identity, binds the checkpoint to the effective initial setup, restores the current native checkpoint and submits recorded inputs without rerunning AI. Illegal, missing, extra or wrong-boundary inputs fail; result mismatches identify the first differing field. Original team or content files are not reread. Changing the installed trusted code fails identity validation. Completed and deterministically truncated runs can be verified; failed/cancelled runs retain diagnostic records but are not verifiable replays.
+Inputs identify the seat, roster slot and skill slot. Team selection preserves the original slot numbers. Each fusion gets the next unused slot on its side, and separation restores the members' original slots. The result uses the same slot numbers. Verification also accepts early v1 results that used `-1` for a new form when all inputs refer to the original roster.
+
+Replay checks its protocol/build/content identity, compares the checkpoint with the effective initial setup including element multipliers and enhancement mode, and submits recorded inputs without rerunning AI. Illegal, missing, extra or wrong-boundary inputs fail. Result mismatches identify the first differing field. Original team or content files are not reread. Changing the installed trusted code fails identity validation. Only completed and deterministically truncated runs can be verified. Failed or cancelled runs retain diagnostic records.
 
 This format uses initial checkpoints produced by this CLI. It adds no old snapshot compatibility, arbitrary phase breakpoints, execution trace, phase lifecycle feed or user-script execution.
 

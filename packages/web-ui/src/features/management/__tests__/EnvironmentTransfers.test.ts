@@ -224,6 +224,17 @@ describe('environment transfers', () => {
     expect(page.findAll('button').some(item => item.text() === '下载导出文件')).toBe(false)
   })
 
+  it('routes an isolated window to the browser for unexpired environment exports', async () => {
+    const externalDownloadPage = 'https://server.example/environments?target=server'
+    const page = open({ mode: 'results', externalDownloadPage, operations: [exportTask()] })
+    expect(page.text()).not.toContain('下载导出文件')
+    expect(page.get<HTMLInputElement>('input[aria-label="管理页地址"]').element.value).toBe(externalDownloadPage)
+    await page.setProps({ operations: [exportTask(Date.now() - 1000)] })
+    expect(page.find('input[aria-label="管理页地址"]').exists()).toBe(false)
+    expect(button(page, '文件已过期').attributes('disabled')).toBeDefined()
+    expect(page.emitted('download')).toBeUndefined()
+  })
+
   it('hides unavailable materials from export selection and clears stale selections', async () => {
     const page = open()
     await page.findComponent(ElSelect).setValue('version-1')

@@ -513,10 +513,7 @@ function assertBoundary(battle: Battle, boundary: BattleSnapshot['boundary']) {
     battle.assertSwitchSnapshotState()
     battle.timerManager.assertSwitchSnapshotSafe()
   }
-  if (
-    battle.phaseManager.getPhasesByState(PhaseState.Pending).length ||
-    battle.phaseManager.getPhasesByState(PhaseState.Failed).length
-  )
+  if (battle.phaseManager.hasPhaseInState(PhaseState.Pending) || battle.phaseManager.hasPhaseInState(PhaseState.Failed))
     throw new Error('Snapshot cannot discard pending or failed phases')
   for (const container of [
     ...battle.marks,

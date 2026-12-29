@@ -260,6 +260,11 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   const shop = marketWindow(content, c)
   shop.actions.execute(shop.take('memory-mushroom', target))
   const granted = restored(shop.actions.checkpoint.state)
+  const pending = marketWindow(content, granted)
+  expect(pending.previewRoad().run.recall).toBeUndefined()
+  expect(pending.previewRoad().run.statistics?.choices).toBeUndefined()
+  expect(pending.actions.canExecute(pending.pass())).toBe(false)
+  expect(() => pending.changeRoad(pending.previewRoad())).toThrow('Recall in progress')
   expect(() =>
     auditCampaign(content, { ...granted, run: { ...granted.run, recall: { member: 'x'.repeat(21), remaining: 1 } } }),
   ).toThrow(/Invalid recall/)
@@ -267,6 +272,7 @@ it('limits a mushroom to one owner, persists spore uses and restores the market 
   const cancel = recallWindow(content, granted)
   cancel.actions.execute(cancel.stop())
   const retry = marketWindow(content, restored(cancel.actions.checkpoint.state))
+  expect(retry.actions.checkpoint.state.run.statistics?.choices).toBeUndefined()
   expect(retry.actions.canExecute(retry.take('memory-mushroom', target))).toBe(true)
   expect(first.remaining).toBe(3)
   expect(() => roadWindow(content, granted)).toThrow()

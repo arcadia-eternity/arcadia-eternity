@@ -6,13 +6,13 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to build'
+        description: 'Client version (X.Y.Z). Leave blank to use the checked-out package version.'
         required: false
         type: string
       stage_only:
         description: 'Publish a candidate image without updating release tags or deploying'
         type: boolean
-        default: false
+        default: true
       rebuild_release:
         description: 'Rebuild the existing client release tag using the current staging tools'
         type: boolean
@@ -28,7 +28,6 @@ jobs:
     permissions:
       contents: write
       packages: write
-      actions: write
     outputs:
       image-digest: ${{ steps.build.outputs.digest }}
       image-tags: ${{ steps.meta.outputs.tags }}
@@ -37,37 +36,56 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ github.event.client_payload.tag_name || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Check out the exact client release for a tagged rebuild
-        if: inputs.rebuild_release
-        env:
-          REQUESTED_VERSION: ${{ inputs.version }}
-        run: |
-          [[ "$REQUESTED_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
-          package_name="$(node -p "require('./package.json').name")"
-          cp scripts/stage-released-base.mjs "$RUNNER_TEMP/stage-released-base.mjs"
-          git checkout --detach "refs/tags/${package_name}-v${REQUESTED_VERSION}"
-          test "$(node -p "require('./package.json').version")" = "$REQUESTED_VERSION"
-          node "$RUNNER_TEMP/stage-released-base.mjs"
-
-      - name: Stage the released base pack for offline startup
-        if: ${{ !inputs.rebuild_release && hashFiles('scripts/stage-released-base.mjs') != '' }}
-        run: node scripts/stage-released-base.mjs
-
-      - name: Get version
+      - name: Verify the client version and release commit before staging
         id: version
         env:
           REQUESTED_VERSION: ${{ inputs.version || github.event.client_payload.version }}
+          REQUESTED_TAG: ${{ github.event.client_payload.tag_name }}
+          REBUILD: ${{ inputs.rebuild_release }}
+          STAGE_ONLY: ${{ inputs.stage_only }}
         run: |
-          package_version="$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_EVENT_NAME" = repository_dispatch ] && [ "$REQUESTED_VERSION" != "$package_version" ]; then
-            echo "Release version does not match the tagged package version." >&2
+          set -euo pipefail
+          version=${REQUESTED_VERSION:-$(jq -er .version package.json)}
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          tag="arcadia-eternity-v$version"
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch || "$REBUILD" == true ]]; then
+            [[ -n "$REQUESTED_VERSION" ]] || exit 1
+            if [[ "$GITHUB_EVENT_NAME" == repository_dispatch ]]; then
+              [[ "$REQUESTED_TAG" == "$tag" ]] || exit 1
+            else
+              cp scripts/stage-released-base.mjs "$RUNNER_TEMP/stage-released-base.mjs"
+            fi
+            git checkout --detach "refs/tags/$tag"
+          fi
+          if [[ "$(jq -er .version package.json)" != "$version" ]]; then
+            echo "Requested version does not match the checked-out package." >&2
             exit 1
           fi
-          echo "version=${REQUESTED_VERSION:-$package_version}" >> "$GITHUB_OUTPUT"
-          echo "source_commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          source_commit=$(git rev-parse HEAD)
+          if [[ "$GITHUB_EVENT_NAME" == repository_dispatch || "$STAGE_ONLY" == false ]]; then
+            release_commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+            if [[ "$source_commit" != "$release_commit" ]]; then
+              echo "Select $tag, rebuild its release, or choose stage_only for other commits." >&2
+              exit 1
+            fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "source_commit=$source_commit" >> "$GITHUB_OUTPUT"
+          echo "source_tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+
+      - name: Stage the released base pack for offline startup
+        env:
+          REBUILD: ${{ inputs.rebuild_release }}
+        run: |
+          if [[ "$REBUILD" == true ]]; then
+            node "$RUNNER_TEMP/stage-released-base.mjs"
+          elif [[ -f scripts/stage-released-base.mjs ]]; then
+            node scripts/stage-released-base.mjs
+          fi
 
       - name: Log into GitHub Container Registry
         uses: docker/login-action@v4.8.0
@@ -81,11 +99,12 @@ jobs:
         uses: docker/metadata-action@v6.2.0
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          labels: org.opencontainers.image.revision=${{ steps.version.outputs.source_commit }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.version.outputs.source_commit }}
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+          flavor: latest=false
           tags: |
-            type=raw,value=${{ inputs.stage_only && format('candidate-{0}', steps.version.outputs.source_commit) || 'production' }}
-            type=raw,value=v${{ steps.version.outputs.version }},enable=${{ !inputs.stage_only }}
-            type=raw,value=latest,enable=${{ !inputs.stage_only }}
+            type=raw,value=candidate-${{ steps.version.outputs.source_commit }}
 
       - name: Build and push production Docker image
         id: build
@@ -97,8 +116,6 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            NODE_ENV=production
-            VERSION=${{ steps.version.outputs.version }}
             GITHUB_SHA=${{ steps.version.outputs.source_commit }}
             COMMIT_HASH=${{ steps.version.outputs.source_commit }}
             VITE_DESKTOP_R2_BASE_URL=${{ vars.DESKTOP_R2_PUBLIC_URL }}
@@ -111,17 +128,24 @@ jobs:
           echo "**Tags:** \`${{ steps.meta.outputs.tags }}\`" >> $GITHUB_STEP_SUMMARY
           echo "**Digest:** \`${{ steps.build.outputs.digest }}\`" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "This image is ready for production deployment." >> $GITHUB_STEP_SUMMARY
+          echo "Candidate built from \`${{ steps.version.outputs.source_commit }}\`." >> $GITHUB_STEP_SUMMARY
 
       - name: Trigger production deployment
-        if: ${{ !inputs.stage_only }}
+        if: steps.version.outputs.publish == 'true'
         uses: actions/github-script@v9.0.0
         env:
           VERSION: ${{ steps.version.outputs.version }}
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
           SOURCE_COMMIT: ${{ steps.version.outputs.source_commit }}
+          SOURCE_TREE: ${{ steps.version.outputs.source_tree }}
         with:
           script: |
+            // An obsolete request could evict the current pending deployment from its concurrency group.
+            const { data } = await github.rest.repos.getCommit({ ...context.repo, ref: 'heads/production' })
+            if (data.commit.tree.sha !== process.env.SOURCE_TREE) {
+              core.notice('Production has moved on. Keeping this image as a candidate.')
+              return
+            }
             await github.rest.repos.createDispatchEvent({
               owner: context.repo.owner,
               repo: context.repo.repo,

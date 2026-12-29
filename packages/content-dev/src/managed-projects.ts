@@ -344,6 +344,8 @@ export class ManagedProjects {
       environmentPackage?: PrepareEnvironmentInput['environmentPackage']
       signal?: AbortSignal
       beforeCommit?: () => Promise<void>
+      installationOperationId?: PrepareEnvironmentInput['installationOperationId']
+      onCommitted?: PrepareEnvironmentInput['onCommitted']
     },
     validate: StaticPreparer,
     officialBaseRoot?: string,

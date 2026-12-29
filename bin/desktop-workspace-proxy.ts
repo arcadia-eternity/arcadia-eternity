@@ -28,6 +28,7 @@ type Pending = {
   controller: AbortController
   preparer?: StaticPreparer
   beforeCommit?: () => Promise<void>
+  onCommitted?: PrepareEnvironmentInput['onCommitted']
   onProgress?: PrepareEnvironmentInput['onProgress']
 }
 
@@ -113,6 +114,7 @@ export async function createDesktopWorkspaceProxy(
     preparer?: StaticPreparer,
     beforeCommit?: () => Promise<void>,
     onProgress?: PrepareEnvironmentInput['onProgress'],
+    onCommitted?: PrepareEnvironmentInput['onCommitted'],
   ): Promise<T> {
     if (disconnected || channel.connected === false) return Promise.reject(error('WORKSPACE_PARENT_DISCONNECTED'))
     if (closing && method !== 'close') return Promise.reject(error('WORKSPACE_CLOSED'))
@@ -137,7 +139,7 @@ export async function createDesktopWorkspaceProxy(
           reject(failure)
         } else resolve(value as T)
       }
-      pending.set(id, { finish, controller, preparer, beforeCommit, onProgress })
+      pending.set(id, { finish, controller, preparer, beforeCommit, onProgress, onCommitted })
       signal?.addEventListener('abort', onAbort, { once: true })
       if (signal?.aborted) return onAbort()
       try {
@@ -187,6 +189,12 @@ export async function createDesktopWorkspaceProxy(
         active.controller.signal.throwIfAborted()
         await active.beforeCommit()
         active.controller.signal.throwIfAborted()
+      } else if (message.kind === 'committed') {
+        const active = typeof message.requestId === 'string' ? pending.get(message.requestId) : undefined
+        if (!active?.onCommitted) throw error('WORKSPACE_COMMIT_EXPIRED')
+        if (typeof input.draftRevision !== 'string' || typeof input.contentRevision !== 'string')
+          throw error('WORKSPACE_CALLBACK_INVALID')
+        await active.onCommitted({ draftRevision: input.draftRevision, contentRevision: input.contentRevision })
       } else if (message.kind === 'retention.list') {
         if (typeof input.installationId !== 'string') throw error('WORKSPACE_CALLBACK_INVALID')
         value = await options.retentions.list(input.installationId)
@@ -232,14 +240,15 @@ export async function createDesktopWorkspaceProxy(
   channel.on('disconnect', disconnect)
 
   const prepare = (method: 'prepareEnvironment', input: PrepareEnvironmentInput, preparer: StaticPreparer) => {
-    const { signal, beforeCommit, onProgress, ...serializable } = input
+    const { signal, beforeCommit, onCommitted, onProgress, ...serializable } = input
     return request<EnvironmentInstallation>(
       method,
-      [{ ...serializable, hasBeforeCommit: !!beforeCommit, hasProgress: !!onProgress }],
+      [{ ...serializable, hasBeforeCommit: !!beforeCommit, hasCommitted: !!onCommitted, hasProgress: !!onProgress }],
       signal,
       preparer,
       beforeCommit,
       onProgress,
+      onCommitted,
     )
   }
   const close = () => {
@@ -317,7 +326,7 @@ export async function createDesktopWorkspaceProxy(
       exportSnapshot: () => request('exportSnapshot'),
       captureSnapshot: () => request('captureSnapshot'),
       isSnapshotCurrent: stamp => request('isSnapshotCurrent', [stamp]),
-      recoverImport: id => request('recoverImport', [id]),
+      recoverImport: (id, expected) => request('recoverImport', expected ? [id, expected] : [id]),
       forgetImport: (id, input) => request('forgetImport', [id, input ?? {}]),
       async restoreSnapshot(snapshot, input, preparer) {
         const restored = await request<{ workspaceId: string; installationIds: Record<string, string> }>(

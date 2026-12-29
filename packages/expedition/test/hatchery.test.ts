@@ -96,7 +96,8 @@ it('hatches in serial order across saves, respecting species pity and excluding 
   expect(profile.collection.dilan.hatched).toBe(1)
   expect(profile.collection.dilan.candy).toBe(2)
   expect(h.victory(profileSchema.parse(JSON.parse(JSON.stringify(ready))))).toEqual({ profile, hatched })
-  expect(() => h.victory({ ...ready, eggs: [{ ...ready.eggs[1], target: 'sadan' }] })).toThrow()
+  const retired = { ...ready, eggs: [{ ...ready.eggs[1], target: 'sadan' }] }
+  expect(h.victory(retired)).toEqual({ profile: { ...retired, wins: retired.wins + 1 }, hatched: [] })
 })
 it('boosts one non-maxed IV on machine eggs while retaining the original candy roll', () => {
   for (const [tier, floor] of [
@@ -225,4 +226,13 @@ it('opens random and featured legendary slots only after collecting each gated f
   expect(results(locked)).toEqual(new Set(['lanmiao']))
   expect(results({ ...unlocked, duplicates: zeroPity() })).toEqual(new Set(['lanmiao', 'maoguai']))
   expect(() => collect(gated, locked, { ...dilan, family: 'maoguai' }, 'hatch')).toThrow()
+  const pending = profileSchema.parse({
+    ...locked,
+    serial: 1,
+    eggs: [{ tier: 'legendary', serial: 0, remaining: 2, source: 'legendary', target: 'maoguai' }],
+  })
+  const paused = machine.victory(pending)
+  expect(paused).toEqual({ profile: { ...pending, wins: 1 }, hatched: [] })
+  const caught = collect(gated, paused.profile, { ...dilan, family: 'maoguai' }, 'capture')
+  expect(machine.victory(caught, 2).hatched.map(pet => pet.family)).toEqual(['maoguai'])
 })

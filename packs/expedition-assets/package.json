@@ -15,6 +15,7 @@
   "dependencies": {
     "@arcadia-eternity/battle": "workspace:*",
     "@arcadia-eternity/const": "workspace:*",
+    "@arcadia-eternity/data-pack-base": "workspace:*",
     "zod": "catalog:"
   }
 }

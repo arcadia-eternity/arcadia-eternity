@@ -159,6 +159,35 @@ for (const driver of ['sqlite', 'postgres'] as const)
   describe.skipIf(driver === 'postgres' && !process.env.TEST_DATABASE_URL)(
     `${driver} online server backup management API`,
     () => {
+      it('identifies the actor and each backup task in audit while retaining the administrator change target', async () => {
+        const env = await fixture(driver)
+        const ids: string[] = []
+        for (const key of ['first-audit', 'second-audit']) {
+          const { body } = await env.post(key)
+          expect((await complete(env.management.operations, body.id)).status).toBe('succeeded')
+          ids.push(body.id)
+        }
+        expect(new Set(ids).size).toBe(2)
+        const auth = env.management.auth
+        const invited = await auth.exchangeBootstrap((await auth.issueBootstrapCode('temporary-admin')).code)
+        const { revision } = await auth.listAdministrators(env.owner.actor)
+        await auth.removeAdministrator(env.owner.actor, invited.actor.principalId, revision)
+        const { response, body } = await env.request('/audit')
+        expect(response.status).toBe(200)
+        const entries: { action: string; actor: string; target: string }[] = body.entries
+        for (const id of ids) {
+          const matching = entries.filter(row => row.target === id && row.actor === env.owner.actor.principalId)
+          expect(matching.map(row => row.action).sort()).toEqual(['committed', 'running', 'submitted'])
+        }
+        expect(entries).toContainEqual(
+          expect.objectContaining({
+            action: 'administrator.remove',
+            actor: env.owner.actor.principalId,
+            target: invited.actor.principalId,
+          }),
+        )
+      }, 20_000)
+
       it('creates a durable private artifact and returns identical HTTP/IPC JSON without storing archive data in the task', async () => {
         const env = await fixture(driver)
         expect((await env.request('/capabilities')).body.supportedFeatures).toContain('server.backup')

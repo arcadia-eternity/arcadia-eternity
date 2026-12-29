@@ -181,7 +181,7 @@ spec:
       spec:
         id: 4
         title: Queued battles
-        description: Current battles waiting for a worker.
+        description: Battles waiting for a worker. Before the first matchmaking players sample, this series also counted matchmaking entries.
         data:
           kind: QueryGroup
           spec:
@@ -214,6 +214,53 @@ spec:
                 color:
                   mode: fixed
                   fixedColor: orange
+              overrides: []
+            options:
+              colorMode: value
+              graphMode: area
+              reduceOptions:
+                calcs:
+                  - lastNotNull
+                fields: ''
+                values: false
+    panel-matchmaking-players:
+      kind: Panel
+      spec:
+        id: 10
+        title: Matchmaking players
+        description: Prepared players waiting to be paired.
+        data:
+          kind: QueryGroup
+          spec:
+            queries:
+              - kind: PanelQuery
+                spec:
+                  refId: A
+                  hidden: false
+                  query:
+                    datasource:
+                      name: grafanacloud-prom
+                    group: prometheus
+                    kind: DataQuery
+                    version: v0
+                    spec:
+                      expr: arcadia_matchmaking_players
+                      instant: false
+                      range: true
+            queryOptions: {}
+            transformations: []
+        links: []
+        vizConfig:
+          kind: VizConfig
+          group: stat
+          version: 10.1.0
+          spec:
+            fieldConfig:
+              defaults:
+                unit: short
+                color:
+                  mode: fixed
+                  fixedColor: blue
               overrides: []
             options:
               colorMode: value
@@ -495,34 +542,43 @@ spec:
                         name: panel-rooms
                       x: 0
                       y: 0
-                      width: 6
+                      width: 5
                       height: 6
                   - kind: GridLayoutItem
                     spec:
                       element:
                         kind: ElementReference
                         name: panel-online-players
-                      x: 6
+                      x: 5
                       y: 0
-                      width: 6
+                      width: 5
                       height: 6
                   - kind: GridLayoutItem
                     spec:
                       element:
                         kind: ElementReference
                         name: panel-active-battles
-                      x: 12
+                      x: 10
                       y: 0
-                      width: 6
+                      width: 5
                       height: 6
                   - kind: GridLayoutItem
                     spec:
                       element:
                         kind: ElementReference
                         name: panel-queued-battles
-                      x: 18
+                      x: 15
                       y: 0
-                      width: 6
+                      width: 5
+                      height: 6
+                  - kind: GridLayoutItem
+                    spec:
+                      element:
+                        kind: ElementReference
+                        name: panel-matchmaking-players
+                      x: 20
+                      y: 0
+                      width: 4
                       height: 6
         - kind: RowsLayoutRow
           spec:

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { createDesktopInstallerWorkspace } from './desktop-installer-artifacts.mjs'
+import { createDesktopInstallerWorkspace, verifyMacSignature } from './desktop-installer-artifacts.mjs'
 
 const supported = ['darwin', 'win32', 'linux'].includes(process.platform)
 const mac = process.platform === 'darwin'
@@ -71,6 +71,23 @@ async function fixture(t) {
   return { parent, workspace }
 }
 
+async function diskImage(parent, source, label) {
+  const path = join(parent, `${label}.dmg`)
+  await exec('/usr/bin/hdiutil', [
+    'create',
+    '-srcfolder',
+    source,
+    '-volname',
+    'Arcadia Installer Fixture',
+    '-fs',
+    'HFS+',
+    '-format',
+    'UDRO',
+    path,
+  ])
+  return { artifact: path, sha256: digest(await readFile(path)), format, executableRelativePath }
+}
+
 async function artifact(parent, label, extraEntries = []) {
   const payload = process.platform === 'linux' ? Buffer.alloc(128) : Buffer.from(`fixture ${label}\n`)
   if (mac) {
@@ -83,20 +100,7 @@ async function artifact(parent, label, extraEntries = []) {
       else await writeFile(path, bytes, { mode: 0o755 })
     }
     await symlink('/Applications', join(source, 'Applications'))
-    const path = join(parent, `${label}.dmg`)
-    await exec('/usr/bin/hdiutil', [
-      'create',
-      '-srcfolder',
-      source,
-      '-volname',
-      'Arcadia Installer Fixture',
-      '-fs',
-      'HFS+',
-      '-format',
-      'UDRO',
-      path,
-    ])
-    return { artifact: path, sha256: digest(await readFile(path)), format, executableRelativePath, payload }
+    return { ...(await diskImage(parent, source, label)), payload }
   }
   if (process.platform === 'linux') {
     // Only the artifact adapter's copying and executable mode are exercised;
@@ -346,6 +350,45 @@ for (const attack of [
     },
   )
 }
+
+test('macOS verifies the signed application on the DMG and after copying', { skip: !mac, timeout: 240000 }, async t => {
+  const { parent, workspace } = await fixture(t)
+  const macAppId = 'com.arcadia.fixture'
+  const source = join(parent, 'volume')
+  const bundle = join(source, 'Fixture.app')
+  const resource = join(bundle, 'Contents/Resources/payload')
+  const executable = join(source, executableRelativePath)
+  const program = join(parent, 'fixture.c')
+  await mkdir(dirname(resource), { recursive: true })
+  await mkdir(dirname(executable), { recursive: true })
+  await writeFile(resource, 'original')
+  await writeFile(program, 'int main(void) { return 0; }')
+  await exec('/usr/bin/clang', [program, '-o', executable])
+  await writeFile(
+    join(bundle, 'Contents/Info.plist'),
+    `<plist version="1.0"><dict>
+      <key>CFBundleIdentifier</key><string>${macAppId}</string>
+      <key>CFBundleExecutable</key><string>fixture</string>
+      <key>CFBundlePackageType</key><string>APPL</string>
+    </dict></plist>`,
+  )
+  await exec('/usr/bin/codesign', ['--force', '--sign', '-', '--timestamp=none', bundle])
+  const signed = await diskImage(parent, source, 'signed')
+  const installed = await workspace.install({ ...signed, macAppId })
+  assert.equal(installed.mountedSignature.identifier, macAppId)
+  assert.equal(installed.mountedSignature.adHoc, true)
+  assert.match(installed.mountedSignature.cdhash, /^[a-f0-9]{40}$/)
+  assert.deepEqual(await verifyMacSignature(installed.executable, macAppId), installed.mountedSignature)
+  await assert.rejects(workspace.install({ ...signed, macAppId: 'com.arcadia.wrong' }), /bundle identifier/)
+
+  await writeFile(resource, 'modified')
+  const changed = await diskImage(parent, source, 'changed')
+  await assert.rejects(workspace.install({ ...changed, macAppId }), /codesign/)
+  await assertDmgDetached(workspace)
+  assert.deepEqual(await verifyMacSignature(installed.executable, macAppId), installed.mountedSignature)
+  await writeFile(join(installed.installedRoot, relative(source, resource)), 'modified')
+  await assert.rejects(verifyMacSignature(installed.executable, macAppId), /codesign/)
+})
 
 test('macOS DMG preserves contained framework symbolic links', { skip: !mac, timeout: 240000 }, async t => {
   const { parent, workspace } = await fixture(t)

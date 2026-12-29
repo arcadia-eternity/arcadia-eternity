@@ -1,5 +1,6 @@
 import {
   BattlePhase,
+  TimerState,
   ELEMENT_CHART,
   matchupMultiplier,
   freezeBattleMessage,
@@ -161,7 +162,11 @@ export function collectDecisions(players: readonly Player[]) {
     if (!player.controller || player.selection) continue
     do {
       const action = chooseAction(player)
-      if (!player.battle!.setSelection(action)) throw new Error('Controller selection rejected')
+      if (!player.battle!.setSelection(action)) {
+        if (player.battle!.isBattleEnded()) return
+        if (!player.selection || player.battle!.getPlayerTimerState(player.id)?.state !== TimerState.Timeout)
+          throw new Error('Controller selection rejected')
+      }
     } while (player.doubles && !player.selection)
   }
 }

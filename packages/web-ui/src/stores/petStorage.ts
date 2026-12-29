@@ -17,6 +17,7 @@ import {
 } from '@arcadia-eternity/local-profile'
 import { getDefaultTeam } from '@/services/defaultTeam'
 import { readLocalData, writeLocalData } from '@/services/localStorage'
+import { flushProfile, profileInitialized, profileReady } from '@/services/profile'
 
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value))
 const initialLibrary = () => migrateEmbeddedLibrary({ storage: [], teams: [getDefaultTeam()], currentTeamIndex: 0 })
@@ -36,6 +37,7 @@ export const usePetStorageStore = defineStore('petStorage', {
     lastMatchingConfig: null as LastMatchingConfig | null,
   }),
   getters: {
+    canEdit: state => !state.loadFailed && (profileReady() || !profileInitialized()),
     storage: state => state.library.storage,
     currentTeamIndex: state => state.library.currentTeamIndex,
     teams: state => {
@@ -97,10 +99,30 @@ export const usePetStorageStore = defineStore('petStorage', {
       this.applyLibrary(initialLibrary())
     },
     applyLibrary(next: PersonalLibrary) {
-      if (this.loadFailed) return false
+      if (!this.canEdit) return false
       const snapshot = validateLibrary(copy(next))
-      this.library = snapshot
-      return this.saveToLocal()
+      const accepted = writeLocalData(
+        'petStorage',
+        JSON.stringify({ ...snapshot, lastMatchingConfig: this.lastMatchingConfig }),
+      )
+      // Standalone storage retains a session-only edit on quota failure. With
+      // a profile, the visible library must always match its exportable draft.
+      if (accepted || !profileInitialized()) this.library = snapshot
+      return accepted
+    },
+    async confirmSave(accepted: boolean, message: string) {
+      if (!accepted) {
+        ElMessage.error('仓库未保存')
+        return false
+      }
+      try {
+        await flushProfile()
+        ElMessage.success(message)
+        return true
+      } catch {
+        ElMessage.error('仓库未保存，请在个人资料中重试或导出备份')
+        return false
+      }
     },
     saveToLocal() {
       if (this.loadFailed) return false
@@ -116,7 +138,7 @@ export const usePetStorageStore = defineStore('petStorage', {
       return this.saveToLocal()
     },
     clearStorage() {
-      this.applyLibrary({
+      return this.applyLibrary({
         version: 2,
         storage: [],
         teams: [newPersonalTeam('默认队伍', 'casual_standard_ruleset')],
@@ -168,8 +190,7 @@ export const usePetStorageStore = defineStore('petStorage', {
     },
     switchTeam(index: number) {
       if (!this.library.teams[index]) return false
-      this.library.currentTeamIndex = index
-      return this.saveToLocal()
+      return this.applyLibrary({ ...this.library, currentTeamIndex: index })
     },
     setEnvironmentPreference(
       index: number,
@@ -206,12 +227,14 @@ export const usePetStorageStore = defineStore('petStorage', {
       return this.teams[index]?.ruleSetId ?? 'casual_standard_ruleset'
     },
     updateTeamRuleSetId(index: number, id: string) {
-      const team = this.library.teams[index]
+      const next = copy(this.library)
+      const team = next.teams[index]
       if (team) {
         team.ruleSetId = id
         team.revision++
-        this.saveToLocal()
+        return this.applyLibrary(next)
       }
+      return false
     },
     saveLastMatchingConfig(teamId: string, ruleSetId: string, environmentId?: string, serverUrl?: string) {
       this.lastMatchingConfig = {

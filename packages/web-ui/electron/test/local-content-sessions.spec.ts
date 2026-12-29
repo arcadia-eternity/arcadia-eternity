@@ -1,5 +1,5 @@
-import { expect, it } from 'vitest'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { expect, it, vi } from 'vitest'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { createLocalContentSessions } from '../local-content-sessions.ts'
@@ -231,7 +231,6 @@ it('shares concurrent captures, refreshes without leaks, retries failures and cl
         fail = false
         throw new Error('compile failed')
       }
-      const { vi } = await import('vitest')
       const value = {
         data: empty,
         sandbox: {},
@@ -295,6 +294,168 @@ it('shares concurrent captures, refreshes without leaks, retries failures and cl
   expect(releases).toBe(2)
   await expect(sessions.prepare()).rejects.toThrow('LOCAL_CONTENT_CLOSED')
   await sessions.close()
+})
+
+it('reclaims temporary reads and captured media when a document leaves during preparation', async () => {
+  const fixture = await createNpmFixture({ presentation: true, prebuilt: true })
+  const hash = createHash('sha256').update(fixture.asset).digest('hex')
+  const reads: { directory: string; release: ReturnType<typeof vi.fn> }[] = []
+  const captures: { file: string; dispose: ReturnType<typeof vi.fn> }[] = []
+  let interrupt = ''
+  let token = ''
+  const sessions = createLocalContentSessions({
+    library: {
+      async acquireProject() {
+        const directory = await mkdtemp(join(fixture.directory, '..', 'read-'))
+        await cp(fixture.directory, directory, { recursive: true })
+        const lease = { directory, release: vi.fn(() => rm(directory, { recursive: true, force: true })) }
+        reads.push(lease)
+        return lease
+      },
+    },
+    load: async () => ({
+      host: emptyNpmContentHost,
+      async prepareNpmProject(...args) {
+        const project = await prepareNpmProject(...args)
+        const dispose = vi.fn(project.dispose)
+        captures.push({ file: project.presentation[0].resources[0].file, dispose })
+        if (interrupt === 'compile') await sessions.releaseOwner(interrupt)
+        return { ...project, dispose }
+      },
+      environmentVersion,
+      async gameplayRevision(...args) {
+        if (interrupt === 'revision') await sessions.releaseOwner(interrupt)
+        return gameplayRevision(...args)
+      },
+      buildDisplayCatalog,
+      buildDisplayLocales,
+      mapPresentationResources,
+    }),
+    assetUrl(id, sha) {
+      // The second URL for the same token comes from the optional skin.
+      if (interrupt === 'skins' && token === id) void sessions.releaseOwner(interrupt)
+      token = id
+      return 'arcadia-capture://' + id + '/' + sha
+    },
+  })
+  try {
+    const skin = join(fixture.directory, 'skins/0')
+    await mkdir(join(skin, 'assets'), { recursive: true })
+    await writeFile(join(skin, 'assets/icon.png'), fixture.asset)
+    await writeFile(
+      join(skin, 'skins.json'),
+      JSON.stringify({
+        format: 'arcadia.skins.v2',
+        name: 'recipe',
+        version: '1.0.0',
+        license: 'MIT',
+        skins: [{ id: 'day', species: 'example-slow:pet', name: '昼', icon: 'icon' }],
+        resources: [
+          {
+            id: 'icon',
+            kind: 'file',
+            source: 'assets/icon.png',
+            sha256: hash,
+            bytes: fixture.asset.length,
+            mime: 'image/png',
+          },
+        ],
+      }),
+    )
+    const active = await sessions.prepare('other', { displayOnly: true })
+    expect(active.skins?.[0].urls[hash]).toContain(active.token)
+    for (const phase of ['compile', 'skins', 'revision', 'released', 'updated']) {
+      interrupt = phase
+      token = ''
+      if (phase === 'updated') await fixture.changePower(999)
+      const preparing = sessions.prepare(phase, { displayOnly: true })
+      if (phase === 'released' || phase === 'updated') {
+        const current = await preparing
+        if (phase === 'released') expect(current.environmentVersion).toBe(active.environmentVersion)
+        else expect(current.environmentVersion).not.toBe(active.environmentVersion)
+        await Promise.all([sessions.releaseOwner(phase), sessions.release(current.token)])
+      } else {
+        await expect(preparing).rejects.toThrow('LOCAL_CONTENT_OWNER_RELEASED')
+      }
+      const lease = reads.at(-1)!
+      const capture = captures.at(-1)!
+      expect(lease.release).toHaveBeenCalledTimes(1)
+      expect(capture.dispose).toHaveBeenCalledTimes(1)
+      await expect(readFile(join(lease.directory, 'package.json'))).rejects.toMatchObject({ code: 'ENOENT' })
+      await expect(readFile(capture.file)).rejects.toMatchObject({ code: 'ENOENT' })
+      expect(sessions.assetFile(token, hash)).toBeUndefined()
+      expect(() => sessions.readRuntime(token, phase)).toThrow('LOCAL_CONTENT_OWNER_RELEASED')
+      expect(await readFile(sessions.assetFile(active.token, hash)!.file)).toEqual(fixture.asset)
+    }
+    expect(new Set(reads.map(row => row.directory)).size).toBe(6)
+    expect(captures).toHaveLength(6)
+    await sessions.release(active.token)
+    await expect(readFile(captures[0].file)).rejects.toMatchObject({ code: 'ENOENT' })
+    await sessions.close()
+    for (const capture of captures) expect(capture.dispose).toHaveBeenCalledTimes(1)
+  } finally {
+    await sessions.close()
+    await fixture.dispose()
+  }
+}, 60_000)
+
+it('keeps in-flight readers across refresh and disposes each capture once on concurrent release and close', async () => {
+  const reached = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  const disposals: ReturnType<typeof vi.fn>[] = []
+  const release = vi.fn(async () => {})
+  const sessions = createLocalContentSessions({
+    library: {
+      acquireProject: async id => ({ directory: '/' + id, release }),
+    },
+    load: async () => ({
+      host: emptyNpmContentHost,
+      environmentVersion,
+      async gameplayRevision(...args) {
+        if (args[0].contentRevision === 'revision-1') {
+          reached.resolve()
+          await resume.promise
+        }
+        return gameplayRevision(...args)
+      },
+      buildDisplayCatalog,
+      buildDisplayLocales,
+      mapPresentationResources,
+      async prepareNpmProject() {
+        const dispose = vi.fn(async () => {})
+        disposals.push(dispose)
+        const revision = 'revision-' + disposals.length
+        return {
+          data: { species: [], skills: [], marks: [] },
+          sandbox: { revision },
+          presentation: [],
+          releases: [],
+          installation: { members: [] },
+          build: { coreBuildId: 'core', registryBuildId: 'registry' },
+          revision,
+          dispose,
+        }
+      },
+    }),
+    assetUrl: () => '',
+  })
+  const old = sessions.prepare('first', { environmentId: 'fixed' })
+  await reached.promise
+  await sessions.prepareProject({ directory: '/fixed' })
+  const current = await sessions.prepare('second', { environmentId: 'fixed' })
+  expect(disposals[0]).not.toHaveBeenCalled()
+  resume.resolve()
+  const previous = await old
+  expect(sessions.readRuntime(previous.token, 'first').revision).toBe('revision-1')
+  expect(sessions.readRuntime(current.token, 'second').revision).toBe('revision-2')
+  await sessions.releaseOwner('first')
+  expect(disposals[0]).toHaveBeenCalledTimes(1)
+  expect(disposals[1]).not.toHaveBeenCalled()
+  await Promise.all(Array.from({ length: 8 }, (_, i) => sessions.prepare('batch', { environmentId: String(i) })))
+  await Promise.all([sessions.releaseOwner('batch'), sessions.close(), sessions.release(current.token)])
+  expect(release).toHaveBeenCalledTimes(10)
+  expect(disposals).toHaveLength(10)
+  for (const dispose of disposals) expect(dispose).toHaveBeenCalledTimes(1)
 })
 
 it('releases document owners and rejects late preparation after document retirement', async () => {

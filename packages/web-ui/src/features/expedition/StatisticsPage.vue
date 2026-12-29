@@ -9,14 +9,14 @@ import RunReport from './RunReport.vue'
 import { pendingTime, finished } from './playClock'
 import { score, duration, sum, fighters, streak, type Result } from './statistics'
 import { rewardName, skillName } from './labels'
-import { standardLength } from '@arcadia-eternity/expedition'
+import { journeyKey, standardLength } from '@arcadia-eternity/expedition'
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; attempts?: number; run?: Run | null }>()
 defineEmits<{ close: [] }>()
 const data = useGameDataStore()
 const pending = inject(pendingTime, ref({ total: 0, run: 0 }))
 const world = props.content.world!
 const tab = ref('生涯总览')
-const selected = ref<number>()
+const selected = ref<string>()
 const history = computed(() => props.profile.history)
 const current = computed(() => {
   const r = props.run
@@ -30,7 +30,7 @@ function selectTab(name: string) {
   selected.value = undefined
 }
 function open(r: Result) {
-  selected.value = r.serial
+  selected.value = journeyKey(r)
   tab.value = '远征历程'
 }
 const time = computed(() => duration((props.profile.playMs ?? 0) + pending.value.total))
@@ -214,7 +214,7 @@ const ranking = computed(() => {
       <div v-if="history.length > 1" class="chart">
         <button
           v-for="r in history.slice(0, 20).reverse()"
-          :key="r.serial"
+          :key="journeyKey(r)"
           :class="{ clear: r.cleared }"
           :aria-label="'第 ' + (r.serial + 1) + ' 次 · ' + r.wins + ' 站'"
           @click="open(r)"

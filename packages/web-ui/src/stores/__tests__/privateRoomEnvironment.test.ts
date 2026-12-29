@@ -24,8 +24,9 @@ const mocks = vi.hoisted(() => ({
     errorMessage: null as string | null,
   },
   client: {
-    _instance: {},
+    _instance: { adoptPrivateRoomBattle: vi.fn() },
     currentState: { matchmaking: 'idle' },
+    isConnected: true,
     cancelMatchmaking: vi.fn(),
     joinMatchmaking: vi.fn(),
     createPrivateRoom: vi.fn(),
@@ -86,8 +87,18 @@ beforeEach(() => {
   Object.assign(mocks.route, { path: '/', query: {}, name: 'Lobby' })
   mocks.battle.isOfflineBattle = false
   mocks.battle.battleInterface = null
+  mocks.battle.battleState = null
+  mocks.battle.initBattle.mockImplementation(async system => {
+    mocks.battle.battleInterface = system
+    mocks.battle.battleState = { status: 'On' }
+  })
+  mocks.battle.initBattleWithState.mockImplementation(async (system, _player, state) => {
+    mocks.battle.battleInterface = system
+    mocks.battle.battleState = state
+  })
   mocks.battle._initializationGeneration = 0
   mocks.battle.fetchAvailableSelection.mockReset().mockResolvedValue([])
+  reactive(mocks.client).isConnected = true
   reactive(mocks.client).serverUrl = 'https://server-a.test'
   mocks.auth.serverUrl = 'https://server-a.test'
   mocks.auth.serverGeneration = 0
@@ -664,6 +675,7 @@ it('fences the available-action recovery call against a newer room, interface an
   })
   mocks.route.name = 'Battle'
   mocks.battle.battleInterface = {}
+  mocks.battle.battleState = { status: 'On' }
   mocks.prepare.mockResolvedValueOnce({ content: { species: [], skills: [], marks: [] }, acceptance: {} })
   let rejectOld!: (error: Error) => void
   mocks.battle.fetchAvailableSelection.mockImplementationOnce(
@@ -691,4 +703,113 @@ it('fences the available-action recovery call against a newer room, interface an
   expect(guard()).toBe(false)
   expect(mocks.battle.waitingForResponse).toBe(true)
   expect(mocks.battle.errorMessage).toBe('new scope message')
+})
+
+it('polls an idle room once every 15 seconds and reuses only the matching immutable descriptor', async () => {
+  vi.useFakeTimers()
+  const store = usePrivateRoomStore()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  try {
+    const environment = environmentFixture()
+    mocks.prepare.mockResolvedValue({ content: { species: [], skills: [], marks: [] }, acceptance: {} })
+    mocks.client.getPrivateRoomInfo
+      .mockResolvedValueOnce(roomFixture({ environment }))
+      .mockImplementation(async () => roomFixture({ status: 'ready' }))
+    await store.joinRoom('ABC123')
+    mocks.client.getPrivateRoomInfo.mockClear()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(40)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenLastCalledWith('ABC123', {
+      roomId: 'room-fixture',
+      environmentId: environment.id,
+      resourceRevision: environment.resourceRevision,
+    })
+    expect(store.currentRoom?.environment).toEqual(environment)
+    expect(store.currentRoom?.status).toBe('ready')
+    // An older server answers the same poll with a complete snapshot.
+    const full = roomFixture({ environment: environmentFixture({ resourceRevision: 'full' }) })
+    mocks.client.getPrivateRoomInfo.mockResolvedValueOnce(full)
+    hidden.mockReturnValue(true)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(40)
+    hidden.mockReturnValue(false)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.currentRoom?.environment?.resourceRevision).toBe('full')
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(41)
+    reactive(mocks.client).isConnected = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(41)
+    reactive(mocks.client).isConnected = true
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(42)
+    store.cleanup()
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(42)
+  } finally {
+    store.cleanup()
+    hidden.mockRestore()
+    vi.useRealTimers()
+  }
+})
+
+it('coalesces foreground refreshes during a slow poll and fences late results after a push or server switch', async () => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const store = usePrivateRoomStore()
+  try {
+    let complete!: (value: unknown) => void
+    mocks.client.getPrivateRoomInfo
+      .mockResolvedValueOnce(roomFixture())
+      .mockImplementation(() => new Promise(resolve => (complete = resolve)))
+    await store.joinRoom('ABC123')
+    mocks.client.getPrivateRoomInfo.mockClear()
+    await vi.advanceTimersByTimeAsync(60_000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledOnce()
+    const push = mocks.client.on.mock.calls.find(([name]) => name === 'privateRoomEvent')![1]
+    await push({ type: 'roomUpdate', data: roomFixture({ status: 'ready' }) })
+    complete(roomFixture())
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.currentRoom?.status).toBe('ready')
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(2)
+    await store.switchServer('https://server-b.test')
+    store.currentRoom = roomFixture({ status: 'ready' })
+    complete(roomFixture())
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(store.currentRoom.status).toBe('ready')
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(2)
+  } finally {
+    store.cleanup()
+    hidden.mockRestore()
+    vi.useRealTimers()
+  }
+})
+
+it('recovers a missed start from a host acknowledgement before the next poll', async () => {
+  vi.useFakeTimers()
+  const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false)
+  const store = usePrivateRoomStore()
+  try {
+    const prepared = roomFixture({ status: 'ready', players: [{ playerId: 'a' }, { playerId: 'b' }] })
+    prepared.spectators = [{ playerId: 'host', playerName: 'Host', sessionId: 'host-session', joinedAt: 1 }]
+    mocks.client.getPrivateRoomInfo
+      .mockResolvedValueOnce(prepared)
+      .mockResolvedValueOnce({ ...prepared, status: 'started', battleRoomId: 'battle' })
+    mocks.client.startRoomBattle.mockResolvedValueOnce({ battleRoomId: 'battle', battleMode: 'server' })
+    await store.joinAsSpectator('ABC123')
+    await store.startBattle()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mocks.client.getPrivateRoomInfo).toHaveBeenCalledTimes(2)
+    expect(store.currentRoom?.battleRoomId).toBe('battle')
+    expect(mocks.battle.initBattle).toHaveBeenCalledOnce()
+    expect(mocks.push).toHaveBeenCalledWith(expect.objectContaining({ path: '/battle' }))
+  } finally {
+    store.cleanup()
+    hidden.mockRestore()
+    vi.useRealTimers()
+  }
 })

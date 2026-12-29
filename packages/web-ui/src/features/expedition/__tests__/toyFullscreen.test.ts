@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { createToyFullscreen, type ToyContainer } from '../toyFullscreen'
 
 function setup(immersive = false) {
@@ -15,6 +15,11 @@ function setup(immersive = false) {
   }
   return { ...createToyFullscreen(), toy, state }
 }
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
 
 it('leaves the browser in charge when container control is unsupported', async () => {
   const { connect, toy, fullscreen } = setup()
@@ -85,4 +90,107 @@ it('keeps newer insets when the initial read resolves after a rotation', async (
   await container.connect(toy)
   expect(apply).toHaveBeenCalledTimes(1)
   expect(apply).toHaveBeenCalledWith(expect.objectContaining({ left: 48 }))
+})
+
+it('accepts a mode event without a write reply, exits, and ignores the late reply on re-entry', async () => {
+  const { connect, toy, fullscreen, state, update } = setup()
+  await connect(toy)
+  const lost = Promise.withResolvers<void>()
+  toy.setContainerMode.mockImplementation(({ immersive }) => {
+    state.immersive = immersive
+    update({ ...state })
+    return toy.setContainerMode.mock.calls.length === 1 ? lost.promise : Promise.resolve()
+  })
+  await fullscreen.enter()
+  expect(fullscreen.active.value).toBe(true)
+  await fullscreen.exit()
+  expect(fullscreen.active.value).toBe(false)
+  await fullscreen.enter()
+  lost.resolve()
+  await fullscreen.restore()
+  expect(fullscreen.active.value).toBe(false)
+  expect(toy.setContainerMode.mock.calls.map(([mode]) => mode.immersive)).toEqual([true, false, true, false])
+})
+
+it('reads back a lost acknowledgement on unmount without repeating the requested mode', async () => {
+  vi.useFakeTimers()
+  const { connect, toy, fullscreen, state } = setup()
+  await connect(toy)
+  toy.setContainerMode.mockImplementationOnce(({ immersive }) => {
+    state.immersive = immersive
+    return new Promise(() => {})
+  })
+  toy.setContainerMode.mockImplementation(async ({ immersive }) => {
+    state.immersive = immersive
+  })
+  void fullscreen.enter()
+  const restored = fullscreen.restore()
+  await vi.runAllTimersAsync()
+  await restored
+  expect(fullscreen.active.value).toBe(false)
+  expect(toy.setContainerMode.mock.calls.map(([mode]) => mode.immersive)).toEqual([true, false])
+})
+
+it('preserves ownership when a late enter event overtakes a stalled timeout read', async () => {
+  vi.useFakeTimers()
+  const { connect, toy, fullscreen, state, update } = setup()
+  await connect(toy)
+  const stale = Promise.withResolvers<typeof state>()
+  toy.getContainerState.mockResolvedValueOnce(state).mockReturnValueOnce(stale.promise)
+  toy.setContainerMode.mockReturnValueOnce(new Promise(() => {}))
+  void fullscreen.enter()
+  const restored = fullscreen.restore()
+  await vi.advanceTimersByTimeAsync(3100)
+  expect(toy.getContainerState).toHaveBeenCalledTimes(3)
+  update({ ...state, immersive: true })
+  await restored
+  stale.resolve({ ...state, immersive: true, orientation: 'landscape' })
+  await vi.runAllTimersAsync()
+  expect(toy.setContainerMode.mock.calls.map(([mode]) => mode.immersive)).toEqual([true, false])
+  expect(fullscreen.active.value).toBe(false)
+})
+
+it('allows explicit retry after an unobserved write times out or is rejected', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { connect, toy, fullscreen } = setup()
+  await connect(toy)
+  const late = Promise.withResolvers<void>()
+  toy.setContainerMode.mockReturnValueOnce(late.promise).mockRejectedValueOnce(new Error('cancelled'))
+  const entered = fullscreen.enter()
+  await vi.runAllTimersAsync()
+  await entered
+  await fullscreen.restore()
+  expect(toy.setContainerMode).toHaveBeenCalledTimes(1)
+  await fullscreen.enter()
+  late.resolve()
+  await fullscreen.restore()
+  expect(toy.setContainerMode).toHaveBeenCalledTimes(2)
+  await fullscreen.enter()
+  expect(toy.setContainerMode.mock.calls.map(([mode]) => mode.immersive)).toEqual([true, true, true])
+})
+
+it('retries a stalled initial read and never writes based on a stalled or superseded entry read', async () => {
+  vi.useFakeTimers()
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const { connect, toy, fullscreen, state, update } = setup()
+  const late = Promise.withResolvers<typeof state>()
+  toy.getContainerState.mockReturnValueOnce(late.promise).mockReturnValueOnce(late.promise)
+  const connected = connect(toy)
+  await vi.runAllTimersAsync()
+  await connected
+  expect(fullscreen.supported.value).toBe(true)
+  const entered = fullscreen.enter()
+  await vi.runAllTimersAsync()
+  await entered
+  expect(toy.setContainerMode).not.toHaveBeenCalled()
+  toy.getContainerState.mockImplementationOnce(async () => {
+    update({ ...state, immersive: true, orientation: 'landscape' })
+    return state
+  })
+  await fullscreen.enter()
+  late.resolve(state)
+  await fullscreen.restore()
+  expect(fullscreen.active.value).toBe(true)
+  expect(toy.setContainerMode).not.toHaveBeenCalled()
 })

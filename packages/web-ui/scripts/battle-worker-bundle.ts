@@ -3,7 +3,7 @@ import { build, normalizePath, type Plugin, type ResolvedConfig } from 'vite'
 
 // Build the three entry points together, apart from the UI. They share static
 // imports on disk, never a worker instance or a registry of executable effects.
-export function battleWorkerBundle(expedition: () => Plugin): Plugin {
+export function battleWorkerBundle(workerPlugins: () => Plugin[]): Plugin {
   const entries = {
     'sandbox-worker': fileURLToPath(new URL('../src/services/sandbox.worker.ts', import.meta.url)),
     expedition: fileURLToPath(new URL('../src/features/expedition/worker.ts', import.meta.url)),
@@ -26,7 +26,7 @@ export function battleWorkerBundle(expedition: () => Plugin): Plugin {
         publicDir: false,
         base: './',
         logLevel: 'error',
-        plugins: [expedition()],
+        plugins: workerPlugins(),
         build: {
           target,
           write: false,

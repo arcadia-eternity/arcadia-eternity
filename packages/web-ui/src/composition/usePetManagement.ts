@@ -54,8 +54,10 @@ export function usePetManagement() {
     try {
       const team = await chooseTeamFile()
       if (!team) return
-      if (!petStorage.importTeam(team)) throw new Error('队伍未保存')
-      ElMessage.success(`已导入队伍「${team.name}」的 ${team.pets.length} 只精灵`)
+      await petStorage.confirmSave(
+        petStorage.importTeam(team),
+        `已导入队伍「${team.name}」的 ${team.pets.length} 只精灵`,
+      )
     } catch (error) {
       ElMessage.error(`导入失败：${error instanceof Error ? error.message : String(error)}`)
     }
@@ -74,13 +76,15 @@ export function usePetManagement() {
       if (!file) return
 
       const reader = new FileReader()
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
           const teamData = JSON.parse(e.target?.result as string)
 
           const team = readSharedTeam(teamData, file.name)
-          if (!petStorage.importTeam(team)) throw new Error('队伍未保存')
-          ElMessage.success(`已导入队伍「${team.name}」的 ${team.pets.length} 只精灵`)
+          await petStorage.confirmSave(
+            petStorage.importTeam(team),
+            `已导入队伍「${team.name}」的 ${team.pets.length} 只精灵`,
+          )
         } catch (error) {
           console.error('导入失败:', error)
           ElMessage.error('导入失败：文件格式错误或数据无效')
@@ -100,7 +104,7 @@ export function usePetManagement() {
 
     if (success) {
       onSuccess?.()
-      ElMessage.success('精灵已移出本队')
+      void petStorage.confirmSave(success, '精灵已移出本队')
     } else {
       ElMessage.error('移动精灵失败，请重试')
     }
@@ -129,7 +133,7 @@ export function usePetManagement() {
 
       if (success) {
         onSuccess?.()
-        ElMessage.success(`精灵 ${pet.name} 已加入队伍`)
+        void petStorage.confirmSave(success, `精灵 ${pet.name} 已加入队伍`)
       } else {
         ElMessage.error('移动精灵失败，请重试')
       }
@@ -142,9 +146,9 @@ export function usePetManagement() {
    * 移动精灵到指定队伍
    */
   function moveToTeam(petId: string, teamIndex: number, onSuccess?: () => void): void {
-    if (!petStorage.moveToTeam(petId, teamIndex)) return
-    onSuccess?.()
-    ElMessage.success(`精灵已加入 ${petStorage.teams[teamIndex].name}`)
+    const accepted = petStorage.moveToTeam(petId, teamIndex)
+    if (accepted) onSuccess?.()
+    void petStorage.confirmSave(accepted, `精灵已加入 ${petStorage.teams[teamIndex]?.name}`)
   }
 
   /**
@@ -180,9 +184,9 @@ export function usePetManagement() {
       })
 
       console.log('用户确认删除:', result)
-      if (!petStorage.removeFromStorage(petId)) return
-      onSuccess?.()
-      ElMessage.success('精灵删除成功')
+      const accepted = petStorage.removeFromStorage(petId)
+      if (accepted) onSuccess?.()
+      await petStorage.confirmSave(accepted, '精灵删除成功')
     } catch (error) {
       console.log('删除操作被取消或出错:', error)
       // 用户取消或出错
@@ -198,8 +202,8 @@ export function usePetManagement() {
       petCopy.id = nanoid()
       petCopy.name = `${pet.name} (副本)`
 
-      if (!petStorage.addToStorage(petCopy, petStorage.storage.find(row => row.id === pet.id)?.origin)) return
-      ElMessage.success('精灵复制成功！')
+      const accepted = petStorage.addToStorage(petCopy, petStorage.storage.find(row => row.id === pet.id)?.origin)
+      void petStorage.confirmSave(accepted, '精灵复制成功！')
     } catch (error) {
       console.error('复制失败:', error)
       ElMessage.error('复制失败，请重试')
@@ -233,7 +237,7 @@ export function usePetManagement() {
           label: '加入当前队伍',
           iconPath: 'M17 8l4 4m0 0l-4 4m4-4H3',
           action: () => addToCurrentTeam(pet, onSuccess),
-          disabled: !canAddToTeam,
+          disabled: !petStorage.canEdit || !canAddToTeam,
         },
         {
           label: '查看详情',
@@ -245,12 +249,14 @@ export function usePetManagement() {
           label: '复制精灵',
           iconPath:
             'M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z',
+          disabled: !petStorage.canEdit,
           action: () => copyPet(pet),
         },
         {
           label: '永久删除',
           iconPath:
             'M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16',
+          disabled: !petStorage.canEdit,
           action: () => deletePet(pet.id, onSuccess),
           danger: true,
         },
@@ -284,11 +290,13 @@ export function usePetManagement() {
         label: '复制精灵',
         iconPath:
           'M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z',
+        disabled: !petStorage.canEdit,
         action: () => copyPet(pet),
       },
       {
         label: '移出本队',
         iconPath: 'M7 16l-4-4m0 0l4-4m-4 4h18',
+        disabled: !petStorage.canEdit,
         action: () => moveToStorage(pet.id, onSuccess, teamIndex),
       },
     ]
@@ -299,6 +307,7 @@ export function usePetManagement() {
       menuItems.splice(-1, 0, {
         label: `加入 ${team.name}`,
         iconPath: 'M17 8l4 4m0 0l-4 4m4-4H3',
+        disabled: !petStorage.canEdit,
         action: () => moveToTeam(pet.id, realIndex, onSuccess),
       })
     })

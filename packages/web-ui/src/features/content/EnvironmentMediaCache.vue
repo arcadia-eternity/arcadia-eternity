@@ -1,9 +1,15 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { ElButton, ElMessageBox } from 'element-plus'
+import { ElButton, ElCheckbox, ElMessageBox } from 'element-plus'
 import { acquireLocalContent } from '@/services/localContent'
 import { listServerEnvironments, prepareServerEnvironment } from '@/services/serverEnvironment'
-import { clearMediaCache, mediaCacheUsage, mediaEnvironment } from '@/services/mediaLoader'
+import {
+  clearMediaCache,
+  mediaCacheRevision,
+  mediaCacheUsage,
+  mediaEnvironment,
+  withMediaCacheLock,
+} from '@/services/mediaLoader'
 import { isMediaPreloading } from '@/services/mediaPreloadProgress'
 import { allEnvironmentAssets, preloadMedia } from '@/services/environmentMedia'
 import { usePrivateRoomStore } from '@/stores/privateRoom'
@@ -14,6 +20,8 @@ const props = defineProps<{
   selection: { id: string; environmentVersion?: string; location: 'web' | 'local' | 'server' | 'room'; key: string }
 }>()
 const busy = ref(false)
+const browser = !window.arcadiaDesktop && !window.arcadiaRemotePlay && !!globalThis.caches
+const verifySaved = ref(false)
 const status = ref('')
 const usage = ref<{ files: number; bytes: number }>()
 const usageUnavailable = ref(false)
@@ -81,8 +89,8 @@ watch(
   () => props.selection.key,
   (_, __, onCleanup) => {
     const controller = new AbortController()
-    const stop = watch(isMediaPreloading, active => {
-      if (!active && selectedScope.value) void refreshUsage(controller.signal)
+    const stop = watch([isMediaPreloading, mediaCacheRevision], ([active]) => {
+      if (!active && selectedScope.value && !busy.value) void refreshUsage(controller.signal)
     })
     onCleanup(() => {
       controller.abort()
@@ -125,13 +133,16 @@ async function run(clear = false) {
       await clearMediaCache(env.scope)
       status.value = '缓存已清理'
     } else {
-      await preloadMedia(allEnvironmentAssets(result.content, env), env, controller.signal, {
-        save(done, total, failed) {
-          status.value = total
-            ? `已保存 ${done - failed}/${total}${failed ? `，失败 ${failed}` : ''}`
-            : '没有需要缓存的资源'
-        },
-      })
+      await withMediaCacheLock(env.scope, 'shared', () =>
+        preloadMedia(allEnvironmentAssets(result.content, env), env, controller.signal, {
+          verifySaved: verifySaved.value,
+          save(done, total, failed) {
+            status.value = total
+              ? `${verifySaved.value ? '已校验' : '已缓存'} ${done - failed}/${total}${failed ? `，失败 ${failed}` : ''}`
+              : '没有需要缓存的资源'
+          },
+        }),
+      )
     }
   } catch (error) {
     if (!controller.signal.aborted) status.value = error instanceof Error ? error.message : '资源缓存失败'
@@ -150,6 +161,7 @@ async function run(clear = false) {
       {{ (usage.bytes / 1048576).toLocaleString(undefined, { maximumFractionDigits: 2 }) }} MiB</span
     >
     <span role="status">{{ status }}</span>
+    <ElCheckbox v-if="browser" v-model="verifySaved" :disabled="busy">校验并修复已有缓存</ElCheckbox>
     <ElButton :disabled="busy" @click="run()">立即缓存全部资源</ElButton>
     <ElButton v-if="busy" @click="cancel">取消</ElButton>
     <ElButton v-else plain @click="run(true)">清理缓存</ElButton>

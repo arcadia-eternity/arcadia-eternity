@@ -44,7 +44,8 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
   const soundMute = ref(loadFromStorage('soundMute', defaults.soundMute))
   const background = ref(loadFromStorage('background', defaults.background))
   const battleMusic = ref(loadFromStorage('battleMusic', defaults.battleMusic))
-  const visibleLogTypes = ref(new Set(loadFromStorage('visibleLogTypes', defaults.visibleLogTypes)))
+  const logs = createLogFilter(loadFromStorage('visibleLogTypes', defaults.visibleLogTypes))
+  const { visibleLogTypes } = logs
 
   watch(
     () => ({
@@ -76,29 +77,6 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
     visibleLogTypes.value = new Set(loadFromStorage('visibleLogTypes', [...visibleLogTypes.value]))
   }
 
-  // 日志类型管理方法
-  const toggleLogType = (logType: BattleMessageType) => {
-    if (visibleLogTypes.value.has(logType)) {
-      visibleLogTypes.value.delete(logType)
-    } else {
-      visibleLogTypes.value.add(logType)
-    }
-    // 触发响应式更新
-    visibleLogTypes.value = new Set(visibleLogTypes.value)
-  }
-
-  const resetLogTypesToDefault = () => {
-    visibleLogTypes.value = new Set(defaults.visibleLogTypes)
-  }
-
-  const showAllLogTypes = () => {
-    visibleLogTypes.value = new Set(Object.values(BattleMessageType))
-  }
-
-  const hideAllLogTypes = () => {
-    visibleLogTypes.value = new Set()
-  }
-
   return {
     reloadFromLocal,
     battleRenderer,
@@ -110,10 +88,34 @@ export const useGameSettingStore = defineStore('gameSetting', () => {
     soundMute,
     background,
     battleMusic,
-    visibleLogTypes,
-    toggleLogType,
-    resetLogTypesToDefault,
-    showAllLogTypes,
-    hideAllLogTypes,
+    ...logs,
   }
 })
+
+export function createLogFilter(initial: Iterable<BattleMessageType>) {
+  const visibleLogTypes = ref(new Set(initial))
+
+  const toggleLogType = (logType: BattleMessageType) => {
+    if (visibleLogTypes.value.has(logType)) {
+      visibleLogTypes.value.delete(logType)
+    } else {
+      visibleLogTypes.value.add(logType)
+    }
+    // 触发响应式更新
+    visibleLogTypes.value = new Set(visibleLogTypes.value)
+  }
+
+  const resetLogTypesToDefault = () => {
+    visibleLogTypes.value = new Set(defaultSettings().visibleLogTypes)
+  }
+
+  const showAllLogTypes = () => {
+    visibleLogTypes.value = new Set(Object.values(BattleMessageType))
+  }
+
+  const hideAllLogTypes = () => {
+    visibleLogTypes.value = new Set()
+  }
+
+  return { visibleLogTypes, toggleLogType, resetLogTypesToDefault, showAllLogTypes, hideAllLogTypes }
+}

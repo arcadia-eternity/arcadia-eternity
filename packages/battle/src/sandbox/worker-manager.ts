@@ -400,6 +400,7 @@ export class WorkerBattleSystem implements IBattleSystem {
   private readonly inputListeners = new Set<Parameters<LocalBattleSystem['onInputAccepted']>[0]>()
   private nextSubscription = 0
   private heartbeat?: ReturnType<typeof setInterval>
+  private heartbeatCount = 0
   private prepared = false
   private checking = false
   private cleanupTask?: Promise<void>
@@ -435,6 +436,10 @@ export class WorkerBattleSystem implements IBattleSystem {
   }
   onClosed(callback: () => void) {
     this.closedListeners.push(callback)
+  }
+  /** Completed probes for this lease. A suspended browser may deliver them late. */
+  get heartbeatReplies() {
+    return this.heartbeatCount
   }
   private assertOpen() {
     if (this.failure) throw this.failure
@@ -533,6 +538,9 @@ export class WorkerBattleSystem implements IBattleSystem {
       if (this.checking || this.state !== 'active') return
       this.checking = true
       void this.request(() => this.remote.health(this.id))
+        .then(() => {
+          if (this.state === 'active') this.heartbeatCount++
+        })
         .catch(error => this.fail(error instanceof Error ? error : Error(String(error))))
         .finally(() => {
           this.checking = false

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { it, expect, vi } from 'vitest'
 import { sha256Hex } from '@arcadia-eternity/const'
+import { zipSync } from 'fflate'
 import { buildMediaDistribution } from '../../../scripts/media-distribution.mjs'
 import { distribution } from '../mediaDistribution'
 import { createMediaPreloader } from '../environmentMedia'
@@ -64,5 +65,42 @@ it('preloads only eager chunks and remote files, then reads lazy assets from the
     for (const key of Object.keys(distribution)) Reflect.deleteProperty(distribution, key)
     vi.unstubAllGlobals()
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it.each(['fresh', 'stale', 'offline', 'mismatch'])('checks a %s Toy index with a bounded shared retry', async mode => {
+  vi.resetModules()
+  const { distribution } = await import('../mediaDistribution')
+  const { readArchivedMedia, preloadArchive } = await import('../mediaArchives')
+  const bytes = new TextEncoder().encode('bundled audio')
+  const digest = sha256Hex(bytes)
+  const chunk = zipSync({ [digest]: bytes })
+  const id = sha256Hex(chunk)
+  const index = JSON.stringify({ entries: { [digest]: id } })
+  distribution.indexDigest = sha256Hex(index)
+  const requests: RequestCache[] = []
+  const request = vi.fn(async (url: string, options: RequestInit) => {
+    if (url.endsWith(id + '.bin')) return new Response(chunk)
+    requests.push(options.cache!)
+    if (mode === 'offline') throw new TypeError('offline')
+    if (mode === 'fresh' || (mode === 'stale' && options.cache === 'reload')) return new Response(index)
+    return new Response('{"entries":{}}')
+  })
+  vi.stubGlobal('fetch', request)
+  try {
+    const reads = await Promise.allSettled([readArchivedMedia(digest), preloadArchive(id)])
+    expect(requests).toEqual(mode === 'fresh' || mode === 'offline' ? ['default'] : ['default', 'reload'])
+    if (mode === 'offline' || mode === 'mismatch') {
+      expect(reads.map(row => row.status)).toEqual(['rejected', 'rejected'])
+      expect(request).toHaveBeenCalledTimes(requests.length)
+    } else {
+      expect(reads[0]).toMatchObject({ status: 'fulfilled', value: { hash: digest } })
+      if (reads[0].status === 'fulfilled') expect([...reads[0].value.bytes]).toEqual([...bytes])
+      expect(reads[1].status).toBe('fulfilled')
+      expect(request).toHaveBeenCalledTimes(requests.length + 1)
+    }
+  } finally {
+    delete distribution.indexDigest
+    vi.unstubAllGlobals()
   }
 })

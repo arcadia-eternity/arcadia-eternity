@@ -25,8 +25,18 @@ type DisplayPackage = { namespace: string; manifest: PresentationManifest }
 
 export { mapPresentationResources } from '@arcadia-eternity/schema'
 
-/** Project prepared rules to the fields a display client can consume. */
-export function buildDisplayCatalog(
+function* projectRows<T>(rows: readonly unknown[], project: (row: unknown) => T) {
+  const result: T[] = []
+  for (const row of rows) {
+    result.push(project(row))
+    if (result.length % 32 === 0) yield
+  }
+  return result
+}
+
+// Both paths must project the same records in the same order, including
+// defaults, coercion, validation failures and the final cross-record bindings.
+function* displayCatalog(
   data: ContentPrototypeData,
   manifests: readonly PresentationManifest[] = [],
   packages: readonly DisplayPackage[] = [],
@@ -61,13 +71,13 @@ export function buildDisplayCatalog(
     ...((data.elements !== undefined || data.matchupTables !== undefined) && readElementCatalog(data)),
     ...(data.enhancements !== undefined && { enhancements: readEnhancementStages(data.enhancements) }),
     ...(data.natures !== undefined && { natures: readNatureCatalog(data.natures) }),
-    species: data.species.map(raw => {
+    species: yield* projectRows(data.species, raw => {
       const species = parseWithErrors(SpeciesSchema, raw)
       const group = presets.get(species.id)
       if (group) species.presets = group
       return { ...species, ...text(raw) }
     }),
-    skills: data.skills.map(raw => {
+    skills: yield* projectRows(data.skills, raw => {
       const { effect, ...display } = parseWithErrors(SkillSchema, raw)
       if (!includeRuleDetails && effectMarkRelations) {
         const key = skillMarkRelationKey(display.id)
@@ -79,7 +89,7 @@ export function buildDisplayCatalog(
       return { ...display, ...(includeRuleDetails && effect && { effect }), ...text(raw) }
     }),
     ...(effectMarkRelations && { effectMarkRelations: includeRuleDetails ? effectMarkRelations : publicRelations }),
-    marks: data.marks.map(raw => {
+    marks: yield* projectRows(data.marks, raw => {
       const { id, tags, presentation, config, effect } = validateMark(raw)
       return {
         id,
@@ -123,6 +133,28 @@ export function buildDisplayCatalog(
       if (bindings.has(`${target.kind}:${id}`)) throw new Error(`PRESENTATION_TARGET: ${id}`)
     }
   return result
+}
+
+/** Project prepared rules to the fields a display client can consume. */
+export function buildDisplayCatalog(...args: Parameters<typeof displayCatalog>) {
+  const batches = displayCatalog(...args)
+  let batch = batches.next()
+  while (!batch.done) batch = batches.next()
+  return batch.value
+}
+
+/** A browser can yield or cancel between batches of an immutable prepared environment. */
+export async function buildDisplayCatalogInBatches(
+  checkpoint: () => Promise<void>,
+  ...args: Parameters<typeof displayCatalog>
+) {
+  const batches = displayCatalog(...args)
+  let batch = batches.next()
+  while (!batch.done) {
+    await checkpoint()
+    batch = batches.next()
+  }
+  return batch.value
 }
 
 /** Assemble content text for the exact display records in this environment. */

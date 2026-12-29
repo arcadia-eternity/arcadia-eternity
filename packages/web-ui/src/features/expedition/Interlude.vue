@@ -6,7 +6,6 @@ import {
   journey,
   marketWindow,
   nectarNames,
-  refreshMarket,
   type ExpeditionContent,
   type Campaign,
   type Journey,
@@ -22,15 +21,15 @@ const props = defineProps<{ campaign: Campaign; content: ExpeditionContent; busy
 const emit = defineEmits<{ change: [next: Campaign]; pause: [] }>()
 const current = computed(() => journey(props.campaign))
 const run = computed(() => current.value.run)
-const marketOpen = computed(() => run.value.phase.kind === 'reward' && !run.value.recall)
+const market = computed(() =>
+  run.value.phase.kind === 'reward' ? marketWindow(props.content, current.value) : undefined,
+)
+const marketOpen = computed(() => !!market.value && !run.value.recall)
 const merchantOpen = computed(() => run.value.phase.kind === 'reward' && run.value.phase.merchant === true)
 const showRoad = computed(() => run.value.phase.kind === 'reward' || run.value.phase.kind === 'road')
 const roadPreview = computed(() => {
-  const next = run.value.recall ? { ...current.value, run: { ...run.value, recall: undefined } } : current.value
-  if (next.run.phase.kind !== 'reward') return next
-  const market = marketWindow(props.content, next)
-  market.actions.execute(market.pass())
-  return market.actions.checkpoint.state
+  if (market.value) return market.value.previewRoad()
+  return run.value.recall ? { ...current.value, run: { ...run.value, recall: undefined } } : current.value
 })
 
 function finishMarketOrRecall(next: Journey) {
@@ -38,22 +37,15 @@ function finishMarketOrRecall(next: Journey) {
 }
 
 function leaveSupply() {
-  emit('change', roadPreview.value)
+  const supply = market.value
+  if (!supply || !marketOpen.value) return
+  supply.actions.execute(supply.pass())
+  emit('change', supply.actions.checkpoint.state)
 }
 
 function changeRoad(next: Journey) {
-  if (!marketOpen.value || next.run.phase.kind !== 'road' || next.run.wins !== run.value.wins) {
-    emit('change', next)
-    return
-  }
-  // Road decisions can update the run while its reward board is still open.
-  emit(
-    'change',
-    refreshMarket(props.content, {
-      ...next,
-      run: { ...next.run, phase: run.value.phase },
-    }),
-  )
+  if (run.value.recall) return
+  emit('change', market.value ? market.value.changeRoad(next) : next)
 }
 </script>
 <template>
@@ -66,7 +58,7 @@ function changeRoad(next: Journey) {
       </span>
     </div>
     <div v-if="showRoad" class="interlude-layout" :class="{ 'merchant-open': merchantOpen }">
-      <MarketDock v-if="marketOpen" :content="content" :current="current" @change="finishMarketOrRecall" />
+      <MarketDock v-if="market && marketOpen" :content="content" :market="market" @change="finishMarketOrRecall" />
       <div v-else-if="run.wins" class="exp-dock settled-supply">
         <header>
           <h2><Present />战后补给</h2>
@@ -185,6 +177,36 @@ function changeRoad(next: Journey) {
 .exp-interlude :deep(.recall-dock) {
   height: auto;
   max-height: none;
+}
+@supports not (container-type: size) {
+  @media (max-width: 779px) {
+    .exp-interlude {
+      padding: 12px;
+      font-size: 15px;
+    }
+    .interlude-layout {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto;
+      height: auto;
+      flex: none;
+      gap: 12px;
+    }
+    .interlude-layout :deep(.exp-dock) {
+      padding: 12px;
+    }
+    .interlude-layout :deep(.itinerary) {
+      grid-column: 1;
+      height: auto;
+      overflow: visible;
+    }
+    .interlude-layout :deep(.itinerary-body) {
+      overflow: visible;
+      overscroll-behavior: auto;
+    }
+    .interlude-layout :deep(.market) {
+      height: min(70vh, 620px);
+    }
+  }
 }
 @container (width < 780px) {
   .interlude-layout {

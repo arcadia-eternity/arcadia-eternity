@@ -1,6 +1,17 @@
 /** All consumers of a resource wait on one read; each one can leave independently. */
 type Flight<T, Source> = { source: Source; join(signal?: AbortSignal): Promise<T> }
 
+/** Leave a shared operation without cancelling it or losing a later rejection. */
+export function waitForSharedMedia<T>(task: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return task
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(signal.reason)
+    signal.addEventListener('abort', cancel, { once: true })
+    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', cancel))
+    if (signal.aborted) cancel()
+  })
+}
+
 export class SharedReads<T, Source = string> {
   private readonly pending = new Map<string, Flight<T, Source>>()
 

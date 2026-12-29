@@ -18,6 +18,7 @@ import type { ManagementController } from './useManagementController'
 import type { ManagementOperation } from '@/types/management'
 import { serverBackupDownload } from './useManagementConsole'
 import InstallProgress from '../content/InstallProgress.vue'
+import ArchiveDownloadPage from './ArchiveDownloadPage.vue'
 const { controller } = defineProps<{ controller: ManagementController; contentOnly?: boolean }>()
 const {
   state,
@@ -140,6 +141,7 @@ const statusType = (value: string) =>
               <small>{{ operation.id }}</small>
               <ElButton
                 v-if="
+                  !operation.committed &&
                   (operation.status === 'queued' || operation.status === 'running') &&
                   (operation.kind !== 'server.backup' || canBackup)
                 "
@@ -170,7 +172,12 @@ const statusType = (value: string) =>
                     {{ (backupDownload(operation)!.bytes / 1024 / 1024).toFixed(2) }} MiB · 有效至
                     {{ new Date(backupDownload(operation)!.expiresAt).toLocaleString() }}
                   </p>
+                  <ArchiveDownloadPage
+                    v-if="state.externalDownloadPage.value && backupDownload(operation)!.expiresAt > Date.now()"
+                    :url="state.externalDownloadPage.value"
+                  />
                   <ElButton
+                    v-else
                     :disabled="busy || !!downloading || backupDownload(operation)!.expiresAt <= Date.now()"
                     @click="downloadBackup(backupTask(operation))"
                     native-type="button"

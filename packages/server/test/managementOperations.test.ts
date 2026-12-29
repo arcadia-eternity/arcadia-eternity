@@ -2,10 +2,12 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import pg from 'pg'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openStorage, type DurableStorage, type StorageOptions } from '@arcadia-eternity/database'
 import { dropTestDatabase } from '../../../bin/__tests__/helpers/postgres'
+import { holdSqliteWriter } from '../../database/test/helpers/sqlite-faults'
 import {
   OperationService,
   type Operation,
@@ -59,7 +61,7 @@ for (const driver of ['sqlite', 'postgres'] as const) {
           const connection = new URL(process.env.TEST_DATABASE_URL!)
           connection.pathname = `/${schemaName}`
           storageOptions = { driver, connectionString: connection.href }
-        } else storageOptions = { driver, filename: join(directory, 'state.sqlite') }
+        } else storageOptions = { driver, filename: join(directory, 'state.sqlite'), busyTimeout: 15 }
         storage = openStorage(storageOptions)
         await storage.migrate()
         operations = new OperationService(storage)
@@ -78,6 +80,78 @@ for (const driver of ['sqlite', 'postgres'] as const) {
           }
         }
         await rm(directory, { recursive: true, force: true })
+      })
+
+      if (driver === 'sqlite') {
+        it.each(['succeeded', 'failed', 'cancelled', 'interrupted'])(
+          'preserves %s across a SQLite write lock at completion without repeating work',
+          async expected => {
+            const locked = deferred()
+            let unlock!: () => void
+            const work = vi.fn(async () => {
+              unlock = holdSqliteWriter(join(directory, 'state.sqlite'))
+              locked.resolve()
+              if (expected === 'failed') throw Object.assign(new Error('private detail'), { code: 'BACKUP_BUSY' })
+              return { saved: true }
+            })
+            const submitted = command('write-lock')
+            const { id } = await operations.submit(submitted, work)
+            await locked.promise
+            try {
+              await delay(90)
+              expect((await storage.get<OperationValue>('operations', id))!.value.status).toBe('running')
+            } finally {
+              unlock()
+            }
+            if (expected === 'cancelled') await operations.cancel(id)
+            if (expected === 'interrupted') await operations.close()
+            const finished = await settle(id)
+            expect(finished.status).toBe(expected)
+            if (expected === 'succeeded') expect(finished.result).toEqual({ saved: true })
+            if (expected === 'failed') expect(finished.error).toMatchObject({ code: 'BACKUP_BUSY' })
+            if (expected !== 'interrupted') expect((await operations.submit(submitted, work)).id).toBe(id)
+            expect(work).toHaveBeenCalledTimes(1)
+          },
+        )
+
+        it('reconciles an exited worker after exhausting completion retries without leaking the error', async () => {
+          const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+          let unlock: (() => void) | undefined
+          const work = vi.fn(async () => {
+            unlock = holdSqliteWriter(join(directory, 'state.sqlite'))
+            throw Object.assign(new Error('private capture detail'), { code: 'BACKUP_BUSY' })
+          })
+          try {
+            const { id } = await operations.submit(command('outage'), work)
+            await expect.poll(() => warn.mock.calls.length, { timeout: 3000 }).toBe(1)
+            expect(warn.mock.calls[0]).toEqual([expect.stringContaining('pending reconciliation'), id])
+            unlock!()
+            unlock = undefined
+            await operations.reconcile()
+            expect((await storage.get<OperationValue>('operations', id))!.value).toMatchObject({
+              status: 'failed',
+              error: { code: 'BACKUP_BUSY', message: 'BACKUP_BUSY' },
+            })
+            expect(work).toHaveBeenCalledTimes(1)
+          } finally {
+            unlock?.()
+            warn.mockRestore()
+          }
+        })
+      }
+
+      it('keeps the successful transaction when its acknowledgement is lost', async () => {
+        const work = vi.fn(async (context: OperationContext) => {
+          await context.commit(async tx => {
+            await tx.create('bindings', { id: 'saved', scope: 'server:test', value: { version: 1 } })
+            return { bindingId: 'saved' }
+          })
+          throw new Error('lost acknowledgement')
+        })
+        const { id } = await operations.submit(command('lost-response'), work)
+        expect(await settle(id)).toMatchObject({ status: 'succeeded', committed: true, result: { bindingId: 'saved' } })
+        expect((await storage.get('bindings', 'saved'))?.revision).toBe(1)
+        expect(work).toHaveBeenCalledTimes(1)
       })
 
       it('runs one durable task for concurrent duplicate requests and rejects key reuse with different input', async () => {

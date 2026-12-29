@@ -440,6 +440,61 @@ it('removes a disconnected lobby seat after its reconnect grace period', async (
   ])
 })
 
+it.each(['relay', 'webrtc'])(
+  'keeps an active %s room beyond lobby TTL within its lifetime and disconnect limits',
+  async p2pTransport => {
+    const host = await boot({
+      roomTtlMs: 10_000,
+      cleanupIntervalMs: 20,
+      reconnectGraceMs: 3_000,
+      maxRoomLifetimeMs: 100_000,
+    })
+    const ownerSession = await session(host, 'owner')
+    const owner = await connect(host, ownerSession)
+    const peer = await connect(host, await session(host, 'peer'))
+    const waiting = await connect(host, await session(host, 'waiting'))
+    const room = await createRoom(owner, { battleMode: 'p2p', p2pTransport })
+    await success(peer, 'joinPrivateRoom', room)
+    await success(peer, 'togglePrivateRoomReady', { team: team(1) })
+    const { battleRoomId } = await success<{ battleRoomId: string }>(owner, 'startPrivateRoomBattle', {
+      hostTeam: team(),
+    })
+    await createRoom(waiting)
+    const swept = event<PrivateRoomEvent>(waiting, 'privateRoomEvent', value => value.type === 'roomClosed')
+    let now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    try {
+      if (p2pTransport === 'relay') {
+        now += 9_000
+        await success(peer, 'sendPrivateRoomPeerSignal', {
+          battleRoomId,
+          targetPlayerId: ownerSession.seatId,
+          signal: { transport: 'relay', kind: 'custom', payload: { type: 'p2p-battle-sync-request' } },
+        })
+      }
+      now += 11_000
+      await swept
+      expect(await current(owner)).toMatchObject({ status: 'started', battleRoomId })
+      const closed = event<PrivateRoomEvent>(owner, 'privateRoomEvent', value => value.type === 'roomClosed')
+      if (p2pTransport === 'relay') {
+        const disconnected = event(owner, 'opponentDisconnected')
+        peer.disconnect()
+        await disconnected
+        expect((await current(owner))?.status).toBe('started')
+        now += 3_001
+        expect(await closed).toMatchObject({ data: { reason: 'PEER_DISCONNECTED' } })
+      } else {
+        now += 100_000
+        expect(await closed).toMatchObject({ data: { reason: 'ROOM_EXPIRED' } })
+      }
+      expect(host.app.rooms.playersInRooms).toBe(0)
+    } finally {
+      clock.mockRestore()
+    }
+  },
+  20_000,
+)
+
 it('limits P2P relay to the other player and lets only the host finish the battle and return to the lobby', async () => {
   const host = await boot()
   const [ownerSession, peerSession, spectatorSession, foreignSession] = await Promise.all(
@@ -572,3 +627,80 @@ it('default allows only the fixed shipped desktop origin and explicit lists can 
   const response = await fetch(`${restricted.url}/health`, { headers: { Origin: 'arcadia-client://app' } })
   expect(response.headers.get('access-control-allow-origin')).toBeNull()
 })
+
+it('omits only the cached room descriptor on an explicit poll and preserves team privacy', async () => {
+  const host = await boot()
+  const owner = await connect(host, await session(host, 'owner'))
+  const peer = await connect(host, await session(host, 'peer'))
+  const room = await createRoom(owner)
+  // Existing room clients send only the room code.
+  const full = await success<PrivateRoomInfo>(owner, 'getPrivateRoomInfo', room)
+  expect(full.environment?.remoteResources?.length).toBeGreaterThan(0)
+  const knownEnvironment = {
+    roomId: full.id,
+    environmentId: full.environment!.id,
+    resourceRevision: full.environment!.resourceRevision,
+  }
+  const poll = { ...room, knownEnvironment }
+  expect(await ack(peer, 'getPrivateRoomInfo', poll)).toEqual({ status: 'ERROR', code: 'ROOM_NOT_FOUND' })
+  await success(peer, 'joinPrivateRoom', room)
+  await success(peer, 'togglePrivateRoomReady', { team: team(1) })
+  const snapshot = await success<PrivateRoomInfo>(owner, 'getPrivateRoomInfo', poll)
+  expect(snapshot).not.toHaveProperty('environment')
+  expect(snapshot.players[1].isReady).toBe(true)
+  expect(snapshot.players[1].team).toBeUndefined()
+  expect((await success<PrivateRoomInfo>(peer, 'getPrivateRoomInfo', poll)).players[1].team).toHaveLength(1)
+  for (const key of ['roomId', 'environmentId', 'resourceRevision']) {
+    const fallback = await success<PrivateRoomInfo>(owner, 'getPrivateRoomInfo', {
+      ...room,
+      knownEnvironment: { ...knownEnvironment, [key]: 'stale' },
+    })
+    expect(fallback.environment).toEqual(full.environment)
+  }
+  expect((await current(owner))?.environment).toEqual(full.environment)
+  expect((await success<PrivateRoomInfo>(owner, 'getPrivateRoomInfo', room)).environment).toEqual(full.environment)
+}, 20_000)
+
+it('pairs relay disconnects with one recovery per active player seat and ignores extra sockets and finished rounds', async () => {
+  const host = await boot()
+  const owner = await connect(host, await session(host, 'owner'))
+  const peerSession = await session(host, 'peer')
+  const peer = await connect(host, peerSession)
+  const room = await createRoom(owner, { battleMode: 'p2p', p2pTransport: 'relay' })
+  await success(peer, 'joinPrivateRoom', room)
+  await success(peer, 'togglePrivateRoomReady', { team: team(1) })
+  const { battleRoomId } = await success<{ battleRoomId: string }>(owner, 'startPrivateRoomBattle', {
+    hostTeam: team(),
+  })
+  const recoveries: unknown[] = []
+  const disconnects: unknown[] = []
+  owner.on('opponentReconnected', data => recoveries.push(data))
+  owner.on('opponentDisconnected', data => disconnects.push(data))
+  const duplicate = await connect(host, peerSession)
+  peer.disconnect()
+  expect((await current(duplicate))?.status).toBe('started')
+  expect((await current(owner))?.players[1].connectionStatus).toBe('online')
+  expect(disconnects).toEqual([])
+  expect(recoveries).toEqual([])
+  let active = duplicate
+  for (let i = 1; i <= 2; i++) {
+    const gone = event(owner, 'opponentDisconnected')
+    active.disconnect()
+    expect(await gone).toMatchObject({ disconnectedPlayerId: peerSession.seatId })
+    const restored = event(owner, 'opponentReconnected')
+    active = await connect(host, peerSession)
+    expect(await restored).toEqual({ reconnectedPlayerId: peerSession.seatId })
+    const snapshot = await current(owner)
+    expect(snapshot?.battleRoomId).toBe(battleRoomId)
+    expect(snapshot?.players[1].connectionStatus).toBe('online')
+    expect(recoveries).toHaveLength(i)
+  }
+  const gone = event(owner, 'opponentDisconnected')
+  active.disconnect()
+  await gone
+  await success(owner, 'finishPrivateRoomBattle', { battleRoomId, winner: null, reason: 'finished' })
+  const returned = await connect(host, peerSession)
+  expect((await current(returned))?.status).not.toBe('started')
+  expect((await current(owner))?.players[1].connectionStatus).toBe('online')
+  expect(recoveries).toHaveLength(2)
+}, 20_000)

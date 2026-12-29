@@ -16,7 +16,7 @@ import type { SandboxEnvironment, WorkerBattleSystem } from '@arcadia-eternity/b
 import { getBattleWorkers } from './sandboxBattleWorkers'
 import { readExplicitWebRuntime } from './preparedWebEnvironment'
 import { acquireLocalContent, type LocalBattleContent as Content } from './localContent'
-import { attachTrainingKit, trainingKitId } from './trainingKit'
+import { attachTrainingKit, trainingKitId, trainingOpponent } from './trainingKit'
 
 type SessionState = 'configuring' | 'starting' | 'routing' | 'active' | 'disposed'
 type BattleStore = Pick<
@@ -29,13 +29,42 @@ interface Destination {
   navigate(): Promise<void | NavigationFailure>
 }
 type Prepared = Awaited<ReturnType<typeof createSandboxWebBattleSession>>
-export type LocalBattleEnvironment = Pick<Content, 'gameplayRevision' | 'draftRevision' | 'rules'>
+export type LocalBattleEnvironment = Pick<Content, 'gameplayRevision' | 'draftRevision' | 'rules'> & {
+  dummyIssue?: string
+}
 interface Attempt {
   native: Prepared['system']
   system: IBattleSystem & Pick<WebBattleHost, 'runTrainingCommand'>
   stopped?: Promise<void>
 }
 const copy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T
+
+function teamError(rules: Content['rules'], data: Destination['data'], player: NativeWebPlayer, label: string) {
+  try {
+    assertPlayableTeam(
+      rules,
+      player.team,
+      data.getSpecies,
+      data.getNature,
+      data.getEnhancement,
+      data.getSkill,
+      data.getMark,
+    )
+  } catch (error) {
+    let reason = error instanceof Error ? error.message : '队伍不符合环境规则'
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      error.code === 'ENVIRONMENT_TEAM_REJECTED' &&
+      'detail' in error &&
+      typeof error.detail === 'string'
+    ) {
+      reason = error.detail
+    }
+    return new Error(`${label}：${reason}`, { cause: error })
+  }
+}
+
 /** Owns one configuration → battle handoff and every temporary object it creates.
  * Failed launches can retry while the configuration is open. Disposal is terminal.
  */
@@ -100,7 +129,8 @@ export class LocalBattleSession {
       }
       this.#content = content
       const { rules, draftRevision, gameplayRevision } = content
-      return { rules, draftRevision, gameplayRevision }
+      const dummyIssue = kit ? teamError(rules, data, trainingOpponent(), '训练沙包')?.message : undefined
+      return { rules, draftRevision, gameplayRevision, dummyIssue }
     })().catch(error => {
       this.#contentReady = undefined
       throw error
@@ -167,26 +197,14 @@ export class LocalBattleSession {
           options.showHidden = false
           ;[firstInput.team, secondInput.team] = drawRandomBattleTeams(rules, options.rngSeed)
         }
-        const { data } = target
         for (const [player, label] of [
           [firstInput, '玩家1'],
           [secondInput, '玩家2'],
         ] as const) {
           if (options.format === 'doubles' && (player.team.length < 2 || player.team.length > 6))
             throw new Error(`${label}的双打队伍需要 2 到 6 只精灵`)
-          try {
-            assertPlayableTeam(
-              rules,
-              player.team,
-              data.getSpecies,
-              data.getNature,
-              data.getEnhancement,
-              data.getSkill,
-              data.getMark,
-            )
-          } catch (error) {
-            throw new Error(`${label}队伍：${(error as Error).message}`, { cause: error })
-          }
+          const issue = teamError(rules, target.data, player, `${label}队伍`)
+          if (issue) throw issue
         }
         const environment = this.#runtime ?? (await this.#content?.readRuntime(launch.signal))
         launch.signal.throwIfAborted()

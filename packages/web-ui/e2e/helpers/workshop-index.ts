@@ -18,7 +18,8 @@ export function npmProject(name: string, kind: 'package' | 'environment', title:
 }
 
 export async function routeWorkshopIndex(page: Page | BrowserContext, projects: WorkshopProject[]) {
-  for (const site of OFFICIAL_WORKSHOP_SITES)
+  for (const site of OFFICIAL_WORKSHOP_SITES) {
+    await page.route(site + 'previews.json', route => route.fulfill({ json: { version: 1, projects: {} } }))
     await page.route(site + 'index.json', route =>
       route.fulfill({
         json: {
@@ -31,4 +32,5 @@ export async function routeWorkshopIndex(page: Page | BrowserContext, projects: 
         },
       }),
     )
+  }
 }

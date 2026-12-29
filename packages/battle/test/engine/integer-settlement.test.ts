@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   AttackTargetOpinion,
   BattleMessageType,
+  Category,
   DamageContext,
   DamageType,
   EffectContext,
@@ -292,6 +293,32 @@ it('uses one settled skill cost for eligibility, publication and payment', () =>
   const hit = cast.damageSummary!.hits[0]!
   expect(hit.intent.baseDamage).toBe(Math.floor(base * cast.typeMultiplier * 1.5))
   expect(hit.intent.randomFactor).toBeCloseTo(0.985)
+})
+
+it.each([
+  [Category.Physical, 'def', DamageType.Physical],
+  [Category.Special, 'spd', DamageType.Special],
+  [Category.Climax, 'def', DamageType.Physical],
+  [Category.Climax, 'spd', DamageType.Special],
+] as const)('uses one for zero %s defense (%s) only in the damage divisor', (category, stat, damageType) => {
+  const { battle, cast, caster, target } = fixture()
+  caster.attributeSystem.updateBaseValue(stat === 'def' ? 'atk' : 'spa', 100)
+  cast.category = category
+  const calculate = (defense: number) => {
+    target.attributeSystem.updateBaseValue(stat, defense)
+    return calculateSkillDamage(battle, caster, target, cast)
+  }
+  const one = calculate(1)
+  expect(one.damageType).toBe(damageType)
+  expect(calculate(2).baseDamage).toBeLessThan(one.baseDamage)
+  expect(calculate(0).baseDamage).toBe(one.baseDamage)
+  expect(target.actualStat[stat]).toBe(0)
+})
+
+it.each([-1, 0.5, NaN, Infinity])('rejects an invalid defense of %s', defense => {
+  const { battle, caster, target, cast } = fixture()
+  vi.spyOn(target, 'getEffectiveStat').mockReturnValue({ ...target.actualStat, def: defense })
+  expect(() => calculateSkillDamage(battle, caster, target, cast)).toThrow('Effective defense must be a safe integer')
 })
 
 it('rejects invalid and overflowing arithmetic before committing a combat event', () => {

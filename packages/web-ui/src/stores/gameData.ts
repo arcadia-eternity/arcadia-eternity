@@ -24,6 +24,7 @@ import { getServerContentText, isRemoteContentActive, setServerContentText } fro
 import { applyRuntimeAssetBase, resolveRuntimePackRef } from '@/utils/packRef'
 import { localMediaScope, setPackMedia } from '@/services/mediaLoader'
 import { acquireLocalContent, acquireLocalContentVersion } from '@/services/localContent'
+import { installationCheckpoint } from '@/services/installationTasks'
 import { getDesktopApi } from '@/utils/env'
 import { hasPreparedWebEnvironment, readPreparedWebCatalog } from '@/services/preparedWebEnvironment'
 
@@ -92,6 +93,87 @@ interface DisplaySources {
 }
 // Pinia devtools wraps each action in a fresh proxy. The underlying $state stays shared.
 const displays = new WeakMap<GameDataState, DisplaySources>()
+
+function normalizeData<T extends { id: string }>(
+  items: T[],
+): {
+  byId: Record<string, T>
+  allIds: string[]
+} {
+  return {
+    byId: items.reduce(
+      (acc, item) => {
+        if (acc[item.id]) {
+          console.warn(`发现重复ID: ${item.id}`)
+        }
+        acc[item.id] = item
+        return acc
+      },
+      {} as Record<string, T>,
+    ),
+    allIds: items.map(item => item.id),
+  }
+}
+
+const parseSpecies = (raw: unknown) => parseWithErrors(SpeciesSchema, raw)
+const parseSkill = (raw: unknown) => parseWithErrors(SkillSchema, raw)
+const parseMark = (raw: unknown) => parseWithErrors(MarkSchema, raw)
+
+function displayCatalog(
+  content: ServerEnvironmentContent,
+  options: DisplayOptions,
+  rows: { species: SpeciesSchemaType[]; skills: SkillSchemaType[]; marks: MarkSchemaType[] },
+): DisplayCatalog {
+  return {
+    environmentId: options.environmentId,
+    environmentVersion: options.environmentVersion,
+    rules: options.rules,
+    packages: options.packages ?? [],
+    species: normalizeData(rows.species),
+    skills: normalizeData(rows.skills),
+    marks: normalizeData(rows.marks),
+    skillParameterCatalog: content.skillParameters,
+    elementCatalog: readElementCatalog(content),
+    enhancements: readEnhancementStages(content.enhancements),
+    natures: readNatureCatalog(content.natures),
+    nativeEffectIds: [...(options.effectIds ?? content.effectIds ?? [])],
+    effectMarkRelations: options.effectMarkRelations ?? content.effectMarkRelations ?? {},
+    loaded: true,
+    gameDataLoaded: true,
+    error: null,
+    contentText: content,
+    remoteText: options.remote ?? false,
+  }
+}
+
+// A partially parsed catalog must never replace the visible revision, even
+// if the route changes or validation fails between batches.
+async function displayCatalogInBatches(
+  content: ServerEnvironmentContent,
+  options: DisplayOptions,
+  checkpoint: () => Promise<void>,
+) {
+  async function parseRows<T>(rows: readonly unknown[], parse: (row: unknown) => T) {
+    const result: T[] = []
+    for (let i = 0; i < rows.length; i++) {
+      if (i % 32 === 0) await checkpoint()
+      result.push(parse(rows[i]))
+    }
+    return result
+  }
+  const species = await parseRows(content.species, parseSpecies)
+  const skills = await parseRows(content.skills, parseSkill)
+  const marks = await parseRows(content.marks, parseMark)
+  await checkpoint()
+  return displayCatalog(content, options, { species, skills, marks })
+}
+
+function attachView(state: GameDataState, catalog: DisplayCatalog, pinned?: boolean) {
+  const source: DisplaySource = { owner: 'view', pinned, catalog }
+  invalidateMetadata(state)
+  attachDisplay(state, source)
+  return () => detachDisplay(state, source)
+}
 
 function showCatalog(state: GameDataState, catalog: DisplayCatalog) {
   const { contentText, remoteText, ...metadata } = catalog
@@ -266,14 +348,20 @@ export const useGameDataStore = defineStore('gameData', {
       content: ServerEnvironmentContent,
       options: DisplayOptions & { pinned?: boolean } = {},
     ): () => void {
-      const source: DisplaySource = {
-        owner: 'view',
-        pinned: options.pinned,
-        catalog: this.buildDisplayCatalog(content, options),
-      }
-      invalidateMetadata(this.$state)
-      attachDisplay(this.$state, source)
-      return () => detachDisplay(this.$state, source)
+      return attachView(this.$state, this.buildDisplayCatalog(content, options), options.pinned)
+    },
+
+    async useLocalBattleContentInBatches(
+      content: ServerEnvironmentContent,
+      options: DisplayOptions & { pinned?: boolean },
+      checkpoint: () => Promise<void>,
+    ) {
+      const state = this.$state
+      const scope = metadataScope(state)
+      const generation = scope.generation
+      const catalog = await displayCatalogInBatches(content, options, checkpoint)
+      if (generation !== scope.generation) throw new DOMException('Game data scope changed', 'AbortError')
+      return attachView(state, catalog, options.pinned)
     },
 
     reset() {
@@ -308,26 +396,11 @@ export const useGameDataStore = defineStore('gameData', {
     },
 
     buildDisplayCatalog(content: ServerEnvironmentContent, options: DisplayOptions): DisplayCatalog {
-      return {
-        environmentId: options.environmentId,
-        environmentVersion: options.environmentVersion,
-        rules: options.rules,
-        packages: options.packages ?? [],
-        species: this.normalizeData(content.species.map(raw => parseWithErrors(SpeciesSchema, raw))),
-        skills: this.normalizeData(content.skills.map(raw => parseWithErrors(SkillSchema, raw))),
-        marks: this.normalizeData(content.marks.map(raw => parseWithErrors(MarkSchema, raw))),
-        skillParameterCatalog: content.skillParameters,
-        elementCatalog: readElementCatalog(content),
-        enhancements: readEnhancementStages(content.enhancements),
-        natures: readNatureCatalog(content.natures),
-        nativeEffectIds: [...(options.effectIds ?? content.effectIds ?? [])],
-        effectMarkRelations: options.effectMarkRelations ?? content.effectMarkRelations ?? {},
-        loaded: true,
-        gameDataLoaded: true,
-        error: null,
-        contentText: content,
-        remoteText: options.remote ?? false,
-      }
+      return displayCatalog(content, options, {
+        species: content.species.map(parseSpecies),
+        skills: content.skills.map(parseSkill),
+        marks: content.marks.map(parseMark),
+      })
     },
 
     applyServerEnvironment(
@@ -445,22 +518,18 @@ export const useGameDataStore = defineStore('gameData', {
             const { content, rules, packages, effectMarkRelations, effectIds, gameplayRevision, environmentVersion } =
               await readPreparedWebCatalog(forceReload)
             if (!isCurrent()) return
-            this.species = this.normalizeData(content.species.map(raw => parseWithErrors(SpeciesSchema, raw)))
-            this.skills = this.normalizeData(content.skills.map(raw => parseWithErrors(SkillSchema, raw)))
-            this.marks = this.normalizeData(content.marks.map(raw => parseWithErrors(MarkSchema, raw)))
-            this.skillParameterCatalog = content.skillParameters
-            this.elementCatalog = readElementCatalog(content)
-            this.enhancements = readEnhancementStages(content.enhancements)
-            this.natures = readNatureCatalog(content.natures)
-            this.rules = rules
-            this.packages = packages ?? []
-            this.environmentVersion = environmentVersion
+            const checkpoint = installationCheckpoint()
+            const catalog = await displayCatalogInBatches(
+              content,
+              { rules, packages, environmentVersion, effectIds, effectMarkRelations },
+              async () => {
+                await checkpoint()
+                if (!isCurrent()) throw new DOMException('Game data scope changed', 'AbortError')
+              },
+            )
+            if (!isCurrent()) return
             this.defaultGameplayRevision = gameplayRevision
-            this.nativeEffectIds = [...(effectIds ?? content.effectIds ?? [])]
-            this.effectMarkRelations = effectMarkRelations ?? content.effectMarkRelations ?? {}
-            setServerContentText(content, false)
-            this.loaded = this.gameDataLoaded = true
-            this.error = null
+            showCatalog(this.$state, catalog)
             return
           }
           const packRef = await resolveRuntimePackRef({ forceRefresh: forceReload })
@@ -579,26 +648,7 @@ export const useGameDataStore = defineStore('gameData', {
       })
     },
 
-    normalizeData<T extends { id: string }>(
-      items: T[],
-    ): {
-      byId: Record<string, T>
-      allIds: string[]
-    } {
-      return {
-        byId: items.reduce(
-          (acc, item) => {
-            if (acc[item.id]) {
-              console.warn(`发现重复ID: ${item.id}`)
-            }
-            acc[item.id] = item
-            return acc
-          },
-          {} as Record<string, T>,
-        ),
-        allIds: items.map(item => item.id),
-      }
-    },
+    normalizeData,
 
     validateDataIntegrity() {
       const errors: string[] = []

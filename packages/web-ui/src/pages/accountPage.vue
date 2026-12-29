@@ -5,12 +5,12 @@
         ← 返回远征
       </router-link>
       <div class="mb-8">
-        <h1 class="text-3xl font-bold text-gray-800 mb-2">档案与账号</h1>
+        <h1 class="text-3xl font-bold text-gray-800 mb-2">{{ managementWindow ? '账号登录' : '档案与账号' }}</h1>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+      <div class="grid grid-cols-1 gap-8" :class="managementWindow ? 'mx-auto max-w-xl' : 'lg:grid-cols-2'">
         <!-- 本地档案 -->
-        <div class="min-w-0 space-y-6">
+        <div v-if="!managementWindow" class="min-w-0 space-y-6">
           <el-card>
             <template #header>
               <div class="flex items-center">
@@ -134,7 +134,9 @@
                 连接服务器
               </router-link>
               <el-button v-if="recoveryState === 'failed'" @click="restoreAccount">重试连接</el-button>
-              <p class="text-sm text-gray-600">账号仅在此服务器有效。本地档案和队伍保存在此设备上。</p>
+              <p v-if="!managementWindow" class="text-sm text-gray-600">
+                账号仅在此服务器有效。本地档案和队伍保存在此设备上。
+              </p>
               <el-button v-if="authStore.isAccount" :loading="loggingOut" @click="logout"> 退出服务器账号 </el-button>
             </div>
           </el-card>
@@ -145,7 +147,7 @@
             </template>
 
             <div class="space-y-4">
-              <p class="text-sm text-gray-600">
+              <p v-if="!managementWindow" class="text-sm text-gray-600">
                 {{
                   authStore.isAccount
                     ? '先验证新的方式，再将它绑定到当前服务器账号。不能用本地 UID 绑定账号。'
@@ -196,7 +198,7 @@
             </div>
           </el-card>
 
-          <el-card v-if="authStore.isAccount">
+          <el-card v-if="authStore.isAccount && !managementWindow">
             <template #header><span>已绑定的登录方式</span></template>
             <div class="space-y-4">
               <p class="text-sm text-gray-600">这些身份均属于当前服务器账号。至少保留一种可用的登录或找回方式。</p>
@@ -236,7 +238,7 @@
 
 <script setup lang="ts">
 import { useRouter, useRoute } from 'vue-router'
-import { ref, nextTick, computed, onMounted, watch } from 'vue'
+import { ref, nextTick, computed, onBeforeUnmount, onMounted, watch } from 'vue'
 import type { AccountIdentity, AccountIntent } from '@arcadia-eternity/protocol'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { User, DocumentCopy, Edit, Check, Setting, FolderOpened, Plus } from '@element-plus/icons-vue'
@@ -246,6 +248,7 @@ import { takeBootOAuthCallback, SessionRequestError } from '@/services/serverSes
 import { isDesktop, isStaticMode } from '@/utils/env'
 import { canSelectBackend } from '@/bootstrap/deployment'
 
+const { managementWindow } = defineProps<{ managementWindow?: boolean }>()
 const playerStore = usePlayerStore()
 const authStore = useAuthStore()
 const managementRouter = useRouter()
@@ -332,7 +335,13 @@ const completeEmailCode = async () => {
   try {
     const profile = await ensureLocalProfile()
     await authStore.completeEmailCode(challengeId.value, emailCode.value.trim(), challengeIntent.value, profile)
-    ElMessage.success(challengeIntent.value === 'link' ? '新的登录方式已绑定' : '已登录服务器账号，请重新加入房间')
+    ElMessage.success(
+      challengeIntent.value === 'link'
+        ? '新的登录方式已绑定'
+        : managementWindow
+          ? '已登录服务器账号'
+          : '已登录服务器账号，请重新加入房间',
+    )
     challengeId.value = ''
     challengeIntent.value = null
     emailCode.value = ''
@@ -343,16 +352,23 @@ const completeEmailCode = async () => {
   }
 }
 
+const githubAuthorization = new AbortController()
+onBeforeUnmount(() => githubAuthorization.abort())
+
 const startGitHub = async () => {
   accountBusy.value = true
   const generation = authStore.serverGeneration
+  const { signal } = githubAuthorization
   try {
     await ensureLocalProfile()
+    if (signal.aborted) return
     if (generation !== authStore.serverGeneration) throw new Error('服务器已切换，请重试')
-    const authorizationUrl = await authStore.startGitHub(authStore.isAccount ? 'link' : 'login')
+    const authorizationUrl = await authStore.startGitHub(authStore.isAccount ? 'link' : 'login', signal)
+    if (signal.aborted) return
     if (generation !== authStore.serverGeneration) throw new Error('服务器已切换，请重试')
     window.location.assign(authorizationUrl)
   } catch (error) {
+    if (signal.aborted) return
     ElMessage.error(accountError(error))
     accountBusy.value = false
   }
@@ -509,7 +525,7 @@ async function restoreAccount() {
   accountBusy.value = true
   try {
     await authStore.completeGitHub(callback.state, callback.code, localProfile())
-    ElMessage.success('GitHub 身份验证成功；如已切换账号，请重新加入房间')
+    ElMessage.success(managementWindow ? 'GitHub 身份验证成功' : 'GitHub 身份验证成功；如已切换账号，请重新加入房间')
   } catch (error) {
     ElMessage.error(accountError(error))
   } finally {

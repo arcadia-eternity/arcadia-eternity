@@ -32,6 +32,10 @@
       "types": "./dist/browser-install.d.ts",
       "import": "./dist/browser-install.js"
     },
+    "./staged-install": {
+      "types": "./dist/staged-install.d.ts",
+      "import": "./dist/staged-install.js"
+    },
     "./effect-build": {
       "types": "./dist/effect-build.d.ts",
       "import": "./dist/effect-build.js"

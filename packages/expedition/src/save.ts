@@ -12,6 +12,8 @@ import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
+import { canHatchEgg } from './profile/hatchery'
+import { journeyKey } from './profile/profile'
 import {
   standardLength,
   campaignSchema,
@@ -154,9 +156,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   for (const egg of profile.eggs) {
     if (!egg.target) continue
     if (egg.source === 'trainer' && !initialFamilies.some(id => id === egg.target)) throw Error('Invalid trainer egg')
-    const offer = content.family(egg.target).egg
-    if (offer?.tier !== egg.tier || (offer.requiresCollection && !profile.collection[egg.target]))
-      throw Error('Invalid egg target')
+    if (!canHatchEgg(content, profile, egg)) throw Error('Invalid egg target')
   }
   for (const record of profile.history) {
     if (record.serial >= attempts || record.starters.some(key => !profile.collection[key]))
@@ -174,7 +174,8 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
     content.rewards.benefits(record, 'audit')
   }
   for (const { run } of slots) {
-    if (profile.history.some(record => record.serial === run.serial) && !['cleared', 'failed'].includes(run.phase.kind))
+    const key = journeyKey(run)
+    if (profile.history.some(record => journeyKey(record) === key) && !['cleared', 'failed'].includes(run.phase.kind))
       throw Error('Already archived expedition')
     if (
       run.serial >= attempts ||

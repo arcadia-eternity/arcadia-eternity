@@ -4,6 +4,7 @@ import { addPlugins, addRoute, createHandlerBoundToURL, precache, PrecacheFallba
 import { RangeRequestsPlugin } from 'workbox-range-requests'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { NetworkFirst } from 'workbox-strategies'
+import { deploymentCache } from './deploymentCache'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -12,11 +13,13 @@ const config = new URL('arcadia-client.json', scope)
 const entries = self.__WB_MANIFEST
 const web = entries.some(entry => typeof entry !== 'string' && entry.url === 'arcadia-client.json')
 if (web) {
+  const checks = deploymentCache(config)
+  addPlugins([checks.precache])
   registerRoute(
     config.href,
     new NetworkFirst({
       cacheName: 'arcadia-config:' + scope.pathname,
-      plugins: [new PrecacheFallbackPlugin({ fallbackURL: config.href })],
+      plugins: [checks.runtime, new PrecacheFallbackPlugin({ fallbackURL: config.href })],
     }),
   )
 }

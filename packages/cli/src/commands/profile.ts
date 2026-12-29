@@ -5,7 +5,7 @@ import { ProfileRepository, ProfileError, MAX_BACKUP_BYTES, rawProfileBytes } fr
 import { FileProfileStorage, profileDirectory } from '@arcadia-eternity/local-profile/node'
 import type { CommandContext } from '../context'
 import { CliError } from '../reporting/errors'
-import { writeJson } from '../io/files'
+import { writeOutput } from '../io/files'
 
 interface Options {
   profileDir?: string
@@ -90,7 +90,7 @@ export function registerProfileCommands(program: Command, context: CommandContex
     .requiredOption('--out <file>', 'New backup file')
     .action((o: Options) =>
       run(o, async repo => {
-        await writeJson(resolve(context.cwd, o.out!), await repo.exportBackup())
+        await writeOutput(resolve(context.cwd, o.out!), await repo.exportBackupBytes())
         return { exported: true }
       }),
     )

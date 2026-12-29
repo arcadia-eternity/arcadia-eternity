@@ -560,6 +560,9 @@ export async function runServerCli(args: string[]): Promise<number> {
           ? undefined
           : corsOrigins,
       accounts,
+      admissionTrustedProxyAddresses: process.env.ADMISSION_TRUSTED_PROXY_IPS?.split(',')
+        .map(value => value.trim())
+        .filter(Boolean),
       management: {
         storage,
         workspace,

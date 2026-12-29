@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run locally as the host administrator. Keep this outside the forced SSH command.
+set -euo pipefail
+umask 077
+target=${1-}
+expected=${2-}
+if [[ $# != 2 || "$target" != /* || ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+  echo "Usage: install-deploy /absolute/path/to/installed/deploy EXPECTED_SHA256 < reviewed-deploy" >&2
+  exit 2
+fi
+
+cd /opt/battle
+exec 9>deploy.lock
+flock -n 9 || { echo 'Deployment or backup in progress' >&2; exit 1; }
+is_helper() {
+  grep -Fxq 'cd /opt/battle' "$1" && grep -Fxq 'exec 9>deploy.lock' "$1" &&
+    grep -Fxq 'export BATTLE_DIGEST="$digest"' "$1"
+}
+if [[ ! -f "$target" || -L "$target" || ! -O "$target" || ! -x "$target" ]] || ! is_helper "$target"; then
+  echo 'Expected an existing deployment helper owned by the current administrator' >&2
+  exit 2
+fi
+
+# Use the existing owner and permissions. Stage on the same filesystem for atomic rename.
+dir=$(mktemp -d "$target.new.XXXXXXXX")
+trap 'rm -rf "$dir"' EXIT
+staged="$dir/deploy"
+cp -p "$target" "$staged"
+cat > "$staged"
+actual=$(sha256sum < "$staged")
+[[ "${actual%% *}" == "$expected" ]] || { echo 'Deployment helper checksum mismatch' >&2; exit 2; }
+is_helper "$staged" || { echo 'Input is not a deployment helper' >&2; exit 2; }
+bash -n "$staged"
+if cmp -s "$staged" "$target"; then
+  echo "Already installed: $expected"
+  exit 0
+fi
+previous=$(mktemp "$target.previous.XXXXXXXX")
+cp -p "$target" "$previous"
+mv -f "$staged" "$target"
+echo "Installed: $expected"
+echo "Previous helper: $previous"

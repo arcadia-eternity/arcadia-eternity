@@ -168,6 +168,11 @@ export function desktopMediaCache(
     async has(scope: unknown, url: string, limit: unknown, ownScope = false) {
       validateLimit(limit)
       const digest = digestAddress.exec(url)?.[1]
+      // A manual download promises an independent, usable copy in this scope.
+      if (ownScope && digest) {
+        const bytes = await readFile(file(scope, url), limit)
+        return !!bytes && hash(bytes) === digest
+      }
       const shared = !!digest && !ownScope
       for await (const target of candidates(scope, url, shared)) if (await fits(target, limit)) return true
       if (shared) return hasInstalledMedia(digest, limit)

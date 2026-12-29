@@ -13,7 +13,7 @@ import {
 } from '@arcadia-eternity/pack-loader/workshop'
 import type { ManagedEnvironmentDocument } from '@arcadia-eternity/protocol'
 import type { InstalledContentPackage } from '@/types/contentPackages'
-import { importBrowserMedia } from '@/services/browserMediaArchive'
+import { browserMediaImportWarning, importBrowserMedia } from '@/services/browserMediaArchive'
 import { browserWorkshopLockRegistry } from '@/services/packageSources'
 import {
   browserWorkspaceSnapshot,
@@ -296,8 +296,8 @@ export async function installBrowserPackage(input: BrowserPackageInput, report?:
     try {
       report?.({ stage: 'media' })
       await importBrowserMedia(media)
-    } catch {
-      return { id, warning: '内容包已安装，缓存资源未完整写入。请检查浏览器存储空间。' }
+    } catch (error) {
+      return { id, warning: '内容包已安装，' + browserMediaImportWarning(error) }
     }
   }
   return { id }

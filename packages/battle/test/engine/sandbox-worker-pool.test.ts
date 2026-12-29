@@ -230,11 +230,13 @@ it('continues the same turn when the browser services heartbeat and skill replie
     // Advance the host timers without letting it read replies from the real Worker.
     vi.advanceTimersByTime(60_000)
     expect(battle.status().state).toBe('active')
+    expect(battle.heartbeatReplies).toBe(0)
     const submitted = battle.submitAction(selections[0].find(action => action.type === 'use-skill')!)
     vi.advanceTimersByTime(60_000)
     await submitted
     await battle.submitAction(selections[1].find(action => action.type === 'use-skill')!)
     const next = await battle.waitForPendingDecision()
+    expect(battle.heartbeatReplies).toBeGreaterThan(0)
     expect(next.turn).toBe(turn + 1)
     expect(next.selections[0]).toContainEqual(expect.objectContaining({ type: 'use-skill' }))
   } finally {

@@ -124,6 +124,8 @@ const closingPeerMessages = new Set([
   'p2p-battle-start-animation-result',
   'p2p-battle-end-animation',
 ])
+// Bound concurrent room construction and captured worker inputs independently of the worker pool.
+const MAX_MATCH_LAUNCHES = 4
 const MATCHMAKING_START_TIMEOUT_MS = 3 * 60_000
 type Member = PrivateRoomInfo['players'][number] & { connectionStatus: 'online' | 'offline' }
 type RoomEnvironment = EnvironmentLease | PersonalEnvironmentLease
@@ -181,6 +183,7 @@ export class RoomRegistry {
   private readonly matchmaking = new Map<string, WaitingPlayer>()
   private matching: Promise<void> = Promise.resolve()
   private matchingScheduled = false
+  private readonly matchLaunches = new Set<Promise<void>>()
   private readonly matchingControllers = new Set<AbortController>()
   private readonly cleaner: ReturnType<typeof setInterval>
   private closed = false
@@ -194,6 +197,7 @@ export class RoomRegistry {
     private readonly sessions: SessionRegistry,
     options: RoomOptions = {},
     private readonly environments: ServerEnvironmentRegistry,
+    private readonly observeMatchmaking?: (phase: 'waiting' | 'launch', seconds: number) => void,
   ) {
     const capacity = resolveBattleCapacity(options)
     this.nativeEffects = options.effectRuntime === 'native'
@@ -228,12 +232,16 @@ export class RoomRegistry {
   get battleWorkerStats() {
     return this.battleWorkers.poolStatus()
   }
+  private get waitingPlayers() {
+    return [...this.matchmaking.values()].filter(player => player.prepared && !player.pairing)
+  }
   get managementStatus() {
     return {
       draining: this.draining,
       activeBattles: [...this.rooms.values()].filter(room => room.info.status === 'started').length,
       rooms: this.rooms.size,
-      queued: this.matchmaking.size + this.battleWorkers.poolStatus().queued,
+      queued: this.battleWorkers.poolStatus().queued,
+      matchmakingQueue: this.waitingPlayers.length,
     }
   }
   managementPlayers(): ManagedPlayer[] {
@@ -376,8 +384,8 @@ export class RoomRegistry {
     for (const seat of room.members.keys()) this.emitSeat(seat, 'privateRoomEvent', event)
   }
   /** Only the P2P authority receives both teams, because it constructs the battle. */
-  private view(room: Room, viewer: string): PrivateRoomInfo {
-    const info = structuredClone(room.info)
+  private view(room: Room, viewer: string, omitEnvironment = false): PrivateRoomInfo {
+    const info = structuredClone(omitEnvironment ? { ...room.info, environment: undefined } : room.info)
     const canHostPeerBattle = info.config.battleMode === 'p2p' && info.config.hostPlayerId === viewer
     info.players = info.players.map(player => ({
       ...player,
@@ -584,11 +592,13 @@ export class RoomRegistry {
       showHidden: (input.showHidden as boolean | undefined) ?? previous?.showHidden ?? false,
     }
   }
-  private async create(session: ServerSession, data: unknown, matchedEnvironment?: EnvironmentLease) {
+  private async create(session: ServerSession, data: unknown, matchedPlayer?: WaitingPlayer) {
     this.assertAccepting()
     const input = object(data)
     await this.environments.ready()
     this.assertAccepting()
+    if (matchedPlayer && !this.queued(matchedPlayer)) fail('MATCHMAKING_CANCELED')
+    const matchedEnvironment = matchedPlayer?.environment
     if (!this.sessions.authenticate(session.token)) fail('INVALID_SESSION')
     if (this.seats.has(session.seatId)) fail('ALREADY_IN_ROOM')
     if (!matchedEnvironment && this.matchmaking.has(session.seatId)) fail('ALREADY_QUEUED')
@@ -991,7 +1001,7 @@ export class RoomRegistry {
         .catch(() => undefined)
         .then(() => this.pairWaitingPlayers())
         .catch(async error => {
-          if (this.matchmaking.get(session.seatId) !== player) return
+          if (player.pairing || this.matchmaking.get(session.seatId) !== player) return
           const cancellation = this.cancelQueued(session.seatId)
           const code = error instanceof RoomError || error instanceof EnvironmentError ? error.code : 'INVALID_REQUEST'
           this.emitSeat(session.seatId, 'matchmakingError', { status: 'ERROR', code })
@@ -1007,8 +1017,12 @@ export class RoomRegistry {
     }
   }
   private async pairWaitingPlayers() {
-    for (;;) {
-      const waiting = [...this.matchmaking.values()].filter(player => player.prepared && !player.pairing)
+    while (!this.closed && !this.draining) {
+      if (this.matchLaunches.size >= MAX_MATCH_LAUNCHES) {
+        await Promise.race(this.matchLaunches)
+        continue
+      }
+      const waiting = this.waitingPlayers
       for (const player of waiting) {
         if (!this.queued(player)) await this.cancelQueued(player.session.seatId)
       }
@@ -1063,76 +1077,93 @@ export class RoomRegistry {
         break
       }
       if (!selected) return
-      const [first, second] = selected
-      const pair = [first, second]
-      pair.forEach(player => {
+      // Selection is serial. Reserve both seats before yielding to another selector.
+      const selectedAt = Date.now()
+      for (const player of selected) {
         player.pairing = true
-      })
-      let room: Room | undefined
-      let committed = false
-      try {
-        // Queue entries own fixed leases. Publication updates affect new admissions, not this lane.
-        const battleMode = first.environment!.executionPolicy === 'peer' ? 'p2p' : 'server'
-        const created = await this.create(
-          first.session,
-          { config: { battleMode, timerConfig: { enabled: true } } },
-          first.environment,
-        )
-        room = this.rooms.get(created.roomCode)!
-        if (!pair.every(player => this.queued(player)) || this.seats.has(second.session.seatId))
-          fail('MATCHMAKING_CANCELED')
-        const member = this.member(second.session)
-        room.members.set(second.session.seatId, member)
-        room.info.players.push(member)
-        this.seats.set(second.session.seatId, created.roomCode)
-        room.info.players.forEach((member, index) => {
-          member.team = pair[index].team
-          member.isReady = true
+        this.observeMatchmaking?.('waiting', (selectedAt - player.joinedAt) / 1000)
+      }
+      const launch = this.launchMatch(selected)
+        .finally(() => {
+          this.matchLaunches.delete(launch)
+          this.observeMatchmaking?.('launch', (Date.now() - selectedAt) / 1000)
         })
-        const launchEpoch = room.launchEpoch
-        await this.enqueue(room, () =>
-          this.start(
-            room!,
-            first.session,
-            {
-              environment: {
-                environmentId: first.environment!.descriptor.id,
-                ...(first.environment!.rules?.mechanics?.format === 'doubles' && { doubles: true }),
-                protocolVersion: first.environment!.descriptor.protocolVersion,
-                resourceRevision: first.environment!.descriptor.resourceRevision,
-                gameplayRevision: first.environment!.descriptor.gameplayRevision,
-                ...(first.environment!.descriptor.peerRevision
-                  ? { peerRevision: first.environment!.descriptor.peerRevision }
-                  : {}),
-                resourcesReady: true,
-              },
+        .catch(error => console.error('Match cleanup failed', error))
+      this.matchLaunches.add(launch)
+    }
+  }
+  private async launchMatch(pair: readonly [WaitingPlayer, WaitingPlayer]) {
+    const [first, second] = pair
+    let room: Room | undefined
+    let committed = false
+    try {
+      // Queue entries own fixed leases. Publication updates affect new admissions, not this lane.
+      const battleMode = first.environment!.executionPolicy === 'peer' ? 'p2p' : 'server'
+      const created = await this.create(
+        first.session,
+        { config: { battleMode, timerConfig: { enabled: true } } },
+        first,
+      )
+      room = this.rooms.get(created.roomCode)!
+      if (!pair.every(player => this.queued(player)) || this.seats.has(second.session.seatId))
+        fail('MATCHMAKING_CANCELED')
+      const member = this.member(second.session)
+      room.members.set(second.session.seatId, member)
+      room.info.players.push(member)
+      this.seats.set(second.session.seatId, created.roomCode)
+      room.info.players.forEach((member, index) => {
+        member.team = pair[index].team
+        member.isReady = true
+      })
+      const launchEpoch = room.launchEpoch
+      await this.enqueue(room, () =>
+        this.start(
+          room!,
+          first.session,
+          {
+            environment: {
+              environmentId: first.environment!.descriptor.id,
+              ...(first.environment!.rules?.mechanics?.format === 'doubles' && { doubles: true }),
+              protocolVersion: first.environment!.descriptor.protocolVersion,
+              resourceRevision: first.environment!.descriptor.resourceRevision,
+              gameplayRevision: first.environment!.descriptor.gameplayRevision,
+              ...(first.environment!.descriptor.peerRevision
+                ? { peerRevision: first.environment!.descriptor.peerRevision }
+                : {}),
+              resourcesReady: true,
             },
-            launchEpoch,
-            () => {
-              if (!pair.every(player => this.queued(player))) fail('MATCHMAKING_CANCELED')
-              pair.forEach(player => this.matchmaking.delete(player.session.seatId))
-              committed = true
-            },
-          ),
-        )
-        for (const [index, player] of pair.entries()) {
-          const other = pair[1 - index].session
-          this.emitSeat(player.session.seatId, 'matchSuccess', {
-            status: 'SUCCESS',
-            data: { roomId: room.info.battleRoomId, opponent: { id: other.seatId, name: other.profile.name } },
-          })
-        }
-      } catch (error) {
+          },
+          launchEpoch,
+          () => {
+            if (!pair.every(player => this.queued(player))) fail('MATCHMAKING_CANCELED')
+            pair.forEach(player => this.matchmaking.delete(player.session.seatId))
+            committed = true
+          },
+        ),
+      )
+      for (const [index, player] of pair.entries()) {
+        const other = pair[1 - index].session
+        this.emitSeat(player.session.seatId, 'matchSuccess', {
+          status: 'SUCCESS',
+          data: { roomId: room.info.battleRoomId, opponent: { id: other.seatId, name: other.profile.name } },
+        })
+      }
+    } catch (error) {
+      try {
         if (room) await this.close(room, 'MATCHMAKING_CANCELED')
+      } finally {
         const code = error instanceof RoomError || error instanceof EnvironmentError ? error.code : 'MATCHMAKING_FAILED'
         for (const player of pair) {
           if (this.matchmaking.get(player.session.seatId) !== player) continue
           this.matchmaking.delete(player.session.seatId)
           this.emitSeat(player.session.seatId, 'matchmakingError', { status: 'ERROR', code })
         }
-      } finally {
-        // On success the room owns the first lease. Every other path releases both.
+      }
+    } finally {
+      // On success the room owns the first lease. Every other path releases both.
+      try {
         await second.environment!.release()
+      } finally {
         if (!committed) await first.environment!.release()
       }
     }
@@ -1203,20 +1234,21 @@ export class RoomRegistry {
       }
     register(
       'getServerState',
-      () => ({
-        onlinePlayers: this.onlinePlayers,
-        matchmakingQueue: [...this.matchmaking.values()].filter(player => player.prepared && !player.pairing).length,
-        matchmakingQueueByEnvironment: Object.fromEntries(
-          [...this.matchmaking.values()].reduce((counts, player) => {
-            const environmentId = player.environment?.descriptor.id
-            if (player.prepared && !player.pairing && environmentId)
-              counts.set(environmentId, (counts.get(environmentId) ?? 0) + 1)
-            return counts
-          }, new Map<string, number>()),
-        ),
-        rooms: this.size,
-        playersInRooms: this.playersInRooms,
-      }),
+      () => {
+        const waiting = this.waitingPlayers
+        const counts = new Map<string, number>()
+        for (const player of waiting) {
+          const id = player.environment!.descriptor.id
+          counts.set(id, (counts.get(id) ?? 0) + 1)
+        }
+        return {
+          onlinePlayers: this.onlinePlayers,
+          matchmakingQueue: waiting.length,
+          matchmakingQueueByEnvironment: Object.fromEntries(counts),
+          rooms: this.size,
+          playersInRooms: this.playersInRooms,
+        }
+      },
       true,
     )
     register('joinMatchmaking', data => this.joinMatchmaking(session, data))
@@ -1243,8 +1275,14 @@ export class RoomRegistry {
     )
     register('getPrivateRoomInfo', data => {
       const current = this.current(session)
-      if (text(object(data).roomCode, 6).toUpperCase() !== current.info.config.roomCode) fail('ROOM_NOT_FOUND')
-      return this.view(current, session.seatId)
+      const input = object(data)
+      if (text(input.roomCode, 6).toUpperCase() !== current.info.config.roomCode) fail('ROOM_NOT_FOUND')
+      const known = input.knownEnvironment === undefined ? undefined : object(input.knownEnvironment)
+      const omitEnvironment =
+        known?.roomId === current.info.id &&
+        known.environmentId === current.info.environment?.id &&
+        known.resourceRevision === current.info.environment?.resourceRevision
+      return this.view(current, session.seatId, omitEnvironment)
     })
     register(
       'leavePrivateRoom',
@@ -1646,11 +1684,17 @@ export class RoomRegistry {
     const room = this.rooms.get(this.seats.get(session.seatId) ?? '')
     if (room)
       await this.enqueue(room, async () => {
-        room.disconnected.delete(session.seatId)
-        room.members.get(session.seatId)!.connectionStatus = 'online'
+        const member = room.members.get(session.seatId)
+        if (!member || !this.sockets.get(session.seatId)?.has(socket)) return
+        const reconnected = room.disconnected.delete(session.seatId)
+        member.connectionStatus = 'online'
         this.update(room, false)
-        if (room.battle && room.info.players.some(p => p.playerId === session.seatId)) {
-          await room.battle.cancelReconnectGraceTimer(session.seatId as playerId)
+        if (
+          reconnected &&
+          room.info.status === 'started' &&
+          room.info.players.some(p => p.playerId === session.seatId)
+        ) {
+          if (room.battle) await room.battle.cancelReconnectGraceTimer(session.seatId as playerId)
           for (const seat of room.members.keys())
             if (seat !== session.seatId)
               this.emitSeat(seat, 'opponentReconnected', { reconnectedPlayerId: session.seatId })
@@ -1669,6 +1713,7 @@ export class RoomRegistry {
     connections?.delete(socket)
     if (connections?.size) return
     this.sockets.delete(session.seatId)
+    this.sessions.protectReconnect(session, this.limits.reconnectGraceMs)
     const pendingRoom = this.rooms.get(this.seats.get(session.seatId) ?? '')
     if (pendingRoom) this.cancelPlayerLaunch(pendingRoom, session.seatId)
     await this.cancelQueued(session.seatId)
@@ -1719,9 +1764,12 @@ export class RoomRegistry {
         })
       void this.matching.catch(() => undefined)
     }
+    // Peer actions may never cross the server. During a peer battle the
+    // disconnect grace period and maximum lifetime still bound the lease.
     const expired = (room: Room) =>
-      now - room.info.lastActivity >= this.limits.roomTtlMs ||
-      now - room.info.createdAt >= this.limits.maxRoomLifetimeMs
+      now - room.info.createdAt >= this.limits.maxRoomLifetimeMs ||
+      (!(room.info.status === 'started' && room.info.config.battleMode === 'p2p') &&
+        now - room.info.lastActivity >= this.limits.roomTtlMs)
     const matchmakingStartTimedOut = (room: Room) =>
       room.info.matchmaking === true &&
       room.info.status === 'started' &&
@@ -1763,6 +1811,7 @@ export class RoomRegistry {
       await Promise.all(rooms.map(room => this.close(room, 'SERVER_STOPPED')))
       await Promise.allSettled(rooms.map(room => room.pending))
       await this.matching.catch(() => undefined)
+      await Promise.allSettled(this.matchLaunches)
       for (const connections of this.sockets.values()) for (const socket of connections) socket.disconnect(true)
       this.sockets.clear()
       this.seats.clear()

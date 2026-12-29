@@ -53,7 +53,18 @@ export interface BrowserEnvironmentMaterial {
   effectMarkRelations?: EffectMarkRelations
 }
 
-async function openLibrary() {
+class WorkshopUpgradeBlocked extends Error {
+  constructor() {
+    super('请关闭其他打开本游戏的标签页后重试。')
+  }
+}
+
+// Only the first open in an upgrade queue receives "blocked". Share that
+// request (including a blocked rejection) until the browser finishes it.
+let opening: Promise<IDBDatabase> | undefined
+
+function openLibrary() {
+  if (opening) return opening
   const open = indexedDB.open('arcadia.workshop.environments', 3)
   open.onupgradeneeded = event => {
     if (event.oldVersion === 0) {
@@ -66,10 +77,31 @@ async function openLibrary() {
       .createIndex('release', ['name', 'version'], { unique: true })
     open.result.createObjectStore('packageFiles')
   }
-  return new Promise<IDBDatabase>((resolve, reject) => {
-    open.onsuccess = () => resolve(open.result)
-    open.onerror = () => reject(open.error)
+  opening = new Promise<IDBDatabase>((resolve, reject) => {
+    let abandoned = false
+    const blocked = () => {
+      clearTimeout(timeout)
+      abandoned = true
+      reject(new WorkshopUpgradeBlocked())
+    }
+    // Another tab may already have queued an upgrade ahead of us.
+    const timeout = setTimeout(blocked, 10_000)
+    open.onblocked = blocked
+    open.onsuccess = () => {
+      clearTimeout(timeout)
+      opening = undefined
+      const db = open.result
+      if (abandoned) return db.close()
+      db.onversionchange = () => db.close()
+      resolve(db)
+    }
+    open.onerror = () => {
+      clearTimeout(timeout)
+      opening = undefined
+      reject(open.error)
+    }
   })
+  return opening
 }
 
 async function transact<T>(
@@ -161,14 +193,10 @@ export async function refreshBrowserRecipes(signal: AbortSignal) {
 async function initializeBrowserWorkspace(refresh?: AbortSignal) {
   const { hasPreparedWebEnvironment } = await import('./preparedWebEnvironment')
   if (!hasPreparedWebEnvironment()) return
-  const db = await openLibrary()
   let report: ReturnType<typeof automaticInstallation> | undefined
   try {
-    const imported = await new Promise<string[]>((resolve, reject) => {
-      const request = db.transaction('initialization').objectStore('initialization').get('shipped')
-      request.onsuccess = () => resolve(importedRecipes(request.result))
-      request.onerror = () => reject(request.error)
-    })
+    const marker = await transact('readonly', tx => tx.objectStore('initialization').get('shipped'), ['initialization'])
+    const imported = importedRecipes(marker)
     const { readWebInstallation, usesWebInstallation } = await import('./webInstallation')
     if (imported.length && !usesWebInstallation) return
     let shipped = usesWebInstallation ? (await readWebInstallation()).shipped : undefined
@@ -196,7 +224,7 @@ async function initializeBrowserWorkspace(refresh?: AbortSignal) {
     report = automaticInstallation({ stage: 'preparing', name: '官方环境' })
     const installations = await shippedBrowserInstallations(shipped)
     refresh?.throwIfAborted()
-    if (missing) await importMissingShippedEnvironments(db, installations)
+    if (missing) await importMissingShippedEnvironments(installations)
     for (const [index, { info, recipe }] of updates.entries()) {
       report({ stage: 'committing', name: info.name, completed: index, total: updates.length })
       const incoming = installations.find(item => item.info.environmentPackage?.name === recipe)
@@ -213,7 +241,6 @@ async function initializeBrowserWorkspace(refresh?: AbortSignal) {
     }
   } finally {
     report?.()
-    db.close()
   }
 }
 
@@ -222,42 +249,43 @@ function importedRecipes(value: unknown): string[] {
   return Array.isArray(value) ? value : []
 }
 
-function importMissingShippedEnvironments(
-  db: IDBDatabase,
+async function importMissingShippedEnvironments(
   installations: { info: BrowserEnvironmentInfo; material: BrowserEnvironmentMaterial }[],
 ) {
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(['initialization', 'environments', 'materials'], 'readwrite')
-    const marker = tx.objectStore('initialization')
-    const environments = tx.objectStore('environments')
-    const materials = tx.objectStore('materials')
-    const check = marker.get('shipped')
-    check.onsuccess = () => {
-      const imported = new Set(importedRecipes(check.result))
-      const existing = environments.getAll()
-      existing.onsuccess = () => {
-        for (const { info, material } of installations) {
-          if (imported.has(info.id)) continue
-          imported.add(info.id)
-          if (
-            existing.result.some(
-              row =>
-                row.id === info.id ||
-                (info.environmentPackage &&
-                  isExternalBrowserEnvironment(row) &&
-                  row.environmentPackage?.name === info.environmentPackage.name),
+  await transact(
+    'readwrite',
+    tx => {
+      const marker = tx.objectStore('initialization')
+      const environments = tx.objectStore('environments')
+      const materials = tx.objectStore('materials')
+      const check = marker.get('shipped')
+      check.onsuccess = () => {
+        const imported = new Set(importedRecipes(check.result))
+        const existing = environments.getAll()
+        existing.onsuccess = () => {
+          for (const { info, material } of installations) {
+            if (imported.has(info.id)) continue
+            imported.add(info.id)
+            if (
+              existing.result.some(
+                row =>
+                  row.id === info.id ||
+                  (info.environmentPackage &&
+                    isExternalBrowserEnvironment(row) &&
+                    row.environmentPackage?.name === info.environmentPackage.name),
+              )
             )
-          )
-            continue
-          environments.add(info)
-          materials.put(material, info.id)
+              continue
+            environments.add(info)
+            materials.put(material, info.id)
+          }
+          marker.put([...imported], 'shipped')
         }
-        marker.put([...imported], 'shipped')
       }
-    }
-    tx.oncomplete = () => resolve()
-    tx.onabort = () => reject(tx.error)
-  })
+      return check
+    },
+    ['initialization', 'environments', 'materials'],
+  )
 }
 
 function ensureBrowserWorkspace() {
@@ -280,6 +308,7 @@ export async function readBrowserInstallation(id: string) {
   try {
     await ensureBrowserWorkspace()
   } catch (error) {
+    if (error instanceof WorkshopUpgradeBlocked) throw error
     const existing = await readInstallation(id)
     if (existing) return existing
     throw error
@@ -388,6 +417,7 @@ export async function listBrowserEnvironments(): Promise<BrowserEnvironmentInfo[
     try {
       await ensureBrowserWorkspace()
     } catch (error) {
+      if (error instanceof WorkshopUpgradeBlocked) throw error
       const existing: BrowserEnvironmentInfo[] = await transact('readonly', tx =>
         tx.objectStore('environments').getAll(),
       )

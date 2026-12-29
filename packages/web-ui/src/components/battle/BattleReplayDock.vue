@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, onBeforeUnmount } from 'vue'
+import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
 import { DArrowLeft, DArrowRight, Film, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 import { useBattleStore } from '@/stores/battle'
 import { useGameSettingStore } from '@/stores/gameSetting'
@@ -15,121 +15,73 @@ const totalReplayTurns = computed(() => store.totalReplayTurns)
 const currentReplayTurnNumber = computed(() => store.currentReplayTurnNumber)
 const totalReplayTurnNumber = computed(() => store.totalReplayTurnNumber)
 
-// 自动播放相关
-let disposed = false
 const isPlaying = ref(false)
-let playbackTimer: ReturnType<typeof setTimeout> | null = null
-const isPlayingAnimations = ref(false) // 是否正在播放动画
-const pendingPause = ref(false) // 是否有待执行的暂停
+const pendingPause = ref(false)
+const playingTurn = shallowRef<AbortController>()
+const canSeek = computed(() => props.ready && !isPlaying.value && !playingTurn.value)
+let playbackTimer: ReturnType<typeof setTimeout> | undefined
 
-const nextTurn = () => {
+function seek(turn: number) {
+  if (!canSeek.value) return
   emit('seek')
-  store.nextReplayTurn()
-}
-
-const previousTurn = () => {
-  emit('seek')
-  store.previousReplayTurn()
+  store.setReplayTurn(turn)
 }
 
 function seekReplay(event: Event) {
-  emit('seek')
-  store.setReplayTurn((event.currentTarget as HTMLInputElement).valueAsNumber)
+  seek((event.currentTarget as HTMLInputElement).valueAsNumber)
 }
 
-// 播放控制
-const togglePlayback = async () => {
-  // 如果还未完全加载，不允许播放
-  if (!props.ready) {
+function stopPlayback() {
+  playingTurn.value?.abort()
+  playingTurn.value = undefined
+  isPlaying.value = false
+  pendingPause.value = false
+  clearTimeout(playbackTimer)
+}
+
+function togglePlayback() {
+  if (isPlaying.value) {
+    if (playingTurn.value) pendingPause.value = true
+    else stopPlayback()
     return
   }
-
-  if (isPlaying.value) {
-    // 如果正在播放动画，设置待暂停标志，否则立即暂停
-    if (isPlayingAnimations.value) {
-      pendingPause.value = true
-    } else {
-      stopPlayback()
-    }
-  } else {
-    await startPlayback()
-  }
-}
-
-const startPlayback = async () => {
-  if (currentReplayTurn.value >= totalReplayTurns.value) {
-    // 如果已经在最后一回合，从头开始
-    store.setReplayTurn(0)
-    // 等待一个tick确保状态更新完成
-    await nextTick()
-  }
-
-  if (disposed) return
+  if (!canSeek.value) return
+  if (currentReplayTurn.value >= totalReplayTurns.value) seek(0)
   isPlaying.value = true
-  scheduleNextTurn()
+  void playCurrentTurn(false)
 }
 
-const stopPlayback = () => {
-  isPlaying.value = false
-  pendingPause.value = false // 清除待暂停标志
-  if (playbackTimer) {
-    clearTimeout(playbackTimer)
-    playbackTimer = null
-  }
-}
-
-const scheduleNextTurn = async () => {
-  if (!isPlaying.value) return
-
-  // 播放当前回合的动画（自动播放模式，不自动推进）
-  await playCurrentTurnAnimations(false)
-
-  // 检查是否在动画播放期间被停止
-  if (!isPlaying.value) return
-
-  playbackTimer = setTimeout(() => {
-    if (currentReplayTurn.value < totalReplayTurns.value) {
-      store.nextReplayTurn()
-
-      // 检查是否有待暂停标志，如果有则在推进状态后暂停
-      if (pendingPause.value) {
-        stopPlayback() // 执行待暂停操作
-        return
-      }
-
-      scheduleNextTurn() // 继续下一回合
-    } else {
-      // 播放完毕，停止播放
-      stopPlayback()
-    }
-  }, 1000)
-}
-
-// 播放当前回合的动画（通过消息订阅系统）
-const playCurrentTurnAnimations = async (autoAdvance = false) => {
-  if (isPlayingAnimations.value) return
-
-  isPlayingAnimations.value = true
-
+async function playCurrentTurn(manual: boolean) {
+  if (manual ? !canSeek.value : !isPlaying.value || playingTurn.value) return
+  const turn = currentReplayTurn.value
+  const request = new AbortController()
+  playingTurn.value = request
   try {
-    // 开始播放当前回合的动画
-    await store.playReplayTurnAnimations(currentReplayTurn.value)
-
-    // 只有在手动播放（非自动播放）时才自动推进到下一个快照
-    if (!disposed && autoAdvance && currentReplayTurn.value < totalReplayTurns.value) {
+    const completed = await store.playReplayTurnAnimations(turn, request.signal)
+    if (request.signal.aborted) return
+    if (!completed || turn !== currentReplayTurn.value) return stopPlayback()
+    if (manual) {
       store.nextReplayTurn()
+      return
     }
+    playbackTimer = setTimeout(() => {
+      if (turn !== currentReplayTurn.value || turn >= totalReplayTurns.value) return stopPlayback()
+      store.nextReplayTurn()
+      if (pendingPause.value) return stopPlayback()
+      void playCurrentTurn(false)
+    }, 1000)
   } catch (error) {
-    console.error('Error playing turn animations:', error)
+    if (!request.signal.aborted) {
+      stopPlayback()
+      console.error('Error playing turn animations:', error)
+    }
   } finally {
-    isPlayingAnimations.value = false
+    if (playingTurn.value === request) playingTurn.value = undefined
   }
 }
 
-onBeforeUnmount(() => {
-  disposed = true
-  stopPlayback()
-})
+watch(() => store._initializationGeneration, stopPlayback, { flush: 'sync' })
+onBeforeUnmount(stopPlayback)
 function exitReplay() {
   stopPlayback()
   emit('exit')
@@ -153,28 +105,28 @@ function exitReplay() {
       <button
         class="battle-control battle-control--icon"
         title="上一回合"
-        :disabled="currentReplayTurn <= 0 || isPlaying || !ready"
-        @click="previousTurn"
+        :disabled="currentReplayTurn <= 0 || !canSeek"
+        @click="seek(currentReplayTurn - 1)"
       >
         <el-icon><DArrowLeft /></el-icon>
       </button>
-      <button class="battle-control" :disabled="!ready" @click="togglePlayback">
+      <button class="battle-control" :disabled="!canSeek && !isPlaying" @click="togglePlayback">
         <el-icon><VideoPause v-if="isPlaying" /><VideoPlay v-else /></el-icon>
         {{ isPlaying ? (pendingPause ? '暂停中…' : '暂停') : '播放' }}
       </button>
       <button
         class="battle-control battle-control--icon"
-        :disabled="isPlaying || isPlayingAnimations || !ready"
+        :disabled="!canSeek"
         title="播放当前回合动画并推进到下一个快照"
-        @click="playCurrentTurnAnimations(true)"
+        @click="playCurrentTurn(true)"
       >
         <el-icon><Film /></el-icon>
       </button>
       <button
         class="battle-control battle-control--icon"
         title="下一回合"
-        :disabled="currentReplayTurn >= totalReplayTurns || isPlaying || !ready"
-        @click="nextTurn"
+        :disabled="currentReplayTurn >= totalReplayTurns || !canSeek"
+        @click="seek(currentReplayTurn + 1)"
       >
         <el-icon><DArrowRight /></el-icon>
       </button>
@@ -186,7 +138,7 @@ function exitReplay() {
         min="0"
         :max="totalReplayTurns"
         :value="currentReplayTurn"
-        :disabled="!totalReplayTurns || isPlaying || isPlayingAnimations || !ready"
+        :disabled="!totalReplayTurns || !canSeek"
         @input="seekReplay"
       />
     </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, nextTick } from 'vue'
+import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
-import { MAX_BACKUP_BYTES, parseBackup, rawProfileBytes } from '@arcadia-eternity/local-profile'
+import { parseBackup, rawProfileBytes } from '@arcadia-eternity/local-profile'
 import { useLocalBattleSetupStore } from '@/stores/localBattleSetup'
 import { usePlayerStore } from '@/stores/player'
 import { usePetStorageStore } from '@/stores/petStorage'
@@ -20,6 +20,8 @@ import {
   initializeProfile,
   useTemporaryProfile,
   exportProfile,
+  exportProfileBytes,
+  readProfileFile,
   inspectProfile,
   commitProfile,
   profileRecovery,
@@ -41,6 +43,7 @@ const error = ref(''),
   busy = ref(false)
 const remote = !!window.arcadiaRemotePlay
 const occupied = computed(() => profileStatus.value === 'blocked' && profileReadErrorCode.value === 'PROFILE_BUSY')
+const stale = computed(() => profileStatus.value === 'blocked' && profileReadErrorCode.value === 'REVISION_CONFLICT')
 const status = computed(
   () =>
     ({
@@ -48,7 +51,7 @@ const status = computed(
       saved: '已保存',
       unsaved: '未保存',
       'memory-only': '仅本次窗口',
-      blocked: occupied.value ? '资料被占用' : '需要恢复',
+      blocked: occupied.value ? '资料被占用' : stale.value ? '需要重新读取' : '需要恢复',
     })[profileStatus.value],
 )
 const missing = computed(() => {
@@ -95,12 +98,8 @@ async function perform(action: () => Promise<void>) {
     busy.value = false
   }
 }
-function download(value: unknown, name: string) {
-  const url = URL.createObjectURL(
-    new Blob([typeof value === 'string' ? rawProfileBytes(value).slice().buffer : JSON.stringify(value, null, 2)], {
-      type: 'application/json',
-    }),
-  )
+function download(bytes: BlobPart, name: string) {
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/json' }))
   const a = document.createElement('a')
   a.href = url
   a.download = name
@@ -125,10 +124,9 @@ async function load(event: Event) {
   input.value = ''
   if (!file) return
   await perform(async () => {
-    if (file.size > MAX_BACKUP_BYTES) throw new Error('资料文件超过 20 MiB')
-    await nextTick()
-    const bytes = await file.text()
-    if (profileStatus.value === 'blocked') {
+    preview.value = null
+    const bytes = await readProfileFile(file)
+    if (profileStatus.value === 'blocked' && profileReadErrorCode.value === 'PROFILE_CORRUPT') {
       const raw = await rawProfileData()
       if (raw !== null) {
         if (rooms.currentRoom || client.currentState.matchmaking !== 'idle' || client.currentState.battle !== 'idle')
@@ -139,7 +137,7 @@ async function load(event: Event) {
           '导出损坏数据并恢复',
           { confirmButtonText: '导出并恢复', cancelButtonText: '取消' },
         )
-        download(raw, 'profile-corrupt.json')
+        download(rawProfileBytes(raw).slice().buffer, 'profile-corrupt.json')
         await ElMessageBox.confirm('请确认损坏数据已下载保存。', '替换损坏资料', {
           confirmButtonText: '已保存，继续恢复',
           cancelButtonText: '取消',
@@ -225,13 +223,13 @@ async function retry(prefer?: 'player' | 'player-data') {
     <div class="flex flex-wrap gap-3">
       <el-button
         :disabled="busy"
-        @click="perform(async () => download(await exportProfile(), 'backup.arcadia-profile.json'))"
+        @click="perform(async () => download(await exportProfileBytes(), 'backup.arcadia-profile.json'))"
         >导出资料</el-button
       >
       <label v-if="!remote"
-        >导入资料<input type="file" accept=".json" :disabled="busy || profileSwitching" @change="load"
+        >导入资料<input type="file" accept=".json" :disabled="busy || profileSwitching || stale" @change="load"
       /></label>
-      <el-button v-if="!remote" :disabled="busy" @click="recover">恢复上一份</el-button>
+      <el-button v-if="!remote" :disabled="busy || stale" @click="recover">恢复上一份</el-button>
       <el-button v-if="remote" :disabled="busy" @click="perform(saveRemoteProfile)">保存到个人资料</el-button>
       <el-button v-if="profileStatus === 'unsaved'" @click="perform(retryProfileSave)">重试保存</el-button>
       <el-button v-if="!client.isConnected" @click="perform(() => client.connect())">重新连接</el-button>
@@ -239,7 +237,7 @@ async function retry(prefer?: 'player' | 'player-data') {
     <p v-if="profileMigrationNotice" role="alert">{{ profileMigrationNotice }}</p>
     <el-button
       v-if="!remote && !occupied && (profileStatus === 'blocked' || profileMigrationNotice)"
-      @click="perform(async () => download(rawLegacyProfileData(), 'profile-legacy-raw.json'))"
+      @click="perform(async () => download(JSON.stringify(rawLegacyProfileData(), null, 2), 'profile-legacy-raw.json'))"
       >导出旧原始数据</el-button
     >
     <div v-if="profileStatus === 'blocked'" class="flex flex-wrap gap-3">
@@ -265,7 +263,7 @@ async function retry(prefer?: 'player' | 'player-data') {
       <p v-if="!catalog.loaded">内容未检查</p>
       <p v-if="missing.length">缺失内容：{{ missing.join('、') }}</p>
       <p>规则集将在选择环境后校验</p>
-      <el-button :disabled="busy" @click="restore">恢复此资料</el-button>
+      <el-button :disabled="busy || stale" @click="restore">恢复此资料</el-button>
       <el-button @click="preview = null">取消</el-button>
     </template>
   </section>

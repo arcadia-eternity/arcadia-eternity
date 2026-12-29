@@ -75,6 +75,7 @@ export function useBattleCommands({
     !store.isBattleEnd &&
     !store.battleEndReceived &&
     !store.hasPendingBattleMessages &&
+    !selfDisconnected.value &&
     !animating.value &&
     !isWaitingForOpponent.value &&
     !isReplayMode.value &&
@@ -145,6 +146,7 @@ export function useBattleCommands({
   const showTeamSelectionPanel = computed(
     () =>
       !isReplayMode.value &&
+      !selfDisconnected.value &&
       !selectionSubmitted.value &&
       !!teamSelectionConfig.value &&
       (store.teamSelectionActive || store.availableActions.some(action => action.type === 'team-selection')),
@@ -425,6 +427,7 @@ export function useBattleCommands({
   }
 
   const onTeamSelectionConfirm = async (selection: BattleTeamSelection) => {
+    if (selfDisconnected.value) return
     try {
       const teamSelectionAction: TeamSelectionAction = {
         type: 'team-selection' as const,

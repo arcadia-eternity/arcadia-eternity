@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { Aim } from '@element-plus/icons-vue'
 import type { Run } from '@arcadia-eternity/expedition'
 import { objectiveText } from './roadScene'
-const props = defineProps<{ run: Run; forecast?: { field?: string; intent?: string } }>()
+const props = defineProps<{ run: Run }>()
 const encounter = computed(() => (props.run.phase.kind === 'battle' ? props.run.phase.encounter : undefined))
 const label = computed(() => {
   const stage = props.run.contract?.stages.find(s => s.at === props.run.wins)
@@ -30,10 +30,6 @@ const label = computed(() => {
   </aside>
   <aside v-else-if="encounter?.lineup" class="stage-objective" role="status">击败{{ encounter.id }}</aside>
   <aside v-else-if="label" class="stage-objective" role="status"><Aim />{{ label }}</aside>
-  <aside v-else-if="forecast?.intent" class="stage-objective stacked forecast" role="status">
-    <span>{{ forecast.intent }}</span>
-    <small>{{ forecast.field }}</small>
-  </aside>
 </template>
 <style scoped>
 .stage-objective {

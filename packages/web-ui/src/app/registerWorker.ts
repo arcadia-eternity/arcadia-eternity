@@ -2,18 +2,39 @@ import { Workbox } from 'workbox-window'
 
 let registration: Promise<ServiceWorkerRegistration | undefined> | undefined
 let waitingWorker: ServiceWorker | undefined
-const updateReadyListeners = new Set<(ready: boolean) => void>()
+type UpdateListener = (ready: boolean, deferred: boolean) => void
+const updateReadyListeners = new Set<UpdateListener>()
+const updateHolds = new Set<symbol>()
 let controllerChangedDuringBattle = false
+
+function notifyUpdateReady(listeners: Iterable<UpdateListener> = updateReadyListeners) {
+  const deferred = updateHolds.size > 0
+  for (const listener of listeners) listener(!!waitingWorker && !deferred, deferred)
+}
 
 function setWaitingWorker(worker?: ServiceWorker) {
   waitingWorker = worker
-  for (const listener of updateReadyListeners) listener(!!worker)
+  notifyUpdateReady()
 }
 
-export function subscribeToAppUpdate(listener: (ready: boolean) => void) {
+export function subscribeToAppUpdate(listener: UpdateListener) {
   updateReadyListeners.add(listener)
-  listener(!!waitingWorker)
+  notifyUpdateReady([listener])
   return () => updateReadyListeners.delete(listener)
+}
+
+const onBattleRoute = () => /^\/battle\/?$/.test(window.location.pathname)
+
+/** Embedded battles stay on their parent route, including while their result is being saved. */
+export function deferAppUpdate() {
+  const hold = Symbol()
+  updateHolds.add(hold)
+  notifyUpdateReady()
+  return () => {
+    if (!updateHolds.delete(hold) || updateHolds.size) return
+    if (controllerChangedDuringBattle && !onBattleRoute()) applyAppUpdateAfterBattle()
+    else notifyUpdateReady()
+  }
 }
 
 export async function checkAppUpdate() {
@@ -33,12 +54,13 @@ export async function checkAppUpdate() {
 }
 
 export function applyAppUpdate() {
-  if (!waitingWorker) return false
+  if (!waitingWorker || updateHolds.size) return false
   waitingWorker.postMessage({ type: 'SKIP_WAITING' })
   return true
 }
 
 export function applyAppUpdateAfterBattle() {
+  if (updateHolds.size) return
   if (controllerChangedDuringBattle) {
     controllerChangedDuringBattle = false
     window.location.reload()
@@ -61,7 +83,7 @@ export function prepareAppOffline() {
       hadController = true
       return
     }
-    if (window.location.pathname === '/battle') {
+    if (updateHolds.size || onBattleRoute()) {
       controllerChangedDuringBattle = true
       return
     }

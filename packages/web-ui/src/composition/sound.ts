@@ -9,20 +9,22 @@ import { useGameDataStore } from '@/stores/gameData'
 import { resolveSkillSfxUrl } from '@/utils/resourceResolver'
 import loadingEnterAudio from '@/assets/battle/sounds/loading-enter.mp3'
 import loadingVanishAudio from '@/assets/battle/sounds/loading-vanish.mp3'
+import { canAdjustVolume } from './mediaVolume'
 
 const loadingAudio = { enter: loadingEnterAudio, vanish: loadingVanishAudio }
 
 export function useSound() {
   const gameSettingStore = useGameSettingStore()
   const gameDataStore = useGameDataStore()
-  const volume = computed(() => gameSettingStore.soundVolume / 100)
+  const adjustable = canAdjustVolume()
+  const volume = computed(() => Math.min(1, Math.max(0, gameSettingStore.soundVolume / 100)))
   const { mute, soundMute } = storeToRefs(gameSettingStore)
-  const selfMute = computed(() => mute.value || soundMute.value)
+  const selfMute = computed(() => mute.value || soundMute.value || !volume.value)
 
   const playing = new Set<HTMLAudioElement>()
   watch([volume, selfMute], () => {
     for (const audio of playing) {
-      audio.volume = volume.value
+      if (adjustable) audio.volume = volume.value
       audio.muted = selfMute.value
     }
   })
@@ -63,7 +65,7 @@ export function useSound() {
         }
       }
       audio = new Audio(url ?? bundled)
-      audio.volume = volume.value
+      if (adjustable) audio.volume = volume.value
       audio.muted = selfMute.value
       playing.add(audio)
       audio.addEventListener('ended', dispose, { signal: controller.signal })

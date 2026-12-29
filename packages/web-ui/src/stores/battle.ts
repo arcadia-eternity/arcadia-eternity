@@ -20,7 +20,7 @@ import {
 } from '@arcadia-eternity/const'
 import type { IBattleSystem } from '@arcadia-eternity/interface'
 import { applyBattleStateDelta } from '@/utils/battleStateDelta'
-import { markRaw, toRaw } from 'vue'
+import { markRaw, toRaw, watch } from 'vue'
 import { useCloned } from '@vueuse/core'
 import { traceError, traceEvent } from '@/services/diagnostics'
 import { withDeadline } from '@/composition/useBattlePreparation'
@@ -219,6 +219,9 @@ export const useBattleStore = defineStore('battle', {
         if (!opened) {
           subscriptions.unsubscribe()
           delivery.close()
+          // A failed first read must not leave an empty interface for reconnect to reuse.
+          if (source === 'online' && generation === this._initializationGeneration && !this.battleState)
+            await this._cleanupBattleResources()
         }
       }
     },
@@ -650,7 +653,7 @@ export const useBattleStore = defineStore('battle', {
       }
     },
 
-    async fetchAvailableSelection(isCurrent: () => boolean = () => true) {
+    async fetchAvailableSelection(isCurrent: () => boolean = () => true, options?: { throwOnError?: boolean }) {
       if (!this.battleInterface) {
         console.warn('[battle] fetchAvailableSelection: battleInterface is null')
         return [] as PlayerSelection[]
@@ -664,6 +667,7 @@ export const useBattleStore = defineStore('battle', {
         return (Array.isArray(res) ? res : []) as PlayerSelection[]
       } catch (error) {
         if (!isCurrent()) return [] as PlayerSelection[]
+        if (options?.throwOnError) throw error
         if (isBattleUnavailableError(error)) {
           this.waitingForResponse = false
           this.availableActions = []
@@ -852,6 +856,7 @@ export const useBattleStore = defineStore('battle', {
     setReplaySnapshot(snapshotIndex: number) {
       if (snapshotIndex < 0 || snapshotIndex >= this.replaySnapshots.length) return
 
+      this._snapshotApplied.next()
       this.currentSnapshotIndex = snapshotIndex
       const snapshot = this.replaySnapshots[snapshotIndex]
       this._restoreReplayHistory(snapshot.messageIndex)
@@ -937,10 +942,14 @@ export const useBattleStore = defineStore('battle', {
     },
 
     // 播放快照动画（通过消息订阅系统模拟battleInterface回调）
-    async playSnapshotAnimations(snapshotIndex: number) {
-      if (!this.isReplayMode || snapshotIndex < 0 || snapshotIndex >= this.replaySnapshots.length) {
-        return
-      }
+    async playSnapshotAnimations(snapshotIndex: number, signal?: AbortSignal): Promise<boolean> {
+      if (signal?.aborted || !this.isReplayMode || !this.replaySnapshots[snapshotIndex]) return false
+      const generation = this._initializationGeneration
+      const current = () =>
+        !signal?.aborted &&
+        this.isReplayMode &&
+        generation === this._initializationGeneration &&
+        this.currentSnapshotIndex === snapshotIndex
 
       const snapshot = this.replaySnapshots[snapshotIndex]
       const nextSnapshot = this.replaySnapshots[snapshotIndex + 1]
@@ -950,49 +959,19 @@ export const useBattleStore = defineStore('battle', {
       const endIndex = nextSnapshot ? nextSnapshot.messageIndex : this.replayMessages.length - 1
       const messagesToPlay = this.replayMessages.slice(startIndex, endIndex + 1)
 
-      if (messagesToPlay.length === 0) {
-        console.debug(`No messages to play for snapshot ${snapshotIndex}`)
-        return
-      }
+      if (messagesToPlay.length === 0) return current()
+      const targetSequenceId = messagesToPlay.at(-1)?.sequenceId
+      if (targetSequenceId !== undefined && !Number.isSafeInteger(targetSequenceId)) return false
+      // Unnumbered replay messages still append one log entry per applied event.
+      const progress = () => (targetSequenceId === undefined ? this.log.length : this.lastProcessedSequenceId)
+      const target = targetSequenceId ?? endIndex + 1
 
-      // 首先恢复到快照状态
-      this._restoreReplayHistory(snapshot.messageIndex)
-      this.battleState = JSON.parse(JSON.stringify(snapshot.state))
-
-      // 更新ReplayBattleInterface的状态
-      if (this.battleInterface && this.battleInterface instanceof ReplayBattleInterface && this.battleState) {
-        this.battleInterface.updateState(this.battleState)
-      }
-
-      // 重置日志到快照位置，后续消息会通过applyStateDelta正常添加
-      const currentMessageIndex = snapshot.messageIndex
-      if (currentMessageIndex >= 0) {
-        const cumulativeMessages = this.replayMessages.slice(0, currentMessageIndex + 1)
-        const timestampedMessages: TimestampedBattleMessage[] = cumulativeMessages.map(msg => ({
-          ...msg,
-          receivedAt: Date.now(),
-        }))
-        this.log.splice(0, this.log.length, ...timestampedMessages)
-      } else {
-        this.log.splice(0, this.log.length)
-      }
-
-      this.isBattleEnd = false
-      this.victor = null
-
-      // 设置 lastProcessedSequenceId 为快照对应的消息的 sequenceId
-      // 这样后续播放的消息就能被正确处理
-      if (snapshot.messageIndex >= 0 && snapshot.messageIndex < this.replayMessages.length) {
-        const msg = this.replayMessages[snapshot.messageIndex]
-        this.lastProcessedSequenceId = msg?.sequenceId ?? -1
-      } else {
-        this.lastProcessedSequenceId = -1
-      }
+      this.setReplaySnapshot(snapshotIndex)
 
       // 检查消息订阅是否存在
       if (!this._messageSubject || this._messageSubject.closed) {
         console.error('Message subject is not available or closed')
-        return
+        return false
       }
 
       console.debug(`Playing ${messagesToPlay.length} messages for snapshot ${snapshotIndex}: ${snapshot.label}`)
@@ -1009,34 +988,35 @@ export const useBattleStore = defineStore('battle', {
         }
       }
 
-      // 等待所有消息处理完成 - 使用事件驱动方式
-      const lastMessage = messagesToPlay[messagesToPlay.length - 1]
-      const targetSequenceId = lastMessage?.sequenceId ?? -1
+      if (!current()) return false
+      if (progress() >= target) return true
 
-      // 如果没有消息或者已经处理完成，立即返回
-      if (messagesToPlay.length === 0 || this.lastProcessedSequenceId >= targetSequenceId) {
-        return Promise.resolve()
-      }
-
-      // 简化的等待逻辑：定期检查 lastProcessedSequenceId
-      return new Promise<void>(resolve => {
-        let resolved = false
-
-        const checkCompletion = () => {
-          if (!resolved && this.lastProcessedSequenceId >= targetSequenceId) {
-            resolved = true
-            resolve()
-            return
-          }
-
-          // 如果还没完成，继续检查
-          if (!resolved) {
-            setTimeout(checkCompletion, 100) // 每100ms检查一次
-          }
+      // Reset the deadline on progress so long turns can finish. A truncated skill
+      // group or a detached consumer must not hold the playback controls forever.
+      return new Promise<boolean>(resolve => {
+        let timeout: ReturnType<typeof setTimeout>
+        const finish = (completed: boolean) => {
+          stop()
+          clearTimeout(timeout)
+          signal?.removeEventListener('abort', cancel)
+          resolve(completed)
         }
-
-        // 开始检查
-        checkCompletion()
+        const cancel = () => finish(false)
+        const armDeadline = () => {
+          clearTimeout(timeout)
+          timeout = setTimeout(cancel, 90_000)
+        }
+        const stop = watch(
+          [progress, current],
+          ([position, active]) => {
+            if (!active) cancel()
+            else if (position >= target) finish(true)
+            else armDeadline()
+          },
+          { flush: 'sync' },
+        )
+        signal?.addEventListener('abort', cancel, { once: true })
+        armDeadline()
       })
     },
 
@@ -1053,8 +1033,8 @@ export const useBattleStore = defineStore('battle', {
       this.setReplaySnapshot(turnIndex)
     },
 
-    async playReplayTurnAnimations(turnIndex: number) {
-      return this.playSnapshotAnimations(turnIndex)
+    async playReplayTurnAnimations(turnIndex: number, signal?: AbortSignal) {
+      return this.playSnapshotAnimations(turnIndex, signal)
     },
 
     async refreshCurrentPlayerActions() {

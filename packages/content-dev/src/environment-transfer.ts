@@ -8,6 +8,22 @@ export { EnvironmentDocumentV2Schema } from './debug-environments.ts'
 export const materialRoots = new Set(['package.json', 'package-lock.json', 'node_modules', 'candidates', 'skins'])
 export const forbiddenMaterialNames = new Set(['.git', '.env', '.npmrc', '.arcadia', '.bin'])
 
+/** Bound the decoded size before allocating bytes. Avoid a repeated regexp group per Base64 quartet. */
+export function materialDataByteLength(data: string, remainingBytes: number): number | 'limit' | 'invalid' {
+  if (data.length % 4 !== 0) return 'invalid'
+  const padding = data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0
+  const size = (data.length / 4) * 3 - padding
+  if (size > remainingBytes) return 'limit'
+  const end = data.length - padding
+  if (/[^A-Za-z0-9+/]/.test(data.slice(0, end))) return 'invalid'
+  // Canonical encoders leave the unused bits of the last sextet clear.
+  if (padding) {
+    const last = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(data[end - 1])
+    if (last & (padding === 2 ? 15 : 3)) return 'invalid'
+  }
+  return size
+}
+
 export function validMaterialPath(value: unknown): value is string {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0')) return false
   const parts = value.split('/')

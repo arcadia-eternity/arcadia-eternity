@@ -1,20 +1,21 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import { LocalBattleReportManager, type LocalBattleReport } from '@/utils/localBattleReport'
+import { computed, ref, shallowRef } from 'vue'
+import { LocalBattleReportManager, type LocalBattleReport, type LocalReportRead } from '@/utils/localBattleReport'
 
 export const useBattleReportStore = defineStore('battleReport', () => {
-  const localBattleReports = ref<LocalBattleReport[]>([])
+  const localReportRead = shallowRef<LocalReportRead>({ status: 'ready', reports: [] })
+  const localBattleReports = computed(() =>
+    localReportRead.value.status === 'ready' ? localReportRead.value.reports : [],
+  )
   const currentLocalBattleReport = ref<LocalBattleReport | null>(null)
 
   const loadLocalBattleReports = () => {
-    localBattleReports.value = LocalBattleReportManager.getLocalReports()
+    localReportRead.value = LocalBattleReportManager.readReports()
   }
 
   const deleteLocalBattleReport = (reportId: string) => {
     const success = LocalBattleReportManager.deleteReport(reportId)
-    if (success) {
-      loadLocalBattleReports() // 刷新本地战报列表
-    }
+    loadLocalBattleReports()
     return success
   }
 
@@ -36,26 +37,25 @@ export const useBattleReportStore = defineStore('battleReport', () => {
 
   const importLocalBattleReport = async (file: File) => {
     const success = await LocalBattleReportManager.importReport(file)
-    if (success) {
-      loadLocalBattleReports() // 刷新本地战报列表
-    }
+    loadLocalBattleReports()
     return success
   }
 
-  const clearAllLocalBattleReports = () => {
-    const success = LocalBattleReportManager.clearAllReports()
-    if (success) {
-      loadLocalBattleReports() // 刷新本地战报列表
-    }
+  const clearAllLocalBattleReports = (expectedCorruptRaw?: string) => {
+    const success = LocalBattleReportManager.clearAllReports(expectedCorruptRaw)
+    loadLocalBattleReports()
     return success
   }
 
-  const getLocalBattleReportStatistics = () => {
-    return LocalBattleReportManager.getStatistics()
+  const exportRawReports = () => {
+    if (localReportRead.value.status === 'corrupt') LocalBattleReportManager.exportRawReports(localReportRead.value.raw)
   }
+  const statistics = computed(() => LocalBattleReportManager.getStatistics(localBattleReports.value))
 
   return {
     localBattleReports,
+    localReportRead,
+    exportRawReports,
     currentLocalBattleReport,
     loadLocalBattleReports,
     deleteLocalBattleReport,
@@ -63,6 +63,6 @@ export const useBattleReportStore = defineStore('battleReport', () => {
     exportLocalBattleReport,
     importLocalBattleReport,
     clearAllLocalBattleReports,
-    getLocalBattleReportStatistics,
+    statistics,
   }
 })

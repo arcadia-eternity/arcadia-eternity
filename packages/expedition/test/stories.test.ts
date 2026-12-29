@@ -409,7 +409,7 @@ it('keeps the event recruits out of raw, featured, and candy eggs', () => {
     for (const source of ['legendary', 'candy'] as const) {
       const wrong = { ...funded, eggs: [{ ...ready.eggs[1], target: family, source }] }
       expect(() => auditCampaign(game, { ...c, profile: wrong })).toThrow('Invalid egg target')
-      expect(() => hatchery.victory(wrong)).toThrow('Egg target outside pool')
+      expect(hatchery.victory(wrong)).toEqual({ profile: { ...wrong, wins: wrong.wins + 1 }, hatched: [] })
     }
   }
 })

@@ -6,7 +6,7 @@ import { computed, shallowRef } from 'vue'
 import { getServerContentText } from '@/i18n/serverContent'
 import { officialAssetUrl } from '@/utils/officialAssetUrl'
 import { hasOwnedResource, readResourceBytes, ResourceSizeError, RESOURCE_MAX_BYTES } from './resourceTransport'
-import { SharedReads } from './sharedRead'
+import { SharedReads, waitForSharedMedia } from './sharedRead'
 import { inspectMedia, mediaLimits, type MediaKind } from '@arcadia-eternity/schema'
 import { readSwfContainer } from './swf/assets'
 import { fetchPriority, type MediaPriority } from './mediaPriority'
@@ -208,6 +208,23 @@ async function matchBrowserMedia(scope: string, url: string, digest?: string, ow
   return { response: await caches.match(digestUrl(hash), ownScope ? scoped : {}), digest: hash }
 }
 
+async function verifiedBrowserEntry(
+  url: string,
+  response: Response,
+  digest: string | undefined,
+  options: SourceReadOptions,
+  kind?: MediaKind,
+) {
+  try {
+    const bytes = await readResourceBytes(url, options, async () => response)
+    if (!validBytes(bytes, options.maxBytes, digest)) return
+    if (kind) inspectOwnedMedia(kind, bytes)
+    return bytes
+  } catch {
+    options.signal.throwIfAborted()
+  }
+}
+
 async function readStoredMedia(
   scope: string,
   url: string,
@@ -220,17 +237,29 @@ async function readStoredMedia(
     const desktop = desktopCache()
     const address = digest ? digestUrl(digest) : url
     let bytes: Uint8Array | null | undefined
-    let expected = digest
     if (desktop?.readMediaCache) {
       bytes = await desktop.readMediaCache(scope, address, maxBytes, url)
+      if (!validBytes(bytes, maxBytes, digest)) return
+      if (kind) inspectOwnedMedia(kind, bytes)
     } else if (globalThis.caches) {
       const cached = await matchBrowserMedia(scope, url, digest)
-      expected = cached.digest
-      const response = cached.response
-      if (response) bytes = await readResourceBytes(url, options, async () => response)
+      if (!cached.response) return
+      bytes = await verifiedBrowserEntry(url, cached.response, cached.digest, options, kind)
+      if (!bytes && cached.digest) {
+        // CacheStorage.match stops at the first copy. Only a failed verification needs a scan.
+        for (const name of await caches.keys()) {
+          if (!name.startsWith(mediaCachePrefix)) continue
+          options.signal.throwIfAborted()
+          const response = await caches.match(digestUrl(cached.digest), { cacheName: name })
+          if (!response) continue
+          bytes = await verifiedBrowserEntry(url, response, cached.digest, options, kind)
+          // Leave the requested scope without a receipt so warmMedia repairs it via the normal writer.
+          if (bytes && name !== cacheName(scope)) return bytes
+          if (bytes) break
+        }
+      }
     }
-    if (bytes && validBytes(bytes, maxBytes, expected)) {
-      if (kind) inspectOwnedMedia(kind, bytes)
+    if (bytes) {
       // Digest lookups can hit another environment or an installed desktop package.
       if (digest) noteStored(bytes, address)
       else noteStored(bytes, JSON.stringify([scope, url]))
@@ -263,6 +292,8 @@ type MediaReadOptions = {
   kind?: MediaKind
   background?: boolean
   requireSave?: boolean
+  verifySaved?: boolean
+  storageBudget?: { full?: DOMException }
   priority?: MediaPriority
 }
 
@@ -293,17 +324,26 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   const limit = mediaLimit(options.maxBytes, options.kind)
   options.signal?.throwIfAborted()
   let present: boolean | undefined
-  if (options.requireSave && clearing.has(scope)) await clearing.get(scope)
+  const reset = clearing.get(scope)
+  if (options.requireSave && reset) await waitForSharedMedia(reset, options.signal)
   if (canPersistMedia(environment, url, digest) && live) {
     try {
       const desktop = desktopCache()
       if (desktop?.readMediaCache) {
-        present = await desktop.hasMediaCache?.(scope, digest ? digestUrl(digest) : url, limit, !!options.requireSave)
+        const check = desktop.hasMediaCache?.(scope, digest ? digestUrl(digest) : url, limit, !!options.requireSave)
+        if (check) present = await waitForSharedMedia(check, options.signal)
       } else if (globalThis.caches) {
-        const { response } = await matchBrowserMedia(scope, url, digest, options.requireSave)
+        const { response, digest: expected } = await waitForSharedMedia(
+          matchBrowserMedia(scope, url, digest, options.requireSave),
+          options.signal,
+        )
         const size = Number(response?.headers.get('Content-Length'))
         // Entries written before we recorded size metadata are verified through the normal reader.
         present = !!response?.ok && size > 0 && size <= limit
+        if (response && options.verifySaved) {
+          const signal = options.signal ?? new AbortController().signal
+          present = !!(await verifiedBrowserEntry(url, response, expected, { signal, maxBytes: limit }, options.kind))
+        }
       }
     } catch {
       // Unavailable storage still permits a best-effort warmup.
@@ -312,6 +352,8 @@ export async function ensureMediaCached(url: string, options: MediaReadOptions, 
   options.signal?.throwIfAborted()
   if (lease && live && !lease()) throw new Error('本地资源已释放')
   if (present && !warm && !clearing.has(scope)) return 'cached' as const
+  const failure = options.storageBudget?.full
+  if (failure && !warm && canPersistMedia(environment, url, digest)) throw failure
   await warmMedia(url, { ...options, environment }, { missing: present === false, scope, warm })
 }
 
@@ -373,7 +415,7 @@ export async function warmMedia(
   const reset = clearing.get(scope)
   if (reset) {
     if (!options.requireSave) return content
-    await reset
+    await waitForSharedMedia(reset, options.signal)
   }
   options.signal?.throwIfAborted()
   const known = storedKeys.get(content.bytes)
@@ -385,6 +427,7 @@ export async function warmMedia(
     }
     let write = writes.get(key)
     if (!write) {
+      if (options.storageBudget?.full) throw options.storageBudget.full
       const mediaKey = declaredHash ?? key
       const done = writeStoredMedia(scope, url, pinned, content)
         .then(() => {
@@ -396,10 +439,15 @@ export async function warmMedia(
       write = { scope, mediaKey, content, done }
       writes.set(key, write)
     }
-    await write.done
+    await waitForSharedMedia(write.done, options.signal)
   } catch (error) {
+    options.signal?.throwIfAborted()
     // Background sweeps retry failed writes. Playback can still use the downloaded bytes.
     if (bulk) remember(content, pinned ? undefined : JSON.stringify([environment.scope, url]))
+    if (options.storageBudget && error instanceof DOMException && error.name === 'QuotaExceededError') {
+      options.storageBudget.full ??= error
+      throw options.storageBudget.full
+    }
     if (options.requireSave || options.background) throw error
   }
   options.signal?.throwIfAborted()
@@ -422,7 +470,7 @@ async function acquireMediaBytes(
   if (route === 'excluded') throw Error('当前发行版不提供此资源')
   if (digest && (route === 'bundled' || route === 'bundled-preload')) {
     const { readArchivedMedia } = await import('./mediaArchives')
-    const content = await readArchivedMedia(digest)
+    const content = await waitForSharedMedia(readArchivedMedia(digest), signal)
     signal?.throwIfAborted()
     if (content.bytes.length > maxBytes) throw new ResourceSizeError()
     if (kind) inspectOwnedMedia(kind, content.bytes)
@@ -505,6 +553,18 @@ async function acquireMediaBytes(
   return result
 }
 
+export const mediaCacheRevision = shallowRef(0)
+
+// A Cache handle can still accept writes after another tab deletes its name.
+// Keep explicit saves and archive imports attached to the cache the user selected.
+export async function withMediaCacheLock<T>(scope: string, mode: LockMode, run: () => Promise<T>): Promise<T> {
+  if (desktopCache() || !globalThis.navigator?.locks) return run()
+  return navigator.locks.request(cacheName(scope), { mode, ifAvailable: true }, async lock => {
+    if (!lock) throw new Error('其他操作正在使用此缓存，请稍后重试')
+    return run()
+  })
+}
+
 export async function clearMediaCache(scope: string) {
   const current = clearing.get(scope)
   if (current) return current
@@ -512,13 +572,25 @@ export async function clearMediaCache(scope: string) {
     await Promise.allSettled([...writes.values()].filter(write => write.scope === scope).map(write => write.done))
     const desktop = desktopCache()
     if (desktop?.clearMediaCache) await desktop.clearMediaCache(scope)
-    else await globalThis.caches?.delete(cacheName(scope))
+    else await withMediaCacheLock(scope, 'exclusive', async () => globalThis.caches?.delete(cacheName(scope)))
     storedKeys = new WeakMap()
     recentWrites.clear()
     for (const key of aliases.keys()) if (JSON.parse(key)[0] === scope) aliases.delete(key)
+    mediaCacheRevision.value++
   })().finally(() => clearing.delete(scope))
   clearing.set(scope, done)
   return done
+}
+
+export async function listBrowserMediaCaches() {
+  if (desktopCache() || !globalThis.caches) throw new Error('当前无法查询资源缓存')
+  const usage: { scope: string; files: number; bytes: number }[] = []
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(mediaCachePrefix)) continue
+    const scope = name.slice(mediaCachePrefix.length)
+    usage.push({ scope, ...(await mediaCacheUsage(scope)) })
+  }
+  return usage
 }
 
 export async function mediaCacheUsage(scope: string): Promise<{ files: number; bytes: number }> {

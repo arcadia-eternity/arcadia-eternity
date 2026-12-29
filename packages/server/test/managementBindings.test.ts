@@ -198,9 +198,27 @@ it('continues publishing the loaded rules until a replacement runtime loads succ
         rules: { schemaVersion: 2, mechanics: { individualValues: { max: 120 }, secondGenerationNatures: 'species' } },
       },
     })
-    await f.prepare(next.revision)
-    expect(failure).toHaveBeenCalled()
+    const { id } = await f.beginPrepare(next.revision)
+    const failed = await terminal(f.storage, id)
     const installed = await f.workspace.getInstallation('shared')
+    expect(failed).toMatchObject({
+      status: 'failed',
+      committed: true,
+      result: {
+        installationId: 'shared',
+        draftRevision: installed.draftRevision,
+        contentRevision: installed.contentRevision,
+      },
+      error: { code: 'ENVIRONMENT_LOAD_FAILED', retryable: false },
+    })
+    await expect(
+      f.service.request(f.owner.actor, {
+        method: 'POST',
+        path: `/operations/${id}/retry`,
+        headers: { 'idempotency-key': 'duplicate-apply' },
+      }),
+    ).rejects.toMatchObject({ code: 'OPERATION_ALREADY_COMMITTED' })
+    expect(failure).toHaveBeenCalled()
     expect(installed.contentCatalog?.species).toContainEqual(expect.objectContaining({ id: 'pet_dilan' }))
     expect(installed.document.name).toBe('New room rules')
     expect(installed.document.rules).not.toHaveProperty('include')
@@ -289,6 +307,105 @@ it('preparing a bound environment requires publish permission before replacement
   expect((await f.workspace.getDraft('shared')).revision).toBe(current.revision)
 }, 30_000)
 
+it('cancels before replacement but rejects cancellation after a new installation is saved', async () => {
+  const f = await setup()
+  const path = `/workspaces/${f.workspace.workspaceId}/environments/apply`
+  const start = (key: string) =>
+    f.request<Operation>({
+      method: 'POST',
+      path,
+      headers: { 'idempotency-key': key },
+      body: {
+        document: { schemaVersion: 1, id: 'shared', name: 'Saved', packages: shippedCatalogMembers, sources: [] },
+        expectedRevision: null,
+      },
+    })
+  const cancel = (id: string) => f.request<Operation>({ method: 'POST', path: `/operations/${id}/cancel` })
+  const prepared = Promise.withResolvers<void>()
+  const proceed = Promise.withResolvers<void>()
+  f.gatePreparation(async () => {
+    prepared.resolve()
+    await proceed.promise
+  })
+  const early = await start('early')
+  try {
+    await prepared.promise
+    expect(await cancel(early.id)).toMatchObject({ cancelRequested: true, committed: false })
+  } finally {
+    proceed.resolve()
+  }
+  expect(await terminal(f.storage, early.id)).toMatchObject({ status: 'cancelled', committed: false })
+  expect(await f.workspace.listInstallations()).toEqual([])
+  f.gatePreparation(undefined)
+
+  const installed = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  const prepare = f.service.options.prepareEnvironment!
+  const spy = vi.spyOn(f.service.options, 'prepareEnvironment').mockImplementationOnce(async (input, validate) => {
+    const result = await prepare(input, validate)
+    installed.resolve()
+    await release.promise
+    return result
+  })
+  const late = await start('late')
+  try {
+    await installed.promise
+    const version = await f.workspace.getInstallation('shared')
+    expect(version.installationOperationId).toBe(late.id)
+    expect(await cancel(late.id)).toMatchObject({
+      status: 'running',
+      cancelRequested: false,
+      committed: true,
+      result: {
+        installationId: 'shared',
+        draftRevision: version.draftRevision,
+        contentRevision: version.contentRevision,
+      },
+    })
+  } finally {
+    release.resolve()
+  }
+  expect(await terminal(f.storage, late.id)).toMatchObject({ status: 'succeeded', committed: true })
+  expect(await start('late')).toMatchObject({ id: late.id, status: 'succeeded', committed: true })
+  expect(spy).toHaveBeenCalledTimes(1)
+}, 60_000)
+
+it('recovers the actual installed revision after interruption without replaying it over a later draft', async () => {
+  const f = await setup()
+  const original = await f.draft('Original', null)
+  await f.prepare(original.revision)
+  const current = await f.workspace.getDraft('shared')
+  const edited = await f.draft('Replacement', current.revision)
+  const installed = Promise.withResolvers<void>()
+  const response = Promise.withResolvers<void>()
+  const prepare = f.service.options.prepareEnvironment!
+  vi.spyOn(f.service.options, 'prepareEnvironment').mockImplementationOnce(async (input, validate) => {
+    const result = await prepare({ ...input, onCommitted: undefined }, validate)
+    installed.resolve()
+    await response.promise
+    return result
+  })
+  const { id } = await f.beginPrepare(edited.revision)
+  try {
+    await installed.promise
+    const saved = await f.workspace.getInstallation('shared')
+    expect(saved.installationOperationId).toBe(id)
+    await expect(f.service.operations.cancel(id)).rejects.toMatchObject({ code: 'OPERATION_COMMITTING' })
+    const newer = await f.draft('Subsequent edit', saved.draftRevision)
+    await f.restart()
+    expect(await f.service.operations.get(id)).toMatchObject({
+      status: 'interrupted',
+      committed: true,
+      error: { retryable: false },
+      result: { installationId: 'shared', draftRevision: saved.draftRevision, contentRevision: saved.contentRevision },
+    })
+    expect(await f.workspace.getDraft('shared')).toEqual(newer)
+    expect((await f.workspace.getInstallation('shared')).document.name).toBe('Replacement')
+  } finally {
+    response.resolve()
+  }
+}, 60_000)
+
 it('saves and applies in one operation, preserving both the manifest and installation on failure', async () => {
   const f = await setup()
   const path = `/workspaces/${f.workspace.workspaceId}/environments/apply`
@@ -316,7 +433,7 @@ it('saves and applies in one operation, preserving both the manifest and install
     body: { document, expectedRevision: null },
     headers: { 'idempotency-key': 'apply-new' },
   })
-  expect((await terminal(f.storage, first.id)).status).toBe('succeeded')
+  expect(await terminal(f.storage, first.id)).toMatchObject({ status: 'succeeded', committed: true })
   const original = await f.workspace.getDraft('shared')
   const installation = await f.workspace.getInstallation('shared')
   await f.createBinding()
@@ -329,7 +446,7 @@ it('saves and applies in one operation, preserving both the manifest and install
     body: { document: { ...original.document, name: 'Rejected' }, expectedRevision: original.revision },
     headers: { 'idempotency-key': 'apply-bad' },
   })
-  expect((await terminal(f.storage, failed.id)).status).toBe('failed')
+  expect(await terminal(f.storage, failed.id)).toMatchObject({ status: 'failed', committed: false })
   expect(await f.workspace.getDraft('shared')).toEqual(original)
   expect((await f.workspace.getInstallation('shared')).createdAt).toBe(installation.createdAt)
   f.gatePreparation(undefined)
@@ -339,7 +456,7 @@ it('saves and applies in one operation, preserving both the manifest and install
     body: { document: { ...original.document, name: 'Updated' }, expectedRevision: original.revision },
     headers: { 'idempotency-key': 'apply-good' },
   })
-  expect((await terminal(f.storage, next.id)).status).toBe('succeeded')
+  expect(await terminal(f.storage, next.id)).toMatchObject({ status: 'succeeded', committed: true })
   expect((await f.workspace.getDraft('shared')).document.name).toBe('Updated')
 }, 30_000)
 

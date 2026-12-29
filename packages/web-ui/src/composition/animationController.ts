@@ -33,6 +33,7 @@ export class AnimationController {
   private activeTask: (AnimationTask & { abort: AbortController }) | null = null
   private connectionGeneration = 0
   private reconnectAbort: AbortController | undefined
+  private reconnectSequence = -1
   private disconnectListener: (() => void) | undefined
 
   constructor(store: BattleStoreLike) {
@@ -153,40 +154,56 @@ export class AnimationController {
     if (this.disposed) return
     this.connectionGeneration++
     this.reconnectAbort?.abort()
+    this.reconnectSequence = -1
     this.stateMachine.onDisconnect()
     this.gsapManager.killAll()
     this.timeoutManager.cancel()
   }
 
-  async onReconnect(store: BattleStoreLike): Promise<boolean> {
+  get pendingSnapshotSequence() {
+    return this.reconnectSequence
+  }
+
+  async onReconnect(
+    store: BattleStoreLike,
+    snapshot?: NonNullable<BattleStoreLike['battleState']>,
+    isCurrent: () => boolean = () => true,
+  ): Promise<boolean> {
     if (this.disposed) return false
     this.reconnectAbort?.abort()
     const abort = new AbortController()
     this.reconnectAbort = abort
     const generation = ++this.connectionGeneration
     const system = store.battleInterface
-    const current = () => !this.disposed && generation === this.connectionGeneration && store.battleInterface === system
+    const current = () =>
+      !this.disposed && generation === this.connectionGeneration && store.battleInterface === system && isCurrent()
     const snapshotSeq = store.lastProcessedSequenceId
     this.stateMachine.onReconnect()
     // Keep the channel captured by the page alive. Snapshot sequence fences
     // buffered tasks instead of replacing the Subject beneath its consumers.
     try {
       if (system) {
-        const latestState = await waitForAnimationOperation(
-          system.getState(store.playerId as playerId, false),
-          abort.signal,
-          10000,
-        )
+        const latestState =
+          snapshot ??
+          (await waitForAnimationOperation(system.getState(store.playerId as playerId, false), abort.signal, 10000))
         if (!current()) return false
+        const sequence = latestState.sequenceId ?? -1
+        if (sequence < Math.max(this.reconnectSequence, store.lastProcessedSequenceId)) {
+          throw new Error('Stale reconnect snapshot')
+        }
+        this.reconnectSequence = sequence
         const actions =
           latestState.status === 'Ended'
             ? []
-            : await waitForAnimationOperation(store.fetchAvailableSelection(current), abort.signal, 10000)
-        if (!current()) return false
-        if (store.installBattleSnapshot(latestState)) {
-          store.availableActions = actions
-          store.waitingForResponse = false
-        }
+            : await waitForAnimationOperation(
+                store.fetchAvailableSelection(current, { throwOnError: true }),
+                abort.signal,
+                10000,
+              )
+        if (!current() || (store.isBattleEnd && latestState.status !== 'Ended')) return false
+        if (!store.installBattleSnapshot(latestState)) throw new Error('Superseded reconnect snapshot')
+        store.availableActions = actions
+        store.waitingForResponse = false
       }
     } catch (err) {
       if (!current()) return false
@@ -208,6 +225,7 @@ export class AnimationController {
       }
       if (!current()) return false
     }
+    this.reconnectSequence = -1
     // The authoritative snapshot already contains the backlog. Old queued
     // messages are ignored by sequence; no unbounded catch-up state is needed.
     this.stateMachine.onRecoveryComplete()

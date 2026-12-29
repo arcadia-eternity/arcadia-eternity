@@ -303,7 +303,7 @@
             <el-form :label-width="isMobile ? '70px' : '80px'" :class="isMobile ? 'mobile-form' : ''">
               <el-form-item label="背景图片">
                 <el-select
-                  v-model="gameSettingStore.background"
+                  v-model="gameDraft.background"
                   placeholder="请选择背景图片"
                   style="width: 100%"
                   :size="isMobile ? 'large' : 'default'"
@@ -315,7 +315,7 @@
 
               <el-form-item label="战斗音乐">
                 <el-select
-                  v-model="gameSettingStore.battleMusic"
+                  v-model="gameDraft.battleMusic"
                   placeholder="请选择战斗音乐"
                   style="width: 100%"
                   :size="isMobile ? 'large' : 'default'"
@@ -331,7 +331,8 @@
                   :class="isMobile ? 'flex-col items-stretch gap-3' : ''"
                 >
                   <el-slider
-                    v-model="gameSettingStore.musicVolume"
+                    v-if="audio.adjustable"
+                    v-model="gameDraft.musicVolume"
                     :min="0"
                     :max="100"
                     show-input
@@ -339,11 +340,7 @@
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch
-                    v-model="gameSettingStore.musicMute"
-                    active-text="静音"
-                    :size="isMobile ? 'large' : 'default'"
-                  />
+                  <el-switch v-model="audio.musicMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
                 </div>
               </el-form-item>
 
@@ -353,7 +350,8 @@
                   :class="isMobile ? 'flex-col items-stretch gap-3' : ''"
                 >
                   <el-slider
-                    v-model="gameSettingStore.soundVolume"
+                    v-if="audio.adjustable"
+                    v-model="gameDraft.soundVolume"
                     :min="0"
                     :max="100"
                     show-input
@@ -361,16 +359,12 @@
                     :class="isMobile ? 'order-2' : ''"
                     :size="isMobile ? 'large' : 'default'"
                   />
-                  <el-switch
-                    v-model="gameSettingStore.soundMute"
-                    active-text="静音"
-                    :size="isMobile ? 'large' : 'default'"
-                  />
+                  <el-switch v-model="audio.soundMute" active-text="静音" :size="isMobile ? 'large' : 'default'" />
                 </div>
               </el-form-item>
 
               <el-form-item label="全局静音">
-                <el-switch v-model="gameSettingStore.mute" :size="isMobile ? 'large' : 'default'" />
+                <el-switch v-model="gameDraft.mute" :size="isMobile ? 'large' : 'default'" />
               </el-form-item>
               <el-form-item><DebugExport /></el-form-item>
             </el-form>
@@ -397,13 +391,13 @@
                 <div class="w-full">
                   <!-- 快捷操作按钮 -->
                   <div class="flex gap-2 mb-3">
-                    <el-button @click="gameSettingStore.resetLogTypesToDefault()" size="small" type="primary" plain>
+                    <el-button @click="gameDraft.resetLogTypesToDefault()" size="small" type="primary" plain>
                       默认设置
                     </el-button>
-                    <el-button @click="gameSettingStore.showAllLogTypes()" size="small" type="success" plain>
+                    <el-button @click="gameDraft.showAllLogTypes()" size="small" type="success" plain>
                       显示全部
                     </el-button>
-                    <el-button @click="gameSettingStore.hideAllLogTypes()" size="small" type="danger" plain>
+                    <el-button @click="gameDraft.hideAllLogTypes()" size="small" type="danger" plain>
                       隐藏全部
                     </el-button>
                   </div>
@@ -420,8 +414,8 @@
                         <el-checkbox
                           v-for="logType in category.types"
                           :key="logType"
-                          :model-value="gameSettingStore.visibleLogTypes.has(logType)"
-                          @change="gameSettingStore.toggleLogType(logType)"
+                          :model-value="gameDraft.visibleLogTypes.has(logType)"
+                          @change="gameDraft.toggleLogType(logType)"
                           :size="isMobile ? 'large' : 'default'"
                         >
                           <span class="flex items-center">
@@ -472,7 +466,7 @@
         $route.name !== 'Battle' &&
         !(battleClientStore.clientUpdateRequired && ($route.name === 'Lobby' || $route.name === 'Servers'))
       "
-      class="fixed bottom-4 right-4 z-50"
+      class="app-update fixed bottom-4 right-4 z-50"
     >
       <el-button type="primary" @click="applyUpdate">新版本可用，刷新更新</el-button>
     </div>
@@ -517,7 +511,8 @@ import { usePlayerStore } from './stores/player'
 import { usePetStorageStore } from './stores/petStorage'
 import { useResourceStore } from './stores/resource'
 import { useServerStateStore } from './stores/serverState'
-import { useGameSettingStore } from './stores/gameSetting'
+import { useSettingsDialog } from './app/settingsDialog'
+import { useVolumeControls } from './composition/mediaVolume'
 import { usePrivateRoomStore } from './stores/privateRoom'
 import { useMatchmakingStore } from './stores/matchmaking'
 import { BattleMessageType, type BattleState } from '@arcadia-eternity/const'
@@ -544,13 +539,13 @@ import { autoCheckForUpdates } from '@/utils/version'
 import { createAppBootstrap } from '@/app/bootstrap'
 import { connectAndResumeOnlineRoom } from '@/app/onlineSession'
 import { useBattleStore } from './stores/battle'
+import { recoverBattleSnapshot } from './stores/recoverBattleSnapshot'
 import { BattleClient, RemoteBattleSystem } from '@arcadia-eternity/client'
 import { isDesktop, isStaticMode } from '@/utils/env'
 import LocalServerStatus from '@/features/servers/LocalServerStatus.vue'
 import { localStorageUnavailable } from '@/services/localStorage'
 import { profileStatus, profileFailure, profileSwitching } from '@/services/profile'
 import OfflineResources from '@/components/OfflineResources.vue'
-import { readPackageSourceSettings, savePackageSources, type PackageSources } from '@/services/packageSources'
 
 import { useAuthStore } from '@/stores/auth'
 import { useManagementAccessStore } from '@/stores/managementAccess'
@@ -581,7 +576,9 @@ const resourceStore = useResourceStore()
 const playerStore = usePlayerStore()
 const petStorage = usePetStorageStore()
 const serverState = useServerStateStore()
-const gameSettingStore = useGameSettingStore()
+const { showEditDialog, activeSettingTab, gameDraft, packageSourcesDraft, packageSourcesError, saveSettings } =
+  useSettingsDialog()
+const audio = useVolumeControls(gameDraft)
 const battleClientStore = useBattleClientStore()
 const battleStore = useBattleStore()
 
@@ -639,100 +636,68 @@ interface BattleReconnectData {
 // 战斗重连处理器引用，用于清理
 let battleReconnectHandler: ((event: CustomEvent<BattleReconnectData>) => void) | null = null
 
+let reconnectGeneration = 0
+watch(
+  connection,
+  status => {
+    if (status === 'disconnected') ++reconnectGeneration
+  },
+  { flush: 'sync' },
+)
+
 // 设置战斗重连处理器
 const setupBattleReconnectHandler = () => {
   if (battleReconnectHandler) {
     return
   }
 
-  // 使用对象来存储重定向状态
-  const redirectState = { isRedirecting: false }
-  const refreshRecoveredBattleRuntime = async (fullBattleState: Record<string, unknown>) => {
-    if (!battleStore.installBattleSnapshot(fullBattleState as unknown as BattleState)) return
-
-    if (fullBattleState?.status === 'Ended' || !battleStore.playerId) {
-      battleStore.availableActions = []
-      battleStore.waitingForResponse = false
-      return
-    }
-
-    try {
-      battleStore.availableActions = await battleStore.fetchAvailableSelection()
-      battleStore.waitingForResponse = false
-      battleStore.errorMessage = null
-    } catch (error) {
-      console.warn('Failed to refresh available actions after reconnect:', error)
-    }
-
-    const battleClient = battleClientStore._instance as unknown as BattleClient | null
-    if (battleClient && typeof battleClient.refreshTimerSnapshotsFromServer === 'function') {
-      try {
-        await battleClient.refreshTimerSnapshotsFromServer()
-      } catch (error) {
-        console.warn('Failed to refresh timer snapshots after reconnect:', error)
-      }
-    }
-  }
-
   battleReconnectHandler = async (event: CustomEvent<BattleReconnectData>) => {
-    const canRestore = () => needsOnlineConnection.value && !battleStore.isOfflineBattle
-    if (!canRestore()) return
     const data = event.detail
-    // 使用防抖避免重复处理
-    if (redirectState.isRedirecting) return
-    redirectState.isRedirecting = true
+    const client = battleClientStore._instance
+    if (!client) return
+    const generation = reconnectGeneration
+    // Once initialized the battle keeps its live subscription across later reconnects.
+    let opened = false
+    const canRestore = () =>
+      (opened || generation === reconnectGeneration) &&
+      needsOnlineConnection.value &&
+      !battleStore.isOfflineBattle &&
+      client === battleClientStore._instance &&
+      client.currentState.roomId === data.roomId
+    if (!canRestore()) return
 
     try {
       if (data.fullBattleState) {
-        const restored = await privateRoomStore?.restoreServerBattle(
-          data.roomId,
-          data.fullBattleState as unknown as BattleState,
-          canRestore,
-        )
-        if (restored || !canRestore()) return
+        const state = data.fullBattleState as unknown as BattleState
+        const restored = await privateRoomStore?.restoreServerBattle(data.roomId, state, canRestore)
+        if (!canRestore()) return
+        if (restored) {
+          opened = true
+          return
+        }
         if (router.currentRoute.value.query.privateRoom === 'true')
           throw new Error('无法恢复房间对战内容，请返回房间重试')
-        if (router.currentRoute.value.path === '/battle') {
-          // 如果已经在战斗页面，复用现有的battleInterface或创建新的
-          if (battleStore.battleInterface) {
-            // 复用现有接口，只更新状态
-            await refreshRecoveredBattleRuntime(data.fullBattleState)
-          } else {
-            // 没有现有接口，创建新的
-            const battleInterface = new RemoteBattleSystem(battleClientStore._instance as unknown as BattleClient)
-            await battleStore.initBattleWithState(
-              battleInterface,
-              battleClientStore.playerId,
-              data.fullBattleState as unknown as BattleState,
-            )
-          }
+        if (battleStore.battleInterface && battleStore.battleState) {
+          await recoverBattleSnapshot(battleStore, state, canRestore, client)
         } else {
-          // 不在战斗页面，检查是否有现有的battle接口
-          if (battleStore.battleInterface) {
-            // 复用现有接口，只更新状态
-            await refreshRecoveredBattleRuntime(data.fullBattleState)
-          } else {
-            // 没有现有接口，创建新的
-            const battleInterface = new RemoteBattleSystem(battleClientStore._instance as unknown as BattleClient)
-            await battleStore.initBattleWithState(
-              battleInterface,
-              battleClientStore.playerId,
-              data.fullBattleState as unknown as BattleState,
-            )
-          }
-          await router.push('/battle')
+          await battleStore.initBattleWithState(
+            new RemoteBattleSystem(client as unknown as BattleClient),
+            battleClientStore.playerId,
+            state,
+            canRestore,
+          )
         }
+        if (!canRestore() || !battleStore.battleState) return
+        opened = true
+        if (router.currentRoute.value.path !== '/battle') await router.push('/battle')
       } else {
         console.warn('🔄 Server did not provide battle state')
         ElMessage.info('战斗状态异常，无法跳转到战斗页面')
       }
     } catch (error) {
+      if (!canRestore()) return
       console.error('🔄 Router push failed:', error)
       ElMessage.error('跳转到战斗页面失败')
-    } finally {
-      setTimeout(() => {
-        redirectState.isRedirecting = false
-      }, 1000)
     }
   }
 
@@ -908,31 +873,10 @@ const musicOptions = computed(() => {
   return resourceStore.loaded ? resourceStore.music.allIds.filter(id => id !== 'random') : []
 })
 
-const showEditDialog = ref(false)
-const packageSourcesDraft = ref<PackageSources>(readPackageSourceSettings())
-const packageSourcesError = ref('')
-watch(showEditDialog, visible => {
-  if (visible) {
-    packageSourcesDraft.value = readPackageSourceSettings()
-    packageSourcesError.value = ''
-  }
-})
-
-const activeSettingTab = ref('game') // 默认显示游戏设置标签页
 const activeLogCategories = ref(['战斗流程', '技能相关']) // 默认展开前两个分类
 
-// 处理保存
 const handleSave = () => {
-  try {
-    savePackageSources(packageSourcesDraft.value)
-    packageSourcesError.value = ''
-  } catch (error) {
-    packageSourcesError.value = error instanceof Error ? error.message : '下载源无效'
-    activeSettingTab.value = 'sources'
-    return
-  }
-  showEditDialog.value = false
-  ElMessage.success('设置已保存')
+  if (saveSettings()) ElMessage.success('设置已保存')
 }
 
 // 导航到账户页面

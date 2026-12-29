@@ -736,6 +736,79 @@ test('moves only selected Git dependencies to the current workshop source withou
   expect(requests).toEqual([])
 })
 
+test('a blocked workshop upgrade releases all readers and can retry after closing the older tab', async ({
+  page,
+  context,
+}) => {
+  const old = await context.newPage()
+  await context.route('**/workspace-fixture', route =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Workspace fixture</title>' }),
+  )
+  await Promise.all([old.goto('/workspace-fixture'), page.goto('/workspace-fixture')])
+  await old.evaluate(
+    () =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('arcadia.workshop.environments', 2)
+        open.onupgradeneeded = () => {
+          const environments = open.result.createObjectStore('environments', { keyPath: 'id' })
+          environments.add({ id: 'workshop:saved', editRevision: 'original' })
+          open.result.createObjectStore('materials')
+          open.result.createObjectStore('initialization').put(true, 'shipped')
+        }
+        open.onsuccess = () => {
+          Reflect.set(window, 'oldLibrary', open.result)
+          resolve()
+        }
+        open.onerror = () => reject(open.error)
+      }),
+  )
+  const path = '/src/services/browserWorkshopLibrary.ts'
+  const errors = await page.evaluate(async path => {
+    // The bare fixture bypasses index.html, which normally installs the Vite defines.
+    const client = '/@vite/client'
+    await import(client)
+    const library = await import(path)
+    const results = await Promise.allSettled([
+      library.listBrowserPackages(),
+      library.listBrowserEnvironments(),
+      library.readBrowserInstallation('workshop:saved'),
+    ])
+    return results.map(result => result.status === 'rejected' && result.reason.message)
+  }, path)
+  expect(errors).toEqual(Array(3).fill(expect.stringMatching(/关闭.*标签页.*重试/)))
+  await old.close()
+  await expect
+    .poll(() =>
+      page.evaluate(async path => {
+        const library = await import(path)
+        return library.listBrowserPackages().catch((error: Error) => error.message)
+      }, path),
+    )
+    .toEqual([])
+  await expect(
+    page.evaluate(async path => {
+      const library = await import(path)
+      await library.deleteBrowserEnvironment('workshop:saved', 'stale')
+    }, path),
+  ).rejects.toThrow('环境已更改')
+  // A late v3 success must not keep the next upgrade blocked.
+  const saved = await page.evaluate(
+    () =>
+      new Promise<string>((resolve, reject) => {
+        const open = indexedDB.open('arcadia.workshop.environments', 4)
+        open.onblocked = () => reject(Error('Previous upgrade leaked a connection'))
+        open.onerror = () => reject(open.error)
+        open.onsuccess = () => {
+          const row = open.result.transaction('environments').objectStore('environments').get('workshop:saved')
+          row.onsuccess = () => resolve(row.result.editRevision)
+          row.onerror = () => reject(row.error)
+          open.result.close()
+        }
+      }),
+  )
+  expect(saved).toBe('original')
+})
+
 test('updates workspace environments from a newer website release without contacting npm', async ({ page }) => {
   test.setTimeout(180_000)
   const id = 'workshop:builtin-server'

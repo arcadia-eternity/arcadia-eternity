@@ -37,10 +37,12 @@ export async function acquireStandardContent(signal: AbortSignal, advance?: () =
   advance?.()
   const packs = await readExtensions(signal, advance)
   signal.throwIfAborted()
-  const installation = await assembleBundledInstallation(base, packs, {
-    id: 'expedition:standard',
-    name: '阿卡迪亚远征',
-  })
+  const installation = await assembleBundledInstallation(
+    base,
+    packs,
+    { id: 'expedition:standard', name: '阿卡迪亚远征' },
+    signal,
+  )
   signal.throwIfAborted()
   const { material } = installation
   material.resources = releaseMedia(material.resources, '', (source, corrected) => {

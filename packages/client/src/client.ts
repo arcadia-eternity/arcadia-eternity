@@ -25,6 +25,7 @@ import {
   type ErrorResponse,
   type PrivateRoomBattleStartInfo,
   type CreatePrivateRoomRequest,
+  type GetPrivateRoomInfoRequest,
   type JoinPrivateRoomRequest,
   type JoinPrivateRoomSpectatorRequest,
   type ServerEnvironmentAcceptance,
@@ -64,6 +65,7 @@ type BattleClientOptions = {
 
 type ClientEvents = ServerToClientEvents & {
   battleTerminated: (event: { reason: string }) => void
+  battleRoomMissing: (event: { roomId: string }) => void
 } & {
   [Type in BattleMessageType]: (message: PlayerBattleMessage<Type>) => void
 }
@@ -92,6 +94,7 @@ const dispatchedEvents = new Set<keyof ClientEvents>([
   'privateRoomEvent',
   'privateRoomPeerSignal',
   'battleTerminated',
+  'battleRoomMissing',
   'matchSuccess',
   'matchmakingError',
 ])
@@ -132,8 +135,10 @@ export class BattleClient {
 
   // 新架构：Timer快照本地缓存
   private timerSnapshots = new Map<playerId, TimerSnapshot>()
+  private timerRefresh = 0
   private lastBattleEndEventAt: number = 0
   private currentBattleTurn: number | null = null
+  private battleGeneration = 0
 
   // 多实例支持：会话管理
   private sessionId: string
@@ -266,6 +271,21 @@ export class BattleClient {
 
     // 清理Timer快照缓存
     this.clearTimerSnapshots()
+  }
+
+  private prepareBattleRoom(roomId: string) {
+    if (this.state.battle === 'active' && this.state.roomId === roomId) return false
+    this.resetBattleMessages()
+    this.clearTimerSnapshots()
+    this.lastBattleEndEventAt = 0
+    this.currentBattleTurn = null
+    return true
+  }
+
+  /** A room snapshot and the start event can arrive in either order. */
+  adoptPrivateRoomBattle(roomId: string): void {
+    if (!this.prepareBattleRoom(roomId)) return
+    this.updateState({ matchmaking: 'matched', battle: 'active', roomId, opponent: undefined })
   }
 
   async connect(): Promise<void> {
@@ -448,16 +468,15 @@ export class BattleClient {
     selection: PlayerSelectionSchemaType,
     expectedWindow = selectionWindow(selection),
   ): Promise<void> {
-    this.verifyBattleActive()
+    const generation = this.verifyBattleActive()
     const expectedTurn = this.currentBattleTurn ?? (await this.getBattleState()).currentTurn
+    this.assertCurrentBattle(generation)
     const request = {
       ...selection,
       expectedTurn,
       requestId: nanoid(),
       ...(expectedWindow !== undefined && { expectedWindow }),
     }
-    const roomId = this.state.roomId
-
     return new Promise((resolve, reject) => {
       let timeout: ReturnType<typeof setTimeout>
       let settled = false
@@ -466,7 +485,7 @@ export class BattleClient {
         attempts += 1
         timeout = setTimeout(() => {
           if (settled) return
-          if (attempts < 2 && this.socket.connected && this.state.roomId === roomId && this.state.battle === 'active') {
+          if (attempts < 2 && this.socket.connected && generation === this.battleGeneration) {
             // An acknowledgement may be lost after the server accepted the action.
             // Retransmit the exact request so the server can return its saved result.
             send()
@@ -480,8 +499,12 @@ export class BattleClient {
           if (settled) return
           settled = true
           clearTimeout(timeout)
-          if (response.status === 'SUCCESS') resolve()
-          else reject(this.parseError(response))
+          try {
+            this.battleResult(generation, response)
+            resolve()
+          } catch (error) {
+            reject(error)
+          }
         })
       }
       send()
@@ -489,127 +512,78 @@ export class BattleClient {
   }
 
   async getBattleState(): Promise<BattleState> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('getState', response => {
-        if (response.status === 'SUCCESS') {
-          // 添加类型断言和空值检查
-          if (!response.data) {
-            reject(new Error('Invalid battle state response'))
-            return
-          }
-          const state = response.data as BattleState
-          this.currentBattleTurn = state.currentTurn
-          if (state.status === BattleStatus.Ended) {
-            this.markBattleEnded('state-ended')
-          }
-          resolve(state)
-        } else {
-          const error = this.parseError(response)
-          reject(error)
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getState')
+    const state = this.battleResult(generation, response).data
+    if (!state) throw new Error('Invalid battle state response')
+    this.currentBattleTurn = Math.max(this.currentBattleTurn ?? 0, state.currentTurn)
+    if (state.status === BattleStatus.Ended) this.markBattleEnded('state-ended')
+    return state
   }
 
   async getAvailableSelection(): Promise<PlayerSelectionSchemaType[]> {
-    this.verifyBattleActive()
-    const result = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getAvailableSelection')
-    if (result.status !== 'SUCCESS') throw this.parseError(result)
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getAvailableSelection')
+    const result = this.battleResult(generation, response)
     return bindSelectionWindow(result.data ?? [], result.window)
   }
 
   async ready(): Promise<void> {
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Ready timeout'))
-      }, this.options.actionTimeout)
-
-      this.socket.emit('ready', response => {
-        clearTimeout(timeout)
-        if (response.status === 'SUCCESS') {
-          resolve()
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('ready')
+    this.battleResult(generation, response)
   }
 
   // 计时器相关方法
   async isTimerEnabled(): Promise<boolean> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('isTimerEnabled', response => {
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('isTimerEnabled')
+    return this.battleResult(generation, response).data
   }
 
   async getPlayerTimerState(playerId: playerId): Promise<PlayerTimerState | null> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('getPlayerTimerState', { playerId }, response => {
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket
+      .timeout(this.options.actionTimeout)
+      .emitWithAck('getPlayerTimerState', { playerId })
+    return this.battleResult(generation, response).data
   }
 
   async getAllPlayerTimerStates(): Promise<PlayerTimerState[]> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('getAllPlayerTimerStates', response => {
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getAllPlayerTimerStates')
+    return this.battleResult(generation, response).data
   }
 
   async getTimerConfig(): Promise<TimerConfig> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('getTimerConfig', response => {
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getTimerConfig')
+    return this.battleResult(generation, response).data
   }
 
   async refreshTimerSnapshotsFromServer(): Promise<void> {
-    this.verifyBattleActive()
-
+    const generation = this.verifyBattleActive()
+    const refresh = ++this.timerRefresh
+    const before = new Map(this.timerSnapshots)
     const [timerStates, timerConfig] = await Promise.all([this.getAllPlayerTimerStates(), this.getTimerConfig()])
-    const now = Date.now()
-    const snapshots: TimerSnapshot[] = timerStates.map(timerState => ({
-      timestamp: now,
-      playerId: timerState.playerId,
-      state: timerState.state,
-      remainingTurnTime: timerState.remainingTurnTime,
-      remainingTotalTime: timerState.remainingTotalTime,
-      config: timerConfig,
-      hasActiveAnimations: false,
-      pauseReason: timerState.state === TimerState.Paused ? 'system' : undefined,
-    }))
+    this.assertCurrentBattle(generation)
+    if (refresh !== this.timerRefresh) return
+    // A push may supersede the query while we wait for the other acknowledgement.
+    // Keep timestamps on the host's clock so subsequent pushes remain comparable.
+    const snapshots: TimerSnapshot[] = timerStates
+      .filter(({ playerId }) => before.get(playerId) === this.timerSnapshots.get(playerId))
+      .map(timerState => ({
+        timestamp: Math.max(timerState.lastUpdateTime, before.get(timerState.playerId)?.timestamp ?? 0),
+        playerId: timerState.playerId,
+        state: timerState.state,
+        remainingTurnTime: timerState.remainingTurnTime,
+        remainingTotalTime: timerState.remainingTotalTime,
+        config: timerConfig,
+        hasActiveAnimations: timerState.hasActiveAnimations ?? false,
+        pauseReason: timerState.state === TimerState.Paused ? 'system' : undefined,
+      }))
 
+    if (!snapshots.length) return
     this.updateTimerSnapshots(snapshots)
 
     const snapshotHandlers = this.timerEventHandlers.get('timerSnapshot')
@@ -620,17 +594,11 @@ export class BattleClient {
   }
 
   async startAnimation(source: string, expectedDuration: number, ownerId: playerId): Promise<string> {
-    this.verifyBattleActive()
-
-    return new Promise((resolve, reject) => {
-      this.socket.emit('startAnimation', { source, expectedDuration, ownerId }, response => {
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const generation = this.verifyBattleActive()
+    const response = await this.socket
+      .timeout(this.options.actionTimeout)
+      .emitWithAck('startAnimation', { source, expectedDuration, ownerId })
+    return this.battleResult(generation, response).data
   }
 
   async endAnimation(animationId: string, actualDuration?: number): Promise<void> {
@@ -798,42 +766,24 @@ export class BattleClient {
     })
   }
 
-  async getPrivateRoomInfo(roomCode: string): Promise<unknown> {
+  async getPrivateRoomInfo(
+    roomCode: string,
+    knownEnvironment?: GetPrivateRoomInfoRequest['knownEnvironment'],
+  ): Promise<unknown> {
     this.verifyConnection()
-
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Get room info timeout'))
-      }, this.options.actionTimeout)
-
-      this.socket.emit('getPrivateRoomInfo', { roomCode }, response => {
-        clearTimeout(timeout)
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const response = await this.socket
+      .timeout(this.options.actionTimeout)
+      .emitWithAck('getPrivateRoomInfo', knownEnvironment ? { roomCode, knownEnvironment } : { roomCode })
+    if (response.status !== 'SUCCESS') throw this.parseError(response)
+    return response.data
   }
 
   async getCurrentPrivateRoom(): Promise<unknown> {
     this.verifyConnection()
 
-    return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Get current room timeout'))
-      }, this.options.actionTimeout)
-
-      this.socket.emit('getCurrentPrivateRoom', response => {
-        clearTimeout(timeout)
-        if (response.status === 'SUCCESS') {
-          resolve(response.data)
-        } else {
-          reject(this.parseError(response))
-        }
-      })
-    })
+    const response = await this.socket.timeout(this.options.actionTimeout).emitWithAck('getCurrentPrivateRoom')
+    if (response.status !== 'SUCCESS') throw this.parseError(response)
+    return response.data
   }
 
   async updatePrivateRoomRuleSet(data: { ruleSetId: string }): Promise<void> {
@@ -1150,6 +1100,7 @@ export class BattleClient {
     })
 
     this.socket.on('disconnect', () => {
+      ++this.battleGeneration
       ++this.matchmakingGeneration
       if (this.state.matchmaking === 'searching') this.updateState({ matchmaking: 'idle' })
       // 保留 battle/matchmaking 状态，避免短暂断线被误判为战斗结束
@@ -1187,10 +1138,8 @@ export class BattleClient {
 
     this.socket.on('matchSuccess', response => {
       if (response.status === 'SUCCESS') {
-        this.resetBattleMessages()
+        this.prepareBattleRoom(response.data.roomId)
         this.timedOutMatchmaking = false
-        this.lastBattleEndEventAt = 0
-        this.currentBattleTurn = null
         this.updateState({
           matchmaking: 'matched',
           battle: 'active',
@@ -1211,7 +1160,7 @@ export class BattleClient {
     // 房间关闭通知（服务端强制结束/清理）
     this.socket.on('roomClosed', message => {
       const closedSoonAfterBattleEnd = Date.now() - this.lastBattleEndEventAt < 15000
-      if (!closedSoonAfterBattleEnd) {
+      if (this.state.roomId === message.roomId && !closedSoonAfterBattleEnd) {
         this.markBattleEnded('room-closed')
       }
       const handlers = this.eventHandlers.get('roomClosed')
@@ -1230,14 +1179,16 @@ export class BattleClient {
 
     // 新架构：Timer快照事件处理
     this.socket.on('timerSnapshot', data => {
-      const snapshots = data.snapshots as TimerSnapshot[] | undefined
-      if (snapshots) {
+      const snapshots = (data.snapshots as TimerSnapshot[] | undefined)?.filter(
+        snapshot => !(snapshot.timestamp < (this.timerSnapshots.get(snapshot.playerId)?.timestamp ?? 0)),
+      )
+      if (snapshots?.length) {
         this.updateTimerSnapshots(snapshots)
 
         // 触发timerSnapshot事件处理器
         const handlers = this.timerEventHandlers.get('timerSnapshot')
         if (handlers) {
-          handlers.forEach(handler => handler(data))
+          handlers.forEach(handler => handler({ snapshots }))
         }
       }
     })
@@ -1270,8 +1221,9 @@ export class BattleClient {
 
     // 战斗重连事件处理（用于页面刷新后自动跳转）
     this.socket.on('battleReconnect', data => {
-      this.currentBattleTurn = data.fullBattleState?.currentTurn ?? null
-      if (this.state.roomId !== data.roomId) this.resetBattleMessages()
+      this.prepareBattleRoom(data.roomId)
+      if (data.fullBattleState)
+        this.currentBattleTurn = Math.max(this.currentBattleTurn ?? 0, data.fullBattleState.currentTurn)
       this.messageHistory?.reconnect(this.currentBattleTurn ?? 0, data.fullBattleState?.sequenceId)
       const handlers = this.eventHandlers.get('battleReconnect')
       this.updateState({
@@ -1294,12 +1246,8 @@ export class BattleClient {
 
     // 私人房间事件处理
     this.socket.on('privateRoomEvent', event => {
-      if (event.type === 'battleStarted' && event.data.battleMode === 'server') {
-        this.resetBattleMessages()
-        this.lastBattleEndEventAt = 0
-        this.currentBattleTurn = null
-        this.updateState({ matchmaking: 'matched', battle: 'active', roomId: event.data.battleRoomId })
-      }
+      if (event.type === 'battleStarted' && event.data.battleMode === 'server' && event.data.battleRoomId)
+        this.adoptPrivateRoomBattle(event.data.battleRoomId)
       const handlers = this.eventHandlers.get('privateRoomEvent')
       if (handlers) {
         handlers.forEach(handler => {
@@ -1353,7 +1301,9 @@ export class BattleClient {
   }
 
   private updateState(partialState: Partial<ClientState>) {
-    this.state = { ...this.state, ...partialState }
+    const next = { ...this.state, ...partialState }
+    if (next.roomId !== this.state.roomId || next.battle !== this.state.battle) ++this.battleGeneration
+    this.state = next
 
     // 触发专门的状态变化监听器
     this.stateChangeListeners.forEach(listener => {
@@ -1376,6 +1326,23 @@ export class BattleClient {
     if (this.state.battle !== 'active') {
       throw new Error('Battle is not active')
     }
+    return this.battleGeneration
+  }
+
+  private assertCurrentBattle(generation: number) {
+    if (generation !== this.battleGeneration) throw new Error('Stale battle request')
+  }
+
+  private battleResult<T extends SuccessResponse<unknown>>(generation: number, response: T | ErrorResponse): T {
+    this.assertCurrentBattle(generation)
+    if (response.status === 'SUCCESS') return response
+    // Only a request targeting the active battle can invalidate its room.
+    // A failed join or lookup by room code says nothing about this seat.
+    if (response.code === 'ROOM_NOT_FOUND' && this.state.roomId) {
+      const roomId = this.state.roomId
+      this.eventHandlers.get('battleRoomMissing')?.forEach(handler => handler({ roomId }))
+    }
+    throw this.parseError(response)
   }
 
   private handleMatchmakingResponse(

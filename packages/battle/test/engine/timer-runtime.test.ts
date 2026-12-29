@@ -56,6 +56,173 @@ function resume(battle: Battle) {
     }),
   )
 }
+
+for (const delay of [299, 300, 500])
+  it(`checks the accumulated total at input, ${delay}ms into a turn with 300ms left`, async () => {
+    const { battle, a, b } = await fixture({ totalTimeLimit: 1 })
+    const ended = vi.fn()
+    const timeout = vi.fn()
+    battle.onTimerEvent('timerTimeout', timeout)
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.BattleEnd) ended(message.data)
+    })
+    const move = (player: typeof a) => battle.getAvailableSelection(player.id).find(s => s.type === 'use-skill')!
+    expect(battle.setSelection(move(b))).toBe(true)
+    await vi.advanceTimersByTimeAsync(700)
+    expect(battle.setSelection(move(a))).toBe(true)
+    await battle.waitForInputReady()
+    expect(battle.setSelection(move(b))).toBe(true)
+    await vi.advanceTimersByTimeAsync(delay)
+    const input = move(a)
+    expect(battle.getPlayerTimerState(a.id)?.remainingTotalTime).toBe(delay < 300 ? 0.001 : 0)
+    expect(battle.setSelection(input)).toBe(delay < 300)
+    if (delay < 300) {
+      expect(timeout).not.toHaveBeenCalled()
+      expect(ended).not.toHaveBeenCalled()
+    } else {
+      expect(battle.setSelection(input)).toBe(false)
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(ended).toHaveBeenCalledExactlyOnceWith({ winner: b.id, reason: 'total_time_timeout' })
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: a.id, type: 'total' }))
+      expect(battle.getActionLog()).toHaveLength(3)
+      expect(vi.getTimerCount()).toBe(0)
+    }
+  })
+
+it('adjudicates simultaneous total expiry in the same order at input and on recovery', async () => {
+  const f = await fixture({ totalTimeLimit: 1 })
+  vi.setSystemTime(Date.now() + 1000)
+  const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
+  const check = async (battle: Battle, restored: boolean) => {
+    const ended = vi.fn()
+    const timeout = vi.fn()
+    battle.onTimerEvent('timerTimeout', timeout)
+    battle.registerListener(message => {
+      if (message.type === BattleMessageType.BattleEnd) ended(message.data)
+    })
+    const action = battle.getAvailableSelection(f.b.id)[0]
+    expect(battle.setSelection(action)).toBe(false)
+    if (restored) {
+      expect(ended).not.toHaveBeenCalled()
+      await battle.resumeBattle()
+    }
+    expect(ended).toHaveBeenCalledExactlyOnceWith({ winner: f.b.id, reason: 'total_time_timeout' })
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: f.a.id, type: 'total' }))
+    expect(battle.getActionLog()).toEqual([])
+    expect(battle.getAllPlayerTimerStates().map(clock => clock.remainingTotalTime)).toEqual([0, 0])
+    await battle.cleanup()
+  }
+  await check(f.battle, false)
+  const restored = restoreBattle(saved, catalogFor(f))
+  battles.push(restored)
+  await check(restored, true)
+})
+
+it('charges time up to animation start and cannot freeze an already exhausted clock', async () => {
+  const { battle, a, b } = await fixture({ totalTimeLimit: 1 })
+  await vi.advanceTimersByTimeAsync(600)
+  const animation = battle.startAnimation('fixture/animation', 3000, a.id)
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(battle.getPlayerTimerState(a.id)).toMatchObject({ remainingTotalTime: 0.4, hasActiveAnimations: true })
+  battle.endAnimation(animation, 1500)
+  expect(battle.setSelection(battle.getAvailableSelection(b.id)[0])).toBe(true)
+  vi.setSystemTime(Date.now() + 400)
+  expect(battle.startAnimation('fixture/late', 3000, a.id)).toBe('disabled')
+  expect(battle.victor).toBe(b)
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+it('adjudicates a previously submitted exhausted seat before starting a new decision', async () => {
+  const f = await fixture({ totalTimeLimit: 1 })
+  f.battle.setSelection(f.battle.getAvailableSelection(f.a.id).find(s => s.type === 'use-skill')!)
+  const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
+  const runtime = saved.nodes[saved.nodes[saved.root.ref].fields.timerRuntime.ref]
+  const seats = saved.nodes[runtime.fields.players.ref]
+  saved.nodes[seats.fields['0'].ref].fields.remainingTotalTime = 0
+  await f.battle.cleanup()
+  const restored = restoreBattle(saved, catalogFor(f))
+  battles.push(restored)
+  const timeout = vi.fn()
+  const prompts = vi.fn()
+  restored.onTimerEvent('timerTimeout', timeout)
+  restored.registerListener(message => {
+    if (message.type === BattleMessageType.TurnAction) prompts()
+  })
+  resume(restored)
+  await restored.waitForInputReady()
+  expect(timeout).not.toHaveBeenCalled()
+  expect(restored.setSelection(restored.getAvailableSelection(f.b.id).find(s => s.type === 'use-skill')!)).toBe(true)
+  await restored.waitForInputReady()
+  expect(restored.victor).toBe(restored.playerB)
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: f.a.id, type: 'total' }))
+  expect(prompts).not.toHaveBeenCalled()
+})
+
+for (const delay of [1000, 3500])
+  it(`preserves a choice submitted ${delay}ms into a deferred recovery before callbacks attach`, async () => {
+    const f = await fixture()
+    f.battle.startAnimation('fixture/animation', 2000, f.a.id)
+    f.battle.timerManager.startNewTurn([f.a.id, f.b.id])
+    const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
+    await f.battle.cleanup()
+    const restored = restoreBattle(saved, catalogFor(f))
+    battles.push(restored)
+    await vi.advanceTimersByTimeAsync(delay)
+    expect(restored.setSelection(restored.getAvailableSelection(f.a.id)[0])).toBe(true)
+    await vi.advanceTimersByTimeAsync(4000 - delay)
+    resume(restored)
+    await restored.waitForInputReady()
+    expect(restored.getPlayerTimerState(f.a.id)).toMatchObject({
+      state: TimerState.Paused,
+      remainingTurnTime: delay < 3000 ? 30 : 29.5,
+    })
+    expect(restored.getPlayerTimerState(f.b.id)).toMatchObject({ state: TimerState.Running, remainingTurnTime: 29 })
+  })
+
+for (const animationPauseEnabled of [false, true])
+  it(`honors animationPauseEnabled=${animationPauseEnabled} across real turn transitions`, async () => {
+    const { battle, a, b } = await fixture({ animationPauseEnabled })
+    const animation = battle.startAnimation('fixture/animation', 3000, a.id)
+    for (const player of [a, b])
+      expect(battle.setSelection(battle.getAvailableSelection(player.id).find(s => s.type === 'use-skill')!)).toBe(true)
+    await battle.waitForInputReady()
+    expect(battle.setSelection(battle.getAvailableSelection(a.id)[0])).toBe(true)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(battle.getPlayerTimerState(b.id)).toMatchObject({
+      state: animationPauseEnabled ? TimerState.Paused : TimerState.Running,
+      remainingTurnTime: animationPauseEnabled ? 30 : 28,
+      remainingTotalTime: animationPauseEnabled ? 100 : 98,
+    })
+    battle.endAnimation(animation, 2000)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(battle.getPlayerTimerState(a.id)).toMatchObject({ state: TimerState.Paused, remainingTurnTime: 30 })
+    expect(battle.getPlayerTimerState(b.id)).toMatchObject({
+      state: TimerState.Running,
+      remainingTurnTime: animationPauseEnabled ? 29 : 27,
+    })
+  })
+
+it('normalizes an older deferred reset with animation pausing disabled at capture', async () => {
+  const f = await fixture({ animationPauseEnabled: false })
+  const id = f.battle.startAnimation('fixture/animation', 5000, f.a.id)
+  f.battle.setSelection(f.battle.getAvailableSelection(f.a.id)[0])
+  f.battle.timerManager.pauseTimers([f.b.id], 'system')
+  const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
+  const runtime = saved.nodes[saved.nodes[saved.root.ref].fields.timerRuntime.ref]
+  runtime.fields.pendingTurnReset = { ref: saved.nodes.length }
+  saved.nodes.push({ kind: 'array', fields: { 0: f.a.id, 1: f.b.id } })
+  await f.battle.cleanup()
+  await vi.advanceTimersByTimeAsync(2000)
+  const restored = restoreBattle(saved, catalogFor(f))
+  battles.push(restored)
+  expect(restored.getPlayerTimerState(f.b.id)).toMatchObject({ state: TimerState.Running, remainingTurnTime: 28 })
+  expect(restored.getPlayerTimerState(f.a.id)).toMatchObject({ state: TimerState.Paused, remainingTurnTime: 30 })
+  resume(restored)
+  await vi.advanceTimersByTimeAsync(500)
+  restored.endAnimation(id)
+  expect(restored.getPlayerTimerState(f.b.id)?.remainingTurnTime).toBe(27.5)
+})
+
 it('pauses a submitted player independently of the animation pause setting', async () => {
   const f = await fixture({ animationPauseEnabled: false })
   await vi.advanceTimersByTimeAsync(2000)
@@ -451,7 +618,7 @@ for (const corruption of ['foreign-owner', 'duplicate-animation', 'reset-without
     expect(vi.getTimerCount()).toBe(0)
   })
 
-async function forcedSwitchFixture(options: Partial<TimerConfig> = {}) {
+async function forcedSwitchFixture(options: Partial<TimerConfig> = {}, animationDuration?: number) {
   const f = await fixture(options)
   f.battle.allowFaintSwitch = false
   const next = new Promise<void>(resolve =>
@@ -467,11 +634,34 @@ async function forcedSwitchFixture(options: Partial<TimerConfig> = {}) {
       if (message.type === BattleMessageType.ForcedSwitch) resolve()
     }),
   )
+  if (animationDuration) f.battle.startAnimation('fixture/replacement', animationDuration, f.a.id)
   f.battle.setSelection(f.battle.getAvailableSelection(f.a.id).find(action => action.type === 'use-skill')!)
   f.battle.setSelection(f.battle.getAvailableSelection(f.b.id).find(action => action.type === 'use-skill')!)
   await switching
   return f
 }
+
+for (const animationPauseEnabled of [false, true])
+  it(`charges only the switching seat after recovery with animationPauseEnabled=${animationPauseEnabled}`, async () => {
+    const f = await forcedSwitchFixture({ animationPauseEnabled, turnTimeLimit: 2 }, 3000)
+    const saved = JSON.parse(JSON.stringify(snapshotBattle(f.battle, catalogFor(f))))
+    await f.battle.cleanup()
+    await vi.advanceTimersByTimeAsync(1000)
+    const battle = restoreBattle(saved, catalogFor(f))
+    battles.push(battle)
+    const timeout = vi.fn()
+    battle.onTimerEvent('timerTimeout', timeout)
+    resume(battle)
+    await battle.waitForInputReady()
+    expect(battle.getPlayerTimerState(f.a.id)).toMatchObject({ state: TimerState.Paused, remainingTotalTime: 100 })
+    expect(battle.getPlayerTimerState(f.b.id)).toMatchObject({
+      state: animationPauseEnabled ? TimerState.Paused : TimerState.Running,
+      remainingTotalTime: animationPauseEnabled ? 100 : 99,
+    })
+    await vi.advanceTimersByTimeAsync(animationPauseEnabled ? 5000 : 1000)
+    expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: f.b.id, type: 'turn' }))
+    expect(battle.playerB.activePet.id).toBe('B/reserve')
+  })
 
 it('times only the required switch player and automatically selects a replacement at the turn deadline', async () => {
   const f = await forcedSwitchFixture({ turnTimeLimit: 2 })
@@ -504,6 +694,21 @@ it('charges the forced switch participant total deadline without timing out the 
   expect(ended).toHaveBeenCalledExactlyOnceWith({ winner: f.a.id, reason: 'total_time_timeout' })
   expect(f.battle.getPlayerTimerState(f.a.id)?.remainingTotalTime).toBe(2)
   expect(vi.getTimerCount()).toBe(0)
+})
+
+it('rejects a forced switch submitted at the turn deadline and only records the default', async () => {
+  const { battle, b } = await forcedSwitchFixture({ turnTimeLimit: 2 })
+  const timeout = vi.fn()
+  battle.onTimerEvent('timerTimeout', timeout)
+  const action = battle.getAvailableSelection(b.id).find(s => s.type === 'switch-pet')!
+  vi.setSystemTime(Date.now() + 2000)
+  expect(battle.setSelection(action)).toBe(false)
+  await battle.waitForInputReady()
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ player: b.id, type: 'turn' }))
+  expect(b.activePet.id).toBe('B/reserve')
+  expect(
+    battle.getActionLog().filter(row => row.selection.player === b.id && row.selection.type === 'switch-pet'),
+  ).toHaveLength(1)
 })
 
 it('preserves a synchronous prompt listener selection in the new turn timer state', async () => {

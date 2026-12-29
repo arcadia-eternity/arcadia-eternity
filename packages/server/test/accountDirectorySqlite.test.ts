@@ -59,7 +59,11 @@ describe('SQLite account directory contract', () => {
     await storage.close()
     storage = openStorage({ driver: 'sqlite', filename })
     const logins = new AccountLoginSessions(storage, registry())
+    expect(await logins.resume(session.token, true)).toBeUndefined()
     const sameTab = await logins.resume(session.token)
+    expect(sameTab!.seatId).not.toBe(session.seatId)
+    expect(sameTab!.expiresAt).toBe(session.expiresAt)
+    expect(await logins.resume(session.token, true)).toEqual(sameTab)
     const newTab = await logins.restoreBrowser(device!.token)
     expect(newTab?.principal).toEqual(session.principal)
     expect(newTab!.token).not.toBe(sameTab!.token)
@@ -84,6 +88,29 @@ describe('SQLite account directory contract', () => {
     expect((await logins.restoreBrowser(device!.token))?.expiresAt).toBeLessThanOrEqual(session.expiresAt)
     await accounts.deactivate(accountId)
     expect(await logins.restoreBrowser(device!.token)).toBeUndefined()
+  })
+
+  it('orders a cold reconnect with logout and never evicts an uncommitted or guest credential', async () => {
+    const { accountId } = await accounts.resolveOrCreate(email('idle@example.test'))
+    const registry = new SessionRegistry({ serverId: 'stable-server', accountEnabled: true, maxSessions: 1 })
+    const logins = new AccountLoginSessions(storage, registry)
+    const profile = { id: 'same-local-id', name: 'Player' }
+    const tab = registry.issueVerifiedAccount(profile, accountId)
+    await expect(registry.create(profile)).rejects.toMatchObject({ code: 'SESSION_CAPACITY' })
+    await logins.remember(tab)
+    const guest = await registry.create(profile)
+    await expect(logins.resume(tab.token)).rejects.toMatchObject({ code: 'SESSION_CAPACITY' })
+    expect(registry.authenticate(guest.token)).toEqual(guest)
+    registry.revoke(guest.token)
+    const [resumed, revoked, late] = await Promise.all([
+      logins.resume(tab.token),
+      logins.revoke(tab.token),
+      logins.resume(tab.token),
+    ])
+    expect(resumed).toEqual(tab)
+    expect(revoked).toMatchObject({ revoked: true })
+    expect(late).toBeUndefined()
+    expect(registry.authenticate(tab.token)).toBeUndefined()
   })
 
   it('keeps the same external identity in different server account spaces', async () => {

@@ -1,64 +1,11 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test } from 'playwright/test'
+import { setupExpeditionBattle } from './helpers/expedition-battle'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
-import { config, groups } from '../../expedition/test/base'
-
-async function setup(page: Page, missFirst = false) {
-  test.setTimeout(90000)
-  const errors: string[] = []
-  page.on('pageerror', e => errors.push(e.message))
-  let downloads = 0
-  page.on('request', r => {
-    if (r.url().endsWith('.tgz')) downloads++
-  })
-  const media = process.env.PLAYWRIGHT_EXPEDITION_LIVE_MEDIA
-  if (media === 'image' || media === 'swf') {
-    await page.addInitScript(renderer => {
-      if (window === window.top) localStorage.setItem('gameSetting.battleRenderer', JSON.stringify(renderer))
-    }, media)
-  } else await prepareLocalBattle(page)
-  await page.goto('/expedition')
-  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
-  const read = await openBattle(page, missFirst)
-  return { read, media, errors, downloadCount: () => downloads }
-}
-async function openBattle(page: Page, missFirst: boolean) {
-  return page.evaluateHandle(
-    async pack => {
-      const path = '/e2e/helpers/expedition-route.ts'
-      return (await import(path)).start(pack)
-    },
-    { groups, config, missFirst },
-  )
-}
-test('restarts an interrupted battle with the pre-battle inventory and turn', async ({ page }) => {
-  const { read, errors } = await setup(page, true)
-  const capture = page.getByRole('button', { name: '捕捉', exact: true })
-  await expect(capture).toBeEnabled()
-  const initial = await read.evaluate(fn => fn('turn'))
-  await page.getByRole('button', { name: '属性克制表' }).click()
-  await expect(page.getByRole('heading', { name: /· 防守/ })).toBeVisible()
-  await page.getByRole('button', { name: '返回战斗' }).click()
-  await expect(capture).toBeEnabled()
-  await capture.click()
-  await page.getByRole('button', { name: '普通精灵胶囊 × 5' }).click()
-  await expect(capture).toBeEnabled()
-  await capture.click()
-  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 4' })).toBeEnabled()
-  expect(await read.evaluate(fn => fn('turn'))).toMatchObject({ sequence: 0, stock: 5 })
-  await page.goto('/expedition')
-  await expect(page.getByRole('button', { name: '组建队伍', exact: true })).toBeVisible({ timeout: 45000 })
-  const resumed = await openBattle(page, true)
-  await expect(capture).toBeEnabled()
-  expect(await resumed.evaluate(fn => fn('turn'))).toEqual(initial)
-  await capture.click()
-  await expect(page.getByRole('button', { name: '普通精灵胶囊 × 5' })).toBeEnabled()
-  expect(errors).toEqual([])
-})
 
 test('keeps the battlefield through capture, recruits and opens a fresh second battle in the same environment', async ({
   page,
 }) => {
-  const { read, media, errors, downloadCount } = await setup(page)
+  const { read, media, errors, downloadCount } = await setupExpeditionBattle(page)
   const location = page.url()
   const skill = page.locator('[data-skill-base-id="skill_shuipao"]')
   await expect(skill).toBeEnabled()
@@ -127,7 +74,7 @@ test('keeps the battlefield through capture, recruits and opens a fresh second b
 })
 
 test('shows recruitment without a KO banner after a successful battle throw', async ({ page }) => {
-  const { read, errors } = await setup(page)
+  const { read, errors } = await setupExpeditionBattle(page)
   await expect(page.locator('[data-skill-base-id="skill_shuipao"]')).toBeEnabled()
   const ko = page.getByAltText('KO Banner')
   await ko.evaluate(banner => {
@@ -151,7 +98,7 @@ test.describe('touch commands', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
   test('keeps the capsule tray across rotation and returns to skills without spending', async ({ page }) => {
-    const { read, errors } = await setup(page)
+    const { read, errors } = await setupExpeditionBattle(page)
     const button = (name: string) => page.getByRole('button', { name, exact: true })
     await expect(page.locator('.battle-portrait')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: '皮肤' })).toHaveCount(0)

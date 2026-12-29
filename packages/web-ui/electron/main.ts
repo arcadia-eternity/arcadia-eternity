@@ -74,6 +74,7 @@ type PersonalProfile = {
   storage: InstanceType<RuntimeModules['@arcadia-eternity/local-profile/node']['FileProfileStorage']>
   repository: InstanceType<ProfileModule['ProfileRepository']>
   validateEnvelope: ProfileModule['validateEnvelope']
+  validateProfileRevision: ProfileModule['validateProfileRevision']
   validateData: ProfileModule['validateData']
 }
 
@@ -182,13 +183,19 @@ let personalProfileBusy = true
 async function getPersonalProfile() {
   if (!personalProfile)
     personalProfile = (async () => {
-      const { ProfileRepository, validateEnvelope, validateData } = await loadRuntimeModule(
+      const { ProfileRepository, validateEnvelope, validateProfileRevision, validateData } = await loadRuntimeModule(
         '@arcadia-eternity/local-profile',
       )
       const { FileProfileStorage } = await loadRuntimeModule('@arcadia-eternity/local-profile/node')
       const storage = new FileProfileStorage(path.join(app.getPath('userData'), 'profile'))
       await storage.acquireOwner()
-      return { storage, repository: new ProfileRepository(storage), validateEnvelope, validateData }
+      return {
+        storage,
+        repository: new ProfileRepository(storage),
+        validateEnvelope,
+        validateProfileRevision,
+        validateData,
+      }
     })().catch(error => {
       personalProfile = undefined
       throw error
@@ -297,16 +304,18 @@ function withPreviewOperation<Result>(operation: () => Result | Promise<Result>)
   return next
 }
 const previewSession = createAuthorPreviewSessions({ directory: rendererDistDir, development: !!devServerUrl })
+function focusMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
 ipcMain.on('author-preview:return', event => {
   const window = [...authorPreviewWindows.values()].find(window =>
     isTrustedDesktopRequest(event, window.webContents, rendererUrl),
   )
   if (!window) return
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore()
-    mainWindow.show()
-    mainWindow.focus()
-  }
+  focusMainWindow()
   window.close()
 })
 async function openAuthorPreview(id: string, job: AuthorJob) {
@@ -1037,7 +1046,7 @@ function setupIpcHandlers() {
         personalProfileBusy = input.busy !== false
         return { value: true }
       }
-      const { storage, repository, validateEnvelope } = await getPersonalProfile()
+      const { storage, repository, validateEnvelope, validateProfileRevision } = await getPersonalProfile()
       if (input?.action === 'read') return { value: await storage.read() }
       if (input?.action === 'raw') return { value: await storage.readRaw() }
       if (input?.action === 'commit' && input.expected && 'legacy' in Object(input.expected)) {
@@ -1050,11 +1059,7 @@ function setupIpcHandlers() {
       }
       if (input?.action !== 'commit') throw new Error('Invalid profile action')
       const next = await validateEnvelope(input.next)
-      if (
-        next.current.revision !==
-        (typeof input.expected === 'object' && input.expected !== null ? 1 : (input.expected ?? 0) + 1)
-      )
-        throw new Error('Invalid profile revision')
+      validateProfileRevision(input.expected, next.current.revision)
       await storage.commit(input.expected, next)
       return { value: true }
     } catch (error) {
@@ -1167,7 +1172,10 @@ function setupIpcHandlers() {
   ipcMain.handle('remote-play:get-boot-config', event => remotePlay.getBootConfig(event))
   ipcMain.handle('remote-play:profile-draft', (event, input) => remotePlay.updateProfileDraft(event, input))
   ipcMain.handle('remote-play:save-profile', (event, input) => remotePlay.saveProfile(event, input))
-  ipcMain.handle('remote-play:close', event => remotePlay.close(event))
+  ipcMain.handle('remote-play:close', event => {
+    if (remotePlay.getBootConfig(event).purpose === 'management') focusMainWindow()
+    remotePlay.close(event)
+  })
   handle('desktop:open-server-website', (_event, input: DesktopInput<'openServerWebsite'>) =>
     shell.openExternal(normalizeRemoteBackend(input?.url)),
   )

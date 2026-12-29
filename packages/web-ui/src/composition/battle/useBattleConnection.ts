@@ -1,9 +1,15 @@
 import { ref, watch, onUnmounted, type Ref } from 'vue'
 import { useRouter } from 'vue-router'
+import type { BattleState } from '@arcadia-eternity/const'
 import { useBattleStore } from '@/stores/battle'
+import { attachBattleRecovery } from '@/stores/recoverBattleSnapshot'
 import { useBattleClientStore } from '@/stores/battleClient'
+import { usePrivateRoomStore } from '@/stores/privateRoom'
 import type { AnimationController } from '@/composition/animationController'
 import { withDeadline } from '@/composition/useBattlePreparation'
+
+const retryDelays = [500, 1500]
+
 export function useBattleConnection(options: {
   spectator: Readonly<Ref<boolean>>
   replay: Readonly<Ref<boolean>>
@@ -15,14 +21,35 @@ export function useBattleConnection(options: {
   const router = useRouter()
   const battleClientStore = useBattleClientStore()
   let disposed = false
+  const refreshTimers = async () => {
+    const client = battleClientStore._instance
+    if (client?.refreshTimerSnapshotsFromServer)
+      await withDeadline(client.refreshTimerSnapshotsFromServer(), 3000).catch(() => {})
+  }
+  const refreshVisibleTimers = () => {
+    if (
+      document.visibilityState === 'visible' &&
+      store.battleSource === 'online' &&
+      !store.isBattleEnd &&
+      !options.replay.value &&
+      battleClientStore.currentState.status === 'connected'
+    )
+      void refreshTimers()
+  }
+  document.addEventListener('visibilitychange', refreshVisibleTimers)
   // 掉线重连状态
   const opponentDisconnected = ref(false)
   const disconnectGraceTime = ref(0)
-  const disconnectTimer = ref<number | null>(null)
+  let disconnectTimer: ReturnType<typeof setTimeout> | undefined
+  let detachRecovery: (() => void) | undefined
+  let stopRoomWatch: (() => void) | undefined
 
   // 自己掉线状态
   const selfDisconnected = ref(false)
   const reconnecting = ref(false)
+  const synchronizationFailed = ref(false)
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let recoveryGeneration = 0
   const exitingBecauseServerClosed = ref(false)
   const skipSurrenderOnUnmount = ref(false)
 
@@ -40,35 +67,36 @@ export function useBattleConnection(options: {
       return
     }
 
-    // 监听对手掉线事件
-    opponentDisconnectedHandler = (data: { disconnectedPlayerId: string; graceTimeRemaining: number }) => {
-      opponentDisconnected.value = true
-      disconnectGraceTime.value = Math.ceil(data.graceTimeRemaining / 1000) // 转换为秒
-
-      // 启动倒计时
-      if (disconnectTimer.value) {
-        clearInterval(disconnectTimer.value)
-      }
-
-      disconnectTimer.value = window.setInterval(() => {
-        disconnectGraceTime.value--
-        if (disconnectGraceTime.value <= 0) {
-          clearInterval(disconnectTimer.value!)
-          disconnectTimer.value = null
-          // 倒计时结束，等待服务器通知战斗结果
-        }
-      }, 1000)
+    if (!options.spectator.value) {
+      detachRecovery = attachBattleRecovery(store, synchronize)
+      if (selfDisconnected.value && !reconnecting.value && battleClientStore.isConnected) void synchronize()
     }
-
-    // 监听对手重连事件
-    opponentReconnectedHandler = () => {
-      opponentDisconnected.value = false
-
-      if (disconnectTimer.value) {
-        clearInterval(disconnectTimer.value)
-        disconnectTimer.value = null
-      }
+    const rooms = usePrivateRoomStore()
+    const battleRoomId = rooms.currentRoom?.battleRoomId
+    const deadlines = new Map<string, number>()
+    const update = () => {
+      clearTimeout(disconnectTimer)
+      opponentDisconnected.value = deadlines.size > 0
+      const remaining = Math.max(0, Math.max(...deadlines.values()) - Date.now())
+      disconnectGraceTime.value = Math.ceil(remaining / 1000)
+      if (remaining > 0) disconnectTimer = setTimeout(update, remaining % 1000 || 1000)
     }
+    opponentDisconnectedHandler = ({ disconnectedPlayerId, graceTimeRemaining }) => {
+      deadlines.set(disconnectedPlayerId, Date.now() + graceTimeRemaining * 1000)
+      update()
+    }
+    opponentReconnectedHandler = ({ reconnectedPlayerId }) => {
+      if (deadlines.delete(reconnectedPlayerId)) update()
+    }
+    // Older P2P servers send only the online room snapshot when a seat returns.
+    stopRoomWatch = watch(
+      () => rooms.currentRoom,
+      room => {
+        if (!deadlines.size || !battleRoomId || room?.battleRoomId !== battleRoomId || room.status !== 'started') return
+        for (const player of room.players) if (player.connectionStatus === 'online') deadlines.delete(player.playerId)
+        update()
+      },
+    )
 
     battleClientStore.on('opponentDisconnected', opponentDisconnectedHandler)
     battleClientStore.on('opponentReconnected', opponentReconnectedHandler)
@@ -76,6 +104,7 @@ export function useBattleConnection(options: {
 
   // 清理断线事件处理器
   const cleanupDisconnectHandlers = () => {
+    stopRoomWatch?.()
     if (opponentDisconnectedHandler) {
       battleClientStore.off('opponentDisconnected', opponentDisconnectedHandler)
       opponentDisconnectedHandler = null
@@ -90,6 +119,7 @@ export function useBattleConnection(options: {
     if (options.replay.value || exitingBecauseServerClosed.value) return
     if (router.currentRoute.value.name !== 'Battle') return
 
+    cancelRecovery()
     exitingBecauseServerClosed.value = true
     skipSurrenderOnUnmount.value = true
     store.isBattleEnd = true
@@ -100,45 +130,80 @@ export function useBattleConnection(options: {
     await router.replace({ path: '/' })
   }
 
-  // 监听自己的连接状态变化
+  function cancelRecovery() {
+    recoveryGeneration++
+    clearTimeout(retryTimer)
+    reconnecting.value = false
+    synchronizationFailed.value = false
+  }
+
+  async function synchronize(snapshot?: BattleState, active: () => boolean = () => true) {
+    const controller = options.controller()
+    const system = store.battleInterface
+    if (!controller || !system || disposed || store.isBattleEnd || !active() || !battleClientStore.isConnected) return
+    if (snapshot) {
+      const sequence = snapshot.sequenceId ?? -1
+      if (sequence < Math.max(store.lastProcessedSequenceId, controller.pendingSnapshotSequence)) return
+      // A late room response must not reopen a prompt the player just submitted.
+      if (!selfDisconnected.value && sequence === store.lastProcessedSequenceId && snapshot.status !== 'Ended') return
+    }
+    cancelRecovery()
+    const generation = recoveryGeneration
+    const session = store._initializationGeneration
+    const current = () =>
+      !disposed &&
+      generation === recoveryGeneration &&
+      session === store._initializationGeneration &&
+      system === store.battleInterface &&
+      store.battleSource === 'online' &&
+      battleClientStore.isConnected &&
+      !exitingBecauseServerClosed.value &&
+      active()
+    selfDisconnected.value = true
+    reconnecting.value = true
+    const attempt = async (index: number) => {
+      if (!current()) return
+      const restored = await controller.onReconnect(store, index === 0 ? snapshot : undefined, current)
+      if (!current()) return
+      if (!restored && !store.isBattleEnd) {
+        if (index < retryDelays.length) {
+          retryTimer = setTimeout(() => void attempt(index + 1), retryDelays[index])
+        } else {
+          reconnecting.value = false
+          synchronizationFailed.value = true
+        }
+        return
+      }
+      // Queued work can start as soon as onReconnect returns the controller to IDLE.
+      selfDisconnected.value = false
+      reconnecting.value = false
+      if (store.isBattleEnd) return
+      store.errorMessage = null
+      options.restore()
+      await refreshTimers()
+    }
+    await attempt(0)
+  }
+
+  function retrySynchronization() {
+    if (synchronizationFailed.value) void synchronize()
+  }
+
   watch(
     () => battleClientStore.currentState.status,
-    async (newStatus, oldStatus) => {
-      if (store.battleSource !== 'online' || options.spectator.value) return
-
-      if (newStatus === 'disconnected' && oldStatus === 'connected') {
-        // 从连接状态变为断线状态
+    status => {
+      if (store.battleSource !== 'online' || options.spectator.value || store.isBattleEnd) return
+      if (status !== 'connected') {
+        cancelRecovery()
         selfDisconnected.value = true
-        reconnecting.value = false
+        reconnecting.value = status === 'connecting'
         options.disconnect()
-      } else if (newStatus === 'connecting' && oldStatus === 'disconnected') {
-        // 开始重连
-        reconnecting.value = true
-      } else if (newStatus === 'connected' && (oldStatus === 'disconnected' || oldStatus === 'connecting')) {
-        // 重连成功
-        selfDisconnected.value = false
+      } else if (selfDisconnected.value) {
         reconnecting.value = false
-        // Notify animation controller of reconnect
-        const animationController = options.controller()
-        if (animationController) {
-          const restored = await animationController.onReconnect(store)
-          if (
-            !restored ||
-            disposed ||
-            battleClientStore.currentState.status !== 'connected' ||
-            !animationController?.stateMachine.canAcceptNewTask
-          )
-            return
-          store.errorMessage = null
-          options.restore()
-          const client = battleClientStore._instance
-          if (client?.refreshTimerSnapshotsFromServer) {
-            await withDeadline(client.refreshTimerSnapshotsFromServer(), 3000).catch(() => {})
-          }
-        }
+        void synchronize()
       }
     },
-    { immediate: true },
+    { immediate: true, flush: 'sync' },
   )
 
   watch(
@@ -154,13 +219,12 @@ export function useBattleConnection(options: {
 
   onUnmounted(async () => {
     disposed = true
+    document.removeEventListener('visibilitychange', refreshVisibleTimers)
     const departingBattle = store.battleInterface
     const wasOnlineBattle = store.battleSource === 'online'
-    // 清理掉线计时器
-    if (disconnectTimer.value) {
-      clearInterval(disconnectTimer.value)
-      disconnectTimer.value = null
-    }
+    cancelRecovery()
+    detachRecovery?.()
+    clearTimeout(disconnectTimer)
 
     // 清理断线事件处理器
     cleanupDisconnectHandlers()
@@ -184,5 +248,13 @@ export function useBattleConnection(options: {
       if (wasOnlineBattle && !store.battleInterface) battleClientStore.resetState()
     }
   })
-  return { opponentDisconnected, selfDisconnected, reconnecting, disconnectGraceTime, setupDisconnectHandlers }
+  return {
+    opponentDisconnected,
+    selfDisconnected,
+    reconnecting,
+    disconnectGraceTime,
+    setupDisconnectHandlers,
+    synchronizationFailed,
+    retrySynchronization,
+  }
 }

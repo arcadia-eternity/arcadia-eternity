@@ -10,13 +10,19 @@ interface AccountLogin {
   profile: LocalProfile
   expiresAt: number
   browserKey?: string
+  profileRevision?: number
+  /** Old boots must first refresh through HTTP and receive fresh public identifiers. */
+  bootId?: string
 }
 
-type BrowserLogin = Omit<AccountLogin, 'kind' | 'browserKey'> & { kind: 'player-browser-login' }
+type BrowserLogin = Pick<AccountLogin, 'accountId' | 'profile' | 'expiresAt'> & { kind: 'player-browser-login' }
 const browserLoginLifetime = 30 * 24 * 60 * 60 * 1000
 
 /** Durable account authority only: room membership and seats are never persisted. */
 export class AccountLoginSessions {
+  private nextCleanup = 0
+  private readonly pending = new Map<string, Promise<void>>()
+
   constructor(
     private readonly storage: DurableStorage,
     private readonly sessions: SessionRegistry,
@@ -30,14 +36,44 @@ export class AccountLoginSessions {
     return `player-browser:${this.sessions.serverId}:${sha256Hex(token)}`
   }
 
+  // A cold reconnect and logout can overlap. Serialize the SQL snapshot and
+  // publication of the matching in-process capability for this credential.
+  private async withLogin<T>(token: string, action: (tx: StorageTransaction) => Promise<T>) {
+    const previous = this.pending.get(token) ?? Promise.resolve()
+    const operation = previous.then(() => this.storage.transaction(action))
+    const done = operation.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.pending.set(token, done)
+    try {
+      return await operation
+    } finally {
+      if (this.pending.get(token) === done) this.pending.delete(token)
+    }
+  }
+
   private async storeLogin(tx: StorageTransaction, session: ServerSession, browserKey?: string) {
     if (session.principal.kind !== 'account') throw new SessionError('ACCOUNT_REQUIRED', 403)
+    const now = Date.now()
+    if (now >= this.nextCleanup) {
+      // Expiry is checked on every read. Amortize physical cleanup across
+      // both interactive logins and tabs restored from a browser cookie.
+      for (const row of await tx.list<AccountLogin | BrowserLogin>(
+        'sessions',
+        `player-login:${this.sessions.serverId}`,
+      )) {
+        if (row.value.expiresAt <= now) await tx.delete('sessions', row.id, row.revision)
+      }
+      this.nextCleanup = now + 60 * 60_000
+    }
     await tx.create<AccountLogin>('sessions', {
       id: this.key(session.token),
       scope: `player-login:${this.sessions.serverId}`,
       value: {
         kind: 'player-account-login',
         accountId: session.principal.accountId,
+        bootId: session.bootId,
         profile: session.profile,
         expiresAt: session.expiresAt,
         ...(browserKey && { browserKey }),
@@ -58,15 +94,12 @@ export class AccountLoginSessions {
   async remember(session: ServerSession, browser?: { previous?: string }) {
     if (session.principal.kind !== 'account') return
     const accountId = session.principal.accountId
-    return this.storage.transaction(async tx => {
+    const result = await this.storage.transaction(async tx => {
       if ((await tx.accountStatus(this.sessions.serverId, accountId)) !== 'active')
         throw new SessionError('ACCOUNT_DEACTIVATED', 403)
-      const previous = browser?.previous && this.browserKey(browser.previous)
-      for (const old of await tx.list<AccountLogin | BrowserLogin>(
-        'sessions',
-        `player-login:${this.sessions.serverId}`,
-      )) {
-        if (old.value.expiresAt <= Date.now() || old.id === previous) await tx.delete('sessions', old.id, old.revision)
+      if (browser?.previous) {
+        const previous = await tx.get<BrowserLogin>('sessions', this.browserKey(browser.previous))
+        if (previous) await tx.delete('sessions', previous.id, previous.revision)
       }
       const device = browser
         ? await this.storeBrowser(tx, {
@@ -78,11 +111,13 @@ export class AccountLoginSessions {
       await this.storeLogin(tx, session, device && this.browserKey(device.token))
       return device
     })
+    this.sessions.markRecoverable(session.token)
+    return result
   }
 
   /** Enroll a still-valid pre-upgrade tab once, within its original login lifetime. */
   async enrollExisting(token: string) {
-    return this.storage.transaction(async tx => {
+    return this.withLogin(token, async tx => {
       const row = await tx.get<AccountLogin>('sessions', this.key(token))
       if (!row || row.value.browserKey || row.value.expiresAt <= Date.now()) return
       const { accountId, profile, expiresAt } = row.value
@@ -97,7 +132,7 @@ export class AccountLoginSessions {
   async restoreBrowser(token: string) {
     let issued: ServerSession | undefined
     try {
-      return await this.storage.transaction(async tx => {
+      const result = await this.storage.transaction(async tx => {
         const row = await tx.get<BrowserLogin>('sessions', this.browserKey(token))
         if (!row || row.value.kind !== 'player-browser-login' || row.value.expiresAt <= Date.now()) return
         if ((await tx.accountStatus(this.sessions.serverId, row.value.accountId)) !== 'active') return
@@ -105,20 +140,23 @@ export class AccountLoginSessions {
         await this.storeLogin(tx, issued, row.id)
         return issued
       })
+      if (result) this.sessions.markRecoverable(result.token)
+      return result
     } catch (error) {
       if (issued) this.sessions.revoke(issued.token)
       throw error
     }
   }
 
-  async resume(token: string): Promise<ServerSession | undefined> {
+  async resume(token: string, currentBootOnly = false): Promise<ServerSession | undefined> {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return undefined
     let issued: ServerSession | undefined
     try {
-      return await this.storage.transaction(async tx => {
+      const result = await this.withLogin(token, async tx => {
         const row = await tx.get<AccountLogin>('sessions', this.key(token))
         if (!row || row.value.kind !== 'player-account-login') return undefined
         const login = row.value
+        if (currentBootOnly && login.bootId !== this.sessions.bootId) return
         if (
           login.expiresAt <= Date.now() ||
           (await tx.accountStatus(this.sessions.serverId, login.accountId)) !== 'active'
@@ -129,34 +167,45 @@ export class AccountLoginSessions {
         // Concurrent reconnects reuse the current seat; a new process allocates a fresh one.
         const current = this.sessions.authenticate(token)
         if (current) return current
-        issued = this.sessions.restoreVerifiedAccount(login.profile, login.accountId, token, login.expiresAt)
+        if (login.bootId !== this.sessions.bootId)
+          await tx.replace('sessions', row.id, row.revision, { ...login, bootId: this.sessions.bootId })
+        issued = this.sessions.restoreVerifiedAccount(
+          login.profile,
+          login.accountId,
+          token,
+          login.expiresAt,
+          login.profileRevision,
+        )
         return issued
       })
+      if (result) this.sessions.markRecoverable(token)
+      return result
     } catch (error) {
       if (issued) this.sessions.revoke(issued.token)
       throw error
     }
   }
 
-  async revoke(token: string, browserToken?: string): Promise<boolean> {
-    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return false
-    return this.storage.transaction(async tx => {
+  async revoke(token: string, browserToken?: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return
+    return this.withLogin(token, async tx => {
       const row = await tx.get<AccountLogin>('sessions', this.key(token))
       // A tab for an earlier account may sign out after another tab has switched accounts.
       const browserKey = browserToken && this.browserKey(browserToken)
-      const forgetBrowser = !!browserKey && (!row || row.value.browserKey === browserKey)
+      const forgetBrowser = !!browserKey && row?.value.browserKey === browserKey
       if (forgetBrowser) {
         const browser = await tx.get<BrowserLogin>('sessions', browserKey)
         if (browser) await tx.delete('sessions', browser.id, browser.revision)
       }
       if (row) await tx.delete('sessions', row.id, row.revision)
+      const session = this.sessions.authenticate(token)
       this.sessions.revoke(token)
-      return forgetBrowser
+      return { forgetBrowser, revoked: !!row, session }
     })
   }
 
-  async replaceProfile(token: string, profile: LocalProfile): Promise<void> {
-    await this.storage.transaction(async tx => {
+  async replaceProfile(token: string, profile: LocalProfile) {
+    return this.withLogin(token, async tx => {
       const row = await tx.get<AccountLogin>('sessions', this.key(token))
       if (
         !row ||
@@ -164,7 +213,9 @@ export class AccountLoginSessions {
         (await tx.accountStatus(this.sessions.serverId, row.value.accountId)) !== 'active'
       )
         throw new SessionError('INVALID_SESSION', 401)
-      await tx.replace('sessions', row.id, row.revision, { ...row.value, profile })
+      const profileRevision = (row.value.profileRevision ?? 0) + 1
+      await tx.replace('sessions', row.id, row.revision, { ...row.value, profile, profileRevision })
+      return profileRevision
     })
   }
 }

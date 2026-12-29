@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, expect, it } from 'vitest'
+import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   ConfigSystem,
   BaseMark,
@@ -10,6 +10,8 @@ import {
   ConfigModifierType,
   DurationType,
   Modifier,
+  PhaseState,
+  InteractivePhase,
   SynchronousPhase,
   TurnContext,
   PhaseType,
@@ -18,9 +20,13 @@ import {
   ConfigModifier,
   EffectHandlingStrategy,
   setGlobalLogger,
+  enableOfflineSimulation,
+  snapshotBattle,
+  restoreBattle,
   type Battle,
 } from '@arcadia-eternity/battle/engine'
 import { makeScenario } from './scenario'
+import { catalogFor } from './snapshot-host'
 const battles: Battle[] = []
 function fixture() {
   const f = makeScenario()
@@ -31,8 +37,9 @@ class TurnPhase extends SynchronousPhase<TurnContext> {
   constructor(
     battle: Battle,
     private readonly action: (phase: TurnPhase) => void,
+    id?: string,
   ) {
-    super(battle)
+    super(battle, id)
   }
   protected createContext() {
     return new TurnContext(this.battle)
@@ -50,6 +57,120 @@ beforeAll(() => setGlobalLogger({ debug() {}, info() {}, warn() {}, error() {} }
 afterEach(async () => {
   for (const b of battles.splice(0)) await b.cleanup()
 })
+it('retires completed and cancelled phases without making their IDs or the initial boundary reusable', () => {
+  const { battle } = fixture()
+  const manager = battle.phaseManager
+  expect(battle.isInitialSnapshotBoundary()).toBe(true)
+  const inner = new TurnPhase(battle, phase => phase.cancel(), 'nested')
+  const outer = new TurnPhase(battle, phase => {
+    expect(manager.run(inner).state).toBe(PhaseState.Cancelled)
+    expect(manager.getCurrentPhase()).toBe(phase)
+    expect(manager.getAllPhases()).toEqual([phase])
+  })
+  expect(manager.run(outer).success).toBe(true)
+  expect(manager.getAllPhases()).toEqual([])
+  expect(inner.context).toBeUndefined()
+  expect(outer.context).toBeUndefined()
+  expect(battle.isInitialSnapshotBoundary()).toBe(false)
+  for (const id of [outer.id, inner.id]) {
+    expect(() => manager.run(new TurnPhase(battle, () => {}, id))).toThrow('already registered')
+  }
+})
+
+it('leaves a cancelled interactive scope before destroying its host, even if its operation returns later', async () => {
+  const { battle } = fixture()
+  const started = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  class WaitingPhase extends InteractivePhase<TurnContext> {
+    protected createContext() {
+      return new TurnContext(battle)
+    }
+    protected async executeOperation() {
+      started.resolve()
+      await release.promise
+    }
+  }
+  const leave = vi.spyOn(battle.configSystem, 'popPhase')
+  const phase = new WaitingPhase(battle)
+  const cleanup = vi.spyOn(phase, 'cleanupAsync')
+  const running = battle.phaseManager.runAsync(phase)
+  await started.promise
+  await battle.cleanup()
+  try {
+    expect(leave).toHaveBeenCalledExactlyOnceWith(phase)
+    expect(cleanup).toHaveBeenCalledOnce()
+  } finally {
+    release.resolve()
+    expect((await running).state).toBe(PhaseState.Cancelled)
+  }
+  expect(leave).toHaveBeenCalledOnce()
+  expect(cleanup).toHaveBeenCalledOnce()
+})
+
+it('keeps only live phases across 500 turns, while preserving inputs and the restored budget', async () => {
+  const f = fixture()
+  const { battle, a, b } = f
+  const catalog = catalogFor(f)
+  enableOfflineSimulation(battle)
+  const running = battle.startBattle()
+  await battle.waitForInputReady()
+  for (let turn = 1; turn <= 500; turn++) {
+    for (const player of [a, b]) {
+      const choice = battle
+        .getAvailableSelection(player.id)
+        .find(s => s.type === (turn <= 498 ? 'switch-pet' : 'use-skill'))
+      if (!choice || !battle.setSelection(choice)) throw new Error('Turn choice rejected')
+    }
+    await battle.waitForInputReady()
+    if (turn === 100 || turn === 500) {
+      expect(battle.currentTurn).toBe(turn)
+      expect(battle.getActionLog()).toHaveLength(2 * turn)
+      expect(battle.phaseManager.getAllPhases().map(phase => phase.state)).toEqual([
+        PhaseState.Executing,
+        PhaseState.Executing,
+      ])
+    }
+  }
+  const snapshot = snapshotBattle(battle, catalog)
+  const inputs = battle.getActionLog()
+  const budget = battle.executionBudget.exportState()
+  battle.abandonPlayer(a.id)
+  await running
+  expect(battle.phaseManager.getAllPhases()).toEqual([])
+  await battle.cleanup()
+
+  const restored = restoreBattle(snapshot, catalog)
+  battles.push(restored)
+  expect(budget.turnComputations).toBeGreaterThan(0)
+  expect(restored.getActionLog()).toEqual(inputs)
+  expect(restored.executionBudget.exportState()).toEqual(budget)
+  expect(restored.phaseManager.getAllPhases()).toEqual([])
+})
+
+it('retains a caught nested phase failure and blocks snapshots even after later phases succeed', async () => {
+  const f = fixture()
+  const { battle } = f
+  const catalog = catalogFor(f)
+  const running = battle.startBattle()
+  await battle.waitForInputReady()
+  run(battle, () => {
+    expect(() =>
+      run(battle, () => {
+        throw new Error('nested failure')
+      }),
+    ).toThrow('nested failure')
+  })
+  run(battle, () => {})
+  expect(battle.phaseManager.getPhasesByState(PhaseState.Failed).map(p => p.result?.error?.message)).toEqual([
+    'nested failure',
+  ])
+  expect(() => snapshotBattle(battle, catalog)).toThrow('Snapshot cannot discard pending or failed phases')
+  battle.abandonPlayer(f.a.id)
+  await running
+  await battle.cleanup()
+  expect(battle.phaseManager.getAllPhases()).toEqual([])
+})
+
 it('uses this Battle config and removes concrete-phase config modifiers immediately', () => {
   const { battle } = fixture()
   battle.configSystem.registerConfig('phase-local', 10)

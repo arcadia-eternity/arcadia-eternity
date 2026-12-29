@@ -13,16 +13,16 @@ import { statList } from '@/utils/teamBuildComparison'
 import { trainingLimits } from '@arcadia-eternity/const'
 import CapsuleArt from './CapsuleArt.vue'
 import {
-  marketWindow,
+  type marketWindow,
   capsuleChoices,
   type Capsule,
   type Journey,
   type ExpeditionContent,
 } from '@arcadia-eternity/expedition'
 import { emblemName, rewardName, targetName, skillChanges, stats } from './labels'
-const props = defineProps<{ content: ExpeditionContent; current: Journey }>()
+const props = defineProps<{ content: ExpeditionContent; market: ReturnType<typeof marketWindow> }>()
 const emit = defineEmits<{ change: [next: Journey] }>()
-const market = computed(() => marketWindow(props.content, props.current))
+const market = computed(() => props.market)
 const state = computed(() => market.value.actions.checkpoint.state)
 const board = computed(() => {
   const phase = state.value.run.phase

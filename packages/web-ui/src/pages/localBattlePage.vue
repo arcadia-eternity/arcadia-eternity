@@ -63,9 +63,14 @@
             label="玩家1队伍"
             :disabled="!teamsInitialized || launching"
           />
-          <el-checkbox v-if="attachedPackages.includes(trainingKitId)" v-model="useDummy" :disabled="launching">
+          <el-checkbox
+            v-if="attachedPackages.includes(trainingKitId)"
+            v-model="useDummy"
+            :disabled="!configurationReady || !!environment?.dummyIssue || launching"
+          >
             对手使用训练沙包
           </el-checkbox>
+          <p v-if="environment?.dummyIssue" role="status">{{ environment.dummyIssue }}</p>
           <TeamLibrarySelect
             v-if="!useDummy"
             :delegate="teamSelectors[1]!"
@@ -182,11 +187,11 @@ const environmentChoices = shallowRef<EnvironmentChoice[]>([])
 const packageChoices = shallowRef<Awaited<ReturnType<typeof listBattlePackages>>>([])
 const attachedPackages = ref<string[]>([])
 const packageError = ref('')
-const useDummy = ref(false)
+const preferDummy = ref(false)
 watch(
   () => attachedPackages.value.includes(trainingKitId),
   selected => {
-    useDummy.value = selected
+    preferDummy.value = selected
   },
 )
 function changeEnvironment() {
@@ -210,6 +215,12 @@ const showEnvironmentPicker = computed(
   () => !!desktop?.localEnvironment || (bundledWeb && discovering.value) || environmentChoices.value.length > 0,
 )
 const environment = shallowRef<LocalBattleEnvironment>()
+const useDummy = computed({
+  get: () => !!environment.value && !environment.value.dummyIssue && preferDummy.value,
+  set: (selected: boolean) => {
+    preferDummy.value = selected
+  },
+})
 const randomTeams = computed(() => environment.value?.rules?.team?.randomPool !== undefined)
 const format = computed(() => environment.value?.rules?.mechanics?.format ?? 'singles')
 const poolIssue = computed(() => randomBattlePoolIssue(environment.value?.rules?.team))

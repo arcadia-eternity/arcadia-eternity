@@ -237,11 +237,17 @@ export class NativeTeamSelection {
   }
 
   submit(selection: PlayerSelection): void {
-    if (!this.active || !this.window.submit(selection)) throw new Error('Invalid native team selection player or phase')
+    const now = Date.now()
+    if (
+      !this.active ||
+      !this.battle.timerManager.settleDeadlines(now, selection.player) ||
+      !this.window.submit(selection)
+    )
+      throw new Error('Invalid native team selection player or phase')
     if (selection.type !== 'team-selection') return
     // Timer listeners can synchronously submit for the other seat. Only the last input applies the rosters.
     const complete = !this.window.isOpen
-    this.battle.timerManager.handlePlayerSelectionChange(selection.player, true)
+    this.battle.timerManager.handlePlayerSelectionChange(selection.player, true, now)
     if (complete) this.finish()
   }
 
