@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect, it, vi } from 'vitest'
 import type { Run } from '@arcadia-eternity/expedition'
-import { createArenaAlbum, exhibitionReceipt, exhibitionOpen, newLedger, recordShow } from '../exhibition'
+import { createExhibitionHistory, exhibitionReceipt, exhibitionOpen, newLedger, recordShow } from '../exhibition'
 
 it('opens for exactly fourteen Beijing days, independently of browser time zone', () => {
   const first = Date.parse('2026-12-30T16:00:00Z')
@@ -16,7 +16,15 @@ it('keeps completed matches for the active account between visits and stops at c
   try {
     const owner = { platform: 'toy', account: 'visitor' } as const
     const arena = { index: 0, matches: [{ id: 'n1' }] } as NonNullable<Run['arena']>
-    const album = createArenaAlbum(owner)
+    const album = createExhibitionHistory(owner)
+    album.offer('n1')
+    expect(album.rotation).toEqual({ misses: 0, played: [] })
+    album.offer('s1')
+    album.offer('s1')
+    expect(createExhibitionHistory(owner).rotation.misses).toBe(2)
+    album.offer('s20')
+    expect(createExhibitionHistory(owner).rotation).toEqual({ misses: 0, played: ['s20'] })
+    expect(createExhibitionHistory({ ...owner, account: 'other' }).rotation.played).toEqual([])
     album.record(arena)
     expect(album.count.value).toBe(0)
     arena.result = {
@@ -31,11 +39,13 @@ it('keeps completed matches for the active account between visits and stops at c
     }
     album.record(arena)
     album.record(arena)
-    expect(createArenaAlbum(owner).count.value).toBe(2)
-    expect(createArenaAlbum({ ...owner, account: 'other' }).count.value).toBe(0)
-    expect(createArenaAlbum({ ...owner, platform: 'lamp' }).count.value).toBe(0)
+    expect(createExhibitionHistory(owner).count.value).toBe(2)
+    expect(createExhibitionHistory({ ...owner, account: 'other' }).count.value).toBe(0)
+    expect(createExhibitionHistory({ ...owner, platform: 'lamp' }).count.value).toBe(0)
     arena.matches[0].id = 's20'
     clock.mockReturnValue(Date.parse('2027-01-13T16:00:00Z'))
+    album.offer('s16')
+    expect(album.rotation).toEqual({ misses: 0, played: ['s20'] })
     album.record(arena)
     expect(album.count.value).toBe(2)
   } finally {

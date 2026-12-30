@@ -56,18 +56,21 @@ test('uses the AI battle result for the ticket and returns to the same road afte
   expect(after.run!.arena).toBeUndefined()
 })
 
-test('brings the lucky cat to the counter on the third correct ticket without replacing the ending', async ({
-  page,
-}) => {
+async function duringExhibition(page: Page) {
   await page.addInitScript(() => {
     const wall = Date.now.bind(Date)
     const offset = Date.parse('2027-01-01T00:00:00Z') - wall()
     Date.now = () => wall() + offset
   })
+}
+
+test('keeps the regular arena independent of the open exhibition, including after three wins', async ({ page }) => {
+  await duringExhibition(page)
   await visit(page, 'arena-15135')
   await page.getByRole('button', { name: /进去看看/ }).click()
   const desk = page.locator('.arena-desk')
   for (let round = 1; round <= 3; round++) {
+    await expect(desk.getByRole('button', { name: '选手图鉴' })).toHaveCount(0)
     await desk.locator('.arena-pick.red').click()
     await desk.locator('.arena-confirm').click()
     await page.getByRole('button', { name: '跳到结果' }).click({ timeout: 35_000 })
@@ -79,14 +82,49 @@ test('brings the lucky cat to the counter on the third correct ticket without re
   }
   await expect(desk.locator('.call .mascot img')).toBeVisible()
   await expect(desk.locator('.call')).toContainText('你给谁招的财？')
-  await desk.getByRole('button', { name: '选手图鉴' }).click()
-  const album = page.getByRole('dialog', { name: '选手图鉴' })
-  await expect(album.locator('details')).toHaveCount(5)
-  await album.getByRole('button', { name: '关闭图鉴' }).click()
+  await expect(desk.getByRole('button', { name: '选手图鉴' })).toHaveCount(0)
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(key => key.includes('expedition.arena')))).toEqual(
+    [],
+  )
   const run = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign.run!)
   await expect(desk.locator('.call')).toContainText(run.arena!.result!.line)
   await desk.getByRole('button', { name: '继续赶路' }).click()
   await expect(page.getByRole('button', { name: /下一战/ })).toBeEnabled()
+})
+
+test('cycles the five exhibition headliners across visits without unlocking skipped matches', async ({ page }) => {
+  test.setTimeout(90000)
+  await duringExhibition(page)
+  await page.goto('/expedition?expeditionDev=1')
+  const desk = page.locator('.arena-desk')
+  const pass = page.locator('.show-pass')
+  const skip = desk.getByRole('button', { name: '跳过本场' })
+  const leave = desk.getByRole('button', { name: '离场清零' })
+  const titles = ['狂野，震撼亚洲', '空中接力', '过时信件', '三十年河东', '吴一把']
+  const acts: string[] = []
+  let misses = 0
+  for (let i = 0; i < 18 && acts.length < 6; i++) {
+    if (i === 3) await page.reload()
+    await pass.click({ timeout: 45000 })
+    await expect(desk.locator('.round')).toContainText('第 1 / 3 场')
+    await skip.click()
+    const second = await desk.getByRole('heading').innerText()
+    await skip.click()
+    const third = await desk.getByRole('heading').innerText()
+    const act = [second, third].find(title => titles.includes(title))
+    if (act) {
+      acts.push(act)
+      misses = 0
+    } else {
+      misses++
+      expect(misses).toBeLessThan(3)
+    }
+    await expect(desk.locator('.album-open')).toContainText('0/35')
+    await leave.click()
+  }
+  expect(acts.slice(0, 5).sort()).toEqual(titles.sort())
+  expect(acts).toHaveLength(6)
+  expect(acts[5]).not.toBe(acts[4])
 })
 
 test('calls the third punch on stage and pays for the second shot from the red corner', async ({ page }) => {

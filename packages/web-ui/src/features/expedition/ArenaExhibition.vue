@@ -5,17 +5,20 @@ import { advanceExhibition, arenaBoard, exhibitionRound, type Journey, type Run 
 import { traceError } from '@/services/diagnostics'
 import GameSettings from '@/components/battle/GameSettings.vue'
 import type { ExpeditionEnvironment } from './environment'
-import { exhibitionOpen, newLedger, recordShow } from './exhibition'
+import { exhibitionOpen, newLedger, recordShow, type ExhibitionHistory } from './exhibition'
 import ArenaDesk from './ArenaDesk.vue'
 import ArenaTicket from './ArenaTicket.vue'
 import ExpeditionBattle from './ExpeditionBattle.vue'
 
-const props = defineProps<{ environment: ExpeditionEnvironment; open: boolean }>()
+const props = defineProps<{ environment: ExpeditionEnvironment; open: boolean; history: ExhibitionHistory }>()
 const emit = defineEmits<{ back: []; run: [run: Run | undefined] }>()
 const { content } = props.environment
 const ledger = ref(newLedger())
 const round = ref(1)
-const show = shallowRef(exhibitionRound(content, nanoid()))
+function draw(previous?: Journey) {
+  return exhibitionRound(content, nanoid(), previous, props.history.rotation)
+}
+const show = shallowRef(draw())
 const receipt = ref(false)
 const failed = ref(false)
 let beforeFight: Journey | undefined
@@ -27,16 +30,18 @@ function choose(action: string) {
   if (!props.open || !exhibitionOpen(Date.now())) return
   failed.value = false
   if (action === 'again') {
-    show.value = exhibitionRound(content, nanoid(), show.value)
+    show.value = draw(show.value)
     round.value++
     return
   }
   const next = advanceExhibition(content, show.value, action)
+  if (action === 'next' || action === 'skip') props.history.offer(arenaBoard(next.run).id)
   if (next.run.phase.kind === 'battle') beforeFight = show.value
   show.value = next
 }
 function settle(result: Journey) {
   const board = arenaBoard(result.run)
+  props.history.record(result.run.arena!)
   const name = board.title ?? board.red.name + ' 对 ' + board.blue.name
   ledger.value = recordShow(ledger.value, name, board.result!.outcome, result.run.coins)
   beforeFight = undefined
@@ -60,7 +65,14 @@ function recover(reason?: unknown) {
     @reload="recover"
   />
   <section v-else-if="open || show.run.arena?.result" class="exp-interlude">
-    <ArenaDesk :run="show.run" :busy="false" :series="round" :closed="!open" @choose="choose">
+    <ArenaDesk
+      :run="show.run"
+      :busy="false"
+      :series="round"
+      :closed="!open"
+      :album="open ? history : undefined"
+      @choose="choose"
+    >
       <template #receipt>
         <span v-if="failed" role="alert">比赛中断，筹码已退回。</span>
         <button v-if="ledger.rounds" type="button" @click="receipt = true">晒战绩</button>

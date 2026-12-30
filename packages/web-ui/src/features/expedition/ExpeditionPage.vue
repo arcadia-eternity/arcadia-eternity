@@ -28,7 +28,7 @@ import { battleScene } from '@/services/environmentMedia'
 import ExpeditionBattle from './ExpeditionBattle.vue'
 import ArenaExhibition from './ArenaExhibition.vue'
 import PartnerArt from './PartnerArt.vue'
-import { arenaAlbumKey, createArenaAlbum, exhibitionOpen } from './exhibition'
+import { createExhibitionHistory, exhibitionOpen } from './exhibition'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
 import ArchiveButton from './ArchiveButton.vue'
@@ -94,10 +94,7 @@ const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
 const now = useTimestamp({ scheduler: callback => useIntervalFn(callback, 1000) })
 const showOpen = computed(() => exhibitionOpen(now.value) && !!content.value && arenaAvailable(content.value))
-provide(
-  arenaAlbumKey,
-  computed(() => (showOpen.value && saves.value ? createArenaAlbum(saves.value.owner) : undefined)),
-)
+const showHistory = computed(() => saves.value && createExhibitionHistory(saves.value.owner))
 const showRun = shallowRef<Run>()
 function enterShow() {
   if (!busy.value && showOpen.value && exhibitionOpen(Date.now())) view.value = 'exhibition'
@@ -307,8 +304,9 @@ async function confirmAbandon(serial: number) {
       </div>
     </div>
     <ArenaExhibition
-      v-else-if="view === 'exhibition'"
+      v-else-if="view === 'exhibition' && showHistory"
       :environment="environment"
+      :history="showHistory"
       :open="showOpen"
       @run="showRun = $event"
       @back="view = 'home'"

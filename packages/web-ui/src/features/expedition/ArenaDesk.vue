@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, inject, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { Check, Collection, Ticket, Trophy } from '@element-plus/icons-vue'
 import i18next from 'i18next'
 import { arenaBoard, arenaQuote, exhibitionPurse, type Run } from '@arcadia-eternity/expedition'
@@ -9,23 +9,21 @@ import ExpeditionImage from './ExpeditionImage.vue'
 import PartnerArt from './PartnerArt.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
-import { arenaAlbumKey } from './exhibition'
+import type { ExhibitionHistory } from './exhibition'
 import ArenaAlbum from './ArenaAlbum.vue'
 
-const props = defineProps<{ run: Run; busy: boolean; series?: number; closed?: boolean }>()
+const props = defineProps<{
+  run: Run
+  busy: boolean
+  series?: number
+  closed?: boolean
+  album?: Pick<ExhibitionHistory, 'cards' | 'count'>
+}>()
 const emit = defineEmits<{ choose: [key: string] }>()
 const board = computed(() => arenaBoard(props.run))
 const currency = computed(() => (board.value.exhibition ? '筹码' : '豆'))
 const result = computed(() => board.value.result)
-const album = inject(arenaAlbumKey, undefined)
 const reading = ref(false)
-watch(
-  result,
-  settled => {
-    if (settled && props.run.arena) album?.value?.record(props.run.arena)
-  },
-  { immediate: true },
-)
 const continuation = computed(() => {
   if (props.closed) return { action: 'leave', label: '公演结束 · 返回营地' }
   if (!board.value.final) return { action: 'next', label: '下一场' }
@@ -49,8 +47,8 @@ const stakes = [
   { label: '重注', holes: 4 },
 ] as const
 const outcome = { won: '押中', lost: '未中', void: '退票', watched: '观战' }
-type Pick = keyof typeof sides | 'prop'
-const pick = ref<Pick>()
+type BetPick = keyof typeof sides | 'prop'
+const pick = ref<BetPick>()
 const selected = computed(() => (result.value ? result.value.pick : pick.value))
 const holes = ref<(typeof stakes)[number]['holes']>(1)
 watch(
@@ -70,7 +68,7 @@ const offers = computed(() =>
       })),
 )
 const quote = computed(() => offers.value.find(s => s.holes === holes.value))
-function label(side: Pick) {
+function label(side: BetPick) {
   return side === 'prop' ? '「' + board.value.prop?.name + '」' : sides[side]
 }
 function speciesLabel(side: 'red' | 'blue') {

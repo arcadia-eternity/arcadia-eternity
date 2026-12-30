@@ -9,6 +9,8 @@ import {
   arenaRoster,
   exhibitionRound,
   exhibitionPurse,
+  nextExhibitionRotation,
+  type ExhibitionRotation,
   advanceExhibition,
   checkpointFor,
   continueOrdinaryEncounter,
@@ -196,7 +198,7 @@ it.each([
   },
 )
 
-it('uses the ordinary three-bout draw on the very first exhibition card and on renewals', () => {
+it('keeps the ordinary draw for a fresh exhibition and carries the purse on renewal', () => {
   const show = exhibitionRound(game, 'first-show')
   function draw(seed: string) {
     const ordinary = start(seed)
@@ -233,6 +235,52 @@ it('uses the ordinary three-bout draw on the very first exhibition card and on r
   expect(renewal.run.coins).toBe(won.run.coins)
   expect(arenaBoard(renewal.run)).toMatchObject({ round: 1, remaining: 6, free: true, net: 0, tickets: 0 })
   expect(renewal.profile.sandArenaInvited).toBeUndefined()
+})
+
+it('only replaces the exhibition guest when due or repeated, leaving both ordinary matches and the expedition seed alone', () => {
+  const fresh: ExhibitionRotation = { misses: 0, played: [] }
+  const due: ExhibitionRotation = { misses: 2, played: ['s16', 's17', 's18', 's19'] }
+  const featured = new Set(['s16', 's17', 's18', 's19', 's20'])
+  const natural = new Set<string>()
+  for (let i = 0; i < 60; i++) {
+    const seed = 'guest-' + i
+    const base = exhibitionRound(game, seed, undefined, fresh)
+    const ordinary = issueArenaCard(base.run, 100, 'regular').matches
+    expect(base.run.arena!.matches).toEqual(ordinary)
+    const forced = exhibitionRound(game, seed, undefined, due).run.arena!.matches
+    const index = ordinary.findIndex(m => program[m.id].weight)
+    const guest = ordinary[index]
+    natural.add(guest.id)
+    expect(forced).toEqual(ordinary.map(m => (m === guest ? priceMatch('s20', guest.flipped, guest.seed) : m)))
+    const partial: ExhibitionRotation = { ...due, misses: 1 }
+    const other = exhibitionRound(game, seed, undefined, partial).run.arena!.matches
+    expect(other).toEqual(featured.has(guest.id) ? forced : ordinary)
+    expect(issueArenaCard(base.run, 100, 'regular').matches).toEqual(ordinary)
+  }
+  expect([...natural].some(id => featured.has(id) && id !== 's20')).toBe(true)
+  expect([...natural].some(id => !featured.has(id))).toBe(true)
+})
+
+it('guarantees all five headliners in at most fifteen guest slots and avoids a repeat across cycles', () => {
+  let rotation: ExhibitionRotation = { misses: 0, played: [] }
+  const headliners = ['s16', 's17', 's18', 's19', 's20']
+  const acts: string[] = []
+  let gap = 0
+  for (let i = 0; i < 90; i++) {
+    const seed = 'cycle-' + i
+    const card = exhibitionRound(game, seed, undefined, rotation).run.arena!
+    for (const match of card.matches) rotation = nextExhibitionRotation(rotation, match.id)
+    const guest = card.matches.find(m => program[m.id].weight)!
+    if (!headliners.includes(guest.id)) {
+      expect(++gap).toBeLessThan(3)
+      continue
+    }
+    gap = 0
+    expect(guest.id).not.toBe(acts.at(-1))
+    acts.push(guest.id)
+    if (acts.length % 5 === 0) expect(acts.slice(-5).sort()).toEqual(headliners)
+  }
+  expect(acts.length).toBeGreaterThanOrEqual(30)
 })
 
 it('retains a depleted show balance without taking away the first free punch or spectator seats', () => {
