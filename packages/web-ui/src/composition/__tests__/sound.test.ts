@@ -423,8 +423,9 @@ it('keeps the relative level of a bundled impact when volume changes and respect
   const previous = { soundVolume: settings.soundVolume, soundMute: settings.soundMute, mute: settings.mute }
   try {
     settings.$patch({ soundVolume: 40, soundMute: false, mute: false })
-    sound.playBundledEffect('bounce.mp3', 0.5)
+    sound.playBundledEffect('trainee-shoulder.mp3', 0.5, 2)
     const clip = vi.mocked(Audio).mock.instances[0]
+    expect(clip.playbackRate).toBe(2)
     expect(clip.volume).toBeCloseTo(0.2)
     settings.soundVolume = 20
     await nextTick()

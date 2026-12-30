@@ -149,7 +149,7 @@ export function useBattleLogFormatter() {
         const { user, baseSkill, rage, target } = msg.data
         summary = getPetName(user) + ' 使用 ' + getSkillName(baseSkill)
         const targetName = target === 'self' ? '自身' : '对手'
-        content = `${getPetName(user)} 使用 ${getSkillName(baseSkill)} (消耗${rage}怒气) → ${targetName}`
+        content = `${summary} (消耗${rage}怒气) → ${targetName}`
         break
       }
       case BattleMessageType.Damage: {
@@ -162,8 +162,9 @@ export function useBattleLogFormatter() {
           currentHp: number
           maxHp: number
         }
+        const targetName = getPetName(msg.data.target)
         summary =
-          getPetName(msg.data.target) +
+          targetName +
           ' −' +
           (msg.data.hpLoss ?? msg.data.damage) +
           ' HP' +
@@ -174,7 +175,7 @@ export function useBattleLogFormatter() {
           DAMAGE_TYPE_MAP[data.damageType.charAt(0).toUpperCase() + data.damageType.slice(1)] ??
           data.damageType ??
           '未知'
-        content = `${getPetName(data.target as petId)} 受到 ${msg.data.result?.life ? msg.data.result.hpLoss : data.damage} 点 ${damageTypeLabel}伤害`
+        content = `${targetName} 受到 ${msg.data.result?.life ? msg.data.result.hpLoss : data.damage} 点 ${damageTypeLabel}伤害`
         if (data.isCrit) content += ' (暴击)'
         if (data.effectiveness > 1) content += ' 效果拔群！'
         if (data.effectiveness < 1) content += ' 效果不佳...'
@@ -237,11 +238,11 @@ export function useBattleLogFormatter() {
       }
       case BattleMessageType.MarkApply: {
         const data = msg.data as BattleMessageData[typeof BattleMessageType.MarkApply]
-        summary = getMarkTargetName(data) + ' 获得 ' + getMarkName(data.mark.baseId)
+        const target = getMarkTargetName(data)
+        const name = getMarkName(data.mark.baseId)
+        summary = target + ' 获得 ' + name
         const counters = formatMarkCounters(data.mark.counters)
-        content =
-          `${getMarkTargetName(data)} 被施加 【${getMarkName(data.mark.baseId)}】 印记` +
-          (counters ? `，${counters}` : '')
+        content = `${target} 被施加 【${name}】 印记` + (counters ? `，${counters}` : '')
         break
       }
       case BattleMessageType.BattleEnd:
@@ -309,7 +310,7 @@ export function useBattleLogFormatter() {
 
         // First check if it's a skill
         const skillInfo = battleStore.getSkillInfo(data.source)
-        const markInfo = battleStore.getMarkInfo(data.source)
+        const markInfo = skillInfo ? undefined : battleStore.getMarkInfo(data.source)
         if (skillInfo) {
           sourceName = getSkillName(skillInfo.baseId)
         } else if (markInfo) {
@@ -394,5 +395,5 @@ export function useBattleLogFormatter() {
     return formatted
   }
 
-  return { format }
+  return { format, localName }
 }

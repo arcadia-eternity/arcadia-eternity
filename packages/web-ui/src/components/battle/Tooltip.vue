@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, useTemplateRef, inject } from 'vue'
+import { ref, computed, watch, onUnmounted, nextTick, useTemplateRef, inject } from 'vue'
 import { Z_INDEX } from '@/constants/zIndex'
 import { battleTooltipPortalKey, battleTooltipsDisabledKey } from '@/symbol/battleTooltip'
 
@@ -58,15 +58,15 @@ function detailBounds(container?: HTMLElement | null) {
   const portrait = container?.querySelector('.battle-portrait')
   if (portrait && host) {
     const gap = 5 * portalScale.value
-    const top = portrait.querySelector('.battle-status--right')?.getBoundingClientRect().bottom ?? host.top
-    const bottom = portrait.querySelector('.battle-status--left')?.getBoundingClientRect().top ?? host.bottom
+    const top = portrait.querySelector('[data-battle-status="right"]')?.getBoundingClientRect().bottom ?? host.top
+    const bottom = portrait.querySelector('[data-battle-status="left"]')?.getBoundingClientRect().top ?? host.bottom
     return { host, gap, left: host.left + gap, right: host.right - gap, top: top + gap, bottom: bottom - gap }
   }
   const hud = container?.querySelector('.battle-hud')?.getBoundingClientRect()
   const dock = container?.querySelector('.battle-dock')?.getBoundingClientRect()
   const leftRoster = container?.querySelector('.battle-roster--left')?.getBoundingClientRect()
   const rightRoster = container?.querySelector('.battle-roster--right')?.getBoundingClientRect()
-  const marks = container?.querySelectorAll('.battle-status__marks') ?? []
+  const marks = container?.querySelectorAll('.battle-status__marks, .battle-status__more[open] > div') ?? []
   const gap = 8 * portalScale.value
   return {
     host,
@@ -248,14 +248,6 @@ function outsidePress(event: PointerEvent) {
   dismiss()
 }
 
-watch(showTooltip, (visible, _, onCleanup) => {
-  if (!visible) return
-  void nextTick(adjustTooltipPosition)
-  if (!battlePortal) return
-  document.addEventListener('pointerdown', outsidePress, true)
-  onCleanup(() => document.removeEventListener('pointerdown', outsidePress, true))
-})
-
 function pointerHover(event: PointerEvent, hovered: boolean) {
   if (event.pointerType === 'touch') return
   touch.value = false
@@ -292,34 +284,31 @@ watch(tooltipsDisabled, disabled => {
   if (disabled) dismiss()
 })
 
-watch(portalScale, adjustTooltipPosition, { flush: 'post' })
-let resizeObserver: ResizeObserver | null = null
-watch(tooltipRef, (current, previous) => {
-  if (previous) resizeObserver?.unobserve(previous)
-  if (current) resizeObserver?.observe(current)
-})
-
-onMounted(() => {
-  resizeObserver = new ResizeObserver(() => {
-    if (showTooltip.value) {
-      adjustTooltipPosition()
-    }
-  })
-  resizeObserver.observe(portalContainer.value ?? document.body)
-  if (tooltipRef.value) {
-    resizeObserver.observe(tooltipRef.value)
-    adjustTooltipPosition()
-  }
-  window.addEventListener('scroll', adjustTooltipPosition, true)
-})
+// Only open details need viewport measurements and global scroll events.
+watch(
+  tooltipRef,
+  (tooltip, _, onCleanup) => {
+    if (!tooltip) return
+    void adjustTooltipPosition()
+    const observer = new ResizeObserver(adjustTooltipPosition)
+    observer.observe(portalContainer.value ?? document.body)
+    observer.observe(tooltip)
+    const stopScale = watch(portalScale, adjustTooltipPosition, { flush: 'post' })
+    if (battlePortal) document.addEventListener('pointerdown', outsidePress, true)
+    window.addEventListener('scroll', adjustTooltipPosition, true)
+    onCleanup(() => {
+      stopScale()
+      observer.disconnect()
+      if (battlePortal) document.removeEventListener('pointerdown', outsidePress, true)
+      window.removeEventListener('scroll', adjustTooltipPosition, true)
+    })
+  },
+  { flush: 'post' },
+)
 
 onUnmounted(() => {
   clearTimeout(closeTimer)
   clearTimeout(holdTimer)
-  window.removeEventListener('scroll', adjustTooltipPosition, true)
-  if (resizeObserver) {
-    resizeObserver.disconnect()
-  }
 })
 </script>
 

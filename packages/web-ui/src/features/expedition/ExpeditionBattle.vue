@@ -4,9 +4,10 @@ import ExpeditionTypeChart from './ExpeditionTypeChart.vue'
 import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
 import { skillDirectorKey } from '@/composition/skillAnimationWait'
 import { useSound } from '@/composition/sound'
+import bigDog from './arena-audio/big-dog.mp3'
+import { catAct, relayAct } from './guestActs'
 import { traineeAct } from './traineeAct'
 import { thunderAct } from './thunderAct'
-import bounce from './bounce.mp3'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
@@ -111,15 +112,26 @@ const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
 // The local view follows red for playback. Both corners keep their own names in the log.
 if (arena) provide(battleLogPlayerName, ref<string>())
 if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
+if (arena?.id === 's14') provide(skillDirectorKey, catAct(arena.flipped, useSound().playBundledEffect))
 if (arena?.id === 's7') {
   const { playBundledEffect } = useSound()
-  provide(
-    skillDirectorKey,
-    traineeAct(arena.flipped, strength => playBundledEffect(bounce, strength)),
-  )
+  provide(skillDirectorKey, traineeAct(arena.flipped, playBundledEffect))
 }
 const fastPlayback = ref(false)
 const skipping = ref(false)
+if (arena?.id === 's15') {
+  const { playBundledEffect } = useSound()
+  provide(skillDirectorKey, relayAct(arena.flipped, playBundledEffect))
+  watch(
+    () => {
+      const id = (arena.flipped ? store.opponent : store.currentPlayer)?.activePet
+      return id && store.getPetById(id)?.speciesID
+    },
+    species => {
+      if (!skipping.value && species === 'pet_xiuxiu') playBundledEffect(bigDog, 0.85, fastPlayback.value ? 2 : 1)
+    },
+  )
+}
 const wager = arena?.ticket?.pick === 'prop' ? arena.propKey : undefined
 const threshold = computed(() => {
   if (wager !== 'close') return

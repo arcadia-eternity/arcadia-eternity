@@ -385,9 +385,14 @@ const navigateToHome = async () => {
               v-if="currentPlayer?.activePets"
               :player="currentPlayer"
               side="left"
+              :portrait="portrait"
               :actor="actingPet?.id"
               :allied-pet="alliedPet"
-            />
+            >
+              <template v-if="$slots['player-badge']" #portrait-badge="{ pet }">
+                <slot name="player-badge" :pet="pet" />
+              </template>
+            </DoublesStatus>
             <BattleStatus
               v-else-if="currentPlayer"
               :player="currentPlayer"
@@ -423,7 +428,7 @@ const navigateToHome = async () => {
                 />
               </div>
             </div>
-            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right">
+            <DoublesStatus v-if="opponentPlayer?.activePets" :player="opponentPlayer" side="right" :portrait="portrait">
               <template v-if="$slots['opponent-badge']" #portrait-badge="{ pet }">
                 <slot name="opponent-badge" :pet="pet" />
               </template>
@@ -530,9 +535,8 @@ const navigateToHome = async () => {
                 :style="{ visibility: petsShown ? undefined : 'hidden' }"
               >
                 <template v-if="currentPlayer?.activePets">
-                  <!-- Moving a keyed iframe reloads its document. Keep DOM order independent of front/rear. -->
                   <div
-                    v-for="fighter in [...field].sort((a, b) => a.id.localeCompare(b.id))"
+                    v-for="fighter in field"
                     :key="`${resourceAttempt}:${fighter.id}`"
                     class="double-sprite absolute inset-0"
                     :class="[
@@ -543,7 +547,7 @@ const navigateToHome = async () => {
                         acting: !fighter.defeated && actingPet?.id === fighter.id,
                       },
                     ]"
-                    :data-pet="store.getPetById(fighter.id)?.name"
+                    :data-pet="fighter.name"
                   >
                     <PetSprite
                       :ref="sprite => stage.bindFighter(fighter.id, sprite)"

@@ -126,3 +126,33 @@ it('voids the eighth turn with both entrants alive, even with the deadline attac
   for (const p of input.players) p.team[0].skills = ['skill_shouxialiuqing']
   expect(await play(input)).toMatchObject({ winner: 'draw', turns: 8 })
 })
+
+it.each([false, true])('makes the two cats follow the roll and three boosts (flipped: %s)', async flipped => {
+  const input = arenaFight(content, 's14', '3eb7b15fa09181b2f0e15', flipped)
+  const { casts, rolled, props } = await play(input, flipped)
+  const singer = Number(flipped)
+  expect(input.players[singer].team[0].species).toBe('pet_abao')
+  expect(input.players[1 - singer].team[0].species).toBe('pet_acai')
+  expect(rolled).toBe(true)
+  expect(casts[singer][0]).toBe('skill_zhitouzi')
+  expect(casts[singer][1] === 'skill_duiduichengshuang').toBe(props.includes('pair'))
+  expect(casts[1 - singer].slice(0, 4)).toEqual([
+    'skill_tianhuo',
+    'skill_tianhuo',
+    'skill_tianhuo',
+    'skill_huoliezitai',
+  ])
+})
+
+it.each([false, true])('brings in Xiuxiu after the chicken falls (flipped: %s)', async flipped => {
+  const input = arenaFight(content, 's15', '6719926afa2950704c4cf', flipped)
+  const team = input.players[Number(flipped)].team
+  expect(team.map(m => [m.name, m.species])).toEqual([
+    ['叮咚鸡', 'pet_zhikejji'],
+    ['大狗叫', 'pet_xiuxiu'],
+  ])
+  const { switched, casts } = await play(input, flipped)
+  expect(switched).toBe(true)
+  expect(casts[Number(flipped)].slice(0, 2)).toEqual(['skill_yaoling', 'skill_zhenling'])
+  expect(casts[Number(flipped)]).toContain('skill_shengbo')
+})

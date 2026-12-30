@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await page.waitForFunction(() => window.expeditionDev?.status().ready, undefined, { timeout: 45_000 })
   await page.evaluate(async () => {
     const dev = window.expeditionDev!
-    await dev.start('arena-147', ['dilan'])
+    await dev.start('arena-2652', ['dilan'])
     await dev.jump(15, ['fire', 'sand'])
     await dev.cheat({ coins: 1000 })
     dev.forceEvent('sand-arena')

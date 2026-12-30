@@ -24,6 +24,8 @@ const toy = import.meta.env.MODE === 'expedition-toy'
 const auth = toy ? undefined : useAuthStore()
 const dialog = ref<HTMLDialogElement>()
 const fileInput = ref<HTMLInputElement>()
+const pasteField = ref<HTMLTextAreaElement>()
+const pasteState = ref<'pending' | 'manual'>()
 const copyField = ref<HTMLTextAreaElement>()
 const copyState = shallowRef<'pending' | 'copied' | { text: string }>()
 const busy = ref(false)
@@ -32,16 +34,18 @@ const refresh = inject(recheckToyAccount, undefined)
 const guest = shallowRef<ReturnType<typeof readCheckpoint>>()
 const action = ref<'upload' | 'download' | 'migrate' | 'merge'>()
 const slot = shallowRef<Awaited<ReturnType<typeof inspectSync>>>()
-const fileCandidate = shallowRef<Awaited<ReturnType<typeof readCheckpoint>>>()
+const importCandidate = shallowRef<Awaited<ReturnType<typeof readCheckpoint>>>()
 let controller: AbortController | undefined
 const history = shallowRef<Awaited<ReturnType<typeof toyHistory>>>()
 const selected = shallowRef<Awaited<ReturnType<typeof toyHistory>>[number]>()
+const importActive = computed(() => !!pasteState.value || !!importCandidate.value)
 const rows = computed(() => [props.local, slot.value?.remote])
 function close() {
+  pasteState.value = undefined
   copyState.value = undefined
   history.value = undefined
   selected.value = undefined
-  fileCandidate.value = undefined
+  importCandidate.value = undefined
   controller?.abort()
   emit('manual', false)
   guest.value = undefined
@@ -143,9 +147,9 @@ async function confirm() {
   copyState.value = undefined
   busy.value = true
   try {
-    if (fileCandidate.value || selected.value) {
-      const candidate = fileCandidate.value ?? selected.value!
-      const importing = !!fileCandidate.value
+    if (importCandidate.value || selected.value) {
+      const candidate = importCandidate.value ?? selected.value!
+      const importing = !!importCandidate.value
       const { store, local, content } = props
       const localOnly = toy && store.owner.account === toyGuest
       const openToy = async () => {
@@ -164,7 +168,7 @@ async function confirm() {
       )
       signal.throwIfAborted()
       emit('restored', saved)
-      message.value = (importing ? '已导入存档文件' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
+      message.value = (importing ? '已导入存档' : '已恢复本机版本') + (localOnly ? '' : '，自动同步已暂停')
     } else if (action.value === 'migrate' && guest.value) {
       const sdk = toySDK()
       if (!sdk || (await toyAccount(sdk, signal)) !== props.store.owner.account) return rejectChangedUser()
@@ -195,7 +199,7 @@ async function confirm() {
       busy.value = false
       history.value = undefined
       selected.value = undefined
-      fileCandidate.value = undefined
+      importCandidate.value = undefined
       action.value = undefined
       slot.value = undefined
       guest.value = undefined
@@ -241,6 +245,43 @@ async function copyLocal() {
   }
 }
 
+function cancelPaste() {
+  pasteState.value = undefined
+  message.value = ''
+}
+
+function previewPaste(text: string) {
+  message.value = ''
+  try {
+    if (new Blob([text]).size > maxSaveFileBytes) throw new SaveFileError('存档超过 32 MiB，无法导入')
+    if (!text.trim()) throw new SaveFileError('请先复制存档文本')
+    importCandidate.value = parseSaveFile(props.content, text)
+    pasteState.value = undefined
+  } catch (error) {
+    message.value = error instanceof SaveFileError ? error.message : '存档文本无效'
+  }
+}
+
+async function importClipboard() {
+  const signal = controller?.signal
+  if (!signal || signal.aborted || busy.value || pasteState.value) return
+  copyState.value = undefined
+  message.value = ''
+  pasteState.value = 'pending'
+  try {
+    const text = await navigator.clipboard.readText()
+    if (!signal.aborted) {
+      pasteState.value = undefined
+      previewPaste(text)
+    }
+  } catch {
+    if (signal.aborted) return
+    pasteState.value = 'manual'
+    await nextTick()
+    pasteField.value?.focus()
+  }
+}
+
 function chooseImport() {
   if (!busy.value) fileInput.value?.click()
 }
@@ -254,11 +295,11 @@ async function importFile(event: Event) {
   copyState.value = undefined
   busy.value = true
   message.value = ''
-  fileCandidate.value = undefined
+  importCandidate.value = undefined
   try {
     if (file.size > maxSaveFileBytes) throw new SaveFileError('存档文件超过 32 MiB，无法导入')
     const text = await file.text()
-    if (!signal.aborted) fileCandidate.value = parseSaveFile(props.content, text)
+    if (!signal.aborted) importCandidate.value = parseSaveFile(props.content, text)
   } catch (error) {
     if (!signal.aborted) message.value = error instanceof SaveFileError ? error.message : '无法读取存档文件'
   } finally {
@@ -286,6 +327,13 @@ async function importFile(event: Event) {
       {{ auth.isAccount ? '我的账号' : '前往登录' }}
     </router-link>
     <p v-if="busy" role="status">同步中…</p>
+    <p v-else-if="pasteState === 'pending'" role="status">正在读取剪贴板…</p>
+    <footer v-else-if="pasteState === 'manual'" class="file-actions">
+      <textarea ref="pasteField" aria-label="存档文本" placeholder="请手动粘贴存档文本" rows="4" spellcheck="false" />
+      <span v-if="message" role="status">{{ message }}</span>
+      <button @click="cancelPaste">取消</button>
+      <button @click="previewPaste(pasteField?.value ?? '')">导入存档</button>
+    </footer>
     <template v-else-if="selected">
       <p>
         恢复到本机 v{{ selected.save.sequence }} 将替换当前进度并暂停自动同步。{{ migrationWarning(selected.losses) }}
@@ -295,14 +343,14 @@ async function importFile(event: Event) {
         <button @click="confirm">确认恢复</button>
       </footer>
     </template>
-    <template v-else-if="fileCandidate">
+    <template v-else-if="importCandidate">
       <p>
-        导入文件将替换本机进度、历史和探索存档{{
+        导入存档将替换本机进度、历史和探索存档{{
           toy && store.owner.account === toyGuest ? '' : '，并暂停自动同步'
-        }}。{{ migrationWarning(fileCandidate.losses) }}
+        }}。{{ migrationWarning(importCandidate.losses) }}
       </p>
       <footer>
-        <button @click="fileCandidate = undefined">取消</button>
+        <button @click="importCandidate = undefined">取消</button>
         <button @click="confirm">确认导入</button>
       </footer>
     </template>
@@ -367,19 +415,20 @@ async function importFile(event: Event) {
         <button :disabled="!slot.remote" @click="action = 'download'">恢复到本机</button>
       </footer>
     </template>
-    <button v-if="guest && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
+    <button v-if="guest && !importActive && !busy && !action" @click="action = 'migrate'">迁移访客进度</button>
     <button
-      v-if="toy && store.owner.account !== toyGuest && !history && !action && (!busy || !slot)"
+      v-if="toy && store.owner.account !== toyGuest && !importActive && !history && !action && (!busy || !slot)"
       class="close"
       @click="versions"
     >
       本机历史
     </button>
     <button v-if="!action && !selected && (!busy || !slot)" class="close" @click="close">关闭</button>
-    <footer v-if="!busy && !selected && !fileCandidate && !action && !history" class="file-actions">
+    <footer v-if="!busy && !importActive && !selected && !action && !history" class="file-actions">
       <button @click="exportLocal">导出本机存档</button>
       <button @click="chooseImport">导入存档文件</button>
       <button :disabled="copyState === 'pending'" @click="copyLocal">复制本机存档</button>
+      <button @click="importClipboard">从剪贴板导入</button>
       <span v-if="copyState === 'copied'" role="status">本机存档已复制到剪贴板</span>
       <template v-else-if="typeof copyState === 'object'">
         <span role="status">请长按文本，手动复制存档</span>

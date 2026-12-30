@@ -82,9 +82,8 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
       : resolveSpeciesSpriteAsset(rightActiveSpecies.value),
   )
 
-  // Key each movie by instance so taking the front never reloads either fighter.
-  const field = computed(() =>
-    (['left', 'right'] as const).flatMap(side => {
+  const field = computed(() => {
+    const fighters = (['left', 'right'] as const).flatMap(side => {
       const player = side === 'left' ? currentPlayer.value : opponentPlayer.value
       if (!player?.activePets) return []
       const active = player.activePets
@@ -106,10 +105,12 @@ export function useBattleMedia(sceneBackground?: () => string | undefined) {
             ? leftPetSpriteAsset.value
             : rightPetSpriteAsset.value
         const defeated = !active.some(entry => entry.id === id)
-        return [{ id, side, rear: index > 0, defeated, skin, presentation }]
+        return [{ id, name: pet.name, side, rear: index > 0, defeated, skin, presentation }]
       })
-    }),
-  )
+    })
+    // Moving a keyed iframe reloads its document. Keep DOM order independent of front/rear.
+    return fighters.sort((a, b) => a.id.localeCompare(b.id))
+  })
 
   // 侧栏精灵列表
   const leftPlayerPets = computed(() => currentPlayer.value?.team || [])

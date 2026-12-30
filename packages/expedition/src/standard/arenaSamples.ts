@@ -56,4 +56,23 @@ export const arenaSamples: Record<string, { total: number; draw: number; red: nu
       red: 516,
       props: { heavy: 766, quick: 384, comeback: 508, solo: 332, close: 344, fifth: 43 },
     },
+    s14: {
+      total: 1024,
+      draw: 0,
+      red: 465,
+      props: { heavy: 398, quick: 560, comeback: 559, fifth: 748, close: 255, pair: 420 },
+    },
+    s14R: {
+      total: 1024,
+      draw: 0,
+      red: 542,
+      props: { fifth: 710, comeback: 542, close: 230, quick: 588, pair: 432, heavy: 416 },
+    },
+    s15: { total: 1024, draw: 51, red: 589, props: { heavy: 250, comeback: 589, quick: 32, close: 180, fifth: 1 } },
+    s15R: {
+      total: 1024,
+      draw: 31,
+      red: 388,
+      props: { heavy: 254, quick: 37, comeback: 605, close: 193, solo: 5, fifth: 2 },
+    },
   }

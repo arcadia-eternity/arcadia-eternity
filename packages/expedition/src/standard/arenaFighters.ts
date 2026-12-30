@@ -43,6 +43,12 @@ const plans = {
   heavy: ctx => (ctx.turn === 1 ? 'tizhongbaozhang' : 'tizhongyapo'),
   trip: ctx => (ctx.turn === 2 && chance(ctx, 52) ? 'qiangxingbandao' : 'zhuangji'),
   show: ctx => show[Math.min(ctx.turn, show.length) - 1],
+  hiss: ctx => (ctx.turn <= 3 ? 'tianhuo' : 'huoliezitai'),
+  relay: ctx => {
+    if (ctx.self.active.speciesID === 'pet_zhikejji') return ctx.turn === 1 ? 'yaoling' : 'zhenling'
+    const dog = ctx.self.active
+    return dog.currentHp * 3 > dog.maxHp * 2 ? 'shengbo' : 'quanlichongzhuang'
+  },
   fire: ctx => (ctx.turn === 1 ? 'tianhuo' : 'huoliezitai'),
   egg: ctx => (ctx.turn % 2 === 1 ? 'dianji' : 'diancimaichong'),
   bell: ctx => (ctx.turn === 1 ? 'yaoling' : ctx.turn === 2 ? 'zhenling' : 'lingdang'),
@@ -67,16 +73,18 @@ export const arenaPolicies = Object.fromEntries(
   Object.entries(plans).map(([name, plan]) => [policyId(name), policy(plan)]),
 )
 
-interface Entrant {
-  style: keyof typeof plans
+interface Fighter {
   level: number
   nature?: string
   species?: string
   skills?: string[]
   rage?: number
-  reserve?: number
-  mark?: typeof disguise | typeof growth
   attack?: number
+}
+interface Entrant extends Fighter {
+  style: keyof typeof plans
+  reserve?: Fighter
+  mark?: typeof disguise | typeof growth
 }
 const fast: Entrant = { style: 'swift', level: 15, nature: 'Jolly' }
 const iron: Entrant = { style: 'iron', level: 15 }
@@ -139,15 +147,31 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
     { style: 'crane', level: 15, species: 'pet_shazhihe', skills: ['shahezhiguang'] },
   ],
   s13: [
-    { style: 'swift', level: 19, reserve: 4, attack: 255, nature: 'Brave' },
+    { style: 'swift', level: 19, reserve: { level: 4, nature: 'Brave', attack: 255 }, attack: 255, nature: 'Brave' },
     { style: 'crack', level: 19, attack: 211, nature: 'Lonely' },
+  ],
+  s14: [
+    { style: 'dice', level: 20, species: 'pet_abao', skills: dice, rage: 100 },
+    { style: 'hiss', level: 15, species: 'pet_acai', skills: ['tianhuo', 'huoliezitai'], rage: 50 },
+  ],
+  s15: [
+    {
+      style: 'relay',
+      level: 10,
+      skills: ['yaoling', 'zhenling'],
+      rage: 50,
+      reserve: { level: 13, species: 'pet_xiuxiu', skills: ['shengbo', 'quanlichongzhuang'] },
+    },
+    { ...fast, level: 19, attack: 120 },
   ],
 }
 
 const basics = ['zhuangji', 'suike', 'jianying', 'shazhidanke']
 
 // Some custom worlds reuse the standard events with a reduced battle catalog.
-const entrants = Object.values(fixtures).flat()
+const entrants = Object.values(fixtures)
+  .flat()
+  .flatMap(e => (e.reserve ? [e, e.reserve] : [e]))
 const requiredSpecies = new Set([
   ...entrants.map(entrant => entrant.species ?? 'pet_zhikejji'),
   ...arenaForms.map(([, species]) => species),
@@ -175,8 +199,8 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
   function side(slot: 0 | 1, red: boolean) {
     const entrant = pair[slot]
     const billing = slot === 0 ? program[id].a : program[id].b
-    const { species = 'pet_zhikejji', nature = 'Hardy', skills = basics } = entrant
-    function member(level: number, index: number) {
+    function member(fighter: Fighter, index: number) {
+      const { level, nature = 'Hardy', species = 'pet_zhikejji', skills = basics } = fighter
       const pet = createMember(content, identity(seed, slot, index), {
         species,
         nature,
@@ -186,11 +210,11 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
         skills: skills.map(move => 'skill_' + move),
       })
       pet.ability = content.index.getSpecies(species).ability[0]
-      if (entrant.attack) pet.evs.atk = entrant.attack
+      if (fighter.attack) pet.evs.atk = fighter.attack
       if (slot === 1 && arenaWarmup(id, seed)) pet.evs.hp = 32
       return pet
     }
-    const team = [member(entrant.level, 0)]
+    const team = [member(entrant, 0)]
     if (entrant.reserve) team.push(member(entrant.reserve, 1))
     if (entrant.mark) pets[team[0].id] = { marks: [{ baseId: entrant.mark }] }
     return { id: red ? arenaRed : arenaBlue, name: red ? '红方' : '蓝方', team }

@@ -2,9 +2,12 @@ import gsap from 'gsap'
 import { h, render } from 'vue'
 import type { SkillDirector } from '@/composition/skillAnimationWait'
 import TraineeEffects from './TraineeEffects.vue'
+import bounce from './bounce.mp3'
+import kick from './trainee-kick.mp3'
+import shoulderCue from './trainee-shoulder.mp3'
 import { arenaStance } from './arenaStance'
 
-export function traineeAct(blue: boolean, bounce: (strength: number) => void): SkillDirector {
+export function traineeAct(blue: boolean, play: (source: string, gain: number, rate?: number) => void): SkillDirector {
   return ({ side, skill, actor, target, missed }) => {
     const dribble = skill === 'skill_leiguangqiu'
     if ((side === 'right') !== blue || (!dribble && skill !== 'skill_quanlichongzhuang')) return
@@ -92,7 +95,7 @@ export function traineeAct(blue: boolean, bounce: (strength: number) => void): S
           tl.to([ball, shade], { x, duration: down, ease: 'power1.in' }, at - down)
             .to(ball, { y: -38, scaleY: 1.12, scaleX: 0.93, duration: down, ease: 'power1.in' }, at - down)
             .to(shade, { opacity: 0.52, scale: 1.1, duration: down }, at - down)
-            .call(() => bounce(strength), [], at)
+            .call(() => play(bounce, strength), [], at)
             .to(ball, { scaleY: 0.7, scaleX: 1.24, y: -27, duration: 0.04 }, at)
             .to(ball, { scaleY: 1, scaleX: 1, duration: 0.065 }, up)
             .to([ball, shade], { x: catchX, duration: flight, ease: 'none' }, up)
@@ -148,8 +151,8 @@ export function traineeAct(blue: boolean, bounce: (strength: number) => void): S
           )
         if (!missed) rush(1.72, 0.23, 82, crown - 14, chest)
       } else {
-        // Rush in, turn the wrong way, give two little shoulder feints and
-        // hold the silence long enough for the other chick to notice.
+        // Align the last word with the shoulder impact at 1.53s.
+        tl.call(() => play(shoulderCue, 0.8, tl.timeScale()), [], 0.12)
         const end = contact - home.halfWidth * 0.76
         const near = end - 164
         const shoulder = -home.height * 0.5
@@ -198,6 +201,7 @@ export function traineeAct(blue: boolean, bounce: (strength: number) => void): S
       const impact = dribble ? 1.95 : 1.53
       tl.call(hit, [], impact)
       if (!missed) {
+        if (dribble) tl.call(() => play(kick, 0.9), [], impact)
         const force = dribble ? 30 : 94
         tl.fromTo(
           part('.impact'),
