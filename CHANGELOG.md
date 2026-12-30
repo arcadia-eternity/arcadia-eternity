@@ -1,5 +1,21 @@
 # Changelog
 
+## [7.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.16.0...arcadia-eternity-v7.17.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 为斗鸡场加入哈基米与圆头耄耋对战和叮咚鸡与休咻接力赛 ([59a6ca2](https://github.com/arcadia-eternity/arcadia-eternity/commit/59a6ca2fb0779b3d131c074a0bf7cdfad2d7e96b))
+* **expedition:** 为斗鸡场练习生的篮球命中加入鼓点 ([5c9817c](https://github.com/arcadia-eternity/arcadia-eternity/commit/5c9817c8e97a4aebdf1389146e43537fca5e4ca4))
+* **expedition:** 为斗鸡场练习生的铁山靠加入音效 ([175a6ff](https://github.com/arcadia-eternity/arcadia-eternity/commit/175a6fff7f14e0e245e2bd73417dbafc2dec7a8c))
+* **expedition:** 支持从剪贴板导入存档 ([8e9d8e1](https://github.com/arcadia-eternity/arcadia-eternity/commit/8e9d8e1598dd663f04753d0d73db2f9cebcb152b))
+
+
+### ⚡ Performance Improvements
+
+* **web:** compact doubles marks and share on-demand battle details ([da5e082](https://github.com/arcadia-eternity/arcadia-eternity/commit/da5e08235859cc5758f7918f18597ffe5a07c229))
+* **web:** update battle logs incrementally and align dual element displays ([e0c6717](https://github.com/arcadia-eternity/arcadia-eternity/commit/e0c6717e716af671bb8492f3e7200d1f4718f4a5))
+
 ## [7.16.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.15.4...arcadia-eternity-v7.16.0) (2026-12-29)
 
 
