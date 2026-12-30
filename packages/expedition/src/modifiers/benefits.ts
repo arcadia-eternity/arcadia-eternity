@@ -47,7 +47,7 @@ export interface Benefits {
   firstSwitchHeal: number
   switchRefund: number
   shieldPercent: number
-  bareHp: number
+  flatHp: number
   emblemHp: number
   starChance: number
   extraRecall: number
@@ -85,7 +85,7 @@ export function emptyBenefits(): Benefits {
     firstSwitchHeal: 0,
     switchRefund: 0,
     shieldPercent: 0,
-    bareHp: 0,
+    flatHp: 0,
     emblemHp: 0,
     starChance: 0,
     extraRecall: 0,

@@ -42,6 +42,7 @@ const params = z.strictObject({
   rageDiscount: points,
   genesis: points,
   hpPercent: points,
+  flatHp: points,
   ratio,
   healPercent: points,
   firstSwitchHeal: points,
@@ -53,8 +54,8 @@ const params = z.strictObject({
 // Carry the original ratio, not the rounded opening HP. All values are captured
 // before sending a fight to the worker. No profile or Run is needed on restore.
 export function relicOpening(member: Member, benefits: Benefits): InitialMark[] {
-  const { healPercent, firstSwitchHeal, switchRefund, shieldPercent, starChance } = benefits
-  const hpPercent = member.emblem ? benefits.emblemHp : benefits.bareHp
+  const { flatHp, healPercent, firstSwitchHeal, switchRefund, shieldPercent, starChance } = benefits
+  const hpPercent = member.emblem ? benefits.emblemHp : 0
   const powers = {
     relayStages: Number(!!benefits.relayStages),
     statusRefund: Number(!!benefits.statusRefund),
@@ -68,6 +69,7 @@ export function relicOpening(member: Member, benefits: Benefits): InitialMark[] 
   if (!(
     Object.values(powers).some(Boolean) ||
     hpPercent ||
+    flatHp ||
     healPercent ||
     firstSwitchHeal ||
     switchRefund ||
@@ -81,6 +83,7 @@ export function relicOpening(member: Member, benefits: Benefits): InitialMark[] 
       params: params.parse({
         ...powers,
         hpPercent,
+        flatHp,
         ratio: member.hp,
         healPercent,
         firstSwitchHeal,
@@ -142,6 +145,7 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
       rageDiscount: slot,
       genesis: slot,
       hpPercent: slot,
+      flatHp: slot,
       ratio: { effectiveSchema: ratio, operations: [] },
       healPercent: slot,
       firstSwitchHeal: slot,
@@ -214,7 +218,7 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
                 !spent(source, used.status)
               )
             case At.OnMarkCreated:
-              return !!(values?.hpPercent || values?.starChance || values?.rageDiscount)
+              return !!(values?.hpPercent || values?.flatHp || values?.starChance || values?.rageDiscount)
             case At.OnBeforeHeal:
               return !!values?.healPercent && ctx.parent.target === pet && skillHealing(ctx.parent)
             case At.OnBeforeAddMark:
@@ -307,14 +311,20 @@ function effects(parent: TrustedEffectFactory): TrustedEffectFactory {
                     )
                 }
               }
-              const hp = read('hpPercent')
-              if (hp) {
+              const hpPercent = read('hpPercent')
+              const flatHp = read('flatHp')
+              if (hpPercent)
                 pet.attributeSystem.addModifier(
                   'maxHp',
-                  new Modifier(DurationType.binding, source.id, hp, 'percent', 0, source),
+                  new Modifier(DurationType.binding, source.id, hpPercent, 'percent', 0, source),
                 )
-                pet.currentHp = Math.max(1, Math.round(pet.stat.maxHp * read('ratio')))
-              }
+              // Apply the fixed bonus after the emblem multiplier.
+              if (flatHp)
+                pet.attributeSystem.addModifier(
+                  'maxHp',
+                  new Modifier(DurationType.binding, source.id + '-flat-hp', flatHp, 'delta', -1, source),
+                )
+              if (hpPercent || flatHp) pet.currentHp = Math.max(1, Math.round(pet.stat.maxHp * read('ratio')))
               const chance = read('starChance')
               if (chance) installStarModifiers(ctx, pet, source, chance)
               return

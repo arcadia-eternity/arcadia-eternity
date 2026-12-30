@@ -83,7 +83,26 @@ async function turn(host: LocalBattleSystem, action: 'switch-pet' | 'use-skill' 
   await host.waitForPendingDecision()
 }
 
-it('scales only eligible team members, preserving original HP ratios and one binding through native restore', async () => {
+it.each([
+  ['bare-ring', 1, 8],
+  ['bare-ring', 2, 16],
+  ['emblem-hammer', 1, 0],
+] as const)('applies %s at %i stack(s) to the right team members', async (id, stacks, flatHp) => {
+  const { host, battle } = prepare({ [id]: stacks }, 'skill_qili')()
+  try {
+    await host.ready()
+    await host.waitForPendingDecision()
+    const base = battle.playerB.activePet.stat.maxHp
+    expect(battle.playerA.team.map(m => m.stat.maxHp)).toEqual([
+      base + flatHp,
+      id === 'emblem-hammer' ? Math.floor((base * 115) / 100) : base + flatHp,
+    ])
+  } finally {
+    await host.cleanup()
+  }
+})
+
+it('adds the ring after emblem scaling and preserves HP ratios through restore and switching', async () => {
   const start = prepare({ 'bare-ring': 1, 'emblem-hammer': 2, stardust: 4 }, 'skill_qili')
   const { host, battle } = start()
   const restored = start().host
@@ -95,7 +114,7 @@ it('scales only eligible team members, preserving original HP ratios and one bin
     const starChance = (pet: typeof battle.playerA.activePet) =>
       pet.marks.find(m => m.baseId === relicMark)?.instanceParams?.starChance
     expect(battle.playerA.team.map(starChance)).toEqual([20, 20])
-    const maxima = [Math.floor((base * 115) / 100), Math.floor((base * 130) / 100)]
+    const maxima = [base + 8, Math.floor((base * 130) / 100) + 8]
     async function check(h: LocalBattleSystem) {
       const team = (await h.getState(undefined, true)).players[0].team!
       expect(team.map(m => m.maxHp)).toEqual(maxima)

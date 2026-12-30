@@ -34,11 +34,11 @@ const growth: NamedRelic[] = [
   },
   {
     id: 'bare-ring',
-    label: '素环 · 未装备纹章的队员体力上限 +15%',
+    label: '素环 · 全队体力上限 +8 点',
     rarity: 'common',
     limit: 2,
     contribute: (b, n) => {
-      b.bareHp += n * 15
+      b.flatHp += n * 8
     },
   },
   {
