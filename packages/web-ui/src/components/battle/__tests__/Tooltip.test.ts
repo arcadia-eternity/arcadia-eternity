@@ -18,6 +18,30 @@ afterEach(() => {
 })
 
 describe('battle detail portal', () => {
+  it('observes resizing and scrolling only while a detail is open', async () => {
+    const observe = vi.spyOn(ResizeObserver.prototype, 'observe')
+    const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect')
+    const target: EventTarget = window
+    const listen = vi.spyOn(target, 'addEventListener')
+    const remove = vi.spyOn(target, 'removeEventListener')
+    const wrapper = mount(Tooltip, { props: { portal: true } })
+    try {
+      expect(observe).not.toHaveBeenCalled()
+      expect(listen.mock.calls.some(([event]) => event === 'scroll')).toBe(false)
+      await wrapper.setProps({ show: true })
+      expect(observe).toHaveBeenCalledWith(document.body.querySelector('[role="tooltip"]'))
+      const scroll = listen.mock.calls.find(([event]) => event === 'scroll')
+      expect(scroll).toBeDefined()
+      await wrapper.setProps({ show: false })
+      expect(disconnect).toHaveBeenCalledOnce()
+      expect(remove.mock.calls).toContainEqual(scroll)
+      await wrapper.setProps({ show: true })
+    } finally {
+      wrapper.unmount()
+    }
+    expect(disconnect).toHaveBeenCalledTimes(2)
+  })
+
   it('makes a fading detail inert as soon as an overlay closes it', async () => {
     const disabled = ref(false)
     const wrapper = mount(Tooltip, {

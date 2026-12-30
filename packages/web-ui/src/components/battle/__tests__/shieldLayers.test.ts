@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import type { MarkMessage } from '@arcadia-eternity/const'
 import { PresentationBindingSchema } from '@arcadia-eternity/schema'
-import { shieldLayers } from '../shieldLayers'
+import { shieldAmount, shieldLayers } from '../shieldLayers'
 
 it('only accepts six-digit mark presentation colors', () => {
   const binding = { id: 'shield', target: { kind: 'marks', id: 'guard' }, shieldColor: '#F5B942' }
@@ -27,6 +27,8 @@ it('merges adjacent equal colors only and excludes inactive, depleted and non-sh
   const colors: Record<string, string> = { a: '#FFcc00', a2: '#ffcc00', b: '#cc0000' }
   const read = () => shieldLayers(marks, id => colors[id])
   expect(read()).toEqual([{ amount: 9, color: '#ffcc00' }, { amount: 8 }, { amount: 3, color: '#ffcc00' }])
+  expect(shieldAmount(marks)).toBe(20)
   marks[5].stack = 0
+  expect(shieldAmount(marks)).toBe(12)
   expect(read()).toEqual([{ amount: 12, color: '#ffcc00' }])
 })
