@@ -66,7 +66,6 @@ const plans = {
   },
   fire: ctx => (ctx.turn === 1 ? 'tianhuo' : 'huoliezitai'),
   egg: ctx => (ctx.turn % 2 === 1 ? 'dianji' : 'diancimaichong'),
-  bell: ctx => (ctx.turn === 1 ? 'yaoling' : ctx.turn === 2 ? 'zhenling' : 'lingdang'),
   breakfast: ctx => (ctx.turn === 1 ? 'meiweizongzi' : 'danhuangxianrouxian'),
   hammer: () => 'feishi',
   crane: () => 'shahezhiguang',
@@ -150,10 +149,6 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
     { style: 'egg', level: 10, species: 'pet_yuandan', skills: ['dianji', 'diancimaichong'] },
     { ...fast, level: 16 },
   ],
-  s10: [
-    { style: 'bell', level: 10, species: 'pet_abao', skills: ['yaoling', 'zhenling', 'lingdang'] },
-    { ...fast, level: 17 },
-  ],
   s11: [
     { style: 'egg', level: 38, species: 'pet_yuandan', skills: ['dianji', 'diancimaichong'] },
     {
@@ -209,6 +204,43 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
 }
 
 const basics = ['zhuangji', 'suike', 'jianying', 'shazhidanke']
+
+// A ticket names the entrant, including any relay partners. Repeat appearances
+// share a card, but two entrants of the same species can have different acts.
+export function arenaRoster(seen: ReadonlySet<string>) {
+  type Card = {
+    name: string
+    clue: string
+    details?: {
+      team: { name: string; species: string; skills: string[] }[]
+      form?: string
+      opponents: string[]
+    }
+  }
+  const cards = new Map<string, Card>()
+  for (const [id, match] of Object.entries(program)) {
+    for (const side of [0, 1] as const) {
+      const [billing, rival] = side === 0 ? [match.a, match.b] : [match.b, match.a]
+      const { name, clue } = billing
+      const card: Card = cards.get(name) ?? { name, clue }
+      cards.set(name, card)
+      if (!seen.has(id)) continue
+      const entrant = fixtures[id][side]
+      const team = entrant.reserve ? [entrant, entrant.reserve] : [entrant]
+      card.details ??= {
+        team: team.map((fighter, i) => ({
+          name: billing.members?.[i] ?? name,
+          species: fighter.species ?? 'pet_zhikejji',
+          skills: (fighter.skills ?? basics).map(skill => 'skill_' + skill),
+        })),
+        form: seen.has(id + '/form') ? arenaForms.find(([mark]) => mark === entrant.mark)?.[1] : undefined,
+        opponents: [],
+      }
+      card.details.opponents.push(rival.name)
+    }
+  }
+  return Array.from(cards.values())
+}
 
 // Some custom worlds reuse the standard events with a reduced battle catalog.
 const entrants = Object.values(fixtures)

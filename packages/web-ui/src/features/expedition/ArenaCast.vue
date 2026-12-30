@@ -12,7 +12,6 @@ const lines: Record<string, Record<string, string>> = {
     skill_shengbo: 'Music！',
     skill_quanlichongzhuang: '看肩！',
   },
-  s10: { skill_yaoling: '叮铃！' },
   s16: { skill_zhunbeidongzuo: '活动一下肘关节。', skill_xiagouquan: '看肘！' },
   s17: {
     skill_zuli: '前方有山！',

@@ -38,8 +38,6 @@ export const arenaSamples: Record<string, { total: number; draw: number; red: nu
     s8R: { total: 1024, draw: 0, red: 486, props: { quick: 334, fifth: 874, close: 433, comeback: 538, heavy: 47 } },
     s9: { total: 1024, draw: 0, red: 556, props: { heavy: 366, quick: 1022, comeback: 556, close: 341, fifth: 2 } },
     s9R: { total: 1024, draw: 0, red: 435, props: { quick: 1024, heavy: 416, comeback: 589, close: 368, fifth: 2 } },
-    s10: { total: 1024, draw: 0, red: 652, props: { quick: 1002, fifth: 319, heavy: 371, close: 445, comeback: 652 } },
-    s10R: { total: 1024, draw: 0, red: 349, props: { close: 452, quick: 1015, comeback: 675, heavy: 442, fifth: 277 } },
     s11: { total: 1024, draw: 0, red: 405, props: { heavy: 1024, quick: 1024, comeback: 617, close: 21, fifth: 1 } },
     s11R: { total: 1024, draw: 0, red: 652, props: { heavy: 1020, quick: 1024, comeback: 648, close: 29 } },
     s12: { total: 1024, draw: 0, red: 438, props: { heavy: 269, close: 217, quick: 1024, comeback: 586, fifth: 11 } },

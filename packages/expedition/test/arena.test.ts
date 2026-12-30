@@ -6,6 +6,7 @@ import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/e
 import {
   arenaBoard,
   arenaQuote,
+  arenaRoster,
   exhibitionRound,
   exhibitionPurse,
   advanceExhibition,
@@ -185,7 +186,7 @@ it.each([
     expect(first.profile.sandArenaInvited).toBe(true)
     expect(arenaBoard(first.run).id).toMatch(/^n/)
     const second = choose(first, 'skip')
-    expect(arenaBoard(second.run).id).toMatch(/^s([1-9]|1[0-5])$/)
+    expect(arenaBoard(second.run).id).toMatch(/^s([1-9]|1[1-5])$/)
     const last = choose(second, 'skip')
     expect(arenaBoard(last.run)).toMatchObject({ id: 's17', flipped, final: true, round: 3 })
     auditCampaign(game, last)
@@ -240,6 +241,63 @@ it('retains a depleted show balance without taking away the first free punch or 
   expect(arenaQuote(show.run, 'red', 1)).toMatchObject({ paid: 0, enabled: true })
   expect(() => advanceExhibition(game, show, 'bet/blue/2')).toThrow()
   expect(advanceExhibition(game, show, 'watch').run.phase.kind).toBe('battle')
+})
+
+it('reveals both entrants by billing, with only the opponents and transformations actually seen', () => {
+  const seen = new Set(['n1', 'n2', 's20', 's15', 's5'])
+  const cards = arenaRoster(seen)
+  const card = (name: string) => cards.find(c => c.name === name)!
+  expect(cards.filter(c => c.name === '快刀')).toHaveLength(1)
+  expect(card('铁饭碗').details?.opponents).toEqual(['快刀', '沙里滚'])
+  expect(card('普通沙地鸡')).toEqual({ name: '普通沙地鸡', clue: expect.any(String) })
+  expect(card('哈基米').details).toBeUndefined()
+  expect(card('墙里老吴').details?.opponents).toEqual(['墙外老吴'])
+  expect(card('墙外老吴').details?.opponents).toEqual(['墙里老吴'])
+  expect(card('叮咚鸡').details?.team[1]).toMatchObject({ name: '大狗叫', species: 'pet_xiuxiu' })
+  expect(card('来吃饭的').details?.form).toBeUndefined()
+  seen.add('s5/form')
+  expect(arenaRoster(seen).find(c => c.name === '来吃饭的')?.details?.form).toBe('pet_huanli')
+})
+
+it('counts only settled bets towards the counter guest, including across exhibition cards', () => {
+  const bet = (c: Journey, winner: 'red' | 'blue' | 'draw') =>
+    settleArena(advanceExhibition(game, c, 'bet/red/1'), { winner, turns: 5, props: [], rolled: false, hp: 4 })
+  const next = (c: Journey) => advanceExhibition(game, c, 'next')
+  const first = bet(exhibitionRound(game, 'cat-desk'), 'red')
+  const refund = bet(next(first), 'draw')
+  const second = bet(next(refund), 'red')
+  expect(second.run.arena?.streak).toBe(2)
+  expect(arenaBoard(second.run).mascot).toBeUndefined()
+  const renewal = exhibitionRound(game, 'cat-desk-next', second)
+  const watched = settleArena(advanceExhibition(game, renewal, 'watch'), {
+    winner: 'red',
+    turns: 4,
+    props: [],
+    rolled: false,
+    hp: 5,
+  })
+  expect(arenaBoard(watched.run).mascot).toBeUndefined()
+  const third = bet(next(watched), 'red')
+  expect(arenaBoard(third.run).mascot).toBeDefined()
+  expect(arenaBoard(next(third).run).mascot).toBeUndefined()
+  expect(arenaBoard(bet(next(third), 'red').run).mascot).toBeUndefined()
+  const miss = bet(renewal, 'blue')
+  expect(miss.run.arena?.streak).toBe(0)
+  expect(arenaBoard(bet(next(miss), 'red').run).mascot).toBeUndefined()
+
+  const run = structuredClone(third.run)
+  const match = run.arena!.matches[run.arena!.index]
+  const guests = new Set<string>()
+  for (let i = 0; i < 48; i++) {
+    match.seed = 'counter-' + i
+    match.id = 'n1'
+    const guest = arenaBoard(run).mascot!
+    guests.add(guest.species)
+    expect(arenaBoard(run).mascot).toEqual(guest)
+    match.id = 's14'
+    expect(arenaBoard(run).mascot!.species).not.toBe('pet_abao')
+  }
+  expect(guests).toEqual(new Set(['pet_abao', 'pet_jinli', 'pet_chilunying', 'pet_xiaojie']))
 })
 
 it('offers a complete opt-out on an unreserved Sand wild stop and keeps the original encounter', () => {
@@ -451,8 +509,8 @@ it.each([
 
 it.each([
   ['arena-395', 'first'],
-  ['arena-502', 'second'],
-  ['arena-390', undefined],
+  ['arena-680', 'second'],
+  ['arena-63', undefined],
 ] as const)('keeps the honey encore on the same card after reload for %s', (seed, encore) => {
   const desk = choose(choose(start(seed), 'enter'), 'skip')
   expect(arenaBoard(desk.run)).toMatchObject({ id: 's14', encore })
@@ -460,7 +518,7 @@ it.each([
 })
 
 it.each([
-  ['arena-15', 's14'],
+  ['arena-63', 's14'],
   ['arena-40', 's15'],
 ])('settles the new guests after a reload for %s', async (seed, id) => {
   const desk = choose(choose(start(seed), 'enter'), 'skip')
@@ -473,11 +531,11 @@ it.each([
   ['arena-50', 's16', 'threePointer', false, '手没什么感觉'],
   ['arena-76', 's16', 'threePointer', false, '冰袋'],
   ['arena-28', 's17', 'firstRock', true, '直达'],
-  ['arena-49', 's17', 'firstRock', false, '直达'],
+  ['arena-485', 's17', 'firstRock', false, '直达'],
   ['arena-21', 's18', 'thirdLetter', true, '也来吃'],
   ['arena-64', 's18', 'thirdLetter', true, '也来吃'],
   ['arena-84', 's19', 'quick', false, '坐啊'],
-  ['arena-149', 's19', 'quick', true, '这把几级'],
+  ['arena-385', 's19', 'quick', true, '这把几级'],
 ] as const)(
   'settles %s from the real casts, including the ending after a reload',
   async (seed, id, prop, hit, line) => {

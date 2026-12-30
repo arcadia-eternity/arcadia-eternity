@@ -28,7 +28,7 @@ import { battleScene } from '@/services/environmentMedia'
 import ExpeditionBattle from './ExpeditionBattle.vue'
 import ArenaExhibition from './ArenaExhibition.vue'
 import PartnerArt from './PartnerArt.vue'
-import { exhibitionOpen } from './exhibition'
+import { arenaAlbumKey, createArenaAlbum, exhibitionOpen } from './exhibition'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
 import ArchiveButton from './ArchiveButton.vue'
@@ -94,6 +94,10 @@ const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
 const now = useTimestamp({ scheduler: callback => useIntervalFn(callback, 1000) })
 const showOpen = computed(() => exhibitionOpen(now.value) && !!content.value && arenaAvailable(content.value))
+provide(
+  arenaAlbumKey,
+  computed(() => (showOpen.value && saves.value ? createArenaAlbum(saves.value.owner) : undefined)),
+)
 const showRun = shallowRef<Run>()
 function enterShow() {
   if (!busy.value && showOpen.value && exhibitionOpen(Date.now())) view.value = 'exhibition'

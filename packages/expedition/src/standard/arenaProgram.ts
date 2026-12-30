@@ -17,6 +17,13 @@ function guest(name: string, clue: string, species: string): Billing {
 const swift = chick('快刀', '锣还没响，已经撞了一次门。')
 const iron = chick('铁饭碗', '把厚的那面蛋壳转到了前头。')
 
+export const counterGuests = [
+  { species: 'pet_chilunying', line: '齿轮鹰从周扒皮肩上飞到了你肩上。「说好给我带来好运的，怎么还换边呢？」' },
+  { species: 'pet_jinli', line: '周扒皮抱着鱼缸转了三圈。「你们说的转发锦鲤，到底是往哪边转？」' },
+  { species: 'pet_abao', line: '周扒皮看了看柜台上的铃儿响，又看了看你的票根。「你给谁招的财？」' },
+  { species: 'pet_xiaojie', line: '「你看，连小结都替我心疼。」小结苦着脸数完了钱。它今天特别开心。' },
+]
+
 type Listing = {
   title?: string
   a: Billing
@@ -145,14 +152,6 @@ export const program: Record<string, Listing> = {
     markets: ['heavy', 'quick'],
     line: '入口斜坡上滚下来一个圆滚滚的东西。',
     end: '「等会儿，谁给它签的字？」',
-  },
-  s10: {
-    weight: 6,
-    a: guest('铃儿响', '锣没敲，铃先响了。', 'pet_abao'),
-    b: swift,
-    markets: ['heavy', 'quick'],
-    line: '裁判举着锤子。「我还没动呢。」',
-    end: '「你俩刚才坐反了？」裁判席上的稚壳鸡认真地点了一下头。',
   },
   s11: {
     weight: 4,

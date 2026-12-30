@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { Check, Ticket, Trophy } from '@element-plus/icons-vue'
+import { computed, inject, ref, watch } from 'vue'
+import { Check, Collection, Ticket, Trophy } from '@element-plus/icons-vue'
 import i18next from 'i18next'
 import { arenaBoard, arenaQuote, exhibitionPurse, type Run } from '@arcadia-eternity/expedition'
 import { useSound } from '@/composition/sound'
@@ -9,12 +9,23 @@ import ExpeditionImage from './ExpeditionImage.vue'
 import PartnerArt from './PartnerArt.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
+import { arenaAlbumKey } from './exhibition'
+import ArenaAlbum from './ArenaAlbum.vue'
 
 const props = defineProps<{ run: Run; busy: boolean; series?: number; closed?: boolean }>()
 const emit = defineEmits<{ choose: [key: string] }>()
 const board = computed(() => arenaBoard(props.run))
 const currency = computed(() => (board.value.exhibition ? '筹码' : '豆'))
 const result = computed(() => board.value.result)
+const album = inject(arenaAlbumKey, undefined)
+const reading = ref(false)
+watch(
+  result,
+  settled => {
+    if (settled && props.run.arena) album?.value?.record(props.run.arena)
+  },
+  { immediate: true },
+)
 const continuation = computed(() => {
   if (props.closed) return { action: 'leave', label: '公演结束 · 返回营地' }
   if (!board.value.final) return { action: 'next', label: '下一场' }
@@ -89,10 +100,25 @@ function signed(amount: number) {
             ><ItemIcon v-if="!board.exhibition" :icon="rewardIcon('coins')" />{{ run.coins }}
             {{ board.exhibition ? '筹码' : '赛尔豆' }}</strong
           >
+          <button
+            v-if="album"
+            class="album-open"
+            type="button"
+            aria-label="选手图鉴"
+            aria-haspopup="dialog"
+            @click="reading = true"
+          >
+            <Collection aria-hidden="true" /><span>选手图鉴</span>
+            <b>{{ album.count.value }}/{{ album.cards.value.length }}</b>
+          </button>
         </header>
         <div v-if="board.line" class="call">
           <ExpeditionImage class="host" asset="npc-54_0" alt="周扒皮" />
-          <p>{{ board.line }}</p>
+          <p>
+            {{ board.line }}
+            <span v-if="board.mascot">{{ board.mascot.line }}</span>
+          </p>
+          <PartnerArt v-if="board.mascot" class="mascot" :species="board.mascot.species" />
         </div>
 
         <div class="draw">
@@ -258,6 +284,7 @@ function signed(amount: number) {
         </footer>
       </div>
     </div>
+    <ArenaAlbum v-if="reading && album" :cards="album.cards.value" @close="reading = false" />
   </section>
 </template>
 
@@ -336,6 +363,30 @@ h2 {
   gap: 0.35em;
   color: #ffdd80;
 }
+.arena-desk button.album-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.38em 0.7em;
+  background: linear-gradient(#78412c, #48212a);
+  color: #ffeab6;
+  border-color: #f7c279;
+  font-size: 0.9em;
+}
+.album-open b {
+  font-size: 0.9em;
+  color: #ffcd72;
+}
+@container (width < 790px) {
+  .album-open b {
+    display: none;
+  }
+}
+@container (width < 570px) {
+  header:has(.album-open) h2 {
+    width: 100%;
+  }
+}
 .call {
   width: fit-content;
   max-width: 100%;
@@ -351,8 +402,19 @@ h2 {
   align-self: flex-end;
 }
 .call p {
+  display: block;
   padding: 0.55em 0;
   white-space: pre-line;
+}
+.call p span {
+  display: block;
+  color: #ffdc87;
+}
+.mascot {
+  flex: none;
+  width: 4em;
+  height: 4em;
+  align-self: flex-end;
 }
 .draw,
 .pair,
@@ -437,7 +499,7 @@ svg {
   border-radius: 8px;
   background: radial-gradient(ellipse at 50% 72%, var(--trim), var(--glow) 54%, transparent);
 }
-.partner-art {
+.fighter .partner-art {
   position: absolute;
   inset: 8% 18%;
 }
@@ -728,6 +790,25 @@ footer {
   header {
     grid-column: 2;
     grid-row: 1;
+  }
+  header:has(.album-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25em;
+    text-align: center;
+  }
+  .album-open {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .album-open b {
+    display: none;
+  }
+  header:has(.album-open) .balance {
+    margin: auto;
+  }
+  header:has(.album-open) .round {
+    padding-inline: 0.25em;
   }
   h2 {
     display: none;

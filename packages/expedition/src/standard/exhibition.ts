@@ -19,6 +19,7 @@ export function exhibitionRound(content: ExpeditionContent, seed: string, previo
   show.run.coins = previous?.run.coins ?? exhibitionPurse
   show.run.visit = { id: arenaId, wins: 0, choice: 'enter' }
   show.run.arena = issueArenaCard(show.run, 100, 'exhibition')
+  if (previous?.run.arena) show.run.arena.streak = previous.run.arena.streak
   return show
 }
 

@@ -19,7 +19,7 @@ const pick = z.enum(['red', 'blue', 'prop'])
 const holes = z.union([z.literal(1), z.literal(2), z.literal(4)])
 const price = z.int().min(100).max(300)
 const match = z.object({
-  id: z.string().regex(/^(n[1-4]|s([1-9]|1\d|20))$/),
+  id: z.string().regex(/^(n[1-4]|s([1-9]|1[1-9]|20))$/),
   seed: z.nanoid(),
   flipped: z.boolean(),
   red: price,
@@ -35,6 +35,7 @@ export const arenaSchema = z.object({
   unit: count.positive(),
   remaining: count.max(6),
   watched: count.max(3).default(0),
+  streak: count,
   lastWinner: z.enum(['red', 'blue']).optional(),
   net: z.int(),
   tickets: count.max(2),

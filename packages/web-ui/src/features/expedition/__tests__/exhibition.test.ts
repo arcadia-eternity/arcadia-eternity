@@ -1,11 +1,47 @@
 // @vitest-environment node
-import { expect, it } from 'vitest'
-import { exhibitionReceipt, exhibitionOpen, newLedger, recordShow } from '../exhibition'
+import { expect, it, vi } from 'vitest'
+import type { Run } from '@arcadia-eternity/expedition'
+import { createArenaAlbum, exhibitionReceipt, exhibitionOpen, newLedger, recordShow } from '../exhibition'
 
 it('opens for exactly fourteen Beijing days, independently of browser time zone', () => {
   const first = Date.parse('2026-12-30T16:00:00Z')
   const end = first + 14 * 86400000
   expect([first - 1, first, end - 1, end].map(exhibitionOpen)).toEqual([false, true, true, false])
+})
+
+it('keeps completed matches for the active account between visits and stops at closing time', () => {
+  const storage = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) })
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-01T00:00:00Z'))
+  try {
+    const owner = { platform: 'toy', account: 'visitor' } as const
+    const arena = { index: 0, matches: [{ id: 'n1' }] } as NonNullable<Run['arena']>
+    const album = createArenaAlbum(owner)
+    album.record(arena)
+    expect(album.count.value).toBe(0)
+    arena.result = {
+      outcome: 'watched',
+      winner: 'red',
+      turns: 4,
+      paid: 0,
+      returned: 0,
+      tickets: 0,
+      propHit: false,
+      line: 'ok',
+    }
+    album.record(arena)
+    album.record(arena)
+    expect(createArenaAlbum(owner).count.value).toBe(2)
+    expect(createArenaAlbum({ ...owner, account: 'other' }).count.value).toBe(0)
+    expect(createArenaAlbum({ ...owner, platform: 'lamp' }).count.value).toBe(0)
+    arena.matches[0].id = 's20'
+    clock.mockReturnValue(Date.parse('2027-01-13T16:00:00Z'))
+    album.record(arena)
+    expect(album.count.value).toBe(2)
+  } finally {
+    vi.unstubAllGlobals()
+    clock.mockRestore()
+  }
 })
 
 it('prints the settled balance and counts refunded tickets separately from spectators', () => {

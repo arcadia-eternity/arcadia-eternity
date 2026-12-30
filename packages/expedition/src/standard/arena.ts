@@ -6,7 +6,7 @@ import { encounter, enterBattle, type Journey, type Run } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { weightedChoice } from '../world/eventPacing'
 import { arenaAvailable, arenaFight, arenaWarmup } from './arenaFighters'
-import { labels, program, welcome } from './arenaProgram'
+import { counterGuests, labels, program, welcome } from './arenaProgram'
 import type { createArenaRecord } from './arenaRecord'
 import { arenaSamples } from './arenaSamples'
 
@@ -83,6 +83,7 @@ export function issueArenaCard(run: Run, unit: number, mode: 'premiere' | 'regul
     unit,
     remaining: 6,
     watched: 0,
+    streak: 0,
     net: 0,
     tickets: 0,
   }
@@ -175,6 +176,12 @@ export function arenaBoard(run: Run) {
     return { name: entrant.name, clue, species: !result && entrant.hidden ? undefined : species }
   }
   const next = arena.matches[index + 1]
+  let mascot
+  if (result?.outcome === 'won' && arena.streak === 3) {
+    // A contestant cannot be behind the counter at the same time.
+    const guests = counterGuests.filter(g => g.species !== item.a.species && g.species !== item.b.species)
+    mascot = guests[new GameRng('counter/' + match.seed).nextInt(0, guests.length - 1)]
+  }
   let preview: string | undefined
   if (next && (result || index === 1)) {
     const { a, b } = program[next.id]
@@ -198,6 +205,7 @@ export function arenaBoard(run: Run) {
     tickets,
     unit,
     exhibition: arena.version === exhibitionVersion,
+    mascot,
     free: remaining === 6,
     round: index + 1,
     final: !next,
@@ -342,6 +350,7 @@ export function settleArena(c: Journey, finished: Finished): Journey {
     remaining: arena.remaining + (refund && ticket ? ticket.holes : 0),
     net: arena.net + returned - paid,
     watched: arena.watched + Number(!ticket),
+    streak: hit ? arena.streak + 1 : result.outcome === 'lost' ? 0 : arena.streak,
     tickets: arena.tickets + tickets,
   }
   const profile = c.profile

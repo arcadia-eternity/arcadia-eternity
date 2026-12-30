@@ -1,4 +1,5 @@
-import { exhibitionPurse, type arenaBoard } from '@arcadia-eternity/expedition'
+import { computed, shallowRef, type ComputedRef, type InjectionKey } from 'vue'
+import { arenaRoster, exhibitionPurse, type arenaBoard, type Owner, type Run } from '@arcadia-eternity/expedition'
 
 const opens = Date.parse('2026-12-31T00:00:00+08:00')
 const closes = Date.parse('2027-01-14T00:00:00+08:00')
@@ -6,6 +7,38 @@ const closes = Date.parse('2027-01-14T00:00:00+08:00')
 export function exhibitionOpen(now: number) {
   return now >= opens && now < closes
 }
+
+// Keep the limited collection separate from both the visit's purse and the expedition save.
+export function createArenaAlbum(owner: Owner) {
+  const key = JSON.stringify(['expedition.arena', opens, owner.platform, owner.account])
+  function read() {
+    try {
+      const ids: unknown = JSON.parse(localStorage.getItem(key) ?? '[]')
+      if (Array.isArray(ids)) return ids.filter((id): id is string => typeof id === 'string')
+    } catch {
+      // Embedded browsers can deny storage. The current session still works.
+    }
+    return []
+  }
+  const seen = shallowRef(new Set(read()))
+  const cards = computed(() => arenaRoster(seen.value))
+  const count = computed(() => cards.value.filter(card => card.details).length)
+  function record(arena: NonNullable<Run['arena']>) {
+    if (!arena.result || !exhibitionOpen(Date.now())) return
+    const { id } = arena.matches[arena.index]
+    const next = new Set([...read(), ...seen.value, id])
+    if (arena.result.form) next.add(id + '/form')
+    if (next.size === seen.value.size) return
+    seen.value = next
+    try {
+      localStorage.setItem(key, JSON.stringify([...next]))
+    } catch {
+      // The local album is optional, settlement must not depend on it.
+    }
+  }
+  return { cards, count, record }
+}
+export const arenaAlbumKey: InjectionKey<ComputedRef<ReturnType<typeof createArenaAlbum> | undefined>> = Symbol()
 
 export function newLedger() {
   return { chips: exhibitionPurse, rounds: 0, won: 0, lost: 0, void: 0, watched: 0, last: '' }
