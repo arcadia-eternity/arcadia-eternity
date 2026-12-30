@@ -1,5 +1,17 @@
 # Changelog
 
+## [7.19.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.18.0...arcadia-eternity-v7.19.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 素环每层为全队固定增加 8 点体力上限 ([73ff5ee](https://github.com/arcadia-eternity/arcadia-eternity/commit/73ff5eeddc53c131175f52249b1aabd13260b815))
+
+
+### 🐛 Bug Fixes
+
+* **expedition:** 避免斗鸡场下场预告挤占底部操作按钮 ([d154e00](https://github.com/arcadia-eternity/arcadia-eternity/commit/d154e00963188448b113b9f4f198e6bcec00a0d2))
+
 ## [7.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.17.0...arcadia-eternity-v7.18.0) (2026-12-30)
 
 
