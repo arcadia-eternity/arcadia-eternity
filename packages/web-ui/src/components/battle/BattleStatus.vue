@@ -146,7 +146,7 @@ const typeEffectivenessConfig = computed(() => {
         <span>LV:</span>
         <ModifiedValue :value="activePet.level" :attribute-info="levelModifierInfo" size="sm" inline />
       </div>
-      <span class="battle-status__element flex">
+      <span class="battle-status__element flex" :class="{ dual: (activePet.elements?.length ?? 0) > 1 }">
         <ElementIcon v-for="kind in activePet.elements ?? [activePet.element]" :key="kind" :element="kind" :size="17" />
       </span>
 
@@ -170,7 +170,8 @@ const typeEffectivenessConfig = computed(() => {
         :key="activePet.id + '-marks'"
         :marks="activePet.marks"
         :side="side"
-        :columns="portrait ? undefined : 6"
+        :columns="portrait ? 8 : 6"
+        :rows="portrait ? 1 : 2"
       />
     </div>
   </div>
@@ -198,8 +199,7 @@ const typeEffectivenessConfig = computed(() => {
   inset: 0;
   width: 100%;
 }
-.battle-status--right .battle-status__chrome,
-.battle-status--right .battle-status__element {
+.battle-status--right .battle-status__chrome {
   scale: -1 1;
 }
 .battle-status :deep(.battle-status__portrait-anchor) {
@@ -269,8 +269,19 @@ const typeEffectivenessConfig = computed(() => {
 .battle-status--right .battle-status__element {
   left: auto;
   right: 139px;
+  flex-direction: row-reverse;
+}
+.battle-status__element.dual {
+  margin: -1px 4px 0;
+  padding: 1px 3px;
+  gap: 2px;
+  background: #0b111f;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #718798;
 }
 .battle-status__marks {
+  --mark-size: 30px;
+  --mark-gap: 4px 2px;
   top: 86px;
   left: 86px;
 }

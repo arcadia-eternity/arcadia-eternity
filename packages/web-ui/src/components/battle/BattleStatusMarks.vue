@@ -9,7 +9,8 @@ import Mark from './Mark.vue'
 const props = defineProps<{
   marks: MarkMessage[]
   side: 'left' | 'right'
-  columns?: number
+  columns: number
+  rows?: 1 | 2
   shield?: number
 }>()
 const battle = useBattleStore()
@@ -17,9 +18,9 @@ const hidden = inject(hiddenBattleMarks, undefined)
 const disabled = inject(battleTooltipsDisabledKey, undefined)
 const marks = computed(() => (hidden ? props.marks.filter(mark => !hidden.has(mark.baseId)) : props.marks))
 
-// Two rows. Reserve the final cell only when there is something to expand.
+// Reserve the final cell only when there is something to expand.
 const visible = computed(() => {
-  const capacity = props.columns ? props.columns * 2 - (props.shield ? 2 : 0) : Infinity
+  const capacity = props.columns * (props.rows ?? 2) - (props.shield ? 2 : 0)
   return marks.value.length > capacity ? marks.value.slice(0, capacity - 1) : marks.value
 })
 const remaining = computed(() => marks.value.length - visible.value.length)
@@ -96,9 +97,9 @@ watch([remaining, () => disabled?.value], ([count, blocked]) => {
 .battle-status__marks {
   position: absolute;
   display: grid;
-  grid-template-columns: repeat(var(--columns), var(--mark-size, 27px));
-  grid-auto-rows: var(--mark-size, 27px);
-  gap: var(--mark-gap, 7px 5px);
+  grid-template-columns: repeat(var(--columns), var(--mark-size));
+  grid-auto-rows: var(--mark-size);
+  gap: var(--mark-gap);
   pointer-events: auto;
 }
 .battle-status__marks > *,
@@ -114,10 +115,13 @@ watch([remaining, () => disabled?.value], ([count, blocked]) => {
 }
 .battle-status__marks :deep(.battle-mark__trigger),
 summary {
-  width: var(--mark-size, 27px);
-  height: var(--mark-size, 27px);
+  width: var(--mark-size);
+  height: var(--mark-size);
 }
 .battle-status__marks :deep(.battle-mark__stack) {
+  right: 0;
+  bottom: 0;
+  padding: 0 2px;
   font-size: 10px;
   line-height: 11px;
   min-width: 12px;

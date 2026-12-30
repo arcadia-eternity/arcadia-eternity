@@ -1,4 +1,4 @@
-import { expect, test, type Page } from 'playwright/test'
+import { expect, test, type Locator, type Page } from 'playwright/test'
 import { prepareLocalBattle } from './helpers/local-battle-fixture'
 
 async function setMarkCount(page: Page, count: number) {
@@ -10,7 +10,7 @@ async function setMarkCount(page: Page, count: number) {
       for (const { id } of player.fieldPets ?? player.activePets ?? [{ id: player.activePet }]) {
         const pet = store.getPetById(id)
         const shield = player.activePets && player.id !== store.currentPlayer.id
-        if (shield) pet.elements = ['Water', 'Fire']
+        pet.elements = ['Water', 'Fire']
         pet.marks = Array.from({ length: count }, (_, index) => ({
           id: `layout-${id}-${index}`,
           baseId: 'mark_shaoshang',
@@ -24,22 +24,47 @@ async function setMarkCount(page: Page, count: number) {
   }, count)
 }
 
-test('marks fill six slots per row in mirrored order and keep that capacity after resize', async ({ page }) => {
+async function expectDualElements(fighter: Locator, order: 'left' | 'right' | 'vertical') {
+  const icons = fighter.locator('.battle-status__element .element-icon, .element .element-icon')
+  await expect(icons).toHaveCount(2)
+  const layout = await icons.evaluateAll(([primary, secondary]) => {
+    let x = 1,
+      y = 1
+    for (let node: Element | null = primary; node; node = node.parentElement) {
+      const style = getComputedStyle(node)
+      const transform = new DOMMatrixReadOnly(style.transform === 'none' ? undefined : style.transform)
+      const [sx, sy = sx] = style.scale === 'none' ? [1] : style.scale.split(' ').map(Number)
+      x *= transform.a * sx
+      y *= transform.d * sy
+    }
+    const a = primary.getBoundingClientRect()
+    const b = secondary.getBoundingClientRect()
+    const badge = primary.parentElement!
+    const box = badge.getBoundingClientRect()
+    const labels = badge.parentElement!.querySelectorAll(
+      '.battle-status__level,.level,.hp-label,.rage-label,.battle-status__marks',
+    )
+    const clear = [...labels].every(el => {
+      const r = el.getBoundingClientRect()
+      return (
+        box.right <= r.left + 0.1 || box.left >= r.right - 0.1 || box.bottom <= r.top + 0.1 || box.top >= r.bottom - 0.1
+      )
+    })
+    return {
+      kinds: [primary, secondary].map(icon => icon.getAttribute('alt') ?? icon.getAttribute('title')),
+      upright: x > 0 && y > 0,
+      clear,
+      order: a.bottom < b.top ? 'vertical' : a.right < b.left ? 'left' : b.right < a.left ? 'right' : 'overlap',
+    }
+  })
+  expect(layout).toEqual({ kinds: ['Water', 'Fire'], upright: true, clear: true, order })
+}
+
+test('singles keep six mirrored slots per row in landscape and fold dense marks on phones', async ({ page }) => {
   test.setTimeout(60000)
-  await page.addInitScript(() => localStorage.setItem('gameSetting.battleRenderer', '"image"'))
-  await page.route(/seer2-resource\.yuuinih\.com\/png\//, route =>
-    route.fulfill({
-      contentType: 'image/png',
-      body: Buffer.from(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Wl6G9sAAAAASUVORK5CYII=',
-        'base64',
-      ),
-    }),
-  )
-  await page.goto('/local-battle')
-  await page.getByRole('button', { name: '开始本地对战', exact: true }).click()
-  await page.waitForURL(/\/battle\?dev=true/)
-  await expect(page.getByTestId('battle-loading-overlay')).toHaveCount(0, { timeout: 30000 })
+  await prepareLocalBattle(page)
+  await page.goto('/local-battle?autoStart=1')
+  await expect(page.getByTestId('battle-actions-ready')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 })
 
   for (const count of [5, 6, 7, 12, 13, 40]) {
     await setMarkCount(page, count)
@@ -70,10 +95,30 @@ test('marks fill six slots per row in mirrored order and keep that capacity afte
   }
 
   await page.setViewportSize({ width: 900, height: 600 })
-  for (const side of ['left', 'right']) {
+  for (const side of ['left', 'right'] as const) {
+    await expectDualElements(page.locator(`[data-battle-status="${side}"]`), side)
     const marks = page.locator(`[data-battle-status="${side}"] .battle-status__marks`)
     await expect(marks.locator(':scope > [data-tooltip-parent]')).toHaveCount(11)
     await expect(marks.locator('summary')).toHaveText('+29')
+    await expect(marks).toHaveCSS('column-gap', '2px')
+  }
+
+  await page.setViewportSize({ width: 320, height: 568 })
+  await expect(page.locator('.battle-shell')).toHaveClass(/battle-portrait/)
+  for (const side of ['left', 'right'] as const) {
+    const status = page.locator(`[data-battle-status="${side}"]`)
+    await expectDualElements(status, side)
+    const marks = status.locator('.battle-status__marks')
+    await expect(marks.locator('.battle-mark__trigger')).toHaveCount(7)
+    await expect(marks.locator('summary')).toHaveText('+33')
+    await expect(marks).toHaveCSS('column-gap', '3px')
+    expect(await marks.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(
+      true,
+    )
+    await marks.locator('summary').click()
+    await expect(marks.locator('details .battle-mark__trigger')).toHaveCount(33)
+    await expect(marks.locator('details > div')).toBeInViewport({ ratio: 1 })
+    await marks.locator('summary').click()
   }
 })
 
@@ -98,6 +143,7 @@ test.describe('doubles', () => {
         const hud = page.locator('.doubles-status.' + side)
         for (const index of [0, 1]) {
           const fighter = hud.locator('.fighter').nth(index)
+          await expectDualElements(fighter, 'vertical')
           const marks = fighter.locator('.battle-status__marks')
           const columns = (index ? 4 : 6) - Number(portrait)
           const visible = columns * 2 - 1 - (side === 'right' ? 2 : 0)

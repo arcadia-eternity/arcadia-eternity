@@ -130,19 +130,10 @@
   scale: 0.78;
 }
 .battle-shell.battle-portrait .battle-status .battle-status__marks {
-  display: flex;
+  --mark-size: 39px;
+  --mark-gap: 3px;
+  --more-font: 15px;
   top: 73px;
-  width: 338px;
-  overflow-x: auto;
-  gap: 5px;
-  scrollbar-width: none;
-}
-.battle-shell.battle-portrait .battle-status .battle-status__marks > * {
-  flex: none;
-}
-.battle-shell.battle-portrait .battle-status .battle-status__marks .battle-mark__trigger {
-  width: 37px;
-  height: 37px;
 }
 .battle-shell.battle-portrait .battle-status--left .battle-status__marks {
   top: 0;

@@ -325,15 +325,14 @@ export function useBattleCommands({
   }
 
   // 计算技能对敌方精灵的属性克制倍率
+  const opponentActivePet = computed(() => {
+    const player = opponentPlayer.value
+    return player?.team?.find(pet => pet.id === player.activePet)
+  })
   const getTypeEffectiveness = (skill: SkillMessage) => {
-    // 获取敌方当前出战精灵
-    const opponentActivePet = opponentPlayer.value?.team?.find(pet => pet.id === opponentPlayer.value?.activePet)
-    if (!opponentActivePet || !skill.element) return 1
-
-    // 从ELEMENT_CHART获取克制倍率
-    return opponentActivePet.isUnknown
-      ? 1
-      : matchupMultiplier(gameDataStore.elementMultipliers, skill.element, opponentActivePet)
+    const target = opponentActivePet.value
+    if (!target || target.isUnknown || !skill.element) return 1
+    return matchupMultiplier(gameDataStore.elementMultipliers, skill.element, target)
   }
 
   const handleSkillClick = (skillId: string) => {

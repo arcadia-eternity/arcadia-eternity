@@ -28,10 +28,15 @@ const fighters = computed(() =>
     if (!pet) return []
     const shield = shieldAmount(pet.marks)
     const species = data.getSpecies(pet.speciesID)
+    const elements = pet.elements ?? [pet.element]
     const defeated = !props.player.activePets?.some(active => active.id === entry.id)
-    return [{ pet, species, shield, defeated, ...entry }]
+    return [{ pet, species, elements, shield, defeated, ...entry }]
   }),
 )
+function elementSize(index: number, dual: boolean) {
+  if (dual) return index ? 14 : 18
+  return index ? 15 : 22
+}
 function fill(value: number, max: number) {
   return { clipPath: `inset(0 ${100 - 100 * Math.min(1, Math.max(0, value / Math.max(1, max)))}% 0 0)` }
 }
@@ -39,7 +44,7 @@ function fill(value: number, max: number) {
 <template>
   <section class="doubles-status" :class="side" :data-battle-status="side">
     <div
-      v-for="({ pet, species, shield, rage, maxRage, defeated }, index) in fighters"
+      v-for="({ pet, species, elements, shield, rage, maxRage, defeated }, index) in fighters"
       :key="pet.id"
       class="fighter"
       :class="{ partner: index === 1, defeated, acting: !defeated && actor === pet.id }"
@@ -69,9 +74,14 @@ function fill(value: number, max: number) {
       <span class="name">{{
         pet.fusion ? i18next.t(pet.speciesID + '.name', { ns: 'species', defaultValue: pet.name }) : pet.name
       }}</span>
-      <span class="element flex"
-        ><ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="index ? 15 : 22"
-      /></span>
+      <span class="element" :class="{ dual: elements.length > 1 }">
+        <ElementIcon
+          v-for="kind in elements"
+          :key="kind"
+          :element="kind"
+          :size="elementSize(index, elements.length > 1)"
+        />
+      </span>
       <b class="hp-label">HP</b><b class="rage-label">怒</b>
       <BattleBarNumber class="hp-value" kind="hp" :value="`${pet.currentHp}/${pet.maxHp}`" />
       <BattleBarNumber class="rage-value" kind="rage" :value="`${rage}/${maxRage}`" />
@@ -241,12 +251,29 @@ function fill(value: number, max: number) {
   box-shadow: 0 0 9px 2px #ffbd23;
 }
 .element {
+  display: flex;
   right: calc(100% - 89px);
   top: 50px;
 }
 .partner .element {
   right: calc(100% - 69px);
   top: 32px;
+}
+/* The inside edge of the portrait stays clear of both the level and the mark grid. */
+.element.dual {
+  right: auto;
+  left: 64px;
+  top: 29px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 1px;
+  background: #0b111fe6;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #718798;
+}
+.partner .element.dual {
+  left: 47px;
+  top: 10px;
 }
 .hp-label,
 .rage-label {
@@ -308,9 +335,6 @@ function fill(value: number, max: number) {
   top: 31px;
 }
 .effects :deep(.battle-mark__stack) {
-  right: 0;
-  bottom: 0;
-  padding: 0 2px;
   font-family: Arial, sans-serif;
 }
 .battle-portrait .doubles-status {

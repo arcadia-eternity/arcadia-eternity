@@ -234,7 +234,7 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
       interactive
       portal
       :preview-on-tap="!canClick"
-      :content-class="processedSkills.length > 3 ? 'w-[580px]' : ''"
+      :content-class="!isPetUnknown && (pet.skills?.length ?? 0) > 3 ? 'w-[580px]' : ''"
       :position="position === 'left' ? 'right' : position === 'right' ? 'left' : 'top'"
     >
       <template #trigger>
@@ -300,13 +300,8 @@ const getSkillModifierInfo = (skill: SkillMessage, attributeName: string) => {
               />
 
               <!-- 元素图标 -->
-              <div class="absolute -top-3 -left-3" v-if="position === 'bottom'">
-                <ElementIcon
-                  v-for="kind in pet.elements ?? [pet.element]"
-                  :key="kind"
-                  :element="kind"
-                  :class="pet.elements ? 'size-8' : 'size-15'"
-                />
+              <div class="absolute -top-3 -left-3 flex gap-0.5" v-if="position === 'bottom' && !isPetUnknown">
+                <ElementIcon v-for="kind in pet.elements ?? [pet.element]" :key="kind" :element="kind" :size="24" />
               </div>
               <!-- 血条和等级容器 (绝对定位在底部) -->
               <div class="absolute bottom-0 left-0 right-0">

@@ -63,3 +63,24 @@ it('shows the named skill and target for each cast even when the skill is not eq
   expect(wrapper.text()).toContain('卡多斯 使用 二段风刃 (消耗0怒气) → 对手')
   wrapper.unmount()
 })
+
+it('renders raw payloads only while the corresponding entry is expanded', async () => {
+  const wrapper = mount(BattleLogDetail)
+  const hit = wrapper.get('details[data-log-type="DAMAGE"]')
+  const details = hit.element as HTMLDetailsElement
+  expect(wrapper.find('pre').exists()).toBe(false)
+  details.open = true
+  await hit.trigger('toggle')
+  expect(wrapper.findAll('pre')).toHaveLength(1)
+  expect(JSON.parse(hit.get('pre').text())).toMatchObject({ damage: 40, target: 'pet_a' })
+  await wrapper.get('input[type="search"]').setValue('怒气')
+  expect(wrapper.find('pre').exists()).toBe(false)
+  await wrapper.get('input[type="search"]').setValue('')
+  const reopened = wrapper.get('details[data-log-type="DAMAGE"]')
+  expect(reopened.get('pre').text()).toContain('pet_a')
+  const entry = reopened.element as HTMLDetailsElement
+  entry.open = false
+  await reopened.trigger('toggle')
+  expect(wrapper.find('pre').exists()).toBe(false)
+  wrapper.unmount()
+})
