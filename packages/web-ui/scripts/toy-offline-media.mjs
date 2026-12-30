@@ -31,11 +31,23 @@ async function download(source, sha256) {
   }
 }
 
-export function offlineToySdk() {
-  return download(
+async function cachedSource(source, sha256) {
+  const file = cache + '/' + sha256
+  const saved = await readFile(file).catch(() => null)
+  if (saved && hash(saved) === sha256) return { file, bytes: saved }
+  const bytes = await download(source, sha256)
+  await writeFile(file, bytes)
+  return { file, bytes }
+}
+
+export async function offlineToySdk() {
+  // The official URL is mutable. Reuse only the exact SDK verified for this build.
+  await mkdir(cache, { recursive: true })
+  const { bytes } = await cachedSource(
     'https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js',
-    'a76a555c03c42c52b4527e1a45751c1fd7738185e2034c361309d23de2662f4e',
+    '7007f70d752409e770cfcc670950ace6645befbb9279dc969b4791fe8c6cca37',
   )
+  return bytes
 }
 
 async function convert({ source, sha256 }) {
@@ -61,12 +73,7 @@ async function convert({ source, sha256 }) {
     ? '../../packs/expedition-assets/assets/audio/' + basename(path)
     : '.static-assets-cache/resource/' + path
   const original = await readFile(file).catch(() => null)
-  if (!original || hash(original) !== sha256) {
-    const saved = await readFile(cache + '/' + sha256).catch(() => null)
-    const bytes = saved && hash(saved) === sha256 ? saved : await download(source, sha256)
-    file = cache + '/' + sha256
-    if (bytes !== saved) await writeFile(file, bytes)
-  }
+  if (!original || hash(original) !== sha256) file = (await cachedSource(source, sha256)).file
   const { stdout } = await run(
     image ? 'cwebp' : 'ffmpeg',
     image ? [file, ...args] : ['-loglevel', 'error', '-i', file, ...args],
