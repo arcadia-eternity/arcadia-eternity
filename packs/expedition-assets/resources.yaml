@@ -536,6 +536,9 @@
 - id: expedition-audio-seerplan-pano-impressions
   kind: audio
   source: assets/audio/seerplan-pano-impressions.mp3
+- id: expedition-audio-arena-bgm-022
+  kind: audio
+  source: assets/audio/arena-bgm-022.mp3
 - id: expedition-audio-seer2-bgm-038
   kind: audio
   source: assets/audio/seer2-bgm-038.mp3

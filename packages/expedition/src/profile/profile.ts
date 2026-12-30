@@ -71,6 +71,7 @@ export const profileSchema = z.looseObject({
   itemDiscoveries: z.array(id).optional(),
   unlockedFusions: z.array(id).optional(),
   yiteBrawlWins: count.optional(),
+  sandArenaInvited: z.literal(true).optional(),
   originalTrialProgress: z.record(id, z.record(id, count)).optional(),
   discoveries: z.array(discovery).optional(),
   tickets: savedCounts(voucher.options),

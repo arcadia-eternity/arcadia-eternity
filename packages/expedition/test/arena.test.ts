@@ -6,6 +6,9 @@ import { createCatalog, createEffects } from '@arcadia-eternity/data-pack-base/e
 import {
   arenaBoard,
   arenaQuote,
+  exhibitionRound,
+  exhibitionPurse,
+  advanceExhibition,
   checkpointFor,
   continueOrdinaryEncounter,
   expeditionExtension as ext,
@@ -25,7 +28,7 @@ import {
 import { jumpToRoad } from '../src/debug'
 import { updateGrowthReport } from '../src/run/report'
 import { expeditionBehaviors, expeditionThresholds } from '../src/standard/adaptation'
-import { priceMatch, settleArena } from '../src/standard/arena'
+import { issueArenaCard, priceMatch, settleArena } from '../src/standard/arena'
 import { program } from '../src/standard/arenaProgram'
 import { arenaSamples } from '../src/standard/arenaSamples'
 import { standardEvents } from '../src/standard/events'
@@ -95,8 +98,9 @@ function reload(c: Journey) {
   const cp = checkpointFor(game, owner, 1, c)
   return journey(restore(game, owner, JSON.parse(JSON.stringify(cp))).campaign)
 }
-function start(seed = 'sand-0', wins = 15) {
+function start(seed = 'sand-0', wins = 15, returning = true) {
   const campaign = standardCampaign(game, seed)
+  if (returning) campaign.profile.sandArenaInvited = true
   const launched = launch(game, campaign, seed, [starterOptions(game, campaign.profile, 'dilan').choice])
   const c = jumpToRoad(game, launched, wins)
   c.run.coins = 1000
@@ -151,6 +155,91 @@ it('quotes each seating from its own decisive simulations, excluding void matche
         check(card.prop.price, hits)
       }
     }
+})
+
+it('guarantees the first invitation across the ordinary event cooldown, once per profile', () => {
+  const c = start('first-invitation', 11, false)
+  c.run.eventPace = { gap: 0, history: [] }
+  const offer = roadWindow(game, c)
+  expect(offer.event?.id).toBe('sand-arena')
+  offer.actions.execute(offer.choose('pass'))
+  const passed = reload(offer.actions.checkpoint.state)
+  expect(passed.profile.sandArenaInvited).toBe(true)
+  expect(passed.run.eventPace).toEqual(c.run.eventPace)
+  expect(passed.run.arena).toBeUndefined()
+  const next = { ...c, profile: passed.profile }
+  expect(roadWindow(game, next).event).toBeUndefined()
+  expect(choose(next, 'enter').run.arena?.premiere).toBeUndefined()
+})
+
+it.each([
+  ['premiere-0', true],
+  ['premiere-1', false],
+] as const)(
+  'keeps the first sand finale through reload and resolves the flight via actual combat for %s',
+  async (seed, flipped) => {
+    const current = start(seed, 15, false)
+    const offer = roadWindow(game, current)
+    offer.actions.execute(offer.choose('enter'))
+    const first = reload(offer.actions.checkpoint.state)
+    expect(first.profile.sandArenaInvited).toBe(true)
+    expect(arenaBoard(first.run).id).toMatch(/^n/)
+    const second = choose(first, 'skip')
+    expect(arenaBoard(second.run).id).toMatch(/^s([1-9]|1[0-5])$/)
+    const last = choose(second, 'skip')
+    expect(arenaBoard(last.run)).toMatchObject({ id: 's17', flipped, final: true, round: 3 })
+    auditCampaign(game, last)
+    const result = await play(choose(last, 'watch'))
+    expect(arenaBoard(result.run).line).toContain('山提前站稳了')
+    expect(arenaBoard(result.run).result?.winner).toBe(flipped ? 'red' : 'blue')
+  },
+)
+
+it('uses the ordinary three-bout draw on the very first exhibition card and on renewals', () => {
+  const show = exhibitionRound(game, 'first-show')
+  function draw(seed: string) {
+    const ordinary = start(seed)
+    ordinary.run.wins = 0
+    return issueArenaCard(ordinary.run, 100, 'regular').matches
+  }
+  expect(show.run.arena!.matches).toEqual(draw('first-show'))
+  expect(show.run.arena!.premiere).toBeUndefined()
+  expect(arenaBoard(show.run)).toMatchObject({ exhibition: true, free: true, final: false, remaining: 6 })
+  expect(() => exhibitionRound(game, 'early', show)).toThrow('Unfinished exhibition round')
+  expect(() => checkpointFor(game, owner, 1, show)).toThrow()
+  const quote = arenaQuote(show.run, 'red', 2)
+  expect(quote).toMatchObject({ enabled: true, paid: 100, tickets: 0 })
+  const paid = advanceExhibition(game, show, quote.key)
+  const won = settleArena(paid, { winner: 'red', turns: 3, props: [], rolled: false, hp: 5 })
+  expect(won.profile).toEqual(show.profile)
+  expect(won.run.coins).toBe(exhibitionPurse - quote.paid + quote.payout)
+  const second = advanceExhibition(game, won, 'next')
+  expect(arenaBoard(second.run)).toMatchObject({ remaining: 4, round: 2, free: false })
+  const last = advanceExhibition(game, second, 'skip')
+  expect(arenaBoard(last.run)).toMatchObject({ remaining: 4, round: 3, final: true })
+  expect(arenaQuote(last.run, 'blue', 1).paid).toBe(100)
+  expect(() => advanceExhibition(game, last, 'skip')).toThrow()
+  const watched = settleArena(advanceExhibition(game, last, 'watch'), {
+    winner: 'draw',
+    turns: 8,
+    props: [],
+    rolled: false,
+    hp: 2,
+  })
+  const renewal = exhibitionRound(game, 'second-show', watched)
+  expect(renewal.run.arena!.matches).toEqual(draw('second-show'))
+  expect(renewal.run.arena!.matches).not.toEqual(show.run.arena!.matches)
+  expect(renewal.run.coins).toBe(won.run.coins)
+  expect(arenaBoard(renewal.run)).toMatchObject({ round: 1, remaining: 6, free: true, net: 0, tickets: 0 })
+  expect(renewal.profile.sandArenaInvited).toBeUndefined()
+})
+
+it('retains a depleted show balance without taking away the first free punch or spectator seats', () => {
+  const show = exhibitionRound(game, 'empty')
+  show.run.coins = 0
+  expect(arenaQuote(show.run, 'red', 1)).toMatchObject({ paid: 0, enabled: true })
+  expect(() => advanceExhibition(game, show, 'bet/blue/2')).toThrow()
+  expect(advanceExhibition(game, show, 'watch').run.phase.kind).toBe('battle')
 })
 
 it('offers a complete opt-out on an unreserved Sand wild stop and keeps the original encounter', () => {

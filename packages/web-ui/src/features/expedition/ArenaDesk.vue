@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Check, Ticket, Trophy } from '@element-plus/icons-vue'
 import i18next from 'i18next'
-import { arenaBoard, arenaQuote, type Run } from '@arcadia-eternity/expedition'
+import { arenaBoard, arenaQuote, exhibitionPurse, type Run } from '@arcadia-eternity/expedition'
 import { useSound } from '@/composition/sound'
 import dispute from './arena-audio/special/dispute.mp3'
 import ExpeditionImage from './ExpeditionImage.vue'
@@ -10,10 +10,17 @@ import PartnerArt from './PartnerArt.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
 
-const props = defineProps<{ run: Run; busy: boolean }>()
+const props = defineProps<{ run: Run; busy: boolean; series?: number; closed?: boolean }>()
 const emit = defineEmits<{ choose: [key: string] }>()
 const board = computed(() => arenaBoard(props.run))
+const currency = computed(() => (board.value.exhibition ? '筹码' : '豆'))
 const result = computed(() => board.value.result)
+const continuation = computed(() => {
+  if (props.closed) return { action: 'leave', label: '公演结束 · 返回营地' }
+  if (!board.value.final) return { action: 'next', label: '下一场' }
+  if (board.value.exhibition) return { action: 'again', label: '再来三场' }
+  return { action: 'leave', label: '继续赶路' }
+})
 const courtyard = computed(() => board.value.id === 's20')
 const { playBundledEffect, stopEffects } = useSound()
 watch(
@@ -75,8 +82,13 @@ function signed(amount: number) {
       <div class="counter" :key="board.round">
         <header>
           <h2>{{ board.title ?? '沙漠之鹰斗鸡场' }}</h2>
-          <span class="round">第 {{ board.round }} / 3 场</span>
-          <strong class="balance"><ItemIcon :icon="rewardIcon('coins')" />{{ run.coins }} 赛尔豆</strong>
+          <span class="round"
+            ><template v-if="board.exhibition">公演第 {{ series }} 轮 · </template>第 {{ board.round }} / 3 场</span
+          >
+          <strong class="balance"
+            ><ItemIcon v-if="!board.exhibition" :icon="rewardIcon('coins')" />{{ run.coins }}
+            {{ board.exhibition ? '筹码' : '赛尔豆' }}</strong
+          >
         </header>
         <div v-if="board.line" class="call">
           <ExpeditionImage class="host" asset="npc-54_0" alt="周扒皮" />
@@ -156,22 +168,20 @@ function signed(amount: number) {
               <p>
                 实付 {{ result.paid }} <b>返还 {{ result.returned }}</b>
               </p>
-              <p v-if="result.outcome === 'void'">已退回格数与实付赛尔豆</p>
+              <p v-if="result.outcome === 'void'">
+                {{ board.exhibition ? '已退回格数与实付筹码' : '已退回格数与实付赛尔豆' }}
+              </p>
               <p v-else>
-                本场净收益 <strong>{{ signed(result.returned - result.paid) }} 豆</strong>
+                本场净收益 <strong>{{ signed(result.returned - result.paid) }} {{ currency }}</strong>
               </p>
               <b v-if="result.tickets" class="prize"
                 ><ItemIcon :icon="rewardIcon('voucher.regular')" />普通扭蛋券 +{{ result.tickets }}</b
               >
             </template>
-            <div class="total">累计 {{ signed(board.net) }} 豆 · 普通扭蛋券 ×{{ board.tickets }}</div>
-            <button
-              type="button"
-              class="arena-confirm"
-              :disabled="busy"
-              @click="choose(board.final ? 'leave' : 'next')"
-            >
-              {{ board.final ? '继续赶路' : '下一场' }}
+            <div v-if="board.exhibition" class="total">本轮 {{ signed(board.net) }} 筹码</div>
+            <div v-else class="total">累计 {{ signed(board.net) }} 豆 · 普通扭蛋券 ×{{ board.tickets }}</div>
+            <button type="button" class="arena-confirm" :disabled="busy" @click="choose(continuation.action)">
+              {{ continuation.label }}
             </button>
           </div>
 
@@ -188,16 +198,17 @@ function signed(amount: number) {
               >
                 {{ offer.label }} <small>{{ offer.holes }} 格</small>
                 <span v-if="offer.holes > board.remaining">格数不足</span>
-                <span v-else-if="offer.paid > run.coins">差 {{ offer.paid - run.coins }} 豆</span>
+                <span v-else-if="offer.paid > run.coins">差 {{ offer.paid - run.coins }} {{ currency }}</span>
                 <span v-else>{{ offer.paid ? '付 ' + offer.paid : '免费' }}</span>
               </button>
             </div>
             <div class="receipt" aria-live="polite">
               <p>
-                票面 {{ quote.face }} 豆 <b v-if="board.free">首注抵 {{ board.unit }}</b>
+                票面 {{ quote.face }} {{ currency }} <b v-if="board.free">首注抵 {{ board.unit }}</b>
               </p>
               <p>
-                {{ courtyard ? '退票返还' : '猜中返还' }} <strong>{{ pick ? quote.payout : '—' }} 豆</strong>
+                {{ courtyard ? '退票返还' : '猜中返还' }}
+                <strong>{{ pick ? quote.payout : '—' }} {{ currency }}</strong>
               </p>
               <p v-if="!pick && !board.tickets && quote.tickets" class="prize">
                 <ItemIcon :icon="rewardIcon('voucher.regular')" />首次猜中得普通扭蛋券 ×1
@@ -214,7 +225,7 @@ function signed(amount: number) {
             >
               <template v-if="!quote.enabled">余额不足</template>
               <template v-else-if="pick"
-                >押{{ label(pick) }} · {{ quote.paid ? '付 ' + quote.paid + ' 豆' : '免费' }}</template
+                >押{{ label(pick) }} · {{ quote.paid ? '付 ' + quote.paid + ' ' + currency : '免费' }}</template
               >
               <template v-else>选一张票</template>
             </button>
@@ -223,18 +234,27 @@ function signed(amount: number) {
           </template>
           <template v-else>
             <b>六格已用完</b>
-            <p>累计 {{ signed(board.net) }} 豆</p>
-            <p>普通扭蛋券 ×{{ board.tickets }}</p>
+            <p>{{ board.exhibition ? '本轮' : '累计' }} {{ signed(board.net) }} {{ currency }}</p>
+            <p v-if="!board.exhibition">普通扭蛋券 ×{{ board.tickets }}</p>
           </template>
         </section>
 
         <footer>
           <span v-if="board.preview" class="preview">{{ board.preview }}</span>
+          <span v-if="board.exhibition" class="net">累计 {{ signed(run.coins - exhibitionPurse) }} 筹码</span>
+          <slot name="receipt" />
           <button v-if="!result" type="button" :disabled="busy" @click="choose('watch')">只看不押</button>
           <button v-if="!result && !board.final" type="button" :disabled="busy" @click="choose('skip')">
             跳过本场
           </button>
-          <button v-if="!result || !board.final" type="button" :disabled="busy" @click="choose('leave')">离开</button>
+          <button
+            v-if="!closed && (board.exhibition || !result || !board.final)"
+            type="button"
+            :disabled="busy"
+            @click="choose('leave')"
+          >
+            {{ board.exhibition ? '离场清零' : '离开' }}
+          </button>
         </footer>
       </div>
     </div>
@@ -602,6 +622,11 @@ svg {
 footer {
   justify-content: flex-end;
 }
+.net {
+  margin-right: auto;
+  color: #ffdc87;
+  font-weight: 800;
+}
 .preview {
   margin-right: auto;
   background: #281b26da;
@@ -662,6 +687,10 @@ footer {
   }
   footer {
     justify-content: center;
+    gap: 0.35em;
+  }
+  .arena-desk footer button {
+    padding-inline: 0.45em;
   }
 }
 @container (height < 490px) {

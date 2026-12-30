@@ -29,6 +29,7 @@ const match = z.object({
 export type ArenaMatch = z.infer<typeof match>
 export const arenaSchema = z.object({
   version: count.positive(),
+  premiere: z.literal(true).optional(),
   matches: z.array(match).length(3),
   index: count.max(2),
   unit: count.positive(),

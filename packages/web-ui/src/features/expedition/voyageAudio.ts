@@ -17,7 +17,7 @@ import { useArenaFinale } from './arenaFinale'
 export const archiveMusic: InjectionKey<Ref<boolean>> = Symbol('archiveMusic')
 
 type Track = typeof music.home
-type View = 'home' | 'party' | 'journey' | 'hatchery'
+type View = 'home' | 'party' | 'journey' | 'hatchery' | 'exhibition'
 
 function fade(signal: AbortSignal, apply: (progress: number) => void, done?: () => void) {
   const start = performance.now()
@@ -69,7 +69,7 @@ export function useVoyageAudio(
   )
   const finale = useArenaFinale(
     () => {
-      const arena = view() === 'journey' ? run()?.arena : undefined
+      const arena = view() === 'journey' || view() === 'exhibition' ? run()?.arena : undefined
       const match = arena?.matches[arena.index]
       return match?.id === 's17' ? match.seed : undefined
     },
@@ -82,6 +82,7 @@ export function useVoyageAudio(
     if (reviewing.value) return music.memory
     if (view() === 'party') return music.party
     const state = run()
+    if (view() === 'exhibition') return state?.phase.kind === 'battle' ? music.trainer : music.arena
     const data = content()
     return view() === 'journey' && state && data ? journeyMusic(data, state) : music.home
   })
@@ -98,7 +99,7 @@ export function useVoyageAudio(
     outgoing?.abort()
   })
   watch(
-    () => (view() === 'journey' ? run()?.serial : undefined),
+    () => (view() === 'journey' ? run()?.serial : view()),
     () => {
       resume = undefined
     },
@@ -186,7 +187,9 @@ export function useVoyageAudio(
         if (
           audio &&
           audio.currentTime > 0 &&
-          ((regional && view() === 'journey' && serial === run()?.serial) || (track === music.home && reviewing.value))
+          ((regional && view() === 'journey' && serial === run()?.serial) ||
+            (track === music.arena && view() === 'exhibition') ||
+            (track === music.home && reviewing.value))
         ) {
           resume = { track, time: audio.currentTime, serial }
         }

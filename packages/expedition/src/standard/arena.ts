@@ -40,28 +40,58 @@ export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMat
   }
 }
 
-function schedule(run: Run, edition = version) {
+// These two battle seeds end in a crash, with different corners and first-rock results.
+const flights = [identity('flight-premiere', 2), identity('flight-premiere', 3)] as const
+
+function schedule(run: Run, edition = version, premiere = false) {
   const seed = identity(arenaId, run.seed, run.serial, run.wins)
   const rng = new GameRng(seed)
   const pool = Object.keys(program).filter(k => (program[k].since ?? 1) <= edition)
   const matches = rng.shuffle(pool.filter(k => !program[k].weight)).slice(0, 2)
+  if (premiere) {
+    const guest = weightedChoice(
+      pool.filter(k => (program[k].since ?? 1) < 3),
+      rng,
+      k => program[k].weight ?? 0,
+    )
+    const flight = rng.nextInt(0, 1)
+    return [
+      priceMatch(matches[0], rng.nextInt(0, 1) === 1, identity(seed, 'fight', 0)),
+      priceMatch(guest, rng.nextInt(0, 1) === 1, identity(seed, 'fight', 1)),
+      priceMatch('s17', flight === 1, flights[flight]),
+    ]
+  }
   const guest = weightedChoice(pool, rng, k => program[k].weight ?? 0)
   matches.splice(rng.nextInt(1, 100) <= 40 ? 1 : 2, 0, guest)
   return matches.map((id, i) => priceMatch(id, rng.nextInt(0, 1) === 1, identity(seed, 'fight', i)))
 }
 
-function open(content: ExpeditionContent, c: Journey): Journey {
-  const arena: Arena = {
-    version,
-    matches: schedule(c.run),
+function invited(c: Journey): Journey {
+  return c.profile.sandArenaInvited ? c : { ...c, profile: { ...c.profile, sandArenaInvited: true } }
+}
+
+// Version zero is strictly in memory. The save schema accepts only positive editions.
+const exhibitionVersion = 0
+
+export function issueArenaCard(run: Run, unit: number, mode: 'premiere' | 'regular' | 'exhibition'): Arena {
+  const premiere = mode === 'premiere'
+  return {
+    version: mode === 'exhibition' ? exhibitionVersion : version,
+    ...(premiere && { premiere: true }),
+    matches: schedule(run, version, premiere),
     index: 0,
-    unit: Math.floor(content.rewards.base(c.run.wins) / 2),
+    unit,
     remaining: 6,
     watched: 0,
     net: 0,
     tickets: 0,
   }
-  return { ...c, run: { ...c.run, arena } }
+}
+
+function open(content: ExpeditionContent, c: Journey): Journey {
+  const unit = Math.floor(content.rewards.base(c.run.wins) / 2)
+  const arena = issueArenaCard(c.run, unit, c.profile.sandArenaInvited ? 'regular' : 'premiere')
+  return { ...invited(c), run: { ...c.run, arena } }
 }
 
 export const sandArena: RoadEvent = {
@@ -69,6 +99,8 @@ export const sandArena: RoadEvent = {
   timing: 'adventure',
   group: 'service',
   keepsStop: true,
+  milestone: (run, profile) =>
+    !profile.sandArenaInvited && run.path?.at(-1) === 'sand' && !run.seenEvents?.includes(arenaId),
   offer({ camp, region, current, openSlots, content }) {
     if (
       camp ||
@@ -84,7 +116,7 @@ export const sandArena: RoadEvent = {
       text: welcome(current.run) + '\n周扒皮探出半个身子。「进来看看？今儿三场，头一格我请！」',
       options: [
         { key: 'enter', label: '进去看看', apply: c => open(content, c) },
-        { key: 'pass', label: '继续赶路', apply: c => c },
+        { key: 'pass', label: '继续赶路', apply: invited },
       ],
     }
   },
@@ -103,6 +135,7 @@ function winnings(m: ArenaMatch, p: Pick, face: number) {
   return Math.floor((face * (rate(m, p) ?? 0)) / 100)
 }
 function prize(arena: Arena, pick: Pick) {
+  if (arena.version === exhibitionVersion) return 0
   // A first correct special prediction can collect both stamps.
   return Number(!arena.tickets) + Number(pick === 'prop' && arena.tickets < 2)
 }
@@ -164,6 +197,7 @@ export function arenaBoard(run: Run) {
     net,
     tickets,
     unit,
+    exhibition: arena.version === exhibitionVersion,
     free: remaining === 6,
     round: index + 1,
     final: !next,
@@ -208,7 +242,7 @@ export function arenaActions(content: ExpeditionContent, c: Journey) {
     return { ...c, run: { ...c.run, arena: next } }
   }
   actions.set('leave', () => update(undefined))
-  if (arena.index < 2)
+  if (arena.index + 1 < arena.matches.length)
     actions.set(arena.result ? 'next' : 'skip', () => {
       const lastWinner = arena.result?.winner
       return update({
@@ -329,7 +363,7 @@ export function auditArena(content: ExpeditionContent, run: Run) {
     !run.seenEvents?.includes(arenaId) ||
     arena.version > version ||
     arena.unit !== Math.floor(content.rewards.base(run.wins) / 2) ||
-    JSON.stringify(schedule(run, arena.version)) !== JSON.stringify(arena.matches) ||
+    JSON.stringify(schedule(run, arena.version, arena.premiere)) !== JSON.stringify(arena.matches) ||
     (phase.kind !== 'road' && phase.kind !== 'battle') ||
     (phase.kind === 'road' && t) ||
     (phase.kind === 'battle' &&

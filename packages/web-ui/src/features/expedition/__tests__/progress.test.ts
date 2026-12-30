@@ -27,6 +27,15 @@ function fixture() {
   const second = depart(content, paused.campaign, 'two', [start], rules)
   return checkpointFor(content, owner, 1, second, paused.parked)
 }
+it('retains the one-time arena invitation across slots and cloud writes', () => {
+  const before = fixture()
+  const next = cloudCheckpoint(before)
+  next.campaign.profile.sandArenaInvited = true
+  expect(advancesProgress(before, next)).toBe(true)
+  expect(advancesProgress(next, before)).toBe(false)
+  expect(selectExpedition(cloudCheckpoint(next), 0).campaign.profile.sandArenaInvited).toBe(true)
+})
+
 it('keeps starter counters in the cloud without allowing silent removal or rollback', () => {
   const base = fixture()
   base.campaign.profile.ribbons = ['dilan']

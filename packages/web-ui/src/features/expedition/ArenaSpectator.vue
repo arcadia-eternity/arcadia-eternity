@@ -11,6 +11,7 @@ const props = defineProps<{ board: ReturnType<typeof arenaBoard>; skipping: bool
 defineEmits<{ skip: [] }>()
 const fast = defineModel<boolean>('fast', { required: true })
 const store = useBattleStore()
+const currency = computed(() => (props.board.exhibition ? '筹码' : '豆'))
 const ticket = computed(() => props.board.ticket)
 const commentary = computed(() =>
   props.board.title && !props.skipping ? arenaCommentary(props.board.id, store.log) : undefined,
@@ -80,8 +81,8 @@ const missed = computed(() => {
           }}<template v-if="board.id !== 's20'">　×{{ board.odds[ticket.pick]?.toFixed(2) }}</template></strong
         >
         <span v-if="ticket.pick === 'prop'">{{ board.prop?.clue }}</span>
-        <small v-if="board.id === 's20'">实付 {{ ticket.paid }} 豆</small>
-        <small v-else>票面 {{ ticket.face }} 豆　猜中返 {{ ticket.payout }} 豆</small>
+        <small v-if="board.id === 's20'">实付 {{ ticket.paid }} {{ currency }}</small>
+        <small v-else>票面 {{ ticket.face }} {{ currency }}　猜中返 {{ ticket.payout }} {{ currency }}</small>
         <b v-if="missed" class="stamp">未中</b>
       </template>
       <template v-else>

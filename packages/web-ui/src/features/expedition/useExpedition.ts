@@ -59,7 +59,7 @@ export function useExpedition(devStore?: () => SaveStore) {
   const saved = shallowRef<Checkpoint>()
   // Keep the original mount key through capture and post-battle actions.
   const encounter = shallowRef<Checkpoint>()
-  const view = ref<'home' | 'party' | 'hatchery' | 'journey'>('home')
+  const view = ref<'home' | 'party' | 'hatchery' | 'journey' | 'exhibition'>('home')
   const steps = startupSteps(usesWebInstallation)
   const completed = ref(0)
   const loading = computed(() => ({

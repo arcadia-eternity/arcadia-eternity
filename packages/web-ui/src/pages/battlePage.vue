@@ -104,6 +104,7 @@ const {
   spriteTransition,
 } = stage.media
 const { showBattleEndUI, showKoBanner } = useBattleFinish(stage, isReplayMode, () => props.skipKnockout?.() ?? false)
+defineExpose({ showBattleEndUI })
 const {
   opponentDisconnected,
   selfDisconnected,

@@ -78,17 +78,22 @@ const trialMarks = (Object.keys(guardianTraitInfo) as (keyof typeof guardianTrai
 provide(hiddenBattleMarks, new Set(internalPetMarks.filter(id => !trialMarks.some(mark => mark.id === id))))
 const props = defineProps<{
   environment: ExpeditionEnvironment
-  initial: Checkpoint
-  saves: SaveStore
+  initial: Checkpoint | { campaign: Journey }
+  saves?: SaveStore
   settledTarget?: string
 }>()
 const stamp = inject(clockKey, next => next)
-const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown]; reload: [] }>()
+const emit = defineEmits<{
+  saved: [save: Checkpoint]
+  exhibitionResult: [show: Journey]
+  error: [error: unknown]
+  reload: []
+}>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
 if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
-const save = shallowRef(restore(content, saves.owner, props.initial))
+const save = shallowRef(saves ? restore(content, saves.owner, props.initial) : props.initial)
 const store = useBattleStore()
 function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
@@ -110,6 +115,7 @@ let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
 const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
+if (!saves && !arena?.exhibition) throw Error('Missing expedition save store')
 // The local view follows red for playback. Both corners keep their own names in the log.
 if (arena) provide(battleLogPlayerName, ref<string>())
 if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
@@ -212,6 +218,17 @@ const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
+// The exhibition replaces this component with the desk. Wait for the same
+// reveal as the normal result slot, even if settlement finishes before KO.
+const exhibitionResult = shallowRef<Journey>()
+if (!saves) {
+  watch(
+    () => screen.value?.showBattleEndUI && exhibitionResult.value,
+    result => {
+      if (result) emit('exhibitionResult', result)
+    },
+  )
+}
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
 const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
@@ -312,6 +329,12 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     releaseBattleUpdate = undefined
     // The worker's final state is in hand. Never offer to restart during or after the write.
     monitored.value = undefined
+    // An exhibition has no checkpoint, play clock or access to the player's slots.
+    if (!saves) {
+      exhibitionResult.value = updated
+      return
+    }
+    if (!('sequence' in previous)) throw Error('Missing expedition checkpoint')
     const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.

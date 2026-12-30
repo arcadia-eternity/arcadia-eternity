@@ -132,6 +132,7 @@ function keepsFlags(before: string[] = [], after: string[] = []) {
 function retainsRewards(before: Progress['economy'], after: Progress['economy']) {
   if (
     after.seed !== before.seed ||
+    (before.sandArenaInvited && !after.sandArenaInvited) ||
     after.serial < before.serial ||
     after.clears < before.clears ||
     (after.abandoned ?? 0) < (before.abandoned ?? 0) ||
