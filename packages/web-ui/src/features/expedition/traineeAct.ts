@@ -3,6 +3,7 @@ import { h, render } from 'vue'
 import type { SkillDirector } from '@/composition/skillAnimationWait'
 import TraineeEffects from './TraineeEffects.vue'
 import bounce from './bounce.mp3'
+import kick from './trainee-kick.mp3'
 import shoulderCue from './trainee-shoulder.mp3'
 import { arenaStance } from './arenaStance'
 
@@ -200,6 +201,7 @@ export function traineeAct(blue: boolean, play: (source: string, gain: number, r
       const impact = dribble ? 1.95 : 1.53
       tl.call(hit, [], impact)
       if (!missed) {
+        if (dribble) tl.call(() => play(kick, 0.9), [], impact)
         const force = dribble ? 30 : 94
         tl.fromTo(
           part('.impact'),
