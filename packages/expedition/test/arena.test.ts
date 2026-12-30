@@ -341,3 +341,23 @@ it('gives the seat gag only after watching all three bouts and keeps the same te
   const justLast = watch(choose(choose(desk, 'skip'), 'skip'))
   expect(arenaBoard(justLast.run).preview ?? '').not.toContain('椅子')
 })
+
+it('keeps the v1 seating and trainee ticket when the new schedule would draw a different guest', () => {
+  const current = choose(start('arena-147'), 'enter')
+  const arena = current.run.arena!
+  expect(arena.matches[1].id).toBe('s8')
+  arena.version = 1
+  arena.matches[1] = priceMatch('s7', false, arena.matches[1].seed)
+  const saved = choose(choose(reload(current), 'skip'), 'bet/red/1')
+  expect(arenaBoard(reload(saved).run)).toMatchObject({ id: 's7', ticket: { pick: 'red' } })
+})
+
+it.each([
+  ['arena-380', 's14'],
+  ['arena-291', 's15'],
+])('settles the new guests after a reload for %s', async (seed, id) => {
+  const desk = choose(choose(start(seed), 'enter'), 'skip')
+  expect(arenaBoard(desk.run).id).toBe(id)
+  const result = await play(choose(desk, 'watch'))
+  expect(arenaBoard(result.run).line).toBe(program[id].end)
+})

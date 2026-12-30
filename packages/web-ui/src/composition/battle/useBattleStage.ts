@@ -526,7 +526,14 @@ export function useBattleStage(props: {
     const target = petSprites.value[side === 'left' ? 'right' : 'left']
     const action =
       source && target && effectiveMotion.value !== 'reduced'
-        ? directSkill?.({ skill: baseSkillId, side, actor: source.$el, target: target.$el, missed: missedEntirely })
+        ? directSkill?.({
+            skill: baseSkillId,
+            side,
+            actor: source.$el,
+            target: target.$el,
+            missed: missedEntirely,
+            messages,
+          })
         : undefined
     const useImageEffect = !!action || fast || !source || !source.canPlaySkill(state, baseSkillId)
 

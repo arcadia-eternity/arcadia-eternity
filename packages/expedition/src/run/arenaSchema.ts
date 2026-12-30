@@ -7,7 +7,7 @@ const pick = z.enum(['red', 'blue', 'prop'])
 const holes = z.union([z.literal(1), z.literal(2), z.literal(4)])
 const price = z.int().min(100).max(300)
 const match = z.object({
-  id: z.string().regex(/^(n[1-4]|s([1-9]|1[0-3]))$/),
+  id: z.string().regex(/^(n[1-4]|s([1-9]|1[0-5]))$/),
   seed: z.nanoid(),
   flipped: z.boolean(),
   red: price,

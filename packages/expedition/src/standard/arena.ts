@@ -10,7 +10,7 @@ import { labels, program, welcome } from './arenaProgram'
 import type { createArenaRecord } from './arenaRecord'
 import { arenaSamples } from './arenaSamples'
 
-const version = 1
+const version = 2
 const title = '沙漠之鹰斗鸡场'
 export const arenaId = 'sand-arena'
 const stakes = [1, 2, 4] as const
@@ -38,11 +38,12 @@ export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMat
   }
 }
 
-function schedule(run: Run) {
+function schedule(run: Run, edition = version) {
   const seed = identity(arenaId, run.seed, run.serial, run.wins)
   const rng = new GameRng(seed)
-  const matches = rng.shuffle(Object.keys(program).filter(k => !program[k].weight)).slice(0, 2)
-  const guest = weightedChoice(Object.keys(program), rng, k => program[k].weight ?? 0)
+  const pool = Object.keys(program).filter(k => (program[k].since ?? 1) <= edition)
+  const matches = rng.shuffle(pool.filter(k => !program[k].weight)).slice(0, 2)
+  const guest = weightedChoice(pool, rng, k => program[k].weight ?? 0)
   matches.splice(rng.nextInt(1, 100) <= 40 ? 1 : 2, 0, guest)
   return matches.map((id, i) => priceMatch(id, rng.nextInt(0, 1) === 1, identity(seed, 'fight', i)))
 }
@@ -296,9 +297,9 @@ export function auditArena(content: ExpeditionContent, run: Run) {
   if (
     run.path?.at(-1) !== 'sand' ||
     !run.seenEvents?.includes(arenaId) ||
-    arena.version !== version ||
+    arena.version > version ||
     arena.unit !== Math.floor(content.rewards.base(run.wins) / 2) ||
-    JSON.stringify(schedule(run)) !== JSON.stringify(arena.matches) ||
+    JSON.stringify(schedule(run, arena.version)) !== JSON.stringify(arena.matches) ||
     (phase.kind !== 'road' && phase.kind !== 'battle') ||
     (phase.kind === 'road' && t) ||
     (phase.kind === 'battle' &&
@@ -314,7 +315,7 @@ export function auditArena(content: ExpeditionContent, run: Run) {
 // Close incompatible fixtures before trying to instantiate their old policies.
 export function resumeArena(content: ExpeditionContent, run: Run) {
   const arena = run.arena
-  if (!arena || (arena.version === version && arenaAvailable(content))) return
+  if (!arena || (arena.version <= version && arenaAvailable(content))) return
   if (run.phase.kind === 'battle' && run.phase.encounter.id === title) {
     run.coins += arena.ticket?.paid ?? 0
     run.phase = { kind: 'road' }

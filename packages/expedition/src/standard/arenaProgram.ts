@@ -24,6 +24,7 @@ type Listing = {
   line: string
   end: string
   weight?: number
+  since?: number
 }
 
 export const labels: Record<ArenaProp, { name: string; clue: string }> = {
@@ -171,6 +172,24 @@ export const program: Record<string, Listing> = {
     markets: ['solo', 'quick', 'heavy'],
     line: '两只接力对一只擂主。两份报名表上，连名字都一模一样。',
     end: '「刚才那位是哥哥。」「他也说他是哥哥。」',
+  },
+  s14: {
+    since: 2,
+    weight: 7,
+    a: { name: '哈基米', clue: '骰盅里装着三个音。', species: 'pet_abao' },
+    b: { name: '圆头耄耋', clue: '闻着鸡食味翻墙进来的野猫。', species: 'pet_acai' },
+    markets: ['pair', 'heavy', 'quick'],
+    line: '周扒皮挂好「正宗斗鸡」的招牌，低头数了数。「怪了，报名的猫明明只有一只。」',
+    end: '「鸡呢？」「被它俩吃了。」',
+  },
+  s15: {
+    since: 2,
+    weight: 6,
+    a: { ...chick('叮咚鸡', '报名时对着喇叭念了两遍。'), members: ['叮咚鸡', '大狗叫'] },
+    b: swift,
+    markets: ['heavy', 'quick', 'close'],
+    line: '「我就报个名，怎么还得带身份证？」',
+    end: '「刚才不是说只报了一只鸡吗？」周扒皮把喇叭递过去。「你没听完。」',
   },
 }
 

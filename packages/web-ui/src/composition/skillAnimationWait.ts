@@ -1,3 +1,4 @@
+import type { BattleMessage } from '@arcadia-eternity/const'
 import type { InjectionKey } from 'vue'
 
 type Side = 'left' | 'right'
@@ -10,6 +11,7 @@ export type SkillDirector = (cast: {
   actor: HTMLElement
   target: HTMLElement
   missed: boolean
+  messages?: readonly BattleMessage[]
 }) => TimedSkill | undefined
 export const skillDirectorKey: InjectionKey<SkillDirector> = Symbol('skillDirector')
 
