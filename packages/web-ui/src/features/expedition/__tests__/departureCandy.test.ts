@@ -62,6 +62,23 @@ async function mountHall(candy: number, budget = 10) {
   })
 }
 
+it('keeps the joined marker and the lineup when filtering the compact roster by ribbons', async () => {
+  const view = await mountHall(0)
+  const p = profile(0)
+  p.collection.dilan.starterClears = { standard: { count: 4 } }
+  await view.setProps({ profile: { ...p, clears: 4, ribbons: ['dilan'] } })
+  await view.get('.actions .join').trigger('click')
+  expect(view.get('.roster button').attributes('aria-label')).toContain('已入队，出发通关 4 次')
+  expect(view.find('.roster .clear-ribbon').exists()).toBe(true)
+  expect(view.find('.roster .joined').exists()).toBe(true)
+  await view.get('.filters button').trigger('click')
+  expect(view.find('.roster').exists()).toBe(false)
+  expect(view.get('.slots button').attributes('aria-label')).toBe('首发 迪兰')
+  await view.get('.empty button').trigger('click')
+  expect(view.get('.clear-count').text()).toBe('出发通关 4 次')
+  view.unmount()
+})
+
 it('keeps the previous lineup editable when prices change and blocks an over-budget departure', async () => {
   const view = await mountHall(0, 2)
   await view.setProps({ previous: ['dilan'] })

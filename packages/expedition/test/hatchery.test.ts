@@ -3,6 +3,10 @@ import { openActionWindow } from '@arcadia-eternity/battle/systems'
 import { individualValueSpread, StatType } from '@arcadia-eternity/const'
 import {
   award,
+  starterRibbons,
+  checkpointFor,
+  readCheckpoint,
+  restore,
   collect,
   createDiscount,
   createHatchery,
@@ -19,6 +23,42 @@ import { config, content, groups, index } from './base'
 const h = createHatchery(content)
 const dilan = { family: 'dilan', ivs: individualValueSpread(10), nature: 'Hardy' }
 const fresh = () => collect(content, newProfile('arcadia'), dilan, 'starter')
+
+it('retains old ribbons without paying again or guessing legacy counts from device history', () => {
+  const owner = { platform: 'lamp', account: 'test' } as const
+  const profile = collect(content, fresh(), { ...dilan, family: 'xiuxiu' }, 'starter')
+  profile.clears = 2
+  profile.ribbons = ['dilan', 'xiuxiu']
+  const old = checkpointFor(content, owner, 0, { profile, attempts: 2, run: null })
+  const legacy = readCheckpoint(content, owner, old).save.campaign.profile
+  expect(starterRibbons(legacy).get('dilan')).toEqual({ count: 1, incomplete: true })
+  const clear = { kind: 'clear', starters: ['dilan'], team: ['dilan'] } as const
+  const paid = award(legacy, clear)
+  expect(legacy.collection.dilan.starterClears).toBeUndefined()
+  expect(paid.tickets.plus).toBe(0)
+  expect(starterRibbons(paid).get('dilan')).toEqual({ count: 2, incomplete: true })
+  const once = award({ ...legacy, clears: 1 }, clear)
+  expect(starterRibbons(once).get('dilan')).toEqual({ count: 2 })
+  expect(starterRibbons(once).get('xiuxiu')).toEqual({ count: 1 })
+})
+
+it('keeps independent ruleset counters through repeats, capture and save round trips', () => {
+  const owner = { platform: 'lamp', account: 'test' } as const
+  const profile = fresh()
+  profile.collection.dilan.starterClears = { other: { count: 1 } }
+  const clear = { kind: 'clear', starters: ['dilan', 'dilan'], team: ['dilan'] } as const
+  const paid = award(profile, clear)
+  expect(paid.tickets.plus).toBe(1)
+  const next = collect(content, award(paid, clear), dilan, 'capture')
+  const save = checkpointFor(content, owner, 1, { profile: next, attempts: 3, run: null })
+  const restored = restore(content, owner, JSON.parse(JSON.stringify(save)), 'audit').campaign.profile
+  expect(restored.collection.dilan.starterClears).toEqual({ standard: { count: 2 }, other: { count: 1 } })
+  next.collection.dilan.starterClears!.standard.count = 3
+  expect(() => restore(content, owner, { ...save, campaign: { ...save.campaign, profile: next } }, 'audit')).toThrow(
+    'Invalid starter clear count',
+  )
+})
+
 it('counts every slot, including the two separate legendary rolls', () => {
   for (const m of ['moves', 'legendary'] as const) {
     const counts = Array.from({ length: 256 }, (_, n) => slot(n, m)).reduce<Record<string, number>>(

@@ -76,6 +76,8 @@ export function victoryReport(
   learned: TrialMoves,
 ): NonNullable<Run['report']> {
   const tickets: Partial<Profile['tickets']> = {}
+  const cleared = profile.clears > before.profile.clears
+  const newRibbons = cleared ? profile.ribbons.filter(key => !before.profile.ribbons.includes(key)) : []
   for (const key of voucher.options) {
     const n = profile.tickets[key] - before.profile.tickets[key]
     if (n > 0) tickets[key] = n
@@ -96,7 +98,8 @@ export function victoryReport(
   const egg = profile.eggs.at(-1)
   return {
     ...(egg?.source === 'trainer' && egg.serial >= before.profile.serial && { trainerEgg: egg.target }),
-    ...(profile.clears > before.profile.clears && { candyPerMember: clearCandyPerMember }),
+    ...(cleared && { candyPerMember: clearCandyPerMember }),
+    ...(newRibbons.length && { newRibbons }),
     ...(Object.keys(items).length && { items }),
     income: after.coins - before.run.coins,
     tickets,

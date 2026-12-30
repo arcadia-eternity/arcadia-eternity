@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { expect, it } from 'vitest'
-import type { ExpeditionContent, Profile } from '@arcadia-eternity/expedition'
+import { newProfile, type ExpeditionContent, type Profile } from '@arcadia-eternity/expedition'
 import ArchiveGuide from '../ArchiveGuide.vue'
 
 function mountGuide() {
@@ -38,7 +38,10 @@ function mountGuide() {
     },
     index: { species, getSpecies: (id: string) => species.find(s => s.id === id) },
   } as unknown as ExpeditionContent
-  const profile = { collection: { a: { discounts: 1, best: {}, hidden: [] } } } as unknown as Profile
+  const profile = {
+    ...newProfile('guide'),
+    collection: { a: { discounts: 1, best: {}, hidden: [] } },
+  } as unknown as Profile
   return mount(ArchiveGuide, {
     props: { content, profile },
     global: {
@@ -47,6 +50,26 @@ function mountGuide() {
     },
   })
 }
+
+it('shows one ribbon per family across forms and only offers collected partners as new targets', async () => {
+  const view = mountGuide()
+  const p = view.props('profile')
+  await view.setProps({ profile: { ...p, clears: 2, ribbons: ['a'] } })
+  expect(view.get('.book-count').text()).toContain('通关 1 / 2')
+  await view.get('input').setValue('a2')
+  expect(view.get('[data-family="a"]').attributes('aria-label')).toContain('出发通关 至少 1 次')
+  expect(view.findAll('.book-grid .clear-ribbon')).toHaveLength(1)
+  await view.get('input').setValue('')
+  const filter = view.get('select[aria-label="收集状态"]')
+  await filter.setValue('unearned')
+  expect(view.find('.book-empty').exists()).toBe(true)
+  await view.setProps({ profile: { ...view.props('profile'), collection: { ...p.collection, b: p.collection.a } } })
+  expect(view.get('[data-family]').attributes('data-family')).toBe('b')
+  expect(view.find('.book-grid .clear-ribbon').exists()).toBe(false)
+  await filter.setValue('earned')
+  expect(view.get('[data-family]').attributes('data-family')).toBe('a')
+  view.unmount()
+})
 
 it('hides finale requirements only after the boss has been obtained', async () => {
   const wrapper = mountGuide()

@@ -11,6 +11,7 @@ import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmou
 
 import {
   starterOptions,
+  starterRibbons,
   meetsMoveLevel,
   climaxLevel,
   previewStarterGender,
@@ -30,7 +31,8 @@ import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import PartnerArt from './PartnerArt.vue'
 import { gameplayName } from '@/i18n/environment'
-import { candySources, genderLabels, skillName, stats } from './labels'
+import { candySources, genderLabels, ribbonLabel, skillName, stats } from './labels'
+import ClearRibbon from './ClearRibbon.vue'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
@@ -44,6 +46,8 @@ const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
 const capturedOnly = ref(false)
+const unearnedOnly = ref(false)
+const ribbons = computed(() => starterRibbons(props.profile))
 const hasCaptures = computed(() => Object.values(props.profile.collection).some(o => o.captured > 0))
 const grid = ref<HTMLElement>()
 const details = ref<HTMLElement>()
@@ -108,6 +112,7 @@ watch(prices, values => {
 })
 const results = computed(() =>
   roster.value.filter(o => {
+    if (unearnedOnly.value && ribbons.value.has(o.id)) return false
     if (capturedOnly.value && !props.profile.collection[o.id].captured) return false
     if (element.value && !effectiveElements(o.s, data.rules?.mechanics?.dualElements).includes(element.value))
       return false
@@ -120,8 +125,12 @@ const results = computed(() =>
     return !query.value || names.get(o.id)?.some(n => n.toLowerCase().includes(query.value.toLowerCase()))
   }),
 )
-watch([query, element, fee, capturedOnly], () => {
+watch([query, element, fee, capturedOnly, unearnedOnly], () => {
   if (grid.value) grid.value.scrollTop = 0
+  if (unearnedOnly.value && results.value.length && !results.value.some(o => o.id === current.value)) {
+    prepareChoice(results.value[0].id)
+    current.value = results.value[0].id
+  }
 })
 watch(current, () => {
   pendingUnlock.value = pinned.value = preview.value = ''
@@ -132,6 +141,7 @@ function clearFilters() {
   element.value = ''
   fee.value = ''
   capturedOnly.value = false
+  unearnedOnly.value = false
 }
 function elementName(id: string) {
   return gameplayName('element', id, data.getElement(id)?.name)
@@ -247,7 +257,7 @@ function launch() {
       <GameSettings />
     </header>
     <div class="library" :class="{ compact }">
-      <div v-if="!compact || hasCaptures" class="filters">
+      <div v-if="!compact || hasCaptures || ribbons.size" class="filters">
         <template v-if="!compact">
           <label
             ><Search /><input v-model.trim="query" aria-label="搜索精灵" type="search" placeholder="名称或编号"
@@ -262,7 +272,10 @@ function launch() {
             <option v-for="price in prices" :key="price" :value="String(price)">{{ price }} 费</option>
           </select>
         </template>
-        <button v-if="hasCaptures" :aria-pressed="capturedOnly" @click="capturedOnly = !capturedOnly">已捕捉</button>
+        <div v-if="hasCaptures || ribbons.size" class="toggles">
+          <button v-if="hasCaptures" :aria-pressed="capturedOnly" @click="capturedOnly = !capturedOnly">已捕捉</button>
+          <button v-if="ribbons.size" :aria-pressed="unearnedOnly" @click="unearnedOnly = !unearnedOnly">未获章</button>
+        </div>
       </div>
       <div v-if="!results.length" class="empty">
         <p>没有符合条件的伙伴</p>
@@ -274,7 +287,15 @@ function launch() {
           :key="o.id"
           v-roster-icon
           :data-family="o.id"
-          :aria-label="o.name + '，' + o.price + ' 费' + (team.includes(o.id) ? '，已入队' : '')"
+          :aria-label="
+            o.name +
+            '，' +
+            o.price +
+            ' 费' +
+            (team.includes(o.id) ? '，已入队' : '') +
+            '，' +
+            ribbonLabel(ribbons, o.id)
+          "
           :aria-pressed="o.id === current"
           @click="select(o.id)"
         >
@@ -285,6 +306,7 @@ function launch() {
             :species="data.getSpecies(o.s.id)"
             :id="o.s.num"
           />
+          <ClearRibbon v-if="ribbons.has(o.id)" class="corner" />
           <span>{{ o.name }}</span>
         </button>
       </div>
@@ -310,6 +332,9 @@ function launch() {
           </select>
           <span v-else>{{ currentGender.name }}</span>
           <strong>{{ selected.cost }} 费</strong>
+          <small v-if="ribbons.has(current)" class="clear-count"
+            ><ClearRibbon />{{ ribbonLabel(ribbons, current) }}</small
+          >
         </div>
         <label class="nature"
           >性格<select v-model="choice.nature" aria-label="性格">

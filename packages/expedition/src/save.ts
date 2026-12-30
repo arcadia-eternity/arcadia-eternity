@@ -149,6 +149,9 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   for (const [key, entry] of Object.entries(profile.collection)) {
     const family = content.family(key)
     departureCost(content, profile, key)
+    const clears = entry.starterClears?.standard
+    if (clears && (!profile.ribbons.includes(key) || clears.count > profile.clears))
+      throw Error('Invalid starter clear count')
     const allowed = new Set([...family.common, ...family.rare, ...family.trial])
     if (entry.natures.some(n => !content.natures.includes(n)) || entry.hidden.some(m => !allowed.has(m)))
       throw Error('Invalid collection')
@@ -193,6 +196,13 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
       if (trainerEgg && (!initialFamilies.some(id => id === trainerEgg) || !content.family(trainerEgg).egg))
         throw Error('Invalid trainer egg report')
       if (candyPerMember && run.wins !== standardLength) throw Error('Invalid clear reward')
+      if (
+        run.report.newRibbons &&
+        (run.wins !== standardLength ||
+          new Set(run.report.newRibbons).size !== run.report.newRibbons.length ||
+          run.report.newRibbons.some(key => !run.starters.includes(key) || !profile.ribbons.includes(key)))
+      )
+        throw Error('Invalid clear ribbons')
       for (const family of Object.keys(run.report.eventCandy ?? {}))
         if (!content.find(family) || !profile.collection[family]) throw Error('Invalid event candy reward')
       for (const hatch of run.report.hatched) {

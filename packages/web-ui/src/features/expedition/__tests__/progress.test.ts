@@ -15,7 +15,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import { expect, it } from 'vitest'
 import { content } from '../../../../../expedition/test/base'
-import { advancesProgress, isFresh, mergeProgress, receivingProgress, sameProgress } from '../progress'
+import { advancesProgress, cloudCheckpoint, isFresh, mergeProgress, receivingProgress, sameProgress } from '../progress'
 
 function fixture() {
   const owner = { platform: 'toy', account: 'alice' } as const
@@ -27,6 +27,24 @@ function fixture() {
   const second = depart(content, paused.campaign, 'two', [start], rules)
   return checkpointFor(content, owner, 1, second, paused.parked)
 }
+it('keeps starter counters in the cloud without allowing silent removal or rollback', () => {
+  const base = fixture()
+  base.campaign.profile.ribbons = ['dilan']
+  base.campaign.profile.clears = 4
+  const counters = { standard: { count: 3 }, other: { count: 1 } }
+  base.campaign.profile.collection.dilan.starterClears = counters
+  const next = cloudCheckpoint(base)
+  const entry = next.campaign.profile.collection.dilan
+  expect(entry.starterClears).toEqual(counters)
+  expect(sameProgress(base, next)).toBe(true)
+  entry.starterClears!.standard.count++
+  expect(advancesProgress(base, next)).toBe(true)
+  expect(advancesProgress(next, base)).toBe(false)
+  delete entry.starterClears
+  expect(advancesProgress(base, next)).toBe(false)
+  expect(mergeProgress(content, base, base, next)).toBeUndefined()
+})
+
 it('keeps independent battles atomic and rejects a competing edit or deletion', () => {
   const base = fixture(),
     a = structuredClone(base),
