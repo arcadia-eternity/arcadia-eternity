@@ -1,5 +1,27 @@
 # Changelog
 
+## [7.18.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.17.0...arcadia-eternity-v7.18.0) (2026-12-30)
+
+
+### ✨ Features
+
+* **expedition:** 为出发家族记录通关次数并展示首通角标 ([45761bc](https://github.com/arcadia-eternity/arcadia-eternity/commit/45761bcd478ea1218fc88f795090306d9e37e3c2))
+* **expedition:** 开放斗鸡场限时公演，首次到访沙爪保底压轴赛 ([717f065](https://github.com/arcadia-eternity/arcadia-eternity/commit/717f065c555179cf6bd64026fc5eab05c8d82ee3))
+* **expedition:** 斗鸡场「空中接力」改由埃鲁达克迎战 24 号航班 ([a5292d8](https://github.com/arcadia-eternity/arcadia-eternity/commit/a5292d889a5b3735615177fc8d33ecac0509ca42))
+* **expedition:** 新增五场斗鸡场特别赛及配套演出音效 ([f9ef488](https://github.com/arcadia-eternity/arcadia-eternity/commit/f9ef488f43ffc2e030505d1c00413b4e00259b1d))
+* **expedition:** 新增斗鸡场限时选手图鉴和三连中柜台彩蛋 ([1478f6e](https://github.com/arcadia-eternity/arcadia-eternity/commit/1478f6e662299ff81ce399413bf4bbddff4d0e75))
+* **expedition:** 限定公演图鉴入口，为五场大演出增加保底和防重复机制 ([959fe52](https://github.com/arcadia-eternity/arcadia-eternity/commit/959fe529492fa1e5abc2b9bd9e408c30921dc921))
+
+
+### 🐛 Bug Fixes
+
+* **ci:** 更新 Toy 离线 SDK 摘要并复用已校验的缓存 ([c2cae0b](https://github.com/arcadia-eternity/arcadia-eternity/commit/c2cae0b1c4ea79add03d96fc0a1f91f428fae2bc))
+
+
+### 📚 Documentation
+
+* 说明远征通关奖章的计数和旧档兼容规则 ([9d30d92](https://github.com/arcadia-eternity/arcadia-eternity/commit/9d30d929365c4493c99bb46e54030acfd733b657))
+
 ## [7.17.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.16.0...arcadia-eternity-v7.17.0) (2026-12-30)
 
 
