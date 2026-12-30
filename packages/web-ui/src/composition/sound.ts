@@ -37,6 +37,7 @@ export function useSound() {
     detached = false,
     fallback?: string,
     gain = 1,
+    playbackRate = 1,
   ): Promise<void> => {
     if (selfMute.value || !source) return
     const controller = new AbortController()
@@ -66,6 +67,7 @@ export function useSound() {
         }
       }
       audio = new Audio(url ?? bundled)
+      if (playbackRate !== 1) audio.playbackRate = playbackRate
       if (adjustable) audio.volume = volume.value * gain
       audio.muted = selfMute.value
       playing.set(audio, gain)
@@ -84,8 +86,8 @@ export function useSound() {
       dispose()
     }
   }
-  const playBundledEffect = (source: string, gain = 1) => {
-    void playOnce(source, undefined, source, false, undefined, Math.max(0, Math.min(1, gain)))
+  const playBundledEffect = (source: string, gain = 1, playbackRate = 1) => {
+    void playOnce(source, undefined, source, false, undefined, Math.max(0, Math.min(1, gain)), playbackRate)
   }
   const playSkillSound = (id: baseSkillId, override?: string) => {
     const original = resolveSkillSfxUrl(gameDataStore.getSkill(id))

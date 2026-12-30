@@ -6,7 +6,6 @@ import { skillDirectorKey } from '@/composition/skillAnimationWait'
 import { useSound } from '@/composition/sound'
 import { traineeAct } from './traineeAct'
 import { thunderAct } from './thunderAct'
-import bounce from './bounce.mp3'
 import { swfPlayerKey } from '@/composition/swfPlayer'
 import { createBundledSwfFactory } from '@/services/swf/direct'
 import { movies } from 'virtual:expedition/manifest'
@@ -113,10 +112,7 @@ if (arena) provide(battleLogPlayerName, ref<string>())
 if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
 if (arena?.id === 's7') {
   const { playBundledEffect } = useSound()
-  provide(
-    skillDirectorKey,
-    traineeAct(arena.flipped, strength => playBundledEffect(bounce, strength)),
-  )
+  provide(skillDirectorKey, traineeAct(arena.flipped, playBundledEffect))
 }
 const fastPlayback = ref(false)
 const skipping = ref(false)
