@@ -88,14 +88,14 @@ export const arenaSamples: Record<string, { total: number; draw: number; red: nu
     s17: {
       total: 1024,
       draw: 0,
-      red: 579,
-      props: { firstRock: 545, fifth: 1002, heavy: 192, quick: 276, comeback: 445, close: 171 },
+      red: 488,
+      props: { firstRelay: 541, fifth: 945, close: 291, comeback: 536, heavy: 198, quick: 302 },
     },
     s17R: {
       total: 1024,
       draw: 0,
-      red: 431,
-      props: { firstRock: 538, fifth: 1012, heavy: 148, quick: 256, comeback: 431, close: 165 },
+      red: 554,
+      props: { fifth: 971, firstRelay: 530, heavy: 170, quick: 283, comeback: 554, close: 316 },
     },
     s18: {
       total: 1024,

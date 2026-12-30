@@ -21,8 +21,8 @@ export function createArenaRecord(
   let usedShoulder = false
   let threes = 0
   let letters = 0
-  let rocks = 0
-  let firstRock: string | undefined
+  let relays = 0
+  let firstRelay: string | undefined
   let mailMissed = false
   let reflected = false
   const courtyard = input.controllers[red.id] === courtyardPolicy && input.controllers[blue.id] === courtyardPolicy
@@ -35,7 +35,7 @@ export function createArenaRecord(
         const { user, baseSkill, skill } = m.data
         // Count casts, never the individual hits of an envelope or a punch.
         if (user === rival && baseSkill === 'skill_danhansanfen' && ++threes === 2) hits.add('threePointer')
-        if (user === rival && baseSkill === 'skill_feishishu' && ++rocks === 1) firstRock = skill
+        if (user === rival && baseSkill === 'skill_xiezuojieli' && ++relays === 1) firstRelay = skill
         if (courtyard && m.turn === 3) {
           calls.set(user, baseSkill)
           if (calls.get(starter) === baseSkill && calls.get(rival) === baseSkill) hits.add('unison')
@@ -47,7 +47,7 @@ export function createArenaRecord(
         break
       }
       case Event.SkillUseEnd:
-        if (m.data.user === rival) firstRock = undefined
+        if (m.data.user === rival) firstRelay = undefined
         break
       case Event.SkillMiss:
         if (m.turn === 2 && m.data.user === starter && featured.team[0].species === 'pet_tabiqiu') mailMissed = true
@@ -69,7 +69,7 @@ export function createArenaRecord(
         const { target, actorId, result, hpLoss, maxHp } = m.data
         if (target === rival && result?.origin.effectId === 'effect_mark_reflect_damage' && hpLoss) reflected = true
         if (!actorId || result?.origin.trigger !== 'skill' || !hpLoss || sideOf(target) === sideOf(actorId)) break
-        if (firstRock && m.data.source === firstRock && target === starter && hpLoss > 24) hits.add('firstRock')
+        if (firstRelay && m.data.source === firstRelay && target === starter && hpLoss > 24) hits.add('firstRelay')
         first ??= sideOf(target)?.id
         if (2 * hpLoss >= maxHp) hits.add('heavy')
         break

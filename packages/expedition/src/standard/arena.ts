@@ -40,8 +40,8 @@ export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMat
   }
 }
 
-// These two battle seeds end in a crash, with different corners and first-rock results.
-const flights = [identity('flight-premiere', 2), identity('flight-premiere', 3)] as const
+// These two battle seeds end in a crash, with different corners and first-relay results.
+const flights = [identity('flight-premiere', 2), identity('flight-premiere', 1)] as const
 
 function schedule(run: Run, edition = version, premiere = false) {
   const seed = identity(arenaId, run.seed, run.serial, run.wins)

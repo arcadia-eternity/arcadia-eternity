@@ -20,7 +20,7 @@ export function arenaCommentary(id: string, log: readonly PlayerBattleMessage[])
   const calls = new Map<string, string>()
   let charged = false
   let flight: string | undefined
-  let firstRock = true
+  let firstRelay = true
   for (const m of log) {
     // The spectator feed strips Damage.result. The source still identifies the
     // actual skill or mark, even when a reflection consumes its mark first.
@@ -49,10 +49,10 @@ export function arenaCommentary(id: string, log: readonly PlayerBattleMessage[])
           sounds.push('whirlwind')
           line = '机舱里传来一声「哼，想逃？闪电旋风劈！」'
         }
-        if (move === 'skill_feishishu' && firstRock) {
-          firstRock = false
+        if (move === 'skill_xiezuojieli' && firstRelay) {
+          firstRelay = false
           sounds.push('nooo')
-          line = '牛顿：「飞机下不来，可以让山上去。」'
+          line = '「塔台，谁来接机？」埃鲁达克举起了两只手。'
         }
       }
       if (id === 's18') {
@@ -145,9 +145,9 @@ export function arenaCommentary(id: string, log: readonly PlayerBattleMessage[])
         if (move === 'skill_yongmengyizhuang') charged = true
         if (move === 'skill_xiagouquan' && charged) line = '裁判一边比画进攻犯规，一边往后退。双方都在跟着他比画。'
       }
-      if (id === 's17' && move === 'skill_wanyouyinli' && hpLoss === 0) {
+      if (id === 's17' && move === 'skill_taitanzhinu' && hpLoss === 0) {
         sounds.push('huh')
-        line = '万有引力，零点伤害。牛顿把眼镜摘了下来。'
+        line = '泰坦之怒，零点伤害。「塔台，刚才那座山是不是在笑？」'
       }
       if (id === 's18' && move === 'skill_putongxinjian' && letters === 1) {
         envelopes = '贾君鹏'.slice(0, hits)

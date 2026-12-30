@@ -14,10 +14,10 @@ const lines: Record<string, Record<string, string>> = {
   },
   s16: { skill_zhunbeidongzuo: '活动一下肘关节。', skill_xiagouquan: '看肘！' },
   s17: {
-    skill_zuli: '前方有山！',
+    skill_jiangu: '我站稳了！',
     skill_rejiasu: '收到，正在加速。',
     skill_feikongluoxuanzhan: '哼，想逃？闪电旋风劈！',
-    skill_jiancipifu: '我明白了。',
+    skill_taitanzhinu: '二十四号，看这边！',
   },
   s18: {
     skill_youzhengbianma: '2009.07.16',

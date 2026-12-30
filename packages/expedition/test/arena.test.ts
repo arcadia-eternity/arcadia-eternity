@@ -176,11 +176,11 @@ it('guarantees the first invitation across the ordinary event cooldown, once per
 })
 
 it.each([
-  ['premiere-0', true],
-  ['premiere-1', false],
+  ['premiere-0', true, true],
+  ['premiere-1', false, false],
 ] as const)(
   'keeps the first sand finale through reload and resolves the flight via actual combat for %s',
-  async (seed, flipped) => {
+  async (seed, flipped, propHit) => {
     const current = start(seed, 15, false)
     const offer = roadWindow(game, current)
     offer.actions.execute(offer.choose('enter'))
@@ -194,7 +194,7 @@ it.each([
     auditCampaign(game, last)
     const result = await play(choose(last, 'watch'))
     expect(arenaBoard(result.run).line).toContain('山提前站稳了')
-    expect(arenaBoard(result.run).result?.winner).toBe(flipped ? 'red' : 'blue')
+    expect(arenaBoard(result.run).result).toMatchObject({ winner: flipped ? 'red' : 'blue', propHit })
   },
 )
 
@@ -292,7 +292,7 @@ it('retains a depleted show balance without taking away the first free punch or 
 })
 
 it('reveals both entrants by billing, with only the opponents and transformations actually seen', () => {
-  const seen = new Set(['n1', 'n2', 's20', 's15', 's5'])
+  const seen = new Set(['n1', 'n2', 's20', 's15', 's5', 's17'])
   const cards = arenaRoster(seen)
   const card = (name: string) => cards.find(c => c.name === name)!
   expect(cards.filter(c => c.name === '快刀')).toHaveLength(1)
@@ -302,6 +302,10 @@ it('reveals both entrants by billing, with only the opponents and transformation
   expect(card('墙里老吴').details?.opponents).toEqual(['墙外老吴'])
   expect(card('墙外老吴').details?.opponents).toEqual(['墙里老吴'])
   expect(card('叮咚鸡').details?.team[1]).toMatchObject({ name: '大狗叫', species: 'pet_xiuxiu' })
+  expect(card('埃鲁达克').details).toMatchObject({
+    opponents: ['24号航班'],
+    team: [{ species: 'pet_ailudake', skills: ['skill_jiangu', 'skill_taitanzhinu', 'skill_xiezuojieli'] }],
+  })
   expect(card('来吃饭的').details?.form).toBeUndefined()
   seen.add('s5/form')
   expect(arenaRoster(seen).find(c => c.name === '来吃饭的')?.details?.form).toBe('pet_huanli')
@@ -578,8 +582,8 @@ it.each([
 it.each([
   ['arena-50', 's16', 'threePointer', false, '手没什么感觉'],
   ['arena-76', 's16', 'threePointer', false, '冰袋'],
-  ['arena-28', 's17', 'firstRock', true, '直达'],
-  ['arena-485', 's17', 'firstRock', false, '直达'],
+  ['arena-485', 's17', 'firstRelay', true, '直达'],
+  ['arena-741', 's17', 'firstRelay', false, '直达'],
   ['arena-21', 's18', 'thirdLetter', true, '也来吃'],
   ['arena-64', 's18', 'thirdLetter', true, '也来吃'],
   ['arena-84', 's19', 'quick', false, '坐啊'],

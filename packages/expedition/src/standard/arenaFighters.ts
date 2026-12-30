@@ -28,7 +28,7 @@ const routines = {
   guard: ['zhunbeidongzuo', 'xiaxiaxiagouquan', 'xiagouquan', 'quanji'],
   shooter: ['woyaobianqiang', 'danhansanfen', 'yongmengyizhuang', 'danhansanfen', 'zhuangji'],
   flight: ['rejiasu', 'feikongluoxuanzhan', 'lumangchongzhuang', 'fuchongzhuangji'],
-  gravity: ['zuli', 'wanyouyinli', 'jiancipifu', 'feishishu'],
+  titan: ['jiangu', 'taitanzhinu', 'xiezuojieli'],
   courier: ['youzhengbianma', 'guoshixinjian', 'jiajixinjian', 'putongxinjian'],
   supper: ['ningju', 'huijiachifan', 'jisuyiji', 'juxingxueqiu', 'juxingxueqiu', 'jisuyiji'],
   seat: ['jianqiang', 'shugenyinghua', 'jiancifangyu', 'jianruiciji'],
@@ -187,7 +187,7 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
   ],
   s17: [
     { ...routine('flight', 24, 'Adamant', 100), species: 'pet_kelipu' },
-    { ...routine('gravity', 23, 'Hardy', 100), species: 'pet_niudun' },
+    { ...routine('titan', 22, 'Bold', 100), species: 'pet_ailudake' },
   ],
   s18: [
     { ...routine('courier', 32, 'Timid', 80), species: 'pet_tabiqiu' },

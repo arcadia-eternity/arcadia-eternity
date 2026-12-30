@@ -27,13 +27,13 @@ it('waits for the third actual punch before calling the elbow, including after a
   expect(arenaCommentary('s16', [shot, miss('danhansanfen'), ...log, punch]).line).toContain('打铁')
 })
 
-it('voices the whirlwind on the flight cast, before gravity resolves', () => {
+it('voices the whirlwind on the flight cast, before the titan strikes', () => {
   const log = [cast('rejiasu', 1), cast('feikongluoxuanzhan')]
   expect(arenaCommentary('s17', log)).toMatchObject({
     sounds: ['rotor', 'whirlwind'],
     line: expect.stringContaining('哼，想逃？闪电旋风劈！'),
   })
-  expect(arenaCommentary('s17', [...log, cast('wanyouyinli'), hit('wanyouyinli', 0)]).sounds).toEqual([
+  expect(arenaCommentary('s17', [...log, cast('taitanzhinu'), hit('taitanzhinu', 0)]).sounds).toEqual([
     'rotor',
     'whirlwind',
     'huh',
@@ -44,23 +44,27 @@ it('voices the whirlwind on the flight cast, before gravity resolves', () => {
 it.each(['left', 'right'])('only plays Mamba out when the flight in the %s corner actually goes down', side => {
   const down = (pet: string) => ({ type: Event.PetDefeated, data: { pet } }) as PlayerBattleMessage
   const takeoff = cast('rejiasu', 1, side)
-  const volley = [takeoff, cast('feishishu', 4, 'newton'), cast('feishishu', 5, 'newton')]
-  expect(arenaCommentary('s17', [...volley, down('newton')]).sounds).toEqual(['rotor', 'nooo'])
-  const rock = (currentHp: number) =>
-    ({ type: Event.Damage, data: { target: side, currentHp, source: 'feishishu', hpLoss: 10 } }) as PlayerBattleMessage
-  expect(arenaCommentary('s17', [...volley, rock(1)]).sounds).toEqual(['rotor', 'nooo'])
-  expect(arenaCommentary('s17', [...volley, rock(0)]).sounds).toEqual(['rotor', 'nooo', 'mayday'])
-  const crash = arenaCommentary('s17', [...volley, rock(0), down(side)])
+  const volley = [takeoff, cast('xiezuojieli', 3, 'titan'), cast('xiezuojieli', 4, 'titan')]
+  expect(arenaCommentary('s17', volley).line).toContain('谁来接机')
+  expect(arenaCommentary('s17', [...volley, down('titan')]).sounds).toEqual(['rotor', 'nooo'])
+  const relay = (currentHp: number) =>
+    ({
+      type: Event.Damage,
+      data: { target: side, currentHp, source: 'xiezuojieli', hpLoss: 10 },
+    }) as PlayerBattleMessage
+  expect(arenaCommentary('s17', [...volley, relay(1)]).sounds).toEqual(['rotor', 'nooo'])
+  expect(arenaCommentary('s17', [...volley, relay(0)]).sounds).toEqual(['rotor', 'nooo', 'mayday'])
+  const crash = arenaCommentary('s17', [...volley, relay(0), down(side)])
   expect(crash.sounds).toEqual(['rotor', 'nooo', 'mayday'])
   expect(crash.line).toContain('Mamba out')
-  // Recoil can end the flight before Newton ever throws a rock.
+  // Recoil can end the flight before the first relay.
   expect(arenaCommentary('s17', [takeoff, down(side)]).sounds).toEqual(['rotor', 'mayday'])
 })
 
 it('waits for the actual zero and ties the reflection to the observed mark', () => {
-  const gravity = cast('wanyouyinli')
-  expect(arenaCommentary('s17', [gravity, hit('other', 0)]).line).toBe('')
-  expect(arenaCommentary('s17', [gravity, hit('wanyouyinli', 0)]).line).toContain('零点伤害')
+  const wrath = cast('taitanzhinu')
+  expect(arenaCommentary('s17', [wrath, hit('other', 0)]).line).toBe('')
+  expect(arenaCommentary('s17', [wrath, hit('taitanzhinu', 0)]).line).toContain('零点伤害')
   const mark = {
     type: Event.MarkApply,
     data: { baseMarkId: 'mark_fanshe', mark: { id: 'mark:7' } },

@@ -10,7 +10,7 @@ export const arenaProps = [
   'solo',
   'heavy',
   'threePointer',
-  'firstRock',
+  'firstRelay',
   'thirdLetter',
   'unison',
 ] as const
