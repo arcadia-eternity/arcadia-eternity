@@ -1,4 +1,4 @@
-import { arenaExtension, disguise, growth } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
+import { arenaExtension, arenaForms } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
 import { arenaPolicies } from './standard/arenaFighters'
 import { challengePolicies } from './standard/challengePolicies'
 import { thunderDuel, thunderExtension } from '@arcadia-eternity/expedition-assets/battle/standard/thunderDuel'
@@ -57,8 +57,7 @@ export const internalPetMarks = Object.freeze([
   awakening,
   liberation,
   underworld,
-  disguise,
-  growth,
+  ...arenaForms.map(([mark]) => mark),
   gemMark,
   guardian,
   guardianBreak,
@@ -92,7 +91,7 @@ const layers = [
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.8',
+  revision: 'expedition.gems.9',
   actions: captureExtension.actions,
   policies: {
     ...arenaPolicies,

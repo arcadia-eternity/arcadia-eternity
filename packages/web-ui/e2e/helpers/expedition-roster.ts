@@ -1,4 +1,5 @@
 import {
+  award,
   collect,
   commitCheckpoint,
   standardCampaign,
@@ -83,6 +84,9 @@ export async function fullCollection() {
         { family: family.id, nature: 'Hardy', ivs: individualValueSpread(24) },
         'capture',
       )
+    }
+    for (const starters of [['dilan', 'xiuxiu'], ['dilan']]) {
+      campaign.profile = award(campaign.profile, { kind: 'clear', starters, team: starters })
     }
     await commitCheckpoint(store, content, null, campaign)
     return Object.keys(campaign.profile.collection).length

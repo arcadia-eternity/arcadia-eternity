@@ -1,6 +1,6 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { h, shallowRef, reactive } from 'vue'
+import { h, inject, shallowRef, reactive } from 'vue'
 import {
   expeditionMusic as music,
   journeyMusic,
@@ -10,6 +10,7 @@ import {
 } from '@arcadia-eternity/expedition'
 import ArchiveButton from '../ArchiveButton.vue'
 import { useVoyageAudio } from '../voyageAudio'
+import { arenaFinale } from '../arenaFinale'
 import { useGameSettingStore } from '@/stores/gameSetting'
 
 vi.mock('@/services/mediaLoader', () => ({ loadMedia: async () => new Blob() }))
@@ -84,6 +85,64 @@ function mockPlayers() {
   vi.stubGlobal('URL', { createObjectURL: () => 'blob:test', revokeObjectURL: vi.fn() })
   return players
 }
+
+it('keeps the crash music through settlement, respects both channels and stops on the next match', async () => {
+  vi.useFakeTimers()
+  const settings = reactive({ mute: false, musicMute: false, soundMute: false, musicVolume: 50, soundVolume: 40 })
+  vi.mocked(useGameSettingStore).mockReturnValue(settings as ReturnType<typeof useGameSettingStore>)
+  const players = mockPlayers()
+  const run = shallowRef<Run>(state('road'))
+  const match = (id: string, seed: string) => ({ id, seed, flipped: false, red: 120, blue: 180 })
+  const arena = { matches: [match('s17', 'flight'), match('s20', 'cats')], index: 0 } as NonNullable<Run['arena']>
+  let cue!: (play: boolean) => void
+  const spectator = {
+    setup() {
+      cue = inject(arenaFinale)!
+      return () => null
+    },
+  }
+  const wrapper = mount({
+    setup() {
+      useVoyageAudio(
+        () => 'journey',
+        () => run.value,
+        () => content,
+      )
+      return () => (run.value.phase.kind === 'battle' ? h(spectator) : null)
+    },
+  })
+  try {
+    await flushPromises()
+    const theme = players.find(player => player.loop)!
+    theme.dispatchEvent(new Event('playing'))
+    await vi.advanceTimersByTimeAsync(550)
+    run.value = { ...state('wild'), arena }
+    await flushPromises()
+    expect(players.filter(p => !p.loop && !p.paused)).toHaveLength(0)
+    cue(true)
+    await flushPromises()
+    const [voice, song] = players.filter(p => !p.loop && !p.paused)
+    expect(voice.volume).toBeCloseTo(0.36)
+    expect(song.volume).toBeCloseTo(0.39)
+    expect(theme.volume).toBeLessThan(0.1)
+    settings.soundMute = true
+    run.value = { ...state('road'), arena: { ...arena } }
+    await flushPromises()
+    expect(voice.muted).toBe(true)
+    expect(song).toMatchObject({ muted: false, paused: false })
+    settings.musicMute = true
+    await flushPromises()
+    expect(song.muted).toBe(true)
+    settings.musicMute = false
+    run.value = { ...state('road'), arena: { ...arena, index: 1 } }
+    await flushPromises()
+    expect(song.paused).toBe(true)
+    expect(voice.paused).toBe(true)
+    expect(theme.volume).toBeCloseTo(0.5)
+  } finally {
+    wrapper.unmount()
+  }
+})
 
 it('stops the old track before switching and mutes playing effects when volume is read-only', async () => {
   vi.spyOn(HTMLMediaElement.prototype, 'volume', 'set').mockImplementation(() => {})

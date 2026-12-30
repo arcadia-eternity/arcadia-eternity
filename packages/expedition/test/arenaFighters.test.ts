@@ -29,13 +29,19 @@ async function play(input: ReturnType<typeof arenaFight>, flipped = false) {
   let winner: string | null | undefined
   const transforms: string[] = []
   const casts: string[][] = [[], []]
+  const relays: number[] = []
+  let damage = 0
+  let relay: string | undefined
   let switched = false
   battle.registerListener(m => {
     record.observe(m)
     if (m.type === Event.SkillUse) {
+      relay = m.data.baseSkill === 'skill_xiezuojieli' ? m.data.skill : undefined
       const side = input.players.findIndex(p => p.team.some(pet => pet.id === m.data.user))
       casts[side].push(m.data.baseSkill)
     }
+    if (m.type === Event.Damage) damage += m.data.hpLoss ?? 0
+    if (m.type === Event.Damage && m.data.source === relay) relays.push(m.data.hpLoss ?? 0)
     if (m.type === Event.Transform && m.data.targetType === 'pet') transforms.push(m.data.toBase)
     if (m.type === Event.PetSwitch) switched = true
     if (m.type === Event.BattleEnd) winner = m.data.winner
@@ -43,7 +49,14 @@ async function play(input: ReturnType<typeof arenaFight>, flipped = false) {
   try {
     await battle.startBattle()
     if (winner === undefined) throw Error('Missing arena result')
-    return { transforms, casts, switched, ...record.result(battle.getState(undefined, true), winner) }
+    return {
+      transforms,
+      casts,
+      damage,
+      relays,
+      switched,
+      ...record.result(battle.getState(undefined, true), winner),
+    }
   } finally {
     await battle.cleanup()
   }
@@ -155,4 +168,72 @@ it.each([false, true])('brings in Xiuxiu after the chicken falls (flipped: %s)',
   expect(switched).toBe(true)
   expect(casts[Number(flipped)].slice(0, 2)).toEqual(['skill_yaoling', 'skill_zhenling'])
   expect(casts[Number(flipped)]).toContain('skill_shengbo')
+})
+
+it('counts the second shot separately from the three punches', async () => {
+  const { casts, props } = await play(arenaFight(content, 's16', 'showbook-ball-0', false))
+  expect(casts[0]).toEqual(['skill_zhunbeidongzuo', 'skill_xiaxiaxiagouquan', 'skill_xiagouquan'])
+  expect(casts[1]).toEqual([
+    'skill_woyaobianqiang',
+    'skill_danhansanfen',
+    'skill_yongmengyizhuang',
+    'skill_danhansanfen',
+  ])
+  expect(props).toContain('threePointer')
+})
+
+it.each([
+  [1, 26, true],
+  [0, 24, false],
+  [2, 23, false],
+] as const)('judges only the first relay in flight %i', async (seed, first, hit) => {
+  const { casts, props, relays } = await play(arenaFight(content, 's17', 'showbook-air-' + seed, false))
+  expect(casts[1].slice(0, 3)).toEqual(['skill_jiangu', 'skill_taitanzhinu', 'skill_xiezuojieli'])
+  expect(relays[0]).toBe(first)
+  if (seed === 2) expect(relays[1]).toBe(26)
+  expect(props.includes('firstRelay')).toBe(hit)
+})
+
+it('tracks a missed old letter separately from the three ordinary deliveries', async () => {
+  const result = await play(arenaFight(content, 's18', 'showbook-mail-89', false))
+  expect(result.mailMissed).toBe(true)
+  expect(result.casts[0].filter(move => move === 'skill_putongxinjian').length).toBeGreaterThanOrEqual(3)
+  expect(result.props).toContain('thirdLetter')
+})
+
+it('only lets a surviving root transform, then reflect and attack', async () => {
+  const early = await play(arenaFight(content, 's19', 'showbook-tree-4', false))
+  expect(early).toMatchObject({ turns: 1, winner: 'blue', transforms: [] })
+  const comeback = await play(arenaFight(content, 's19', 'showbook-tree-8', false))
+  expect(comeback).toMatchObject({ winner: 'red', reflected: true, transforms: ['pet_shugenshizhe'] })
+  expect(comeback.casts[0].slice(0, 4)).toEqual([
+    'skill_jianqiang',
+    'skill_shugenyinghua',
+    'skill_jiancifangyu',
+    'skill_jianruiciji',
+  ])
+})
+
+it('calls a draw after four harmless exchanges in either corner', async () => {
+  const unison = new Set<boolean>()
+  for (let i = 0; i < 12; i++) {
+    const seed = 'sand-arena-s20-' + i
+    for (const flipped of [false, true]) {
+      const result = await play(arenaFight(content, 's20', seed, flipped), flipped)
+      expect(result.turns).toBe(4)
+      expect(result.damage).toBe(0)
+      for (const cat of result.casts)
+        expect(cat).toEqual([
+          'skill_changmingbuzhi',
+          'skill_tianhuo',
+          expect.stringMatching(/^skill_(changmingbuzhi|tianhuo)$/),
+          'skill_tianhuo',
+        ])
+      expect(result.winner).toBe('draw')
+      const same = result.casts[0][2] === result.casts[1][2]
+      expect(result.props.includes('unison')).toBe(same)
+      unison.add(same)
+    }
+  }
+  expect(unison.size).toBe(2)
 })

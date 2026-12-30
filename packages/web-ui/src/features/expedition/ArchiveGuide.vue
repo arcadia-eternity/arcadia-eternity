@@ -2,13 +2,20 @@
 import { effectiveElements } from '@arcadia-eternity/const'
 import { useExpeditionSearch } from './useExpeditionSearch'
 import { computed, nextTick, onBeforeUnmount, ref, shallowReactive, watch, type ObjectDirective } from 'vue'
-import { collectionGuide, departureCost, type Profile, type ExpeditionContent } from '@arcadia-eternity/expedition'
+import {
+  collectionGuide,
+  departureCost,
+  starterRibbons,
+  type Profile,
+  type ExpeditionContent,
+} from '@arcadia-eternity/expedition'
 import { Lock, Check, Search } from '@element-plus/icons-vue'
 import PetIcon from '@/components/PetIcon.vue'
 import ElementIcon from '@/components/battle/ElementIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
 import { gameplayName } from '@/i18n/environment'
-import { candySources, skillName, stats } from './labels'
+import { candySources, ribbonLabel, skillName, stats } from './labels'
+import ClearRibbon from './ClearRibbon.vue'
 import ExpeditionTraits from './ExpeditionTraits.vue'
 import ExpeditionSkill from './ExpeditionSkill.vue'
 import PartnerArt from './PartnerArt.vue'
@@ -16,6 +23,8 @@ const props = defineProps<{ content: ExpeditionContent; profile: Profile }>()
 const data = useGameDataStore()
 const world = props.content.world!
 const guide = computed(() => collectionGuide(props.content, props.profile, skillName))
+const ribbons = computed(() => starterRibbons(props.profile))
+const earned = computed(() => guide.value.filter(g => ribbons.value.has(g.family)).length)
 const byFamily = computed(() => new Map(guide.value.map(g => [g.family, g])))
 const query = useExpeditionSearch()
 const filter = ref('all')
@@ -46,6 +55,8 @@ const matches = computed(() => {
       (fee.value && price !== Number(fee.value)) ||
       (filter.value === 'gate' && !g.gate) ||
       (filter.value === 'owned' && !owned) ||
+      (filter.value === 'earned' && !ribbons.value.has(g.family)) ||
+      (filter.value === 'unearned' && (!owned || ribbons.value.has(g.family))) ||
       (filter.value === 'missing' && owned)
     )
       return []
@@ -171,6 +182,8 @@ onBeforeUnmount(() => observer?.disconnect())
           <option value="all">全部</option>
           <option value="owned">已获得</option>
           <option value="missing">未获得</option>
+          <option value="earned">已获章</option>
+          <option value="unearned">未获章</option>
           <option value="gate">终章首领</option>
         </select>
         <select v-model="element" aria-label="属性">
@@ -185,8 +198,9 @@ onBeforeUnmount(() => observer?.disconnect())
         </select>
       </div>
       <div class="book-count">
-        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong
-        ><span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
+        <strong>已收集 {{ Object.keys(profile.collection).length }} / {{ guide.length }}</strong>
+        <strong class="ribbon-total"><ClearRibbon />通关 {{ earned }} / {{ guide.length }}</strong>
+        <span v-if="query || element || fee || filter !== 'all'">{{ matches.length }} 条</span>
       </div>
       <div v-if="!matches.length" class="book-empty">
         <p>未找到精灵</p>
@@ -199,7 +213,13 @@ onBeforeUnmount(() => observer?.disconnect())
           v-icon
           :data-family="row.family"
           :aria-pressed="chosen === row.family"
-          :aria-label="world.name(row.id) + '，' + row.price + ' 费' + (row.owned ? '，已获得' : '，未获得')"
+          :aria-label="
+            world.name(row.id) +
+            '，' +
+            row.price +
+            ' 费' +
+            (row.owned ? '，已获得，' + ribbonLabel(ribbons, row.family) : '，未获得')
+          "
           @click="openFamily(row.family, row.id)"
         >
           <PetIcon
@@ -209,6 +229,7 @@ onBeforeUnmount(() => observer?.disconnect())
             :id="data.getSpecies(row.id)?.num"
           />
           <b class="book-cost">{{ row.price }}</b><Check v-if="row.owned" class="book-owned" /><Lock v-else />
+          <ClearRibbon v-if="ribbons.has(row.family)" class="corner" />
           <span>{{ world.name(row.id) }}</span>
         </button>
       </div>
@@ -233,6 +254,7 @@ onBeforeUnmount(() => observer?.disconnect())
             />{{ world.name(form) }}
           </h2>
           <p v-if="entry?.origin">首次获得 · {{ entry.origin }}</p>
+          <p v-if="ribbons.has(chosen)" class="ribbon-total"><ClearRibbon />{{ ribbonLabel(ribbons, chosen) }}</p>
           <p v-if="entry">捕捉 {{ entry.captured }} · 孵化 {{ entry.hatched }} · 糖果 {{ entry.candy }}</p>
         </div>
       </div>
@@ -321,3 +343,15 @@ onBeforeUnmount(() => observer?.disconnect())
     </article>
   </div>
 </template>
+<style scoped>
+.book-count {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+.ribbon-total {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffdf84;
+}
+</style>

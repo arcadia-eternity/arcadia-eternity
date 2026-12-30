@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ kind: 'song' | 'hiss' | 'slap' | 'call' }>()
+defineProps<{ kind: 'song' | 'hiss' | 'slap' | 'call'; line?: string; reverse?: boolean }>()
 </script>
 
 <template>
@@ -39,6 +39,18 @@ defineProps<{ kind: 'song' | 'hiss' | 'slap' | 'call' }>()
       <path d="M-7 1H7L0 7Z" fill="#57291b" />
       <path d="M-58 9L-97 5M58 9L97 5M-58 18L-95 26M58 18L95 26" />
       <path d="M84 -52L108 -72M96 -43L131 -52" stroke="#fff6ab" stroke-width="9" />
+      <text
+        v-if="line"
+        :transform="reverse ? 'scale(-1 1)' : undefined"
+        y="-85"
+        fill="#fff3b7"
+        paint-order="stroke"
+        font-size="51"
+        font-weight="900"
+        text-anchor="middle"
+      >
+        {{ line }}
+      </text>
     </svg>
     <svg v-else-if="kind === 'slap'" class="paw" viewBox="-100 -105 200 210" stroke="#552318" stroke-width="7">
       <path

@@ -149,6 +149,7 @@ function victoryReport(mode: SaveMode) {
       : savedCounts(voucher.options, count.positive()).partial(),
     trainerEgg: id.optional(),
     candyPerMember: count.positive().optional(),
+    newRibbons: list(id, 6).optional(),
     eventCandy: z.record(id, count.positive()).optional(),
     hatched: list(object({ family: id, hidden: id.optional() }), capacity),
     growth: list(

@@ -1,17 +1,45 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { Check, Ticket, Trophy } from '@element-plus/icons-vue'
+import { Check, Collection, Ticket, Trophy } from '@element-plus/icons-vue'
 import i18next from 'i18next'
-import { arenaBoard, arenaQuote, type Run } from '@arcadia-eternity/expedition'
+import { arenaBoard, arenaQuote, exhibitionPurse, type Run } from '@arcadia-eternity/expedition'
+import { useSound } from '@/composition/sound'
+import dispute from './arena-audio/special/dispute.mp3'
 import ExpeditionImage from './ExpeditionImage.vue'
 import PartnerArt from './PartnerArt.vue'
 import ItemIcon from './ItemIcon.vue'
 import { rewardIcon } from './itemArt'
+import type { ExhibitionHistory } from './exhibition'
+import ArenaAlbum from './ArenaAlbum.vue'
 
-const props = defineProps<{ run: Run; busy: boolean }>()
+const props = defineProps<{
+  run: Run
+  busy: boolean
+  series?: number
+  closed?: boolean
+  album?: Pick<ExhibitionHistory, 'cards' | 'count'>
+}>()
 const emit = defineEmits<{ choose: [key: string] }>()
 const board = computed(() => arenaBoard(props.run))
+const currency = computed(() => (board.value.exhibition ? '筹码' : '豆'))
 const result = computed(() => board.value.result)
+const reading = ref(false)
+const continuation = computed(() => {
+  if (props.closed) return { action: 'leave', label: '公演结束 · 返回营地' }
+  if (!board.value.final) return { action: 'next', label: '下一场' }
+  if (board.value.exhibition) return { action: 'again', label: '再来三场' }
+  return { action: 'leave', label: '继续赶路' }
+})
+const courtyard = computed(() => board.value.id === 's20')
+const { playBundledEffect, stopEffects } = useSound()
+watch(
+  () => board.value.id === 's16' && !!result.value && result.value.winner !== 'draw',
+  showInterview => {
+    if (showInterview) playBundledEffect(dispute, 0.95)
+    else stopEffects()
+  },
+  { immediate: true },
+)
 const sides = { red: '红方', blue: '蓝方' }
 const stakes = [
   { label: '小注', holes: 1 },
@@ -19,8 +47,8 @@ const stakes = [
   { label: '重注', holes: 4 },
 ] as const
 const outcome = { won: '押中', lost: '未中', void: '退票', watched: '观战' }
-type Pick = keyof typeof sides | 'prop'
-const pick = ref<Pick>()
+type BetPick = keyof typeof sides | 'prop'
+const pick = ref<BetPick>()
 const selected = computed(() => (result.value ? result.value.pick : pick.value))
 const holes = ref<(typeof stakes)[number]['holes']>(1)
 watch(
@@ -40,8 +68,13 @@ const offers = computed(() =>
       })),
 )
 const quote = computed(() => offers.value.find(s => s.holes === holes.value))
-function label(side: Pick) {
+function label(side: BetPick) {
   return side === 'prop' ? '「' + board.value.prop?.name + '」' : sides[side]
+}
+function speciesLabel(side: 'red' | 'blue') {
+  const { name, species } = board.value[side]
+  const text = species && i18next.t(species + '.name', { ns: 'species', defaultValue: '' })
+  return text === name ? '' : text
 }
 function choose(key: string) {
   if (!props.busy) emit('choose', key)
@@ -57,13 +90,33 @@ function signed(amount: number) {
     <div class="desk-scroll">
       <div class="counter" :key="board.round">
         <header>
-          <h2>沙漠之鹰斗鸡场</h2>
-          <span class="round">第 {{ board.round }} / 3 场</span>
-          <strong class="balance"><ItemIcon :icon="rewardIcon('coins')" />{{ run.coins }} 赛尔豆</strong>
+          <h2>{{ board.title ?? '沙漠之鹰斗鸡场' }}</h2>
+          <span class="round"
+            ><template v-if="board.exhibition">公演第 {{ series }} 轮 · </template>第 {{ board.round }} / 3 场</span
+          >
+          <strong class="balance"
+            ><ItemIcon v-if="!board.exhibition" :icon="rewardIcon('coins')" />{{ run.coins }}
+            {{ board.exhibition ? '筹码' : '赛尔豆' }}</strong
+          >
+          <button
+            v-if="album"
+            class="album-open"
+            type="button"
+            aria-label="选手图鉴"
+            aria-haspopup="dialog"
+            @click="reading = true"
+          >
+            <Collection aria-hidden="true" /><span>选手图鉴</span>
+            <b>{{ album.count.value }}/{{ album.cards.value.length }}</b>
+          </button>
         </header>
         <div v-if="board.line" class="call">
           <ExpeditionImage class="host" asset="npc-54_0" alt="周扒皮" />
-          <p>{{ board.line }}</p>
+          <p>
+            {{ board.line }}
+            <span v-if="board.mascot">{{ board.mascot.line }}</span>
+          </p>
+          <PartnerArt v-if="board.mascot" class="mascot" :species="board.mascot.species" />
         </div>
 
         <div class="draw">
@@ -83,14 +136,12 @@ function signed(amount: number) {
                 <span v-else class="sealed" aria-hidden="true">?</span>
                 <span class="flag">{{ side }}</span>
                 <strong v-if="result?.winner === id" class="win-flag"><Trophy />胜</strong>
-                <span v-else class="odds">×{{ board.odds[id].toFixed(2) }}</span>
+                <span v-else-if="!courtyard" class="odds">×{{ board.odds[id].toFixed(2) }}</span>
               </span>
               <span class="name">
                 <Check v-if="selected === id" />
                 <b>{{ board[id].name }}</b>
-                <small v-if="board[id].species">{{
-                  i18next.t(board[id].species + '.name', { ns: 'species', defaultValue: '' })
-                }}</small>
+                <small v-if="speciesLabel(id)">{{ speciesLabel(id) }}</small>
               </span>
               <span v-if="!result" class="clue">{{ board[id].clue }}</span>
             </button>
@@ -112,7 +163,7 @@ function signed(amount: number) {
             <strong v-if="result && result.winner !== 'draw' && result.outcome !== 'void'">{{
               result.propHit ? '达成' : '未达成'
             }}</strong>
-            <strong v-else>×{{ board.odds.prop.toFixed(2) }}</strong>
+            <strong v-else-if="!courtyard">×{{ board.odds.prop.toFixed(2) }}</strong>
           </button>
         </div>
 
@@ -136,27 +187,25 @@ function signed(amount: number) {
             </div>
             <template v-if="result.pick">
               <p>
-                押{{ label(result.pick) }} <b>×{{ board.odds[result.pick]?.toFixed(2) }}</b>
+                押{{ label(result.pick) }} <b v-if="!courtyard">×{{ board.odds[result.pick]?.toFixed(2) }}</b>
               </p>
               <p>
                 实付 {{ result.paid }} <b>返还 {{ result.returned }}</b>
               </p>
-              <p v-if="result.outcome === 'void'">已退回格数与实付赛尔豆</p>
+              <p v-if="result.outcome === 'void'">
+                {{ board.exhibition ? '已退回格数与实付筹码' : '已退回格数与实付赛尔豆' }}
+              </p>
               <p v-else>
-                本场净收益 <strong>{{ signed(result.returned - result.paid) }} 豆</strong>
+                本场净收益 <strong>{{ signed(result.returned - result.paid) }} {{ currency }}</strong>
               </p>
               <b v-if="result.tickets" class="prize"
                 ><ItemIcon :icon="rewardIcon('voucher.regular')" />普通扭蛋券 +{{ result.tickets }}</b
               >
             </template>
-            <div class="total">累计 {{ signed(board.net) }} 豆 · 普通扭蛋券 ×{{ board.tickets }}</div>
-            <button
-              type="button"
-              class="arena-confirm"
-              :disabled="busy"
-              @click="choose(board.final ? 'leave' : 'next')"
-            >
-              {{ board.final ? '继续赶路' : '下一场' }}
+            <div v-if="board.exhibition" class="total">本轮 {{ signed(board.net) }} 筹码</div>
+            <div v-else class="total">累计 {{ signed(board.net) }} 豆 · 普通扭蛋券 ×{{ board.tickets }}</div>
+            <button type="button" class="arena-confirm" :disabled="busy" @click="choose(continuation.action)">
+              {{ continuation.label }}
             </button>
           </div>
 
@@ -173,18 +222,19 @@ function signed(amount: number) {
               >
                 {{ offer.label }} <small>{{ offer.holes }} 格</small>
                 <span v-if="offer.holes > board.remaining">格数不足</span>
-                <span v-else-if="offer.paid > run.coins">差 {{ offer.paid - run.coins }} 豆</span>
+                <span v-else-if="offer.paid > run.coins">差 {{ offer.paid - run.coins }} {{ currency }}</span>
                 <span v-else>{{ offer.paid ? '付 ' + offer.paid : '免费' }}</span>
               </button>
             </div>
             <div class="receipt" aria-live="polite">
               <p>
-                票面 {{ quote.face }} 豆 <b v-if="board.free">首注抵 {{ board.unit }}</b>
+                票面 {{ quote.face }} {{ currency }} <b v-if="board.free">首注抵 {{ board.unit }}</b>
               </p>
               <p>
-                猜中返还 <strong>{{ pick ? quote.payout : '—' }} 豆</strong>
+                {{ courtyard ? '退票返还' : '猜中返还' }}
+                <strong>{{ pick ? quote.payout : '—' }} {{ currency }}</strong>
               </p>
-              <p v-if="!pick && !board.tickets" class="prize">
+              <p v-if="!pick && !board.tickets && quote.tickets" class="prize">
                 <ItemIcon :icon="rewardIcon('voucher.regular')" />首次猜中得普通扭蛋券 ×1
               </p>
               <p v-else-if="pick && quote.tickets" class="prize">
@@ -199,29 +249,40 @@ function signed(amount: number) {
             >
               <template v-if="!quote.enabled">余额不足</template>
               <template v-else-if="pick"
-                >押{{ label(pick) }} · {{ quote.paid ? '付 ' + quote.paid + ' 豆' : '免费' }}</template
+                >押{{ label(pick) }} · {{ quote.paid ? '付 ' + quote.paid + ' ' + currency : '免费' }}</template
               >
               <template v-else>选一张票</template>
             </button>
-            <small>赔率含本金 · 8 回合未分胜负退票</small>
+            <small v-if="courtyard">4 回合未分胜负退票</small>
+            <small v-else>赔率含本金 · 8 回合未分胜负退票</small>
           </template>
           <template v-else>
             <b>六格已用完</b>
-            <p>累计 {{ signed(board.net) }} 豆</p>
-            <p>普通扭蛋券 ×{{ board.tickets }}</p>
+            <p>{{ board.exhibition ? '本轮' : '累计' }} {{ signed(board.net) }} {{ currency }}</p>
+            <p v-if="!board.exhibition">普通扭蛋券 ×{{ board.tickets }}</p>
           </template>
         </section>
 
         <footer>
           <span v-if="board.preview" class="preview">{{ board.preview }}</span>
+          <span v-if="board.exhibition" class="net">累计 {{ signed(run.coins - exhibitionPurse) }} 筹码</span>
+          <slot name="receipt" />
           <button v-if="!result" type="button" :disabled="busy" @click="choose('watch')">只看不押</button>
           <button v-if="!result && !board.final" type="button" :disabled="busy" @click="choose('skip')">
             跳过本场
           </button>
-          <button v-if="!result || !board.final" type="button" :disabled="busy" @click="choose('leave')">离开</button>
+          <button
+            v-if="!closed && (board.exhibition || !result || !board.final)"
+            type="button"
+            :disabled="busy"
+            @click="choose('leave')"
+          >
+            {{ board.exhibition ? '离场清零' : '离开' }}
+          </button>
         </footer>
       </div>
     </div>
+    <ArenaAlbum v-if="reading && album" :cards="album.cards.value" @close="reading = false" />
   </section>
 </template>
 
@@ -300,6 +361,30 @@ h2 {
   gap: 0.35em;
   color: #ffdd80;
 }
+.arena-desk button.album-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38em;
+  padding: 0.38em 0.7em;
+  background: linear-gradient(#78412c, #48212a);
+  color: #ffeab6;
+  border-color: #f7c279;
+  font-size: 0.9em;
+}
+.album-open b {
+  font-size: 0.9em;
+  color: #ffcd72;
+}
+@container (width < 790px) {
+  .album-open b {
+    display: none;
+  }
+}
+@container (width < 570px) {
+  header:has(.album-open) h2 {
+    width: 100%;
+  }
+}
 .call {
   width: fit-content;
   max-width: 100%;
@@ -315,8 +400,19 @@ h2 {
   align-self: flex-end;
 }
 .call p {
+  display: block;
   padding: 0.55em 0;
   white-space: pre-line;
+}
+.call p span {
+  display: block;
+  color: #ffdc87;
+}
+.mascot {
+  flex: none;
+  width: 4em;
+  height: 4em;
+  align-self: flex-end;
 }
 .draw,
 .pair,
@@ -401,7 +497,7 @@ svg {
   border-radius: 8px;
   background: radial-gradient(ellipse at 50% 72%, var(--trim), var(--glow) 54%, transparent);
 }
-.partner-art {
+.fighter .partner-art {
   position: absolute;
   inset: 8% 18%;
 }
@@ -586,6 +682,11 @@ svg {
 footer {
   justify-content: flex-end;
 }
+.net {
+  margin-right: auto;
+  color: #ffdc87;
+  font-weight: 800;
+}
 .preview {
   margin-right: auto;
   background: #281b26da;
@@ -646,6 +747,10 @@ footer {
   }
   footer {
     justify-content: center;
+    gap: 0.35em;
+  }
+  .arena-desk footer button {
+    padding-inline: 0.45em;
   }
 }
 @container (height < 490px) {
@@ -683,6 +788,25 @@ footer {
   header {
     grid-column: 2;
     grid-row: 1;
+  }
+  header:has(.album-open) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25em;
+    text-align: center;
+  }
+  .album-open {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+  .album-open b {
+    display: none;
+  }
+  header:has(.album-open) .balance {
+    margin: auto;
+  }
+  header:has(.album-open) .round {
+    padding-inline: 0.25em;
   }
   h2 {
     display: none;

@@ -416,6 +416,35 @@ it('plays bundled loading audio with the current settings and honors an active p
   expect(URL.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:loading-vanish')
 })
 
+it('stops a skipped commentary clip without silencing another sound owner', () => {
+  vi.stubGlobal('Audio', vi.fn(TestAudio))
+  const booth = consumer()
+  const field = consumer()
+  try {
+    const reply = vi.fn()
+    booth.sound.prepareBundledEffect('crowd.mp3')
+    booth.sound.prepareBundledEffect('crowd.mp3')
+    expect(Audio).toHaveBeenCalledOnce()
+    expect(vi.mocked(Audio).mock.instances[0].play).not.toHaveBeenCalled()
+    booth.sound.playBundledEffect('crowd.mp3', 1, 2, reply)
+    field.sound.playBundledEffect('impact.mp3', 1, 1, reply)
+    expect(Audio).toHaveBeenCalledTimes(2)
+    const [crowd, impact] = vi.mocked(Audio).mock.instances
+    expect(crowd.play).toHaveBeenCalledOnce()
+    booth.sound.stopEffects()
+    expect(crowd.pause).toHaveBeenCalledOnce()
+    expect(impact.pause).not.toHaveBeenCalled()
+    crowd.dispatchEvent(new Event('ended'))
+    expect(reply).not.toHaveBeenCalled()
+    impact.dispatchEvent(new Event('ended'))
+    impact.dispatchEvent(new Event('ended'))
+    expect(reply).toHaveBeenCalledOnce()
+  } finally {
+    booth.wrapper.unmount()
+    field.wrapper.unmount()
+  }
+})
+
 it('keeps the relative level of a bundled impact when volume changes and respects mute', async () => {
   vi.stubGlobal('Audio', vi.fn(TestAudio))
   const settings = useGameSettingStore()

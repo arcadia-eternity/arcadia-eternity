@@ -54,6 +54,9 @@ export function verifyInvitations(content: ExpeditionContent) {
   const seen = new Set<string>()
   const doors = new Set<string>()
   const starter = standardCampaign(content, 'schedule-invitations')
+  // Each seed samples one stop per region. On a first visit the guaranteed
+  // arena takes Sand's stop before ordinary partner offers can be drawn.
+  starter.profile.sandArenaInvited = true
   const pick = starterOptions(content, starter.profile, 'dilan').choice
   const fala = content.forSpecies('pet_fala')!.id
   const withFala = {

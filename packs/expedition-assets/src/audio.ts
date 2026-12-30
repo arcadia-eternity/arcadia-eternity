@@ -6,6 +6,7 @@ export const expeditionMusic = {
   grass: track('seerplan-pano-battle-2', '帕诺 战斗2'),
   water: track('seerplan-butterfly-minuet-instrumental', '少女与蝴蝶的小步舞曲 剧情1'),
   fire: track('seerplan-pano-battle-1', '帕诺 战斗1'),
+  arena: track('arena-bgm-022', '沙漠之鹰 · BGM_022', '赛尔号 2'),
   sand: track('seerplan-kalan-battle-2', '卡兰 战斗2（鸣沙破晓 战斗）'),
   ground: track('seerplan-extinction-overture-battle', '寂灭序曲 战斗'),
   ice: track('seerplan-star-journey-battle', '奇寻之旅 战斗'),

@@ -6,11 +6,11 @@ import { encounter, enterBattle, type Journey, type Run } from '../run/state'
 import type { RoadEvent } from '../world/events'
 import { weightedChoice } from '../world/eventPacing'
 import { arenaAvailable, arenaFight, arenaWarmup } from './arenaFighters'
-import { labels, program, welcome } from './arenaProgram'
+import { counterGuests, labels, program, welcome } from './arenaProgram'
 import type { createArenaRecord } from './arenaRecord'
 import { arenaSamples } from './arenaSamples'
 
-const version = 2
+const version = 3
 const title = '沙漠之鹰斗鸡场'
 export const arenaId = 'sand-arena'
 const stakes = [1, 2, 4] as const
@@ -21,6 +21,8 @@ type Finished = ReturnType<ReturnType<typeof createArenaRecord>['result']>
 
 // Hundredths of a decimal odd, rounded down by five. The match seed is never used for pricing.
 export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMatch {
+  // The vendor always interrupts this exhibition. Keep all three tickets at par.
+  if (id === 's20') return { id, seed, flipped, red: 100, blue: 100, prop: { key: 'unison', price: 100 } }
   const sample = arenaSamples[id + (flipped ? 'R' : '')]
   const decided = sample.total - sample.draw
   const price = (hits: number) => Math.min(300, Math.max(100, 5 * Math.floor((96 * decided) / (5 * hits))))
@@ -38,28 +40,59 @@ export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMat
   }
 }
 
-function schedule(run: Run, edition = version) {
+// These two battle seeds end in a crash, with different corners and first-relay results.
+const flights = [identity('flight-premiere', 2), identity('flight-premiere', 1)] as const
+
+function schedule(run: Run, edition = version, premiere = false) {
   const seed = identity(arenaId, run.seed, run.serial, run.wins)
   const rng = new GameRng(seed)
   const pool = Object.keys(program).filter(k => (program[k].since ?? 1) <= edition)
   const matches = rng.shuffle(pool.filter(k => !program[k].weight)).slice(0, 2)
+  if (premiere) {
+    const guest = weightedChoice(
+      pool.filter(k => (program[k].since ?? 1) < 3),
+      rng,
+      k => program[k].weight ?? 0,
+    )
+    const flight = rng.nextInt(0, 1)
+    return [
+      priceMatch(matches[0], rng.nextInt(0, 1) === 1, identity(seed, 'fight', 0)),
+      priceMatch(guest, rng.nextInt(0, 1) === 1, identity(seed, 'fight', 1)),
+      priceMatch('s17', flight === 1, flights[flight]),
+    ]
+  }
   const guest = weightedChoice(pool, rng, k => program[k].weight ?? 0)
   matches.splice(rng.nextInt(1, 100) <= 40 ? 1 : 2, 0, guest)
   return matches.map((id, i) => priceMatch(id, rng.nextInt(0, 1) === 1, identity(seed, 'fight', i)))
 }
 
-function open(content: ExpeditionContent, c: Journey): Journey {
-  const arena: Arena = {
-    version,
-    matches: schedule(c.run),
+function invited(c: Journey): Journey {
+  return c.profile.sandArenaInvited ? c : { ...c, profile: { ...c.profile, sandArenaInvited: true } }
+}
+
+// Version zero is strictly in memory. The save schema accepts only positive editions.
+const exhibitionVersion = 0
+
+export function issueArenaCard(run: Run, unit: number, mode: 'premiere' | 'regular' | 'exhibition'): Arena {
+  const premiere = mode === 'premiere'
+  return {
+    version: mode === 'exhibition' ? exhibitionVersion : version,
+    ...(premiere && { premiere: true }),
+    matches: schedule(run, version, premiere),
     index: 0,
-    unit: Math.floor(content.rewards.base(c.run.wins) / 2),
+    unit,
     remaining: 6,
     watched: 0,
+    streak: 0,
     net: 0,
     tickets: 0,
   }
-  return { ...c, run: { ...c.run, arena } }
+}
+
+function open(content: ExpeditionContent, c: Journey): Journey {
+  const unit = Math.floor(content.rewards.base(c.run.wins) / 2)
+  const arena = issueArenaCard(c.run, unit, c.profile.sandArenaInvited ? 'regular' : 'premiere')
+  return { ...invited(c), run: { ...c.run, arena } }
 }
 
 export const sandArena: RoadEvent = {
@@ -67,6 +100,8 @@ export const sandArena: RoadEvent = {
   timing: 'adventure',
   group: 'service',
   keepsStop: true,
+  milestone: (run, profile) =>
+    !profile.sandArenaInvited && run.path?.at(-1) === 'sand' && !run.seenEvents?.includes(arenaId),
   offer({ camp, region, current, openSlots, content }) {
     if (
       camp ||
@@ -82,7 +117,7 @@ export const sandArena: RoadEvent = {
       text: welcome(current.run) + '\n周扒皮探出半个身子。「进来看看？今儿三场，头一格我请！」',
       options: [
         { key: 'enter', label: '进去看看', apply: c => open(content, c) },
-        { key: 'pass', label: '继续赶路', apply: c => c },
+        { key: 'pass', label: '继续赶路', apply: invited },
       ],
     }
   },
@@ -101,6 +136,7 @@ function winnings(m: ArenaMatch, p: Pick, face: number) {
   return Math.floor((face * (rate(m, p) ?? 0)) / 100)
 }
 function prize(arena: Arena, pick: Pick) {
+  if (arena.version === exhibitionVersion) return 0
   // A first correct special prediction can collect both stamps.
   return Number(!arena.tickets) + Number(pick === 'prop' && arena.tickets < 2)
 }
@@ -120,9 +156,9 @@ export function arenaQuote(run: Run, pick: Pick, holes: Holes) {
     key: ['bet', pick, holes].join('/'),
     face,
     paid,
-    payout: winnings(match, pick, face),
+    payout: match.id === 's20' ? paid : winnings(match, pick, face),
     enabled,
-    tickets: prize(arena, pick),
+    tickets: match.id === 's20' ? 0 : prize(arena, pick),
   }
 }
 
@@ -131,6 +167,8 @@ export function arenaBoard(run: Run) {
   const { id, flipped, prop } = match
   const { ticket, result, remaining, net, index, unit, tickets } = arena
   const item = program[id]
+  const honey = id === 's14' ? new GameRng('encore/' + match.seed) : undefined
+  const encore = honey?.nextInt(1, 4) === 1 ? (['first', 'second'] as const)[honey.nextInt(0, 1)] : undefined
   const side = (hero: boolean) => {
     const entrant = hero ? item.a : item.b
     const clue = !hero && arenaWarmup(id, match.seed) ? '吃了两份早饭，蛋壳都撑圆了。' : entrant.clue
@@ -138,6 +176,12 @@ export function arenaBoard(run: Run) {
     return { name: entrant.name, clue, species: !result && entrant.hidden ? undefined : species }
   }
   const next = arena.matches[index + 1]
+  let mascot
+  if (result?.outcome === 'won' && arena.streak === 3) {
+    // A contestant cannot be behind the counter at the same time.
+    const guests = counterGuests.filter(g => g.species !== item.a.species && g.species !== item.b.species)
+    mascot = guests[new GameRng('counter/' + match.seed).nextInt(0, guests.length - 1)]
+  }
   let preview: string | undefined
   if (next && (result || index === 1)) {
     const { a, b } = program[next.id]
@@ -153,11 +197,15 @@ export function arenaBoard(run: Run) {
   }
   return {
     id,
+    title: item.title,
+    encore,
     flipped,
     remaining,
     net,
     tickets,
     unit,
+    exhibition: arena.version === exhibitionVersion,
+    mascot,
     free: remaining === 6,
     round: index + 1,
     final: !next,
@@ -172,7 +220,7 @@ export function arenaBoard(run: Run) {
       pick: ticket.pick,
       face: ticket.holes * unit,
       paid: ticket.paid,
-      payout: winnings(match, ticket.pick, ticket.holes * unit),
+      payout: id === 's20' ? ticket.paid : winnings(match, ticket.pick, ticket.holes * unit),
     },
     result,
   }
@@ -202,7 +250,7 @@ export function arenaActions(content: ExpeditionContent, c: Journey) {
     return { ...c, run: { ...c.run, arena: next } }
   }
   actions.set('leave', () => update(undefined))
-  if (arena.index < 2)
+  if (arena.index + 1 < arena.matches.length)
     actions.set(arena.result ? 'next' : 'skip', () => {
       const lastWinner = arena.result?.winner
       return update({
@@ -229,13 +277,37 @@ export function arenaActions(content: ExpeditionContent, c: Journey) {
 
 function ending(run: Run, finished: Finished) {
   const { arena, match } = desk(run)
+  const featuredWon = finished.winner === (match.flipped ? 'blue' : 'red')
+  const item = program[match.id]
+  if (match.id === 's20') return item.end
+  if (match.id === 's17' && finished.winner === 'draw')
+    return '「因双方均未抵达目的地，购买本次航班的旅客请凭斗鸡票退款。」'
   if (finished.winner === 'draw') return '锣响了八遍，两边都不肯走。周扒皮把票上的孔补了回去。'
+  if (match.id === 's16') {
+    const interview = featuredWon
+      ? '「二十四号，今天手感怎么样？」他活动了一下胳膊。「手没什么感觉。」'
+      : '「你是怎么防住他的？」詹姆斯把冰袋从脸上拿下来。「我没防住。」'
+    return interview + '\n' + item.end
+  }
+  if (match.id === 's17' && !featuredWon)
+    return '山那头传来一声闷响。记分员从桌底下探出头。「这回怎么判？」裁判回看录像。「山提前站稳了。带球撞人。」次日，组委会宣布，今后将不再严格限制走步。'
+  if (match.id === 's18') {
+    if (finished.mailMissed) return '那封信从多普利头顶飞过去了。「没看信你怎么知道？」「她开窗了。」'
+    if (!featuredWon) return '多普利跑出去两步，又折了回来。「我妈说，送信的也来吃。」'
+  }
+  if (match.id === 's19') {
+    if (!finished.form) return '周扒皮把海报上的「三十年河东」翻了个面。「第二年再来。」'
+    if (!featuredWon)
+      return finished.reflected
+        ? '工作人员搬来一把椅子。布鲁托盯了半天。「这把几级了？」'
+        : '「那它怎么没坐？」周扒皮伸手比了比那根木刺。「它看见了。」'
+  }
   if (match.id === 's5' && !finished.form) return '裁判没来得及叫住它。鸡食盆又空了。'
   if (match.id === 's6' && !finished.form) return '比赛结束。裁判看看秒表，在参赛证上盖了个「赶上了」。'
   if (match.id === 's7' && !finished.usedShoulder) return '场务还举着提示牌。「等等，我这儿还剩一个动作！」'
   if (match.id === 's12' && run.seenEvents?.includes('track-champions'))
     return '沙之鹤叼走了钥匙。看台上，巨锤莫古默默把锤子藏到了身后。'
-  if (!program[match.id].weight) {
+  if (!item.weight) {
     if (finished.hp === 1) return '医务员冲进场。它接过水，给头顶的蛋壳浇了一点。'
     if (arena.lastWinner === finished.winner) return '连着两场都是这边赢。一名观众把椅子搬到另一边。「我找着问题了。」'
     if (arena.index === 0 && run.seenEvents?.includes('guest/pet_anyuetu'))
@@ -243,7 +315,7 @@ function ending(run: Run, finished: Finished) {
     if (arena.index === 0 && run.seenEvents?.includes('guest/pet_biqiu'))
       return '比丘送来下一场的赛果。「还没打呢！」它一把抢回信封。「隔壁跑道的！」'
   }
-  return program[match.id].end
+  return item.end
 }
 
 export function settleArena(c: Journey, finished: Finished): Journey {
@@ -278,6 +350,7 @@ export function settleArena(c: Journey, finished: Finished): Journey {
     remaining: arena.remaining + (refund && ticket ? ticket.holes : 0),
     net: arena.net + returned - paid,
     watched: arena.watched + Number(!ticket),
+    streak: hit ? arena.streak + 1 : result.outcome === 'lost' ? 0 : arena.streak,
     tickets: arena.tickets + tickets,
   }
   const profile = c.profile
@@ -299,7 +372,7 @@ export function auditArena(content: ExpeditionContent, run: Run) {
     !run.seenEvents?.includes(arenaId) ||
     arena.version > version ||
     arena.unit !== Math.floor(content.rewards.base(run.wins) / 2) ||
-    JSON.stringify(schedule(run, arena.version)) !== JSON.stringify(arena.matches) ||
+    JSON.stringify(schedule(run, arena.version, arena.premiere)) !== JSON.stringify(arena.matches) ||
     (phase.kind !== 'road' && phase.kind !== 'battle') ||
     (phase.kind === 'road' && t) ||
     (phase.kind === 'battle' &&

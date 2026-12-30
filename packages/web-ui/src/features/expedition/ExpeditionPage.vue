@@ -10,15 +10,25 @@ import GameSettings from '@/components/battle/GameSettings.vue'
 import SupportButton from '@/features/support/SupportButton.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { prepareAppOffline } from '@/app/registerWorker'
-import { computed, provide, onMounted, onUnmounted, watch, onErrorCaptured } from 'vue'
+import { computed, provide, onMounted, onUnmounted, shallowRef, watch, onErrorCaptured } from 'vue'
+import { useIntervalFn, useTimestamp } from '@vueuse/core'
 import { ArrowLeft, ArrowRightBold } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import 'element-plus/es/components/message-box/style/css'
-import { expeditionSaveLimit, lastDeparture, standardLength } from '@arcadia-eternity/expedition'
+import {
+  arenaAvailable,
+  expeditionSaveLimit,
+  lastDeparture,
+  standardLength,
+  type Run,
+} from '@arcadia-eternity/expedition'
 import { useMediaImage } from '@/composition/useMediaImage'
 import { mediaEnvironment } from '@/services/mediaLoader'
 import { battleScene } from '@/services/environmentMedia'
 import ExpeditionBattle from './ExpeditionBattle.vue'
+import ArenaExhibition from './ArenaExhibition.vue'
+import PartnerArt from './PartnerArt.vue'
+import { createExhibitionHistory, exhibitionOpen } from './exhibition'
 import DepartureHall from './DepartureHall.vue'
 import EggHall from './EggHall.vue'
 import ArchiveButton from './ArchiveButton.vue'
@@ -82,6 +92,13 @@ onMounted(() => {
 })
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
+const now = useTimestamp({ scheduler: callback => useIntervalFn(callback, 1000) })
+const showOpen = computed(() => exhibitionOpen(now.value) && !!content.value && arenaAvailable(content.value))
+const showHistory = computed(() => saves.value && createExhibitionHistory(saves.value.owner))
+const showRun = shallowRef<Run>()
+function enterShow() {
+  if (!busy.value && showOpen.value && exhibitionOpen(Date.now())) view.value = 'exhibition'
+}
 if (!hasLobby) onErrorCaptured(reason => traceError('vue', reason))
 const phase = () => campaign.value?.run?.phase.kind
 useDiagnosticSection('expedition', () => ({
@@ -105,7 +122,7 @@ watch(
 
 const { notice, analyser, interact } = useVoyageAudio(
   () => view.value,
-  () => campaign.value?.run,
+  () => (view.value === 'exhibition' ? showRun.value : campaign.value?.run),
   () => content.value,
 )
 useVoyageMedia(
@@ -237,6 +254,10 @@ async function confirmAbandon(serial: number) {
           :run="campaign.run"
         /><GameSettings />
       </div>
+      <button v-if="showOpen" class="show-pass" :disabled="busy" @click="enterShow">
+        <PartnerArt species="pet_zhikejji" />
+        <span>斗鸡场<small>限时公演</small></span>
+      </button>
       <h1>
         <img src="@/assets/expedition.webp" alt="阿卡迪亚远征" />
         <small class="camp-version">v{{ version }}</small>
@@ -282,6 +303,14 @@ async function confirmAbandon(serial: number) {
         <SupportButton expedition />
       </div>
     </div>
+    <ArenaExhibition
+      v-else-if="view === 'exhibition' && showHistory"
+      :environment="environment"
+      :history="showHistory"
+      :open="showOpen"
+      @run="showRun = $event"
+      @back="view = 'home'"
+    />
     <DepartureHall
       v-else-if="view === 'party'"
       :profile="campaign.profile"
@@ -435,6 +464,48 @@ async function confirmAbandon(serial: number) {
   position: absolute;
   top: var(--camp-top);
   right: var(--camp-side);
+}
+.voyage-home button.show-pass {
+  position: absolute;
+  top: var(--camp-top);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  padding: 3px 14px 3px 52px;
+  border-radius: 24px 8px 8px 24px;
+  border: 2px solid #ffdb85;
+  background: linear-gradient(165deg, #b94823, #761e26);
+  color: #fff4cf;
+  box-shadow:
+    0 3px 0 #5b2921,
+    0 5px 10px #170d2555;
+  font-size: 17px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.show-pass .partner-art {
+  position: absolute;
+  left: -6px;
+  width: 56px;
+  height: 56px;
+  transition: transform 0.2s;
+}
+.show-pass:hover .partner-art {
+  transform: rotate(-10deg);
+}
+.show-pass small {
+  display: block;
+  font-size: 12px;
+  color: #ffde8d;
+}
+@container (width < 760px) {
+  .voyage-home:has(.show-pass) {
+    padding-top: calc(var(--camp-top) + 112px);
+  }
+  .voyage-home button.show-pass {
+    top: calc(var(--camp-top) + 53px);
+  }
 }
 @container (width < 650px) {
   .camp-tools :deep(.camp-guide span) {

@@ -28,6 +28,7 @@ import {
   observeBattle,
   runSchema,
   standardLength,
+  starterRibbons,
   restore,
   type Journey,
   type Checkpoint,
@@ -167,9 +168,25 @@ it('pays candy to the final party including fainted recruits, keeping ribbons ti
   expect(campaign.profile.collection.qilu.candy).toBe(2)
   expect(campaign.profile.collection.xiuxiu.candy).toBe(c.profile.collection.xiuxiu.candy)
   expect(campaign.profile.ribbons).toEqual(['dilan', 'xiuxiu'])
+  expect(campaign.run.report?.newRibbons).toEqual(['dilan', 'xiuxiu'])
+  expect([...starterRibbons(campaign.profile)]).toEqual([
+    ['dilan', { count: 1 }],
+    ['xiuxiu', { count: 1 }],
+  ])
   expect(campaign.profile.tickets.plus).toBe(2)
   const saved = checkpointFor(content, scope, 1, campaign)
-  expect(restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign.profile).toEqual(campaign.profile)
+  const restored = restore(content, scope, JSON.parse(JSON.stringify(saved))).campaign
+  expect(restored.profile).toEqual(campaign.profile)
+  expect(restored.run?.report?.newRibbons).toEqual(['dilan', 'xiuxiu'])
+  const replay = twoMembers()
+  replay.run.serial = replay.attempts
+  replay.attempts++
+  replay.run.wins = standardLength - 1
+  replay.profile = campaign.profile
+  const again = await finish(enterBattle(replay, { kind: 'final', id: 'final', enemies: opponent.encounter.enemies }))
+  expect(again.campaign.run.report?.newRibbons).toBeUndefined()
+  expect(again.campaign.profile.tickets.plus).toBe(2)
+  expect(starterRibbons(again.campaign.profile).get('xiuxiu')).toEqual({ count: 2 })
 })
 it('reports hatches once through capture, reload and the market, and clears the report on departure', async () => {
   const c = wild(fresh())

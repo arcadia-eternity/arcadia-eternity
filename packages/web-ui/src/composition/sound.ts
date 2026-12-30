@@ -29,6 +29,13 @@ export function useSound() {
     }
   })
   const activeMedia = new Set<() => void>()
+  const preparedEffects = new Map<string, HTMLAudioElement>()
+  const prepareBundledEffect = (source: string) => {
+    if (selfMute.value || !source || preparedEffects.has(source)) return
+    const audio = new Audio(source)
+    audio.preload = 'auto'
+    preparedEffects.set(source, audio)
+  }
   // A detached clip outlives the component that started it, such as the loader's closing cue.
   const playOnce = async (
     source: string,
@@ -38,6 +45,7 @@ export function useSound() {
     fallback?: string,
     gain = 1,
     playbackRate = 1,
+    onEnded?: () => void,
   ): Promise<void> => {
     if (selfMute.value || !source) return
     const controller = new AbortController()
@@ -66,11 +74,17 @@ export function useSound() {
           if (controller.signal.aborted || !bundled) throw error
         }
       }
-      audio = new Audio(url ?? bundled)
+      if (source === bundled) {
+        audio = preparedEffects.get(source)
+        preparedEffects.delete(source)
+      }
+      audio ??= new Audio(url ?? bundled)
       if (playbackRate !== 1) audio.playbackRate = playbackRate
       if (adjustable) audio.volume = volume.value * gain
       audio.muted = selfMute.value
       playing.set(audio, gain)
+      // Only a natural end can start a reply. Disposing a skipped clip aborts this listener.
+      if (onEnded) audio.addEventListener('ended', onEnded, { signal: controller.signal })
       audio.addEventListener('ended', dispose, { signal: controller.signal })
       audio.addEventListener(
         'error',
@@ -86,8 +100,8 @@ export function useSound() {
       dispose()
     }
   }
-  const playBundledEffect = (source: string, gain = 1, playbackRate = 1) => {
-    void playOnce(source, undefined, source, false, undefined, Math.max(0, Math.min(1, gain)), playbackRate)
+  const playBundledEffect = (source: string, gain = 1, playbackRate = 1, onEnded?: () => void) => {
+    void playOnce(source, undefined, source, false, undefined, Math.max(0, Math.min(1, gain)), playbackRate, onEnded)
   }
   const playSkillSound = (id: baseSkillId, override?: string) => {
     const original = resolveSkillSfxUrl(gameDataStore.getSkill(id))
@@ -110,10 +124,19 @@ export function useSound() {
     victory = { source, environment, blob }
   }
 
+  // Only this composable's attached clips. A spectator can skip mid-cue.
+  const stopEffects = () => {
+    for (const dispose of [...activeMedia]) dispose()
+    for (const audio of preparedEffects.values()) {
+      audio.removeAttribute('src')
+      audio.load()
+    }
+    preparedEffects.clear()
+  }
   onUnmounted(() => {
     preload.abort()
     victory = undefined
-    for (const dispose of [...activeMedia]) dispose()
+    stopEffects()
   })
   const playVictorySound = () => {
     const source = victorySource()
@@ -128,7 +151,9 @@ export function useSound() {
   }
 
   return {
+    prepareBundledEffect,
     playBundledEffect,
+    stopEffects,
     playSkillSound,
     playPetSound,
     playVictorySound,

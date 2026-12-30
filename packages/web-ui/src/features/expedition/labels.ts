@@ -12,7 +12,14 @@ import {
   type Reward,
   type Member,
   type ModifierView,
+  type starterRibbons,
 } from '@arcadia-eternity/expedition'
+
+export function ribbonLabel(ribbons: ReturnType<typeof starterRibbons>, family: string) {
+  const record = ribbons.get(family)
+  return record ? `出发通关 ${record.incomplete ? '至少 ' : ''}${record.count} 次` : '未获章'
+}
+
 export const candySources = `同一家族共享糖果。捕捉或招募 +${acquisitionCandy.capture}，孵化 +${acquisitionCandy.hatch}，通关时队内每只 +${clearCandyPerMember}。`
 
 export const genderLabels = {

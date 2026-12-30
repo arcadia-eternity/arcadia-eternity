@@ -4,6 +4,7 @@ import { individualValueSpread, sha256Hex } from '@arcadia-eternity/const'
 import { expect, it, vi } from 'vitest'
 import {
   archiveJourney,
+  award,
   collect,
   createMember,
   createHatchery,
@@ -16,6 +17,7 @@ import {
   readCheckpoint,
   restore,
   selectExpedition,
+  starterRibbons,
   type Checkpoint,
 } from '@arcadia-eternity/expedition'
 import { content } from '../../../../../expedition/test/base'
@@ -243,12 +245,14 @@ it('keeps detailed expedition history local while syncing progress and avoids hi
   const host = toyFixture()
   const slot = await toyCloud(host.sdk, new AbortController().signal)
   const source = await device(slot.owner.account)
-  const sourceProfile = collect(
+  const starter = collect(
     content,
     newProfile('history-source'),
     { family: 'dilan', nature: 'Hardy', ivs: individualValueSpread(20) },
     'starter',
   )
+  const clear = { kind: 'clear', starters: ['dilan'], team: ['dilan'] } as const
+  const sourceProfile = award(award(starter, clear), clear)
   sourceProfile.wins = 17
   sourceProfile.history = [archivedRun('source-history')]
   source.local = await commitCheckpoint(source.store, content, source.local, {
@@ -291,6 +295,7 @@ it('keeps detailed expedition history local while syncing progress and avoids hi
   })
   const downloaded = await (await inspectSlot(content, receiver.store, receiver.local, slot)).download()
   expect(downloaded.campaign.profile.wins).toBe(17)
+  expect(starterRibbons(downloaded.campaign.profile).get('dilan')).toEqual({ count: 2 })
   expect(downloaded.campaign.profile.history.map(record => record.seed)).toEqual(['receiver-local-history'])
 })
 

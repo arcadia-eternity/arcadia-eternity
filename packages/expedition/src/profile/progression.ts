@@ -69,6 +69,19 @@ export function createHiddenUnlock(content: ExpeditionContent) {
   )
 }
 
+type ClearCount = NonNullable<Profile['collection'][string]['starterClears']>[string]
+
+// Ribbons are the original first-clear claims. Detailed history stays on the
+// device and can even include a different branch after a cloud replacement.
+export function starterRibbons(profile: Profile) {
+  const earned = new Map<string, ClearCount>()
+  for (const key of profile.ribbons) {
+    const saved = profile.collection[key]?.starterClears?.standard
+    earned.set(key, saved ?? (profile.clears === 1 ? { count: 1 } : { count: 1, incomplete: true }))
+  }
+  return earned
+}
+
 export const clearCandyPerMember = 1
 export type Milestone =
   { kind: 'leader' | 'champion'; id: string } | { kind: 'clear'; starters: readonly string[]; team: readonly string[] }
@@ -81,19 +94,27 @@ export function award(p: Profile, reward: Milestone): Profile {
     )
   if (reward.kind === 'clear') {
     tickets[p.clears ? 'premium' : 'gold']++
-    const ribbons = new Set(p.ribbons)
-    for (const key of reward.starters) {
-      if (!p.collection[key]) throw Error('Unknown starter')
-      if (!ribbons.has(key)) tickets.plus++
-      ribbons.add(key)
-    }
+    const ribbons = starterRibbons(p)
     const collection = { ...p.collection }
+    for (const key of new Set(reward.starters)) {
+      if (!collection[key]) throw Error('Unknown starter')
+      const prior = ribbons.get(key)
+      if (!prior) tickets.plus++
+      ribbons.set(key, { ...prior, count: (prior?.count ?? 0) + 1 })
+    }
+    // Freeze legacy counts before the global total changes, even for families
+    // left at camp. Unchanged collection entries retain their identity.
+    for (const [key, standard] of ribbons) {
+      const entry = collection[key]
+      if (!entry || entry.starterClears?.standard === standard) continue
+      collection[key] = { ...entry, starterClears: { ...entry.starterClears, standard } }
+    }
     for (const key of reward.team) {
       const entry = collection[key]
       if (!entry) throw Error('Unknown clearing partner')
       collection[key] = { ...entry, candy: entry.candy + clearCandyPerMember }
     }
-    return discover({ ...p, collection, clears: p.clears + 1, ribbons: [...ribbons], tickets })
+    return discover({ ...p, collection, clears: p.clears + 1, ribbons: [...ribbons.keys()], tickets })
   }
   const repeat = p.defeated.includes(reward.id)
   tickets[reward.kind === 'leader' ? (repeat ? 'regular' : 'plus') : repeat ? 'plus' : 'premium']++

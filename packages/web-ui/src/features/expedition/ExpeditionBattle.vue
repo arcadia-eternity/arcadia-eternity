@@ -5,7 +5,7 @@ import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
 import { skillDirectorKey } from '@/composition/skillAnimationWait'
 import { useSound } from '@/composition/sound'
 import bigDog from './arena-audio/big-dog.mp3'
-import { catAct, relayAct } from './guestActs'
+import { catAct, courtyardAct, relayAct } from './guestActs'
 import { traineeAct } from './traineeAct'
 import { thunderAct } from './thunderAct'
 import { swfPlayerKey } from '@/composition/swfPlayer'
@@ -55,6 +55,7 @@ import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import ArenaSpectator from './ArenaSpectator.vue'
 import ArenaCast from './ArenaCast.vue'
+import CourtyardGrill from './CourtyardGrill.vue'
 import BattleRecovery from './BattleRecovery.vue'
 import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
@@ -77,17 +78,22 @@ const trialMarks = (Object.keys(guardianTraitInfo) as (keyof typeof guardianTrai
 provide(hiddenBattleMarks, new Set(internalPetMarks.filter(id => !trialMarks.some(mark => mark.id === id))))
 const props = defineProps<{
   environment: ExpeditionEnvironment
-  initial: Checkpoint
-  saves: SaveStore
+  initial: Checkpoint | { campaign: Journey }
+  saves?: SaveStore
   settledTarget?: string
 }>()
 const stamp = inject(clockKey, next => next)
-const emit = defineEmits<{ saved: [save: Checkpoint]; error: [error: unknown]; reload: [] }>()
+const emit = defineEmits<{
+  saved: [save: Checkpoint]
+  exhibitionResult: [show: Journey]
+  error: [error: unknown]
+  reload: []
+}>()
 const [DefineOutcome, Outcome] = createReusableTemplate()
 const { environment, saves } = props
 const { content } = environment
 if (environment.standard) provide(swfPlayerKey, createBundledSwfFactory(movies))
-const save = shallowRef(restore(content, saves.owner, props.initial))
+const save = shallowRef(saves ? restore(content, saves.owner, props.initial) : props.initial)
 const store = useBattleStore()
 function previouslyCaptured(species: string) {
   const family = content.forSpecies(species)
@@ -109,16 +115,31 @@ let observation: ReturnType<typeof observeBattle> | undefined
 
 const departure = journey(save.value.campaign)
 const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
+if (!saves && !arena?.exhibition) throw Error('Missing expedition save store')
 // The local view follows red for playback. Both corners keep their own names in the log.
 if (arena) provide(battleLogPlayerName, ref<string>())
 if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
-if (arena?.id === 's14') provide(skillDirectorKey, catAct(arena.flipped, useSound().playBundledEffect))
+const grillTaken = ref(false)
+const fastPlayback = ref(false)
+const skipping = ref(false)
+if (arena?.id === 's14' || arena?.id === 's20') {
+  const { playBundledEffect, stopEffects } = useSound()
+  watch(skipping, skip => {
+    if (skip) stopEffects()
+  })
+  provide(
+    skillDirectorKey,
+    arena.id === 's14'
+      ? catAct(arena.flipped, playBundledEffect, arena.encore)
+      : courtyardAct(arena.flipped, playBundledEffect, () => {
+          grillTaken.value = true
+        }),
+  )
+}
 if (arena?.id === 's7') {
   const { playBundledEffect } = useSound()
   provide(skillDirectorKey, traineeAct(arena.flipped, playBundledEffect))
 }
-const fastPlayback = ref(false)
-const skipping = ref(false)
 if (arena?.id === 's15') {
   const { playBundledEffect } = useSound()
   provide(skillDirectorKey, relayAct(arena.flipped, playBundledEffect))
@@ -197,6 +218,17 @@ const battleNumber = departure.run.wins + 1
 // The result slot is inside the scaled battle camera. Mount the controls on the
 // unscaled viewport of this encounter so touch targets survive portrait and fullscreen.
 const screen = shallowRef<InstanceType<typeof BattlePage>>()
+// The exhibition replaces this component with the desk. Wait for the same
+// reveal as the normal result slot, even if settlement finishes before KO.
+const exhibitionResult = shallowRef<Journey>()
+if (!saves) {
+  watch(
+    () => screen.value?.showBattleEndUI && exhibitionResult.value,
+    result => {
+      if (result) emit('exhibitionResult', result)
+    },
+  )
+}
 const backdrop = shallowRef<InstanceType<typeof CaptureBackdrop>>()
 const camera = computed(() => (screen.value ?? backdrop.value)?.$el.querySelector('.battle-shell'))
 const flightTarget = computed(() => camera.value?.querySelector('.battle-scene') ?? camera.value)
@@ -297,6 +329,12 @@ async function transition(change: (current: Journey) => Journey | Promise<Journe
     releaseBattleUpdate = undefined
     // The worker's final state is in hand. Never offer to restart during or after the write.
     monitored.value = undefined
+    // An exhibition has no checkpoint, play clock or access to the player's slots.
+    if (!saves) {
+      exhibitionResult.value = updated
+      return
+    }
+    if (!('sequence' in previous)) throw Error('Missing expedition checkpoint')
     const committed = await commitCheckpoint(saves, content, previous, stamp(updated))
     if (!active()) return
     // Commit first. Reload during a throw must not reroll it, even on the last capsule.
@@ -462,7 +500,7 @@ onBeforeUnmount(() => {
     :skip-knockout="skipKnockout"
     :spectator-mode="!!arena"
     :fast-playback="fastPlayback"
-    :class="{ 'arena-close': wager === 'close' }"
+    :class="{ 'arena-close': wager === 'close', 'arena-courtyard': arena?.id === 's20' }"
     :style="threshold"
     :scene-background="sceneBackground"
     hide-skins
@@ -493,7 +531,8 @@ onBeforeUnmount(() => {
     <template #progress>
       <div v-if="arena" class="expedition-progress">
         <span>第 {{ arena.round }} 场</span>
-        <span v-if="wager === 'quick'">限 5 回合</span>
+        <span v-if="arena.id === 's20'">限 4 回合</span>
+        <span v-else-if="wager === 'quick'">限 5 回合</span>
         <span v-else-if="wager === 'fifth'">看第 5 回合</span>
         <span v-else>限 8 回合</span>
       </div>
@@ -537,6 +576,9 @@ onBeforeUnmount(() => {
     <BattleFeedback :marks="content.index.marks" />
     <StageObjective v-if="!arena" :run="departure.run" />
   </Teleport>
+  <Teleport v-if="arena?.id === 's20' && ready && flightTarget && !showInterlude && !skipping" :to="flightTarget">
+    <CourtyardGrill :taken="grillTaken" :fast="fastPlayback" />
+  </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
@@ -559,6 +601,9 @@ onBeforeUnmount(() => {
 .corner.blue {
   right: 0;
   background: #096ca9;
+}
+.arena-courtyard :deep(.battle-skill-callout) {
+  display: none;
 }
 .arena-close :deep(.battle-bars__row--hp .battle-bars__track)::after {
   content: '';

@@ -132,6 +132,7 @@ function keepsFlags(before: string[] = [], after: string[] = []) {
 function retainsRewards(before: Progress['economy'], after: Progress['economy']) {
   if (
     after.seed !== before.seed ||
+    (before.sandArenaInvited && !after.sandArenaInvited) ||
     after.serial < before.serial ||
     after.clears < before.clears ||
     (after.abandoned ?? 0) < (before.abandoned ?? 0) ||
@@ -164,6 +165,10 @@ function retainsRewards(before: Progress['economy'], after: Progress['economy'])
       current.hatched >= entry.hatched &&
       current.captured >= entry.captured &&
       current.discounts >= entry.discounts &&
+      Object.entries(entry.starterClears ?? {}).every(([key, prior]) => {
+        const next = current.starterClears?.[key]
+        return next && next.count >= prior.count && (prior.incomplete || !next.incomplete)
+      }) &&
       keepsFlags(entry.hidden, current.hidden) &&
       keepsFlags(entry.natures, current.natures) &&
       keepsFlags(entry.genders, current.genders) &&
