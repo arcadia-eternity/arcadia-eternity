@@ -1,13 +1,25 @@
 import { z } from 'zod'
 import { count, id } from '../profile/eggs'
 
-export const arenaProps = ['close', 'quick', 'fifth', 'pair', 'comeback', 'solo', 'heavy'] as const
+export const arenaProps = [
+  'close',
+  'quick',
+  'fifth',
+  'pair',
+  'comeback',
+  'solo',
+  'heavy',
+  'threePointer',
+  'firstRock',
+  'thirdLetter',
+  'unison',
+] as const
 export type ArenaProp = (typeof arenaProps)[number]
 const pick = z.enum(['red', 'blue', 'prop'])
 const holes = z.union([z.literal(1), z.literal(2), z.literal(4)])
 const price = z.int().min(100).max(300)
 const match = z.object({
-  id: z.string().regex(/^(n[1-4]|s([1-9]|1[0-5]))$/),
+  id: z.string().regex(/^(n[1-4]|s([1-9]|1\d|20))$/),
   seed: z.nanoid(),
   flipped: z.boolean(),
   red: price,

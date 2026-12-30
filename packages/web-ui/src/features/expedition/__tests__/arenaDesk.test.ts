@@ -1,7 +1,11 @@
 import { shallowMount } from '@vue/test-utils'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { Run } from '@arcadia-eternity/expedition'
 import ArenaDesk from '../ArenaDesk.vue'
+import dispute from '../arena-audio/special/dispute.mp3'
+
+const effects = vi.hoisted(() => ({ playBundledEffect: vi.fn(), stopEffects: vi.fn() }))
+vi.mock('@/composition/sound', () => ({ useSound: () => effects }))
 
 type Arena = NonNullable<Run['arena']>
 
@@ -30,6 +34,33 @@ function desk(coins = 1000, fields: Partial<Arena> = {}): Run {
     },
   } as Run
 }
+
+it('plays the argument once on the basketball verdict and cuts it off on the next card', async () => {
+  const run = desk()
+  const arena = run.arena!
+  arena.matches[0].id = 's16'
+  const view = shallowMount(ArenaDesk, { props: { run, busy: false } })
+  expect(effects.playBundledEffect).not.toHaveBeenCalled()
+  const result = {
+    winner: 'red',
+    turns: 4,
+    outcome: 'watched',
+    paid: 0,
+    returned: 0,
+    tickets: 0,
+    propHit: false,
+    line: '走步！',
+  } as const
+  await view.setProps({ run: desk(1000, { ...arena, result: { ...result, winner: 'draw' } }) })
+  expect(effects.playBundledEffect).not.toHaveBeenCalled()
+  await view.setProps({ run: desk(1000, { ...arena, result }) })
+  await view.setProps({ run: desk(1000, { ...arena, result: { ...result } }) })
+  expect(effects.playBundledEffect).toHaveBeenCalledExactlyOnceWith(dispute, 0.95)
+  effects.stopEffects.mockClear()
+  await view.setProps({ run: desk(1000, { ...arena, index: 1 }) })
+  expect(effects.stopEffects).toHaveBeenCalledOnce()
+  view.unmount()
+})
 
 it('previews the subsidized stake, actual return and first-win vouchers before placing a single ticket', async () => {
   const view = shallowMount(ArenaDesk, { props: { run: desk(), busy: false } })

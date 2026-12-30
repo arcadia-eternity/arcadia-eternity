@@ -4,12 +4,22 @@ import { DArrowRight, Ticket } from '@element-plus/icons-vue'
 import { BattleMessageType } from '@arcadia-eternity/const'
 import type { arenaBoard } from '@arcadia-eternity/expedition'
 import { useBattleStore } from '@/stores/battle'
+import { arenaCommentary } from './arenaCommentary'
+import { useArenaSounds } from './arenaSounds'
 
 const props = defineProps<{ board: ReturnType<typeof arenaBoard>; skipping: boolean }>()
 defineEmits<{ skip: [] }>()
 const fast = defineModel<boolean>('fast', { required: true })
 const store = useBattleStore()
 const ticket = computed(() => props.board.ticket)
+const commentary = computed(() =>
+  props.board.title && !props.skipping ? arenaCommentary(props.board.id, store.log) : undefined,
+)
+if (props.board.title)
+  useArenaSounds(
+    () => commentary.value?.sounds,
+    () => fast.value,
+  )
 const label = computed(() =>
   ticket.value?.pick === 'prop' ? props.board.prop?.name : ticket.value?.pick === 'red' ? '红方胜' : '蓝方胜',
 )
@@ -37,7 +47,27 @@ const missed = computed(() => {
 })
 </script>
 <template>
-  <section class="arena-watch" aria-label="斗鸡场观战">
+  <section class="arena-watch" :class="{ special: board.title }" aria-label="斗鸡场观战">
+    <div v-if="board.title" class="commentary" role="status">
+      <template v-if="commentary?.envelopes">
+        <span v-for="letter in commentary.envelopes" :key="letter" class="envelope">{{ letter }}</span>
+      </template>
+      <template v-else>
+        <span v-if="commentary?.replay !== undefined" class="replay">
+          第三下回放
+          <svg viewBox="0 0 72 34" aria-hidden="true" :class="{ reverse: board.flipped }">
+            <path class="burst" fill="#fff9bc" d="m53 12 5-12 2 10 11-4-6 10 7 6-11-1 1 12-8-9-7 8 2-12-11-8z" />
+            <g class="elbow" stroke-linejoin="round" stroke-linecap="round" fill="none">
+              <path d="M3 28 47 17 14 5" stroke="#331e47" stroke-width="13" />
+              <path d="M3 28 47 17 14 5" stroke="#9669bc" stroke-width="9" />
+              <path d="M40 15 47 17 40 19" stroke="#ffc535" stroke-width="13" />
+            </g>
+          </svg>
+          −{{ commentary.replay }}
+        </span>
+        {{ commentary?.line || board.title }}
+      </template>
+    </div>
     <div class="pair">
       <span class="red"><small>红方</small>{{ board.red.name }}</span>
       <i>VS</i>
@@ -45,9 +75,13 @@ const missed = computed(() => {
     </div>
     <div class="stub">
       <template v-if="ticket">
-        <strong><Ticket />{{ label }}　×{{ board.odds[ticket.pick]?.toFixed(2) }}</strong>
+        <strong
+          ><Ticket />{{ label
+          }}<template v-if="board.id !== 's20'">　×{{ board.odds[ticket.pick]?.toFixed(2) }}</template></strong
+        >
         <span v-if="ticket.pick === 'prop'">{{ board.prop?.clue }}</span>
-        <small>票面 {{ ticket.face }} 豆　猜中返 {{ ticket.payout }} 豆</small>
+        <small v-if="board.id === 's20'">实付 {{ ticket.paid }} 豆</small>
+        <small v-else>票面 {{ ticket.face }} 豆　猜中返 {{ ticket.payout }} 豆</small>
         <b v-if="missed" class="stamp">未中</b>
       </template>
       <template v-else>
@@ -73,6 +107,87 @@ const missed = computed(() => {
   gap: 18px;
   font-size: 20px;
   font-weight: bold;
+}
+.arena-watch.special {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.commentary {
+  flex-basis: 100%;
+  color: #ffdf93;
+  text-align: center;
+  font-size: 0.95em;
+  text-shadow: 0 2px 3px #101923;
+}
+.replay,
+.envelope {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding: 0 0.5em;
+  margin: 0 0.3em;
+  border-radius: 4px;
+}
+.replay {
+  gap: 0.25em;
+  background: #83333b;
+  color: #fff9cd;
+  font-size: 0.88em;
+  box-shadow: inset 0 0 0 1px #ffb881;
+}
+.arena-watch .replay svg {
+  width: 3em;
+}
+.reverse {
+  transform: scaleX(-1);
+}
+.envelope {
+  justify-content: center;
+  color: #70261d;
+  text-shadow: none;
+  width: 2.6em;
+  border: 2px dashed #c98857;
+  background:
+    linear-gradient(35deg, transparent 48%, #e4af74 49%, #fff3d5 53%) left,
+    linear-gradient(-35deg, transparent 48%, #e4af74 49%, #fff3d5 53%) right,
+    #ffe3aa;
+  background-size: 50% 100%;
+  background-repeat: no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .elbow {
+    animation: drive 0.62s ease-out both;
+  }
+  .burst {
+    animation: stamp 0.2s 0.35s both;
+    transform-origin: 56px 17px;
+  }
+  .envelope {
+    animation: stamp 0.14s both;
+  }
+}
+@keyframes drive {
+  from {
+    transform: translate(-26px, 8px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.45) rotate(-12deg);
+  }
+}
+.battle-portrait .arena-watch.special {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+.battle-portrait .commentary {
+  flex: none;
+  font-size: 14px;
+  line-height: 1.3;
 }
 .pair,
 .playback,

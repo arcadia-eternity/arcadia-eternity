@@ -10,7 +10,7 @@ import { labels, program, welcome } from './arenaProgram'
 import type { createArenaRecord } from './arenaRecord'
 import { arenaSamples } from './arenaSamples'
 
-const version = 2
+const version = 3
 const title = '沙漠之鹰斗鸡场'
 export const arenaId = 'sand-arena'
 const stakes = [1, 2, 4] as const
@@ -21,6 +21,8 @@ type Finished = ReturnType<ReturnType<typeof createArenaRecord>['result']>
 
 // Hundredths of a decimal odd, rounded down by five. The match seed is never used for pricing.
 export function priceMatch(id: string, flipped: boolean, seed: string): ArenaMatch {
+  // The vendor always interrupts this exhibition. Keep all three tickets at par.
+  if (id === 's20') return { id, seed, flipped, red: 100, blue: 100, prop: { key: 'unison', price: 100 } }
   const sample = arenaSamples[id + (flipped ? 'R' : '')]
   const decided = sample.total - sample.draw
   const price = (hits: number) => Math.min(300, Math.max(100, 5 * Math.floor((96 * decided) / (5 * hits))))
@@ -120,9 +122,9 @@ export function arenaQuote(run: Run, pick: Pick, holes: Holes) {
     key: ['bet', pick, holes].join('/'),
     face,
     paid,
-    payout: winnings(match, pick, face),
+    payout: match.id === 's20' ? paid : winnings(match, pick, face),
     enabled,
-    tickets: prize(arena, pick),
+    tickets: match.id === 's20' ? 0 : prize(arena, pick),
   }
 }
 
@@ -131,6 +133,8 @@ export function arenaBoard(run: Run) {
   const { id, flipped, prop } = match
   const { ticket, result, remaining, net, index, unit, tickets } = arena
   const item = program[id]
+  const honey = id === 's14' ? new GameRng('encore/' + match.seed) : undefined
+  const encore = honey?.nextInt(1, 4) === 1 ? (['first', 'second'] as const)[honey.nextInt(0, 1)] : undefined
   const side = (hero: boolean) => {
     const entrant = hero ? item.a : item.b
     const clue = !hero && arenaWarmup(id, match.seed) ? '吃了两份早饭，蛋壳都撑圆了。' : entrant.clue
@@ -153,6 +157,8 @@ export function arenaBoard(run: Run) {
   }
   return {
     id,
+    title: item.title,
+    encore,
     flipped,
     remaining,
     net,
@@ -172,7 +178,7 @@ export function arenaBoard(run: Run) {
       pick: ticket.pick,
       face: ticket.holes * unit,
       paid: ticket.paid,
-      payout: winnings(match, ticket.pick, ticket.holes * unit),
+      payout: id === 's20' ? ticket.paid : winnings(match, ticket.pick, ticket.holes * unit),
     },
     result,
   }
@@ -229,13 +235,37 @@ export function arenaActions(content: ExpeditionContent, c: Journey) {
 
 function ending(run: Run, finished: Finished) {
   const { arena, match } = desk(run)
+  const featuredWon = finished.winner === (match.flipped ? 'blue' : 'red')
+  const item = program[match.id]
+  if (match.id === 's20') return item.end
+  if (match.id === 's17' && finished.winner === 'draw')
+    return '「因双方均未抵达目的地，购买本次航班的旅客请凭斗鸡票退款。」'
   if (finished.winner === 'draw') return '锣响了八遍，两边都不肯走。周扒皮把票上的孔补了回去。'
+  if (match.id === 's16') {
+    const interview = featuredWon
+      ? '「二十四号，今天手感怎么样？」他活动了一下胳膊。「手没什么感觉。」'
+      : '「你是怎么防住他的？」詹姆斯把冰袋从脸上拿下来。「我没防住。」'
+    return interview + '\n' + item.end
+  }
+  if (match.id === 's17' && !featuredWon)
+    return '山那头传来一声闷响。记分员从桌底下探出头。「这回怎么判？」裁判回看录像。「山提前站稳了。带球撞人。」次日，组委会宣布，今后将不再严格限制走步。'
+  if (match.id === 's18') {
+    if (finished.mailMissed) return '那封信从多普利头顶飞过去了。「没看信你怎么知道？」「她开窗了。」'
+    if (!featuredWon) return '多普利跑出去两步，又折了回来。「我妈说，送信的也来吃。」'
+  }
+  if (match.id === 's19') {
+    if (!finished.form) return '周扒皮把海报上的「三十年河东」翻了个面。「第二年再来。」'
+    if (!featuredWon)
+      return finished.reflected
+        ? '工作人员搬来一把椅子。布鲁托盯了半天。「这把几级了？」'
+        : '「那它怎么没坐？」周扒皮伸手比了比那根木刺。「它看见了。」'
+  }
   if (match.id === 's5' && !finished.form) return '裁判没来得及叫住它。鸡食盆又空了。'
   if (match.id === 's6' && !finished.form) return '比赛结束。裁判看看秒表，在参赛证上盖了个「赶上了」。'
   if (match.id === 's7' && !finished.usedShoulder) return '场务还举着提示牌。「等等，我这儿还剩一个动作！」'
   if (match.id === 's12' && run.seenEvents?.includes('track-champions'))
     return '沙之鹤叼走了钥匙。看台上，巨锤莫古默默把锤子藏到了身后。'
-  if (!program[match.id].weight) {
+  if (!item.weight) {
     if (finished.hp === 1) return '医务员冲进场。它接过水，给头顶的蛋壳浇了一点。'
     if (arena.lastWinner === finished.winner) return '连着两场都是这边赢。一名观众把椅子搬到另一边。「我找着问题了。」'
     if (arena.index === 0 && run.seenEvents?.includes('guest/pet_anyuetu'))
@@ -243,7 +273,7 @@ function ending(run: Run, finished: Finished) {
     if (arena.index === 0 && run.seenEvents?.includes('guest/pet_biqiu'))
       return '比丘送来下一场的赛果。「还没打呢！」它一把抢回信封。「隔壁跑道的！」'
   }
-  return program[match.id].end
+  return item.end
 }
 
 export function settleArena(c: Journey, finished: Finished): Journey {

@@ -13,14 +13,28 @@ const lines: Record<string, Record<string, string>> = {
     skill_quanlichongzhuang: '看肩！',
   },
   s10: { skill_yaoling: '叮铃！' },
+  s16: { skill_zhunbeidongzuo: '活动一下肘关节。', skill_xiagouquan: '看肘！' },
+  s17: {
+    skill_zuli: '前方有山！',
+    skill_rejiasu: '收到，正在加速。',
+    skill_feikongluoxuanzhan: '哼，想逃？闪电旋风劈！',
+    skill_jiancipifu: '我明白了。',
+  },
+  s18: {
+    skill_youzhengbianma: '2009.07.16',
+    skill_guoshixinjian: '贾君鹏，你妈妈喊你——',
+    skill_jiajixinjian: '现在。',
+  },
+  s19: { skill_tizhongbaozhang: '+100 kg' },
 }
 const line = computed(() => lines[props.match]?.[props.skill])
+const shot = computed(() => props.match === 's16' && props.skill === 'skill_danhansanfen')
 </script>
 
 <template>
-  <div v-if="line || (match === 's7' && skill === 'skill_leiguangqiu')" class="act" :class="{ blue }">
-    <b v-if="line">{{ line }}</b>
-    <ArenaBall v-else />
+  <div v-if="line || shot || (match === 's7' && skill === 'skill_leiguangqiu')" class="act" :class="{ blue }">
+    <b v-if="line" :class="{ letter: match === 's18' }">{{ line }}</b>
+    <ArenaBall v-else :class="{ shot }" />
   </div>
 </template>
 <style scoped>
@@ -48,6 +62,35 @@ const line = computed(() => lines[props.match]?.[props.skill])
 }
 .act.blue b {
   transform: scaleX(-1);
+}
+.act b.letter {
+  border-radius: 6px;
+  border: 6px dashed #974d31;
+  background: #fff5d8;
+  font-style: normal;
+  letter-spacing: 0.06em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .act svg.shot {
+    animation: arc 0.65s linear both;
+  }
+}
+@keyframes arc {
+  0% {
+    transform: translate(-100px, 0);
+  }
+  25% {
+    transform: translate(45px, -170px) rotate(120deg);
+  }
+  50% {
+    transform: translate(190px, -228px) rotate(240deg);
+  }
+  75% {
+    transform: translate(335px, -170px) rotate(360deg);
+  }
+  100% {
+    transform: translate(480px, 0) rotate(480deg);
+  }
 }
 .act svg {
   position: absolute;

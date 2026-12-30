@@ -7,12 +7,20 @@ import { arenaStance } from './arenaStance'
 import hachi from './arena-audio/hachi.mp3'
 import reply from './arena-audio/reply.mp3'
 import held from './arena-audio/held.mp3'
-import deep from './arena-audio/deep.mp3'
-import mambo from './arena-audio/mambo.mp3'
 import hiss from './arena-audio/hiss.mp3'
 import swat from './arena-audio/swat.mp3'
 import ding from './arena-audio/dingdong.mp3'
 import bark from './arena-audio/bark.mp3'
+import crisp from './arena-audio/special/crisp.mp3'
+import bright from './arena-audio/special/bright.mp3'
+import longCall from './arena-audio/special/long.mp3'
+import soft from './arena-audio/special/soft.mp3'
+import lilt from './arena-audio/special/lilt.mp3'
+import firstCall from './arena-audio/special/nameruto-first.mp3'
+import nameruto from './arena-audio/special/nameruto.mp3'
+import inside from './arena-audio/special/inside.mp3'
+import outside from './arena-audio/special/outside.mp3'
+import stop from './arena-audio/special/stop.mp3'
 
 type Play = (source: string, gain: number, rate?: number) => void
 type Cast = Parameters<SkillDirector>[0]
@@ -21,14 +29,50 @@ const voices = new Map([
   [hachi, { duration: 0.52, lift: 64 }],
   [reply, { duration: 0.5, lift: 100 }],
   [held, { duration: 1.13, lift: 145 }],
-  [deep, { duration: 0.86, lift: 56 }],
-  [mambo, { duration: 0.68, lift: 38 }],
+  [crisp, { duration: 0.51, lift: 94 }],
+  [bright, { duration: 0.49, lift: 121 }],
+  [longCall, { duration: 1.14, lift: 168 }],
+  [lilt, { duration: 0.83, lift: 88 }],
+  [soft, { duration: 0.77, lift: 55 }],
 ])
-const notes: Record<string, string[]> = {
-  mark_yidui: [hachi, hachi],
-  mark_shunzi: [hachi, reply, held],
-  mark_wudui: [hachi, mambo],
-  mark_baozi: [deep, deep, deep],
+// Each full take uses one audio clip. The three accents land at different times.
+const accents = new Map([
+  [
+    firstCall,
+    [
+      { duration: 1.03, lift: 92 },
+      { duration: 1.42, lift: 154 },
+      { duration: 0.64, lift: 105 },
+    ],
+  ],
+  [
+    nameruto,
+    [
+      { duration: 1.04, lift: 70 },
+      { duration: 1.5, lift: 122 },
+      { duration: 0.39, lift: 165 },
+    ],
+  ],
+])
+// Keep the roll's rhythm but change the delivery when the cat answers it.
+const notes: Record<string, string[][]> = {
+  mark_yidui: [
+    [hachi, reply],
+    [crisp, bright],
+    [lilt, soft],
+    [reply, bright],
+  ],
+  mark_shunzi: [
+    [hachi, reply, held],
+    [crisp, bright, longCall],
+    [hachi, bright, soft],
+  ],
+  mark_wudui: [[held], [soft], [longCall], [lilt]],
+  mark_baozi: [
+    [hachi, hachi, hachi],
+    [bright, bright, bright],
+    [crisp, crisp, crisp],
+  ],
 }
 const replies: Record<string, string> = {
   skill_duiduichengshuang: 'mark_yidui',
@@ -37,7 +81,9 @@ const replies: Record<string, string> = {
   skill_yizhiqianjin: 'mark_baozi',
 }
 
-export function catAct(blue: boolean, play: Play): SkillDirector {
+export function catAct(blue: boolean, play: Play, encore?: 'first' | 'second'): SkillDirector {
+  const counts = new Map<string, number>()
+  let phrases = 0
   return cast => {
     const { skill, side, messages } = cast
     if ((side === 'right') !== blue) {
@@ -49,7 +95,34 @@ export function catAct(blue: boolean, play: Play): SkillDirector {
     const roll = messages?.find(m => m.type === BattleMessageType.MarkApply && notes[m.data.baseMarkId])
     const key =
       skill === 'skill_zhitouzi' && roll?.type === BattleMessageType.MarkApply ? roll.data.baseMarkId : replies[skill]
-    if (notes[key]) return act(cast, play, 'song', notes[key])
+    const takes = notes[key]
+    if (takes) {
+      if (encore && ++phrases === 3) return act(cast, play, 'song', [encore === 'first' ? firstCall : nameruto])
+      const next = counts.get(key) ?? 0
+      counts.set(key, next + 1)
+      return act(cast, play, 'song', takes[next % takes.length])
+    }
+  }
+}
+
+export function courtyardAct(blue: boolean, play: Play, takeGrill: () => void): SkillDirector {
+  const lastRound = new Set<Cast['side']>()
+  return cast => {
+    if (cast.skill !== 'skill_tianhuo' && cast.skill !== 'skill_changmingbuzhi') return
+    const turn = cast.messages?.find(m => m.type === BattleMessageType.SkillUse)?.turn
+    if (turn === 4) lastRound.add(cast.side)
+    const short = (cast.side === 'right') === blue
+    const call = cast.skill === 'skill_tianhuo' ? hiss : short ? inside : outside
+    const perform = act(cast, play, 'hiss', [call], call === hiss ? '哈——！' : short ? '老吴——' : '老——吴——')
+    if (lastRound.size < 2) return perform
+    return (tl, hit) => {
+      const cleanup = perform(tl, hit)
+      tl.call(() => {
+        takeGrill()
+        play(stop, 0.8, tl.timeScale())
+      }).to({}, { duration: 1.7 })
+      return cleanup
+    }
   }
 }
 
@@ -69,6 +142,7 @@ function act(
   play: Play,
   kind: 'song' | 'hiss' | 'slap' | 'call',
   clips: string[],
+  line?: string,
 ): NonNullable<ReturnType<SkillDirector>> {
   return (tl, hit) => {
     const { actor, target, side, missed } = cast
@@ -81,7 +155,7 @@ function act(
     const host = document.createElement('div')
     host.style.cssText = `position:absolute;pointer-events:none;left:${x}px;top:${home.floor}px;transform:scaleX(${sign});z-index:12`
     actor.parentElement!.append(host)
-    render(h(GuestEffects, { kind }), host)
+    render(h(GuestEffects, { kind, line, reverse: sign < 0 }), host)
     const part = gsap.utils.selector(host)
     const rest = { scaleX: 1, scaleY: 1, x: 0, y: 0, rotation: 0 }
     tl.set(actor, { transformOrigin: `${x}px ${home.floor}px` })
@@ -92,11 +166,11 @@ function act(
       const symbols = part('.note')
       tl.set(symbols, { opacity: 0 })
       let finish = 0.1
-      clips.forEach((clip, i) => {
+      const beats = accents.get(clips[0]) ?? clips.map(clip => voices.get(clip)!)
+      beats.forEach(({ duration, lift }, i) => {
         const t = finish
-        const { duration, lift } = voices.get(clip)!
         finish += duration
-        voice(i, t)
+        if (i < clips.length) voice(i, t)
         tl.to(actor, { scaleY: 0.82, scaleX: 1.14, duration: 0.085 }, t - 0.09)
           .to(actor, { scaleY: 1.09, scaleX: 0.94, y: -lift * 0.18, duration: 0.07 }, t)
           .to(actor, { ...rest, duration: 0.08 }, t + 0.07)
@@ -147,10 +221,10 @@ function act(
     } else {
       const angry = kind === 'hiss'
       // Leave room for the sustained last syllable before the skill impact.
-      const hold = clips[0] === bark ? 0.55 : 0
+      const hold = clips[0] === bark ? 0.55 : clips[0] === outside ? 0.44 : 0
       const fx = part(angry ? '.snarl' : '.call')
       const y = angry ? -home.height - 80 : -home.height * 0.65
-      voice(0, 0.08)
+      if (clips.length) voice(0, 0.08)
       tl.to(actor, { scaleX: 1.17, scaleY: 0.76, duration: 0.12 }, 0)
         .to(actor, { scaleX: 0.94, scaleY: 1.13, rotation: sign * 9, duration: 0.15 }, 0.12)
         .to(actor, { ...rest, duration: 0.29, ease: 'back.out(2)' }, 0.58 + hold)
@@ -161,7 +235,7 @@ function act(
           0.09,
         )
         .call(hit, [], angry ? 0.61 : 0.96 + hold)
-        .to(fx, { scale: 0.6, opacity: 0, duration: 0.17 }, angry ? 0.72 : 0.95 + hold)
+        .to(fx, { scale: 0.6, opacity: 0, duration: 0.17 }, (angry ? 0.72 : 0.95) + hold)
       if (angry) {
         part('.ear').forEach(ear =>
           tl.fromTo(ear, { rotation: -40, svgOrigin: '48 -19' }, { rotation: 6, duration: 0.16 }, 0.23),

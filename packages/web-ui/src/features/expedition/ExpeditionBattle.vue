@@ -5,7 +5,7 @@ import { battleLogPlayerName } from '@/composition/useBattleLogFormatter'
 import { skillDirectorKey } from '@/composition/skillAnimationWait'
 import { useSound } from '@/composition/sound'
 import bigDog from './arena-audio/big-dog.mp3'
-import { catAct, relayAct } from './guestActs'
+import { catAct, courtyardAct, relayAct } from './guestActs'
 import { traineeAct } from './traineeAct'
 import { thunderAct } from './thunderAct'
 import { swfPlayerKey } from '@/composition/swfPlayer'
@@ -55,6 +55,7 @@ import CapsuleArt from './CapsuleArt.vue'
 import BattleFeedback from './BattleFeedback.vue'
 import ArenaSpectator from './ArenaSpectator.vue'
 import ArenaCast from './ArenaCast.vue'
+import CourtyardGrill from './CourtyardGrill.vue'
 import BattleRecovery from './BattleRecovery.vue'
 import EventSkillOverlay from './EventSkillOverlay.vue'
 import StageObjective from './StageObjective.vue'
@@ -112,13 +113,27 @@ const arena = departure.run.arena ? arenaBoard(departure.run) : undefined
 // The local view follows red for playback. Both corners keep their own names in the log.
 if (arena) provide(battleLogPlayerName, ref<string>())
 if (arena?.id === 's1') provide(skillDirectorKey, thunderAct(arena.flipped))
-if (arena?.id === 's14') provide(skillDirectorKey, catAct(arena.flipped, useSound().playBundledEffect))
+const grillTaken = ref(false)
+const fastPlayback = ref(false)
+const skipping = ref(false)
+if (arena?.id === 's14' || arena?.id === 's20') {
+  const { playBundledEffect, stopEffects } = useSound()
+  watch(skipping, skip => {
+    if (skip) stopEffects()
+  })
+  provide(
+    skillDirectorKey,
+    arena.id === 's14'
+      ? catAct(arena.flipped, playBundledEffect, arena.encore)
+      : courtyardAct(arena.flipped, playBundledEffect, () => {
+          grillTaken.value = true
+        }),
+  )
+}
 if (arena?.id === 's7') {
   const { playBundledEffect } = useSound()
   provide(skillDirectorKey, traineeAct(arena.flipped, playBundledEffect))
 }
-const fastPlayback = ref(false)
-const skipping = ref(false)
 if (arena?.id === 's15') {
   const { playBundledEffect } = useSound()
   provide(skillDirectorKey, relayAct(arena.flipped, playBundledEffect))
@@ -462,7 +477,7 @@ onBeforeUnmount(() => {
     :skip-knockout="skipKnockout"
     :spectator-mode="!!arena"
     :fast-playback="fastPlayback"
-    :class="{ 'arena-close': wager === 'close' }"
+    :class="{ 'arena-close': wager === 'close', 'arena-courtyard': arena?.id === 's20' }"
     :style="threshold"
     :scene-background="sceneBackground"
     hide-skins
@@ -493,7 +508,8 @@ onBeforeUnmount(() => {
     <template #progress>
       <div v-if="arena" class="expedition-progress">
         <span>第 {{ arena.round }} 场</span>
-        <span v-if="wager === 'quick'">限 5 回合</span>
+        <span v-if="arena.id === 's20'">限 4 回合</span>
+        <span v-else-if="wager === 'quick'">限 5 回合</span>
         <span v-else-if="wager === 'fifth'">看第 5 回合</span>
         <span v-else>限 8 回合</span>
       </div>
@@ -537,6 +553,9 @@ onBeforeUnmount(() => {
     <BattleFeedback :marks="content.index.marks" />
     <StageObjective v-if="!arena" :run="departure.run" />
   </Teleport>
+  <Teleport v-if="arena?.id === 's20' && ready && flightTarget && !showInterlude && !skipping" :to="flightTarget">
+    <CourtyardGrill :taken="grillTaken" :fast="fastPlayback" />
+  </Teleport>
   <Teleport v-if="flight && flightTarget" :to="flightTarget">
     <CapsuleFlight v-bind="flight" @done="done" />
   </Teleport>
@@ -559,6 +578,9 @@ onBeforeUnmount(() => {
 .corner.blue {
   right: 0;
   background: #096ca9;
+}
+.arena-courtyard :deep(.battle-skill-callout) {
+  display: none;
 }
 .arena-close :deep(.battle-bars__row--hp .battle-bars__track)::after {
   content: '';

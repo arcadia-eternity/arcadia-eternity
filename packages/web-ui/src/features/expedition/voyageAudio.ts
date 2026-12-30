@@ -12,6 +12,7 @@ import { canAdjustVolume } from '@/composition/mediaVolume'
 import { useGameSettingStore } from '@/stores/gameSetting'
 import { loadMedia } from '@/services/mediaLoader'
 import { expeditionArt } from './expeditionArt'
+import { useArenaFinale } from './arenaFinale'
 
 export const archiveMusic: InjectionKey<Ref<boolean>> = Symbol('archiveMusic')
 
@@ -60,12 +61,23 @@ export function useVoyageAudio(
   provide(archiveMusic, reviewing)
   const settings = useGameSettingStore()
   const adjustable = canAdjustVolume()
-  const volume = computed(() =>
+  const musicLevel = computed(() =>
     settings.mute || settings.musicMute ? 0 : Math.max(0, Math.min(1, settings.musicVolume / 100)),
   )
   const sound = computed(() =>
     settings.mute || settings.soundMute ? 0 : Math.max(0, Math.min(1, settings.soundVolume / 100)),
   )
+  const finale = useArenaFinale(
+    () => {
+      const arena = view() === 'journey' ? run()?.arena : undefined
+      const match = arena?.matches[arena.index]
+      return match?.id === 's17' ? match.seed : undefined
+    },
+    sound,
+    musicLevel,
+    adjustable,
+  )
+  const volume = computed(() => musicLevel.value * (finale.value ? (adjustable ? 0.12 : 0) : 1))
   const current = computed(() => {
     if (reviewing.value) return music.memory
     if (view() === 'party') return music.party

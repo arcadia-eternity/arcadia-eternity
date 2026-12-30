@@ -1,4 +1,4 @@
-import { arenaForms, disguise, growth } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
+import { arenaForms, disguise, growth, sprout } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
 import { objectiveMark } from '@arcadia-eternity/expedition-assets/battle/world/objectives'
 import {
   battlePolicies,
@@ -23,7 +23,22 @@ const chance = (ctx: DecisionContext, n: number) => ctx.randomInt(1, 100) <= n
 // One opening routine. Go back to ordinary pecks if the match lasts longer.
 const show = ['shengbo', 'leiguangqiu', 'quanlichongzhuang', 'suike']
 const dice = ['zhitouzi', 'duiduichengshuang', 'yifanfengshun', 'wucongxiashou', 'yizhiqianjin']
+// A score repeats its last move. The loadout below is derived from the same list.
+const routines = {
+  guard: ['zhunbeidongzuo', 'xiaxiaxiagouquan', 'xiagouquan', 'quanji'],
+  shooter: ['woyaobianqiang', 'danhansanfen', 'yongmengyizhuang', 'danhansanfen', 'zhuangji'],
+  flight: ['rejiasu', 'feikongluoxuanzhan', 'lumangchongzhuang', 'fuchongzhuangji'],
+  gravity: ['zuli', 'wanyouyinli', 'jiancipifu', 'feishishu'],
+  courier: ['youzhengbianma', 'guoshixinjian', 'jiajixinjian', 'putongxinjian'],
+  supper: ['ningju', 'huijiachifan', 'jisuyiji', 'juxingxueqiu', 'juxingxueqiu', 'jisuyiji'],
+  seat: ['jianqiang', 'shugenyinghua', 'jiancifangyu', 'jianruiciji'],
+  bully: ['qilingruoxiao', 'tizhongbaozhang', 'tizhongyapo', 'tizhongyapo', 'chongfeng'],
+}
+export const courtyardPolicy = policyId('courtyard')
+const courtyardTurns = 4
+const courtyardSkills = ['changmingbuzhi', 'tianhuo']
 const plans = {
+  courtyard: ctx => (ctx.turn === 1 || (ctx.turn === 3 && chance(ctx, 50)) ? 'changmingbuzhi' : 'tianhuo'),
   swift: ctx => (chance(ctx, 20) ? 'zhuangji' : 'suike'),
   iron: ctx => (ctx.turn === 1 ? 'jianying' : 'suike'),
   sand: ctx => (marked(ctx.self.active, 'mark_shazhidanke') ? 'suike' : 'shazhidanke'),
@@ -69,9 +84,13 @@ function policy(plan: Plan): BattlePolicy {
     },
   }
 }
-export const arenaPolicies = Object.fromEntries(
-  Object.entries(plans).map(([name, plan]) => [policyId(name), policy(plan)]),
-)
+export const arenaPolicies = Object.fromEntries([
+  ...Object.entries(plans).map(([name, plan]) => [policyId(name), policy(plan)]),
+  ...Object.entries(routines).map(([name, moves]) => [
+    policyId(name),
+    policy(ctx => moves[Math.min(ctx.turn, moves.length) - 1]),
+  ]),
+])
 
 interface Fighter {
   level: number
@@ -82,9 +101,12 @@ interface Fighter {
   attack?: number
 }
 interface Entrant extends Fighter {
-  style: keyof typeof plans
+  style: keyof typeof plans | keyof typeof routines
   reserve?: Fighter
-  mark?: typeof disguise | typeof growth
+  mark?: (typeof arenaForms)[number][0]
+}
+function routine(style: keyof typeof routines, level: number, nature: string, rage = 60): Entrant {
+  return { style, level, nature, rage, skills: [...new Set(routines[style])] }
 }
 const fast: Entrant = { style: 'swift', level: 15, nature: 'Jolly' }
 const iron: Entrant = { style: 'iron', level: 15 }
@@ -164,6 +186,26 @@ const fixtures: Record<string, [Entrant, Entrant]> = {
     },
     { ...fast, level: 19, attack: 120 },
   ],
+  s16: [
+    { ...routine('guard', 24, 'Adamant'), species: 'pet_changbihou' },
+    { ...routine('shooter', 25, 'Hasty'), species: 'pet_zhanmusi' },
+  ],
+  s17: [
+    { ...routine('flight', 24, 'Adamant', 100), species: 'pet_kelipu' },
+    { ...routine('gravity', 23, 'Hardy', 100), species: 'pet_niudun' },
+  ],
+  s18: [
+    { ...routine('courier', 32, 'Timid', 80), species: 'pet_tabiqiu' },
+    { ...routine('supper', 32, 'Modest'), species: 'pet_duopuli' },
+  ],
+  s19: [
+    { ...routine('seat', 26, 'Jolly'), species: 'pet_xiaoshugen', mark: sprout },
+    { ...routine('bully', 27, 'Adamant'), species: 'pet_bulutuo', attack: 120 },
+  ],
+  s20: [
+    { style: 'courtyard', level: 23, species: 'pet_acai', skills: courtyardSkills, rage: 60 },
+    { style: 'courtyard', level: 23, species: 'pet_acai', skills: courtyardSkills, rage: 60 },
+  ],
 }
 
 const basics = ['zhuangji', 'suike', 'jianying', 'shazhidanke']
@@ -195,6 +237,9 @@ export function arenaWarmup(id: string, seed: string): boolean {
 
 export function arenaFight(content: ExpeditionContent, id: string, seed: string, flipped: boolean) {
   const pair = fixtures[id]
+  // Equal speeds resolve in seating order. Draw the quicker cat by entrant,
+  // so swapping corners or resuming a fight doesn't change who goes first.
+  const quickCat = id === 's20' ? new GameRng('courtyard/' + seed).nextInt(0, 1) : undefined
   const pets: NonNullable<BattleOpening['pets']> = {}
   function side(slot: 0 | 1, red: boolean) {
     const entrant = pair[slot]
@@ -211,6 +256,7 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
       })
       pet.ability = content.index.getSpecies(species).ability[0]
       if (fighter.attack) pet.evs.atk = fighter.attack
+      if (slot === quickCat) pet.evs.spe = 32
       if (slot === 1 && arenaWarmup(id, seed)) pet.evs.hp = 32
       return pet
     }
@@ -224,6 +270,7 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
   const red = pair[redSlot]
   const blue = pair[blueSlot]
   const players = [side(redSlot, true), side(blueSlot, false)]
+  const turns = id === 's20' ? courtyardTurns : 8
   return {
     players,
     controllers: { [arenaRed]: policyId(red.style), [arenaBlue]: policyId(blue.style) },
@@ -233,10 +280,10 @@ export function arenaFight(content: ExpeditionContent, id: string, seed: string,
       rngSeed: seed,
       opening: {
         players: {
-          // A retreat deadline stops the loop. An arena with survivors on both sides is a void match.
+          // The courtyard also uses this deadline to stop the calls without a KO.
           [arenaRed]: {
             rage: red.rage ?? 20,
-            marks: [{ baseId: objectiveMark, params: { objective: JSON.stringify({ kind: 'retreat', turns: 8 }) } }],
+            marks: [{ baseId: objectiveMark, params: { objective: JSON.stringify({ kind: 'retreat', turns }) } }],
           },
           [arenaBlue]: { rage: blue.rage ?? 20 },
         },

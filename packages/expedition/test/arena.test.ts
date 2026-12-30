@@ -126,8 +126,13 @@ it('quotes each seating from its own decisive simulations, excluding void matche
     for (const flipped of [false, true]) {
       const sample = arenaSamples[id + (flipped ? 'R' : '')]
       const decided = sample.total - sample.draw
-      expect(decided).toBeGreaterThan(0)
       const card = priceMatch(id, flipped, 'test')
+      if (id === 's20') {
+        expect(decided).toBe(0)
+        expect(card).toMatchObject({ red: 100, blue: 100, prop: { key: 'unison', price: 100 } })
+        continue
+      }
+      expect(decided).toBeGreaterThan(0)
       function check(price: number, hits: number) {
         expect(price % 5).toBe(0)
         expect(price).toBeLessThanOrEqual(300)
@@ -342,22 +347,92 @@ it('gives the seat gag only after watching all three bouts and keeps the same te
   expect(arenaBoard(justLast.run).preview ?? '').not.toContain('椅子')
 })
 
-it('keeps the v1 seating and trainee ticket when the new schedule would draw a different guest', () => {
-  const current = choose(start('arena-147'), 'enter')
+it.each([
+  [1, 'arena-147', 's7', false],
+  [2, 'arena-380', 's14', true],
+] as const)('keeps v%i seating and its paid ticket across an edition change', (version, seed, id, flipped) => {
+  const current = choose(start(seed), 'enter')
   const arena = current.run.arena!
-  expect(arena.matches[1].id).toBe('s8')
-  arena.version = 1
-  arena.matches[1] = priceMatch('s7', false, arena.matches[1].seed)
-  const saved = choose(choose(reload(current), 'skip'), 'bet/red/1')
-  expect(arenaBoard(reload(saved).run)).toMatchObject({ id: 's7', ticket: { pick: 'red' } })
+  expect(arena.matches[1].id).not.toBe(id)
+  arena.version = version
+  arena.matches[1] = priceMatch(id, flipped, arena.matches[1].seed)
+  const saved = choose(choose(reload(current), 'skip'), 'bet/red/2')
+  expect(arenaBoard(reload(saved).run)).toMatchObject({ id, flipped, ticket: { pick: 'red', paid: 120 } })
 })
 
 it.each([
-  ['arena-380', 's14'],
-  ['arena-291', 's15'],
+  ['arena-395', 'first'],
+  ['arena-502', 'second'],
+  ['arena-390', undefined],
+] as const)('keeps the honey encore on the same card after reload for %s', (seed, encore) => {
+  const desk = choose(choose(start(seed), 'enter'), 'skip')
+  expect(arenaBoard(desk.run)).toMatchObject({ id: 's14', encore })
+  expect(arenaBoard(reload(desk).run).encore).toBe(encore)
+})
+
+it.each([
+  ['arena-15', 's14'],
+  ['arena-40', 's15'],
 ])('settles the new guests after a reload for %s', async (seed, id) => {
   const desk = choose(choose(start(seed), 'enter'), 'skip')
   expect(arenaBoard(desk.run).id).toBe(id)
   const result = await play(choose(desk, 'watch'))
   expect(arenaBoard(result.run).line).toBe(program[id].end)
+})
+
+it.each([
+  ['arena-50', 's16', 'threePointer', false, '手没什么感觉'],
+  ['arena-76', 's16', 'threePointer', false, '冰袋'],
+  ['arena-28', 's17', 'firstRock', true, '直达'],
+  ['arena-49', 's17', 'firstRock', false, '直达'],
+  ['arena-21', 's18', 'thirdLetter', true, '也来吃'],
+  ['arena-64', 's18', 'thirdLetter', true, '也来吃'],
+  ['arena-84', 's19', 'quick', false, '坐啊'],
+  ['arena-149', 's19', 'quick', true, '这把几级'],
+] as const)(
+  'settles %s from the real casts, including the ending after a reload',
+  async (seed, id, prop, hit, line) => {
+    const desk = choose(choose(start(seed), 'enter'), 'skip')
+    expect(arenaBoard(desk.run)).toMatchObject({ id, title: program[id].title, propKey: prop })
+    const quote = arenaQuote(desk.run, 'prop', 2)
+    const settled = await play(choose(desk, quote.key))
+    const board = arenaBoard(settled.run)
+    expect(board.result).toMatchObject({
+      propHit: hit,
+      outcome: hit ? 'won' : 'lost',
+      returned: hit ? quote.payout : 0,
+    })
+    expect(board.line).toContain(line)
+    if (id === 's19') expect((board.flipped ? board.blue : board.red).species).toBe('pet_shugenshizhe')
+    expect(choose(settled, 'leave').run.team).toEqual(desk.run.team)
+  },
+)
+
+it.each([
+  ['arena-41', 'red', 1],
+  ['arena-102', 'blue', 2],
+  ['arena-291', 'prop', 2],
+  ['arena-571', 'prop', 4],
+] as const)('refunds the interrupted cat contest for %s including the %s ticket', async (seed, pick, holes) => {
+  const desk = choose(choose(start(seed), 'enter'), 'skip')
+  const quote = arenaQuote(desk.run, pick, holes)
+  const pending = choose(desk, quote.key)
+  expect(pending.run.coins).toBe(desk.run.coins - quote.paid)
+  expect(quote).toMatchObject({ payout: quote.paid, tickets: 0 })
+  const settled = await play(pending)
+  expect(settled.run.coins).toBe(desk.run.coins)
+  expect(settled.profile).toEqual(desk.profile)
+  const board = arenaBoard(settled.run)
+  expect(board).toMatchObject({
+    id: 's20',
+    propKey: 'unison',
+    net: 0,
+    remaining: 6,
+    free: true,
+    tickets: 0,
+    result: { winner: 'draw', turns: 4, outcome: 'void', returned: quote.paid, tickets: 0 },
+  })
+  expect(board.line).toContain('退钱')
+  if (seed === 'arena-571') expect(board.result?.propHit).toBe(true)
+  expect(arenaQuote(choose(settled, 'next').run, 'red', 1).paid).toBe(0)
 })

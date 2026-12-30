@@ -3,6 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { Check, Ticket, Trophy } from '@element-plus/icons-vue'
 import i18next from 'i18next'
 import { arenaBoard, arenaQuote, type Run } from '@arcadia-eternity/expedition'
+import { useSound } from '@/composition/sound'
+import dispute from './arena-audio/special/dispute.mp3'
 import ExpeditionImage from './ExpeditionImage.vue'
 import PartnerArt from './PartnerArt.vue'
 import ItemIcon from './ItemIcon.vue'
@@ -12,6 +14,16 @@ const props = defineProps<{ run: Run; busy: boolean }>()
 const emit = defineEmits<{ choose: [key: string] }>()
 const board = computed(() => arenaBoard(props.run))
 const result = computed(() => board.value.result)
+const courtyard = computed(() => board.value.id === 's20')
+const { playBundledEffect, stopEffects } = useSound()
+watch(
+  () => board.value.id === 's16' && !!result.value && result.value.winner !== 'draw',
+  showInterview => {
+    if (showInterview) playBundledEffect(dispute, 0.95)
+    else stopEffects()
+  },
+  { immediate: true },
+)
 const sides = { red: '红方', blue: '蓝方' }
 const stakes = [
   { label: '小注', holes: 1 },
@@ -43,6 +55,11 @@ const quote = computed(() => offers.value.find(s => s.holes === holes.value))
 function label(side: Pick) {
   return side === 'prop' ? '「' + board.value.prop?.name + '」' : sides[side]
 }
+function speciesLabel(side: 'red' | 'blue') {
+  const { name, species } = board.value[side]
+  const text = species && i18next.t(species + '.name', { ns: 'species', defaultValue: '' })
+  return text === name ? '' : text
+}
 function choose(key: string) {
   if (!props.busy) emit('choose', key)
 }
@@ -57,7 +74,7 @@ function signed(amount: number) {
     <div class="desk-scroll">
       <div class="counter" :key="board.round">
         <header>
-          <h2>沙漠之鹰斗鸡场</h2>
+          <h2>{{ board.title ?? '沙漠之鹰斗鸡场' }}</h2>
           <span class="round">第 {{ board.round }} / 3 场</span>
           <strong class="balance"><ItemIcon :icon="rewardIcon('coins')" />{{ run.coins }} 赛尔豆</strong>
         </header>
@@ -83,14 +100,12 @@ function signed(amount: number) {
                 <span v-else class="sealed" aria-hidden="true">?</span>
                 <span class="flag">{{ side }}</span>
                 <strong v-if="result?.winner === id" class="win-flag"><Trophy />胜</strong>
-                <span v-else class="odds">×{{ board.odds[id].toFixed(2) }}</span>
+                <span v-else-if="!courtyard" class="odds">×{{ board.odds[id].toFixed(2) }}</span>
               </span>
               <span class="name">
                 <Check v-if="selected === id" />
                 <b>{{ board[id].name }}</b>
-                <small v-if="board[id].species">{{
-                  i18next.t(board[id].species + '.name', { ns: 'species', defaultValue: '' })
-                }}</small>
+                <small v-if="speciesLabel(id)">{{ speciesLabel(id) }}</small>
               </span>
               <span v-if="!result" class="clue">{{ board[id].clue }}</span>
             </button>
@@ -112,7 +127,7 @@ function signed(amount: number) {
             <strong v-if="result && result.winner !== 'draw' && result.outcome !== 'void'">{{
               result.propHit ? '达成' : '未达成'
             }}</strong>
-            <strong v-else>×{{ board.odds.prop.toFixed(2) }}</strong>
+            <strong v-else-if="!courtyard">×{{ board.odds.prop.toFixed(2) }}</strong>
           </button>
         </div>
 
@@ -136,7 +151,7 @@ function signed(amount: number) {
             </div>
             <template v-if="result.pick">
               <p>
-                押{{ label(result.pick) }} <b>×{{ board.odds[result.pick]?.toFixed(2) }}</b>
+                押{{ label(result.pick) }} <b v-if="!courtyard">×{{ board.odds[result.pick]?.toFixed(2) }}</b>
               </p>
               <p>
                 实付 {{ result.paid }} <b>返还 {{ result.returned }}</b>
@@ -182,9 +197,9 @@ function signed(amount: number) {
                 票面 {{ quote.face }} 豆 <b v-if="board.free">首注抵 {{ board.unit }}</b>
               </p>
               <p>
-                猜中返还 <strong>{{ pick ? quote.payout : '—' }} 豆</strong>
+                {{ courtyard ? '退票返还' : '猜中返还' }} <strong>{{ pick ? quote.payout : '—' }} 豆</strong>
               </p>
-              <p v-if="!pick && !board.tickets" class="prize">
+              <p v-if="!pick && !board.tickets && quote.tickets" class="prize">
                 <ItemIcon :icon="rewardIcon('voucher.regular')" />首次猜中得普通扭蛋券 ×1
               </p>
               <p v-else-if="pick && quote.tickets" class="prize">
@@ -203,7 +218,8 @@ function signed(amount: number) {
               >
               <template v-else>选一张票</template>
             </button>
-            <small>赔率含本金 · 8 回合未分胜负退票</small>
+            <small v-if="courtyard">4 回合未分胜负退票</small>
+            <small v-else>赔率含本金 · 8 回合未分胜负退票</small>
           </template>
           <template v-else>
             <b>六格已用完</b>
