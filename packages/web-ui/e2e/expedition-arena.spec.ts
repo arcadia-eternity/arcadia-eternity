@@ -13,6 +13,25 @@ async function visit(page: Page, seed = 'arena-15135') {
   }, seed)
 }
 
+async function checkNextMatchLayout(page: Page, actionCount: number) {
+  const footer = page.locator('.arena-desk footer')
+  const actions = footer.getByRole('button')
+  await expect(footer.locator('.preview')).toContainText('下场')
+  await expect(actions).toHaveCount(actionCount)
+  const desktop = page.viewportSize()!
+  for (const size of [{ width: 320, height: 568 }, { width: 375, height: 640 }, { width: 640, height: 360 }, desktop]) {
+    await page.setViewportSize(size)
+    await expect(footer).toBeInViewport({ ratio: 1 })
+    const centers = await actions.evaluateAll(buttons =>
+      buttons.map(button => {
+        const { y, height } = button.getBoundingClientRect()
+        return y + height / 2
+      }),
+    )
+    expect(Math.max(...centers) - Math.min(...centers), `action row at ${size.width}px`).toBeLessThan(1)
+  }
+}
+
 test('walks past the arena without buying or watching a match', async ({ page }) => {
   await visit(page)
   const before = await page.evaluate(() => window.expeditionDev!.snapshot()!.campaign)
@@ -44,6 +63,7 @@ test('uses the AI battle result for the ticket and returns to the same road afte
   expect(paid.run!.coins).toBe(880 + receipt.returned)
   await result.getByRole('button', { name: '下一场' }).click()
   await expect(desk).toContainText('练习生')
+  await checkNextMatchLayout(page, 3)
   await desk.getByRole('button', { name: '只看不押' }).click()
   await watch.getByRole('button', { name: '快进' }).click()
   await expect(result).toContainText('观战', { timeout: 35_000 })
@@ -220,6 +240,7 @@ test('draws consecutive exhibition cards, keeps the ledger until leaving and nev
   const balance = await desk.locator('.balance').innerText()
   const net = await desk.locator('.net').innerText()
   await desk.getByRole('button', { name: '下一场' }).click()
+  await checkNextMatchLayout(page, 5)
   await desk.getByRole('button', { name: '跳过本场' }).click()
   await expect(desk.locator('.round')).toContainText('第 3 / 3 场')
   await expect(guide).toContainText('2/35')

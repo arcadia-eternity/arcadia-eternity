@@ -87,8 +87,8 @@ function signed(amount: number) {
 <template>
   <section class="arena-desk" aria-label="沙漠之鹰斗鸡场" :inert="busy">
     <ExpeditionImage asset="map-350" class="backdrop" alt="" />
-    <div class="desk-scroll">
-      <div class="counter" :key="board.round">
+    <div class="desk-layout">
+      <div class="desk-scroll" :key="board.round">
         <header>
           <h2>{{ board.title ?? '沙漠之鹰斗鸡场' }}</h2>
           <span class="round"
@@ -262,25 +262,25 @@ function signed(amount: number) {
             <p v-if="!board.exhibition">普通扭蛋券 ×{{ board.tickets }}</p>
           </template>
         </section>
+      </div>
 
-        <footer>
+      <footer>
+        <div v-if="board.preview || board.exhibition" class="arena-info">
           <span v-if="board.preview" class="preview">{{ board.preview }}</span>
           <span v-if="board.exhibition" class="net">累计 {{ signed(run.coins - exhibitionPurse) }} 筹码</span>
-          <slot name="receipt" />
-          <button v-if="!result" type="button" :disabled="busy" @click="choose('watch')">只看不押</button>
-          <button v-if="!result && !board.final" type="button" :disabled="busy" @click="choose('skip')">
-            跳过本场
-          </button>
-          <button
-            v-if="!closed && (board.exhibition || !result || !board.final)"
-            type="button"
-            :disabled="busy"
-            @click="choose('leave')"
-          >
-            {{ board.exhibition ? '离场清零' : '离开' }}
-          </button>
-        </footer>
-      </div>
+        </div>
+        <slot name="receipt" />
+        <button v-if="!result" type="button" :disabled="busy" @click="choose('watch')">只看不押</button>
+        <button v-if="!result && !board.final" type="button" :disabled="busy" @click="choose('skip')">跳过本场</button>
+        <button
+          v-if="!closed && (board.exhibition || !result || !board.final)"
+          type="button"
+          :disabled="busy"
+          @click="choose('leave')"
+        >
+          {{ board.exhibition ? '离场清零' : '离开' }}
+        </button>
+      </footer>
     </div>
     <ArenaAlbum v-if="reading && album" :cards="album.cards.value" @close="reading = false" />
   </section>
@@ -303,25 +303,33 @@ function signed(amount: number) {
   object-fit: cover;
   z-index: -1;
 }
-.desk-scroll {
+.desk-layout {
   --gap: clamp(8px, 1.7cqh, 20px);
+  --side: 3cqw;
+  --desk-width: 62em;
   display: flex;
-  align-items: safe center;
-  justify-content: center;
-  overflow: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
   height: 100%;
-  padding: var(--gap) 3cqw;
   background: linear-gradient(#180f19b5, #25182144 32%, #200f1ace);
   font-size: clamp(14px, min(1.55cqw, 2.6cqh), 21px);
 }
-.counter {
-  width: min(100%, 62em);
+.desk-scroll,
+footer {
+  width: min(100%, var(--desk-width) + 2 * var(--side));
+  padding-inline: var(--side);
+}
+.desk-scroll {
+  overflow: auto;
+  padding-block: var(--gap);
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(18em, 1fr);
   gap: var(--gap);
 }
 header,
 footer,
+.arena-info,
 .call,
 .balance,
 .name,
@@ -337,8 +345,11 @@ footer,
 header,
 footer,
 .call {
-  grid-column: 1 / -1;
   text-shadow: 0 2px 4px #130d18;
+}
+header,
+.call {
+  grid-column: 1 / -1;
 }
 header,
 footer {
@@ -374,16 +385,6 @@ h2 {
 .album-open b {
   font-size: 0.9em;
   color: #ffcd72;
-}
-@container (width < 790px) {
-  .album-open b {
-    display: none;
-  }
-}
-@container (width < 570px) {
-  header:has(.album-open) h2 {
-    width: 100%;
-  }
 }
 .call {
   width: fit-content;
@@ -680,26 +681,61 @@ svg {
   padding: 0.75em 0;
 }
 footer {
+  flex: none;
   justify-content: flex-end;
+  padding-bottom: var(--gap);
+}
+footer > :slotted([role='alert']) {
+  flex-basis: 100%;
+  text-align: center;
+}
+.arena-info {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
 }
 .net {
-  margin-right: auto;
+  white-space: nowrap;
   color: #ffdc87;
   font-weight: 800;
 }
 .preview {
-  margin-right: auto;
+  text-wrap: balance;
   background: #281b26da;
   padding: 0.3em 0.7em;
   border-radius: 6px;
 }
-.arena-desk footer button {
+.arena-desk footer > :deep(button:not(.gear)) {
   padding: 0.4em 1em;
+  min-width: 44px;
+}
+@container (width < 790px) {
+  .album-open b {
+    display: none;
+  }
+  .arena-desk footer > :deep(button:not(.gear)) {
+    padding-inline: 0.45em;
+  }
 }
 @container (width < 620px) {
-  .counter {
+  .desk-layout {
+    --desk-width: 28em;
+  }
+  .desk-scroll {
     grid-template-columns: minmax(0, 1fr);
-    max-width: 28em;
+  }
+  header:has(.album-open) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.25em;
+  }
+  .round {
+    justify-self: start;
+  }
+  .balance,
+  .album-open {
+    grid-row: span 2;
   }
   h2 {
     font-size: 1.15em;
@@ -749,14 +785,28 @@ footer {
     justify-content: center;
     gap: 0.35em;
   }
-  .arena-desk footer button {
-    padding-inline: 0.45em;
+  footer:has(> button ~ button) .arena-info {
+    flex-basis: 100%;
+    font-size: 0.93em;
+  }
+  .arena-info > :only-child {
+    margin-inline: auto;
+  }
+  .arena-desk footer > :deep(button:not(.gear, :only-of-type)) {
+    flex: 1 0 auto;
+    padding-inline: 0.15em;
   }
 }
-@container (height < 490px) {
-  .desk-scroll {
+@container (width < 350px) {
+  .desk-layout {
+    font-size: 13px;
+  }
+}
+@container (height < 490px) or ((width < 620px) and (height < 740px)) {
+  .desk-layout {
     --gap: 6px;
-    padding: var(--gap) 1.5cqw;
+    --side: 1.5cqw;
+    line-height: 1.32;
   }
   h2 {
     font-size: 1.2em;
@@ -777,10 +827,14 @@ footer {
   }
   .arena-desk .stub .arena-stake {
     padding-block: 0.16em;
+  }
+}
+@container (width >= 620px) and (height < 490px) {
+  .arena-desk .stub .arena-stake {
     min-height: 38px;
   }
   .arena-desk .stub .arena-confirm,
-  .arena-desk footer button {
+  .arena-desk footer:not(:has(.net)) button {
     min-height: 36px;
   }
 }
@@ -815,9 +869,8 @@ footer {
     grid-column: 1;
     grid-row: 1;
   }
-  .desk-scroll {
+  .desk-layout {
     font-size: 13px;
-    line-height: 1.32;
   }
   .call p {
     padding-block: 0.25em;
@@ -835,7 +888,7 @@ footer {
   }
 }
 @container (width >= 620px) and (height < 350px) {
-  .desk-scroll {
+  .desk-layout {
     --gap: 4px;
   }
   .arena-result {
