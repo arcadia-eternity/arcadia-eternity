@@ -47,14 +47,10 @@ function stream(p: Profile, serial: number, phase: string) {
   return new GameRng(JSON.stringify(['hatchery', p.seed, serial, phase]))
 }
 
-export function validEggTarget(content: ExpeditionContent, profile: Profile, egg: Egg) {
+export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
   if (!egg.target) return egg.source !== 'candy' && egg.source !== 'trainer'
   const offer = content.find(egg.target)?.egg
   return offer?.tier === egg.tier && (!offer.requiresCollection || !!profile.collection[egg.target])
-}
-
-export function canHatchEgg(content: ExpeditionContent, profile: Profile, egg: Egg) {
-  return !(egg.target && content.find(egg.target)?.archived) && validEggTarget(content, profile, egg)
 }
 
 export function createHatchery(content: ExpeditionContent) {
@@ -169,7 +165,10 @@ export function createHatchery(content: ExpeditionContent) {
     const track = !e.target && t !== 'special' && t !== 'common' ? t : undefined
     const pool = eligible(t, p)
     const unseen = track && p.duplicates[track] >= 9 ? pool.filter(f => !p.collection[f.id]) : []
-    const f = e.target ? content.family(e.target) : weighted(rng, unseen.length ? unseen : pool, content)
+    // Keep the serial, progress and nature focus of retired candy eggs. Resolve
+    // only at hatch time so synced saves still agree on the original target.
+    const target = e.target ? content.family(e.target) : undefined
+    const f = target && !target.archived ? target : weighted(rng, unseen.length ? unseen : pool, content)
     const ivs = individualValueSpread(0)
     for (const stat of Object.values(StatType)) ivs[stat] = Math.max(rng.nextInt(0, 31), rng.nextInt(0, 31))
     const available = Object.values(StatType).filter(stat => ivs[stat] < 31)

@@ -50,6 +50,7 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
   )
   assert.deepEqual([...soloStars.keys()], guards)
   assert(!content.families.some(f => f.id.endsWith('shengtu')))
+  const owner = { platform: 'toy', account: 'retired-invite' } as const
   const hatchery = createHatchery(content)
   const archived = content.index.species.filter(s => s.id.endsWith('shengtu'))
   assert.equal(archived.length, 6)
@@ -61,7 +62,16 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       ...first.profile,
       collection: { ...first.profile.collection, [family.id]: entry },
       serial: 1,
-      eggs: [{ serial: 0, target: family.id, tier: 'epic' as const, source: 'candy' as const, remaining: 1 }],
+      eggs: [
+        {
+          serial: 0,
+          target: family.id,
+          tier: 'epic' as const,
+          source: 'candy' as const,
+          remaining: 2,
+          focus: 'atk' as const,
+        },
+      ],
     }
     const restored = save(content, { ...first, profile }).profile
     assert.equal(restored.collection[family.id].candy, 10)
@@ -71,7 +81,15 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       /Unavailable/,
     )
     assert(!hatchery.exchange.canExecute(restored, [family.id]))
-    assert.deepEqual(hatchery.victory(restored).profile.eggs, profile.eggs)
+    const incubating = hatchery.victory(restored).profile
+    assert.deepEqual(incubating.eggs, [{ ...profile.eggs[0], remaining: 1 }])
+    const result = hatchery.victory(incubating)
+    assert.equal(result.profile.eggs.length, 0)
+    assert.equal(result.hatched.length, 1)
+    const replacement = content.family(result.hatched[0].family)
+    assert(!replacement.archived && replacement.egg?.tier === 'epic')
+    assert.deepEqual(result.profile.collection[family.id], restored.collection[family.id])
+    assert.deepEqual(hatchery.victory(restored, 2).hatched, result.hatched)
   }
   const own = (profile: Journey['profile'], species: string) =>
     collect(
@@ -115,6 +133,16 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       const rules = encounterRules(content, { ...cursor.run, phase: { kind: 'battle', encounter } })
       if (wins < 58) {
         const expected = rare[(pair + wins - 56) % rare.length].species
+        if (wins === 57) {
+          const target = { ...encounter.enemies[0], species: archived[index].id }
+          const phase = { kind: 'capture' as const, target, attempt: 2, baseChance: 0.35 }
+          const parked = { run: { ...cursor.run, wins: 58, phase } }
+          const slot = checkpointFor(content, owner, 0, { ...cursor, run: null }, [parked])
+          const restored = readCheckpoint(content, owner, { ...slot, revision: 'previous' })
+          assert.deepEqual(restored.losses, [])
+          assert.deepEqual(restored.save.parked![0].run.phase, { ...phase, target: encounter.enemies[0] })
+          assert.deepEqual(readCheckpoint(content, owner, restored.save).save, restored.save)
+        }
         assert.equal(rules.policy, soloPolicy)
         assert.equal(stop.level, 100)
         assert.equal(encounter.enemies.length, 1)
@@ -201,7 +229,6 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
   }
   assert.equal(invites.length, 6)
   const old = invites[0]
-  const owner = { platform: 'toy', account: 'retired-invite' } as const
   const slot = checkpointFor(content, owner, 0, old)
   const run = slot.campaign.run!
   assert(run.phase.kind === 'battle')
@@ -209,7 +236,13 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
   run.phase.encounter.enemies = [target]
   const resume = () => readCheckpoint(content, owner, { ...slot, revision: 'previous' }).save.campaign.run!
   assert.equal(resume().phase.kind, 'road')
-  assert.equal(resume().contract, undefined)
+  const resumed = resume()
+  assert.equal(resumed.contract, undefined)
+  assert.equal(resumed.wins, old.run.wins)
+  assert(!resumed.spentInvites?.includes('star-invitation'))
+  assert(!resumed.seenEvents?.includes('star-invitation'))
+  const replacement = roadWindow(content, { ...old, run: resumed }).offers.find(o => o.invitation)
+  assert(replacement && guards.includes(replacement.stop.roster[0]))
   run.wins++
   run.phase = { kind: 'recruit', target, attempt: 0 }
   assert.equal(resume().phase.kind, 'reward')

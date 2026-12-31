@@ -1,5 +1,5 @@
 import {
-  validEggTarget,
+  canHatchEgg,
   checkpointForWrite,
   readCheckpoint,
   type Checkpoint,
@@ -26,7 +26,7 @@ export function parseSaveFile(content: ExpeditionContent, text: string) {
   if (!input || typeof input !== 'object' || !('owner' in input)) throw Error('Invalid save file')
   const loaded = readCheckpoint(content, input.owner as Checkpoint['owner'], input)
   const { profile } = loaded.save.campaign
-  const blocked = profile.eggs.find(egg => !validEggTarget(content, profile, egg))
+  const blocked = profile.eggs.find(egg => !canHatchEgg(content, profile, egg))
   if (blocked) throw new SaveFileError(`精元蛋 #${blocked.serial + 1} 在当前版本无法孵化，未导入存档`)
   return loaded
 }

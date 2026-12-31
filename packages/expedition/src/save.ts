@@ -7,13 +7,15 @@ import { Category, assertSkillSlots, defaultEditorSkillSlots } from '@arcadia-et
 import { getRecallChoices, transferChoices } from './standard/memory'
 import type { ValidationMode } from './rewards/catalog'
 import { validateBindings } from './rewards/market'
+import { schedule } from './world/schedule'
+import { encounterFor } from './world/roster'
 import { validateRoute } from './world/validate'
 import { validateOriginalTrials, validateTrials } from './profile/trials'
 import { resumeArena } from './standard/arena'
 import { z } from 'zod'
 import type { ExpeditionContent } from './content'
 import { count, egg, hatchWins, id } from './profile/eggs'
-import { validEggTarget } from './profile/hatchery'
+import { canHatchEgg } from './profile/hatchery'
 import { journeyKey } from './profile/profile'
 import {
   afterCapture,
@@ -99,14 +101,26 @@ function resumeChoices(content: ExpeditionContent, current: Journey) {
   // Reopen the route before combat, or keep the win after combat.
   const phase = run.phase
   if (phase.kind === 'battle' && phase.encounter.enemies.some(m => content.forSpecies(m.species)?.archived)) {
-    if (run.contract?.id === 'star-invitation') delete run.contract
+    if (run.contract?.id === 'star-invitation') {
+      const { id } = run.contract
+      delete run.contract
+      if (run.visit?.id === id) delete run.visit
+      run.seenEvents = run.seenEvents?.filter(key => key !== id)
+      run.spentInvites = run.spentInvites?.filter(key => key !== id)
+    }
     run.phase = { kind: 'road' }
   } else if (
     (phase.kind === 'capture' || phase.kind === 'recruit') &&
     content.forSpecies(phase.target.species)?.archived
   ) {
     if (run.contract?.id === 'star-invitation') delete run.contract
-    run.phase = afterCapture(run)
+    if (phase.kind === 'capture' && run.story === 'stargazer' && run.wins === 58 && content.world && run.path) {
+      // Keep the earned capture window, including its odds and prior throws.
+      const previous = { ...run, wins: run.wins - 1 }
+      const [stop] = schedule(content.world, previous, run.path)
+      phase.target = encounterFor(content, previous, stop).enemies[0]
+      delete phase.hidden
+    } else run.phase = afterCapture(run)
   }
   const recall = run.recall
   if (recall) {
@@ -175,7 +189,7 @@ function auditCampaign(content: ExpeditionContent, campaign: Campaign, slots: Re
   for (const egg of profile.eggs) {
     if (!egg.target) continue
     if (egg.source === 'trainer' && !initialFamilies.some(id => id === egg.target)) throw Error('Invalid trainer egg')
-    if (!validEggTarget(content, profile, egg)) throw Error('Invalid egg target')
+    if (!canHatchEgg(content, profile, egg)) throw Error('Invalid egg target')
   }
   for (const record of profile.history) {
     if (record.serial >= attempts || record.starters.some(key => !profile.collection[key]))
