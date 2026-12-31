@@ -20,26 +20,31 @@ function greeting({ content }: EventContext, m: Member) {
   }
 }
 
-function experiment(ctx: EventContext, m: Member): EventOption {
-  const saved = ctx.current.run.eventPage?.path ?? []
-  // Earlier checkpoints went straight from transformation to star and from armor to the result.
-  const legacyStar = saved.includes('star') && !saved.includes('light')
-  const legacyResult = legacyStar && saved.includes('again') && !saved.includes('complete')
+// Shuffle the slots, then consume each chain in order. Choices never draw fresh randomness.
+function plan({ rng }: EventContext) {
+  const chains = [
+    ['change', 'ascend'],
+    ['light', 'shine', 'star'],
+    ['awaken', 'power'],
+    ['complete', 'king'],
+    ['title'],
+    ['armor'],
+    ['spirit'],
+  ] as const
+  const slots = chains.flatMap((chain, i) => chain.map(() => i))
+  const next = chains.map(() => 0)
+  return rng.shuffle(slots).map(i => chains[i][next[i]++])
+}
 
-  // Reconstruct only the chosen alternatives at forks already passed.
+function experiment(ctx: EventContext, m: Member, steps: ReturnType<typeof plan>): EventOption {
+  const saved = ctx.current.run.eventPage?.path ?? []
   function branches(keys: string[]) {
     const chosen = keys.find(key => saved.includes(key))
     return chosen ? [chosen] : keys
   }
 
-  function finish(power: string, awakened: string) {
-    const powered = power + '·' + awakened
-    const armored = '圣甲·' + powered
-    const complete = '完全体·' + armored
-    const king = '王·' + complete
-    const spirit = '圣灵·' + king
-    const name = spirit + '·超'
-    const result = page(
+  function finish(name: string): EventOption {
+    return page(
       'again',
       '？？？',
       '「谁规定超进化只能进行一次？」斯坦因博士擦了擦额头上的汗水，满意地向你展示了实验成果。\n' +
@@ -58,55 +63,72 @@ function experiment(ctx: EventContext, m: Member): EventOption {
         },
       ],
     )
-    const bless = page('spirit', '圣灵化', spirit + '\n「最后，再进行一次超进化！」', [result])
-    const coronation = king + '\n「圣灵化！」'
-    const crown = page('king', '王者进化', coronation, [bless])
-    const ask = page('finished', '那实验结束了？', complete + '\n「完全体只是这一进化阶段的完全体。」', [crown])
-    const proceed = page('continue', '继续进化', '「王者进化！」\n' + coronation, [bless])
-    const finalForm = page('complete', '完全体', complete + '\n「很好，它现在已经是完全体了。」', [ask, proceed])
-    const armor = page('armor', '圣甲', armored + '\n「完全体！」', [legacyResult ? result : finalForm])
-    return page(power, power, powered + '\n「圣甲！」', [armor])
   }
 
-  function confer(title: string, star: string) {
-    const titled = star + '·' + title
-    const awakened = titled + '·觉醒'
-    const powers = branches(['神迹', '神遁']).map(power => finish(power, awakened))
-    const question = page('question', '刚才不是觉醒过了吗？', awakened + '\n「那是普通的觉醒。」', powers)
-    const awaken = page('awaken', '觉醒', awakened + '\n「神迹觉醒，还是神遁觉醒？」', [...powers, question])
-    return page(title, title, titled + '\n「很好，接下来让它觉醒。」', [awaken])
+  function advance(key: string, label: string, name: string, index: number, change?: string): EventOption {
+    const caption = (index === 0 ? m.name + ' → ' : '') + name + '\n'
+    function prompt(line: string, options: EventOption[]) {
+      return page(key, label, caption + '「' + line + '」', options)
+    }
+    function prefix(id: string, word: string, button = word) {
+      return advance(id, button, word + '·' + name, index + 1, change)
+    }
+    switch (steps[index]) {
+      case 'change':
+        return prompt(
+          index < 5 ? '即使是超进化后的精灵，也依然受到凡俗力量的束缚。' : '神化，还是魔化？',
+          branches(['神化', '魔化']).map(path => advance(path, path, path + '·' + name, index + 1, path)),
+        )
+      case 'ascend': {
+        const ascent = change === '神化' ? '圣化' : '冥化'
+        return prompt(change + '只是第一步。接下来，' + ascent + '！', [prefix(ascent, ascent)])
+      }
+      case 'light':
+        return prompt(index < 5 ? '现在，注入星辰的力量。先从星光开始。' : '星光！', [prefix('light', '星光')])
+      case 'shine':
+        return prompt('星耀！', [prefix('shine', '星耀')])
+      case 'star':
+        return prompt('星魂！', [prefix('star', '星魂', '注入星魂')])
+      case 'title':
+        return prompt(
+          index < 5 ? '足以统御一方了。按惯例，赐个尊号。' : '赐号！',
+          branches(['创世之帝', '混沌之皇', '万劫之尊', '永恒之主']).map(title =>
+            advance(title, title, name + '·' + title, index + 1, change),
+          ),
+        )
+      case 'awaken':
+        return prompt('让它觉醒。', [advance('awaken', '觉醒', name + '·觉醒', index + 1, change)])
+      case 'power': {
+        const powers = branches(['神迹', '神遁']).map(power => prefix(power, power))
+        const question = page('question', '刚才不是觉醒过了吗？', name + '\n「那是普通的觉醒。」', powers)
+        return prompt('神迹觉醒，还是神遁觉醒？', [...powers, question])
+      }
+      case 'armor':
+        return prompt('圣甲！', [prefix('armor', '圣甲')])
+      case 'complete': {
+        const complete = '完全体·' + name
+        const proceed = advance('continue', '继续进化', complete, index + 1, change)
+        const ask = page('finished', '那实验结束了？', complete + '\n「完全体只是这一进化阶段的完全体。」', [proceed])
+        return prompt('完全体！', [
+          page('complete', '完全体', complete + '\n「很好，它现在已经是完全体了。」', [ask, proceed]),
+        ])
+      }
+      case 'king':
+        return prompt('王者进化！', [prefix('king', '王', '王者进化')])
+      case 'spirit':
+        return prompt('圣灵化！', [prefix('spirit', '圣灵', '圣灵化')])
+      default:
+        return prompt('最后，再进行一次超进化！', [finish(name + '·超')])
+    }
   }
 
-  const ancient = '远古' + m.name
-  const paths = branches(['神化', '魔化']).map(path => {
-    const changed = path + '·' + ancient
-    const ascent = path === '神化' ? '圣化' : '冥化'
-    const ascended = ascent + '·' + changed
-    const light = '星光·' + ascended
-    const shine = '星耀·' + light
-    const star = '星魂·' + shine
-    const titles = branches(['创世之帝', '混沌之皇', '万劫之尊', '永恒之主']).map(title => confer(title, star))
-    const infuse = page('star', '注入星魂', star + '\n「足以统御一方了。按惯例，赐个尊号。」', titles)
-    const radiate = page('shine', '星耀', shine + '\n「星魂！」', [infuse])
-    const illuminate = page('light', '星光', light + '\n「星耀！」', [radiate])
-    const ascend = page(ascent, ascent, ascended + '\n「接下来，注入星辰的力量。先从星光开始。」', [illuminate])
-    return page(path, path, changed + '\n「' + path + '只是第一步。在此基础上，还可以进一步' + ascent + '。」', [
-      legacyStar ? infuse : ascend,
-    ])
-  })
-  const evolve = page(
-    'evolve',
-    '超进化',
-    m.name + ' → ' + ancient + '\n「即使是超进化后的精灵，也依然受到凡俗力量的束缚。」',
-    paths,
-  )
   return {
     key: m.id,
     label: m.name,
     next: {
       cast: [m.species],
       text: m.name + '\n' + greeting(ctx, m) + '「首先，我们需要突破精灵原有的进化极限！」',
-      options: [evolve],
+      options: [advance('evolve', '超进化', '远古' + m.name, 0)],
     },
     apply: c => c,
   }
@@ -118,6 +140,7 @@ export const evolutionLimit: RoadEvent = {
   oneIn: 24,
   offer(ctx) {
     if (ctx.camp) return
+    const steps = plan(ctx)
     const { team, eventPage } = ctx.current.run
     // Only the selected member's tree is needed when replaying the saved path.
     const selected = eventPage?.path[1]
@@ -128,7 +151,7 @@ export const evolutionLimit: RoadEvent = {
       text: '斯坦因博士正对着一块写满公式的黑板沉思。\n「伊特的研究证明了精灵进化具有多种可能性。但如果我们不改变进化的方向，而是不断延长进化的过程呢？」\n他转过身，邀请你参加一项新的实验。',
       options: [
         page('team', '选择队伍中的精灵', '「请让一只精灵站到仪器中央。」', [
-          ...members.map(m => experiment(ctx, m)),
+          ...members.map(m => experiment(ctx, m, steps)),
           decline,
         ]),
         decline,

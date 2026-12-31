@@ -284,8 +284,95 @@ it('gates the experiment independently per stop, allows a forced preview and rec
   expect(roadWindow(game, { ...end, run: { ...end.run, wins: 5, visit: undefined } }, limit).event).toBeUndefined()
 })
 
+function runExperiment(
+  { game, choose, reload }: ReturnType<typeof sample>,
+  initial: Journey,
+  i: number,
+  path: string,
+  title: string,
+  power: string,
+  ask: boolean,
+) {
+  const m = initial.run.team[i]
+  let current = choose(initial, m.id)
+  let name = m.name
+  const prefixes: Record<string, string> = {
+    light: '星光',
+    shine: '星耀',
+    star: '星魂',
+    armor: '圣甲',
+    complete: '完全体',
+    king: '王',
+    spirit: '圣灵',
+    [path]: path,
+    [power]: power,
+    圣化: '圣化',
+    冥化: '冥化',
+  }
+  const order: string[] = []
+  for (;;) {
+    const event = roadWindow(game, current).event!
+    expect(event.cast).toEqual([m.species])
+    expect(event.text).toContain(name)
+    const keys = event.options.map(o => o.key)
+    if (keys.includes('thanks')) break
+    const key =
+      (ask && keys.find(k => k === 'question' || k === 'finished')) ||
+      keys.find(k => [path, title, power, 'continue'].includes(k)) ||
+      keys[0]
+    current = choose(current, key)
+    if (key === 'question' || key === 'finished') {
+      expect(roadWindow(game, current).event?.text).toContain(
+        key === 'question' ? '那是普通的觉醒。' : '完全体只是这一进化阶段的完全体。',
+      )
+      continue
+    }
+    if (key === 'continue') continue
+    order.push(key)
+    if (key === 'evolve') name = '远古' + name
+    else if (key === title) name += '·' + title
+    else if (key === 'awaken') name += '·觉醒'
+    else if (key === 'again') name += '·超'
+    else name = prefixes[key] + '·' + name
+  }
+  expect(order[0]).toBe('evolve')
+  expect(order.at(-1)).toBe('again')
+  expect(order).toHaveLength(14)
+  for (const chain of [
+    [path, path === '神化' ? '圣化' : '冥化'],
+    ['light', 'shine', 'star'],
+    ['awaken', power],
+    ['complete', 'king'],
+  ])
+    expect(order.filter(k => chain.includes(k))).toEqual(chain)
+  expect(roadWindow(game, reload(current)).event?.text).toMatch(/至少有两周的时间不会被淘汰了！」$/)
+  expect(current.run.team).toEqual(initial.run.team)
+  return { result: current, order, name }
+}
+
+it('interleaves experiment steps by seed and keeps the same plan through questions and reloads', () => {
+  const scenario = sample(limit, 'grass')
+  const { c, game } = scenario
+  const orders = new Set<string>()
+  const suffixes = new Set<string>()
+  for (let i = 0; i < 8; i++) {
+    const start = { ...c, run: { ...c.run, seed: 'experiment-' + i } }
+    const road = roadWindow(game, start, limit)
+    road.actions.execute(road.choose('team'))
+    const play = (ask: boolean) =>
+      runExperiment(scenario, road.actions.checkpoint.state, 0, '魔化', '创世之帝', '神迹', ask)
+    const { order, name } = play(true)
+    expect(play(false)).toMatchObject({ order, name })
+    orders.add(order.join('/'))
+    suffixes.add(name.split('·').slice(-3).join('·'))
+  }
+  expect(orders.size).toBeGreaterThan(1)
+  expect(suffixes.size).toBe(2)
+})
+
 it('replays the selected member and every experiment branch without applying intermediate rewards', () => {
-  const { game, c, choose, reload } = sample(limit, 'grass')
+  const scenario = sample(limit, 'grass')
+  const { game, c, choose, reload } = scenario
   const campaign = standardCampaign(game, 'profile')
   const team = launch(
     game,
@@ -297,27 +384,9 @@ it('replays the selected member and every experiment branch without applying int
   expect(start.run.team[0].evolutionLimit).toBeUndefined()
   const select = choose(start, 'team')
   for (const [i, path] of ['神化', '魔化'].entries()) {
-    const m = team[i]
-    const ascent = path === '神化' ? '圣化' : '冥化'
-    const star = [m.id, 'evolve', path, ascent, 'light', 'shine', 'star'].reduce((j, key) => choose(j, key), select)
     for (const title of ['创世之帝', '混沌之皇', '万劫之尊', '永恒之主']) {
-      const awakened = choose(choose(star, title), 'awaken')
       for (const power of ['神迹', '神遁']) {
-        const question = power === '神遁' ? choose(awakened, 'question') : awakened
-        const complete = [power, 'armor', 'complete'].reduce((j, key) => choose(j, key), question)
-        const reply = choose(complete, 'finished')
-        expect(roadWindow(game, reply).event?.text).toContain('完全体只是这一进化阶段的完全体。')
-        const king = choose(reply, 'king')
-        const shortcut = choose(complete, 'continue')
-        const name = `圣灵·王·完全体·圣甲·${power}·星魂·星耀·星光·${ascent}·${path}·远古${m.name}·${title}·觉醒·超`
-        const spirit = choose(king, 'spirit')
-        expect(roadWindow(game, choose(shortcut, 'spirit')).event).toEqual(roadWindow(game, spirit).event)
-        const result = choose(spirit, 'again')
-        const road = roadWindow(game, result)
-        expect(road.event?.cast).toEqual([m.species])
-        expect(road.event?.text).toContain(name)
-        expect(road.event?.text).toMatch(/至少有两周的时间不会被淘汰了！」$/)
-        expect(result.run.team).toEqual(start.run.team)
+        const { result, name } = runExperiment(scenario, select, i, path, title, power, power === '神遁')
         const done = choose(result, 'thanks')
         expect(done.run.team[i]).toEqual({ ...start.run.team[i], name, evolutionLimit: true })
         expect(done.run.team[1 - i]).toEqual(start.run.team[1 - i])
@@ -331,36 +400,13 @@ it('replays the selected member and every experiment branch without applying int
 })
 
 it('keeps the experiment through growth, host stat calculation, settlement and checkpoint audits', async () => {
-  const { game, c, choose, reload, win } = sample(limit, 'grass')
+  const scenario = sample(limit, 'grass')
+  const { game, c, choose, reload, win } = scenario
   const m = c.run.team[0]
   m.ivs = { ...individualValueSpread(31), atk: 18 }
   m.name = '树'.repeat(256)
-  const result = [
-    'team',
-    m.id,
-    'evolve',
-    '魔化',
-    '冥化',
-    'light',
-    'shine',
-    'star',
-    '万劫之尊',
-    'awaken',
-    'question',
-    '神迹',
-    'armor',
-    'complete',
-    'finished',
-    'king',
-    'spirit',
-    'again',
-  ].reduce((j, key) => choose(j, key), c)
+  const { result } = runExperiment(scenario, choose(c, 'team'), 0, '魔化', '万劫之尊', '神迹', true)
   auditCampaign(game, result)
-  const page = result.run.eventPage!
-  expect(page.path).toHaveLength(18)
-  const previous = ['team', m.id, 'evolve', '魔化', 'star', '万劫之尊', 'awaken', 'question', '神迹', 'armor', 'again']
-  const resumed = reload({ ...result, run: { ...result.run, eventPage: { ...page, path: previous } } })
-  expect(roadWindow(game, resumed).event).toEqual(roadWindow(game, result).event)
   const done = choose(result, 'thanks')
   const member = done.run.team[0]
   expect(member.name).toContain(m.name)

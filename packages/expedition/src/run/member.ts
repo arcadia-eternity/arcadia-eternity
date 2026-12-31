@@ -12,16 +12,29 @@ export function meetsMoveLevel(index: ContentIndex, level: number, move: string)
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
 export const savedStats = savedCounts(Object.values(StatType))
 export const standardLength = 60
+function isExperimentName(name: string) {
+  const match = /^((?:[^·]{1,3}·){10})远古[\s\S]{1,256}·([^·]+)·([^·]+)·超$/.exec(name)
+  if (!match) return false
+  const [, prefix, first, second] = match
+  const title = first === '觉醒' ? second : second === '觉醒' ? first : ''
+  if (!['创世之帝', '混沌之皇', '万劫之尊', '永恒之主'].includes(title)) return false
+  const parts = prefix.slice(0, -1).split('·').reverse()
+  const ordered = (...chain: string[]) =>
+    chain.every((part, i) => parts.indexOf(part) > (i ? parts.indexOf(chain[i - 1]) : -1))
+  return (
+    ordered('星光', '星耀', '星魂') &&
+    ordered('完全体', '王') &&
+    (ordered('神化', '圣化') || ordered('魔化', '冥化')) &&
+    (parts.includes('神迹') || parts.includes('神遁')) &&
+    parts.includes('圣甲') &&
+    parts.includes('圣灵')
+  )
+}
+
 export const member = z.looseObject({
   id: z.nanoid(),
   // Only a completed experiment may wrap a full-length original name.
-  name: id.or(
-    z
-      .string()
-      .regex(
-        /^(?:圣灵·王·完全体·圣甲·(神迹|神遁)·星魂·星耀·星光·(圣化·神化|冥化·魔化)|圣甲·(神迹|神遁)·星魂·(神化|魔化))·远古[\s\S]{1,256}·(创世之帝|混沌之皇|万劫之尊|永恒之主)·觉醒·超$/,
-      ),
-  ),
+  name: id.or(z.string().refine(isExperimentName)),
   evolutionLimit: z.literal(true).optional(),
   species: id,
   level: z.int().positive(),
