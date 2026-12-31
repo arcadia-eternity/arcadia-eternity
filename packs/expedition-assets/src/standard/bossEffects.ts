@@ -1,6 +1,7 @@
 import { planner, plannerId, finaleEffect, finaleEffectId, finaleMarks, underworld } from './finale'
 import { guardianBreak, guardianBreakCapacity, breakEffectId, breakEffect } from './guardianBreaks'
 import {
+  effectAuthoring as sdk,
   EffectTrigger,
   MarkInstanceImpl,
   Pet,
@@ -14,10 +15,24 @@ import {
 import type { effectId } from '@arcadia-eternity/const'
 import { guardian, guardianEffect, guardianEffectId, guardianTraits } from './guardians'
 
+export const starBleed = 'expedition/one-turn-bleed' as effectId
 export const bossEffectId = 'expedition/telegraph' as effectId
 export function extendBosses(data: ContentPrototypeData): ContentPrototypeData {
   return {
     ...data,
+    // The 0.1.1 archive shares a three-turn bleed with the heart shadow.
+    // Future packs that supply their own behavior bypass this replacement.
+    skills: data.skills.map(skill =>
+      skill &&
+      typeof skill === 'object' &&
+      'id' in skill &&
+      skill.id === 'star-shadow-community:skill_xingchenpomie' &&
+      'effect' in skill &&
+      Array.isArray(skill.effect) &&
+      skill.effect.includes('effect_skill_add_liuxie_50_opponent')
+        ? { ...skill, effect: skill.effect.map(id => (id === 'effect_skill_add_liuxie_50_opponent' ? starBleed : id)) }
+        : skill,
+    ),
     marks: [
       ...data.marks,
       ...finaleMarks,
@@ -53,9 +68,21 @@ export function bossEffects(parent: TrustedEffectFactory): TrustedEffectFactory 
       effects.has(finaleEffectId) ||
       effects.has(breakEffectId) ||
       effects.has(bossEffectId) ||
+      effects.has(starBleed) ||
       effects.has(guardianEffectId)
     )
       throw Error('Duplicate boss effect')
+    const bleed = marks.get('mark_liuxie')
+    if (bleed)
+      effects.set(
+        starBleed,
+        sdk.compileEffect({
+          id: starBleed,
+          triggers: [EffectTrigger.OnHit],
+          when: sdk.conditions.selfUsesSkill,
+          apply: sdk.targets.opponentActive.apply(sdk.ops.addMark(bleed, { stack: 50, duration: 1 })),
+        }),
+      )
     effects.set(plannerId, planner)
     effects.set(finaleEffectId, finaleEffect)
     effects.set(breakEffectId, breakEffect(marks))

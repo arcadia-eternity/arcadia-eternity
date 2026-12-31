@@ -1,3 +1,5 @@
+import { verifyStars, verifyStarBattles } from './verify-expedition-stars.ts'
+import { selectStarPair } from '../packages/expedition/src/standard/starInvitation.ts'
 import { fullKnightParty, knightChallenge, tunnelChallenge } from './verify-expedition-knights.ts'
 import { sampleEvents } from './verify-expedition-events.ts'
 import { adjustMoves } from '../packages/expedition/src/world/slots'
@@ -24,6 +26,7 @@ import { buildDisplayLocales } from '@arcadia-eternity/pack-loader/native'
 import {
   individualValueSpread,
   BattleStatus,
+  BattleMessageType,
   readNatureCatalog,
   elementMultiplier,
   ELEMENT_CHART,
@@ -116,6 +119,14 @@ async function fight(
     const battle = createHostBattle(host.content, input)
     const system = new LocalBattleSystem(battle, host.content)
     const result = observeBattle(content, c.run, system)
+    const starBoss = c.run.story === 'stargazer' && c.run.wins === 59
+    const casts: string[] = []
+    if (starBoss) {
+      system.BattleEvent(e => {
+        if (e.type === BattleMessageType.SkillUse && e.data.user === battle.playerB.team[0].id)
+          casts.push(e.data.baseSkill)
+      })
+    }
     try {
       await system.ready()
       if (c.run.phase.kind === 'battle' && c.run.phase.encounter.lineup && !c.run.phase.encounter.ally) {
@@ -152,6 +163,13 @@ async function fight(
             ? pending.selections[0]?.find(action => action.type === 'switch-pet')
             : undefined
         await system.submitAction(retreat ?? chooseAction(battle.playerA, battlePolicies.offensive))
+      }
+      if (starBoss) {
+        const rival = battle.playerB.team[0]
+        assert.equal(rival.stat.maxHp, 1100)
+        assert.equal(rival.skills.length, 14)
+        assert.equal(casts[0], 'star-shadow-community:skill_xingchenhuandun')
+        console.log('Stargazer casts', casts)
       }
       const settled = (await result.settle(c)).campaign
       if (c.run.phase.kind === 'battle' && (c.run.phase.encounter.ally || c.run.phase.encounter.lineup)) {
@@ -367,7 +385,9 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
         c = result
         continue
       }
-      road.actions.execute(road.choose(e.loaners && result.run.visit?.result === 'won' ? 'tickets' : 'leave'))
+      const reward = e.loaners && result.run.visit?.result === 'won' ? 'tickets' : 'leave'
+      const choice = road.event?.options.find(o => o.key === reward) ?? road.event?.options.find(o => !o.disabled)
+      if (choice) road.actions.execute(road.choose(choice.key))
       c = roundTrip(content, road.actions.checkpoint.state)
       continue
     }
@@ -385,10 +405,10 @@ async function verify(host: SandboxContent, content: ExpeditionContent, seed: st
     )
     const before = c
     c = roundTrip(content, await fight(host, content, c))
-    if (due(before.run)?.twinGate && c.run.visit?.choice === 'lost') {
+    if (c.run.phase.kind === 'road' && c.run.visit?.choice === 'lost') {
       assert.equal(c.run.wins, before.run.wins)
-      assert.equal(c.run.phase.kind, 'road')
-      assert.deepEqual(c.run.team, before.run.team)
+      if (due(before.run)?.twinGate || before.run.contract?.id === 'star-invitation')
+        assert.deepEqual(c.run.team, before.run.team)
       assert.deepEqual(c.profile, before.profile)
       assert.deepEqual(roadWindow(content, c).offers[0].stop, originallyScheduled)
       continue
@@ -442,7 +462,8 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
   content = { ...content, events: [] }
   for (const [seed, story] of [
     ['voyage-0', 'joseph'],
-    ['voyage-1', 'satan'],
+    ['voyage-2', 'satan'],
+    ['voyage-1', 'stargazer'],
   ] as const) {
     const campaign = standardCampaign(content, 'declined-' + story)
     const choices = initialFamilies.map(key => starterOptions(content, campaign.profile, key).choice)
@@ -492,6 +513,7 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
         ],
         encounter,
       )
+      if (wins === 55 && story === 'stargazer') run.starPair = selectStarPair(content, entered.profile, seed)
       c = { ...entered, run: { ...run, phase: { kind: 'road' } } }
       if (wins === 59) {
         assert.equal(run.team[0].level, 100)
@@ -503,7 +525,7 @@ function checkRoutesWithoutEvents(content: ExpeditionContent) {
       }
     }
   }
-  console.log('Validated both finales through the road action and checkpoint without optional events.')
+  console.log('Validated all three finales through the road action and checkpoint without optional events.')
   return fixtures
 }
 
@@ -825,6 +847,7 @@ async function main(root: string) {
       if (pack.namespace) continue
       for (const row of pack.manifest.resources ?? []) if (row.tags?.includes('background')) backgrounds.add(row.id)
     }
+    const starInvites = verifyStars(content, roundTrip)
     checkSchedules(content, backgrounds, env.authoring?.effectMarkRelations ?? {})
     const fixtures = checkRoutesWithoutEvents(content)
     if (values['schedules-only']) return
@@ -855,6 +878,13 @@ async function main(root: string) {
       'movies',
     )
     try {
+      await verifyStarBattles(
+        content,
+        starInvites,
+        c => roundTrip(content, c),
+        c => fight(host, content, c),
+        c => shop(content, c),
+      )
       for (const scenario of ['recruit', 'starter', 'wipe'] as const) {
         const ownYida = scenario !== 'recruit'
         const state = roundTrip(content, tunnelChallenge(content, ownYida))
@@ -972,7 +1002,8 @@ async function main(root: string) {
       const failures: unknown[] = []
       for (const [seed, story, boss] of [
         ['voyage-0', 'joseph', 1000],
-        ['voyage-1', 'satan', 496],
+        ['voyage-2', 'satan', 496],
+        ['voyage-1', 'stargazer', 503],
       ] as const) {
         try {
           await verify(host, content, seed, story, boss)

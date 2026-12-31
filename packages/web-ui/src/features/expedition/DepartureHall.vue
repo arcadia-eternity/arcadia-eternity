@@ -10,6 +10,7 @@ import GameSettings from '@/components/battle/GameSettings.vue'
 import { computed, provide, nextTick, ref, shallowReactive, watch, onBeforeUnmount, type ObjectDirective } from 'vue'
 
 import {
+  selectableStories,
   starterOptions,
   starterRibbons,
   meetsMoveLevel,
@@ -36,12 +37,14 @@ import ClearRibbon from './ClearRibbon.vue'
 import { ArrowLeft, Check, InfoFilled, Search } from '@element-plus/icons-vue'
 
 const props = defineProps<{ content: ExpeditionContent; profile: Profile; previous?: string[]; busy: boolean }>()
-const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string]; profile: [p: Profile] }>()
+const emit = defineEmits<{ back: []; depart: [team: Starter[], seed: string, story?: string]; profile: [p: Profile] }>()
 const data = useGameDataStore()
 const { content } = props
 const world = content.world!
 const seed = nanoid()
 const budget = world.spec.budget
+const stories = computed(() => selectableStories(content, props.profile))
+const story = ref('')
 const query = useExpeditionSearch()
 const element = ref('')
 const fee = ref('')
@@ -242,6 +245,7 @@ function launch() {
     'depart',
     team.value.map(id => choices.value[id]),
     seed,
+    story.value || undefined,
   )
 }
 </script>
@@ -253,6 +257,10 @@ function launch() {
       <button class="quick-team" :disabled="busy" @click="selectTeam">
         {{ previousTeam.length ? '沿用上次队伍' : '选择三主宠' }}
       </button>
+      <select v-if="stories.length" v-model="story" aria-label="远征剧本" class="story" :disabled="busy">
+        <option value="">随机剧本</option>
+        <option v-for="s in stories" :key="s.id" :value="s.id">{{ s.title }}</option>
+      </select>
       <strong :class="{ 'over-budget': cost > budget }" aria-live="polite">费用 {{ cost }} / {{ budget }}</strong>
       <GameSettings />
     </header>

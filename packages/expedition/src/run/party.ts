@@ -90,12 +90,20 @@ export function drawStory(seed: string, stories: readonly string[]) {
   if (!stories.length || new Set(stories).size !== stories.length) throw Error('Invalid story pool')
   return id.parse(stories[new GameRng(JSON.stringify([seed, 'story'])).nextInt(0, stories.length - 1)])
 }
+export function selectableStories(content: ExpeditionContent, profile: Campaign['profile']) {
+  return (content.world?.spec.stories ?? []).filter(s => {
+    const family = content.forSpecies(s.final.species)
+    return family && content.canCapture(family, profile, 'final')
+  })
+}
+
 export function depart(
   content: ExpeditionContent,
   c: Campaign,
   seed: string,
   choices: readonly Starter[],
   rules: DepartureRules,
+  selected?: string,
 ): Journey {
   if (c.run && !['failed', 'cleared'].includes(c.run.phase.kind)) throw Error('Expedition in progress')
   if (
@@ -121,7 +129,9 @@ export function depart(
     starters.reduce((sum, key) => sum + departureCost(content, c.profile, key), 0) > rules.budget
   )
     throw Error('Invalid departure team')
-  const story = drawStory(seed, rules.stories)
+  if (selected !== undefined && !selectableStories(content, c.profile).some(s => s.id === selected))
+    throw Error('Story is not unlocked')
+  const story = selected ?? drawStory(seed, rules.stories)
   const team = choices.map(({ family, name, skills, nature, gender }, i) => {
     const starter = content.family(family).starter
     const record = c.profile.collection[family]
@@ -156,6 +166,11 @@ export function depart(
       seed,
       serial: c.attempts,
       story,
+      ...(selected !== undefined
+        ? { storyChoice: 'selected' as const }
+        : rules.stories.includes('stargazer')
+          ? { storyChoice: 'random' as const }
+          : {}),
       ...(world ? { path: [] } : {}),
       starters,
       wins: 0,

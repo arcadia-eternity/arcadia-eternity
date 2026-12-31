@@ -9,7 +9,7 @@ import VictoryNews from './VictoryNews.vue'
 import ClearRibbon from './ClearRibbon.vue'
 import PetIcon from '@/components/PetIcon.vue'
 import { useGameDataStore } from '@/stores/gameData'
-import { storyCue } from './roadScene'
+import { starMessages, storyCue } from './roadScene'
 
 const props = defineProps<{ current: Journey; content: ExpeditionContent; busy: boolean }>()
 const data = useGameDataStore()
@@ -57,7 +57,13 @@ onMounted(() => dialog.value?.showModal())
               {{ medal.name }}
             </span>
           </div>
-          <RoadVignette v-if="epilogue" :scene="epilogue.scene" :title="story" :text="epilogue.line" />
+          <RoadVignette
+            v-if="epilogue"
+            :scene="epilogue.scene"
+            :title="story"
+            :text="epilogue.line"
+            :lines="starMessages(run)"
+          />
           <VictoryNews :run="run" :content="content" />
         </aside>
         <ArchiveRunSheet v-if="record" :record="record" :content="content" />

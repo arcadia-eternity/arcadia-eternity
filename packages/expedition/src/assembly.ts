@@ -35,11 +35,13 @@ import {
   plannerId,
   finaleEffectId,
 } from '@arcadia-eternity/expedition-assets/battle/standard/finale'
+import { starPolicies } from './standard/starPolicies'
 import { bossPolicies } from './standard/bosses'
 import {
   extendBosses,
   bossEffects,
   bossEffectId,
+  starBleed,
 } from '@arcadia-eternity/expedition-assets/battle/standard/bossEffects'
 import type { WorldDefinition } from './world/registry'
 import { createContentIndex, type ContentPrototypeData, type ContentIndex } from '@arcadia-eternity/battle/engine'
@@ -85,17 +87,18 @@ const layers = [
   {
     extend: extendBosses,
     effects: bossEffects,
-    effectIds: [plannerId, finaleEffectId, bossEffectId, guardianEffectId, breakEffectId],
+    effectIds: [plannerId, finaleEffectId, starBleed, bossEffectId, guardianEffectId, breakEffectId],
   },
 ]
 
 // Compose once at build time. Both the read-only index and the battle host see the same additions.
 export const expeditionExtension: HostCatalogExtension = {
-  revision: 'expedition.gems.9',
+  revision: 'expedition.gems.10',
   actions: captureExtension.actions,
   policies: {
     ...arenaPolicies,
     ...bossPolicies,
+    ...starPolicies,
     ...trainerPolicies,
     ...challengePolicies,
     [thunderDuel]: thunderPolicy,

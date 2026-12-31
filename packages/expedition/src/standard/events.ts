@@ -12,6 +12,8 @@ import { getRecallChoices } from './memory'
 import { chipRewards, type ChipLevels } from './chips'
 import { join, researchOptions, growthEvents } from './growthEvents'
 import { expeditions, pass, savedInvasion, phantom } from './expeditions'
+import { stargazer } from './starRoster'
+import { starInvitation } from './starInvitation'
 import { challengeEvents } from './challenges'
 import { bountyEvents } from './bounties'
 import { companionEvents } from './companionEvents'
@@ -493,6 +495,7 @@ export function standardEvents(chipLevels: ChipLevels, families?: ReadonlyMap<st
     lanternWatch,
     ...(families?.has('pet_yida') && families.has('pet_huanyiyouming') ? [timeTraveler] : []),
     ...(families?.has('phantom-knights-community:pet_jufeng') ? [phantomKnights] : []),
+    ...(families?.has(stargazer) ? [starInvitation] : []),
     campEvent(chipLevels),
     ...(families ? [fishingLesson, guestStories, guestReply] : []),
   ]

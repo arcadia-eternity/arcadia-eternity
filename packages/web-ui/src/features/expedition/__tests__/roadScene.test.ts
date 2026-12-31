@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { useGameSettingStore } from '@/stores/gameSetting'
-import { journeyBackdrop, eventScene, storyCue, objectiveText } from '../roadScene'
+import { journeyBackdrop, eventScene, starMessages, storyCue, objectiveText } from '../roadScene'
 import { habitats } from '../../../../../expedition/src/standard/habitats'
 import { standardEvents } from '../../../../../expedition/src/standard/events'
 import { expeditions, phantom } from '../../../../../expedition/src/standard/expeditions'
@@ -25,6 +25,22 @@ vi.mock('@vueuse/core', async importOriginal => ({
 
 beforeEach(() => setActivePinia(createPinia()))
 
+it('keeps the rescue signal independent of invitations and echoes only witnessed choices', () => {
+  const frames = [10, 20, 30, 40, 48, 56, 57, 58, 59, 60].map(n => storyCue('stargazer', n)!)
+  expect(new Set(frames.map(f => f.line))).toHaveLength(10)
+  expect(
+    frames
+      .slice(0, 3)
+      .map(f => f.anonymous)
+      .join(''),
+  ).not.toMatch(/观星者|星神/)
+  const base = { story: 'stargazer', starPair: 3, wins: 56, team: [] } as unknown as Run
+  expect(starMessages(base).join('')).toContain('觉悟')
+  expect(starMessages(base).join('')).not.toContain('灯')
+  expect(starMessages({ ...base, storyFlags: ['lantern-lit'] }).join('')).toContain('一对翅膀')
+  expect(starMessages({ ...base, story: 'satan' })).toEqual([])
+  expect(starMessages({ ...base, wins: 60 }).at(-1)).toContain('赛尔号Ⅱ！收到！')
+})
 it.each(['joseph', 'satan'])(
   'keeps %s cues before the reveal anonymous and gives every finale stop an individual beat',
   story => {

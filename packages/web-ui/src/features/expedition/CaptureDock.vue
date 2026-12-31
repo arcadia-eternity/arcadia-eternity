@@ -67,6 +67,9 @@ function supplies() {
       />
       <div>
         {{ (incoming ?? run.phase.target).name }}<small>Lv.{{ run.phase.target.level }}</small>
+        <small v-if="run.story === 'stargazer' && run.wins === 60 && run.phase.kind === 'capture'"
+          >「吾曾以为，星辰的轨迹皆有定数。下一段路，容吾同行，可好？」</small
+        >
         <small v-if="run.phase.hidden"
           >{{ run.phase.kind === 'recruit' ? '解锁隐技' : '隐技' }} · {{ skillName(run.phase.hidden) }}</small
         >

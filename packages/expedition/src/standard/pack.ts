@@ -14,6 +14,7 @@ import { hiddenTiers, installedTrials } from './trials'
 import { standardCompanions } from './companions'
 import { standardEvents } from './events'
 import { habitats, resolveHabitats, type Site } from './habitats'
+import { starPairs } from './starRoster'
 import { guardians, sins, stories } from './stories'
 
 // Presentation is resolved separately from the gameplay revision. Always request
@@ -106,7 +107,9 @@ export function standardPack(source: StandardSources) {
     const roster = [
       ...new Set(northern.flatMap(r => [...r.common, ...r.uncommon, ...r.leaders].map(([n]) => family(n)))),
     ]
+    const stars = starPairs.flat().map(family)
     const requirements = new Map<string, NonNullable<Family['finale']>>([
+      [family(503), { required: stars, roster: stars, minimum: stars.length }],
       [family(1000), { required: northern.map(h => family(h.trial![0])), roster, minimum: roster.length }],
       [
         family(496),

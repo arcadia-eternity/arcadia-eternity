@@ -541,7 +541,8 @@ onBeforeUnmount(() => {
         <span v-else
           >第 {{ battleNumber }} 战 <small>/ {{ standardLength }}</small></span
         >
-        <progress v-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
+        <small v-if="departure.run.story === 'stargazer' && battleNumber === 60 && boss?.field">{{ boss.field }}</small>
+        <progress v-else-if="!friendlyName" aria-label="远征战次" :value="battleNumber" :max="standardLength" />
         <button class="chart-open" aria-label="属性克制表" aria-haspopup="dialog" @click="openChart">克制表</button>
         <Teleport to="body">
           <dialog ref="chart" class="battle-theme field-book" aria-label="属性克制表" @close="chartOpen = false">
