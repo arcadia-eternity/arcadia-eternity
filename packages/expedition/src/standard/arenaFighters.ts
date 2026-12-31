@@ -1,5 +1,6 @@
 import { arenaForms, disguise, growth, sprout } from '@arcadia-eternity/expedition-assets/battle/standard/arena'
 import { objectiveMark } from '@arcadia-eternity/expedition-assets/battle/world/objectives'
+import { actorContext, planningContext } from '@arcadia-eternity/expedition-assets/battle/standard/planning'
 import {
   battlePolicies,
   GameRng,
@@ -73,10 +74,15 @@ const plans = {
 
 function policy(plan: Plan): BattlePolicy {
   return {
-    decide(ctx) {
-      if (ctx.window === 'turn') {
+    decide(input) {
+      let ctx = planningContext(input)
+      if (ctx.window === 'turn' || ctx.window === 'switch-skill') {
+        // Relay acts have one reserve. Continue the routine with the incoming fighter.
+        if (ctx.self.active.currentHp <= 0) ctx = actorContext(ctx, ctx.actions[0])
         const id = 'skill_' + plan(ctx)
-        const move = ctx.actions.find(a => a.type === 'use-skill' && ctx.skill(a)?.baseId === id)
+        const move = ctx.actions.find(
+          a => (a.type !== 'switch-skill' || a.pet === ctx.self.active.id) && ctx.skill(a)?.baseId === id,
+        )
         if (move) return move
       }
       return battlePolicies.offensive.decide(ctx)

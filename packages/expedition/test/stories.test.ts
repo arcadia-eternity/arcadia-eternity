@@ -1540,6 +1540,38 @@ it('casts on turns one and four in the challenge and leaves ordinary Ray unchang
   expect(Object.values(normal.controllers ?? {})).toEqual(['offensive'])
   expect(normal.options?.opening?.players?.[(normal.players[1] as { id: string }).id]?.rage).toBeUndefined()
 })
+it.each([1, 3])('respects the %i-turn flash interval when committing against a replacement', async interval => {
+  const { c, choose, game } = sample('ray', 'water')
+  c.run.team.push(healthyReserve(game, c))
+  const start = choose(c, 'duel')
+  const input = journeyBattleInput(game, start)
+  if (start.run.phase.kind !== 'battle') throw Error('Missing duel')
+  const ray = start.run.phase.encounter.enemies[0]
+  const marks = input.options!.opening!.pets![ray.id].marks!
+  marks.find(m => m.baseId === 'expedition/thunder-duel')!.stack = interval
+  const battle = createHostBattle(catalog, { ...input, options: { ...input.options, simultaneousSwitchSkills: true } })
+  const system = new LocalBattleSystem(battle, catalog)
+  const moves: string[] = []
+  system.BattleEvent(m => {
+    if (m.type === BattleMessageType.SkillUse && m.data.user === ray.id) moves.push(m.data.baseSkill)
+  })
+  try {
+    await system.ready()
+    const opening = await system.waitForPendingDecision()
+    await system.submitAction(opening.selections[0].find(a => a.type === 'use-skill')!)
+    const pending = await system.waitForPendingDecision()
+    const locked = battle.playerB.selection
+    if (locked?.type !== 'switch-skill' || !locked.skill) throw Error('Missing joint decision')
+    const move = battle.getSkillByID(locked.skill).baseId
+    expect(move === 'skill_leishentianmingshan').toBe(interval === 1)
+    await system.submitAction(pending.selections[0].find(a => a.type === 'switch-skill')!)
+    await system.waitForPendingDecision()
+    expect(moves).toEqual(['skill_leishentianmingshan', move])
+  } finally {
+    await system.cleanup()
+  }
+})
+
 it('hits Ground for 99999 with the scripted flash while still allowing survival', async () => {
   const { c, choose, game } = sample('ray', 'water')
   const start = choose(c, 'duel')

@@ -12,6 +12,7 @@ import type { effectId } from '@arcadia-eternity/const'
 export const thunderFlash = 'skill_leishentianmingshan'
 export const thunderDuel = 'expedition/thunder-duel'
 export const thunderEffectId = 'expedition/thunder-duel/flash' as effectId
+export const flashReady = (turn: number, interval: number) => (turn - 1) % interval === 0
 
 // The opening stack is the period in turns. Only this enemy instance gets a free cast.
 export const thunderEffect = defineNativeEffect({
@@ -27,7 +28,7 @@ export const thunderEffect = defineNativeEffect({
     if (ctx.trigger === At.OnBattleStart) {
       flash.rage = 0
     } else if (ctx.trigger === At.OnDetermineSelections) {
-      if (ctx.parent.pet === pet && ctx.battle.currentTurn % source.stack !== 0)
+      if (ctx.parent.pet === pet && !flashReady(ctx.battle.currentTurn + 1, source.stack))
         ctx.parent.disable(option => option.type === 'use-skill' && option.skill === flash.id)
     } else if (ctx.trigger === At.BeforeHit) {
       const cast = ctx.parent

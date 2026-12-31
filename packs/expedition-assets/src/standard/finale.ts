@@ -4,6 +4,7 @@ import {
   Pet,
   RageContext,
   RemoveMarkContext,
+  baseRageAfterSwitch,
   changeRage,
   removeMark,
   defineNativeEffect,
@@ -20,6 +21,7 @@ import {
   type effectId,
 } from '@arcadia-eternity/const'
 import { counterUrgency, scoreMove } from './scoring'
+import { planningSkills, unknownTarget } from './planning'
 
 export const liberation = 'expedition/liberation'
 export const awakening = 'expedition/awakening'
@@ -99,7 +101,7 @@ export function finalePolicy(key: keyof typeof moves): BattlePolicy {
       const mark = ctx.self.active.marks.find(m => m.baseId === key)
       const skill = mark && finalePlan(key, mark.stack).skill
       return (
-        ctx.actions.find(a => a.type === 'use-skill' && ctx.skill(a)?.baseId === skill) ??
+        ctx.actions.find(a => skill && ctx.skill(a)?.baseId === skill) ??
         ctx.actions.find(a => a.type === 'do-nothing') ??
         ctx.actions[0]
       )
@@ -294,9 +296,13 @@ export const planner = defineNativeEffect({
     const plan = unpack(source.stack)
     const options = ctx.parent
     if (options.player !== side || !pet.isActive()) return
+    const available = planningSkills(options)
+    if (!available) return
     const opponent = ctx.battle.getOpponent(side)
-    const self = pet.toMessage(side.id),
-      foe = opponent.activePet.toMessage(side.id)
+    const self = pet.toMessage(side.id)
+    const target = opponent.activePet.toMessage(side.id)
+    const replacing = target.currentHp <= 0
+    const foe = replacing ? { ...target, ...unknownTarget(target.level, target.maxHp) } : target
     const phase = isKing ? plan.stage : self.speciesID === 'pet_baozousadan' ? (pct(self) < 0.25 ? 3 : 2) : 1
     const pool = new Set(
       isKing
@@ -305,13 +311,12 @@ export const planner = defineNativeEffect({
     )
     const recent = [plan.prior, plan.last].map(i => short(ids[i - 1] ?? ''))
     const previous = short(ids[plan.planned - 1] ?? '')
-    const disabled = options.disabledOptions
     const chart = ctx.battle.elementMultipliers ?? ELEMENT_CHART
     const rank = scorer(
       self,
       foe,
       side.currentRage,
-      opponent.currentRage,
+      replacing ? baseRageAfterSwitch(opponent.currentRage) : opponent.currentRage,
       opponent.team.filter(p => p.isAlive).length > 1,
       phase,
       isKing,
@@ -320,9 +325,7 @@ export const planner = defineNativeEffect({
     )
     let best = -Infinity
     plan.planned = 0
-    for (const option of options.options) {
-      if (option.type !== 'use-skill' || disabled.includes(option)) continue
-      const skill = ctx.battle.getSkillByID(option.skill)
+    for (const skill of available) {
       const id = short(skill.baseId)
       const transform = !isKing && phase === 1 && plan.stage === 2 && id === verdict
       if (!transform && !pool.has(id)) continue

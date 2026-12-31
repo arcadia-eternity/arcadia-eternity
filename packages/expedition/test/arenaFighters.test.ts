@@ -157,14 +157,20 @@ it.each([false, true])('makes the two cats follow the roll and three boosts (fli
   ])
 })
 
-it.each([false, true])('brings in Xiuxiu after the chicken falls (flipped: %s)', async flipped => {
+it.each([
+  [false, false],
+  [true, false],
+  [false, true],
+  [true, true],
+])('brings in Xiuxiu after the chicken falls (flipped %s, joint %s)', async (flipped, simultaneousSwitchSkills) => {
   const input = arenaFight(content, 's15', '6719926afa2950704c4cf', flipped)
   const team = input.players[Number(flipped)].team
   expect(team.map(m => [m.name, m.species])).toEqual([
     ['叮咚鸡', 'pet_zhikejji'],
     ['大狗叫', 'pet_xiuxiu'],
   ])
-  const { switched, casts } = await play(input, flipped)
+  const options = { ...input.options, simultaneousSwitchSkills }
+  const { switched, casts } = await play({ ...input, options }, flipped)
   expect(switched).toBe(true)
   expect(casts[Number(flipped)].slice(0, 2)).toEqual(['skill_yaoling', 'skill_zhenling'])
   expect(casts[Number(flipped)]).toContain('skill_shengbo')

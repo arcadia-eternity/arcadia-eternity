@@ -28,6 +28,7 @@ import { regionalTrial } from '../packages/expedition/src/world/regionalTrial'
 import { exits, firstTrialChapter, schedule } from '../packages/expedition/src/world/schedule'
 
 import { fieldNotice, guardianBreak, recentlyFrozen } from '../packs/expedition-assets/src/standard/guardianBreaks'
+import { awakening, finalePlan, liberation } from '../packs/expedition-assets/src/standard/finale'
 const parasite = 'southern-soul-beasts-community:mark_shifuchong'
 const north = 'northern-spirit-beasts-community:mark_'
 
@@ -128,7 +129,8 @@ export async function verifyGuardians(host: SandboxContent, content: ExpeditionC
   const cases = content.world!.spec.regions.filter(r => r.trial && guardianBoss(r.trial.species))
   assert.equal(cases.length, 11)
   for (const { id: region } of cases) {
-    const { input, foe, run } = scenario(content, region)
+    const { input, foe, run, campaign } = scenario(content, region)
+    await verifyJointPlan(host, content, campaign, guardian)
     const opening = input.options!.opening!
     const opponent = Object.keys(input.controllers!)[0]
     const [player] = Object.keys(opening.players!)
@@ -450,8 +452,93 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
   }
 }
 
-// A durable challenger keeps the decision open through the setup and the payoff.
+// Repeat the same knockout with two different player choices. The plan must
+// already exist before either is submitted and remain unchanged through reveal.
+async function verifyJointPlan(
+  host: SandboxContent,
+  content: ExpeditionContent,
+  journey: Journey,
+  key: typeof guardian | typeof awakening | typeof liberation,
+) {
+  const team = [
+    ['pet_xiuxiu', 'skill_qili'],
+    ['pet_dilan', 'skill_paida'],
+    ['pet_laao', 'skill_zhongzibaodan'],
+  ].map(([species, skill], i) =>
+    createMember(content, 'joint-' + i, {
+      species,
+      name: species,
+      level: 100,
+      nature: 'Hardy',
+      ivs: individualValueSpread(24),
+      skills: [skill],
+    }),
+  )
+  const run = { ...journey.run, team, lead: team[0].id }
+  assert(run.phase.kind === 'battle')
+  const foe = run.phase.encounter.enemies[0]
+  const input = journeyBattleInput(content, { ...journey, run })
+  const opening = input.options!.opening!
+  opening.pets![run.lead].hp = 1
+  opening.players![Object.keys(input.controllers!)[0]].rage = 100
+  if (key === awakening) opening.pets![foe.id].hp = { ratio: 0.5 }
+  let expected: string | undefined
+  for (const reserve of team.slice(1)) {
+    host.beginSession()
+    const battle = createHostBattle(host.content, {
+      ...input,
+      options: { ...input.options, simultaneousSwitchSkills: true },
+    })
+    const system = new LocalBattleSystem(battle, host.content)
+    const boss = battle.playerB.activePet
+    const planned = () => {
+      const stack = boss.marks.find(m => m.baseId === key)!.stack
+      return key === guardian ? guardianBoss(foe.species)!.plannedSkill(stack) : finalePlan(key, stack).skill
+    }
+    const casts: string[] = []
+    battle.registerListener(e => {
+      if (e.type === BattleMessageType.SkillUse && e.data.user === boss.id) {
+        assert.equal(e.data.baseSkill, planned(), foe.species)
+        casts.push(e.data.baseSkill)
+      }
+    })
+    try {
+      await system.ready()
+      let pending = await system.waitForPendingDecision()
+      while (battle.playerA.activePet.isAlive && pending.turn < 8) {
+        const action = pending.selections[0].find(a => a.type === 'use-skill')
+        assert(action, foe.species)
+        await system.submitAction(action)
+        pending = await system.waitForPendingDecision()
+      }
+      const locked = battle.playerB.selection
+      assert(locked?.type === 'switch-skill' && locked.skill, foe.species)
+      const move = battle.getSkillByID(locked.skill).baseId
+      expected ??= move
+      assert.equal(move, expected, foe.species)
+      assert.equal(planned(), move, foe.species)
+      const choice = pending.selections[0].find(a => a.type === 'switch-skill' && a.pet === reserve.id)
+      assert(choice, foe.species)
+      casts.length = 0
+      await system.submitAction(choice)
+      await system.waitForPendingDecision()
+      assert.deepEqual(casts, [move], foe.species)
+    } finally {
+      await system.cleanup()
+      host.endSession()
+    }
+  }
+}
+
 export async function verifyCounterplay(host: SandboxContent, content: ExpeditionContent, fixtures: Journey[]) {
+  for (const [story, key] of [
+    ['joseph', liberation],
+    ['satan', awakening],
+  ] as const) {
+    const final = fixtures.find(c => c.run.story === story && c.run.wins === 59)
+    assert(final)
+    await verifyJointPlan(host, content, final, key)
+  }
   const { atk, def, spa, spd } = StatTypeWithoutHp
   interface Setup {
     boost?: [StatTypeWithoutHp, 1 | 2 | 3 | 5]
@@ -462,6 +549,7 @@ export async function verifyCounterplay(host: SandboxContent, content: Expeditio
     rage?: number
     bossRage?: number
   }
+  // A durable challenger keeps the decision open through the setup and the payoff.
   async function play(region: string, { boost, drop, dive, turns = 1, train, rage = 30, bossRage = 55 }: Setup) {
     const journey =
       region === 'joseph' || region === 'satan'
