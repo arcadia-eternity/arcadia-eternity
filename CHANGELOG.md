@@ -1,5 +1,12 @@
 # Changelog
 
+## [7.21.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.20.0...arcadia-eternity-v7.21.0) (2026-12-31)
+
+
+### ✨ Features
+
+* **expedition:** 移除六圣徒的远征入口并上调六星影出发费用 ([#500](https://github.com/arcadia-eternity/arcadia-eternity/issues/500)) ([c378921](https://github.com/arcadia-eternity/arcadia-eternity/commit/c378921130cc4e746da67b407e0354ff023f605b))
+
 ## [7.20.0](https://github.com/arcadia-eternity/arcadia-eternity/compare/arcadia-eternity-v7.19.0...arcadia-eternity-v7.20.0) (2026-12-31)
 
 
