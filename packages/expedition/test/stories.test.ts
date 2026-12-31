@@ -404,7 +404,7 @@ it('keeps the experiment through growth, host stat calculation, settlement and c
   const { game, c, choose, reload, win } = scenario
   const m = c.run.team[0]
   m.ivs = { ...individualValueSpread(31), atk: 18 }
-  m.name = '树'.repeat(256)
+  m.name = '树·'.repeat(128)
   const { result } = runExperiment(scenario, choose(c, 'team'), 0, '魔化', '万劫之尊', '神迹', true)
   auditCampaign(game, result)
   const done = choose(result, 'thanks')
@@ -427,7 +427,11 @@ it('keeps the experiment through growth, host stat calculation, settlement and c
     ),
   }
   const evolved = advanceMember(growth, { ...member, level: 15 }, experienceAt(16))
-  expect(evolved).toMatchObject({ name: member.name, species: 'pet_didilan', level: 16, evolutionLimit: true })
+  const evolvedName = member.name.replace(m.name, growth.world.name('pet_didilan'))
+  expect(evolvedName).not.toBe(member.name)
+  expect(evolved).toMatchObject({ name: evolvedName, species: 'pet_didilan', level: 16, evolutionLimit: true })
+  expect(effectiveIvs(evolved)).toEqual(expected)
+  expect(advanceMember(growth, evolved, experienceAt(17)).name).toBe(evolvedName)
   const next = roadWindow(game, done)
   next.actions.execute(next.proceed(next.offers[0].key))
   const entered = reload(next.actions.checkpoint.state)

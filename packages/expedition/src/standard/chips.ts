@@ -1,4 +1,5 @@
 import type { ContentIndex } from '@arcadia-eternity/battle/engine'
+import { evolvedName } from '../run/member'
 import type { Journey, Member } from '../run/state'
 import type { ExpeditionContent } from '../content'
 import type { Reward } from '../rewards/catalog'
@@ -106,7 +107,7 @@ function change(
   const evolved: Member = {
     ...m,
     species: chip.to,
-    name: m.evolutionLimit ? m.name : nameOf(chip.to),
+    name: evolvedName(m, nameOf(chip.to)),
     skills,
     forgotten,
     unequipped,

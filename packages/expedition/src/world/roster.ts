@@ -2,7 +2,7 @@ import { experienceOf, experienceAwards, withExperience, raiseLevels } from '../
 import { GameRng, type ContentIndex } from '@arcadia-eternity/battle/engine'
 import { Category, individualValueSpread, StatType, trainingLimits } from '@arcadia-eternity/const'
 import type { ExpeditionContent } from '../content'
-import { climaxLevel, meetsMoveLevel } from '../run/member'
+import { climaxLevel, evolvedName, meetsMoveLevel } from '../run/member'
 import { createMember, identity } from '../run/party'
 import type { BattleEvidence } from '../run/evidence'
 import { encounter, type Encounter, type Journey, type Member, type Run } from '../run/state'
@@ -231,7 +231,7 @@ function applyGrowth(content: ExpeditionContent, m: Member, updated: Member): Me
   const skills = learnOrdinary(content.index, m, species, level)
   const form = content.index.getSpecies(species)
   if (species !== m.species) {
-    if (!m.evolutionLimit) updated.name = world.name(species)
+    updated.name = evolvedName(m, world.name(species))
     delete updated.blessing
     if (form.ability[0]) updated.ability = form.ability[0]
     else delete updated.ability

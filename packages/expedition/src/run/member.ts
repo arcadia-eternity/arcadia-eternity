@@ -12,29 +12,35 @@ export function meetsMoveLevel(index: ContentIndex, level: number, move: string)
 export const ivs = z.record(z.enum(StatType), z.int().min(0).max(31))
 export const savedStats = savedCounts(Object.values(StatType))
 export const standardLength = 60
-function isExperimentName(name: string) {
+function experimentNameParts(name: string) {
   const match = /^((?:[^·]{1,3}·){10})远古[\s\S]{1,256}·([^·]+)·([^·]+)·超$/.exec(name)
-  if (!match) return false
+  if (!match) return
   const [, prefix, first, second] = match
   const title = first === '觉醒' ? second : second === '觉醒' ? first : ''
-  if (!['创世之帝', '混沌之皇', '万劫之尊', '永恒之主'].includes(title)) return false
+  if (!['创世之帝', '混沌之皇', '万劫之尊', '永恒之主'].includes(title)) return
   const parts = prefix.slice(0, -1).split('·').reverse()
   const ordered = (...chain: string[]) =>
     chain.every((part, i) => parts.indexOf(part) > (i ? parts.indexOf(chain[i - 1]) : -1))
-  return (
+  const valid =
     ordered('星光', '星耀', '星魂') &&
     ordered('完全体', '王') &&
     (ordered('神化', '圣化') || ordered('魔化', '冥化')) &&
     (parts.includes('神迹') || parts.includes('神遁')) &&
     parts.includes('圣甲') &&
     parts.includes('圣灵')
-  )
+  return valid ? { prefix, suffix: '·' + first + '·' + second + '·超' } : undefined
+}
+
+export function evolvedName(member: Member, speciesName: string) {
+  if (!member.evolutionLimit) return speciesName
+  const parts = experimentNameParts(member.name)
+  return parts ? parts.prefix + '远古' + speciesName + parts.suffix : member.name
 }
 
 export const member = z.looseObject({
   id: z.nanoid(),
   // Only a completed experiment may wrap a full-length original name.
-  name: id.or(z.string().refine(isExperimentName)),
+  name: id.or(z.string().refine(name => !!experimentNameParts(name))),
   evolutionLimit: z.literal(true).optional(),
   species: id,
   level: z.int().positive(),

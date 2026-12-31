@@ -1,6 +1,7 @@
 import { it, expect } from 'vitest'
 import { individualValueSpread } from '@arcadia-eternity/const'
 import {
+  effectiveIvs,
   captureWindow,
   collect,
   createHatchery,
@@ -379,6 +380,28 @@ it.each(['shop', 'free'] as const)('saves a shop evolution after reloading a ful
   const resumed = marketWindow(content, after)
   resumed.actions.execute(resumed.pass())
   expect(reload(resumed.actions.checkpoint.state, 3).run.phase.kind).toBe('road')
+})
+
+it.each(['觉醒·永恒之主', '创世之帝·觉醒'])('伊特换形和还原只替换实验名中的物种名，保留 %s', suffix => {
+  let c = make('yite', 100)
+  const m = c.run.team[0]
+  const name = (form: string) => '冥化·星魂·圣灵·神迹·圣甲·星耀·魔化·王·星光·完全体·远古' + form + '·' + suffix + '·超'
+  m.name = name('伊特')
+  m.evolutionLimit = true
+  const forms = new Map([
+    ['pet_bingyite', '冰伊特'],
+    ['pet_yite', '伊特'],
+    ['pet_fengyite', '风伊特'],
+  ])
+  const items = chipRewards(index, id => forms.get(id) ?? id, levels)
+  for (const [species, form] of forms) {
+    const chip = items.find(item => item.id === 'chip.' + species)!
+    const next = chip.apply(c, m.id, rewards.benefits(c.run), content)
+    const save = checkpointFor(content, scope, 1, next)
+    c = journey(restore(content, scope, JSON.parse(JSON.stringify(save))).campaign)
+    expect(c.run.team[0]).toMatchObject({ id: m.id, species, name: name(form), evolutionLimit: true })
+    expect(effectiveIvs(c.run.team[0])).toEqual(individualValueSpread(23))
+  }
 })
 
 it('makes chip evolution moves immediately learnable in the current run', () => {
