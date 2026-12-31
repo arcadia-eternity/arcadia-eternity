@@ -129,7 +129,7 @@ await dev.jump(59) // 第 60 战前
 
 大厅的「远征」进入 `/expedition`。组队、扭蛋、整备、战斗、捕捉、奖励和结算共用一次环境租约。每场对战开始前保存进度，中途退出后从该场开局重打。灯泡的本地档案按玩家 ID 区分，另一个窗口写入后需要重新读取。初始三名伙伴、性格和个体值见 `src/standard/departure.ts`，均为试调配置。
 
-标准远征使用客户端的基础包，按独立清单加载随附的社区包。影灵的幻视使用 [shadow-phantom-community 的发行归档](https://github.com/arcadia-eternity/shadow-phantom-community-pack/releases)，沿用 `expedition-phantom` 命名空间。更新扩展时同步检查 `standard-packages.json`、pack-loader 的内置归档和媒体清单。归档校验 SHA-512，旧包未记录摘要的 HTTP 资源通过实文件核验后在发行清单补 SHA-256。北方灵兽的 `sfx-13103` 改用同一 CDN 的 `13103_0.mp3`，与原客户端文件的摘要一致。
+标准远征使用客户端的基础包，按独立清单加载随附的社区包。影灵的幻视使用 [shadow-phantom-community 的发行归档](https://www.npmjs.com/package/@arcadia-eternity/shadow-phantom-community)，沿用 `expedition-phantom` 命名空间。更新扩展时同步检查 `standard-packages.json`、pack-loader 的内置归档和媒体清单。归档校验 SHA-512，旧包未记录摘要的 HTTP 资源通过实文件核验后在发行清单补 SHA-256。北方灵兽的 `sfx-13103` 改用同一 CDN 的 `13103_0.mp3`，与原客户端文件的摘要一致。
 
 ## 跨战效果
 
