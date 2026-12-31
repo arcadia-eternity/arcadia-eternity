@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { suggest, proposedVersions, checkRevision, inspectRelease, snapshot } from './release-control.mjs'
+import { downloadArchive, validateSource } from '../packages/pack-loader/scripts/shipped-source.mjs'
 import { releaseChannels } from '../packages/content-dev/src/release-channels.ts'
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'))
@@ -110,4 +111,26 @@ test('an exact proposal verifies the full graph and rejects a changed dependency
   dep.dependencies[base] = '^7'
   pkg.arcadiaEnvironment.name += '!'
   await assert.rejects(inspectRelease(plan, get), /元数据/)
+})
+
+test('the expedition release pin binds the namespace, repository, version and archive digest', async t => {
+  const { extensions } = read('packages/expedition/standard-packages.json')
+  const pin = extensions.find(p => p.namespace === 'expedition-phantom')
+  for (const entry of extensions) validateSource(entry)
+  for (const changed of [
+    { resolved: pin.resolved.replace('github.com', 'example.com') },
+    { version: '0.0.0' },
+    { namespace: 'other-community' },
+    { name: '@arcadia-eternity/other-community' },
+  ])
+    assert.throws(() => validateSource({ ...pin, ...changed }), /Unexpected bundled package source/)
+
+  let location = 'https://example.com/asset'
+  const request = t.mock.method(globalThis, 'fetch', async url =>
+    url === pin.resolved ? Response.redirect(location) : new Response('other bytes'),
+  )
+  await assert.rejects(downloadArchive(pin), /Unexpected release asset host/)
+  assert.equal(request.mock.callCount(), 1)
+  location = 'https://release-assets.githubusercontent.com/asset'
+  await assert.rejects(downloadArchive(pin), /SHA-512 mismatch/)
 })

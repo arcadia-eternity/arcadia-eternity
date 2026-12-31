@@ -514,7 +514,7 @@ const tactics: Record<string, Tactic> = {
     weights: ({ self, target, rage, previous, late, counter }) => {
       const n = hooks(self)
       const reserve = target.owner!.team.some(p => p !== target && p.isAlive)
-      const trapped = count(target, pursuit)
+      const trapped = count(self, pursuit)
       const fallen = [...self.owner!.team, ...target.owner!.team].filter(p => !p.isAlive).length
       const spear = self.currentHp * 2 <= self.stat.maxHp && n > 0
       // A switch can clear the trap immediately. Finish the combo instead of trapping every replacement.

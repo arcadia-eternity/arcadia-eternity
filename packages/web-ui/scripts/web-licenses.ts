@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { unpackTar } from 'modern-tar'
@@ -11,7 +10,7 @@ type LicenseReview =
   | { id: string; reason: 'media'; archive: string; paths: string[] }
   | { id: string; reason: 'external-terms' | 'AGPL' | 'redistribution'; url: string }
 
-const phantom = expedition.extensions.find(pkg => pkg.name === '@arcadia-eternity/expedition-phantom')
+const phantom = expedition.extensions.find(pkg => pkg.name === '@arcadia-eternity/shadow-phantom-community')
 
 async function archiveNotices(path: string, bytes: string | Uint8Array, review: LicenseReview[]) {
   const entries = await unpackTar(gunzipSync(bytes))
@@ -28,20 +27,18 @@ async function archiveNotices(path: string, bytes: string | Uint8Array, review: 
     .map(entry => entry.header.name)
     .sort()
   const archive = { path, name, version, license: license ?? null, notices }
-  // Only the pinned local extension contains this repository's code. Its game media has separate rights.
+  // The pinned community archive licenses its code separately from the original game media.
   if (
-    phantom?.resolved === 'file:expedition-phantom.tgz' &&
+    phantom &&
     name === phantom.name &&
     version === phantom.version &&
     phantom.integrity === 'sha512-' + createHash('sha512').update(bytes).digest('base64')
   ) {
     const paths = entries
-      .filter(entry => entry.data && entry.header.name.startsWith('package/assets/'))
+      .filter(entry => entry.data && /^package\/(?:assets\/|workshop-cover(?:-thumb)?\.png$)/.test(entry.header.name))
       .map(entry => entry.header.name)
       .sort()
     review.push({ id: name + '@' + version, reason: 'media', archive: path, paths })
-    const notice = await readFile(new URL('../../../LICENSE', import.meta.url), 'utf8')
-    return { ...archive, projectCode: { source: 'packages/expedition/content/phantom', notice } }
   }
   return archive
 }

@@ -343,7 +343,7 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
     ['anyingzhimao', 6, 5, 5, 4],
     ['shenying', 0, 0, 0, 0],
   ] as const) {
-    const { input, foe, run } = scenario(content, 'shadow', true)
+    const { input, foe } = scenario(content, 'shadow', true)
     const trial = guardianBoss(foe.species)!
     const side = input.players[0]
     assert(side && typeof side === 'object' && 'team' in side && Array.isArray(side.team))
@@ -364,11 +364,14 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
           },
           pets: {
             ...opening.pets,
-            [run.lead]: { marks: layers ? [{ baseId: pursuit, stack: layers }] : [] },
             [foe.id]: {
               ...opening.pets![foe.id],
               hp: { ratio: name === 'anyingzhimao' ? 0.4 : 1 },
-              marks: [...opening.pets![foe.id].marks!, ...(count ? [{ baseId: hooks, stack: count }] : [])],
+              marks: [
+                ...opening.pets![foe.id].marks!,
+                ...(count ? [{ baseId: hooks, stack: count }] : []),
+                ...(layers ? [{ baseId: pursuit, stack: layers }] : []),
+              ],
             },
           },
         },
@@ -426,7 +429,7 @@ async function verifyShadow(host: SandboxContent, content: ExpeditionContent) {
       await system.submitAction(action)
       const after = await view()
       assert.deepEqual(casts, [before.skill])
-      assert.equal(after.target.marks.find(m => m.baseId === pursuit)?.stack ?? 0, expected, name)
+      assert.equal(after.pet.marks.find(m => m.baseId === pursuit)?.stack ?? 0, expected, name)
       if (name === 'anyingzhuizong') {
         assert.notEqual(after.target.id, before.target.id)
         assert.equal(after.skill, 'expedition-phantom:skill_shenanqixing')

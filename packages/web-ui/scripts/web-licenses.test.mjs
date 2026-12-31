@@ -145,7 +145,7 @@ test('the separate service worker build includes bundled Workbox dependencies on
   assert.ok(!packages.some(pkg => pkg.name === 'workbox-build' || pkg.name === '@ruffle-rs/ruffle'))
 })
 
-test('offline Toy flags the SDK and scopes the project license to code in the pinned phantom archive', async () => {
+test('offline Toy records the phantom community license and flags pinned media and the SDK for review', async () => {
   const { bytes } = (await readEmbeddedArchives()).find(archive => archive.namespace === 'expedition-phantom')
   const hash = createHash('sha256').update(bytes).digest('hex')
   // Preserve the tar and its manifest while changing the gzip header and therefore the archive integrity.
@@ -178,15 +178,17 @@ test('offline Toy flags the SDK and scopes the project license to code in the pi
   assert.ok(missingLicenseFiles.includes('toy-sdk.js'))
   assert.ok(review.some(item => item.id === 'toy-sdk.js' && item.reason === 'redistribution'))
   const phantom = archives.find(archive => archive.path.includes(hash))
-  assert.equal(archives.find(archive => archive.path.includes(otherHash)).projectCode, undefined)
+  assert.ok(archives.some(archive => archive.path.includes(otherHash)))
   assert.equal(review.filter(item => item.reason === 'media').length, 1)
-  assert.equal(phantom.license, null)
-  assert.deepEqual(missingLicenseFiles, [phantom.name + '@' + phantom.version, 'toy-sdk.js'])
-  assert.deepEqual(phantom.notices, [])
-  assert.equal(phantom.projectCode.notice, await readFile(join(root, '../../LICENSE'), 'utf8'))
+  assert.equal(phantom.name, '@arcadia-eternity/shadow-phantom-community')
+  assert.equal(phantom.license, 'MIT')
+  assert.deepEqual(missingLicenseFiles, ['toy-sdk.js'])
+  assert.deepEqual(phantom.notices, ['package/LICENSE'])
   const media = review.find(item => item.id === phantom.name + '@' + phantom.version)
   assert.equal(media.reason, 'media')
   assert.equal(media.archive, phantom.path)
   assert.ok(media.paths.includes('package/assets/fight.swf'))
   assert.ok(media.paths.includes('package/assets/portrait.png'))
+  assert.ok(media.paths.includes('package/workshop-cover.png'))
+  assert.ok(media.paths.includes('package/workshop-cover-thumb.png'))
 })
