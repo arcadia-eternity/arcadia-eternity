@@ -6,9 +6,19 @@ import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { compileEffectModule, parseNpmPackOutput, stageCatalogProject } from '@arcadia-eternity/pack-loader/node'
+import {
+  compileEffectModule,
+  parseNpmPackOutput,
+  resolveNpmInvocation,
+  stageCatalogProject,
+} from '@arcadia-eternity/pack-loader/node'
 
 const exec = promisify(execFile)
+async function runNpm(cwd: string, args: string[]) {
+  const npm = await resolveNpmInvocation(args)
+  return exec(npm.file, npm.args, { cwd })
+}
+
 export const shippedCatalogRoot = fileURLToPath(new URL('../../../../packs/base/', import.meta.url))
 const shippedCatalog = JSON.parse(readFileSync(join(shippedCatalogRoot, 'package.json'), 'utf8'))
 export const shippedCatalogMembers: Record<string, string> = { [shippedCatalog.name]: shippedCatalog.version }
@@ -136,7 +146,7 @@ export async function createNpmFixture(
       ? []
       : [{ id: 'icon', variant: 'default', mime: 'image/png', bytes: asset.length, sha256 }]
     await writeFile(join(source, 'content.json'), JSON.stringify(content))
-    const packed = await exec('npm', ['pack', '--ignore-scripts', '--json'], { cwd: source })
+    const packed = await runNpm(source, ['pack', '--ignore-scripts', '--json'])
     const dependencies = { [manifest.name]: `file:${join(source, parseNpmPackOutput(packed.stdout)[0].filename)}` }
     if (options.includeCatalog) {
       const base = join(root, 'catalog')
@@ -157,7 +167,7 @@ export async function createNpmFixture(
           arcadiaEternityPack: metadata.arcadiaEternityPack,
         }),
       )
-      const { stdout } = await exec('npm', ['pack', '--ignore-scripts', '--json'], { cwd: base })
+      const { stdout } = await runNpm(base, ['pack', '--ignore-scripts', '--json'])
       dependencies[metadata.name] = `file:${join(base, parseNpmPackOutput(stdout)[0].filename)}`
     }
     await mkdir(directory)
@@ -170,9 +180,7 @@ export async function createNpmFixture(
         dependencies,
       }),
     )
-    await exec('npm', ['install', '--offline', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'], {
-      cwd: directory,
-    })
+    await runNpm(directory, ['install', '--offline', '--ignore-scripts', '--omit=dev', '--no-audit', '--no-fund'])
     const approve = async () => {
       await writeFile(
         join(directory, 'arcadia-admission.json'),
