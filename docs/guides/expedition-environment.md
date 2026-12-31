@@ -13,7 +13,7 @@
 | 影灵的幻视 | `shadow-phantom-community`                 |
 | 星海陨影   | `star-shadow-community`                    |
 
-标准远征的发行配方锁定了 npm 上的[星海陨影 0.1.1](https://www.npmjs.com/package/@arcadia-eternity/star-shadow-community/v/0.1.1)。该包提供观星者、六星影和六圣徒。远征负责安排跨剧本邀战和[「星神降临」终章](../../packages/expedition/stargazer.md)，并根据档案收录情况判定剧本自选和首捕资格。
+标准远征的发行配方锁定了 npm 上的[星海陨影 0.1.1](https://www.npmjs.com/package/@arcadia-eternity/star-shadow-community/v/0.1.1)。标准远征只开放观星者和六星影。社区包仍保留六圣徒的定义，旧档可读取原有收藏。远征负责安排跨剧本邀战和[「星神降临」终章](../../packages/expedition/stargazer.md)，并根据档案收录情况判定剧本自选和首捕资格。
 
 [影灵的幻视](https://www.npmjs.com/package/@arcadia-eternity/shadow-phantom-community)也可从创意工坊安装，与基础包一起加入自定义对战环境。社区包沿用 `expedition-phantom` 命名空间，旧队伍中的精灵、技能和印记 ID 保持不变。
 
