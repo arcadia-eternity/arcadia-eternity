@@ -13,12 +13,6 @@ const invitations: Record<string, string> = {
   'star-shadow-community:pet_xingzhizuying': '「……循吾足迹，追上来。」',
   'star-shadow-community:pet_xingzhibeiying': '「……汝这一击，吾将原样奉还。」',
   'star-shadow-community:pet_xingzhixinying': '「……听，星核正应和汝的心跳。」',
-  'star-shadow-community:pet_sainaliusishengtu': '「咱俩都慢下来，谁会先出手？」',
-  'star-shadow-community:pet_nafaliaoshengtu': '「借你的矛，铸我的盾。试试？」',
-  'star-shadow-community:pet_kuiersailashengtu': '「冷吗？我可还没拔刀呢。」',
-  'star-shadow-community:pet_nuokesasishengtu': '「站稳了！这块岩石我要踢了！」',
-  'star-shadow-community:pet_aobixiusishengtu': '「还在找我？回头看看。」',
-  'star-shadow-community:pet_taierruisishengtu': '「看见那点光了吗？再近可就烫手了。」',
 }
 
 function collected(content: ExpeditionContent, profile: Campaign['profile'], species: string) {
@@ -27,12 +21,10 @@ function collected(content: ExpeditionContent, profile: Campaign['profile'], spe
 
 // Freeze the pair when the lineup is revealed. Capturing #57 must never reroll #58.
 export function selectStarPair(content: ExpeditionContent, profile: Campaign['profile'], seed: string) {
-  const { guards, rare } = content.world!.story('stargazer')
-  const remaining = guards
-    .map((_, i) => i)
-    .filter(i => rare.slice(2 * i, 2 * i + 2).some(site => !collected(content, profile, site.species)))
+  const { rare } = content.world!.story('stargazer')
+  const remaining = rare.map((_, i) => i).filter(i => !collected(content, profile, rare[i].species))
   const rng = new GameRng(identity(seed, 'star-pair'))
-  return remaining.length ? remaining[rng.nextInt(0, remaining.length - 1)] : rng.nextInt(0, guards.length - 1)
+  return remaining.length ? remaining[rng.nextInt(0, remaining.length - 1)] : rng.nextInt(0, rare.length - 1)
 }
 
 function inviteDue(run: Run) {
@@ -61,7 +53,7 @@ export const starInvitation: RoadEvent = {
     const { rare } = world.story('stargazer')
     const has = (species: string) => collected(content, profile, species)
     const [{ species, location }] = rng
-      .shuffle(rare.filter((_, i) => i % 2 === 0 || has(rare[i - 1].species)))
+      .shuffle([...rare])
       .sort((a, b) => Number(has(a.species)) - Number(has(b.species)))
     return {
       asRoute: true,

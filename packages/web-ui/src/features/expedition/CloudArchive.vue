@@ -390,8 +390,8 @@ async function importFile(event: Event) {
         <b>{{ i ? '云端' : '本机' }}{{ i && slot.revision ? ' v' + slot.revision : '' }}</b>
         <template v-if="row">
           <span
-            >{{ Object.keys(row.campaign.profile.collection).length }} 种 · {{ row.campaign.profile.eggs.length }} 个蛋
-            · {{ row.campaign.profile.clears }} 次通关</span
+            >{{ Object.keys(row.campaign.profile.collection).filter(id => !content.find(id)?.archived).length }} 种 ·
+            {{ row.campaign.profile.eggs.length }} 个蛋 · {{ row.campaign.profile.clears }} 次通关</span
           >
           <span>{{ expeditionSlots(row).length }} 个探索存档</span>
           <time v-if="i && slot.updatedAt">{{ new Date(slot.updatedAt).toLocaleString() }}</time>

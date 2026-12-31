@@ -189,12 +189,6 @@ tiers:
     - { starter: star-shadow-community:pet_xingzhizuying, requiresCollection: true } # 星之足影
     - { starter: star-shadow-community:pet_xingzhibeiying, requiresCollection: true } # 星之背影
     - { starter: star-shadow-community:pet_xingzhixinying, requiresCollection: true } # 星之心影
-    - { starter: star-shadow-community:pet_sainaliusishengtu, requiresCollection: true } # 赛纳留斯圣徒
-    - { starter: star-shadow-community:pet_nafaliaoshengtu, requiresCollection: true } # 纳法里奥圣徒
-    - { starter: star-shadow-community:pet_kuiersailashengtu, requiresCollection: true } # 奎尔塞拉圣徒
-    - { starter: star-shadow-community:pet_nuokesasishengtu, requiresCollection: true } # 诺克萨斯圣徒
-    - { starter: star-shadow-community:pet_aobixiusishengtu, requiresCollection: true } # 奥比休斯圣徒
-    - { starter: star-shadow-community:pet_taierruisishengtu, requiresCollection: true } # 泰尔瑞斯圣徒
 
   # 传说
   legendary:

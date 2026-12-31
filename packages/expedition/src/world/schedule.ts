@@ -90,7 +90,7 @@ function ending(world: World, position: Position, path: string[]): Stop {
       return { region, id: s.guardSite, location: s.guardSite, kind: 'champion', roster: [...s.guards], level }
     // Preview tools without a profile sample from the complete set.
     const pair = position.starPair ?? draw('star-pair').nextInt(0, s.guards.length - 1)
-    const site = s.rare[2 * pair + offset]
+    const site = s.rare[(pair + offset) % s.rare.length]
     return {
       region,
       id: world.name(site.species),

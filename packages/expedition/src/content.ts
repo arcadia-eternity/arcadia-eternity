@@ -21,6 +21,7 @@ const definition = z.strictObject({
   common: ids,
   rare: ids,
   trial: ids,
+  archived: z.literal(true).optional(),
   recruitFirst: z.literal(true).optional(),
   finale: z.strictObject({ required: ids, roster: ids, minimum: z.int().positive() }).optional(),
   egg: z
@@ -131,6 +132,7 @@ export function registerExpedition(
       }
     }
   function canCapture(f: Family, p: Profile, kind: string) {
+    if (f.archived) return false
     if (f.recruitFirst) return kind === 'recruit' || (kind === 'wild' && Object.hasOwn(p.collection, f.id))
     const gate = f.finale
     if (!gate) return true
@@ -185,7 +187,7 @@ export function registerExpedition(
     formsOf: (family: string): readonly string[] => [...(source.get(family) ?? [])],
     wildNaturePools: { regular: Object.freeze(regular), doubleBoost: Object.freeze(doubleBoost) },
     natures: Object.freeze(config.natures),
-    families: Object.freeze(config.families),
+    families: Object.freeze(config.families.filter(f => !f.archived)),
     family,
     find: (key: string) => byId.get(key),
     forSpecies: (species: string) => bySpecies.get(species),
