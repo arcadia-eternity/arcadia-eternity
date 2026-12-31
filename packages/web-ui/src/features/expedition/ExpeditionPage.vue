@@ -7,6 +7,7 @@ import { migrationWarning } from './migration'
 import { version } from '../../../package.json'
 import { isStaticMode } from '@/utils/env'
 import GameSettings from '@/components/battle/GameSettings.vue'
+import { switchSettingsKey } from '@/stores/gameSetting'
 import SupportButton from '@/features/support/SupportButton.vue'
 import { expeditionArt, loadExpeditionArt } from './expeditionArt'
 import { prepareAppOffline } from '@/app/registerWorker'
@@ -92,6 +93,10 @@ onMounted(() => {
 })
 const hasLobby = import.meta.env.MODE !== 'expedition-toy'
 const content = computed(() => environment.value?.content)
+provide(
+  switchSettingsKey,
+  computed(() => environment.value?.switchSettings),
+)
 const now = useTimestamp({ scheduler: callback => useIntervalFn(callback, 1000) })
 const showOpen = computed(() => exhibitionOpen(now.value) && !!content.value && arenaAvailable(content.value))
 const showHistory = computed(() => saves.value && createExhibitionHistory(saves.value.owner))

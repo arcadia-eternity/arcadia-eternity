@@ -385,7 +385,7 @@ onMounted(async () => {
   releaseBattleUpdate = deferAppUpdate()
   let host: Awaited<ReturnType<typeof environment.create>> | undefined
   try {
-    host = await environment.create(journeyBattleInput(content, departure), lifetime.signal)
+    host = await environment.create(journeyBattleInput(content, departure), lifetime.signal, !!arena)
     const worker = host
     lifetime.signal.throwIfAborted()
     monitored.value = worker
