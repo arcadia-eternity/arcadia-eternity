@@ -132,7 +132,7 @@ export function verifyStars(content: ExpeditionContent, save: (content: Expediti
       const encounter = encounterFor(content, cursor.run, stop)
       const rules = encounterRules(content, { ...cursor.run, phase: { kind: 'battle', encounter } })
       if (wins < 58) {
-        const expected = rare[(pair + wins - 56) % rare.length].species
+        const expected: string = rare[(pair + wins - 56) % rare.length].species
         if (wins === 57) {
           const target = { ...encounter.enemies[0], species: archived[index].id }
           const phase = { kind: 'capture' as const, target, attempt: 2, baseChance: 0.35 }
