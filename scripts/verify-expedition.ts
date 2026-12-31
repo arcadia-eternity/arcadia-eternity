@@ -273,6 +273,10 @@ function resolveRecall(content: ExpeditionContent, state: Journey): Journey {
 
 function outfit(content: ExpeditionContent, c: Journey): Journey {
   const road = roadWindow(content, c)
+  if (c.run.arena) {
+    road.actions.execute(road.choose('leave'))
+    return outfit(content, roundTrip(content, road.actions.checkpoint.state))
+  }
   if (road.event) {
     const choice =
       road.event.options.find(o => o.skill) ??
