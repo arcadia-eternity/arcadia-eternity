@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { readLocalData, writeLocalData } from '../localStorage'
+import { mediaBackoffDelays } from '../mediaPreloadRetry'
 import { mobileSwfDevice } from './resolution'
 
 export const swfQualityOptions = {
@@ -24,6 +25,11 @@ let start = 0,
   frames = 0,
   streak = 0
 
+// Track each failed step separately so a slow native tier never blocks recovery to 1×.
+const delays = mediaBackoffDelays(30_000)
+const retries = new Map<number, { attempt: number; until: number }>()
+let promotedAt: number | undefined
+
 function publish(value: number) {
   if (ratio === value) return
   ratio = value
@@ -44,6 +50,10 @@ function sample(now: number) {
   const fps = (frames * 1000) / (now - start)
   start = now
   frames = 0
+  if (promotedAt !== undefined && now - promotedAt > 10_000) {
+    retries.delete(ratio)
+    promotedAt = undefined
+  }
   // Require two slow or six smooth seconds. Ignore isolated loading hitches.
   streak = fps < 26 ? Math.min(0, streak) - 1 : fps > 48 ? Math.max(0, streak) + 1 : 0
   if (streak > -2 && streak < 6) return
@@ -55,13 +65,25 @@ function sample(now: number) {
     streak < 0
       ? (steps.filter(value => value < current).pop() ?? current)
       : (steps.find(value => value > current) ?? ceiling)
+  const target = next === ceiling ? (mobile && ceiling === 1 ? 1 : 0) : next
+  if (next > current && now < (retries.get(target)?.until ?? 0)) return
   streak = 0
-  publish(next === ceiling ? (mobile && ceiling === 1 ? 1 : 0) : next)
+  if (target === ratio) return
+  if (promotedAt !== undefined) {
+    if (next < current) {
+      const attempt = retries.get(ratio)?.attempt ?? 0
+      retries.set(ratio, { attempt: Math.min(attempt + 1, delays.length - 1), until: now + delays[attempt]! })
+    } else retries.delete(ratio)
+  }
+  promotedAt = next > current ? now : undefined
+  publish(target)
 }
 
 function reset(active = listeners.size > 0) {
   if (frame !== undefined) cancelAnimationFrame(frame)
   frame = undefined
+  retries.clear()
+  promotedAt = undefined
   previous = 0
   const mode = swfQuality.value
   if (!active) return

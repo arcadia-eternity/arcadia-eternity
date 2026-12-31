@@ -61,3 +61,48 @@ it('shares a single adaptive loop and switches all players to fixed settings', (
   swfQuality.value = 'native'
   expect(second).toHaveBeenLastCalledWith(1.5)
 })
+
+it('backs off repeated failed promotions and clears the penalty after stable playback', () => {
+  const { values, run, controller } = fixture('iPhone')
+  run(2, 50)
+  run(6, 20)
+  for (const delay of [30, 60, 120, 120]) {
+    run(2, 50)
+    expect(values.at(-1)).toBe(0.75)
+    const count = values.length
+    run(delay - 1, 20)
+    expect(values).toHaveLength(count)
+    run(1, 20)
+    expect(values.at(-1)).toBe(1)
+  }
+  run(11, 20)
+  run(2, 50)
+  run(6, 20)
+  expect(values.slice(-2)).toEqual([0.75, 1])
+  controller.abort()
+})
+
+it('allows lower tiers to recover during native backoff and applies manual changes immediately', () => {
+  const { values, run, controller } = fixture('Windows NT', 0)
+  run(2, 50)
+  run(6, 20)
+  run(4, 50)
+  run(12, 20)
+  expect(values).toEqual([0, 1.5, 0, 1.5, 1, 1.5])
+  swfQuality.value = 'native'
+  expect(values.at(-1)).toBe(0)
+  controller.abort()
+})
+
+it('still requires six smooth seconds when the retry delay expires', () => {
+  const { values, run, controller } = fixture('Android')
+  run(2, 50)
+  run(6, 20)
+  run(2, 50)
+  run(25, 40)
+  run(5, 20)
+  expect(values.at(-1)).toBe(0.75)
+  run(1, 20)
+  expect(values.at(-1)).toBe(1)
+  controller.abort()
+})
